@@ -40,7 +40,9 @@ jobs:
           npm init -y
           npm install --save-dev eslint@8.57.1 @microsoft/eslint-formatter-sarif@3.1.0
 
+      
       - name: Run ESLint
+        id: eslint
         env:
           SARIF_ESLINT_IGNORE_SUPPRESSED: "true"
         run: |
@@ -58,8 +60,14 @@ jobs:
           sarif_file: eslint-results.sarif
           category: eslint
 
-      - name: Verify ESLint generated SARIF
+      - name: Verify SARIF exists
         if: ${{ always() && hashFiles('eslint-results.sarif') == '' }}
         run: |
-          echo "::error::ESLint did not generate eslint-results.sarif"
+          echo "::error::ESLint did not generate a SARIF report"
+          exit 1
+
+      - name: Enforce ESLint success
+        if: ${{ always() && steps.eslint.outcome == 'failure' }}
+        run: |
+          echo "::error::ESLint found violations or encountered an error"
           exit 1
