@@ -657,10 +657,14 @@ function older(a, b) {
 
 // ---- status: the toolbar button's badge and title, the popup's first line ------------------
 
-let status = null; // {why, app, at, videoLookup}
+let cachedStatus = null;
 async function readStatus() {
-  if (!status) status = (await ext.storage.local.get({ status: { why: null } })).status;
-  return status;
+  if (!cachedStatus) {
+    cachedStatus = (await ext.storage.local.get({
+      status: { why: null },
+    })).status;
+  }
+  return cachedStatus;
 }
 
 // `why`: null when connected, else the reason (the help page's section). Written only when it
