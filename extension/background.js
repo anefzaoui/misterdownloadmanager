@@ -85,17 +85,8 @@ async function native(message, ms = HOST_WAIT) {
   }
 }
 
-// The kinds of message that are a download, and only these, go to another MDM when one is
-// chosen (#157: its remote control's api/add, which adds the address to its list). A whitelist:
-// any other message (the video button's "may it show here", the rules, a look-up, a setting, a
-// window to open) is for this computer's MDM, never a download there. Pointing at videos added
-// the page to the other MDM's list every few seconds while the button's question went there too.
-//  - "file": a download handed over (`handOff`: the browser's own, a link page.js held, the
-//    right-click menu's link, a file in the popup's media list);
-//  - "video": Download video asked for (the button's click, the right-click menu over a player
-//    or on a stream's manifest, a stream in the popup's media list);
-//  - "links": Download all links / Download selected links from a page's right-click menu.
-const REMOTE_ADD = new Set(["file", "video", "links"]);
+// A download (`file`, `video` or `links`) for MDM: to the other MDM when one is chosen, else to
+// this computer's. Never throws
 const REMOTE_LINKS_CAP = 100;
 
 function formatLinksNotice(r) {
@@ -114,7 +105,7 @@ async function noteRemoteStatus(why) {
   const remoteWhy = why === "unreachable" ? "unreachable" : null;
   if ((now.remoteWhy || null) === remoteWhy) return;
   status = { ...now, remoteWhy, at: Date.now() };
-  await ext.storage.local.set({ status });
+  await ({ status });
   await showStatus();
 }
 
@@ -125,7 +116,7 @@ async function noteLinksNotice(result) {
   const failed = result.why === "unreachable" || (result.sent === 0 && result.refused > 0);
   const remoteWhy = result.why === "unreachable" ? "unreachable" : (result.sent > 0 ? null : now.remoteWhy);
   status = { ...now, remoteWhy, notice, at: Date.now() };
-  await ext.storage.local.set({ status });
+  await ({ status });
   try {
     if (failed) {
       await action.setBadgeBackgroundColor({ color: "#C42B1C" });
@@ -149,7 +140,7 @@ async function download(kind, message) {
   const prev = await readStatus();
   if (prev && prev.notice) {
     status = { ...prev, notice: "" };
-    await ext.storage.local.set({ status });
+    await ({ status });
   }
   const isSingle = (kind === "file" || kind === "video") && typeof message.url === "string" && Boolean(message.url);
   const isLinks = kind === "links" && Array.isArray(message.links) && message.links.length > 0;
@@ -220,7 +211,7 @@ async function readRemotes() {
   if (Array.isArray(remotes)) return remotes.filter((r) => r && r.url && r.token);
   if (remote && remote.url && remote.token) {
     const list = [remote];
-    await ext.storage.local.set({ remotes: list });
+    await ({ remotes: list });
     return list;
   }
   return [];
@@ -272,7 +263,7 @@ async function remoteSend(target, message) {
     const updated = list.filter((item) => !(item.url === target.url && item.token === target.token));
     const { remote } = await ext.storage.local.get({ remote: null });
     const nextRemote = remote && remote.url === target.url && remote.token === target.token ? null : remote;
-    await ext.storage.local.set({ remotes: updated, remote: nextRemote });
+    await ({ remotes: updated, remote: nextRemote });
   }
   const why = r.status === 0 ? "unreachable" : "refused";
   if (why === "unreachable") await noteRemoteStatus("unreachable");
@@ -301,7 +292,7 @@ async function remotePair(address, code) {
     const updated = list.filter((item) => item.url !== base);
     const item = { url: base, token: r.body.token };
     updated.push(item);
-    await ext.storage.local.set({ remotes: updated, remote: item });
+    await ({ remotes: updated, remote: item });
     await refreshRules();
     await showStatus();
     return { ok: true };
@@ -318,9 +309,9 @@ async function remoteSelect(url) {
     const s = await readStatus();
     if (s.remoteWhy) {
       status = { ...s, remoteWhy: null };
-      await ext.storage.local.set({ status });
+      await ({ status });
     }
-    await ext.storage.local.set({ remote: target });
+    await ({ remote: target });
     await refreshRules();
     await showStatus();
     return { ok: true };
@@ -336,7 +327,7 @@ async function remoteForget(url) {
   const updated = list.filter((item) => item.url !== url);
   const { remote } = await ext.storage.local.get({ remote: null });
   const nextRemote = remote && remote.url === url ? null : remote;
-  await ext.storage.local.set({ remotes: updated, remote: nextRemote });
+  await ({ remotes: updated, remote: nextRemote });
   await refreshRules();
   await showStatus();
   return { ok: true };
@@ -347,9 +338,9 @@ async function remoteOff() {
   const s = await readStatus();
   if (s.remoteWhy) {
     status = { ...s, remoteWhy: null };
-    await ext.storage.local.set({ status });
+    await ({ status });
   }
-  await ext.storage.local.set({ remote: null });
+  await ({ remote: null });
   await refreshRules();
   await showStatus();
   return { ok: true };
@@ -386,9 +377,17 @@ let iconPx = 0;
 let runningNow = 0;
 
 // One question to the helper through the native port, opened when needed; never throws.
-function hostAsk(message) {
-  if (SAFARI || !ext.runtime.connectNative) return nativeQuietly(message);
-  return new Promise(async (resolve) => {
+async function hostAsk(message) {
+  if (SAFARI || !ext.runtime.connectNative) {
+    return nativeQuietly(message);
+  }
+  let outgoing;
+  try {
+    outgoing = await stamped(message);
+  } catch (e) {
+    return { ok: false, why: hostProblem(e) };
+  }
+  return new Promise((resolve) => {
     if (!nativePort) {
       try {
         nativePort = ext.runtime.connectNative(HOST);
@@ -405,14 +404,15 @@ function hostAsk(message) {
         const e = ext.runtime.lastError || port.error;
         if (nativePort === port) nativePort = null;
         const why = e ? hostProblem(e) : "not-running";
-        for (const r of hostWaiting.splice(0)) r({ ok: false, why });
+        for (const r of hostWaiting.splice(0)) {
+          r({ ok: false, why });
+        }
       });
     }
     let done = false;
     const timer = setTimeout(() => {
       if (done) return;
       done = true;
-      // A helper that stopped answering: started again for the next question.
       const i = hostWaiting.indexOf(finish);
       if (i >= 0) hostWaiting.splice(i, 1);
       closeHostPort();
@@ -426,12 +426,13 @@ function hostAsk(message) {
     };
     hostWaiting.push(finish);
     try {
-      nativePort.postMessage(await stamped(message));
+      nativePort.postMessage(outgoing);
     } catch (e) {
       finish({ ok: false, why: hostProblem(e) });
     }
   });
 }
+
 
 // One message to the helper, by itself (Safari), with nothing noted of the browser's status: the
 // list's answers carry no version (`native` would take the browser for connected to an app that
@@ -673,8 +674,8 @@ async function noteStatus(why, app) {
   const now = await readStatus();
   if (now.why === why && (!app || now.app === app)) return;
   const was = !now.why || now.why === "update-app";
-  status = { ...now, why, app: app || now.app || null, at: Date.now() };
-  await ext.storage.local.set({ status });
+  cachedStatus = { ...now, why, app: app || now.app || null, at: Date.now() };
+  await ext.storage.local.set({ status: cachedStatus });
   await showStatus();
   // Unreachable, PDFs and music open in the browser again (and back once connected).
   if (was !== (!why || why === "update-app")) await syncOpenedRule();
@@ -686,8 +687,8 @@ async function noteStatus(why, app) {
 async function noteLookup(on) {
   const now = await readStatus();
   if (Boolean(now.videoLookup) === on) return;
-  status = { ...now, videoLookup: on };
-  await ext.storage.local.set({ status });
+  cachedStatus = { ...now, videoLookup: on };
+  await ext.storage.local.set({ status: cachedStatus });
 }
 
 // The badge: "!" while MDM can't be reached, "II" while paused, else how many downloads run in
@@ -698,8 +699,8 @@ async function showStatus() {
   const NOTICE_TTL_MS = 10000;
   const isFreshNotice = Boolean(s.notice && s.at && Date.now() - s.at < NOTICE_TTL_MS);
   if (s.notice && !isFreshNotice) {
-    status = { ...s, notice: "" };
-    await ext.storage.local.set({ status });
+    cachedStatus = { ...s, notice: "" };
+    await ext.storage.local.set({ status: cachedStatus });
     s.notice = "";
   }
   const why = remote ? (s.remoteWhy === "unreachable" ? "unreachable" : null) : s.why;
@@ -1293,7 +1294,7 @@ function noteMaybe(d, found, sent) {
 
 // What a text starts as: an HLS playlist ("hls"), a DASH manifest ("dash"), or neither ("").
 function manifestKind(text) {
-  const t = String(text).replace(/^﻿/, "").trimStart();
+  const t = String(text).replace(/^\uFEFF/, "").trimStart();
   if (t.startsWith("#EXTM3U")) return "hls";
   // An XML declaration, comments, then the MPD element (with a namespace prefix or not), read
   // by a plain scan: each part is skipped once, whatever the text holds.
@@ -1521,7 +1522,7 @@ function drmKey(a) {
 // {heights, duration, drm, live, children}: `children`, the addresses (without their query) a
 // master playlist names: its variants and renditions, the same stream.
 function parseHls(text, base) {
-  const lines = text.replace(/^﻿/, "").split(/\r?\n/).map((l) => l.trim());
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).map((l) => l.trim());
   if (!lines[0].startsWith("#EXTM3U")) return null;
   const info = { heights: [], duration: 0, drm: false, live: true, children: [] };
   const child = (uri) => {
