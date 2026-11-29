@@ -1007,7 +1007,7 @@
   // player frames can't read `top.document`, so they follow the top frame's `top-fullscreen` relay
   // (`parentFs`) instead of `window.fullScreen` (which is true in browser F11 too).
   function pageFullscreen(doc, win, parentFs) {
-    if (Boolean(doc && (doc.fullscreenElement || doc.webkitFullscreenElement || doc.mozFullScreenElement))) return true;
+    if (doc && (doc.fullscreenElement || doc.webkitFullscreenElement || doc.mozFullScreenElement)) return true;
     try {
       const topDoc = win && win.top && win.top !== win && win.top.document;
       if (topDoc && (topDoc.fullscreenElement || topDoc.webkitFullscreenElement || topDoc.mozFullScreenElement)) return true;
@@ -3070,7 +3070,6 @@ button:focus-visible { outline: none; }
 
   // ---- wiring -----------------------------------------------------------------------------------
   const isDriveHost = typeof location !== "undefined" && /(^|\.)(?:drive|docs)\.google\.com$/.test(location.hostname);
-  const isDriveTop = typeof window !== "undefined" && window === window.top && isDriveHost;
   const isDriveViewer =
     typeof window !== "undefined" &&
     isDriveHost &&
