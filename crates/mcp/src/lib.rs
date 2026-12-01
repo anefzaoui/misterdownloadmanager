@@ -2,6 +2,7 @@
 //! VS Code, …) starts it and, through it, lists the running app's downloads, adds new ones and
 //! pauses, resumes or removes them. A thin bridge to the app's automation API
 //! (docs/command-line.md): nothing here downloads by itself. Guide: docs/ai-assistants.md.
+//! (A throwaway line to test CI's analyzer; never merged.)
 
 use std::sync::Arc;
 
