@@ -571,6 +571,8 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ **macOS: respect the system region** for date order, clock format and the first day of the week
+  ([#2154](https://github.com/anefzaoui/misterdownloadmanager/issues/2154))
 - ✅ **aria2's RPC**: AriaNg, browser add-ons made for aria2, NAS tools and scripts send their
   downloads to MDM over aria2's JSON-RPC (HTTP and WebSocket, with its notifications), off by
   default, with a secret, this computer only unless the local network is allowed
@@ -2475,6 +2477,8 @@ Everything below ships together, in version 0.6.0, the next release.
   change; a file it doesn't know runs everything. Main, a new nightly run (every system and
   processor; a failure opens an issue) and manual runs still run everything, and one `CI passed`
   job gives the run's result
+- ✅ Website: the home page names its maker above the contributors' photos, and every photo
+  there opens the Contributors page
 
 ## Being worked on
 
