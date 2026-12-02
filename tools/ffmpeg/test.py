@@ -188,13 +188,14 @@ def cases(m, http_url, https_url):
     yield "part: exact cut, MPEG-4 fallback", ["-ss", "1", "-to", "3", "-i", f(m / "h264.mp4"), "-c:v", "mpeg4", "-q:v", "2", "-pix_fmt", "yuv420p"], "exact-mpeg4.mp4", ["mpeg4"], None
     yield "part: exact cut of an MP3", ["-ss", "1", "-to", "3", "-i", f(m / "mp3.mp3"), "-c:a", "libmp3lame", "-q:a", "2"], "exact.mp3", ["mp3"], None
     yield "part: exact cut of a sound into M4A", ["-ss", "1", "-to", "3", "-i", f(m / "opus.webm"), "-vn", "-c:a", "aac", "-b:a", "192k", "-f", "ipod"], "exact.m4a", ["aac"], None
-    for rate in ("320k", "256k", "192k", "128k"):
-        yield f"audio: MP3 {rate}", ["-i", f(m / "aac.m4a"), "-vn", "-acodec", "libmp3lame", "-b:a", rate], f"audio-{rate}.mp3", ["mp3"], None
-    yield "audio: MP3 best variable (from Opus)", ["-i", f(m / "opus.webm"), "-vn", "-acodec", "libmp3lame", "-q:a", "0"], "audio-v0.mp3", ["mp3"], None
-    yield "audio: MP3 from Vorbis", ["-i", f(m / "vorbis.ogg"), "-vn", "-acodec", "libmp3lame", "-b:a", "192k"], "audio-vorbis.mp3", ["mp3"], None
-    yield "audio: Opus from AAC", ["-i", f(m / "aac.m4a"), "-vn", "-acodec", "libopus"], "audio.opus", ["opus"], None
-    yield "audio: Opus as it is (copied)", ["-i", f(m / "opus.webm"), "-vn", "-acodec", "copy", "-f", "opus"], "audio-copy.opus", ["opus"], None
-    yield "audio: FLAC", ["-i", f(m / "opus.webm"), "-vn", "-acodec", "flac"], "audio.flac", ["flac"], None
+    # As yt-dlp runs them (ExtractAudio, `yt-dlp -v`): its own `-movflags +faststart` too.
+    for rate in ("320", "256", "192", "128"):
+        yield f"audio: MP3 {rate} kbit/s", ["-i", f(m / "aac.m4a"), "-vn", "-acodec", "libmp3lame", "-b:a", f"{rate}.0k"] + fast, f"audio-{rate}.mp3", ["mp3"], None
+    yield "audio: MP3 best variable (from Opus)", ["-i", f(m / "opus.webm"), "-vn", "-acodec", "libmp3lame", "-q:a", "0.0"] + fast, "audio-v0.mp3", ["mp3"], None
+    yield "audio: MP3 from Vorbis", ["-i", f(m / "vorbis.ogg"), "-vn", "-acodec", "libmp3lame", "-b:a", "192.0k"] + fast, "audio-vorbis.mp3", ["mp3"], None
+    yield "audio: Opus from AAC", ["-i", f(m / "aac.m4a"), "-vn", "-acodec", "libopus"] + fast, "audio.opus", ["opus"], None
+    yield "audio: Opus as it is (copied)", ["-i", f(m / "opus.webm"), "-vn", "-acodec", "copy"] + fast, "audio-copy.opus", ["opus"], None
+    yield "audio: FLAC", ["-i", f(m / "opus.webm"), "-vn", "-acodec", "flac"] + fast, "audio.flac", ["flac"], None
     yield "audio: the M4A as it is", ["-i", f(m / "aac.m4a"), "-vn", "-acodec", "copy", "-f", "ipod"] + fast, "audio.m4a", ["aac"], None
     yield "subtitles: WebVTT to SRT", ["-i", f(m / "sub.vtt"), "-f", "srt"], "sub.srt", None, ("text", "Second line")
     yield "subtitles: into an MP4 (mov_text)", ["-i", "@merged.mp4", "-i", f(m / "sub.srt"), "-map", "0", "-dn", "-ignore_unknown", "-c", "copy", "-c:s", "mov_text", "-map", "-0:s", "-map", "1:0", "-metadata:s:s:0", "language=eng"] + fast, "subs.mp4", ["h264", "aac", "mov_text"], None
@@ -203,7 +204,7 @@ def cases(m, http_url, https_url):
     yield "chapters: written into an MP4", ["-i", "@merged.mp4", "-i", f(m / "chapters.txt"), "-map_metadata", "1", "-map_chapters", "1"] + copy + fast, "chapters.mp4", ["h264", "aac", "bin_data"], ("chapters", 2)
     yield "chapters: written into a WebM", ["-i", "@merged.webm", "-i", f(m / "chapters.txt"), "-map_metadata", "1", "-map_chapters", "1"] + copy, "chapters.webm", ["vp9", "opus"], ("chapters", 2)
     yield "chapters: split (first chapter)", ["-ss", "0", "-t", "2", "-i", "@chapters.mp4", "-map", "0", "-dn", "-ignore_unknown", "-c", "copy", "-map_chapters", "-1"] + fast, "chapter-01.mp4", ["h264", "aac"], None
-    yield "cover: a JPEG into an MP3", ["-nostdin", "-i", "@audio-320k.mp3", "-i", f(m / "cover.jpg"), "-map", "0:a", "-map", "1:0"] + COVER + ["-id3v2_version", "3"], "cover.mp3", ["mp3", "mjpeg"], None
+    yield "cover: a JPEG into an MP3", ["-nostdin", "-i", "@audio-320.mp3", "-i", f(m / "cover.jpg"), "-map", "0:a", "-map", "1:0"] + COVER + ["-id3v2_version", "3"], "cover.mp3", ["mp3", "mjpeg"], None
     yield "cover: a PNG into an M4A", ["-nostdin", "-i", "@audio.m4a", "-i", f(m / "cover.png"), "-map", "0:a", "-map", "1:0"] + COVER, "cover.m4a", ["aac", "png"], None
     yield "cover: a JPEG into a FLAC", ["-nostdin", "-i", "@audio.flac", "-i", f(m / "cover.jpg"), "-map", "0:a", "-map", "1:0"] + COVER, "cover.flac", ["flac", "mjpeg"], None
     yield "cover: a WebP made a JPEG", ["-nostdin", "-i", f(m / "cover-webp.img"), "-frames:v", "1", "-q:v", "2", "-c:v", "mjpeg", "-f", "image2"], "webp.jpg", ["mjpeg"], None
