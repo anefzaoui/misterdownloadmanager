@@ -173,8 +173,12 @@ def cases(m, http_url, https_url):
     yield "fix-up: a DASH M4A", ["-i", f(m / "aac.m4a")] + copy + ["-f", "mp4"] + fast, "fixup.m4a", ["aac"], None
     yield "fix-up: timestamps (setts)", ["-i", "@merged.mp4"] + copy + ["-bsf", "setts=ts=TS-STARTPTS"] + fast, "setts.mp4", ["h264", "aac"], None
     yield "live: MDM's remux of two recordings", ["-nostdin", "-i", f(m / "av.ts"), "-i", f(m / "av.ts"), "-map", "0", "-map", "1", "-dn", "-ignore_unknown", "-c", "copy", "-f", "mp4"], "recording.mp4", ["h264", "aac", "h264", "aac"], None
-    for scheme, url in (("HTTP", http_url), ("HTTPS", https_url)):
-        yield f"live: encrypted HLS over {scheme} into MPEG-TS", ["-protocol_whitelist", WHITELIST, "-i", f"{url}/hls/index.m3u8", "-c", "copy", "-f", "mpegts"], f"live-{scheme.lower()}.ts", ["h264", "aac"], ("duration", SECONDS)
+    yield "live: encrypted HLS over HTTP into MPEG-TS", ["-protocol_whitelist", WHITELIST, "-i", f"{http_url}/hls/index.m3u8", "-c", "copy", "-f", "mpegts"], "live.ts", ["h264", "aac"], ("duration", SECONDS)
+    # HTTPS through Windows' own Schannel. ffmpeg checks a site's certificate against Windows'
+    # trusted ones; the test server's is self-signed, so that one check is off here (an HLS
+    # stream's pieces wouldn't pass it on: a file then).
+    yield "part: quick cut over HTTPS (MP4)", ["-protocol_whitelist", WHITELIST, "-tls_verify", "0", "-ss", "1", "-t", "2", "-i", f"{https_url}/h264.mp4", "-c", "copy", "-map", "0", "-f", "mp4"], "quick-https.mp4", ["h264"], None
+    yield "part: a certificate Windows doesn't trust is refused", ["-protocol_whitelist", WHITELIST, "-i", f"{https_url}/h264.mp4", "-c", "copy", "-f", "mp4"], "refused.mp4", "refused", None
     yield "part: quick cut over HTTP (MP4)", ["-protocol_whitelist", WHITELIST, "-ss", "1", "-t", "2", "-i", f"{http_url}/h264.mp4", "-c", "copy", "-map", "0", "-f", "mp4"] + fast, "quick.mp4", ["h264"], None
     yield "part: quick cut over HTTP (WebM)", ["-protocol_whitelist", WHITELIST, "-ss", "1", "-t", "2", "-i", f"{http_url}/vp9.webm", "-c", "copy", "-map", "0", "-f", "webm"], "quick.webm", ["vp9"], None
     yield "part: exact cut, H.264 + AAC into MP4", ["-ss", "1", "-to", "3", "-i", "@merged.mp4"] + h264_cut, "exact.mp4", ["h264", "aac"], ("duration", 2)
@@ -195,7 +199,8 @@ def cases(m, http_url, https_url):
     yield "subtitles: WebVTT to SRT", ["-i", f(m / "sub.vtt"), "-f", "srt"], "sub.srt", None, ("text", "Second line")
     yield "subtitles: into an MP4 (mov_text)", ["-i", "@merged.mp4", "-i", f(m / "sub.srt"), "-map", "0", "-dn", "-ignore_unknown", "-c", "copy", "-c:s", "mov_text", "-map", "-0:s", "-map", "1:0", "-metadata:s:s:0", "language=eng"] + fast, "subs.mp4", ["h264", "aac", "mov_text"], None
     yield "subtitles: into an MKV", ["-i", "@merged.mkv", "-i", f(m / "sub.srt"), "-map", "0", "-dn", "-ignore_unknown", "-c", "copy", "-map", "-0:s", "-map", "1:0", "-metadata:s:s:0", "language=eng"], "subs.mkv", ["hevc", "opus", "subrip"], None
-    yield "chapters: written into an MP4", ["-i", "@merged.mp4", "-i", f(m / "chapters.txt"), "-map_metadata", "1", "-map_chapters", "1"] + copy + fast, "chapters.mp4", ["h264", "aac"], ("chapters", 2)
+    # An MP4's chapters are a text track of their own as well (ffprobe: bin_data).
+    yield "chapters: written into an MP4", ["-i", "@merged.mp4", "-i", f(m / "chapters.txt"), "-map_metadata", "1", "-map_chapters", "1"] + copy + fast, "chapters.mp4", ["h264", "aac", "bin_data"], ("chapters", 2)
     yield "chapters: written into a WebM", ["-i", "@merged.webm", "-i", f(m / "chapters.txt"), "-map_metadata", "1", "-map_chapters", "1"] + copy, "chapters.webm", ["vp9", "opus"], ("chapters", 2)
     yield "chapters: split (first chapter)", ["-ss", "0", "-t", "2", "-i", "@chapters.mp4", "-map", "0", "-dn", "-ignore_unknown", "-c", "copy", "-map_chapters", "-1"] + fast, "chapter-01.mp4", ["h264", "aac"], None
     yield "cover: a JPEG into an MP3", ["-nostdin", "-i", "@audio-320k.mp3", "-i", f(m / "cover.jpg"), "-map", "0:a", "-map", "1:0"] + COVER + ["-id3v2_version", "3"], "cover.mp3", ["mp3", "mjpeg"], None
@@ -203,7 +208,8 @@ def cases(m, http_url, https_url):
     yield "cover: a JPEG into a FLAC", ["-nostdin", "-i", "@audio.flac", "-i", f(m / "cover.jpg"), "-map", "0:a", "-map", "1:0"] + COVER, "cover.flac", ["flac", "mjpeg"], None
     yield "cover: a WebP made a JPEG", ["-nostdin", "-i", f(m / "cover-webp.img"), "-frames:v", "1", "-q:v", "2", "-c:v", "mjpeg", "-f", "image2"], "webp.jpg", ["mjpeg"], None
     yield "cover: a GIF made a JPEG", ["-nostdin", "-i", f(m / "cover-gif.img"), "-frames:v", "1", "-q:v", "2", "-c:v", "mjpeg", "-f", "image2"], "gif.jpg", ["mjpeg"], None
-    yield "cover: Opus's picture comment", ["-nostdin", "-i", "@audio.opus", "-f", "ffmetadata", "-i", "@cover-opus.txt", "-map", "0:a", "-map_metadata", "1", "-c", "copy"], "cover.opus", ["opus"], ("tag", "METADATA_BLOCK_PICTURE")
+    # ffmpeg reads Opus's picture comment back as the file's picture.
+    yield "cover: Opus's picture comment", ["-nostdin", "-i", "@audio.opus", "-f", "ffmetadata", "-i", "@cover-opus.txt", "-map", "0:a", "-map_metadata", "1", "-c", "copy"], "cover.opus", ["opus", "mjpeg"], None
 
 
 def opus_picture(jpeg):
@@ -215,7 +221,7 @@ def opus_picture(jpeg):
 
 def probe(ffprobe, path):
     p = run([ffprobe, "-v", "error", "-show_entries",
-             "format=duration:format_tags:stream=codec_type,codec_name,duration:stream_tags",
+             "format=duration:stream=codec_type,codec_name,duration",
              "-show_chapters", "-of", "json", f"file:{path}"])
     if p.returncode:
         raise AssertionError(f"ffprobe: {p.stderr.strip()}")
@@ -257,11 +263,18 @@ def run_cases(args):
         took = time.monotonic() - started
         why = None
         try:
-            if p.returncode:
+            if codecs == "refused":
+                # Schannel's own refusal, not a missing protocol.
+                if p.returncode == 0 or "security context" not in p.stderr:
+                    raise AssertionError(f"not refused for its certificate: {p.stderr.strip()[-300:]}")
+                extra = ("refused",)
+            elif p.returncode:
                 raise AssertionError(f"ffmpeg ended with {p.returncode}: {p.stderr.strip()[-600:]}")
-            if not dest.is_file() or dest.stat().st_size == 0:
+            if extra == ("refused",):
+                pass
+            elif not dest.is_file() or dest.stat().st_size == 0:
                 raise AssertionError("no file")
-            if extra and extra[0] == "text":
+            elif extra and extra[0] == "text":
                 if extra[1] not in dest.read_text(encoding="utf-8"):
                     raise AssertionError(f"no {extra[1]!r} in it")
             else:
@@ -275,11 +288,6 @@ def run_cases(args):
                         raise AssertionError(f"plays {d:.2f} s, wanted about {extra[1]}")
                 if extra and extra[0] == "chapters" and len(info.get("chapters", [])) != extra[1]:
                     raise AssertionError(f"{len(info.get('chapters', []))} chapters, wanted {extra[1]}")
-                if extra and extra[0] == "tag":
-                    tags = {k.upper() for s in info.get("streams", []) for k in s.get("tags", {})}
-                    tags |= {k.upper() for k in info.get("format", {}).get("tags", {})}
-                    if extra[1] not in tags:
-                        raise AssertionError(f"no {extra[1]} tag")
         except AssertionError as e:
             why = str(e)
         print(f"{'ok  ' if not why else 'FAIL'} {name} ({took:.1f} s)" + (f": {why}" if why else ""))
