@@ -42,9 +42,10 @@ SOURCES=(
 )
 
 case "$TARGET" in
-  win64) TRIPLE=x86_64-w64-mingw32; ARCH=x86_64; FAMILY=x86_64; VPX=x86_64-win64-gcc; H264=x86_64; VPX_AS=--as=nasm ;;
-  winarm64) TRIPLE=aarch64-w64-mingw32; ARCH=aarch64; FAMILY=aarch64; VPX=arm64-win64-gcc; H264=arm64; VPX_AS= ;;
-  win32) TRIPLE=i686-w64-mingw32; ARCH=x86; FAMILY=x86; VPX=x86-win32-gcc; H264=i386; VPX_AS=--as=nasm ;;
+  win64) TRIPLE=x86_64-w64-mingw32; ARCH=x86_64; FAMILY=x86_64; VPX=x86_64-win64-gcc; H264=x86_64; VPX_AS=--as=nasm; OPUS= ;;
+  # Opus can't ask Windows on ARM what the processor has: its NEON code always, as ARM64 has it.
+  winarm64) TRIPLE=aarch64-w64-mingw32; ARCH=aarch64; FAMILY=aarch64; VPX=arm64-win64-gcc; H264=arm64; VPX_AS=; OPUS=--disable-rtcd ;;
+  win32) TRIPLE=i686-w64-mingw32; ARCH=x86; FAMILY=x86; VPX=x86-win32-gcc; H264=i386; VPX_AS=--as=nasm; OPUS= ;;
   *) echo "unknown target $TARGET" >&2; exit 2 ;;
 esac
 
@@ -65,7 +66,10 @@ for s in "${SOURCES[@]}"; do IFS='|' read -r name url sum <<<"$s"; fetch "$name"
 export PATH="$WORK/src/llvm-mingw/bin:$PATH"
 export CC=$TRIPLE-clang CXX=$TRIPLE-clang++ AR=llvm-ar RANLIB=llvm-ranlib NM=llvm-nm STRIP=llvm-strip
 export PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig" PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig"
-export CFLAGS="-O2 -I$PREFIX/include" CXXFLAGS="-O2 -I$PREFIX/include" LDFLAGS="-L$PREFIX/lib"
+# 32-bit: SSE2, which MDM's own 32-bit build needs already (Rust's i686 targets do); LAME's SSE
+# code needs it.
+SSE=; [ "$TARGET" = win32 ] && SSE="-msse2"
+export CFLAGS="-O2 $SSE -I$PREFIX/include" CXXFLAGS="-O2 $SSE -I$PREFIX/include" LDFLAGS="-L$PREFIX/lib"
 SYSROOT="$WORK/src/llvm-mingw/$TRIPLE/lib"
 
 # zlib: its sources compiled as they are (PNG pictures, compressed MKV and MP4 headers).
@@ -84,7 +88,7 @@ SYSROOT="$WORK/src/llvm-mingw/$TRIPLE/lib"
 # Opus.
 ( cd "$WORK/src/opus"
   ./configure --host=$TRIPLE --prefix="$PREFIX" --disable-shared --enable-static \
-    --disable-doc --disable-extra-programs --disable-stack-protector
+    --disable-doc --disable-extra-programs --disable-stack-protector $OPUS
   make -j"$JOBS" >/dev/null && make install >/dev/null )
 
 # libvpx: the VP9 encoder only (ffmpeg decodes VP8 and VP9 itself).
@@ -169,7 +173,7 @@ cp "$src/opus/COPYING" "$pack/bin/LICENSE-opus.txt"
 cat "$src/libvpx/LICENSE" "$src/libvpx/PATENTS" >"$pack/bin/LICENSE-libvpx.txt"
 cp "$src/openh264/LICENSE" "$pack/bin/LICENSE-openh264.txt"
 cp "$src/dav1d/COPYING" "$pack/bin/LICENSE-dav1d.txt"
-sed -n '/Copyright notice/,/madler@alumni.caltech.edu/p' "$src/zlib/zlib.h" >"$pack/bin/LICENSE-zlib.txt"
+cp "$src/zlib/LICENSE" "$pack/bin/LICENSE-zlib.txt"
 {
   echo "ffmpeg $FFMPEG_VERSION for Mister Download Manager ($TARGET, MDM build $MDM_BUILD)"
   echo "https://github.com/anefzaoui/misterdownloadmanager/tree/main/tools/ffmpeg"
