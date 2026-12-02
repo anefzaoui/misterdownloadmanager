@@ -438,7 +438,7 @@ async fn install_from(
             settled,
         });
     }
-    // Download to a file beside the install (MDM's own build: about 10 MB; BtbN's: 80), checked
+    // Download to a file beside the install (MDM's own build: about 7 MB; BtbN's: 80), checked
     // against the list's SHA-256.
     std::fs::create_dir_all(&root)?;
     // Named by its checksum: one build's cut-off download resumes, never another's.
