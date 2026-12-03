@@ -240,12 +240,10 @@ pub struct Settings {
     pub double_click_open: bool,
     /// Ask before deleting downloads ("Don't show this dialog again" clears it). Off, Delete only
     /// takes downloads off the list: deleting files from the disk always asks (#1563).
-    ///
-    /// Its "Also delete the files from disk" is never remembered: it starts unticked, or ticked
-    /// for one Shift+Delete. Lists before #1563 saved the last answer as `delete_files_too`,
-    /// which made every later delete (and, with this off, one never asked) take the finished
-    /// files too; that key is no longer read, and goes with the next save.
     pub confirm_delete: bool,
+    /// The last confirmed ordinary Delete of only unfinished desktop downloads (#2045).
+    /// The old `delete_files_too` key applied to finished files too and is never read (#1563).
+    pub delete_unfinished_files: bool,
     /// The phone's delete sheet's last answer: the finished files go too (asked again each
     /// time; it only picks the choice shown first).
     pub phone_delete_files: bool,
@@ -630,6 +628,8 @@ pub struct Settings {
     /// Options → Archives (#37): extract an archive when its download completes (a Link grabber
     /// package says so itself). Off, as a browser leaves archives alone.
     pub extract_auto: bool,
+    /// Skip the missing 7-Zip reminder after automatic extraction. Manual Extract still explains the failure.
+    pub hide_auto_7zip_notice: bool,
     /// Then move the archive (every volume of it) to the Recycle Bin (the Trash). Off.
     pub extract_delete: bool,
     /// Extract in place with HatchZip when it is installed: the archive is removed while its
@@ -654,6 +654,9 @@ pub struct Settings {
     pub grabber_check: bool,
     /// Link grabber: web pages hidden (IDM's "Hide HTML files"). On.
     pub grabber_hide_pages: bool,
+    /// Link grabber's window as the user last sized it (#714): its client, width and height in
+    /// the layout's points (the same at any interface size). None: its least size.
+    pub grabber_size: Option<[u32; 2]>,
     /// Link grabber (#1774): how many levels of subfolders an FTP folder or a web server's
     /// listing ("Index of") given to it is read into, 0 for the folder's own files only (at most
     /// `mdm_engine::folder::MAX_DEPTH`). 3.
@@ -715,6 +718,7 @@ impl Default for Settings {
             hold_popups: true,
             double_click_open: false,
             confirm_delete: true,
+            delete_unfinished_files: false,
             phone_delete_files: false,
             categories_width: 143,
             window: None,
@@ -858,6 +862,7 @@ impl Default for Settings {
             video_cookies_profile: String::new(),
             ytdlp_config: false,
             extract_auto: false,
+            hide_auto_7zip_notice: false,
             extract_delete: false,
             extract_in_place: false,
             seven_zip_path: String::new(),
@@ -866,6 +871,7 @@ impl Default for Settings {
             test_archives_gb: 4,
             grabber_check: true,
             grabber_hide_pages: true,
+            grabber_size: None,
             grabber_depth: 3,
             grabber_types: String::new(),
             cnl_on: false,
