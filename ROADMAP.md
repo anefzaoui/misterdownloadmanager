@@ -14,6 +14,9 @@ Everything below ships together, in version 0.5.0.
 
 ### Done
 
+- ✅ Ready for WinGet, the AUR and the Microsoft Store: the WinGet manifests, the AUR package
+  (`misterdownloadmanager-bin`, checked on Arch) and the Store listing are prepared; they are
+  listed after a release ships
 - ✅ Menus on compositors that animate windows (Hyprland): no border and no slide-in, and going from
   title to title moves one window, so nothing fades; the reporter confirmed it
   ([#277](https://github.com/anefzaoui/misterdownloadmanager/issues/277))
@@ -2603,6 +2606,12 @@ These ship in a later version, when they're ready.
   a freeze; what it waits on is to be seen in a test build's log
 
 ## Planned
+
+### Where to get MDM
+
+- 📋 On WinGet (`winget install AhmedNefzaoui.MisterDownloadManager`) and the AUR
+  (`misterdownloadmanager-bin`)
+- 📋 In the Microsoft Store
 
 ### Look and performance
 

@@ -19,7 +19,8 @@ name: CI
 # ran everything twice), and a release tag's commit was already tested on main.
 # A change to the website or the docs alone builds nothing here (the app embeds none of it; the
 # Website workflow builds the site; tools/contributors.py feeds only the site and the release
-# notes). The app's own catalogs, i18n/*.tsv, build the app (the analyzer decides the rest).
+# notes), nor one to packaging/ alone (package-managers.yml checks it). The app's own catalogs,
+# i18n/*.tsv, build the app (the analyzer decides the rest).
 on:
   push:
     branches: [main]
@@ -29,6 +30,7 @@ on:
       - "tools/contributors.py"
       - "i18n/site/**"
       - "docs/**"
+      - "packaging/**"
       - "**/*.md"
   pull_request:
     paths-ignore:
@@ -37,6 +39,7 @@ on:
       - "tools/contributors.py"
       - "i18n/site/**"
       - "docs/**"
+      - "packaging/**"
       - "**/*.md"
   # Actions -> CI -> Run workflow: every processor, on any branch.
   workflow_dispatch:

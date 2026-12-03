@@ -203,6 +203,20 @@ with (Brave's adblock-rust over EasyList and EasyPrivacy, a shield per site to t
 whose downloads and videos go straight to MDM ([docs/android-browser.md](docs/android-browser.md)). It isn't
 in the releases yet: to try it now, build it from source ([android/README.md](android/README.md)).
 
+### Install with a package manager (coming soon)
+
+After a coming release, MDM will be in these too. **They aren't live yet**: until then, take the files
+above.
+
+| Where | How |
+| --- | --- |
+| **WinGet** (Windows 10 and 11) | `winget install AhmedNefzaoui.MisterDownloadManager` (for everyone: add `--scope machine`) |
+| **AUR** (Arch, Manjaro, EndeavourOS) | `yay -S misterdownloadmanager-bin`, or any AUR helper |
+| **Microsoft Store** | Later |
+
+WinGet runs the same installer as the download page; the AUR package holds the same files as
+the `.deb`.
+
 ## 🌍 In your language
 
 Every language Windows 11 offers, **87 in all**. MDM asks on its first start, and you can change

@@ -13,6 +13,7 @@
 #   system leaves its files out.
 # - Run by hand (Actions -> Release -> Run workflow) it only builds and keeps them as artifacts:
 #   nothing is published, and nothing is sent to addons.mozilla.org or the Chrome Web Store.
+# - Once published, package-managers.yml can take it to WinGet and the AUR.
 name: Release
 
 on:
@@ -536,6 +537,10 @@ jobs:
           # The website links to the latest published release: rebuild it now that the files are
           # there (a release made with this token starts no workflow by itself).
           gh workflow run pages.yml --ref main
+          # WinGet and the AUR (package-managers.yml).
+          if ("${{ vars.WINGET_SUBMIT }}" -eq "true" -or "${{ vars.AUR_SUBMIT }}" -eq "true") {
+            gh workflow run package-managers.yml --ref main -f tag="${{ github.ref_name }}"
+          }
 
   docker:
     # A published Docker image for servers and NAS systems (docs/server.md, Dockerfile).

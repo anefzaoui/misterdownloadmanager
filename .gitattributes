@@ -13,3 +13,5 @@ fuzz/seeds/** -text
 tools/lab/wsl/*.sh text eol=lf
 # Batch files need CRLF (cmd.exe's parser); keep them so on every checkout.
 *.cmd text eol=crlf
+# The AUR package's files run on Arch (makepkg reads them as they are).
+packaging/aur/** text eol=lf
