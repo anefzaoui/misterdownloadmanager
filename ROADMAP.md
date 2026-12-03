@@ -574,6 +574,10 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ Windows 10 1507 (build 10240): MDM starts; the display-scaling functions of 1607 and
   later are looked up as it starts instead of linked
   ([#2277](https://github.com/anefzaoui/misterdownloadmanager/issues/2277))
+- ✅ Android: Chinese, Japanese and Korean each drawn with the face the phone names for them
+  ([#2308](https://github.com/anefzaoui/misterdownloadmanager/issues/2308))
+- ✅ Open the torrent file list while the saved file and progress map load in the background
+  ([#2198](https://github.com/anefzaoui/misterdownloadmanager/issues/2198)).
 - ✅ **A slim ffmpeg of MDM's own** on Windows (x64, ARM64 and now 32-bit): only what MDM uses,
   about 7 MB to download instead of 77, every video feature tested against it on each processor
   ([discussion #2316](https://github.com/anefzaoui/misterdownloadmanager/discussions/2316))
@@ -1135,8 +1139,10 @@ Everything below ships together, in version 0.6.0, the next release.
   it off; the command line has `update-helpers`
   ([#1544](https://github.com/anefzaoui/misterdownloadmanager/issues/1544))
 - ✅ Deleting a download keeps its file unless **Also delete the files from disk** is ticked in
-  that very question: the box starts unticked every time (only **Shift+Delete** and **Remove
-  with files** tick it, once), it says how many finished files go with it, a question turned
+  that question. Only a selection of unfinished downloads recalls its last choice
+  ([#2045](https://github.com/anefzaoui/misterdownloadmanager/issues/2045)). A selection with
+  finished downloads starts unticked except for **Shift+Delete** or **Remove with files**.
+  The question says how many finished files go with it, a question turned
   off only takes downloads off the list, and deleting files always asks
   ([#1563](https://github.com/anefzaoui/misterdownloadmanager/issues/1563))
 - ✅ The command line's downloads, look-ups, helper installs and torrents go through Options →
@@ -1864,6 +1870,8 @@ Everything below ships together, in version 0.6.0, the next release.
   attachments", as browsers' do; **Options → Save to → Mark downloaded files as coming from
   the internet** (on by default) turns the mark off for MDM alone, on every system
   ([#813](https://github.com/anefzaoui/misterdownloadmanager/issues/813))
+- ✅ **Tasks → Import** reads link lists saved with a UTF-16 byte-order mark
+  ([#2296](https://github.com/anefzaoui/misterdownloadmanager/issues/2296))
 - ✅ No freeze of the window on **Tasks → Import** of a large file, or of one that isn't a list
   (a video, an archive, another program's backup): it is read beside the window, the status strip
   says "Reading …", a file over 64 MB is refused with a message, and Link grabber takes 10,000
@@ -2496,6 +2504,12 @@ These ship in a later version, when they're ready.
 
 ### Being built
 
+- 🔄 A file name typed too long for its folder (with the files saved beside it while it
+  downloads), of any file type, is caught as it is typed, instead of the download failing at 0%
+  with "the file name is too long": **Download video from a page**'s File name and **Download
+  File Info**'s Save As go red and hold the download, the progress window's Rename too; and a
+  download that failed so takes its Rename as it is resumed
+  ([#1102](https://github.com/anefzaoui/misterdownloadmanager/issues/1102)): in review
 - 🔄 A site whose bot check refused a download rests, not just that file: no other download of
   that site starts, and none is retried, for 2 minutes, then 5, 15 and 30 after each refusal in a
   row; a queue no longer runs through a site's files as fast as they are refused
