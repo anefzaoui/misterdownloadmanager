@@ -1021,6 +1021,25 @@ pub async fn probe(url: Url, headers: HeaderMap, opts: &Options) -> Result<Probe
     probe_kept(url, headers, opts).await.map(|(info, _)| info)
 }
 
+/// A site's API asked for a file's name and size (`sites::info_api`); None when it doesn't
+/// answer, or answers something `sites::read_info` doesn't understand.
+async fn api_info(client: &Client, api: Url) -> Option<Result<(String, Option<u64>), ()>> {
+    let resp = client
+        .get(api)
+        .timeout(Duration::from_secs(20))
+        .send()
+        .await
+        .ok()?;
+    // MediaFire answers a key it doesn't know with 404 and its error in the body (110).
+    if !(resp.status().is_success() || resp.status() == StatusCode::NOT_FOUND) {
+        return None;
+    }
+    let body = resp.bytes().await.ok()?;
+    (body.len() <= 64 * 1024)
+        .then(|| sites::read_info(&body))
+        .flatten()
+}
+
 /// The open answer of a look (`probe_kept`), for the download that follows it to read (#28): a
 /// one-time link, or a host that allows one download at a time, refuses the download asking
 /// again. Dropping it closes the connection.
@@ -1112,6 +1131,28 @@ pub async fn probe_kept(
     );
     // Where the look asked, and with what: asked again there if the site refuses (#668).
     let (asked_at, asked_with) = (target.clone(), headers.clone());
+    // A site's API tells the file's name and size without the web page its bot check watches
+    // (MediaFire's, #2029): asked first; an answer it can't read goes on to the page.
+    if unlocked.is_none()
+        && opts.post.is_none()
+        && let Some(api) = sites::info_api(&target)
+        && let Some(said) = api_info(&client, api).await
+    {
+        return match said {
+            Ok((file_name, size)) => Ok((
+                ProbeInfo {
+                    final_url: url,
+                    size,
+                    file_name,
+                    server: None,
+                    web_page: false,
+                },
+                None,
+            )),
+            // No such file, as the site says it: the look's 404, not a page named `file`.
+            Err(()) => Err(Error::Status(StatusCode::NOT_FOUND)),
+        };
+    }
     // #1778: a site rule asks the way a browser connects from the first request.
     let early = match unlocked.is_none() {
         true => {
@@ -1614,6 +1655,7 @@ impl Download {
             held: Default::default(),
             checked: Default::default(),
             settle: Default::default(),
+            sequential: Default::default(),
             keep: CancellationToken::new(),
             kept: Default::default(),
         });
@@ -1654,6 +1696,15 @@ impl Download {
 
     pub fn speed_limit(&self) -> Option<u64> {
         self.shared.limiter.get()
+    }
+
+    /// Fetch the rest of the file from its start onward (Preview: played while it downloads).
+    /// shortcut: not saved in the resume state, so a resumed download goes back to the usual order.
+    pub fn set_sequential(&self, on: bool) {
+        self.shared.sequential.store(on, Ordering::Relaxed);
+        if let Some(p) = self.shared.planner.lock().unwrap().as_mut() {
+            p.set_sequential(on);
+        }
     }
 
     pub async fn wait(self) -> Result<Outcome, Error> {
@@ -1755,6 +1806,8 @@ struct Shared {
     /// Stopped and still writing (`State::Stopping`): its place waits for it until `run` has
     /// let go of everything (#1328).
     settle: Mutex<Option<naming::Settling>>,
+    /// Fetch from the start onward (Preview), for a planner made after it was asked.
+    sequential: std::sync::atomic::AtomicBool,
     /// [`Download::keep`]: an endless answer ends where it is (`single_stream`).
     keep: CancellationToken,
     /// It did: what arrived is the file, short of whatever a checksum was for.
@@ -2574,7 +2627,7 @@ async fn run_fresh(
                     target.host_str().unwrap_or("?"),
                     other.host_str().unwrap_or("?"),
                 ));
-                let mut again = as_given;
+                let mut again = as_given.clone();
                 let headers = scoped_headers(&asked, &target, &other);
                 match ask.at(&mut again, &other, &headers).await {
                     Ok((client1, Ok(answer), as_mdm)) => {
@@ -2585,6 +2638,46 @@ async fn run_fresh(
                     }
                     Ok((_, Err(e), _)) | Err(e) => {
                         shared.event(format!("{}: {e}", other.host_str().unwrap_or("?")));
+                    }
+                }
+            }
+            // A media/subresource server (e.g. a video CDN) may refuse a request with 403 when
+            // browser `Sec-Fetch-*` headers are absent; retry once with `Sec-Fetch-Site` derived
+            // from the page/Referer and `Sec-Fetch-Mode: no-cors` / `Sec-Fetch-Dest: video`.
+            if matches!(first, Err(Error::Status(StatusCode::FORBIDDEN)))
+                && unlocked.is_none()
+                && opts.post.is_none()
+                && !asked.contains_key("sec-fetch-dest")
+                && (asked.contains_key(header::REFERER) || opts.page.is_some())
+            {
+                let with_fetch = with_media_sec_fetch(&asked, opts.page.as_ref(), &target);
+                let mut again = as_given.clone();
+                match ask.at(&mut again, &target, &with_fetch).await {
+                    Ok((client1, Ok(answer), as_mdm)) => {
+                        (opts, client0, first, asked_as_mdm) = (again, client1, Ok(answer), as_mdm);
+                    }
+                    Ok((_, Err(Error::Cancelled), _)) | Err(Error::Cancelled) => {
+                        return Err(Error::Cancelled);
+                    }
+                    Ok((_, Err(_), _)) | Err(_) => {
+                        if crate::browserlike::AVAILABLE {
+                            let mut b_opts = as_given.clone();
+                            match browser_ask(&b_opts, &target, &with_fetch, expects, cancel).await
+                            {
+                                Ok((b, (head, body, headers, ttfb), switch)) => {
+                                    if let Some(switch) = switch {
+                                        switch.keep(&mut b_opts);
+                                    }
+                                    opts = b_opts;
+                                    browser = Some(b);
+                                    let client0 = client(&opts, &target, &as_get, &seen)?;
+                                    break 'first (as_get, client0, (head, body), headers, ttfb);
+                                }
+                                Err(Error::Cancelled) => return Err(Error::Cancelled),
+                                Err(e @ Error::Adapter(_)) => return Err(e),
+                                Err(_) => {}
+                            }
+                        }
                     }
                 }
             }
@@ -2764,6 +2857,7 @@ async fn run_fresh(
     let size = if let Some(size) = size {
         let mut planner = Planner::new(size, opts.min_split);
         planner.set_preempt_after(preempt_after);
+        planner.set_sequential(shared.sequential.load(Ordering::Relaxed));
         *shared.planner.lock().unwrap() = Some(planner);
         let mut saved = ResumeState::new(
             req.url.clone(),
@@ -3013,6 +3107,7 @@ async fn run_fresh_ftp(
     let size = if let Some(size) = size {
         let mut planner = Planner::new(size, opts.min_split);
         planner.set_preempt_after(preempt_after);
+        planner.set_sequential(shared.sequential.load(Ordering::Relaxed));
         *shared.planner.lock().unwrap() = Some(planner);
         // No password on disk: whoever resumes gives the login again.
         let url = crate::ftp::without_password(&req.url);
@@ -3237,6 +3332,7 @@ async fn run_resume(
     let mut planner = Planner::resume(saved.size, opts.min_split, &saved.segments)
         .map_err(|_| bad("segments do not cover the file"))?;
     planner.set_preempt_after(PREEMPT_MIN);
+    planner.set_sequential(shared.sequential.load(Ordering::Relaxed));
     *shared.planner.lock().unwrap() = Some(planner);
     {
         let mut v = shared.view.lock().unwrap();
@@ -3454,12 +3550,7 @@ fn finish(
             .unwrap_or("download");
         naming::unique_path(dir, name)
     };
-    // Antivirus scanners and indexers briefly lock new files on Windows: retry the rename.
-    let rename = |to: &Path| {
-        craft_atomic::retry_rename(craft_atomic::RenameRetry::platform(), || {
-            std::fs::rename(&part, to)
-        })
-    };
+    let rename = |to: &Path| finish_part(&part, to);
     let dest = match final_place(dest, replace) {
         Final::Free => {
             rename(dest)?;
@@ -3513,6 +3604,31 @@ fn finish(
         size,
         checksum_warning,
     })
+}
+
+/// `part` renamed to `to`, tried again while an antivirus scanner or an indexer briefly holds it
+/// (Windows). A program that keeps it open and won't let it be renamed (a video player Preview
+/// opened it in, #1682) doesn't fail the finished download: `to` becomes a second name of the
+/// data (a copy where the drive has no hard links: FAT32, exFAT), and `part` goes when it can
+/// (the app removes it once the program lets go).
+fn finish_part(part: &Path, to: &Path) -> io::Result<()> {
+    let renamed = craft_atomic::retry_rename(craft_atomic::RenameRetry::platform(), || {
+        std::fs::rename(part, to)
+    });
+    match renamed {
+        // ERROR_SHARING_VIOLATION
+        Err(e) if cfg!(windows) && e.raw_os_error() == Some(32) && !to.exists() => {
+            if std::fs::hard_link(part, to).is_err()
+                && let Err(c) = std::fs::copy(part, to)
+            {
+                let _ = std::fs::remove_file(to);
+                return Err(c);
+            }
+            let _ = std::fs::remove_file(part);
+            Ok(())
+        }
+        r => r,
+    }
 }
 
 /// Whether a new download to `dest` may replace the file at its place
@@ -5644,12 +5760,116 @@ mod bot_check_tests {
         ));
         assert!(!is_bot_check(forbidden, &HeaderMap::new()));
     }
+
+    #[test]
+    fn sec_fetch_site_classifies_origin_site_and_cross() {
+        let target = Url::parse("https://video.cizgivedizi.net/abc").unwrap();
+        let same_site = Url::parse("https://cizgivedizi.net/dizi/bluey").unwrap();
+        let same_origin = Url::parse("https://video.cizgivedizi.net/player").unwrap();
+        let cross_site = Url::parse("https://example.com/watch").unwrap();
+
+        assert_eq!(sec_fetch_site(Some(&same_origin), &target), "same-origin");
+        assert_eq!(sec_fetch_site(Some(&same_site), &target), "same-site");
+        assert_eq!(sec_fetch_site(Some(&cross_site), &target), "cross-site");
+        assert_eq!(sec_fetch_site(None, &target), "none");
+    }
+
+    #[test]
+    fn with_media_sec_fetch_sets_browser_media_headers() {
+        let target = Url::parse("https://video.cizgivedizi.net/abc").unwrap();
+        let mut h = HeaderMap::new();
+        h.insert(
+            header::REFERER,
+            HeaderValue::from_static("https://cizgivedizi.net/dizi/bluey"),
+        );
+        let out = with_media_sec_fetch(&h, None, &target);
+        assert_eq!(out.get("sec-fetch-site").unwrap(), "same-site");
+        assert_eq!(out.get("sec-fetch-mode").unwrap(), "no-cors");
+        assert_eq!(out.get("sec-fetch-dest").unwrap(), "video");
+    }
 }
 
 pub(crate) fn is_web_page(h: &HeaderMap) -> bool {
     h.get(header::CONTENT_TYPE)
         .and_then(|v| v.to_str().ok())
         .is_some_and(is_web_page_type)
+}
+
+/// Computes `Sec-Fetch-Site` (`same-origin`, `same-site`, `cross-site`, or `none`) by comparing
+/// the `Referer` / page URL against `target`.
+pub fn sec_fetch_site(origin: Option<&Url>, target: &Url) -> &'static str {
+    let Some(from) = origin else {
+        return "none";
+    };
+    let (Some(fh), Some(th)) = (from.host_str(), target.host_str()) else {
+        return "cross-site";
+    };
+    let fh = fh.to_ascii_lowercase();
+    let th = th.to_ascii_lowercase();
+    if from.scheme() == target.scheme()
+        && fh == th
+        && from.port_or_known_default() == target.port_or_known_default()
+    {
+        return "same-origin";
+    }
+    if matches!(from.scheme(), "http" | "https")
+        && from.scheme() == target.scheme()
+        && registrable_domain(&fh) == registrable_domain(&th)
+    {
+        return "same-site";
+    }
+    "cross-site"
+}
+
+/// Best-effort registrable domain (`eTLD+1`) for `Sec-Fetch-Site` comparison.
+fn registrable_domain(host: &str) -> &str {
+    let host = host.trim_end_matches('.');
+    let mut parts = host.rsplit('.');
+    let Some(tld) = parts.next() else {
+        return host;
+    };
+    let Some(sld) = parts.next() else {
+        return host;
+    };
+    let two_part_tld =
+        tld.len() == 2 && matches!(sld, "co" | "com" | "org" | "net" | "edu" | "gov" | "ac");
+    let keep = if two_part_tld { 3 } else { 2 };
+    let mut dots = 0;
+    for (idx, b) in host.bytes().enumerate().rev() {
+        if b == b'.' {
+            dots += 1;
+            if dots == keep {
+                return &host[idx + 1..];
+            }
+        }
+    }
+    host
+}
+
+/// Clones `headers` and adds browser `Sec-Fetch-*` headers for a media/subresource request.
+fn with_media_sec_fetch(headers: &HeaderMap, page: Option<&Url>, target: &Url) -> HeaderMap {
+    let mut out = headers.clone();
+    let referer = header_str(headers, header::REFERER).and_then(|r| Url::parse(r).ok());
+    let site = sec_fetch_site(referer.as_ref().or(page), target);
+    if !out.contains_key("sec-fetch-site") {
+        out.insert(
+            header::HeaderName::from_static("sec-fetch-site"),
+            HeaderValue::from_static(site),
+        );
+    }
+    if !out.contains_key("sec-fetch-mode") {
+        out.insert(
+            header::HeaderName::from_static("sec-fetch-mode"),
+            HeaderValue::from_static("no-cors"),
+        );
+    }
+    if !out.contains_key("sec-fetch-dest") {
+        out.insert(
+            header::HeaderName::from_static("sec-fetch-dest"),
+            HeaderValue::from_static("video"),
+        );
+    }
+    out
 }
 
 fn is_web_page_type(content_type: &str) -> bool {
@@ -7310,6 +7530,32 @@ mod tests {
             );
         }
         assert!(!Error::Throttled(StatusCode::SERVICE_UNAVAILABLE, None).link_dead());
+    }
+
+    /// #1682: a part file a program holds open and won't let be renamed (a video player Preview
+    /// opened it in) still finishes: the file is there under its own name.
+    #[cfg(windows)]
+    #[test]
+    fn a_part_a_player_holds_open_still_finishes() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let part = dir.path().join("v.mkv.mdm.part");
+        let to = dir.path().join("v.mkv");
+        std::fs::write(&part, b"video").unwrap();
+        // A player's open: reading, sharing reading and writing but not deleting (the C
+        // runtime's, as VLC opens files).
+        let player = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(1 | 2)
+            .open(&part)
+            .unwrap();
+        assert!(
+            std::fs::rename(&part, &to).is_err(),
+            "the player stops a rename"
+        );
+        finish_part(&part, &to).unwrap();
+        assert_eq!(std::fs::read(&to).unwrap(), b"video");
+        drop(player);
     }
 
     #[test]
