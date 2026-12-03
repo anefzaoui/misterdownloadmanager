@@ -40,6 +40,7 @@ mod hold;
 mod hotkey;
 mod i18n;
 mod icons;
+mod interrupted;
 mod langpick;
 mod launch;
 mod linkparts;
@@ -51,6 +52,7 @@ mod netwatch;
 mod options;
 mod pacfetch;
 mod palette;
+mod phonekit;
 mod playlistdlg;
 mod preview;
 mod progress;
@@ -101,6 +103,13 @@ mod traypanel;
 #[cfg(any(target_os = "android", feature = "android-core"))]
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
 pub mod android;
+// The phone's browser (Android), what its screens ask of the app; built here for its tests.
+#[cfg(any(target_os = "android", feature = "android-core"))]
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+pub mod phonebrowser;
+// Download video's sign-in through the phone's browser (its cookies for one site, for yt-dlp).
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+mod signin;
 #[cfg(unix)]
 mod unix;
 mod update;
@@ -699,11 +708,15 @@ fn app() -> eframe::Result {
         renderer::overridden(&args).as_deref(),
         renderer::Known::read(),
     );
+    #[cfg(target_os = "macos")]
+    let menu_bar_only = start == Start::Session;
     let options = || eframe::NativeOptions {
         viewport: viewport.clone(),
         // Linux: X11 (XWayland) over Wayland when both are there, so menus open where clicked.
         #[cfg(target_os = "linux")]
         event_loop_builder: unix::event_loop_hook(),
+        #[cfg(target_os = "macos")]
+        event_loop_builder: menu_bar_only.then(unix::login_event_loop_hook),
         ..Default::default()
     };
     let result = renderer::run(APP_ID, &plan, options, move |cc| {
@@ -728,6 +741,13 @@ fn app() -> eframe::Result {
             loaded,
             start,
         )));
+        // MDM started itself again after its graphics device was lost (renderer.rs
+        // `start_again`, #2278): the downloads the last copy ran go on.
+        // Shared as running until the first tick starts them: a copy that ends before then
+        // hands them on again.
+        let interrupted = interrupted::take();
+        interrupted::share_running(interrupted.iter().copied());
+        app.borrow_mut().resume_at_start(interrupted);
         // The session's end saves as an Exit saves, and MDM ends. Windows (shut down, restart,
         // sign out, an installer's Restart Manager): before Windows is answered. Linux (logout,
         // shutdown): logind's SIGTERM at the next frame (`Shared::logic`, heard since the start:

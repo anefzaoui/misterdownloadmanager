@@ -111,6 +111,39 @@ dependencies = [
 ]
 
 [[package]]
+name = "adblock"
+version = "0.13.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7d0e54f8c5fda98d15b910f3d787a6290cbdf5448b6318ce4fcaa39ff8ce2b0c"
+dependencies = [
+ "addr",
+ "arrayvec",
+ "base64 0.23.1",
+ "bitflags 2.13.2",
+ "flatbuffers",
+ "idna",
+ "itertools 0.14.0",
+ "memchr",
+ "percent-encoding",
+ "regex",
+ "rustc-hash 2.1.3",
+ "seahash",
+ "serde",
+ "serde_json",
+ "thiserror 1.0.69",
+]
+
+[[package]]
+name = "addr"
+version = "0.15.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a93b8a41dbe230ad5087cc721f8d41611de654542180586b315d9f4cf6b72bef"
+dependencies = [
+ "psl",
+ "psl-types",
+]
+
+[[package]]
 name = "addr2line"
 version = "0.24.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -300,9 +333,9 @@ dependencies = [
 
 [[package]]
 name = "anyhow"
-version = "1.0.104"
+version = "1.0.105"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "330a5ed07fa54e4702c9d6c4174f74427fc0ef6e214bbd677ae50a5099946470"
+checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
 
 [[package]]
 name = "arboard"
@@ -687,6 +720,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "31b698c5f9a010f6573133b09e0de5408834d0c82f8d7475a89fc1867a71cd90"
 dependencies = [
  "axum-core",
+ "base64 0.22.1",
  "bytes",
  "form_urlencoded",
  "futures-util",
@@ -705,8 +739,10 @@ dependencies = [
  "serde_json",
  "serde_path_to_error",
  "serde_urlencoded",
+ "sha1 0.10.7",
  "sync_wrapper",
  "tokio",
+ "tokio-tungstenite",
  "tower",
  "tower-layer",
  "tower-service",
@@ -981,7 +1017,7 @@ checksum = "9071f285ed78f04f37d675abaaef5de7689e2f30a216c8dc6795465d81910a13"
 dependencies = [
  "alloc-no-stdlib 3.0.0",
  "alloc-stdlib 0.3.0",
- "brotli-decompressor 6.3.2",
+ "brotli-decompressor 6.4.0",
 ]
 
 [[package]]
@@ -996,9 +1032,9 @@ dependencies = [
 
 [[package]]
 name = "brotli-decompressor"
-version = "6.3.2"
+version = "6.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cc031cd87c6529082b0b65c604e86af0ed7744841b17ccfe60b1e31fa606179e"
+checksum = "664148598c930650998ef56df301329ffe7b4cdb02d49b2a3fca3bcaf2185bcb"
 dependencies = [
  "alloc-no-stdlib 3.0.0",
  "alloc-stdlib 0.3.0",
@@ -1089,9 +1125,9 @@ checksum = "8f1fe948ff07f4bd06c30984e69f5b4899c516a3ef74f34df92a2df2ab535495"
 
 [[package]]
 name = "bytes"
-version = "1.12.1"
+version = "1.12.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fc652a48c352aef3ea3aed32080501cf3ef6ed5da78602a020c991775b0aff04"
+checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
 
 [[package]]
 name = "cab"
@@ -1494,9 +1530,9 @@ dependencies = [
 
 [[package]]
 name = "cookie"
-version = "0.18.2"
+version = "0.18.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1a373e3602691c3cdea496d2f0ee5935151e6168fe87739483c463db1b2f2f87"
+checksum = "d55f2d6c30eeec7d5c6f98bd4395d4abb1895629eab97ee6522d340623615f8a"
 dependencies = [
  "percent-encoding",
  "time",
@@ -1793,12 +1829,12 @@ dependencies = [
 
 [[package]]
 name = "ctrlc"
-version = "3.5.2"
+version = "3.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e0b1fab2ae45819af2d0731d60f2afe17227ebb1a1538a236da84c93e9a60162"
+checksum = "11247e6c4f83c2b15748f4873805483deaa2bbc855e773817c07a9f987f55c62"
 dependencies = [
  "dispatch2",
- "nix 0.31.3",
+ "nix 0.32.0",
  "windows-sys 0.61.2",
 ]
 
@@ -2122,7 +2158,7 @@ checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
 [[package]]
 name = "ecolor"
 version = "0.37.0"
-source = "git+https://github.com/anefzaoui/egui.git?rev=249819b7e9b37c515f1d13e15a92f1961ed7d886#249819b7e9b37c515f1d13e15a92f1961ed7d886"
+source = "git+https://github.com/anefzaoui/egui.git?rev=32708ba0f3cd1d404ee551249ffa649487eca4c8#32708ba0f3cd1d404ee551249ffa649487eca4c8"
 dependencies = [
  "bytemuck",
  "emath",
@@ -2131,7 +2167,7 @@ dependencies = [
 [[package]]
 name = "eframe"
 version = "0.37.0"
-source = "git+https://github.com/anefzaoui/egui.git?rev=249819b7e9b37c515f1d13e15a92f1961ed7d886#249819b7e9b37c515f1d13e15a92f1961ed7d886"
+source = "git+https://github.com/anefzaoui/egui.git?rev=32708ba0f3cd1d404ee551249ffa649487eca4c8#32708ba0f3cd1d404ee551249ffa649487eca4c8"
 dependencies = [
  "ahash",
  "bytemuck",
@@ -2167,7 +2203,7 @@ dependencies = [
 [[package]]
 name = "egui"
 version = "0.37.0"
-source = "git+https://github.com/anefzaoui/egui.git?rev=249819b7e9b37c515f1d13e15a92f1961ed7d886#249819b7e9b37c515f1d13e15a92f1961ed7d886"
+source = "git+https://github.com/anefzaoui/egui.git?rev=32708ba0f3cd1d404ee551249ffa649487eca4c8#32708ba0f3cd1d404ee551249ffa649487eca4c8"
 dependencies = [
  "accesskit",
  "ahash",
@@ -2186,7 +2222,7 @@ dependencies = [
 [[package]]
 name = "egui-wgpu"
 version = "0.37.0"
-source = "git+https://github.com/anefzaoui/egui.git?rev=249819b7e9b37c515f1d13e15a92f1961ed7d886#249819b7e9b37c515f1d13e15a92f1961ed7d886"
+source = "git+https://github.com/anefzaoui/egui.git?rev=32708ba0f3cd1d404ee551249ffa649487eca4c8#32708ba0f3cd1d404ee551249ffa649487eca4c8"
 dependencies = [
  "ahash",
  "bytemuck",
@@ -2205,7 +2241,7 @@ dependencies = [
 [[package]]
 name = "egui-winit"
 version = "0.37.0"
-source = "git+https://github.com/anefzaoui/egui.git?rev=249819b7e9b37c515f1d13e15a92f1961ed7d886#249819b7e9b37c515f1d13e15a92f1961ed7d886"
+source = "git+https://github.com/anefzaoui/egui.git?rev=32708ba0f3cd1d404ee551249ffa649487eca4c8#32708ba0f3cd1d404ee551249ffa649487eca4c8"
 dependencies = [
  "accesskit_winit",
  "arboard",
@@ -2230,7 +2266,7 @@ dependencies = [
 [[package]]
 name = "egui_extras"
 version = "0.37.0"
-source = "git+https://github.com/anefzaoui/egui.git?rev=249819b7e9b37c515f1d13e15a92f1961ed7d886#249819b7e9b37c515f1d13e15a92f1961ed7d886"
+source = "git+https://github.com/anefzaoui/egui.git?rev=32708ba0f3cd1d404ee551249ffa649487eca4c8#32708ba0f3cd1d404ee551249ffa649487eca4c8"
 dependencies = [
  "ahash",
  "egui",
@@ -2246,7 +2282,7 @@ dependencies = [
 [[package]]
 name = "egui_glow"
 version = "0.37.0"
-source = "git+https://github.com/anefzaoui/egui.git?rev=249819b7e9b37c515f1d13e15a92f1961ed7d886#249819b7e9b37c515f1d13e15a92f1961ed7d886"
+source = "git+https://github.com/anefzaoui/egui.git?rev=32708ba0f3cd1d404ee551249ffa649487eca4c8#32708ba0f3cd1d404ee551249ffa649487eca4c8"
 dependencies = [
  "bytemuck",
  "egui",
@@ -2259,7 +2295,7 @@ dependencies = [
 [[package]]
 name = "egui_system_font_provider"
 version = "0.37.0"
-source = "git+https://github.com/anefzaoui/egui.git?rev=249819b7e9b37c515f1d13e15a92f1961ed7d886#249819b7e9b37c515f1d13e15a92f1961ed7d886"
+source = "git+https://github.com/anefzaoui/egui.git?rev=32708ba0f3cd1d404ee551249ffa649487eca4c8#32708ba0f3cd1d404ee551249ffa649487eca4c8"
 dependencies = [
  "epaint",
  "fontique",
@@ -2288,7 +2324,7 @@ dependencies = [
 [[package]]
 name = "emath"
 version = "0.37.0"
-source = "git+https://github.com/anefzaoui/egui.git?rev=249819b7e9b37c515f1d13e15a92f1961ed7d886#249819b7e9b37c515f1d13e15a92f1961ed7d886"
+source = "git+https://github.com/anefzaoui/egui.git?rev=32708ba0f3cd1d404ee551249ffa649487eca4c8#32708ba0f3cd1d404ee551249ffa649487eca4c8"
 dependencies = [
  "bytemuck",
 ]
@@ -2367,7 +2403,7 @@ dependencies = [
 [[package]]
 name = "epaint"
 version = "0.37.0"
-source = "git+https://github.com/anefzaoui/egui.git?rev=249819b7e9b37c515f1d13e15a92f1961ed7d886#249819b7e9b37c515f1d13e15a92f1961ed7d886"
+source = "git+https://github.com/anefzaoui/egui.git?rev=32708ba0f3cd1d404ee551249ffa649487eca4c8#32708ba0f3cd1d404ee551249ffa649487eca4c8"
 dependencies = [
  "ahash",
  "bytemuck",
@@ -2393,7 +2429,7 @@ dependencies = [
 [[package]]
 name = "epaint_default_fonts"
 version = "0.37.0"
-source = "git+https://github.com/anefzaoui/egui.git?rev=249819b7e9b37c515f1d13e15a92f1961ed7d886#249819b7e9b37c515f1d13e15a92f1961ed7d886"
+source = "git+https://github.com/anefzaoui/egui.git?rev=32708ba0f3cd1d404ee551249ffa649487eca4c8#32708ba0f3cd1d404ee551249ffa649487eca4c8"
 
 [[package]]
 name = "equivalent"
@@ -2544,6 +2580,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1d674e81391d1e1ab681a28d99df07927c6d4aa5b027d7da16ba32d1d21ecd99"
 
 [[package]]
+name = "flatbuffers"
+version = "25.12.19"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "35f6839d7b3b98adde531effaf34f0c2badc6f4735d26fe74709d8e513a96ef3"
+dependencies = [
+ "bitflags 2.13.2",
+ "rustc_version",
+]
+
+[[package]]
 name = "flate2"
 version = "1.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2647,9 +2693,9 @@ checksum = "aa9a19cbb55df58761df49b23516a86d432839add4af60fc256da840f66ed35b"
 
 [[package]]
 name = "form_urlencoded"
-version = "1.2.2"
+version = "1.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cb4cb245038516f5f85277875cdaa4f7d2c9a0fa0468de06ed190163b1581fcf"
+checksum = "afa489199eaffb1211795df1c6236ce1ad0d41a6fa45250add73e3b02420f06e"
 dependencies = [
  "percent-encoding",
 ]
@@ -3532,9 +3578,9 @@ dependencies = [
 
 [[package]]
 name = "http-range-header"
-version = "0.4.2"
+version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9171a2ea8a68358193d15dd5d70c1c10a2afc3e7e4c5bc92bc9f025cebd7359c"
+checksum = "b9da4ef94fe6551507165b22e3685e13c3bb5fbcabb64d38615c80b44c85d2be"
 
 [[package]]
 name = "http2"
@@ -4394,7 +4440,7 @@ dependencies = [
 [[package]]
 name = "librqbit"
 version = "9.1.0"
-source = "git+https://github.com/anefzaoui/rqbit.git?rev=3a84fb8d0abf3c5ee936a0833b88073bc5509a29#3a84fb8d0abf3c5ee936a0833b88073bc5509a29"
+source = "git+https://github.com/anefzaoui/rqbit.git?rev=faa364d37d5576c5284279fbbc2d95a5446ca721#faa364d37d5576c5284279fbbc2d95a5446ca721"
 dependencies = [
  "anyhow",
  "arc-swap",
@@ -4457,7 +4503,7 @@ dependencies = [
 [[package]]
 name = "librqbit-bencode"
 version = "9.1.0"
-source = "git+https://github.com/anefzaoui/rqbit.git?rev=3a84fb8d0abf3c5ee936a0833b88073bc5509a29#3a84fb8d0abf3c5ee936a0833b88073bc5509a29"
+source = "git+https://github.com/anefzaoui/rqbit.git?rev=faa364d37d5576c5284279fbbc2d95a5446ca721#faa364d37d5576c5284279fbbc2d95a5446ca721"
 dependencies = [
  "anyhow",
  "arrayvec",
@@ -4473,7 +4519,7 @@ dependencies = [
 [[package]]
 name = "librqbit-buffers"
 version = "9.1.0"
-source = "git+https://github.com/anefzaoui/rqbit.git?rev=3a84fb8d0abf3c5ee936a0833b88073bc5509a29#3a84fb8d0abf3c5ee936a0833b88073bc5509a29"
+source = "git+https://github.com/anefzaoui/rqbit.git?rev=faa364d37d5576c5284279fbbc2d95a5446ca721#faa364d37d5576c5284279fbbc2d95a5446ca721"
 dependencies = [
  "bytes",
  "librqbit-clone-to-owned",
@@ -4484,7 +4530,7 @@ dependencies = [
 [[package]]
 name = "librqbit-clone-to-owned"
 version = "9.1.0"
-source = "git+https://github.com/anefzaoui/rqbit.git?rev=3a84fb8d0abf3c5ee936a0833b88073bc5509a29#3a84fb8d0abf3c5ee936a0833b88073bc5509a29"
+source = "git+https://github.com/anefzaoui/rqbit.git?rev=faa364d37d5576c5284279fbbc2d95a5446ca721#faa364d37d5576c5284279fbbc2d95a5446ca721"
 dependencies = [
  "bytes",
 ]
@@ -4492,7 +4538,7 @@ dependencies = [
 [[package]]
 name = "librqbit-core"
 version = "9.1.0"
-source = "git+https://github.com/anefzaoui/rqbit.git?rev=3a84fb8d0abf3c5ee936a0833b88073bc5509a29#3a84fb8d0abf3c5ee936a0833b88073bc5509a29"
+source = "git+https://github.com/anefzaoui/rqbit.git?rev=faa364d37d5576c5284279fbbc2d95a5446ca721#faa364d37d5576c5284279fbbc2d95a5446ca721"
 dependencies = [
  "anyhow",
  "bytes",
@@ -4520,7 +4566,7 @@ dependencies = [
 [[package]]
 name = "librqbit-dht"
 version = "9.1.0"
-source = "git+https://github.com/anefzaoui/rqbit.git?rev=3a84fb8d0abf3c5ee936a0833b88073bc5509a29#3a84fb8d0abf3c5ee936a0833b88073bc5509a29"
+source = "git+https://github.com/anefzaoui/rqbit.git?rev=faa364d37d5576c5284279fbbc2d95a5446ca721#faa364d37d5576c5284279fbbc2d95a5446ca721"
 dependencies = [
  "anyhow",
  "backon",
@@ -4567,7 +4613,7 @@ dependencies = [
 [[package]]
 name = "librqbit-lsd"
 version = "9.1.0"
-source = "git+https://github.com/anefzaoui/rqbit.git?rev=3a84fb8d0abf3c5ee936a0833b88073bc5509a29#3a84fb8d0abf3c5ee936a0833b88073bc5509a29"
+source = "git+https://github.com/anefzaoui/rqbit.git?rev=faa364d37d5576c5284279fbbc2d95a5446ca721#faa364d37d5576c5284279fbbc2d95a5446ca721"
 dependencies = [
  "anyhow",
  "atoi",
@@ -4586,7 +4632,7 @@ dependencies = [
 [[package]]
 name = "librqbit-peer-protocol"
 version = "9.1.0"
-source = "git+https://github.com/anefzaoui/rqbit.git?rev=3a84fb8d0abf3c5ee936a0833b88073bc5509a29#3a84fb8d0abf3c5ee936a0833b88073bc5509a29"
+source = "git+https://github.com/anefzaoui/rqbit.git?rev=faa364d37d5576c5284279fbbc2d95a5446ca721#faa364d37d5576c5284279fbbc2d95a5446ca721"
 dependencies = [
  "anyhow",
  "bitvec",
@@ -4606,7 +4652,7 @@ dependencies = [
 [[package]]
 name = "librqbit-sha1-wrapper"
 version = "9.1.0"
-source = "git+https://github.com/anefzaoui/rqbit.git?rev=3a84fb8d0abf3c5ee936a0833b88073bc5509a29#3a84fb8d0abf3c5ee936a0833b88073bc5509a29"
+source = "git+https://github.com/anefzaoui/rqbit.git?rev=faa364d37d5576c5284279fbbc2d95a5446ca721#faa364d37d5576c5284279fbbc2d95a5446ca721"
 dependencies = [
  "assert_cfg",
  "aws-lc-rs",
@@ -4615,7 +4661,7 @@ dependencies = [
 [[package]]
 name = "librqbit-tracker-comms"
 version = "9.1.0"
-source = "git+https://github.com/anefzaoui/rqbit.git?rev=3a84fb8d0abf3c5ee936a0833b88073bc5509a29#3a84fb8d0abf3c5ee936a0833b88073bc5509a29"
+source = "git+https://github.com/anefzaoui/rqbit.git?rev=faa364d37d5576c5284279fbbc2d95a5446ca721#faa364d37d5576c5284279fbbc2d95a5446ca721"
 dependencies = [
  "anyhow",
  "async-stream",
@@ -4643,7 +4689,7 @@ dependencies = [
 [[package]]
 name = "librqbit-upnp"
 version = "9.1.0"
-source = "git+https://github.com/anefzaoui/rqbit.git?rev=3a84fb8d0abf3c5ee936a0833b88073bc5509a29#3a84fb8d0abf3c5ee936a0833b88073bc5509a29"
+source = "git+https://github.com/anefzaoui/rqbit.git?rev=faa364d37d5576c5284279fbbc2d95a5446ca721#faa364d37d5576c5284279fbbc2d95a5446ca721"
 dependencies = [
  "anyhow",
  "bstr",
@@ -4760,9 +4806,9 @@ dependencies = [
 
 [[package]]
 name = "log"
-version = "0.4.34"
+version = "0.4.35"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f9f8bd3e56ce4dfc153cf470fffbfa98c7620958b312ca5c3a4b8d5181fd13c6"
+checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "lru"
@@ -4853,6 +4899,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "mdm-adblock"
+version = "0.5.2"
+dependencies = [
+ "adblock",
+ "serde_json",
+]
+
+[[package]]
 name = "mdm-android"
 version = "0.5.2"
 dependencies = [
@@ -4861,6 +4915,7 @@ dependencies = [
  "egui-winit",
  "jni",
  "log",
+ "mdm-adblock",
  "mdm-app",
  "mdm-ipc",
  "mdm-tools",
@@ -4875,7 +4930,7 @@ dependencies = [
  "arboard",
  "base64 0.23.1",
  "brotli 9.1.3",
- "brotli-decompressor 6.3.2",
+ "brotli-decompressor 6.4.0",
  "chrono",
  "craft-atomic",
  "craft-i18n",
@@ -4886,9 +4941,11 @@ dependencies = [
  "egui-winit",
  "egui_extras",
  "egui_system_font_provider",
+ "futures",
  "image",
  "libc",
  "md-5",
+ "mdm-aria2",
  "mdm-cli",
  "mdm-cnl",
  "mdm-crash",
@@ -4904,6 +4961,7 @@ dependencies = [
  "mdm-torrent",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
+ "objc2-core-foundation",
  "objc2-foundation 0.3.2",
  "open",
  "percent-encoding",
@@ -4919,7 +4977,8 @@ dependencies = [
  "skrifa",
  "tempfile",
  "tokio",
- "toml 1.2.1+spec-1.1.0",
+ "tokio-tungstenite",
+ "toml 1.2.2+spec-1.1.0",
  "tracing",
  "tracing-subscriber",
  "tray-icon",
@@ -4936,6 +4995,24 @@ dependencies = [
  "winresource",
  "x11rb 0.14.0",
  "zbus",
+]
+
+[[package]]
+name = "mdm-aria2"
+version = "0.5.2"
+dependencies = [
+ "axum",
+ "base64 0.23.1",
+ "futures",
+ "mdm-ipc",
+ "mdm-remote",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-tungstenite",
+ "tracing",
+ "url",
 ]
 
 [[package]]
@@ -5049,7 +5126,7 @@ dependencies = [
  "rustls-platform-verifier",
  "serde",
  "serde_json",
- "sha1",
+ "sha1 0.11.0",
  "sha2 0.11.1",
  "socket2",
  "suppaftp",
@@ -5211,6 +5288,7 @@ dependencies = [
  "percent-encoding",
  "reqwest 0.13.5",
  "rustix 1.1.6",
+ "rustls-native-certs",
  "serde",
  "serde_json",
  "sevenz-rust2",
@@ -5248,9 +5326,9 @@ dependencies = [
 
 [[package]]
 name = "mdns-sd"
-version = "0.21.7"
+version = "0.22.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e6743ed743ff2bada2b8651ef298d3f98addb0b74844f19cdd57137d8bd0219e"
+checksum = "9aaf7ecb589a3bb5e9642c3e5f79e1e54a8ea8c1c48bc9975c39d77fa640764c"
 dependencies = [
  "fastrand",
  "flume",
@@ -5654,18 +5732,6 @@ name = "nix"
 version = "0.30.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "74523f3a35e05aba87a1d978330aef40f67b0304ac79c1c00b294c9830543db6"
-dependencies = [
- "bitflags 2.13.2",
- "cfg-if",
- "cfg_aliases",
- "libc",
-]
-
-[[package]]
-name = "nix"
-version = "0.31.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cf20d2fde8ff38632c426f1165ed7436270b44f199fc55284c38276f9db47c3d"
 dependencies = [
  "bitflags 2.13.2",
  "cfg-if",
@@ -6914,6 +6980,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "psl"
+version = "2.1.267"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "41badd9c120917987e15fc27477d50af1a0b906c856ac270ea7bcaf4f04fb0b1"
+dependencies = [
+ "psl-types",
+]
+
+[[package]]
 name = "psl-types"
 version = "2.0.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7297,9 +7372,9 @@ dependencies = [
 
 [[package]]
 name = "regex"
-version = "1.13.1"
+version = "1.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f020237b6c8eed93db2e2cb53c00c60a8e1bc73da7d073199a1180401450218d"
+checksum = "9807af0e638c12e753aa1b4e601791bf2a8f71274023c8bbeec12fc149950857"
 dependencies = [
  "aho-corasick",
  "memchr",
@@ -7309,9 +7384,9 @@ dependencies = [
 
 [[package]]
 name = "regex-automata"
-version = "0.4.18"
+version = "0.4.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ad8553b9b26413251cbf30e620595c7a41b3887f03da04579c0e6b0d6a06b4b2"
+checksum = "41d60ef07df457506a0a1a2073112eb4aae5733dbd2813c3da77d1b0fd441158"
 dependencies = [
  "aho-corasick",
  "memchr",
@@ -7320,9 +7395,9 @@ dependencies = [
 
 [[package]]
 name = "regex-syntax"
-version = "0.8.11"
+version = "0.8.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4"
+checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "relative-path"
@@ -7944,6 +8019,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "seahash"
+version = "4.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1c107b6f4780854c8b126e228ea8869f4d7b71260f962fefb57b996b8959ba6b"
+
+[[package]]
 name = "security-framework"
 version = "3.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8146,6 +8227,17 @@ dependencies = [
  "js-sys",
  "lzma-rust2",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "sha1"
+version = "0.10.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a978451301f4db1d02937a4ab3ccce137717b81826e79b7d49ffe3244a13c3b8"
+dependencies = [
+ "cfg-if",
+ "cpufeatures 0.2.17",
+ "digest 0.10.7",
 ]
 
 [[package]]
@@ -8961,6 +9053,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "tokio-tungstenite"
+version = "0.29.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8f72a05e828585856dacd553fba484c242c46e391fb0e58917c942ee9202915c"
+dependencies = [
+ "futures-util",
+ "log",
+ "tokio",
+ "tungstenite",
+]
+
+[[package]]
 name = "tokio-util"
 version = "0.7.20"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8988,9 +9092,9 @@ dependencies = [
 
 [[package]]
 name = "toml"
-version = "1.2.1+spec-1.1.0"
+version = "1.2.2+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d5755c51863cdac711f1956baf8eb9588e060755f7d3c4c979e70ea1e1f32cd7"
+checksum = "5426cb1b964690d913f6c5c1a1ae0b42f428ec506bb4d452876d7a209c9bca3b"
 dependencies = [
  "indexmap 2.14.2",
  "serde_core",
@@ -9057,9 +9161,9 @@ dependencies = [
 
 [[package]]
 name = "toml_parser"
-version = "1.1.5+spec-1.1.0"
+version = "1.1.7+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "baa693a8032d7e1cada7d0041e96126df243179ff061456783ac7f12bda4744c"
+checksum = "0bb28d6e049a9766c3bd91a8326e6179f5b132dec87906bb97018ef7a2f3431a"
 dependencies = [
  "winnow 1.0.4",
 ]
@@ -9223,6 +9327,22 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e421abadd41a4225275504ea4d6566923418b7f05506fbc9c0fe86ba7396114b"
 
 [[package]]
+name = "tungstenite"
+version = "0.29.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6c01152af293afb9c7c2a57e4b559c5620b421f6d133261c60dd2d0cdb38e6b8"
+dependencies = [
+ "bytes",
+ "data-encoding",
+ "http",
+ "httparse",
+ "log",
+ "rand 0.9.5",
+ "sha1 0.10.7",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "twox-hash"
 version = "1.6.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9376,9 +9496,9 @@ checksum = "8ecb6da28b8a351d773b68d5825ac39017e680750f980f3a1a85cd8dd28a47c1"
 
 [[package]]
 name = "url"
-version = "2.5.8"
+version = "2.5.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ff67a8a4397373c3ef660812acab3268222035010ab8680ec4215f38ba3d0eed"
+checksum = "f00cd2407bb42c0ef17be88d4cf020f5cceffd121665bac9b8b9493a369b3b1a"
 dependencies = [
  "form_urlencoded",
  "idna",
@@ -10381,7 +10501,7 @@ version = "0.1.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2bc6d36480b829272a5bdabf08e6dca8004761c1da7e35efef800540c66221b"
 dependencies = [
- "toml 1.2.1+spec-1.1.0",
+ "toml 1.2.2+spec-1.1.0",
  "version_check",
 ]
 
@@ -10411,9 +10531,9 @@ dependencies = [
 
 [[package]]
 name = "wreq"
-version = "0.16.3"
+version = "0.16.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d2b11a67378558357ed083260fd0bbced0481e4d32e2fb722be9c52b42ee08d4"
+checksum = "b7b694ef977f3cc55d22d4474d765c2ca0b6328123f2927b01aad5570299fcf8"
 dependencies = [
  "btls",
  "btls-sys",
@@ -10890,9 +11010,9 @@ dependencies = [
 
 [[package]]
 name = "zip"
-version = "9.6.1"
+version = "9.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "953a376f4930ed5af88e1e65948385f76866b45e7f75b21ac275327d0eeb9b46"
+checksum = "2d8dbe089cf6b0448b78f5fc50139ab5aaa40d08ac07cdc1baf2c13add35fcce"
 dependencies = [
  "aes",
  "constant_time_eq",
@@ -10906,7 +11026,7 @@ dependencies = [
  "memchr",
  "nix 0.32.0",
  "pbkdf2",
- "sha1",
+ "sha1 0.11.0",
  "typed-path",
  "windows-sys 0.61.2",
  "zeroize",

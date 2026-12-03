@@ -9,6 +9,60 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+#[cfg(target_os = "macos")]
+pub(crate) fn region_formats() -> Option<crate::regional::Regional> {
+    use crate::regional::{DateOrder, Regional};
+    use objc2_core_foundation::{CFCalendar, CFDateFormatter, CFDateFormatterStyle, CFLocale};
+
+    let locale = CFLocale::current()?;
+    // SAFETY: None selects the default allocator and the retained locale is valid for the call.
+    #[allow(unsafe_code)]
+    let formatter = unsafe {
+        CFDateFormatter::new(
+            None,
+            Some(&locale),
+            CFDateFormatterStyle::ShortStyle,
+            CFDateFormatterStyle::ShortStyle,
+        )
+    }?;
+    let pattern = formatter.format()?.to_string();
+
+    // Date format patterns put literal text in single quotes.
+    let mut fields = pattern.split('\'').step_by(2).flat_map(str::chars);
+    let year = fields
+        .clone()
+        .position(|field| matches!(field, 'y' | 'u'))?;
+    let month = fields
+        .clone()
+        .position(|field| matches!(field, 'M' | 'L'))?;
+    let day = fields.clone().position(|field| field == 'd')?;
+    let order = if year < month && month < day {
+        DateOrder::Ymd
+    } else if month < day && day < year {
+        DateOrder::Mdy
+    } else if day < month && month < year {
+        DateOrder::Dmy
+    } else {
+        return None;
+    };
+    let clock24 = fields.find_map(|field| match field {
+        'H' | 'k' => Some(true),
+        'h' | 'K' => Some(false),
+        _ => None,
+    })?;
+
+    let first_weekday = CFCalendar::current()?.first_weekday();
+    if !(1..=7).contains(&first_weekday) {
+        return None;
+    }
+    Some(Regional {
+        custom: false,
+        order,
+        clock24,
+        week_start: u8::try_from(first_weekday - 1).ok()?,
+    })
+}
+
 /// Inode and birth time: a freed inode is soon given to another file, so the inode alone can
 /// name a file the person saved later. The device is left out on purpose: its number depends on
 /// the order disks were plugged in and changes across a reboot or a replug, which would make
@@ -699,15 +753,19 @@ pub fn set_run_at_startup(on: bool) {
     let (Some(file), Some(exe)) = (startup_file(), program()) else {
         return;
     };
+    write_startup_entry(&file, &exe, on);
+}
+
+fn write_startup_entry(file: &Path, exe: &Path, on: bool) {
     if !on {
-        let _ = std::fs::remove_file(&file);
+        let _ = std::fs::remove_file(file);
         return;
     }
-    let text = startup_entry(&exe, cfg!(target_os = "macos"));
+    let text = startup_entry(exe, cfg!(target_os = "macos"));
     if let Some(dir) = file.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
-    let _ = std::fs::write(&file, text);
+    let _ = std::fs::write(file, text);
 }
 
 /// The startup entry written again for this program, at each start: one written without its
@@ -3201,6 +3259,47 @@ fn ns_image_rgba(image: &objc2_app_kit::NSImage, side: usize) -> Option<Vec<u8>>
     }
 }
 
+/// Cra's Finder icon at `px` pixels, when it is installed in either Applications folder.
+#[cfg(target_os = "macos")]
+pub fn cra_icon(px: u32) -> Option<Vec<u8>> {
+    use objc2_app_kit::NSWorkspace;
+    use objc2_foundation::NSString;
+    let home = std::env::var_os("HOME").map(PathBuf::from)?;
+    let app = [
+        PathBuf::from("/Applications/Cra.app"),
+        home.join("Applications/Cra.app"),
+    ]
+    .into_iter()
+    .find(|path| path.exists())?;
+    let side = px.clamp(1, 512) as usize;
+    objc2::rc::autoreleasepool(|_| {
+        let icon = NSWorkspace::sharedWorkspace().iconForFile(&NSString::from_str(app.to_str()?));
+        let mut rgba = ns_image_rgba(&icon, side)?;
+        if rgba
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|pixel| pixel[3] > 128)
+            .count()
+            < 2 * side
+        {
+            return None;
+        }
+        for pixel in rgba.as_chunks_mut::<4>().0 {
+            let alpha = u16::from(pixel[3]);
+            for channel in &mut pixel[..3] {
+                if let Some(value) = (u16::from(*channel) * 255 + alpha / 2).checked_div(alpha) {
+                    *channel = value.min(255) as u8;
+                }
+            }
+        }
+        let image = image::RgbaImage::from_raw(side as u32, side as u32, rgba)?;
+        let mut png = std::io::Cursor::new(Vec::new());
+        image.write_to(&mut png, image::ImageFormat::Png).ok()?;
+        Some(png.into_inner())
+    })
+}
+
 // ---- Thumbnails (preview.rs, #1368) -------------------------------------------------------------
 
 /// `win32::thumbnail` on macOS: Finder's icon for the file itself (NSWorkspace `iconForFile`: a
@@ -3996,6 +4095,94 @@ pub fn thread_usage(_tid: u32) -> Option<crate::crash::Usage> {
     None
 }
 
+/// macOS: tells the freeze watchdog when the window thread (the main thread, whose run loop
+/// AppKit runs) is in the system's event loop rather than in MDM's code (crash.rs `loop_seen`,
+/// `loop_waits`; #1314, #1349, #1369). Two observers of the main run loop in its common modes,
+/// which in an AppKit app hold the default, the modal panel and the event tracking modes ("Run
+/// Loop Modes", Apple's Threading Programming Guide), so AppKit's own loops (menus, window drags,
+/// live resizes, modal panels) are seen too. Observers of one stage run "in increasing order" of
+/// their `order` (CFRunLoopObserverCreate): every stage but the wait is told first of its
+/// observers, and the wait's start last of the `kCFRunLoopBeforeWaiting` ones (after winit's,
+/// which runs eframe's frames there: crash.rs adds these after it). False when they couldn't be
+/// made.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+pub fn watch_run_loop() -> bool {
+    use objc2_core_foundation::{
+        CFIndex, CFRunLoop, CFRunLoopActivity, CFRunLoopObserver, kCFRunLoopCommonModes,
+    };
+    use std::ffi::c_void;
+
+    unsafe extern "C-unwind" fn waits(
+        _: *mut CFRunLoopObserver,
+        _: CFRunLoopActivity,
+        _: *mut c_void,
+    ) {
+        crate::crash::loop_waits();
+    }
+    unsafe extern "C-unwind" fn seen(
+        _: *mut CFRunLoopObserver,
+        activity: CFRunLoopActivity,
+        _: *mut c_void,
+    ) {
+        if activity.contains(CFRunLoopActivity::AfterWaiting) {
+            crate::crash::loop_woke();
+        }
+        crate::crash::loop_seen();
+    }
+
+    let Some(main) = CFRunLoop::main() else {
+        return false;
+    };
+    // SAFETY: the default allocator (None), repeating observers whose callouts only store
+    // atomics and take no context (CF reads none from a null context pointer).
+    let (before, after) = unsafe {
+        (
+            CFRunLoopObserver::new(
+                None,
+                CFRunLoopActivity::BeforeWaiting.0,
+                true,
+                CFIndex::MAX,
+                Some(waits),
+                std::ptr::null_mut(),
+            ),
+            CFRunLoopObserver::new(
+                None,
+                (CFRunLoopActivity::Entry
+                    | CFRunLoopActivity::BeforeTimers
+                    | CFRunLoopActivity::BeforeSources
+                    | CFRunLoopActivity::AfterWaiting
+                    | CFRunLoopActivity::Exit)
+                    .0,
+                true,
+                CFIndex::MIN,
+                Some(seen),
+                std::ptr::null_mut(),
+            ),
+        )
+    };
+    let (Some(before), Some(after)) = (before, after) else {
+        return false;
+    };
+    // SAFETY: a constant Core Foundation exports, read once.
+    let common = unsafe { kCFRunLoopCommonModes };
+    // The run loop keeps the observers (it retains them) for the rest of MDM's run.
+    main.add_observer(Some(&before), common);
+    main.add_observer(Some(&after), common);
+    true
+}
+
+/// macOS: the mode the window thread's run loop runs in now, for the freeze watchdog's log
+/// (crash.rs `loop_mode`); None when it runs none. Asked from the watchdog's thread: Core
+/// Foundation's run loop functions may be called from any thread (Apple's Threading Programming
+/// Guide, "Thread Safety and Run Loop Objects").
+#[cfg(target_os = "macos")]
+pub fn main_loop_mode() -> Option<String> {
+    objc2_core_foundation::CFRunLoop::main()?
+        .current_mode()
+        .map(|mode| mode.to_string())
+}
+
 #[cfg(all(test, target_os = "macos"))]
 mod mach_usage_tests {
     use super::*;
@@ -4426,6 +4613,38 @@ pub fn macos_is_active_and_visible() -> bool {
             }
         }
         false
+    }
+}
+
+/// A login item starts directly in the menu bar, without a Dock tile or a foreground launch.
+#[cfg(target_os = "macos")]
+pub fn login_event_loop_hook() -> eframe::EventLoopBuilderHook {
+    use egui_winit::winit::platform::macos::{ActivationPolicy, EventLoopBuilderExtMacOS};
+
+    Box::new(|builder| {
+        builder
+            .with_activation_policy(ActivationPolicy::Accessory)
+            .with_activate_ignoring_other_apps(false);
+    })
+}
+
+/// An accessory app can present windows and keep its status item while absent from the Dock.
+#[cfg(target_os = "macos")]
+pub fn macos_show_in_dock(show: bool) {
+    use objc2::MainThreadMarker;
+    use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy as Policy};
+
+    let Some(mtm) = MainThreadMarker::new() else {
+        return;
+    };
+    let app = NSApplication::sharedApplication(mtm);
+    let policy = if show {
+        Policy::Regular
+    } else {
+        Policy::Accessory
+    };
+    if app.activationPolicy() != policy && !app.setActivationPolicy(policy) {
+        tracing::warn!("macOS declined the Dock visibility change (show: {show})");
     }
 }
 
@@ -6078,6 +6297,94 @@ fn watch_session_lock() {
     });
 }
 
+/// Whether the X server's active window (EWMH `_NET_ACTIVE_WINDOW`) belongs to another program:
+/// the window in front, as the window manager says, whoever it gave the keyboard to. An open menu
+/// asks while it is open (chrome.rs): XWayland can leave the X input focus with MDM's window
+/// while the user is in another program, so the focus alone can't tell (#859's counterpart for
+/// X11). Every window of MDM's counts as ours by its `_NET_WM_PID`: the main window, a dialog, a
+/// progress window. A window of no known program (a Wayland window has no X window: GNOME's
+/// Mutter leaves a bare placeholder there) is another program's. Unknown, and so left to the
+/// focus and FOCUS_GRACE (#250): no window at all (the desktop, and what Mutter reports in
+/// between), a window manager that says nothing (no EWMH), and no X server.
+#[cfg(target_os = "linux")]
+pub fn active_window_is_another_program() -> bool {
+    use x11rb::connection::Connection;
+    use x11rb::protocol::xproto::{AtomEnum, ConnectionExt};
+    /// The X server's connection for this question, and the atoms it asks with.
+    struct ActiveLook {
+        conn: x11rb::rust_connection::RustConnection,
+        root: u32,
+        active: u32,
+        pid: u32,
+    }
+    // Not tried yet: None; no X server: Some(None).
+    static X11: std::sync::Mutex<Option<Option<ActiveLook>>> = std::sync::Mutex::new(None);
+    if std::env::var_os("DISPLAY").is_none_or(|d| d.is_empty()) {
+        return false;
+    }
+    let Ok(mut x11) = X11.lock() else {
+        return false;
+    };
+    let connect = || -> Result<ActiveLook, Box<dyn std::error::Error>> {
+        let (conn, screen) = x11rb::rust_connection::RustConnection::connect(None)?;
+        let atom = |name: &[u8]| -> Result<u32, Box<dyn std::error::Error>> {
+            Ok(conn.intern_atom(false, name)?.reply()?.atom)
+        };
+        let (active, pid) = (atom(b"_NET_ACTIVE_WINDOW")?, atom(b"_NET_WM_PID")?);
+        Ok(ActiveLook {
+            root: conn.setup().roots[screen].root,
+            conn,
+            active,
+            pid,
+        })
+    };
+    let look = x11.get_or_insert_with(|| connect().ok());
+    let Some(x) = look.as_ref() else {
+        return false;
+    };
+    let ask = || -> Result<bool, Box<dyn std::error::Error>> {
+        let front = x
+            .conn
+            .get_property(false, x.root, x.active, AtomEnum::WINDOW, 0, 1)?
+            .reply()?;
+        // No value: the window manager doesn't say (_NET_ACTIVE_WINDOW is missing, an X11 window
+        // manager without EWMH). Unknown, as before.
+        let Some(window) = front.value32().and_then(|mut v| v.next()) else {
+            return Ok(false);
+        };
+        // No window at all: the desktop, and what Mutter reports between two of MDM's own windows
+        // (0x0). Unknown, as #250 asks: the focus and FOCUS_GRACE decide, so a menu moving between
+        // our windows isn't shut by a gap.
+        if window == x11rb::NONE {
+            return Ok(false);
+        }
+        // A window the window manager names but that is gone before it answers: not MDM's.
+        let pid = match x
+            .conn
+            .get_property(false, window, x.pid, AtomEnum::CARDINAL, 0, 1)
+        {
+            Ok(cookie) => match cookie.reply() {
+                Ok(reply) => reply.value32().and_then(|mut v| v.next()),
+                Err(_) => return Ok(true),
+            },
+            Err(_) => return Ok(true),
+        };
+        // A window with no process id is no window of MDM's (the windows of its own are made by
+        // the window library, which sets one): Mutter's bare placeholder for a Wayland window, or
+        // another program that sets none. Ours, and only then, false.
+        Ok(pid.is_none_or(|pid| pid != std::process::id()))
+    };
+    match ask() {
+        Ok(elsewhere) => elsewhere,
+        Err(_) => {
+            // The window gone between the two questions, or the connection lost: asked again
+            // next time, over a new connection.
+            *x11 = None;
+            false
+        }
+    }
+}
+
 /// The X server's connection for [`active_window_full_screen`], and the atoms it asks with.
 #[cfg(target_os = "linux")]
 struct FullScreenLook {
@@ -6197,6 +6504,20 @@ mod startup_tests {
         assert!(plist.contains(
             "<array><string>/opt/mdm/misterdownloadmanager</string><string>/startup</string></array>"
         ));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn switching_login_on_and_off_installs_and_removes_the_agent() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("LaunchAgents/mdm.plist");
+        let exe = "/Applications/Mister Download Manager.app/Contents/MacOS/misterdownloadmanager";
+        super::write_startup_entry(&file, Path::new(exe), true);
+        let plist = std::fs::read_to_string(&file).unwrap();
+        assert_eq!(state(&plist, exe, true), StartupState::Ours);
+        assert!(plist.contains("<key>RunAtLoad</key><true/>"));
+        super::write_startup_entry(&file, Path::new(exe), false);
+        assert!(!file.exists());
     }
 
     /// An entry of a version before 0.5.0 for this program is written again; another copy's is not.

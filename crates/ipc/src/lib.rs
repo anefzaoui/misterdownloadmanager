@@ -5,6 +5,7 @@
 //! Only connections from 127.0.0.1 with the right token are accepted.
 
 pub mod api;
+pub mod aria2;
 pub mod browsers;
 pub mod capture;
 pub mod extension;
@@ -60,6 +61,12 @@ pub struct Command {
     /// another. An older extension sends `cookies` only.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub cookie_jar: Vec<BrowserCookie>,
+    /// From the browser (a YouTube page): which of the browser's signed-in Google accounts the
+    /// page used. The cookie jar signs every account in at once; YouTube picks one by its index
+    /// (`X-Goog-AuthUser`) and a brand channel by its page id (`X-Goog-PageId`). None for the
+    /// first account, which yt-dlp picks anyway, and from an older extension.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub google_account: Option<GoogleAccount>,
     pub user_agent: Option<String>,
     /// From the browser: where its redirects from `url` ended (`url` stays the address asked
     /// for, so an expired signed link can be renewed from it).
@@ -115,6 +122,11 @@ pub struct Command {
     #[serde(skip)]
     #[schemars(skip)]
     pub received: Option<Received>,
+    /// The aria2-compatible RPC server (#2171, crates/aria2): a program speaking aria2's RPC asks
+    /// (never read from a request line); answered with an [`aria2::Answer`].
+    #[serde(skip)]
+    #[schemars(skip)]
+    pub aria2: Option<aria2::Ask>,
     /// Send to device (#2141, `misterdownloadmanager-cli devices`, `pair-with`, `send`,
     /// `unpair`; automation API): the MDMs this one sends to, pairing with one, sending
     /// downloads to one, unpairing ([`api::DevicesAnswer`]).
@@ -307,6 +319,29 @@ pub struct BrowserCookie {
     /// When it expires, in seconds since 1970; none: when the browser closes.
     #[serde(alias = "expirationDate")]
     pub expires: Option<f64>,
+}
+
+/// The Google account a YouTube page was signed in as ([`Command::google_account`]): the
+/// account's place among the browser's signed-in ones (`authuser`, 0 for the first) and, for a
+/// brand channel, its page id (the extension's `authUser` and `pageId`).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(default)]
+pub struct GoogleAccount {
+    #[serde(alias = "authUser")]
+    pub auth_user: u32,
+    #[serde(alias = "pageId", skip_serializing_if = "Option::is_none")]
+    pub page_id: Option<String>,
+}
+
+impl GoogleAccount {
+    /// Not the first account's own channel: one yt-dlp wouldn't pick by itself.
+    pub fn chosen(&self) -> bool {
+        self.auth_user > 0
+            || self
+                .page_id
+                .as_deref()
+                .is_some_and(|p| !p.trim().is_empty())
+    }
 }
 
 /// The video the browser's quality menu asks about ([`Command::video_lookup`]).
