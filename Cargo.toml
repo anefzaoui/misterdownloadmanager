@@ -111,7 +111,7 @@ proptest = "1.12.0"
 # bot check refused MDM's own connection is asked once more the way a browser connects (its TLS
 # handshake, HTTP/2 settings and header order), on BoringSSL. Builds BoringSSL from source:
 # CMake, a C/C++ compiler, libclang and, on Windows, NASM.
-wreq = { version = "=0.16.3", default-features = false, features = ["webpki-roots", "tokio-rt", "socks", "stream", "gzip", "brotli", "zstd", "deflate"] }
+wreq = { version = "=0.16.4", default-features = false, features = ["webpki-roots", "tokio-rt", "socks", "stream", "gzip", "brotli", "zstd", "deflate"] }
 # emulation-compression: the profile's own Accept-Encoding, in Chrome's place and words (#1494).
 wreq-util = { version = "=0.2.1", default-features = false, features = ["emulation", "emulation-compression"] }
 # Its trusted certificates: Mozilla's (as wreq's own default) and the system's, which MDM's own
@@ -165,7 +165,7 @@ percent-encoding = "2.3.2"
 url = { version = "2.5.8", features = ["serde"] }
 # Finding the other MDMs on the local network (#2200, crates/remote discovery.rs): DNS-SD over
 # multicast DNS, pure Rust, its own thread; without its async and log features.
-mdns-sd = { version = "0.21.6", default-features = false }
+mdns-sd = { version = "0.22.0", default-features = false }
 # Pairing two MDMs over the code one shows (#2141, crates/remote pake.rs): SPAKE2 (RustCrypto),
 # so the code never crosses the network and a relay between the two can't be paired.
 spake2 = "0.4.0"
