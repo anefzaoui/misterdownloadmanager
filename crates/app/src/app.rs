@@ -5095,6 +5095,46 @@ impl App {
 
     /// Start or resume a download; `show` opens its progress dialog (IDM's default), unless
     /// Options → Downloads → Customize "Download progress" dialog turned it off (#1041).
+    /// A confirmed Rename (`Item::rename_on_complete`) of a download with nothing of its own on
+    /// the disk yet becomes its name now: there is no file to rename later, and the name it has
+    /// may be the reason it can't start (too long for its folder, #1102). A torrent, a gallery
+    /// and the files of a ZIP keep theirs (their names are folders or the server's).
+    fn rename_before_start(&mut self, id: u64) {
+        let confirmed = self
+            .progress
+            .iter_mut()
+            .find(|p| p.id == id)
+            .and_then(Progress::take_confirmed_rename);
+        let Some(item) = self.item(id) else { return };
+        if let Some(confirmed) = confirmed {
+            item.rename_on_complete = confirmed;
+        }
+        if item.downloaded > 0
+            || item.torrent.is_some()
+            || item.gallery.is_some()
+            || item.zip.is_some()
+            || item.remote.is_some()
+            || item.owns_resume_state()
+        {
+            return;
+        }
+        let Some(desired) = item.rename_on_complete.take() else {
+            return;
+        };
+        let name =
+            crate::deferred_rename::build_renamed_file_name(&item.file_name, &desired, false);
+        let name = mdm_engine::naming::sanitize(&name);
+        item.dest = item.dest.with_file_name(&name);
+        item.file_name = name;
+        if let Some(video) = item.video.as_mut() {
+            video.named = true;
+        }
+        if item.status == Status::Error {
+            item.error = None;
+        }
+        self.dirty = true;
+    }
+
     fn start(&mut self, id: u64, show: bool) {
         let show = show && self.settings.show_progress;
         self.stopped_by_hand.remove(&id);
@@ -5133,6 +5173,9 @@ impl App {
             self.dirty = true;
             return;
         }
+        // A rename typed while it has nothing on the disk yet (one that failed at 0%, its name
+        // too long for its folder, #1102): taken as it starts, not only once it completes.
+        self.rename_before_start(id);
         // A video from a page: yt-dlp, not the engine.
         if self.item(id).is_some_and(|i| i.video.is_some()) {
             self.start_video(id, show);
@@ -5666,7 +5709,7 @@ impl App {
     }
 
     /// Delete / Remove / Delete All Completed: asks first whether only the list entries go or
-    /// the files too. The box starts unticked every time; `files` ticks it for this once
+    /// the files too. Only an all-unfinished selection recalls its last choice; `files` ticks it
     /// (Shift+Delete, Remove with files). With "Don't show this dialog again" ticked, a plain
     /// Delete only takes the downloads off the list, never their files; Shift+Delete still asks,
     /// as nothing leaves the disk unasked (#1563). Running downloads are left alone.
@@ -5681,7 +5724,10 @@ impl App {
             .collect();
         let Some(first) = gone.first() else { return };
         if self.settings.confirm_delete || files {
-            let one = gone.len() == 1;
+            let unfinished_choice = gone
+                .iter()
+                .all(|i| i.status != Status::Complete)
+                .then_some(self.settings.delete_unfinished_files);
             // A finished file goes with a ticked box: the window says how many (#1563).
             let finished = gone
                 .iter()
@@ -5690,7 +5736,7 @@ impl App {
             self.confirm_delete = Some(dialogs::ConfirmDelete::new(
                 gone.iter().map(|i| i.id).collect(),
                 first.file_name.clone(),
-                one && first.status != Status::Complete,
+                unfinished_choice,
                 files,
                 finished,
             ));
@@ -5700,11 +5746,28 @@ impl App {
         }
     }
 
-    /// The delete question answered Yes: the downloads go, with their files if its box was
-    /// ticked this time (never remembered, #1563); "Don't show this dialog again" turns the
-    /// question off.
-    fn confirmed_delete(&mut self, ids: &[u64], files: bool, dont_show: bool) {
-        self.remove_downloads(ids, files);
+    /// Yes in the desktop delete question. Only its ordinary, all-unfinished choice is saved.
+    fn confirmed_delete(&mut self, files: bool, dont_show: bool) {
+        let Some(question) = self.confirm_delete.take() else {
+            return;
+        };
+        if question.remember_unfinished {
+            // A queue can finish a download while the question is open. Show the new selection
+            // before deleting any finished file under the unfinished-download preference.
+            if question
+                .ids
+                .iter()
+                .any(|&id| self.item(id).is_some_and(|i| i.status == Status::Complete))
+            {
+                if files {
+                    self.ask_delete(question.ids, false);
+                    return;
+                }
+            } else {
+                self.settings.delete_unfinished_files = files;
+            }
+        }
+        self.remove_downloads(&question.ids, files);
         if dont_show {
             self.settings.confirm_delete = false;
         }
@@ -10766,8 +10829,12 @@ impl App {
             }
             Cmd::TorrentFiles => {
                 if let Some(item) = target.and_then(|id| self.items.iter().find(|i| i.id == id)) {
-                    self.torrent_files =
-                        crate::torrentfiles::TorrentFiles::new(item, &self.torrent_host);
+                    self.torrent_files = crate::torrentfiles::TorrentFiles::new(
+                        item,
+                        &self.torrent_host,
+                        &self.rt,
+                        ctx,
+                    );
                 }
             }
             Cmd::SendTo(id) => {
@@ -15605,9 +15672,7 @@ impl App {
                 Outcome::Open => {}
                 Outcome::Closed => self.confirm_delete = None,
                 Outcome::Done((files, dont_show)) => {
-                    let ids = std::mem::take(&mut d.ids);
-                    self.confirm_delete = None;
-                    self.confirmed_delete(&ids, files, dont_show);
+                    self.confirmed_delete(files, dont_show);
                 }
             }
         }
@@ -15685,7 +15750,7 @@ impl App {
         for id in files_requested {
             if let Some(item) = self.items.iter().find(|i| i.id == id) {
                 self.torrent_files =
-                    crate::torrentfiles::TorrentFiles::new(item, &self.torrent_host);
+                    crate::torrentfiles::TorrentFiles::new(item, &self.torrent_host, &self.rt, ctx);
             }
         }
         let mut hashes = Vec::new();
@@ -20558,6 +20623,39 @@ mod start_disk_tests {
             "handing /fromhost to an already running app must not call show_window"
         );
     }
+
+    /// #1102: a download that failed at 0% (its name too long) takes the Rename typed in its
+    /// progress window as it is resumed, extension kept; one with data keeps its name for later.
+    #[test]
+    fn a_rename_of_a_download_with_nothing_yet_is_taken_as_it_starts() {
+        let dir = std::env::temp_dir().join("mdm-rename-before-start");
+        let mut failed = row(
+            1,
+            dir.join(format!("{}.zip", "x".repeat(250))),
+            Status::Error,
+        );
+        failed.error = Some("the file name is too long".into());
+        failed.rename_on_complete = Some("Short".into());
+        let mut begun = row(2, dir.join("Begun.pdf"), Status::Stopped);
+        begun.downloaded = 10;
+        begun.rename_on_complete = Some("Later".into());
+        let mut app = app_with(vec![failed, begun]);
+        app.rename_before_start(1);
+        app.rename_before_start(2);
+        let failed = app.items.iter().find(|i| i.id == 1).unwrap();
+        assert_eq!(failed.file_name, "Short.zip");
+        assert_eq!(failed.dest, dir.join("Short.zip"));
+        assert_eq!(
+            (
+                failed.rename_on_complete.as_deref(),
+                failed.error.as_deref()
+            ),
+            (None, None)
+        );
+        let begun = app.items.iter().find(|i| i.id == 2).unwrap();
+        assert_eq!(begun.file_name, "Begun.pdf");
+        assert_eq!(begun.rename_on_complete.as_deref(), Some("Later"));
+    }
 }
 
 /// Redownload of a finished download (#1698), end to end against the lab server: the new copy
@@ -21395,7 +21493,7 @@ mod killed_tests {
     }
 }
 
-/// #1563: "Also delete the files from disk" is never remembered, and nothing leaves the disk
+/// #1563: finished files never inherit an earlier delete choice, and nothing leaves the disk
 /// without the question: a list from 0.5.2 that remembered the box ticked, with the question
 /// turned off, deleted finished files with every Delete All Completed.
 #[cfg(test)]
@@ -21481,7 +21579,7 @@ mod delete_tests {
     }
 
     #[test]
-    fn the_box_starts_unticked_and_a_tick_is_not_remembered() {
+    fn deleting_finished_files_does_not_change_the_unfinished_choice() {
         let dir = tempfile::tempdir().unwrap();
         let (items, files) = three(dir.path());
         let mut app = app_from_052(items, true);
@@ -21491,14 +21589,60 @@ mod delete_tests {
         assert!(!ask.files, "Delete All Completed starts unticked");
         assert_eq!((ask.ids.clone(), ask.finished), (vec![1, 2], 2));
         // Yes with the box ticked this time: those files go.
-        let chosen = app.confirm_delete.take().unwrap().ids;
-        app.confirmed_delete(&chosen, true, false);
+        app.confirmed_delete(true, false);
         assert!(app.deleter.finish(Duration::from_secs(10)));
         assert!(!files[0].exists() && !files[1].exists());
         // The next Delete starts unticked again.
         app.run(Cmd::Remove, Some(3), &ctx);
         assert!(!asked(&app).files, "the tick was not remembered");
         app.confirm_delete = None;
+        assert!(files[2].exists());
+    }
+
+    #[test]
+    fn ordinary_unfinished_deletes_remember_the_choice_only_after_yes() {
+        let dir = tempfile::tempdir().unwrap();
+        let (items, _) = three(dir.path());
+        let mut app = app_from_052(items, true);
+        app.ask_delete(vec![3], false);
+        assert!(!asked(&app).files, "the old global preference is ignored");
+        app.confirmed_delete(true, false);
+        assert!(app.settings.delete_unfinished_files);
+        // Use another stopped row, just as if the list had been opened again.
+        app.items[0].status = Status::Stopped;
+        app.ask_delete(vec![1], false);
+        assert!(asked(&app).files);
+        app.ask_delete(vec![1, 2], false);
+        assert!(
+            !asked(&app).files,
+            "a mixed selection always starts unticked"
+        );
+        app.ask_delete(vec![1], true);
+        app.confirmed_delete(false, false);
+        assert!(
+            app.settings.delete_unfinished_files,
+            "Shift+Delete is a one-off"
+        );
+        app.items[0].status = Status::Stopped;
+        app.ask_delete(vec![2], false);
+        assert!(asked(&app).files);
+        app.confirmed_delete(false, false);
+        assert!(!app.settings.delete_unfinished_files);
+    }
+
+    #[test]
+    fn a_download_that_finished_while_delete_was_open_is_asked_about_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let (items, files) = three(dir.path());
+        let mut app = app_from_052(items, true);
+        app.settings.delete_unfinished_files = true;
+        app.ask_delete(vec![3], false);
+        assert!(asked(&app).files);
+        app.items[2].status = Status::Complete;
+        app.confirmed_delete(true, true);
+        assert!(!asked(&app).files);
+        assert_eq!(asked(&app).finished, 1);
+        assert!(app.settings.confirm_delete);
         assert!(files[2].exists());
     }
 
@@ -21583,8 +21727,7 @@ mod delete_tests {
         let mut app = app_from_052(vec![item], false);
         let ctx = egui::Context::default();
         app.run(Cmd::RemoveWithFiles, Some(1), &ctx);
-        let chosen = app.confirm_delete.take().unwrap().ids;
-        app.confirmed_delete(&chosen, true, false);
+        app.confirmed_delete(true, false);
         assert!(app.deleter.finish(Duration::from_secs(10)));
 
         assert!(!main_video.exists(), "main video deleted");

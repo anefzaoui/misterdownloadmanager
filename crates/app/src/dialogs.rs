@@ -2615,6 +2615,9 @@ impl FileInfo {
                     if save.changed() {
                         self.typed();
                     }
+                    if self.name_too_long() {
+                        winui::error_frame(&p, save_rc);
+                    }
                     // The arrow: the folders saved to before.
                     if winui::combo_arrow(ui, save_rc, "save-as", self.folders_open).clicked()
                         || winui::combo_keys(ui, &save)
@@ -3055,9 +3058,22 @@ impl FileInfo {
         } else if name_bad {
             // i18n: why Start Download is greyed in Download File Info
             Some(crate::i18n::mark("Type the file's name in Save As"))
+        } else if self.name_too_long() {
+            // i18n: why Start Download is greyed in Download File Info (and Save As is red): the name typed, with the temporary files saved beside it while it downloads, is longer than the system allows in that folder
+            Some(crate::i18n::mark(
+                "The file name is too long for this folder: shorten it",
+            ))
         } else {
             None
         }
+    }
+
+    /// Save As names a file whose path, with the part and state files saved beside it while it
+    /// downloads, is past the system's limits (#1102): checked as it is typed, since its
+    /// download would fail at 0%. A name MDM gives is already fitted (`naming::guess`).
+    fn name_too_long(&self) -> bool {
+        let dest = self.dest();
+        dest.file_name().is_some() && !mdm_engine::naming::path_fits(&dest)
     }
 
     /// Download File Info on a phone: the phone design's "Add a link" sheet, rising from the
@@ -5012,15 +5028,16 @@ impl TurnOffCountdown {
 
 /// "Confirm deletion of downloads": Delete / Remove / Delete All Completed. Asks whether the
 /// files go too (user, 2026-10-29: IDM's checkbox; for an unfinished download its data so far),
-/// for one download or several. `Done((files, dont_show_again))` on Yes. The box is never
-/// remembered (#1563): unticked, or ticked by Shift+Delete for this once; ticked, the window
-/// says how many finished files go with it.
+/// for one download or several. `Done((files, dont_show_again))` on Yes. A selection containing
+/// finished downloads starts unticked unless opened with Shift+Delete (#1563).
 pub struct ConfirmDelete {
     pub ids: Vec<u64>,
     /// The file name when there is one download.
     name: String,
-    /// One download, not complete (IDM's wording).
+    /// All selected downloads were unfinished when the question opened.
     unfinished: bool,
+    /// An ordinary Delete of only unfinished downloads can remember the answer.
+    pub remember_unfinished: bool,
     /// "Also delete the files from disk".
     pub files: bool,
     /// How many of the downloads are finished: their files go too when `files` is ticked.
@@ -5029,13 +5046,19 @@ pub struct ConfirmDelete {
 }
 
 impl ConfirmDelete {
-    /// `files`: the checkbox's first state (ticked only by Shift+Delete / Remove with files).
-    pub fn new(ids: Vec<u64>, name: String, unfinished: bool, files: bool, finished: u64) -> Self {
+    pub fn new(
+        ids: Vec<u64>,
+        name: String,
+        unfinished_choice: Option<bool>,
+        with_files: bool,
+        finished: u64,
+    ) -> Self {
         ConfirmDelete {
             ids,
             name,
-            unfinished,
-            files,
+            unfinished: unfinished_choice.is_some(),
+            remember_unfinished: unfinished_choice.is_some() && !with_files,
+            files: with_files || unfinished_choice.unwrap_or(false),
             finished,
             dont_show: false,
         }
