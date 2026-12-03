@@ -1316,6 +1316,8 @@ Everything below ships together, in version 0.6.0, the next release.
   `My Report.pdf`, as in Chrome and Firefox (it stayed encoded), and RFC 2047's encoded words are
   read too; checked behind one and two redirects, relative ones included
   ([#1427](https://github.com/anefzaoui/misterdownloadmanager/issues/1427))
+- ✅ Firefox reads UTF-8 and Latin-1 attachment names the same way as the download engine
+  ([#2295](https://github.com/anefzaoui/misterdownloadmanager/issues/2295))
 - ✅ Video qualities: **Most compatible (H.264 + AAC)**, the best H.264 picture with AAC sound in an
   MP4 that editors, older TVs and phones open as it is, in the Download video window, the menu over
   a video, a playlist's quality and `video-get -q compatible`; picked, never converted
@@ -2565,6 +2567,13 @@ Everything below ships together, in version 0.6.0, the next release.
   showing as `CON.txt_`
   ([#2197](https://github.com/anefzaoui/misterdownloadmanager/issues/2197))
 - ✅ Android, Google Play edition: yt-dlp 2026.11.23 built in (the other editions update their own)
+- ✅ One-time download links handed over by the browser (a link the browser's own request
+  already used, answering its site's own error code after): MDM goes on from where the browser's
+  download ended, and Download File Info shows the file's own name
+  ([#2358](https://github.com/anefzaoui/misterdownloadmanager/issues/2358))
+- ✅ Videos served by a site's program (`.php`) with a quality not named by its type get their real
+  type from yt-dlp's other fields (extension, HLS, codecs, picture size) instead of failing as
+  "unusual" (more of [#695](https://github.com/anefzaoui/misterdownloadmanager/issues/695))
 - ✅ Russian: the app's machine translations reviewed by a native speaker
   ([#2048](https://github.com/anefzaoui/misterdownloadmanager/pull/2048))
 - ✅ A download or video look-up refused with 403 is asked once more with a browser's
