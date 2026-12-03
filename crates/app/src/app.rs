@@ -571,6 +571,8 @@ enum Cmd {
     ChooseLanguage,
     Open,
     OpenWith,
+    /// Play an unfinished file: its download goes on in order, and its part file opens.
+    Preview,
     /// Android's share sheet for a finished download's file (only offered there: the desktop's
     /// systems have no such sheet MDM can call the same way).
     ShareFile,
@@ -1860,6 +1862,16 @@ pub struct App {
     healing: HashMap<u64, Healing>,
     /// The downloads started again after that: a second such failure stands.
     heal_retry: std::collections::HashSet<u64>,
+    /// Preview (#1682): each download whose preview link is out, under the file name it was
+    /// made for; the link goes once the download finishes, is renamed, moved or removed.
+    previews: Vec<(u64, PathBuf)>,
+    /// Torrents Preview switched to Download in order: switched back once they finish.
+    preview_order: Vec<u64>,
+    /// What Preview made for downloads taken off the list (`Item::preview_made`), still to
+    /// remove: a player holds it open (Windows), so it is tried again every few seconds. Kept
+    /// on the disk too ([`save_preview_leftovers`]): what MDM closed on goes at the next start.
+    preview_leftovers: Vec<PathBuf>,
+    preview_sweep_at: Instant,
     /// The yt-dlp or gallery-dl version each video or gallery last started with.
     started_with: HashMap<u64, String>,
     /// Stopped by hand while they could have run: a running queue leaves them alone until
@@ -2710,6 +2722,10 @@ impl App {
             keeper: Default::default(),
             healing: HashMap::new(),
             heal_retry: Default::default(),
+            previews: Vec::new(),
+            preview_order: Vec::new(),
+            preview_leftovers: load_preview_leftovers(),
+            preview_sweep_at: Instant::now(),
             started_with: HashMap::new(),
             stopped_by_hand: Default::default(),
             saved_by_hand: Default::default(),
@@ -5079,6 +5095,46 @@ impl App {
 
     /// Start or resume a download; `show` opens its progress dialog (IDM's default), unless
     /// Options → Downloads → Customize "Download progress" dialog turned it off (#1041).
+    /// A confirmed Rename (`Item::rename_on_complete`) of a download with nothing of its own on
+    /// the disk yet becomes its name now: there is no file to rename later, and the name it has
+    /// may be the reason it can't start (too long for its folder, #1102). A torrent, a gallery
+    /// and the files of a ZIP keep theirs (their names are folders or the server's).
+    fn rename_before_start(&mut self, id: u64) {
+        let confirmed = self
+            .progress
+            .iter_mut()
+            .find(|p| p.id == id)
+            .and_then(Progress::take_confirmed_rename);
+        let Some(item) = self.item(id) else { return };
+        if let Some(confirmed) = confirmed {
+            item.rename_on_complete = confirmed;
+        }
+        if item.downloaded > 0
+            || item.torrent.is_some()
+            || item.gallery.is_some()
+            || item.zip.is_some()
+            || item.remote.is_some()
+            || item.owns_resume_state()
+        {
+            return;
+        }
+        let Some(desired) = item.rename_on_complete.take() else {
+            return;
+        };
+        let name =
+            crate::deferred_rename::build_renamed_file_name(&item.file_name, &desired, false);
+        let name = mdm_engine::naming::sanitize(&name);
+        item.dest = item.dest.with_file_name(&name);
+        item.file_name = name;
+        if let Some(video) = item.video.as_mut() {
+            video.named = true;
+        }
+        if item.status == Status::Error {
+            item.error = None;
+        }
+        self.dirty = true;
+    }
+
     fn start(&mut self, id: u64, show: bool) {
         let show = show && self.settings.show_progress;
         self.stopped_by_hand.remove(&id);
@@ -5117,6 +5173,9 @@ impl App {
             self.dirty = true;
             return;
         }
+        // A rename typed while it has nothing on the disk yet (one that failed at 0%, its name
+        // too long for its folder, #1102): taken as it starts, not only once it completes.
+        self.rename_before_start(id);
         // A video from a page: yt-dlp, not the engine.
         if self.item(id).is_some_and(|i| i.video.is_some()) {
             self.start_video(id, show);
@@ -5632,6 +5691,13 @@ impl App {
                 later,
             ));
         }
+        // What Preview made for it still goes (#1682), the row gone.
+        if let Some(i) = self.items.iter_mut().find(|i| i.id == id)
+            && !i.preview_made.is_empty()
+        {
+            self.preview_leftovers.append(&mut i.preview_made);
+            save_preview_leftovers(&self.preview_leftovers);
+        }
         self.items.retain(|i| i.id != id);
         for q in &mut self.queues {
             q.items.retain(|i| *i != id);
@@ -5643,7 +5709,7 @@ impl App {
     }
 
     /// Delete / Remove / Delete All Completed: asks first whether only the list entries go or
-    /// the files too. The box starts unticked every time; `files` ticks it for this once
+    /// the files too. Only an all-unfinished selection recalls its last choice; `files` ticks it
     /// (Shift+Delete, Remove with files). With "Don't show this dialog again" ticked, a plain
     /// Delete only takes the downloads off the list, never their files; Shift+Delete still asks,
     /// as nothing leaves the disk unasked (#1563). Running downloads are left alone.
@@ -5658,7 +5724,10 @@ impl App {
             .collect();
         let Some(first) = gone.first() else { return };
         if self.settings.confirm_delete || files {
-            let one = gone.len() == 1;
+            let unfinished_choice = gone
+                .iter()
+                .all(|i| i.status != Status::Complete)
+                .then_some(self.settings.delete_unfinished_files);
             // A finished file goes with a ticked box: the window says how many (#1563).
             let finished = gone
                 .iter()
@@ -5667,7 +5736,7 @@ impl App {
             self.confirm_delete = Some(dialogs::ConfirmDelete::new(
                 gone.iter().map(|i| i.id).collect(),
                 first.file_name.clone(),
-                one && first.status != Status::Complete,
+                unfinished_choice,
                 files,
                 finished,
             ));
@@ -5677,11 +5746,28 @@ impl App {
         }
     }
 
-    /// The delete question answered Yes: the downloads go, with their files if its box was
-    /// ticked this time (never remembered, #1563); "Don't show this dialog again" turns the
-    /// question off.
-    fn confirmed_delete(&mut self, ids: &[u64], files: bool, dont_show: bool) {
-        self.remove_downloads(ids, files);
+    /// Yes in the desktop delete question. Only its ordinary, all-unfinished choice is saved.
+    fn confirmed_delete(&mut self, files: bool, dont_show: bool) {
+        let Some(question) = self.confirm_delete.take() else {
+            return;
+        };
+        if question.remember_unfinished {
+            // A queue can finish a download while the question is open. Show the new selection
+            // before deleting any finished file under the unfinished-download preference.
+            if question
+                .ids
+                .iter()
+                .any(|&id| self.item(id).is_some_and(|i| i.status == Status::Complete))
+            {
+                if files {
+                    self.ask_delete(question.ids, false);
+                    return;
+                }
+            } else {
+                self.settings.delete_unfinished_files = files;
+            }
+        }
+        self.remove_downloads(&question.ids, files);
         if dont_show {
             self.settings.confirm_delete = false;
         }
@@ -7132,6 +7218,92 @@ impl App {
     }
 
     /// Retry queued deferred torrent renames once `torrent_host` is free, and apply finished ones.
+    /// Preview's leftovers (#1682): a download's preview link goes once it finishes, is renamed
+    /// or moved (its file is no longer the one previewed) or is removed, so a removed download's
+    /// data isn't kept on the disk by the link; a torrent's Download in order, that Preview
+    /// switched on, is switched off again once it finishes.
+    fn poll_previews(&mut self) {
+        if self.previews.is_empty()
+            && self.preview_order.is_empty()
+            && self.preview_leftovers.is_empty()
+            && self.items.iter().all(|i| i.preview_made.is_empty())
+        {
+            return;
+        }
+        let ended: Vec<(u64, PathBuf)> = self
+            .previews
+            .iter()
+            .filter(|(id, file)| {
+                !self.items.iter().any(|i| {
+                    i.id == *id && i.status != Status::Complete && preview_file(i) == *file
+                })
+            })
+            .cloned()
+            .collect();
+        self.previews.retain(|p| !ended.contains(p));
+        for (id, file) in ended {
+            // Finished while a player held its part file: the engine couldn't rename it, and
+            // left the file a second name of it (or a copy); that part is Preview's too, and
+            // goes once the player lets go.
+            let part = mdm_engine::naming::part_path(&file);
+            if let Some(i) = self.items.iter_mut().find(|i| i.id == id)
+                && i.status == Status::Complete
+                && !i.preview_made.contains(&part)
+                && part.exists()
+            {
+                i.preview_made.push(part);
+                self.dirty = true;
+            }
+        }
+        // What Preview made for a download whose preview is over (after a start: what a crash
+        // left) goes, by its exact name; what a player still holds open (Windows) goes once it
+        // lets go.
+        if Instant::now() >= self.preview_sweep_at {
+            self.preview_sweep_at = Instant::now() + Duration::from_secs(5);
+            let active = &self.previews;
+            for i in &mut self.items {
+                if i.preview_made.is_empty() || active.iter().any(|(id, _)| *id == i.id) {
+                    continue;
+                }
+                let before = i.preview_made.len();
+                i.preview_made
+                    .retain(|f| dialogs::clear_preview_leftover(f));
+                self.dirty |= i.preview_made.len() != before;
+            }
+            let before = self.preview_leftovers.len();
+            self.preview_leftovers
+                .retain(|f| dialogs::clear_preview_leftover(f));
+            if self.preview_leftovers.len() != before {
+                save_preview_leftovers(&self.preview_leftovers);
+            }
+        }
+        let items = &self.items;
+        let unfinished = |id: u64| {
+            items
+                .iter()
+                .find(|i| i.id == id)
+                .filter(|i| i.status != Status::Complete)
+        };
+        let mut finished = Vec::new();
+        self.preview_order.retain(|id| {
+            if unfinished(*id).is_some() {
+                return true;
+            }
+            finished.push(*id);
+            false
+        });
+        for id in finished {
+            let in_order = self
+                .items
+                .iter()
+                .find(|i| i.id == id)
+                .and_then(|i| Some(i.torrent.as_ref()?.in_order));
+            if in_order == Some(true) {
+                self.toggle_torrent_order(id, true);
+            }
+        }
+    }
+
     fn poll_deferred_torrent_renames(&mut self) {
         if !self.deferred_torrent_queue.is_empty() {
             let queued = std::mem::take(&mut self.deferred_torrent_queue);
@@ -10472,6 +10644,50 @@ impl App {
                     dialogs::open_download_with(&d, moved_away);
                 }
             }
+            Cmd::Preview => {
+                // A torrent: its files are on the disk under their own names; Download in order
+                // (#39) brings the start (and the ends, a video's index) first.
+                let torrent = target.and_then(|id| {
+                    let i = self.items.iter().find(|i| i.id == id)?;
+                    let t = i.torrent.as_ref()?;
+                    Some((id, crate::torrents::preview_file(t), t.in_order))
+                });
+                if let Some((id, file, in_order)) = torrent {
+                    // Only its own video or sound file (#1682).
+                    if let Some(file) = file {
+                        if !in_order {
+                            self.toggle_torrent_order(id, true);
+                            self.preview_order.push(id);
+                        }
+                        dialogs::preview_torrent(file);
+                    }
+                } else if let Some((i, file)) = target
+                    .and_then(|id| self.items.iter_mut().find(|i| i.id == id))
+                    .and_then(|i| previewable_file(i).map(|f| (i, f)))
+                {
+                    if let Some(l) = &i.live {
+                        l.dl.set_sequential();
+                    }
+                    // The link's name is Preview's only when it made it before or it is free:
+                    // what it makes is recorded with the download, and only that is removed.
+                    let link = dialogs::preview_link_of(&file)
+                        .filter(|l| i.preview_made.contains(l) || !l.exists());
+                    if let Some(l) = &link
+                        && !i.preview_made.contains(l)
+                    {
+                        i.preview_made.push(l.clone());
+                        self.dirty = true;
+                    }
+                    if !self
+                        .previews
+                        .iter()
+                        .any(|(id, f)| *id == i.id && *f == file)
+                    {
+                        self.previews.push((i.id, file.clone()));
+                    }
+                    dialogs::preview_download(&file, link.is_some());
+                }
+            }
             Cmd::ShareFile => {
                 if let Some(d) = dest {
                     dialogs::share_download(&d, moved_away);
@@ -10613,8 +10829,12 @@ impl App {
             }
             Cmd::TorrentFiles => {
                 if let Some(item) = target.and_then(|id| self.items.iter().find(|i| i.id == id)) {
-                    self.torrent_files =
-                        crate::torrentfiles::TorrentFiles::new(item, &self.torrent_host);
+                    self.torrent_files = crate::torrentfiles::TorrentFiles::new(
+                        item,
+                        &self.torrent_host,
+                        &self.rt,
+                        ctx,
+                    );
                 }
             }
             Cmd::SendTo(id) => {
@@ -10822,6 +11042,7 @@ impl App {
         self.poll_part_moves();
         self.poll_dragged_out();
         self.poll_deferred_torrent_renames();
+        self.poll_previews();
         if !self.moving.is_empty()
             || !self.moving_parts.is_empty()
             || !self.renaming.is_empty()
@@ -12265,10 +12486,22 @@ impl App {
             .iter()
             .any(|i| crate::archtest::testable(i) && !i.testing && !self.extracts.extracting(i.id));
         let torrent = it.and_then(|i| i.torrent.as_ref().map(|t| (i, t)));
+        // Only what a player shows before it is complete (#1682): a video or a sound file.
+        let previewable = it.is_some_and(|i| {
+            !done
+                && i.video.is_none()
+                && i.downloaded > 0
+                && match &i.torrent {
+                    Some(t) => crate::torrents::preview_file(t).is_some(),
+                    None => previewable_file(i).is_some(),
+                }
+        });
         let mut entries = vec![
             // i18n: verb: opens the downloaded file
             I("Open", Cmd::Open, done, false),
             I("Open with...", Cmd::OpenWith, done, false),
+            // i18n: verb: plays a file that is still downloading (it then downloads in order)
+            I("Preview", Cmd::Preview, previewable, false),
             // A torrent's folder is there while it downloads (#354).
             I(
                 "Open folder",
@@ -15439,9 +15672,7 @@ impl App {
                 Outcome::Open => {}
                 Outcome::Closed => self.confirm_delete = None,
                 Outcome::Done((files, dont_show)) => {
-                    let ids = std::mem::take(&mut d.ids);
-                    self.confirm_delete = None;
-                    self.confirmed_delete(&ids, files, dont_show);
+                    self.confirmed_delete(files, dont_show);
                 }
             }
         }
@@ -15519,7 +15750,7 @@ impl App {
         for id in files_requested {
             if let Some(item) = self.items.iter().find(|i| i.id == id) {
                 self.torrent_files =
-                    crate::torrentfiles::TorrentFiles::new(item, &self.torrent_host);
+                    crate::torrentfiles::TorrentFiles::new(item, &self.torrent_host, &self.rt, ctx);
             }
         }
         let mut hashes = Vec::new();
@@ -20392,6 +20623,39 @@ mod start_disk_tests {
             "handing /fromhost to an already running app must not call show_window"
         );
     }
+
+    /// #1102: a download that failed at 0% (its name too long) takes the Rename typed in its
+    /// progress window as it is resumed, extension kept; one with data keeps its name for later.
+    #[test]
+    fn a_rename_of_a_download_with_nothing_yet_is_taken_as_it_starts() {
+        let dir = std::env::temp_dir().join("mdm-rename-before-start");
+        let mut failed = row(
+            1,
+            dir.join(format!("{}.zip", "x".repeat(250))),
+            Status::Error,
+        );
+        failed.error = Some("the file name is too long".into());
+        failed.rename_on_complete = Some("Short".into());
+        let mut begun = row(2, dir.join("Begun.pdf"), Status::Stopped);
+        begun.downloaded = 10;
+        begun.rename_on_complete = Some("Later".into());
+        let mut app = app_with(vec![failed, begun]);
+        app.rename_before_start(1);
+        app.rename_before_start(2);
+        let failed = app.items.iter().find(|i| i.id == 1).unwrap();
+        assert_eq!(failed.file_name, "Short.zip");
+        assert_eq!(failed.dest, dir.join("Short.zip"));
+        assert_eq!(
+            (
+                failed.rename_on_complete.as_deref(),
+                failed.error.as_deref()
+            ),
+            (None, None)
+        );
+        let begun = app.items.iter().find(|i| i.id == 2).unwrap();
+        assert_eq!(begun.file_name, "Begun.pdf");
+        assert_eq!(begun.rename_on_complete.as_deref(), Some("Later"));
+    }
 }
 
 /// Redownload of a finished download (#1698), end to end against the lab server: the new copy
@@ -21229,7 +21493,7 @@ mod killed_tests {
     }
 }
 
-/// #1563: "Also delete the files from disk" is never remembered, and nothing leaves the disk
+/// #1563: finished files never inherit an earlier delete choice, and nothing leaves the disk
 /// without the question: a list from 0.5.2 that remembered the box ticked, with the question
 /// turned off, deleted finished files with every Delete All Completed.
 #[cfg(test)]
@@ -21315,7 +21579,7 @@ mod delete_tests {
     }
 
     #[test]
-    fn the_box_starts_unticked_and_a_tick_is_not_remembered() {
+    fn deleting_finished_files_does_not_change_the_unfinished_choice() {
         let dir = tempfile::tempdir().unwrap();
         let (items, files) = three(dir.path());
         let mut app = app_from_052(items, true);
@@ -21325,14 +21589,60 @@ mod delete_tests {
         assert!(!ask.files, "Delete All Completed starts unticked");
         assert_eq!((ask.ids.clone(), ask.finished), (vec![1, 2], 2));
         // Yes with the box ticked this time: those files go.
-        let chosen = app.confirm_delete.take().unwrap().ids;
-        app.confirmed_delete(&chosen, true, false);
+        app.confirmed_delete(true, false);
         assert!(app.deleter.finish(Duration::from_secs(10)));
         assert!(!files[0].exists() && !files[1].exists());
         // The next Delete starts unticked again.
         app.run(Cmd::Remove, Some(3), &ctx);
         assert!(!asked(&app).files, "the tick was not remembered");
         app.confirm_delete = None;
+        assert!(files[2].exists());
+    }
+
+    #[test]
+    fn ordinary_unfinished_deletes_remember_the_choice_only_after_yes() {
+        let dir = tempfile::tempdir().unwrap();
+        let (items, _) = three(dir.path());
+        let mut app = app_from_052(items, true);
+        app.ask_delete(vec![3], false);
+        assert!(!asked(&app).files, "the old global preference is ignored");
+        app.confirmed_delete(true, false);
+        assert!(app.settings.delete_unfinished_files);
+        // Use another stopped row, just as if the list had been opened again.
+        app.items[0].status = Status::Stopped;
+        app.ask_delete(vec![1], false);
+        assert!(asked(&app).files);
+        app.ask_delete(vec![1, 2], false);
+        assert!(
+            !asked(&app).files,
+            "a mixed selection always starts unticked"
+        );
+        app.ask_delete(vec![1], true);
+        app.confirmed_delete(false, false);
+        assert!(
+            app.settings.delete_unfinished_files,
+            "Shift+Delete is a one-off"
+        );
+        app.items[0].status = Status::Stopped;
+        app.ask_delete(vec![2], false);
+        assert!(asked(&app).files);
+        app.confirmed_delete(false, false);
+        assert!(!app.settings.delete_unfinished_files);
+    }
+
+    #[test]
+    fn a_download_that_finished_while_delete_was_open_is_asked_about_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let (items, files) = three(dir.path());
+        let mut app = app_from_052(items, true);
+        app.settings.delete_unfinished_files = true;
+        app.ask_delete(vec![3], false);
+        assert!(asked(&app).files);
+        app.items[2].status = Status::Complete;
+        app.confirmed_delete(true, true);
+        assert!(!asked(&app).files);
+        assert_eq!(asked(&app).finished, 1);
+        assert!(app.settings.confirm_delete);
         assert!(files[2].exists());
     }
 
@@ -21417,8 +21727,7 @@ mod delete_tests {
         let mut app = app_from_052(vec![item], false);
         let ctx = egui::Context::default();
         app.run(Cmd::RemoveWithFiles, Some(1), &ctx);
-        let chosen = app.confirm_delete.take().unwrap().ids;
-        app.confirmed_delete(&chosen, true, false);
+        app.confirmed_delete(true, false);
         assert!(app.deleter.finish(Duration::from_secs(10)));
 
         assert!(!main_video.exists(), "main video deleted");
@@ -21760,6 +22069,63 @@ mod stop_and_keep_tests {
         assert!(kept > 0);
         assert_eq!(row.size, Some(kept));
     }
+}
+
+/// Where Preview's leftovers of downloads taken off the list are kept (#1682), beside the list.
+/// None in tests: they never read or write the user's.
+fn preview_leftovers_file() -> Option<PathBuf> {
+    #[cfg(test)]
+    return None;
+    #[cfg(not(test))]
+    mdm_ipc::data_dir().map(|d| d.join("preview-leftovers.json"))
+}
+
+/// Preview's leftovers MDM closed on, to remove at this start (#1682).
+fn load_preview_leftovers() -> Vec<PathBuf> {
+    preview_leftovers_file()
+        .and_then(|f| std::fs::read(f).ok())
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_default()
+}
+
+/// Keep Preview's leftovers on the disk (none: the file goes).
+fn save_preview_leftovers(list: &[PathBuf]) {
+    let Some(f) = preview_leftovers_file() else {
+        return;
+    };
+    let _ = if list.is_empty() {
+        std::fs::remove_file(&f)
+    } else {
+        serde_json::to_vec(list)
+            .map_err(std::io::Error::other)
+            .and_then(|b| std::fs::write(&f, b))
+    };
+}
+
+/// The file a download's Preview opens: the engine's own name for it once it knows it (a
+/// server-named one), else where it is to be saved.
+fn preview_file(i: &Item) -> PathBuf {
+    i.live
+        .as_ref()
+        .and_then(|l| l.dl.snapshot().file)
+        .unwrap_or_else(|| i.dest.clone())
+}
+
+/// The file Preview may open for a download that isn't a torrent: an unfinished file of this
+/// computer with data in it, a video or a sound file both by its name in the list and by the
+/// name it is saved under ([`preview_file`], which a server may have chosen), #1682.
+fn previewable_file(i: &Item) -> Option<PathBuf> {
+    if i.status == Status::Complete
+        || i.video.is_some()
+        || i.torrent.is_some()
+        || i.remote.is_some()
+        || i.downloaded == 0
+        || !Category::playable(&i.file_name)
+    {
+        return None;
+    }
+    let file = preview_file(i);
+    Category::playable(file.file_name()?.to_str()?).then_some(file)
 }
 
 #[cfg(test)]
