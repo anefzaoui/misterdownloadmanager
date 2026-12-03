@@ -240,12 +240,10 @@ pub struct Settings {
     pub double_click_open: bool,
     /// Ask before deleting downloads ("Don't show this dialog again" clears it). Off, Delete only
     /// takes downloads off the list: deleting files from the disk always asks (#1563).
-    ///
-    /// Its "Also delete the files from disk" is never remembered: it starts unticked, or ticked
-    /// for one Shift+Delete. Lists before #1563 saved the last answer as `delete_files_too`,
-    /// which made every later delete (and, with this off, one never asked) take the finished
-    /// files too; that key is no longer read, and goes with the next save.
     pub confirm_delete: bool,
+    /// The last confirmed ordinary Delete of only unfinished desktop downloads (#2045).
+    /// The old `delete_files_too` key applied to finished files too and is never read (#1563).
+    pub delete_unfinished_files: bool,
     /// The phone's delete sheet's last answer: the finished files go too (asked again each
     /// time; it only picks the choice shown first).
     pub phone_delete_files: bool,
@@ -626,6 +624,8 @@ pub struct Settings {
     /// Options → Archives (#37): extract an archive when its download completes (a Link grabber
     /// package says so itself). Off, as a browser leaves archives alone.
     pub extract_auto: bool,
+    /// Skip the missing 7-Zip reminder after automatic extraction. Manual Extract still explains the failure.
+    pub hide_auto_7zip_notice: bool,
     /// Then move the archive (every volume of it) to the Recycle Bin (the Trash). Off.
     pub extract_delete: bool,
     /// Extract in place with HatchZip when it is installed: the archive is removed while its
@@ -711,6 +711,7 @@ impl Default for Settings {
             hold_popups: true,
             double_click_open: false,
             confirm_delete: true,
+            delete_unfinished_files: false,
             phone_delete_files: false,
             categories_width: 143,
             window: None,
@@ -853,6 +854,7 @@ impl Default for Settings {
             video_cookies_profile: String::new(),
             ytdlp_config: false,
             extract_auto: false,
+            hide_auto_7zip_notice: false,
             extract_delete: false,
             extract_in_place: false,
             seven_zip_path: String::new(),

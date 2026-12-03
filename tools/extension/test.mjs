@@ -808,7 +808,10 @@ const ok = (what) => {
   load(ex.api, false);
   await settle();
   const added = ex.calls.filter((c) => c[0] === "dnr").pop()[1].addRules;
-  assert.equal(added.length, 1, "one rule: no allow rules of their own");
+  assert.equal(added.length, 2, "user exclusions share one header rule; Drive's print path has its own exception");
+  const preview = added.find((rule) => rule.action.type === "allow");
+  assert.ok(preview.priority > added[0].priority);
+  assert.deepEqual(preview.condition.resourceTypes, added[0].condition.resourceTypes);
   assert.deepEqual(added[0].condition.excludedRequestDomains, ["docs.test", "files.test"]);
   assert.deepEqual(added[0].condition.excludedInitiatorDomains, ["docs.test", "files.test"]);
   const off = fakeApi({ firefox: false, rules: { opened: false } });
@@ -1878,6 +1881,74 @@ const MPD = (protect) => `<?xml version="1.0"?>
     assert.equal(m.cookieJar.length, 2);
   }
   ok("a stream goes with the Referer, Origin and cookies its player sent (#900)");
+}
+{
+  // A YouTube tab signed in as another of the browser's Google accounts than the first: its
+  // page's requests to YouTube's API name the account (X-Goog-AuthUser, its place among the
+  // signed-in ones; X-Goog-PageId, a brand channel's), and the last one goes with the button's
+  // click and the quality menu's look-up, so yt-dlp asks as that account (a members-only video).
+  // The first account's own channel, a request naming none, or another site's add nothing. Kept
+  // in the session's storage while the service worker sleeps; forgotten with the tab.
+  const ask = (listeners, m, sender) => new Promise((r) => listeners.message(m, sender, (x) => r(JSON.parse(JSON.stringify(x)))));
+  for (const firefox of [false, true]) {
+    const watch = "https://www.youtube.com/watch?v=2s8ryZpSkwc";
+    const tabs = { 9: { id: 9, url: watch, title: "A members' video - YouTube" } };
+    const session = {};
+    const opts = { firefox, tabs, session, rules: { videoLookup: true }, lookup: () => ({ ok: true, lookup: { state: "pending", token: "t1" } }) };
+    const { api, calls, listeners } = fakeApi(opts);
+    load(api, firefox);
+    await settle();
+    let n = 0;
+    const sent = (l, url, user, page) =>
+      l.sendHeaders({
+        requestId: String(++n),
+        tabId: 9,
+        frameId: 0,
+        url,
+        requestHeaders: [{ name: "Accept", value: "*/*" }, ...(user === undefined ? [] : [{ name: "X-Goog-AuthUser", value: user }]), ...(page ? [{ name: "X-Goog-PageId", value: page }] : [])],
+      });
+    const player = "https://www.youtube.com/youtubei/v1/player?prettyPrint=false";
+    const sender = { id: "ours", url: watch, frameId: 0, tab: { id: 9, url: watch, incognito: false } };
+    const click = async (l, c) => {
+      await ask(l, { type: "video", url: watch }, sender);
+      return natives(c).filter((m) => m.video).at(-1);
+    };
+    // The watch page loads as the first account's, then its player asks as the chosen one's.
+    sent(listeners, player, "0");
+    sent(listeners, player, "3");
+    sent(listeners, "https://www.youtube.com/youtubei/v1/log_event?alt=json");
+    await settle();
+    assert.deepEqual((await click(listeners, calls)).googleAccount, { authUser: 3 });
+    assert.deepEqual(session.googleAccounts, { 9: { authUser: 3 } }, "kept while the worker sleeps");
+    await ask(listeners, { type: "video-lookup", url: watch, src: "blob:https://www.youtube.com/1", title: "" }, sender);
+    assert.deepEqual(natives(calls).find((x) => x.videoLookup).googleAccount, { authUser: 3 }, "the quality menu's look-up too");
+    // A brand channel of the first account: its page id.
+    sent(listeners, player, "0", "113456789012345678901");
+    await settle();
+    assert.deepEqual((await click(listeners, calls)).googleAccount, { authUser: 0, pageId: "113456789012345678901" });
+    // Another site naming an account, or a value that isn't one: nothing changes.
+    sent(listeners, "https://www.youtube.com.evil.test/youtubei/v1/player", "5");
+    sent(listeners, player, "1; x");
+    sent(listeners, player, "2", "1\r\nX-Evil: 1");
+    await settle();
+    assert.deepEqual((await click(listeners, calls)).googleAccount, { authUser: 2 }, "the page id that could break a header left out");
+    // Back to the first account's own channel: nothing goes, yt-dlp picks it anyway.
+    sent(listeners, player, "0");
+    await settle();
+    assert.equal((await click(listeners, calls)).googleAccount, undefined);
+    assert.deepEqual(session.googleAccounts, {});
+    // The worker stopped and started again: the account the tab used is still known.
+    sent(listeners, player, "3");
+    await settle();
+    const again = fakeApi(opts);
+    load(again.api, firefox);
+    await settle();
+    assert.deepEqual((await click(again.listeners, again.calls)).googleAccount, { authUser: 3 }, "after the worker's restart");
+    again.listeners.tabRemoved(9);
+    await settle();
+    assert.deepEqual(session.googleAccounts, {}, "forgotten with the tab");
+  }
+  ok("a YouTube tab's Google account goes with its video, for a members-only video of another account");
 }
 {
   // The browser stopped the script and started it again: what the tab loaded is read back.
@@ -5170,6 +5241,31 @@ for (const [id, url] of [
   assert.equal(natives(calls).length, 0, "nothing offered to MDM");
 }
 ok("#1345 Chromium: Telegram Web's service-worker downloads stay in the browser");
+// #2322: Drive's Print tab needs its PDF response, even when MDM normally takes PDFs.
+{
+  const viewer = "https://doc-0a-1b.apps-viewer.googleusercontent.com/viewer/secure/pdf/page/print.pdf";
+  const shard = viewer.replace(".apps-viewer.", "-apps-viewer.");
+  const ordinary = viewer.replace("/viewer/secure/pdf/", "/download/");
+  const chromium = fakeApi({ firefox: false, types: "PDF" });
+  load(chromium.api, false);
+  await settle();
+  for (const url of [viewer, shard, ordinary]) {
+    chromium.listeners.determining({ id: 92, url, finalUrl: url, filename: "print.pdf", mime: "application/pdf" }, () => {});
+    await settle();
+  }
+  assert.deepEqual(natives(chromium.calls).map((m) => m.url), [ordinary]);
+
+  const firefox = fakeApi({ firefox: true, types: "PDF" });
+  load(firefox.api, true);
+  await settle();
+  const headers = { "Content-Type": "application/pdf", "Content-Disposition": 'inline; filename="print.pdf"' };
+  for (const type of ["main_frame", "sub_frame", "object"]) {
+    assert.deepEqual(await held(firefox.listeners, answer(viewer, headers, { type })), {});
+  }
+  assert.equal(natives(firefox.calls).length, 0);
+  assert.deepEqual(await held(firefox.listeners, answer(ordinary, headers)), { cancel: true });
+  ok("#2322: Drive print previews stay in the tab while ordinary PDFs are captured");
+}
 // #603: only a tokenized Colab runtime-proxy transfer stays with the browser. A normal
 // download linked from a Colab notebook is still offered to MDM.
 {
@@ -6599,6 +6695,37 @@ const until = async (what, ms, check) => {
     assert.ok(wait > 0 && wait < body.lastIndexOf("return { evaluate: ev"), "the tab is handed out once its page loaded");
   }
   ok("the e2e's tabs are handed out once their page loaded (calm's Reset in Chrome)");
+}
+// #2182: Firefox's `install` refreshes `session.base` after the add-on updates (as `fullscreen`
+// does, so later cases opening its pages don't use the uninstalled copy's UUID), and `videoButton`
+// unlists the lab site in `finally` (with `calmButton`, `outsideButton`, `schemeButton` and
+// `reconnect` keeping their own `labUnlisted` guard).
+{
+  const e2e = readText("./e2e.mjs");
+  const firefoxBlock = /\nasync function firefox\([\s\S]*?\n\}\n/.exec(e2e);
+  assert.ok(firefoxBlock, "e2e.mjs has firefox()");
+  const installMatch = /install:\s*async\s*\(dir\)\s*=>\s*\{([\s\S]*?)\n {6}\},/.exec(firefoxBlock[0]);
+  assert.ok(installMatch, "firefox() defines install(dir)");
+  const installBody = installMatch[1];
+  assert.ok(installBody.includes("id === FIREFOX_ID"), "install checks for our Firefox add-on ID");
+  assert.ok(installBody.includes("WebExtensionPolicy") && installBody.includes("extensions.webextensions.uuids"), "install resolves the new moz-extension UUID via inBrowser");
+  assert.ok(/if\s*\(!base\)\s*throw\b/.test(installBody), "install throws if no UUID is found");
+  assert.ok(installBody.includes("session.base = base"), "install updates session.base");
+
+  const videoBlock = /\nasync function videoButton\([\s\S]*?\n\}\n/.exec(e2e);
+  assert.ok(videoBlock, "e2e.mjs has videoButton()");
+  assert.ok(/try\s*\{[\s\S]*?await neverHere\(\);[\s\S]*?\}\s*finally\s*\{\s*await labUnlisted\(\);\s*\}/.test(videoBlock[0]), "videoButton unlists the lab site in finally");
+
+  for (const [label, fnPattern] of [
+    ["calmButton", /\nasync function calmButton\([\s\S]*?\n\}\n/],
+    ["outsideButton", /\nasync function outsideButton\([\s\S]*?\n\}\n/],
+    ["schemeButton", /\nasync function schemeButton\([\s\S]*?\n\}\n/],
+    ["reconnect", /\n  async reconnect\(t\)\s*\{[\s\S]*?\n  \},\n/],
+  ]) {
+    const fn = fnPattern.exec(e2e);
+    assert.ok(fn && fn[0].includes("await labUnlisted();"), `${label} retains await labUnlisted()`);
+  }
+  ok("#2182: Firefox reinstall refreshes session.base and videoButton unlists the lab site in finally");
 }
 // #1781: the popup's Find images. pageImages, in a page (a fake DOM here; e2e.mjs `images` runs it
 // in real browsers): each picture at the largest size its srcset and <picture> list, a lazy
