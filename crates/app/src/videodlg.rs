@@ -894,6 +894,50 @@ impl VideoDialog {
         crate::dialogs::resolve_path(&self.folder)
     }
 
+    /// Why File name can't be downloaded as typed, checked as it is typed: its stem, with the
+    /// files saved beside it while it downloads, is past the folder's limit (#1102). None for a
+    /// playlist (its names are fitted) or a name that fits.
+    fn name_problem(&self) -> Option<String> {
+        if self.list.is_some() || self.name.trim().is_empty() {
+            return None;
+        }
+        let name = mdm_engine::naming::sanitize(self.name.trim());
+        // The name MDM gave (the page's title) is shortened to fit when it is added; a typed
+        // one is kept as typed, so it is the one checked.
+        if let Some((v, choices)) = &self.video
+            && let Some(c) = choices.get(self.chosen)
+        {
+            let given = file_name(&v.title, c);
+            let given = match self.part() {
+                Ok(Some(p)) => mdm_tools::part::named(&given, &p),
+                _ => given,
+            };
+            if name == mdm_engine::naming::sanitize(given.trim()) {
+                return None;
+            }
+        }
+        let stem = std::path::Path::new(&name)
+            .file_stem()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let dir = self.save_folder();
+        if mdm_engine::naming::stem_fits(&dir, &stem) {
+            return None;
+        }
+        let limits = mdm_engine::naming::Limits::here();
+        let over = match mdm_engine::naming::stem_room(&dir) {
+            Some(room) => limits.len(&stem).saturating_sub(room).max(1),
+            None => limits.len(&stem),
+        };
+        Some(crate::i18n::fmt(
+            // i18n: why Download Now is greyed in Download video (and the File name box is red): the name, with the temporary files saved beside it while it downloads, is longer than the system allows in this folder; {count} = how many characters to remove
+            crate::i18n::t(
+                "The file name is too long for this folder: shorten it by {count} characters",
+            ),
+            &[("count", &over.to_string())],
+        ))
+    }
+
     /// The file name, and Save to (#611), follow the choice, and the part's words its times
     /// (#1662).
     fn name_from_choice(&mut self) {
@@ -1393,13 +1437,13 @@ impl VideoDialog {
                 ffmpeg.is_some(),
             );
         } else {
-            winui::edit(
-                ui,
-                r(o, bx, 284.0, (width(ui.ctx()) - 11.0) - bx, 21.0),
-                &mut self.name,
-                true,
-                false,
-            );
+            let name_rc = r(o, bx, 284.0, (width(ui.ctx()) - 11.0) - bx, 21.0);
+            let name_resp = winui::edit(ui, name_rc, &mut self.name, true, false);
+            // Checked as it is typed: a name too long is red and says why, before Download Now.
+            if let Some(problem) = self.name_problem() {
+                winui::error_frame(ui.painter(), name_rc);
+                name_resp.on_hover_text(problem);
+            }
             // The Sound row (#1961), for a video whose sound comes in several languages; the
             // rows under it go lower.
             if self.sound_row() > 0.0 {
@@ -1442,7 +1486,8 @@ impl VideoDialog {
         let buttons_y = BUTTONS_Y + self.split_row() + dy + COVER_ROW;
         // A part whose times can't be (#1662): said on Download Now.
         let part_problem = self.part().err();
-        let ready = chosen && !busy && !stale && part_problem.is_none();
+        let name_problem = self.name_problem();
+        let ready = chosen && !busy && !stale && part_problem.is_none() && name_problem.is_none();
         let kind = |default: bool| match (ready, default) {
             (false, _) => ButtonKind::Disabled,
             (true, true) => ButtonKind::Default,
@@ -1538,6 +1583,10 @@ impl VideoDialog {
             Some(problem) if chosen && !busy && !stale => {
                 winui::why_disabled(now, true, part_problem_text(problem))
             }
+            _ => now,
+        };
+        let now = match &name_problem {
+            Some(problem) if chosen && !busy && !stale => now.on_hover_text(problem),
             _ => now,
         };
         let now = now.clicked() || (ready && winui::enter_pressed(ui));
@@ -1932,6 +1981,7 @@ impl VideoDialog {
             && !busy
             && !stale
             && self.part().is_ok()
+            && self.name_problem().is_none()
     }
 
     /// On a phone, the qualities as a bottom sheet over the page (its options stay under it,
@@ -2886,6 +2936,9 @@ pub(crate) fn look_up(
             v.set_size(size);
         }
     }
+    if let Looked::Video(v) = &mut looked {
+        server_sizes(rt, v);
+    }
     Ok((looked, declared))
 }
 
@@ -2920,6 +2973,9 @@ pub(crate) fn look_up_kept(
         && let Some(size) = direct_size(rt, page, browser)
     {
         v.set_size(size);
+    }
+    if let Ok(Looked::Video(v)) = &mut res {
+        server_sizes(rt, v);
     }
     (res, kept)
 }
@@ -3007,6 +3063,62 @@ fn direct_size(
     rt.block_on(mdm_engine::probe(url, headers, &opts))
         .ok()?
         .size
+}
+
+/// How long the servers of a page's unsized formats are waited for, all together (#2199).
+const SIZES_WAIT: std::time::Duration = std::time::Duration::from_secs(6);
+/// The most formats asked about: a page with many is a stream's, whose sizes come otherwise.
+const SIZES_MAX: usize = 16;
+
+/// The sizes yt-dlp didn't say of a page's plain-file formats (#2199: Instagram's), asked of
+/// their servers with the headers yt-dlp would send, all at once and within [`SIZES_WAIT`]:
+/// the qualities then show their size instead of "size unknown". One that doesn't answer in
+/// time, or doesn't say, stays without.
+fn server_sizes(rt: &tokio::runtime::Handle, v: &mut mdm_tools::resolve::Video) {
+    use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
+    let asks = v.sizes_to_ask();
+    if asks.is_empty() {
+        return;
+    }
+    let opts = crate::settings::own_net();
+    let found: Vec<(usize, u64)> = rt.block_on(async {
+        let mut set = tokio::task::JoinSet::new();
+        for (index, address, sent) in asks.into_iter().take(SIZES_MAX) {
+            let Ok(url) = url::Url::parse(&address) else {
+                continue;
+            };
+            let mut headers = HeaderMap::new();
+            let mut opts = opts.clone();
+            for (name, value) in sent {
+                if name.eq_ignore_ascii_case("user-agent") {
+                    opts.speak_as(value);
+                } else if let (Ok(n), Ok(v)) = (
+                    HeaderName::from_bytes(name.as_bytes()),
+                    HeaderValue::from_str(&value),
+                ) {
+                    headers.insert(n, v);
+                }
+            }
+            set.spawn(async move {
+                let size = mdm_engine::probe(url, headers, &opts).await.ok()?.size?;
+                Some((index, size))
+            });
+        }
+        let mut found = Vec::new();
+        let _ = tokio::time::timeout(SIZES_WAIT, async {
+            while let Some(done) = set.join_next().await {
+                if let Ok(Some(f)) = done {
+                    found.push(f);
+                }
+            }
+        })
+        .await;
+        set.abort_all();
+        found
+    });
+    for (index, size) in found {
+        v.set_format_size(index, size);
+    }
 }
 
 /// A browser's name as people know it, from yt-dlp's (`chrome`: Chrome).
@@ -4365,5 +4477,22 @@ mod tests {
         desk.show_qualities(false, false);
         assert!(!desk.qualities);
         assert_eq!(desk.chosen, 0);
+    }
+
+    /// #1102: a typed name too long for its folder (with the files saved beside it while it
+    /// downloads) holds Download Now as it is typed, not failing once started; shortened, it goes.
+    #[test]
+    fn a_typed_name_too_long_holds_download_now() {
+        let mut d = looked_up(false);
+        let (_, video) = rows(&d);
+        choose(&mut d, video);
+        assert!(d.name_problem().is_none());
+        assert!(d.ready());
+        d.name = format!("{}.mp4", "x".repeat(240));
+        assert!(d.name_problem().is_some());
+        assert!(!d.ready());
+        d.name = format!("{}.mp4", "x".repeat(100));
+        assert!(d.name_problem().is_none());
+        assert!(d.ready());
     }
 }

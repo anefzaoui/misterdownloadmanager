@@ -616,11 +616,12 @@ pub fn run(
     );
     links_channel(None);
     tracing::info!("the activity ended");
-    // Neither Exit nor the activity's end: the window's loop ended by itself. eframe ends it
-    // when a window event comes before its window exists, as winit sends one for a
+    // Neither Exit nor the activity's end: the window's loop ended by itself. eframe ended it
+    // when a window event came before its window existed, as winit sends one for a
     // configuration change taken in place (a SIM registering, an overlay installed) in the
-    // first instants after the start: the app would be gone. It starts again instead, in a new
-    // process (one window event loop per process).
+    // first instants after the start; our eframe now waits for the window then (#2179). Should
+    // the loop still end unasked, the app starts again instead of being gone, in a new process
+    // (one window event loop per process).
     let asked = QUIT_ASKED.load(std::sync::atomic::Ordering::SeqCst)
         || ENDING.load(std::sync::atomic::Ordering::SeqCst);
     if !asked {
@@ -1519,12 +1520,13 @@ pub fn typed_change(old: &str, new: &str) -> (usize, String) {
 }
 
 /// One of Android's font families (/system/etc/fonts.xml): its name (`sans-serif`…) or the
-/// languages it is for (`und-Arab`, `zh-Hans`, `ja`…), and its regular font's file.
+/// languages it is for (`und-Arab`, `zh-Hans`, `ja`…), and its regular font's file and face index.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FontFamily {
     pub name: Option<String>,
     pub langs: Vec<String>,
     pub file: std::path::PathBuf,
+    pub index: u32,
 }
 
 /// Android's font families, in the order the system falls back through them (fonts.xml's own),
@@ -1571,6 +1573,10 @@ pub fn parse_fonts_xml(xml: &str, dir: &std::path::Path) -> Vec<FontFamily> {
                     .map(str::to_owned)
                     .collect(),
                 file: dir.join(file),
+                index: font
+                    .attribute("index")
+                    .and_then(|index| index.parse().ok())
+                    .unwrap_or_default(),
             })
         })
         .collect()
@@ -1937,6 +1943,10 @@ mod tests {
         );
         assert_eq!(got[0].name.as_deref(), Some("sans-serif"));
         assert_eq!(got[1].langs, ["und-Arab"]);
+        assert_eq!(
+            got.iter().map(|family| family.index).collect::<Vec<_>>(),
+            [0, 0, 2, 0]
+        );
         assert_eq!(got[3].langs, ["und-Zsye", "und-Zsym"]);
         assert!(parse_fonts_xml("not xml", dir).is_empty());
     }
