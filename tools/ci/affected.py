@@ -126,6 +126,7 @@ RULES = [
 # already matched above, notes, the lab and screenshot scripts run by hand, the release-only
 # scripts, the supply-chain scan with its own workflow on every pull request).
 INERT = [
+    ".eslintrc.js",
     "**/*.md",
     "website/**",
     "tools/website/**",
