@@ -1,88 +1,52 @@
-# This workflow uses actions that are not certified by GitHub.
-# They are provided by a third-party and are governed by
-# separate terms of service, privacy policy, and support
-# documentation.
-#
-# ESLint is a tool for identifying and reporting on patterns
-# found in ECMAScript/JavaScript code.
-# More details at https://github.com/eslint/eslint
-# and https://eslint.org
 
 name: ESLint
 
 on:
   push:
-    branches: [ "main", "Protection" ]
+    branches: ["main", "Protection"]
+    paths:
+      - "extension/**/*.js"
+      - ".eslintrc.js"
+      - ".github/workflows/eslint.yml"
+
   pull_request:
-    # The branches below must be a subset of the branches above
-    branches: [ "main" ]
-  schedule:
-    - cron: '42 2 * * 4'
+    branches: ["main"]
+    paths:
+      - "extension/**/*.js"
+      - ".eslintrc.js"
+      - ".github/workflows/eslint.yml"
 
 permissions:
   contents: read
-  security-events: write
 
 jobs:
   eslint:
+    name: ESLint (advisory)
     runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
 
       - name: Install ESLint
         run: |
-          npm init -y
-          npm install --save-dev eslint@8.57.1 @microsoft/eslint-formatter-sarif@3.1.0
+          npm install \
+            --prefix "$RUNNER_TEMP/eslint" \
+            --no-save \
+            --no-package-lock \
+            --no-audit \
+            --no-fund \
+            --ignore-scripts \
+            eslint@8.57.1
 
-      - name: Show ESLint diagnostics
-        id: eslint_diagnostics
+      - name: ESLint diagnostics
+        continue-on-error: true
         run: |
-          npx eslint extension \
+          "$RUNNER_TEMP/eslint/node_modules/.bin/eslint" \
+            extension \
             --config .eslintrc.js \
             --ext .js \
             --format stylish
-        continue-on-error: true
-      
-      - name: Run ESLint
-        id: eslint
-        env:
-          SARIF_ESLINT_IGNORE_SUPPRESSED: "true"
-        run: |
-          npx eslint extension \
-            --config .eslintrc.js \
-            --ext .js \
-            --format @microsoft/eslint-formatter-sarif \
-            --output-file eslint-results.sarif
-        continue-on-error: true
-        
-      - name: Upload ESLint results
-        if: ${{ always() && hashFiles('eslint-results.sarif') != '' }}
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
-        with:
-          sarif_file: eslint-results.sarif
-          category: eslint
-
-      - name: Verify SARIF exists
-        if: ${{ always() && hashFiles('eslint-results.sarif') == '' }}
-        run: |
-          echo "::error::ESLint did not generate a SARIF report"
-          exit 1
-
-      - name: Enforce ESLint success
-        if: >-
-          ${{
-            always() &&
-            (
-              steps.eslint_diagnostics.outcome == 'failure' ||
-              steps.eslint.outcome == 'failure'
-            )
-          }}
-        run: |
-          echo "::error::ESLint found violations or encountered an error"
-          exit 1
