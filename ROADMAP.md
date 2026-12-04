@@ -573,6 +573,9 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ The Windows setup checks that MDM can run (`--self-check`) and offers to install a missing
+  Microsoft runtime, or explains an old graphics driver
+  ([#2544](https://github.com/anefzaoui/misterdownloadmanager/issues/2544))
 - ✅ Android: one outlined text box everywhere, its name on its top edge, errors under it
   ([#2466](https://github.com/anefzaoui/misterdownloadmanager/issues/2466))
 
