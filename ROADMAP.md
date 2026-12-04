@@ -1093,6 +1093,8 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ CI keeps its build caches within GitHub's 10 GB: the Rust builds' caches are saved from
   `main` only and without incremental files, so the Android jobs' Gradle cache stays and they no
   longer fetch everything from Maven Central, which refused them at times (429)
+- ✅ CI cancels a pull request's runs when it is merged or closed: runs of pull requests already
+  merged no longer hold the runners main and the open pull requests wait for
 - ✅ Torrents: trackers are checked more carefully.
 - ✅ Download video: **Split into chapters** saves a video with chapters as one file per chapter
   too (numbered, titled, without encoding again), the whole video kept; `--split-chapters` on the
@@ -2748,6 +2750,16 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ macOS: a window brought forward again (the browser's same address while its Download File
   Info is open, a progress window, an update notice) comes up alone; MDM's main window stays
   behind the browser ([#1825](https://github.com/anefzaoui/misterdownloadmanager/issues/1825))
+- ✅ Mirrors for one download: other addresses of the same file in its Connection settings (and
+  `get --mirror`), parts fetched from all of them at once, each used only once its size and
+  its bytes at a few places match the download's own, none of the site's cookies, login or
+  Referer sent to it, and one that fails or differs dropped while the download goes on (part
+  of [#2066](https://github.com/anefzaoui/misterdownloadmanager/issues/2066); started by
+  [@msnfull](https://github.com/msnfull))
+- ✅ Tests: the category checks no longer fail now and then beside the command line's and the
+  torrent window's: each takes categories of its own instead of changing the app's, which the
+  others read at the same time ([#2389](https://github.com/anefzaoui/misterdownloadmanager/issues/2389);
+  thanks to [@zhangkom](https://github.com/zhangkom))
 - ✅ Android: Add a link looks an edited address up once typing stops (at once after Paste or Go),
   cancels the look-ups it no longer needs, and no longer calls a half-typed address invalid
   ([#2480](https://github.com/anefzaoui/misterdownloadmanager/issues/2480))
@@ -2908,6 +2920,12 @@ These ship in a later version, when they're ready.
   a freeze; what it waits on is to be seen in a test build's log
 
 ## Planned
+
+### Downloads
+
+- 📋 Mirrors found by themselves: Metalink files (`.meta4`, `.metalink`) and the mirrors and
+  checksums a server announces (RFC 6249), each piece checked as it comes
+  ([#2066](https://github.com/anefzaoui/misterdownloadmanager/issues/2066))
 
 ### Look and performance
 
