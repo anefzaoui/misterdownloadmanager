@@ -81,6 +81,8 @@ pub struct Need {
 /// What a check found, with its words for the line on standard error.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Found {
+    // macOS has no check of its own yet (Gatekeeper's quarantine comes next, #2544): all skipped.
+    #[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
     Ok(String),
     Missing(String),
     /// It couldn't tell (took too long, failed).

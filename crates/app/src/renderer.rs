@@ -512,8 +512,9 @@ pub fn overridden(args: &[String]) -> Option<String> {
 /// `--self-check` (selfcheck.rs, #2544): can the system's API draw here? Asked as a start asks
 /// it, with the same instance, adapter choice (a card first, else its software renderer: WARP)
 /// and device, but without a window, and without the data folder's memory of failures (nothing
-/// of it is read or written). The adapter's description, or why there is none.
-#[cfg(gpu)]
+/// of it is read or written). The adapter's description, or why there is none. Windows only: on
+/// Linux and macOS OpenGL draws by default, and Vulkan or Metal missing there stops nothing.
+#[cfg(all(gpu, windows))]
 pub fn probe() -> Result<String, String> {
     gpu::probe()
 }
@@ -2533,6 +2534,7 @@ mod gpu {
 
     /// [`super::probe`]: the instance, adapter and device a start with `Adapters::Any` would
     /// make, without a surface (an adapter fits any window then), dropped at once.
+    #[cfg(windows)]
     pub fn probe() -> Result<String, String> {
         let config = options(Adapters::Any);
         let WgpuSetup::CreateNew(setup) = &config.wgpu_setup else {
