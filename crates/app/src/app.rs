@@ -731,9 +731,6 @@ fn halt_saved(
     before == Some(LiveState::Recording) || after == Some(LiveState::Saving)
 }
 
-/// A file move's answer, from its thread.
-type MoveDone = std::sync::mpsc::Receiver<Result<(), String>>;
-
 /// An unfinished download's move (#1739), from its thread: where the download is now (its new
 /// place, or its old one when the move failed or was undone) and why it didn't move.
 struct PartsMoved {
@@ -746,6 +743,32 @@ struct PartsMoved {
 /// Whether Move/Rename can take a download now ([`Item::move_refused`]).
 fn can_move(i: &Item) -> bool {
     i.move_refused().is_none()
+}
+
+/// A finished torrent's move, around its files (`mover::Around`): the files that are still MDM's
+/// own, found before they move, are recorded at their new place once there (a copy to another
+/// drive gives each another volume and index). None for any other download.
+fn torrent_around(torrent: Option<crate::torrents::TorrentSpec>) -> Option<crate::mover::Around> {
+    let spec = torrent.filter(|t| t.ownership.is_some())?;
+    Some(Box::new(move |from: &std::path::Path| {
+        let data = crate::torrents::state_dir()?;
+        let ours = spec
+            .ownership
+            .as_ref()?
+            .verified(&data, &spec.folder, from)
+            .ok()?;
+        let whole = spec.folder == from;
+        Some(Box::new(move |to: &std::path::Path| {
+            let folder = if whole {
+                to.to_owned()
+            } else {
+                to.parent().unwrap_or(to).to_owned()
+            };
+            if let Some(owner) = spec.ownership.as_ref() {
+                let _ = owner.rebind(&data, &ours, &folder, to);
+            }
+        }) as Box<dyn FnOnce(&std::path::Path) + Send>)
+    }))
 }
 
 fn torrent_shares_folder(item: &Item) -> bool {
@@ -815,14 +838,17 @@ fn place_in(
     name: &str,
     taken: &mut std::collections::HashSet<PathBuf>,
 ) -> PathBuf {
-    let (stem, ext) = match name.rfind('.') {
-        Some(i) if i > 0 => (&name[..i], &name[i..]),
-        _ => (name, ""),
+    // Shortened to the folder's path limit before it is numbered: numbering the whole name and
+    // shortening it after cut " (n)" off again on every try, for ever.
+    let fitted = mdm_engine::naming::fit_name(dir, name).unwrap_or_else(|| name.to_owned());
+    let (stem, ext) = match fitted.rfind('.') {
+        Some(i) if i > 0 => (&fitted[..i], &fitted[i..]),
+        _ => (fitted.as_str(), ""),
     };
-    let mut at = mdm_engine::naming::destination(dir, name);
+    let mut at = mdm_engine::naming::unique_path(dir, &fitted);
     let mut n = 1u32;
     while !taken.insert(at.clone()) {
-        at = mdm_engine::naming::destination(dir, &format!("{stem} ({n}){ext}"));
+        at = mdm_engine::naming::unique_path(dir, &format!("{stem} ({n}){ext}"));
         n += 1;
     }
     at
@@ -1702,6 +1728,7 @@ pub struct App {
     phone_trash: Option<phonedl::Trash>,
     /// The phone's delete sheet, its more-options sheet and its sort dialog (phonedl.rs).
     phone_delete: Option<phonedl::DeleteAsk>,
+    phone_sign_in: Option<phonedl::SignIn>,
     phone_more: bool,
     /// Selection mode's ⋮ sheet, for the first download picked, and the submenu shown as a
     /// choice dialog (its commands) (phonedl.rs).
@@ -1810,8 +1837,9 @@ pub struct App {
     importing: crate::transfer::Importing,
     /// Why the last save of the download list failed (told once per reason).
     save_failed: Option<String>,
-    /// Finished files being moved (Move/Rename, Properties → Move): where to, and the answer.
-    moving: Vec<(u64, PathBuf, MoveDone)>,
+    /// Downloads being moved to another folder, their names picked and finished files moved
+    /// beside the window, in order (`mover.rs`).
+    mover: crate::mover::Mover,
     /// Unfinished downloads whose part file and resume state are being moved (#1739), or whose
     /// move MDM's end cut short is being settled: where each is once done.
     moving_parts: Vec<(u64, std::sync::mpsc::Receiver<PartsMoved>)>,
@@ -2683,6 +2711,7 @@ impl App {
             phone_snack_undo: Default::default(),
             phone_trash: None,
             phone_delete: None,
+            phone_sign_in: None,
             phone_more: false,
             phone_pick_more: None,
             phone_pick_sub: None,
@@ -2737,7 +2766,10 @@ impl App {
             file_confirmation: None,
             importing: Default::default(),
             save_failed: None,
-            moving: Vec::new(),
+            mover: {
+                let ctx = ctx.clone();
+                crate::mover::Mover::new(move || ctx.request_repaint())
+            },
             moving_parts: Vec::new(),
             renaming: Vec::new(),
             rename_checks: Vec::new(),
@@ -4828,7 +4860,7 @@ impl App {
                 .category
                 .as_deref()
                 .and_then(|k| Category::all().into_iter().find(|c| c.key() == k))
-                .unwrap_or_else(|| Category::of(&name));
+                .unwrap_or_else(|| Category::of_download(&name, url.as_str(), &cmd));
             let queue = cmd
                 .queue
                 .as_deref()
@@ -5227,13 +5259,15 @@ impl App {
         // Queues never start one whose saving failed (`member_of`): this is the user's start.
         self.saved_by_hand.remove(&id);
         let rt = self.rt.clone();
+        let moving = self.mover.is_moving(id);
         let Some(item) = self.item(id) else { return };
         // A finished gallery may start again: it fetches the files not there yet (#58).
         if item.live.is_some() || (item.status == Status::Complete && item.gallery.is_none()) {
             return;
         }
-        // Its files are being moved (#1739): it starts once they are at their place.
-        if item.move_from.is_some() {
+        // Its files are being moved (#1739), or its new name picked (`mover.rs`): it starts
+        // once they are at their place.
+        if item.move_from.is_some() || moving {
             return;
         }
         // From a site this edition doesn't download from (edition.rs), however it was added (a
@@ -5728,10 +5762,11 @@ impl App {
     /// the session deletes). No disk here: the files are handed back, for [`crate::deleter`],
     /// their place held from now on.
     fn take_off_list(&mut self, id: u64, files: bool) -> Option<crate::deleter::Doomed> {
-        // Not while it runs, nor while its files are being moved (#1739).
-        if !self
-            .item(id)
-            .is_some_and(|i| i.live.is_none() && i.move_from.is_none())
+        // Not while it runs, nor while its files are being moved (#1739, `mover.rs`).
+        if self.mover.is_moving(id)
+            || !self
+                .item(id)
+                .is_some_and(|i| i.live.is_none() && i.move_from.is_none())
         {
             return None;
         }
@@ -6716,14 +6751,13 @@ impl App {
         // Moved into the folder it is already in: nothing to do (it became "a (1).zip").
         let move_to = c
             .move_to
-            .filter(|dir| item.dest.parent() != Some(dir.as_path()))
-            .map(|dir| mdm_engine::naming::destination(&dir, &item.file_name));
+            .filter(|dir| item.dest.parent() != Some(dir.as_path()));
         if rerouted || readdressed.is_some() {
             self.rewrite_state(c.id, rerouted, readdressed);
         }
         self.dirty = true;
-        if let Some(target) = move_to {
-            self.start_move(c.id, target);
+        if let Some(dir) = move_to {
+            self.move_many_to(vec![c.id], dir);
         }
     }
 
@@ -6820,10 +6854,14 @@ impl App {
         true
     }
 
-    /// Move a download to `target` (its name too): a finished file moves on a thread of its
-    /// own (a copy to another drive takes a while), one not started just takes the new place.
-    /// A failure says why.
+    /// Move a download to `target` (its name too, from Save As): a finished file moves beside
+    /// the window, after the moves asked before it (`mover.rs`), `target` held from now on; one
+    /// of MDM's own engine that isn't finished takes its part file and resume state along
+    /// (#1739); another not started just takes the new place. A failure says why.
     fn start_move(&mut self, id: u64, target: PathBuf) {
+        if self.mover.is_moving(id) {
+            return;
+        }
         let Some(item) = self.item(id) else { return };
         if torrent_shares_folder(item) {
             self.notice = Some((
@@ -6851,59 +6889,199 @@ impl App {
         }
         if item.status != Status::Complete {
             if item.downloaded == 0 {
-                // Not started, or started and stopped before a byte came: the empty files MDM
-                // made for it at the old place are removed (only those it made), the new place
-                // takes the torrent.
-                if let Some(spec) = torrent.filter(|t| t.ownership.is_some()) {
-                    let (old_dest, old_folder) = (item.dest.clone(), spec.folder.clone());
-                    let protected = self.claimed_paths(Some(id));
-                    std::thread::spawn(move || {
-                        if let (Some(data), Some(owner)) =
-                            (crate::torrents::state_dir(), spec.ownership.as_ref())
-                        {
-                            let _ = owner.delete(
-                                &data,
-                                &old_folder,
-                                &old_dest,
-                                !spec.create_subfolder,
-                                &protected,
-                            );
-                        }
-                    });
-                }
+                let old = item.dest.clone();
+                self.forget_empty_torrent_files(id, torrent.as_ref(), &old);
                 let Some(item) = self.item(id) else { return };
                 take_place(item, target);
                 self.dirty = true;
             }
             return;
         }
-        let (tx, rx) = std::sync::mpsc::channel();
         let from = item.dest.clone();
-        let to = target.clone();
         item.note(crate::i18n::t("Moving the file..."));
+        // Held from now (memory only): nothing of this process takes the name while the move
+        // waits its turn.
+        let hold = mdm_engine::naming::reserve(&target);
+        self.mover.submit(vec![crate::mover::Step::Exact {
+            id,
+            from,
+            to: target,
+            hold,
+            around: torrent_around(torrent),
+        }]);
+    }
+
+    /// A torrent not started, or stopped before a byte came, that moves: the empty files MDM made
+    /// for it at its old place `old` are removed (only those it made), beside the window; the new
+    /// place takes the torrent.
+    fn forget_empty_torrent_files(
+        &self,
+        id: u64,
+        torrent: Option<&crate::torrents::TorrentSpec>,
+        old: &std::path::Path,
+    ) {
+        let Some(spec) = torrent.filter(|t| t.ownership.is_some()).cloned() else {
+            return;
+        };
+        let (old_dest, old_folder) = (old.to_owned(), spec.folder.clone());
+        let protected = self.claimed_paths(Some(id));
         std::thread::spawn(move || {
-            // The files that are still MDM's own, found before they move: a copy to another
-            // drive gives each another volume and index, and only those are recorded again.
-            let record = torrent.as_ref().and_then(|spec| {
-                let owner = spec.ownership.as_ref()?;
-                let data = crate::torrents::state_dir()?;
-                let ours = owner.verified(&data, &spec.folder, &from).ok()?;
-                Some((owner, data, ours, spec.folder == from))
-            });
-            let moved = crate::relocate::move_file(&from, &to, &crate::relocate::Disk::REAL);
-            if moved.is_ok()
-                && let Some((owner, data, ours, whole)) = record
+            if let (Some(data), Some(owner)) =
+                (crate::torrents::state_dir(), spec.ownership.as_ref())
             {
-                let folder = if whole {
-                    to.clone()
-                } else {
-                    to.parent().unwrap_or(&to).to_owned()
-                };
-                let _ = owner.rebind(&data, &ours, &folder, &to);
+                let _ = owner.delete(
+                    &data,
+                    &old_folder,
+                    &old_dest,
+                    !spec.create_subfolder,
+                    &protected,
+                );
             }
-            let _ = tx.send(moved);
         });
-        self.moving.push((id, target, rx));
+    }
+
+    /// The rows in `dir` but `ids` (lowercase): their paths, and the stems of those whose names
+    /// are settled (a video named before its folder was looked at is numbered as it starts). A
+    /// move into `dir` keeps apart from them.
+    fn listed_in(
+        &self,
+        dir: &std::path::Path,
+        ids: &[u64],
+    ) -> (
+        std::collections::HashSet<String>,
+        std::collections::HashSet<String>,
+    ) {
+        let there = || {
+            self.items
+                .iter()
+                .filter(|i| i.dest.parent() == Some(dir) && !ids.contains(&i.id))
+        };
+        let files = there()
+            .map(|i| i.dest.to_string_lossy().to_lowercase())
+            .collect();
+        let stems = there()
+            .filter(|i| !i.number_at_start)
+            .filter_map(|i| i.dest.file_stem())
+            .map(|s| s.to_string_lossy().to_lowercase())
+            .collect();
+        (files, stems)
+    }
+
+    /// Move `ids` into `dir` under their own names, `dir` never read on the window's thread: a
+    /// finished file and an unfinished download of MDM's own engine get their free name there
+    /// beside the window, in order, and move (`mover.rs`, [`Self::move_parts_to`]); an unstarted
+    /// video, torrent or gallery takes `dir` at once, under a name apart from the other rows
+    /// there, and its numbered name past `dir`'s files a moment later. Why one of them couldn't
+    /// move, if one couldn't.
+    fn move_into_folder(&mut self, ids: &[u64], dir: PathBuf) -> Option<&'static str> {
+        use crate::mover::Step;
+        let (listed_files, listed_stems) = self.listed_in(&dir, ids);
+        let mut taken_files = listed_files.clone();
+        let mut taken_stems: std::collections::HashSet<String> = self
+            .items
+            .iter()
+            .filter(|i| i.dest.parent() == Some(dir.as_path()) && !ids.contains(&i.id))
+            .filter_map(|i| i.dest.file_stem())
+            .map(|s| s.to_string_lossy().to_lowercase())
+            .collect();
+        let mut batch = Vec::new();
+        let mut stay = None;
+        for &id in ids {
+            let Some(item) = self.items.iter().find(|i| i.id == id) else {
+                continue;
+            };
+            if let Some(why) = item.move_refused() {
+                stay = stay.or(Some(why));
+                continue;
+            }
+            if self.mover.is_moving(id) || item.dest.parent() == Some(dir.as_path()) {
+                continue;
+            }
+            let (name, from, torrent) = (
+                item.file_name.clone(),
+                item.dest.clone(),
+                item.torrent.clone(),
+            );
+            let (complete, engine) = (item.status == Status::Complete, item.engine_file());
+            let video = item.video.as_ref().map(|v| v.named);
+            if let Some(spec) = &torrent {
+                crate::torrents::revoke_grant(&spec.hash);
+            }
+            if complete || engine {
+                // Kept out of the names the unstarted rows below take at once.
+                let guess = crate::mover::guess_file_in(&dir, &name, &mut taken_files);
+                if let Some(s) = guess.file_stem() {
+                    taken_stems.insert(s.to_string_lossy().to_lowercase());
+                }
+            }
+            if complete {
+                if let Some(item) = self.item(id) {
+                    item.note(crate::i18n::t("Moving the file..."));
+                }
+                batch.push(Step::InFolder {
+                    id,
+                    from,
+                    dir: dir.clone(),
+                    name,
+                    listed: listed_files.clone(),
+                    around: torrent_around(torrent),
+                });
+                continue;
+            }
+            if engine {
+                batch.push(Step::Choose {
+                    id,
+                    from,
+                    dir: dir.clone(),
+                    name,
+                    listed: listed_files.clone(),
+                    folder_move: true,
+                });
+                continue;
+            }
+            // Not started (`move_refused` let it through): it takes `dir` now, apart from the
+            // other rows there; its numbered name past `dir`'s files comes once `dir` is read.
+            self.forget_empty_torrent_files(id, torrent.as_ref(), &from);
+            let asked = match video {
+                Some(named) => {
+                    let p = crate::mover::guess_video_in(&dir, &name, named, &mut taken_stems);
+                    taken_files.insert(p.to_string_lossy().to_lowercase());
+                    p
+                }
+                None => {
+                    let p = crate::mover::guess_file_in(&dir, &name, &mut taken_files);
+                    if let Some(s) = p.file_stem() {
+                        taken_stems.insert(s.to_string_lossy().to_lowercase());
+                    }
+                    p
+                }
+            };
+            let Some(item) = self.item(id) else { continue };
+            let guessed = item.name_from_url;
+            take_place(item, asked.clone());
+            // Another folder alone keeps the server's say.
+            item.name_from_url = guessed;
+            if video.is_some() {
+                // Numbered on past the folder's files again as it starts (#1232): a file of its
+                // stem may come there in between, and yt-dlp would take it as its own (#32).
+                item.number_at_start = true;
+            }
+            batch.push(Step::Place {
+                id,
+                asked,
+                dir: dir.clone(),
+                name,
+                video,
+                listed: if video.is_some() {
+                    listed_stems.clone()
+                } else {
+                    listed_files.clone()
+                },
+            });
+        }
+        self.mover.submit(batch);
+        self.dirty = true;
+        stay
     }
 
     /// The list handed to its saver now, not at the next second's save: written on the saver's
@@ -6930,7 +7108,8 @@ impl App {
 
     /// Move unfinished download `id` to `target` (#1739): its part file and resume state, beside
     /// the window, so it resumes there from where it was. Its new name is numbered past what is
-    /// there, as a new download's is. Crash-safe: the row names both places, and the list is on
+    /// there, as a new download's is, looked at beside the window too (`mover.rs`), then
+    /// [`Self::move_parts_to`]. Crash-safe: the row names both places, and the list is on
     /// the disk with them, before a file moves (`relocate`); until the move is done it doesn't
     /// start and says "Moving...". A failure says why, and the download stays where it was.
     fn move_parts(&mut self, id: u64, target: PathBuf) {
@@ -6944,16 +7123,45 @@ impl App {
         let (Some(dir), Some(name)) = (target.parent(), target.file_name()) else {
             return;
         };
-        let target = mdm_engine::naming::destination(dir, &name.to_string_lossy());
+        let (from, dir) = (item.dest.clone(), dir.to_owned());
+        let name = name.to_string_lossy().into_owned();
+        let (listed, _) = self.listed_in(&dir, &[id]);
+        self.mover.submit(vec![crate::mover::Step::Choose {
+            id,
+            from,
+            dir,
+            name,
+            listed,
+            folder_move: false,
+        }]);
+    }
+
+    /// [`Self::move_parts`] once its new name `target` is picked and held (`hold_new`) beside the
+    /// window.
+    fn move_parts_to(
+        &mut self,
+        id: u64,
+        target: PathBuf,
+        hold_new: mdm_engine::naming::Reservation,
+        folder_move: bool,
+    ) {
+        let Some(item) = self.items.iter().find(|i| i.id == id) else {
+            return;
+        };
+        if let Some(why) = item.move_refused() {
+            self.notice = Some(cant_move_notice(why));
+            return;
+        }
+        let Some(dir) = target.parent().map(std::path::Path::to_path_buf) else {
+            return;
+        };
+        let dir = dir.as_path();
         let old = item.dest.clone();
         if target == old {
             return;
         }
         // Both names held while it moves: nothing of this process takes either meanwhile (its
         // old one may still be held by its run letting go: then that run holds it).
-        let Some(hold_new) = mdm_engine::naming::reserve(&target) else {
-            return;
-        };
         let hold_old = mdm_engine::naming::reserve(&old);
         // It ran once (its folder was made then), or has bytes in: a folder of it that isn't
         // there now is a drive away, not one still to be made.
@@ -6962,7 +7170,12 @@ impl App {
         let folder = crate::i18n::ltr(&dir.display().to_string());
         let Some(item) = self.item(id) else { return };
         item.move_from = Some(old.clone());
+        let guessed = item.name_from_url;
         take_place(item, target.clone());
+        if folder_move {
+            // Another folder alone keeps the server's say, numbered or not.
+            item.name_from_url = guessed;
+        }
         // What was read of its state at start was at its old place.
         item.state_here = None;
         item.note(crate::i18n::fmt(
@@ -7103,41 +7316,98 @@ impl App {
         }
     }
 
-    /// Moves that finished: the download takes its new place, or the user is told why not.
+    /// Moves that are done beside the window (`mover.rs`): each applied ([`Self::apply_move`]).
     fn poll_moves(&mut self) {
-        let mut done = Vec::new();
-        self.moving.retain(|(id, target, rx)| match rx.try_recv() {
-            Ok(r) => {
-                done.push((*id, target.clone(), r));
-                false
-            }
-            Err(std::sync::mpsc::TryRecvError::Empty) => true,
-            Err(_) => false,
-        });
-        for (id, target, r) in done {
-            match r {
-                Ok(()) => {
-                    if let Some(item) = self.item(id) {
-                        take_place(item, target.clone());
-                    }
-                    for c in &mut self.complete {
-                        if c.id == id {
-                            c.path = target.clone();
-                        }
-                    }
-                    self.dirty = true;
+        for out in self.mover.take() {
+            self.apply_move(out);
+        }
+    }
+
+    /// A move done beside the window: a moved file's row takes its new place, or the user is
+    /// told why not; an unfinished download's picked name starts its move; an unstarted row
+    /// takes its numbered name. Each only while the row is still the one that was moved (a row
+    /// taken off the list, started or changed meanwhile keeps what it is).
+    fn apply_move(&mut self, out: crate::mover::Outcome) {
+        use crate::mover::Outcome;
+        match out {
+            Outcome::Moved {
+                id,
+                from,
+                result: Ok(target),
+            } => {
+                let Some(item) = self.item(id) else {
+                    tracing::info!(
+                        "move: {} moved to {}; its row was taken off the list meanwhile",
+                        from.display(),
+                        target.display()
+                    );
+                    return;
+                };
+                if item.dest != from || item.status != Status::Complete || item.live.is_some() {
+                    tracing::warn!(
+                        "move: {} moved to {}; its row changed meanwhile and stays as it is",
+                        from.display(),
+                        target.display()
+                    );
+                    return;
                 }
-                Err(e) => {
-                    if let Some(item) = self.item(id) {
-                        item.note(crate::i18n::t("The file could not be moved"));
+                take_place(item, target.clone());
+                for c in &mut self.complete {
+                    if c.id == id {
+                        c.path = target.clone();
                     }
-                    self.notice = Some((
-                        crate::i18n::mark("Move/Rename"),
-                        crate::i18n::fmt(
-                            crate::i18n::t("The file could not be moved: {error}"),
-                            &[("error", &e)],
-                        ),
-                    ));
+                }
+                self.dirty = true;
+            }
+            Outcome::Moved {
+                id, result: Err(e), ..
+            } => {
+                tracing::warn!("move: download {id} not moved: {e}");
+                if let Some(item) = self.item(id) {
+                    item.note(crate::i18n::t("The file could not be moved"));
+                }
+                self.notice = Some((
+                    crate::i18n::mark("Move/Rename"),
+                    crate::i18n::fmt(
+                        crate::i18n::t("The file could not be moved: {error}"),
+                        &[("error", &e)],
+                    ),
+                ));
+            }
+            Outcome::Chosen {
+                id,
+                from,
+                to,
+                hold: crate::mover::Held(hold),
+                folder_move,
+            } => {
+                let still = self.items.iter().any(|i| {
+                    i.id == id
+                        && i.dest == from
+                        && i.status != Status::Complete
+                        && i.live.is_none()
+                        && i.engine_file()
+                });
+                if let (true, Some(hold)) = (still, hold) {
+                    self.move_parts_to(id, to, hold, folder_move);
+                }
+            }
+            Outcome::Placed { id, asked, to } => {
+                let waiting = self.video_places.waiting(id);
+                if let Some(item) = self.items.iter_mut().find(|i| i.id == id)
+                    && !waiting
+                    && item.live.is_none()
+                    && item.status != Status::Complete
+                    && item.downloaded == 0
+                    && item.dest == asked
+                    && to != item.dest
+                {
+                    // Only the name the row shows: a video's is numbered on again as it starts
+                    // (`number_at_start` kept, #1232).
+                    let guessed = item.name_from_url;
+                    take_place(item, to);
+                    item.name_from_url = guessed;
+                    self.dirty = true;
                 }
             }
         }
@@ -7605,6 +7875,7 @@ impl App {
         // kept as typed (#1102). The folder is read beside the window (`video_place`): the row
         // shows the name as given until then, and a start waits for it.
         let dest = mdm_engine::naming::stem_guess(&folder, &name, add.named);
+        let external_subs = add.context.external_subs.clone();
         let id = self.push_item(
             add.page,
             dest,
@@ -7620,6 +7891,7 @@ impl App {
             item.video = Some(model::VideoSpec {
                 selector: add.selector,
                 subs: add.subs,
+                external_subs,
                 parts: Vec::new(),
                 named: add.named,
                 chapter_files: Vec::new(),
@@ -7682,14 +7954,18 @@ impl App {
 
     /// The browser's quality menu over a video (crates/nmhost, videolookup.rs): a look-up
     /// started (answered at once, yt-dlp on a thread of its own), a question about one, or the
-    /// choice made there, added as Download video's Download Now adds it: MDM's window stays
-    /// where it is, the download's progress window opens (Options' "only add to the queue":
-    /// into the main queue instead, with no queue panel either).
-    fn quality_menu(&mut self, cmd: &ipc::Command) -> ipc::api::VideoLookupAnswer {
+    /// choice made there. With "Show start download dialog", the choice opens Download video's
+    /// native dialog; otherwise it is added according to Options.
+    fn quality_menu(
+        &mut self,
+        cmd: &ipc::Command,
+        ctx: &egui::Context,
+    ) -> ipc::api::VideoLookupAnswer {
         use ipc::api::{VideoLookupAnswer, lookup};
         if menu_needs_window(cmd, self.headless) {
             return VideoLookupAnswer::of(lookup::USE_WINDOW);
         }
+        self.lookups.set_sub_pref(self.settings.video_subs.clone());
         let now = Instant::now();
         if let Some(ask) = &cmd.video_lookup {
             let Some(tool) = mdm_tools::tools_dir()
@@ -7706,12 +7982,22 @@ impl App {
         let Some(pick) = &cmd.video_pick else {
             return VideoLookupAnswer::of(lookup::USE_WINDOW);
         };
+        // Leave an already-open dialog (and any edits in it) alone. Do this before taking the
+        // browser's one-use lookup so it can retry once the dialog is closed.
+        // A silent hand-over (`/n`, as every other command takes it) never waits for the window.
+        let confirm = self.settings.show_start_dialog && !cmd.silent;
+        if confirm && self.video_dlg.is_some() {
+            dialogs::raise(ctx, dialogs::dialog_viewport("video-page"));
+            return VideoLookupAnswer::of(lookup::BUSY);
+        }
         let folder = self.settings.save_dir(Category::Video, &self.downloads);
         // A sound-only choice saves in Music, as in the Download video window (#611).
         let music = (!Category::Music.deleted())
             .then(|| self.settings.save_dir(Category::Music, &self.downloads));
         let start_now = !self.settings.only_add_to_queue;
-        let add = self.lookups.pick(pick, cmd.private, now).and_then(|p| {
+        let picked = self.lookups.pick(pick, cmd.private, now);
+        let add = picked.and_then(|p| {
+            let video = p.video.clone();
             crate::videolookup::video_add(
                 p,
                 &folder,
@@ -7719,12 +8005,26 @@ impl App {
                 start_now,
                 &self.settings.video_subs,
             )
+            .map(|add| (add, video))
         });
-        let Some(add) = add else {
+        let Some((add, video)) = add else {
             return VideoLookupAnswer::of(lookup::USE_WINDOW);
         };
-        // Its category's folder, made when it isn't there yet (the window asks first; the
-        // choice was made in the browser): beside the window, as its start makes it too.
+        if confirm {
+            let dialog = self.video_dialog(None).with_lookup(add, video);
+            let Some(dialog) = dialog else {
+                return VideoLookupAnswer::of(lookup::USE_WINDOW);
+            };
+            self.show_for_dialog(ctx);
+            self.video_dlg = Some(dialog);
+            // Quality picks expect a reply, so tick's ordinary-command unhide does not run.
+            #[cfg(all(target_os = "macos", not(test)))]
+            if !crate::offscreen() {
+                crate::unix::macos_unhide_app();
+            }
+            return VideoLookupAnswer::of(lookup::SENT);
+        }
+        // The direct path creates its folder off the window thread, as download startup does.
         if let Some(dir) = add.dest.parent().map(std::path::Path::to_path_buf) {
             crate::launch::spawn("video folder", move || {
                 let _ = std::fs::create_dir_all(dir);
@@ -7773,6 +8073,7 @@ impl App {
                 item.video = Some(model::VideoSpec {
                     selector: add.selector.clone(),
                     subs: Default::default(),
+                    external_subs: Vec::new(),
                     parts: Vec::new(),
                     named: false,
                     chapter_files: Vec::new(),
@@ -7893,6 +8194,7 @@ impl App {
             item.size,
             &crate::videodlg::from_item(item),
             &spec.subs,
+            spec.external_subs.clone(),
             preloaded,
             engine,
             Some(mark_hook(&item.url, item.context.referer.as_deref())),
@@ -9124,7 +9426,8 @@ impl App {
         let mut ids = Vec::new();
         for url in added.urls {
             let name = mdm_engine::naming::file_name(None, &url);
-            let category = Category::of(&name);
+            let host = crate::model::site_host(None, None, url.as_str());
+            let category = Category::of_site(&name, host.as_deref());
             let dir = match &added.folder {
                 Some(folder) => folder.clone(),
                 None => self.settings.save_dir(category, &self.downloads),
@@ -9168,7 +9471,7 @@ impl App {
         if !cmd.remote
             && (cmd.video_lookup.is_some() || cmd.video_poll.is_some() || cmd.video_pick.is_some())
         {
-            return line(&self.quality_menu(cmd));
+            return line(&self.quality_menu(cmd, ctx));
         }
         // The browser popup's list and its buttons (#1496, its native host asks): whatever the
         // automation API's switch, and never for a paired device.
@@ -9575,7 +9878,7 @@ impl App {
             }
         }
         let name = mdm_engine::naming::sanitize(&mdm_engine::naming::file_name(None, &url));
-        let category = category.unwrap_or_else(|| Category::of(&name));
+        let category = category.unwrap_or_else(|| Category::of_download(&name, url.as_str(), &cmd));
         let dir = self.settings.save_dir(category, &self.downloads);
         // Numbered on as it starts if the name is taken then (#743): no disk here.
         let dest = mdm_engine::naming::guess(&dir, &name);
@@ -10247,7 +10550,10 @@ impl App {
         // A video waiting for its place to start (videoplace.rs) runs, for its queue, and so does
         // one waiting for a newer helper (#1544).
         // So does one whose files are being moved (#1739): it starts once they are there.
-        if self.video_places.waiting(id) || self.healing.contains_key(&id) || i.move_from.is_some()
+        if self.video_places.waiting(id)
+            || self.healing.contains_key(&id)
+            || i.move_from.is_some()
+            || self.mover.is_moving(id)
         {
             return Member::Running;
         }
@@ -10535,6 +10841,12 @@ impl App {
             Cmd::Remove => self.ask_delete(many, false),
             Cmd::RemoveWithFiles => self.ask_delete(many, true),
             Cmd::Resume => {
+                if let [id] = many.as_slice()
+                    && phone::active(ctx)
+                    && self.phone_ask_sign_in(*id)
+                {
+                    return;
+                }
                 for id in many {
                     if self.item(id).is_some_and(|i| i.can_start()) {
                         self.start(id, true);
@@ -10558,8 +10870,7 @@ impl App {
             Cmd::StopQueue(q) => self.stop_queue(q),
             Cmd::Browse(c) => {
                 let dir = self.settings.category_dir(c, &self.downloads);
-                let _ = std::fs::create_dir_all(&dir);
-                crate::launch::open(dir);
+                crate::launch::open_folder(dir);
             }
             Cmd::DoubleClickOpen(open) => {
                 self.settings.double_click_open = open;
@@ -10661,8 +10972,7 @@ impl App {
             }
             Cmd::OpenThemesFolder => {
                 if let Some(dir) = crate::themefile::dir() {
-                    let _ = std::fs::create_dir_all(&dir);
-                    crate::launch::open(dir);
+                    crate::launch::open_folder(dir);
                 }
             }
             Cmd::AddThemeFile => {
@@ -10671,11 +10981,12 @@ impl App {
                 // i18n: the kind of file View → Theme → Add a theme file lists: MDM's themes (TOML, JSON), Base16 schemes (YAML) and pywal's colors.json
                 let kinds = crate::i18n::t("Themes and colour schemes").to_owned();
                 let all = crate::i18n::t("All files").to_owned();
-                // Where pywal writes its colours, when it has: the first place to look.
-                let start = crate::themefile::pywal_file()
-                    .filter(|p| p.is_file())
-                    .and_then(|p| p.parent().map(std::path::Path::to_path_buf));
                 winui::start_pick(&self.ui_ctx, "app-theme-file", move || {
+                    // Where pywal writes its colours, when it has: the first place to look
+                    // (looked at on the dialog's thread, not the window's).
+                    let start = crate::themefile::pywal_file()
+                        .filter(|p| p.is_file())
+                        .and_then(|p| p.parent().map(std::path::Path::to_path_buf));
                     let dialog = crate::winui::file_dialog(&title);
                     let dialog = match start {
                         Some(dir) => dialog.set_directory(dir),
@@ -11220,7 +11531,7 @@ impl App {
         self.poll_dragged_out();
         self.poll_deferred_torrent_renames();
         self.poll_previews();
-        if !self.moving.is_empty()
+        if self.mover.has_moves()
             || !self.moving_parts.is_empty()
             || !self.renaming.is_empty()
             || !self.rename_checks.is_empty()
@@ -14826,7 +15137,8 @@ impl App {
                 let Ok(url) = url::Url::parse(&d.url) else {
                     continue;
                 };
-                let category = Category::of(&name);
+                let host = crate::model::site_host(None, d.referer.as_deref(), url.as_str());
+                let category = Category::of_site(&name, host.as_deref());
                 let dir = if pk.folder.as_os_str().is_empty() {
                     self.settings.save_dir(category, &self.downloads)
                 } else {
@@ -15064,10 +15376,13 @@ impl App {
     /// ([`Item::can_redownload`]: torrents re-check their data instead; a video's file is
     /// yt-dlp's to replace, a gallery's files gallery-dl's).
     fn can_redownload(&self, id: u64) -> bool {
-        self.items
-            .iter()
-            .find(|i| i.id == id)
-            .is_some_and(Item::can_redownload)
+        // Not while it moves (`mover.rs`): the move would land on the new download's place.
+        !self.mover.is_moving(id)
+            && self
+                .items
+                .iter()
+                .find(|i| i.id == id)
+                .is_some_and(Item::can_redownload)
     }
 
     /// Download again from the start: the partial state goes; a finished file is replaced when
@@ -15210,26 +15525,10 @@ impl App {
         });
     }
 
-    /// The several downloads' new folder: each that can go goes there, under its own name.
+    /// The several downloads' new folder: each that can go goes there, under its own name,
+    /// without reading `dir` on the window's thread.
     fn move_many_to(&mut self, ids: Vec<u64>, dir: PathBuf) {
-        let mut taken = std::collections::HashSet::new();
-        let mut stay = None;
-        for id in ids {
-            let Some(item) = self.items.iter().find(|i| i.id == id) else {
-                continue;
-            };
-            if let Some(why) = item.move_refused() {
-                stay = stay.or(Some(why));
-                continue;
-            }
-            if item.dest.parent() == Some(dir.as_path()) {
-                continue;
-            }
-            let target = place_in(&dir, &item.file_name, &mut taken);
-            self.start_move(id, target);
-        }
-        self.dirty = true;
-        if let Some(why) = stay {
+        if let Some(why) = self.move_into_folder(&ids, dir) {
             self.notice = Some(cant_move_notice(why));
         }
     }
@@ -17176,7 +17475,7 @@ impl App {
                 .clone()
                 .unwrap_or_else(|| crate::model::browser_guess(&url, &context));
             let name = mdm_engine::naming::sanitize(&name);
-            let category = Category::of(&name);
+            let category = Category::of_download(&name, url.as_str(), &context);
             let dir = self.settings.save_dir(category, &self.downloads);
             // Numbered on as it starts if the name is taken then (#743): no disk here.
             let dest = mdm_engine::naming::guess(&dir, &name);
@@ -17289,6 +17588,15 @@ impl App {
                 d.saturating_duration_since(Instant::now()).min(cap)
             })
         };
+        // Moves under way (`mover.rs`): none begins now, the one moving may land for a moment,
+        // then none does, so the list written below says where every file is. A name picked
+        // for an unfinished download's move that hasn't begun: it stays where it is.
+        self.mover.finish(left(Duration::from_secs(2)));
+        for out in self.mover.take() {
+            if !matches!(out, crate::mover::Outcome::Chosen { .. }) {
+                self.apply_move(out);
+            }
+        }
         // Let any rename on completion under way finish and update `item.dest` before saving.
         for (id, rx) in std::mem::take(&mut self.renaming) {
             if let Ok((r, sharing_error)) = rx.recv_timeout(left(Duration::from_secs(2))) {
@@ -17794,6 +18102,7 @@ mod same_name_tests {
         video.video = Some(crate::model::VideoSpec {
             selector: "b".into(),
             subs: Default::default(),
+            external_subs: Vec::new(),
             parts: Vec::new(),
             named: false,
             chapter_files: Vec::new(),
@@ -18135,6 +18444,7 @@ mod duplicate_tests {
         item.video = Some(model::VideoSpec {
             selector: SELECTOR.into(),
             subs: Default::default(),
+            external_subs: Vec::new(),
             parts: Vec::new(),
             named: false,
             chapter_files: Vec::new(),
@@ -18165,6 +18475,7 @@ mod duplicate_tests {
         item.video = Some(model::VideoSpec {
             selector: SELECTOR.into(),
             subs: Default::default(),
+            external_subs: Vec::new(),
             parts: Vec::new(),
             named: false,
             chapter_files: Vec::new(),
@@ -18284,6 +18595,7 @@ mod duplicate_tests {
         item.video = Some(model::VideoSpec {
             selector: SELECTOR.into(),
             subs: Default::default(),
+            external_subs: Vec::new(),
             parts: Vec::new(),
             named: false,
             chapter_files: Vec::new(),
@@ -18362,6 +18674,7 @@ mod duplicate_tests {
         item.video = Some(model::VideoSpec {
             selector: SELECTOR.into(),
             subs: Default::default(),
+            external_subs: Vec::new(),
             parts: Vec::new(),
             named: false,
             chapter_files: Vec::new(),
@@ -18533,6 +18846,7 @@ mod duplicate_tests {
         i.video = Some(model::VideoSpec {
             selector: SELECTOR.into(),
             subs: Default::default(),
+            external_subs: Vec::new(),
             parts: Vec::new(),
             named: false,
             chapter_files: Vec::new(),
@@ -18711,6 +19025,201 @@ mod add_batch_tests {
             loaded,
             crate::Start::Shown,
         ))
+    }
+
+    /// Seed a real completed browser lookup without starting yt-dlp.
+    fn seed_video_lookup(app: &mut App) -> (String, usize, String) {
+        let ask = ipc::VideoLookup {
+            address: "https://videos.test/watch?v=1".into(),
+            title: Some("A test film".into()),
+            store_id: None,
+        };
+        let cmd = ipc::Command {
+            page_url: Some("https://videos.test/watch?v=1".into()),
+            ..Default::default()
+        };
+        let now = std::time::Instant::now();
+        let job = app.lookups.begin(&ask, &cmd, false, now).unwrap();
+        let video = mdm_tools::resolve::parse(
+            br#"{"title":"A test film","formats":[
+            {"format_id":"v720","ext":"mp4","height":720,"vcodec":"avc1","acodec":"mp4a"},
+            {"format_id":"v360","ext":"mp4","height":360,"vcodec":"avc1","acodec":"mp4a"}]}"#,
+        )
+        .unwrap();
+        let choices = mdm_tools::resolve::choices(&video, false);
+        let index = choices.iter().position(|c| c.height == Some(360)).unwrap();
+        let selector = choices[index].selector.clone();
+        *job.found.lock().unwrap() = crate::videolookup::Found::Video(video, choices);
+        let token = job.token.clone();
+        drop(job);
+        (token, index, selector)
+    }
+
+    #[test]
+    fn browser_pick_opens_native_dialog_and_preserves_token_while_busy() {
+        let mut app = app();
+        let root =
+            std::env::temp_dir().join(format!("mdm-browser-pick-{}", mdm_ipc::random_token()));
+        app.downloads = root.clone();
+        app.settings.category_dirs = vec![
+            (
+                Category::Video.key().into_owned(),
+                root.join("video").display().to_string(),
+            ),
+            (
+                Category::Music.key().into_owned(),
+                root.join("music").display().to_string(),
+            ),
+        ];
+        app.settings.show_start_dialog = true;
+        app.hidden = true;
+        let (token, choice, _) = seed_video_lookup(&mut app);
+        let before = app.items.len();
+        let ctx = egui::Context::default();
+        let pick = ipc::VideoPick {
+            token: token.clone(),
+            choice,
+            store_id: None,
+            sub_lang: None,
+            sub_auto: None,
+        };
+        let first = app.quality_menu(
+            &ipc::Command {
+                video_pick: Some(pick.clone()),
+                ..Default::default()
+            },
+            &ctx,
+        );
+        assert_eq!(first.state, ipc::api::lookup::SENT);
+        assert!(app.video_dlg.is_some());
+        assert_eq!(app.items.len(), before);
+        assert!(!root.exists());
+
+        app.handle_command(
+            ipc::Command {
+                video_page: Some("https://videos.test/watch?v=another".into()),
+                ..Default::default()
+            },
+            &ctx,
+        );
+        assert_eq!(
+            app.video_dlg.as_ref().unwrap().test_page(),
+            "https://videos.test/watch?v=another",
+            "an ordinary page button opens the page it requested"
+        );
+
+        let (retry_token, retry_choice, _) = seed_video_lookup(&mut app);
+        let second = app.quality_menu(
+            &ipc::Command {
+                video_pick: Some(ipc::VideoPick {
+                    token: retry_token.clone(),
+                    choice: retry_choice,
+                    store_id: None,
+                    sub_lang: None,
+                    sub_auto: None,
+                }),
+                ..Default::default()
+            },
+            &ctx,
+        );
+        assert_eq!(second.state, ipc::api::lookup::BUSY);
+        assert_eq!(
+            app.video_dlg.as_ref().unwrap().test_page(),
+            "https://videos.test/watch?v=another",
+            "a busy quality-menu pick leaves the dialog alone"
+        );
+        let retry = app.lookups.poll(&retry_token, std::time::Instant::now());
+        assert_eq!(retry.state, ipc::api::lookup::READY);
+        assert_eq!(app.items.len(), before);
+        assert!(!root.exists());
+    }
+
+    #[test]
+    fn a_silent_pick_skips_the_window_even_when_it_is_on() {
+        let mut app = app();
+        let root = tempfile::tempdir().unwrap();
+        app.downloads = root.path().to_path_buf();
+        app.settings.category_dirs = vec![(
+            Category::Video.key().into_owned(),
+            root.path().join("video").display().to_string(),
+        )];
+        app.settings.show_start_dialog = true;
+        app.settings.only_add_to_queue = true;
+        app.queues = vec![Queue::new("Main download queue", false)];
+        let (token, choice, _) = seed_video_lookup(&mut app);
+        let answer = app.quality_menu(
+            &ipc::Command {
+                video_pick: Some(ipc::VideoPick {
+                    token,
+                    choice,
+                    store_id: None,
+                    sub_lang: None,
+                    sub_auto: None,
+                }),
+                silent: true,
+                ..Default::default()
+            },
+            &egui::Context::default(),
+        );
+        assert_eq!(answer.state, ipc::api::lookup::QUEUED);
+        assert!(app.video_dlg.is_none(), "`/n` opens no window");
+        assert_eq!(app.items.len(), 1);
+    }
+
+    #[test]
+    fn browser_pick_without_dialog_adds_selected_quality_to_main_queue() {
+        let mut app = app();
+        let root = tempfile::tempdir().unwrap();
+        app.downloads = root.path().to_path_buf();
+        app.settings.category_dirs = vec![
+            (
+                Category::Video.key().into_owned(),
+                root.path().join("video").display().to_string(),
+            ),
+            (
+                Category::Music.key().into_owned(),
+                root.path().join("music").display().to_string(),
+            ),
+        ];
+        app.settings.show_start_dialog = false;
+        app.settings.only_add_to_queue = true;
+        app.settings.queue_panel_later = true;
+        app.queues = vec![Queue::new("Main download queue", false)];
+
+        let (token, choice, selector) = seed_video_lookup(&mut app);
+        let answer = app.quality_menu(
+            &ipc::Command {
+                video_pick: Some(ipc::VideoPick {
+                    token,
+                    choice,
+                    store_id: None,
+                    sub_lang: None,
+                    sub_auto: None,
+                }),
+                ..Default::default()
+            },
+            &egui::Context::default(),
+        );
+
+        assert_eq!(answer.state, ipc::api::lookup::QUEUED);
+        assert!(
+            app.video_dlg.is_none(),
+            "the silent browser pick opens no dialog"
+        );
+        assert_eq!(app.items.len(), 1);
+        let item = &app.items[0];
+        assert_eq!(item.status, Status::Queued);
+        assert_eq!(item.category, Category::Video);
+        assert_eq!(
+            item.video.as_ref().map(|video| video.selector.as_str()),
+            Some(selector.as_str()),
+            "the selected 360p format must be kept"
+        );
+        assert_eq!(app.queues[0].items, [item.id]);
+        assert!(
+            app.queue_pick.is_none(),
+            "the browser pick asks no queue panel"
+        );
     }
 
     fn added(folder: Option<&std::path::Path>) -> crate::batch::Added {
@@ -20214,6 +20723,7 @@ mod start_disk_tests {
         video.video = Some(model::VideoSpec {
             selector: "b".into(),
             subs: Default::default(),
+            external_subs: Vec::new(),
             parts: Vec::new(),
             named: false,
             chapter_files: Vec::new(),
@@ -20330,6 +20840,7 @@ mod start_disk_tests {
         gone.video = Some(model::VideoSpec {
             selector: pick("x").selector,
             subs: Default::default(),
+            external_subs: Vec::new(),
             parts: Vec::new(),
             named: false,
             chapter_files: Vec::new(),
@@ -21375,13 +21886,6 @@ mod fresh_address_tests {
         ))
     }
 
-    fn now_ms() -> u64 {
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_millis() as u64
-    }
-
     pub(super) fn get(app: &App, id: u64) -> &Item {
         app.items.iter().find(|i| i.id == id).unwrap()
     }
@@ -21404,17 +21908,19 @@ mod fresh_address_tests {
     }
 
     /// A row stopped part-way with its link expired, as its last run ended: a signed link (the
-    /// lab's `expires`, 403 after it) whose download got some bytes before it expired, waiting
-    /// for a new address. Its resume state is at `dest`.
+    /// lab's `lasts_ms`, 403 once 1.5 s have passed since its first request) whose download got
+    /// some bytes before it expired, waiting for a new address. Its resume state is at `dest`.
     fn expired_row(
         rt: &tokio::runtime::Runtime,
         s: &LabServer,
         dest: &std::path::Path,
     ) -> (Item, mdm_engine::state::ResumeState) {
         let port = s.addr().port();
-        let expires = now_ms() + 1500;
+        // Timed from its first request, not from now: on a busy computer the download's first
+        // request came after a link timed from here had expired, and it never started (#1575,
+        // as #1520 for the fake yt-dlp's links).
         let old = url::Url::parse(&format!(
-            "http://127.0.0.1:{port}/gen/{SIZE}/data.bin?seed={SEED}&expires={expires}"
+            "http://127.0.0.1:{port}/gen/{SIZE}/data.bin?seed={SEED}&lasts_ms=1500&link=old"
         ))
         .unwrap();
         let faults = s.faults();
@@ -21449,9 +21955,24 @@ mod fresh_address_tests {
                 .await
                 .expect("the lab server settles")
         });
-        while now_ms() <= expires {
-            std::thread::sleep(Duration::from_millis(20));
-        }
+        // Expired: the link answers 403 (asked until it does; the test clears the log after).
+        rt.block_on(async {
+            let client = reqwest::Client::builder().no_proxy().build().unwrap();
+            let end = Instant::now() + Duration::from_secs(20);
+            loop {
+                let asked = client
+                    .get(old.clone())
+                    .header(reqwest::header::RANGE, "bytes=0-0")
+                    .send()
+                    .await
+                    .expect("the lab server answers");
+                if asked.status() == reqwest::StatusCode::FORBIDDEN {
+                    break;
+                }
+                assert!(Instant::now() < end, "the link never expired");
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+        });
         let saved = mdm_engine::state::ResumeState::load(&state_path(dest)).unwrap();
         let mut item = Item::new(1, old, dest.to_owned(), Category::General);
         item.size = Some(SIZE);
@@ -22159,6 +22680,7 @@ mod delete_tests {
         item.video = Some(crate::model::VideoSpec {
             selector: "best".into(),
             subs: Default::default(),
+            external_subs: Vec::new(),
             parts: Vec::new(),
             named: false,
             chapter_files: vec![chapter_1.clone()],
@@ -22187,6 +22709,13 @@ mod move_unfinished_tests {
     use mdm_engine::naming::part_path;
     use mdm_engine::state::{ResumeState, state_path};
     use std::path::Path;
+
+    /// Held by each test whose moves save the list in [`data_dir`], or that reads it back: they
+    /// share its one `downloads.json`, so one's save never lands in another's reading of it.
+    fn saving() -> std::sync::MutexGuard<'static, ()> {
+        static SAVES: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        SAVES.lock().unwrap_or_else(|e| e.into_inner())
+    }
 
     /// The tests' own data folder (the list a move saves goes there, never a real one's).
     fn data_dir() -> PathBuf {
@@ -22237,8 +22766,185 @@ mod move_unfinished_tests {
         }
     }
 
+    /// Its new name picked beside the window (`mover.rs`): its move under way.
+    fn until_chosen(app: &mut App, id: u64) {
+        let end = Instant::now() + Duration::from_secs(10);
+        while get(app, id).move_from.is_none() {
+            assert!(Instant::now() < end, "its name was never picked");
+            app.poll_moves();
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    /// Every move done: names picked, files moved, part files moved, each row told.
+    fn until_all_moved(app: &mut App) {
+        let end = Instant::now() + Duration::from_secs(10);
+        loop {
+            app.poll_moves();
+            app.poll_part_moves();
+            if !app.mover.has_moves()
+                && app.moving_parts.is_empty()
+                && app.items.iter().all(|i| i.move_from.is_none())
+            {
+                return;
+            }
+            assert!(Instant::now() < end, "the moves never ended");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    fn fresh(id: u64, dest: PathBuf, status: Status) -> Item {
+        let name = dest.file_name().unwrap().to_string_lossy().into_owned();
+        let url: url::Url = format!("http://127.0.0.1:9/{name}").parse().unwrap();
+        let mut i = Item::new(id, url, dest, Category::General);
+        i.status = status;
+        i
+    }
+
+    /// A mover whose every look at a folder waits for the returned guard to go (a sleeping disk).
+    fn slow_disk(app: &mut App) -> std::sync::MutexGuard<'static, ()> {
+        let gate: &'static std::sync::Mutex<()> = Box::leak(Box::default());
+        let held = gate.lock().unwrap();
+        app.mover = crate::mover::Mover::with(
+            move |_| drop(gate.lock().unwrap()),
+            crate::mover::move_file,
+            || {},
+        );
+        held
+    }
+
+    /// File Properties' Move and Move/Rename on a selection return at once when the chosen
+    /// folder is on a slow disk (#743, #1170): finished files and unfinished downloads wait where
+    /// they are (none starts, none is redownloaded or deleted) until the mover has read the
+    /// folder, an unstarted video takes the folder at once; then each takes its numbered name past
+    /// the folder's files, in the order asked, and a folder move keeps the server's say on the
+    /// name.
+    #[test]
+    fn moving_downloads_to_a_folder_never_waits_on_the_window_thread() {
+        let _saves = saving();
+        let _ = data_dir();
+        let root = tempfile::tempdir().unwrap();
+        let src: Vec<PathBuf> = (1..=5).map(|n| root.path().join(format!("s{n}"))).collect();
+        let (dst, prop_dst) = (root.path().join("dst"), root.path().join("prop"));
+        for d in src.iter().chain([&dst, &prop_dst]) {
+            std::fs::create_dir_all(d).unwrap();
+        }
+        std::fs::write(dst.join("a.bin"), b"already there").unwrap();
+        std::fs::write(prop_dst.join("p.bin"), b"already there").unwrap();
+        let (f1, f2, fp) = (
+            src[0].join("a.bin"),
+            src[1].join("a.bin"),
+            src[4].join("p.bin"),
+        );
+        std::fs::write(&f1, b"done 1").unwrap();
+        std::fs::write(&f2, b"done 2").unwrap();
+        std::fs::write(&fp, b"done p").unwrap();
+        let mut u3 = fresh(3, src[2].join("a.bin"), Status::Queued);
+        u3.name_from_url = true;
+        let mut video = fresh(6, src[3].join("v.mp4"), Status::Queued);
+        video.video = Some(model::VideoSpec {
+            selector: "b".into(),
+            ..Default::default()
+        });
+        let mut app = app_with(vec![
+            fresh(1, f1.clone(), Status::Complete),
+            fresh(2, f2.clone(), Status::Complete),
+            u3,
+            fresh(4, src[3].join("a.bin"), Status::Queued),
+            fresh(5, fp.clone(), Status::Complete),
+            video,
+        ]);
+        let held = slow_disk(&mut app);
+
+        let at = Instant::now();
+        app.move_many_to(vec![1, 2, 3, 4, 6], dst.clone());
+        app.apply_properties(crate::properties::Changes {
+            id: 5,
+            description: String::new(),
+            referer: None,
+            login: None,
+            address: None,
+            move_to: Some(prop_dst.clone()),
+            direct: None,
+            own: None,
+        });
+        assert!(
+            at.elapsed() < Duration::from_secs(5),
+            "the window doesn't wait"
+        );
+
+        // While the disk is held: nothing moved yet, nothing starts, nothing is redownloaded or
+        // taken off the list; the unstarted video already sits in `dst`, numbered at its start.
+        for (id, at) in [(1, &f1), (2, &f2), (5, &fp)] {
+            assert_eq!(&get(&app, id).dest, at);
+        }
+        assert_eq!(get(&app, 3).dest, src[2].join("a.bin"));
+        assert!((1..=6).all(|id| app.mover.is_moving(id)));
+        app.start(3, false);
+        assert!(
+            get(&app, 3).live.is_none(),
+            "it doesn't start while it moves"
+        );
+        assert!(!app.can_redownload(1));
+        assert!(app.take_off_list(2, true).is_none());
+        assert_eq!(get(&app, 6).dest, dst.join("v.mp4"));
+        assert!(get(&app, 6).number_at_start);
+
+        drop(held);
+        until_all_moved(&mut app);
+        assert_eq!(get(&app, 1).dest, dst.join("a (1).bin"));
+        assert_eq!(get(&app, 2).dest, dst.join("a (2).bin"));
+        assert_eq!(get(&app, 3).dest, dst.join("a (3).bin"));
+        assert!(
+            get(&app, 3).name_from_url,
+            "a folder move keeps the server's say"
+        );
+        assert_eq!(get(&app, 4).dest, dst.join("a (4).bin"));
+        assert_eq!(get(&app, 5).dest, prop_dst.join("p (1).bin"));
+        assert_eq!(get(&app, 6).dest, dst.join("v.mp4"));
+        assert!(
+            get(&app, 6).number_at_start,
+            "a video is numbered on again as it starts (#1232)"
+        );
+        assert_eq!(std::fs::read(dst.join("a.bin")).unwrap(), b"already there");
+        assert_eq!(std::fs::read(dst.join("a (1).bin")).unwrap(), b"done 1");
+        assert_eq!(std::fs::read(dst.join("a (2).bin")).unwrap(), b"done 2");
+        assert_eq!(
+            std::fs::read(prop_dst.join("p (1).bin")).unwrap(),
+            b"done p"
+        );
+    }
+
+    /// A finished file's move that lands after its row was taken off the list, or changed, is
+    /// applied to nothing: the file is in its new place, the rows are as they are.
+    #[test]
+    fn a_move_applies_only_to_the_row_that_was_moved() {
+        let _ = data_dir();
+        let root = tempfile::tempdir().unwrap();
+        let (src, dst) = (root.path().join("src"), root.path().join("dst"));
+        std::fs::create_dir_all(&src).unwrap();
+        let (a, b) = (src.join("a.bin"), src.join("b.bin"));
+        std::fs::write(&a, b"a").unwrap();
+        std::fs::write(&b, b"b").unwrap();
+        let mut app = app_with(vec![
+            fresh(1, a.clone(), Status::Complete),
+            fresh(2, b.clone(), Status::Complete),
+        ]);
+        let held = slow_disk(&mut app);
+        app.move_many_to(vec![1, 2], dst.clone());
+        app.items.retain(|i| i.id != 1);
+        let elsewhere = src.join("b (1).bin");
+        app.items.iter_mut().find(|i| i.id == 2).unwrap().dest = elsewhere.clone();
+        drop(held);
+        until_all_moved(&mut app);
+        assert_eq!(get(&app, 2).dest, elsewhere, "changed meanwhile: kept");
+        assert_eq!(std::fs::read(dst.join("a.bin")).unwrap(), b"a");
+        assert_eq!(std::fs::read(dst.join("b.bin")).unwrap(), b"b");
+    }
+
     #[test]
     fn a_stopped_download_moves_with_its_part_and_state_saved_first() {
+        let _saves = saving();
         let data = data_dir();
         let dir = tempfile::tempdir().unwrap();
         let old = dir.path().join("a").join("a.bin");
@@ -22248,6 +22954,11 @@ mod move_unfinished_tests {
         std::fs::write(to.join("a.bin"), b"someone's").unwrap();
         let mut app = app_with(vec![stopped(1, &old)]);
         app.start_move(1, to.join("a.bin"));
+        // Meanwhile (its new name being picked beside the window) it doesn't start.
+        assert!(app.mover.is_moving(1));
+        app.start(1, false);
+        assert!(get(&app, 1).live.is_none());
+        until_chosen(&mut app, 1);
         let new = to.join("a (1).bin");
         let row = get(&app, 1);
         assert_eq!(row.dest, new);
@@ -22294,6 +23005,7 @@ mod move_unfinished_tests {
         video.video = Some(model::VideoSpec {
             selector: "b".into(),
             subs: Default::default(),
+            external_subs: Vec::new(),
             parts: Vec::new(),
             named: false,
             chapter_files: Vec::new(),
