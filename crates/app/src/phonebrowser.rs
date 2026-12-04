@@ -202,6 +202,32 @@ pub fn refused(address: &str) -> Option<String> {
     crate::edition::refused(address)
 }
 
+/// MDM's Look as the app last said it ([`note_look`]): 0 as the phone is, 1 light, 2 dark.
+static LOOK: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+/// MDM's Look now (Settings → Look: as the phone is, light or dark), for the browser, whose
+/// screen is Android's own and reads it from [`texts_json`] (#2478). The app says it each frame.
+pub fn note_look(look: crate::phonebrowser::Look) {
+    LOOK.store(look as u8, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// MDM's Look ([`note_look`]): what Settings → Look chose.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Look {
+    Phone = 0,
+    Light = 1,
+    Dark = 2,
+}
+
+/// The browser's word for [`note_look`]'s Look: `system`, `light` or `dark`.
+fn look() -> &'static str {
+    match LOOK.load(std::sync::atomic::Ordering::Relaxed) {
+        1 => "light",
+        2 => "dark",
+        _ => "system",
+    }
+}
+
 /// A download the browser caught (WebView's `DownloadListener`), as `BrowserDownloads.kt` sends
 /// it.
 #[derive(Debug, Default, Deserialize, PartialEq)]
@@ -301,8 +327,11 @@ pub fn download(json: &str) -> Result<(), String> {
 #[derive(Debug, Default, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Video {
-    /// The page's address (what yt-dlp looks up).
+    /// The page's address (what yt-dlp looks up when the page played no stream).
     pub page: String,
+    /// The stream the page played (an HLS or DASH playlist, its first): what yt-dlp looks up,
+    /// as when that address is typed in Add a link (#2479); the page is its referrer.
+    pub stream: Option<String>,
     pub title: Option<String>,
     pub cookies: Option<String>,
     pub user_agent: Option<String>,
@@ -313,16 +342,27 @@ pub struct Video {
 /// its sound, where it goes). Err: why not, as [`download`]'s.
 pub fn video(json: &str) -> Result<(), String> {
     let v: Video = serde_json::from_str(json).map_err(|e| e.to_string())?;
-    if !(v.page.starts_with("http://") || v.page.starts_with("https://")) {
+    let cmd = video_command(v)?;
+    FROM_BROWSER.store(true, std::sync::atomic::Ordering::Relaxed);
+    crate::android::hand_command(cmd);
+    Ok(())
+}
+
+/// [`video`]'s command: the stream the page played when it played one (yt-dlp reads no
+/// player's code, so the page alone has "no video" on it, #2479), else the page; the page is
+/// the referrer either way.
+fn video_command(v: Video) -> Result<mdm_ipc::Command, String> {
+    let web = |s: &str| s.starts_with("http://") || s.starts_with("https://");
+    if !web(&v.page) {
         return Err("not a web page".into());
     }
     if let Some(why) = refused(&v.page) {
         return Err(why);
     }
     let blank = |s: Option<String>| s.filter(|v| !v.trim().is_empty());
-    FROM_BROWSER.store(true, std::sync::atomic::Ordering::Relaxed);
-    crate::android::hand_command(mdm_ipc::Command {
-        video_page: Some(v.page.clone()),
+    let stream = v.stream.filter(|s| web(s)).filter(|s| refused(s).is_none());
+    Ok(mdm_ipc::Command {
+        video_page: Some(stream.unwrap_or_else(|| v.page.clone())),
         video_title: blank(v.title),
         page_url: Some(v.page.clone()),
         referer: Some(v.page),
@@ -330,8 +370,7 @@ pub fn video(json: &str) -> Result<(), String> {
         user_agent: blank(v.user_agent),
         private: v.private,
         ..Default::default()
-    });
-    Ok(())
+    })
 }
 
 /// A block list (EasyList, EasyPrivacy) downloaded with MDM's own engine into `to`, put in place
@@ -740,6 +779,12 @@ pub fn texts_json() -> String {
             serde_json::Value::String(crate::i18n::t(en).to_owned()),
         );
     }
+    // MDM's Look, which the browser's own bars follow (#2478): `dark`, `light`, or `system` (as
+    // the phone is).
+    map.insert(
+        "__look".to_owned(),
+        serde_json::Value::String(look().to_owned()),
+    );
     // The interface's direction (the app's language, which may differ from the phone's).
     map.insert(
         "__rtl".to_owned(),
@@ -844,6 +889,43 @@ mod tests {
         assert_eq!(plain_name("..."), "");
     }
 
+    /// #2479: Video found on a page that plays an HLS stream looks the stream up (yt-dlp finds
+    /// no video in the page, whose player's code fetches it), with the page as its referrer; a
+    /// page with no stream is looked up itself; a stream that isn't a web address is ignored.
+    #[test]
+    fn video_found_looks_the_pages_stream_up() {
+        let page = "https://site.example/watch/1";
+        let stream = "https://cdn.example/v/master.m3u8";
+        let cmd = video_command(Video {
+            page: page.into(),
+            stream: Some(stream.into()),
+            title: Some("Clip".into()),
+            ..Default::default()
+        })
+        .unwrap();
+        assert_eq!(cmd.video_page.as_deref(), Some(stream));
+        assert_eq!(cmd.referer.as_deref(), Some(page));
+        assert_eq!(cmd.page_url.as_deref(), Some(page));
+        assert_eq!(cmd.video_title.as_deref(), Some("Clip"));
+        let json = format!(r#"{{"page":"{page}","stream":null,"title":"Clip"}}"#);
+        let plain = video_command(serde_json::from_str(&json).unwrap()).unwrap();
+        assert_eq!(plain.video_page.as_deref(), Some(page));
+        let blob = video_command(Video {
+            page: page.into(),
+            stream: Some("blob:https://site.example/1".into()),
+            ..Default::default()
+        })
+        .unwrap();
+        assert_eq!(blob.video_page.as_deref(), Some(page));
+        assert!(
+            video_command(Video {
+                page: "file:///sdcard/a.html".into(),
+                ..Default::default()
+            })
+            .is_err()
+        );
+    }
+
     #[test]
     fn a_page_made_download_is_refused_with_a_reason() {
         assert!(download(r#"{"url":"blob:https://example.com/1"}"#).is_err());
@@ -878,5 +960,20 @@ mod tests {
         let json: serde_json::Value = serde_json::from_str(&engines_json()).unwrap();
         assert_eq!(json.as_array().unwrap().len(), ENGINES.len());
         assert!(ENGINES.iter().all(|e| e.search.contains("{q}")));
+    }
+
+    /// #2478: the browser's bars follow MDM's Look, which the app says each frame.
+    #[test]
+    fn the_browser_is_told_mdms_look() {
+        let look_now = || {
+            let json: serde_json::Value = serde_json::from_str(&texts_json()).unwrap();
+            json["__look"].as_str().unwrap().to_owned()
+        };
+        note_look(Look::Dark);
+        assert_eq!(look_now(), "dark");
+        note_look(Look::Light);
+        assert_eq!(look_now(), "light");
+        note_look(Look::Phone);
+        assert_eq!(look_now(), "system");
     }
 }

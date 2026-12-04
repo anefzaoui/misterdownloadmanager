@@ -573,6 +573,21 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ Android: MDM's own colour palette (MDM's blue, blue-tinted greys in light, the navy in dark),
+  fixed whatever the desktop's theme, every text at 4.5:1 or more
+  ([#2466](https://github.com/anefzaoui/misterdownloadmanager/issues/2466))
+
+- ✅ Builds between releases say `0.6.0-pre.1` (About, the title, crash reports, the
+  Linux packages as `0.6.0~pre.1`, the add-on), from one version source; a pre-release is never
+  released ([#2471](https://github.com/anefzaoui/misterdownloadmanager/issues/2471))
+- ✅ Android browser: its bars follow MDM's Look ([#2478](https://github.com/anefzaoui/misterdownloadmanager/issues/2478))
+- ✅ Android: dates as the phone's region writes them, one notification for downloads completed
+  together, a sharp Welcome logo, the Language page without empty boxes ([#2481](https://github.com/anefzaoui/misterdownloadmanager/issues/2481))
+- ✅ Android: the empty list during Undo, waiting and failed counts, sizes on a download's page, a
+  long refusal in Add a link, an opened .torrent's name, New queue over its tab ([#2481](https://github.com/anefzaoui/misterdownloadmanager/issues/2481))
+- ✅ Android browser: Video found offers the stream an HLS or DASH page plays ([#2479](https://github.com/anefzaoui/misterdownloadmanager/issues/2479))
+- ✅ Android: a finished torrent's page shows its size, files, folder, ratio and sharing, with Stop
+  sharing / Start sharing ([#2477](https://github.com/anefzaoui/misterdownloadmanager/issues/2477))
 - ✅ Android: a queue's start time asks for Alarms & reminders, and opens MDM shortly before the
   start without it ([#2476](https://github.com/anefzaoui/misterdownloadmanager/issues/2476))
 - ✅ Android: Delete with files removes a finished torrent's files (Android 11 and later)
@@ -2728,6 +2743,10 @@ Everything below ships together, in version 0.6.0, the next release.
   Referer sent to it, and one that fails or differs dropped while the download goes on (part
   of [#2066](https://github.com/anefzaoui/misterdownloadmanager/issues/2066); started by
   [@msnfull](https://github.com/msnfull))
+- ✅ Tests: the category checks no longer fail now and then beside the command line's and the
+  torrent window's: each takes categories of its own instead of changing the app's, which the
+  others read at the same time ([#2389](https://github.com/anefzaoui/misterdownloadmanager/issues/2389);
+  thanks to [@zhangkom](https://github.com/zhangkom))
 - ✅ Android: Add a link looks an edited address up once typing stops (at once after Paste or Go),
   cancels the look-ups it no longer needs, and no longer calls a half-typed address invalid
   ([#2480](https://github.com/anefzaoui/misterdownloadmanager/issues/2480))
