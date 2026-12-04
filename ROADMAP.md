@@ -577,6 +577,8 @@ Everything below ships together, in version 0.6.0, the next release.
   or firewall, a Windows Firewall rule, a proxy, the DNS, a VPN) and the steps for that program,
   once ([#2545](https://github.com/anefzaoui/misterdownloadmanager/issues/2545))
 
+- ✅ Tests: the browser popup's icon test waits for the system's answer instead of a 5-second clock
+
 - ✅ Android: one outlined text box everywhere, its name on its top edge, errors under it
   ([#2466](https://github.com/anefzaoui/misterdownloadmanager/issues/2466))
 
