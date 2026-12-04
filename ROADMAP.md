@@ -573,8 +573,8 @@ Everything below ships together, in version 0.6.0, the next release.
 
 - ✅ **Many connections ask only for what they need**: each starts with its own equal share (also
   on a resume with more connections), the last seconds send no tiny extra requests, and a
-  connection that goes quiet no longer holds the end of a download
-  ([#2334](https://github.com/anefzaoui/misterdownloadmanager/issues/2334))
+  connection that goes quiet no longer holds the end of a download (one waiting for a busy disk
+  is not taken for quiet) ([#2334](https://github.com/anefzaoui/misterdownloadmanager/issues/2334))
 - ✅ macOS: choose a running download in the menu bar to open its progress window. The menu
   shows the file name and percentage when available, above the existing tray commands. The Dock icon
   stays visible by default and can be hidden when closing the main window while completion dialogs can still appear. Optional
@@ -953,6 +953,8 @@ Everything below ships together, in version 0.6.0, the next release.
   ([#1934](https://github.com/anefzaoui/misterdownloadmanager/issues/1934))
 - ✅ Scheduler: a queue's Once at date is kept while its start time is off
 - ✅ Download limits: an empty box keeps the limit in force
+- ✅ A phone can sign in and retry a file that returned HTTP 401 from its failed row
+  ([#2207](https://github.com/anefzaoui/misterdownloadmanager/issues/2207))
 - ✅ Scheduler: a clock that goes back no longer runs every schedule time at once
 - ✅ Browser add-on: each Alt+click on the same link leaves its download to the browser
 - ✅ Browser add-on: a media row whose page changed says it is gone
@@ -2637,6 +2639,10 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ Less processor time while a download runs with the window open: the progress window's bar no
   longer draws the main window 12 times a second (4, as in 0.5.2, and 0.5.2's processor time)
   ([#2450](https://github.com/anefzaoui/misterdownloadmanager/issues/2450))
+- ✅ Less memory during fast downloads: what waits for a disk slower than the server stays near
+  32 MB, more only while the progress is saved, and never more than an eighth of the free memory
+  (a 1 GiB download at full local speed: 394 MB at its peak, now 140 MB)
+  ([#2449](https://github.com/anefzaoui/misterdownloadmanager/issues/2449))
 - ✅ macOS: a window brought forward again (the browser's same address while its Download File
   Info is open, a progress window, an update notice) comes up alone; MDM's main window stays
   behind the browser ([#1825](https://github.com/anefzaoui/misterdownloadmanager/issues/1825))
