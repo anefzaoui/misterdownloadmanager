@@ -7594,6 +7594,9 @@
 #. \\n starts a new line: break lines where they fit the translation
 #, machine
 	The selected download is not complete. Are you sure you want to delete\nit from Mister Download Manager list of downloads?	Bản tải xuống đã chọn chưa hoàn tất. Bạn có chắc chắn muốn xóa\nbản tải xuống này khỏi danh sách tải xuống của Mister Download Manager không?
+#. text in the Download video window
+#, machine
+	The selected quality is no longer available. Choose another quality.	Chất lượng đã chọn không còn khả dụng. Vui lòng chọn chất lượng khác.
 #. text in errors.rs
 #, machine
 	the server answered {status}	máy chủ đã trả lời {status}
@@ -10267,6 +10270,10 @@ extension	No video or sound found on this page yet. Play it, then open this agai
 #, machine
 extension	No video to download here	Không có video nào để tải xuống ở đây
 #. text in the browser extension
+#. video overlay menu chip to download video without subtitles
+#, machine
+extension	None	Không có
+#. text in the browser extension
 #. under the extension's name in the toolbar button's popup: the browser can't reach the app (why is said below it); short
 #, machine
 extension	Not connected	Không kết nối
@@ -10499,6 +10506,10 @@ extension	Start Mister Download Manager	Khởi động Mister Download Manager
 #, machine
 extension	Starting...	Đang bắt đầu...
 #. text in the browser extension
+#. video overlay menu filter label for subtitle track selection
+#, machine
+extension	Subtitles	Phụ đề
+#. text in the browser extension
 #. link at the foot of the toolbar button's popup to the creator's GitHub Sponsors page (MDM is free; this is an optional donation)
 #, machine
 extension	Support MDM	Hỗ trợ MDM
@@ -10555,6 +10566,10 @@ extension	These are the downloads of the Mister Download Manager at {server}. Op
 #. why a download stayed with the browser: the app's Options don't capture downloads from this browser (its box is unticked in the list of browsers)
 #, machine
 extension	This browser isn't ticked in Options → General.	Trình duyệt này không được chọn trong Tùy chọn → Chung.
+#. text in the browser extension
+#. browser video download could not use the confirmed lookup; ask the user to select again instead of silently changing the format
+#, machine
+extension	This choice expired. Choose a quality again.	Lựa chọn này đã hết hạn. Vui lòng chọn lại chất lượng.
 #. text in the browser extension
 #. choice under Send downloads to: the Mister Download Manager on this computer
 #, machine
