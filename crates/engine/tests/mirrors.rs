@@ -192,10 +192,28 @@ async fn a_mirror_that_fails_midway_is_dropped_and_the_others_finish() {
     assert!(failed, "the mirror was in use before it failed");
     whole(&file, 9, 16 << 20);
     let m = &last.mirrors[0];
+    let dump = |l: Vec<mdm_labserver::LogEntry>| -> String {
+        l.iter()
+            .map(|e| {
+                format!(
+                    "\n  #{} {}..{} ms {} {:?} sent {} {}",
+                    e.req, e.t_start_ms, e.t_end_ms, e.status, e.range, e.bytes_sent, e.outcome
+                )
+            })
+            .collect()
+    };
+    let events: String = last
+        .events
+        .iter()
+        .map(|e| format!("\n  {}", e.text))
+        .collect();
     assert!(
         matches!(m.state, MirrorState::Dropped(MirrorProblem::Failed(_))),
-        "{:?}",
-        m.state
+        "{:?}\nmirror log:{}\nown log:{}\nevents:{}",
+        m.state,
+        dump(mirror.log()),
+        dump(own.log()),
+        events
     );
     assert!(m.bytes >= 1 << 20 && m.bytes < 16 << 20, "{}", m.bytes);
     assert!(
