@@ -49,10 +49,38 @@ share() {
   sleep 4
 }
 
+# Whether no screen of the app is still to stop: each of its activities (a `* Hist` record of the
+# full dump, which ends at the next `* ` line) has told the system it stopped (`mAppStopped=true`),
+# or it has none.
+screens_stopped() {
+  local dump
+  dump=$(adb shell dumpsys activity -a activities)
+  awk -v pkg="$PKG" '
+    /^ *\* / { mine = /\* Hist / && index($0, " u0 " pkg "/") > 0; if (mine) { n++; stopped[n] = 0 } next }
+    mine && /mAppStopped=true/ { stopped[n] = 1 }
+    END { for (i = 1; i <= n; i++) if (!stopped[i]) exit 1; exit 0 }' <<< "$dump"
+}
+
 # The app with its data cleared, in language `$1` (the first start's setup already answered),
 # started on an empty list.
+#
+# The home screen first, and the app's screen stopped, before the app is stopped and cleared
+# (#2547). Stopped while its screen was still showing, the app's task is removed with a kill of
+# the package's processes put off for a second, until the screen has had its chance to stop
+# (Android's ActivityTaskSupervisor: KILL_TASK_PROCESSES_TIMEOUT_MS). The start below came within
+# that second, and the kill took its process as it was being made ("Destroy timeout of
+# remove-task, attempt to kill Task", then "start not valid, killing pid"): nothing started it
+# again, and `am start -W` waited for a screen without a process until the step's 40 minutes ran
+# out (CI runs 47294681273, 47401825662, 47420436793, 47443504739; never after the first
+# language's teardown, which follows a fresh install and has no screen to remove). With the
+# screen stopped first, that kill comes at once, during the teardown.
 fresh_in() {
   local lang=$1
+  adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME > /dev/null
+  if ! wait_for 30 screens_stopped; then
+    adb shell dumpsys activity -a activities > "$OUT/$lang-activities-at-teardown.txt" 2>&1 || true
+    fail "MDM's screen didn't stop 30 s after the home screen came ($lang; see $lang-activities-at-teardown.txt)"
+  fi
   adb shell am force-stop "$PKG" || true
   adb shell pm clear "$PKG" > /dev/null
   # The last language's files, so these keep their names (and the emulator its room).
@@ -82,23 +110,6 @@ start_in() {
   send "$LAB/gen/1G/ubuntu-26.04-desktop-amd64.iso?rate=128K"
   send "$LAB/gen/1500M/sintel-4k.mp4?rate=192K"
   sleep 12
-}
-
-# The downloads `start_in` left running paused, as their own Pause does, and MDM's transfer job
-# let end, before the next start stops the app and clears its data (`fresh_in`). Stopped and
-# cleared in the middle of its downloads, the app's next start waited 4 to 20 minutes, and the
-# step's 40 ran out (#2547: CI runs 47294681273, 47401825662, 47420436793): each time right after
-# such a teardown, never after the first language's, which follows a fresh install. The system's
-# log shows what that teardown does to the job: the force-stop ends it, Android starts the app's
-# process again for it at once ("Start proc ... for service TransferJob"), and `pm clear` kills
-# that one while JobScheduler cancels a job it had not prepared yet ("Was already unprepared").
-# A person pauses their downloads before clearing an app's storage, as the smoke test waits for
-# the job before uninstalling the app.
-end_downloads() {
-  show pause:ubuntu-26.04-desktop-amd64.iso 1
-  show pause:sintel-4k.mp4 1
-  wait_for 60 no_transfer_job \
-    || fail "MDM's transfer job still runs 60 s after its downloads were paused ($1)"
 }
 
 # Every screen in the mode the phone is in now, named `<lang>-<mode>-<screen>`.
@@ -175,7 +186,6 @@ for lang in en de ar; do
     adb shell wm density reset
     sleep 4
   fi
-  end_downloads "$lang"
   adb shell run-as "$PKG" cat files/mdm/logs/mdm.log > "$OUT/$lang-app.log" 2> /dev/null || true
 done
 # What TalkBack reads (#2492): the app fresh on its empty Downloads screen and on Settings, with
