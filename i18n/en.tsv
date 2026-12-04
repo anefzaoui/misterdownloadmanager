@@ -627,6 +627,9 @@
 #. window title in the Options window
 #. window title: the addresses whose downloads stay with the browser
 	Addresses left to the browser	Addresses left to the browser
+#. text in categories.rs
+#. hint under the category window's Sites box; keep a.com *.a.com as they are
+	Addresses separated by spaces, for example a.com *.a.com; empty takes files from every site	Addresses separated by spaces, for example a.com *.a.com; empty takes files from every site
 #. text in phonebrowser.rs
 #. the phone's browser: the shield's sheet: the counts; {ads} = ads and trackers blocked on this page
 	Ads and trackers blocked: {ads}	Ads and trackers blocked: {ads}
@@ -1041,7 +1044,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Canada	Canada
-#. button in the Batch download window; text in batchphone.rs; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; text in phonebrowser.rs; text in phonedl.rs; text in phonekit.rs; button in a download's progress window; text in a download's progress window; text in remote.rs; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; button in traypanel.rs; text in the Download video window; text in zipphone.rs; text in zippreview.rs
+#. button in the Batch download window; text in batchphone.rs; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; text in phonebrowser.rs; text in phonedl.rs; text in phonekit.rs; button in a download's progress window; text in a download's progress window; button in the Refresh download address window; text in remote.rs; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; button in traypanel.rs; text in the Download video window; text in zipphone.rs; text in zippreview.rs
 #. button: stop downloading the update
 #. the phone's browser: a button, cancel
 	Cancel	Cancel
@@ -1157,6 +1160,11 @@
 #. why Verify is greyed: the file is being checked
 #. the trailing ... means it is still going on: keep it
 	Checking the file...	Checking the file...
+#. text in the Refresh download address window
+#. status in the Refresh download address window while checking a caught link; {host} = the server name
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+#. the trailing ... means it is still going on: keep it
+	Checking the new address ({host})...	Checking the new address ({host})...
 #. text in helpers.rs
 #. Video helpers: a program just chosen is being checked
 #. the trailing ... means it is still going on: keep it
@@ -1416,6 +1424,10 @@
 #. RSS feeds window: the selected feed's last fetch failed, with why
 #. {error} = an error message (keep the braces as they are)
 	Could not be read: {error}	Could not be read: {error}
+#. text in the Refresh download address window
+#. error in the Refresh download address window when checking a candidate link failed; {error} = the reason
+#. {error} = an error message (keep the braces as they are)
+	Could not check that address: {error}	Could not check that address: {error}
 #. text in errors.rs
 #. a helper (yt-dlp, ffmpeg) couldn't be downloaded: the proxy set in Options ({proxy}, its address) didn't let MDM connect
 	could not connect through the proxy {proxy}	could not connect through the proxy {proxy}
@@ -1579,6 +1591,9 @@
 #. text in the Add torrent window
 #. the DHT (finding peers without trackers) is turned off in Torrent settings
 	DHT off	DHT off
+#. text in the Refresh download address window
+#. error in the Refresh download address window when the new link's file size differs; {got} = the new link's size, {expected} = this download's size
+	Different file: size is {got}, expected {expected}.	Different file: size is {got}, expected {expected}.
 #. text in batchphone.rs
 #. the phone's Batch download: how many digits each number has, zeros in front (001 has 3)
 	Digits (001 has 3)	Digits (001 has 3)
@@ -2265,6 +2280,10 @@
 #. text in helpers.rs
 #. a promise in the helpers window: the helpers are free, official and checked
 	Free, official and checked	Free, official and checked
+#. text in a dialog box
+#. Download File Info, under the file's size: the free space in the folder it is saved to; {size} a size ("12.3 GB")
+#. {size} = a file size such as "4.2 MB" (keep the braces as they are)
+	Free: {size}	Free: {size}
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	French Guiana	French Guiana
@@ -3486,6 +3505,10 @@
 #. event log: the browser's new download of the same file gave a download that waited for a new address (its link had expired) its address, and it goes on from there; {host} = the new address's server
 #. {host} = a server name such as "example.com" (keep the braces as they are)
 	New address from the browser ({host}): going on from it	New address from the browser ({host}): going on from it
+#. message or event log entry in the main window
+#. event log: a link copied to the clipboard gave a download that waited for a new address its address, and it goes on from there; {host} = the new address's server
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+	New address from the clipboard ({host}): going on from it	New address from the clipboard ({host}): going on from it
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	New Caledonia	New Caledonia
@@ -3931,6 +3954,9 @@
 #. text in the Options window
 #. Options → Remote, at the bottom of the page
 	Only paired devices see or change anything. The first time, the phone's browser warns about MDM's own certificate: its fingerprint is the one above.	Only paired devices see or change anything. The first time, the phone's browser warns about MDM's own certificate: its fingerprint is the one above.
+#. text in the Add torrent window
+#. Torrent settings: the hover text of "Save .torrent links as a normal download"
+	Only the .torrent file is downloaded, like any file. Magnet links and .torrent files on this computer are not affected.	Only the .torrent file is downloaded, like any file. Magnet links and .torrent files on this computer are not affected.
 #. text in playlistdlg.rs; text in playlistphone.rs
 #. in Download video, a list longer than MDM lists: only its first {n} videos are shown
 #. {n} = a number (keep the braces as they are)
@@ -3984,6 +4010,9 @@
 #. text in the tray icon's menu; text in traypanel.rs
 #. the notification-area icon's panel (#1365): its button that opens the main window (also the tray menu's first item)
 	Open Mister Download Manager	Open Mister Download Manager
+#. button in the Refresh download address window
+#. verb: open the download's web page in the browser
+	Open page	Open page
 #. text in extension.rs
 #. step 2 of turning on the Safari extension; Cmd is the Command key
 	Open Safari's settings (Cmd+,).	Open Safari's settings (Cmd+,).
@@ -4007,6 +4036,9 @@
 #. button in the Options window; text in phoneoptions.rs
 #. button: open the service's page where the code is typed
 	Open the page	Open the page
+#. text in the Refresh download address window
+#. instruction in the Refresh download address window while waiting for a fresh link
+	Open the page you downloaded it from and click the download again, or copy the new link.	Open the page you downloaded it from and click the download again, or copy the new link.
 #. text in crashui.rs
 #. crash report window button: open the GitHub issue already filed (and copy the report to add it there)
 	Open the reported issue	Open the reported issue
@@ -4111,7 +4143,7 @@
 #. text in the Download video window
 #. label in Download video before the choice to download only a part of the video or sound (from one time to another)
 	Part	Part
-#. text in the Batch download window; text in batchphone.rs; text in a dialog box; label in the Options window; text in the Options window; text in phoneoptions.rs; text in a download's Properties window
+#. text in the Batch download window; text in batchphone.rs; text in a dialog box; label in the Options window; text in the Options window; text in phonedl.rs; text in phoneoptions.rs; text in a download's Properties window
 	Password	Password
 #. text in the Link grabber window; text in the Options window; text in phoneoptions.rs; text in requestedit.rs
 #. Link grabber: the package's archives' password (a label before its box)
@@ -4124,6 +4156,9 @@
 #. text in the Add torrent window
 #. "Look up" is the button that reads the torrent: use its translation
 	Paste a magnet link or choose a .torrent file, then Look up.	Paste a magnet link or choose a .torrent file, then Look up.
+#. button in the Refresh download address window
+#. verb: check the download link currently on the clipboard
+	Paste link	Paste link
 #. text in grabberphone.rs
 #. the phone's Link grabber: takes the links copied to the clipboard
 	Paste links	Paste links
@@ -4266,6 +4301,10 @@
 	Properties	Properties
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Properties of the selected download	Properties of the selected download
+#. button in the Refresh download address window
+#. verb: open the download's File Properties window to enter the address by hand
+#. the trailing ... means it opens a window: keep it
+	Properties...	Properties...
 #. text in a download's progress window
 	Property	Property
 #. text in the Options window
@@ -4392,6 +4431,8 @@
 #. button in rssdlg.rs
 #. RSS feeds window: fetch the selected feed again now
 	Refresh	Refresh
+#. window title in the Refresh download address window
+	Refresh download address	Refresh download address
 #. text in the Link grabber window; text in phonedl.rs
 #. Link grabber, a link's status: the remedy from the failure's sentence, for a download link that expired. The sentence is the cell's hover tip
 #. the phone's selection menu: give the download a new address (its old one expired)
@@ -4512,7 +4553,7 @@
 #. message or event log entry in the main window
 #. event log entry, past tense: the download resumed (just now)
 	Resumed	Resumed
-#. button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phonesystem.rs
+#. button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phonedl.rs; text in phonesystem.rs
 #. button: check for updates again
 	Retry	Retry
 #. text in phone.rs
@@ -4594,6 +4635,9 @@
 #. text in categories.rs; text in phoneoptions.rs; text in a download's Properties window; text in the Add torrent window
 #. verb: a phone's form's main button: keep what was typed
 	Save	Save
+#. checkbox in the Add torrent window
+#. Torrent settings: download http/https .torrent links as normal files instead of opening Add torrent (#1958)
+	Save .torrent links as a normal download	Save .torrent links as a normal download
 #. text in a dialog box
 	Save As	Save As
 #. text in a download's progress window
@@ -4893,7 +4937,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Sierra Leone	Sierra Leone
-#. button in the Options window; text in phoneoptions.rs
+#. button in the Options window; text in phone.rs; text in phonedl.rs; text in phoneoptions.rs
 #. button: sign in to the debrid service with the user name and password typed in
 	Sign in	Sign in
 #. button in the Options window; text in phoneoptions.rs
@@ -4999,6 +5043,9 @@
 #. text in the Options window
 #. Allowed certificates window: explanation
 	Sites whose security certificate you chose to trust. Each entry is pinned to that certificate's SHA-256 fingerprint.	Sites whose security certificate you chose to trust. Each entry is pinned to that certificate's SHA-256 fingerprint.
+#. text in categories.rs
+#. label in the category window: the web sites a category takes files from
+	Sites:	Sites:
 #. text in the Link grabber window; text in a download's progress window; text in the Scheduler window; text in the Add torrent window
 #. column title: the file's size
 #. column title: file size
@@ -5283,6 +5330,10 @@
 #. text in the Scheduler window
 #. Sunday, as short as a calendar's column head (two letters in English)
 	Su	Su
+#. text in videolookup.rs
+#. fallback label in the video subtitle list when a captured track has no name or language ({n} = 1, 2…, {ext} = VTT, SRT…)
+#. {n} = a number (keep the braces as they are)
+	Subtitle {n} ({ext})	Subtitle {n} ({ext})
 #. text in the Download video window; text in videophone.rs
 #. label before the list of a video's subtitle languages
 	Subtitles	Subtitles
@@ -5396,9 +5447,15 @@
 #. text in the Batch download window
 #. why Batch download's OK is greyed
 	That is more than 100,000 files: make the range smaller	That is more than 100,000 files: make the range smaller
+#. text in the Refresh download address window
+#. error in the Refresh download address window when the copied link is the expired one
+	That is the same address. Get a fresh link from the page.	That is the same address. Get a fresh link from the page.
 #. text in the Options window
 #. Options → Archives, in red: the program chosen with "Use another program..." isn't 7-Zip's command line program (an archiver's window was picked instead); 7z.exe is that program's file name
 	That isn't 7-Zip's command line program (7z.exe).	That isn't 7-Zip's command line program (7z.exe).
+#. text in the Refresh download address window
+#. error in the Refresh download address window when the new link leads to an HTML page
+	That link leads to a web page, not the file.	That link leads to a web page, not the file.
 #. text in the Download video window
 #. why Download Now is greyed in Download video: Part's times are the whole video's (untick Only a part to download it whole)
 	That's the whole video: change From or To, or untick Only a part	That's the whole video: change From or To, or untick Only a part
@@ -5459,6 +5516,12 @@
 #. text in the Options window
 #. Options → Remote → Status: the settings were changed; they apply on OK
 	The changes apply when you click OK.	The changes apply when you click OK.
+#. text in the Refresh download address window
+#. error in the Refresh download address window when the clipboard holds no supported download link
+	The clipboard does not hold a valid download link.	The clipboard does not hold a valid download link.
+#. text in the Refresh download address window
+#. error in the Refresh download address window when the clipboard is empty
+	The clipboard holds no text.	The clipboard holds no text.
 #. message or event log entry in the main window
 	The clipboard holds no text. Copy some links, or a text with links in it, and try again.	The clipboard holds no text. Copy some links, or a text with links in it, and try again.
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
@@ -5561,6 +5624,9 @@
 #. message or event log entry in the main window
 #. Send to device: why it was not sent: the file arrived damaged (its checksum differs)
 	the file arrived damaged. Send it again.	the file arrived damaged. Send it again.
+#. text in the Refresh download address window
+#. error in the Refresh download address window when the file on the server changed (different ETag, date, or digest)
+	The file at that address has changed on the server.	The file at that address has changed on the server.
 #. text in errors.rs
 	the file changed on the server	the file changed on the server
 #. message or event log entry in the main window
@@ -5637,6 +5703,9 @@
 	The list could not be saved: {error}	The list could not be saved: {error}
 #. text in whereis.rs
 	the local network	the local network
+#. text in moving downloads to another folder
+#. why a download could not be moved (after "The file could not be moved: "): MDM's own thread for moves failed; the user can try the move again
+	the move stopped unexpectedly, try again	the move stopped unexpectedly, try again
 #. text in a download's progress window
 #. reason shown on the Rename box when the entered name exceeds the length limit
 	The name is too long	The name is too long
@@ -5700,6 +5769,8 @@
 #. text in a dialog box
 #. \\n starts a new line: break lines where they fit the translation
 	The selected download is not complete. Are you sure you want to delete\nit from Mister Download Manager list of downloads?	The selected download is not complete. Are you sure you want to delete\nit from Mister Download Manager list of downloads?
+#. text in the Download video window
+	The selected quality is no longer available. Choose another quality.	The selected quality is no longer available. Choose another quality.
 #. text in errors.rs
 	the server answered {status}	the server answered {status}
 #. text in errors.rs
@@ -5869,6 +5940,9 @@
 #. text in relocate.rs
 #. why a download's file could not be moved to another drive (after "The file could not be moved: "); {needed} and {free} are sizes ("1.2 GB")
 	there isn't enough free space there ({needed} needed, {free} free)	there isn't enough free space there ({needed} needed, {free} free)
+#. text in a dialog box
+#. Download File Info's notice as Start Download is pressed, when the file won't fit in the folder it is saved to; {needed} the space the download needs there (the file and some room kept free) and {free} the free space there, sizes ("1.2 GB"). OK goes back to the dialog
+	There isn't enough free space there: {needed} needed, {free} free. Choose another folder, or use Download Later and start it once there is room.	There isn't enough free space there: {needed} needed, {free} free. Choose another folder, or use Download Later and start it once there is room.
 #. text in a download's progress window
 	These settings are unavailable when "Show download complete dialog" is turned on	These settings are unavailable when "Show download complete dialog" is turned on
 #. text in helpers.rs
@@ -6483,7 +6557,7 @@
 #. text in phonesystem.rs
 #. the phone's Help page: the section of the user guide's pages
 	User guide	User guide
-#. text in the Options window; text in phoneoptions.rs
+#. text in the Options window; text in phonedl.rs; text in phoneoptions.rs
 #. Options → Add an account: label before the field for the user name at the debrid service
 	User name:	User name:
 #. page title in the Options window; text in the Options window; text in phoneoptions.rs
@@ -6623,6 +6697,10 @@
 #. message or event log entry in the main window
 #. event log: after Refresh download address, the download waits for the browser's next download of the same file, whose address it takes
 	Waiting for a new address from the browser	Waiting for a new address from the browser
+#. text in the Refresh download address window
+#. status in the Refresh download address window while listening for a link
+#. the trailing ... means it is still going on: keep it
+	Waiting for a new address from the browser or clipboard...	Waiting for a new address from the browser or clipboard...
 #. text in phonesystem.rs
 #. the phone's queue page: a download that waits for its turn in the queue
 	Waiting for its turn	Waiting for its turn
@@ -7727,6 +7805,9 @@ extension	No video or sound found on this page yet. Play it, then open this agai
 #. in the menu under the download button over a video: the app found no quality of the video it could download
 extension	No video to download here	No video to download here
 #. text in the browser extension
+#. video overlay menu chip to download video without subtitles
+extension	None	None
+#. text in the browser extension
 #. under the extension's name in the toolbar button's popup: the browser can't reach the app (why is said below it); short
 extension	Not connected	Not connected
 #. text in the browser extension
@@ -7903,6 +7984,9 @@ extension	Start Mister Download Manager	Start Mister Download Manager
 #. the trailing ... means it is still going on: keep it
 extension	Starting...	Starting...
 #. text in the browser extension
+#. video overlay menu filter label for subtitle track selection
+extension	Subtitles	Subtitles
+#. text in the browser extension
 #. link at the foot of the toolbar button's popup to the creator's GitHub Sponsors page (MDM is free; this is an optional donation)
 extension	Support MDM	Support MDM
 #. text in the browser extension
@@ -7945,6 +8029,9 @@ extension	These are the downloads of the Mister Download Manager at {server}. Op
 #. text in the browser extension
 #. why a download stayed with the browser: the app's Options don't capture downloads from this browser (its box is unticked in the list of browsers)
 extension	This browser isn't ticked in Options → General.	This browser isn't ticked in Options → General.
+#. text in the browser extension
+#. browser video download could not use the confirmed lookup; ask the user to select again instead of silently changing the format
+extension	This choice expired. Choose a quality again.	This choice expired. Choose a quality again.
 #. text in the browser extension
 #. choice under Send downloads to: the Mister Download Manager on this computer
 extension	This computer	This computer
