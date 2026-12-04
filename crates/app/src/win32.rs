@@ -1058,9 +1058,17 @@ unsafe fn above_others(hwnd: HWND) {
 /// frame: 3 px borders, 26 px caption) and resize it so the client stays `client` points, at
 /// `scale` pixels per point (the display's scaling times any zoom), with the frame measured for
 /// the window's own DPI. `light` dialogs get a light caption. `owned`: the main window owns it
-/// (see there).
+/// (see there). `sizable`: a dialog the user resizes (Link grabber, #714) keeps the system's
+/// sizing frame instead of IDM's fixed one.
 /// Returns true once applied (call again each frame until it is).
-pub fn dialog_frame(title: &str, client: [f32; 2], light: bool, scale: f32, owned: bool) -> bool {
+pub fn dialog_frame(
+    title: &str,
+    client: [f32; 2],
+    light: bool,
+    scale: f32,
+    owned: bool,
+    sizable: bool,
+) -> bool {
     use windows_sys::Win32::Graphics::Dwm::{DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute};
     let Some(hwnd) = find_own_window(title) else {
         return false;
@@ -1085,8 +1093,15 @@ pub fn dialog_frame(title: &str, client: [f32; 2], light: bool, scale: f32, owne
             let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32 & !WS_EX_APPWINDOW;
             SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex as isize);
         }
-        let style = GetWindowLongPtrW(hwnd, GWL_STYLE) as u32 & !WS_THICKFRAME;
-        let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32 | WS_EX_DLGMODALFRAME;
+        let (style, ex) = (
+            GetWindowLongPtrW(hwnd, GWL_STYLE) as u32,
+            GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32,
+        );
+        let (style, ex) = if sizable {
+            (style | WS_THICKFRAME, ex & !WS_EX_DLGMODALFRAME)
+        } else {
+            (style & !WS_THICKFRAME, ex | WS_EX_DLGMODALFRAME)
+        };
         SetWindowLongPtrW(hwnd, GWL_STYLE, style as isize);
         SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex as isize);
         size_to_client(hwnd, style, ex, client_px(client, scale));
@@ -1328,6 +1343,22 @@ pub fn thin_frame(
     hide_item: Option<&str>,
 ) -> Option<isize> {
     thin_frame_on(find_own_window(title)? as isize, client, scale, hide_item)
+}
+
+/// [`thin_frame`] for a dialog the user resizes (Link grabber, #714): the resizable main window's
+/// frame ([`Drawn::Sizable`]: the system's sizing frame round a client that draws its own title
+/// bar), the client made `client` points at `scale`. Call while the window is still hidden, and
+/// again when the scale changes; not when the user resized it. Returns the window, once applied.
+pub fn sizable_thin_frame(title: &str, client: [f32; 2], scale: f32) -> Option<isize> {
+    let hwnd = find_own_window(title)?;
+    // SAFETY: our own window, on its thread.
+    unsafe {
+        caption_less(hwnd, Drawn::Sizable);
+        let style = drawn_style(GetWindowLongPtrW(hwnd, GWL_STYLE) as u32, Drawn::Sizable);
+        let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
+        size_to_client(hwnd, style, ex, client_px(client, scale));
+    }
+    Some(hwnd as isize)
 }
 
 /// Reapply a frame to the bound window, even when another download has the same title.
@@ -8240,9 +8271,10 @@ pub fn thread_id() -> u32 {
     unsafe { windows_sys::Win32::System::Threading::GetCurrentThreadId() }
 }
 
-/// Give this process's working set back to the system while the window is hidden (#72): the
-/// pages go to the standby list, still in RAM, and come back on first touch (soft faults, no
-/// disk). What Task Manager's "Memory" column shows for a tray app is this working set.
+/// Give this process's working set back to the system while every window is out of sight
+/// (#72, #2446: hidden to the tray or minimized): the pages go to the standby list, still in
+/// RAM, and come back on first touch (soft faults, no disk). What Task Manager's "Memory" column
+/// shows for a tray app is this working set.
 pub fn trim_working_set() {
     use windows_sys::Win32::System::ProcessStatus::EmptyWorkingSet;
     use windows_sys::Win32::System::Threading::GetCurrentProcess;
@@ -8250,6 +8282,111 @@ pub fn trim_working_set() {
     let ok = unsafe { EmptyWorkingSet(GetCurrentProcess()) } != 0;
     if !ok {
         tracing::debug!("EmptyWorkingSet failed");
+    }
+}
+
+/// A file mapped into memory read-only (#2448): the system's font files, which egui draws with
+/// straight from the file, shared with every other program that has them, instead of a private
+/// copy of each (some 6 MB at start, Segoe UI and the four others).
+///
+/// The file stays open while it is mapped, shared for reading and deleting but not for writing:
+/// nobody can write to it meanwhile (a program that has it open for writing already makes the
+/// mapping fail, and the file is read instead), so the bytes never change under egui. A font
+/// replaced while MDM runs (an update renames or deletes the old file and puts the new one in
+/// its place, as Windows Update and installers do) leaves this mapping on the old file's bytes;
+/// the fonts loaded after that (a change of language or font) map the new one.
+pub struct MappedFile {
+    file: windows_sys::Win32::Foundation::HANDLE,
+    mapping: windows_sys::Win32::Foundation::HANDLE,
+    view: windows_sys::Win32::System::Memory::MEMORY_MAPPED_VIEW_ADDRESS,
+    len: usize,
+}
+
+// SAFETY: the view is read-only memory that nothing writes while it is mapped (see above), and
+// the handles are only closed in `drop`.
+unsafe impl Send for MappedFile {}
+// SAFETY: as for Send: shared, it is only read.
+unsafe impl Sync for MappedFile {}
+
+impl AsRef<[u8]> for MappedFile {
+    fn as_ref(&self) -> &[u8] {
+        // SAFETY: `view` is `len` readable bytes, mapped until `drop`, and nobody may write the
+        // file meanwhile.
+        unsafe { std::slice::from_raw_parts(self.view.Value as *const u8, self.len) }
+    }
+}
+
+impl Drop for MappedFile {
+    fn drop(&mut self) {
+        use windows_sys::Win32::Foundation::CloseHandle;
+        use windows_sys::Win32::System::Memory::UnmapViewOfFile;
+        // SAFETY: the view and the two handles are this value's own, released once.
+        unsafe {
+            UnmapViewOfFile(self.view);
+            CloseHandle(self.mapping);
+            CloseHandle(self.file);
+        }
+    }
+}
+
+/// The file at `path` mapped read-only ([`MappedFile`]), or None when it can't be (missing,
+/// empty, larger than `max` bytes, or open for writing elsewhere): the caller reads it then.
+pub fn map_file(path: &std::path::Path, max: u64) -> Option<MappedFile> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Foundation::{CloseHandle, GENERIC_READ, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::Storage::FileSystem::{
+        CreateFileW, FILE_ATTRIBUTE_NORMAL, FILE_SHARE_DELETE, FILE_SHARE_READ, GetFileSizeEx,
+        OPEN_EXISTING,
+    };
+    use windows_sys::Win32::System::Memory::{
+        CreateFileMappingW, FILE_MAP_READ, MapViewOfFile, PAGE_READONLY,
+    };
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+    // SAFETY: `wide` is a NUL-ended path alive for the call; each handle is checked, and closed
+    // here on failure or by `MappedFile` once it holds it.
+    unsafe {
+        let file = CreateFileW(
+            wide.as_ptr(),
+            GENERIC_READ,
+            // Not FILE_SHARE_WRITE: no one may write it while it is mapped.
+            FILE_SHARE_READ | FILE_SHARE_DELETE,
+            std::ptr::null(),
+            OPEN_EXISTING,
+            FILE_ATTRIBUTE_NORMAL,
+            std::ptr::null_mut(),
+        );
+        if file == INVALID_HANDLE_VALUE {
+            return None;
+        }
+        let mut size = 0i64;
+        if GetFileSizeEx(file, &mut size) == 0 || size <= 0 || size as u64 > max {
+            CloseHandle(file);
+            return None;
+        }
+        let mapping = CreateFileMappingW(
+            file,
+            std::ptr::null(),
+            PAGE_READONLY,
+            0,
+            0,
+            std::ptr::null(),
+        );
+        if mapping.is_null() {
+            CloseHandle(file);
+            return None;
+        }
+        let view = MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, 0);
+        if view.Value.is_null() {
+            CloseHandle(mapping);
+            CloseHandle(file);
+            return None;
+        }
+        Some(MappedFile {
+            file,
+            mapping,
+            view,
+            len: size as usize,
+        })
     }
 }
 
