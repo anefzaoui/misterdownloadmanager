@@ -21,6 +21,10 @@ PKG=com.misterdownloadmanager.android.debug
 ACTIVITY=com.misterdownloadmanager.android.MainActivity
 TEST=com.misterdownloadmanager.android.TEST_DOWNLOAD
 LAB=http://10.0.2.2:8090
+# Every adb call bounded, `wait_for`, MDM's transfer job.
+. "$(dirname "$0")/../android/device.sh"
+
+fail() { echo "FAIL: $*" >&2; exit 1; }
 
 # `$1` as one argument of a command `adb shell` hands the device's shell: in single quotes.
 device_arg() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
@@ -78,6 +82,23 @@ start_in() {
   send "$LAB/gen/1G/ubuntu-26.04-desktop-amd64.iso?rate=128K"
   send "$LAB/gen/1500M/sintel-4k.mp4?rate=192K"
   sleep 12
+}
+
+# The downloads `start_in` left running paused, as their own Pause does, and MDM's transfer job
+# let end, before the next start stops the app and clears its data (`fresh_in`). Stopped and
+# cleared in the middle of its downloads, the app's next start waited 4 to 20 minutes, and the
+# step's 40 ran out (#2547: CI runs 47294681273, 47401825662, 47420436793): each time right after
+# such a teardown, never after the first language's, which follows a fresh install. The system's
+# log shows what that teardown does to the job: the force-stop ends it, Android starts the app's
+# process again for it at once ("Start proc ... for service TransferJob"), and `pm clear` kills
+# that one while JobScheduler cancels a job it had not prepared yet ("Was already unprepared").
+# A person pauses their downloads before clearing an app's storage, as the smoke test waits for
+# the job before uninstalling the app.
+end_downloads() {
+  show pause:ubuntu-26.04-desktop-amd64.iso 1
+  show pause:sintel-4k.mp4 1
+  wait_for 60 no_transfer_job \
+    || fail "MDM's transfer job still runs 60 s after its downloads were paused ($1)"
 }
 
 # Every screen in the mode the phone is in now, named `<lang>-<mode>-<screen>`.
@@ -154,6 +175,7 @@ for lang in en de ar; do
     adb shell wm density reset
     sleep 4
   fi
+  end_downloads "$lang"
   adb shell run-as "$PKG" cat files/mdm/logs/mdm.log > "$OUT/$lang-app.log" 2> /dev/null || true
 done
 # What TalkBack reads (#2492): the app fresh on its empty Downloads screen and on Settings, with
