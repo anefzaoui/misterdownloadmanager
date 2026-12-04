@@ -219,7 +219,7 @@ pub(crate) fn plain_error(text: &str) -> String {
         return crate::i18n::t("The file isn't on the server any more (404). Check the address.")
             .to_owned();
     }
-    if has(&["403 forbidden", "401 unauthorized"]) {
+    if has(&["403 forbidden"]) {
         // i18n: why a download failed (phone): the server refused access (403); the link may have expired
         return crate::i18n::t(
             "The server refused access. The link may have expired: get a new one.",
@@ -365,7 +365,8 @@ impl App {
                                 )
                             });
                         }
-                        phone::open_browser(None);
+                        // Back to the page it came from: the push to Download video reversed.
+                        phone::open_browser(None, phone::BrowserEntry::Return);
                     }
                     (false, None) => {
                         // Not opened (refused before it showed): nothing to go back from.
@@ -1522,7 +1523,7 @@ impl App {
         });
         if let Some(doc) = open {
             let url = crate::help::page_url(doc, crate::i18n::code());
-            if !phone::open_browser(Some(url)) {
+            if !phone::open_browser(Some(url), phone::BrowserEntry::Push) {
                 crate::help::open_page(doc);
             }
         }
