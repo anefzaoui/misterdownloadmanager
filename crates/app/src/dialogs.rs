@@ -1566,17 +1566,21 @@ impl AddUrl {
                         y += 62.0;
                     }
                 }
-                // Where the file will show: its row's skeleton, and what to do, until the
-                // address is in. No OK or Cancel: a link pasted goes on at once, a typed one
-                // when the keyboard's Go is pressed or typing stops on a whole address; the
-                // sheet then goes on as the file's (its name, size, Save to, Start / Later).
-                // Back, or a tap above the sheet, closes it.
+                // Where the file will show: a link's outline in its icon's place (Lucide
+                // "link", in the hint's colour: a grey square there read as a broken icon), and
+                // what to do, until the address is in; the file's own icon takes its place then.
+                // No OK or Cancel: a link pasted goes on at once, a typed one when the
+                // keyboard's Go is pressed or typing stops on a whole address; the sheet then
+                // goes on as the file's (its name, size, Save to, Start / Later). Back, or a tap
+                // above the sheet, closes it.
                 let file_r = winui::rect(at(0.0, file_y, width, file_h));
                 let tile_c = egui::pos2(kit::start_x(file_r, pad + 20.0), file_r.center().y);
-                kit::skeleton(
+                winui::paint_icon(
                     ui,
-                    egui::Rect::from_center_size(tile_c, vec2(40.0, 40.0)),
-                    10.0,
+                    ui.painter(),
+                    crate::icons::EmptyIcon::Links
+                        .source(kit::dp::ICON as u32, t.on_surface_variant),
+                    egui::Rect::from_center_size(tile_c, vec2(kit::dp::ICON, kit::dp::ICON)),
                 );
                 let text_x = pad + 40.0 + 16.0;
                 let text_w = width - text_x - pad;
@@ -2161,7 +2165,7 @@ impl FileInfo {
         let name = from_browser
             .clone()
             .unwrap_or_else(|| crate::model::browser_guess(&new.url, &context));
-        let category = Category::of(&name);
+        let category = Category::of_download(&name, new.url.as_str(), &context);
         let folder = crate::model::category_folder(category, &downloads, &dirs);
         let mut place = SaveAsPlace::new(Some(ctx));
         let save_as = place.name_in(&folder, &name);
@@ -2281,7 +2285,7 @@ impl FileInfo {
                 let from_browser = crate::debrid::browser_started(&self.context);
                 if !self.edited {
                     let name = mdm_engine::naming::file_name(None, &url);
-                    self.category = Category::of(&name);
+                    self.category = Category::of_download(&name, url.as_str(), &self.context);
                     let dir = self.folder_of(self.category);
                     self.save_as = self.place.name_in(&dir, &name);
                 }
@@ -2750,7 +2754,9 @@ impl FileInfo {
                 pi
             });
             if let (Ok(pi), false) = (&res, self.edited) {
-                self.category = Category::of(&pi.file_name);
+                // The site is still the page it came from; without one, where the file is.
+                self.category =
+                    Category::of_download(&pi.file_name, pi.final_url.as_str(), &self.context);
                 let dir = self.folder_of(self.category);
                 self.save_as = self.place.name_in(&dir, &pi.file_name);
             }
