@@ -576,6 +576,8 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ The Windows setup checks that MDM can run (`--self-check`) and offers to install a missing
   Microsoft runtime, or explains an old graphics driver
   ([#2544](https://github.com/anefzaoui/misterdownloadmanager/issues/2544))
+- ✅ Tests: the browser popup's icon test waits for the system's answer instead of a 5-second clock
+
 - ✅ Android: one outlined text box everywhere, its name on its top edge, errors under it
   ([#2466](https://github.com/anefzaoui/misterdownloadmanager/issues/2466))
 
