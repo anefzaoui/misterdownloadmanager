@@ -587,6 +587,9 @@ Everything below ships together, in version 0.6.0, the next release.
   download is running or finishing any more, saying how many it waits for, before its 30-second
   countdown: other downloads are no longer cut off halfway
   ([#2535](https://github.com/anefzaoui/misterdownloadmanager/issues/2535))
+- ✅ Finished downloads whose file is gone dimmed in the list (never one on an unplugged drive or
+  an offline share), and **Delete Missing** to take them off it, always asked first
+  ([#2574](https://github.com/anefzaoui/misterdownloadmanager/issues/2574))
 - ✅ Read-only addresses, paths and values can be selected and copied like normal text: a caret,
   drag and Shift+arrows, double-click for all of it, right-click Copy and Select all, Ctrl+C; a
   value cut with "..." copies whole
