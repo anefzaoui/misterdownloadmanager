@@ -799,11 +799,14 @@ def head_links(doc: str, path: str, code: str, langs: list[tuple], site: str) ->
 
 
 def localize(out: Path, site: str, langs_wanted: list[str] | None = None,
-             translated: bool = True) -> dict[str, list[str]]:
+             translated: bool = True, per_lang=None) -> dict[str, list[str]]:
     """Write every translatable page of `out` under /<code>/ for each language with a catalog,
     and give every page (English too) its language links. Returns, per page, the languages it
     exists in (for the sitemap). Prints each language's coverage. translated=False: the English
-    pages with their language picker only (a quick local preview)."""
+    pages with their language picker only (a quick local preview). per_lang(doc, code) -> doc:
+    what else a page in that language gets (build.py per_language: its script's fonts, the
+    Google Play badge in its language)."""
+    per_lang = per_lang or (lambda doc, code: doc)
     cats = {}
     for code, *_ in LANGS:
         if langs_wanted and code not in langs_wanted:
@@ -821,6 +824,7 @@ def localize(out: Path, site: str, langs_wanted: list[str] | None = None,
         here = langs if translatable(path) else [ENGLISH]
         available[path] = [c for c, *_ in here]
         en = head_links(doc.replace("<!--@langs-->", lang_menu(path, "en", langs, cats)), path, "en", here, site)
+        en = per_lang(en, "en")
         file_of(out, path).write_text(en, "utf-8", newline="\n")
     for code, cat in (cats.items() if translated else []):
         lang = next(l for l in LANGS if l[0] == code)
@@ -836,6 +840,7 @@ def localize(out: Path, site: str, langs_wanted: list[str] | None = None,
             doc = head_links(doc, path, code, langs, site)
             dir_ = ' dir="rtl"' if code in RTL else ""
             doc = re.sub(r'<html lang="en"', f'<html lang="{lang[1]}"{dir_}', doc, count=1)
+            doc = per_lang(doc, code)
             if js:
                 blob = json.dumps(js, ensure_ascii=False).replace("</", "<\\/")
                 doc = doc.replace('<script src="/main.js"',
