@@ -402,8 +402,9 @@ right-to-left window.
 - **Works from the keyboard and with screen readers** (Narrator, NVDA): every window, dialog and
   menu ([the keys](docs/keyboard-shortcuts.md)).
 - **Takes your setup along**: export your settings to a file, or copy them as text and paste them
-  in MDM on another computer or phone; you see each change before it's made, and passwords never
-  leave the computer ([how](docs/options.md#export-and-import-settings)).
+  in MDM on another computer or phone; you see each change before it's made and tick the ones you
+  want (one site rule from a file, not the rest), and passwords never leave the computer
+  ([how](docs/options.md#export-and-import-settings)).
 - **No ads, no trial, no account**. Free and open source.
 
 Step by step: [your first download](docs/guide-first-download.md) ·
