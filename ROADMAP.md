@@ -250,6 +250,9 @@ Everything below ships together, in version 0.5.0.
   ([#2574](https://github.com/anefzaoui/misterdownloadmanager/issues/2574))
 - ✅ Dark mode: grey notes and error texts readable (4.5:1), Options' failed checks no longer dark
   red on the dark dialog ([#45](https://github.com/anefzaoui/misterdownloadmanager/issues/45))
+- ✅ Themes compared with the real systems: Aero's title bar one smooth glass gradient (no step
+  across its middle) with Windows 7's joined caption buttons, Metro's red Close at rest, Aqua's
+  red, amber and green buttons ([#45](https://github.com/anefzaoui/misterdownloadmanager/issues/45))
 - ✅ Drop-down lists open lined up with their box (left edges together, right edges in a
   right-to-left language), their rows' pictures and names under the box's own; every label
   beside a box on the box's text line
@@ -580,6 +583,21 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ **Turn off computer when done** (and Exit, Hang up), a download's or a queue's, waits until no
+  download is running or finishing any more, saying how many it waits for, before its 30-second
+  countdown: other downloads are no longer cut off halfway
+  ([#2535](https://github.com/anefzaoui/misterdownloadmanager/issues/2535))
+- ✅ Finished downloads whose file is gone dimmed in the list (never one on an unplugged drive or
+  an offline share), and **Delete Missing** to take them off it, always asked first
+  ([#2574](https://github.com/anefzaoui/misterdownloadmanager/issues/2574))
+- ✅ Read-only addresses, paths and values can be selected and copied like normal text: a caret,
+  drag and Shift+arrows, double-click for all of it, right-click Copy and Select all, Ctrl+C; a
+  value cut with "..." copies whole
+  ([#2566](https://github.com/anefzaoui/misterdownloadmanager/issues/2566), [discussion #2527](https://github.com/anefzaoui/misterdownloadmanager/discussions/2527))
+- ✅ Phone: text fields and read-only values select like Android's own: hold or double-tap a word,
+  drag the handles, Android's selection toolbar (Cut, Copy, Paste, Select all, Share, Translate
+  and other apps for text) ([#2556](https://github.com/anefzaoui/misterdownloadmanager/issues/2556))
+
 - ✅ Main window with a drawn title bar: its buttons at the window's top edge and the bar as tall
   as the dialogs', no strip of the sizing frame above it (Aero's buttons hang from the top again)
   ([#2555](https://github.com/anefzaoui/misterdownloadmanager/issues/2555))
@@ -588,6 +606,9 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ The Windows setup checks that MDM can run (`--self-check`) and offers to install a missing
   Microsoft runtime, or explains an old graphics driver
   ([#2544](https://github.com/anefzaoui/misterdownloadmanager/issues/2544))
+- ✅ MDM checks what it needs at every start and offers the fix in its own window; a folder it
+  can't write to (helpers, a download's, a read-only portable copy) falls back to one that works,
+  remembered and said ([#2544](https://github.com/anefzaoui/misterdownloadmanager/issues/2544))
 - ✅ Windows: MDM's own motion follows Windows' "Animation effects" setting, without a restart
   ([#2188](https://github.com/anefzaoui/misterdownloadmanager/issues/2188))
 - ✅ Tests never open the browser or another program on the computer they run on: the expired-link
@@ -2864,6 +2885,8 @@ Everything below ships together, in version 0.6.0, the next release.
   fails midway is always asked again, however slow the site's first answer; the Refresh download
   address check accepts a download that already finished when it looks; and the slow-flush check
   judges the disk it models, not the runner's own busy disk
+- ✅ Tests: the check that a theme follows pywal's colour file when `wal` writes it again no
+  longer fails now and then, when the theme-picking test ran beside it and cleared what it checks
 
 ## Being worked on
 

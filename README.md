@@ -378,7 +378,9 @@ right-to-left window.
 - **A list laid out your way**: show, move, resize and sort its columns, **Save To** (the folder
   each download is in) and optional **Download duration** (active time per download) among them,
   choose them and their order in the **Columns** window (from the keyboard too), and filter any
-  column ([how](docs/download-list.md)).
+  column ([how](docs/download-list.md)). Finished downloads whose file is gone are greyed out,
+  and **Delete Missing** clears them from the list after asking
+  ([how](docs/download-list.md#downloads-whose-file-is-gone)).
 - **Downloads overnight** with queues and a scheduler that can wake the computer, then shuts it
   down if you like. Drag files into the order you want on the Scheduler’s **Files in the queue** tab.
 - **Through your VPN only**, if you want: hold every download to one network adapter, with a kill
@@ -401,6 +403,10 @@ right-to-left window.
   to 200 %, with **View → Interface size**. 87 languages, and a portable version for USB sticks.
 - **Works from the keyboard and with screen readers** (Narrator, NVDA): every window, dialog and
   menu ([the keys](docs/keyboard-shortcuts.md)).
+- **Copy any address or value**: a download's address, folder, status or an error, in
+  Properties, the progress window and the dialogs, selects like text: drag or double-click, then
+  **Ctrl+C** or right-click → **Copy**; on a phone, hold a word to select it, as in Android
+  ([how](docs/download-list.md#properties)).
 - **Takes your setup along**: export your settings to a file, or copy them as text and paste them
   in MDM on another computer or phone; you see each change before it's made, and passwords never
   leave the computer ([how](docs/options.md#export-and-import-settings)).

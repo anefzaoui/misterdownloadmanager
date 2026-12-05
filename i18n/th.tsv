@@ -64,6 +64,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	Matches {n} article now (it adds new ones only):|Matches {n} articles now (it adds new ones only):	ตรงกับ {n} บทความในขณะนี้ (เพิ่มเฉพาะบทความใหม่เท่านั้น):
+#. count in a dialog box
+#. confirmation dialog for Delete Missing; {n} = number of missing completed list entries
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Remove {n} missing download from the list? Only the list entry will be removed; no files on disk will be deleted.|Remove {n} missing downloads from the list? Only the list entries will be removed; no files on disk will be deleted.	ต้องการลบ {n} รายการดาวน์โหลดที่ไฟล์สูญหายออกจากรายการหรือไม่ จะลบเฉพาะรายการเท่านั้น โดยไม่ลบไฟล์ใดๆ ในดิสก์
 #. count in archtest.rs
 #. in a download's log: the archive test found files in it that don't read back whole; {n} how many, {files} their names
 #. {n} = a number (keep the braces as they are)
@@ -84,6 +89,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	This import changes {n} setting. Check it, then choose Apply.|This import changes {n} settings. Check them, then choose Apply.	การนำเข้านี้จะเปลี่ยนการตั้งค่า {n} รายการ ตรวจสอบรายการ แล้วเลือก นำไปใช้
+#. count in a dialog box
+#. the Turn off computer / Exit when done window: it waits until no download is still running or finishing (writing its file, being extracted…); {n} = how many are left
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Waiting for {n} download to finish.|Waiting for {n} downloads to finish.	กำลังรอให้การดาวน์โหลด {n} รายการเสร็จสิ้น
 #. count in a dialog box
 #. under the first failed downloads in the summary of a group of downloads: {n} more failed (Show in list shows them all)
 #. {n} = a number (keep the braces as they are)
@@ -854,6 +864,29 @@
 #. Options → Add an account: a note under the user name and password fields (Mega-Debrid bans the address for some minutes after a few wrong passwords)
 #, machine
 	After a few wrong passwords the service blocks this connection for some minutes.	หลังจากป้อนรหัสผ่านผิดหลายครั้ง บริการจะบล็อกการเชื่อมต่อนี้เป็นเวลาหลายนาที
+#. text in a dialog box
+#. the Exit when done window, under "Waiting for 2 downloads to finish.": after they finish, MDM closes
+#, machine
+	After that, Mister Download Manager will exit.	หลังจากนั้น Mister Download Manager จะปิดลง
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then sleep
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will go to sleep in {n} seconds.	หลังจากนั้น คอมพิวเตอร์จะเข้าสู่โหมดสลีปในอีก {n} วินาที
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then hibernate
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will hibernate in {n} seconds.	หลังจากนั้น คอมพิวเตอร์จะเข้าสู่โหมดไฮเบอร์เนตในอีก {n} วินาที
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then shut down
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will shut down in {n} seconds.	หลังจากนั้น คอมพิวเตอร์จะปิดเครื่องในอีก {n} วินาที
+#. text in a dialog box
+#. the Hang up modem when done window, under "Waiting for 2 downloads to finish.": after they finish, the dial-up connection is ended
+#, machine
+	After that, the dial-up connection will be ended.	หลังจากนั้น การเชื่อมต่อแบบโทรเข้าอินเทอร์เน็ตจะสิ้นสุดลง
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1520,6 +1553,11 @@
 #. text in settingsnames.rs
 #, machine
 	Change folder for this category on last selected	เปลี่ยนโฟลเดอร์สำหรับหมวดหมู่นี้ตามที่เลือกล่าสุด
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: pick another folder for it; the ... means it opens a window: keep it
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Change...	เปลี่ยน...
 #. text in the Options window
 #. Import settings: what a screen reader calls the list of changes
 #, machine
@@ -1528,6 +1566,10 @@
 #. Import settings: what a screen reader calls the list of the changes to check first (programs, folders, connections)
 #, machine
 	Changes to check first	การเปลี่ยนแปลงที่ต้องตรวจสอบก่อน
+#. text in startcheck.rs
+#. button in the window that says what MDM found missing at its start: look again (after fixing it)
+#, machine
+	Check again	ตรวจสอบอีกครั้ง
 #. text in the Link grabber window
 #. Link grabber button (IDM's): tick every link
 #, machine
@@ -1799,6 +1841,9 @@
 #. window title in a dialog box
 #, machine
 	Confirm deletion of downloads	ยืนยันการลบการดาวน์โหลด
+#. text in a dialog box; window title in a dialog box
+#, machine
+	Confirm deletion of missing downloads	ยืนยันการลบรายการดาวน์โหลดที่ไฟล์สูญหาย
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -2114,6 +2159,14 @@
 #. text in a dialog box; window title in a dialog box
 #, machine
 	Delete category	ลบหมวดหมู่
+#. message or event log entry in the main window
+#. title of the notice when Delete Missing finds no finished download whose file is gone
+#, machine
+	Delete Missing	ลบรายการดาวน์โหลดที่ไฟล์สูญหาย
+#. text in phonedl.rs
+#. the phone's ⋮ menu: remove completed downloads whose files are missing from disk
+#, machine
+	Delete missing	ลบรายการดาวน์โหลดที่ไฟล์สูญหาย
 #. message or event log entry in the main window; text in phonesystem.rs; text in the Scheduler window
 #. the phone's queue page: delete this queue (its downloads stay)
 #, machine
@@ -2928,6 +2981,10 @@
 #. window title: the question asked when the name typed in Download File Info's Save As is a file already there
 #, machine
 	File already exists	มีไฟล์อยู่แล้ว
+#. text in the download list
+#. spoken by a screen reader and shown in tooltips for a completed download whose file is missing on disk
+#, machine
+	File is missing	ไฟล์สูญหาย
 #. text in the Options window
 #. tooltip of "Mark downloaded files as coming from the internet" on Linux
 #, machine
@@ -3442,6 +3499,10 @@
 #. the phone's Download video page: the row that opens where MDM takes yt-dlp and ffmpeg from
 #, machine
 	Helpers	ตัวช่วย
+#. text in startcheck.rs
+#. title of the window that says MDM can't use its helpers' folder (where it keeps yt-dlp, ffmpeg and its other helper programs)
+#, machine
+	Helpers' folder	โฟลเดอร์โปรแกรมช่วยเหลือ
 #. text in errors.rs; button in gallerydlg.rs; text in the Download video window
 #. button in Download video: where MDM takes yt-dlp and ffmpeg from
 #. the trailing ... means it opens a window: keep it
@@ -4384,10 +4445,27 @@
 #. Options → Remote → Pair a device: the remote control isn't listening (no network, port taken): the Remote page says why
 #, machine
 	MDM can't be reached on the network now: Options → Remote says why.	ไม่สามารถเข้าถึง MDM บนเครือข่ายได้ในขณะนี้: ตัวเลือก → ระยะไกล บอกเหตุผล
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where MDM can't make or write its helpers' folder; {folder} = the folder's path
+#, machine
+	MDM can't save files in its helpers' folder ({folder}), so it can't download or update yt-dlp, ffmpeg and its other helpers there, and videos may not download. Check that your user may write there and that its drive has free space, then choose Check again.	MDM ไม่สามารถบันทึกไฟล์ในโฟลเดอร์โปรแกรมช่วยเหลือ ({folder}) ได้ จึงไม่สามารถดาวน์โหลดหรืออัปเดต yt-dlp, ffmpeg และโปรแกรมช่วยเหลืออื่น ๆ ที่นั่น และอาจดาวน์โหลดวิดีโอไม่ได้ ตรวจสอบว่าผู้ใช้ของคุณมีสิทธิ์เขียนที่นั่นและไดรฟ์มีพื้นที่ว่าง จากนั้นเลือก ตรวจสอบอีกครั้ง
+#. text in moved.rs
+#. a notice when a download's folder can't be written (no permission, a read-only drive): the download goes on in another folder; {name} = the file's name, {folder} and {place} = folders' paths
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	MDM can't save into {folder}, so {name} is downloading to {place} instead.	MDM ไม่สามารถบันทึกลงใน {folder} ได้ จึงดาวน์โหลด {name} ไปยัง {place} แทน
+#. text in moved.rs
+#. a start's notice: MDM's helpers' folder can't be written, so its helper programs are kept in another folder; nothing is wrong otherwise; {folder} and {place} = folders' paths
+#, machine
+	MDM can't write to its helpers' folder ({folder}), so it keeps yt-dlp, ffmpeg and its other helpers in {place} instead. Everything works as before, and MDM goes back to its own folder once it can write there again.	MDM ไม่สามารถเขียนลงในโฟลเดอร์โปรแกรมช่วยเหลือ ({folder}) ได้ จึงเก็บ yt-dlp, ffmpeg และโปรแกรมช่วยเหลืออื่น ๆ ไว้ใน {place} แทน ทุกอย่างยังคงทำงานได้ตามปกติ และ MDM จะกลับไปใช้โฟลเดอร์เดิมเมื่อสามารถเขียนข้อมูลได้อีกครั้ง
 #. text in remote.rs
 #. remote control page (on a phone): the address typed isn't one MDM downloads (not http, https, ftp or magnet)
 #, machine
 	MDM cannot download this address.	MDM ไม่สามารถดาวน์โหลดที่อยู่นี้ได้
+#. text in startcheck.rs
+#. added under the text of the window that says what MDM found missing at its start, when Check again found it still missing
+#, machine
+	MDM checked again: it is still so.	MDM ตรวจสอบอีกครั้งแล้ว: ยังคงพบปัญหาเดิม
 #. text in remote.rs
 #. remote control page (on a phone): adding a download failed
 #, machine
@@ -4413,6 +4491,10 @@
 #. the phone's Helpers: what the page is about
 #, machine
 	MDM downloads its own copies of these programs, checked against their publishers' signatures, and keeps them up to date.	MDM ดาวน์โหลดสำเนาโปรแกรมเหล่านี้เอง ตรวจสอบกับลายเซ็นของผู้เผยแพร่ และอัปเดตให้เป็นปัจจุบันอยู่เสมอ
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where the system names no folder for MDM's data (the user's application data)
+#, machine
+	MDM found no folder for its data (your user folder's application data), so it has nowhere to keep yt-dlp, ffmpeg and its other helpers, and videos won't download. Check that your user folder is there and can be written to, then choose Check again.	MDM ไม่พบโฟลเดอร์สำหรับข้อมูลของแอปพลิเคชัน (ข้อมูลแอปพลิเคชันในโฟลเดอร์ผู้ใช้ของคุณ) จึงไม่มีที่เก็บ yt-dlp, ffmpeg และโปรแกรมช่วยเหลืออื่น ๆ และจะไม่สามารถดาวน์โหลดวิดีโอได้ ตรวจสอบว่ามีโฟลเดอร์ผู้ใช้อยู่และสามารถเขียนได้ จากนั้นเลือก ตรวจสอบอีกครั้ง
 #. text in helpers.rs
 #. Video helpers: MDM can't download this helper on this Windows (ffmpeg on 32-bit Windows); "Use another program" is the button below
 #, machine
@@ -4437,6 +4519,10 @@
 #. Import settings: the public trackers' list MDM uses when none is typed
 #, machine
 	MDM's default list	รายการเริ่มต้นของ MDM
+#. text in startcheck.rs
+#. the helpers' folder window (Linux, macOS), at a start where the folder is on a drive mounted "noexec" (keep the word): no program can run from it; {folder} = the folder's path; MDM_DATA_DIR = keep the name
+#, machine
+	MDM's helpers' folder ({folder}) is on a drive that doesn't let programs run (mounted noexec), so yt-dlp, ffmpeg and MDM's other helpers can't start, and videos won't download. Mount the drive without noexec, or start MDM with its data folder on another drive (MDM_DATA_DIR), then choose Check again.	โฟลเดอร์โปรแกรมช่วยเหลือของ MDM ({folder}) อยู่บนไดรฟ์ที่ไม่อนุญาตให้รันโปรแกรม (เมานต์แบบ noexec) yt-dlp, ffmpeg และโปรแกรมช่วยเหลืออื่น ๆ ของ MDM จึงไม่สามารถเริ่มทำงานได้ และจะไม่สามารถดาวน์โหลดวิดีโอได้ เมานต์ไดรฟ์โดยไม่มี noexec หรือเริ่มทำงาน MDM ด้วยโฟลเดอร์ข้อมูลบนไดรฟ์อื่น (MDM_DATA_DIR) จากนั้นเลือก ตรวจสอบอีกครั้ง
 #. text in errors.rs
 #. error installing ffmpeg: the list of builds MDM accepts couldn't be read; {detail} = the technical detail, in English
 #, machine
@@ -4995,6 +5081,10 @@
 #. tooltip on the Scheduler's weekdays when none is ticked
 #, machine
 	No day is ticked: the queue will not start	ไม่ได้เลือกวัน: คิวจะไม่เริ่มทำงาน
+#. text in a dialog box
+#. the Turn off computer window, once every download running has finished (or failed, or was stopped): the countdown follows
+#, machine
+	No download is running any more.	ไม่มีการดาวน์โหลดที่กำลังทำงานอยู่อีกต่อไป
 #. message or event log entry in the main window
 #, machine
 	No download links were found in the clipboard. Copy a text with http, https, ftp or magnet links in it, and try again.	ไม่พบลิงก์ดาวน์โหลดในคลิปบอร์ด คัดลอกข้อความที่มีลิงก์ http, https, ftp หรือ magnet แล้วลองอีกครั้ง
@@ -5087,6 +5177,10 @@
 #. the phone's browser: find in page: no match; {n} is not used
 #, machine
 	No matches	ไม่พบรายการที่ตรงกัน
+#. message or event log entry in the main window
+#. message when Delete Missing finds no finished download whose file is gone
+#, machine
+	No missing downloads found.	ไม่พบรายการดาวน์โหลดที่ไฟล์สูญหาย
 #. message or event log entry in the main window
 #. a video's or gallery's log: MDM looked for a newer yt-dlp (or gallery-dl) and the one it has is the newest; {name} = its name
 #. {name} = a file name (keep the braces as they are)
@@ -5844,10 +5938,6 @@
 #. a finished torrent's sharing in its progress window: paused because the connection is metered (mobile data, a hotspot)
 #, machine
 	Paused while the connection is metered	หยุดชั่วคราวขณะใช้การเชื่อมต่อแบบคิดค่าบริการตามปริมาณข้อมูล
-#. message or event log entry in the main window
-#. the phone's empty Unfinished filter: under its title
-#, machine
-	Paused and waiting downloads show here.	รายการดาวน์โหลดที่หยุดชั่วคราวและกำลังรอจะแสดงที่นี่
 #. text in phonetorrent.rs; text in a download's progress window
 #. tab title: the other computers sharing the torrent
 #, machine
@@ -5917,6 +6007,10 @@
 #. Torrent settings: the port to listen on (empty: any)
 #, machine
 	Port:	พอร์ต:
+#. text in moved.rs
+#. title of the window that says a portable copy can't write to its own data folder
+#, machine
+	Portable copy	สำเนาแบบพกพา
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -6514,6 +6608,10 @@
 #. label before the folder the torrent is saved in
 #, machine
 	Saved in	บันทึกใน
+#. text in moved.rs
+#. title of the window that says a download went to another folder than its own
+#, machine
+	Saved to another folder	บันทึกไปยังโฟลเดอร์อื่นแล้ว
 #. text in settingsio.rs
 #. Options → Export / Import settings: Export to a file saved them; {file} is the file's name
 #, machine
@@ -8364,6 +8462,10 @@
 #. remote control page (on a phone): the file chosen is too large for a .torrent file
 #, machine
 	This file is too large to be a torrent.	ไฟล์นี้มีขนาดใหญ่เกินกว่าจะเป็นทอร์เรนต์
+#. message or event log entry in the main window
+#. a download's log: its folder can't be written, so it goes on in another folder; {folder} = that folder
+#, machine
+	This folder can't be written: saving to {folder} instead	ไม่สามารถเขียนลงในโฟลเดอร์นี้ได้: กำลังบันทึกไปยัง {folder} แทน
 #. text in a dialog box
 #, machine
 	This folder does not exist:	ไม่มีโฟลเดอร์นี้:
@@ -8438,6 +8540,10 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	This page couldn't be loaded: {error}	ไม่สามารถโหลดหน้านี้ได้: {error}
+#. text in moved.rs
+#. a start's notice in a portable copy (one that keeps its list and settings in a "data" folder next to it): that folder can't be written (a write-protected USB stick, or a folder such as Program Files); {folder} and {place} = folders' paths
+#, machine
+	This portable copy can't write to its data folder ({folder}): the drive may be write-protected, or the folder is one only administrators can change, such as Program Files. MDM keeps its list and settings in {place} for now. To keep them next to MDM, move it to a folder you can write to, or turn off the drive's write protection.	สำเนาแบบพกพานี้ไม่สามารถเขียนลงในโฟลเดอร์ข้อมูล ({folder}) ได้ ไดรฟ์อาจได้รับการป้องกันการเขียน หรือโฟลเดอร์นั้นเป็นโฟลเดอร์ที่ผู้ดูแลระบบเท่านั้นที่เปลี่ยนแปลงได้ เช่น Program Files ในขณะนี้ MDM จะเก็บรายการและการตั้งค่าไว้ใน {place} หากต้องการเก็บไว้ข้าง MDM ให้ย้ายไปยังโฟลเดอร์ที่คุณสามารถเขียนได้ หรือปิดการป้องกันการเขียนของไดรฟ์
 #. text in the Options window
 #. Options → Accounts: a portable copy (it writes nothing outside its folder) keeps the sign-ins in its own settings, encrypted so that only this Windows account can read them
 #, machine
@@ -9098,6 +9204,10 @@
 #. text in a dialog box
 #, machine
 	Use them for this torrent? What matches it is kept, the rest replaced.	ต้องการใช้กับทอร์เรนต์นี้หรือไม่ สิ่งที่ตรงกันจะถูกเก็บไว้ ส่วนที่เหลือจะถูกแทนที่
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: that folder becomes its category's folder
+#, machine
+	Use this folder from now on	ใช้โฟลเดอร์นี้ต่อไป
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: the rule is on
 #, machine
@@ -11613,8 +11723,17 @@ menu	Dark Mode support	รองรับโหมดมืด
 #, machine
 menu	Delete	ลบ
 #. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+menu	Delete &Missing	&ลบรายการดาวน์โหลดที่ไฟล์สูญหาย
+#. menu command in the main window
 #, machine
 menu	Delete from queue	ลบออกจากคิว
+#. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+menu	Delete Missing	ลบรายการดาวน์โหลดที่ไฟล์สูญหาย
 #. menu command in the main window
 #. View → Draw with: a graphics system's name (Microsoft's), usually kept as is
 #, machine
@@ -12035,6 +12154,10 @@ toolbar	Delete	ลบ
 #, machine
 toolbar	Delete Completed	ลบรายการที่เสร็จแล้ว
 #. toolbar button in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+toolbar	Delete Missing	ลบรายการดาวน์โหลดที่ไฟล์สูญหาย
+#. toolbar button in the main window
 #. plural noun: opens the Options window (settings)
 #, machine
 toolbar	Options	ตัวเลือก
@@ -12083,3 +12206,7 @@ unit	{n} MB	{n} MB
 #. {n} = a number (keep the braces as they are)
 #, machine
 unit	{n} MB/sec	{n} MB/วินาที
+#. message or event log entry in the main window
+#. the phone's empty Unfinished filter: under its title
+#, machine
+	Paused and waiting downloads show here.	รายการดาวน์โหลดที่หยุดชั่วคราวและกำลังรอจะแสดงที่นี่
