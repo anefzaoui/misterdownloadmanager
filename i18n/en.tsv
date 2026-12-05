@@ -4307,6 +4307,9 @@
 #. a download's status (state it is in, not a command): stopped for now
 	Paused	Paused
 #. text in torrent downloads
+#. a finished torrent's status in the list: its sharing (uploading to others) is paused because the internet connection is metered (mobile data, a hotspot). Very short, about 16 letters: the Status column is narrow and cuts longer text
+	Paused (metered)	Paused (metered)
+#. text in torrent downloads
 #. a finished torrent's sharing in its progress window: paused because the connection is metered (mobile data, a hotspot)
 	Paused while the connection is metered	Paused while the connection is metered
 #. message or event log entry in the main window
@@ -4977,9 +4980,6 @@
 #. text in phonetorrent.rs
 #. the phone's torrent page: a finished torrent is being shared with other people now
 	Sharing now	Sharing now
-#. text in torrent downloads
-#. a finished torrent's status in the list: its sharing is paused because the internet connection is metered (mobile data, a hotspot). Short: the Status column is narrow
-	Sharing paused (metered)	Sharing paused (metered)
 #. message or event log entry in the main window
 #. "Keep sharing?" window: what sharing a finished torrent means, for someone who never used torrents
 	Sharing sends pieces of what you downloaded to other people who are downloading the same torrent, the way you got it from them.	Sharing sends pieces of what you downloaded to other people who are downloading the same torrent, the way you got it from them.

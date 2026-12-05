@@ -123,8 +123,8 @@ impl ShareNow {
                 &[("ratio", &crate::i18n::decimal(r, 2))],
             )),
             ShareNow::Metered => Some(
-                // i18n: a finished torrent's status in the list: its sharing is paused because the internet connection is metered (mobile data, a hotspot). Short: the Status column is narrow
-                crate::i18n::t("Sharing paused (metered)").to_owned(),
+                // i18n: a finished torrent's status in the list: its sharing (uploading to others) is paused because the internet connection is metered (mobile data, a hotspot). Very short, about 16 letters: the Status column is narrow and cuts longer text
+                crate::i18n::t("Paused (metered)").to_owned(),
             ),
         }
     }
@@ -2942,7 +2942,8 @@ mod tests {
             ShareNow::On { stops_at: None }.text().as_deref(),
             Some("Sharing")
         );
-        assert!(ShareNow::Metered.text().is_some());
+        // Whole in the Status column at its default width (#2584's review).
+        assert_eq!(ShareNow::Metered.text().as_deref(), Some("Paused (metered)"));
         assert!(ShareNow::Metered.stoppable() && !ShareNow::Asking.stoppable());
         assert_eq!(
             sharing_row(ShareNow::Off, false, false, false, None),

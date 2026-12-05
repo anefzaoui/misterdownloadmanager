@@ -5608,6 +5608,10 @@
 #, machine
 	Paused	ᎠᎴᏅᏛ
 #. text in torrent downloads
+#. a finished torrent's status in the list: its sharing (uploading to others) is paused because the internet connection is metered (mobile data, a hotspot). Very short, about 16 letters: the Status column is narrow and cuts longer text
+#, machine
+	Paused (metered)	ᎤᎴᏅᏔᏅ (metered)
+#. text in torrent downloads
 #. a finished torrent's sharing in its progress window: paused because the connection is metered (mobile data, a hotspot)
 #, machine
 	Paused while the connection is metered	ᎤᎴᏫᏍᏔᏅ ᎢᏳᏍᏗᏉ ᏗᏙᎵᏍᏗ ᏗᎦᎸᏙᏗ ᏚᏠᏯᏍᏛᎢ
@@ -6458,10 +6462,6 @@
 #. noun: sharing the torrent with others after it is downloaded
 #, machine
 	Sharing	ᎦᏃᏍᏓᏁᏗ
-#. text in torrent downloads
-#. a finished torrent's status in the list: its sharing is paused because the internet connection is metered (mobile data, a hotspot). Short: the Status column is narrow
-#, machine
-	Sharing paused (metered)	ᎠᏓᎵᏍᎪᎸᏗᏍᎬ ᎤᎴᏫᏍᏔᏅ (ᏗᏙᎵᏍᏗ)
 #. message or event log entry in the main window
 #. "Keep sharing?" window: what sharing a finished torrent means, for someone who never used torrents
 #, machine
