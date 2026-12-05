@@ -1253,7 +1253,8 @@ impl OptionsDialog {
                     y += 16.0;
                     // All its rows when both lists fit; else room for the other list's heading
                     // and three of its rows, when it has any.
-                    let need = 27.0 + 17.0 * shown(review, open, &top) as f32;
+                    // The header, the frame and its rows (the row list keeps a margin).
+                    let need = 31.0 + 17.0 * shown(review, open, &top) as f32;
                     let rest_rows = shown(review, open, &rest);
                     let room = if rest.is_empty() {
                         0.0
