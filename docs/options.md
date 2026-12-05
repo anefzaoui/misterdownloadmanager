@@ -225,8 +225,10 @@ its value now and the new one, and **Apply** makes them all (and saves them as *
 **Cancel** makes none. The settings that run a program (7-Zip, yt-dlp's own config file), choose
 where downloads go, or change where MDM connects and what may reach it (the proxy, DNS, site
 rules, cookies for video sites, Remote, aria2 RPC, Click'n'Load, the start download dialog) come
-first, under **Check these first**, by their names in Options and with what each does; the others
-follow under their names in the file. A setting the text doesn't have stays as it is, so settings
+first, under **Check these first**, with what each does; the others follow under **Other
+settings**. Every setting goes by its name in Options (or a plain one where Options has none), and
+every value reads in words: *Manual proxy/socks configuration* rather than a number, *On* or
+*Off*, a speed or a size in its unit, a folder by its path. A setting the text doesn't have stays as it is, so settings
 from an older version change only what they hold. Settings from a newer version are read as far
 as this one understands them, and the ones it doesn't know are kept for when MDM is updated. A
 folder, a program, a sound or a font that isn't on this computer is flagged in the list (a

@@ -504,235 +504,58 @@ impl Risk {
 }
 
 /// The settings that decide what runs, where files go and whom MDM connects to or trusts, in
-/// the order the review shows them, each with Options' name for it.
-const RISKY: &[(&str, Risk, &str)] = &[
-    // i18n: Import settings: the setting Options → Archives → Use another program... chooses
-    (
-        "seven_zip_path",
-        Risk::Runs,
-        crate::i18n::mark("7-Zip program"),
-    ),
-    (
-        "ytdlp_config",
-        Risk::Runs,
-        crate::i18n::mark("Use my yt-dlp config file"),
-    ),
-    (
-        "category_dirs",
-        Risk::Folders,
-        crate::i18n::mark("Category folder"),
-    ),
-    (
-        "custom_categories",
-        Risk::Folders,
-        crate::i18n::mark("Categories"),
-    ),
-    // i18n: Import settings: Options → Save to's choice to save every download in General's folder
-    (
-        "one_folder",
-        Risk::Folders,
-        crate::i18n::mark("One folder for every download"),
-    ),
-    (
-        "proxy_mode",
-        Risk::Connections,
-        crate::i18n::mark("Proxy / socks configuration"),
-    ),
-    // i18n: Import settings: Options → Proxy / Socks: the proxy taken from the browser's settings
-    (
-        "proxy_from_browser",
-        Risk::Connections,
-        crate::i18n::mark("Proxy from the browser"),
-    ),
-    // i18n: Import settings: Options → Proxy / Socks: HTTP, SOCKS4 or SOCKS5
-    (
-        "proxy_kind",
-        Risk::Connections,
-        crate::i18n::mark("Proxy type"),
-    ),
-    (
-        "proxy_host",
-        Risk::Connections,
-        crate::i18n::mark("Proxy server address"),
-    ),
-    // i18n: Import settings: Options → Proxy / Socks: the proxy server's port
-    (
-        "proxy_port",
-        Risk::Connections,
-        crate::i18n::mark("Proxy port"),
-    ),
-    // i18n: Import settings: Options → Proxy / Socks: the user name the proxy is signed in to with (never its password)
-    (
-        "proxy_user",
-        Risk::Connections,
-        crate::i18n::mark("Proxy user name"),
-    ),
-    // i18n: Import settings: Options → Proxy / Socks: the automatic configuration script's address
-    (
-        "proxy_script",
-        Risk::Connections,
-        crate::i18n::mark("Proxy configuration script"),
-    ),
-    (
-        "proxy_remote_dns",
-        Risk::Connections,
-        crate::i18n::mark("Look up site names through the proxy"),
-    ),
-    // i18n: Import settings: Torrent settings: torrents' connections through the proxy too
-    (
-        "torrent_proxy",
-        Risk::Connections,
-        crate::i18n::mark("Torrents through the proxy"),
-    ),
-    (
-        "dns_mode",
-        Risk::Connections,
-        crate::i18n::mark("DNS settings"),
-    ),
-    // i18n: Import settings: Options → Connection → DNS settings: the DNS service chosen
-    (
-        "dns_provider",
-        Risk::Connections,
-        crate::i18n::mark("DNS service"),
-    ),
-    // i18n: Import settings: Options → Connection → DNS settings: the DNS servers' addresses typed
-    (
-        "dns_servers",
-        Risk::Connections,
-        crate::i18n::mark("DNS servers"),
-    ),
-    (
-        "dns_doh_url",
-        Risk::Connections,
-        crate::i18n::mark("DNS over HTTPS address"),
-    ),
-    (
-        "dns_tls_name",
-        Risk::Connections,
-        crate::i18n::mark("DNS over TLS"),
-    ),
-    // i18n: Import settings: Options → Connection → DNS settings: the NextDNS configuration's ID
-    (
-        "dns_nextdns_id",
-        Risk::Connections,
-        crate::i18n::mark("NextDNS ID"),
-    ),
-    (
-        "site_rules",
-        Risk::Connections,
-        crate::i18n::mark("Site rules"),
-    ),
-    // i18n: Import settings: Options → Connection: the network adapter downloads go through
-    (
-        "net_adapter",
-        Risk::Connections,
-        crate::i18n::mark("Network adapter"),
-    ),
-    // i18n: Import settings: Torrent settings: the address of the list of blocked peers
-    (
-        "torrent_blocklist",
-        Risk::Connections,
-        crate::i18n::mark("Torrent blocklist"),
-    ),
-    // i18n: Import settings: Torrent settings: the address of the public trackers' list
-    (
-        "torrent_public_trackers_url",
-        Risk::Connections,
-        crate::i18n::mark("Public trackers list"),
-    ),
-    (
-        "video_cookies",
-        Risk::Cookies,
-        crate::i18n::mark("Cookies for video sites"),
-    ),
-    // i18n: Import settings: Options → Downloads → Cookies for video sites: the browser's profile
-    (
-        "video_cookies_profile",
-        Risk::Cookies,
-        crate::i18n::mark("Browser profile for cookies"),
-    ),
-    (
-        "remote_on",
-        Risk::Listens,
-        crate::i18n::mark("Let phones and computers on the local network control MDM"),
-    ),
-    // i18n: Import settings: Options → Remote: the remote control's port
-    (
-        "remote_port",
-        Risk::Listens,
-        crate::i18n::mark("Remote control port"),
-    ),
-    // i18n: Import settings: Options → Remote → Listen on: the address the remote control answers on
-    (
-        "remote_listen",
-        Risk::Listens,
-        crate::i18n::mark("Remote control address"),
-    ),
-    (
-        "aria2_on",
-        Risk::Listens,
-        crate::i18n::mark("Answer aria2 RPC calls"),
-    ),
-    // i18n: Import settings: Options → Remote → aria2 RPC: its port
-    (
-        "aria2_port",
-        Risk::Listens,
-        crate::i18n::mark("aria2 RPC port"),
-    ),
-    (
-        "aria2_network",
-        Risk::Listens,
-        crate::i18n::mark("Also from the local network (Remote's Listen on)"),
-    ),
-    // i18n: Import settings: the local automation API (status queries over MDM's command channel)
-    (
-        "automation_api",
-        Risk::Listens,
-        crate::i18n::mark("Automation API"),
-    ),
-    // i18n: Import settings: Torrent settings: accept connections from other peers
-    (
-        "torrent_incoming",
-        Risk::Listens,
-        crate::i18n::mark("Incoming torrent connections"),
-    ),
-    // i18n: Import settings: Torrent settings: open the torrent port on the router (UPnP)
-    (
-        "torrent_upnp",
-        Risk::Listens,
-        crate::i18n::mark("Open the torrent port on the router"),
-    ),
-    (
-        "cnl_on",
-        Risk::Sites,
-        crate::i18n::mark("Accept Click'n'Load from web pages (port 9666)"),
-    ),
-    // i18n: Import settings: the sites allowed or blocked from sending links by Click'n'Load
-    (
-        "cnl_sites",
-        Risk::Sites,
-        crate::i18n::mark("Click'n'Load sites"),
-    ),
-    (
-        "show_start_dialog",
-        Risk::Asks,
-        crate::i18n::mark("Show start download dialog"),
-    ),
+/// the order the review shows them (their names: settingsnames.rs).
+const RISKY: &[(&str, Risk)] = &[
+    ("seven_zip_path", Risk::Runs),
+    ("ytdlp_config", Risk::Runs),
+    ("category_dirs", Risk::Folders),
+    ("custom_categories", Risk::Folders),
+    ("one_folder", Risk::Folders),
+    ("proxy_mode", Risk::Connections),
+    ("proxy_from_browser", Risk::Connections),
+    ("proxy_kind", Risk::Connections),
+    ("proxy_host", Risk::Connections),
+    ("proxy_port", Risk::Connections),
+    ("proxy_user", Risk::Connections),
+    ("proxy_script", Risk::Connections),
+    ("proxy_remote_dns", Risk::Connections),
+    ("torrent_proxy", Risk::Connections),
+    ("dns_mode", Risk::Connections),
+    ("dns_provider", Risk::Connections),
+    ("dns_servers", Risk::Connections),
+    ("dns_doh_url", Risk::Connections),
+    ("dns_tls_name", Risk::Connections),
+    ("dns_nextdns_id", Risk::Connections),
+    ("site_rules", Risk::Connections),
+    ("net_adapter", Risk::Connections),
+    ("torrent_blocklist", Risk::Connections),
+    ("torrent_public_trackers_url", Risk::Connections),
+    ("video_cookies", Risk::Cookies),
+    ("video_cookies_profile", Risk::Cookies),
+    ("remote_on", Risk::Listens),
+    ("remote_port", Risk::Listens),
+    ("remote_listen", Risk::Listens),
+    ("aria2_on", Risk::Listens),
+    ("aria2_port", Risk::Listens),
+    ("aria2_network", Risk::Listens),
+    ("automation_api", Risk::Listens),
+    ("torrent_incoming", Risk::Listens),
+    ("torrent_upnp", Risk::Listens),
+    ("cnl_on", Risk::Sites),
+    ("cnl_sites", Risk::Sites),
+    ("show_start_dialog", Risk::Asks),
 ];
 
 /// What a setting decides, when it is one of [`RISKY`].
 fn risk(key: &str) -> Option<Risk> {
-    RISKY.iter().find(|(k, _, _)| *k == key).map(|(_, r, _)| *r)
+    RISKY.iter().find(|(k, _)| *k == key).map(|(_, r)| *r)
 }
 
 impl Change {
-    /// Its name in the review: Options' own for the settings that decide most, else its key.
+    /// Its name in the review: Options' own, or a plain one (settingsnames.rs); a newer MDM's
+    /// setting by its key.
     pub fn label(&self) -> String {
-        RISKY
-            .iter()
-            .find(|(k, _, _)| *k == self.key)
-            .map(|(_, _, label)| crate::i18n::t(label).to_owned())
-            .unwrap_or_else(|| crate::i18n::ltr(&self.key))
+        crate::settingsnames::name(&self.key).unwrap_or_else(|| crate::i18n::ltr(&self.key))
     }
 
     /// The review's note: what it decides, then what to know about its value (a path, which
@@ -882,8 +705,8 @@ pub fn review(current: &Settings, incoming: &Incoming, here: &Here) -> Review {
                 changes.push(Change {
                     key: key.clone(),
                     risk: None,
-                    now: shown(now.unwrap_or(&Value::Null)),
-                    new: shown(new),
+                    now: shown(key, now.unwrap_or(&Value::Null)),
+                    new: shown(key, new),
                     note: Note::Kept,
                 });
                 continue;
@@ -913,8 +736,8 @@ pub fn review(current: &Settings, incoming: &Incoming, here: &Here) -> Review {
                     changes.push(Change {
                         key: key.clone(),
                         risk: risk(key),
-                        now: shown(now.unwrap_or(&Value::Null)),
-                        new: shown(&read_back),
+                        now: shown(key, now.unwrap_or(&Value::Null)),
+                        new: shown(key, &read_back),
                         note: if missing.is_empty() && network.is_empty() {
                             Note::None
                         } else {
@@ -927,8 +750,8 @@ pub fn review(current: &Settings, incoming: &Incoming, here: &Here) -> Review {
                     changes.push(Change {
                         key: key.clone(),
                         risk: risk(key),
-                        now: shown(now.unwrap_or(&Value::Null)),
-                        new: shown(new),
+                        now: shown(key, now.unwrap_or(&Value::Null)),
+                        new: shown(key, new),
                         note: Note::NotRead,
                     });
                 }
@@ -939,7 +762,7 @@ pub fn review(current: &Settings, incoming: &Incoming, here: &Here) -> Review {
         changes.sort_by_key(|c| {
             RISKY
                 .iter()
-                .position(|(k, _, _)| *k == c.key)
+                .position(|(k, _)| *k == c.key)
                 .unwrap_or(RISKY.len())
         });
         let mut settings: Settings =
@@ -1011,52 +834,16 @@ fn keep_rule_secrets(made: &mut Map<String, Value>, full: &Map<String, Value>) {
 /// The longest value text shown in the review (the whole on hover).
 const SHOWN_MAX: usize = 200;
 
-/// A setting's value as the review shows it: On / Off, a number, a text, a list's entries.
-pub fn shown(v: &Value) -> String {
-    let text = match v {
-        Value::Array(a) if a.is_empty() => {
-            // i18n: Import settings: a list setting that holds nothing (no folders, no sites)
-            crate::i18n::t("(none)").to_owned()
-        }
-        Value::Array(a) => a.iter().map(entry).collect::<Vec<_>>().join("; "),
-        other => entry(other),
-    };
+/// A setting's value as the review shows it, in words (settingsnames.rs): On / Off, a choice
+/// by its name, a size in its unit, a list's entries.
+pub fn shown(key: &str, v: &Value) -> String {
+    let text = crate::settingsnames::value(key, v);
     if text.chars().count() > SHOWN_MAX {
         let mut cut: String = text.chars().take(SHOWN_MAX).collect();
         cut.push('…');
         cut
     } else {
         text
-    }
-}
-
-fn entry(v: &Value) -> String {
-    match v {
-        // i18n: Import settings: a setting that is not set (no font chosen, no limit)
-        Value::Null => crate::i18n::t("(not set)").to_owned(),
-        // i18n: Import settings: an on/off setting's value: on
-        Value::Bool(true) => crate::i18n::t("On").to_owned(),
-        // i18n: Import settings: an on/off setting's value: off
-        Value::Bool(false) => crate::i18n::t("Off").to_owned(),
-        Value::Number(n) => n.to_string(),
-        // i18n: Import settings: a text setting that is empty
-        Value::String(s) if s.is_empty() => crate::i18n::t("(empty)").to_owned(),
-        Value::String(s) => s.clone(),
-        // A pair or a few values (a category and its folder): "Music: D:\Music".
-        Value::Array(a) => a.iter().map(entry).collect::<Vec<_>>().join(": "),
-        Value::Object(o) => o
-            .iter()
-            .filter(|(_, v)| !v.is_null())
-            .map(|(k, v)| format!("{k}={}", compact(v)))
-            .collect::<Vec<_>>()
-            .join(", "),
-    }
-}
-
-fn compact(v: &Value) -> String {
-    match v {
-        Value::String(s) => s.clone(),
-        other => other.to_string(),
     }
 }
 
@@ -1512,11 +1299,10 @@ mod tests {
         );
     }
 
-    /// Every setting is walked (each field set, so even one only written when set shows): a key
-    /// whose name looks like a secret's must be left out (LEFT_OUT) or said not to be one
-    /// (NOT_SECRET). A new secret field can't slip into exports unnoticed.
-    #[test]
-    fn a_secret_like_setting_is_never_exported() {
+    /// Settings with every list filled and every Option set, a secret in each place one could
+    /// hide: a new list setting fails `a_secret_like_setting_is_never_exported` until it is
+    /// given an entry here.
+    fn every_setting_filled() -> Settings {
         let mut s = Settings {
             complete_snoozed_until: Some(1),
             window_system: Some(crate::settings::WindowSystemPick::X11),
@@ -1574,6 +1360,80 @@ mod tests {
         s.aria2_token = "S3CRET-aria2".into();
         s.dns_doh_url = "https://doh.test/S3CRETabcdef0123456789".into();
         s.extra.clear();
+        s
+    }
+
+    /// Every setting an export carries has a name in the review and its value in words
+    /// (settingsnames.rs): no key, no bare number standing for a choice, no record's raw fields.
+    #[test]
+    fn every_setting_is_named_and_worded() {
+        use crate::settingsnames as names;
+        let mut s = every_setting_filled();
+        s.proxy_mode = 3;
+        s.dns_mode = 3;
+        s.dns_provider = "custom".into();
+        s.duplicate_action = 1;
+        s.extract_subfolder = 2;
+        s.proxy_kind = crate::settings::ProxyKind::Socks5;
+        s.video_subs.langs = vec!["en".into()];
+        s.remote_listen = "192.168.1.2".into();
+        s.video_sound_language = "de".into();
+        let carried = crate::secrets::prepared(|| exported_object(&s));
+        let mut raw = Vec::new();
+        for (k, v) in &carried {
+            match names::how(k) {
+                None => raw.push(format!("{k}: no name (settingsnames.rs NAMES)")),
+                Some(how) => raw.extend(names::unworded(&how, v, k)),
+            }
+        }
+        assert!(raw.is_empty(), "shown raw in the review:\n{}", raw.join("\n"));
+        // Each name once, each a setting's.
+        let known = known_keys();
+        let mut seen = std::collections::HashSet::new();
+        for (k, label, _) in names::NAMES {
+            assert!(known.contains(*k) && !left_out(k), "{k}: not a carried setting");
+            assert!(seen.insert(*k), "{k}: named twice");
+            assert!(!label.is_empty(), "{k}");
+        }
+        for (k, _) in RISKY {
+            assert!(names::how(k).is_some(), "{k}: risky but unnamed");
+        }
+        // As the review says them.
+        let said = |k: &str, v: Value| shown(k, &v);
+        assert_eq!(said("proxy_mode", json!(3)), "Manual proxy/socks configuration");
+        assert_eq!(said("proxy_mode", json!(0)), "No proxy/socks");
+        assert_eq!(said("speed_limit_on", json!(true)), "On");
+        assert_eq!(said("speed_limit_kb", json!(10)), "10 KB/sec");
+        assert_eq!(said("limits_hours", json!(5)), "5 hours");
+        assert_eq!(said("torrent_port", json!(0)), "Any free port");
+        assert_eq!(said("torrent_stop_ratio", json!(200)), "2.00");
+        assert_eq!(said("interface_size", json!(125)), crate::i18n::percent(1.25, 0));
+        assert_eq!(said("proxy_kind", json!("socks5")), "SOCKS5");
+        assert_eq!(said("remote_listen", json!("")), "Every local network address");
+        assert_eq!(said("cnl_sites", json!([["a.test", false]])), "a.test: Blocked");
+        assert_eq!(
+            said("custom_categories", json!([{"id": 4, "name": "Books", "types": "EPUB", "sites": "", "folder": "/b"}])),
+            "Name: Books, File types: EPUB, Folder: /b"
+        );
+        assert_eq!(
+            Change {
+                key: "max_connections".into(),
+                risk: None,
+                now: String::new(),
+                new: String::new(),
+                note: Note::None,
+            }
+            .label(),
+            "Connections per download"
+        );
+    }
+
+    /// Every setting is walked (each field set, so even one only written when set shows): a key
+    /// whose name looks like a secret's must be left out (LEFT_OUT) or said not to be one
+    /// (NOT_SECRET). A new secret field can't slip into exports unnoticed.
+    #[test]
+    fn a_secret_like_setting_is_never_exported() {
+        let s = every_setting_filled();
         let every = crate::secrets::prepared(|| serde_json::to_value(&s).unwrap());
         // Every list is filled, so what its entries hold is walked too: a new list setting
         // fails here until it is given an entry above.
@@ -2001,11 +1861,11 @@ mod tests {
             (Some(Risk::Runs), "7-Zip program")
         );
         assert!(c.note().contains("Runs a program"), "{}", c.note());
-        assert_eq!(r.changes[5].label(), crate::i18n::ltr("max_connections"));
+        assert_eq!(r.changes[5].label(), "Connections per download");
         assert_eq!(r.changes[5].note(), "");
         // Every key in the table is a setting.
         let known = known_keys();
-        for (k, _, _) in RISKY {
+        for (k, _) in RISKY {
             assert!(known.contains(*k), "{k}");
         }
     }

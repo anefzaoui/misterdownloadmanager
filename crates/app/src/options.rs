@@ -24,7 +24,16 @@ pub const DUPLICATE: [&str; 4] = [
         "If existing file is complete, show download complete dialog; otherwise resume it.",
     ),
 ];
-const SOUND_EVENTS: [&str; 4] = [
+/// Options → Archives → "What an archive holds goes:", by `Settings::extract_subfolder`.
+pub const EXTRACT_INTO: [&str; 3] = [
+    // i18n: Options → Archives: where extracted files go
+    crate::i18n::mark("Into a folder named after it, when it holds several things"),
+    // i18n: Options → Archives: where extracted files go
+    crate::i18n::mark("Always into a folder named after it"),
+    // i18n: Options → Archives: where extracted files go
+    crate::i18n::mark("Straight into the archive's folder"),
+];
+pub(crate) const SOUND_EVENTS: [&str; 4] = [
     crate::i18n::mark("Download complete"),
     crate::i18n::mark("Download failed"),
     crate::i18n::mark("Queue processing started"),
@@ -3659,18 +3668,10 @@ impl OptionsDialog {
             crate::i18n::t("What an archive holds goes:"),
             LIGHT_TEXT(),
         );
-        const INTO: [&str; 3] = [
-            // i18n: Options → Archives: where extracted files go
-            crate::i18n::mark("Into a folder named after it, when it holds several things"),
-            // i18n: Options → Archives: where extracted files go
-            crate::i18n::mark("Always into a folder named after it"),
-            // i18n: Options → Archives: where extracted files go
-            crate::i18n::mark("Straight into the archive's folder"),
-        ];
         if let Some(i) = winui::combo_light(
             ui,
             r(o, 30.0, 195.0, 364.0, 21.0),
-            &INTO,
+            &EXTRACT_INTO,
             s.extract_subfolder.min(2) as usize,
             true,
             "opt-extract-into",

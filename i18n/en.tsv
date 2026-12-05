@@ -156,10 +156,10 @@
 #. the phone's Site rules: how many request headers a rule adds
 #. {n} = a number (keep the braces as they are)
 @plural	{n} header|{n} headers	{n} header|{n} headers
-#. count in phoneoptions.rs; count in phonesettings.rs
+#. count in phoneoptions.rs; count in phonesettings.rs; count in settingsnames.rs
 #. {n} = a number (keep the braces as they are)
 @plural	{n} hour|{n} hours	{n} hour|{n} hours
-#. count in phonesettings.rs
+#. count in phonesettings.rs; count in settingsnames.rs
 #. {n} = a number (keep the braces as they are)
 @plural	{n} minute|{n} minutes	{n} minute|{n} minutes
 #. count in the main window's messages (deleting downloads' files)
@@ -296,13 +296,13 @@
 #. Certificate warning: appended to truncated SAN list; {n} = remaining names count
 #. {n} = a number (keep the braces as they are)
 	(+{n} more)	(+{n} more)
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #. Import settings: a text setting that is empty
 	(empty)	(empty)
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #. Import settings: a list setting that holds nothing (no folders, no sites)
 	(none)	(none)
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #. Import settings: a setting that is not set (no font chosen, no limit)
 	(not set)	(not set)
 #. text in the Options window
@@ -316,10 +316,10 @@
 #. text in remote.rs
 #. remote control page (on a phone): button that picks a .torrent file on the phone
 	.torrent file	.torrent file
-#. text in the Options window; text in phoneoptions.rs
+#. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #. a 12-hour clock, with an example
 	12-hour (9:41 PM)	12-hour (9:41 PM)
-#. text in the Options window; text in phoneoptions.rs
+#. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #. a 24-hour clock, with an example
 	24-hour (21:41)	24-hour (21:41)
 #. text in archtest.rs
@@ -329,7 +329,7 @@
 #. window title in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window)
 #. window title: 7-Zip (a program's name) must be installed
 	7-Zip needed	7-Zip needed
-#. text in settingsio.rs
+#. text in settingsnames.rs
 	7-Zip program	7-Zip program
 #. tab in the main window
 	720p	720p
@@ -463,7 +463,7 @@
 #. the phone's summary card: the time the running downloads still need, "about 24 min left"
 #. {time} = a time of day (keep the braces as they are)
 	about {time} left	about {time} left
-#. text in the Options window; text in settingsio.rs
+#. text in the Options window; text in settingsnames.rs
 #. Options → Archives → Link grabber check box: Click'n'Load, a link site's button that sends its links to a program on this computer (port 9666, as JDownloader)
 	Accept Click'n'Load from web pages (port 9666)	Accept Click'n'Load from web pages (port 9666)
 #. text in phonesettings.rs; checkbox in the Add torrent window
@@ -577,7 +577,7 @@
 	Add the extension to {name}	Add the extension to {name}
 #. text in extension.rs
 	Add the free extension: files you download in your browser come here, and videos get a Download button.	Add the free extension: files you download in your browser come here, and videos get a Download button.
-#. text in the Add torrent window
+#. text in settingsnames.rs; text in the Add torrent window
 #. Torrent settings: add the trackers of a public tracker list (its address in the box below) to torrents that aren't private, so they find more peers
 	Add the trackers of this public list to public torrents:	Add the trackers of this public list to public torrents:
 #. text in videophone.rs
@@ -654,6 +654,8 @@
 #. window title in the Options window
 #. window title: the addresses whose downloads stay with the browser
 	Addresses left to the browser	Addresses left to the browser
+#. text in settingsnames.rs
+	Addresses never taken over	Addresses never taken over
 #. text in categories.rs
 #. hint under the category window's Sites box; keep a.com *.a.com as they are
 	Addresses separated by spaces, for example a.com *.a.com; empty takes files from every site	Addresses separated by spaces, for example a.com *.a.com; empty takes files from every site
@@ -683,7 +685,7 @@
 	All	All
 #. item in the Categories tree in the main window
 	All Downloads	All Downloads
-#. text in phoneoptions.rs
+#. text in phoneoptions.rs; text in settingsnames.rs
 #. the phone's Settings → Link grabber → "Only these file types": none chosen, every type is kept
 	All file types	All file types
 #. message or event log entry in the main window; text in settingsio.rs; text in standard windows
@@ -708,6 +710,8 @@
 #. text in phonesystem.rs
 #. the phone's queue page: a row under the start time when Android's "Alarms & reminders" doesn't allow MDM's alarms; a tap opens that setting
 	Allow alarms for an exact start	Allow alarms for an exact start
+#. text in settingsnames.rs
+	Allow more than 32 connections	Allow more than 32 connections
 #. text in the Options window; text in phoneoptions.rs
 #. checkbox under the number of connections per download; {n} is 32
 #. {n} = a number (keep the braces as they are)
@@ -715,6 +719,9 @@
 #. text in cnl.rs
 #. Click'n'Load window, under the question: nothing happens to the links before the user adds them in Link grabber
 	Allow only sites you use. Nothing is looked up or downloaded before you add it in Link grabber.	Allow only sites you use. Nothing is looked up or downloaded before you add it in Link grabber.
+#. text in settingsnames.rs
+#. Import settings: a site Click'n'Load may send links from
+	Allowed	Allowed
 #. text in the Options window; window title in the Options window; text in phoneoptions.rs; text in phonesettings.rs
 #. window title: HTTPS sites whose certificate the user chose to trust
 	Allowed certificates	Allowed certificates
@@ -734,10 +741,10 @@
 	Also attach the crash data (.dmp): it may hold addresses, cookies and passwords	Also attach the crash data (.dmp): it may hold addresses, cookies and passwords
 #. text in a dialog box
 	Also delete the file from disk	Also delete the file from disk
-#. text in the Options window; text in settingsio.rs
+#. text in the Options window; text in settingsnames.rs
 #. Options → Remote → aria2 RPC check box: also take calls from other devices, on the addresses chosen in Remote's "Listen on"
 	Also from the local network (Remote's Listen on)	Also from the local network (Remote's Listen on)
-#. checkbox in the Options window
+#. checkbox in the Options window; text in settingsnames.rs
 	Also take files the browser would open (PDF, music, video)	Also take files the browser would open (PDF, music, video)
 #. text in the Link grabber window
 #. Link grabber, a link's status: the remedy from the failure's sentence, for a site whose bot check lets only browsers through. The sentence, with the same advice, is the cell's hover tip
@@ -745,7 +752,7 @@
 #. text in requestedit.rs
 #. Site rule: check box; on, MDM connects the way a browser does from the first request to these sites, instead of only after a site turned it away ("this site lets only browsers through")
 	Always connect the way a browser does	Always connect the way a browser does
-#. message or event log entry in the main window
+#. message or event log entry in the main window; text in settingsnames.rs
 #. View menu: a check item; dark mode on, whatever the system's setting
 	Always dark	Always dark
 #. button in a dialog box
@@ -753,7 +760,7 @@
 #. text in the Options window; text in phoneoptions.rs
 #. Options → Archives: where extracted files go
 	Always into a folder named after it	Always into a folder named after it
-#. checkbox in a dialog box
+#. checkbox in a dialog box; text in settingsnames.rs
 	Always turn on Speed Limiter on Mister Download Manager startup	Always turn on Speed Limiter on Mister Download Manager startup
 #. text in regional.rs; text in the Scheduler window
 #. before noon, after a time of day (12-hour clock). Its pair is "PM": write both the same way (this language's own short marks, or both kept as AM and PM)
@@ -781,7 +788,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Anguilla	Anguilla
-#. text in the Options window; text in phoneoptions.rs
+#. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #. Options → Connection → DNS: a DNS server the user types in
 #. the trailing ... means it is still going on: keep it
 	Another DNS...	Another DNS...
@@ -804,7 +811,7 @@
 #. text in the Options window; text in phoneoptions.rs
 #. Site rule: OK with a site another rule already has
 	Another rule is for this site already: change that one	Another rule is for this site already: change that one
-#. checkbox in the Options window; text in settingsio.rs
+#. checkbox in the Options window; text in settingsnames.rs
 #. Options → Remote → aria2 RPC check box (off by default)
 	Answer aria2 RPC calls	Answer aria2 RPC calls
 #. text in the Options window
@@ -819,12 +826,15 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Antigua and Barbuda	Antigua and Barbuda
-#. text in the Options window
+#. text in the Options window; text in settingsnames.rs
 #. Options → Network adapter: the first choice: no adapter is chosen, the system picks one for each connection
 	Any (the system chooses)	Any (the system chooses)
-#. text in phonesettings.rs
+#. text in phonesettings.rs; text in settingsnames.rs
 #. the phone's Settings → Torrents → Port: no fixed port; a free one is picked at each start
 	Any free port	Any free port
+#. text in settingsnames.rs
+#. Import settings: no smallest size: files of any size are taken over
+	Any size	Any size
 #. button in the Options window; text in phonesettings.rs
 	Apply	Apply
 #. text in the Scheduler window
@@ -859,7 +869,7 @@
 #. window title in the Options window
 #. window title: Options → Remote → aria2 RPC... (aria2 is a program's name: keep it)
 	aria2 RPC	aria2 RPC
-#. text in settingsio.rs
+#. text in settingsnames.rs
 	aria2 RPC port	aria2 RPC port
 #. text in the settings
 #. the aria2 RPC's secret (Options → Remote → aria2 RPC) in the system's keychain (Credential Manager, the keyring): its name there
@@ -925,19 +935,23 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Austria	Austria
-#. checkbox in the Options window; text in the Options window
+#. checkbox in the Options window; text in the Options window; text in settingsnames.rs
 #. Options → Download panels → Button size: the round button in a feed and over a small video, the button with its words over a big one (the default)
 #. checkbox: the User-Agent is the default browser's, which MDM finds itself
 	Automatic	Automatic
 #. text in remote.rs
 #. remote control page (on a phone): category choice: the category follows the file's type
 	Automatic (by file type)	Automatic (by file type)
+#. text in settingsnames.rs
+#. Import settings: the site's automatic captions rather than the uploader's subtitles
+	Automatic captions	Automatic captions
 #. text in the Options window
 #. {category} = a category name such as "Music" (keep the braces as they are)
 	Automatically put in "{category}" category the following file types:	Automatically put in "{category}" category the following file types:
-#. text in the Options window
+#. text in the Options window; text in settingsnames.rs
 	Automatically start downloading the following file types:	Automatically start downloading the following file types:
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: the local automation API (status queries over MDM's command channel)
 	Automation API	Automation API
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -996,6 +1010,9 @@
 #. text in the Add torrent window
 #. Torrent settings: the address of an IP blocklist (empty: none)
 	Block the addresses in this list (P2P or eMule format):	Block the addresses in this list (P2P or eMule format):
+#. text in settingsnames.rs
+#. Import settings: a site Click'n'Load may not send links from
+	Blocked	Blocked
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Bolivia	Bolivia
@@ -1042,16 +1059,21 @@
 	Browser extension	Browser extension
 #. text in extension.rs
 	Browser integration isn't set up on this computer, so no browser can reach Mister Download Manager yet.	Browser integration isn't set up on this computer, so no browser can reach Mister Download Manager yet.
-#. text in settingsio.rs
+#. text in settingsnames.rs
 	Browser profile for cookies	Browser profile for cookies
 #. text in phonebrowser.rs
 #. the phone's browser's settings page's title
 	Browser settings	Browser settings
+#. text in settingsnames.rs
+#. Import settings: a site rule asks the way a browser connects from the first request
+	Browser-like connection	Browser-like connection
 #. page title in the Options window
 	Browser/System Integration	Browser/System Integration
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Brunei	Brunei
+#. text in settingsnames.rs
+	Built-in categories	Built-in categories
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Bulgaria	Bulgaria
@@ -1064,7 +1086,7 @@
 #. text in the Link grabber window
 #. Link grabber, a link's status: the server asked to try later (429, 503)
 	Busy, try later	Busy, try later
-#. text in the Options window
+#. text in the Options window; text in settingsnames.rs
 #. Options → Download panels: the size of the download button over videos, chosen under it (Automatic / Full / Compact)
 	Button size:	Button size:
 #. message or event log entry in the main window
@@ -1108,22 +1130,24 @@
 	Cannot read the file: {error}	Cannot read the file: {error}
 #. text in errors.rs
 	cannot resume: {detail}	cannot resume: {detail}
-#. group box title in the Options window; text in the Options window
+#. group box title in the Options window; text in the Options window; text in settingsnames.rs
 	Capture downloads from the following browsers:	Capture downloads from the following browsers:
 #. text in extension.rs
 #. the headline of the window that offers the browser extension
 	Catch downloads from your browser	Catch downloads from your browser
-#. text in the main window (menus, toolbar, Categories pane); text in phonesettings.rs; text in settingsio.rs
+#. text in the main window (menus, toolbar, Categories pane); text in phonesettings.rs; text in settingsnames.rs
 #. title of the side pane that lists the categories
 	Categories	Categories
 #. page title in the Options window
 	Categories, file types, folders	Categories, file types, folders
-#. text in a dialog box; text in the Options window; text in remote.rs
+#. text in a dialog box; text in the Options window; text in remote.rs; text in settingsnames.rs
 #. noun: label before the list of categories
 #. remote control page (on a phone): label of the category choice for a new download
+#. Import settings: which built-in category the user changed
 	Category	Category
-#. text in categories.rs; text in a dialog box; text in settingsio.rs
+#. text in categories.rs; text in a dialog box; text in settingsnames.rs
 #. title of the folder picker of the category dialog
+#. Import settings: a category's folder (Options → Save to)
 	Category folder	Category folder
 #. text in categories.rs
 	Category properties	Category properties
@@ -1166,6 +1190,8 @@
 #. text in the Options window
 #. {category} = a category name such as "Music" (keep the braces as they are)
 	Change folder for "{category}" category on last selected	Change folder for "{category}" category on last selected
+#. text in settingsnames.rs
+	Change folder for this category on last selected	Change folder for this category on last selected
 #. text in the Options window
 #. Import settings: what a screen reader calls the list of changes
 	Changes	Changes
@@ -1178,7 +1204,7 @@
 #. text in rssdlg.rs
 #. RSS feeds window, at the bottom: "Check feeds every [30] minutes"
 	Check feeds every	Check feeds every
-#. window title in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in helpers.rs; text in helpersphone.rs; text in phoneoptions.rs
+#. window title in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in helpers.rs; text in helpersphone.rs; text in phoneoptions.rs; text in settingsnames.rs
 #. Helpers: button: look for newer versions of MDM's own helpers now, and install them
 	Check for updates	Check for updates
 #. checkbox in the Help menu's windows (About, updates, shortcuts, Tell a friend)
@@ -1316,7 +1342,7 @@
 #. notice: Click'n'Load couldn't start; {error} the system's reason
 #. {error} = an error message (keep the braces as they are)
 	Click'n'Load can't start: {error}	Click'n'Load can't start: {error}
-#. text in settingsio.rs
+#. text in settingsnames.rs
 	Click'n'Load sites	Click'n'Load sites
 #. text in a download's progress window
 #. column title: the peer's torrent program
@@ -1324,7 +1350,7 @@
 #. message or event log entry in the main window
 #. Link grabber: where the links came from: the clipboard (Tasks → Add batch download from clipboard)
 	Clipboard	Clipboard
-#. text in the Options window; text in phoneoptions.rs
+#. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 	Clock:	Clock:
 #. text in archtest.rs; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); button in crashui.rs; button in a dialog box; text in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in helpers.rs; button in the download list; button in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; button in rssdlg.rs; button in setup.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
 #. both verbs: Verify = check the file now; Close = close the window
@@ -1386,7 +1412,7 @@
 #. text in a download's progress window
 #. verb: button that saves the deferred rename in the progress window
 	Confirm	Confirm
-#. text in the Options window; text in phonesettings.rs
+#. text in the Options window; text in phonesettings.rs; text in settingsnames.rs
 	Confirm before deleting downloads	Confirm before deleting downloads
 #. window title in a dialog box
 	Confirm deletion of downloads	Confirm deletion of downloads
@@ -1396,7 +1422,7 @@
 #. text in phoneoptions.rs
 #. the phone's Site rule: a switch: these sites are asked the way a browser connects, from the first request
 	Connect as a browser does	Connect as a browser does
-#. text in phonesettings.rs
+#. text in phonesettings.rs; text in settingsnames.rs
 	Connect over uTP too	Connect over uTP too
 #. text in the Add torrent window
 #. Torrent settings: uTP, BitTorrent over UDP, which many peers use (more peers, often faster)
@@ -1442,8 +1468,10 @@
 	Connections	Connections
 #. page title in the Options window
 	Connections and Limits	Connections and Limits
-#. text in phonekit.rs; text in phoneoptions.rs; text in phonesettings.rs; text in a download's Properties window
+#. text in phonekit.rs; text in phoneoptions.rs; text in phonesettings.rs; text in a download's Properties window; text in settingsnames.rs
 	Connections per download	Connections per download
+#. text in settingsnames.rs
+	Connections per server	Connections per server
 #. text in phoneoptions.rs
 #. the phone's form for a server's own number of connections
 	Connections to a server	Connections to a server
@@ -1462,7 +1490,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Cook Islands	Cook Islands
-#. group box title in the Options window; text in settingsio.rs
+#. group box title in the Options window; text in settingsnames.rs
 #. Options → Sites Logins: group box title: yt-dlp signs in to video sites with a browser's cookies
 	Cookies for video sites	Cookies for video sites
 #. text in phonebrowser.rs
@@ -1591,11 +1619,13 @@
 #. text in phonesettings.rs
 #. the phone's Settings → Look: the dark theme
 	Dark	Dark
-#. text in the Options window; text in phoneoptions.rs
+#. text in settingsnames.rs
+	Dark Mode support	Dark Mode support
+#. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 	Date order:	Date order:
-#. page title in the Options window
+#. page title in the Options window; text in settingsnames.rs
 	Dates and times	Dates and times
-#. text in the Options window; text in phoneoptions.rs
+#. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #. a date's order: day first (30/10/2026)
 	Day, month, year	Day, month, year
 #. page title in the Options window; text in the Options window; text in phoneoptions.rs
@@ -1649,6 +1679,11 @@
 #. text in a dialog box; text in phonedl.rs
 #. the phone's delete sheet's title, one download
 	Delete this download?	Delete this download?
+#. text in settingsnames.rs
+	Delete unfinished parts from the disk too	Delete unfinished parts from the disk too
+#. text in settingsnames.rs
+#. Import settings: a built-in category the user deleted (On: deleted)
+	Deleted	Deleted
 #. text in phonedl.rs
 #. the phone's message after a download and its file were deleted, with Undo
 #. {name} = a file name (keep the braces as they are)
@@ -1690,24 +1725,26 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Djibouti	Djibouti
-#. text in the settings
+#. text in the settings; text in settingsnames.rs
 #. a way of asking a DNS, in its name in messages: "Cloudflare (DNS over HTTPS)"
 	DNS over HTTPS	DNS over HTTPS
-#. text in phoneoptions.rs; text in settingsio.rs
+#. text in phoneoptions.rs; text in settingsnames.rs
 	DNS over HTTPS address	DNS over HTTPS address
-#. text in the settings; text in settingsio.rs
+#. text in the settings; text in settingsnames.rs
 #. a way of asking a DNS, in its name in messages: "Cloudflare (DNS over TLS)"
 	DNS over TLS	DNS over TLS
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Connection → DNS settings: the DNS servers' addresses typed
 	DNS servers	DNS servers
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Connection → DNS settings: the DNS service chosen
 	DNS service	DNS service
-#. window title in the Options window; text in settingsio.rs
+#. window title in the Options window; text in settingsnames.rs
 #. window title: the settings of the DNS chosen in Options → Connection
 	DNS settings	DNS settings
 #. text in the Options window; text in phoneoptions.rs
 	DNS:	DNS:
-#. checkbox in the Options window
+#. checkbox in the Options window; text in settingsnames.rs
 	Do not start downloading, only add files to the queue	Do not start downloading, only add files to the queue
 #. text in a dialog box
 	Do you want to create it?	Do you want to create it?
@@ -1723,11 +1760,13 @@
 #. button in extension.rs
 #. button in the browser extension's window: stop offering it at each start
 	Don't ask again	Don't ask again
+#. text in settingsnames.rs
+	Don't remind me that 7-Zip is missing	Don't remind me that 7-Zip is missing
 #. text in phonesystem.rs
 	Don't send	Don't send
 #. option (radio button) in the Options window
 	Don't show	Don't show
-#. text in the Options window
+#. text in the Options window; text in settingsnames.rs
 #. checkbox, Options → Downloads: Download complete and MDM's other windows that open by themselves wait while a full-screen game, app or video, a presentation or the locked screen is on, and show when the user is back
 	Don't show pop-ups while a full-screen app or presentation is running	Don't show pop-ups while a full-screen app or presentation is running
 #. text in a dialog box
@@ -1736,7 +1775,7 @@
 	Don't show this dialog again	Don't show this dialog again
 #. text in the Options window
 	Don't start downloading automatically from the following addresses:	Don't start downloading automatically from the following addresses:
-#. text in the Options window
+#. text in the Options window; text in settingsnames.rs
 	Don't start downloading automatically from the following sites:	Don't start downloading automatically from the following sites:
 #. text in the Options window
 	Don't take files smaller than (KB, 0 = any size):	Don't take files smaller than (KB, 0 = any size):
@@ -1764,8 +1803,12 @@
 #. text in phonedl.rs
 #. the phone's selection menu: download the file again from the start
 	Download again	Download again
-#. text in phoneoptions.rs
+#. text in phoneoptions.rs; text in settingsnames.rs
 	Download at most	Download at most
+#. text in settingsnames.rs
+	Download button: always compact	Download button: always compact
+#. text in settingsnames.rs
+	Download button: always full	Download button: always full
 #. window title in a dialog box; text in a dialog box; text in the Options window
 	Download complete	Download complete
 #. text in the Options window
@@ -1805,9 +1848,11 @@
 #. text in phonesystem.rs
 #. the phone's first start: under "Plan with queues"
 	Download later, a few at a time, on a schedule.	Download later, a few at a time, on a schedule.
-#. window title in a dialog box; text in a dialog box; text in the Options window; checkbox in the Options window; text in phoneoptions.rs; text in the Scheduler window
+#. window title in a dialog box; text in a dialog box; text in the Options window; checkbox in the Options window; text in phoneoptions.rs; text in the Scheduler window; text in settingsnames.rs
 #. the Scheduler's page (and checkbox) that caps how much is downloaded in a time
 	Download limits	Download limits
+#. text in settingsnames.rs
+	Download limits: every	Download limits: every
 #. text in phonebrowser.rs
 #. the phone's browser: a link's long-press sheet: download it with MDM
 	Download link	Download link
@@ -1822,16 +1867,20 @@
 #. window title in the Options window
 #. window title: the download button the extension shows over videos
 	Download panels	Download panels
+#. text in settingsnames.rs
+	Download progress	Download progress
 #. window title in the Options window
 #. window title: Options → Downloads → Edit... (the progress window's settings)
 	Download progress dialog	Download progress dialog
+#. text in settingsnames.rs
+	Download progress: start minimized	Download progress: start minimized
 #. text in rssdlg.rs
 #. RSS feeds window: the tab of the rules that add articles by themselves
 	Download rules	Download rules
 #. text in a download's progress window
 #. tab title: how the download is going
 	Download status	Download status
-#. checkbox in the Options window; text in phoneoptions.rs
+#. checkbox in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #. Options → Accounts: checkbox: links of the file hosts these services support are downloaded through the accounts
 	Download supported file-host links through these accounts	Download supported file-host links through these accounts
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
@@ -1983,7 +2032,7 @@
 #. text in the Batch download window; text in batchphone.rs; text in the Link grabber window; text in grabberphone.rs
 #. Link grabber, in the empty "Save to" box: each file goes to its category's folder (Options → Save to)
 	Each file's category folder	Each file's category folder
-#. text in the Options window
+#. text in the Options window; text in settingsnames.rs
 #. Options → Regional → Videos' sound: the first choice, each video's own sound (the language it was made in), the default
 	Each video's original	Each video's original
 #. text in countries.rs
@@ -2014,7 +2063,7 @@
 	El Salvador	El Salvador
 #. button in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Email	Email
-#. text in phonesettings.rs; checkbox in the Download video window; text in the Download video window; text in videophone.rs
+#. text in phonesettings.rs; text in settingsnames.rs; checkbox in the Download video window; text in the Download video window; text in videophone.rs
 #. checkbox in Download video: the chapters a video's page lists (YouTube's, for one) go into the video file, where players show them and skip between them
 	Embed chapters	Embed chapters
 #. text in gallerydlg.rs
@@ -2082,7 +2131,7 @@
 #. text in phonesystem.rs
 #. the phone's queue: the schedule runs on all seven days
 	Every day	Every day
-#. text in the Options window
+#. text in the Options window; text in settingsnames.rs
 #. Options → Remote → Listen on: the default: each of the computer's private local network addresses (never one the internet reaches)
 	Every local network address	Every local network address
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
@@ -2136,20 +2185,20 @@
 #. button in the Options window
 #. the trailing ... means it opens a window: keep it
 	Export...	Export...
-#. text in the Options window
+#. text in the Options window; text in settingsnames.rs
 	Extend the availability of Manifest 2 Chrome extensions	Extend the availability of Manifest 2 Chrome extensions
 #. text in categories.rs
 	Extensions separated by spaces, for example MP4 MKV R0*	Extensions separated by spaces, for example MP4 MKV R0*
 #. button in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window); text in phonedl.rs
 #. button: extract the archive with the password typed
 	Extract	Extract
-#. checkbox in the Options window; text in phoneoptions.rs
+#. checkbox in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #. Options → Archives check box (a Link grabber package has its own "Extract when done")
 	Extract archives when their download completes	Extract archives when their download completes
 #. text in the Options window
 #. Options → Archives check box, greyed: HatchZip (a program's name, hatchzip.dev its site) isn't installed
 	Extract in place with HatchZip (hatchzip.dev, not installed)	Extract in place with HatchZip (hatchzip.dev, not installed)
-#. text in the Options window
+#. text in the Options window; text in settingsnames.rs
 #. Options → Archives check box: HatchZip (a program's name) removes the archive while extracting it, so only the extracted files need disk space
 	Extract in place with HatchZip: only the files need room	Extract in place with HatchZip: only the files need room
 #. text in the Link grabber window; text in grabberphone.rs
@@ -2230,7 +2279,7 @@
 	File Properties	File Properties
 #. text in a download's progress window
 	File size	File size
-#. text in the Options window
+#. text in the Options window; text in settingsnames.rs
 #. tab title
 	File types	File types
 #. text in categories.rs
@@ -2276,10 +2325,10 @@
 #. button in the Options window; text in phoneoptions.rs
 #. button: open the service's page that shows the user's API token
 	Find my token	Find my token
-#. text in phonesettings.rs; checkbox in the Add torrent window
+#. text in phonesettings.rs; text in settingsnames.rs; checkbox in the Add torrent window
 #. Torrent settings: local peer discovery
 	Find peers on the local network	Find peers on the local network
-#. text in phonesettings.rs; text in the Add torrent window
+#. text in phonesettings.rs; text in settingsnames.rs; text in the Add torrent window
 #. Torrent settings: the DHT, the network peers use to find each other
 	Find peers through the DHT	Find peers through the DHT
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
@@ -2313,14 +2362,14 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Finland	Finland
-#. text in the Options window; text in phoneoptions.rs
+#. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 	First day of the week:	First day of the week:
 #. text in the Batch download window; text in batchphone.rs
 	First file:	First file:
 #. text in the Download video window; text in videophone.rs
 #. a note in Download video while FLAC is chosen: FLAC keeps the site's (already lossy) sound exactly, it can't make it better, the file is only bigger
 	FLAC keeps the sound exactly, but it can't add quality the site's sound doesn't have: the file is only bigger.	FLAC keeps the sound exactly, but it can't add quality the site's sound doesn't have: the file is only bigger.
-#. text in batchphone.rs; text in galleryphone.rs; text in phoneforms.rs; text in torrentphone.rs; text in videophone.rs
+#. text in batchphone.rs; text in galleryphone.rs; text in phoneforms.rs; text in settingsnames.rs; text in torrentphone.rs; text in videophone.rs
 #. Move/Rename on a phone: the row of the folder the file goes to (a tap picks another)
 	Folder	Folder
 #. item in the Categories tree in phonetorrent.rs
@@ -2336,6 +2385,8 @@
 #. text in phonesettings.rs
 #. the phone's Settings → Look: the theme that is light or dark as the phone is
 	Follow the phone	Follow the phone
+#. text in settingsnames.rs
+	Font	Font
 #. message or event log entry in the main window
 #. the kind of file View → Font → Choose a font file lists: TrueType and OpenType font files
 	Font files	Font files
@@ -2588,7 +2639,7 @@
 #. text in a download's progress window
 #. legend: pieces downloaded
 	Have	Have
-#. text in the Options window
+#. text in the Options window; text in settingsnames.rs
 #. Site rules: column title: how many request headers the rule adds
 	Headers	Headers
 #. text in phoneoptions.rs
@@ -2623,13 +2674,13 @@
 	Hide images located on this web page	Hide images located on this web page
 #. button in a download's progress window
 	Hide tab	Hide tab
-#. text in the Options window
+#. text in the Options window; text in settingsnames.rs
 #. General checkbox on macOS: closing the main window also hides its Dock icon; downloads continue in the menu bar
 	Hide the Dock icon when closing the main window	Hide the Dock icon when closing the main window
 #. text in a download's progress window; text in standard windows
 #. tooltip of a button in a download's progress window: hides the window to the notification area (system tray); the download goes on
 	Hide to the notification area	Hide to the notification area
-#. checkbox in the Link grabber window; text in the Link grabber window; text in grabberphone.rs; checkbox in the Options window; text in phoneoptions.rs
+#. checkbox in the Link grabber window; text in the Link grabber window; text in grabberphone.rs; checkbox in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #. Link grabber check box (IDM's "Hide HTML files"): links to web pages are not shown
 	Hide web pages	Hide web pages
 #. text in phonebrowser.rs
@@ -2691,11 +2742,11 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Iceland	Iceland
-#. text in the Options window
+#. text in the Options window; text in settingsnames.rs
 	If a duplicate download link is added:	If a duplicate download link is added:
 #. text in the Options window
 	If existing file is complete, show download complete dialog; otherwise resume it.	If existing file is complete, show download complete dialog; otherwise resume it.
-#. text in the Options window
+#. text in the Options window; text in settingsnames.rs
 #. Options → DNS settings: checkbox: when the chosen DNS can't be reached, use the system's instead
 	If it can't be reached, use the system's DNS	If it can't be reached, use the system's DNS
 #. text in extension.rs
@@ -2705,7 +2756,7 @@
 #. what to do when a helper's server couldn't be reached; {proxy} = the Options tab Proxy / Socks; {name} = yt-dlp, ffmpeg or gallery-dl; {helpers} and {other} = the buttons Helpers and Use another program
 #. {name} = a file name (keep the braces as they are)
 	If you use a proxy, set it in Options → {proxy}. Or download {name} yourself and choose it in {helpers} → {other}.	If you use a proxy, set it in Options → {proxy}. Or download {name} yourself and choose it in {helpers} → {other}.
-#. checkbox in the Options window
+#. checkbox in the Options window; text in settingsnames.rs
 	Ignore file modification time changes when resuming a download	Ignore file modification time changes when resuming a download
 #. message or event log entry in the main window; text in the Options window
 	Import	Import
@@ -2741,7 +2792,7 @@
 #. the phone's queue page: the section of the queue's downloads, "In this queue (3)"
 #. {n} = a number (keep the braces as they are)
 	In this queue ({n})	In this queue ({n})
-#. text in settingsio.rs
+#. text in settingsnames.rs
 	Incoming torrent connections	Incoming torrent connections
 #. text in standard windows
 #. a spin box's arrow, for screen readers: one more
@@ -2799,6 +2850,8 @@
 #. text in the download list (sizes, speeds, status)
 #. status while MDM downloads and checks the video tool (yt-dlp), once, on its first use
 	Installing the video tool…	Installing the video tool…
+#. text in settingsnames.rs
+	Interface size	Interface size
 #. text in the Options window; text in phoneoptions.rs
 #. Options → Archives: where extracted files go
 	Into a folder named after it, when it holds several things	Into a folder named after it, when it holds several things
@@ -2958,13 +3011,13 @@
 #. text in helpers.rs
 #. Helpers: checkbox: MDM checks for and installs newer versions of its own yt-dlp, ffmpeg, gallery-dl and Node.js by itself
 	Keep MDM's helpers up to date automatically	Keep MDM's helpers up to date automatically
-#. message or event log entry in the main window; text in the Options window
+#. message or event log entry in the main window; text in the Options window; text in settingsnames.rs
 #. checkbox: downloads started from a browser's private (incognito) window are saved in MDM's download list like any other, so they are still there after MDM restarts
 	Keep private-window downloads in the list	Keep private-window downloads in the list
-#. text in the Options window
+#. text in the Options window; text in settingsnames.rs
 #. checkbox: closing keeps MDM running, in the notification area when available or else the taskbar, instead of quitting
 	Keep running when closing the window	Keep running when closing the window
-#. text in phonesettings.rs; checkbox in the Add torrent window
+#. text in phonesettings.rs; text in settingsnames.rs; checkbox in the Add torrent window
 	Keep sharing torrents after they finish	Keep sharing torrents after they finish
 #. text in phonesettings.rs
 #. the phone's Settings → General → "When a link is already in the list": nothing is added; the one in the list goes on if it isn't finished
@@ -2998,9 +3051,12 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Kyrgyzstan	Kyrgyzstan
-#. text in langpick.rs; text in phonekit.rs; text in phonesettings.rs; text in phonesystem.rs; text in setup.rs
+#. text in langpick.rs; text in phonekit.rs; text in phonesettings.rs; text in phonesystem.rs; text in settingsnames.rs; text in setup.rs
 #. window title (the interface language)
 	Language	Language
+#. text in settingsnames.rs
+#. Import settings: the subtitles' languages last chosen (codes such as en, de; "all" for every one)
+	Languages	Languages
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Laos	Laos
@@ -3025,7 +3081,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Latvia	Latvia
-#. text in the Options window
+#. text in the Options window; text in settingsnames.rs
 	Launch Mister Download Manager on startup	Launch Mister Download Manager on startup
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -3033,9 +3089,11 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Lesotho	Lesotho
-#. checkbox in the Options window; text in settingsio.rs
+#. checkbox in the Options window; text in settingsnames.rs
 #. Options → Remote check box (off by default)
 	Let phones and computers on the local network control MDM	Let phones and computers on the local network control MDM
+#. text in settingsnames.rs
+	Let web pages use aria2 RPC (AriaNg in a browser tab)	Let web pages use aria2 RPC (AriaNg in a browser tab)
 #. checkbox in the Options window
 #. Options → Remote → aria2 RPC check box: web pages of other sites may call it (AriaNg opened in a browser tab); they still need the secret
 	Let web pages use it (AriaNg in a browser tab)	Let web pages use it (AriaNg in a browser tab)
@@ -3064,13 +3122,15 @@
 	Light	Light
 #. checkbox in a dialog box
 	Limit all downloads together to	Limit all downloads together to
+#. text in settingsnames.rs
+	Limit for all downloads together	Limit for all downloads together
 #. text in phoneoptions.rs
 #. the phone's Settings → Connection → Download limits: the switch that turns the limits below on
 	Limit how much is downloaded	Limit how much is downloaded
 #. text in phonesettings.rs
 #. the phone's Settings → Connection → Speed limiter: the switch that turns the limit below on
 	Limit the download speed	Limit the download speed
-#. text in phonesettings.rs; text in a download's progress window
+#. text in phonesettings.rs; text in a download's progress window; text in settingsnames.rs
 #. the phone's Settings → Torrents: a switch; the upload limit is under it
 #. a torrent's progress window, Speed Limiter tab: a limit for what this torrent sends to others
 	Limit uploading	Limit uploading
@@ -3152,12 +3212,12 @@
 	Login	Login
 #. text in phonesettings.rs
 	Look	Look
-#. checkbox in the Options window; text in phoneoptions.rs
+#. checkbox in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #. Options → Archives → Link grabber check box (IDM's Download all links looks every link up)
 	Look links up when they arrive (name, size, online)	Look links up when they arrive (name, size, online)
 #. text in the Add torrent window; text in torrentphone.rs; text in the Download video window; text in videophone.rs
 	Look up	Look up
-#. text in the Options window; text in settingsio.rs
+#. text in the Options window; text in settingsnames.rs
 #. Options → Proxy / Socks → Manual, SOCKS: the proxy turns the sites' names into addresses (socks5h), so this computer's DNS never sees them
 	Look up site names through the proxy	Look up site names through the proxy
 #. tooltip (why a control is greyed) in the Download video window; text in videophone.rs
@@ -3237,7 +3297,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Malta	Malta
-#. text in the Options window; text in phoneoptions.rs
+#. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 	Manual proxy/socks configuration	Manual proxy/socks configuration
 #. text in the Add torrent window
 #. Torrent settings: the hover text of "Connect over uTP too (UDP)"
@@ -3247,7 +3307,7 @@
 	Map the port on the router (UPnP)	Map the port on the router (UPnP)
 #. text in the Scheduler window
 	March	March
-#. checkbox in the Options window
+#. checkbox in the Options window; text in settingsnames.rs
 	Mark downloaded files as coming from the internet	Mark downloaded files as coming from the internet
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -3324,6 +3384,9 @@
 #. the phone's Download video page: "Signed in, try again" found no sign-in for the site in MDM's browser; {site} the site
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 	MDM's browser isn't signed in to {site} yet. Sign in there, then tap Signed in, try again.	MDM's browser isn't signed in to {site} yet. Sign in there, then tap Signed in, try again.
+#. text in settingsnames.rs
+#. Import settings: the public trackers' list MDM uses when none is typed
+	MDM's default list	MDM's default list
 #. text in errors.rs
 #. error installing ffmpeg: the list of builds MDM accepts couldn't be read; {detail} = the technical detail, in English
 	MDM's list of checked ffmpeg builds can't be read ({detail})	MDM's list of checked ffmpeg builds can't be read ({detail})
@@ -3394,7 +3457,7 @@
 #. text in standard windows
 #. a window's title-bar button: minimizes the window
 	Minimize	Minimize
-#. text in the Options window
+#. text in the Options window; text in settingsnames.rs
 #. checkbox: the Minimize button hides MDM's windows to the notification area (system tray) instead of the taskbar
 	Minimize to the notification area	Minimize to the notification area
 #. text in the Options window
@@ -3471,7 +3534,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Monaco	Monaco
-#. text in the Options window; text in phoneoptions.rs; text in the Scheduler window
+#. text in the Options window; text in phoneoptions.rs; text in the Scheduler window; text in settingsnames.rs
 	Monday	Monday
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -3479,7 +3542,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Montenegro	Montenegro
-#. text in the Options window; text in phoneoptions.rs
+#. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #. a date's order: month first (10/30/2026)
 	Month, day, year	Month, day, year
 #. text in countries.rs
@@ -3568,6 +3631,9 @@
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: words that make the rule skip an article
 	Must not contain:	Must not contain:
+#. text in settingsnames.rs
+#. Import settings: Options → Regional: dates and times written the way chosen below
+	My own way	My own way
 #. option (radio button) in the Options window
 	My own way:	My own way:
 #. text in countries.rs
@@ -3576,7 +3642,7 @@
 #. text in a download's progress window
 #. column title: connection number (abbreviation of Number)
 	N.	N.
-#. message or event log entry in the main window; text in the Link grabber window; text in phonesystem.rs; text in a download's Properties window; text in the Add torrent window
+#. message or event log entry in the main window; text in the Link grabber window; text in phonesystem.rs; text in a download's Properties window; text in settingsnames.rs; text in the Add torrent window
 #. the phone's dialog: a queue's name
 #. a request header's name (X-Token), in its form on a phone
 #. column title: file name
@@ -3621,7 +3687,7 @@
 #. text in phoneoptions.rs
 #. the phone's Settings → Connection: the section of the User-Agent, the DNS, the proxy, the sites' logins and rules, the accounts
 	Network	Network
-#. text in settingsio.rs
+#. text in settingsnames.rs
 	Network adapter	Network adapter
 #. text in the Options window
 	Network adapter:	Network adapter:
@@ -3691,7 +3757,8 @@
 #. the phone's browser: a button, the next match
 #. button of the first start's setup window: the next step
 	Next	Next
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Connection → DNS settings: the NextDNS configuration's ID
 	NextDNS ID	NextDNS ID
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -3823,10 +3890,13 @@
 #. text in the Add torrent window
 #. a magnet link's lookup, after 30 seconds without a peer
 	No peers yet. Few people may share this torrent, or a firewall, a VPN or the network may be blocking BitTorrent.	No peers yet. Few people may share this torrent, or a firewall, a VPN or the network may be blocking BitTorrent.
-#. text in requestedit.rs
+#. text in requestedit.rs; text in settingsnames.rs
 #. a download's Connection settings → Proxy: straight to the server, no proxy
+#. Import settings: a site rule's proxy: none, straight to the server
 	No proxy	No proxy
-#. text in the Options window; text in phoneoptions.rs
+#. text in settingsnames.rs
+	No proxy for video sites either	No proxy for video sites either
+#. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 	No proxy/socks	No proxy/socks
 #. text in phonesettings.rs
 	No setting has these words	No setting has these words
@@ -4020,7 +4090,7 @@
 	Numbers	Numbers
 #. text in the Scheduler window
 	October	October
-#. option (radio button) in the Options window; text in settingsio.rs
+#. option (radio button) in the Options window; text in settingsnames.rs
 #. Import settings: an on/off setting's value: off
 	Off	Off
 #. tooltip (why a control is greyed) in the Add torrent window
@@ -4043,7 +4113,7 @@
 #. text in phonesettings.rs
 #. the phone's Settings → Notifications: they are off, and what that means
 	Off: you won't see how downloads go, and Android may stop them when you leave the app	Off: you won't see how downloads go, and Android may stop them when you leave the app
-#. text in the Options window; text in phonesettings.rs
+#. text in the Options window; text in phonesettings.rs; text in settingsnames.rs
 	Offer to download links copied to the clipboard	Offer to download links copied to the clipboard
 #. text in the Link grabber window
 #. Link grabber, a link's status: the server hasn't the file; {status} is the HTTP code (404)
@@ -4054,7 +4124,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Oman	Oman
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #. Import settings: an on/off setting's value: on
 	On	On
 #. text in the Options window
@@ -4063,6 +4133,8 @@
 #. text in the Scheduler window
 #. the Scheduler, under "Wake the computer to run this queue" (Windows): its power option "Allow wake timers" is off, on battery
 	On battery, Windows' power options don't allow wake timers	On battery, Windows' power options don't allow wake timers
+#. text in settingsnames.rs
+	On Double click	On Double click
 #. text in a download's progress window
 	on download stop/resume	on download stop/resume
 #. text in phonesystem.rs
@@ -4096,7 +4168,7 @@
 	Once it is added, this window says so. Chrome may also ask by itself at its next start.	Once it is added, this window says so. Chrome may also ask by itself at its next start.
 #. text in the Options window
 	One address per line; * stands for any text: example.com/private/*	One address per line; * stands for any text: example.com/private/*
-#. text in settingsio.rs
+#. text in settingsnames.rs
 	One folder for every download	One folder for every download
 #. text in the Options window
 #. Archive passwords window: how the list is used
@@ -4134,15 +4206,15 @@
 #. message or event log entry in the main window
 #. event log: a torrent through a debrid account gets only the files ticked in Add torrent; {files} how many ("3")
 	Only the {files} file(s) ticked in Add torrent	Only the {files} file(s) ticked in Add torrent
-#. text in phoneoptions.rs
+#. text in phoneoptions.rs; text in settingsnames.rs
 #. the phone's Settings → Link grabber: only a folder's files of these types are taken (ISO ZIP); every type when empty
 	Only these file types	Only these file types
-#. checkbox in a dialog box
+#. checkbox in a dialog box; text in settingsnames.rs
 	Only while I'm using the computer	Only while I'm using the computer
 #. message or event log entry in the main window
 #. event log entry: the download is files picked inside a ZIP in Zip preview (#1775); {files} how many ("3 files")
 	Only {files} picked inside the ZIP	Only {files} picked inside the ZIP
-#. button in a dialog box; text in a dialog box; text in phonedl.rs; button in a download's Properties window; text in a download's Properties window; button in torrentfiles.rs; text in torrentfiles.rs
+#. button in a dialog box; text in a dialog box; text in phonedl.rs; button in a download's Properties window; text in a download's Properties window; text in settingsnames.rs; button in torrentfiles.rs; text in torrentfiles.rs
 #. verb: opens the downloaded file
 #. title of the message when a downloaded file can't be opened
 #. verb: opens the file
@@ -4219,7 +4291,7 @@
 	Open the selected download	Open the selected download
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Open the selected download's menu	Open the selected download's menu
-#. text in settingsio.rs
+#. text in settingsnames.rs
 	Open the torrent port on the router	Open the torrent port on the router
 #. message or event log entry in the main window; text in the Add torrent window; text in torrentphone.rs
 	Open torrent file	Open torrent file
@@ -4402,12 +4474,17 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Philippines	Philippines
+#. text in settingsnames.rs
+	Phone: delete the finished files too	Phone: delete the finished files too
 #. text in a download's progress window
 #. tab title: the parts the torrent is made of
 	Pieces	Pieces
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Pitcairn	Pitcairn
+#. text in settingsnames.rs
+#. Import settings: DNS settings: ordinary DNS, neither over TLS nor over HTTPS
+	Plain DNS	Plain DNS
 #. text in the settings
 #. a way of asking a DNS, in its name in messages: "Cloudflare (plain DNS)"
 	plain DNS	plain DNS
@@ -4451,6 +4528,9 @@
 #. text in a dialog box
 #. tooltip of the greyed Preview button in Download File Info
 	Preview isn't available yet	Preview isn't available yet
+#. text in settingsnames.rs
+#. Import settings: View → Preview pane, shown or not
+	Preview pane	Preview pane
 #. text in phonebrowser.rs
 #. the phone's browser: a button, the match before
 	Previous	Previous
@@ -4480,7 +4560,7 @@
 #. text in the Options window
 #. Options → Remote → aria2 RPC: what it does; AriaNg and aria2 are programs' names
 	Programs made for aria2 (AriaNg, browser add-ons that send downloads to aria2, scripts) can send their downloads to MDM. Give them the address and the secret below.	Programs made for aria2 (AriaNg, browser add-ons that send downloads to aria2, scripts) can send their downloads to MDM. Give them the address and the secret below.
-#. text in phoneoptions.rs; text in a download's Properties window
+#. text in phoneoptions.rs; text in a download's Properties window; text in settingsnames.rs
 #. the phone's download Properties page's title
 	Properties	Properties
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
@@ -4491,19 +4571,29 @@
 	Properties...	Properties...
 #. text in a download's progress window
 	Property	Property
-#. text in the Options window
+#. text in the Options window; text in settingsnames.rs
 #. Site rules: column title: the rule's proxy (empty: the one in Options → Proxy / Socks; "No proxy"; or its address)
 	Proxy	Proxy
 #. text in errors.rs; text in the Options window; text in phoneoptions.rs; text in phonesettings.rs
 #. tab title
 	Proxy / Socks	Proxy / Socks
-#. page title in the Options window; text in settingsio.rs
+#. page title in the Options window; text in settingsnames.rs
 	Proxy / socks configuration	Proxy / socks configuration
-#. text in settingsio.rs
+#. text in settingsnames.rs
 	Proxy configuration script	Proxy configuration script
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: the proxy is used for ftp:// addresses
+	Proxy for FTP	Proxy for FTP
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: the proxy is used for http:// addresses
+	Proxy for HTTP	Proxy for HTTP
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: the proxy is used for https:// addresses
+	Proxy for HTTPS	Proxy for HTTPS
+#. text in settingsnames.rs
 	Proxy from the browser	Proxy from the browser
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: the proxy server's port
 	Proxy port	Proxy port
 #. text in phoneoptions.rs
 #. the phone's Settings → Proxy / Socks: the manual proxy's address and port (and its login)
@@ -4511,11 +4601,13 @@
 #. text in the settings
 #. the proxy's password in the system's keychain (Credential Manager, the keyring): its name there, followed by the proxy's address
 	proxy server	proxy server
-#. label in the Options window; text in settingsio.rs
+#. label in the Options window; text in settingsnames.rs
 	Proxy server address	Proxy server address
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: HTTP, SOCKS4 or SOCKS5
 	Proxy type	Proxy type
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: the user name the proxy is signed in to with (never its password)
 	Proxy user name	Proxy user name
 #. text in requestedit.rs
 #. Site rule: label before the proxy's user name (its login), under the proxy's address
@@ -4526,7 +4618,7 @@
 #. text in the Add torrent window
 #. Torrent settings on a phone: the row of the public tracker list's address
 	Public tracker list	Public tracker list
-#. text in settingsio.rs
+#. text in settingsnames.rs
 	Public trackers list	Public trackers list
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -4534,7 +4626,10 @@
 #. text in the Batch download window
 #. why Batch download's OK is greyed
 	Put a * in the address where the numbers or letters go	Put a * in the address where the numbers or letters go
-#. text in phonesettings.rs; text in the Download video window; text in videophone.rs
+#. text in settingsnames.rs
+#. Import settings: subtitles put into the video file instead of beside it
+	Put into the video file	Put into the video file
+#. text in phonesettings.rs; text in settingsnames.rs; text in the Download video window; text in videophone.rs
 #. checkbox in Download video: the picture the site shows for the video (its thumbnail) goes into an audio-only download (MP3, M4A, Opus, FLAC) as its cover, which music players show
 	Put the video's thumbnail in the audio file as its cover	Put the video's thumbnail in the audio file as its cover
 #. checkbox in the Download video window; text in videophone.rs
@@ -4667,9 +4762,9 @@
 #. text in the Options window
 #. Options page title: control MDM from a phone or another computer on the local network
 	Remote control	Remote control
-#. text in settingsio.rs
+#. text in settingsnames.rs
 	Remote control address	Remote control address
-#. text in settingsio.rs
+#. text in settingsnames.rs
 	Remote control port	Remote control port
 #. button in the Options window; text in phoneoptions.rs; text in remote.rs; button in rssdlg.rs
 #. verb: remove the item
@@ -4841,7 +4936,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Sao Tome and Principe	Sao Tome and Principe
-#. text in the Options window; text in phoneoptions.rs; text in the Scheduler window
+#. text in the Options window; text in phoneoptions.rs; text in the Scheduler window; text in settingsnames.rs
 	Saturday	Saturday
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -4849,7 +4944,7 @@
 #. text in categories.rs; text in phoneoptions.rs; text in a download's Properties window; text in the Add torrent window
 #. verb: a phone's form's main button: keep what was typed
 	Save	Save
-#. checkbox in the Add torrent window
+#. text in settingsnames.rs; checkbox in the Add torrent window
 #. Torrent settings: download http/https .torrent links as normal files instead of opening Add torrent (#1958)
 	Save .torrent links as a normal download	Save .torrent links as a normal download
 #. text in a dialog box
@@ -4972,7 +5067,7 @@
 #. Options → Remote button: opens the window that pairs MDM with a phone or another computer it sends downloads to
 #. the trailing ... means it opens a window: keep it
 	Send to devices...	Send to devices...
-#. text in the Options window; text in phoneoptions.rs
+#. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #. Options → Accounts: checkbox: magnet links and .torrent files go to the first account's service, which downloads them; MDM then downloads the files from it (no connections to peers)
 	Send torrents and magnet links to the first account instead of to peers	Send torrents and magnet links to the first account instead of to peers
 #. text in countries.rs
@@ -5008,7 +5103,7 @@
 #. tooltip (why a control is greyed) in the Add torrent window
 #. why "Use the proxy" is greyed in Torrent settings
 	Set a SOCKS5 proxy in Options → Proxy / Socks (Manual, Type SOCKS5) first	Set a SOCKS5 proxy in Options → Proxy / Socks (Manual, Type SOCKS5) first
-#. checkbox in the Options window
+#. checkbox in the Options window; text in settingsnames.rs
 	Set file creation date as provided by the server	Set file creation date as provided by the server
 #. button in extension.rs; button in the Options window
 #. button in the browser extension's window: register MDM's helper with the browsers
@@ -5056,7 +5151,7 @@
 #. text in phonebrowser.rs
 #. the phone's browser: a link's long-press sheet: share its address
 	Share link	Share link
-#. text in phonesettings.rs; text in phonetorrent.rs; text in a download's progress window
+#. text in phonesettings.rs; text in phonetorrent.rs; text in a download's progress window; text in settingsnames.rs
 #. the phone's Settings → Torrents: the share ratio sharing stops at (uploaded / downloaded)
 #. sent divided by received
 	Share ratio	Share ratio
@@ -5087,7 +5182,7 @@
 #. event log entry on a finished torrent when re-attaching it to keep sharing failed; {error} = why
 #. {error} = an error message (keep the braces as they are)
 	Sharing stopped: {error}	Sharing stopped: {error}
-#. text in phonesettings.rs
+#. text in phonesettings.rs; text in settingsnames.rs
 #. the phone's Settings → Torrents: how long a finished torrent is shared
 	Sharing time	Sharing time
 #. text in phonebrowser.rs
@@ -5097,7 +5192,7 @@
 #. the phone's browser: the shield (ad blocking) for this site, on; {n} = ads and trackers blocked on this page
 #. {n} = a number (keep the braces as they are)
 	Shield up: {n} blocked on this page	Shield up: {n} blocked on this page
-#. text in the Options window
+#. text in the Options window; text in settingsnames.rs
 #. Options → General: label for the global keyboard shortcut that shows or hides MDM's main window (#558)
 	Shortcut to show or hide window:	Shortcut to show or hide window:
 #. text in the download list; text in phonebrowser.rs
@@ -5112,7 +5207,7 @@
 	Show &preview pane	Show &preview pane
 #. text in the Options window
 	Show a dialog and ask what to do.	Show a dialog and ask what to do.
-#. checkbox in the Options window
+#. checkbox in the Options window; text in settingsnames.rs
 	Show a download button over videos in browsers	Show a download button over videos in browsers
 #. button in the download list
 	Show all	Show all
@@ -5121,11 +5216,11 @@
 	Show all downloads	Show all downloads
 #. text in a download's progress window
 	Show details >>	Show details >>
-#. checkbox in the Options window; checkbox in a download's progress window
+#. checkbox in the Options window; checkbox in a download's progress window; text in settingsnames.rs
 	Show download complete dialog	Show download complete dialog
 #. text in the Options window
 	Show download progress dialog when a download starts	Show download progress dialog when a download starts
-#. text in the Options window
+#. text in the Options window; text in settingsnames.rs
 #. checkbox: a click on MDM's icon in the notification area (system tray) shows a small panel over it with the downloads now running, their progress, Pause and Cancel; unticked, the click shows or hides the main window
 	Show downloads when the notification area icon is clicked	Show downloads when the notification area icon is clicked
 #. button in a dialog box; text in a dialog box
@@ -5151,13 +5246,13 @@
 	Show normally	Show normally
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Show or hide the preview pane	Show or hide the preview pane
-#. checkbox in the Options window
+#. checkbox in the Options window; text in settingsnames.rs
 	Show queue selection panel on closing batch download dialogs	Show queue selection panel on closing batch download dialogs
-#. checkbox in the Options window
+#. checkbox in the Options window; text in settingsnames.rs
 	Show queue selection panel on pressing "Download Later" button	Show queue selection panel on pressing "Download Later" button
-#. checkbox in the Options window; text in settingsio.rs
+#. checkbox in the Options window; text in settingsnames.rs
 	Show start download dialog	Show start download dialog
-#. checkbox in the Options window; text in phoneoptions.rs; checkbox in the Scheduler window
+#. checkbox in the Options window; text in phoneoptions.rs; checkbox in the Scheduler window; text in settingsnames.rs
 	Show warning before stopping downloads	Show warning before stopping downloads
 #. text in phonetorrent.rs; text in a download's progress window
 	Shown while the torrent is downloading.	Shown while the torrent is downloading.
@@ -5228,7 +5323,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Sint Maarten	Sint Maarten
-#. text in the Options window; text in phoneoptions.rs
+#. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #. Site rules: column title: the site pattern
 #. column title: site name and port
 	Site	Site
@@ -5240,7 +5335,7 @@
 #. text in phonesettings.rs
 #. the phone's page of one site rule (its site, User-Agent, headers, proxy)
 	Site rule	Site rule
-#. window title in the Options window; text in the Options window; text in phonesettings.rs; text in settingsio.rs
+#. window title in the Options window; text in the Options window; text in phonesettings.rs; text in settingsnames.rs
 #. window title: per-site settings (User-Agent, headers, connections, the browser-like connection) by site pattern
 #. Site rules window: the list's name for screen readers
 	Site rules	Site rules
@@ -5260,6 +5355,9 @@
 #. Certificate warning: the site whose certificate was refused; {site} = host or host:port
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 	Site: {site}	Site: {site}
+#. text in settingsnames.rs
+#. Import settings: a category's sites (it takes files only from them)
+	Sites	Sites
 #. text in the Options window
 #. tab title: user names and passwords for sites
 	Sites Logins	Sites Logins
@@ -5273,6 +5371,8 @@
 #. text in the Options window
 #. Allowed certificates window: explanation
 	Sites whose security certificate you chose to trust. Each entry is pinned to that certificate's SHA-256 fingerprint.	Sites whose security certificate you chose to trust. Each entry is pinned to that certificate's SHA-256 fingerprint.
+#. text in settingsnames.rs
+	Sites without the download button	Sites without the download button
 #. text in categories.rs
 #. label in the category window: the web sites a category takes files from
 	Sites:	Sites:
@@ -5301,9 +5401,14 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Slovenia	Slovenia
+#. text in settingsnames.rs
+	Smallest file taken over	Smallest file taken over
 #. text in phonedl.rs
 #. the phone's sort dialog: the smallest files at the top
 	Smallest first	Smallest first
+#. text in settingsnames.rs
+#. Import settings: View → Text: smooth text (On) or the classic sharp look (Off)
+	Smooth text	Smooth text
 #. text in a dialog box
 #. button in the Download complete window: opens a menu of how long no Download complete window shows (30 minutes, 1 hour...)
 	Snooze	Snooze
@@ -5339,7 +5444,7 @@
 	Sound language:	Sound language:
 #. page title in the Options window
 	Sound settings	Sound settings
-#. text in the Options window
+#. text in the Options window; text in settingsnames.rs
 #. the kind of file the Open dialog lists (sound files)
 #. tab title: sound settings
 	Sounds	Sounds
@@ -5367,7 +5472,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Spain	Spain
-#. text in a download's progress window; text in the tray icon's menu
+#. text in a download's progress window; text in settingsnames.rs; text in the tray icon's menu
 #. tab title: the tool that limits the download speed
 	Speed Limiter	Speed Limiter
 #. text in phonesettings.rs
@@ -5392,7 +5497,7 @@
 #. message or event log entry in the main window
 #. tooltip on the disabled Rename box when the file is one part of a split archive (.part1.rar, .7z.001…)
 	Split archive volumes keep their names for extraction	Split archive volumes keep their names for extraction
-#. text in phonesettings.rs; text in the Download video window; text in videophone.rs
+#. text in phonesettings.rs; text in settingsnames.rs; text in the Download video window; text in videophone.rs
 #. checkbox in Download video: split the video into one file per chapter (the whole video is kept too)
 	Split into chapters	Split into chapters
 #. text in countries.rs
@@ -5415,7 +5520,7 @@
 	Start download at	Start download at
 #. checkbox in the Scheduler window
 	Start download on Mister Download Manager startup	Start download on Mister Download Manager startup
-#. checkbox in the Options window
+#. checkbox in the Options window; text in settingsnames.rs
 	Start downloading immediately while displaying "Download File Info" dialog	Start downloading immediately while displaying "Download File Info" dialog
 #. text in a dialog box
 #. Download File Info, on hover over the number of files picked in Zip preview (#1775): {files} how many ("3 files"), {size} their size together, {folder} the folder they go into (named after the archive)
@@ -5501,7 +5606,7 @@
 #. the phone's browser: a button, stop loading the page
 #. remote control page (on a phone): button: stop a queue
 	Stop	Stop
-#. text in phonesettings.rs
+#. text in phonesettings.rs; text in settingsnames.rs
 #. the phone's Settings → Torrents: a switch; the sharing time is under it
 	Stop after a sharing time	Stop after a sharing time
 #. text in a download's progress window
@@ -5513,7 +5618,7 @@
 #. text in phonesystem.rs
 #. the phone's queue page: a switch: the queue stops by itself at a time
 	Stop at a set time	Stop at a set time
-#. text in phonesettings.rs
+#. text in phonesettings.rs; text in settingsnames.rs
 #. the phone's Settings → Torrents: a switch; the share ratio is under it
 	Stop at a share ratio	Stop at a share ratio
 #. text in the Scheduler window; checkbox in the Scheduler window
@@ -5532,7 +5637,7 @@
 #. text in the Add torrent window
 #. Torrent settings, under "Keep sharing": stop sharing a finished torrent once its share ratio (sent ÷ received) reaches the number in the box after it
 	Stop sharing at a share ratio of	Stop sharing at a share ratio of
-#. text in phonesettings.rs; checkbox in the Add torrent window
+#. text in phonesettings.rs; text in settingsnames.rs; checkbox in the Add torrent window
 #. Torrent settings: stop listening when nothing needs the torrent engine
 	Stop the torrent engine when no torrent is running	Stop the torrent engine when no torrent is running
 #. text in phonesystem.rs
@@ -5569,11 +5674,13 @@
 #. text in the Scheduler window
 #. Sunday, as short as a calendar's column head (two letters in English)
 	Su	Su
+#. text in settingsnames.rs
+	Subfolder levels read	Subfolder levels read
 #. text in videolookup.rs
 #. fallback label in the video subtitle list when a captured track has no name or language ({n} = 1, 2…, {ext} = VTT, SRT…)
 #. {n} = a number (keep the braces as they are)
 	Subtitle {n} ({ext})	Subtitle {n} ({ext})
-#. text in the Download video window; text in videophone.rs
+#. text in settingsnames.rs; text in the Download video window; text in videophone.rs
 #. label before the list of a video's subtitle languages
 	Subtitles	Subtitles
 #. text in the download list (sizes, speeds, status)
@@ -5589,7 +5696,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Sudan	Sudan
-#. text in the Options window; text in phoneoptions.rs; text in the Scheduler window
+#. text in the Options window; text in phoneoptions.rs; text in the Scheduler window; text in settingsnames.rs
 	Sunday	Sunday
 #. link (opens a web page) in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Support MDM on GitHub Sponsors	Support MDM on GitHub Sponsors
@@ -5625,6 +5732,8 @@
 #. text in langpick.rs
 #. the language list's first row: follow the system's language (Windows', macOS', Linux's or Android's), named after it
 	System default ({language})	System default ({language})
+#. text in settingsnames.rs
+	System font	System font
 #. text in phonebrowser.rs
 #. the phone's browser: a button, the tabs (its count is drawn on it)
 #. the phone's browser: the tab switcher's heading for the usual tabs
@@ -5656,9 +5765,9 @@
 	Test	Test
 #. message or event log entry in the main window; text in phonedl.rs
 	Test archive	Test archive
-#. text in phoneoptions.rs
+#. text in phoneoptions.rs; text in settingsnames.rs
 	Test archives up to	Test archives up to
-#. text in phoneoptions.rs
+#. text in phoneoptions.rs; text in settingsnames.rs
 #. the phone's Settings → Archives: a switch: each ZIP, 7z or RAR is read back whole and checked when its download completes (the largest tested is the row under it)
 	Test archives when their download completes	Test archives when their download completes
 #. text in the Options window
@@ -5680,6 +5789,8 @@
 #. text in the download list (sizes, speeds, status)
 #. a download's status while its archive (zip, 7z, rar) is read back and checked before the download counts as done; {percent} how far, e.g. "45%"
 	Testing the archive... ({percent})	Testing the archive... ({percent})
+#. text in settingsnames.rs
+	Text size	Text size
 #. text in the Scheduler window
 #. Thursday, as short as a calendar's column head (two letters in English)
 	Th	Th
@@ -5743,6 +5854,9 @@
 #. text in phone.rs; text in phonesettings.rs
 #. the phone's Browser page, until the app's own browser comes
 	The browser is coming soon	The browser is coming soon
+#. text in settingsnames.rs
+#. Import settings: no profile chosen: the browser's last used one
+	The browser's last used	The browser's last used
 #. text in the settings
 #. an error: the browser's VPN or proxy extension logs in to its proxy itself, and MDM can't; Options → Proxy / Socks → Network adapter is where an adapter can be chosen
 	the browser's proxy (a VPN or proxy extension) asks for a login only that extension has: use the VPN's own app, or choose its network adapter in Options → Proxy / Socks	the browser's proxy (a VPN or proxy extension) asks for a login only that extension has: use the VPN's own app, or choose its network adapter in Options → Proxy / Socks
@@ -5988,6 +6102,9 @@
 #. text in requestedit.rs
 #. Site rule / a download's Connection settings: the number of connections typed is out of range; {max} is 32 (or 128)
 	The number of connections must be from 1 to {max}	The number of connections must be from 1 to {max}
+#. text in settingsnames.rs
+#. Import settings: no 7-Zip program chosen: the one MDM finds
+	The one MDM finds	The one MDM finds
 #. text in torrent_ownership.rs
 #. error when a torrent's output folder path cannot be used
 	The output folder is invalid	The output folder is invalid
@@ -6144,9 +6261,15 @@
 #. text in the Options window
 #. Options → Accounts (Linux): the system keyring is locked (MDM never unlocks it: that would ask for its password), so the sign-ins stay in MDM's settings folder, which only the user's account may read
 	The system keyring is locked and MDM doesn't unlock it, so sign-ins and passwords are kept in MDM's settings, which only you can read.	The system keyring is locked and MDM doesn't unlock it, so sign-ins and passwords are kept in MDM's settings, which only you can read.
-#. text in the Options window
+#. text in the Options window; text in settingsnames.rs
 #. Options → Connection → DNS: the operating system's own DNS (the default)
 	The system's DNS	The system's DNS
+#. text in settingsnames.rs
+#. Import settings: View → Language follows the system's language
+	The system's language	The system's language
+#. text in settingsnames.rs
+#. Import settings: Options → Regional: dates and times written as the system writes them
+	The system's way	The system's way
 #. text in the Options window
 #. Options → Proxy / Socks: Test's server answered without saying the address it saw
 	The test page didn't say the address it saw.	The test page didn't say the address it saw.
@@ -6191,10 +6314,12 @@
 #. text in errors.rs
 #. why a file can't be taken out of a ZIP on its server (#1775): the ZIP was replaced on the server after its files were listed; Zip preview is the window that lists them
 	the ZIP changed on the server since its files were listed: open its Zip preview again	the ZIP changed on the server since its files were listed: open its Zip preview again
+#. text in settingsnames.rs
+	Theme	Theme
 #. message or event log entry in the main window
 #. the kind of file View → Theme → Add a theme file lists: MDM's themes (TOML, JSON), Base16 schemes (YAML) and pywal's colors.json
 	Themes and colour schemes	Themes and colour schemes
-#. text in the Options window
+#. text in the Options window; text in settingsnames.rs
 #. Options → Archives check box
 	Then move the archives to the Recycle Bin	Then move the archives to the Recycle Bin
 #. text in the Options window
@@ -6256,7 +6381,7 @@
 #. text in the Scheduler window
 #. the Scheduler, under "Wake the computer to run this queue" (Linux): the computer has no clock chip with a wake alarm that Linux shows
 	This computer has no wake alarm that programs can set	This computer has no wake alarm that programs can set
-#. text in the Options window
+#. text in the Options window; text in settingsnames.rs
 #. Options → Remote → Listen on: only programs on this computer can connect (127.0.0.1)
 	This computer only (127.0.0.1)	This computer only (127.0.0.1)
 #. text in extension.rs
@@ -6486,14 +6611,16 @@
 	Tonga	Tonga
 #. text in errors.rs
 	too many redirects	too many redirects
-#. text in phonesettings.rs
+#. text in settingsnames.rs
+	Top speed for all downloads together	Top speed for all downloads together
+#. text in phonesettings.rs; text in settingsnames.rs
 #. the phone's Settings → Connection → Speed limiter: the most each download may take (its value in KB/s under it)
 	Top speed for each download	Top speed for each download
 #. value in a column's filter list in the download list; text in the Add torrent window; text in torrentphone.rs
 #. where a download comes from: Web (web or FTP server) or Torrent (BitTorrent)
 #. noun: label before the torrent file or magnet link
 	Torrent	Torrent
-#. text in settingsio.rs
+#. text in settingsnames.rs
 	Torrent blocklist	Torrent blocklist
 #. text in the download list (sizes, speeds, status)
 	Torrent downloads (magnet links and .torrent files)	Torrent downloads (magnet links and .torrent files)
@@ -6505,6 +6632,8 @@
 	Torrent files	Torrent files
 #. text in torrentfiles.rs
 	Torrent files could not be read.	Torrent files could not be read.
+#. text in settingsnames.rs
+	Torrent port	Torrent port
 #. message or event log entry in the main window; text in phonesettings.rs; window title in the Add torrent window; text in the Add torrent window
 	Torrent settings	Torrent settings
 #. text in torrent downloads
@@ -6517,7 +6646,7 @@
 #. an error, with the reason
 #. {error} = an error message (keep the braces as they are)
 	torrents could not start: {error}	torrents could not start: {error}
-#. text in settingsio.rs
+#. text in settingsnames.rs
 	Torrents through the proxy	Torrents through the proxy
 #. text in preview.rs
 #. label in the preview pane: the size of the selected downloads added up
@@ -6767,7 +6896,7 @@
 #. text in phonebrowser.rs
 #. the phone's browser's settings: the lists are downloading
 	Updating…	Updating…
-#. text in phonesettings.rs
+#. text in phonesettings.rs; text in settingsnames.rs
 #. the phone's Settings → Torrents: the speed all torrents upload at, at most
 	Upload limit	Upload limit
 #. text in phonetorrent.rs
@@ -6782,7 +6911,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Uruguay	Uruguay
-#. text in the Options window
+#. text in the Options window; text in settingsnames.rs
 	Use advanced browser integration	Use advanced browser integration
 #. text in helpers.rs
 #. Helpers: the "Use another program..." button's name for a screen reader, on the JavaScript runtime's row (Node.js, Deno, QuickJS or Bun)
@@ -6800,11 +6929,11 @@
 	Use another program...	Use another program...
 #. text in the Batch download window; checkbox in the Batch download window; text in batchphone.rs; text in a dialog box; checkbox in a dialog box
 	Use authorization	Use authorization
-#. text in the Options window; text in phoneoptions.rs
+#. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 	Use automatic configuration script	Use automatic configuration script
 #. text in torrent downloads
 	Use existing torrent files	Use existing torrent files
-#. checkbox in the Options window
+#. checkbox in the Options window; text in settingsnames.rs
 	Use FTP in PASV mode	Use FTP in PASV mode
 #. text in helpers.rs
 #. Video helpers: button: go back to the copy MDM downloads and checks itself
@@ -6814,7 +6943,7 @@
 #. Helpers: the "Use MDM's own copy" button's name for a screen reader; {name} = the helper (Node.js)
 #. {name} = a file name (keep the braces as they are)
 	Use MDM's own copy of {name}	Use MDM's own copy of {name}
-#. checkbox in the Options window; text in settingsio.rs
+#. checkbox in the Options window; text in settingsnames.rs
 #. Options → Sites Logins: checkbox under Cookies for video sites: yt-dlp also reads the person's own yt-dlp config file
 	Use my yt-dlp config file	Use my yt-dlp config file
 #. text in the Batch download window
@@ -6825,7 +6954,7 @@
 	Use proxy/socks from a browser's request if there are download errors /\nfor the downloads intercepted from the browser	Use proxy/socks from a browser's request if there are download errors /\nfor the downloads intercepted from the browser
 #. checkbox in a download's progress window
 	Use Speed Limiter	Use Speed Limiter
-#. text in the Options window; text in phoneoptions.rs
+#. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 	Use system settings	Use system settings
 #. text in phoneoptions.rs
 #. the phone's Settings → Proxy / Socks: the in-app browser's own proxy for the downloads it hands to MDM, when they fail without it
@@ -6859,10 +6988,10 @@
 	User name:	User name:
 #. page title in the Options window; text in the Options window; text in phoneoptions.rs
 	User names and passwords for servers/sites	User names and passwords for servers/sites
-#. text in the Options window
+#. text in the Options window; text in settingsnames.rs
 #. Site rules: column title: the User-Agent the rule sends (the name a browser or program gives itself to sites)
 	User-Agent	User-Agent
-#. text in the Options window; text in phoneoptions.rs
+#. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 	User-Agent for manually added downloads:	User-Agent for manually added downloads:
 #. text in a download's Properties window; text in requestedit.rs
 #. Site rule / a download's Connection settings: label before the User-Agent box (the name the browser or program gives itself to sites)
@@ -6956,7 +7085,7 @@
 #. text in phonesettings.rs; text in playlistdlg.rs
 #. what a screen reader calls the list of a playlist's videos
 	Videos	Videos
-#. group box title in the Options window
+#. group box title in the Options window; text in settingsnames.rs
 #. Options → Regional: group box title: the language of a video's sound, for videos that come with several (dubbed ones)
 	Videos' sound	Videos' sound
 #. text in countries.rs
@@ -7053,7 +7182,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Western Sahara	Western Sahara
-#. text in the Options window; text in phoneoptions.rs
+#. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #. Options → Archives: a label before the list of where extracted files go
 	What an archive holds goes:	What an archive holds goes:
 #. text in batchphone.rs
@@ -7162,7 +7291,7 @@
 	Wrong password for {name}. Type it again:	Wrong password for {name}. Type it again:
 #. text in the main window (menus, toolbar, Categories pane)
 	x	x
-#. text in the Options window; text in phoneoptions.rs
+#. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #. a date's order: year first (2026-10-30)
 	Year, month, day	Year, month, day
 #. text in countries.rs
@@ -7212,6 +7341,8 @@
 #. Video helpers: {path} = the program the person chose, {version} = its version
 #. {version} = a version number (keep the braces as they are)
 	Your own program: {path} ({version})	Your own program: {path} ({version})
+#. text in settingsnames.rs
+	Your own trackers	Your own trackers
 #. text in the Add torrent window
 #. Own trackers: above the multi-line box
 	Your own trackers for new public torrents, one address a line:	Your own trackers for new public torrents, one address a line:
