@@ -576,6 +576,8 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ The Windows setup checks that MDM can run (`--self-check`) and offers to install a missing
   Microsoft runtime, or explains an old graphics driver
   ([#2544](https://github.com/anefzaoui/misterdownloadmanager/issues/2544))
+- ✅ Windows: MDM's own motion follows Windows' "Animation effects" setting, without a restart
+  ([#2188](https://github.com/anefzaoui/misterdownloadmanager/issues/2188))
 - ✅ Tests: the browser popup's icon test waits for the system's answer instead of a 5-second clock
 
 - ✅ A server that allows one connection keeps it when the file takes a moment to get ready; the
