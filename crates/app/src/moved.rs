@@ -279,9 +279,16 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn a_drive_that_went_away_is_waited_for() {
-        let gone = Path::new(r"Q:\no-such-drive\folder");
-        let e = mdm_engine::Error::DestinationUnavailable(gone.to_owned());
-        assert!(unwritable(&e, gone).is_none());
+        // A letter no drive has on this computer: the test write would make folders on one.
+        let Some(letter) = ('D'..='Z')
+            .rev()
+            .find(|l| !Path::new(&format!(r"{l}:\")).exists())
+        else {
+            return;
+        };
+        let gone = PathBuf::from(format!(r"{letter}:\no-such-drive\folder"));
+        let e = mdm_engine::Error::DestinationUnavailable(gone.clone());
+        assert!(unwritable(&e, &gone).is_none());
     }
 
     #[test]
