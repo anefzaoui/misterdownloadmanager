@@ -357,15 +357,15 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 	(+{n} more)	(+{n} மேலும்)
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #. Import settings: a text setting that is empty
 #, machine
 	(empty)	(வெற்று)
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #. Import settings: a list setting that holds nothing (no folders, no sites)
 #, machine
 	(none)	(எதுவுமில்லை)
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #. Import settings: a setting that is not set (no font chosen, no limit)
 #, machine
 	(not set)	(அமைக்கப்படவில்லை)
@@ -401,7 +401,7 @@
 #. window title: 7-Zip (a program's name) must be installed
 #, machine
 	7-Zip needed	7-Zip தேவை
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	7-Zip program	7-Zip நிரல்
 #. tab in the main window
@@ -831,6 +831,9 @@
 #. window title: the addresses whose downloads stay with the browser
 #, machine
 	Addresses left to the browser	உலாவியில் விடப்பட்ட முகவரிகள்
+#. text in settingsnames.rs
+#, machine
+	Addresses never taken over	ஒருபோதும் கைப்பற்றப்படாத முகவரிகள்
 #. text in categories.rs
 #. hint under the category window's Sites box; keep a.com *.a.com as they are
 #, machine
@@ -900,6 +903,9 @@
 #. the phone's notice's button: turn MDM's notifications on in Android's settings
 #, machine
 	Allow	அனுமதிக்கவும்
+#. text in settingsnames.rs
+#, machine
+	Allow more than 32 connections	32-க்கும் மேற்பட்ட இணைப்புகளை அனுமதி
 #. text in the Options window; text in phoneoptions.rs
 #. checkbox under the number of connections per download; {n} is 32
 #. {n} = a number (keep the braces as they are)
@@ -909,6 +915,10 @@
 #. Click'n'Load window, under the question: nothing happens to the links before the user adds them in Link grabber
 #, machine
 	Allow only sites you use. Nothing is looked up or downloaded before you add it in Link grabber.	நீங்கள் பயன்படுத்தும் தளங்களை மட்டும் அனுமதிக்கவும். இணைப்பு கிராப்பரில் இணைப்புகளைச் சேர்ப்பதற்கு முன் எதுவும் தேடப்படாது அல்லது பதிவிறக்கப்படாது.
+#. text in settingsnames.rs
+#. Import settings: a site Click'n'Load may send links from
+#, machine
+	Allowed	அனுமதிக்கப்பட்டது
 #. text in the Options window; window title in the Options window; text in phoneoptions.rs; text in phonesettings.rs
 #. window title: HTTPS sites whose certificate the user chose to trust
 #, machine
@@ -1057,6 +1067,10 @@
 #. the phone's Settings → Torrents → Port: no fixed port; a free one is picked at each start
 #, machine
 	Any free port	ஏதேனும் ஒரு இலவச போர்ட்
+#. text in settingsnames.rs
+#. Import settings: no smallest size: files of any size are taken over
+#, machine
+	Any size	எந்த அளவும்
 #. button in the Options window; text in phonesettings.rs
 #, machine
 	Apply	பயன்படுத்து
@@ -1098,7 +1112,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Argentina	அர்ஜென்டினா
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	aria2 RPC port	aria2 RPC போர்ட்
 #. text in the settings
@@ -1185,6 +1199,10 @@
 #. remote control page (on a phone): category choice: the category follows the file's type
 #, machine
 	Automatic (by file type)	தானியங்கு (கோப்பு வகையின்படி)
+#. text in settingsnames.rs
+#. Import settings: the site's automatic captions rather than the uploader's subtitles
+#, machine
+	Automatic captions	தானியங்கு வசன வரிகள்
 #. text in the Options window
 #. {category} = a category name such as "Music" (keep the braces as they are)
 #, machine
@@ -1192,7 +1210,8 @@
 #. text in the Options window
 #, machine
 	Automatically start downloading the following file types:	பின்வரும் கோப்பு வகைகளை தானாகவே பதிவிறக்கத் தொடங்கு:
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: the local automation API (status queries over MDM's command channel)
 #, machine
 	Automation API	தானியங்கு API
 #. text in countries.rs
@@ -1271,6 +1290,10 @@
 #. Torrent settings: the address of an IP blocklist (empty: none)
 #, machine
 	Block the addresses in this list (P2P or eMule format):	இந்த பட்டியலில் உள்ள முகவரிகளைத் தடுக்கவும் (P2P அல்லது eMule வடிவம்):
+#. text in settingsnames.rs
+#. Import settings: a site Click'n'Load may not send links from
+#, machine
+	Blocked	தடுக்கப்பட்டது
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1333,13 +1356,17 @@
 #. text in extension.rs
 #, machine
 	Browser integration isn't set up on this computer, so no browser can reach Mister Download Manager yet.	இந்தக் கணினியில் உலாவி ஒருங்கிணைப்பு அமைக்கப்படவில்லை, எனவே எந்த உலாவியும் Mister Download Managerஐ இன்னும் அணுக முடியாது.
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Browser profile for cookies	குக்கீகளுக்கான உலாவி சுயவிவரம்
 #. text in phonebrowser.rs
 #. the phone's browser's settings page's title
 #, machine
 	Browser settings	உலாவி அமைப்புகள்
+#. text in settingsnames.rs
+#. Import settings: a site rule asks the way a browser connects from the first request
+#, machine
+	Browser-like connection	உலாவி போன்ற இணைப்பு
 #. page title in the Options window
 #, machine
 	Browser/System Integration	உலாவி/சிஸ்டம் ஒருங்கிணைப்பு
@@ -1347,6 +1374,9 @@
 #. a country's name (where a download's server is)
 #, machine
 	Brunei	புருனே
+#. text in settingsnames.rs
+#, machine
+	Built-in categories	உள்ளமைக்கப்பட்ட வகைகள்
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1487,6 +1517,9 @@
 #. {category} = a category name such as "Music" (keep the braces as they are)
 #, machine
 	Change folder for "{category}" category on last selected	கடைசியாகத் தேர்ந்தெடுக்கப்பட்டதில் "{category}" வகையின் கோப்புறையை மாற்றவும்
+#. text in settingsnames.rs
+#, machine
+	Change folder for this category on last selected	கடைசியாகத் தேர்ந்தெடுத்த கோப்புறைக்கு இந்த வகையின் கோப்புறையை மாற்றவும்
 #. text in the Options window
 #. Import settings: what a screen reader calls the list of changes
 #, machine
@@ -1673,7 +1706,7 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	Click'n'Load can't start: {error}	Click'n'Load ஐத் தொடங்க முடியவில்லை: {error}
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Click'n'Load sites	Click'n'Load தளங்கள்
 #. text in a download's progress window
@@ -1836,6 +1869,9 @@
 #. text in phonekit.rs; text in phoneoptions.rs; text in phonesettings.rs; text in a download's Properties window
 #, machine
 	Connections per download	ஒரு பதிவிறக்கத்திற்கான இணைப்புகள்
+#. text in settingsnames.rs
+#, machine
+	Connections per server	ஒவ்வொரு சேவையகத்திற்குமான இணைப்புகள்
 #. text in phoneoptions.rs
 #. the phone's form for a server's own number of connections
 #, machine
@@ -2029,6 +2065,9 @@
 #. the phone's Settings → Look: the dark theme
 #, machine
 	Dark	இருண்ட
+#. text in settingsnames.rs
+#, machine
+	Dark Mode support	டார்க் பயன்முறை ஆதரவு
 #. text in the Options window; text in phoneoptions.rs
 #, machine
 	Date order:	தேதி வரிசை:
@@ -2108,6 +2147,13 @@
 #. the phone's delete sheet's title, one download
 #, machine
 	Delete this download?	இந்தப் பதிவிறக்கத்தை நீக்க வேண்டுமா?
+#. text in settingsnames.rs
+#, machine
+	Delete unfinished parts from the disk too	முடிக்கப்படாத பகுதிகளையும் வட்டில் இருந்து நீக்கு
+#. text in settingsnames.rs
+#. Import settings: a built-in category the user deleted (On: deleted)
+#, machine
+	Deleted	நீக்கப்பட்டது
 #. text in phonedl.rs
 #. the phone's message after a download and its file were deleted, with Undo
 #. {name} = a file name (keep the braces as they are)
@@ -2171,10 +2217,12 @@
 #. a way of asking a DNS, in its name in messages: "Cloudflare (DNS over TLS)"
 #, machine
 	DNS over TLS	TLS வழியாக DNS
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Connection → DNS settings: the DNS servers' addresses typed
 #, machine
 	DNS servers	DNS சேவையகங்கள்
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Connection → DNS settings: the DNS service chosen
 #, machine
 	DNS service	DNS சேவை
 #. window title in the Options window
@@ -2206,6 +2254,9 @@
 #. button in the browser extension's window: stop offering it at each start
 #, machine
 	Don't ask again	மீண்டும் கேட்க வேண்டாம்
+#. text in settingsnames.rs
+#, machine
+	Don't remind me that 7-Zip is missing	7-Zip இல்லை என்பதை எனக்கு நினைவூட்ட வேண்டாம்
 #. text in phonesystem.rs
 #, machine
 	Don't send	அனுப்ப வேண்டாம்
@@ -2266,6 +2317,12 @@
 #. text in phoneoptions.rs
 #, machine
 	Download at most	அதிகபட்சமாகப் பதிவிறக்கவும்
+#. text in settingsnames.rs
+#, machine
+	Download button: always compact	பதிவிறக்கப் பொத்தான்: எப்போதும் சுருக்கமாக
+#. text in settingsnames.rs
+#, machine
+	Download button: always full	பதிவிறக்கப் பொத்தான்: எப்போதும் முழுமையாக
 #. window title in a dialog box; text in a dialog box; text in the Options window
 #, machine
 	Download complete	பதிவிறக்கம் முடிந்தது
@@ -2323,6 +2380,9 @@
 #. the Scheduler's page (and checkbox) that caps how much is downloaded in a time
 #, machine
 	Download limits	பதிவிறக்க வரம்புகள்
+#. text in settingsnames.rs
+#, machine
+	Download limits: every	பதிவிறக்க வரம்புகள்: ஒவ்வொரு
 #. text in phonebrowser.rs
 #. the phone's browser: a link's long-press sheet: download it with MDM
 #, machine
@@ -2342,10 +2402,16 @@
 #. window title: the download button the extension shows over videos
 #, machine
 	Download panels	பதிவிறக்கப் பேனல்கள்
+#. text in settingsnames.rs
+#, machine
+	Download progress	பதிவிறக்க முன்னேற்றம்
 #. window title in the Options window
 #. window title: Options → Downloads → Edit... (the progress window's settings)
 #, machine
 	Download progress dialog	பதிவிறக்க முன்னேற்ற உரையாடல்
+#. text in settingsnames.rs
+#, machine
+	Download progress: start minimized	பதிவிறக்க முன்னேற்றம்: சிறிதாக்கித் தொடங்கு
 #. text in rssdlg.rs
 #. RSS feeds window: the tab of the rules that add articles by themselves
 #, machine
@@ -3028,6 +3094,9 @@
 #. the phone's Settings → Look: the theme that is light or dark as the phone is
 #, machine
 	Follow the phone	ஃபோனைப் பின்தொடர்
+#. text in settingsnames.rs
+#, machine
+	Font	எழுத்துரு
 #. message or event log entry in the main window
 #. the kind of file View → Font → Choose a font file lists: TrueType and OpenType font files
 #, machine
@@ -3563,7 +3632,7 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 	In this queue ({n})	இந்த வரிசையில் ({n})
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Incoming torrent connections	உள்வரும் torrent இணைப்புகள்
 #. text in standard windows
@@ -3640,6 +3709,9 @@
 #. status while MDM downloads and checks the video tool (yt-dlp), once, on its first use
 #, machine
 	Installing the video tool…	வீடியோ கருவியை நிறுவுகிறது…
+#. text in settingsnames.rs
+#, machine
+	Interface size	இடைமுக அளவு
 #. text in the Options window; text in phoneoptions.rs
 #. Options → Archives: where extracted files go
 #, machine
@@ -3904,6 +3976,10 @@
 #. window title (the interface language)
 #, machine
 	Language	மொழி
+#. text in settingsnames.rs
+#. Import settings: the subtitles' languages last chosen (codes such as en, de; "all" for every one)
+#, machine
+	Languages	மொழிகள்
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -3951,6 +4027,9 @@
 #. Options → Remote check box (off by default)
 #, machine
 	Let phones and computers on the local network control MDM	உள்ளூர் பிணையத்திலுள்ள தொலைபேசிகள் மற்றும் கணினிகள் MDM-ஐக் கட்டுப்படுத்த அனுமதிக்கவும்
+#. text in settingsnames.rs
+#, machine
+	Let web pages use aria2 RPC (AriaNg in a browser tab)	வலைப்பக்கங்கள் aria2 RPC-ஐப் பயன்படுத்த அனுமதி (உலாவித் தாவலில் AriaNg)
 #. checkbox in the Options window
 #. Options → Remote → aria2 RPC check box: web pages of other sites may call it (AriaNg opened in a browser tab); they still need the secret
 #, machine
@@ -3989,6 +4068,9 @@
 #. checkbox in a dialog box
 #, machine
 	Limit all downloads together to	அனைத்து பதிவிறக்கங்களையும் ஒன்றாக வரம்பிடவும்
+#. text in settingsnames.rs
+#, machine
+	Limit for all downloads together	அனைத்துப் பதிவிறக்கங்களுக்குமான மொத்த வரம்பு
 #. text in phoneoptions.rs
 #. the phone's Settings → Connection → Download limits: the switch that turns the limits below on
 #, machine
@@ -4331,6 +4413,10 @@
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 #, machine
 	MDM's browser isn't signed in to {site} yet. Sign in there, then tap Signed in, try again.	MDM இன் உலாவி இன்னும் {site} இல் உள்நுழையவில்லை. அங்கு உள்நுழைந்து, “உள்நுழைந்துவிட்டேன், மீண்டும் முயற்சிக்கவும்” என்பதைத் தட்டவும்.
+#. text in settingsnames.rs
+#. Import settings: the public trackers' list MDM uses when none is typed
+#, machine
+	MDM's default list	MDM-இன் இயல்புநிலைப் பட்டியல்
 #. text in errors.rs
 #. error installing ffmpeg: the list of builds MDM accepts couldn't be read; {detail} = the technical detail, in English
 #, machine
@@ -4650,6 +4736,10 @@
 #. RSS feeds window, Download rules: words that make the rule skip an article
 #, machine
 	Must not contain:	கட்டாயம் கொண்டிருக்கக் கூடாது:
+#. text in settingsnames.rs
+#. Import settings: Options → Regional: dates and times written the way chosen below
+#, machine
+	My own way	எனது சொந்த வடிவம்
 #. option (radio button) in the Options window
 #, machine
 	My own way:	எனது சொந்த வழி:
@@ -4720,7 +4810,7 @@
 #. the phone's Settings → Connection: the section of the User-Agent, the DNS, the proxy, the sites' logins and rules, the accounts
 #, machine
 	Network	நெட்வொர்க்
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Network adapter	பிணைய அடாப்டர்
 #. text in the Options window
@@ -4808,7 +4898,8 @@
 #. button of the first start's setup window: the next step
 #, machine
 	Next	அடுத்து
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Connection → DNS settings: the NextDNS configuration's ID
 #, machine
 	NextDNS ID	NextDNS ID
 #. text in countries.rs
@@ -4991,6 +5082,9 @@
 #. a download's Connection settings → Proxy: straight to the server, no proxy
 #, machine
 	No proxy	ப்ராக்ஸி இல்லை
+#. text in settingsnames.rs
+#, machine
+	No proxy for video sites either	வீடியோ தளங்களுக்கும் பிராக்சி இல்லை
 #. text in the Options window; text in phoneoptions.rs
 #, machine
 	No proxy/socks	ப்ராக்ஸி/SOCKS இல்லை
@@ -5288,7 +5382,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Oman	ஓமன்
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #. Import settings: an on/off setting's value: on
 #, machine
 	On	இயக்கத்தில்
@@ -5300,6 +5394,9 @@
 #. the Scheduler, under "Wake the computer to run this queue" (Windows): its power option "Allow wake timers" is off, on battery
 #, machine
 	On battery, Windows' power options don't allow wake timers	பேட்டரியில் இருக்கும்போது, Windows-இன் பவர் விருப்பங்கள் விழித்திருக்கும் டைமர்களை அனுமதிக்காது
+#. text in settingsnames.rs
+#, machine
+	On Double click	இருமுறை கிளிக் செய்யும்போது
 #. text in a download's progress window
 #, machine
 	on download stop/resume	பதிவிறக்கம் நிறுத்தப்படும்போது/மீண்டும் தொடங்கப்படும்போது
@@ -5346,7 +5443,7 @@
 #. text in the Options window
 #, machine
 	One address per line; * stands for any text: example.com/private/*	ஒரு வரிக்கு ஒரு முகவரி; * என்பது எந்த உரைக்கும் பொருந்தும்: example.com/private/*
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	One folder for every download	ஒவ்வொரு பதிவிறக்கத்திற்கும் ஒரு கோப்புறை
 #. text in the Options window
@@ -5494,7 +5591,7 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Open the selected download's menu	தேர்ந்தெடுத்த பதிவிறக்கத்தின் மெனுவைத் திறக்கவும்
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Open the torrent port on the router	ரவுட்டரில் torrent போர்ட்டைத் திறக்கவும்
 #. message or event log entry in the main window; text in the Add torrent window; text in torrentphone.rs
@@ -5729,6 +5826,9 @@
 #. a country's name (where a download's server is)
 #, machine
 	Philippines	பிலிப்பைன்ஸ்
+#. text in settingsnames.rs
+#, machine
+	Phone: delete the finished files too	தொலைபேசி: முடிந்த கோப்புகளையும் நீக்குதல்
 #. text in a download's progress window
 #. tab title: the parts the torrent is made of
 #, machine
@@ -5737,6 +5837,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	Pitcairn	பிட்கெய்ர்ன்
+#. text in settingsnames.rs
+#. Import settings: DNS settings: ordinary DNS, neither over TLS nor over HTTPS
+#, machine
+	Plain DNS	சாதாரண DNS
 #. text in the settings
 #. a way of asking a DNS, in its name in messages: "Cloudflare (plain DNS)"
 #, machine
@@ -5793,6 +5897,10 @@
 #. tooltip of the greyed Preview button in Download File Info
 #, machine
 	Preview isn't available yet	முன்னோட்டம் இன்னும் கிடைக்கவில்லை
+#. text in settingsnames.rs
+#. Import settings: View → Preview pane, shown or not
+#, machine
+	Preview pane	முன்னோட்டப் பலகம்
 #. text in phonebrowser.rs
 #. the phone's browser: a button, the match before
 #, machine
@@ -5853,13 +5961,26 @@
 #. page title in the Options window
 #, machine
 	Proxy / socks configuration	ப்ராக்ஸி / SOCKS கட்டமைப்பு
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Proxy configuration script	பராக்ஸி உள்ளமைவு ஸ்கிரிப்ட்
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: the proxy is used for ftp:// addresses
+#, machine
+	Proxy for FTP	FTP-க்கான பிராக்சி
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: the proxy is used for http:// addresses
+#, machine
+	Proxy for HTTP	HTTP-க்கான பிராக்சி
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: the proxy is used for https:// addresses
+#, machine
+	Proxy for HTTPS	HTTPS-க்கான பிராக்சி
+#. text in settingsnames.rs
 #, machine
 	Proxy from the browser	உலாவியிலிருந்து பராக்ஸி
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: the proxy server's port
 #, machine
 	Proxy port	பராக்ஸி போர்ட்
 #. text in phoneoptions.rs
@@ -5873,10 +5994,12 @@
 #. label in the Options window
 #, machine
 	Proxy server address	ப்ராக்ஸி சேவையக முகவரி
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: HTTP, SOCKS4 or SOCKS5
 #, machine
 	Proxy type	பராக்ஸி வகை
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: the user name the proxy is signed in to with (never its password)
 #, machine
 	Proxy user name	பராக்ஸி பயனர் பெயர்
 #. text in requestedit.rs
@@ -5891,7 +6014,7 @@
 #. Torrent settings on a phone: the row of the public tracker list's address
 #, machine
 	Public tracker list	பொது டிராக்கர் பட்டியல்
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Public trackers list	பொது ட்ராக்கர்கள் பட்டியல்
 #. text in countries.rs
@@ -5902,6 +6025,10 @@
 #. why Batch download's OK is greyed
 #, machine
 	Put a * in the address where the numbers or letters go	எண்கள் அல்லது எழுத்துகள் செல்லும் முகவரியில் * ஐ வைக்கவும்
+#. text in settingsnames.rs
+#. Import settings: subtitles put into the video file instead of beside it
+#, machine
+	Put into the video file	வீடியோ கோப்பிற்குள் சேர்த்தல்
 #. text in phonesettings.rs; text in the Download video window; text in videophone.rs
 #. checkbox in Download video: the picture the site shows for the video (its thumbnail) goes into an audio-only download (MP3, M4A, Opus, FLAC) as its cover, which music players show
 #, machine
@@ -6066,10 +6193,10 @@
 #. Options page title: control MDM from a phone or another computer on the local network
 #, machine
 	Remote control	ரிமோட் கட்டுப்பாடு
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Remote control address	தொலைக்கட்டுப்பாட்டு முகவரி
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Remote control port	தொலைக்கட்டுப்பாட்டு போர்ட்
 #. button in the Options window; text in phoneoptions.rs; text in remote.rs; button in rssdlg.rs
@@ -6834,6 +6961,10 @@
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 #, machine
 	Site: {site}	தளம்: {site}
+#. text in settingsnames.rs
+#. Import settings: a category's sites (it takes files only from them)
+#, machine
+	Sites	தளங்கள்
 #. text in the Options window
 #. tab title: user names and passwords for sites
 #, machine
@@ -6852,6 +6983,9 @@
 #. Allowed certificates window: explanation
 #, machine
 	Sites whose security certificate you chose to trust. Each entry is pinned to that certificate's SHA-256 fingerprint.	நீங்கள் நம்பத் தேர்ந்தெடுத்த பாதுகாப்புச் சான்றிதழ்களைக் கொண்ட தளங்கள். ஒவ்வொரு உள்ளீடும் அந்தச் சான்றிதழின் SHA-256 கைரேகையுடன் இணைக்கப்பட்டுள்ளது.
+#. text in settingsnames.rs
+#, machine
+	Sites without the download button	பதிவிறக்கப் பொத்தான் இல்லாத தளங்கள்
 #. text in categories.rs
 #. label in the category window: the web sites a category takes files from
 #, machine
@@ -6889,10 +7023,17 @@
 #. a country's name (where a download's server is)
 #, machine
 	Slovenia	ஸ்லோவேனியா
+#. text in settingsnames.rs
+#, machine
+	Smallest file taken over	ஏற்றுக்கொள்ளப்பட்ட மிகச்சிறிய கோப்பு
 #. text in phonedl.rs
 #. the phone's sort dialog: the smallest files at the top
 #, machine
 	Smallest first	சிறியவை முதலில்
+#. text in settingsnames.rs
+#. Import settings: View → Text: smooth text (On) or the classic sharp look (Off)
+#, machine
+	Smooth text	மென்மையான உரை
 #. text in a dialog box
 #. button in the Download complete window: opens a menu of how long no Download complete window shows (30 minutes, 1 hour...)
 #, machine
@@ -7235,6 +7376,9 @@
 #. Sunday, as short as a calendar's column head (two letters in English)
 #, machine
 	Su	ஞா
+#. text in settingsnames.rs
+#, machine
+	Subfolder levels read	படிக்கப்பட்ட துணைக் கோப்புறை நிலைகள்
 #. text in the Download video window; text in videophone.rs
 #. label before the list of a video's subtitle languages
 #, machine
@@ -7305,6 +7449,9 @@
 #. the language list's first row: follow the system's language (Windows', macOS', Linux's or Android's), named after it
 #, machine
 	System default ({language})	கணினி இயல்புநிலை ({language})
+#. text in settingsnames.rs
+#, machine
+	System font	கணினி எழுத்துரு
 #. text in phonebrowser.rs
 #. the phone's browser: a button, the tabs (its count is drawn on it)
 #. the phone's browser: the tab switcher's heading for the usual tabs
@@ -7379,6 +7526,9 @@
 #. a download's status while its archive (zip, 7z, rar) is read back and checked before the download counts as done; {percent} how far, e.g. "45%"
 #, machine
 	Testing the archive... ({percent})	காப்பகத்தைச் சோதிக்கிறது... ({percent})
+#. text in settingsnames.rs
+#, machine
+	Text size	உரை அளவு
 #. text in the Scheduler window
 #. Thursday, as short as a calendar's column head (two letters in English)
 #, machine
@@ -7456,6 +7606,10 @@
 #. the phone's Browser page, until the app's own browser comes
 #, machine
 	The browser is coming soon	உலாவி விரைவில் வருகிறது
+#. text in settingsnames.rs
+#. Import settings: no profile chosen: the browser's last used one
+#, machine
+	The browser's last used	உலாவி கடைசியாகப் பயன்படுத்தியது
 #. text in the settings
 #. an error: the browser's VPN or proxy extension logs in to its proxy itself, and MDM can't; Options → Proxy / Socks → Network adapter is where an adapter can be chosen
 #, machine
@@ -7728,6 +7882,10 @@
 #. Site rule / a download's Connection settings: the number of connections typed is out of range; {max} is 32 (or 128)
 #, machine
 	The number of connections must be from 1 to {max}	இணைப்புகளின் எண்ணிக்கை 1 முதல் {max} வரை இருக்க வேண்டும்
+#. text in settingsnames.rs
+#. Import settings: no 7-Zip program chosen: the one MDM finds
+#, machine
+	The one MDM finds	MDM கண்டறியும் ஒன்று
 #. text in torrent_ownership.rs
 #. error when a torrent's output folder path cannot be used
 #, machine
@@ -7938,6 +8096,14 @@
 #. Options → Connection → DNS: the operating system's own DNS (the default)
 #, machine
 	The system's DNS	கணினியின் DNS
+#. text in settingsnames.rs
+#. Import settings: View → Language follows the system's language
+#, machine
+	The system's language	கணினியின் மொழி
+#. text in settingsnames.rs
+#. Import settings: Options → Regional: dates and times written as the system writes them
+#, machine
+	The system's way	கணினி முறை
 #. text in the Options window
 #. Options → Proxy / Socks: Test's server answered without saying the address it saw
 #, machine
@@ -7997,6 +8163,9 @@
 #. why a file can't be taken out of a ZIP on its server (#1775): the ZIP was replaced on the server after its files were listed; Zip preview is the window that lists them
 #, machine
 	the ZIP changed on the server since its files were listed: open its Zip preview again	ZIP-இன் கோப்புகள் பட்டியலிடப்பட்டதிலிருந்து சர்வரில் ZIP மாற்றப்பட்டது: அதன் ZIP முன்னோட்டத்தை மீண்டும் திறக்கவும்
+#. text in settingsnames.rs
+#, machine
+	Theme	தீம்
 #. message or event log entry in the main window
 #. the kind of file View → Theme → Add a theme file lists: MDM's themes (TOML, JSON), Base16 schemes (YAML) and pywal's colors.json
 #, machine
@@ -8385,6 +8554,9 @@
 #. text in errors.rs
 #, machine
 	too many redirects	அதிகமான வழிமாற்றுகள்
+#. text in settingsnames.rs
+#, machine
+	Top speed for all downloads together	அனைத்துப் பதிவிறக்கங்களுக்குமான அதிகபட்ச வேகம்
 #. text in phonesettings.rs
 #. the phone's Settings → Connection → Speed limiter: the most each download may take (its value in KB/s under it)
 #, machine
@@ -8394,7 +8566,7 @@
 #. noun: label before the torrent file or magnet link
 #, machine
 	Torrent	டோரண்ட்
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Torrent blocklist	Torrent தடுப்புப்பட்டியல்
 #. text in the download list (sizes, speeds, status)
@@ -8405,6 +8577,9 @@
 #. title of the separate window listing a torrent's files
 #, machine
 	Torrent files	டோரண்ட் கோப்புகள்
+#. text in settingsnames.rs
+#, machine
+	Torrent port	டொரண்ட் போர்ட்
 #. message or event log entry in the main window; text in phonesettings.rs; window title in the Add torrent window; text in the Add torrent window
 #, machine
 	Torrent settings	டோரண்ட் அமைப்புகள்
@@ -8421,7 +8596,7 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	torrents could not start: {error}	டாரண்டுகள் தொடங்க முடியவில்லை: {error}
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Torrents through the proxy	பராக்ஸி வழியாக torrent-கள்
 #. text in preview.rs
@@ -9321,6 +9496,9 @@
 #. {version} = a version number (keep the braces as they are)
 #, machine
 	Your own program: {path} ({version})	உங்கள் சொந்த நிரல்: {path} ({version})
+#. text in settingsnames.rs
+#, machine
+	Your own trackers	உங்கள் சொந்த டிராக்கர்கள்
 #. text in the Add torrent window
 #. Own trackers: above the multi-line box
 #, machine

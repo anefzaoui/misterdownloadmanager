@@ -357,15 +357,15 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 	(+{n} more)	(+{n} ተጨማሪ)
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #. Import settings: a text setting that is empty
 #, machine
 	(empty)	(ባዶ)
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #. Import settings: a list setting that holds nothing (no folders, no sites)
 #, machine
 	(none)	(ምንም)
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #. Import settings: a setting that is not set (no font chosen, no limit)
 #, machine
 	(not set)	(አልተወሰነም)
@@ -401,7 +401,7 @@
 #. window title: 7-Zip (a program's name) must be installed
 #, machine
 	7-Zip needed	7-ዚፕ ያስፈልጋል
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	7-Zip program	የ 7-Zip ፕሮግራም
 #. tab in the main window
@@ -831,6 +831,9 @@
 #. window title: the addresses whose downloads stay with the browser
 #, machine
 	Addresses left to the browser	ወደ አሳሹ የተተዉ አድራሻዎች
+#. text in settingsnames.rs
+#, machine
+	Addresses never taken over	ፈጽሞ የማይያዙ አድራሻዎች
 #. text in categories.rs
 #. hint under the category window's Sites box; keep a.com *.a.com as they are
 #, machine
@@ -900,6 +903,9 @@
 #. the phone's notice's button: turn MDM's notifications on in Android's settings
 #, machine
 	Allow	ይፍቀዱ
+#. text in settingsnames.rs
+#, machine
+	Allow more than 32 connections	ከ32 በላይ ግንኙነቶችን መፍቀድ
 #. text in the Options window; text in phoneoptions.rs
 #. checkbox under the number of connections per download; {n} is 32
 #. {n} = a number (keep the braces as they are)
@@ -909,6 +915,10 @@
 #. Click'n'Load window, under the question: nothing happens to the links before the user adds them in Link grabber
 #, machine
 	Allow only sites you use. Nothing is looked up or downloaded before you add it in Link grabber.	የሚጠቀሙባቸውን ጣቢያዎች ብቻ ይፍቀዱ። በአገናኝ ያዥ ውስጥ እስኪያክሉት ድረስ ምንም ነገር አይፈለግም ወይም አይወርድም።
+#. text in settingsnames.rs
+#. Import settings: a site Click'n'Load may send links from
+#, machine
+	Allowed	የተፈቀደ
 #. text in the Options window; window title in the Options window; text in phoneoptions.rs; text in phonesettings.rs
 #. window title: HTTPS sites whose certificate the user chose to trust
 #, machine
@@ -1057,6 +1067,10 @@
 #. the phone's Settings → Torrents → Port: no fixed port; a free one is picked at each start
 #, machine
 	Any free port	ማንኛውም ነጻ ወደብ
+#. text in settingsnames.rs
+#. Import settings: no smallest size: files of any size are taken over
+#, machine
+	Any size	ማንኛውም መጠን
 #. button in the Options window; text in phonesettings.rs
 #, machine
 	Apply	ተግብር
@@ -1098,7 +1112,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Argentina	አርጀንቲና
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	aria2 RPC port	የ aria2 RPC ወደብ
 #. text in the settings
@@ -1185,6 +1199,10 @@
 #. remote control page (on a phone): category choice: the category follows the file's type
 #, machine
 	Automatic (by file type)	በራስ-ሰር (በፋይል አይነት)
+#. text in settingsnames.rs
+#. Import settings: the site's automatic captions rather than the uploader's subtitles
+#, machine
+	Automatic captions	ራስ-ሰር መግለጫ ጽሑፎች
 #. text in the Options window
 #. {category} = a category name such as "Music" (keep the braces as they are)
 #, machine
@@ -1192,7 +1210,8 @@
 #. text in the Options window
 #, machine
 	Automatically start downloading the following file types:	የሚከተሉትን የፋይል አይነቶች ማውረድ በራስ-ሰር ይጀምሩ:
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: the local automation API (status queries over MDM's command channel)
 #, machine
 	Automation API	የ Automation API
 #. text in countries.rs
@@ -1271,6 +1290,10 @@
 #. Torrent settings: the address of an IP blocklist (empty: none)
 #, machine
 	Block the addresses in this list (P2P or eMule format):	በዚህ ዝርዝር ውስጥ ያሉትን አድራሻዎች ያግዱ (P2P ወይም eMule ቅርጸት):
+#. text in settingsnames.rs
+#. Import settings: a site Click'n'Load may not send links from
+#, machine
+	Blocked	የታገደ
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1333,13 +1356,17 @@
 #. text in extension.rs
 #, machine
 	Browser integration isn't set up on this computer, so no browser can reach Mister Download Manager yet.	የአሳሽ ውህደት በዚህ ኮምፒውተር ላይ አልተዘጋጀም፣ ስለዚህ እስካሁን ምንም አሳሽ Mister Download Managerን ማግኘት አይችልም።
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Browser profile for cookies	የኩኪዎች የአሳሽ መገለጫ
 #. text in phonebrowser.rs
 #. the phone's browser's settings page's title
 #, machine
 	Browser settings	የአሳሽ ቅንብሮች
+#. text in settingsnames.rs
+#. Import settings: a site rule asks the way a browser connects from the first request
+#, machine
+	Browser-like connection	እንደ አሳሽ ያለ ግንኙነት
 #. page title in the Options window
 #, machine
 	Browser/System Integration	አሳሽ/ስርዓት ውህደት
@@ -1347,6 +1374,9 @@
 #. a country's name (where a download's server is)
 #, machine
 	Brunei	ብሩኔይ
+#. text in settingsnames.rs
+#, machine
+	Built-in categories	አብሮ የተሰሩ ምድቦች
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1487,6 +1517,9 @@
 #. {category} = a category name such as "Music" (keep the braces as they are)
 #, machine
 	Change folder for "{category}" category on last selected	ለመጨረሻ ጊዜ ለተመረጠው "{category}" ምድብ ማህደር ይቀይሩ
+#. text in settingsnames.rs
+#, machine
+	Change folder for this category on last selected	በመጨረሻ ለተመረጠው የዚህን ምድብ አቃፊ ይቀይሩ
 #. text in the Options window
 #. Import settings: what a screen reader calls the list of changes
 #, machine
@@ -1673,7 +1706,7 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	Click'n'Load can't start: {error}	Click'n'Load መጀመር አልቻለም፦ {error}
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Click'n'Load sites	የ Click'n'Load ጣቢያዎች
 #. text in a download's progress window
@@ -1836,6 +1869,9 @@
 #. text in phonekit.rs; text in phoneoptions.rs; text in phonesettings.rs; text in a download's Properties window
 #, machine
 	Connections per download	በማውረድ ላይ ያሉ ግንኙነቶች
+#. text in settingsnames.rs
+#, machine
+	Connections per server	ግንኙነቶች በየአገልጋዩ
 #. text in phoneoptions.rs
 #. the phone's form for a server's own number of connections
 #, machine
@@ -2029,6 +2065,9 @@
 #. the phone's Settings → Look: the dark theme
 #, machine
 	Dark	ጨለማ
+#. text in settingsnames.rs
+#, machine
+	Dark Mode support	የጨለማ ሁነታ ድጋፍ
 #. text in the Options window; text in phoneoptions.rs
 #, machine
 	Date order:	የቀን ቅደም ተከተል:
@@ -2108,6 +2147,13 @@
 #. the phone's delete sheet's title, one download
 #, machine
 	Delete this download?	ይህን ማውረድ መሰረዝ ይፈልጋሉ፧
+#. text in settingsnames.rs
+#, machine
+	Delete unfinished parts from the disk too	ያልተጠናቀቁ ክፍሎችም ከዲስክ ይሰረዙ
+#. text in settingsnames.rs
+#. Import settings: a built-in category the user deleted (On: deleted)
+#, machine
+	Deleted	የተሰረዘ
 #. text in phonedl.rs
 #. the phone's message after a download and its file were deleted, with Undo
 #. {name} = a file name (keep the braces as they are)
@@ -2171,10 +2217,12 @@
 #. a way of asking a DNS, in its name in messages: "Cloudflare (DNS over TLS)"
 #, machine
 	DNS over TLS	DNS በ TLS
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Connection → DNS settings: the DNS servers' addresses typed
 #, machine
 	DNS servers	የ DNS አገልጋዮች
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Connection → DNS settings: the DNS service chosen
 #, machine
 	DNS service	የ DNS አገልግሎት
 #. window title in the Options window
@@ -2206,6 +2254,9 @@
 #. button in the browser extension's window: stop offering it at each start
 #, machine
 	Don't ask again	እንደገና አይጠይቁ
+#. text in settingsnames.rs
+#, machine
+	Don't remind me that 7-Zip is missing	7-Zip እንደጎደለ አታስታውሰኝ
 #. text in phonesystem.rs
 #, machine
 	Don't send	አይላኩ
@@ -2266,6 +2317,12 @@
 #. text in phoneoptions.rs
 #, machine
 	Download at most	ቢበዛ ያውርዱ
+#. text in settingsnames.rs
+#, machine
+	Download button: always compact	የማውረጃ አዝራር፦ ሁልጊዜ የታመቀ
+#. text in settingsnames.rs
+#, machine
+	Download button: always full	የማውረጃ አዝራር፦ ሁልጊዜ ሙሉ
 #. window title in a dialog box; text in a dialog box; text in the Options window
 #, machine
 	Download complete	ማውረድ ተጠናቋል
@@ -2323,6 +2380,9 @@
 #. the Scheduler's page (and checkbox) that caps how much is downloaded in a time
 #, machine
 	Download limits	የማውረድ ገደቦች
+#. text in settingsnames.rs
+#, machine
+	Download limits: every	የማውረድ ገደቦች፦ በየ
 #. text in phonebrowser.rs
 #. the phone's browser: a link's long-press sheet: download it with MDM
 #, machine
@@ -2342,10 +2402,16 @@
 #. window title: the download button the extension shows over videos
 #, machine
 	Download panels	የማውረጃ ፓነሎች
+#. text in settingsnames.rs
+#, machine
+	Download progress	የማውረድ ሂደት
 #. window title in the Options window
 #. window title: Options → Downloads → Edit... (the progress window's settings)
 #, machine
 	Download progress dialog	የማውረድ ሂደት መስኮት
+#. text in settingsnames.rs
+#, machine
+	Download progress: start minimized	የማውረድ ሂደት፦ በትንሹ ተደርጎ ይጀምር
 #. text in rssdlg.rs
 #. RSS feeds window: the tab of the rules that add articles by themselves
 #, machine
@@ -3028,6 +3094,9 @@
 #. the phone's Settings → Look: the theme that is light or dark as the phone is
 #, machine
 	Follow the phone	ስልኩን ይከተሉ
+#. text in settingsnames.rs
+#, machine
+	Font	ቅርጸ-ቁምፊ
 #. message or event log entry in the main window
 #. the kind of file View → Font → Choose a font file lists: TrueType and OpenType font files
 #, machine
@@ -3563,7 +3632,7 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 	In this queue ({n})	በዚህ ወረፋ ውስጥ ({n})
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Incoming torrent connections	ገቢ የ torrent ግንኙነቶች
 #. text in standard windows
@@ -3640,6 +3709,9 @@
 #. status while MDM downloads and checks the video tool (yt-dlp), once, on its first use
 #, machine
 	Installing the video tool…	የቪዲዮ መሳሪያውን በመጫን ላይ…
+#. text in settingsnames.rs
+#, machine
+	Interface size	የበይነገጽ መጠን
 #. text in the Options window; text in phoneoptions.rs
 #. Options → Archives: where extracted files go
 #, machine
@@ -3904,6 +3976,10 @@
 #. window title (the interface language)
 #, machine
 	Language	ቋንቋ
+#. text in settingsnames.rs
+#. Import settings: the subtitles' languages last chosen (codes such as en, de; "all" for every one)
+#, machine
+	Languages	ቋንቋዎች
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -3951,6 +4027,9 @@
 #. Options → Remote check box (off by default)
 #, machine
 	Let phones and computers on the local network control MDM	በአካባቢያዊ አውታረ መረብ ላይ ያሉ ስልኮች እና ኮምፒውተሮች MDMን እንዲቆጣጠሩ ፍቀድ
+#. text in settingsnames.rs
+#, machine
+	Let web pages use aria2 RPC (AriaNg in a browser tab)	ድረ-ገጾች aria2 RPC (AriaNg በድር አሳሽ ትር ውስጥ) እንዲጠቀሙ ፍቀድ
 #. checkbox in the Options window
 #. Options → Remote → aria2 RPC check box: web pages of other sites may call it (AriaNg opened in a browser tab); they still need the secret
 #, machine
@@ -3989,6 +4068,9 @@
 #. checkbox in a dialog box
 #, machine
 	Limit all downloads together to	ሁሉንም ማውረዶች በአንድ ላይ ይገድቡ
+#. text in settingsnames.rs
+#, machine
+	Limit for all downloads together	ለሁሉም ማውረዶች በአንድ ላይ የተጣለ ገደብ
 #. text in phoneoptions.rs
 #. the phone's Settings → Connection → Download limits: the switch that turns the limits below on
 #, machine
@@ -4331,6 +4413,10 @@
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 #, machine
 	MDM's browser isn't signed in to {site} yet. Sign in there, then tap Signed in, try again.	የMDM አሳሽ እስካሁን ወደ {site} አልገባም። እዚያ ይግቡ፣ ከዚያ ገብተዋል፣ እንደገና ይሞክሩ የሚለውን ይንኩ።
+#. text in settingsnames.rs
+#. Import settings: the public trackers' list MDM uses when none is typed
+#, machine
+	MDM's default list	የMDM ነባሪ ዝርዝር
 #. text in errors.rs
 #. error installing ffmpeg: the list of builds MDM accepts couldn't be read; {detail} = the technical detail, in English
 #, machine
@@ -4650,6 +4736,10 @@
 #. RSS feeds window, Download rules: words that make the rule skip an article
 #, machine
 	Must not contain:	መያዝ የሌለበት:
+#. text in settingsnames.rs
+#. Import settings: Options → Regional: dates and times written the way chosen below
+#, machine
+	My own way	የራሴ መንገድ
 #. option (radio button) in the Options window
 #, machine
 	My own way:	የራሴ መንገድ:
@@ -4720,7 +4810,7 @@
 #. the phone's Settings → Connection: the section of the User-Agent, the DNS, the proxy, the sites' logins and rules, the accounts
 #, machine
 	Network	አውታረ መረብ
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Network adapter	የአውታረ መረብ አስማሚ
 #. text in the Options window
@@ -4808,7 +4898,8 @@
 #. button of the first start's setup window: the next step
 #, machine
 	Next	ቀጣይ
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Connection → DNS settings: the NextDNS configuration's ID
 #, machine
 	NextDNS ID	NextDNS መታወቂያ
 #. text in countries.rs
@@ -4991,6 +5082,9 @@
 #. a download's Connection settings → Proxy: straight to the server, no proxy
 #, machine
 	No proxy	ምንም ተኪ የለም
+#. text in settingsnames.rs
+#, machine
+	No proxy for video sites either	ለቪዲዮ ድረ-ገጾችም ተኪ አገልጋይ አይጠቀም
 #. text in the Options window; text in phoneoptions.rs
 #, machine
 	No proxy/socks	ምንም ፕሮክሲ/SOCKS የለም
@@ -5288,7 +5382,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Oman	ኦማን
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #. Import settings: an on/off setting's value: on
 #, machine
 	On	በርቷል
@@ -5300,6 +5394,9 @@
 #. the Scheduler, under "Wake the computer to run this queue" (Windows): its power option "Allow wake timers" is off, on battery
 #, machine
 	On battery, Windows' power options don't allow wake timers	በባትሪ ላይ ሳሉ፣ የWindows የኃይል አማራጮች የማንቂያ ሰዓት ቆጣሪዎችን አይፈቅዱም
+#. text in settingsnames.rs
+#, machine
+	On Double click	ሁለት ጊዜ ጠቅ ሲደረግ
 #. text in a download's progress window
 #, machine
 	on download stop/resume	ማውረድ ሲቆም/ሲቀጥል
@@ -5346,7 +5443,7 @@
 #. text in the Options window
 #, machine
 	One address per line; * stands for any text: example.com/private/*	አንድ አድራሻ በአንድ መስመር፤ * ማንኛውንም ጽሑፍ ይወክላል፦ example.com/private/*
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	One folder for every download	ለእያንዳንዱ ማውረድ አንድ አቃፊ
 #. text in the Options window
@@ -5494,7 +5591,7 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Open the selected download's menu	የተመረጠውን ማውረድ ምናሌ ይክፈቱ
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Open the torrent port on the router	በራውተሩ ላይ የ torrent ወደብ ይክፈቱ
 #. message or event log entry in the main window; text in the Add torrent window; text in torrentphone.rs
@@ -5729,6 +5826,9 @@
 #. a country's name (where a download's server is)
 #, machine
 	Philippines	ፊሊፒንስ
+#. text in settingsnames.rs
+#, machine
+	Phone: delete the finished files too	ስልክ፦ ያለቁትን ፋይሎችም ሰርዝ
 #. text in a download's progress window
 #. tab title: the parts the torrent is made of
 #, machine
@@ -5737,6 +5837,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	Pitcairn	ፒትኬርን
+#. text in settingsnames.rs
+#. Import settings: DNS settings: ordinary DNS, neither over TLS nor over HTTPS
+#, machine
+	Plain DNS	መደበኛ DNS
 #. text in the settings
 #. a way of asking a DNS, in its name in messages: "Cloudflare (plain DNS)"
 #, machine
@@ -5793,6 +5897,10 @@
 #. tooltip of the greyed Preview button in Download File Info
 #, machine
 	Preview isn't available yet	ቅድመ እይታ ገና አይገኝም
+#. text in settingsnames.rs
+#. Import settings: View → Preview pane, shown or not
+#, machine
+	Preview pane	የቅድመ እይታ ክፍል
 #. text in phonebrowser.rs
 #. the phone's browser: a button, the match before
 #, machine
@@ -5853,13 +5961,26 @@
 #. page title in the Options window
 #, machine
 	Proxy / socks configuration	የፕሮክሲ / SOCKS ውቅር
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Proxy configuration script	የፕሮክሲ ውቅር ስክሪፕት
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: the proxy is used for ftp:// addresses
+#, machine
+	Proxy for FTP	ለFTP ተኪ አገልጋይ
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: the proxy is used for http:// addresses
+#, machine
+	Proxy for HTTP	ለHTTP ተኪ አገልጋይ
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: the proxy is used for https:// addresses
+#, machine
+	Proxy for HTTPS	ለHTTPS ተኪ አገልጋይ
+#. text in settingsnames.rs
 #, machine
 	Proxy from the browser	ፕሮክሲ ከአሳሹ
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: the proxy server's port
 #, machine
 	Proxy port	የፕሮክሲ ወደብ
 #. text in phoneoptions.rs
@@ -5873,10 +5994,12 @@
 #. label in the Options window
 #, machine
 	Proxy server address	የፕሮክሲ አገልጋይ አድራሻ
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: HTTP, SOCKS4 or SOCKS5
 #, machine
 	Proxy type	የፕሮክሲ አይነት
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: the user name the proxy is signed in to with (never its password)
 #, machine
 	Proxy user name	የፕሮክሲ የተጠቃሚ ስም
 #. text in requestedit.rs
@@ -5891,7 +6014,7 @@
 #. Torrent settings on a phone: the row of the public tracker list's address
 #, machine
 	Public tracker list	የህዝብ መከታተያ ዝርዝር
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Public trackers list	የይፋዊ መከታተያዎች ዝርዝር
 #. text in countries.rs
@@ -5902,6 +6025,10 @@
 #. why Batch download's OK is greyed
 #, machine
 	Put a * in the address where the numbers or letters go	ቁጥሮች ወይም ፊደሎች በሚገቡበት አድራሻ ውስጥ * ያስገቡ
+#. text in settingsnames.rs
+#. Import settings: subtitles put into the video file instead of beside it
+#, machine
+	Put into the video file	በቪዲዮ ፋይሉ ውስጥ አስገባ
 #. text in phonesettings.rs; text in the Download video window; text in videophone.rs
 #. checkbox in Download video: the picture the site shows for the video (its thumbnail) goes into an audio-only download (MP3, M4A, Opus, FLAC) as its cover, which music players show
 #, machine
@@ -6066,10 +6193,10 @@
 #. Options page title: control MDM from a phone or another computer on the local network
 #, machine
 	Remote control	የርቀት መቆጣጠሪያ
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Remote control address	የርቀት መቆጣጠሪያ አድራሻ
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Remote control port	የርቀት መቆጣጠሪያ ወደብ
 #. button in the Options window; text in phoneoptions.rs; text in remote.rs; button in rssdlg.rs
@@ -6834,6 +6961,10 @@
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 #, machine
 	Site: {site}	ጣቢያ፦ {site}
+#. text in settingsnames.rs
+#. Import settings: a category's sites (it takes files only from them)
+#, machine
+	Sites	ድረ-ገጾች
 #. text in the Options window
 #. tab title: user names and passwords for sites
 #, machine
@@ -6852,6 +6983,9 @@
 #. Allowed certificates window: explanation
 #, machine
 	Sites whose security certificate you chose to trust. Each entry is pinned to that certificate's SHA-256 fingerprint.	የደህንነት ምስክር ወረቀታቸውን ለማመን የመረጧቸው ጣቢያዎች። እያንዳንዱ ግቤት ከዚያ የምስክር ወረቀት SHA-256 አሻራ ጋር የተያያዘ ነው።
+#. text in settingsnames.rs
+#, machine
+	Sites without the download button	የማውረጃ አዝራሩ የሌላቸው ድረ-ገጾች
 #. text in categories.rs
 #. label in the category window: the web sites a category takes files from
 #, machine
@@ -6889,10 +7023,17 @@
 #. a country's name (where a download's server is)
 #, machine
 	Slovenia	ስሎቬኒያ
+#. text in settingsnames.rs
+#, machine
+	Smallest file taken over	የተረከበው ትንሹ ፋይል
 #. text in phonedl.rs
 #. the phone's sort dialog: the smallest files at the top
 #, machine
 	Smallest first	ትንሹን መጀመሪያ
+#. text in settingsnames.rs
+#. Import settings: View → Text: smooth text (On) or the classic sharp look (Off)
+#, machine
+	Smooth text	ለስላሳ ጽሑፍ
 #. text in a dialog box
 #. button in the Download complete window: opens a menu of how long no Download complete window shows (30 minutes, 1 hour...)
 #, machine
@@ -7235,6 +7376,9 @@
 #. Sunday, as short as a calendar's column head (two letters in English)
 #, machine
 	Su	እሑ
+#. text in settingsnames.rs
+#, machine
+	Subfolder levels read	የተነበቡ የንዑስ አቃፊ ደረጃዎች
 #. text in the Download video window; text in videophone.rs
 #. label before the list of a video's subtitle languages
 #, machine
@@ -7305,6 +7449,9 @@
 #. the language list's first row: follow the system's language (Windows', macOS', Linux's or Android's), named after it
 #, machine
 	System default ({language})	የስርዓት ነባሪ ({language})
+#. text in settingsnames.rs
+#, machine
+	System font	የስርዓት ቅርጸ-ቁምፊ
 #. text in phonebrowser.rs
 #. the phone's browser: a button, the tabs (its count is drawn on it)
 #. the phone's browser: the tab switcher's heading for the usual tabs
@@ -7379,6 +7526,9 @@
 #. a download's status while its archive (zip, 7z, rar) is read back and checked before the download counts as done; {percent} how far, e.g. "45%"
 #, machine
 	Testing the archive... ({percent})	ማህደሩን በመሞከር ላይ... ({percent})
+#. text in settingsnames.rs
+#, machine
+	Text size	የጽሑፍ መጠን
 #. text in the Scheduler window
 #. Thursday, as short as a calendar's column head (two letters in English)
 #, machine
@@ -7451,6 +7601,10 @@
 #. the phone's Browser page, until the app's own browser comes
 #, machine
 	The browser is coming soon	አሳሹ በቅርቡ ይመጣል
+#. text in settingsnames.rs
+#. Import settings: no profile chosen: the browser's last used one
+#, machine
+	The browser's last used	የአሳሹ ለመጨረሻ ጊዜ ጥቅም ላይ የዋለ
 #. text in the settings
 #. an error: the browser's VPN or proxy extension logs in to its proxy itself, and MDM can't; Options → Proxy / Socks → Network adapter is where an adapter can be chosen
 #, machine
@@ -7723,6 +7877,10 @@
 #. Site rule / a download's Connection settings: the number of connections typed is out of range; {max} is 32 (or 128)
 #, machine
 	The number of connections must be from 1 to {max}	የግንኙነቶች ብዛት ከ1 እስከ {max} መሆን አለበት
+#. text in settingsnames.rs
+#. Import settings: no 7-Zip program chosen: the one MDM finds
+#, machine
+	The one MDM finds	MDM የሚያገኘው
 #. text in torrent_ownership.rs
 #. error when a torrent's output folder path cannot be used
 #, machine
@@ -7933,6 +8091,14 @@
 #. Options → Connection → DNS: the operating system's own DNS (the default)
 #, machine
 	The system's DNS	የስርዓቱ DNS
+#. text in settingsnames.rs
+#. Import settings: View → Language follows the system's language
+#, machine
+	The system's language	የስርዓቱ ቋንቋ
+#. text in settingsnames.rs
+#. Import settings: Options → Regional: dates and times written as the system writes them
+#, machine
+	The system's way	የስርዓቱ መንገድ
 #. text in the Options window
 #. Options → Proxy / Socks: Test's server answered without saying the address it saw
 #, machine
@@ -7992,6 +8158,9 @@
 #. why a file can't be taken out of a ZIP on its server (#1775): the ZIP was replaced on the server after its files were listed; Zip preview is the window that lists them
 #, machine
 	the ZIP changed on the server since its files were listed: open its Zip preview again	ፋይሎቹ ከተዘረዘሩ በኋላ ዚፕ በአገልጋዩ ላይ ተቀይሯል፦ የዚፕ ቅድመ እይታውን እንደገና ይክፈቱ
+#. text in settingsnames.rs
+#, machine
+	Theme	ገጽታ
 #. message or event log entry in the main window
 #. the kind of file View → Theme → Add a theme file lists: MDM's themes (TOML, JSON), Base16 schemes (YAML) and pywal's colors.json
 #, machine
@@ -8380,6 +8549,9 @@
 #. text in errors.rs
 #, machine
 	too many redirects	በጣም ብዙ ማዞሪያዎች
+#. text in settingsnames.rs
+#, machine
+	Top speed for all downloads together	ለሁሉም ማውረዶች በአንድ ላይ ከፍተኛ ፍጥነት
 #. text in phonesettings.rs
 #. the phone's Settings → Connection → Speed limiter: the most each download may take (its value in KB/s under it)
 #, machine
@@ -8389,7 +8561,7 @@
 #. noun: label before the torrent file or magnet link
 #, machine
 	Torrent	ቶረንት
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Torrent blocklist	የ torrent እገዳ ዝርዝር
 #. text in the download list (sizes, speeds, status)
@@ -8400,6 +8572,9 @@
 #. title of the separate window listing a torrent's files
 #, machine
 	Torrent files	ቶረንት ፋይሎች
+#. text in settingsnames.rs
+#, machine
+	Torrent port	የቶሬንት ወደብ
 #. message or event log entry in the main window; text in phonesettings.rs; window title in the Add torrent window; text in the Add torrent window
 #, machine
 	Torrent settings	የቶረንት ቅንብሮች
@@ -8416,7 +8591,7 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	torrents could not start: {error}	ቶረንቶች ሊጀመሩ አልቻሉም፦ {error}
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Torrents through the proxy	በፕሮክሲ በኩል የሆኑ torrentዎች
 #. text in preview.rs
@@ -9316,6 +9491,9 @@
 #. {version} = a version number (keep the braces as they are)
 #, machine
 	Your own program: {path} ({version})	የእርስዎ የራሱ ፕሮግራም፦ {path} ({version})
+#. text in settingsnames.rs
+#, machine
+	Your own trackers	የእርስዎ የግል መከታተያዎች
 #. text in the Add torrent window
 #. Own trackers: above the multi-line box
 #, machine

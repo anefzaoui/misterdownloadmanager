@@ -367,15 +367,15 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 	(+{n} more)	(+{n} තවත්)
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #. Import settings: a text setting that is empty
 #, machine
 	(empty)	(හිස්)
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #. Import settings: a list setting that holds nothing (no folders, no sites)
 #, machine
 	(none)	(කිසිවක් නැත)
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #. Import settings: a setting that is not set (no font chosen, no limit)
 #, machine
 	(not set)	(සකසා නැත)
@@ -411,7 +411,7 @@
 #. window title: 7-Zip (a program's name) must be installed
 #, machine
 	7-Zip needed	7-Zip අවශ්‍යයි
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	7-Zip program	7-Zip වැඩසටහන
 #. tab in the main window
@@ -841,6 +841,9 @@
 #. window title: the addresses whose downloads stay with the browser
 #, machine
 	Addresses left to the browser	බ්‍රවුසරයට ඉතිරි කළ ලිපින
+#. text in settingsnames.rs
+#, machine
+	Addresses never taken over	කිසි විටෙකත් භාර නොගන්නා ලිපින
 #. text in phonebrowser.rs
 #. the phone's browser: the shield's sheet: the counts; {ads} = ads and trackers blocked on this page
 #, machine
@@ -906,6 +909,9 @@
 #. the phone's notice's button: turn MDM's notifications on in Android's settings
 #, machine
 	Allow	අවසර දෙන්න
+#. text in settingsnames.rs
+#, machine
+	Allow more than 32 connections	සම්බන්ධතා 32කට වඩා ඉඩ දෙන්න
 #. text in the Options window; text in phoneoptions.rs
 #. checkbox under the number of connections per download; {n} is 32
 #. {n} = a number (keep the braces as they are)
@@ -915,6 +921,10 @@
 #. Click'n'Load window, under the question: nothing happens to the links before the user adds them in Link grabber
 #, machine
 	Allow only sites you use. Nothing is looked up or downloaded before you add it in Link grabber.	ඔබ භාවිත කරන වෙබ් අඩවිවලට පමණක් අවසර දෙන්න. ඔබ සබැඳි ග්‍රහකය වෙත එක් කරන තෙක් කිසිවක් සොයා බැලීමක් හෝ බාගැනීමක් සිදු නොවේ.
+#. text in settingsnames.rs
+#. Import settings: a site Click'n'Load may send links from
+#, machine
+	Allowed	ඉඩ දී ඇත
 #. text in the Options window; window title in the Options window; text in phoneoptions.rs; text in phonesettings.rs
 #. window title: HTTPS sites whose certificate the user chose to trust
 #, machine
@@ -1063,6 +1073,10 @@
 #. the phone's Settings → Torrents → Port: no fixed port; a free one is picked at each start
 #, machine
 	Any free port	ඕනෑම නිදහස් පෝට් එකක්
+#. text in settingsnames.rs
+#. Import settings: no smallest size: files of any size are taken over
+#, machine
+	Any size	ඕනෑම ප්‍රමාණයක්
 #. button in the Options window; text in phonesettings.rs
 #, machine
 	Apply	යොදන්න
@@ -1108,7 +1122,7 @@
 #. window title: Options → Remote → aria2 RPC... (aria2 is a program's name: keep it)
 #, machine
 	aria2 RPC	aria2 RPC සේවාලාභී
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	aria2 RPC port	aria2 RPC පෝට්
 #. text in the settings
@@ -1200,6 +1214,10 @@
 #. remote control page (on a phone): category choice: the category follows the file's type
 #, machine
 	Automatic (by file type)	ස්වයංක්‍රීය (ගොනු වර්ගය අනුව)
+#. text in settingsnames.rs
+#. Import settings: the site's automatic captions rather than the uploader's subtitles
+#, machine
+	Automatic captions	ස්වයංක්‍රීය උපසිරැසි
 #. text in the Options window
 #. {category} = a category name such as "Music" (keep the braces as they are)
 #, machine
@@ -1207,7 +1225,8 @@
 #. text in the Options window
 #, machine
 	Automatically start downloading the following file types:	පහත ගොනු වර්ග ස්වයංක්‍රීයව බාගැනීම අරඹන්න:
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: the local automation API (status queries over MDM's command channel)
 #, machine
 	Automation API	ස්වයංක්‍රීයකරණ API
 #. text in countries.rs
@@ -1286,6 +1305,10 @@
 #. Torrent settings: the address of an IP blocklist (empty: none)
 #, machine
 	Block the addresses in this list (P2P or eMule format):	මෙම ලැයිස්තුවේ ඇති ලිපින අවහිර කරන්න (P2P හෝ eMule ආකෘතිය):
+#. text in settingsnames.rs
+#. Import settings: a site Click'n'Load may not send links from
+#, machine
+	Blocked	අවහිර කර ඇත
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1348,13 +1371,17 @@
 #. text in extension.rs
 #, machine
 	Browser integration isn't set up on this computer, so no browser can reach Mister Download Manager yet.	මෙම පරිගණකයේ බ්‍රවුසර ඒකාබද්ධතාව සකසා නැත, එබැවින් කිසිදු බ්‍රවුසරයකට තවමත් Mister Download Manager වෙත ළඟා විය නොහැක.
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Browser profile for cookies	කුකීස් සඳහා බ්‍රවුසර පැතිකඩ
 #. text in phonebrowser.rs
 #. the phone's browser's settings page's title
 #, machine
 	Browser settings	බ්‍රවුසරයේ සැකසුම්
+#. text in settingsnames.rs
+#. Import settings: a site rule asks the way a browser connects from the first request
+#, machine
+	Browser-like connection	බ්‍රවුසරයකට සමාන සම්බන්ධතාව
 #. page title in the Options window
 #, machine
 	Browser/System Integration	බ්‍රවුසර/පද්ධති ඒකාබද්ධතාව
@@ -1362,6 +1389,9 @@
 #. a country's name (where a download's server is)
 #, machine
 	Brunei	බෲනායි
+#. text in settingsnames.rs
+#, machine
+	Built-in categories	අන්තර්ගත ප්‍රවර්ග
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1502,6 +1532,9 @@
 #. {category} = a category name such as "Music" (keep the braces as they are)
 #, machine
 	Change folder for "{category}" category on last selected	අවසන් වරට තෝරාගත් විට "{category}" ප්‍රවර්ගය සඳහා ෆෝල්ඩරය වෙනස් කරන්න
+#. text in settingsnames.rs
+#, machine
+	Change folder for this category on last selected	අවසන් වරට තෝරාගත් විට මෙම ප්‍රවර්ගය සඳහා ෆෝල්ඩරය වෙනස් කරන්න
 #. text in the Options window
 #. Import settings: what a screen reader calls the list of changes
 #, machine
@@ -1688,7 +1721,7 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	Click'n'Load can't start: {error}	Click'n'Load ආරම්භ කළ නොහැක: {error}
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Click'n'Load sites	Click'n'Load අඩවි
 #. text in a download's progress window
@@ -1851,6 +1884,9 @@
 #. text in phonekit.rs; text in phoneoptions.rs; text in phonesettings.rs; text in a download's Properties window
 #, machine
 	Connections per download	බාගැනීමකට සම්බන්ධතා
+#. text in settingsnames.rs
+#, machine
+	Connections per server	සේවාදායකයකට ඇති සම්බන්ධතා
 #. text in phoneoptions.rs
 #. the phone's form for a server's own number of connections
 #, machine
@@ -2044,6 +2080,9 @@
 #. the phone's Settings → Look: the dark theme
 #, machine
 	Dark	අඳුරු
+#. text in settingsnames.rs
+#, machine
+	Dark Mode support	අඳුරු ප්‍රකාරය සඳහා සහය
 #. text in the Options window; text in phoneoptions.rs
 #, machine
 	Date order:	දින අනුපිළිවෙල:
@@ -2123,6 +2162,13 @@
 #. the phone's delete sheet's title, one download
 #, machine
 	Delete this download?	මෙම බාගැනීම මකා දමන්නද?
+#. text in settingsnames.rs
+#, machine
+	Delete unfinished parts from the disk too	අවසන් නොකළ කොටස් ද තැටියෙන් මකා දමන්න
+#. text in settingsnames.rs
+#. Import settings: a built-in category the user deleted (On: deleted)
+#, machine
+	Deleted	මකා දමන ලදි
 #. text in phonedl.rs
 #. the phone's message after a download and its file were deleted, with Undo
 #. {name} = a file name (keep the braces as they are)
@@ -2186,10 +2232,12 @@
 #. a way of asking a DNS, in its name in messages: "Cloudflare (DNS over TLS)"
 #, machine
 	DNS over TLS	TLS හරහා DNS
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Connection → DNS settings: the DNS servers' addresses typed
 #, machine
 	DNS servers	DNS සේවාදායක
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Connection → DNS settings: the DNS service chosen
 #, machine
 	DNS service	DNS සේවාව
 #. window title in the Options window
@@ -2221,6 +2269,9 @@
 #. button in the browser extension's window: stop offering it at each start
 #, machine
 	Don't ask again	නැවත විමසන්න එපා
+#. text in settingsnames.rs
+#, machine
+	Don't remind me that 7-Zip is missing	7-Zip නොමැති බව මට මතක් නොකරන්න
 #. text in phonesystem.rs
 #, machine
 	Don't send	නොයවන්න
@@ -2281,6 +2332,12 @@
 #. text in phoneoptions.rs
 #, machine
 	Download at most	වැඩිම බාගැනීම්
+#. text in settingsnames.rs
+#, machine
+	Download button: always compact	බාගැනීම් බොත්තම: සෑම විටම සංයුක්ත
+#. text in settingsnames.rs
+#, machine
+	Download button: always full	බාගැනීම් බොත්තම: සෑම විටම සම්පූර්ණ
 #. window title in a dialog box; text in a dialog box; text in the Options window
 #, machine
 	Download complete	බාගැනීම සම්පූර්ණයි
@@ -2338,6 +2395,9 @@
 #. the Scheduler's page (and checkbox) that caps how much is downloaded in a time
 #, machine
 	Download limits	බාගැනීම් සීමා
+#. text in settingsnames.rs
+#, machine
+	Download limits: every	බාගැනීම් සීමා: සෑම
 #. text in phonebrowser.rs
 #. the phone's browser: a link's long-press sheet: download it with MDM
 #, machine
@@ -2357,10 +2417,16 @@
 #. window title: the download button the extension shows over videos
 #, machine
 	Download panels	බාගැනීම් පුවරු
+#. text in settingsnames.rs
+#, machine
+	Download progress	බාගැනීමේ ප්‍රගතිය
 #. window title in the Options window
 #. window title: Options → Downloads → Edit... (the progress window's settings)
 #, machine
 	Download progress dialog	බාගැනීම් ප්‍රගති සංවාදය
+#. text in settingsnames.rs
+#, machine
+	Download progress: start minimized	බාගැනීමේ ප්‍රගතිය: අවම කර ආරම්භ කරන්න
 #. text in rssdlg.rs
 #. RSS feeds window: the tab of the rules that add articles by themselves
 #, machine
@@ -3043,6 +3109,9 @@
 #. the phone's Settings → Look: the theme that is light or dark as the phone is
 #, machine
 	Follow the phone	දුරකථනය අනුගමනය කරන්න
+#. text in settingsnames.rs
+#, machine
+	Font	ෆොන්ටය
 #. message or event log entry in the main window
 #. the kind of file View → Font → Choose a font file lists: TrueType and OpenType font files
 #, machine
@@ -3582,7 +3651,7 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 	In this queue ({n})	මෙම පෝලිමේ ({n})
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Incoming torrent connections	පැමිණෙන torrent සම්බන්ධතා
 #. text in standard windows
@@ -3659,6 +3728,9 @@
 #. status while MDM downloads and checks the video tool (yt-dlp), once, on its first use
 #, machine
 	Installing the video tool…	වීඩියෝ මෙවලම ස්ථාපනය කරමින්…
+#. text in settingsnames.rs
+#, machine
+	Interface size	අතුරුමුහුණතේ ප්‍රමාණය
 #. text in the Options window; text in phoneoptions.rs
 #. Options → Archives: where extracted files go
 #, machine
@@ -3923,6 +3995,10 @@
 #. window title (the interface language)
 #, machine
 	Language	භාෂාව
+#. text in settingsnames.rs
+#. Import settings: the subtitles' languages last chosen (codes such as en, de; "all" for every one)
+#, machine
+	Languages	භාෂා
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -3970,6 +4046,9 @@
 #. Options → Remote check box (off by default)
 #, machine
 	Let phones and computers on the local network control MDM	ප්‍රාදේශීය ජාලයේ ඇති දුරකථන සහ පරිගණක වලට MDM පාලනය කිරීමට ඉඩ දෙන්න
+#. text in settingsnames.rs
+#, machine
+	Let web pages use aria2 RPC (AriaNg in a browser tab)	aria2 RPC භාවිත කිරීමට වෙබ් පිටුවලට ඉඩ දෙන්න (බ්‍රවුසර පටිත්තක AriaNg)
 #. checkbox in the Options window
 #. Options → Remote → aria2 RPC check box: web pages of other sites may call it (AriaNg opened in a browser tab); they still need the secret
 #, machine
@@ -4008,6 +4087,9 @@
 #. checkbox in a dialog box
 #, machine
 	Limit all downloads together to	සියලුම බාගැනීම් එකට සීමා කරන්න
+#. text in settingsnames.rs
+#, machine
+	Limit for all downloads together	සියලු බාගැනීම් සඳහා එකට සීමාව
 #. text in phoneoptions.rs
 #. the phone's Settings → Connection → Download limits: the switch that turns the limits below on
 #, machine
@@ -4354,6 +4436,10 @@
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 #, machine
 	MDM's browser isn't signed in to {site} yet. Sign in there, then tap Signed in, try again.	MDM හි බ්‍රවුසරය තවමත් {site} වෙත පුරනය වී නැත. එහි පුරනය වන්න, ඉන්පසු පුරනය වී ඇත, නැවත උත්සාහ කරන්න තට්ටු කරන්න.
+#. text in settingsnames.rs
+#. Import settings: the public trackers' list MDM uses when none is typed
+#, machine
+	MDM's default list	MDM හි පෙරනිමි ලැයිස්තුව
 #. text in errors.rs
 #. error installing ffmpeg: the list of builds MDM accepts couldn't be read; {detail} = the technical detail, in English
 #, machine
@@ -4673,6 +4759,10 @@
 #. RSS feeds window, Download rules: words that make the rule skip an article
 #, machine
 	Must not contain:	අඩංගු නොවිය යුතුය:
+#. text in settingsnames.rs
+#. Import settings: Options → Regional: dates and times written the way chosen below
+#, machine
+	My own way	මගේම ආකාරය
 #. option (radio button) in the Options window
 #, machine
 	My own way:	මගේම ක්‍රමයට:
@@ -4743,7 +4833,7 @@
 #. the phone's Settings → Connection: the section of the User-Agent, the DNS, the proxy, the sites' logins and rules, the accounts
 #, machine
 	Network	ජාලය
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Network adapter	ජාල ඇඩැප්ටරය
 #. text in the Options window
@@ -4831,7 +4921,8 @@
 #. button of the first start's setup window: the next step
 #, machine
 	Next	ඊළඟ
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Connection → DNS settings: the NextDNS configuration's ID
 #, machine
 	NextDNS ID	NextDNS ID
 #. text in countries.rs
@@ -5014,6 +5105,9 @@
 #. a download's Connection settings → Proxy: straight to the server, no proxy
 #, machine
 	No proxy	ප්‍රොක්සියක් නැත
+#. text in settingsnames.rs
+#, machine
+	No proxy for video sites either	වීඩියෝ අඩවි සඳහා ද ප්‍රොක්සියක් නැත
 #. text in the Options window; text in phoneoptions.rs
 #, machine
 	No proxy/socks	ප්‍රොක්සි/socks නැත
@@ -5311,7 +5405,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Oman	ඕමානය
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #. Import settings: an on/off setting's value: on
 #, machine
 	On	ක්‍රියාත්මකයි
@@ -5323,6 +5417,9 @@
 #. the Scheduler, under "Wake the computer to run this queue" (Windows): its power option "Allow wake timers" is off, on battery
 #, machine
 	On battery, Windows' power options don't allow wake timers	බැටරිය මත ක්‍රියාත්මක වන විට, Windows බල විකල්ප මඟින් අවදි කිරීමේ ටයිමරයන්ට ඉඩ නොදේ
+#. text in settingsnames.rs
+#, machine
+	On Double click	දෙවරක් ක්ලික් කළ විට
 #. text in a download's progress window
 #, machine
 	on download stop/resume	බාගැනීම නතර කිරීමේදී/නැවත ආරම්භ කිරීමේදී
@@ -5369,7 +5466,7 @@
 #. text in the Options window
 #, machine
 	One address per line; * stands for any text: example.com/private/*	පේළියකට එක් ලිපිනයක්; ඕනෑම පෙළක් සඳහා * යෙදේ: example.com/private/*
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	One folder for every download	සෑම බාගැනීමක් සඳහාම එක් ෆෝල්ඩරයක්
 #. text in the Options window
@@ -5517,7 +5614,7 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Open the selected download's menu	තෝරාගත් බාගැනීමේ මෙනුව විවෘත කරන්න
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Open the torrent port on the router	රවුටරයේ torrent පෝට් එක විවෘත කරන්න
 #. message or event log entry in the main window; text in the Add torrent window; text in torrentphone.rs
@@ -5752,6 +5849,9 @@
 #. a country's name (where a download's server is)
 #, machine
 	Philippines	පිලිපීනය
+#. text in settingsnames.rs
+#, machine
+	Phone: delete the finished files too	දුරකථනය: අවසන් වූ ගොනු ද මකා දමන්න
 #. text in a download's progress window
 #. tab title: the parts the torrent is made of
 #, machine
@@ -5760,6 +5860,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	Pitcairn	පිට්කෙය්න් දූපත්
+#. text in settingsnames.rs
+#. Import settings: DNS settings: ordinary DNS, neither over TLS nor over HTTPS
+#, machine
+	Plain DNS	සාමාන්‍ය DNS
 #. text in the settings
 #. a way of asking a DNS, in its name in messages: "Cloudflare (plain DNS)"
 #, machine
@@ -5817,6 +5921,10 @@
 #. tooltip of the greyed Preview button in Download File Info
 #, machine
 	Preview isn't available yet	පෙරදසුන තවමත් ලබාගත නොහැක
+#. text in settingsnames.rs
+#. Import settings: View → Preview pane, shown or not
+#, machine
+	Preview pane	පෙරදසුන් කවුළුව
 #. text in phonebrowser.rs
 #. the phone's browser: a button, the match before
 #, machine
@@ -5877,13 +5985,26 @@
 #. page title in the Options window
 #, machine
 	Proxy / socks configuration	ප්‍රොක්සි / socks වින්‍යාසය
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Proxy configuration script	ප්‍රොක්සි වින්‍යාස පිටපත
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: the proxy is used for ftp:// addresses
+#, machine
+	Proxy for FTP	FTP සඳහා ප්‍රොක්සිය
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: the proxy is used for http:// addresses
+#, machine
+	Proxy for HTTP	HTTP සඳහා ප්‍රොක්සිය
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: the proxy is used for https:// addresses
+#, machine
+	Proxy for HTTPS	HTTPS සඳහා ප්‍රොක්සිය
+#. text in settingsnames.rs
 #, machine
 	Proxy from the browser	බ්‍රවුසරයෙන් ප්‍රොක්සිය
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: the proxy server's port
 #, machine
 	Proxy port	ප්‍රොක්සි පෝට්
 #. text in phoneoptions.rs
@@ -5897,10 +6018,12 @@
 #. label in the Options window
 #, machine
 	Proxy server address	ප්‍රොක්සි සේවාදායක ලිපිනය
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: HTTP, SOCKS4 or SOCKS5
 #, machine
 	Proxy type	ප්‍රොක්සි වර්ගය
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: the user name the proxy is signed in to with (never its password)
 #, machine
 	Proxy user name	ප්‍රොක්සි පරිශීලක නාමය
 #. text in requestedit.rs
@@ -5915,7 +6038,7 @@
 #. Torrent settings on a phone: the row of the public tracker list's address
 #, machine
 	Public tracker list	පොදු ට්‍රැකර් ලැයිස්තුව
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Public trackers list	පොදු trackers ලැයිස්තුව
 #. text in countries.rs
@@ -5926,6 +6049,10 @@
 #. why Batch download's OK is greyed
 #, machine
 	Put a * in the address where the numbers or letters go	අංක හෝ අකුරු යෙදෙන ලිපිනයේ ස්ථානයට * ලකුණක් යොදන්න
+#. text in settingsnames.rs
+#. Import settings: subtitles put into the video file instead of beside it
+#, machine
+	Put into the video file	වීඩියෝ ගොනුව තුළට දමන්න
 #. text in phonesettings.rs; text in the Download video window; text in videophone.rs
 #. checkbox in Download video: the picture the site shows for the video (its thumbnail) goes into an audio-only download (MP3, M4A, Opus, FLAC) as its cover, which music players show
 #, machine
@@ -6090,10 +6217,10 @@
 #. Options page title: control MDM from a phone or another computer on the local network
 #, machine
 	Remote control	දුරස්ථ පාලනය
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Remote control address	දුරස්ථ පාලක ලිපිනය
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Remote control port	දුරස්ථ පාලක පෝට්
 #. button in the Options window; text in phoneoptions.rs; text in remote.rs; button in rssdlg.rs
@@ -6862,6 +6989,10 @@
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 #, machine
 	Site: {site}	අඩවිය: {site}
+#. text in settingsnames.rs
+#. Import settings: a category's sites (it takes files only from them)
+#, machine
+	Sites	අඩවි
 #. text in the Options window
 #. tab title: user names and passwords for sites
 #, machine
@@ -6880,6 +7011,9 @@
 #. Allowed certificates window: explanation
 #, machine
 	Sites whose security certificate you chose to trust. Each entry is pinned to that certificate's SHA-256 fingerprint.	ඔබ ආරක්ෂක සහතිකය විශ්වාස කිරීමට තෝරාගත් අඩවි. එක් එක් ඇතුළත් කිරීම එම සහතිකයේ SHA-256 ඇඟිලි සලකුණට අමුණා ඇත.
+#. text in settingsnames.rs
+#, machine
+	Sites without the download button	බාගැනීම් බොත්තම නොමැති අඩවි
 #. text in the Link grabber window; text in a download's progress window; text in the Scheduler window; text in the Add torrent window
 #. column title: the file's size
 #. column title: file size
@@ -6913,10 +7047,17 @@
 #. a country's name (where a download's server is)
 #, machine
 	Slovenia	ස්ලෝවේනියාව
+#. text in settingsnames.rs
+#, machine
+	Smallest file taken over	භාරගත් කුඩාම ගොනුව
 #. text in phonedl.rs
 #. the phone's sort dialog: the smallest files at the top
 #, machine
 	Smallest first	කුඩාම ඒවා මුලින්ම
+#. text in settingsnames.rs
+#. Import settings: View → Text: smooth text (On) or the classic sharp look (Off)
+#, machine
+	Smooth text	සුමට පෙළ
 #. text in a dialog box
 #. button in the Download complete window: opens a menu of how long no Download complete window shows (30 minutes, 1 hour...)
 #, machine
@@ -7259,6 +7400,9 @@
 #. Sunday, as short as a calendar's column head (two letters in English)
 #, machine
 	Su	ඉරි
+#. text in settingsnames.rs
+#, machine
+	Subfolder levels read	කියවිය යුතු උපෆෝල්ඩර මට්ටම්
 #. text in the Download video window; text in videophone.rs
 #. label before the list of a video's subtitle languages
 #, machine
@@ -7329,6 +7473,9 @@
 #. the language list's first row: follow the system's language (Windows', macOS', Linux's or Android's), named after it
 #, machine
 	System default ({language})	පද්ධති පෙරනිමි ({language})
+#. text in settingsnames.rs
+#, machine
+	System font	පද්ධති අකුරු
 #. text in phonebrowser.rs
 #. the phone's browser: a button, the tabs (its count is drawn on it)
 #. the phone's browser: the tab switcher's heading for the usual tabs
@@ -7403,6 +7550,9 @@
 #. a download's status while its archive (zip, 7z, rar) is read back and checked before the download counts as done; {percent} how far, e.g. "45%"
 #, machine
 	Testing the archive... ({percent})	සංරක්ෂිතය පරීක්ෂා කරමින්... ({percent})
+#. text in settingsnames.rs
+#, machine
+	Text size	පෙළෙහි ප්‍රමාණය
 #. text in the Scheduler window
 #. Thursday, as short as a calendar's column head (two letters in English)
 #, machine
@@ -7480,6 +7630,10 @@
 #. the phone's Browser page, until the app's own browser comes
 #, machine
 	The browser is coming soon	බ්‍රවුසරය ඉක්මනින් පැමිණේ
+#. text in settingsnames.rs
+#. Import settings: no profile chosen: the browser's last used one
+#, machine
+	The browser's last used	බ්‍රවුසරයේ අවසන් වරට භාවිත කළ එක
 #. text in the settings
 #. an error: the browser's VPN or proxy extension logs in to its proxy itself, and MDM can't; Options → Proxy / Socks → Network adapter is where an adapter can be chosen
 #, machine
@@ -7765,6 +7919,10 @@
 #. Site rule / a download's Connection settings: the number of connections typed is out of range; {max} is 32 (or 128)
 #, machine
 	The number of connections must be from 1 to {max}	සම්බන්ධතා ගණන 1 සිට {max} දක්වා විය යුතුය
+#. text in settingsnames.rs
+#. Import settings: no 7-Zip program chosen: the one MDM finds
+#, machine
+	The one MDM finds	MDM මඟින් සොයාගන්නා එක
 #. text in torrent_ownership.rs
 #. error when a torrent's output folder path cannot be used
 #, machine
@@ -7975,6 +8133,14 @@
 #. Options → Connection → DNS: the operating system's own DNS (the default)
 #, machine
 	The system's DNS	පද්ධතියේ DNS
+#. text in settingsnames.rs
+#. Import settings: View → Language follows the system's language
+#, machine
+	The system's language	පද්ධතියේ භාෂාව
+#. text in settingsnames.rs
+#. Import settings: Options → Regional: dates and times written as the system writes them
+#, machine
+	The system's way	පද්ධතියේ ආකාරය
 #. text in the Options window
 #. Options → Proxy / Socks: Test's server answered without saying the address it saw
 #, machine
@@ -8034,6 +8200,9 @@
 #. why a file can't be taken out of a ZIP on its server (#1775): the ZIP was replaced on the server after its files were listed; Zip preview is the window that lists them
 #, machine
 	the ZIP changed on the server since its files were listed: open its Zip preview again	එහි ගොනු ලැයිස්තුගත කළ දා සිට ZIP සේවාදායකයේ වෙනස් වී ඇත: එහි Zip preview නැවත විවෘත කරන්න
+#. text in settingsnames.rs
+#, machine
+	Theme	තේමාව
 #. message or event log entry in the main window
 #. the kind of file View → Theme → Add a theme file lists: MDM's themes (TOML, JSON), Base16 schemes (YAML) and pywal's colors.json
 #, machine
@@ -8422,6 +8591,9 @@
 #. text in errors.rs
 #, machine
 	too many redirects	ප්‍රතියොමු කිරීම් ප්‍රමාණය වැඩිය
+#. text in settingsnames.rs
+#, machine
+	Top speed for all downloads together	සියලුම බාගැනීම් එකතුවේ උපරිම වේගය
 #. text in phonesettings.rs
 #. the phone's Settings → Connection → Speed limiter: the most each download may take (its value in KB/s under it)
 #, machine
@@ -8431,7 +8603,7 @@
 #. noun: label before the torrent file or magnet link
 #, machine
 	Torrent	Torrent
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Torrent blocklist	Torrent වාරණ ලැයිස්තුව
 #. text in the download list (sizes, speeds, status)
@@ -8445,6 +8617,9 @@
 #. text in torrentfiles.rs
 #, machine
 	Torrent files could not be read.	ටොරන්ට් ගොනු කියවීමට නොහැකි විය.
+#. text in settingsnames.rs
+#, machine
+	Torrent port	Torrent තොට
 #. message or event log entry in the main window; text in phonesettings.rs; window title in the Add torrent window; text in the Add torrent window
 #, machine
 	Torrent settings	Torrent සැකසීම්
@@ -8461,7 +8636,7 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	torrents could not start: {error}	torrents ආරම්භ කිරීමට නොහැකි විය: {error}
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Torrents through the proxy	ප්‍රොක්සිය හරහා torrents
 #. text in preview.rs
@@ -9361,6 +9536,9 @@
 #. {version} = a version number (keep the braces as they are)
 #, machine
 	Your own program: {path} ({version})	ඔබගේ වැඩසටහන: {path} ({version})
+#. text in settingsnames.rs
+#, machine
+	Your own trackers	ඔබේම ට්‍රැකර්
 #. text in the Add torrent window
 #. Own trackers: above the multi-line box
 #, machine

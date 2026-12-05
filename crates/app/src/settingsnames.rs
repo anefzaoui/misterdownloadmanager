@@ -129,16 +129,28 @@ const RULE_PROXY: &[(&str, &str)] = &[
 const SITE_RULE: &[(&str, &str, How)] = &[
     ("site", crate::i18n::mark("Site"), How::Plain),
     ("user_agent", crate::i18n::mark("User-Agent"), How::Plain),
-    // i18n: Import settings: a site rule asks the way a browser connects from the first request
-    ("browser_like", crate::i18n::mark("Browser-like connection"), How::Plain),
+    (
+        "browser_like",
+        // i18n: Import settings: a site rule asks the way a browser connects from the first request
+        crate::i18n::mark("Browser-like connection"),
+        How::Plain,
+    ),
     (
         "headers",
         crate::i18n::mark("Headers"),
         How::Pair(&How::Plain, &How::Plain),
     ),
-    ("proxy", crate::i18n::mark("Proxy"), How::Words(RULE_PROXY, true)),
-    // i18n: Import settings: Options → Proxy / Socks: the user name the proxy is signed in to with (never its password)
-    ("proxy_user", crate::i18n::mark("Proxy user name"), How::Plain),
+    (
+        "proxy",
+        crate::i18n::mark("Proxy"),
+        How::Words(RULE_PROXY, true),
+    ),
+    (
+        "proxy_user",
+        // i18n: Import settings: Options → Proxy / Socks: the user name the proxy is signed in to with (never its password)
+        crate::i18n::mark("Proxy user name"),
+        How::Plain,
+    ),
 ];
 
 const CUSTOM_CATEGORY: &[(&str, &str, How)] = &[
@@ -161,9 +173,21 @@ const BUILTIN_CATEGORY: &[(&str, &str, How)] = &[
 ];
 
 const REGIONAL: &[(&str, &str, How)] = &[
-    ("custom", crate::i18n::mark("Dates and times"), How::Words(DATES_WHOSE, false)),
-    ("order", crate::i18n::mark("Date order:"), How::Words(DATE_ORDERS, false)),
-    ("clock24", crate::i18n::mark("Clock:"), How::Words(CLOCKS, false)),
+    (
+        "custom",
+        crate::i18n::mark("Dates and times"),
+        How::Words(DATES_WHOSE, false),
+    ),
+    (
+        "order",
+        crate::i18n::mark("Date order:"),
+        How::Words(DATE_ORDERS, false),
+    ),
+    (
+        "clock24",
+        crate::i18n::mark("Clock:"),
+        How::Words(CLOCKS, false),
+    ),
     (
         "week_start",
         crate::i18n::mark("First day of the week:"),
@@ -174,10 +198,18 @@ const REGIONAL: &[(&str, &str, How)] = &[
 const SUBTITLES: &[(&str, &str, How)] = &[
     // i18n: Import settings: the subtitles' languages last chosen (codes such as en, de; "all" for every one)
     ("langs", crate::i18n::mark("Languages"), How::Plain),
-    // i18n: Import settings: the site's automatic captions rather than the uploader's subtitles
-    ("automatic", crate::i18n::mark("Automatic captions"), How::Plain),
-    // i18n: Import settings: subtitles put into the video file instead of beside it
-    ("embed", crate::i18n::mark("Put into the video file"), How::Plain),
+    (
+        "automatic",
+        // i18n: Import settings: the site's automatic captions rather than the uploader's subtitles
+        crate::i18n::mark("Automatic captions"),
+        How::Plain,
+    ),
+    (
+        "embed",
+        // i18n: Import settings: subtitles put into the video file instead of beside it
+        crate::i18n::mark("Put into the video file"),
+        How::Plain,
+    ),
 ];
 
 /// A language's code (`de`, `pt-br`) by its own name, or the system's.
@@ -247,7 +279,11 @@ fn sounds(v: &Value) -> Option<String> {
 
 /// Every setting an export carries, in Settings' order: its name and how its value reads.
 pub const NAMES: &[(&str, &str, How)] = &[
-    ("speed_limit_on", crate::i18n::mark("Speed Limiter"), How::Plain),
+    (
+        "speed_limit_on",
+        crate::i18n::mark("Speed Limiter"),
+        How::Plain,
+    ),
     (
         "speed_limit_kb",
         crate::i18n::mark("Top speed for each download"),
@@ -258,15 +294,15 @@ pub const NAMES: &[(&str, &str, How)] = &[
         crate::i18n::mark("Always turn on Speed Limiter on Mister Download Manager startup"),
         How::Plain,
     ),
-    // i18n: Import settings: Speed Limiter: one limit for all downloads together, on or off
     (
         "global_limit_on",
+        // i18n: Import settings: Speed Limiter: one limit for all downloads together, on or off
         crate::i18n::mark("Limit for all downloads together"),
         How::Plain,
     ),
-    // i18n: Import settings: Speed Limiter: the top speed of all downloads together
     (
         "global_limit_kb",
+        // i18n: Import settings: Speed Limiter: the top speed of all downloads together
         crate::i18n::mark("Top speed for all downloads together"),
         How::Unit(Unit::KbPerSec, None),
     ),
@@ -280,9 +316,9 @@ pub const NAMES: &[(&str, &str, How)] = &[
         crate::i18n::mark("Connections per download"),
         How::Unit(Unit::Count, None),
     ),
-    // i18n: Import settings: Options → Connection: the number of connections may go above 32
     (
         "many_connections",
+        // i18n: Import settings: Options → Connection: the number of connections may go above 32
         crate::i18n::mark("Allow more than 32 connections"),
         How::Plain,
     ),
@@ -306,52 +342,64 @@ pub const NAMES: &[(&str, &str, How)] = &[
         crate::i18n::mark("Confirm before deleting downloads"),
         How::Plain,
     ),
-    // i18n: Import settings: Delete's last answer: an unfinished download's parts are deleted from the disk too
     (
         "delete_unfinished_files",
+        // i18n: Import settings: Delete's last answer: an unfinished download's parts are deleted from the disk too
         crate::i18n::mark("Delete unfinished parts from the disk too"),
         How::Plain,
     ),
-    // i18n: Import settings: the phone's delete sheet's last answer: the finished files are deleted too
     (
         "phone_delete_files",
+        // i18n: Import settings: the phone's delete sheet's last answer: the finished files are deleted too
         crate::i18n::mark("Phone: delete the finished files too"),
         How::Plain,
     ),
-    // i18n: Import settings: View → Preview pane, shown or not
-    ("preview_pane", crate::i18n::mark("Preview pane"), How::Plain),
-    ("dark_mode_support", crate::i18n::mark("Dark Mode support"), How::Plain),
+    (
+        "preview_pane",
+        // i18n: Import settings: View → Preview pane, shown or not
+        crate::i18n::mark("Preview pane"),
+        How::Plain,
+    ),
+    (
+        "dark_mode_support",
+        crate::i18n::mark("Dark Mode support"),
+        How::Plain,
+    ),
     ("always_dark", crate::i18n::mark("Always dark"), How::Plain),
     ("theme", crate::i18n::mark("Theme"), How::Plain),
-    // i18n: Import settings: View → Interface size, a percentage
     (
         "interface_size",
+        // i18n: Import settings: View → Interface size, a percentage
         crate::i18n::mark("Interface size"),
         How::Unit(Unit::Percent, None),
     ),
-    // i18n: Import settings: View → Font: the font file the interface is drawn in
     (
         "interface_font",
+        // i18n: Import settings: View → Font: the font file the interface is drawn in
         crate::i18n::mark("Font"),
         How::Text(crate::i18n::mark("System font")),
     ),
-    // i18n: Import settings: View → Font: the interface's text size, a percentage
     (
         "interface_text_size",
+        // i18n: Import settings: View → Font: the interface's text size, a percentage
         crate::i18n::mark("Text size"),
         How::Unit(Unit::Percent, None),
     ),
     // i18n: Import settings: View → Text: smooth text (On) or the classic sharp look (Off)
     ("smooth_text", crate::i18n::mark("Smooth text"), How::Plain),
-    ("limits_on", crate::i18n::mark("Download limits"), How::Plain),
+    (
+        "limits_on",
+        crate::i18n::mark("Download limits"),
+        How::Plain,
+    ),
     (
         "limits_mb",
         crate::i18n::mark("Download at most"),
         How::Unit(Unit::Mb, None),
     ),
-    // i18n: Import settings: Scheduler → Download limits: how many hours the limit counts over
     (
         "limits_hours",
+        // i18n: Import settings: Scheduler → Download limits: how many hours the limit counts over
         crate::i18n::mark("Download limits: every"),
         How::Unit(Unit::Hours, None),
     ),
@@ -365,7 +413,11 @@ pub const NAMES: &[(&str, &str, How)] = &[
         crate::i18n::mark("Launch Mister Download Manager on startup"),
         How::Plain,
     ),
-    ("language", crate::i18n::mark("Language"), How::With(language)),
+    (
+        "language",
+        crate::i18n::mark("Language"),
+        How::With(language),
+    ),
     (
         "clipboard_autostart",
         crate::i18n::mark("Offer to download links copied to the clipboard"),
@@ -426,9 +478,9 @@ pub const NAMES: &[(&str, &str, How)] = &[
         crate::i18n::mark("Don't start downloading automatically from the following sites:"),
         How::Plain,
     ),
-    // i18n: Import settings: Options → File types: the addresses never taken over from the browser
     (
         "excluded_addresses",
+        // i18n: Import settings: Options → File types: the addresses never taken over from the browser
         crate::i18n::mark("Addresses never taken over"),
         How::Plain,
     ),
@@ -437,21 +489,21 @@ pub const NAMES: &[(&str, &str, How)] = &[
         crate::i18n::mark("Show a download button over videos in browsers"),
         How::Plain,
     ),
-    // i18n: Import settings: the sites where the download button over videos stays off
     (
         "video_panel_sites",
+        // i18n: Import settings: the sites where the download button over videos stays off
         crate::i18n::mark("Sites without the download button"),
         How::Plain,
     ),
-    // i18n: Import settings: Download panels → Button size: always the small round button
     (
         "video_panel_compact",
+        // i18n: Import settings: Download panels → Button size: always the small round button
         crate::i18n::mark("Download button: always compact"),
         How::Plain,
     ),
-    // i18n: Import settings: Download panels → Button size: always the button with its words
     (
         "video_panel_full",
+        // i18n: Import settings: Download panels → Button size: always the button with its words
         crate::i18n::mark("Download button: always full"),
         How::Plain,
     ),
@@ -465,14 +517,18 @@ pub const NAMES: &[(&str, &str, How)] = &[
         crate::i18n::mark("Also take files the browser would open (PDF, music, video)"),
         How::Plain,
     ),
-    // i18n: Import settings: Options → File types: files smaller than this stay with the browser
     (
         "capture_min_kb",
+        // i18n: Import settings: Options → File types: files smaller than this stay with the browser
         crate::i18n::mark("Smallest file taken over"),
         // i18n: Import settings: no smallest size: files of any size are taken over
         How::Unit(Unit::Kb, Some(crate::i18n::mark("Any size"))),
     ),
-    ("regional", crate::i18n::mark("Dates and times"), How::Fields(REGIONAL)),
+    (
+        "regional",
+        crate::i18n::mark("Dates and times"),
+        How::Fields(REGIONAL),
+    ),
     (
         "category_dirs",
         // i18n: Import settings: a category's folder (Options → Save to)
@@ -484,9 +540,9 @@ pub const NAMES: &[(&str, &str, How)] = &[
         crate::i18n::mark("Change folder for this category on last selected"),
         How::Plain,
     ),
-    // i18n: Import settings: Options → Save to's choice to save every download in General's folder
     (
         "one_folder",
+        // i18n: Import settings: Options → Save to's choice to save every download in General's folder
         crate::i18n::mark("One folder for every download"),
         How::Plain,
     ),
@@ -505,10 +561,14 @@ pub const NAMES: &[(&str, &str, How)] = &[
         crate::i18n::mark("Show start download dialog"),
         How::Plain,
     ),
-    ("show_progress", crate::i18n::mark("Download progress"), How::Plain),
-    // i18n: Import settings: a download's progress window opens minimized, on the taskbar
+    (
+        "show_progress",
+        crate::i18n::mark("Download progress"),
+        How::Plain,
+    ),
     (
         "show_progress_minimized",
+        // i18n: Import settings: a download's progress window opens minimized, on the taskbar
         crate::i18n::mark("Download progress: start minimized"),
         How::Plain,
     ),
@@ -526,9 +586,7 @@ pub const NAMES: &[(&str, &str, How)] = &[
     ),
     (
         "queue_panel_later",
-        crate::i18n::mark(
-            "Show queue selection panel on pressing \"Download Later\" button",
-        ),
+        crate::i18n::mark("Show queue selection panel on pressing \"Download Later\" button"),
         How::Plain,
     ),
     (
@@ -551,9 +609,9 @@ pub const NAMES: &[(&str, &str, How)] = &[
         crate::i18n::mark("User-Agent for manually added downloads:"),
         How::Text(crate::i18n::mark("Automatic")),
     ),
-    // i18n: Import settings: Options → Connection → Exceptions: a server and its number of connections
     (
         "conn_exceptions",
+        // i18n: Import settings: Options → Connection → Exceptions: a server and its number of connections
         crate::i18n::mark("Connections per server"),
         How::Pair(&How::Plain, &How::Unit(Unit::Count, None)),
     ),
@@ -562,9 +620,9 @@ pub const NAMES: &[(&str, &str, How)] = &[
         crate::i18n::mark("Site rules"),
         How::Fields(SITE_RULE),
     ),
-    // i18n: Import settings: Options → Proxy / Socks: the proxy taken from the browser's settings
     (
         "proxy_from_browser",
+        // i18n: Import settings: Options → Proxy / Socks: the proxy taken from the browser's settings
         crate::i18n::mark("Proxy from the browser"),
         How::Plain,
     ),
@@ -573,15 +631,15 @@ pub const NAMES: &[(&str, &str, How)] = &[
         crate::i18n::mark("Proxy / socks configuration"),
         How::Words(PROXY_MODES, false),
     ),
-    // i18n: Import settings: "No proxy/socks" was chosen on the Proxy / Socks page, so video sites go without a proxy too
     (
         "proxy_none_chosen",
+        // i18n: Import settings: "No proxy/socks" was chosen on the Proxy / Socks page, so video sites go without a proxy too
         crate::i18n::mark("No proxy for video sites either"),
         How::Plain,
     ),
-    // i18n: Import settings: Options → Proxy / Socks: the automatic configuration script's address
     (
         "proxy_script",
+        // i18n: Import settings: Options → Proxy / Socks: the automatic configuration script's address
         crate::i18n::mark("Proxy configuration script"),
         How::Plain,
     ),
@@ -592,15 +650,31 @@ pub const NAMES: &[(&str, &str, How)] = &[
     ),
     // i18n: Import settings: Options → Proxy / Socks: the proxy server's port
     ("proxy_port", crate::i18n::mark("Proxy port"), How::Plain),
-    ("proxy_user", crate::i18n::mark("Proxy user name"), How::Plain),
-    // i18n: Import settings: Options → Proxy / Socks: the proxy is used for http:// addresses
-    ("proxy_http", crate::i18n::mark("Proxy for HTTP"), How::Plain),
-    // i18n: Import settings: Options → Proxy / Socks: the proxy is used for https:// addresses
-    ("proxy_https", crate::i18n::mark("Proxy for HTTPS"), How::Plain),
+    (
+        "proxy_user",
+        crate::i18n::mark("Proxy user name"),
+        How::Plain,
+    ),
+    (
+        "proxy_http",
+        // i18n: Import settings: Options → Proxy / Socks: the proxy is used for http:// addresses
+        crate::i18n::mark("Proxy for HTTP"),
+        How::Plain,
+    ),
+    (
+        "proxy_https",
+        // i18n: Import settings: Options → Proxy / Socks: the proxy is used for https:// addresses
+        crate::i18n::mark("Proxy for HTTPS"),
+        How::Plain,
+    ),
     // i18n: Import settings: Options → Proxy / Socks: the proxy is used for ftp:// addresses
     ("proxy_ftp", crate::i18n::mark("Proxy for FTP"), How::Plain),
-    // i18n: Import settings: Options → Proxy / Socks: HTTP, SOCKS4 or SOCKS5
-    ("proxy_kind", crate::i18n::mark("Proxy type"), How::With(proxy_kind)),
+    (
+        "proxy_kind",
+        // i18n: Import settings: Options → Proxy / Socks: HTTP, SOCKS4 or SOCKS5
+        crate::i18n::mark("Proxy type"),
+        How::With(proxy_kind),
+    ),
     (
         "proxy_remote_dns",
         crate::i18n::mark("Look up site names through the proxy"),
@@ -611,30 +685,46 @@ pub const NAMES: &[(&str, &str, How)] = &[
         crate::i18n::mark("DNS settings"),
         How::Words(DNS_MODES, false),
     ),
-    // i18n: Import settings: Options → Connection → DNS settings: the DNS service chosen
-    ("dns_provider", crate::i18n::mark("DNS service"), How::With(dns_provider)),
+    (
+        "dns_provider",
+        // i18n: Import settings: Options → Connection → DNS settings: the DNS service chosen
+        crate::i18n::mark("DNS service"),
+        How::With(dns_provider),
+    ),
     // i18n: Import settings: Options → Connection → DNS settings: the DNS servers' addresses typed
     ("dns_servers", crate::i18n::mark("DNS servers"), How::Plain),
-    ("dns_tls_name", crate::i18n::mark("DNS over TLS"), How::Plain),
+    (
+        "dns_tls_name",
+        crate::i18n::mark("DNS over TLS"),
+        How::Plain,
+    ),
     (
         "dns_doh_url",
         crate::i18n::mark("DNS over HTTPS address"),
         How::Plain,
     ),
-    // i18n: Import settings: Options → Connection → DNS settings: the NextDNS configuration's ID
-    ("dns_nextdns_id", crate::i18n::mark("NextDNS ID"), How::Plain),
+    (
+        "dns_nextdns_id",
+        // i18n: Import settings: Options → Connection → DNS settings: the NextDNS configuration's ID
+        crate::i18n::mark("NextDNS ID"),
+        How::Plain,
+    ),
     (
         "dns_fallback",
         crate::i18n::mark("If it can't be reached, use the system's DNS"),
         How::Plain,
     ),
-    // i18n: Import settings: Options → Connection: the network adapter downloads go through
     (
         "net_adapter",
+        // i18n: Import settings: Options → Connection: the network adapter downloads go through
         crate::i18n::mark("Network adapter"),
         How::Text(crate::i18n::mark("Any (the system chooses)")),
     ),
-    ("ftp_passive", crate::i18n::mark("Use FTP in PASV mode"), How::Plain),
+    (
+        "ftp_passive",
+        crate::i18n::mark("Use FTP in PASV mode"),
+        How::Plain,
+    ),
     (
         "debrid_on",
         crate::i18n::mark("Download supported file-host links through these accounts"),
@@ -642,33 +732,43 @@ pub const NAMES: &[(&str, &str, How)] = &[
     ),
     (
         "debrid_torrents",
-        crate::i18n::mark("Send torrents and magnet links to the first account instead of to peers"),
+        crate::i18n::mark(
+            "Send torrents and magnet links to the first account instead of to peers",
+        ),
         How::Plain,
     ),
     ("sounds", crate::i18n::mark("Sounds"), How::With(sounds)),
-    // i18n: Import settings: the local automation API (status queries over MDM's command channel)
-    ("automation_api", crate::i18n::mark("Automation API"), How::Plain),
+    (
+        "automation_api",
+        // i18n: Import settings: the local automation API (status queries over MDM's command channel)
+        crate::i18n::mark("Automation API"),
+        How::Plain,
+    ),
     (
         "remote_on",
         crate::i18n::mark("Let phones and computers on the local network control MDM"),
         How::Plain,
     ),
-    // i18n: Import settings: Options → Remote: the remote control's port
     (
         "remote_port",
+        // i18n: Import settings: Options → Remote: the remote control's port
         crate::i18n::mark("Remote control port"),
         How::Unit(Unit::Port, None),
     ),
-    // i18n: Import settings: Options → Remote → Listen on: the address the remote control answers on
     (
         "remote_listen",
+        // i18n: Import settings: Options → Remote → Listen on: the address the remote control answers on
         crate::i18n::mark("Remote control address"),
         How::Words(LISTEN_ON, true),
     ),
-    ("aria2_on", crate::i18n::mark("Answer aria2 RPC calls"), How::Plain),
-    // i18n: Import settings: Options → Remote → aria2 RPC: its port
+    (
+        "aria2_on",
+        crate::i18n::mark("Answer aria2 RPC calls"),
+        How::Plain,
+    ),
     (
         "aria2_port",
+        // i18n: Import settings: Options → Remote → aria2 RPC: its port
         crate::i18n::mark("aria2 RPC port"),
         How::Unit(Unit::Port, None),
     ),
@@ -677,9 +777,9 @@ pub const NAMES: &[(&str, &str, How)] = &[
         crate::i18n::mark("Also from the local network (Remote's Listen on)"),
         How::Plain,
     ),
-    // i18n: Import settings: Options → Remote → aria2 RPC: web pages of other sites may call it (AriaNg in a browser tab)
     (
         "aria2_pages",
+        // i18n: Import settings: Options → Remote → aria2 RPC: web pages of other sites may call it (AriaNg in a browser tab)
         crate::i18n::mark("Let web pages use aria2 RPC (AriaNg in a browser tab)"),
         How::Plain,
     ),
@@ -693,40 +793,48 @@ pub const NAMES: &[(&str, &str, How)] = &[
         crate::i18n::mark("Save .torrent links as a normal download"),
         How::Plain,
     ),
-    // i18n: Import settings: Torrent settings: accept connections from other peers
     (
         "torrent_incoming",
+        // i18n: Import settings: Torrent settings: accept connections from other peers
         crate::i18n::mark("Incoming torrent connections"),
         How::Plain,
     ),
-    // i18n: Import settings: Torrent settings: open the torrent port on the router (UPnP)
     (
         "torrent_upnp",
+        // i18n: Import settings: Torrent settings: open the torrent port on the router (UPnP)
         crate::i18n::mark("Open the torrent port on the router"),
         How::Plain,
     ),
-    // i18n: Import settings: Torrent settings: the port torrents listen on
     (
         "torrent_port",
+        // i18n: Import settings: Torrent settings: the port torrents listen on
         crate::i18n::mark("Torrent port"),
         How::Unit(Unit::Port, Some(crate::i18n::mark("Any free port"))),
     ),
-    ("torrent_utp", crate::i18n::mark("Connect over uTP too"), How::Plain),
-    ("torrent_dht", crate::i18n::mark("Find peers through the DHT"), How::Plain),
+    (
+        "torrent_utp",
+        crate::i18n::mark("Connect over uTP too"),
+        How::Plain,
+    ),
+    (
+        "torrent_dht",
+        crate::i18n::mark("Find peers through the DHT"),
+        How::Plain,
+    ),
     (
         "torrent_lsd",
         crate::i18n::mark("Find peers on the local network"),
         How::Plain,
     ),
-    // i18n: Import settings: Torrent settings: torrents' connections through the proxy too
     (
         "torrent_proxy",
+        // i18n: Import settings: Torrent settings: torrents' connections through the proxy too
         crate::i18n::mark("Torrents through the proxy"),
         How::Plain,
     ),
-    // i18n: Import settings: Torrent settings: the address of the list of blocked peers
     (
         "torrent_blocklist",
+        // i18n: Import settings: Torrent settings: the address of the list of blocked peers
         crate::i18n::mark("Torrent blocklist"),
         How::Text(crate::i18n::mark("(none)")),
     ),
@@ -735,16 +843,16 @@ pub const NAMES: &[(&str, &str, How)] = &[
         crate::i18n::mark("Add the trackers of this public list to public torrents:"),
         How::Plain,
     ),
-    // i18n: Import settings: Torrent settings: the address of the public trackers' list
     (
         "torrent_public_trackers_url",
+        // i18n: Import settings: Torrent settings: the address of the public trackers' list
         crate::i18n::mark("Public trackers list"),
         // i18n: Import settings: the public trackers' list MDM uses when none is typed
         How::Text(crate::i18n::mark("MDM's default list")),
     ),
-    // i18n: Import settings: Torrent settings: the user's own trackers, added to every new public torrent
     (
         "torrent_extra_trackers",
+        // i18n: Import settings: Torrent settings: the user's own trackers, added to every new public torrent
         crate::i18n::mark("Your own trackers"),
         How::Plain,
     ),
@@ -753,7 +861,11 @@ pub const NAMES: &[(&str, &str, How)] = &[
         crate::i18n::mark("Stop the torrent engine when no torrent is running"),
         How::Plain,
     ),
-    ("torrent_upload_on", crate::i18n::mark("Limit uploading"), How::Plain),
+    (
+        "torrent_upload_on",
+        crate::i18n::mark("Limit uploading"),
+        How::Plain,
+    ),
     (
         "torrent_upload_kb",
         crate::i18n::mark("Upload limit"),
@@ -779,20 +891,32 @@ pub const NAMES: &[(&str, &str, How)] = &[
         crate::i18n::mark("Sharing time"),
         How::Unit(Unit::Minutes, None),
     ),
-    ("update_check", crate::i18n::mark("Check for updates"), How::Plain),
+    (
+        "update_check",
+        crate::i18n::mark("Check for updates"),
+        How::Plain,
+    ),
     (
         "custom_categories",
         crate::i18n::mark("Categories"),
         How::Fields(CUSTOM_CATEGORY),
     ),
-    // i18n: Import settings: the built-in categories the user renamed, gave other file types or deleted
     (
         "builtin_categories",
+        // i18n: Import settings: the built-in categories the user renamed, gave other file types or deleted
         crate::i18n::mark("Built-in categories"),
         How::Fields(BUILTIN_CATEGORY),
     ),
-    ("video_subs", crate::i18n::mark("Subtitles"), How::Fields(SUBTITLES)),
-    ("video_chapters", crate::i18n::mark("Embed chapters"), How::Plain),
+    (
+        "video_subs",
+        crate::i18n::mark("Subtitles"),
+        How::Fields(SUBTITLES),
+    ),
+    (
+        "video_chapters",
+        crate::i18n::mark("Embed chapters"),
+        How::Plain,
+    ),
     (
         "video_split_chapters",
         crate::i18n::mark("Split into chapters"),
@@ -813,9 +937,9 @@ pub const NAMES: &[(&str, &str, How)] = &[
         crate::i18n::mark("Cookies for video sites"),
         How::Text(crate::i18n::mark("Off")),
     ),
-    // i18n: Import settings: Options → Downloads → Cookies for video sites: the browser's profile
     (
         "video_cookies_profile",
+        // i18n: Import settings: Options → Downloads → Cookies for video sites: the browser's profile
         crate::i18n::mark("Browser profile for cookies"),
         // i18n: Import settings: no profile chosen: the browser's last used one
         How::Text(crate::i18n::mark("The browser's last used")),
@@ -830,9 +954,9 @@ pub const NAMES: &[(&str, &str, How)] = &[
         crate::i18n::mark("Extract archives when their download completes"),
         How::Plain,
     ),
-    // i18n: Import settings: the reminder that 7-Zip is missing after an automatic extraction is skipped
     (
         "hide_auto_7zip_notice",
+        // i18n: Import settings: the reminder that 7-Zip is missing after an automatic extraction is skipped
         crate::i18n::mark("Don't remind me that 7-Zip is missing"),
         How::Plain,
     ),
@@ -846,9 +970,9 @@ pub const NAMES: &[(&str, &str, How)] = &[
         crate::i18n::mark("Extract in place with HatchZip: only the files need room"),
         How::Plain,
     ),
-    // i18n: Import settings: the setting Options → Archives → Use another program... chooses
     (
         "seven_zip_path",
+        // i18n: Import settings: the setting Options → Archives → Use another program... chooses
         crate::i18n::mark("7-Zip program"),
         // i18n: Import settings: no 7-Zip program chosen: the one MDM finds
         How::Text(crate::i18n::mark("The one MDM finds")),
@@ -873,10 +997,14 @@ pub const NAMES: &[(&str, &str, How)] = &[
         crate::i18n::mark("Look links up when they arrive (name, size, online)"),
         How::Plain,
     ),
-    ("grabber_hide_pages", crate::i18n::mark("Hide web pages"), How::Plain),
-    // i18n: Import settings: Link grabber: how many levels of subfolders a folder given to it is read into
+    (
+        "grabber_hide_pages",
+        crate::i18n::mark("Hide web pages"),
+        How::Plain,
+    ),
     (
         "grabber_depth",
+        // i18n: Import settings: Link grabber: how many levels of subfolders a folder given to it is read into
         crate::i18n::mark("Subfolder levels read"),
         How::Unit(Unit::Count, None),
     ),
@@ -890,9 +1018,9 @@ pub const NAMES: &[(&str, &str, How)] = &[
         crate::i18n::mark("Accept Click'n'Load from web pages (port 9666)"),
         How::Plain,
     ),
-    // i18n: Import settings: the sites allowed or blocked from sending links by Click'n'Load
     (
         "cnl_sites",
+        // i18n: Import settings: the sites allowed or blocked from sending links by Click'n'Load
         crate::i18n::mark("Click'n'Load sites"),
         How::Pair(&How::Plain, &How::Words(ON_OFF_ALLOWED, false)),
     ),
@@ -916,13 +1044,17 @@ pub fn value(key: &str, v: &Value) -> String {
 /// A value as `how` reads it: a list entry by entry.
 pub fn words(how: &How, v: &Value) -> String {
     if let Value::Array(a) = v {
-        let pair = matches!(how, How::Pair(..)) && !a.iter().any(Value::is_array);
+        let pair = matches!(how, How::Pair(..)) && !a.is_empty() && !a.iter().any(Value::is_array);
         if !pair && !matches!(how, How::With(_)) {
             if a.is_empty() {
                 // i18n: Import settings: a list setting that holds nothing (no folders, no sites)
                 return crate::i18n::t("(none)").to_owned();
             }
-            return a.iter().map(|e| words(how, e)).collect::<Vec<_>>().join("; ");
+            return a
+                .iter()
+                .map(|e| words(how, e))
+                .collect::<Vec<_>>()
+                .join("; ");
         }
     }
     match how {
@@ -986,9 +1118,8 @@ fn as_key(v: &Value) -> String {
 
 fn in_unit(unit: Unit, n: u64) -> String {
     // The list's own unit templates (model.rs), with the language's digits.
-    let measure = |template: &str| {
-        crate::i18n::i18n().measure(crate::i18n::lang(), n as f64, 0, template)
-    };
+    let measure =
+        |template: &str| crate::i18n::i18n().measure(crate::i18n::lang(), n as f64, 0, template);
     let count = crate::i18n::integer(n);
     match unit {
         Unit::KbPerSec => measure("{n} KB/sec"),
@@ -1034,7 +1165,7 @@ pub fn plain(v: &Value) -> String {
 pub fn unworded(how: &How, v: &Value, at: &str) -> Vec<String> {
     let mut out = Vec::new();
     if let Value::Array(a) = v {
-        let pair = matches!(how, How::Pair(..)) && !a.iter().any(Value::is_array);
+        let pair = matches!(how, How::Pair(..)) && !a.is_empty() && !a.iter().any(Value::is_array);
         if !pair && !matches!(how, How::With(_)) {
             for (i, e) in a.iter().enumerate() {
                 out.extend(unworded(how, e, &format!("{at}[{i}]")));

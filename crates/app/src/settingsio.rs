@@ -1386,12 +1386,19 @@ mod tests {
                 Some(how) => raw.extend(names::unworded(&how, v, k)),
             }
         }
-        assert!(raw.is_empty(), "shown raw in the review:\n{}", raw.join("\n"));
+        assert!(
+            raw.is_empty(),
+            "shown raw in the review:\n{}",
+            raw.join("\n")
+        );
         // Each name once, each a setting's.
         let known = known_keys();
         let mut seen = std::collections::HashSet::new();
         for (k, label, _) in names::NAMES {
-            assert!(known.contains(*k) && !left_out(k), "{k}: not a carried setting");
+            assert!(
+                known.contains(*k) && !left_out(k),
+                "{k}: not a carried setting"
+            );
             assert!(seen.insert(*k), "{k}: named twice");
             assert!(!label.is_empty(), "{k}");
         }
@@ -1400,19 +1407,34 @@ mod tests {
         }
         // As the review says them.
         let said = |k: &str, v: Value| shown(k, &v);
-        assert_eq!(said("proxy_mode", json!(3)), "Manual proxy/socks configuration");
+        assert_eq!(
+            said("proxy_mode", json!(3)),
+            "Manual proxy/socks configuration"
+        );
         assert_eq!(said("proxy_mode", json!(0)), "No proxy/socks");
         assert_eq!(said("speed_limit_on", json!(true)), "On");
         assert_eq!(said("speed_limit_kb", json!(10)), "10 KB/sec");
         assert_eq!(said("limits_hours", json!(5)), "5 hours");
         assert_eq!(said("torrent_port", json!(0)), "Any free port");
         assert_eq!(said("torrent_stop_ratio", json!(200)), "2.00");
-        assert_eq!(said("interface_size", json!(125)), crate::i18n::percent(1.25, 0));
-        assert_eq!(said("proxy_kind", json!("socks5")), "SOCKS5");
-        assert_eq!(said("remote_listen", json!("")), "Every local network address");
-        assert_eq!(said("cnl_sites", json!([["a.test", false]])), "a.test: Blocked");
         assert_eq!(
-            said("custom_categories", json!([{"id": 4, "name": "Books", "types": "EPUB", "sites": "", "folder": "/b"}])),
+            said("interface_size", json!(125)),
+            crate::i18n::percent(1.25, 0)
+        );
+        assert_eq!(said("proxy_kind", json!("socks5")), "SOCKS5");
+        assert_eq!(
+            said("remote_listen", json!("")),
+            "Every local network address"
+        );
+        assert_eq!(
+            said("cnl_sites", json!([["a.test", false]])),
+            "a.test: Blocked"
+        );
+        assert_eq!(
+            said(
+                "custom_categories",
+                json!([{"id": 4, "name": "Books", "types": "EPUB", "sites": "", "folder": "/b"}])
+            ),
             "Name: Books, File types: EPUB, Folder: /b"
         );
         assert_eq!(

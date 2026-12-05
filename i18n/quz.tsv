@@ -357,15 +357,15 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 	(+{n} more)	(+{n} aswan)
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #. Import settings: a text setting that is empty
 #, machine
 	(empty)	(ch'usaq)
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #. Import settings: a list setting that holds nothing (no folders, no sites)
 #, machine
 	(none)	(mana imayuq)
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #. Import settings: a setting that is not set (no font chosen, no limit)
 #, machine
 	(not set)	(mana churasqa)
@@ -401,7 +401,7 @@
 #. window title: 7-Zip (a program's name) must be installed
 #, machine
 	7-Zip needed	7-Zip munakun
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	7-Zip program	7-Zip programa
 #. tab in the main window
@@ -831,6 +831,9 @@
 #. window title: the addresses whose downloads stay with the browser
 #, machine
 	Addresses left to the browser	Wamp'uqman saqisqa URLkuna
+#. text in settingsnames.rs
+#, machine
+	Addresses never taken over	Mana hayk'aqpas hap'isqa direccionkuna
 #. text in categories.rs
 #. hint under the category window's Sites box; keep a.com *.a.com as they are
 #, machine
@@ -900,6 +903,9 @@
 #. the phone's notice's button: turn MDM's notifications on in Android's settings
 #, machine
 	Allow	Saqiy
+#. text in settingsnames.rs
+#, machine
+	Allow more than 32 connections	32-manta aswan t'inkikunata saqillay
 #. text in the Options window; text in phoneoptions.rs
 #. checkbox under the number of connections per download; {n} is 32
 #. {n} = a number (keep the braces as they are)
@@ -909,6 +915,10 @@
 #. Click'n'Load window, under the question: nothing happens to the links before the user adds them in Link grabber
 #, machine
 	Allow only sites you use. Nothing is looked up or downloaded before you add it in Link grabber.	Chay llamk'achisqayki kawsaykunallata saqiy. Manaraq Link grabberman yapasqaykimantaqa, mana imapas maskhasqa nitaq uraykachisqa kanchu.
+#. text in settingsnames.rs
+#. Import settings: a site Click'n'Load may send links from
+#, machine
+	Allowed	Saqillasqa
 #. text in the Options window; window title in the Options window; text in phoneoptions.rs; text in phonesettings.rs
 #. window title: HTTPS sites whose certificate the user chose to trust
 #, machine
@@ -1057,6 +1067,10 @@
 #. the phone's Settings → Torrents → Port: no fixed port; a free one is picked at each start
 #, machine
 	Any free port	Imayna mana hark'asqa puerto
+#. text in settingsnames.rs
+#. Import settings: no smallest size: files of any size are taken over
+#, machine
+	Any size	Ima sayaypas
 #. button in the Options window; text in phonesettings.rs
 #, machine
 	Apply	Ruway
@@ -1102,7 +1116,7 @@
 #. window title: Options → Remote → aria2 RPC... (aria2 is a program's name: keep it)
 #, machine
 	aria2 RPC	aria2 RPC
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	aria2 RPC port	aria2 RPC punku
 #. text in the settings
@@ -1194,6 +1208,10 @@
 #. remote control page (on a phone): category choice: the category follows the file's type
 #, machine
 	Automatic (by file type)	Kikinmanta (willaku rikch'ayninman hina)
+#. text in settingsnames.rs
+#. Import settings: the site's automatic captions rather than the uploader's subtitles
+#, machine
+	Automatic captions	Kikillanmanta qillqakuna
 #. text in the Options window
 #. {category} = a category name such as "Music" (keep the braces as they are)
 #, machine
@@ -1201,7 +1219,8 @@
 #. text in the Options window
 #, machine
 	Automatically start downloading the following file types:	Kay willkuq qillqa rikch'aqkunata sapa kuti uraykuchiyta qallariy:
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: the local automation API (status queries over MDM's command channel)
 #, machine
 	Automation API	Automation API
 #. text in countries.rs
@@ -1280,6 +1299,10 @@
 #. Torrent settings: the address of an IP blocklist (empty: none)
 #, machine
 	Block the addresses in this list (P2P or eMule format):	Kay listapi kamachiykunata hark'ay (P2P icha eMule rikch'aq):
+#. text in settingsnames.rs
+#. Import settings: a site Click'n'Load may not send links from
+#, machine
+	Blocked	Hark'asqa
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1342,13 +1365,17 @@
 #. text in extension.rs
 #, machine
 	Browser integration isn't set up on this computer, so no browser can reach Mister Download Manager yet.	Kay antañiqiqpiqa manaraqmi wamp'uqwan t'inkiy kachkanchu, chayrayku manaraqmi mayqin wamp'uqpas Mister Download Managerta aypayta atinchu.
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Browser profile for cookies	Wamp'uqpa phrufilin cookie nisqakunapaq
 #. text in phonebrowser.rs
 #. the phone's browser's settings page's title
 #, machine
 	Browser settings	Wamp'uqpa kamachiyninkuna
+#. text in settingsnames.rs
+#. Import settings: a site rule asks the way a browser connects from the first request
+#, machine
+	Browser-like connection	Wamp'uq hina t'inkiy
 #. page title in the Options window
 #, machine
 	Browser/System Integration	Wampunapaq/Sistema Imaymana
@@ -1356,6 +1383,9 @@
 #. a country's name (where a download's server is)
 #, machine
 	Brunei	Brunéi
+#. text in settingsnames.rs
+#, machine
+	Built-in categories	Ukhupi kaq kategariyakuna
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1496,6 +1526,9 @@
 #. {category} = a category name such as "Music" (keep the braces as they are)
 #, machine
 	Change folder for "{category}" category on last selected	"{category}" sapsipaq k'atachata qhipa akllasqapi hukmanchay
+#. text in settingsnames.rs
+#, machine
+	Change folder for this category on last selected	Kay kategariyapaq khipu k'itita qhipa akllasqaman t'ikray
 #. text in the Options window
 #. Import settings: what a screen reader calls the list of changes
 #, machine
@@ -1682,7 +1715,7 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	Click'n'Load can't start: {error}	Click'n'Load mana qallariyta atinchu: {error}
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Click'n'Load sites	Click'n'Load situkuna
 #. text in a download's progress window
@@ -1845,6 +1878,9 @@
 #. text in phonekit.rs; text in phoneoptions.rs; text in phonesettings.rs; text in a download's Properties window
 #, machine
 	Connections per download	Uraykachiykunapaq t'inkinakuykuna
+#. text in settingsnames.rs
+#, machine
+	Connections per server	Sapa sirwiqpaq t'inkikuna
 #. text in phoneoptions.rs
 #. the phone's form for a server's own number of connections
 #, machine
@@ -2038,6 +2074,9 @@
 #. the phone's Settings → Look: the dark theme
 #, machine
 	Dark	Laqha
+#. text in settingsnames.rs
+#, machine
+	Dark Mode support	Laqha modopaq yanapay
 #. text in the Options window; text in phoneoptions.rs
 #, machine
 	Date order:	P'unchawpa churanan:
@@ -2117,6 +2156,13 @@
 #. the phone's delete sheet's title, one download
 #, machine
 	Delete this download?	¿Kay uraykachiyta pichayta munankichu?
+#. text in settingsnames.rs
+#, machine
+	Delete unfinished parts from the disk too	Mana tukusqa rakinakunata diskumantapas qulluy
+#. text in settingsnames.rs
+#. Import settings: a built-in category the user deleted (On: deleted)
+#, machine
+	Deleted	Qullusqa
 #. text in phonedl.rs
 #. the phone's message after a download and its file were deleted, with Undo
 #. {name} = a file name (keep the braces as they are)
@@ -2180,10 +2226,12 @@
 #. a way of asking a DNS, in its name in messages: "Cloudflare (DNS over TLS)"
 #, machine
 	DNS over TLS	DNS TLS nisqapi
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Connection → DNS settings: the DNS servers' addresses typed
 #, machine
 	DNS servers	DNS sirwiqkuna
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Connection → DNS settings: the DNS service chosen
 #, machine
 	DNS service	DNS sirwisyu
 #. window title in the Options window
@@ -2215,6 +2263,9 @@
 #. button in the browser extension's window: stop offering it at each start
 #, machine
 	Don't ask again	Amaña tapuwaychu
+#. text in settingsnames.rs
+#, machine
+	Don't remind me that 7-Zip is missing	7-Zip mana kasqanmanta ama yuyarichiwankichu
 #. text in phonesystem.rs
 #, machine
 	Don't send	Ama kachaychu
@@ -2275,6 +2326,12 @@
 #. text in phoneoptions.rs
 #, machine
 	Download at most	Aswan uraykachiy
+#. text in settingsnames.rs
+#, machine
+	Download button: always compact	Uraykachiy butun: sapa kuti huch'uylla
+#. text in settingsnames.rs
+#, machine
+	Download button: always full	Uraykachiy butun: sapa kuti hunt'asqa
 #. window title in a dialog box; text in a dialog box; text in the Options window
 #, machine
 	Download complete	Uraykuchiy tukusqa
@@ -2332,6 +2389,9 @@
 #. the Scheduler's page (and checkbox) that caps how much is downloaded in a time
 #, machine
 	Download limits	Uraykuchina saywankuna
+#. text in settingsnames.rs
+#, machine
+	Download limits: every	Uraykachiy saywakuna: sapa
 #. text in phonebrowser.rs
 #. the phone's browser: a link's long-press sheet: download it with MDM
 #, machine
@@ -2351,10 +2411,16 @@
 #. window title: the download button the extension shows over videos
 #, machine
 	Download panels	Uqhariy panillakuna
+#. text in settingsnames.rs
+#, machine
+	Download progress	Uraykachiypa ñawpariynin
 #. window title in the Options window
 #. window title: Options → Downloads → Edit... (the progress window's settings)
 #, machine
 	Download progress dialog	Uraykachiy puriy rimanakuy
+#. text in settingsnames.rs
+#, machine
+	Download progress: start minimized	Uraykachiypa ñawpariynin: huch'uyyachisqa qallariy
 #. text in rssdlg.rs
 #. RSS feeds window: the tab of the rules that add articles by themselves
 #, machine
@@ -3037,6 +3103,9 @@
 #. the phone's Settings → Look: the theme that is light or dark as the phone is
 #, machine
 	Follow the phone	Celularpa akllayninta qatiy
+#. text in settingsnames.rs
+#, machine
+	Font	Qillqa rikch'ay
 #. message or event log entry in the main window
 #. the kind of file View → Font → Choose a font file lists: TrueType and OpenType font files
 #, machine
@@ -3572,7 +3641,7 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 	In this queue ({n})	Kay uraykachiy siq'ipi ({n})
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Incoming torrent connections	Yaykuq torrent t'inkikuna
 #. text in standard windows
@@ -3649,6 +3718,9 @@
 #. status while MDM downloads and checks the video tool (yt-dlp), once, on its first use
 #, machine
 	Installing the video tool…	Video llamk'anata churachkan…
+#. text in settingsnames.rs
+#, machine
+	Interface size	Interfazpa sayaynin
 #. text in the Options window; text in phoneoptions.rs
 #. Options → Archives: where extracted files go
 #, machine
@@ -3913,6 +3985,10 @@
 #. window title (the interface language)
 #, machine
 	Language	Rimay simi
+#. text in settingsnames.rs
+#. Import settings: the subtitles' languages last chosen (codes such as en, de; "all" for every one)
+#, machine
+	Languages	Simikuna
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -3960,6 +4036,9 @@
 #. Options → Remote check box (off by default)
 #, machine
 	Let phones and computers on the local network control MDM	Kay llaqta networkpi kaq telefonokuna utaq ruranakuna MDMta kamachiyta saqiy
+#. text in settingsnames.rs
+#, machine
+	Let web pages use aria2 RPC (AriaNg in a browser tab)	Web p'anqakuna aria2 RPC nisqata llamk'achichunku (AriaNg huk wamp'una qhawapanapi)
 #. checkbox in the Options window
 #. Options → Remote → aria2 RPC check box: web pages of other sites may call it (AriaNg opened in a browser tab); they still need the secret
 #, machine
@@ -3998,6 +4077,9 @@
 #. checkbox in a dialog box
 #, machine
 	Limit all downloads together to	Tukuy uraykachinakunata kayman saywachay
+#. text in settingsnames.rs
+#, machine
+	Limit for all downloads together	Llapantinchasqa uraykachiypa kamachisqan saywan
 #. text in phoneoptions.rs
 #. the phone's Settings → Connection → Download limits: the switch that turns the limits below on
 #, machine
@@ -4340,6 +4422,10 @@
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 #, machine
 	MDM's browser isn't signed in to {site} yet. Sign in there, then tap Signed in, try again.	MDMpa mask'aqninpi {site}pi manaraq yaykusqachu. Chaypi yaykuy, chaymanta «Yaykusqa, huk kutitañataq» nisqa ñit'iy.
+#. text in settingsnames.rs
+#. Import settings: the public trackers' list MDM uses when none is typed
+#, machine
+	MDM's default list	MDMpa ñawpaqmanta akllasqa lista
 #. text in errors.rs
 #. error installing ffmpeg: the list of builds MDM accepts couldn't be read; {detail} = the technical detail, in English
 #, machine
@@ -4659,6 +4745,10 @@
 #. RSS feeds window, Download rules: words that make the rule skip an article
 #, machine
 	Must not contain:	Kaykunata mana hap'inan tiyan:
+#. text in settingsnames.rs
+#. Import settings: Options → Regional: dates and times written the way chosen below
+#, machine
+	My own way	Kikiyuq kikinpa ñanninpi
 #. option (radio button) in the Options window
 #, machine
 	My own way:	Kikinpa imaynan:
@@ -4729,7 +4819,7 @@
 #. the phone's Settings → Connection: the section of the User-Agent, the DNS, the proxy, the sites' logins and rules, the accounts
 #, machine
 	Network	Llik'a
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Network adapter	Llika allichana
 #. text in the Options window
@@ -4817,7 +4907,8 @@
 #. button of the first start's setup window: the next step
 #, machine
 	Next	Qatimuq
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Connection → DNS settings: the NextDNS configuration's ID
 #, machine
 	NextDNS ID	NextDNS ID
 #. text in countries.rs
@@ -5000,6 +5091,9 @@
 #. a download's Connection settings → Proxy: straight to the server, no proxy
 #, machine
 	No proxy	Mana proxyniyuq
+#. text in settingsnames.rs
+#, machine
+	No proxy for video sites either	Video tiyaykunapaqpas mana proxy kananchu
 #. text in the Options window; text in phoneoptions.rs
 #, machine
 	No proxy/socks	Mana proxy/socks
@@ -5297,7 +5391,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Oman	Omán
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #. Import settings: an on/off setting's value: on
 #, machine
 	On	Kichasqa
@@ -5309,6 +5403,9 @@
 #. the Scheduler, under "Wake the computer to run this queue" (Windows): its power option "Allow wake timers" is off, on battery
 #, machine
 	On battery, Windows' power options don't allow wake timers	Bateriyapi kachkaptinqa, Windowspa kallpa akllanakunaqa mana rikch'arichiy pacha churanakunata saqinchu
+#. text in settingsnames.rs
+#, machine
+	On Double click	Iskay kuti ñit'ispa
 #. text in a download's progress window
 #, machine
 	on download stop/resume	urayk'achiy sayachiy/qatipaypi
@@ -5355,7 +5452,7 @@
 #. text in the Options window
 #, machine
 	One address per line; * stands for any text: example.com/private/*	Sapa siq'ipi huk chimpapuray; * nisqaqa mayqin qillqapas kanman: example.com/private/*
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	One folder for every download	Huk khipu k'itilli sapa uraykachiypaq
 #. text in the Options window
@@ -5503,7 +5600,7 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Open the selected download's menu	Akllasqa uraykuchiypa kicharimuyta kichariy
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Open the torrent port on the router	Router nisqapi torrent punkuta kichay
 #. message or event log entry in the main window; text in the Add torrent window; text in torrentphone.rs
@@ -5738,6 +5835,9 @@
 #. a country's name (where a download's server is)
 #, machine
 	Philippines	Filipinas
+#. text in settingsnames.rs
+#, machine
+	Phone: delete the finished files too	Telefonopi: tukusqa khipukunatapas qulluy
 #. text in a download's progress window
 #. tab title: the parts the torrent is made of
 #, machine
@@ -5746,6 +5846,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	Pitcairn	Pitcairn
+#. text in settingsnames.rs
+#. Import settings: DNS settings: ordinary DNS, neither over TLS nor over HTTPS
+#, machine
+	Plain DNS	Ch'uya DNS
 #. text in the settings
 #. a way of asking a DNS, in its name in messages: "Cloudflare (plain DNS)"
 #, machine
@@ -5802,6 +5906,10 @@
 #. tooltip of the greyed Preview button in Download File Info
 #, machine
 	Preview isn't available yet	Manaraqmi ñawpaqta qhawana kanchu
+#. text in settingsnames.rs
+#. Import settings: View → Preview pane, shown or not
+#, machine
+	Preview pane	Ñawpaq qhaway p'anqa
 #. text in phonebrowser.rs
 #. the phone's browser: a button, the match before
 #, machine
@@ -5862,13 +5970,26 @@
 #. page title in the Options window
 #, machine
 	Proxy / socks configuration	Proxy / socks kamachiy
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Proxy configuration script	Proxy allichaypa qillqasqan
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: the proxy is used for ftp:// addresses
+#, machine
+	Proxy for FTP	FTP-paq proxy
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: the proxy is used for http:// addresses
+#, machine
+	Proxy for HTTP	HTTP-paq proxy
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: the proxy is used for https:// addresses
+#, machine
+	Proxy for HTTPS	HTTPS-paq proxy
+#. text in settingsnames.rs
 #, machine
 	Proxy from the browser	Wamp'uqmanta proxy
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: the proxy server's port
 #, machine
 	Proxy port	Proxy punku
 #. text in phoneoptions.rs
@@ -5882,10 +6003,12 @@
 #. label in the Options window
 #, machine
 	Proxy server address	Proxy sirwiqpa direccionnin
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: HTTP, SOCKS4 or SOCKS5
 #, machine
 	Proxy type	Proxy rikch'aq
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: the user name the proxy is signed in to with (never its password)
 #, machine
 	Proxy user name	Proxy ruwaqpa sutin
 #. text in requestedit.rs
@@ -5900,7 +6023,7 @@
 #. Torrent settings on a phone: the row of the public tracker list's address
 #, machine
 	Public tracker list	Llaqtapa qatiq listan
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Public trackers list	Llapa runapaq tracker nisqakuna sutisuyu
 #. text in countries.rs
@@ -5911,6 +6034,10 @@
 #. why Batch download's OK is greyed
 #, machine
 	Put a * in the address where the numbers or letters go	Yupaykuna utaq qillqakuna kananpi * churay
+#. text in settingsnames.rs
+#. Import settings: subtitles put into the video file instead of beside it
+#, machine
+	Put into the video file	Videopa khipunman ch'antay
 #. text in phonesettings.rs; text in the Download video window; text in videophone.rs
 #. checkbox in Download video: the picture the site shows for the video (its thumbnail) goes into an audio-only download (MP3, M4A, Opus, FLAC) as its cover, which music players show
 #, machine
@@ -6075,10 +6202,10 @@
 #. Options page title: control MDM from a phone or another computer on the local network
 #, machine
 	Remote control	Karu kamachiy
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Remote control address	Karu kamachina tiyay
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Remote control port	Karu kamachina punku
 #. button in the Options window; text in phoneoptions.rs; text in remote.rs; button in rssdlg.rs
@@ -6847,6 +6974,10 @@
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 #, machine
 	Site: {site}	Sitio: {site}
+#. text in settingsnames.rs
+#. Import settings: a category's sites (it takes files only from them)
+#, machine
+	Sites	Tiyaykuna
 #. text in the Options window
 #. tab title: user names and passwords for sites
 #, machine
@@ -6865,6 +6996,9 @@
 #. Allowed certificates window: explanation
 #, machine
 	Sites whose security certificate you chose to trust. Each entry is pinned to that certificate's SHA-256 fingerprint.	Sitio seguridad khipunta iñiyta akllarqanki. Sapa qillqa chay khipuq SHA-256 ruk'anaman watasqa kachkan.
+#. text in settingsnames.rs
+#, machine
+	Sites without the download button	Uraykachiy ñit'inayuq mana kaq tiyaykuna
 #. text in categories.rs
 #. label in the category window: the web sites a category takes files from
 #, machine
@@ -6902,10 +7036,17 @@
 #. a country's name (where a download's server is)
 #, machine
 	Slovenia	Slovenia
+#. text in settingsnames.rs
+#, machine
+	Smallest file taken over	Aswan pisi hatun khipu hap'isqa
 #. text in phonedl.rs
 #. the phone's sort dialog: the smallest files at the top
 #, machine
 	Smallest first	Aswan pisi ñawpaqta
+#. text in settingsnames.rs
+#. Import settings: View → Text: smooth text (On) or the classic sharp look (Off)
+#, machine
+	Smooth text	Llamp'u qillqa
 #. text in a dialog box
 #. button in the Download complete window: opens a menu of how long no Download complete window shows (30 minutes, 1 hour...)
 #, machine
@@ -7248,6 +7389,9 @@
 #. Sunday, as short as a calendar's column head (two letters in English)
 #, machine
 	Su	Int
+#. text in settingsnames.rs
+#, machine
+	Subfolder levels read	Ura khipu k'iti ñawinchasqakuna
 #. text in the Download video window; text in videophone.rs
 #. label before the list of a video's subtitle languages
 #, machine
@@ -7318,6 +7462,9 @@
 #. the language list's first row: follow the system's language (Windows', macOS', Linux's or Android's), named after it
 #, machine
 	System default ({language})	Sistimapa akllaynin ({language})
+#. text in settingsnames.rs
+#, machine
+	System font	Llikachapa qillqa rikch'aynin
 #. text in phonebrowser.rs
 #. the phone's browser: a button, the tabs (its count is drawn on it)
 #. the phone's browser: the tab switcher's heading for the usual tabs
@@ -7392,6 +7539,9 @@
 #. a download's status while its archive (zip, 7z, rar) is read back and checked before the download counts as done; {percent} how far, e.g. "45%"
 #, machine
 	Testing the archive... ({percent})	Khiputa qhawachkan... ({percent})
+#. text in settingsnames.rs
+#, machine
+	Text size	Qillqapa sayaynin
 #. text in the Scheduler window
 #. Thursday, as short as a calendar's column head (two letters in English)
 #, machine
@@ -7469,6 +7619,10 @@
 #. the phone's Browser page, until the app's own browser comes
 #, machine
 	The browser is coming soon	Wampuna utqayllata hamunqa
+#. text in settingsnames.rs
+#. Import settings: no profile chosen: the browser's last used one
+#, machine
+	The browser's last used	Wamp'unapa qhipaq llamk'achisqan
 #. text in the settings
 #. an error: the browser's VPN or proxy extension logs in to its proxy itself, and MDM can't; Options → Proxy / Socks → Network adapter is where an adapter can be chosen
 #, machine
@@ -7741,6 +7895,10 @@
 #. Site rule / a download's Connection settings: the number of connections typed is out of range; {max} is 32 (or 128)
 #, machine
 	The number of connections must be from 1 to {max}	T'inkiykunapa yupayninqa 1manta {max}kama kanan tiyan
+#. text in settingsnames.rs
+#. Import settings: no 7-Zip program chosen: the one MDM finds
+#, machine
+	The one MDM finds	MDM-pa tariynin
 #. text in torrent_ownership.rs
 #. error when a torrent's output folder path cannot be used
 #, machine
@@ -7951,6 +8109,14 @@
 #. Options → Connection → DNS: the operating system's own DNS (the default)
 #, machine
 	The system's DNS	Sistemapa DNS nisqan
+#. text in settingsnames.rs
+#. Import settings: View → Language follows the system's language
+#, machine
+	The system's language	Llikachapa simin
+#. text in settingsnames.rs
+#. Import settings: Options → Regional: dates and times written as the system writes them
+#, machine
+	The system's way	Llikachapa ruwaynin
 #. text in the Options window
 #. Options → Proxy / Socks: Test's server answered without saying the address it saw
 #, machine
@@ -8010,6 +8176,9 @@
 #. why a file can't be taken out of a ZIP on its server (#1775): the ZIP was replaced on the server after its files were listed; Zip preview is the window that lists them
 #, machine
 	the ZIP changed on the server since its files were listed: open its Zip preview again	ZIPqa servidorpi khipukuna listachisqa kasqanmantapacha t'ikrakurqan: Zip previewta hukmanta kichariy
+#. text in settingsnames.rs
+#, machine
+	Theme	K'acha rikch'ay
 #. message or event log entry in the main window
 #. the kind of file View → Theme → Add a theme file lists: MDM's themes (TOML, JSON), Base16 schemes (YAML) and pywal's colors.json
 #, machine
@@ -8398,6 +8567,9 @@
 #. text in errors.rs
 #, machine
 	too many redirects	nisyu achka redirecciones
+#. text in settingsnames.rs
+#, machine
+	Top speed for all downloads together	Llapan uraykachiypaq aswan utqay
 #. text in phonesettings.rs
 #. the phone's Settings → Connection → Speed limiter: the most each download may take (its value in KB/s under it)
 #, machine
@@ -8407,7 +8579,7 @@
 #. noun: label before the torrent file or magnet link
 #, machine
 	Torrent	Torrent
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Torrent blocklist	Torrent hark'asqakuna sutisuyu
 #. text in the download list (sizes, speeds, status)
@@ -8418,6 +8590,9 @@
 #. title of the separate window listing a torrent's files
 #, machine
 	Torrent files	Torrent willañiqikuna
+#. text in settingsnames.rs
+#, machine
+	Torrent port	Torrent punkun
 #. message or event log entry in the main window; text in phonesettings.rs; window title in the Add torrent window; text in the Add torrent window
 #, machine
 	Torrent settings	Torrent allinchaykuna
@@ -8434,7 +8609,7 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	torrents could not start: {error}	torrents mana mananchu qallariyta: {error}
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Torrents through the proxy	Torrent nisqakuna proxy nisqanta
 #. text in preview.rs
@@ -9334,6 +9509,9 @@
 #. {version} = a version number (keep the braces as they are)
 #, machine
 	Your own program: {path} ({version})	Qampa kikin churayniyki: {path} ({version})
+#. text in settingsnames.rs
+#, machine
+	Your own trackers	Kikiykip qatipaqkuna
 #. text in the Add torrent window
 #. Own trackers: above the multi-line box
 #, machine

@@ -357,15 +357,15 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 	(+{n} more)	(+{n} მეტი)
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #. Import settings: a text setting that is empty
 #, machine
 	(empty)	(ცარიელია)
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #. Import settings: a list setting that holds nothing (no folders, no sites)
 #, machine
 	(none)	(არცერთი)
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #. Import settings: a setting that is not set (no font chosen, no limit)
 #, machine
 	(not set)	(არაა მითითებული)
@@ -401,7 +401,7 @@
 #. window title: 7-Zip (a program's name) must be installed
 #, machine
 	7-Zip needed	საჭიროა 7-Zip
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	7-Zip program	პროგრამა 7-Zip
 #. tab in the main window
@@ -831,6 +831,9 @@
 #. window title: the addresses whose downloads stay with the browser
 #, machine
 	Addresses left to the browser	ბრაუზერისთვის დატოვებული მისამართები
+#. text in settingsnames.rs
+#, machine
+	Addresses never taken over	მისამართები, რომლებიც არასდროს მიიტაცება
 #. text in categories.rs
 #. hint under the category window's Sites box; keep a.com *.a.com as they are
 #, machine
@@ -900,6 +903,9 @@
 #. the phone's notice's button: turn MDM's notifications on in Android's settings
 #, machine
 	Allow	დაშვება
+#. text in settingsnames.rs
+#, machine
+	Allow more than 32 connections	32-ზე მეტი კავშირის დაშვება
 #. text in the Options window; text in phoneoptions.rs
 #. checkbox under the number of connections per download; {n} is 32
 #. {n} = a number (keep the braces as they are)
@@ -909,6 +915,10 @@
 #. Click'n'Load window, under the question: nothing happens to the links before the user adds them in Link grabber
 #, machine
 	Allow only sites you use. Nothing is looked up or downloaded before you add it in Link grabber.	დაუშვით მხოლოდ ის საიტები, რომლებსაც იყენებთ. არაფერი მოიძებნება ან ჩამოიტვირთება, სანამ მას ბმულების ამომღებში არ დაამატებთ.
+#. text in settingsnames.rs
+#. Import settings: a site Click'n'Load may send links from
+#, machine
+	Allowed	დაშვებული
 #. text in the Options window; window title in the Options window; text in phoneoptions.rs; text in phonesettings.rs
 #. window title: HTTPS sites whose certificate the user chose to trust
 #, machine
@@ -1057,6 +1067,10 @@
 #. the phone's Settings → Torrents → Port: no fixed port; a free one is picked at each start
 #, machine
 	Any free port	ნებისმიერი თავისუფალი პორტი
+#. text in settingsnames.rs
+#. Import settings: no smallest size: files of any size are taken over
+#, machine
+	Any size	ნებისმიერი ზომა
 #. button in the Options window; text in phonesettings.rs
 #, machine
 	Apply	გამოყენება
@@ -1098,7 +1112,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Argentina	არგენტინა
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	aria2 RPC port	aria2 RPC პორტი
 #. text in the settings
@@ -1185,6 +1199,10 @@
 #. remote control page (on a phone): category choice: the category follows the file's type
 #, machine
 	Automatic (by file type)	ავტომატური (ფაილის ტიპის მიხედვით)
+#. text in settingsnames.rs
+#. Import settings: the site's automatic captions rather than the uploader's subtitles
+#, machine
+	Automatic captions	ავტომატური ტიტრები
 #. text in the Options window
 #. {category} = a category name such as "Music" (keep the braces as they are)
 #, machine
@@ -1192,7 +1210,8 @@
 #. text in the Options window
 #, machine
 	Automatically start downloading the following file types:	ავტომატურად დაიწყეთ შემდეგი ფაილის ტიპების ჩამოტვირთვა:
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: the local automation API (status queries over MDM's command channel)
 #, machine
 	Automation API	ავტომატიზაციის API
 #. text in countries.rs
@@ -1271,6 +1290,10 @@
 #. Torrent settings: the address of an IP blocklist (empty: none)
 #, machine
 	Block the addresses in this list (P2P or eMule format):	ამ სიაში არსებული მისამართების დაბლოკვა (P2P ან eMule ფორმატი):
+#. text in settingsnames.rs
+#. Import settings: a site Click'n'Load may not send links from
+#, machine
+	Blocked	დაბლოკილი
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1333,13 +1356,17 @@
 #. text in extension.rs
 #, machine
 	Browser integration isn't set up on this computer, so no browser can reach Mister Download Manager yet.	ბრაუზერის ინტეგრაცია ამ კომპიუტერზე არ არის დაყენებული, ამიტომ არცერთ ბრაუზერს არ შეუძლია Mister Download Manager-თან დაკავშირება.
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Browser profile for cookies	ბრაუზერის პროფილი ქუქი-ფაილებისთვის
 #. text in phonebrowser.rs
 #. the phone's browser's settings page's title
 #, machine
 	Browser settings	ბრაუზერის პარამეტრები
+#. text in settingsnames.rs
+#. Import settings: a site rule asks the way a browser connects from the first request
+#, machine
+	Browser-like connection	ბრაუზერის მსგავსი კავშირი
 #. page title in the Options window
 #, machine
 	Browser/System Integration	ბრაუზერის/სისტემის ინტეგრაცია
@@ -1347,6 +1374,9 @@
 #. a country's name (where a download's server is)
 #, machine
 	Brunei	ბრუნეი
+#. text in settingsnames.rs
+#, machine
+	Built-in categories	ჩაშენებული კატეგორიები
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1487,6 +1517,9 @@
 #. {category} = a category name such as "Music" (keep the braces as they are)
 #, machine
 	Change folder for "{category}" category on last selected	„{category}“ კატეგორიის საქაღალდის შეცვლა ბოლო არჩეულზე
+#. text in settingsnames.rs
+#, machine
+	Change folder for this category on last selected	ამ კატეგორიის საქაღალდის შეცვლა ბოლოს არჩეულზე
 #. text in the Options window
 #. Import settings: what a screen reader calls the list of changes
 #, machine
@@ -1668,7 +1701,7 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	Click'n'Load can't start: {error}	Click'n'Load ვერ გაეშვა: {error}
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Click'n'Load sites	Click'n'Load-ის საიტები
 #. text in a download's progress window
@@ -1831,6 +1864,9 @@
 #. text in phonekit.rs; text in phoneoptions.rs; text in phonesettings.rs; text in a download's Properties window
 #, machine
 	Connections per download	კავშირების რაოდენობა ჩამოტვირთვაზე
+#. text in settingsnames.rs
+#, machine
+	Connections per server	კავშირების რაოდენობა სერვერზე
 #. text in phoneoptions.rs
 #. the phone's form for a server's own number of connections
 #, machine
@@ -2024,6 +2060,9 @@
 #. the phone's Settings → Look: the dark theme
 #, machine
 	Dark	მუქი
+#. text in settingsnames.rs
+#, machine
+	Dark Mode support	მუქი რეჟიმის მხარდაჭერა
 #. text in the Options window; text in phoneoptions.rs
 #, machine
 	Date order:	თარიღის თანმიმდევრობა:
@@ -2103,6 +2142,13 @@
 #. the phone's delete sheet's title, one download
 #, machine
 	Delete this download?	გსურთ ამ ჩამოტვირთვის წაშლა?
+#. text in settingsnames.rs
+#, machine
+	Delete unfinished parts from the disk too	დაუსრულებელი ნაწილების წაშლა დისკიდანაც
+#. text in settingsnames.rs
+#. Import settings: a built-in category the user deleted (On: deleted)
+#, machine
+	Deleted	წაშლილი
 #. text in phonedl.rs
 #. the phone's message after a download and its file were deleted, with Undo
 #. {name} = a file name (keep the braces as they are)
@@ -2166,10 +2212,12 @@
 #. a way of asking a DNS, in its name in messages: "Cloudflare (DNS over TLS)"
 #, machine
 	DNS over TLS	DNS TLS-ით
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Connection → DNS settings: the DNS servers' addresses typed
 #, machine
 	DNS servers	DNS სერვერები
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Connection → DNS settings: the DNS service chosen
 #, machine
 	DNS service	DNS სერვისი
 #. window title in the Options window
@@ -2201,6 +2249,9 @@
 #. button in the browser extension's window: stop offering it at each start
 #, machine
 	Don't ask again	აღარ მკითხო
+#. text in settingsnames.rs
+#, machine
+	Don't remind me that 7-Zip is missing	არ შემახსენო, რომ 7-Zip აკლია
 #. text in phonesystem.rs
 #, machine
 	Don't send	არ გაგზავნა
@@ -2261,6 +2312,12 @@
 #. text in phoneoptions.rs
 #, machine
 	Download at most	ჩამოტვირთვების მაქსიმალური რაოდენობა
+#. text in settingsnames.rs
+#, machine
+	Download button: always compact	ჩამოტვირთვის ღილაკი: ყოველთვის კომპაქტური
+#. text in settingsnames.rs
+#, machine
+	Download button: always full	ჩამოტვირთვის ღილაკი: ყოველთვის სრული
 #. window title in a dialog box; text in a dialog box; text in the Options window
 #, machine
 	Download complete	ჩამოტვირთვა დასრულდა
@@ -2318,6 +2375,9 @@
 #. the Scheduler's page (and checkbox) that caps how much is downloaded in a time
 #, machine
 	Download limits	ჩამოტვირთვის ლიმიტები
+#. text in settingsnames.rs
+#, machine
+	Download limits: every	ჩამოტვირთვის შეზღუდვები: ყოველ
 #. text in phonebrowser.rs
 #. the phone's browser: a link's long-press sheet: download it with MDM
 #, machine
@@ -2337,10 +2397,16 @@
 #. window title: the download button the extension shows over videos
 #, machine
 	Download panels	ჩამოტვირთვის პანელები
+#. text in settingsnames.rs
+#, machine
+	Download progress	ჩამოტვირთვის მიმდინარეობა
 #. window title in the Options window
 #. window title: Options → Downloads → Edit... (the progress window's settings)
 #, machine
 	Download progress dialog	ჩამოტვირთვის პროგრესის დიალოგი
+#. text in settingsnames.rs
+#, machine
+	Download progress: start minimized	ჩამოტვირთვის მიმდინარეობა: ჩაკეცილად დაწყება
 #. text in rssdlg.rs
 #. RSS feeds window: the tab of the rules that add articles by themselves
 #, machine
@@ -3023,6 +3089,9 @@
 #. the phone's Settings → Look: the theme that is light or dark as the phone is
 #, machine
 	Follow the phone	ტელეფონის მიყოლა
+#. text in settingsnames.rs
+#, machine
+	Font	შრიფტი
 #. message or event log entry in the main window
 #. the kind of file View → Font → Choose a font file lists: TrueType and OpenType font files
 #, machine
@@ -3558,7 +3627,7 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 	In this queue ({n})	ამ რიგში ({n})
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Incoming torrent connections	შემომავალი ტორენტ-კავშირები
 #. text in standard windows
@@ -3635,6 +3704,9 @@
 #. status while MDM downloads and checks the video tool (yt-dlp), once, on its first use
 #, machine
 	Installing the video tool…	ვიდეო ხელსაწყოს ინსტალაცია…
+#. text in settingsnames.rs
+#, machine
+	Interface size	ინტერფეისის ზომა
 #. text in the Options window; text in phoneoptions.rs
 #. Options → Archives: where extracted files go
 #, machine
@@ -3899,6 +3971,10 @@
 #. window title (the interface language)
 #, machine
 	Language	ენა
+#. text in settingsnames.rs
+#. Import settings: the subtitles' languages last chosen (codes such as en, de; "all" for every one)
+#, machine
+	Languages	ენები
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -3946,6 +4022,9 @@
 #. Options → Remote check box (off by default)
 #, machine
 	Let phones and computers on the local network control MDM	ნება მიეცით ტელეფონებსა და კომპიუტერებს ლოკალურ ქსელში, აკონტროლონ MDM
+#. text in settingsnames.rs
+#, machine
+	Let web pages use aria2 RPC (AriaNg in a browser tab)	ვებგვერდებისთვის aria2 RPC-ის ნებართვა (AriaNg ბრაუზერის ჩანართში)
 #. checkbox in the Options window
 #. Options → Remote → aria2 RPC check box: web pages of other sites may call it (AriaNg opened in a browser tab); they still need the secret
 #, machine
@@ -3984,6 +4063,9 @@
 #. checkbox in a dialog box
 #, machine
 	Limit all downloads together to	ყველა ჩამოტვირთვის ერთად შეზღუდვა
+#. text in settingsnames.rs
+#, machine
+	Limit for all downloads together	ლიმიტი ყველა ჩამოტვირთვისთვის ერთად
 #. text in phoneoptions.rs
 #. the phone's Settings → Connection → Download limits: the switch that turns the limits below on
 #, machine
@@ -4326,6 +4408,10 @@
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 #, machine
 	MDM's browser isn't signed in to {site} yet. Sign in there, then tap Signed in, try again.	MDM-ის ბრაუზერი ჯერ არ არის შესული {site}-ზე. შედით იქ, შემდეგ შეეხეთ „შესული ვარ, ისევ სცადე“.
+#. text in settingsnames.rs
+#. Import settings: the public trackers' list MDM uses when none is typed
+#, machine
+	MDM's default list	MDM-ის ნაგულისხმევი სია
 #. text in errors.rs
 #. error installing ffmpeg: the list of builds MDM accepts couldn't be read; {detail} = the technical detail, in English
 #, machine
@@ -4645,6 +4731,10 @@
 #. RSS feeds window, Download rules: words that make the rule skip an article
 #, machine
 	Must not contain:	არ უნდა შეიცავდეს:
+#. text in settingsnames.rs
+#. Import settings: Options → Regional: dates and times written the way chosen below
+#, machine
+	My own way	მორგებული
 #. option (radio button) in the Options window
 #, machine
 	My own way:	ჩემი გზით:
@@ -4715,7 +4805,7 @@
 #. the phone's Settings → Connection: the section of the User-Agent, the DNS, the proxy, the sites' logins and rules, the accounts
 #, machine
 	Network	ქსელი
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Network adapter	ქსელის ადაპტერი
 #. text in the Options window
@@ -4803,7 +4893,8 @@
 #. button of the first start's setup window: the next step
 #, machine
 	Next	შემდეგი
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Connection → DNS settings: the NextDNS configuration's ID
 #, machine
 	NextDNS ID	NextDNS ID
 #. text in countries.rs
@@ -4986,6 +5077,9 @@
 #. a download's Connection settings → Proxy: straight to the server, no proxy
 #, machine
 	No proxy	პროქსის გარეშე
+#. text in settingsnames.rs
+#, machine
+	No proxy for video sites either	პროქსის გარეშე ვიდეოსაიტებისთვისაც
 #. text in the Options window; text in phoneoptions.rs
 #, machine
 	No proxy/socks	პროქსი/SOCKS არ არის
@@ -5283,7 +5377,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Oman	ომანი
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #. Import settings: an on/off setting's value: on
 #, machine
 	On	ჩართულია
@@ -5295,6 +5389,9 @@
 #. the Scheduler, under "Wake the computer to run this queue" (Windows): its power option "Allow wake timers" is off, on battery
 #, machine
 	On battery, Windows' power options don't allow wake timers	ბატარეაზე, Windows-ის ენერგიის პარამეტრები არ იძლევა გაღვიძების ტაიმერებს
+#. text in settingsnames.rs
+#, machine
+	On Double click	ორმაგი დაწკაპუნებისას
 #. text in a download's progress window
 #, machine
 	on download stop/resume	ჩამოტვირთვის შეჩერების/გაგრძელებისას
@@ -5341,7 +5438,7 @@
 #. text in the Options window
 #, machine
 	One address per line; * stands for any text: example.com/private/*	ერთი მისამართი თითოეულ ხაზზე; * ნიშნავს ნებისმიერ ტექსტს: example.com/private/*
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	One folder for every download	ერთი საქაღალდე ყოველი ჩამოტვირთვისთვის
 #. text in the Options window
@@ -5489,7 +5586,7 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Open the selected download's menu	არჩეული ჩამოტვირთვის მენიუს გახსნა
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Open the torrent port on the router	როუტერზე ტორენტის პორტის გახსნა
 #. message or event log entry in the main window; text in the Add torrent window; text in torrentphone.rs
@@ -5724,6 +5821,9 @@
 #. a country's name (where a download's server is)
 #, machine
 	Philippines	ფილიპინები
+#. text in settingsnames.rs
+#, machine
+	Phone: delete the finished files too	ტელეფონი: დასრულებული ფაილების წაშლაც
 #. text in a download's progress window
 #. tab title: the parts the torrent is made of
 #, machine
@@ -5732,6 +5832,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	Pitcairn	პიტკერნი
+#. text in settingsnames.rs
+#. Import settings: DNS settings: ordinary DNS, neither over TLS nor over HTTPS
+#, machine
+	Plain DNS	ჩვეულებრივი DNS
 #. text in the settings
 #. a way of asking a DNS, in its name in messages: "Cloudflare (plain DNS)"
 #, machine
@@ -5788,6 +5892,10 @@
 #. tooltip of the greyed Preview button in Download File Info
 #, machine
 	Preview isn't available yet	გადახედვა ჯერ არ არის ხელმისაწვდომი
+#. text in settingsnames.rs
+#. Import settings: View → Preview pane, shown or not
+#, machine
+	Preview pane	ესკიზის არე
 #. text in phonebrowser.rs
 #. the phone's browser: a button, the match before
 #, machine
@@ -5848,13 +5956,26 @@
 #. page title in the Options window
 #, machine
 	Proxy / socks configuration	პროქსი / SOCKS კონფიგურაცია
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Proxy configuration script	პროქსის კონფიგურაციის სკრიპტი
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: the proxy is used for ftp:// addresses
+#, machine
+	Proxy for FTP	პროქსი FTP-სთვის
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: the proxy is used for http:// addresses
+#, machine
+	Proxy for HTTP	პროქსი HTTP-სთვის
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: the proxy is used for https:// addresses
+#, machine
+	Proxy for HTTPS	პროქსი HTTPS-ისთვის
+#. text in settingsnames.rs
 #, machine
 	Proxy from the browser	პროქსი ბრაუზერიდან
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: the proxy server's port
 #, machine
 	Proxy port	პროქსის პორტი
 #. text in phoneoptions.rs
@@ -5868,10 +5989,12 @@
 #. label in the Options window
 #, machine
 	Proxy server address	პროქსი სერვერის მისამართი
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: HTTP, SOCKS4 or SOCKS5
 #, machine
 	Proxy type	პროქსის ტიპი
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: the user name the proxy is signed in to with (never its password)
 #, machine
 	Proxy user name	პროქსის მომხმარებლის სახელი
 #. text in requestedit.rs
@@ -5886,7 +6009,7 @@
 #. Torrent settings on a phone: the row of the public tracker list's address
 #, machine
 	Public tracker list	საჯარო ტრეკერების სია
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Public trackers list	საჯარო ტრეკერების სია
 #. text in countries.rs
@@ -5897,6 +6020,10 @@
 #. why Batch download's OK is greyed
 #, machine
 	Put a * in the address where the numbers or letters go	მისამართში ჩაწერეთ * იქ, სადაც რიცხვები ან ასოებია
+#. text in settingsnames.rs
+#. Import settings: subtitles put into the video file instead of beside it
+#, machine
+	Put into the video file	ვიდეოფაილში ჩაშენება
 #. text in phonesettings.rs; text in the Download video window; text in videophone.rs
 #. checkbox in Download video: the picture the site shows for the video (its thumbnail) goes into an audio-only download (MP3, M4A, Opus, FLAC) as its cover, which music players show
 #, machine
@@ -6061,10 +6188,10 @@
 #. Options page title: control MDM from a phone or another computer on the local network
 #, machine
 	Remote control	დისტანციური მართვა
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Remote control address	დისტანციური მართვის მისამართი
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Remote control port	დისტანციური მართვის პორტი
 #. button in the Options window; text in phoneoptions.rs; text in remote.rs; button in rssdlg.rs
@@ -6829,6 +6956,10 @@
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 #, machine
 	Site: {site}	საიტი: {site}
+#. text in settingsnames.rs
+#. Import settings: a category's sites (it takes files only from them)
+#, machine
+	Sites	საიტები
 #. text in the Options window
 #. tab title: user names and passwords for sites
 #, machine
@@ -6847,6 +6978,9 @@
 #. Allowed certificates window: explanation
 #, machine
 	Sites whose security certificate you chose to trust. Each entry is pinned to that certificate's SHA-256 fingerprint.	საიტები, რომელთა უსაფრთხოების სერტიფიკატებსაც ენდობით. თითოეული ჩანაწერი მიბმულია ამ სერტიფიკატის SHA-256 ანაბეჭდზე.
+#. text in settingsnames.rs
+#, machine
+	Sites without the download button	საიტები ჩამოტვირთვის ღილაკის გარეშე
 #. text in categories.rs
 #. label in the category window: the web sites a category takes files from
 #, machine
@@ -6884,10 +7018,17 @@
 #. a country's name (where a download's server is)
 #, machine
 	Slovenia	სლოვენია
+#. text in settingsnames.rs
+#, machine
+	Smallest file taken over	უმცირესი მიღებული ფაილი
 #. text in phonedl.rs
 #. the phone's sort dialog: the smallest files at the top
 #, machine
 	Smallest first	ყველაზე პატარა პირველი
+#. text in settingsnames.rs
+#. Import settings: View → Text: smooth text (On) or the classic sharp look (Off)
+#, machine
+	Smooth text	გლუვი ტექსტი
 #. text in a dialog box
 #. button in the Download complete window: opens a menu of how long no Download complete window shows (30 minutes, 1 hour...)
 #, machine
@@ -7230,6 +7371,9 @@
 #. Sunday, as short as a calendar's column head (two letters in English)
 #, machine
 	Su	კვ
+#. text in settingsnames.rs
+#, machine
+	Subfolder levels read	ქვესაქაღალდეების წაკითხული დონეები
 #. text in the Download video window; text in videophone.rs
 #. label before the list of a video's subtitle languages
 #, machine
@@ -7300,6 +7444,9 @@
 #. the language list's first row: follow the system's language (Windows', macOS', Linux's or Android's), named after it
 #, machine
 	System default ({language})	სისტემის ნაგულისხმევი ({language})
+#. text in settingsnames.rs
+#, machine
+	System font	სისტემური შრიფტი
 #. text in phonebrowser.rs
 #. the phone's browser: a button, the tabs (its count is drawn on it)
 #. the phone's browser: the tab switcher's heading for the usual tabs
@@ -7374,6 +7521,9 @@
 #. a download's status while its archive (zip, 7z, rar) is read back and checked before the download counts as done; {percent} how far, e.g. "45%"
 #, machine
 	Testing the archive... ({percent})	არქივის შემოწმება მიმდინარეობს... ({percent})
+#. text in settingsnames.rs
+#, machine
+	Text size	ტექსტის ზომა
 #. text in the Scheduler window
 #. Thursday, as short as a calendar's column head (two letters in English)
 #, machine
@@ -7451,6 +7601,10 @@
 #. the phone's Browser page, until the app's own browser comes
 #, machine
 	The browser is coming soon	ბრაუზერი მალე გამოვა
+#. text in settingsnames.rs
+#. Import settings: no profile chosen: the browser's last used one
+#, machine
+	The browser's last used	ბრაუზერის ბოლოს გამოყენებული
 #. text in the settings
 #. an error: the browser's VPN or proxy extension logs in to its proxy itself, and MDM can't; Options → Proxy / Socks → Network adapter is where an adapter can be chosen
 #, machine
@@ -7723,6 +7877,10 @@
 #. Site rule / a download's Connection settings: the number of connections typed is out of range; {max} is 32 (or 128)
 #, machine
 	The number of connections must be from 1 to {max}	კავშირების რაოდენობა უნდა იყოს 1-დან {max}-მდე
+#. text in settingsnames.rs
+#. Import settings: no 7-Zip program chosen: the one MDM finds
+#, machine
+	The one MDM finds	MDM-ის მიერ ნაპოვნი
 #. text in torrent_ownership.rs
 #. error when a torrent's output folder path cannot be used
 #, machine
@@ -7933,6 +8091,14 @@
 #. Options → Connection → DNS: the operating system's own DNS (the default)
 #, machine
 	The system's DNS	სისტემის DNS
+#. text in settingsnames.rs
+#. Import settings: View → Language follows the system's language
+#, machine
+	The system's language	სისტემის ენა
+#. text in settingsnames.rs
+#. Import settings: Options → Regional: dates and times written as the system writes them
+#, machine
+	The system's way	სისტემის ფორმატი
 #. text in the Options window
 #. Options → Proxy / Socks: Test's server answered without saying the address it saw
 #, machine
@@ -7992,6 +8158,9 @@
 #. why a file can't be taken out of a ZIP on its server (#1775): the ZIP was replaced on the server after its files were listed; Zip preview is the window that lists them
 #, machine
 	the ZIP changed on the server since its files were listed: open its Zip preview again	ZIP შეიცვალა სერვერზე მას შემდეგ, რაც მისი ფაილები ჩამოითვალა: ხელახლა გახსენით მისი ZIP გადახედვა
+#. text in settingsnames.rs
+#, machine
+	Theme	თემა
 #. message or event log entry in the main window
 #. the kind of file View → Theme → Add a theme file lists: MDM's themes (TOML, JSON), Base16 schemes (YAML) and pywal's colors.json
 #, machine
@@ -8380,6 +8549,9 @@
 #. text in errors.rs
 #, machine
 	too many redirects	ძალიან ბევრი გადამისამართება
+#. text in settingsnames.rs
+#, machine
+	Top speed for all downloads together	ყველა ჩამოტვირთვის ჯამური მაქსიმალური სიჩქარე
 #. text in phonesettings.rs
 #. the phone's Settings → Connection → Speed limiter: the most each download may take (its value in KB/s under it)
 #, machine
@@ -8389,7 +8561,7 @@
 #. noun: label before the torrent file or magnet link
 #, machine
 	Torrent	ტორენტი
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Torrent blocklist	ტორენტის დაბლოკვის სია
 #. text in the download list (sizes, speeds, status)
@@ -8400,6 +8572,9 @@
 #. title of the separate window listing a torrent's files
 #, machine
 	Torrent files	ტორენტ ფაილები
+#. text in settingsnames.rs
+#, machine
+	Torrent port	ტორენტის პორტი
 #. message or event log entry in the main window; text in phonesettings.rs; window title in the Add torrent window; text in the Add torrent window
 #, machine
 	Torrent settings	ტორენტის პარამეტრები
@@ -8416,7 +8591,7 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	torrents could not start: {error}	ტორენტების გაშვება ვერ მოხერხდა: {error}
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Torrents through the proxy	ტორენტები პროქსის გავლით
 #. text in preview.rs
@@ -9316,6 +9491,9 @@
 #. {version} = a version number (keep the braces as they are)
 #, machine
 	Your own program: {path} ({version})	თქვენი საკუთარი პროგრამა: {path} ({version})
+#. text in settingsnames.rs
+#, machine
+	Your own trackers	თქვენი საკუთარი ტრეკერები
 #. text in the Add torrent window
 #. Own trackers: above the multi-line box
 #, machine

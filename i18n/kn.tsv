@@ -357,15 +357,15 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 	(+{n} more)	(+{n} ಹೆಚ್ಚು)
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #. Import settings: a text setting that is empty
 #, machine
 	(empty)	(ಖಾಲಿ)
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #. Import settings: a list setting that holds nothing (no folders, no sites)
 #, machine
 	(none)	(ಯಾವುದೂ ಇಲ್ಲ)
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #. Import settings: a setting that is not set (no font chosen, no limit)
 #, machine
 	(not set)	(ಹೊಂದಿಸಲಾಗಿಲ್ಲ)
@@ -401,7 +401,7 @@
 #. window title: 7-Zip (a program's name) must be installed
 #, machine
 	7-Zip needed	7-Zip ಅಗತ್ಯವಿದೆ
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	7-Zip program	7-Zip ಪ್ರೋಗ್ರಾಂ
 #. tab in the main window
@@ -831,6 +831,9 @@
 #. window title: the addresses whose downloads stay with the browser
 #, machine
 	Addresses left to the browser	ಬ್ರೌಸರ್‌ಗೆ ಬಿಟ್ಟ ವಿಳಾಸಗಳು
+#. text in settingsnames.rs
+#, machine
+	Addresses never taken over	ಎಂದಿಗೂ ತೆಗೆದುಕೊಳ್ಳದ ವಿಳಾಸಗಳು
 #. text in categories.rs
 #. hint under the category window's Sites box; keep a.com *.a.com as they are
 #, machine
@@ -900,6 +903,9 @@
 #. the phone's notice's button: turn MDM's notifications on in Android's settings
 #, machine
 	Allow	ಅನುಮತಿಸಿ
+#. text in settingsnames.rs
+#, machine
+	Allow more than 32 connections	32ಕ್ಕಿಂತ ಹೆಚ್ಚು ಸಂಪರ್ಕಗಳನ್ನು ಅನುಮತಿಸಿ
 #. text in the Options window; text in phoneoptions.rs
 #. checkbox under the number of connections per download; {n} is 32
 #. {n} = a number (keep the braces as they are)
@@ -909,6 +915,10 @@
 #. Click'n'Load window, under the question: nothing happens to the links before the user adds them in Link grabber
 #, machine
 	Allow only sites you use. Nothing is looked up or downloaded before you add it in Link grabber.	ನೀವು ಬಳಸುವ ಸೈಟ್‌ಗಳನ್ನು ಮಾತ್ರ ಅನುಮತಿಸಿ. ಲಿಂಕ್ ಗ್ರ್ಯಾಬರ್‌ಗೆ ಸೇರಿಸುವ ಮೊದಲು ಯಾವುದನ್ನೂ ಹುಡುಕುವುದಿಲ್ಲ ಅಥವಾ ಡೌನ್‌ಲೋಡ್ ಮಾಡುವುದಿಲ್ಲ.
+#. text in settingsnames.rs
+#. Import settings: a site Click'n'Load may send links from
+#, machine
+	Allowed	ಅನುಮತಿಸಲಾಗಿದೆ
 #. text in the Options window; window title in the Options window; text in phoneoptions.rs; text in phonesettings.rs
 #. window title: HTTPS sites whose certificate the user chose to trust
 #, machine
@@ -1057,6 +1067,10 @@
 #. the phone's Settings → Torrents → Port: no fixed port; a free one is picked at each start
 #, machine
 	Any free port	ಯಾವುದೇ ಉಚಿತ ಪೋರ್ಟ್
+#. text in settingsnames.rs
+#. Import settings: no smallest size: files of any size are taken over
+#, machine
+	Any size	ಯಾವುದೇ ಗಾತ್ರ
 #. button in the Options window; text in phonesettings.rs
 #, machine
 	Apply	ಅನ್ವಯಿಸು
@@ -1098,7 +1112,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Argentina	ಅರ್ಜೆಂಟೀನಾ
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	aria2 RPC port	aria2 RPC ಪೋರ್ಟ್
 #. text in the settings
@@ -1185,6 +1199,10 @@
 #. remote control page (on a phone): category choice: the category follows the file's type
 #, machine
 	Automatic (by file type)	ಸ್ವಯಂಚಾಲಿತ (ಫೈಲ್ ಪ್ರಕಾರದ ಮೂಲಕ)
+#. text in settingsnames.rs
+#. Import settings: the site's automatic captions rather than the uploader's subtitles
+#, machine
+	Automatic captions	ಸ್ವಯಂಚಾಲಿತ ಉಪಶೀರ್ಷಿಕೆಗಳು
 #. text in the Options window
 #. {category} = a category name such as "Music" (keep the braces as they are)
 #, machine
@@ -1192,7 +1210,8 @@
 #. text in the Options window
 #, machine
 	Automatically start downloading the following file types:	ಕೆಳಗಿನ ಫೈಲ್ ಪ್ರಕಾರಗಳನ್ನು ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಡೌನ್‌ಲೋಡ್ ಮಾಡಲು ಪ್ರಾರಂಭಿಸಿ:
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: the local automation API (status queries over MDM's command channel)
 #, machine
 	Automation API	ಆಟೊಮೇಷನ್ API
 #. text in countries.rs
@@ -1271,6 +1290,10 @@
 #. Torrent settings: the address of an IP blocklist (empty: none)
 #, machine
 	Block the addresses in this list (P2P or eMule format):	ಈ ಪಟ್ಟಿಯಲ್ಲಿರುವ ವಿಳಾಸಗಳನ್ನು ನಿರ್ಬಂಧಿಸಿ (P2P ಅಥವಾ eMule ಸ್ವರೂಪ):
+#. text in settingsnames.rs
+#. Import settings: a site Click'n'Load may not send links from
+#, machine
+	Blocked	ನಿರ್ಬಂಧಿಸಲಾಗಿದೆ
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1333,13 +1356,17 @@
 #. text in extension.rs
 #, machine
 	Browser integration isn't set up on this computer, so no browser can reach Mister Download Manager yet.	ಈ ಕಂಪ್ಯೂಟರ್‌ನಲ್ಲಿ ಬ್ರೌಸರ್ ಏಕೀಕರಣವನ್ನು ಹೊಂದಿಸಲಾಗಿಲ್ಲ, ಆದ್ದರಿಂದ ಯಾವುದೇ ಬ್ರೌಸರ್ ಇನ್ನೂ Mister Download Manager ಅನ್ನು ತಲುಪಲು ಸಾಧ್ಯವಿಲ್ಲ.
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Browser profile for cookies	ಕುಕೀಗಳಿಗಾಗಿ ಬ್ರೌಸರ್ ಪ್ರೊಫೈಲ್
 #. text in phonebrowser.rs
 #. the phone's browser's settings page's title
 #, machine
 	Browser settings	ಬ್ರೌಸರ್ ಸೆಟ್ಟಿಂಗ್‌ಗಳು
+#. text in settingsnames.rs
+#. Import settings: a site rule asks the way a browser connects from the first request
+#, machine
+	Browser-like connection	ಬ್ರೌಸರ್ ತರಹದ ಸಂಪರ್ಕ
 #. page title in the Options window
 #, machine
 	Browser/System Integration	ಬ್ರೌಸರ್/ಸಿಸ್ಟಂ ಇಂಟಿಗ್ರೇಷನ್
@@ -1347,6 +1374,9 @@
 #. a country's name (where a download's server is)
 #, machine
 	Brunei	ಬ್ರೂನಿ
+#. text in settingsnames.rs
+#, machine
+	Built-in categories	ಅಂತರ್ನಿರ್ಮಿತ ವರ್ಗಗಳು
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1487,6 +1517,9 @@
 #. {category} = a category name such as "Music" (keep the braces as they are)
 #, machine
 	Change folder for "{category}" category on last selected	ಕೊನೆಯದಾಗಿ ಆಯ್ಕೆಮಾಡಿದ "{category}" ವರ್ಗದ ಫೋಲ್ಡರ್ ಬದಲಾಯಿಸಿ
+#. text in settingsnames.rs
+#, machine
+	Change folder for this category on last selected	ಕೊನೆಯದಾಗಿ ಆಯ್ಕೆಮಾಡಿದ ಆಧಾರದ ಮೇಲೆ ಈ ವರ್ಗದ ಫೋಲ್ಡರ್ ಬದಲಾಯಿಸಿ
 #. text in the Options window
 #. Import settings: what a screen reader calls the list of changes
 #, machine
@@ -1673,7 +1706,7 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	Click'n'Load can't start: {error}	Click'n'Load ಪ್ರಾರಂಭಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ: {error}
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Click'n'Load sites	Click'n'Load ಸೈಟ್‌ಗಳು
 #. text in a download's progress window
@@ -1836,6 +1869,9 @@
 #. text in phonekit.rs; text in phoneoptions.rs; text in phonesettings.rs; text in a download's Properties window
 #, machine
 	Connections per download	ಪ್ರತಿ ಡೌನ್‌ಲೋಡ್‌ಗೆ ಸಂಪರ್ಕಗಳು
+#. text in settingsnames.rs
+#, machine
+	Connections per server	ಪ್ರತಿ ಸರ್ವರ್‌ಗೆ ಸಂಪರ್ಕಗಳು
 #. text in phoneoptions.rs
 #. the phone's form for a server's own number of connections
 #, machine
@@ -2029,6 +2065,9 @@
 #. the phone's Settings → Look: the dark theme
 #, machine
 	Dark	ಡಾರ್ಕ್
+#. text in settingsnames.rs
+#, machine
+	Dark Mode support	ಡಾರ್ಕ್ ಮೋಡ್ ಬೆಂಬಲ
 #. text in the Options window; text in phoneoptions.rs
 #, machine
 	Date order:	ದಿನಾಂಕದ ಕ್ರಮ:
@@ -2108,6 +2147,13 @@
 #. the phone's delete sheet's title, one download
 #, machine
 	Delete this download?	ಈ ಡೌನ್‌ಲೋಡ್ ಅಳಿಸಬೇಕೇ?
+#. text in settingsnames.rs
+#, machine
+	Delete unfinished parts from the disk too	ಅಪೂರ್ಣ ಭಾಗಗಳನ್ನು ಡಿಸ್ಕ್‌ನಿಂದಲೂ ಅಳಿಸಿ
+#. text in settingsnames.rs
+#. Import settings: a built-in category the user deleted (On: deleted)
+#, machine
+	Deleted	ಅಳಿಸಲಾಗಿದೆ
 #. text in phonedl.rs
 #. the phone's message after a download and its file were deleted, with Undo
 #. {name} = a file name (keep the braces as they are)
@@ -2171,10 +2217,12 @@
 #. a way of asking a DNS, in its name in messages: "Cloudflare (DNS over TLS)"
 #, machine
 	DNS over TLS	DNS ಓವರ್ TLS
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Connection → DNS settings: the DNS servers' addresses typed
 #, machine
 	DNS servers	DNS ಸರ್ವರ್‌ಗಳು
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Connection → DNS settings: the DNS service chosen
 #, machine
 	DNS service	DNS ಸೇವೆ
 #. window title in the Options window
@@ -2206,6 +2254,9 @@
 #. button in the browser extension's window: stop offering it at each start
 #, machine
 	Don't ask again	ಮತ್ತೆ ಕೇಳಬೇಡಿ
+#. text in settingsnames.rs
+#, machine
+	Don't remind me that 7-Zip is missing	7-Zip ಇಲ್ಲದಿರುವುದನ್ನು ನನಗೆ ನೆನಪಿಸಬೇಡಿ
 #. text in phonesystem.rs
 #, machine
 	Don't send	ಕಳುಹಿಸಬೇಡಿ
@@ -2266,6 +2317,12 @@
 #. text in phoneoptions.rs
 #, machine
 	Download at most	ಗರಿಷ್ಠ ಡೌನ್‌ಲೋಡ್‌ಗಳು
+#. text in settingsnames.rs
+#, machine
+	Download button: always compact	ಡೌನ್‌ಲೋಡ್ ಬಟನ್: ಯಾವಾಗಲೂ ಕಾಂಪ್ಯಾಕ್ಟ್
+#. text in settingsnames.rs
+#, machine
+	Download button: always full	ಡೌನ್‌ಲೋಡ್ ಬಟನ್: ಯಾವಾಗಲೂ ಪೂರ್ಣ
 #. window title in a dialog box; text in a dialog box; text in the Options window
 #, machine
 	Download complete	ಡೌನ್‌ಲೋಡ್ ಪೂರ್ಣಗೊಂಡಿದೆ
@@ -2323,6 +2380,9 @@
 #. the Scheduler's page (and checkbox) that caps how much is downloaded in a time
 #, machine
 	Download limits	ಡೌನ್‌ಲೋಡ್ ಮಿತಿಗಳು
+#. text in settingsnames.rs
+#, machine
+	Download limits: every	ಡೌನ್‌ಲೋಡ್ ಮಿತಿಗಳು: ಪ್ರತಿ
 #. text in phonebrowser.rs
 #. the phone's browser: a link's long-press sheet: download it with MDM
 #, machine
@@ -2342,10 +2402,16 @@
 #. window title: the download button the extension shows over videos
 #, machine
 	Download panels	ಡೌನ್‌ಲೋಡ್ ಪ್ಯಾನೆಲ್‌ಗಳು
+#. text in settingsnames.rs
+#, machine
+	Download progress	ಡೌನ್‌ಲೋಡ್ ಪ್ರಗತಿ
 #. window title in the Options window
 #. window title: Options → Downloads → Edit... (the progress window's settings)
 #, machine
 	Download progress dialog	ಡೌನ್‌ಲೋಡ್ ಪ್ರಗತಿ ಸಂವಾದ
+#. text in settingsnames.rs
+#, machine
+	Download progress: start minimized	ಡೌನ್‌ಲೋಡ್ ಪ್ರಗತಿಯನ್ನು ಕನಿಷ್ಠಗೊಳಿಸಿದ ಸ್ಥಿತಿಯಲ್ಲಿ ಪ್ರಾರಂಭಿಸಿ
 #. text in rssdlg.rs
 #. RSS feeds window: the tab of the rules that add articles by themselves
 #, machine
@@ -3028,6 +3094,9 @@
 #. the phone's Settings → Look: the theme that is light or dark as the phone is
 #, machine
 	Follow the phone	ಫೋನ್ ಅನ್ನು ಅನುಸರಿಸಿ
+#. text in settingsnames.rs
+#, machine
+	Font	ಫಾಂಟ್
 #. message or event log entry in the main window
 #. the kind of file View → Font → Choose a font file lists: TrueType and OpenType font files
 #, machine
@@ -3563,7 +3632,7 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 	In this queue ({n})	ಈ ಕ್ಯೂನಲ್ಲಿ ({n})
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Incoming torrent connections	ಒಳಬರುವ ಟೊರೆಂಟ್ ಸಂಪರ್ಕಗಳು
 #. text in standard windows
@@ -3640,6 +3709,9 @@
 #. status while MDM downloads and checks the video tool (yt-dlp), once, on its first use
 #, machine
 	Installing the video tool…	ವೀಡಿಯೊ ಉಪಕರಣವನ್ನು ಸ್ಥಾಪಿಸಲಾಗುತ್ತಿದೆ…
+#. text in settingsnames.rs
+#, machine
+	Interface size	ಇಂಟರ್ಫೇಸ್ ಗಾತ್ರ
 #. text in the Options window; text in phoneoptions.rs
 #. Options → Archives: where extracted files go
 #, machine
@@ -3904,6 +3976,10 @@
 #. window title (the interface language)
 #, machine
 	Language	ಭಾಷೆ
+#. text in settingsnames.rs
+#. Import settings: the subtitles' languages last chosen (codes such as en, de; "all" for every one)
+#, machine
+	Languages	ಭಾಷೆಗಳು
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -3951,6 +4027,9 @@
 #. Options → Remote check box (off by default)
 #, machine
 	Let phones and computers on the local network control MDM	ಸ್ಥಳೀಯ ನೆಟ್‌ವರ್ಕ್‌ನಲ್ಲಿರುವ ಫೋನ್‌ಗಳು ಮತ್ತು ಕಂಪ್ಯೂಟರ್‌ಗಳು MDM ಅನ್ನು ನಿಯಂತ್ರಿಸಲು ಅನುಮತಿಸಿ
+#. text in settingsnames.rs
+#, machine
+	Let web pages use aria2 RPC (AriaNg in a browser tab)	ವೆಬ್ ಪುಟಗಳು aria2 RPC ಬಳಸಲು ಅನುಮತಿಸಿ (ಬ್ರೌಸರ್ ಟ್ಯಾಬ್‌ನಲ್ಲಿ AriaNg)
 #. checkbox in the Options window
 #. Options → Remote → aria2 RPC check box: web pages of other sites may call it (AriaNg opened in a browser tab); they still need the secret
 #, machine
@@ -3989,6 +4068,9 @@
 #. checkbox in a dialog box
 #, machine
 	Limit all downloads together to	ಎಲ್ಲಾ ಡೌನ್‌ಲೋಡ್‌ಗಳ ಒಟ್ಟು ವೇಗವನ್ನು ಇದಕ್ಕೆ ಮಿತಿಗೊಳಿಸಿ
+#. text in settingsnames.rs
+#, machine
+	Limit for all downloads together	ಎಲ್ಲಾ ಡೌನ್‌ಲೋಡ್‌ಗಳಿಗೆ ಒಟ್ಟಾರೆ ಮಿತಿ
 #. text in phoneoptions.rs
 #. the phone's Settings → Connection → Download limits: the switch that turns the limits below on
 #, machine
@@ -4331,6 +4413,10 @@
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 #, machine
 	MDM's browser isn't signed in to {site} yet. Sign in there, then tap Signed in, try again.	MDM ನ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಇನ್ನೂ {site} ಗೆ ಸೈನ್ ಇನ್ ಆಗಿಲ್ಲ. ಅಲ್ಲಿ ಸೈನ್ ಇನ್ ಮಾಡಿ, ನಂತರ “ಸೈನ್ ಇನ್ ಆಗಿದ್ದೇನೆ, ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ” ಟ್ಯಾಪ್ ಮಾಡಿ.
+#. text in settingsnames.rs
+#. Import settings: the public trackers' list MDM uses when none is typed
+#, machine
+	MDM's default list	MDM ನ ಡೀಫಾಲ್ಟ್ ಪಟ್ಟಿ
 #. text in errors.rs
 #. error installing ffmpeg: the list of builds MDM accepts couldn't be read; {detail} = the technical detail, in English
 #, machine
@@ -4650,6 +4736,10 @@
 #. RSS feeds window, Download rules: words that make the rule skip an article
 #, machine
 	Must not contain:	ಇದನ್ನು ಹೊಂದಿರಬಾರದು:
+#. text in settingsnames.rs
+#. Import settings: Options → Regional: dates and times written the way chosen below
+#, machine
+	My own way	ನನ್ನದೇ ಆದ ವಿಧಾನ
 #. option (radio button) in the Options window
 #, machine
 	My own way:	ನನ್ನದೇ ಆದ ರೀತಿಯಲ್ಲಿ:
@@ -4720,7 +4810,7 @@
 #. the phone's Settings → Connection: the section of the User-Agent, the DNS, the proxy, the sites' logins and rules, the accounts
 #, machine
 	Network	ನೆಟ್‌ವರ್ಕ್
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Network adapter	ನೆಟ್‌ವರ್ಕ್ ಅಡಾಪ್ಟರ್
 #. text in the Options window
@@ -4808,7 +4898,8 @@
 #. button of the first start's setup window: the next step
 #, machine
 	Next	ಮುಂದೆ
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Connection → DNS settings: the NextDNS configuration's ID
 #, machine
 	NextDNS ID	NextDNS ID
 #. text in countries.rs
@@ -4991,6 +5082,9 @@
 #. a download's Connection settings → Proxy: straight to the server, no proxy
 #, machine
 	No proxy	ಯಾವುದೇ ಪ್ರಾಕ್ಸಿ ಇಲ್ಲ
+#. text in settingsnames.rs
+#, machine
+	No proxy for video sites either	ವೀಡಿಯೊ ಸೈಟ್‌ಗಳಿಗೂ ಪ್ರಾಕ್ಸಿ ಇಲ್ಲ
 #. text in the Options window; text in phoneoptions.rs
 #, machine
 	No proxy/socks	ಯಾವುದೇ ಪ್ರಾಕ್ಸಿ/SOCKS ಇಲ್ಲ
@@ -5288,7 +5382,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Oman	ಓಮನ್
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #. Import settings: an on/off setting's value: on
 #, machine
 	On	ಆನ್
@@ -5300,6 +5394,9 @@
 #. the Scheduler, under "Wake the computer to run this queue" (Windows): its power option "Allow wake timers" is off, on battery
 #, machine
 	On battery, Windows' power options don't allow wake timers	ಬ್ಯಾಟರಿಯಲ್ಲಿ, Windows ನ ಪವರ್ ಆಯ್ಕೆಗಳು ವೇಕ್ ಟೈಮರ್‌ಗಳನ್ನು ಅನುಮತಿಸುವುದಿಲ್ಲ
+#. text in settingsnames.rs
+#, machine
+	On Double click	ಎರಡು ಬಾರಿ ಕ್ಲಿಕ್ ಮಾಡಿದಾಗ
 #. text in a download's progress window
 #, machine
 	on download stop/resume	ಡೌನ್‌ಲೋಡ್ ನಿಲ್ಲಿಸಿದಾಗ/ಮುಂದುವರಿಸಿದಾಗ
@@ -5346,7 +5443,7 @@
 #. text in the Options window
 #, machine
 	One address per line; * stands for any text: example.com/private/*	ಪ್ರತಿ ಸಾಲಿಗೆ ಒಂದು ವಿಳಾಸ; * ಯಾವುದೇ ಪಠ್ಯವನ್ನು ಸೂಚಿಸುತ್ತದೆ: example.com/private/*
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	One folder for every download	ಪ್ರತಿ ಡೌನ್‌ಲೋಡ್‌ಗೆ ಪ್ರತ್ಯೇಕ ಫೋಲ್ಡರ್
 #. text in the Options window
@@ -5494,7 +5591,7 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Open the selected download's menu	ಆಯ್ದ ಡೌನ್‌ಲೋಡ್‌ನ ಮೆನು ತೆರೆಯಿರಿ
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Open the torrent port on the router	ರೂಟರ್‌ನಲ್ಲಿ ಟೊರೆಂಟ್ ಪೋರ್ಟ್ ತೆರೆಯಿರಿ
 #. message or event log entry in the main window; text in the Add torrent window; text in torrentphone.rs
@@ -5729,6 +5826,9 @@
 #. a country's name (where a download's server is)
 #, machine
 	Philippines	ಫಿಲಿಪೈನ್ಸ್
+#. text in settingsnames.rs
+#, machine
+	Phone: delete the finished files too	ಫೋನ್: ಪೂರ್ಣಗೊಂಡ ಫೈಲ್‌ಗಳನ್ನೂ ಅಳಿಸಿ
 #. text in a download's progress window
 #. tab title: the parts the torrent is made of
 #, machine
@@ -5737,6 +5837,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	Pitcairn	ಪಿಟ್‌ಕೈರ್ನ್
+#. text in settingsnames.rs
+#. Import settings: DNS settings: ordinary DNS, neither over TLS nor over HTTPS
+#, machine
+	Plain DNS	ಸರಳ DNS
 #. text in the settings
 #. a way of asking a DNS, in its name in messages: "Cloudflare (plain DNS)"
 #, machine
@@ -5793,6 +5897,10 @@
 #. tooltip of the greyed Preview button in Download File Info
 #, machine
 	Preview isn't available yet	ಪೂರ್ವವೀಕ್ಷಣೆ ಇನ್ನೂ ಲಭ್ಯವಿಲ್ಲ
+#. text in settingsnames.rs
+#. Import settings: View → Preview pane, shown or not
+#, machine
+	Preview pane	ಮುನ್ನೋಟ ಫಲಕ
 #. text in phonebrowser.rs
 #. the phone's browser: a button, the match before
 #, machine
@@ -5853,13 +5961,26 @@
 #. page title in the Options window
 #, machine
 	Proxy / socks configuration	ಪ್ರಾಕ್ಸಿ / SOCKS ಕಾನ್ಫಿಗರೇಶನ್
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Proxy configuration script	ಪ್ರಾಕ್ಸಿ ಕಾನ್ಫಿಗರೇಶನ್ ಸ್ಕ್ರಿಪ್ಟ್
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: the proxy is used for ftp:// addresses
+#, machine
+	Proxy for FTP	FTP ಗಾಗಿ ಪ್ರಾಕ್ಸಿ
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: the proxy is used for http:// addresses
+#, machine
+	Proxy for HTTP	HTTP ಗಾಗಿ ಪ್ರಾಕ್ಸಿ
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: the proxy is used for https:// addresses
+#, machine
+	Proxy for HTTPS	HTTPS ಗಾಗಿ ಪ್ರಾಕ್ಸಿ
+#. text in settingsnames.rs
 #, machine
 	Proxy from the browser	ಬ್ರೌಸರ್‌ನಿಂದ ಪ್ರಾಕ್ಸಿ
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: the proxy server's port
 #, machine
 	Proxy port	ಪ್ರಾಕ್ಸಿ ಪೋರ್ಟ್
 #. text in phoneoptions.rs
@@ -5873,10 +5994,12 @@
 #. label in the Options window
 #, machine
 	Proxy server address	ಪ್ರಾಕ್ಸಿ ಸರ್ವರ್ ವಿಳಾಸ
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: HTTP, SOCKS4 or SOCKS5
 #, machine
 	Proxy type	ಪ್ರಾಕ್ಸಿ ಪ್ರಕಾರ
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: the user name the proxy is signed in to with (never its password)
 #, machine
 	Proxy user name	ಪ್ರಾಕ್ಸಿ ಬಳಕೆದಾರ ಹೆಸರು
 #. text in requestedit.rs
@@ -5891,7 +6014,7 @@
 #. Torrent settings on a phone: the row of the public tracker list's address
 #, machine
 	Public tracker list	ಸಾರ್ವಜನಿಕ ಟ್ರ್ಯಾಕರ್ ಪಟ್ಟಿ
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Public trackers list	ಸಾರ್ವಜನಿಕ ಟ್ರ್ಯಾಕರ್‌ಗಳ ಪಟ್ಟಿ
 #. text in countries.rs
@@ -5902,6 +6025,10 @@
 #. why Batch download's OK is greyed
 #, machine
 	Put a * in the address where the numbers or letters go	ಸಂಖ್ಯೆಗಳು ಅಥವಾ ಅಕ್ಷರಗಳು ಹೋಗುವ ವಿಳಾಸದಲ್ಲಿ * ಅನ್ನು ಹಾಕಿ
+#. text in settingsnames.rs
+#. Import settings: subtitles put into the video file instead of beside it
+#, machine
+	Put into the video file	ವೀಡಿಯೊ ಫೈಲ್‌ನೊಳಗೆ ಸೇರಿಸಿ
 #. text in phonesettings.rs; text in the Download video window; text in videophone.rs
 #. checkbox in Download video: the picture the site shows for the video (its thumbnail) goes into an audio-only download (MP3, M4A, Opus, FLAC) as its cover, which music players show
 #, machine
@@ -6066,10 +6193,10 @@
 #. Options page title: control MDM from a phone or another computer on the local network
 #, machine
 	Remote control	ರಿಮೋಟ್ ನಿಯಂತ್ರಣ
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Remote control address	ರಿಮೋಟ್ ಕಂಟ್ರೋಲ್ ವಿಳಾಸ
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Remote control port	ರಿಮೋಟ್ ಕಂಟ್ರೋಲ್ ಪೋರ್ಟ್
 #. button in the Options window; text in phoneoptions.rs; text in remote.rs; button in rssdlg.rs
@@ -6834,6 +6961,10 @@
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 #, machine
 	Site: {site}	ಸೈಟ್: {site}
+#. text in settingsnames.rs
+#. Import settings: a category's sites (it takes files only from them)
+#, machine
+	Sites	ಸೈಟ್‌ಗಳು
 #. text in the Options window
 #. tab title: user names and passwords for sites
 #, machine
@@ -6852,6 +6983,9 @@
 #. Allowed certificates window: explanation
 #, machine
 	Sites whose security certificate you chose to trust. Each entry is pinned to that certificate's SHA-256 fingerprint.	ನೀವು ನಂಬಲು ಆಯ್ಕೆ ಮಾಡಿದ ಸೈಟ್‌ಗಳ ಭದ್ರತಾ ಪ್ರಮಾಣಪತ್ರ. ಪ್ರತಿ ನಮೂದನ್ನು ಆ ಪ್ರಮಾಣಪತ್ರದ SHA-256 ಫಿಂಗರ್‌ಪ್ರಿಂಟ್‌ಗೆ ಪಿನ್ ಮಾಡಲಾಗಿದೆ.
+#. text in settingsnames.rs
+#, machine
+	Sites without the download button	ಡೌನ್‌ಲೋಡ್ ಬಟನ್ ಇಲ್ಲದ ಸೈಟ್‌ಗಳು
 #. text in categories.rs
 #. label in the category window: the web sites a category takes files from
 #, machine
@@ -6889,10 +7023,17 @@
 #. a country's name (where a download's server is)
 #, machine
 	Slovenia	ಸ್ಲೋವೇನಿಯಾ
+#. text in settingsnames.rs
+#, machine
+	Smallest file taken over	ಸ್ವೀಕರಿಸಲಾದ ಅತ್ಯಂತ ಸಣ್ಣ ಫೈಲ್
 #. text in phonedl.rs
 #. the phone's sort dialog: the smallest files at the top
 #, machine
 	Smallest first	ಚಿಕ್ಕದಾದವು ಮೊದಲು
+#. text in settingsnames.rs
+#. Import settings: View → Text: smooth text (On) or the classic sharp look (Off)
+#, machine
+	Smooth text	ನಯವಾದ ಪಠ್ಯ
 #. text in a dialog box
 #. button in the Download complete window: opens a menu of how long no Download complete window shows (30 minutes, 1 hour...)
 #, machine
@@ -7235,6 +7376,9 @@
 #. Sunday, as short as a calendar's column head (two letters in English)
 #, machine
 	Su	ಭಾನು
+#. text in settingsnames.rs
+#, machine
+	Subfolder levels read	ಓದಲಾದ ಉಪಫೋಲ್ಡರ್ ಹಂತಗಳು
 #. text in the Download video window; text in videophone.rs
 #. label before the list of a video's subtitle languages
 #, machine
@@ -7305,6 +7449,9 @@
 #. the language list's first row: follow the system's language (Windows', macOS', Linux's or Android's), named after it
 #, machine
 	System default ({language})	ಸಿಸ್ಟಮ್ ಡೀಫಾಲ್ಟ್ ({language})
+#. text in settingsnames.rs
+#, machine
+	System font	ಸಿಸ್ಟಂ ಫಾಂಟ್
 #. text in phonebrowser.rs
 #. the phone's browser: a button, the tabs (its count is drawn on it)
 #. the phone's browser: the tab switcher's heading for the usual tabs
@@ -7379,6 +7526,9 @@
 #. a download's status while its archive (zip, 7z, rar) is read back and checked before the download counts as done; {percent} how far, e.g. "45%"
 #, machine
 	Testing the archive... ({percent})	ಆರ್ಕೈವ್ ಪರೀಕ್ಷಿಸಲಾಗುತ್ತಿದೆ... ({percent})
+#. text in settingsnames.rs
+#, machine
+	Text size	ಪಠ್ಯದ ಗಾತ್ರ
 #. text in the Scheduler window
 #. Thursday, as short as a calendar's column head (two letters in English)
 #, machine
@@ -7456,6 +7606,10 @@
 #. the phone's Browser page, until the app's own browser comes
 #, machine
 	The browser is coming soon	ಬ್ರೌಸರ್ ಶೀಘ್ರದಲ್ಲೇ ಬರಲಿದೆ
+#. text in settingsnames.rs
+#. Import settings: no profile chosen: the browser's last used one
+#, machine
+	The browser's last used	ಬ್ರೌಸರ್ ಕೊನೆಯದಾಗಿ ಬಳಸಿದ್ದು
 #. text in the settings
 #. an error: the browser's VPN or proxy extension logs in to its proxy itself, and MDM can't; Options → Proxy / Socks → Network adapter is where an adapter can be chosen
 #, machine
@@ -7728,6 +7882,10 @@
 #. Site rule / a download's Connection settings: the number of connections typed is out of range; {max} is 32 (or 128)
 #, machine
 	The number of connections must be from 1 to {max}	ಸಂಪರ್ಕಗಳ ಸಂಖ್ಯೆ 1 ರಿಂದ {max} ರವರೆಗೆ ಇರಬೇಕು
+#. text in settingsnames.rs
+#. Import settings: no 7-Zip program chosen: the one MDM finds
+#, machine
+	The one MDM finds	MDM ಕಂಡುಕೊಳ್ಳುವುದು
 #. text in torrent_ownership.rs
 #. error when a torrent's output folder path cannot be used
 #, machine
@@ -7938,6 +8096,14 @@
 #. Options → Connection → DNS: the operating system's own DNS (the default)
 #, machine
 	The system's DNS	ಸಿಸ್ಟಮ್‌ನ DNS
+#. text in settingsnames.rs
+#. Import settings: View → Language follows the system's language
+#, machine
+	The system's language	ಸಿಸ್ಟಂನ ಭಾಷೆ
+#. text in settingsnames.rs
+#. Import settings: Options → Regional: dates and times written as the system writes them
+#, machine
+	The system's way	ಸಿಸ್ಟಂನ ವಿಧಾನ
 #. text in the Options window
 #. Options → Proxy / Socks: Test's server answered without saying the address it saw
 #, machine
@@ -7997,6 +8163,9 @@
 #. why a file can't be taken out of a ZIP on its server (#1775): the ZIP was replaced on the server after its files were listed; Zip preview is the window that lists them
 #, machine
 	the ZIP changed on the server since its files were listed: open its Zip preview again	ZIP ನ ಫೈಲ್‌ಗಳನ್ನು ಪಟ್ಟಿ ಮಾಡಿದ ನಂತರ ಸರ್ವರ್‌ನಲ್ಲಿ ಬದಲಾಗಿದೆ: ಅದರ Zip ಪೂರ್ವವೀಕ್ಷಣೆಯನ್ನು ಮತ್ತೆ ತೆರೆಯಿರಿ
+#. text in settingsnames.rs
+#, machine
+	Theme	ಥೀಮ್
 #. message or event log entry in the main window
 #. the kind of file View → Theme → Add a theme file lists: MDM's themes (TOML, JSON), Base16 schemes (YAML) and pywal's colors.json
 #, machine
@@ -8385,6 +8554,9 @@
 #. text in errors.rs
 #, machine
 	too many redirects	ಹೆಚ್ಚು ಮರುನಿರ್ದೇಶನಗಳು
+#. text in settingsnames.rs
+#, machine
+	Top speed for all downloads together	ಎಲ್ಲಾ ಡೌನ್‌ಲೋಡ್‌ಗಳಿಗೆ ಒಟ್ಟಾರೆ ಗರಿಷ್ಠ ವೇಗ
 #. text in phonesettings.rs
 #. the phone's Settings → Connection → Speed limiter: the most each download may take (its value in KB/s under it)
 #, machine
@@ -8394,7 +8566,7 @@
 #. noun: label before the torrent file or magnet link
 #, machine
 	Torrent	ಟೊರೆಂಟ್
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Torrent blocklist	ಟೊರೆಂಟ್ ಬ್ಲಾಕ್‌ಲಿಸ್ಟ್
 #. text in the download list (sizes, speeds, status)
@@ -8405,6 +8577,9 @@
 #. title of the separate window listing a torrent's files
 #, machine
 	Torrent files	ಟೊರೆಂಟ್ ಫೈಲ್‌ಗಳು
+#. text in settingsnames.rs
+#, machine
+	Torrent port	ಟೊರೆಂಟ್ ಪೋರ್ಟ್
 #. message or event log entry in the main window; text in phonesettings.rs; window title in the Add torrent window; text in the Add torrent window
 #, machine
 	Torrent settings	ಟೊರೆಂಟ್ ಸೆಟ್ಟಿಂಗ್‌ಗಳು
@@ -8421,7 +8596,7 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	torrents could not start: {error}	ಟೊರೆಂಟ್‌ಗಳನ್ನು ಪ್ರಾರಂಭಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ: {error}
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Torrents through the proxy	ಪ್ರಾಕ್ಸಿ ಮೂಲಕ ಟೊರೆಂಟ್‌ಗಳು
 #. text in preview.rs
@@ -9321,6 +9496,9 @@
 #. {version} = a version number (keep the braces as they are)
 #, machine
 	Your own program: {path} ({version})	ನಿಮ್ಮ ಸ್ವಂತ ಪ್ರೋಗ್ರಾಂ: {path} ({version})
+#. text in settingsnames.rs
+#, machine
+	Your own trackers	ನಿಮ್ಮ ಸ್ವಂತ ಟ್ರ್ಯಾಕರ್‌ಗಳು
 #. text in the Add torrent window
 #. Own trackers: above the multi-line box
 #, machine

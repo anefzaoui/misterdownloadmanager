@@ -330,6 +330,7 @@
 #. window title: 7-Zip (a program's name) must be installed
 	7-Zip needed	7-Zip needed
 #. text in settingsnames.rs
+#. Import settings: the setting Options → Archives → Use another program... chooses
 	7-Zip program	7-Zip program
 #. tab in the main window
 	720p	720p
@@ -655,6 +656,7 @@
 #. window title: the addresses whose downloads stay with the browser
 	Addresses left to the browser	Addresses left to the browser
 #. text in settingsnames.rs
+#. Import settings: Options → File types: the addresses never taken over from the browser
 	Addresses never taken over	Addresses never taken over
 #. text in categories.rs
 #. hint under the category window's Sites box; keep a.com *.a.com as they are
@@ -711,6 +713,7 @@
 #. the phone's queue page: a row under the start time when Android's "Alarms & reminders" doesn't allow MDM's alarms; a tap opens that setting
 	Allow alarms for an exact start	Allow alarms for an exact start
 #. text in settingsnames.rs
+#. Import settings: Options → Connection: the number of connections may go above 32
 	Allow more than 32 connections	Allow more than 32 connections
 #. text in the Options window; text in phoneoptions.rs
 #. checkbox under the number of connections per download; {n} is 32
@@ -870,6 +873,7 @@
 #. window title: Options → Remote → aria2 RPC... (aria2 is a program's name: keep it)
 	aria2 RPC	aria2 RPC
 #. text in settingsnames.rs
+#. Import settings: Options → Remote → aria2 RPC: its port
 	aria2 RPC port	aria2 RPC port
 #. text in the settings
 #. the aria2 RPC's secret (Options → Remote → aria2 RPC) in the system's keychain (Credential Manager, the keyring): its name there
@@ -1060,6 +1064,7 @@
 #. text in extension.rs
 	Browser integration isn't set up on this computer, so no browser can reach Mister Download Manager yet.	Browser integration isn't set up on this computer, so no browser can reach Mister Download Manager yet.
 #. text in settingsnames.rs
+#. Import settings: Options → Downloads → Cookies for video sites: the browser's profile
 	Browser profile for cookies	Browser profile for cookies
 #. text in phonebrowser.rs
 #. the phone's browser's settings page's title
@@ -1073,6 +1078,7 @@
 #. a country's name (where a download's server is)
 	Brunei	Brunei
 #. text in settingsnames.rs
+#. Import settings: the built-in categories the user renamed, gave other file types or deleted
 	Built-in categories	Built-in categories
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -1343,6 +1349,7 @@
 #. {error} = an error message (keep the braces as they are)
 	Click'n'Load can't start: {error}	Click'n'Load can't start: {error}
 #. text in settingsnames.rs
+#. Import settings: the sites allowed or blocked from sending links by Click'n'Load
 	Click'n'Load sites	Click'n'Load sites
 #. text in a download's progress window
 #. column title: the peer's torrent program
@@ -1471,6 +1478,7 @@
 #. text in phonekit.rs; text in phoneoptions.rs; text in phonesettings.rs; text in a download's Properties window; text in settingsnames.rs
 	Connections per download	Connections per download
 #. text in settingsnames.rs
+#. Import settings: Options → Connection → Exceptions: a server and its number of connections
 	Connections per server	Connections per server
 #. text in phoneoptions.rs
 #. the phone's form for a server's own number of connections
@@ -1680,6 +1688,7 @@
 #. the phone's delete sheet's title, one download
 	Delete this download?	Delete this download?
 #. text in settingsnames.rs
+#. Import settings: Delete's last answer: an unfinished download's parts are deleted from the disk too
 	Delete unfinished parts from the disk too	Delete unfinished parts from the disk too
 #. text in settingsnames.rs
 #. Import settings: a built-in category the user deleted (On: deleted)
@@ -1761,6 +1770,7 @@
 #. button in the browser extension's window: stop offering it at each start
 	Don't ask again	Don't ask again
 #. text in settingsnames.rs
+#. Import settings: the reminder that 7-Zip is missing after an automatic extraction is skipped
 	Don't remind me that 7-Zip is missing	Don't remind me that 7-Zip is missing
 #. text in phonesystem.rs
 	Don't send	Don't send
@@ -1806,8 +1816,10 @@
 #. text in phoneoptions.rs; text in settingsnames.rs
 	Download at most	Download at most
 #. text in settingsnames.rs
+#. Import settings: Download panels → Button size: always the small round button
 	Download button: always compact	Download button: always compact
 #. text in settingsnames.rs
+#. Import settings: Download panels → Button size: always the button with its words
 	Download button: always full	Download button: always full
 #. window title in a dialog box; text in a dialog box; text in the Options window
 	Download complete	Download complete
@@ -1852,6 +1864,7 @@
 #. the Scheduler's page (and checkbox) that caps how much is downloaded in a time
 	Download limits	Download limits
 #. text in settingsnames.rs
+#. Import settings: Scheduler → Download limits: how many hours the limit counts over
 	Download limits: every	Download limits: every
 #. text in phonebrowser.rs
 #. the phone's browser: a link's long-press sheet: download it with MDM
@@ -1873,6 +1886,7 @@
 #. window title: Options → Downloads → Edit... (the progress window's settings)
 	Download progress dialog	Download progress dialog
 #. text in settingsnames.rs
+#. Import settings: a download's progress window opens minimized, on the taskbar
 	Download progress: start minimized	Download progress: start minimized
 #. text in rssdlg.rs
 #. RSS feeds window: the tab of the rules that add articles by themselves
@@ -2386,6 +2400,7 @@
 #. the phone's Settings → Look: the theme that is light or dark as the phone is
 	Follow the phone	Follow the phone
 #. text in settingsnames.rs
+#. Import settings: View → Font: the font file the interface is drawn in
 	Font	Font
 #. message or event log entry in the main window
 #. the kind of file View → Font → Choose a font file lists: TrueType and OpenType font files
@@ -2793,6 +2808,7 @@
 #. {n} = a number (keep the braces as they are)
 	In this queue ({n})	In this queue ({n})
 #. text in settingsnames.rs
+#. Import settings: Torrent settings: accept connections from other peers
 	Incoming torrent connections	Incoming torrent connections
 #. text in standard windows
 #. a spin box's arrow, for screen readers: one more
@@ -2851,6 +2867,7 @@
 #. status while MDM downloads and checks the video tool (yt-dlp), once, on its first use
 	Installing the video tool…	Installing the video tool…
 #. text in settingsnames.rs
+#. Import settings: View → Interface size, a percentage
 	Interface size	Interface size
 #. text in the Options window; text in phoneoptions.rs
 #. Options → Archives: where extracted files go
@@ -3093,6 +3110,7 @@
 #. Options → Remote check box (off by default)
 	Let phones and computers on the local network control MDM	Let phones and computers on the local network control MDM
 #. text in settingsnames.rs
+#. Import settings: Options → Remote → aria2 RPC: web pages of other sites may call it (AriaNg in a browser tab)
 	Let web pages use aria2 RPC (AriaNg in a browser tab)	Let web pages use aria2 RPC (AriaNg in a browser tab)
 #. checkbox in the Options window
 #. Options → Remote → aria2 RPC check box: web pages of other sites may call it (AriaNg opened in a browser tab); they still need the secret
@@ -3123,6 +3141,7 @@
 #. checkbox in a dialog box
 	Limit all downloads together to	Limit all downloads together to
 #. text in settingsnames.rs
+#. Import settings: Speed Limiter: one limit for all downloads together, on or off
 	Limit for all downloads together	Limit for all downloads together
 #. text in phoneoptions.rs
 #. the phone's Settings → Connection → Download limits: the switch that turns the limits below on
@@ -3688,6 +3707,7 @@
 #. the phone's Settings → Connection: the section of the User-Agent, the DNS, the proxy, the sites' logins and rules, the accounts
 	Network	Network
 #. text in settingsnames.rs
+#. Import settings: Options → Connection: the network adapter downloads go through
 	Network adapter	Network adapter
 #. text in the Options window
 	Network adapter:	Network adapter:
@@ -3895,6 +3915,7 @@
 #. Import settings: a site rule's proxy: none, straight to the server
 	No proxy	No proxy
 #. text in settingsnames.rs
+#. Import settings: "No proxy/socks" was chosen on the Proxy / Socks page, so video sites go without a proxy too
 	No proxy for video sites either	No proxy for video sites either
 #. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 	No proxy/socks	No proxy/socks
@@ -4169,6 +4190,7 @@
 #. text in the Options window
 	One address per line; * stands for any text: example.com/private/*	One address per line; * stands for any text: example.com/private/*
 #. text in settingsnames.rs
+#. Import settings: Options → Save to's choice to save every download in General's folder
 	One folder for every download	One folder for every download
 #. text in the Options window
 #. Archive passwords window: how the list is used
@@ -4292,6 +4314,7 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Open the selected download's menu	Open the selected download's menu
 #. text in settingsnames.rs
+#. Import settings: Torrent settings: open the torrent port on the router (UPnP)
 	Open the torrent port on the router	Open the torrent port on the router
 #. message or event log entry in the main window; text in the Add torrent window; text in torrentphone.rs
 	Open torrent file	Open torrent file
@@ -4475,6 +4498,7 @@
 #. a country's name (where a download's server is)
 	Philippines	Philippines
 #. text in settingsnames.rs
+#. Import settings: the phone's delete sheet's last answer: the finished files are deleted too
 	Phone: delete the finished files too	Phone: delete the finished files too
 #. text in a download's progress window
 #. tab title: the parts the torrent is made of
@@ -4580,6 +4604,7 @@
 #. page title in the Options window; text in settingsnames.rs
 	Proxy / socks configuration	Proxy / socks configuration
 #. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: the automatic configuration script's address
 	Proxy configuration script	Proxy configuration script
 #. text in settingsnames.rs
 #. Import settings: Options → Proxy / Socks: the proxy is used for ftp:// addresses
@@ -4591,6 +4616,7 @@
 #. Import settings: Options → Proxy / Socks: the proxy is used for https:// addresses
 	Proxy for HTTPS	Proxy for HTTPS
 #. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: the proxy taken from the browser's settings
 	Proxy from the browser	Proxy from the browser
 #. text in settingsnames.rs
 #. Import settings: Options → Proxy / Socks: the proxy server's port
@@ -4619,6 +4645,7 @@
 #. Torrent settings on a phone: the row of the public tracker list's address
 	Public tracker list	Public tracker list
 #. text in settingsnames.rs
+#. Import settings: Torrent settings: the address of the public trackers' list
 	Public trackers list	Public trackers list
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -4763,8 +4790,10 @@
 #. Options page title: control MDM from a phone or another computer on the local network
 	Remote control	Remote control
 #. text in settingsnames.rs
+#. Import settings: Options → Remote → Listen on: the address the remote control answers on
 	Remote control address	Remote control address
 #. text in settingsnames.rs
+#. Import settings: Options → Remote: the remote control's port
 	Remote control port	Remote control port
 #. button in the Options window; text in phoneoptions.rs; text in remote.rs; button in rssdlg.rs
 #. verb: remove the item
@@ -5372,6 +5401,7 @@
 #. Allowed certificates window: explanation
 	Sites whose security certificate you chose to trust. Each entry is pinned to that certificate's SHA-256 fingerprint.	Sites whose security certificate you chose to trust. Each entry is pinned to that certificate's SHA-256 fingerprint.
 #. text in settingsnames.rs
+#. Import settings: the sites where the download button over videos stays off
 	Sites without the download button	Sites without the download button
 #. text in categories.rs
 #. label in the category window: the web sites a category takes files from
@@ -5402,6 +5432,7 @@
 #. a country's name (where a download's server is)
 	Slovenia	Slovenia
 #. text in settingsnames.rs
+#. Import settings: Options → File types: files smaller than this stay with the browser
 	Smallest file taken over	Smallest file taken over
 #. text in phonedl.rs
 #. the phone's sort dialog: the smallest files at the top
@@ -5675,6 +5706,7 @@
 #. Sunday, as short as a calendar's column head (two letters in English)
 	Su	Su
 #. text in settingsnames.rs
+#. Import settings: Link grabber: how many levels of subfolders a folder given to it is read into
 	Subfolder levels read	Subfolder levels read
 #. text in videolookup.rs
 #. fallback label in the video subtitle list when a captured track has no name or language ({n} = 1, 2…, {ext} = VTT, SRT…)
@@ -5790,6 +5822,7 @@
 #. a download's status while its archive (zip, 7z, rar) is read back and checked before the download counts as done; {percent} how far, e.g. "45%"
 	Testing the archive... ({percent})	Testing the archive... ({percent})
 #. text in settingsnames.rs
+#. Import settings: View → Font: the interface's text size, a percentage
 	Text size	Text size
 #. text in the Scheduler window
 #. Thursday, as short as a calendar's column head (two letters in English)
@@ -6612,6 +6645,7 @@
 #. text in errors.rs
 	too many redirects	too many redirects
 #. text in settingsnames.rs
+#. Import settings: Speed Limiter: the top speed of all downloads together
 	Top speed for all downloads together	Top speed for all downloads together
 #. text in phonesettings.rs; text in settingsnames.rs
 #. the phone's Settings → Connection → Speed limiter: the most each download may take (its value in KB/s under it)
@@ -6621,6 +6655,7 @@
 #. noun: label before the torrent file or magnet link
 	Torrent	Torrent
 #. text in settingsnames.rs
+#. Import settings: Torrent settings: the address of the list of blocked peers
 	Torrent blocklist	Torrent blocklist
 #. text in the download list (sizes, speeds, status)
 	Torrent downloads (magnet links and .torrent files)	Torrent downloads (magnet links and .torrent files)
@@ -6633,6 +6668,7 @@
 #. text in torrentfiles.rs
 	Torrent files could not be read.	Torrent files could not be read.
 #. text in settingsnames.rs
+#. Import settings: Torrent settings: the port torrents listen on
 	Torrent port	Torrent port
 #. message or event log entry in the main window; text in phonesettings.rs; window title in the Add torrent window; text in the Add torrent window
 	Torrent settings	Torrent settings
@@ -6647,6 +6683,7 @@
 #. {error} = an error message (keep the braces as they are)
 	torrents could not start: {error}	torrents could not start: {error}
 #. text in settingsnames.rs
+#. Import settings: Torrent settings: torrents' connections through the proxy too
 	Torrents through the proxy	Torrents through the proxy
 #. text in preview.rs
 #. label in the preview pane: the size of the selected downloads added up
@@ -7342,6 +7379,7 @@
 #. {version} = a version number (keep the braces as they are)
 	Your own program: {path} ({version})	Your own program: {path} ({version})
 #. text in settingsnames.rs
+#. Import settings: Torrent settings: the user's own trackers, added to every new public torrent
 	Your own trackers	Your own trackers
 #. text in the Add torrent window
 #. Own trackers: above the multi-line box

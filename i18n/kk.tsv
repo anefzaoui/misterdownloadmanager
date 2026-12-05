@@ -357,15 +357,15 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 	(+{n} more)	(+{n} қосымша)
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #. Import settings: a text setting that is empty
 #, machine
 	(empty)	(бос)
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #. Import settings: a list setting that holds nothing (no folders, no sites)
 #, machine
 	(none)	(жоқ)
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #. Import settings: a setting that is not set (no font chosen, no limit)
 #, machine
 	(not set)	(орнатылмаған)
@@ -401,7 +401,7 @@
 #. window title: 7-Zip (a program's name) must be installed
 #, machine
 	7-Zip needed	7-Zip қажет
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	7-Zip program	7-Zip бағдарламасы
 #. tab in the main window
@@ -831,6 +831,9 @@
 #. window title: the addresses whose downloads stay with the browser
 #, machine
 	Addresses left to the browser	Браузерге қалдырылған мекенжайлар
+#. text in settingsnames.rs
+#, machine
+	Addresses never taken over	Ешқашан алынбаған мекенжайлар
 #. text in categories.rs
 #. hint under the category window's Sites box; keep a.com *.a.com as they are
 #, machine
@@ -900,6 +903,9 @@
 #. the phone's notice's button: turn MDM's notifications on in Android's settings
 #, machine
 	Allow	Рұқсат ету
+#. text in settingsnames.rs
+#, machine
+	Allow more than 32 connections	32-ден көп байланысқа рұқсат ету
 #. text in the Options window; text in phoneoptions.rs
 #. checkbox under the number of connections per download; {n} is 32
 #. {n} = a number (keep the braces as they are)
@@ -909,6 +915,10 @@
 #. Click'n'Load window, under the question: nothing happens to the links before the user adds them in Link grabber
 #, machine
 	Allow only sites you use. Nothing is looked up or downloaded before you add it in Link grabber.	Тек өзіңіз пайдаланатын сайттарға рұқсат етіңіз. Сілтемелерді сілтеме ұстағышқа қоспас бұрын ештеңе ізделмейді немесе жүктеп алынбайды.
+#. text in settingsnames.rs
+#. Import settings: a site Click'n'Load may send links from
+#, machine
+	Allowed	Рұқсат етілген
 #. text in the Options window; window title in the Options window; text in phoneoptions.rs; text in phonesettings.rs
 #. window title: HTTPS sites whose certificate the user chose to trust
 #, machine
@@ -1057,6 +1067,10 @@
 #. the phone's Settings → Torrents → Port: no fixed port; a free one is picked at each start
 #, machine
 	Any free port	Кез келген бос порт
+#. text in settingsnames.rs
+#. Import settings: no smallest size: files of any size are taken over
+#, machine
+	Any size	Кез келген өлшем
 #. button in the Options window; text in phonesettings.rs
 #, machine
 	Apply	Қолдану
@@ -1098,7 +1112,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Argentina	Аргентина
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	aria2 RPC port	aria2 RPC порты
 #. text in the settings
@@ -1185,6 +1199,10 @@
 #. remote control page (on a phone): category choice: the category follows the file's type
 #, machine
 	Automatic (by file type)	Автоматты (файл түрі бойынша)
+#. text in settingsnames.rs
+#. Import settings: the site's automatic captions rather than the uploader's subtitles
+#, machine
+	Automatic captions	Автоматты субтитрлер
 #. text in the Options window
 #. {category} = a category name such as "Music" (keep the braces as they are)
 #, machine
@@ -1192,7 +1210,8 @@
 #. text in the Options window
 #, machine
 	Automatically start downloading the following file types:	Келесі файл түрлерін жүктеп алуды автоматты түрде бастау:
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: the local automation API (status queries over MDM's command channel)
 #, machine
 	Automation API	Автоматтандыру API интерфейсі
 #. text in countries.rs
@@ -1271,6 +1290,10 @@
 #. Torrent settings: the address of an IP blocklist (empty: none)
 #, machine
 	Block the addresses in this list (P2P or eMule format):	Осы тізімдегі мекенжайларды блоктау (P2P немесе eMule пішімі):
+#. text in settingsnames.rs
+#. Import settings: a site Click'n'Load may not send links from
+#, machine
+	Blocked	Бұғатталған
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1333,13 +1356,17 @@
 #. text in extension.rs
 #, machine
 	Browser integration isn't set up on this computer, so no browser can reach Mister Download Manager yet.	Бұл компьютерде браузер интеграциясы орнатылмаған, сондықтан әзірге ешбір браузер Mister Download Manager қолданбасына жете алмайды.
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Browser profile for cookies	Cookie файлдарына арналған браузер профилі
 #. text in phonebrowser.rs
 #. the phone's browser's settings page's title
 #, machine
 	Browser settings	Браузер параметрлері
+#. text in settingsnames.rs
+#. Import settings: a site rule asks the way a browser connects from the first request
+#, machine
+	Browser-like connection	Браузер тәрізді байланыс
 #. page title in the Options window
 #, machine
 	Browser/System Integration	Браузер/Жүйе интеграциясы
@@ -1347,6 +1374,9 @@
 #. a country's name (where a download's server is)
 #, machine
 	Brunei	Бруней
+#. text in settingsnames.rs
+#, machine
+	Built-in categories	Кірістірілген санаттар
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1487,6 +1517,9 @@
 #. {category} = a category name such as "Music" (keep the braces as they are)
 #, machine
 	Change folder for "{category}" category on last selected	Соңғы таңдалған жүктеп алудағы «{category}» санатының қалтасын өзгерту
+#. text in settingsnames.rs
+#, machine
+	Change folder for this category on last selected	Бұл санаттың қалтасын соңғы таңдалғанға өзгерту
 #. text in the Options window
 #. Import settings: what a screen reader calls the list of changes
 #, machine
@@ -1668,7 +1701,7 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	Click'n'Load can't start: {error}	Click'n'Load іске қосылмайды: {error}
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Click'n'Load sites	Click'n'Load сайттары
 #. text in a download's progress window
@@ -1831,6 +1864,9 @@
 #. text in phonekit.rs; text in phoneoptions.rs; text in phonesettings.rs; text in a download's Properties window
 #, machine
 	Connections per download	Жүктеп алуға арналған қосылымдар
+#. text in settingsnames.rs
+#, machine
+	Connections per server	Әр серверге қосылым саны
 #. text in phoneoptions.rs
 #. the phone's form for a server's own number of connections
 #, machine
@@ -2024,6 +2060,9 @@
 #. the phone's Settings → Look: the dark theme
 #, machine
 	Dark	Қараңғы
+#. text in settingsnames.rs
+#, machine
+	Dark Mode support	Қараңғы режимді қолдау
 #. text in the Options window; text in phoneoptions.rs
 #, machine
 	Date order:	Күн реті:
@@ -2103,6 +2142,13 @@
 #. the phone's delete sheet's title, one download
 #, machine
 	Delete this download?	Осы жүктеп алуды жою керек пе?
+#. text in settingsnames.rs
+#, machine
+	Delete unfinished parts from the disk too	Аяқталмаған бөліктерді де дискіден жою
+#. text in settingsnames.rs
+#. Import settings: a built-in category the user deleted (On: deleted)
+#, machine
+	Deleted	Жойылған
 #. text in phonedl.rs
 #. the phone's message after a download and its file were deleted, with Undo
 #. {name} = a file name (keep the braces as they are)
@@ -2166,10 +2212,12 @@
 #. a way of asking a DNS, in its name in messages: "Cloudflare (DNS over TLS)"
 #, machine
 	DNS over TLS	TLS арқылы DNS
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Connection → DNS settings: the DNS servers' addresses typed
 #, machine
 	DNS servers	DNS серверлері
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Connection → DNS settings: the DNS service chosen
 #, machine
 	DNS service	DNS қызметі
 #. window title in the Options window
@@ -2201,6 +2249,9 @@
 #. button in the browser extension's window: stop offering it at each start
 #, machine
 	Don't ask again	Қайта сұрамау
+#. text in settingsnames.rs
+#, machine
+	Don't remind me that 7-Zip is missing	7-Zip жоқ екенін еске салмау
 #. text in phonesystem.rs
 #, machine
 	Don't send	Жібермеу
@@ -2261,6 +2312,12 @@
 #. text in phoneoptions.rs
 #, machine
 	Download at most	Ең көбі жүктеп алу
+#. text in settingsnames.rs
+#, machine
+	Download button: always compact	«Жүктеп алу» түймесі: әрқашан ықшам
+#. text in settingsnames.rs
+#, machine
+	Download button: always full	«Жүктеп алу» түймесі: әрқашан толық
 #. window title in a dialog box; text in a dialog box; text in the Options window
 #, machine
 	Download complete	Жүктеп алу аяқталды
@@ -2318,6 +2375,9 @@
 #. the Scheduler's page (and checkbox) that caps how much is downloaded in a time
 #, machine
 	Download limits	Жүктеп алу шектеулері
+#. text in settingsnames.rs
+#, machine
+	Download limits: every	Жүктеп алу шектеулері: әрбір
 #. text in phonebrowser.rs
 #. the phone's browser: a link's long-press sheet: download it with MDM
 #, machine
@@ -2337,10 +2397,16 @@
 #. window title: the download button the extension shows over videos
 #, machine
 	Download panels	Жүктеп алу панельдері
+#. text in settingsnames.rs
+#, machine
+	Download progress	Жүктеп алу барысы
 #. window title in the Options window
 #. window title: Options → Downloads → Edit... (the progress window's settings)
 #, machine
 	Download progress dialog	Жүктеп алу барысы диалогтық терезесі
+#. text in settingsnames.rs
+#, machine
+	Download progress: start minimized	Жүктеп алу барысы: кішірейтілген күйде бастау
 #. text in rssdlg.rs
 #. RSS feeds window: the tab of the rules that add articles by themselves
 #, machine
@@ -3023,6 +3089,9 @@
 #. the phone's Settings → Look: the theme that is light or dark as the phone is
 #, machine
 	Follow the phone	Телефонды қадағалау
+#. text in settingsnames.rs
+#, machine
+	Font	Қаріп
 #. message or event log entry in the main window
 #. the kind of file View → Font → Choose a font file lists: TrueType and OpenType font files
 #, machine
@@ -3558,7 +3627,7 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 	In this queue ({n})	Осы кезекте ({n})
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Incoming torrent connections	Кіріс торрент қосылымдары
 #. text in standard windows
@@ -3635,6 +3704,9 @@
 #. status while MDM downloads and checks the video tool (yt-dlp), once, on its first use
 #, machine
 	Installing the video tool…	Бейне құралы орнатылуда…
+#. text in settingsnames.rs
+#, machine
+	Interface size	Интерфейс өлшемі
 #. text in the Options window; text in phoneoptions.rs
 #. Options → Archives: where extracted files go
 #, machine
@@ -3899,6 +3971,10 @@
 #. window title (the interface language)
 #, machine
 	Language	Тіл
+#. text in settingsnames.rs
+#. Import settings: the subtitles' languages last chosen (codes such as en, de; "all" for every one)
+#, machine
+	Languages	Тілдер
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -3946,6 +4022,9 @@
 #. Options → Remote check box (off by default)
 #, machine
 	Let phones and computers on the local network control MDM	Жергілікті желідегі телефондар мен компьютерлерге MDM-ді басқаруға рұқсат беру
+#. text in settingsnames.rs
+#, machine
+	Let web pages use aria2 RPC (AriaNg in a browser tab)	Веб-беттерге aria2 RPC пайдалануға рұқсат ету (браузер қойындысындағы AriaNg)
 #. checkbox in the Options window
 #. Options → Remote → aria2 RPC check box: web pages of other sites may call it (AriaNg opened in a browser tab); they still need the secret
 #, machine
@@ -3984,6 +4063,9 @@
 #. checkbox in a dialog box
 #, machine
 	Limit all downloads together to	Барлық жүктеулерді шектеу
+#. text in settingsnames.rs
+#, machine
+	Limit for all downloads together	Барлық жүктеп алуларға ортақ шектеу
 #. text in phoneoptions.rs
 #. the phone's Settings → Connection → Download limits: the switch that turns the limits below on
 #, machine
@@ -4326,6 +4408,10 @@
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 #, machine
 	MDM's browser isn't signed in to {site} yet. Sign in there, then tap Signed in, try again.	MDM браузері {site} сайтына әлі кірмеген. Сол сайтқа кіріңіз, содан кейін «Кірдім, қайталап көру» түймесін басыңыз.
+#. text in settingsnames.rs
+#. Import settings: the public trackers' list MDM uses when none is typed
+#, machine
+	MDM's default list	MDM әдепкі тізімі
 #. text in errors.rs
 #. error installing ffmpeg: the list of builds MDM accepts couldn't be read; {detail} = the technical detail, in English
 #, machine
@@ -4645,6 +4731,10 @@
 #. RSS feeds window, Download rules: words that make the rule skip an article
 #, machine
 	Must not contain:	Қамтуы керек емес:
+#. text in settingsnames.rs
+#. Import settings: Options → Regional: dates and times written the way chosen below
+#, machine
+	My own way	Өз пішімім
 #. option (radio button) in the Options window
 #, machine
 	My own way:	Менің өз тәсілім:
@@ -4715,7 +4805,7 @@
 #. the phone's Settings → Connection: the section of the User-Agent, the DNS, the proxy, the sites' logins and rules, the accounts
 #, machine
 	Network	Желі
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Network adapter	Желілік адаптер
 #. text in the Options window
@@ -4803,7 +4893,8 @@
 #. button of the first start's setup window: the next step
 #, machine
 	Next	Келесі
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Connection → DNS settings: the NextDNS configuration's ID
 #, machine
 	NextDNS ID	NextDNS идентификаторы
 #. text in countries.rs
@@ -4986,6 +5077,9 @@
 #. a download's Connection settings → Proxy: straight to the server, no proxy
 #, machine
 	No proxy	Прокси жоқ
+#. text in settingsnames.rs
+#, machine
+	No proxy for video sites either	Бейне сайттары үшін де прокси қолданылмасын
 #. text in the Options window; text in phoneoptions.rs
 #, machine
 	No proxy/socks	Прокси/SOCKS жоқ
@@ -5283,7 +5377,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Oman	Оман
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #. Import settings: an on/off setting's value: on
 #, machine
 	On	Қосулы
@@ -5295,6 +5389,9 @@
 #. the Scheduler, under "Wake the computer to run this queue" (Windows): its power option "Allow wake timers" is off, on battery
 #, machine
 	On battery, Windows' power options don't allow wake timers	Батареямен жұмыс істегенде, Windows қуат параметрлері ояту таймерлеріне рұқсат бермейді
+#. text in settingsnames.rs
+#, machine
+	On Double click	Екі рет басқанда
 #. text in a download's progress window
 #, machine
 	on download stop/resume	жүктеп алу тоқтағанда/жалғасқанда
@@ -5341,7 +5438,7 @@
 #. text in the Options window
 #, machine
 	One address per line; * stands for any text: example.com/private/*	Әр жолға бір мекенжай; * кез келген мәтінді білдіреді: example.com/private/*
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	One folder for every download	Әр жүктеп алу үшін бір қалта
 #. text in the Options window
@@ -5489,7 +5586,7 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Open the selected download's menu	Таңдалған жүктеменің мәзірін ашу
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Open the torrent port on the router	Маршрутизатордағы торрент портын ашу
 #. message or event log entry in the main window; text in the Add torrent window; text in torrentphone.rs
@@ -5724,6 +5821,9 @@
 #. a country's name (where a download's server is)
 #, machine
 	Philippines	Филиппиндер
+#. text in settingsnames.rs
+#, machine
+	Phone: delete the finished files too	Телефон: аяқталған файлдарды да жою
 #. text in a download's progress window
 #. tab title: the parts the torrent is made of
 #, machine
@@ -5732,6 +5832,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	Pitcairn	Питкэрн
+#. text in settingsnames.rs
+#. Import settings: DNS settings: ordinary DNS, neither over TLS nor over HTTPS
+#, machine
+	Plain DNS	Қарапайым DNS
 #. text in the settings
 #. a way of asking a DNS, in its name in messages: "Cloudflare (plain DNS)"
 #, machine
@@ -5788,6 +5892,10 @@
 #. tooltip of the greyed Preview button in Download File Info
 #, machine
 	Preview isn't available yet	Алдын ала қарау әлі қолжетімді емес
+#. text in settingsnames.rs
+#. Import settings: View → Preview pane, shown or not
+#, machine
+	Preview pane	Алдын ала қарау аймағы
 #. text in phonebrowser.rs
 #. the phone's browser: a button, the match before
 #, machine
@@ -5848,13 +5956,26 @@
 #. page title in the Options window
 #, machine
 	Proxy / socks configuration	Прокси / SOCKS конфигурациясы
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Proxy configuration script	Прокси баптау сценарийі
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: the proxy is used for ftp:// addresses
+#, machine
+	Proxy for FTP	FTP үшін прокси
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: the proxy is used for http:// addresses
+#, machine
+	Proxy for HTTP	HTTP үшін прокси
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: the proxy is used for https:// addresses
+#, machine
+	Proxy for HTTPS	HTTPS үшін прокси
+#. text in settingsnames.rs
 #, machine
 	Proxy from the browser	Браузерден алынған прокси
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: the proxy server's port
 #, machine
 	Proxy port	Прокси порты
 #. text in phoneoptions.rs
@@ -5868,10 +5989,12 @@
 #. label in the Options window
 #, machine
 	Proxy server address	Прокси сервер мекенжайы
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: HTTP, SOCKS4 or SOCKS5
 #, machine
 	Proxy type	Прокси түрі
-#. text in settingsio.rs
+#. text in settingsnames.rs
+#. Import settings: Options → Proxy / Socks: the user name the proxy is signed in to with (never its password)
 #, machine
 	Proxy user name	Прокси пайдаланушы аты
 #. text in requestedit.rs
@@ -5886,7 +6009,7 @@
 #. Torrent settings on a phone: the row of the public tracker list's address
 #, machine
 	Public tracker list	Ашық трекерлер тізімі
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Public trackers list	Ашық трекерлер тізімі
 #. text in countries.rs
@@ -5897,6 +6020,10 @@
 #. why Batch download's OK is greyed
 #, machine
 	Put a * in the address where the numbers or letters go	Сандар не әріптер тұратын мекенжай бөлігіне * белгісін қойыңыз
+#. text in settingsnames.rs
+#. Import settings: subtitles put into the video file instead of beside it
+#, machine
+	Put into the video file	Бейне файлының ішіне кірістіру
 #. text in phonesettings.rs; text in the Download video window; text in videophone.rs
 #. checkbox in Download video: the picture the site shows for the video (its thumbnail) goes into an audio-only download (MP3, M4A, Opus, FLAC) as its cover, which music players show
 #, machine
@@ -6061,10 +6188,10 @@
 #. Options page title: control MDM from a phone or another computer on the local network
 #, machine
 	Remote control	Қашықтан басқару
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Remote control address	Қашықтан басқару мекенжайы
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Remote control port	Қашықтан басқару порты
 #. button in the Options window; text in phoneoptions.rs; text in remote.rs; button in rssdlg.rs
@@ -6829,6 +6956,10 @@
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 #, machine
 	Site: {site}	Сайт: {site}
+#. text in settingsnames.rs
+#. Import settings: a category's sites (it takes files only from them)
+#, machine
+	Sites	Сайттар
 #. text in the Options window
 #. tab title: user names and passwords for sites
 #, machine
@@ -6847,6 +6978,9 @@
 #. Allowed certificates window: explanation
 #, machine
 	Sites whose security certificate you chose to trust. Each entry is pinned to that certificate's SHA-256 fingerprint.	Қауіпсіздік сертификатына сенуді таңдаған сайттар. Әрбір жазба сол сертификаттың SHA-256 саусақ ізіне бекітілген.
+#. text in settingsnames.rs
+#, machine
+	Sites without the download button	Жүктеп алу түймесі жоқ сайттар
 #. text in categories.rs
 #. label in the category window: the web sites a category takes files from
 #, machine
@@ -6884,10 +7018,17 @@
 #. a country's name (where a download's server is)
 #, machine
 	Slovenia	Словения
+#. text in settingsnames.rs
+#, machine
+	Smallest file taken over	Қабылданатын ең кіші файл
 #. text in phonedl.rs
 #. the phone's sort dialog: the smallest files at the top
 #, machine
 	Smallest first	Ең кішісі бірінші
+#. text in settingsnames.rs
+#. Import settings: View → Text: smooth text (On) or the classic sharp look (Off)
+#, machine
+	Smooth text	Мәтінді тегістеу
 #. text in a dialog box
 #. button in the Download complete window: opens a menu of how long no Download complete window shows (30 minutes, 1 hour...)
 #, machine
@@ -7230,6 +7371,9 @@
 #. Sunday, as short as a calendar's column head (two letters in English)
 #, machine
 	Su	Жк
+#. text in settingsnames.rs
+#, machine
+	Subfolder levels read	Оқылатын ішкі қалталар деңгейі
 #. text in the Download video window; text in videophone.rs
 #. label before the list of a video's subtitle languages
 #, machine
@@ -7300,6 +7444,9 @@
 #. the language list's first row: follow the system's language (Windows', macOS', Linux's or Android's), named after it
 #, machine
 	System default ({language})	Жүйе әдепкісі ({language})
+#. text in settingsnames.rs
+#, machine
+	System font	Жүйелік қаріп
 #. text in phonebrowser.rs
 #. the phone's browser: a button, the tabs (its count is drawn on it)
 #. the phone's browser: the tab switcher's heading for the usual tabs
@@ -7374,6 +7521,9 @@
 #. a download's status while its archive (zip, 7z, rar) is read back and checked before the download counts as done; {percent} how far, e.g. "45%"
 #, machine
 	Testing the archive... ({percent})	Мұрағат тексерілуде... ({percent})
+#. text in settingsnames.rs
+#, machine
+	Text size	Мәтін өлшемі
 #. text in the Scheduler window
 #. Thursday, as short as a calendar's column head (two letters in English)
 #, machine
@@ -7451,6 +7601,10 @@
 #. the phone's Browser page, until the app's own browser comes
 #, machine
 	The browser is coming soon	Браузер жақында шығады
+#. text in settingsnames.rs
+#. Import settings: no profile chosen: the browser's last used one
+#, machine
+	The browser's last used	Браузерде соңғы пайдаланылған
 #. text in the settings
 #. an error: the browser's VPN or proxy extension logs in to its proxy itself, and MDM can't; Options → Proxy / Socks → Network adapter is where an adapter can be chosen
 #, machine
@@ -7723,6 +7877,10 @@
 #. Site rule / a download's Connection settings: the number of connections typed is out of range; {max} is 32 (or 128)
 #, machine
 	The number of connections must be from 1 to {max}	Қосылымдар саны 1-ден {max} дейін болуы керек
+#. text in settingsnames.rs
+#. Import settings: no 7-Zip program chosen: the one MDM finds
+#, machine
+	The one MDM finds	MDM тапқан нұсқа
 #. text in torrent_ownership.rs
 #. error when a torrent's output folder path cannot be used
 #, machine
@@ -7933,6 +8091,14 @@
 #. Options → Connection → DNS: the operating system's own DNS (the default)
 #, machine
 	The system's DNS	Жүйенің DNS сервері
+#. text in settingsnames.rs
+#. Import settings: View → Language follows the system's language
+#, machine
+	The system's language	Жүйе тілі
+#. text in settingsnames.rs
+#. Import settings: Options → Regional: dates and times written as the system writes them
+#, machine
+	The system's way	Жүйе бойынша
 #. text in the Options window
 #. Options → Proxy / Socks: Test's server answered without saying the address it saw
 #, machine
@@ -7992,6 +8158,9 @@
 #. why a file can't be taken out of a ZIP on its server (#1775): the ZIP was replaced on the server after its files were listed; Zip preview is the window that lists them
 #, machine
 	the ZIP changed on the server since its files were listed: open its Zip preview again	Файлдар тізімделгеннен кейін сервердегі ZIP өзгертілді: ZIP алдын ала қарауын қайта ашыңыз
+#. text in settingsnames.rs
+#, machine
+	Theme	Тақырып
 #. message or event log entry in the main window
 #. the kind of file View → Theme → Add a theme file lists: MDM's themes (TOML, JSON), Base16 schemes (YAML) and pywal's colors.json
 #, machine
@@ -8380,6 +8549,9 @@
 #. text in errors.rs
 #, machine
 	too many redirects	тым көп қайта бағыттау
+#. text in settingsnames.rs
+#, machine
+	Top speed for all downloads together	Барлық жүктеп алудың жалпы ең жоғары жылдамдығы
 #. text in phonesettings.rs
 #. the phone's Settings → Connection → Speed limiter: the most each download may take (its value in KB/s under it)
 #, machine
@@ -8389,7 +8561,7 @@
 #. noun: label before the torrent file or magnet link
 #, machine
 	Torrent	Торрент
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Torrent blocklist	Торренттерді бұғаттау тізімі
 #. text in the download list (sizes, speeds, status)
@@ -8400,6 +8572,9 @@
 #. title of the separate window listing a torrent's files
 #, machine
 	Torrent files	Торрент файлдары
+#. text in settingsnames.rs
+#, machine
+	Torrent port	Torrent порты
 #. message or event log entry in the main window; text in phonesettings.rs; window title in the Add torrent window; text in the Add torrent window
 #, machine
 	Torrent settings	Торрент параметрлері
@@ -8416,7 +8591,7 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	torrents could not start: {error}	торренттерді бастау мүмкін болмады: {error}
-#. text in settingsio.rs
+#. text in settingsnames.rs
 #, machine
 	Torrents through the proxy	Торренттерді прокси арқылы өткізу
 #. text in preview.rs
@@ -9316,6 +9491,9 @@
 #. {version} = a version number (keep the braces as they are)
 #, machine
 	Your own program: {path} ({version})	Өзіңіздің бағдарламаңыз: {path} ({version})
+#. text in settingsnames.rs
+#, machine
+	Your own trackers	Өзіңіздің трекерлеріңіз
 #. text in the Add torrent window
 #. Own trackers: above the multi-line box
 #, machine
