@@ -578,6 +578,8 @@ Everything below ships together, in version 0.6.0, the next release.
   ([#2544](https://github.com/anefzaoui/misterdownloadmanager/issues/2544))
 - ✅ Windows: MDM's own motion follows Windows' "Animation effects" setting, without a restart
   ([#2188](https://github.com/anefzaoui/misterdownloadmanager/issues/2188))
+- ✅ Tests never open the browser or another program on the computer they run on: the expired-link
+  tests had opened their test server's page in the browser of whoever was using it
 - ✅ README: a first look at the Android app, coming soon to Google Play
 - ✅ Settings: **Options → Export / Import...** saves them in a file or copies them as text to paste
   on another computer or phone, and reads either back, showing every change before it is made; no
@@ -1163,6 +1165,11 @@ Everything below ships together, in version 0.6.0, the next release.
   [#1789](https://github.com/anefzaoui/misterdownloadmanager/issues/1789))
 - ✅ Website: `Link` headers on the home page for the API catalog, the sitemap and its Markdown
   ([#1787](https://github.com/anefzaoui/misterdownloadmanager/issues/1787))
+- ✅ Website: an [Android page](https://misterdownloadmanager.com/android.html) (the app screen by
+  screen, and its two editions: Google Play without YouTube downloads, the APK with them, both
+  coming with 0.6.0), the app on the home page, a band asking for a star on GitHub with the
+  repository's count, and a band on every page about what 0.6 brings, closed with one click
+- 🔄 Website: the star count read live by the stats service (written; live once the service is next deployed)
 - 🔄 Website: a page asked for with `Accept: text/markdown` answered in Markdown (the Worker is
   written, not switched on)
 - ✅ Website: a star rating shows as given the moment it's picked (thanks and numbers included),
