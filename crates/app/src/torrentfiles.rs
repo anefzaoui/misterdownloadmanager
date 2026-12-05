@@ -584,6 +584,43 @@ mod tests {
         assert_eq!(selection_and_progress, [(0, false, 16_384), (1, true, 0)]);
     }
 
+    /// #2601: on the phone, leaving out a folder of 2,000 songs is one selection update with
+    /// what stays, and nothing more until the next action; one file always stays chosen.
+    #[test]
+    fn a_folder_left_out_on_the_phone_is_one_update() {
+        let mut rows: Vec<FileRow> = (0..10_000)
+            .map(|i| {
+                let file = mdm_torrent::FileEntry {
+                    path: PathBuf::from(format!("Album {:02}/Track {:04}.mp3", i / 2_000, i)),
+                    size: 1_000,
+                    padding: false,
+                };
+                (i, file, true, 0)
+            })
+            .collect();
+        let mut tree = phone_tree(&rows);
+        assert_eq!(phone_update(&mut tree, &mut rows), None);
+        // Album 00: the first of five folders of 2,000.
+        let album = tree.rows()[0];
+        tree.toggle(album);
+        let (files, all, size) = phone_update(&mut tree, &mut rows).unwrap();
+        assert_eq!(files.len(), 8_000);
+        assert_eq!(files[0], 2_000);
+        assert!(!all);
+        assert_eq!(size, 8_000_000);
+        assert!(rows[..2_000].iter().all(|r| !r.2) && rows[2_000..].iter().all(|r| r.2));
+        assert_eq!(phone_update(&mut tree, &mut rows), None);
+        assert_eq!(
+            file_summary(&rows, 5, false),
+            format!("{} · Skipped", crate::i18n::ltr(&crate::model::size(1_000)))
+        );
+        // Select none: one update, and the first file it would have left out stays.
+        tree.select_none();
+        let (files, _, _) = phone_update(&mut tree, &mut rows).unwrap();
+        assert_eq!(files, [2_000]);
+        assert!(tree.note().is_some());
+    }
+
     /// No map (or one not of this torrent): nothing from it; the window falls back to what is on
     /// the disk.
     #[test]
