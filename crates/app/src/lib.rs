@@ -55,6 +55,7 @@ mod options;
 mod pacfetch;
 mod palette;
 mod phonekit;
+mod phonesel;
 mod playlistdlg;
 mod preview;
 mod progress;
@@ -345,6 +346,7 @@ fn write_clipboard(off: bool, text: String) -> Option<String> {
         tracing::info!("clipboard (off-screen, not copied): {text}");
         None
     } else {
+        clipboard::own_copy(&text);
         Some(text)
     }
 }
