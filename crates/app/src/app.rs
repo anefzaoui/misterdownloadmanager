@@ -1886,10 +1886,7 @@ pub struct App {
     missing: crate::recent::MissingFiles,
     /// Delete Missing's look at the disk under way (#2574): for the question, or, Yes pressed,
     /// once more just before the entries go.
-    missing_scan: Option<(
-        MissingScanFor,
-        std::sync::mpsc::Receiver<Vec<(u64, PathBuf, bool)>>,
-    )>,
+    missing_scan: Option<(MissingScanFor, crate::recent::MissingScan)>,
     /// Last observed main-window focus state, to refresh visible completed rows on refocus (#2574).
     last_window_focused: Option<bool>,
     /// Set on an unfocused -> focused transition and consumed after the next list draw (#2574).

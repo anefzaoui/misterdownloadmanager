@@ -189,6 +189,9 @@ impl OnDisk {
     }
 }
 
+/// The answer of [`MissingFiles::scan_all`]: each download's id, its file, and whether it is gone.
+pub type MissingScan = std::sync::mpsc::Receiver<Vec<(u64, PathBuf, bool)>>;
+
 /// Paths kept at most in [`MissingFiles`] before unseen/old entries are trimmed.
 const MISSING_KEPT: usize = 4096;
 
@@ -343,7 +346,7 @@ impl MissingFiles {
         items: Vec<(u64, PathBuf)>,
         rt: &tokio::runtime::Handle,
         ctx: &egui::Context,
-    ) -> std::sync::mpsc::Receiver<Vec<(u64, PathBuf, bool)>> {
+    ) -> MissingScan {
         let (tx, rx) = std::sync::mpsc::channel();
         let ctx = ctx.clone();
         rt.spawn_blocking(move || {
