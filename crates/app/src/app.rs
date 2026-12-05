@@ -11493,7 +11493,8 @@ impl App {
         ids.extend(self.healing.keys().copied());
         ids.extend(self.renaming.iter().map(|(id, _)| *id));
         ids.extend(self.rename_checks.iter().map(|(id, _, _)| *id));
-        ids.extend(self.deferred_torrent_queue.iter().copied());
+        // Not `deferred_torrent_queue`: a rename waiting for the torrent engine is saved in the
+        // list and runs after a restart, so it never holds the computer on all night.
         ids.extend(self.extracts.busy_ids());
         ids.extend(self.mover.moving_ids());
         ids.extend(self.moving_parts.iter().map(|(id, _)| *id));
