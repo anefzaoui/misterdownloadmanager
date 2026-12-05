@@ -865,7 +865,7 @@ def goal_media(key: str) -> str:
     w, h = image_size(WEB / "assets" / "goals" / folder / "poster-light.webp")
     imgs = "".join(f'<img class="for-{t}" src="{base}poster-{t}.webp" width="{w}" height="{h}" alt="{esc(alt)}" '
                    f'loading="lazy" decoding="async">' for t in ("light", "dark"))
-    return f"""<figure class="goal-media" data-clip="{base}clip-" data-small="{small}" data-poster-light="{base}poster-light.webp" data-poster-dark="{base}poster-dark.webp">
+    return f"""<figure class="goal-media" data-clip="{folder}" data-small="{small}">
           <span class="goal-frame">{imgs}<video class="goal-clip" width="{w}" height="{h}" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></span>
           <button type="button" class="goal-toggle" aria-pressed="false" hidden><svg class="goal-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg><svg class="goal-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z"/></svg><span class="sr-only">Pause the clip</span></button>
         </figure>"""

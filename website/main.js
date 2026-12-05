@@ -844,15 +844,20 @@
     function load(fig) {
       var v = fig.querySelector("video");
       var th = theme();
-      var size = window.innerWidth <= 720 ? fig.getAttribute("data-small") : "";
+      // Only the site's own clips: a folder name under /assets/goals/ and a size suffix, checked.
+      var dir = fig.getAttribute("data-clip") || "";
+      var small = fig.getAttribute("data-small") || "";
+      if (!/^[a-z0-9-]+$/.test(dir) || !/^-[0-9]+$/.test(small)) return null;
+      var size = window.innerWidth <= 720 ? small : "";
       var key = th + size;
       if (fig.getAttribute("data-key") === key) return v;
       fig.setAttribute("data-key", key);
       fig.classList.remove("is-playing");
       v.pause();
       while (v.firstChild) v.removeChild(v.firstChild);
-      v.poster = fig.getAttribute("data-poster-" + th);
-      var base = fig.getAttribute("data-clip") + th + size;
+      var folder = "/assets/goals/" + dir + "/";
+      v.poster = folder + "poster-" + th + ".webp";
+      var base = folder + "clip-" + th + size;
       source(v, base + ".webm", "video/webm");
       source(v, base + ".mp4", "video/mp4");
       v.load();
@@ -861,6 +866,7 @@
     function play(fig) {
       if (!moving() || fig.getAttribute("data-paused") === "1" || fig.getAttribute("data-seen") !== "1") return;
       var v = load(fig);
+      if (!v) return;
       var p = v.play();
       if (p && p.catch) p.catch(function () { /* the browser said no: the still frame stays */ });
     }
