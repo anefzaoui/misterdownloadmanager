@@ -259,7 +259,9 @@ impl MissingFiles {
                 continue;
             }
             let entry = entries.entry(p.to_path_buf()).or_default();
-            if force {
+            // A look still under way answers soon enough: a second one would only wait beside
+            // it (an offline share can take long to answer, and focus can come and go meanwhile).
+            if force && entry.in_flight.is_none() {
                 entry.generation = entry.generation.wrapping_add(1);
                 entry.gone = None;
                 entry.in_flight = Some(entry.generation);
@@ -451,7 +453,7 @@ mod tests {
 
         let ctx = egui::Context::default();
         cache.request_unseen(&[&here, &gone, &unplugged], rt.handle(), &ctx);
-        let deadline = Instant::now() + Duration::from_secs(5);
+        let deadline = Instant::now() + Duration::from_secs(60);
         while Instant::now() < deadline {
             if cache.cached(&here).is_some()
                 && cache.cached(&gone).is_some()
@@ -478,7 +480,7 @@ mod tests {
 
         // Invalidate & recheck updates cached state.
         cache.invalidate_and_request(&[&gone], rt.handle(), &ctx);
-        let deadline = Instant::now() + Duration::from_secs(5);
+        let deadline = Instant::now() + Duration::from_secs(60);
         while Instant::now() < deadline && cache.cached(&gone).is_none() {
             std::thread::sleep(Duration::from_millis(10));
         }

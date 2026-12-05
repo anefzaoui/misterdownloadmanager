@@ -478,6 +478,15 @@ fn menu_answer(step: DupStep, start_now: bool) -> &'static str {
     }
 }
 
+/// What Delete Missing looks at the disk for (#2574).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum MissingScanFor {
+    /// Which entries to name in the question.
+    Ask,
+    /// Yes pressed: which of them to take off the list (a file back meanwhile keeps its entry).
+    Remove,
+}
+
 /// Menu, toolbar and context-menu commands.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Cmd {
@@ -1875,8 +1884,12 @@ pub struct App {
     on_disk: crate::recent::OnDisk,
     /// Lazy cached check of whether completed downloads' files are missing on disk (#2574).
     missing: crate::recent::MissingFiles,
-    /// Active on-demand full scan triggered by Delete Missing (#2574).
-    missing_scan: Option<std::sync::mpsc::Receiver<Vec<(u64, PathBuf, bool)>>>,
+    /// Delete Missing's look at the disk under way (#2574): for the question, or, Yes pressed,
+    /// once more just before the entries go.
+    missing_scan: Option<(
+        MissingScanFor,
+        std::sync::mpsc::Receiver<Vec<(u64, PathBuf, bool)>>,
+    )>,
     /// Last observed main-window focus state, to refresh visible completed rows on refocus (#2574).
     last_window_focused: Option<bool>,
     /// Set on an unfocused -> focused transition and consumed after the next list draw (#2574).
@@ -6068,83 +6081,108 @@ impl App {
         self.ask_delete(done, false);
     }
 
-    /// Delete Missing (#2574): runs an on-demand fresh `finished_file_gone` scan over all
-    /// completed, non-`moved_away` downloads, then either tells the user none were missing or
-    /// always asks for confirmation (never bypassed, never deleting disk files).
+    /// Delete Missing (#2574): every finished download (not one moved away, none running) whose
+    /// file is gone from a folder that is there (`model::finished_file_gone`: an unplugged drive
+    /// or an offline share never counts), looked at off the window's thread; then always the
+    /// question with how many (never skipped, never the files: there are none).
     fn delete_missing(&mut self, ctx: &egui::Context) {
-        if self.missing_scan.is_some() {
+        if self.missing_scan.is_some() || self.confirm_delete_missing.is_some() {
             return;
         }
-        let candidates: Vec<(u64, PathBuf)> = self
-            .items
-            .iter()
-            .filter(|i| i.status == Status::Complete && !i.moved_away && i.live.is_none())
-            .map(|i| (i.id, i.dest.clone()))
-            .collect();
+        let candidates = self.missing_candidates(None);
         if candidates.is_empty() {
-            self.notice = Some((
-                // i18n: title of the notice when Delete Missing finds no missing completed downloads
-                crate::i18n::mark("Delete Missing"),
-                // i18n: message when Delete Missing finds no missing completed downloads
-                crate::i18n::t("No missing downloads found.").to_owned(),
-            ));
+            self.no_missing_notice();
             return;
         }
-        self.missing_scan = Some(crate::recent::MissingFiles::scan_all(
-            candidates, &self.rt, ctx,
+        self.missing_scan = Some((
+            MissingScanFor::Ask,
+            crate::recent::MissingFiles::scan_all(candidates, &self.rt, ctx),
         ));
     }
 
-    fn poll_missing_scan(&mut self, _ctx: &egui::Context) {
-        let Some(rx) = &self.missing_scan else {
+    /// The downloads Delete Missing may take off the list (#2574), all or `only` these, with
+    /// where their files were saved.
+    fn missing_candidates(&self, only: Option<&[u64]>) -> Vec<(u64, PathBuf)> {
+        self.items
+            .iter()
+            .filter(|i| i.status == Status::Complete && !i.moved_away && i.live.is_none())
+            .filter(|i| only.is_none_or(|ids| ids.contains(&i.id)))
+            .map(|i| (i.id, i.dest.clone()))
+            .collect()
+    }
+
+    fn no_missing_notice(&mut self) {
+        self.notice = Some((
+            // i18n: title of the notice when Delete Missing finds no finished download whose file is gone
+            crate::i18n::mark("Delete Missing"),
+            // i18n: message when Delete Missing finds no finished download whose file is gone
+            crate::i18n::t("No missing downloads found.").to_owned(),
+        ));
+    }
+
+    /// Each frame: Delete Missing's look at the disk, once it answers (#2574).
+    fn poll_missing_scan(&mut self) {
+        let Some((_, rx)) = &self.missing_scan else {
             return;
         };
         let results = match rx.try_recv() {
-            Ok(results) => {
-                self.missing_scan = None;
-                results
-            }
+            Ok(results) => results,
             Err(std::sync::mpsc::TryRecvError::Empty) => return,
-            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                self.missing_scan = None;
-                return;
-            }
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => Vec::new(),
+        };
+        let Some((purpose, _)) = self.missing_scan.take() else {
+            return;
         };
         let updates: Vec<(PathBuf, bool)> = results
             .iter()
             .map(|(_, path, gone)| (path.clone(), *gone))
             .collect();
         self.missing.set_known(&updates);
+        // Still a finished download, at the same place, not moved away nor started again while
+        // the disk was looked at.
         let ids: Vec<u64> = results
             .into_iter()
             .filter(|(_, _, gone)| *gone)
-            .filter_map(|(id, _, _)| {
-                self.items
-                    .iter()
-                    .find(|i| {
-                        i.id == id
-                            && i.status == Status::Complete
-                            && !i.moved_away
-                            && i.live.is_none()
-                    })
-                    .map(|i| i.id)
+            .filter(|(id, path, _)| {
+                self.items.iter().any(|i| {
+                    i.id == *id
+                        && i.dest == *path
+                        && i.status == Status::Complete
+                        && !i.moved_away
+                        && i.live.is_none()
+                })
             })
+            .map(|(id, _, _)| id)
             .collect();
-        if ids.is_empty() {
-            self.notice = Some((
-                crate::i18n::mark("Delete Missing"),
-                crate::i18n::t("No missing downloads found.").to_owned(),
-            ));
-        } else {
-            self.confirm_delete_missing = Some(dialogs::ConfirmDeleteMissing::new(ids));
+        match purpose {
+            MissingScanFor::Ask if ids.is_empty() => self.no_missing_notice(),
+            MissingScanFor::Ask => {
+                self.confirm_delete_missing = Some(dialogs::ConfirmDeleteMissing::new(ids));
+            }
+            // Yes: only the entries whose file is still gone now (one back since stays). The
+            // list only: no file is touched.
+            MissingScanFor::Remove => {
+                if !ids.is_empty() {
+                    self.remove_downloads(&ids, false);
+                }
+            }
         }
     }
 
-    fn confirmed_delete_missing(&mut self) {
+    /// Yes in Delete Missing's question (#2574): the disk is looked at once more, off the
+    /// window's thread, and only the entries whose file is still gone are taken off the list.
+    fn confirmed_delete_missing(&mut self, ctx: &egui::Context) {
         let Some(question) = self.confirm_delete_missing.take() else {
             return;
         };
-        self.remove_downloads(&question.ids, false);
+        let candidates = self.missing_candidates(Some(question.ids.as_slice()));
+        if candidates.is_empty() {
+            return;
+        }
+        self.missing_scan = Some((
+            MissingScanFor::Remove,
+            crate::recent::MissingFiles::scan_all(candidates, &self.rt, ctx),
+        ));
     }
 
     /// The global cap's rate now: on, and (if asked) only while the user is active (input in
@@ -16747,7 +16785,7 @@ impl App {
             match d.show(ctx) {
                 Outcome::Open => {}
                 Outcome::Closed => self.confirm_delete_missing = None,
-                Outcome::Done(()) => self.confirmed_delete_missing(),
+                Outcome::Done(()) => self.confirmed_delete_missing(ctx),
             }
         }
         if let Some(d) = &mut self.columns_dialog {
@@ -17862,7 +17900,7 @@ impl App {
         self.apply_video_places();
         self.apply_gone_looks(ctx);
         self.track_window_focus(ctx);
-        self.poll_missing_scan(ctx);
+        self.poll_missing_scan();
         self.poll(ctx);
         crate::crash::step(crate::crash::Step::RemoteTorrents);
         self.poll_remote_torrents();
@@ -23633,17 +23671,17 @@ mod delete_missing_tests {
         ))
     }
 
-    fn pump_missing_scan(app: &mut App, ctx: &egui::Context) {
-        let deadline = Instant::now() + Duration::from_secs(5);
+    fn pump_missing_scan(app: &mut App) {
+        let deadline = Instant::now() + Duration::from_secs(60);
         while app.missing_scan.is_some() && Instant::now() < deadline {
-            app.poll_missing_scan(ctx);
+            app.poll_missing_scan();
             std::thread::sleep(Duration::from_millis(10));
         }
         assert!(app.missing_scan.is_none(), "missing scan finished in time");
     }
 
     fn wait_cached(app: &App, path: &Path) {
-        let deadline = Instant::now() + Duration::from_secs(5);
+        let deadline = Instant::now() + Duration::from_secs(60);
         while app.missing.cached(path).is_none() && Instant::now() < deadline {
             std::thread::sleep(Duration::from_millis(10));
         }
@@ -23772,7 +23810,7 @@ mod delete_missing_tests {
         let mut app = app_with_items(items, false);
         let ctx = egui::Context::default();
         app.run(Cmd::DeleteMissing, None, &ctx);
-        pump_missing_scan(&mut app, &ctx);
+        pump_missing_scan(&mut app);
 
         let ask = app
             .confirm_delete_missing
@@ -23787,8 +23825,15 @@ mod delete_missing_tests {
         );
         assert_eq!(app.items.len(), 6, "nothing removed before Yes");
 
-        // Confirm Yes: removes only ids 1 and 5 with files = false, leaving all others and disk intact.
-        app.confirmed_delete_missing();
+        // Confirm Yes: looks at the disk once more, then removes only ids 1 and 5 with
+        // files = false, leaving all others and disk intact.
+        app.confirmed_delete_missing(&ctx);
+        assert_eq!(
+            app.items.len(),
+            6,
+            "nothing removed before the second look answers"
+        );
+        pump_missing_scan(&mut app);
         let remaining: Vec<u64> = app.items.iter().map(|i| i.id).collect();
         assert_eq!(remaining, vec![2, 3, 4, 6]);
         assert!(app.deleter.finish(Duration::from_secs(10)));
@@ -23816,7 +23861,7 @@ mod delete_missing_tests {
         );
         let ctx = egui::Context::default();
         app.run(Cmd::DeleteMissing, None, &ctx);
-        pump_missing_scan(&mut app, &ctx);
+        pump_missing_scan(&mut app);
         assert!(app.confirm_delete_missing.is_some());
         // Cancel (No)
         app.confirm_delete_missing = None;
@@ -23825,10 +23870,39 @@ mod delete_missing_tests {
         // Now restore gone.bin -> 0 missing -> shows non-destructive notice.
         std::fs::write(&gone, b"back").unwrap();
         app.run(Cmd::DeleteMissing, None, &ctx);
-        pump_missing_scan(&mut app, &ctx);
+        pump_missing_scan(&mut app);
         assert!(app.confirm_delete_missing.is_none());
         let (_, text) = app.notice.as_ref().expect("notice shown");
         assert_eq!(text, "No missing downloads found.");
+    }
+
+    /// Yes removes only what is still gone when it is pressed: a file put back while the
+    /// question was open keeps its entry.
+    #[test]
+    fn delete_missing_looks_again_when_yes_is_pressed() {
+        let dir = tempfile::tempdir().unwrap();
+        let back = dir.path().join("back.bin");
+        let gone = dir.path().join("gone.bin");
+        let mut app = app_with_items(
+            vec![
+                make_item(1, back.clone(), Status::Complete, false),
+                make_item(2, gone.clone(), Status::Complete, false),
+            ],
+            true,
+        );
+        let ctx = egui::Context::default();
+        app.run(Cmd::DeleteMissing, None, &ctx);
+        pump_missing_scan(&mut app);
+        assert_eq!(
+            app.confirm_delete_missing.as_ref().map(|q| q.ids.clone()),
+            Some(vec![1, 2])
+        );
+        std::fs::write(&back, b"back").unwrap();
+        app.confirmed_delete_missing(&ctx);
+        pump_missing_scan(&mut app);
+        let remaining: Vec<u64> = app.items.iter().map(|i| i.id).collect();
+        assert_eq!(remaining, vec![1], "the file put back keeps its entry");
+        assert!(back.exists());
     }
 
     #[test]

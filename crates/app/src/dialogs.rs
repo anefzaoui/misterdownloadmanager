@@ -5584,7 +5584,8 @@ it from Mister Download Manager list of downloads?",
 
 /// "Confirm deletion of missing downloads": Delete Missing (#2574). Always asks before removing
 /// missing completed entries from the list (never bypassed by `confirm_delete`), with no disk
-/// deletion option and no "Don't show again". `Done(())` on Yes.
+/// deletion option and no "Don't show again". **No** is the default (Enter, Esc): nothing goes
+/// on one key. `Done(())` on Yes.
 pub struct ConfirmDeleteMissing {
     pub ids: Vec<u64>,
 }
@@ -5613,7 +5614,7 @@ impl ConfirmDeleteMissing {
                 crate::i18n::t("Confirm deletion of missing downloads"),
                 &self.prompt(),
                 crate::i18n::t("Remove"),
-                false,
+                true,
             );
             return match crate::phonekit::dialog(
                 ctx,
@@ -5653,22 +5654,23 @@ impl ConfirmDeleteMissing {
                     ui,
                     r(o, 102.0, 74.0, 73.0, 21.0),
                     "Yes",
-                    ButtonKind::Default,
-                    false,
-                )
-                .clicked();
-                let no = winui::button_light(
-                    ui,
-                    r(o, 215.0, 74.0, 73.0, 21.0),
-                    "No",
                     ButtonKind::Normal,
                     false,
                 )
                 .clicked();
-                if no || winui::escape_pressed(ui) {
-                    Outcome::Closed
-                } else if yes || winui::enter_pressed(ui) {
+                // No is the default: Enter keeps every entry; only Yes removes.
+                let no = winui::button_light(
+                    ui,
+                    r(o, 215.0, 74.0, 73.0, 21.0),
+                    "No",
+                    ButtonKind::Default,
+                    false,
+                )
+                .clicked();
+                if yes {
                     Outcome::Done(())
+                } else if no || winui::escape_pressed(ui) || winui::enter_pressed(ui) {
+                    Outcome::Closed
                 } else {
                     Outcome::Open
                 }
