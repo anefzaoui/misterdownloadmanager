@@ -777,7 +777,13 @@ impl App {
         // Keep sharing, and its limits: the torrents already finished follow (as Torrent
         // settings' OK does).
         let share = self.settings.torrent_keep_sharing;
-        if (share, self.settings.sharing_limits()) != torrents_before {
+        // Switched here: the person chose, and is never asked (#2577).
+        if share != torrents_before.0 {
+            self.settings.torrent_share_asked = true;
+        }
+        if (share, self.settings.sharing_limits()) != torrents_before
+            && (self.settings.shares_finished() || share != torrents_before.0)
+        {
             self.torrent_host.set_sharing(
                 &self.rt,
                 self.session_hashes(),
@@ -996,6 +1002,23 @@ impl App {
                 if kit::row(ui, id("minutes"), &r).clicked() {
                     tap = Tap::Open(Edit::Minutes);
                 }
+                // #2577: a phone shares over Wi-Fi only, and at most half its upload speed.
+                switch(
+                    ui,
+                    &mut tap,
+                    // i18n: the phone's Settings → Torrents: a switch: finished torrents are shared over Wi-Fi only, never over mobile data or a hotspot
+                    crate::i18n::t("Share over Wi-Fi only"),
+                    s.torrent_metered_pause,
+                    |s| s.torrent_metered_pause = !s.torrent_metered_pause,
+                );
+                switch(
+                    ui,
+                    &mut tap,
+                    // i18n: the phone's Settings → Torrents: a switch: all torrents together upload at most half of the connection's upload speed, which MDM measures
+                    crate::i18n::t("Use at most half of my upload speed"),
+                    s.torrent_upload_auto,
+                    |s| s.torrent_upload_auto = !s.torrent_upload_auto,
+                );
                 kit::section_header(ui, crate::i18n::t("Connection"));
                 switch(
                     ui,

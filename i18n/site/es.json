@@ -482,6 +482,10 @@
    "source": "At the start, the file is cut into equal parts, one for each connection, so each one asks the server only for its own part. A stopped download whose number of connections was changed resumes with the new number: with more, what is left is cut again into equal parts; with fewer, each connection takes one of the old parts at a time.",
    "text": "Al principio, el archivo se divide en partes iguales, una para cada conexión, de modo que cada una solo solicita al servidor su propia parte. Una descarga detenida a la que se le haya cambiado el número de conexiones se reanuda con la nueva cifra: si hay más, lo que queda se vuelve a dividir en partes iguales; si hay menos, cada conexión va tomando una de las partes anteriores por turno."
   },
+  "05d0611e4ee4c2f2": {
+   "source": "LinkedIn",
+   "text": "LinkedIn"
+  },
   "05d0b33779393664": {
    "source": "<g1>Links a page sent aren't looked up</g1>: Link grabber shows them as <g2>Not looked up</g2>, and no request leaves for them, with or without your Sites Logins or debrid accounts, until you add them to the queue. Nothing is downloaded before that.",
    "text": "<g1>Los enlaces enviados por una página no se buscan</g1>: el Capturador de enlaces los muestra como <g2>No buscados</g2>, y no se envía ninguna solicitud para ellos, con o sin tus Inicios de sesión de sitios o cuentas de debrid, hasta que los añades a la cola. Nada se descarga antes de eso."
@@ -785,6 +789,10 @@
   "09200ad6b59323b5": {
    "source": "Without ffmpeg you still get the qualities that come with their sound.",
    "text": "Sin ffmpeg, seguirás obteniendo las calidades que vienen con su sonido."
+  },
+  "0928757543222cd0": {
+   "source": "Only if you say so. While a torrent downloads it trades pieces with other people, as every torrent client does. The first time one finishes, MDM asks once…",
+   "text": "Solo si tú lo indicas. Mientras se descarga un torrent, se intercambian partes con otras personas, como hace cualquier cliente de torrent. La primera vez que termina uno, MDM te pregunta una sola vez…"
   },
   "092b68cb40cf32f0": {
    "source": "Every feature has a page of its own: what it does, where it is in the app, and the real window. All of it is free, in every copy.",
@@ -1209,6 +1217,10 @@
   "0de71e44b58639e2": {
    "source": "{ratio} faster",
    "text": "{ratio} más rápido"
+  },
+  "0df367957ad76d12": {
+   "source": "Ahmed Nefzaoui on X",
+   "text": "Ahmed Nefzaoui en X"
   },
   "0e19a9ab4000654c": {
    "source": "Elsewhere",
@@ -5814,6 +5826,10 @@
    "source": "Start Mister Download Manager from the Start menu, then <g1>download your first file</g1>.",
    "text": "Inicia Mister Download Manager desde el menú Inicio y luego <g1>descarga tu primer archivo</g1>."
   },
+  "475941df78059d9e": {
+   "source": "The first time a torrent finishes, MDM asks once, in plain words: keep sharing it with the people downloading it too, or not. Say yes and it shares within guard rails: it stops once it has sent as much as you downloaded (a share ratio of 1.00), uses at most half of your measured upload speed, and pauses on mobile data and hotspots. Change any of it in <g1>Tasks → Torrent settings...</g1>.",
+   "text": "La primera vez que se completa un torrent, MDM te pregunta una sola vez y de forma clara: ¿quieres seguir compartiéndolo con quienes también lo están descargando o no? Si aceptas, compartirá con límites seguros: se detendrá en cuanto haya enviado lo mismo que descargaste (una proporción de compartición de 1,00), usará como máximo la mitad de tu velocidad de subida medida y se pausará con datos móviles y zonas Wi-Fi. Puedes cambiar cualquiera de estos ajustes en <g1>Tareas → Configuración de torrents...</g1>."
+  },
   "475b91b63354ac3c": {
    "source": "A server that allows two connections at a time. Every square is one connection it saw in a typical run.",
    "text": "Un servidor que permite dos conexiones a la vez. Cada cuadrado es una conexión que vio en una ejecución típica."
@@ -6713,6 +6729,10 @@
   "52ebbc26d1011b47": {
    "source": "The free MDM extension hands each download you click over to MDM, with the page it came from and your sign-in for the site. A button over videos sends them to MDM too.",
    "text": "La extensión gratuita de MDM transfiere a MDM cada descarga en la que haces clic, junto con la página de origen y tu inicio de sesión para el sitio. Un botón sobre los vídeos también los envía a MDM."
+  },
+  "52ebdfe8e50f9a6e": {
+   "source": "Acts on downloads by id: <x1/>, <x2/>, <x3/> (file kept) or <x4/> (file deleted too). Answers <x5/>; a running download must be paused before it is removed or deleted. <x6/> on a finished torrent being shared stops its sharing, as <g7>Stop</g7> does. Only while the API is on.",
+   "text": "Actúa sobre las descargas por id: <x1/>, <x2/>, <x3/> (conserva el archivo) o <x4/> (también elimina el archivo). Devuelve <x5/>; una descarga en curso debe pausarse antes de quitarla o eliminarla. <x6/> en un torrent completado que se está compartiendo detiene su compartición, igual que <g7>Detener</g7>. Solo mientras la API esté activada."
   },
   "53060965f7a26125": {
    "source": "Tick <g1>Send torrents and magnet links to the first account instead of to peers</g1>, and a magnet link or a <x2/> file goes to the service. It downloads the torrent on its own servers while the list shows how far it is (<g3>45% at Real-Debrid</g3>). MDM then fetches the files over HTTP and removes the torrent from the account's list. Your computer never connects to the torrent's peers.",
@@ -9930,6 +9950,10 @@
    "source": "Options on its Proxy / Socks page, with Network adapter near the bottom set to Any (the system chooses)",
    "text": "Opciones en su página Proxy/Socks, con Adaptador de red cerca de la parte inferior configurado en Cualquiera (el sistema elige)"
   },
+  "7b3ee8f26db49a30": {
+   "source": "Ahmed Nefzaoui on LinkedIn",
+   "text": "Ahmed Nefzaoui en LinkedIn"
+  },
   "7b41ec6610a88942": {
    "source": "How do I uninstall it?",
    "text": "¿Cómo lo desinstalo?"
@@ -10470,6 +10494,10 @@
    "source": "Some servers allow only a few connections. MDM notices this and stops asking that server for more. What it has learned shows in <g1>Options → Connection</g1> under <g2>Exceptions</g2>, marked <g3>(auto)</g3>.",
    "text": "Algunos servidores solo permiten unas pocas conexiones. MDM lo detecta y deja de pedir más conexiones a ese servidor. La información que recopila aparece en <g1>Opciones → Conexión</g1>, en <g2>Excepciones</g2>, marcada con <g3>(auto)</g3>."
   },
+  "80d53760a463b512": {
+   "source": "Facebook",
+   "text": "Facebook"
+  },
   "80e48fb6427dc6e4": {
    "source": "The running app's downloads, as JSON, with their ids (the automation API must be on). Optional flags filter by id, status, search string, category or queue, or limit the count.",
    "text": "Las descargas de la aplicación en ejecución, como JSON, con sus ID (la API de automatización debe estar activada). Los indicadores opcionales filtran por ID, estado, cadena de búsqueda, categoría o cola, o limitan el recuento."
@@ -10509,6 +10537,10 @@
   "81647a730b4e341b": {
    "source": "Measured, not claimed",
    "text": "Medido, no declarado"
+  },
+  "81732a2d34b7d7a1": {
+   "source": "X",
+   "text": "X"
   },
   "81750d1f6af5701b": {
    "source": "Tick <g1>Extract archives when their download completes</g1> in <g2>Options → Archives</g2> (it is off by default), and every archive is extracted as soon as it is in. Or right-click a finished archive and choose <g3>Extract</g3>. A split archive, such as <x4/> and the parts after it, is extracted once, when its last volume arrives.",
@@ -11017,6 +11049,10 @@
   "87d38b69da245498": {
    "source": "Why does MDM show a larger memory figure than IDM? — Mister Download Manager",
    "text": "¿Por qué MDM muestra un consumo de memoria mayor que IDM? — Mister Download Manager"
+  },
+  "87ec0292c767d057": {
+   "source": "Ahmed Nefzaoui on Facebook",
+   "text": "Ahmed Nefzaoui en Facebook"
   },
   "87ece29f4c3b6033": {
    "source": "The edges of the phone's bars and cards",
@@ -16810,6 +16846,10 @@
    "source": "Optionally, type a number in <g1>Files at most</g1> to download only the first ones the site lists. On most sites those are the newest. Leave it empty for all of them.",
    "text": "Opcionalmente, escribe un número en <g1>Archivos como máximo</g1> para descargar solo los primeros que el sitio lista. En la mayoría de los sitios, esos son los más nuevos. Déjalo vacío para descargarlos todos."
   },
+  "cced1e5e2207a272": {
+   "source": "<x1/> commits",
+   "text": "<x1/> commits"
+  },
   "ccf432f5c2c618e6": {
    "source": "Want subtitles? Pick a language in <g1>Subtitles</g1>. They're saved beside the video, or inside it if you tick <g2>Put them into the video</g2> (see <g3>Subtitles</g3>).",
    "text": "¿Quieres subtítulos? Elige un idioma en <g1>Subtítulos</g1>. Se guardan junto al vídeo, o dentro de él si marcas <g2>Ponerlos en el vídeo</g2> (ver <g3>Subtítulos</g3>)."
@@ -18722,6 +18762,10 @@
    "source": "The main window in the Native theme",
    "text": "La ventana principal con el tema Nativo"
   },
+  "e609ba5372f120f2": {
+   "source": "Only if you say so. While a torrent downloads it trades pieces with other people, as every torrent client does. The first time one finishes, MDM asks once whether to keep sharing. Yes: it stops by itself at a share ratio of 1.00, uses at most half of your upload speed and pauses on mobile data and hotspots. No: a finished torrent stops, like any other download. <g1>Tasks → Torrent settings...</g1> changes it any time.",
+   "text": "Solo si tú quieres. Mientras se descarga un torrent, intercambia partes con otras personas, igual que hace cualquier cliente de torrents. La primera vez que termina uno, MDM te pregunta una sola vez si quieres seguir compartiéndolo. Si respondes Sí: se detendrá automáticamente al alcanzar una proporción de uso compartido de 1,00, usará como máximo la mitad de tu velocidad de subida y se pausará al usar datos móviles o zonas Wi-Fi. Si respondes No: el torrent terminado se detendrá, como cualquier otra descarga. Puedes cambiar esto en cualquier momento desde <g1>Tareas → Configuración de torrents...</g1>."
+  },
   "e611e862e20e17a1": {
    "source": "<g1>Server mode</g1><g2>MDM without a window on a NAS, in Docker or on Unraid, fed from your phone or browser.</g2>",
    "text": "<g1>Modo servidor</g1><g2>MDM sin ventana en un NAS, en Docker o en Unraid, alimentado desde tu teléfono o navegador.</g2>"
@@ -19761,6 +19805,10 @@
   "f1769eb2aa5104ff": {
    "source": "<g1>Categories</g1><g2>Mister Download Manager</g2>",
    "text": "<g1>Categorías</g1><g2>Mister Download Manager</g2>"
+  },
+  "f18ef3e651333de1": {
+   "source": "Only if you say so. While a torrent downloads it trades pieces with other people, as every torrent client does. The first time one finishes, MDM asks once whether to keep sharing. Yes: it stops by itself at a share ratio of 1.00, uses at most half of your upload speed and pauses on mobile data and hotspots. No: a finished torrent stops, like any other download. Tasks → Torrent settings... changes it any time.",
+   "text": "Solo si tú lo indicas. Mientras se descarga un torrent, se intercambian partes con otras personas, como hace cualquier cliente de torrent. La primera vez que termina uno, MDM te pregunta una sola vez si quieres seguir compartiendo. Sí: se detiene de forma automática al alcanzar una proporción de 1,00, utiliza como máximo la mitad de tu velocidad de subida y se pausa con datos móviles y zonas wifi portátiles. No: el torrent completado se detiene, igual que cualquier otra descarga. Puedes cambiarlo cuando quieras en Tareas → Configuración de torrents..."
   },
   "f19042c8ea331c71": {
    "source": "Start MDM. The download is in the list under <g1>Unfinished</g1>.",
