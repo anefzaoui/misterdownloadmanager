@@ -180,21 +180,47 @@ impl Notice {
     }
 }
 
-/// Whether a download that failed with `e` failed because its folder can't be written (not a
-/// drive that went away: that one waits for the drive). `dir`: its folder.
-pub fn unwritable(e: &mdm_engine::Error, dir: &Path) -> Option<String> {
+/// Whether a download that failed with `e` may have failed because its folder can't be written
+/// ([`refused`] then asks the folder). No disk work: asked on the window's thread.
+pub fn may_be_unwritable(e: &mdm_engine::Error) -> bool {
     use std::io::ErrorKind;
-    let ours = match e {
+    match e {
         mdm_engine::Error::Io(io) => matches!(
             io.kind(),
             ErrorKind::PermissionDenied | ErrorKind::ReadOnlyFilesystem
         ),
         mdm_engine::Error::DestinationUnavailable(_) => true,
         _ => false,
-    };
-    if !ours {
-        return None;
     }
+}
+
+/// Where download `id` (`name`), whose folder `dir` refused it, goes instead: the first of the
+/// usual places a test write proves (mdm_ipc::writable `download_places`), and its new path
+/// there. None, each step logged: `dir` doesn't refuse now ([`refused`]), or no place works.
+/// Disk work (a folder on a share may take its time): on a thread of its own, never the
+/// window's.
+pub fn elsewhere(id: u64, dir: &Path, name: &str) -> Option<(PathBuf, PathBuf)> {
+    let why = refused(dir)?;
+    tracing::warn!("download {id}: {why}");
+    let places = mdm_ipc::writable::download_places();
+    match mdm_ipc::writable::find_writable(&places, mdm_ipc::writable::probe) {
+        Ok((_, place)) => {
+            let dest = mdm_engine::naming::unique_path(&place, name);
+            Some((place, dest))
+        }
+        Err(tried) => {
+            for t in tried {
+                tracing::warn!("download {id}: {}", t.why);
+            }
+            None
+        }
+    }
+}
+
+/// Whether folder `dir` refuses a write now (not a drive that went away: that one waits for the
+/// drive), and why. Disk work: off the window's thread.
+pub fn refused(dir: &Path) -> Option<String> {
+    use std::io::ErrorKind;
     // Proved by a write now, and only a refusal counts: a folder that can be written now (a
     // moment's lock) isn't moved from, and one that isn't there (a drive or share gone) waits.
     let (step, err) = mdm_ipc::writable::try_write(dir).err()?;
@@ -212,6 +238,15 @@ pub fn unwritable(e: &mdm_engine::Error, dir: &Path) -> Option<String> {
 mod tests {
     use super::*;
     use std::sync::Arc;
+
+    /// What the app asks of a failed download, both halves at once.
+    fn unwritable(e: &mdm_engine::Error, dir: &Path) -> Option<String> {
+        if may_be_unwritable(e) {
+            refused(dir)
+        } else {
+            None
+        }
+    }
 
     #[test]
     fn only_a_refused_write_moves_a_download() {

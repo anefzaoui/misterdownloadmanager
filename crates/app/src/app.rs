@@ -1575,6 +1575,17 @@ struct Healing {
     error: Option<String>,
 }
 
+/// A download whose folder refused it, asked off the window's thread where it can go instead
+/// (#2544, [`App::move_if_unwritable`]): the place and the new path, or none (it fails as it did).
+type RelocateSlot = Arc<Mutex<Option<Option<(PathBuf, PathBuf)>>>>;
+
+/// A download being given another folder (#2544): the answer, its own folder, its error.
+struct Relocating {
+    slot: RelocateSlot,
+    dir: PathBuf,
+    error: Option<String>,
+}
+
 pub struct App {
     rt: tokio::runtime::Handle,
     items: Vec<Item>,
@@ -1668,6 +1679,9 @@ pub struct App {
     moved_notices: std::collections::VecDeque<crate::moved::Notice>,
     /// Downloads moved so once already this run (never twice: a second refusal is an error).
     moved_downloads: std::collections::HashSet<u64>,
+    /// Downloads whose folder refused them, while another is looked for off the window's thread
+    /// ([`Relocating`]); they count as running meanwhile, as `healing`'s do.
+    relocating: HashMap<u64, Relocating>,
     /// Mesa's software renderer's offer (softgl.rs, #476: Windows, where WARP draws), the list
     /// read for the start's offer, and whether this run has weighed it.
     #[cfg(windows)]
@@ -2724,6 +2738,7 @@ impl App {
             start_check: None,
             moved_notices: Default::default(),
             moved_downloads: Default::default(),
+            relocating: HashMap::new(),
             #[cfg(windows)]
             soft_gl: None,
             #[cfg(windows)]
@@ -11313,6 +11328,7 @@ impl App {
         // So does one whose files are being moved (#1739): it starts once they are there.
         if self.video_places.waiting(id)
             || self.healing.contains_key(&id)
+            || self.relocating.contains_key(&id)
             || i.move_from.is_some()
             || self.mover.is_moving(id)
         {
@@ -12347,8 +12363,9 @@ impl App {
         // A video or gallery whose helper seems out of date: a newer one first (#1544).
         failed.retain(|id| !self.heal_if_outdated(*id, ctx));
         // A folder that can't be written: another that can, and on it goes (#2544).
-        failed.retain(|id| !self.move_if_unwritable(*id));
+        failed.retain(|id| !self.move_if_unwritable(*id, ctx));
         failed.extend(self.healed(ctx));
+        failed.extend(self.relocated(ctx));
         for id in &finished {
             self.heal_retry.remove(id);
             self.interactive_starts.remove(id);
@@ -12664,9 +12681,11 @@ impl App {
     /// drive; moved.rs `unwritable`), before it got any data: started again in the first of the
     /// usual places that a test write proves (mdm_ipc::writable: Downloads\Mister Download
     /// Manager, then Documents), once, and said calmly (moved.rs) with what to do next time.
-    /// Every place failed, or data already there: it fails as it did.
-    fn move_if_unwritable(&mut self, id: u64) -> bool {
-        if self.moved_downloads.contains(&id) {
+    /// Every place failed, or data already there: it fails as it did. The folders are asked on a
+    /// thread of their own (a share may take its time; no frame waits for a disk), the download
+    /// waiting as running meanwhile ([`App::relocated`] goes on). Returns whether it waits.
+    fn move_if_unwritable(&mut self, id: u64, ctx: &egui::Context) -> bool {
+        if self.moved_downloads.contains(&id) || self.relocating.contains_key(&id) {
             return false;
         }
         let Some(item) = self.items.iter().find(|i| i.id == id) else {
@@ -12681,43 +12700,80 @@ impl App {
         if item.downloaded > 0 || item.video.is_some() || item.gallery.is_some() {
             return false;
         }
-        let Some(why) = crate::moved::unwritable(e, &dir) else {
+        if !crate::moved::may_be_unwritable(e) {
             return false;
-        };
-        tracing::warn!("download {id}: {why}");
-        let places = mdm_ipc::writable::download_places();
-        let place = match mdm_ipc::writable::find_writable(&places, mdm_ipc::writable::probe) {
-            Ok((_, place)) => place,
-            Err(tried) => {
-                for t in tried {
-                    tracing::warn!("download {id}: {}", t.why);
-                }
-                return false;
-            }
-        };
-        let (name, category) = (item.file_name.clone(), item.category);
-        let dest = mdm_engine::naming::unique_path(&place, &name);
-        tracing::info!("download {id}: saving to {} instead", dest.display());
-        self.moved_downloads.insert(id);
+        }
+        let slot: RelocateSlot = Arc::default();
+        let (out, wake) = (slot.clone(), ctx.clone());
+        let (asked, name) = (dir.clone(), item.file_name.clone());
+        self.rt.spawn_blocking(move || {
+            let found = crate::moved::elsewhere(id, &asked, &name);
+            *out.lock().unwrap_or_else(|e| e.into_inner()) = Some(found);
+            wake.request_repaint();
+        });
         let Some(item) = self.item(id) else {
             return false;
         };
-        item.note(crate::i18n::fmt(
-            // i18n: a download's log: its folder can't be written, so it goes on in another folder; {folder} = that folder
-            crate::i18n::t("This folder can't be written: saving to {folder} instead"),
-            &[(
-                "folder",
-                &crate::i18n::ltr(&crate::dialogs::display_path(&place)),
-            )],
-        ));
-        item.dest = dest;
-        item.error = None;
-        self.moved_notices.push_back(crate::moved::Notice::download(
-            id, &name, category, &dir, &place,
-        ));
+        let error = item.error.take();
+        item.status = Status::Downloading;
+        self.relocating.insert(id, Relocating { slot, dir, error });
         self.dirty = true;
-        self.start(id, false);
         true
+    }
+
+    /// The downloads whose folder refused them (#2544): started again in the place found, said
+    /// calmly (moved.rs), else failed as they did (returned, for the failures' bookkeeping). A
+    /// download stopped or removed meanwhile is left as it is.
+    fn relocated(&mut self, ctx: &egui::Context) -> Vec<u64> {
+        let done: Vec<(u64, Option<(PathBuf, PathBuf)>)> = self
+            .relocating
+            .iter()
+            .filter_map(|(id, r)| {
+                let mut s = r.slot.lock().unwrap_or_else(|e| e.into_inner());
+                s.take().map(|found| (*id, found))
+            })
+            .collect();
+        if !self.relocating.is_empty() {
+            ctx.request_repaint_after(Duration::from_millis(250));
+        }
+        let mut failed = Vec::new();
+        for (id, found) in done {
+            let Some(r) = self.relocating.remove(&id) else {
+                continue;
+            };
+            if found.is_some() {
+                self.moved_downloads.insert(id);
+            }
+            let Some(item) = self.item(id) else {
+                continue;
+            };
+            if item.live.is_some() || item.status != Status::Downloading {
+                continue;
+            }
+            self.dirty = true;
+            let Some((place, dest)) = found else {
+                item.status = Status::Error;
+                item.error = r.error;
+                failed.push(id);
+                continue;
+            };
+            tracing::info!("download {id}: saving to {} instead", dest.display());
+            item.note(crate::i18n::fmt(
+                // i18n: a download's log: its folder can't be written, so it goes on in another folder; {folder} = that folder
+                crate::i18n::t("This folder can't be written: saving to {folder} instead"),
+                &[(
+                    "folder",
+                    &crate::i18n::ltr(&crate::dialogs::display_path(&place)),
+                )],
+            ));
+            item.dest = dest;
+            let (name, category) = (item.file_name.clone(), item.category);
+            self.moved_notices.push_back(crate::moved::Notice::download(
+                id, &name, category, &r.dir, &place,
+            ));
+            self.start(id, false);
+        }
+        failed
     }
 
     /// The notices of downloads that went elsewhere, one at a time (#2544).
@@ -12810,9 +12866,11 @@ impl App {
         failed
     }
 
-    /// Stopped while a newer helper was being looked for (#1544): it stays stopped.
+    /// Stopped while a newer helper was being looked for (#1544), or another folder (#2544): it
+    /// stays stopped.
     fn stop_healing(&mut self, id: u64) {
-        if self.healing.remove(&id).is_some()
+        let waited = self.healing.remove(&id).is_some() | self.relocating.remove(&id).is_some();
+        if waited
             && let Some(item) = self.item(id)
             && item.live.is_none()
         {
@@ -12884,6 +12942,7 @@ impl App {
             || i.status == Status::Downloading
             || self.quota.held.contains(&i.id)
             || self.healing.contains_key(&i.id)
+            || self.relocating.contains_key(&i.id)
         {
             return Standing::Pending;
         }
