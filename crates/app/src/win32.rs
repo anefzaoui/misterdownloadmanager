@@ -2929,10 +2929,9 @@ mod find_own_window_tests {
     /// #633: DWM is asked for a window's caption once per change, not each time it's re-asserted.
     #[test]
     fn the_caption_goes_to_dwm_only_when_it_changes() {
-        use std::sync::atomic::Ordering::Relaxed;
         let title = format!("mdm caption test {}", std::process::id());
         let h = test_window(&title);
-        let calls = || CAPTION_DWM_CALLS.load(Relaxed);
+        let calls = || CAPTION_DWM_CALLS.with(|c| c.get());
         let before = calls();
         for _ in 0..50 {
             assert!(caption_dark(&title, true));
@@ -4071,9 +4070,13 @@ fn caption_news(hwnd: isize, dark: bool, alive: impl Fn(isize) -> bool) -> bool 
     })
 }
 
-/// How many times [`caption_dark`] has asked DWM, for the tests.
 #[cfg(test)]
-static CAPTION_DWM_CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+thread_local! {
+    /// How many times [`caption_dark`] has asked DWM on this thread, for the tests: per thread,
+    /// as the windows' memory of what DWM was told is (`CAPTION_DARK`), so another test's
+    /// window, asked at the same time on its own thread, isn't counted.
+    static CAPTION_DWM_CALLS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
 
 /// Give our window titled `title` a dark or light caption (DWM). Returns false if not found.
 /// DWM is asked only when the window's caption changes, never again for the same one: a call
@@ -4092,7 +4095,7 @@ pub fn caption_dark(title: &str, dark: bool) -> bool {
         return true;
     }
     #[cfg(test)]
-    CAPTION_DWM_CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    CAPTION_DWM_CALLS.with(|c| c.set(c.get() + 1));
     let v: i32 = dark.into();
     // SAFETY: documented attribute with a 4-byte BOOL value.
     unsafe {
@@ -11781,4 +11784,22 @@ mod watch {
             changed > 0
         }
     }
+}
+
+/// The internet connection as Windows describes it (#2577, `crate::metered`): metered unless
+/// its cost is unrestricted (a fixed or a variable data plan, an unknown cost, roaming, over its
+/// data limit), and its profile's name (a Wi-Fi's, "Ethernet 2"). None without a connection to
+/// the internet.
+pub fn network_state() -> Option<crate::metered::NetState> {
+    use windows::Networking::Connectivity::{NetworkCostType, NetworkInformation};
+    let profile = NetworkInformation::GetInternetConnectionProfile().ok()?;
+    let cost = profile.GetConnectionCost().ok()?;
+    let metered = cost.NetworkCostType().ok()? != NetworkCostType::Unrestricted
+        || cost.Roaming().unwrap_or(false)
+        || cost.OverDataLimit().unwrap_or(false);
+    let network = profile
+        .ProfileName()
+        .map(|n| n.to_string_lossy())
+        .unwrap_or_default();
+    Some(crate::metered::NetState { metered, network })
 }

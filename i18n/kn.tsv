@@ -1525,6 +1525,11 @@
 #. text in settingsnames.rs
 #, machine
 	Change folder for this category on last selected	ಕೊನೆಯದಾಗಿ ಆಯ್ಕೆಮಾಡಿದ ಆಧಾರದ ಮೇಲೆ ಈ ವರ್ಗದ ಫೋಲ್ಡರ್ ಬದಲಾಯಿಸಿ
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: pick another folder for it; the ... means it opens a window: keep it
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Change...	ಬದಲಾಯಿಸಿ...
 #. text in the Options window
 #. Import settings: what a screen reader calls the list of changes
 #, machine
@@ -1533,6 +1538,10 @@
 #. Import settings: what a screen reader calls the list of the changes to check first (programs, folders, connections)
 #, machine
 	Changes to check first	ಮೊದಲು ಪರಿಶೀಲಿಸಬೇಕಾದ ಬದಲಾವಣೆಗಳು
+#. text in startcheck.rs
+#. button in the window that says what MDM found missing at its start: look again (after fixing it)
+#, machine
+	Check again	ಮತ್ತೊಮ್ಮೆ ಪರಿಶೀಲಿಸಿ
 #. text in the Link grabber window
 #. Link grabber button (IDM's): tick every link
 #, machine
@@ -3384,6 +3393,10 @@
 #. a torrent's sharing, when Torrent settings keep it on
 #, machine
 	Goes on after the download finishes	ಡೌನ್‌ಲೋಡ್ ಮುಗಿದ ನಂತರ ಮುಂದುವರಿಯುತ್ತದೆ
+#. text in torrent downloads
+#. a torrent's sharing in its progress window, while it downloads: it goes on after the download finishes, until the share ratio {ratio} (e.g. 1.00)
+#, machine
+	Goes on after the download finishes, until a share ratio of {ratio}	ಡೌನ್‌ಲೋಡ್ ಪೂರ್ಣಗೊಂಡ ನಂತರವೂ {ratio} ಹಂಚಿಕೆ ಅನುಪಾತದವರೆಗೆ ಮುಂದುವರಿಯುತ್ತದೆ
 #. text in errors.rs
 #. a download's error; {message} = Google Drive's own explanation, in the language Google chose (often: too many people downloaded the file lately)
 #, machine
@@ -3471,6 +3484,10 @@
 #. the phone's Download video page: the row that opens where MDM takes yt-dlp and ffmpeg from
 #, machine
 	Helpers	ಸಹಾಯಕರು
+#. text in startcheck.rs
+#. title of the window that says MDM can't use its helpers' folder (where it keeps yt-dlp, ffmpeg and its other helper programs)
+#, machine
+	Helpers' folder	ಸಹಾಯಕ ಪ್ರೋಗ್ರಾಂಗಳ ಫೋಲ್ಡರ್
 #. text in errors.rs; button in gallerydlg.rs; text in the Download video window
 #. button in Download video: where MDM takes yt-dlp and ffmpeg from
 #. the trailing ... means it opens a window: keep it
@@ -3778,6 +3795,10 @@
 #. message or event log entry in the main window
 #, machine
 	it does not answer. Check that MDM runs there, on the same network.	ಅದು ಪ್ರತಿಕ್ರಿಯಿಸುತ್ತಿಲ್ಲ. MDM ಅಲ್ಲಿ, ಅದೇ ನೆಟ್‌ವರ್ಕ್‌ನಲ್ಲಿ ಚಾಲನೆಯಲ್ಲಿದೆಯೇ ಎಂದು ಪರಿಶೀಲಿಸಿ.
+#. message or event log entry in the main window
+#. "Keep sharing?" window, a point: no limit is set, sharing goes on until the user stops it
+#, machine
+	It goes on until you stop it.	ನೀವು ನಿಲ್ಲಿಸುವವರೆಗೂ ಇದು ಮುಂದುವರಿಯುತ್ತದೆ.
 #. text in extracting archives (a download's log, the Archive password window)
 #. why an archive wasn't extracted (after "Couldn't extract {name}: ")
 #, machine
@@ -3806,6 +3827,14 @@
 #. Options → Remote → aria2 RPC: on, but it has no secret yet
 #, machine
 	It needs a secret first.	ಇದಕ್ಕೆ ಮೊದಲು ಒಂದು ರಹಸ್ಯ ಬೇಕು.
+#. message or event log entry in the main window
+#. "Keep sharing?" window, a point: sharing pauses on metered connections (mobile data, a phone's hotspot, a Wi-Fi marked as metered)
+#, machine
+	It pauses on mobile data, hotspots and other metered connections.	ಇದು ಮೊಬೈಲ್ ಡೇಟಾ, ಹಾಟ್‌ಸ್ಪಾಟ್‌ಗಳು ಮತ್ತು ಇತರ ಮೀಟರ್ಡ್ ಸಂಪರ್ಕಗಳಲ್ಲಿ ವಿರಾಮಗೊಳ್ಳುತ್ತದೆ.
+#. message or event log entry in the main window
+#. "Keep sharing?" window on a phone, a point: sharing happens on Wi-Fi only
+#, machine
+	It shares over Wi-Fi only, never over mobile data.	ಇದು Wi-Fi ಮೂಲಕ ಮಾತ್ರ ಹಂಚಿಕೊಳ್ಳುತ್ತದೆ, ಮೊಬೈಲ್ ಡೇಟಾದಲ್ಲಿ ಎಂದಿಗೂ ಹಂಚಿಕೊಳ್ಳುವುದಿಲ್ಲ.
 #. text in the Options window
 #, machine
 	It shows no code now. Click Pair a device there first.	ಅದು ಈಗ ಯಾವುದೇ ಕೋಡ್ ತೋರಿಸುತ್ತಿಲ್ಲ. ಮೊದಲು ಅಲ್ಲಿ “ಸಾಧನವನ್ನು ಜೋಡಿಸಿ” ಕ್ಲಿಕ್ ಮಾಡಿ.
@@ -3813,6 +3842,19 @@
 #. why an archive wasn't extracted in place (after "Couldn't extract {name}: "); {folder} holds the files extracted so far
 #, machine
 	it stopped partway. The files extracted so far are in {folder}, the rest is still in the archive: Extract continues	ಅದು ಅರ್ಧದಲ್ಲೇ ನಿಂತಿತು. ಇಲ್ಲಿಯವರೆಗೆ ಹೊರತೆಗೆದ ಫೈಲ್‌ಗಳು {folder} ನಲ್ಲಿವೆ, ಉಳಿದವು ಇನ್ನೂ ಆರ್ಕೈವ್‌ನಲ್ಲಿವೆ: ಹೊರತೆಗೆಯುವುದನ್ನು ಮುಂದುವರಿಸಿ
+#. message or event log entry in the main window
+#. "Keep sharing?" window, a point: sharing stops by itself after the time set in Torrent settings; {time} = e.g. 1 hour(s) 15 min
+#. {time} = a time of day (keep the braces as they are)
+#, machine
+	It stops by itself after sharing for {time}.	{time} ಕಾಲ ಹಂಚಿಕೊಂಡ ನಂತರ ಇದು ತಾನಾಗಿಯೇ ನಿಲ್ಲುತ್ತದೆ.
+#. message or event log entry in the main window
+#. "Keep sharing?" window, a point: sharing stops by itself at the share ratio set in Torrent settings; {ratio} = e.g. 2.00 (sent ÷ downloaded)
+#, machine
+	It stops by itself at a share ratio of {ratio} (sent ÷ downloaded).	{ratio} (ಕಳುಹಿಸಲಾಗಿದೆ ÷ ಡೌನ್‌ಲೋಡ್ ಮಾಡಲಾಗಿದೆ) ಹಂಚಿಕೆ ಅನುಪಾತದಲ್ಲಿ ಇದು ತಾನಾಗಿಯೇ ನಿಲ್ಲುತ್ತದೆ.
+#. message or event log entry in the main window
+#. "Keep sharing?" window, a point: sharing stops by itself at a share ratio of 1.00 (sent as much as downloaded)
+#, machine
+	It stops by itself once it has sent as much as you downloaded (a share ratio of 1.00).	ನೀವು ಡೌನ್‌ಲೋಡ್ ಮಾಡಿದಷ್ಟೇ ಕಳುಹಿಸಿದ ನಂತರ ಇದು ತಾನಾಗಿಯೇ ನಿಲ್ಲುತ್ತದೆ (1.00 ರ ಹಂಚಿಕೆ ಅನುಪಾತ).
 #. text in the Add torrent window
 #. Torrent settings, under "Find peers on the local network"
 #, machine
@@ -3821,6 +3863,14 @@
 #. Send to device: why it was not sent: the device unpaired this computer
 #, machine
 	it unpaired this computer. Pair it again to send to it.	ಅದು ಈ ಕಂಪ್ಯೂಟರ್ ಅನ್ನು ಜೋಡಿಸಿಲ್ಲ. ಅದಕ್ಕೆ ಕಳುಹಿಸಲು ಅದನ್ನು ಮತ್ತೆ ಜೋಡಿಸಿ.
+#. message or event log entry in the main window
+#. "Keep sharing?" window, a point: the upload limit set in Torrent settings; {speed} = e.g. 100 KB/sec
+#, machine
+	It uploads at most {speed}.	ಇದು ಗರಿಷ್ಠ {speed} ಅಪ್‌ಲೋಡ್ ಮಾಡುತ್ತದೆ.
+#. message or event log entry in the main window
+#. "Keep sharing?" window, a point: MDM measures the connection's upload speed and lets torrents use at most half of it
+#, machine
+	It uses at most half of your upload speed, so browsing and calls stay fast.	ಇದು ನಿಮ್ಮ ಅಪ್‌ಲೋಡ್ ವೇಗದ ಗರಿಷ್ಠ ಅರ್ಧದಷ್ಟನ್ನು ಮಾತ್ರ ಬಳಸುತ್ತದೆ, ಆದ್ದರಿಂದ ಬ್ರೌಸಿಂಗ್ ಮತ್ತು ಕರೆಗಳು ವೇಗವಾಗಿರುತ್ತವೆ.
 #. text in extracting archives (a download's log, the Archive password window)
 #. why an archive wasn't extracted (after "Couldn't extract {name}: ")
 #, machine
@@ -4384,10 +4434,27 @@
 #. Options → Remote → Pair a device: the remote control isn't listening (no network, port taken): the Remote page says why
 #, machine
 	MDM can't be reached on the network now: Options → Remote says why.	MDM ಅನ್ನು ಈಗ ನೆಟ್‌ವರ್ಕ್‌ನಲ್ಲಿ ತಲುಪಲು ಸಾಧ್ಯವಿಲ್ಲ: ಆಯ್ಕೆಗಳು → ರಿಮೋಟ್ ಏಕೆ ಎಂದು ಹೇಳುತ್ತದೆ.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where MDM can't make or write its helpers' folder; {folder} = the folder's path
+#, machine
+	MDM can't save files in its helpers' folder ({folder}), so it can't download or update yt-dlp, ffmpeg and its other helpers there, and videos may not download. Check that your user may write there and that its drive has free space, then choose Check again.	MDM ತನ್ನ ಸಹಾಯಕ ಪ್ರೋಗ್ರಾಂಗಳ ಫೋಲ್ಡರ್‌ನಲ್ಲಿ ({folder}) ಫೈಲ್‌ಗಳನ್ನು ಉಳಿಸಲು ಸಾಧ್ಯವಾಗುತ್ತಿಲ್ಲ, ಆದ್ದರಿಂದ yt-dlp, ffmpeg ಮತ್ತು ಇತರ ಸಹಾಯಕರನ್ನು ಅಲ್ಲಿ ಡೌನ್‌ಲೋಡ್ ಮಾಡಲು ಅಥವಾ ನವೀಕರಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ, ಹಾಗೂ ವೀಡಿಯೊಗಳು ಡೌನ್‌ಲೋಡ್ ಆಗದಿರಬಹುದು. ನಿಮ್ಮ ಬಳಕೆದಾರರಿಗೆ ಅಲ್ಲಿ ಬರೆಯುವ ಅನುಮತಿ ಇದೆಯೇ ಮತ್ತು ಅದರ ಡ್ರೈವ್‌ನಲ್ಲಿ ಮುಕ್ತ ಸ್ಥಳಾವಕಾಶವಿದೆಯೇ ಎಂದು ಪರಿಶೀಲಿಸಿ, ನಂತರ ಮತ್ತೊಮ್ಮೆ ಪರಿಶೀಲಿಸಿ ಆಯ್ಕೆಮಾಡಿ.
+#. text in moved.rs
+#. a notice when a download's folder can't be written (no permission, a read-only drive): the download goes on in another folder; {name} = the file's name, {folder} and {place} = folders' paths
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	MDM can't save into {folder}, so {name} is downloading to {place} instead.	MDM ಗೆ {folder} ನಲ್ಲಿ ಉಳಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ, ಆದ್ದರಿಂದ {name} ಅನ್ನು {place} ಗೆ ಡೌನ್‌ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ.
+#. text in moved.rs
+#. a start's notice: MDM's helpers' folder can't be written, so its helper programs are kept in another folder; nothing is wrong otherwise; {folder} and {place} = folders' paths
+#, machine
+	MDM can't write to its helpers' folder ({folder}), so it keeps yt-dlp, ffmpeg and its other helpers in {place} instead. Everything works as before, and MDM goes back to its own folder once it can write there again.	MDM ಗೆ ತನ್ನ ಸಹಾಯಕಗಳ ಫೋಲ್ಡರ್‌ಗೆ ({folder}) ಬರೆಯಲು ಸಾಧ್ಯವಿಲ್ಲ, ಆದ್ದರಿಂದ ಇದು yt-dlp, ffmpeg ಮತ್ತು ಇತರ ಸಹಾಯಕಗಳನ್ನು ಬದಲಿಗೆ {place} ನಲ್ಲಿ ಇರಿಸುತ್ತದೆ. ಎಲ್ಲವೂ ಮೊದಲಿನಂತೆಯೇ ಕಾರ್ಯನಿರ್ವಹಿಸುತ್ತದೆ ಮತ್ತು ಮತ್ತೆ ಅಲ್ಲಿ ಬರೆಯಲು ಸಾಧ್ಯವಾದಾಗ MDM ತನ್ನದೇ ಫೋಲ್ಡರ್‌ಗೆ ಹಿಂತಿರುಗುತ್ತದೆ.
 #. text in remote.rs
 #. remote control page (on a phone): the address typed isn't one MDM downloads (not http, https, ftp or magnet)
 #, machine
 	MDM cannot download this address.	MDM ಈ ವಿಳಾಸವನ್ನು ಡೌನ್‌ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಿಲ್ಲ.
+#. text in startcheck.rs
+#. added under the text of the window that says what MDM found missing at its start, when Check again found it still missing
+#, machine
+	MDM checked again: it is still so.	MDM ಮತ್ತೊಮ್ಮೆ ಪರಿಶೀಲಿಸಿದೆ: ಸಮಸ್ಯೆ ಇನ್ನೂ ಮುಂದುವರಿದಿದೆ.
 #. text in remote.rs
 #. remote control page (on a phone): adding a download failed
 #, machine
@@ -4413,6 +4480,10 @@
 #. the phone's Helpers: what the page is about
 #, machine
 	MDM downloads its own copies of these programs, checked against their publishers' signatures, and keeps them up to date.	MDM ಈ ಪ್ರೋಗ್ರಾಂಗಳ ತನ್ನದೇ ಆದ ಪ್ರತಿಗಳನ್ನು ಡೌನ್‌ಲೋಡ್ ಮಾಡುತ್ತದೆ, ಅವುಗಳ ಪ್ರಕಾಶಕರ ಸಹಿಗಳ ವಿರುದ್ಧ ಪರಿಶೀಲಿಸುತ್ತದೆ ಮತ್ತು ಅವುಗಳನ್ನು ನವೀಕೃತವಾಗಿರಿಸುತ್ತದೆ.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where the system names no folder for MDM's data (the user's application data)
+#, machine
+	MDM found no folder for its data (your user folder's application data), so it has nowhere to keep yt-dlp, ffmpeg and its other helpers, and videos won't download. Check that your user folder is there and can be written to, then choose Check again.	MDM ಗೆ ತನ್ನ ಡೇಟಾಗಾಗಿ ಯಾವುದೇ ಫೋಲ್ಡರ್ ಕಂಡುಬಂದಿಲ್ಲ (ನಿಮ್ಮ ಬಳಕೆದಾರ ಫೋಲ್ಡರ್‌ನ ಅಪ್ಲಿಕೇಶನ್ ಡೇಟಾ), ಆದ್ದರಿಂದ yt-dlp, ffmpeg ಮತ್ತು ಅದರ ಇತರ ಸಹಾಯಕ ಪ್ರೋಗ್ರಾಂಗಳನ್ನು ಉಳಿಸಿಕೊಳ್ಳಲು ಸ್ಥಳವಿಲ್ಲ, ಹಾಗೂ ವೀಡಿಯೊಗಳು ಡೌನ್‌ಲೋಡ್ ಆಗುವುದಿಲ್ಲ. ನಿಮ್ಮ ಬಳಕೆದಾರ ಫೋಲ್ಡರ್ ಲಭ್ಯವಿದೆಯೇ ಮತ್ತು ಅದಕ್ಕೆ ಬರೆಯಲು ಸಾಧ್ಯವೇ ಎಂದು ಪರಿಶೀಲಿಸಿ, ನಂತರ ಮತ್ತೊಮ್ಮೆ ಪರಿಶೀಲಿಸಿ ಆಯ್ಕೆಮಾಡಿ.
 #. text in helpers.rs
 #. Video helpers: MDM can't download this helper on this Windows (ffmpeg on 32-bit Windows); "Use another program" is the button below
 #, machine
@@ -4437,6 +4508,10 @@
 #. Import settings: the public trackers' list MDM uses when none is typed
 #, machine
 	MDM's default list	MDM ನ ಡೀಫಾಲ್ಟ್ ಪಟ್ಟಿ
+#. text in startcheck.rs
+#. the helpers' folder window (Linux, macOS), at a start where the folder is on a drive mounted "noexec" (keep the word): no program can run from it; {folder} = the folder's path; MDM_DATA_DIR = keep the name
+#, machine
+	MDM's helpers' folder ({folder}) is on a drive that doesn't let programs run (mounted noexec), so yt-dlp, ffmpeg and MDM's other helpers can't start, and videos won't download. Mount the drive without noexec, or start MDM with its data folder on another drive (MDM_DATA_DIR), then choose Check again.	MDM ನ ಸಹಾಯಕ ಪ್ರೋಗ್ರಾಂಗಳ ಫೋಲ್ಡರ್ ({folder}) ಪ್ರೋಗ್ರಾಂಗಳನ್ನು ರನ್ ಮಾಡಲು ಅನುಮತಿಸದ ಡ್ರೈವ್‌ನಲ್ಲಿದೆ (noexec ನೊಂದಿಗೆ ಮೌಂಟ್ ಮಾಡಲಾಗಿದೆ), ಆದ್ದರಿಂದ yt-dlp, ffmpeg ಮತ್ತು MDM ನ ಇತರ ಸಹಾಯಕರು ಪ್ರಾರಂಭವಾಗುವುದಿಲ್ಲ, ಹಾಗೂ ವೀಡಿಯೊಗಳು ಡೌನ್‌ಲೋಡ್ ಆಗುವುದಿಲ್ಲ. ಡ್ರೈವ್ ಅನ್ನು noexec ಇಲ್ಲದೆ ಮೌಂಟ್ ಮಾಡಿ, ಅಥವಾ MDM ಅನ್ನು ಅದರ ಡೇಟಾ ಫೋಲ್ಡರ್ ಬೇರೆ ಡ್ರೈವ್‌ನಲ್ಲಿರುವಂತೆ ಪ್ರಾರಂಭಿಸಿ (MDM_DATA_DIR), ನಂತರ ಮತ್ತೊಮ್ಮೆ ಪರಿಶೀಲಿಸಿ ಆಯ್ಕೆಮಾಡಿ.
 #. text in errors.rs
 #. error installing ffmpeg: the list of builds MDM accepts couldn't be read; {detail} = the technical detail, in English
 #, machine
@@ -4483,6 +4558,18 @@
 #. the phone's Settings → Connection: no User-Agent of the user's own is set (MDM's own is sent)
 #, machine
 	MDM's own	MDM ನ ಸ್ವಂತ
+#. text in the Add torrent window
+#. Torrent settings, under "Use at most half of my upload speed": nothing measured yet; MDM measures for 30 seconds the first time sharing starts on a network
+#, machine
+	Measured for 30 seconds the first time a torrent shares on each network.	ಪ್ರತಿ ನೆಟ್‌ವರ್ಕ್‌ನಲ್ಲಿ ಮೊದಲ ಬಾರಿ ಟೊರೆಂಟ್ ಹಂಚಿಕೆಯಾದಾಗ 30 ಸೆಕೆಂಡುಗಳ ಕಾಲ ಅಳೆಯಲಾಗುತ್ತದೆ.
+#. text in the Add torrent window
+#. Torrent settings, under "Use at most half of my upload speed": the measure was held back by the upload limit above, which applies; {speed} = e.g. 100 KB/sec
+#, machine
+	Measured {speed}, held back by your limit above: your limit applies.	{speed} ಅಳೆಯಲಾಗಿದೆ, ಮೇಲಿನ ನಿಮ್ಮ ಮಿತಿಯಿಂದ ಹಿಡಿದಿಡಲಾಗಿದೆ: ನಿಮ್ಮ ಮಿತಿಯೇ ಅನ್ವಯಿಸುತ್ತದೆ.
+#. text in the Add torrent window
+#. Torrent settings, under "Use at most half of my upload speed": {speed} = the upload speed measured last (e.g. 2.4 MB/sec), {cap} = half of it (e.g. 1.2 MB/sec)
+#, machine
+	Measured: {speed}. Torrents upload at most {cap}.	ಅಳೆಯಲಾಗಿದೆ: {speed}. ಟೊರೆಂಟ್‌ಗಳು ಗರಿಷ್ಠ {cap} ಅಪ್‌ಲೋಡ್ ಮಾಡುತ್ತವೆ.
 #. text in whereis.rs
 #. how far a download's server is, by its round trip (60 to 150 ms)
 #, machine
@@ -5149,6 +5236,10 @@
 #. message or event log entry in the main window
 #, machine
 	No web addresses were found in {file}.	{file} ನಲ್ಲಿ ಯಾವುದೇ ವೆಬ್ ವಿಳಾಸಗಳು ಕಂಡುಬಂದಿಲ್ಲ.
+#. message or event log entry in the main window
+#. "Keep sharing?" window: the button that stops sharing finished torrents
+#, machine
+	No, don't share	ಬೇಡ, ಹಂಚಿಕೊಳ್ಳಬೇಡಿ
 #. item in the Categories tree in phonetorrent.rs
 #, machine
 	no-trackers	ಟ್ರ್ಯಾಕರ್‌ಗಳಿಲ್ಲ
@@ -5806,6 +5897,10 @@
 #. the phone's summary card: a button that pauses every running download
 #, machine
 	Pause all	ಎಲ್ಲವನ್ನೂ ವಿರಾಮಗೊಳಿಸಿ
+#. text in the Add torrent window
+#. Torrent settings, under "Keep sharing": sharing pauses while the internet connection is metered (mobile data, a phone's hotspot, a Wi-Fi marked as metered)
+#, machine
+	Pause sharing on metered connections (mobile data, hotspots)	ಮೀಟರ್ ಮಾಡಿದ ಸಂಪರ್ಕಗಳಲ್ಲಿ ಹಂಚಿಕೆಯನ್ನು ವಿರಾಮಗೊಳಿಸುವುದು (ಮೊಬೈಲ್ ಡೇಟಾ, ಹಾಟ್‌ಸ್ಪಾಟ್‌ಗಳು)
 #. text in the download list (sizes, speeds, status)
 #. tooltip of the greyed Move button in File Properties
 #, machine
@@ -5824,10 +5919,14 @@
 #. a download's status (state it is in, not a command): stopped for now
 #, machine
 	Paused	ವಿರಾಮಗೊಳಿಸಲಾಗಿದೆ
-#. message or event log entry in the main window
-#. the phone's empty Unfinished filter: under its title
+#. text in torrent downloads
+#. a finished torrent's status in the list: its sharing (uploading to others) is paused because the internet connection is metered (mobile data, a hotspot). Very short, about 16 letters: the Status column is narrow and cuts longer text
 #, machine
-	Paused and waiting downloads show here.	ವಿರಾಮಗೊಂಡ ಮತ್ತು ಕಾಯುತ್ತಿರುವ ಡೌನ್‌ಲೋಡ್‌ಗಳು ಇಲ್ಲಿ ತೋರಿಸುತ್ತವೆ.
+	Paused (metered)	ವಿರಾಮ (ಮೀಟರ್‌ಡ್)
+#. text in torrent downloads
+#. a finished torrent's sharing in its progress window: paused because the connection is metered (mobile data, a hotspot)
+#, machine
+	Paused while the connection is metered	ಸಂಪರ್ಕವು ಮೀಟರ್ ಆಗಿರುವಾಗ ವಿರಾಮಗೊಳಿಸಲಾಗಿದೆ
 #. text in phonetorrent.rs; text in a download's progress window
 #. tab title: the other computers sharing the torrent
 #, machine
@@ -5897,6 +5996,10 @@
 #. Torrent settings: the port to listen on (empty: any)
 #, machine
 	Port:	ಪೋರ್ಟ್:
+#. text in moved.rs
+#. title of the window that says a portable copy can't write to its own data folder
+#, machine
+	Portable copy	ಪೋರ್ಟಬಲ್ ಪ್ರತಿ
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -6494,6 +6597,10 @@
 #. label before the folder the torrent is saved in
 #, machine
 	Saved in	ಇದರಲ್ಲಿ ಉಳಿಸಲಾಗಿದೆ
+#. text in moved.rs
+#. title of the window that says a download went to another folder than its own
+#, machine
+	Saved to another folder	ಇನ್ನೊಂದು ಫೋಲ್ಡರ್‌ಗೆ ಉಳಿಸಲಾಗಿದೆ
 #. text in settingsio.rs
 #. Options → Export / Import settings: Export to a file saved them; {file} is the file's name
 #, machine
@@ -6721,6 +6828,10 @@
 #. the phone's browser: a link's long-press sheet: share its address
 #, machine
 	Share link	ಲಿಂಕ್ ಹಂಚಿಕೊಳ್ಳಿ
+#. text in phonesettings.rs
+#. the phone's Settings → Torrents: a switch: finished torrents are shared over Wi-Fi only, never over mobile data or a hotspot
+#, machine
+	Share over Wi-Fi only	Wi-Fi ಮೂಲಕ ಮಾತ್ರ ಹಂಚಿಕೊಳ್ಳಿ
 #. text in phonesettings.rs; text in a download's progress window
 #. the phone's Settings → Torrents: the share ratio sharing stops at (uploaded / downloaded)
 #. sent divided by received
@@ -6739,6 +6850,14 @@
 #, machine
 	Sharing	ಹಂಚಿಕೆ
 #. message or event log entry in the main window
+#. "Keep sharing?" window: what sharing a finished torrent means, for someone who never used torrents
+#, machine
+	Sharing sends pieces of what you downloaded to other people who are downloading the same torrent, the way you got it from them.	ನೀವು ಇತರರಿಂದ ಪಡೆದಂತೆಯೇ, ಹಂಚಿಕೆಯು ನೀವು ಡೌನ್‌ಲೋಡ್ ಮಾಡಿದ ತುಣುಕುಗಳನ್ನು ಅದೇ ಟೊರೆಂಟ್ ಅನ್ನು ಡೌನ್‌ಲೋಡ್ ಮಾಡುತ್ತಿರುವ ಇತರ ಜನರಿಗೆ ಕಳುಹಿಸುತ್ತದೆ.
+#. message or event log entry in the main window
+#. event log entry, past tense: the user stopped sharing a finished torrent
+#, machine
+	Sharing stopped	ಹಂಚಿಕೆಯನ್ನು ನಿಲ್ಲಿಸಲಾಗಿದೆ
+#. message or event log entry in the main window
 #. event log entry, past tense: a finished torrent stopped being shared to others after the time set in Torrent settings; {time} = e.g. 1 hour(s) 15 min
 #. {time} = a time of day (keep the braces as they are)
 #, machine
@@ -6756,6 +6875,14 @@
 #. the phone's Settings → Torrents: how long a finished torrent is shared
 #, machine
 	Sharing time	ಹಂಚಿಕೆ ಸಮಯ
+#. message or event log entry in the main window
+#. the "Keep sharing?" window's title (asked once, the first time a torrent finishes)
+#, machine
+	Sharing torrents	ಟೊರೆಂಟ್‌ಗಳನ್ನು ಹಂಚಿಕೊಳ್ಳುವುದು
+#. text in torrent downloads
+#. a finished torrent's status in the list: it is being shared (uploaded) to other people now, and stops by itself at the share ratio {ratio} (e.g. 1.00: once it has sent as much as it downloaded). Short: the Status column is narrow
+#, machine
+	Sharing · stops at {ratio}	ಹಂಚಿಕೊಳ್ಳಲಾಗುತ್ತಿದೆ · ಅನುಪಾತ {ratio} ತಲುಪಿದಾಗ ನಿಲ್ಲುತ್ತದೆ
 #. text in phonebrowser.rs
 #. the phone's browser: the shield for this site, off
 #, machine
@@ -8324,6 +8451,10 @@
 #. remote control page (on a phone): the file chosen is too large for a .torrent file
 #, machine
 	This file is too large to be a torrent.	ಈ ಫೈಲ್ ಟೊರೆಂಟ್ ಆಗಲು ತುಂಬಾ ದೊಡ್ಡದಾಗಿದೆ.
+#. message or event log entry in the main window
+#. a download's log: its folder can't be written, so it goes on in another folder; {folder} = that folder
+#, machine
+	This folder can't be written: saving to {folder} instead	ಈ ಫೋಲ್ಡರ್‌ಗೆ ಬರೆಯಲು ಸಾಧ್ಯವಿಲ್ಲ: ಬದಲಿಗೆ {folder} ಗೆ ಉಳಿಸಲಾಗುತ್ತಿದೆ
 #. text in a dialog box
 #, machine
 	This folder does not exist:	ಈ ಫೋಲ್ಡರ್ ಅಸ್ತಿತ್ವದಲ್ಲಿಲ್ಲ:
@@ -8398,6 +8529,10 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	This page couldn't be loaded: {error}	ಈ ಪುಟವನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ: {error}
+#. text in moved.rs
+#. a start's notice in a portable copy (one that keeps its list and settings in a "data" folder next to it): that folder can't be written (a write-protected USB stick, or a folder such as Program Files); {folder} and {place} = folders' paths
+#, machine
+	This portable copy can't write to its data folder ({folder}): the drive may be write-protected, or the folder is one only administrators can change, such as Program Files. MDM keeps its list and settings in {place} for now. To keep them next to MDM, move it to a folder you can write to, or turn off the drive's write protection.	ಈ ಪೋರ್ಟಬಲ್ ಪ್ರತಿಯು ತನ್ನ ಡೇಟಾ ಫೋಲ್ಡರ್‌ಗೆ ({folder}) ಬರೆಯಲು ಸಾಧ್ಯವಿಲ್ಲ: ಡ್ರೈವ್ ರೈಟ್-ಪ್ರೊಟೆಕ್ಟ್ ಆಗಿರಬಹುದು, ಅಥವಾ ಫೋಲ್ಡರ್ Program Files ನಂತಹ ನಿರ್ವಾಹಕರು ಮಾತ್ರ ಬದಲಾಯಿಸಬಹುದಾದ ಒಂದಾಗಿರಬಹುದು. MDM ಸದ್ಯಕ್ಕೆ ತನ್ನ ಪಟ್ಟಿ ಮತ್ತು ಸೆಟ್ಟಿಂಗ್‌ಗಳನ್ನು {place} ನಲ್ಲಿ ಇರಿಸುತ್ತದೆ. ಅವುಗಳನ್ನು MDM ಪಕ್ಕದಲ್ಲೇ ಇರಿಸಲು, ನೀವು ಬರೆಯಬಹುದಾದ ಫೋಲ್ಡರ್‌ಗೆ ಸರಿಸಿ, ಅಥವಾ ಡ್ರೈವ್‌ನ ರೈಟ್-ಪ್ರೊಟೆಕ್ಷನ್ ಆಫ್ ಮಾಡಿ.
 #. text in the Options window
 #. Options → Accounts: a portable copy (it writes nothing outside its folder) keeps the sign-ins in its own settings, encrypted so that only this Windows account can read them
 #, machine
@@ -8992,6 +9127,14 @@
 #. the trailing ... means it opens a window: keep it
 #, machine
 	Use another program...	ಇನ್ನೊಂದು ಪ್ರೋಗ್ರಾಂ ಬಳಸಿ...
+#. text in phonesettings.rs
+#. the phone's Settings → Torrents: a switch: all torrents together upload at most half of the connection's upload speed, which MDM measures
+#, machine
+	Use at most half of my upload speed	ನನ್ನ ಅಪ್‌ಲೋಡ್ ವೇಗದ ಗರಿಷ್ಠ ಅರ್ಧದಷ್ಟನ್ನು ಬಳಸಿ
+#. text in the Add torrent window
+#. Torrent settings: all torrents together upload at most half of the connection's upload speed, which MDM measures
+#, machine
+	Use at most half of my upload speed (measured automatically)	ನನ್ನ ಅಪ್‌ಲೋಡ್ ವೇಗದ ಗರಿಷ್ಠ ಅರ್ಧದಷ್ಟನ್ನು ಬಳಸಿ (ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಅಳೆಯಲಾಗುತ್ತದೆ)
 #. text in the Batch download window; checkbox in the Batch download window; text in batchphone.rs; text in a dialog box; checkbox in a dialog box
 #, machine
 	Use authorization	ಅಧಿಕಾರವನ್ನು ಬಳಸಿ
@@ -9054,6 +9197,10 @@
 #. text in a dialog box
 #, machine
 	Use them for this torrent? What matches it is kept, the rest replaced.	ಈ ಟೊರೆಂಟ್‌ಗಾಗಿ ಅವುಗಳನ್ನು ಬಳಸುವುದೇ? ಹೊಂದಾಣಿಕೆಯಾಗುವದನ್ನು ಇರಿಸಲಾಗುತ್ತದೆ, ಉಳಿದವುಗಳನ್ನು ಬದಲಾಯಿಸಲಾಗುತ್ತದೆ.
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: that folder becomes its category's folder
+#, machine
+	Use this folder from now on	ಇನ್ನು ಮುಂದೆ ಈ ಫೋಲ್ಡರ್ ಬಳಸಿ
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: the rule is on
 #, machine
@@ -9273,6 +9420,10 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Waiting for the queue...	ಕ್ಯೂಗಾಗಿ ಕಾಯಲಾಗುತ್ತಿದೆ...
+#. text in torrent downloads
+#. a finished torrent's sharing in its progress window: it waits for the answer to "Keep sharing?"
+#, machine
+	Waiting for your answer	ನಿಮ್ಮ ಉತ್ತರಕ್ಕಾಗಿ ಕಾಯಲಾಗುತ್ತಿದೆ
 #. message or event log entry in the main window
 #. the phone's message after Download later: the queue the download waits in
 #. {queue} = a queue name such as "Main queue" (keep the braces as they are)
@@ -9469,11 +9620,27 @@
 #. the first start's helpers: download every missing helper (yt-dlp, ffmpeg, Node.js) at once (the recommended answer)
 #, machine
 	Yes, download them (recommended)	ಹೌದು, ಅವುಗಳನ್ನು ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ (ಶಿಫಾರಸು ಮಾಡಲಾಗಿದೆ)
+#. message or event log entry in the main window
+#. "Keep sharing?" window: the button that keeps sharing finished torrents (recommended)
+#, machine
+	Yes, keep sharing	ಹೌದು, ಹಂಚಿಕೊಳ್ಳುವುದನ್ನು ಮುಂದುವರಿಸಿ
 #. text in phone.rs
 #. the phone's download row: when it finished, yesterday; {time} = 10:42 or 10:42 AM
 #. {time} = a time of day (keep the braces as they are)
 #, machine
 	Yesterday {time}	ನಿನ್ನೆ {time}
+#. text in torrent downloads
+#. a torrent's sharing in its progress window, while it downloads: MDM asks whether to keep sharing once it finishes (asked once)
+#, machine
+	You are asked when the download finishes	ಡೌನ್‌ಲೋಡ್ ಪೂರ್ಣಗೊಂಡಾಗ ನಿಮ್ಮನ್ನು ಕೇಳಲಾಗುತ್ತದೆ
+#. message or event log entry in the main window
+#. "Keep sharing?" window on a phone, a point: where the answer can be changed later
+#, machine
+	You can change this any time in Settings → Torrents.	ನೀವು ಇದನ್ನು ಯಾವುದೇ ಸಮಯದಲ್ಲಿ ಸೆಟ್ಟಿಂಗ್‌ಗಳು → Torrents ನಲ್ಲಿ ಬದಲಾಯಿಸಬಹುದು.
+#. message or event log entry in the main window
+#. "Keep sharing?" window, a point: where the answer can be changed later
+#, machine
+	You can change this any time in Torrent settings.	ನೀವು ಇದನ್ನು ಯಾವುದೇ ಸಮಯದಲ್ಲಿ Torrent ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಬದಲಾಯಿಸಬಹುದು.
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phonesystem.rs
 #. {version} = a version number (keep the braces as they are)
 #, machine
@@ -9531,6 +9698,10 @@
 #. Video helpers: {path} = the system's yt-dlp, ffmpeg or gallery-dl
 #, machine
 	Your system's: {path}	ನಿಮ್ಮ ಸಿಸ್ಟಮ್‌ನ: {path}
+#. message or event log entry in the main window
+#. "Keep sharing?" window, its headline when several torrents finished
+#, machine
+	Your torrents have finished. Keep sharing them?	ನಿಮ್ಮ ಟೊರೆಂಟ್‌ಗಳು ಪೂರ್ಣಗೊಂಡಿವೆ. ಅವುಗಳನ್ನು ಹಂಚಿಕೊಳ್ಳುವುದನ್ನು ಮುಂದುವರಿಸಬೇಕೇ?
 #. text in helpers.rs
 #, machine
 	YouTube makes yt-dlp run a piece of JavaScript before it lists its videos, and this computer has nothing to run it with. Node.js does.	YouTube ತನ್ನ ವೀಡಿಯೊಗಳನ್ನು ಪಟ್ಟಿ ಮಾಡುವ ಮೊದಲು yt-dlp ನಿಂದ JavaScript ತುಣುಕನ್ನು ರನ್ ಮಾಡಿಸುತ್ತದೆ; ಈ ಕಂಪ್ಯೂಟರ್‌ನಲ್ಲಿ ಅದನ್ನು ರನ್ ಮಾಡಲು ಏನೂ ಇಲ್ಲ. Node.js ಅದನ್ನು ಮಾಡುತ್ತದೆ.
@@ -9846,6 +10017,11 @@
 #. {name} = a file name (keep the braces as they are)
 #, machine
 	{name} failed here, so it was not sent.	{name} ಇಲ್ಲಿ ವಿಫಲವಾಗಿದೆ, ಆದ್ದರಿಂದ ಅದನ್ನು ಕಳುಹಿಸಲಾಗಿಲ್ಲ.
+#. message or event log entry in the main window
+#. "Keep sharing?" window, its headline: a torrent finished downloading; {name} = the torrent's name
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	{name} has finished. Keep sharing it?	{name} ಪೂರ್ಣಗೊಂಡಿದೆ. ಅದನ್ನು ಹಂಚಿಕೊಳ್ಳುವುದನ್ನು ಮುಂದುವರಿಸಬೇಕೇ?
 #. text in extracting archives (a download's log, the Archive password window)
 #. in the "7-Zip needed" window: {name} is the archive's file name; 7-Zip is a program's name
 #. {name} = a file name (keep the braces as they are)
@@ -12044,3 +12220,7 @@ unit	{n} MB	{n} MB
 #. {n} = a number (keep the braces as they are)
 #, machine
 unit	{n} MB/sec	{n} MB/ಸೆಕೆಂಡ್
+#. message or event log entry in the main window
+#. the phone's empty Unfinished filter: under its title
+#, machine
+	Paused and waiting downloads show here.	ವಿರಾಮಗೊಂಡ ಮತ್ತು ಕಾಯುತ್ತಿರುವ ಡೌನ್‌ಲೋಡ್‌ಗಳು ಇಲ್ಲಿ ತೋರಿಸುತ್ತವೆ.

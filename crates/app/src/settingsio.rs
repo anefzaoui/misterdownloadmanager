@@ -79,12 +79,23 @@ pub const LEFT_OUT: &[(&str, Left)] = &[
     // it up on this computer; a value alone would only make the box say what isn't so).
     ("torrent_handler", Left::Machine),
     ("torrent_associations", Left::Machine),
+    // Whether this copy asked "Keep sharing?" (#2577): its person answered here; another
+    // computer's MDM asks its own person once. An import that changes Keep sharing counts as
+    // the answer (`App::follow_running`).
+    ("torrent_share_asked", Left::Machine),
+    // The upload speeds measured on this computer's networks (by a hash of their names) for
+    // the automatic upload cap (sharecap.rs): another computer's connections are its own.
+    ("torrent_upload_measured", Left::Machine),
     // The addresses and folders used here: the list's, not settings.
     ("url_history", Left::Machine),
     ("folder_history", Left::Machine),
     // The certificates this computer's person chose to trust anyway (Connection → Certificate):
     // a trust decision made here, never carried to another computer or brought in from one.
     ("allowed_certs", Left::Machine),
+    // The start check's findings on this computer (#2544, startcheck.rs): the folders used here
+    // instead of ones that can't be written, and the windows turned off for problems found here.
+    ("moved_places", Left::Machine),
+    ("start_checks_off", Left::Machine),
 ];
 
 /// Keys whose names look like a secret's and aren't, and why.
@@ -1327,6 +1338,18 @@ mod tests {
             }],
             torrent_extra_trackers: vec!["https://t.test/announce?passkey=S3CRET-pk".into()],
             cnl_sites: vec![("a.test".into(), true)],
+            torrent_upload_measured: vec![crate::sharecap::Measured {
+                network: "0123456789abcdef".into(),
+                bps: 2_000_000,
+                at: 1_800_000_000,
+                bounded: false,
+            }],
+            start_checks_off: vec!["helpers".into()],
+            moved_places: vec![mdm_ipc::writable::Moved {
+                what: "helpers".into(),
+                original: "/data/tools".into(),
+                used: "/tmp/tools".into(),
+            }],
             ..Default::default()
         };
         s.site_rules.push(mdm_ipc::siterules::SiteRule {

@@ -1335,6 +1335,11 @@
 #. text in settingsnames.rs
 #, machine
 	Change folder for this category on last selected	تغيير مجلد هذه الفئة للعنصر المحدد الأخير
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: pick another folder for it; the ... means it opens a window: keep it
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Change...	تغيير...
 #. text in the Options window
 #. Import settings: what a screen reader calls the list of changes
 #, machine
@@ -1343,6 +1348,10 @@
 #. Import settings: what a screen reader calls the list of the changes to check first (programs, folders, connections)
 #, machine
 	Changes to check first	التغييرات التي يجب التحقق منها أولا
+#. text in startcheck.rs
+#. button in the window that says what MDM found missing at its start: look again (after fixing it)
+#, machine
+	Check again	إعادة الفحص
 #. text in the Link grabber window
 #. Link grabber button (IDM's): tick every link
 	Check all	تحديد الكل
@@ -2924,6 +2933,10 @@
 #. text in a download's progress window
 #. a torrent's sharing, when Torrent settings keep it on
 	Goes on after the download finishes	يستمر بعد انتهاء التنزيل
+#. text in torrent downloads
+#. a torrent's sharing in its progress window, while it downloads: it goes on after the download finishes, until the share ratio {ratio} (e.g. 1.00)
+#, machine
+	Goes on after the download finishes, until a share ratio of {ratio}	تستمر بعد اكتمال التنزيل، حتى نسبة مشاركة تبلغ {ratio}
 #. text in errors.rs
 #. a download's error; {message} = Google Drive's own explanation, in the language Google chose (often: too many people downloaded the file lately)
 	Google Drive won't give this file now: {message} (signing in to Google in your browser often helps; otherwise, try again later)	لن يمنحك Google Drive هذا الملف الآن: {message} (غالبا ما يساعد تسجيل الدخول إلى Google في مستعرضك؛ وإلا، حاول مرة أخرى لاحقا)
@@ -2994,6 +3007,10 @@
 #. window title: where MDM takes its helper programs (yt-dlp, ffmpeg, gallery-dl) from
 #. the phone's Download video page: the row that opens where MDM takes yt-dlp and ffmpeg from
 	Helpers	البرامج المساعدة
+#. text in startcheck.rs
+#. title of the window that says MDM can't use its helpers' folder (where it keeps yt-dlp, ffmpeg and its other helper programs)
+#, machine
+	Helpers' folder	مجلد البرامج المساعدة
 #. text in errors.rs; button in gallerydlg.rs; text in the Download video window
 #. button in Download video: where MDM takes yt-dlp and ffmpeg from
 #. the trailing ... means it opens a window: keep it
@@ -3253,6 +3270,10 @@
 #. message or event log entry in the main window
 #, machine
 	it does not answer. Check that MDM runs there, on the same network.	لا يستجيب. تأكد من أن MDM يعمل هناك، على الشبكة نفسها.
+#. message or event log entry in the main window
+#. "Keep sharing?" window, a point: no limit is set, sharing goes on until the user stops it
+#, machine
+	It goes on until you stop it.	يستمر حتى توقفه.
 #. text in extracting archives (a download's log, the Archive password window)
 #. why an archive wasn't extracted (after "Couldn't extract {name}: ")
 	it holds too many files or folders	يحتوي على عدد كبير جدا من الملفات أو المجلدات
@@ -3277,6 +3298,14 @@
 #. Options → Remote → aria2 RPC: on, but it has no secret yet
 #, machine
 	It needs a secret first.	يحتاج إلى مفتاح سري أولا.
+#. message or event log entry in the main window
+#. "Keep sharing?" window, a point: sharing pauses on metered connections (mobile data, a phone's hotspot, a Wi-Fi marked as metered)
+#, machine
+	It pauses on mobile data, hotspots and other metered connections.	يتوقف مؤقتا على بيانات شبكة الجوال ونقاط الاتصال والاتصالات الأخرى المحدودة.
+#. message or event log entry in the main window
+#. "Keep sharing?" window on a phone, a point: sharing happens on Wi-Fi only
+#, machine
+	It shares over Wi-Fi only, never over mobile data.	تتم المشاركة عبر Wi-Fi فقط، ولا تتم أبدا عبر بيانات شبكة الجوال.
 #. text in the Options window
 #, machine
 	It shows no code now. Click Pair a device there first.	لا يعرض أي رمز الآن. انقر على «إقران جهاز» هناك أولا.
@@ -3284,6 +3313,19 @@
 #. why an archive wasn't extracted in place (after "Couldn't extract {name}: "); {folder} holds the files extracted so far
 #, machine
 	it stopped partway. The files extracted so far are in {folder}, the rest is still in the archive: Extract continues	توقف في المنتصف. الملفات المستخرجة حتى الآن موجودة في {folder}، والباقي لا يزال في الأرشيف: يستمر الاستخراج
+#. message or event log entry in the main window
+#. "Keep sharing?" window, a point: sharing stops by itself after the time set in Torrent settings; {time} = e.g. 1 hour(s) 15 min
+#. {time} = a time of day (keep the braces as they are)
+#, machine
+	It stops by itself after sharing for {time}.	يتوقف تلقائيا بعد البذر لمدة {time}.
+#. message or event log entry in the main window
+#. "Keep sharing?" window, a point: sharing stops by itself at the share ratio set in Torrent settings; {ratio} = e.g. 2.00 (sent ÷ downloaded)
+#, machine
+	It stops by itself at a share ratio of {ratio} (sent ÷ downloaded).	يتوقف تلقائيا عند نسبة مشاركة تبلغ {ratio} (المرسل ÷ المنزل).
+#. message or event log entry in the main window
+#. "Keep sharing?" window, a point: sharing stops by itself at a share ratio of 1.00 (sent as much as downloaded)
+#, machine
+	It stops by itself once it has sent as much as you downloaded (a share ratio of 1.00).	يتوقف تلقائيا بمجرد إرسال قدر ما نزلته (نسبة مشاركة تبلغ 1.00).
 #. text in the Add torrent window
 #. Torrent settings, under "Find peers on the local network"
 	It tells the computers on your network which torrents you have.	يخبر أجهزة الكمبيوتر على شبكتك بالتورنتات التي لديك.
@@ -3291,6 +3333,14 @@
 #. Send to device: why it was not sent: the device unpaired this computer
 #, machine
 	it unpaired this computer. Pair it again to send to it.	ألغى الاقتران مع هذا الكمبيوتر. أقرنه مرة أخرى للإرسال إليه.
+#. message or event log entry in the main window
+#. "Keep sharing?" window, a point: the upload limit set in Torrent settings; {speed} = e.g. 100 KB/sec
+#, machine
+	It uploads at most {speed}.	يرفع بسرعة قصوى تبلغ {speed}.
+#. message or event log entry in the main window
+#. "Keep sharing?" window, a point: MDM measures the connection's upload speed and lets torrents use at most half of it
+#, machine
+	It uses at most half of your upload speed, so browsing and calls stay fast.	يستخدم نصف سرعة الرفع كحد أقصى، لتبقى التصفح والمكالمات سريعة.
 #. text in extracting archives (a download's log, the Archive password window)
 #. why an archive wasn't extracted (after "Couldn't extract {name}: ")
 	it was stopped	تم إيقافه
@@ -3764,10 +3814,27 @@
 #. Options → Remote → Pair a device: the remote control isn't listening (no network, port taken): the Remote page says why
 #, machine
 	MDM can't be reached on the network now: Options → Remote says why.	لا يمكن الوصول إلى MDM على الشبكة الآن: تشرح الخيارات ← عن بعد السبب.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where MDM can't make or write its helpers' folder; {folder} = the folder's path
+#, machine
+	MDM can't save files in its helpers' folder ({folder}), so it can't download or update yt-dlp, ffmpeg and its other helpers there, and videos may not download. Check that your user may write there and that its drive has free space, then choose Check again.	لا يستطيع MDM حفظ الملفات في مجلد البرامج المساعدة ({folder})، لذا لا يمكنه تنزيل أو تحديث yt-dlp وffmpeg وبرامجه المساعدة الأخرى هناك، وقد لا يتم تنزيل مقاطع الفيديو. تحقق من أن المستخدم يملك إذن الكتابة هناك ومن وجود مساحة فارغة في القرص، ثم اختر «إعادة الفحص».
+#. text in moved.rs
+#. a notice when a download's folder can't be written (no permission, a read-only drive): the download goes on in another folder; {name} = the file's name, {folder} and {place} = folders' paths
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	MDM can't save into {folder}, so {name} is downloading to {place} instead.	لا يمكن لـ MDM الحفظ في {folder}، لذا يجري تنزيل {name} إلى {place} بدلا من ذلك.
+#. text in moved.rs
+#. a start's notice: MDM's helpers' folder can't be written, so its helper programs are kept in another folder; nothing is wrong otherwise; {folder} and {place} = folders' paths
+#, machine
+	MDM can't write to its helpers' folder ({folder}), so it keeps yt-dlp, ffmpeg and its other helpers in {place} instead. Everything works as before, and MDM goes back to its own folder once it can write there again.	لا يمكن لـ MDM الكتابة في مجلد البرامج المساعدة ({folder})، لذا يحتفظ بـ yt-dlp وffmpeg وبرامجه المساعدة الأخرى في {place} بدلا من ذلك. يعمل كل شيء كما كان، وسيعود MDM إلى مجلده الخاص بمجرد أن يتمكن من الكتابة فيه مجددا.
 #. text in remote.rs
 #. remote control page (on a phone): the address typed isn't one MDM downloads (not http, https, ftp or magnet)
 #, machine
 	MDM cannot download this address.	لا يمكن لـ MDM تنزيل هذا العنوان.
+#. text in startcheck.rs
+#. added under the text of the window that says what MDM found missing at its start, when Check again found it still missing
+#, machine
+	MDM checked again: it is still so.	أعاد MDM الفحص: لا يزال الوضع كما هو.
 #. text in remote.rs
 #. remote control page (on a phone): adding a download failed
 #, machine
@@ -3793,6 +3860,10 @@
 #. the phone's Helpers: what the page is about
 #, machine
 	MDM downloads its own copies of these programs, checked against their publishers' signatures, and keeps them up to date.	ينزل MDM نسخا خاصة به من هذه البرامج، ويتحقق من مطابقتها لتوقيعات ناشريها، ويحدثها باستمرار.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where the system names no folder for MDM's data (the user's application data)
+#, machine
+	MDM found no folder for its data (your user folder's application data), so it has nowhere to keep yt-dlp, ffmpeg and its other helpers, and videos won't download. Check that your user folder is there and can be written to, then choose Check again.	لم يجد MDM أي مجلد لبياناته (بيانات التطبيق في مجلد المستخدم)، لذا لا يوجد مكان للاحتفاظ بـ yt-dlp وffmpeg وبرامجه المساعدة الأخرى، ولن يتم تنزيل مقاطع الفيديو. تحقق من وجود مجلد المستخدم وإمكانية الكتابة فيه، ثم اختر «إعادة الفحص».
 #. text in helpers.rs
 #. Video helpers: MDM can't download this helper on this Windows (ffmpeg on 32-bit Windows); "Use another program" is the button below
 #, machine
@@ -3817,6 +3888,10 @@
 #. Import settings: the public trackers' list MDM uses when none is typed
 #, machine
 	MDM's default list	قائمة MDM الافتراضية
+#. text in startcheck.rs
+#. the helpers' folder window (Linux, macOS), at a start where the folder is on a drive mounted "noexec" (keep the word): no program can run from it; {folder} = the folder's path; MDM_DATA_DIR = keep the name
+#, machine
+	MDM's helpers' folder ({folder}) is on a drive that doesn't let programs run (mounted noexec), so yt-dlp, ffmpeg and MDM's other helpers can't start, and videos won't download. Mount the drive without noexec, or start MDM with its data folder on another drive (MDM_DATA_DIR), then choose Check again.	يقع مجلد البرامج المساعدة لـ MDM ({folder}) على قرص لا يسمح بتشغيل البرامج (تم تثبيته بخيار noexec)، لذا يتعذر بدء yt-dlp وffmpeg وبرامج MDM المساعدة الأخرى، ولن يتم تنزيل مقاطع الفيديو. ثبت القرص دون خيار noexec، أو ابدأ تشغيل MDM مع وضع مجلد بياناته على قرص آخر (MDM_DATA_DIR)، ثم اختر «إعادة الفحص».
 #. text in errors.rs
 #. error installing ffmpeg: the list of builds MDM accepts couldn't be read; {detail} = the technical detail, in English
 #, machine
@@ -3863,6 +3938,18 @@
 #. the phone's Settings → Connection: no User-Agent of the user's own is set (MDM's own is sent)
 #, machine
 	MDM's own	خاص بـ MDM
+#. text in the Add torrent window
+#. Torrent settings, under "Use at most half of my upload speed": nothing measured yet; MDM measures for 30 seconds the first time sharing starts on a network
+#, machine
+	Measured for 30 seconds the first time a torrent shares on each network.	يقاس لمدة 30 ثانية في أول مرة تبدأ فيها مشاركة تورنت على كل شبكة.
+#. text in the Add torrent window
+#. Torrent settings, under "Use at most half of my upload speed": the measure was held back by the upload limit above, which applies; {speed} = e.g. 100 KB/sec
+#, machine
+	Measured {speed}, held back by your limit above: your limit applies.	تم قياس {speed}، مقيدا بحدك المذكور أعلاه: ينطبق حدك.
+#. text in the Add torrent window
+#. Torrent settings, under "Use at most half of my upload speed": {speed} = the upload speed measured last (e.g. 2.4 MB/sec), {cap} = half of it (e.g. 1.2 MB/sec)
+#, machine
+	Measured: {speed}. Torrents upload at most {cap}.	السرعة المقاسة: {speed}. ترفع ملفات التورنت بسرعة قصوى تبلغ {cap}.
 #. text in whereis.rs
 #. how far a download's server is, by its round trip (60 to 150 ms)
 	medium	متوسط
@@ -4441,6 +4528,10 @@
 	No video this can download on that page	لا يوجد فيديو يمكن تنزيله في هذه الصفحة
 #. message or event log entry in the main window
 	No web addresses were found in {file}.	لم يتم العثور على عناوين ويب في {file}.
+#. message or event log entry in the main window
+#. "Keep sharing?" window: the button that stops sharing finished torrents
+#, machine
+	No, don't share	لا، لا تشارك
 #. item in the Categories tree in phonetorrent.rs
 #, machine
 	no-trackers	بلا متتبعات
@@ -5027,6 +5118,10 @@
 #. the phone's summary card: a button that pauses every running download
 #, machine
 	Pause all	إيقاف الكل مؤقتا
+#. text in the Add torrent window
+#. Torrent settings, under "Keep sharing": sharing pauses while the internet connection is metered (mobile data, a phone's hotspot, a Wi-Fi marked as metered)
+#, machine
+	Pause sharing on metered connections (mobile data, hotspots)	إيقاف البذر مؤقتا على الاتصالات المحدودة (بيانات الجوال، نقاط الاتصال)
 #. text in the download list (sizes, speeds, status)
 #. tooltip of the greyed Move button in File Properties
 	Pause the download first	أوقف التنزيل مؤقتا أولا
@@ -5043,10 +5138,14 @@
 #. the phone's row and notification: a download the user paused
 #. a download's status (state it is in, not a command): stopped for now
 	Paused	متوقف مؤقتا
-#. message or event log entry in the main window
-#. the phone's empty Unfinished filter: under its title
+#. text in torrent downloads
+#. a finished torrent's status in the list: its sharing (uploading to others) is paused because the internet connection is metered (mobile data, a hotspot). Very short, about 16 letters: the Status column is narrow and cuts longer text
 #, machine
-	Paused and waiting downloads show here.	تظهر التنزيلات المتوقفة والمنتظرة هنا.
+	Paused (metered)	متوقف (اتصال محدود)
+#. text in torrent downloads
+#. a finished torrent's sharing in its progress window: paused because the connection is metered (mobile data, a hotspot)
+#, machine
+	Paused while the connection is metered	متوقف مؤقتا لأن الاتصال محدود
 #. text in phonetorrent.rs; text in a download's progress window
 #. tab title: the other computers sharing the torrent
 	Peers	القرناء
@@ -5103,6 +5202,10 @@
 #. Options → Remote: label before the port number box
 #. Torrent settings: the port to listen on (empty: any)
 	Port:	المنفذ:
+#. text in moved.rs
+#. title of the window that says a portable copy can't write to its own data folder
+#, machine
+	Portable copy	نسخة محمولة
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Portugal	البرتغال
@@ -5634,6 +5737,10 @@
 #. label over the folder the downloads were saved in
 #. label before the folder the torrent is saved in
 	Saved in	محفوظ في
+#. text in moved.rs
+#. title of the window that says a download went to another folder than its own
+#, machine
+	Saved to another folder	تم الحفظ في مجلد آخر
 #. text in settingsio.rs
 #. Options → Export / Import settings: Export to a file saved them; {file} is the file's name
 #, machine
@@ -5828,6 +5935,10 @@
 #. the phone's browser: a link's long-press sheet: share its address
 #, machine
 	Share link	مشاركة الرابط
+#. text in phonesettings.rs
+#. the phone's Settings → Torrents: a switch: finished torrents are shared over Wi-Fi only, never over mobile data or a hotspot
+#, machine
+	Share over Wi-Fi only	البذر عبر Wi-Fi فقط
 #. text in phonesettings.rs; text in a download's progress window
 #. the phone's Settings → Torrents: the share ratio sharing stops at (uploaded / downloaded)
 #. sent divided by received
@@ -5842,6 +5953,14 @@
 #. text in a download's progress window
 #. noun: sharing the torrent with others after it is downloaded
 	Sharing	البذر
+#. message or event log entry in the main window
+#. "Keep sharing?" window: what sharing a finished torrent means, for someone who never used torrents
+#, machine
+	Sharing sends pieces of what you downloaded to other people who are downloading the same torrent, the way you got it from them.	يرسل البذر قطعا مما قمت بتنزيله إلى الآخرين الذين ينزلون نفس التورنت، مثلما حصلت عليه منهم.
+#. message or event log entry in the main window
+#. event log entry, past tense: the user stopped sharing a finished torrent
+#, machine
+	Sharing stopped	تم إيقاف البذر
 #. message or event log entry in the main window
 #. event log entry, past tense: a finished torrent stopped being shared to others after the time set in Torrent settings; {time} = e.g. 1 hour(s) 15 min
 #. {time} = a time of day (keep the braces as they are)
@@ -5858,6 +5977,14 @@
 #. the phone's Settings → Torrents: how long a finished torrent is shared
 #, machine
 	Sharing time	وقت البذر
+#. message or event log entry in the main window
+#. the "Keep sharing?" window's title (asked once, the first time a torrent finishes)
+#, machine
+	Sharing torrents	بذر التورنت
+#. text in torrent downloads
+#. a finished torrent's status in the list: it is being shared (uploaded) to other people now, and stops by itself at the share ratio {ratio} (e.g. 1.00: once it has sent as much as it downloaded). Short: the Status column is narrow
+#, machine
+	Sharing · stops at {ratio}	قيد البذر · يتوقف عند {ratio}
 #. text in phonebrowser.rs
 #. the phone's browser: the shield for this site, off
 #, machine
@@ -7229,6 +7356,10 @@
 #. remote control page (on a phone): the file chosen is too large for a .torrent file
 #, machine
 	This file is too large to be a torrent.	هذا الملف كبير جدا ليكون ملف تورنت.
+#. message or event log entry in the main window
+#. a download's log: its folder can't be written, so it goes on in another folder; {folder} = that folder
+#, machine
+	This folder can't be written: saving to {folder} instead	يتعذر الكتابة في هذا المجلد: سيتم الحفظ في {folder} بدلا من ذلك
 #. text in a dialog box
 	This folder does not exist:	هذا المجلد غير موجود:
 #. message or event log entry in the main window
@@ -7295,6 +7426,10 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	This page couldn't be loaded: {error}	تعذر تحميل هذه الصفحة: {error}
+#. text in moved.rs
+#. a start's notice in a portable copy (one that keeps its list and settings in a "data" folder next to it): that folder can't be written (a write-protected USB stick, or a folder such as Program Files); {folder} and {place} = folders' paths
+#, machine
+	This portable copy can't write to its data folder ({folder}): the drive may be write-protected, or the folder is one only administrators can change, such as Program Files. MDM keeps its list and settings in {place} for now. To keep them next to MDM, move it to a folder you can write to, or turn off the drive's write protection.	لا يمكن لهذه النسخة المحمولة الكتابة في مجلد بياناتها ({folder}): قد يكون القرص محميا ضد الكتابة، أو أن المجلد لا يعدله إلا المسؤولون، مثل Program Files. يحتفظ MDM بقائمته وإعداداته في {place} في الوقت الحالي. للاحتفاظ بها بجوار MDM، انقله إلى مجلد يمكنك الكتابة فيه، أو أوقف تشغيل الحماية ضد الكتابة على القرص.
 #. text in the Options window
 #. Options → Accounts: a portable copy (it writes nothing outside its folder) keeps the sign-ins in its own settings, encrypted so that only this Windows account can read them
 	This portable copy keeps sign-ins and passwords in its own settings, encrypted for your Windows account.	تحتفظ هذه النسخة المحمولة ببيانات تسجيل الدخول وكلمات المرور في إعداداتها الخاصة، وهي مشفرة لحساب Windows الخاص بك.
@@ -7807,6 +7942,14 @@
 #. Options → Archives: button: pick the 7-Zip command line program to extract 7z and RAR archives with (PeaZip's own 7z.exe, a portable copy), instead of the one MDM finds
 #. the trailing ... means it opens a window: keep it
 	Use another program...	استخدام برنامج آخر...
+#. text in phonesettings.rs
+#. the phone's Settings → Torrents: a switch: all torrents together upload at most half of the connection's upload speed, which MDM measures
+#, machine
+	Use at most half of my upload speed	استخدام نصف سرعة الرفع كحد أقصى
+#. text in the Add torrent window
+#. Torrent settings: all torrents together upload at most half of the connection's upload speed, which MDM measures
+#, machine
+	Use at most half of my upload speed (measured automatically)	استخدام نصف سرعة الرفع كحد أقصى (تقاس تلقائيا)
 #. text in the Batch download window; checkbox in the Batch download window; text in batchphone.rs; text in a dialog box; checkbox in a dialog box
 	Use authorization	استخدام التفويض
 #. text in the Options window; text in phoneoptions.rs
@@ -7858,6 +8001,10 @@
 	Use the token	استخدام الرمز
 #. text in a dialog box
 	Use them for this torrent? What matches it is kept, the rest replaced.	هل تريد استخدامها لهذا التورنت؟ يبقى ما يتطابق معه، ويستبدل الباقي.
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: that folder becomes its category's folder
+#, machine
+	Use this folder from now on	استخدام هذا المجلد من الآن فصاعدا
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: the rule is on
 	Use this rule	استخدام هذه القاعدة
@@ -8050,6 +8197,10 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Waiting for the queue...	قيد انتظار قائمة الانتظار...
+#. text in torrent downloads
+#. a finished torrent's sharing in its progress window: it waits for the answer to "Keep sharing?"
+#, machine
+	Waiting for your answer	في انتظار إجابتك
 #. message or event log entry in the main window
 #. the phone's message after Download later: the queue the download waits in
 #. {queue} = a queue name such as "Main queue" (keep the braces as they are)
@@ -8220,11 +8371,27 @@
 #. button in helpers.rs
 #. the first start's helpers: download every missing helper (yt-dlp, ffmpeg, Node.js) at once (the recommended answer)
 	Yes, download them (recommended)	نعم، ابدأ تنزيلهما (موصى به)
+#. message or event log entry in the main window
+#. "Keep sharing?" window: the button that keeps sharing finished torrents (recommended)
+#, machine
+	Yes, keep sharing	نعم، تابع البذر
 #. text in phone.rs
 #. the phone's download row: when it finished, yesterday; {time} = 10:42 or 10:42 AM
 #. {time} = a time of day (keep the braces as they are)
 #, machine
 	Yesterday {time}	أمس {time}
+#. text in torrent downloads
+#. a torrent's sharing in its progress window, while it downloads: MDM asks whether to keep sharing once it finishes (asked once)
+#, machine
+	You are asked when the download finishes	تتم مطالبتك بالإجابة عند اكتمال التنزيل
+#. message or event log entry in the main window
+#. "Keep sharing?" window on a phone, a point: where the answer can be changed later
+#, machine
+	You can change this any time in Settings → Torrents.	يمكنك تغيير هذا في أي وقت من الإعدادات ← التورنت.
+#. message or event log entry in the main window
+#. "Keep sharing?" window, a point: where the answer can be changed later
+#, machine
+	You can change this any time in Torrent settings.	يمكنك تغيير هذا في أي وقت من إعدادات التورنت.
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phonesystem.rs
 #. {version} = a version number (keep the braces as they are)
 	You have the latest version of Mister Download Manager ({version}).	لديك أحدث إصدار من Mister Download Manager ({version}).
@@ -8275,6 +8442,10 @@
 #. text in helpers.rs
 #. Video helpers: {path} = the system's yt-dlp, ffmpeg or gallery-dl
 	Your system's: {path}	نسخة نظامك: {path}
+#. message or event log entry in the main window
+#. "Keep sharing?" window, its headline when several torrents finished
+#, machine
+	Your torrents have finished. Keep sharing them?	اكتملت ملفات التورنت. هل تريد متابعة بذرها؟
 #. text in helpers.rs
 #, machine
 	YouTube makes yt-dlp run a piece of JavaScript before it lists its videos, and this computer has nothing to run it with. Node.js does.	يجعل YouTube أداة yt-dlp تشغل جزءا من JavaScript قبل أن تسرد مقاطعه، ولا يوجد على هذا الكمبيوتر ما يشغله. Node.js يقوم بذلك.
@@ -8553,6 +8724,11 @@
 #. {name} = a file name (keep the braces as they are)
 #, machine
 	{name} failed here, so it was not sent.	فشل {name} هنا، لذلك لم يرسل.
+#. message or event log entry in the main window
+#. "Keep sharing?" window, its headline: a torrent finished downloading; {name} = the torrent's name
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	{name} has finished. Keep sharing it?	اكتمل {name}. هل تريد متابعة بذره؟
 #. text in extracting archives (a download's log, the Archive password window)
 #. in the "7-Zip needed" window: {name} is the archive's file name; 7-Zip is a program's name
 #. {name} = a file name (keep the braces as they are)
@@ -10490,6 +10666,10 @@ unit	{n} MB	{n} ميغابايت
 #. unit after a number in the download list (sizes, speeds, status)
 #. {n} = a number (keep the braces as they are)
 unit	{n} MB/sec	{n} ميغابايت/ثانية
+#. message or event log entry in the main window
+#. the phone's empty Unfinished filter: under its title
+#, machine
+	Paused and waiting downloads show here.	تظهر التنزيلات المتوقفة والمنتظرة هنا.
 
 #. General checkbox on macOS: closing the main window also hides its Dock icon; downloads continue in the menu bar
 #, machine

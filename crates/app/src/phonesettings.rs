@@ -807,8 +807,13 @@ impl App {
             self.apply_speed_limit();
         }
         let share = self.settings.torrent_keep_sharing;
+        // Switched here or by an import: the person chose, and is never asked (#2577).
+        if share != before.torrent_keep_sharing {
+            self.settings.torrent_share_asked = true;
+        }
         if (share, self.settings.sharing_limits())
             != (before.torrent_keep_sharing, before.sharing_limits())
+            && (self.settings.shares_finished() || share != before.torrent_keep_sharing)
         {
             self.torrent_host.set_sharing(
                 &self.rt,
@@ -1028,6 +1033,23 @@ impl App {
                 if kit::row(ui, id("minutes"), &r).clicked() {
                     tap = Tap::Open(Edit::Minutes);
                 }
+                // #2577: a phone shares over Wi-Fi only, and at most half its upload speed.
+                switch(
+                    ui,
+                    &mut tap,
+                    // i18n: the phone's Settings → Torrents: a switch: finished torrents are shared over Wi-Fi only, never over mobile data or a hotspot
+                    crate::i18n::t("Share over Wi-Fi only"),
+                    s.torrent_metered_pause,
+                    |s| s.torrent_metered_pause = !s.torrent_metered_pause,
+                );
+                switch(
+                    ui,
+                    &mut tap,
+                    // i18n: the phone's Settings → Torrents: a switch: all torrents together upload at most half of the connection's upload speed, which MDM measures
+                    crate::i18n::t("Use at most half of my upload speed"),
+                    s.torrent_upload_auto,
+                    |s| s.torrent_upload_auto = !s.torrent_upload_auto,
+                );
                 kit::section_header(ui, crate::i18n::t("Connection"));
                 switch(
                     ui,
@@ -1278,10 +1300,9 @@ impl App {
                 field.max - egui::vec2(16.0, 0.0),
             )
         };
-        let _ = ui.put(
-            text_rect,
-            egui::TextEdit::singleline(&mut p.query)
-                .font(kit::Type::BodyLarge.font())
+        // Selected as every field on the phone is (#2556).
+        let _ = crate::phonesel::text_edit(ui, text_rect, &mut p.query, |e| {
+            e.font(kit::Type::BodyLarge.font())
                 .text_color(t.on_surface)
                 .frame(egui::Frame::NONE)
                 .hint_text(
@@ -1297,8 +1318,8 @@ impl App {
                     },
                     egui::Align::Center,
                 ]))
-                .id(egui::Id::unique("phone-language-search")),
-        );
+                .id(egui::Id::unique("phone-language-search"))
+        });
         let below = egui::Rect::from_min_max(pos2(full.min.x, field_row.max.y), full.max);
         let mut body = ui.new_child(egui::UiBuilder::new().max_rect(below));
         body.set_clip_rect(below.intersect(ui.clip_rect()));

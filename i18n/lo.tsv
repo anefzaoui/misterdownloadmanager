@@ -1525,6 +1525,11 @@
 #. text in settingsnames.rs
 #, machine
 	Change folder for this category on last selected	ປ່ຽນໂຟນເດີສຳລັບໝວດໝູ່ນີ້ເປັນອັນທີ່ເລືອກຫຼ້າສຸດ
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: pick another folder for it; the ... means it opens a window: keep it
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Change...	ປ່ຽນ...
 #. text in the Options window
 #. Import settings: what a screen reader calls the list of changes
 #, machine
@@ -1533,6 +1538,10 @@
 #. Import settings: what a screen reader calls the list of the changes to check first (programs, folders, connections)
 #, machine
 	Changes to check first	ການປ່ຽນແປງທີ່ຄວນກວດສອບກ່ອນ
+#. text in startcheck.rs
+#. button in the window that says what MDM found missing at its start: look again (after fixing it)
+#, machine
+	Check again	ກວດສອບອີກຄັ້ງ
 #. text in the Link grabber window
 #. Link grabber button (IDM's): tick every link
 #, machine
@@ -3371,6 +3380,10 @@
 #. a torrent's sharing, when Torrent settings keep it on
 #, machine
 	Goes on after the download finishes	ສືບຕໍ່ຫຼັງຈາກການດາວໂຫຼດສຳເລັດ
+#. text in torrent downloads
+#. a torrent's sharing in its progress window, while it downloads: it goes on after the download finishes, until the share ratio {ratio} (e.g. 1.00)
+#, machine
+	Goes on after the download finishes, until a share ratio of {ratio}	ສືບຕໍ່ແບ່ງປັນຫຼັງດາວໂຫຼດສຳເລັດ, ຈົນຮອດອັດຕາສ່ວນການແບ່ງປັນ {ratio}
 #. text in errors.rs
 #. a download's error; {message} = Google Drive's own explanation, in the language Google chose (often: too many people downloaded the file lately)
 #, machine
@@ -3458,6 +3471,10 @@
 #. the phone's Download video page: the row that opens where MDM takes yt-dlp and ffmpeg from
 #, machine
 	Helpers	ຕົວຊ່ວຍ
+#. text in startcheck.rs
+#. title of the window that says MDM can't use its helpers' folder (where it keeps yt-dlp, ffmpeg and its other helper programs)
+#, machine
+	Helpers' folder	ໂຟນເດີໂປຣແກຣມຊ່ວຍເຫຼືອ
 #. text in errors.rs; button in gallerydlg.rs; text in the Download video window
 #. button in Download video: where MDM takes yt-dlp and ffmpeg from
 #. the trailing ... means it opens a window: keep it
@@ -3761,6 +3778,10 @@
 #. message or event log entry in the main window
 #, machine
 	it does not answer. Check that MDM runs there, on the same network.	ມັນບໍ່ຕອບ. ກວດສອບວ່າ MDM ກຳລັງເຮັດວຽກຢູ່ບ່ອນນັ້ນ, ໃນເຄືອຂ່າຍດຽວກັນ.
+#. message or event log entry in the main window
+#. "Keep sharing?" window, a point: no limit is set, sharing goes on until the user stops it
+#, machine
+	It goes on until you stop it.	ຈະສືບຕໍ່ຈົນກວ່າທ່ານຈະຢຸດມັນ.
 #. text in extracting archives (a download's log, the Archive password window)
 #. why an archive wasn't extracted (after "Couldn't extract {name}: ")
 #, machine
@@ -3789,6 +3810,14 @@
 #. Options → Remote → aria2 RPC: on, but it has no secret yet
 #, machine
 	It needs a secret first.	ມັນຕ້ອງການລະຫັດລັບກ່ອນ.
+#. message or event log entry in the main window
+#. "Keep sharing?" window, a point: sharing pauses on metered connections (mobile data, a phone's hotspot, a Wi-Fi marked as metered)
+#, machine
+	It pauses on mobile data, hotspots and other metered connections.	ຈະຢຸດຊົ່ວຄາວໃນອິນເຕີເນັດມືຖື, ຮັອດສະປອດ ແລະ ການເຊື່ອມຕໍ່ແບບວັດແທກປະລິມານອື່ນໆ.
+#. message or event log entry in the main window
+#. "Keep sharing?" window on a phone, a point: sharing happens on Wi-Fi only
+#, machine
+	It shares over Wi-Fi only, never over mobile data.	ຈະແບ່ງປັນຜ່ານ Wi-Fi ເທົ່ານັ້ນ, ບໍ່ແບ່ງປັນຜ່ານອິນເຕີເນັດມືຖືເດັດຂາດ.
 #. text in the Options window
 #, machine
 	It shows no code now. Click Pair a device there first.	ຕອນນີ້ມັນບໍ່ສະແດງລະຫັດ. ໃຫ້ຄລິກ Pair a device ຢູ່ບ່ອນນັ້ນກ່ອນ.
@@ -3796,6 +3825,19 @@
 #. why an archive wasn't extracted in place (after "Couldn't extract {name}: "); {folder} holds the files extracted so far
 #, machine
 	it stopped partway. The files extracted so far are in {folder}, the rest is still in the archive: Extract continues	ມັນຢຸດຢູ່ເຄິ່ງທາງ. ໄຟລ໌ທີ່ແຕກອອກມາແລ້ວຢູ່ໃນ {folder}, ສ່ວນທີ່ເຫຼືອຍັງຢູ່ໃນໄຟລ໌ບີບອັດ: Extract ຈະດຳເນີນການຕໍ່
+#. message or event log entry in the main window
+#. "Keep sharing?" window, a point: sharing stops by itself after the time set in Torrent settings; {time} = e.g. 1 hour(s) 15 min
+#. {time} = a time of day (keep the braces as they are)
+#, machine
+	It stops by itself after sharing for {time}.	ຈະຢຸດເອງຫຼັງຈາກແບ່ງປັນເປັນເວລາ {time}.
+#. message or event log entry in the main window
+#. "Keep sharing?" window, a point: sharing stops by itself at the share ratio set in Torrent settings; {ratio} = e.g. 2.00 (sent ÷ downloaded)
+#, machine
+	It stops by itself at a share ratio of {ratio} (sent ÷ downloaded).	ຈະຢຸດເອງເມື່ອຮອດອັດຕາສ່ວນການແບ່ງປັນ {ratio} (ອັບໂຫຼດ ÷ ດາວໂຫຼດ).
+#. message or event log entry in the main window
+#. "Keep sharing?" window, a point: sharing stops by itself at a share ratio of 1.00 (sent as much as downloaded)
+#, machine
+	It stops by itself once it has sent as much as you downloaded (a share ratio of 1.00).	ຈະຢຸດເອງເມື່ອອັບໂຫຼດໄດ້ເທົ່າກັບຈຳນວນທີ່ດາວໂຫຼດມາ (ອັດຕາສ່ວນການແບ່ງປັນ 1.00).
 #. text in the Add torrent window
 #. Torrent settings, under "Find peers on the local network"
 #, machine
@@ -3804,6 +3846,14 @@
 #. Send to device: why it was not sent: the device unpaired this computer
 #, machine
 	it unpaired this computer. Pair it again to send to it.	ມັນໄດ້ຍົກເລີກການຈັບຄູ່ຄອມພິວເຕີນີ້. ຈັບຄູ່ມັນອີກຄັ້ງເພື່ອສົ່ງໄປຫາ.
+#. message or event log entry in the main window
+#. "Keep sharing?" window, a point: the upload limit set in Torrent settings; {speed} = e.g. 100 KB/sec
+#, machine
+	It uploads at most {speed}.	ຈະອັບໂຫຼດສູງສຸດບໍ່ເກີນ {speed}.
+#. message or event log entry in the main window
+#. "Keep sharing?" window, a point: MDM measures the connection's upload speed and lets torrents use at most half of it
+#, machine
+	It uses at most half of your upload speed, so browsing and calls stay fast.	ຈະໃຊ້ຄວາມໄວອັບໂຫຼດບໍ່ເກີນເຄິ່ງໜຶ່ງ, ເພື່ອໃຫ້ການທ່ອງເວັບ ແລະ ການໂທຍັງໄວຢູ່.
 #. text in extracting archives (a download's log, the Archive password window)
 #. why an archive wasn't extracted (after "Couldn't extract {name}: ")
 #, machine
@@ -4367,10 +4417,27 @@
 #. Options → Remote → Pair a device: the remote control isn't listening (no network, port taken): the Remote page says why
 #, machine
 	MDM can't be reached on the network now: Options → Remote says why.	MDM ບໍ່ສາມາດເຂົ້າເຖິງໄດ້ໃນເຄືອຂ່າຍຕອນນີ້: ຕົວເລືອກ → ຣີໂມດ ບອກເຫດຜົນ.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where MDM can't make or write its helpers' folder; {folder} = the folder's path
+#, machine
+	MDM can't save files in its helpers' folder ({folder}), so it can't download or update yt-dlp, ffmpeg and its other helpers there, and videos may not download. Check that your user may write there and that its drive has free space, then choose Check again.	MDM ບໍ່ສາມາດບັນທຶກໄຟລ໌ລົງໃນໂຟນເດີໂປຣແກຣມຊ່ວຍເຫຼືອ ({folder}) ໄດ້ ຈຶ່ງບໍ່ສາມາດດາວໂຫຼດ ຫຼື ອັບເດດ yt-dlp, ffmpeg ແລະ ໂປຣແກຣມຊ່ວຍເຫຼືອອື່ນໆ ຢູ່ທີ່ນັ້ນໄດ້ ແລະ ອາດຈະດາວໂຫຼດວິດີໂອບໍ່ໄດ້. ກະລຸນາກວດສອບວ່າບັນຊີຜູ້ໃຊ້ຂອງທ່ານມີສິດຂຽນລົງບ່ອນດັ່ງກ່າວ ແລະ ໄດຣຟ໌ມີພື້ນທີ່ຫວ່າງ ຈາກນັ້ນເລືອກ ກວດສອບອີກຄັ້ງ.
+#. text in moved.rs
+#. a notice when a download's folder can't be written (no permission, a read-only drive): the download goes on in another folder; {name} = the file's name, {folder} and {place} = folders' paths
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	MDM can't save into {folder}, so {name} is downloading to {place} instead.	MDM ບໍ່ສາມາດບັນທຶກລົງໃນ {folder} ໄດ້, ດັ່ງນັ້ນ {name} ຈຶ່ງກຳລັງດາວໂຫຼດໄປທີ່ {place} ແທນ.
+#. text in moved.rs
+#. a start's notice: MDM's helpers' folder can't be written, so its helper programs are kept in another folder; nothing is wrong otherwise; {folder} and {place} = folders' paths
+#, machine
+	MDM can't write to its helpers' folder ({folder}), so it keeps yt-dlp, ffmpeg and its other helpers in {place} instead. Everything works as before, and MDM goes back to its own folder once it can write there again.	MDM ບໍ່ສາມາດຂຽນໃສ່ໂຟນເດີເຄື່ອງມືຊ່ວຍເຫຼືອ ({folder}) ໄດ້, ດັ່ງນັ້ນຈຶ່ງເກັບ yt-dlp, ffmpeg ແລະ ເຄື່ອງມືຊ່ວຍເຫຼືອອື່ນໆ ໄວ້ໃນ {place} ແທນ. ທຸກຢ່າງຍັງເຮັດວຽກໄດ້ປົກກະຕິ ແລະ MDM ຈະກັບໄປໃຊ້ໂຟນເດີຂອງມັນເອງເມື່ອສາມາດຂຽນໄດ້ອີກຄັ້ງ.
 #. text in remote.rs
 #. remote control page (on a phone): the address typed isn't one MDM downloads (not http, https, ftp or magnet)
 #, machine
 	MDM cannot download this address.	MDM ບໍ່ສາມາດດາວໂຫຼດທີ່ຢູ່ນີ້ໄດ້.
+#. text in startcheck.rs
+#. added under the text of the window that says what MDM found missing at its start, when Check again found it still missing
+#, machine
+	MDM checked again: it is still so.	MDM ກວດສອບອີກຄັ້ງແລ້ວ: ບັນຫາຍັງຄົງຢູ່.
 #. text in remote.rs
 #. remote control page (on a phone): adding a download failed
 #, machine
@@ -4396,6 +4463,10 @@
 #. the phone's Helpers: what the page is about
 #, machine
 	MDM downloads its own copies of these programs, checked against their publishers' signatures, and keeps them up to date.	MDM ດາວໂຫຼດສຳເນົາຂອງໂປຣແກຣມເຫຼົ່ານີ້ເອງ, ຖືກກວດສອບກັບລາຍເຊັນຂອງຜູ້ເຜີຍແຜ່, ແລະຮັກສາໃຫ້ພວກມັນເປັນປັດຈຸບັນ.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where the system names no folder for MDM's data (the user's application data)
+#, machine
+	MDM found no folder for its data (your user folder's application data), so it has nowhere to keep yt-dlp, ffmpeg and its other helpers, and videos won't download. Check that your user folder is there and can be written to, then choose Check again.	MDM ບໍ່ພົບໂຟນເດີສຳລັບຂໍ້ມູນຂອງຕົນ (ຂໍ້ມູນແອັບພລິເຄຊັນໃນໂຟນເດີຜູ້ໃຊ້) ຈຶ່ງບໍ່ມີບ່ອນເກັບ yt-dlp, ffmpeg ແລະ ໂປຣແກຣມຊ່ວຍເຫຼືອອື່ນໆ ແລະ ຈະດາວໂຫຼດວິດີໂອບໍ່ໄດ້. ກວດສອບວ່າໂຟນເດີຜູ້ໃຊ້ມີຢູ່ ແລະ ສາມາດຂຽນຂໍ້ມູນໃສ່ໄດ້ ຈາກນັ້ນເລືອກ ກວດສອບອີກຄັ້ງ.
 #. text in helpers.rs
 #. Video helpers: MDM can't download this helper on this Windows (ffmpeg on 32-bit Windows); "Use another program" is the button below
 #, machine
@@ -4420,6 +4491,10 @@
 #. Import settings: the public trackers' list MDM uses when none is typed
 #, machine
 	MDM's default list	ລາຍການເລີ່ມຕົ້ນຂອງ MDM
+#. text in startcheck.rs
+#. the helpers' folder window (Linux, macOS), at a start where the folder is on a drive mounted "noexec" (keep the word): no program can run from it; {folder} = the folder's path; MDM_DATA_DIR = keep the name
+#, machine
+	MDM's helpers' folder ({folder}) is on a drive that doesn't let programs run (mounted noexec), so yt-dlp, ffmpeg and MDM's other helpers can't start, and videos won't download. Mount the drive without noexec, or start MDM with its data folder on another drive (MDM_DATA_DIR), then choose Check again.	ໂຟນເດີໂປຣແກຣມຊ່ວຍເຫຼືອຂອງ MDM ({folder}) ຢູ່ໃນໄດຣຟ໌ທີ່ບໍ່ອະນຸຍາດໃຫ້ເປີດໃຊ້ໂປຣແກຣມ (ເມົາຕ໌ແບບ noexec) ຈຶ່ງເຮັດໃຫ້ yt-dlp, ffmpeg ແລະ ໂປຣແກຣມຊ່ວຍເຫຼືອອື່ນໆ ບໍ່ສາມາດເລີ່ມຕົ້ນໄດ້ ແລະ ຈະດາວໂຫຼດວິດີໂອບໍ່ໄດ້. ກະລຸນາເມົາຕ໌ໄດຣຟ໌ໂດຍບໍ່ໃຊ້ noexec ຫຼື ເລີ່ມຕົ້ນ MDM ດ້ວຍໂຟນເດີຂໍ້ມູນໃນໄດຣຟ໌ອື່ນ (MDM_DATA_DIR) ຈາກນັ້ນເລືອກ ກວດສອບອີກຄັ້ງ.
 #. text in errors.rs
 #. error installing ffmpeg: the list of builds MDM accepts couldn't be read; {detail} = the technical detail, in English
 #, machine
@@ -4466,6 +4541,18 @@
 #. the phone's Settings → Connection: no User-Agent of the user's own is set (MDM's own is sent)
 #, machine
 	MDM's own	ຂອງ MDM ເອງ
+#. text in the Add torrent window
+#. Torrent settings, under "Use at most half of my upload speed": nothing measured yet; MDM measures for 30 seconds the first time sharing starts on a network
+#, machine
+	Measured for 30 seconds the first time a torrent shares on each network.	ວັດແທກເປັນເວລາ 30 ວິນາທີໃນຄັ້ງທຳອິດທີ່ທໍເຣນເລີ່ມແບ່ງປັນໃນແຕ່ລະເຄືອຂ່າຍ.
+#. text in the Add torrent window
+#. Torrent settings, under "Use at most half of my upload speed": the measure was held back by the upload limit above, which applies; {speed} = e.g. 100 KB/sec
+#, machine
+	Measured {speed}, held back by your limit above: your limit applies.	ວັດແທກໄດ້ {speed}, ຖືກຈຳກັດໂດຍຂີດຈຳກັດຂ້າງເທິງຂອງທ່ານ: ຈະໃຊ້ຂີດຈຳກັດຂອງທ່ານ.
+#. text in the Add torrent window
+#. Torrent settings, under "Use at most half of my upload speed": {speed} = the upload speed measured last (e.g. 2.4 MB/sec), {cap} = half of it (e.g. 1.2 MB/sec)
+#, machine
+	Measured: {speed}. Torrents upload at most {cap}.	ວັດແທກໄດ້: {speed}. ທໍເຣນຈະອັບໂຫຼດສູງສຸດ {cap}.
 #. text in whereis.rs
 #. how far a download's server is, by its round trip (60 to 150 ms)
 #, machine
@@ -5128,6 +5215,10 @@
 #. message or event log entry in the main window
 #, machine
 	No web addresses were found in {file}.	ບໍ່ພົບທີ່ຢູ່ເວັບໃນ {file}.
+#. message or event log entry in the main window
+#. "Keep sharing?" window: the button that stops sharing finished torrents
+#, machine
+	No, don't share	ບໍ່, ຢ່າແບ່ງປັນ
 #. item in the Categories tree in phonetorrent.rs
 #, machine
 	no-trackers	ບໍ່ມີຕົວຕິດຕາມ
@@ -5785,6 +5876,10 @@
 #. the phone's summary card: a button that pauses every running download
 #, machine
 	Pause all	ຢຸດຊົ່ວຄາວທັງໝົດ
+#. text in the Add torrent window
+#. Torrent settings, under "Keep sharing": sharing pauses while the internet connection is metered (mobile data, a phone's hotspot, a Wi-Fi marked as metered)
+#, machine
+	Pause sharing on metered connections (mobile data, hotspots)	ຢຸດການແບ່ງປັນຊົ່ວຄາວເມື່ອໃຊ້ການເຊື່ອມຕໍ່ແບບຈຳກັດປະລິມານ (ອິນເຕີເນັດມືຖື, ຮັອດສະປອດ)
 #. text in the download list (sizes, speeds, status)
 #. tooltip of the greyed Move button in File Properties
 #, machine
@@ -5803,10 +5898,14 @@
 #. a download's status (state it is in, not a command): stopped for now
 #, machine
 	Paused	ຢຸດຊົ່ວຄາວ
-#. message or event log entry in the main window
-#. the phone's empty Unfinished filter: under its title
+#. text in torrent downloads
+#. a finished torrent's status in the list: its sharing (uploading to others) is paused because the internet connection is metered (mobile data, a hotspot). Very short, about 16 letters: the Status column is narrow and cuts longer text
 #, machine
-	Paused and waiting downloads show here.	ການດາວໂຫຼດທີ່ຢຸດຊົ່ວຄາວ ແລະ ລໍຖ້າຈະສະແດງຢູ່ບ່ອນນີ້.
+	Paused (metered)	ຢຸດຊົ່ວຄາວ (ຈຳກັດ)
+#. text in torrent downloads
+#. a finished torrent's sharing in its progress window: paused because the connection is metered (mobile data, a hotspot)
+#, machine
+	Paused while the connection is metered	ຢຸດຊົ່ວຄາວເນື່ອງຈາກການເຊື່ອມຕໍ່ຖືກຈຳກັດປະລິມານ
 #. text in phonetorrent.rs; text in a download's progress window
 #. tab title: the other computers sharing the torrent
 #, machine
@@ -5876,6 +5975,10 @@
 #. Torrent settings: the port to listen on (empty: any)
 #, machine
 	Port:	ພອດ:
+#. text in moved.rs
+#. title of the window that says a portable copy can't write to its own data folder
+#, machine
+	Portable copy	ສຳເນົາແບບພົກພາ
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -6473,6 +6576,10 @@
 #. label before the folder the torrent is saved in
 #, machine
 	Saved in	ບັນທຶກໄວ້ໃນ
+#. text in moved.rs
+#. title of the window that says a download went to another folder than its own
+#, machine
+	Saved to another folder	ບັນທຶກໄປໃສ່ໂຟນເດີອື່ນແລ້ວ
 #. text in settingsio.rs
 #. Options → Export / Import settings: Export to a file saved them; {file} is the file's name
 #, machine
@@ -6700,6 +6807,10 @@
 #. the phone's browser: a link's long-press sheet: share its address
 #, machine
 	Share link	ແບ່ງປັນລິ້ງ
+#. text in phonesettings.rs
+#. the phone's Settings → Torrents: a switch: finished torrents are shared over Wi-Fi only, never over mobile data or a hotspot
+#, machine
+	Share over Wi-Fi only	ແບ່ງປັນຜ່ານ Wi-Fi ເທົ່ານັ້ນ
 #. text in phonesettings.rs; text in a download's progress window
 #. the phone's Settings → Torrents: the share ratio sharing stops at (uploaded / downloaded)
 #. sent divided by received
@@ -6718,6 +6829,14 @@
 #, machine
 	Sharing	ການແບ່ງປັນ
 #. message or event log entry in the main window
+#. "Keep sharing?" window: what sharing a finished torrent means, for someone who never used torrents
+#, machine
+	Sharing sends pieces of what you downloaded to other people who are downloading the same torrent, the way you got it from them.	ການແບ່ງປັນຈະສົ່ງສ່ວນຕ່າງໆ ຂອງສິ່ງທີ່ທ່ານດາວໂຫຼດມາໄປໃຫ້ຜູ້ອື່ນທີ່ກຳລັງດາວໂຫຼດທໍເຣນດຽວກັນ, ຄືກັນກັບທີ່ທ່ານໄດ້ຮັບມາຈາກພວກເຂົາ.
+#. message or event log entry in the main window
+#. event log entry, past tense: the user stopped sharing a finished torrent
+#, machine
+	Sharing stopped	ຢຸດການແບ່ງປັນແລ້ວ
+#. message or event log entry in the main window
 #. event log entry, past tense: a finished torrent stopped being shared to others after the time set in Torrent settings; {time} = e.g. 1 hour(s) 15 min
 #. {time} = a time of day (keep the braces as they are)
 #, machine
@@ -6735,6 +6854,14 @@
 #. the phone's Settings → Torrents: how long a finished torrent is shared
 #, machine
 	Sharing time	ເວລາແບ່ງປັນ
+#. message or event log entry in the main window
+#. the "Keep sharing?" window's title (asked once, the first time a torrent finishes)
+#, machine
+	Sharing torrents	ການແບ່ງປັນທໍເຣນ
+#. text in torrent downloads
+#. a finished torrent's status in the list: it is being shared (uploaded) to other people now, and stops by itself at the share ratio {ratio} (e.g. 1.00: once it has sent as much as it downloaded). Short: the Status column is narrow
+#, machine
+	Sharing · stops at {ratio}	ກຳລັງແບ່ງປັນ · ຢຸດເມື່ອຮອດ {ratio}
 #. text in phonebrowser.rs
 #. the phone's browser: the shield for this site, off
 #, machine
@@ -8303,6 +8430,10 @@
 #. remote control page (on a phone): the file chosen is too large for a .torrent file
 #, machine
 	This file is too large to be a torrent.	ໄຟລ໌ນີ້ໃຫຍ່ເກີນໄປທີ່ຈະເປັນ torrent.
+#. message or event log entry in the main window
+#. a download's log: its folder can't be written, so it goes on in another folder; {folder} = that folder
+#, machine
+	This folder can't be written: saving to {folder} instead	ບໍ່ສາມາດຂຽນໃສ່ໂຟນເດີນີ້ໄດ້: ຈະບັນທຶກໄປໃສ່ {folder} ແທນ
 #. text in a dialog box
 #, machine
 	This folder does not exist:	ໂຟນເດີນີ້ບໍ່ມີຢູ່:
@@ -8377,6 +8508,10 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	This page couldn't be loaded: {error}	ບໍ່ສາມາດໂຫຼດໜ້ານີ້ໄດ້: {error}
+#. text in moved.rs
+#. a start's notice in a portable copy (one that keeps its list and settings in a "data" folder next to it): that folder can't be written (a write-protected USB stick, or a folder such as Program Files); {folder} and {place} = folders' paths
+#, machine
+	This portable copy can't write to its data folder ({folder}): the drive may be write-protected, or the folder is one only administrators can change, such as Program Files. MDM keeps its list and settings in {place} for now. To keep them next to MDM, move it to a folder you can write to, or turn off the drive's write protection.	ສຳເນົາແບບພົກພານີ້ບໍ່ສາມາດຂຽນໃສ່ໂຟນເດີຂໍ້ມູນຂອງມັນ ({folder}) ໄດ້: ໄດຣຟ໌ອາດຖືກປ້ອງກັນການຂຽນ ຫຼື ໂຟນເດີອາດອະນຸຍາດໃຫ້ສະເພາະຜູ້ບໍລິຫານປ່ຽນແປງໄດ້ ເຊັ່ນ Program Files. ຕອນນີ້ MDM ເກັບລາຍການແລະການຕັ້ງຄ່າໄວ້ໃນ {place}. ເພື່ອເກັບລາຍການແລະການຕັ້ງຄ່າໄວ້ຂ້າງ MDM, ໃຫ້ຍ້າຍ MDM ໄປໃສ່ໂຟນເດີທີ່ສາມາດຂຽນໄດ້ ຫຼື ປິດການປ້ອງກັນການຂຽນຂອງໄດຣຟ໌.
 #. text in the Options window
 #. Options → Accounts: a portable copy (it writes nothing outside its folder) keeps the sign-ins in its own settings, encrypted so that only this Windows account can read them
 #, machine
@@ -8967,6 +9102,14 @@
 #. the trailing ... means it opens a window: keep it
 #, machine
 	Use another program...	ໃຊ້ໂປຣແກຣມອື່ນ...
+#. text in phonesettings.rs
+#. the phone's Settings → Torrents: a switch: all torrents together upload at most half of the connection's upload speed, which MDM measures
+#, machine
+	Use at most half of my upload speed	ໃຊ້ຄວາມໄວອັບໂຫຼດບໍ່ເກີນເຄິ່ງໜຶ່ງຂອງຄວາມໄວອັບໂຫຼດ
+#. text in the Add torrent window
+#. Torrent settings: all torrents together upload at most half of the connection's upload speed, which MDM measures
+#, machine
+	Use at most half of my upload speed (measured automatically)	ໃຊ້ຄວາມໄວອັບໂຫຼດບໍ່ເກີນເຄິ່ງໜຶ່ງຂອງຄວາມໄວອັບໂຫຼດ (ວັດແທກອັດຕະໂນມັດ)
 #. text in the Batch download window; checkbox in the Batch download window; text in batchphone.rs; text in a dialog box; checkbox in a dialog box
 #, machine
 	Use authorization	ໃຊ້ການອະນຸຍາດ
@@ -9029,6 +9172,10 @@
 #. text in a dialog box
 #, machine
 	Use them for this torrent? What matches it is kept, the rest replaced.	ຕ້ອງການໃຊ້ພວກມັນສຳລັບທໍເຣັນທ໌ນີ້ບໍ? ລາຍການທີ່ກົງກັນຈະຖືກເກັບໄວ້, ສ່ວນທີ່ເຫຼືອຈະຖືກແທນທີ່.
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: that folder becomes its category's folder
+#, machine
+	Use this folder from now on	ໃຊ້ໂຟນເດີນີ້ຕັ້ງແຕ່ນີ້ເປັນຕົ້ນໄປ
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: the rule is on
 #, machine
@@ -9240,6 +9387,10 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Waiting for the queue...	ກຳລັງລໍຖ້າຄິວ...
+#. text in torrent downloads
+#. a finished torrent's sharing in its progress window: it waits for the answer to "Keep sharing?"
+#, machine
+	Waiting for your answer	ກຳລັງລໍຖ້າຄຳຕອບຂອງທ່ານ
 #. message or event log entry in the main window
 #. the phone's message after Download later: the queue the download waits in
 #. {queue} = a queue name such as "Main queue" (keep the braces as they are)
@@ -9436,11 +9587,27 @@
 #. the first start's helpers: download every missing helper (yt-dlp, ffmpeg, Node.js) at once (the recommended answer)
 #, machine
 	Yes, download them (recommended)	ແມ່ນແລ້ວ, ດາວໂຫຼດພວກມັນ (ແນະນຳ)
+#. message or event log entry in the main window
+#. "Keep sharing?" window: the button that keeps sharing finished torrents (recommended)
+#, machine
+	Yes, keep sharing	ແມ່ນແລ້ວ, ແບ່ງປັນຕໍ່ໄປ
 #. text in phone.rs
 #. the phone's download row: when it finished, yesterday; {time} = 10:42 or 10:42 AM
 #. {time} = a time of day (keep the braces as they are)
 #, machine
 	Yesterday {time}	ມື້ວານນີ້ {time}
+#. text in torrent downloads
+#. a torrent's sharing in its progress window, while it downloads: MDM asks whether to keep sharing once it finishes (asked once)
+#, machine
+	You are asked when the download finishes	ຈະມີການຖາມທ່ານເມື່ອການດາວໂຫຼດສຳເລັດ
+#. message or event log entry in the main window
+#. "Keep sharing?" window on a phone, a point: where the answer can be changed later
+#, machine
+	You can change this any time in Settings → Torrents.	ທ່ານສາມາດປ່ຽນສິ່ງນີ້ໄດ້ທຸກເວລາໃນ ການຕັ້ງຄ່າ → Torrents.
+#. message or event log entry in the main window
+#. "Keep sharing?" window, a point: where the answer can be changed later
+#, machine
+	You can change this any time in Torrent settings.	ທ່ານສາມາດປ່ຽນສິ່ງນີ້ໄດ້ທຸກເວລາໃນ ການຕັ້ງຄ່າ Torrent.
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phonesystem.rs
 #. {version} = a version number (keep the braces as they are)
 #, machine
@@ -9498,6 +9665,10 @@
 #. Video helpers: {path} = the system's yt-dlp, ffmpeg or gallery-dl
 #, machine
 	Your system's: {path}	ຂອງລະບົບ: {path}
+#. message or event log entry in the main window
+#. "Keep sharing?" window, its headline when several torrents finished
+#, machine
+	Your torrents have finished. Keep sharing them?	Torrent ຂອງທ່ານດາວໂຫຼດສຳເລັດແລ້ວ. ຕ້ອງການແບ່ງປັນຕໍ່ໄປບໍ?
 #. text in helpers.rs
 #, machine
 	YouTube makes yt-dlp run a piece of JavaScript before it lists its videos, and this computer has nothing to run it with. Node.js does.	YouTube ໃຫ້ yt-dlp ປະມວນຜົນ JavaScript ສ່ວນໜຶ່ງກ່ອນຈະສະແດງລາຍການວິດີໂອ ແຕ່ຄອມພິວເຕີນີ້ບໍ່ມີໂປຣແກຣມສຳລັບປະມວນຜົນ. Node.js ສາມາດເຮັດໄດ້.
@@ -9809,6 +9980,11 @@
 #. {name} = a file name (keep the braces as they are)
 #, machine
 	{name} failed here, so it was not sent.	{name} ດາວໂຫຼດບໍ່ສຳເລັດ, ດັ່ງນັ້ນຈຶ່ງບໍ່ໄດ້ສົ່ງ.
+#. message or event log entry in the main window
+#. "Keep sharing?" window, its headline: a torrent finished downloading; {name} = the torrent's name
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	{name} has finished. Keep sharing it?	{name} ສຳເລັດແລ້ວ. ຕ້ອງການແບ່ງປັນຕໍ່ໄປບໍ?
 #. text in extracting archives (a download's log, the Archive password window)
 #. in the "7-Zip needed" window: {name} is the archive's file name; 7-Zip is a program's name
 #. {name} = a file name (keep the braces as they are)
@@ -11990,3 +12166,7 @@ unit	{n} MB	{n} MB
 #. {n} = a number (keep the braces as they are)
 #, machine
 unit	{n} MB/sec	{n} MB/ວິນາທີ
+#. message or event log entry in the main window
+#. the phone's empty Unfinished filter: under its title
+#, machine
+	Paused and waiting downloads show here.	ການດາວໂຫຼດທີ່ຢຸດຊົ່ວຄາວ ແລະ ລໍຖ້າຈະສະແດງຢູ່ບ່ອນນີ້.

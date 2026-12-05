@@ -1534,6 +1534,11 @@
 #. text in settingsnames.rs
 #, machine
 	Change folder for this category on last selected	Breyta möppu fyrir þennan flokk í síðast valda
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: pick another folder for it; the ... means it opens a window: keep it
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Change...	Breyta...
 #. text in the Options window
 #. Import settings: what a screen reader calls the list of changes
 #, machine
@@ -1542,6 +1547,10 @@
 #. Import settings: what a screen reader calls the list of the changes to check first (programs, folders, connections)
 #, machine
 	Changes to check first	Breytingar sem á að athuga fyrst
+#. text in startcheck.rs
+#. button in the window that says what MDM found missing at its start: look again (after fixing it)
+#, machine
+	Check again	Athuga aftur
 #. text in the Link grabber window
 #. Link grabber button (IDM's): tick every link
 #, machine
@@ -3393,6 +3402,10 @@
 #. a torrent's sharing, when Torrent settings keep it on
 #, machine
 	Goes on after the download finishes	Heldur áfram eftir að niðurhali lýkur
+#. text in torrent downloads
+#. a torrent's sharing in its progress window, while it downloads: it goes on after the download finishes, until the share ratio {ratio} (e.g. 1.00)
+#, machine
+	Goes on after the download finishes, until a share ratio of {ratio}	Heldur áfram eftir að niðurhali lýkur, þar til deilingarhlutfallið nær {ratio}
 #. text in errors.rs
 #. a download's error; {message} = Google Drive's own explanation, in the language Google chose (often: too many people downloaded the file lately)
 #, machine
@@ -3480,6 +3493,10 @@
 #. the phone's Download video page: the row that opens where MDM takes yt-dlp and ffmpeg from
 #, machine
 	Helpers	Hjálparforrit
+#. text in startcheck.rs
+#. title of the window that says MDM can't use its helpers' folder (where it keeps yt-dlp, ffmpeg and its other helper programs)
+#, machine
+	Helpers' folder	Mappa hjálparforrita
 #. text in errors.rs; button in gallerydlg.rs; text in the Download video window
 #. button in Download video: where MDM takes yt-dlp and ffmpeg from
 #. the trailing ... means it opens a window: keep it
@@ -3787,6 +3804,10 @@
 #. message or event log entry in the main window
 #, machine
 	it does not answer. Check that MDM runs there, on the same network.	það svarar ekki. Athugaðu hvort MDM sé í gangi þar, á sama neti.
+#. message or event log entry in the main window
+#. "Keep sharing?" window, a point: no limit is set, sharing goes on until the user stops it
+#, machine
+	It goes on until you stop it.	Það heldur áfram þar til þú stöðvar það.
 #. text in extracting archives (a download's log, the Archive password window)
 #. why an archive wasn't extracted (after "Couldn't extract {name}: ")
 #, machine
@@ -3815,6 +3836,14 @@
 #. Options → Remote → aria2 RPC: on, but it has no secret yet
 #, machine
 	It needs a secret first.	Það þarf leyndarmál fyrst.
+#. message or event log entry in the main window
+#. "Keep sharing?" window, a point: sharing pauses on metered connections (mobile data, a phone's hotspot, a Wi-Fi marked as metered)
+#, machine
+	It pauses on mobile data, hotspots and other metered connections.	Hlé er gert á tengingum með gagnamagni, heitum reitum og öðrum mældum tengingum.
+#. message or event log entry in the main window
+#. "Keep sharing?" window on a phone, a point: sharing happens on Wi-Fi only
+#, machine
+	It shares over Wi-Fi only, never over mobile data.	Deilir eingöngu yfir Wi-Fi, aldrei yfir farsímagögn.
 #. text in the Options window
 #, machine
 	It shows no code now. Click Pair a device there first.	Það sýnir engan kóða núna. Smelltu fyrst á Para tæki þar.
@@ -3822,6 +3851,19 @@
 #. why an archive wasn't extracted in place (after "Couldn't extract {name}: "); {folder} holds the files extracted so far
 #, machine
 	it stopped partway. The files extracted so far are in {folder}, the rest is still in the archive: Extract continues	það stöðvaðist á miðri leið. Skrárnar sem búið er að afþjappa eru í {folder}, restin er enn í skjalasafninu: Útdráttur heldur áfram
+#. message or event log entry in the main window
+#. "Keep sharing?" window, a point: sharing stops by itself after the time set in Torrent settings; {time} = e.g. 1 hour(s) 15 min
+#. {time} = a time of day (keep the braces as they are)
+#, machine
+	It stops by itself after sharing for {time}.	Stöðvast sjálfkrafa eftir deilingu í {time}.
+#. message or event log entry in the main window
+#. "Keep sharing?" window, a point: sharing stops by itself at the share ratio set in Torrent settings; {ratio} = e.g. 2.00 (sent ÷ downloaded)
+#, machine
+	It stops by itself at a share ratio of {ratio} (sent ÷ downloaded).	Stöðvast sjálfkrafa við deilingarhlutfallið {ratio} (sent ÷ sótt).
+#. message or event log entry in the main window
+#. "Keep sharing?" window, a point: sharing stops by itself at a share ratio of 1.00 (sent as much as downloaded)
+#, machine
+	It stops by itself once it has sent as much as you downloaded (a share ratio of 1.00).	Stöðvast sjálfkrafa þegar búið er að senda jafn mikið og sótt var (deilingarhlutfallið 1,00).
 #. text in the Add torrent window
 #. Torrent settings, under "Find peers on the local network"
 #, machine
@@ -3830,6 +3872,14 @@
 #. Send to device: why it was not sent: the device unpaired this computer
 #, machine
 	it unpaired this computer. Pair it again to send to it.	það aftengdi þessa tölvu. Paraðu það aftur til að senda til þess.
+#. message or event log entry in the main window
+#. "Keep sharing?" window, a point: the upload limit set in Torrent settings; {speed} = e.g. 100 KB/sec
+#, machine
+	It uploads at most {speed}.	Hleður að hámarki upp á {speed}.
+#. message or event log entry in the main window
+#. "Keep sharing?" window, a point: MDM measures the connection's upload speed and lets torrents use at most half of it
+#, machine
+	It uses at most half of your upload speed, so browsing and calls stay fast.	Notar að hámarki helminginn af sendingarhraðanum þínum, svo vafur og símtöl haldist hröð.
 #. text in extracting archives (a download's log, the Archive password window)
 #. why an archive wasn't extracted (after "Couldn't extract {name}: ")
 #, machine
@@ -4393,10 +4443,27 @@
 #. Options → Remote → Pair a device: the remote control isn't listening (no network, port taken): the Remote page says why
 #, machine
 	MDM can't be reached on the network now: Options → Remote says why.	Ekki er hægt að ná í MDM á netinu núna: Valkostir → Fjarstýring segir hvers vegna.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where MDM can't make or write its helpers' folder; {folder} = the folder's path
+#, machine
+	MDM can't save files in its helpers' folder ({folder}), so it can't download or update yt-dlp, ffmpeg and its other helpers there, and videos may not download. Check that your user may write there and that its drive has free space, then choose Check again.	MDM getur ekki vistað skrár í möppu hjálparforrita ({folder}), svo ekki er hægt að sækja eða uppfæra yt-dlp, ffmpeg og önnur hjálparforrit þar, og hugsanlega er ekki hægt að sækja myndbönd. Gakktu úr skugga um að notandinn þinn megi skrifa þangað og að laust pláss sé á drifinu, og veldu svo Athuga aftur.
+#. text in moved.rs
+#. a notice when a download's folder can't be written (no permission, a read-only drive): the download goes on in another folder; {name} = the file's name, {folder} and {place} = folders' paths
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	MDM can't save into {folder}, so {name} is downloading to {place} instead.	MDM getur ekki vistað í {folder}, svo {name} hleðst niður í {place} í staðinn.
+#. text in moved.rs
+#. a start's notice: MDM's helpers' folder can't be written, so its helper programs are kept in another folder; nothing is wrong otherwise; {folder} and {place} = folders' paths
+#, machine
+	MDM can't write to its helpers' folder ({folder}), so it keeps yt-dlp, ffmpeg and its other helpers in {place} instead. Everything works as before, and MDM goes back to its own folder once it can write there again.	MDM getur ekki skrifað í aðstoðarforritamöppuna sína ({folder}) og geymir því yt-dlp, ffmpeg og önnur aðstoðarforrit í {place} í staðinn. Allt virkar eins og áður og MDM fer aftur í sína eigin möppu um leið og hægt er að skrifa þangað aftur.
 #. text in remote.rs
 #. remote control page (on a phone): the address typed isn't one MDM downloads (not http, https, ftp or magnet)
 #, machine
 	MDM cannot download this address.	MDM getur ekki sótt þetta heimilisfang.
+#. text in startcheck.rs
+#. added under the text of the window that says what MDM found missing at its start, when Check again found it still missing
+#, machine
+	MDM checked again: it is still so.	MDM athugaði aftur: staðan er enn sú sama.
 #. text in remote.rs
 #. remote control page (on a phone): adding a download failed
 #, machine
@@ -4422,6 +4489,10 @@
 #. the phone's Helpers: what the page is about
 #, machine
 	MDM downloads its own copies of these programs, checked against their publishers' signatures, and keeps them up to date.	MDM sækir eigin afrit af þessum forritum, sannreynd með undirskriftum útgefenda þeirra, og heldur þeim uppfærðum.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where the system names no folder for MDM's data (the user's application data)
+#, machine
+	MDM found no folder for its data (your user folder's application data), so it has nowhere to keep yt-dlp, ffmpeg and its other helpers, and videos won't download. Check that your user folder is there and can be written to, then choose Check again.	MDM fann enga möppu fyrir gögnin sín (forritagögn í notandamöppunni þinni), svo enginn staður er fyrir yt-dlp, ffmpeg og önnur hjálparforrit, og myndbönd nást ekki. Gakktu úr skugga um að notandamappan sé til staðar og að hægt sé að skrifa í hana, og veldu svo Athuga aftur.
 #. text in helpers.rs
 #. Video helpers: MDM can't download this helper on this Windows (ffmpeg on 32-bit Windows); "Use another program" is the button below
 #, machine
@@ -4446,6 +4517,10 @@
 #. Import settings: the public trackers' list MDM uses when none is typed
 #, machine
 	MDM's default list	Sjálfgefinn listi MDM
+#. text in startcheck.rs
+#. the helpers' folder window (Linux, macOS), at a start where the folder is on a drive mounted "noexec" (keep the word): no program can run from it; {folder} = the folder's path; MDM_DATA_DIR = keep the name
+#, machine
+	MDM's helpers' folder ({folder}) is on a drive that doesn't let programs run (mounted noexec), so yt-dlp, ffmpeg and MDM's other helpers can't start, and videos won't download. Mount the drive without noexec, or start MDM with its data folder on another drive (MDM_DATA_DIR), then choose Check again.	Mappa hjálparforrita MDM ({folder}) er á drifi sem leyfir ekki keyrslu forrita (tengt með noexec), svo ekki er hægt að ræsa yt-dlp, ffmpeg og önnur hjálparforrit MDM, og myndbönd nást ekki. Tengdu drifið án noexec, eða ræstu MDM með gagnamöppuna á öðru drifi (MDM_DATA_DIR), og veldu svo Athuga aftur.
 #. text in errors.rs
 #. error installing ffmpeg: the list of builds MDM accepts couldn't be read; {detail} = the technical detail, in English
 #, machine
@@ -4492,6 +4567,18 @@
 #. the phone's Settings → Connection: no User-Agent of the user's own is set (MDM's own is sent)
 #, machine
 	MDM's own	Eigin MDM
+#. text in the Add torrent window
+#. Torrent settings, under "Use at most half of my upload speed": nothing measured yet; MDM measures for 30 seconds the first time sharing starts on a network
+#, machine
+	Measured for 30 seconds the first time a torrent shares on each network.	Mælt í 30 sekúndur í fyrsta sinn sem torrent-deiling hefst á hverju neti.
+#. text in the Add torrent window
+#. Torrent settings, under "Use at most half of my upload speed": the measure was held back by the upload limit above, which applies; {speed} = e.g. 100 KB/sec
+#, machine
+	Measured {speed}, held back by your limit above: your limit applies.	Mælt {speed}, takmarkað af sendingarmörkunum hér að ofan: mörkin þín gilda.
+#. text in the Add torrent window
+#. Torrent settings, under "Use at most half of my upload speed": {speed} = the upload speed measured last (e.g. 2.4 MB/sec), {cap} = half of it (e.g. 1.2 MB/sec)
+#, machine
+	Measured: {speed}. Torrents upload at most {cap}.	Mælt: {speed}. Torrent-skrár hlaða að hámarki upp á {cap}.
 #. text in whereis.rs
 #. how far a download's server is, by its round trip (60 to 150 ms)
 #, machine
@@ -5158,6 +5245,10 @@
 #. message or event log entry in the main window
 #, machine
 	No web addresses were found in {file}.	Engar vefslóðir fundust í {file}.
+#. message or event log entry in the main window
+#. "Keep sharing?" window: the button that stops sharing finished torrents
+#, machine
+	No, don't share	Nei, ekki deila
 #. item in the Categories tree in phonetorrent.rs
 #, machine
 	no-trackers	engar-reklar
@@ -5815,6 +5906,10 @@
 #. the phone's summary card: a button that pauses every running download
 #, machine
 	Pause all	Gera öll hlé
+#. text in the Add torrent window
+#. Torrent settings, under "Keep sharing": sharing pauses while the internet connection is metered (mobile data, a phone's hotspot, a Wi-Fi marked as metered)
+#, machine
+	Pause sharing on metered connections (mobile data, hotspots)	Gera hlé á deilingu á gagnamældum tengingum (farsímagögn, tengipunktar)
 #. text in the download list (sizes, speeds, status)
 #. tooltip of the greyed Move button in File Properties
 #, machine
@@ -5833,10 +5928,14 @@
 #. a download's status (state it is in, not a command): stopped for now
 #, machine
 	Paused	Í bið
-#. message or event log entry in the main window
-#. the phone's empty Unfinished filter: under its title
+#. text in torrent downloads
+#. a finished torrent's status in the list: its sharing (uploading to others) is paused because the internet connection is metered (mobile data, a hotspot). Very short, about 16 letters: the Status column is narrow and cuts longer text
 #, machine
-	Paused and waiting downloads show here.	Niðurhal í bið og biðstaða birtast hér.
+	Paused (metered)	Í hléi (mælt)
+#. text in torrent downloads
+#. a finished torrent's sharing in its progress window: paused because the connection is metered (mobile data, a hotspot)
+#, machine
+	Paused while the connection is metered	Í bið á meðan tengingin er gagnamæld
 #. text in phonetorrent.rs; text in a download's progress window
 #. tab title: the other computers sharing the torrent
 #, machine
@@ -5906,6 +6005,10 @@
 #. Torrent settings: the port to listen on (empty: any)
 #, machine
 	Port:	Gátt:
+#. text in moved.rs
+#. title of the window that says a portable copy can't write to its own data folder
+#, machine
+	Portable copy	Færanleg útgáfa
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -6507,6 +6610,10 @@
 #. label before the folder the torrent is saved in
 #, machine
 	Saved in	Vistað í
+#. text in moved.rs
+#. title of the window that says a download went to another folder than its own
+#, machine
+	Saved to another folder	Vistað í annarri möppu
 #. text in settingsio.rs
 #. Options → Export / Import settings: Export to a file saved them; {file} is the file's name
 #, machine
@@ -6734,6 +6841,10 @@
 #. the phone's browser: a link's long-press sheet: share its address
 #, machine
 	Share link	Deila tengli
+#. text in phonesettings.rs
+#. the phone's Settings → Torrents: a switch: finished torrents are shared over Wi-Fi only, never over mobile data or a hotspot
+#, machine
+	Share over Wi-Fi only	Deila eingöngu yfir Wi-Fi
 #. text in phonesettings.rs; text in a download's progress window
 #. the phone's Settings → Torrents: the share ratio sharing stops at (uploaded / downloaded)
 #. sent divided by received
@@ -6752,6 +6863,14 @@
 #, machine
 	Sharing	Deiling
 #. message or event log entry in the main window
+#. "Keep sharing?" window: what sharing a finished torrent means, for someone who never used torrents
+#, machine
+	Sharing sends pieces of what you downloaded to other people who are downloading the same torrent, the way you got it from them.	Með deilingu sendir þú hluta af því sem þú sóttir til annarra sem eru að sækja sama torrent, líkt og þú fékkst það frá þeim.
+#. message or event log entry in the main window
+#. event log entry, past tense: the user stopped sharing a finished torrent
+#, machine
+	Sharing stopped	Deilingu hætt
+#. message or event log entry in the main window
 #. event log entry, past tense: a finished torrent stopped being shared to others after the time set in Torrent settings; {time} = e.g. 1 hour(s) 15 min
 #. {time} = a time of day (keep the braces as they are)
 #, machine
@@ -6769,6 +6888,14 @@
 #. the phone's Settings → Torrents: how long a finished torrent is shared
 #, machine
 	Sharing time	Deilingartími
+#. message or event log entry in the main window
+#. the "Keep sharing?" window's title (asked once, the first time a torrent finishes)
+#, machine
+	Sharing torrents	Deiling torrent-skráa
+#. text in torrent downloads
+#. a finished torrent's status in the list: it is being shared (uploaded) to other people now, and stops by itself at the share ratio {ratio} (e.g. 1.00: once it has sent as much as it downloaded). Short: the Status column is narrow
+#, machine
+	Sharing · stops at {ratio}	Í deilingu · stöðvast við {ratio}
 #. text in phonebrowser.rs
 #. the phone's browser: the shield for this site, off
 #, machine
@@ -8337,6 +8464,10 @@
 #. remote control page (on a phone): the file chosen is too large for a .torrent file
 #, machine
 	This file is too large to be a torrent.	Þessi skrá er of stór til að vera torrent.
+#. message or event log entry in the main window
+#. a download's log: its folder can't be written, so it goes on in another folder; {folder} = that folder
+#, machine
+	This folder can't be written: saving to {folder} instead	Ekki er hægt að skrifa í þessa möppu: vistað í {folder} í staðinn
 #. text in a dialog box
 #, machine
 	This folder does not exist:	Þessi mappa er ekki til:
@@ -8411,6 +8542,10 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	This page couldn't be loaded: {error}	Ekki tókst að hlaða þessa síðu: {error}
+#. text in moved.rs
+#. a start's notice in a portable copy (one that keeps its list and settings in a "data" folder next to it): that folder can't be written (a write-protected USB stick, or a folder such as Program Files); {folder} and {place} = folders' paths
+#, machine
+	This portable copy can't write to its data folder ({folder}): the drive may be write-protected, or the folder is one only administrators can change, such as Program Files. MDM keeps its list and settings in {place} for now. To keep them next to MDM, move it to a folder you can write to, or turn off the drive's write protection.	Þessi færanlega útgáfa getur ekki skrifað í gagnamöppuna sína ({folder}): drifið gæti verið skrifvarið eða mappan aðeins aðgengileg stjórnendum, svo sem Program Files. MDM geymir listann og stillingarnar í {place} í bili. Til að geyma þau við hliðina á MDM skaltu færa það í möppu sem þú getur skrifað í, eða slökkva á skrifvörn drifsins.
 #. text in the Options window
 #. Options → Accounts: a portable copy (it writes nothing outside its folder) keeps the sign-ins in its own settings, encrypted so that only this Windows account can read them
 #, machine
@@ -9005,6 +9140,14 @@
 #. the trailing ... means it opens a window: keep it
 #, machine
 	Use another program...	Nota annað forrit...
+#. text in phonesettings.rs
+#. the phone's Settings → Torrents: a switch: all torrents together upload at most half of the connection's upload speed, which MDM measures
+#, machine
+	Use at most half of my upload speed	Nota að hámarki helminginn af sendingarhraða mínum
+#. text in the Add torrent window
+#. Torrent settings: all torrents together upload at most half of the connection's upload speed, which MDM measures
+#, machine
+	Use at most half of my upload speed (measured automatically)	Nota að hámarki helminginn af sendingarhraða mínum (mælt sjálfkrafa)
 #. text in the Batch download window; checkbox in the Batch download window; text in batchphone.rs; text in a dialog box; checkbox in a dialog box
 #, machine
 	Use authorization	Nota heimild
@@ -9067,6 +9210,10 @@
 #. text in a dialog box
 #, machine
 	Use them for this torrent? What matches it is kept, the rest replaced.	Nota þær fyrir þennan straum? Það sem passar er haldið, restinni skipt út.
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: that folder becomes its category's folder
+#, machine
+	Use this folder from now on	Nota þessa möppu héðan í frá
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: the rule is on
 #, machine
@@ -9286,6 +9433,10 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Waiting for the queue...	Bíð eftir biðröð...
+#. text in torrent downloads
+#. a finished torrent's sharing in its progress window: it waits for the answer to "Keep sharing?"
+#, machine
+	Waiting for your answer	Bíður eftir svari þínu
 #. message or event log entry in the main window
 #. the phone's message after Download later: the queue the download waits in
 #. {queue} = a queue name such as "Main queue" (keep the braces as they are)
@@ -9482,11 +9633,27 @@
 #. the first start's helpers: download every missing helper (yt-dlp, ffmpeg, Node.js) at once (the recommended answer)
 #, machine
 	Yes, download them (recommended)	Já, hlaða niður þeim (mælt með)
+#. message or event log entry in the main window
+#. "Keep sharing?" window: the button that keeps sharing finished torrents (recommended)
+#, machine
+	Yes, keep sharing	Já, halda áfram að deila
 #. text in phone.rs
 #. the phone's download row: when it finished, yesterday; {time} = 10:42 or 10:42 AM
 #. {time} = a time of day (keep the braces as they are)
 #, machine
 	Yesterday {time}	Í gær {time}
+#. text in torrent downloads
+#. a torrent's sharing in its progress window, while it downloads: MDM asks whether to keep sharing once it finishes (asked once)
+#, machine
+	You are asked when the download finishes	Þú verður spurð(ur) þegar niðurhali lýkur
+#. message or event log entry in the main window
+#. "Keep sharing?" window on a phone, a point: where the answer can be changed later
+#, machine
+	You can change this any time in Settings → Torrents.	Þú getur breytt þessu hvenær sem er í Stillingar → Torrent.
+#. message or event log entry in the main window
+#. "Keep sharing?" window, a point: where the answer can be changed later
+#, machine
+	You can change this any time in Torrent settings.	Þú getur breytt þessu hvenær sem er í Stillingum fyrir torrent.
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phonesystem.rs
 #. {version} = a version number (keep the braces as they are)
 #, machine
@@ -9544,6 +9711,10 @@
 #. Video helpers: {path} = the system's yt-dlp, ffmpeg or gallery-dl
 #, machine
 	Your system's: {path}	Kerfið þitt: {path}
+#. message or event log entry in the main window
+#. "Keep sharing?" window, its headline when several torrents finished
+#, machine
+	Your torrents have finished. Keep sharing them?	Torrent-niðurhölunum þínum er lokið. Viltu halda áfram að deila þeim?
 #. text in helpers.rs
 #, machine
 	YouTube makes yt-dlp run a piece of JavaScript before it lists its videos, and this computer has nothing to run it with. Node.js does.	YouTube lætur yt-dlp keyra JavaScript-kóða áður en það listar myndböndin, og þessi tölva hefur ekkert til að keyra það með. Node.js gerir það.
@@ -9859,6 +10030,11 @@
 #. {name} = a file name (keep the braces as they are)
 #, machine
 	{name} failed here, so it was not sent.	Ekki tókst að hlaða niður {name} hér, svo skráin var ekki send.
+#. message or event log entry in the main window
+#. "Keep sharing?" window, its headline: a torrent finished downloading; {name} = the torrent's name
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	{name} has finished. Keep sharing it?	Niðurhali á {name} er lokið. Viltu halda áfram að deila því?
 #. text in extracting archives (a download's log, the Archive password window)
 #. in the "7-Zip needed" window: {name} is the archive's file name; 7-Zip is a program's name
 #. {name} = a file name (keep the braces as they are)
@@ -12054,3 +12230,7 @@ unit	{n} MB	{n} MB
 #. {n} = a number (keep the braces as they are)
 #, machine
 unit	{n} MB/sec	{n} MB/sek
+#. message or event log entry in the main window
+#. the phone's empty Unfinished filter: under its title
+#, machine
+	Paused and waiting downloads show here.	Niðurhal í bið og biðstaða birtast hér.
