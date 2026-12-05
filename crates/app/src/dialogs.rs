@@ -1414,14 +1414,14 @@ impl AddUrl {
                         o.y + y + 3.0,
                         winui::BG(),
                     );
-                    winui::fit(
+                    winui::select_fit(
                         ui,
-                        &p,
                         o.x + x,
                         o.y + y,
                         e,
                         red,
                         o.x + right,
+                        false,
                         "add-url-error",
                     );
                 }
@@ -2918,17 +2918,15 @@ impl FileInfo {
                         winui::group_box(&p, group.translate(v), Some((o.x + 104.0, gap_end)));
                     }
                     winui::checkbox(ui, o + lay.remember, &mut self.remember, &caption, true);
-                    let mut folder = format!(
+                    let folder = format!(
                         "{}\\",
                         display_path(&self.folder_of(self.category)).trim_end_matches('\\')
                     );
                     let folder_rc = lay.folder.translate(v);
-                    // Read-only, and not a password box: bool::default() for both flags.
+                    // Greyed as IDM shows it, and still selected and copied (D2527).
                     let folder_resp =
-                        winui::edit(ui, folder_rc, &mut folder, bool::default(), bool::default());
+                        winui::readonly_greyed(ui, folder_rc, &folder, "remembered-folder");
                     winui::name(&folder_resp, crate::i18n::t("Category folder"));
-                    // Greyed as IDM shows it, and still copyable.
-                    winui::copyable(ui, folder_rc, "remembered-folder", &folder, false);
 
                     // i18n: noun: label before a free-text box describing the file
                     lay.description_label
@@ -2989,9 +2987,16 @@ impl FileInfo {
                         }
                         Some(Err(reason)) => {
                             let text = reason.text();
-                            let (rect, cut) =
-                                winui::text_fit(&p, sx, sy, text, winui::ERROR(), o.x + lay.right);
-                            winui::copyable(ui, rect, own("file-info-failed"), text, cut);
+                            winui::select_fit(
+                                ui,
+                                sx,
+                                sy,
+                                text,
+                                winui::ERROR(),
+                                o.x + lay.right,
+                                false,
+                                own("file-info-failed"),
+                            );
                         }
                     }
 
@@ -3083,15 +3088,16 @@ impl FileInfo {
                             winui::TEXT()
                         };
                         let w = winui::text_width(&p, &line).min(92.0 + wide);
-                        let (at, cut) = winui::text_fit(
-                            &p,
+                        winui::select_fit(
+                            ui,
                             o.x + lay.size.x - w / 2.0,
                             o.y + lay.size.y + 15.0,
                             &line,
                             color,
                             o.x + 562.0 + wide,
+                            false,
+                            own("file-info-free"),
                         );
-                        winui::copyable(ui, at, own("file-info-free"), &line, cut);
                     }
                     // As wide as its label in this language (#192), around the column's centre, from
                     // 8 px after the group box (it ends at 462) to the window's edge.
@@ -3755,24 +3761,38 @@ struct FileInfoLayout {
 impl FileInfoLayout {
     fn desktop(wide: f32, cx: f32, dy: f32) -> Self {
         let o = Pos2::ZERO;
-        let label = |x, y| LabelAt { x, y, right: true };
+        // A label beside its box shares the box's text baseline (winui::label_beside).
+        let label = |x, beside: egui::Rect| LabelAt {
+            x,
+            y: winui::label_beside(beside),
+            right: true,
+        };
+        let url = r(o, 96.0, 5.0, 366.0, 23.0);
+        let category = r(o, 96.0, 36.0, 174.0, 21.0);
+        let save = r(o, 96.0, 63.0, 335.0, 21.0);
+        let description = r(o, 96.0, 148.0, 366.0, 23.0);
         FileInfoLayout {
             client: [570.0 + wide, 234.0 + dy],
-            url_label: label(88.0, 18.0),
-            url: r(o, 96.0, 5.0, 366.0, 23.0),
-            category_label: label(88.0, 46.0),
-            category: r(o, 96.0, 36.0, 174.0, 21.0),
+            url_label: label(88.0, url),
+            url,
+            category_label: label(88.0, category),
+            category,
             new_category: r(o, 276.0, 35.0, 22.0, 21.0),
-            save_label: label(88.0, 77.0),
-            save: r(o, 96.0, 63.0, 335.0, 21.0),
+            save_label: label(88.0, save),
+            save,
             browse: r(o, 439.0, 64.0, 22.0, 21.0),
             group: Some(r(o, 96.0, 97.0, 366.0, 45.0)),
             remember: vec2(104.0, 90.0),
             folder: r(o, 104.0, 112.0, 348.0, 23.0),
-            description_label: label(87.0, 161.0),
-            description: r(o, 96.0, 148.0, 366.0, 23.0),
+            description_label: label(88.0, description),
+            description,
             through: vec2(96.0, 186.0),
-            server_label: label(88.0, 193.0 + dy),
+            // Beside a line of text (whereis::line), on its baseline.
+            server_label: LabelAt {
+                x: 88.0,
+                y: 193.0 + dy,
+                right: true,
+            },
             server: egui::pos2(96.0, 193.0 + dy),
             right: 462.0,
             buttons: None,
@@ -4357,25 +4377,25 @@ impl Complete {
                 if let Some(warning) = &self.warning {
                     let mark = crate::icons::Mark::Warn;
                     let x = winui::note_mark(ui, &p, o.x + 51.0, o.y + 52.0, Some(mark));
-                    winui::fit(
+                    winui::select_fit(
                         ui,
-                        &p,
                         x,
                         o.y + 52.0,
                         warning,
                         mark.ink(),
                         o.x + 444.0,
+                        false,
                         ("complete-warning", self.id),
                     );
                 } else if !self.notices.is_empty() {
-                    winui::fit(
+                    winui::select_fit(
                         ui,
-                        &p,
                         o.x + 51.0,
                         o.y + 52.0,
                         &self.notices.join(" "),
                         winui::ERROR(),
                         o.x + wide - 11.0,
+                        false,
                         ("complete-notice", self.id),
                     );
                 }
@@ -4770,14 +4790,14 @@ impl GroupDone {
                             baseline,
                             Some(crate::icons::Mark::Fail),
                         );
-                        winui::fit(
+                        winui::select_fit(
                             ui,
-                            &p,
                             x,
                             baseline,
                             &line,
                             winui::ERROR(),
                             o.x + 444.0,
+                            false,
                             ("group-failed", k),
                         );
                     }
@@ -4968,7 +4988,7 @@ impl SpeedSettings {
                 winui::text(
                     &p,
                     o.x + 264.0,
-                    o.y + 131.0,
+                    o.y + 130.0,
                     crate::i18n::t("KBytes/sec"),
                     c,
                 );
@@ -5133,6 +5153,151 @@ pub fn message(ctx: &egui::Context, id: &str, title: &str, text: &str) -> Outcom
             }
         },
     )
+}
+
+// ---- An offer: a text, its own buttons, "Don't show this again" -----------------------------
+
+/// A notice that offers what can be done about it (the start's check, #2544): its text wrapped
+/// (the window grows with it), a row of buttons of its own to the right, the first the default
+/// (Enter), and "Don't show this again" under the text when [`Offer::dont_show`] offers it.
+/// The title and the buttons' labels are English, marked for the catalog where they are written
+/// (`i18n::mark`) and translated here; the text is in the interface's language already. A phone:
+/// a sheet, the first button its footer's main action, the last its other one, those between as
+/// rows, and the checkbox a switch.
+pub struct Offer {
+    pub id: String,
+    pub title: &'static str,
+    pub text: String,
+    pub buttons: Vec<&'static str>,
+    /// "Don't show this again", ticked or not; `None`: not offered.
+    pub dont_show: Option<bool>,
+}
+
+impl Offer {
+    /// Its width (client, English px).
+    const W: f32 = 460.0;
+
+    /// `Done(k)`: button `k` pressed (it stays open: the caller closes it, or keeps it for a
+    /// button that acts and waits); `Closed`: Escape, Back or its title bar's close.
+    pub fn show(&mut self, ctx: &egui::Context) -> Outcome<usize> {
+        if crate::app::phone::active(ctx) {
+            return self.phone(ctx);
+        }
+        let w = Self::W;
+        let id = self.id.as_str();
+        let extra = grow_extra(ctx, id);
+        let check = if self.dont_show.is_some() { 24.0 } else { 0.0 };
+        let (text, buttons) = (self.text.as_str(), &self.buttons);
+        let dont_show = &mut self.dont_show;
+        let mut pressed = None;
+        let out: Outcome<()> = question(
+            ctx,
+            id,
+            self.title,
+            [w, 96.0 + check + extra],
+            false,
+            winui::BG(),
+            |ui, o| {
+                let p = ui.painter().clone();
+                let lines = winui::paragraph(
+                    &p,
+                    o.x + 12.0,
+                    o.y + 22.0,
+                    text,
+                    winui::TEXT(),
+                    o.x + w - 12.0,
+                    13.0,
+                );
+                grow_to(ui.ctx(), id, lines, 3);
+                let o = o + vec2(0.0, extra);
+                if let Some(ticked) = dont_show.as_mut() {
+                    winui::checkbox(
+                        ui,
+                        o + vec2(12.0, 64.0),
+                        ticked,
+                        "Don't show this again",
+                        true,
+                    );
+                }
+                let y = 64.0 + check;
+                let row: Vec<(&str, f32)> = buttons.iter().map(|b| (*b, 80.0)).collect();
+                let at = winui::buttons_to_right(&p, w - 12.0, 8.0, &row, 200.0);
+                for (k, (label, (x, bw))) in buttons.iter().zip(at).enumerate() {
+                    let kind = if k == 0 {
+                        ButtonKind::Default
+                    } else {
+                        ButtonKind::Normal
+                    };
+                    if winui::button(ui, r(o, x, y, bw, 23.0), label, kind, false, None).clicked() {
+                        pressed = Some(k);
+                    }
+                }
+                if pressed.is_none() && !buttons.is_empty() && winui::enter_pressed(ui) {
+                    pressed = Some(0);
+                }
+                if winui::escape_pressed(ui) {
+                    Outcome::Closed
+                } else {
+                    Outcome::Open
+                }
+            },
+        );
+        match (out, pressed) {
+            (Outcome::Open, Some(k)) => Outcome::Done(k),
+            (Outcome::Open, None) => Outcome::Open,
+            _ => Outcome::Closed,
+        }
+    }
+
+    fn phone(&mut self, ctx: &egui::Context) -> Outcome<usize> {
+        use crate::phonekit::{self as kit, AskOut, Row, Trailing};
+        let t = kit::tones();
+        let n = self.buttons.len();
+        // The footer: the last button, then the first (Android's main action at the end).
+        let footer: Vec<(&str, kit::Style, bool)> = match n {
+            0 => Vec::new(),
+            1 => vec![(crate::i18n::t(self.buttons[0]), kit::Style::Primary, true)],
+            _ => vec![
+                (crate::i18n::t(self.buttons[n - 1]), kit::Style::Tonal, true),
+                (crate::i18n::t(self.buttons[0]), kit::Style::Primary, true),
+            ],
+        };
+        let between = if n > 2 {
+            &self.buttons[1..n - 1]
+        } else {
+            &[][..]
+        };
+        let mut rows: Vec<Row> = between
+            .iter()
+            .map(|b| Row::new(crate::i18n::t(b)))
+            .collect();
+        if let Some(ticked) = self.dont_show {
+            rows.push(
+                Row::new(crate::i18n::t("Don't show this again"))
+                    .trailing(Trailing::Switch(ticked)),
+            );
+        }
+        match kit::ask_sheet(
+            ctx,
+            egui::Id::unique(("offer-phone", self.id.as_str())),
+            crate::i18n::t(self.title),
+            &[(self.text.as_str(), t.on_surface)],
+            &rows,
+            &footer,
+        ) {
+            AskOut::Open => Outcome::Open,
+            AskOut::Closed => Outcome::Closed,
+            AskOut::Row(k) if k < between.len() => Outcome::Done(k + 1),
+            AskOut::Row(_) => {
+                if let Some(ticked) = &mut self.dont_show {
+                    *ticked = !*ticked;
+                }
+                Outcome::Open
+            }
+            AskOut::Button(0) if n > 1 => Outcome::Done(n - 1),
+            AskOut::Button(_) => Outcome::Done(0),
+        }
+    }
 }
 
 // ---- Download limit reached (light) ---------------------------------------------------------
@@ -5558,6 +5723,105 @@ it from Mister Download Manager list of downloads?",
                     Outcome::Closed
                 } else if yes || winui::enter_pressed(ui) {
                     Outcome::Done((self.files, self.dont_show))
+                } else {
+                    Outcome::Open
+                }
+            },
+        )
+    }
+}
+
+// ---- Confirm deletion of missing downloads (light) ---------------------------------------------
+
+/// "Confirm deletion of missing downloads": Delete Missing (#2574). Always asks before removing
+/// missing completed entries from the list (never bypassed by `confirm_delete`), with no disk
+/// deletion option and no "Don't show again". **No** is the default (Enter, Esc): nothing goes
+/// on one key. `Done(())` on Yes.
+pub struct ConfirmDeleteMissing {
+    pub ids: Vec<u64>,
+}
+
+impl ConfirmDeleteMissing {
+    pub fn new(ids: Vec<u64>) -> Self {
+        Self { ids }
+    }
+
+    pub fn prompt(&self) -> String {
+        let n = self.ids.len() as u64;
+        crate::i18n::fmt(
+            // i18n: confirmation dialog for Delete Missing; {n} = number of missing completed list entries
+            &crate::i18n::tn(
+                n,
+                "Remove {n} missing download from the list? Only the list entry will be removed; no files on disk will be deleted.",
+                "Remove {n} missing downloads from the list? Only the list entries will be removed; no files on disk will be deleted.",
+            ),
+            &[("n", &crate::i18n::integer(n))],
+        )
+    }
+
+    pub fn show(&mut self, ctx: &egui::Context) -> Outcome<()> {
+        if crate::app::phone::active(ctx) {
+            let mut d = crate::phonekit::Dialog::confirm(
+                crate::i18n::t("Confirm deletion of missing downloads"),
+                &self.prompt(),
+                crate::i18n::t("Remove"),
+                true,
+            );
+            return match crate::phonekit::dialog(
+                ctx,
+                egui::Id::unique("confirm-delete-missing-phone"),
+                &mut d,
+            ) {
+                crate::phonekit::DialogOut::Confirmed => Outcome::Done(()),
+                crate::phonekit::DialogOut::Cancelled => Outcome::Closed,
+                _ => Outcome::Open,
+            };
+        }
+        let text = self.prompt();
+        let extra = grow_extra(ctx, "confirm-delete-missing");
+        let wide = 390.0;
+        let tall = 112.0;
+        question(
+            ctx,
+            "confirm-delete-missing",
+            "Confirm deletion of missing downloads",
+            [wide, tall + extra],
+            false,
+            winui::LIGHT_BG(),
+            |ui, o| {
+                let p = ui.painter().clone();
+                let lines = winui::paragraph(
+                    &p,
+                    o.x + 11.0,
+                    o.y + 21.0,
+                    &text,
+                    winui::LIGHT_TEXT(),
+                    o.x + wide - 12.0,
+                    13.0,
+                );
+                grow_to(ui.ctx(), "confirm-delete-missing", lines, 3);
+                let o = o + vec2(0.0, extra);
+                let yes = winui::button_light(
+                    ui,
+                    r(o, 102.0, 74.0, 73.0, 21.0),
+                    "Yes",
+                    ButtonKind::Normal,
+                    false,
+                )
+                .clicked();
+                // No is the default: Enter keeps every entry; only Yes removes.
+                let no = winui::button_light(
+                    ui,
+                    r(o, 215.0, 74.0, 73.0, 21.0),
+                    "No",
+                    ButtonKind::Default,
+                    false,
+                )
+                .clicked();
+                if yes {
+                    Outcome::Done(())
+                } else if no || winui::escape_pressed(ui) || winui::enter_pressed(ui) {
+                    Outcome::Closed
                 } else {
                     Outcome::Open
                 }
@@ -6694,7 +6958,7 @@ impl QueuePick {
                 winui::text_right(
                     &p,
                     o.x + 92.0,
-                    o.y + 26.0,
+                    o.y + 25.0,
                     crate::i18n::t("Add to queue:"),
                     winui::LIGHT_TEXT(),
                 );
@@ -6888,6 +7152,216 @@ impl Confirm {
                 }
             },
         )
+    }
+}
+
+/// A question a novice answers once, knowing what each answer does (#2577's "Keep sharing?"):
+/// a headline, what it means in a short paragraph and a few plain points, and two big buttons
+/// that say what they do, the recommended one first. `Done(true)` on Yes, `Done(false)` on No,
+/// `Closed` when it is closed unanswered (Escape, the window's X, Back on a phone): the caller
+/// takes that as no for now and asks again another time. On a phone: a sheet, its two buttons
+/// across its foot.
+pub struct Choice {
+    /// The window's id and title (English, marked: translated where shown).
+    pub id: &'static str,
+    pub title: &'static str,
+    /// The headline, the paragraph under it and its points, translated.
+    pub heading: String,
+    pub body: String,
+    pub points: Vec<String>,
+    /// The buttons' labels (English, marked: `winui::button` translates them).
+    pub yes: &'static str,
+    pub no: &'static str,
+    /// Clicked or activated once: it no longer stays above other programs' windows. It comes
+    /// up as a notice (above them, never taking the keyboard from the one being typed in), as
+    /// Download complete: nothing waits on the answer but the torrent.
+    pub seen: bool,
+}
+
+/// [`Choice`]'s client width.
+const CHOICE_W: f32 = 470.0;
+/// [`Choice`]'s client height before its texts are measured (the window grows to them).
+const CHOICE_H: f32 = 236.0;
+
+impl Choice {
+    pub fn show(&mut self, ctx: &egui::Context) -> Outcome<bool> {
+        if crate::app::phone::active(ctx) {
+            return self.phone(ctx);
+        }
+        let key = format!("choice-{}", self.id);
+        let extra = grow_extra(ctx, &key);
+        self.seen |= notice_seen(ctx, self.id);
+        notice(
+            ctx,
+            self.id,
+            self.title,
+            [CHOICE_W, CHOICE_H + extra],
+            false,
+            winui::BG(),
+            !self.seen,
+            |ui, o| {
+                let p = ui.painter().clone();
+                let right = o.x + CHOICE_W - 20.0;
+                // The headline, bold and larger, wrapped.
+                let mut y = 34.0;
+                let heads = winui::wrap_lines_font(
+                    &p,
+                    winui::tahoma_title(),
+                    &self.heading,
+                    right - (o.x + 20.0),
+                );
+                for line in &heads {
+                    winui::text_font(
+                        &p,
+                        winui::tahoma_title(),
+                        o.x + 20.0,
+                        o.y + y,
+                        line,
+                        winui::TEXT(),
+                    );
+                    y += 22.0;
+                }
+                winui::readable(
+                    ui,
+                    r(o, 20.0, 14.0, CHOICE_W - 40.0, y - 14.0),
+                    (self.id, "heading"),
+                    &self.heading,
+                );
+                y += 4.0;
+                let n = winui::readable_paragraph(
+                    ui,
+                    &p,
+                    o.x + 20.0,
+                    o.y + y,
+                    &self.body,
+                    winui::TEXT(),
+                    right,
+                    16.0,
+                    (self.id, "body"),
+                );
+                y += 16.0 * n as f32 + 8.0;
+                for (k, point) in self.points.iter().enumerate() {
+                    winui::separator_dot(&p, o.x + 25.0, o.y + y, winui::TEXT());
+                    let n = winui::readable_paragraph(
+                        ui,
+                        &p,
+                        o.x + 36.0,
+                        o.y + y,
+                        point,
+                        winui::TEXT(),
+                        right,
+                        16.0,
+                        (self.id, "point", k),
+                    );
+                    y += 16.0 * n as f32 + 4.0;
+                }
+                // The buttons under the texts, two big ones across the window.
+                let top = (y + 10.0).max(CHOICE_H - 52.0 + extra.min(0.0));
+                grow_px(ui.ctx(), &key, top - (CHOICE_H - 52.0));
+                let bw = (CHOICE_W - 40.0 - 12.0) / 2.0;
+                let yes = winui::button(
+                    ui,
+                    r(o, 20.0, top, bw, 32.0),
+                    self.yes,
+                    ButtonKind::Accent,
+                    false,
+                    None,
+                )
+                .clicked();
+                let no = winui::button(
+                    ui,
+                    r(o, 20.0 + bw + 12.0, top, bw, 32.0),
+                    self.no,
+                    ButtonKind::Normal,
+                    false,
+                    None,
+                )
+                .clicked();
+                if yes {
+                    Outcome::Done(true)
+                } else if no {
+                    Outcome::Done(false)
+                } else if winui::escape_pressed(ui) {
+                    Outcome::Closed
+                } else {
+                    Outcome::Open
+                }
+            },
+        )
+    }
+
+    /// On a phone: a sheet with the headline, the paragraph and its points, and the two
+    /// answers as full-width buttons at its foot; Back or a tap above it closes it unanswered.
+    fn phone(&mut self, ctx: &egui::Context) -> Outcome<bool> {
+        use crate::phonekit as kit;
+        let id = egui::Id::unique(("choice-phone", self.id));
+        let (yes_label, no_label) = (crate::i18n::t(self.yes), crate::i18n::t(self.no));
+        let ((), (yes, no), closed) = kit::sheet_with_footer(
+            ctx,
+            id,
+            Some(&self.heading),
+            |ui| {
+                ui.spacing_mut().item_spacing.y = 0.0;
+                let t = kit::tones();
+                let w = ui.available_width();
+                let room = w - 2.0 * kit::dp::MARGIN;
+                let mut texts = vec![(self.body.clone(), 8.0)];
+                texts.extend(self.points.iter().map(|p| (format!("\u{2022}  {p}"), 4.0)));
+                for (text, gap) in texts {
+                    let g = kit::layout(
+                        ui,
+                        &text,
+                        kit::Type::BodyMedium.font(),
+                        t.on_surface_variant,
+                        room,
+                        0,
+                    );
+                    let (r, _) = ui.allocate_exact_size(
+                        egui::vec2(w, g.size().y + 2.0 * gap),
+                        egui::Sense::hover(),
+                    );
+                    kit::draw_from_start(ui, g, kit::start_x(r, kit::dp::MARGIN), r.min.y + gap);
+                }
+            },
+            16.0 + 48.0 + 12.0 + 48.0 + 16.0,
+            |ui, foot| {
+                let b = |k: f32| {
+                    egui::Rect::from_min_size(
+                        foot.min + egui::vec2(kit::dp::MARGIN, 16.0 + k * 60.0),
+                        egui::vec2(foot.width() - 2.0 * kit::dp::MARGIN, 48.0),
+                    )
+                };
+                let yes = kit::button(
+                    ui,
+                    b(0.0),
+                    id.with("yes"),
+                    yes_label,
+                    kit::Style::Primary,
+                    true,
+                    false,
+                )
+                .clicked();
+                let no = kit::button(
+                    ui,
+                    b(1.0),
+                    id.with("no"),
+                    no_label,
+                    kit::Style::Outlined,
+                    true,
+                    false,
+                )
+                .clicked();
+                (yes, no)
+            },
+        );
+        if yes || no {
+            kit::haptic();
+            return Outcome::Done(yes);
+        }
+        if closed {
+            return Outcome::Closed;
+        }
+        Outcome::Open
     }
 }
 
@@ -8043,6 +8517,27 @@ impl GroupDone {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Download File Info's labels sit on their boxes' text baselines (the owner saw Category
+    /// 3 px above its drop-down's text), and end at one x, a gap before their boxes.
+    #[test]
+    fn file_info_labels_line_up_with_their_boxes() {
+        for (wide, cx, dy) in [(0.0, 0.0, 0.0), (120.0, 60.0, 24.0)] {
+            let lay = FileInfoLayout::desktop(wide, cx, dy);
+            for (label, rc) in [
+                (lay.url_label, lay.url),
+                (lay.category_label, lay.category),
+                (lay.save_label, lay.save),
+                (lay.description_label, lay.description),
+            ] {
+                assert_eq!(label.y, winui::baseline_in(rc.top(), rc.height()));
+                assert!(label.right);
+                assert_eq!(label.x, lay.url_label.x);
+                assert_eq!(rc.left() - label.x, 8.0);
+            }
+            assert_eq!(lay.server_label.y, lay.server.y);
+        }
+    }
 
     /// Download File Info's free space: the temporary folder's volume answers, and a folder not
     /// made yet is read through the nearest one above it.

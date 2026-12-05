@@ -74,6 +74,26 @@ When none of this helps, the browser keeps the download, so nothing is lost. The
 
 See [If a video won't download](video.md#if-a-video-wont-download).
 
+## MDM saved something in another folder {#helpers-folder}
+
+When MDM can't write where it wants to, it doesn't stop with an error. It tries a short list of places that are usually writable, in order, checks each one with a real test write, uses the first that works, and tells you where things went:
+
+- **Its helpers** (yt-dlp, ffmpeg and the others, normally `tools` in [its data folder](#where-your-data-is)): your user's own application folders (on Windows `%LOCALAPPDATA%\misterdownloadmanager\tools`, then `%APPDATA%`; on Linux `~/.local/share/misterdownloadmanager/tools`; on a Mac `~/Library/Application Support/misterdownloadmanager/tools`), then the system's temporary folder. MDM remembers the folder that worked and keeps using it. At every start it tries its own folder first, and goes back to it as soon as it can write there again.
+- **A download** whose folder can't be written (no permission, a read-only drive), before any of it was saved: `Downloads\Mister Download Manager`, then `Documents`. Only that download moves. The window that says so offers **Use this folder from now on** (the download's category saves there from then on), **Change...** (pick another folder for this download) and **Open folder**. A drive or network share that is gone isn't a folder that can't be written: that download waits for it, as before.
+- **A portable copy** whose `data` folder is read-only (a write-protected USB stick, or a copy inside Program Files): its list and settings go to the installed copy's place (`%APPDATA%\misterdownloadmanager`), and MDM says so at every start until the folder can be written again. Move the copy to a folder you can write to, or turn off the stick's write protection.
+
+The log says, each time, which folder couldn't be written and why.
+
+### When no place works
+
+Only if every place failed for the helpers does MDM show a window saying why, with **Check again**, **Open folder** and **Help**:
+
+- **It can't save files there:** the folder is read-only, belongs to another user, or its drive is full or gone. Give your user the right to write there (on Windows: the folder's **Properties → Security**; on Linux or macOS: `chmod u+w`) or free some space, then choose **Check again**.
+- **Programs can't run there (Linux, macOS):** the drive is mounted `noexec`. Mount it without `noexec`, or start MDM with its data folder on another drive (`MDM_DATA_DIR=/path/to/folder`).
+- **MDM found no data folder:** the system names no folder for programs' data (your user folder is missing or not writable).
+
+**Don't show this again** stops the window for that problem; MDM still checks and writes what it found to its log, and the window comes back if the folder works again and later breaks.
+
 ## A magnet link takes a long time
 
 A magnet link has to get the torrent's file list from other peers first. That can take a minute or two, and longer for torrents with few peers. If nobody answers in about three minutes, MDM gives up; try again later, or use the `.torrent` file if the site offers one.
@@ -119,6 +139,9 @@ On Windows, MDM draws its windows with Direct3D 12; on Linux and macOS, with Ope
 ## The setup or MDM won't start
 
 - If Windows says **Windows protected your PC**, click **More info**, check that the file is `MisterDownloadManager-<version>-setup.exe` from the [Releases](https://github.com/anefzaoui/misterdownloadmanager/releases) page, then click **Run anyway**.
+- **The setup says a Microsoft component is missing:** MDM needs Microsoft's Visual C++ Redistributable, and Windows couldn't load it (it is missing, or damaged, such as a 32-bit copy where the 64-bit one should be). Choose **Download and install**: the setup downloads it from Microsoft, checks that the file is signed by Microsoft, runs it (Windows asks for your permission) and checks again. Offline, install it yourself from Microsoft ([x64](https://aka.ms/vc14/vc_redist.x64.exe), [ARM64](https://aka.ms/vc14/vc_redist.arm64.exe), [32-bit](https://aka.ms/vc14/vc_redist.x86.exe)); if it says it is installed already, choose **Repair**. MDM's own programs carry this runtime inside from version 0.6.0, so this is rare.
+- **The setup says your graphics driver may be missing or too old:** MDM found no way to draw its windows with Direct3D 12. It still tries OpenGL when it starts. Update the graphics driver through Windows Update or from your PC's or graphics card's maker (Intel, AMD or NVIDIA); see [The window freezes or draws wrongly](#the-window-freezes-or-draws-wrongly).
+- To run the same check yourself, see [Check that MDM can run here](command-line.md#check-that-mdm-can-run-here).
 - MDM runs only once. Starting it again brings the running copy's window to the front. If nothing appears, look for MDM's icon in the notification area.
 - **Linux, from the AppImage or the tar.gz:** if the system lacks a library MDM's window needs (such as `libxkbcommon-x11`), MDM names it on the terminal and in a message box, with the command that installs it (`sudo apt install libxkbcommon-x11-0`, or your distribution's). The .deb and .rpm bring these libraries themselves. In a Wayland session MDM opens its window on Wayland instead.
 - **Linux, the first start is slow:** MDM looks up the system's fonts for every script once, all together, while it starts (fontconfig); a first start on a busy computer can take a few seconds more. Install your distribution's Noto fonts if some scripts or symbols show as boxes.

@@ -2287,6 +2287,57 @@ pub fn window_system() -> &'static WindowSystem {
     })
 }
 
+/// Whether no program can run from `dir` because its drive is mounted `noexec` (selfcheck.rs, the
+/// helpers' folder, #2544): then yt-dlp and ffmpeg downloaded there don't start. None when the
+/// system can't tell.
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[allow(unsafe_code)]
+pub fn mounted_noexec(dir: &std::path::Path) -> Option<bool> {
+    use std::os::unix::ffi::OsStrExt;
+    let path = std::ffi::CString::new(dir.as_os_str().as_bytes()).ok()?;
+    #[cfg(target_os = "linux")]
+    {
+        // SAFETY: a plain C struct, all zeros a valid value; statvfs fills it for the
+        // NUL-terminated path and reads nothing else.
+        let mut st: libc::statvfs = unsafe { std::mem::zeroed() };
+        if unsafe { libc::statvfs(path.as_ptr(), &mut st) } != 0 {
+            return None;
+        }
+        Some(st.f_flag & libc::ST_NOEXEC != 0)
+    }
+    #[cfg(target_os = "macos")]
+    {
+        // SAFETY: as above, with statfs (macOS's statvfs has no noexec flag).
+        let mut st: libc::statfs = unsafe { std::mem::zeroed() };
+        if unsafe { libc::statfs(path.as_ptr(), &mut st) } != 0 {
+            return None;
+        }
+        Some(st.f_flags & libc::MNT_NOEXEC as u32 != 0)
+    }
+}
+
+/// `--self-check` (selfcheck.rs, #2544): the libraries the window system MDM would choose here
+/// lacks (each by its usual name), as [`window_system`] decides, but connecting to no display and
+/// without View → Window system's saved choice (the settings aren't read): `MDM_WAYLAND`, else X11
+/// where both are there, Wayland's when X11's libraries are missing. None without a display
+/// session (a server: `--headless` needs no window).
+#[cfg(target_os = "linux")]
+pub fn window_libraries_missing() -> Option<Vec<&'static str>> {
+    let set = |name: &str| std::env::var_os(name).is_some_and(|v| !v.is_empty());
+    let (wayland, x11) = (set("WAYLAND_DISPLAY"), set("DISPLAY"));
+    if !wayland && !x11 {
+        return None;
+    }
+    let ws = choose_window_system(
+        wayland,
+        x11,
+        Pick::of(std::env::var_os("MDM_WAYLAND").as_deref(), None),
+        || X11Fit::Unscaled,
+        |lib| lib.names.iter().any(|n| loads(n)),
+    );
+    Some(ws.missing.iter().map(|l| l.names[0]).collect())
+}
+
 /// How X11's windows would look here (#624): looked after by the desktop (a settings daemon owns
 /// XSETTINGS on the X server, or the desktop is one that starts one with XWayland,
 /// `desktop_looks_after_x11`), else scaled when a Wayland screen has a scale above 1
@@ -7516,4 +7567,72 @@ pub(crate) fn security_products() -> Vec<(String, bool)> {
     .filter(|(app, _)| Path::new(app).exists())
     .map(|(_, name)| (name.to_owned(), true))
     .collect()
+}
+
+/// The connection as NetworkManager describes it (#2577, `crate::metered`): metered when its
+/// `Metered` says yes or guesses yes (a phone's hotspot, a mobile modem, a connection marked so),
+/// and the primary connection's name. None without NetworkManager (on the system bus within 5 s):
+/// nothing counts as metered then.
+#[cfg(target_os = "linux")]
+pub fn network_state() -> Option<crate::metered::NetState> {
+    use std::sync::Mutex;
+    use zbus::blocking::{Connection, Proxy};
+    use zbus::zvariant::{OwnedObjectPath, OwnedValue};
+    const NM: &str = "org.freedesktop.NetworkManager";
+    // One connection to the system bus, made again only after it failed.
+    static CONN: Mutex<Option<Connection>> = Mutex::new(None);
+    let mut held = CONN
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let conn = match held.as_ref() {
+        Some(c) => c.clone(),
+        None => {
+            let c = zbus::blocking::connection::Builder::system()
+                .and_then(|b| b.method_timeout(std::time::Duration::from_secs(5)).build())
+                .ok()?;
+            *held = Some(c.clone());
+            c
+        }
+    };
+    drop(held);
+    let get = |path: &str, iface: &str, name: &str| -> zbus::Result<OwnedValue> {
+        let props: Proxy<'_> = zbus::blocking::proxy::Builder::new(&conn)
+            .destination(NM)?
+            .path(path)?
+            .interface("org.freedesktop.DBus.Properties")?
+            .cache_properties(zbus::proxy::CacheProperties::No)
+            .build()?;
+        props.call("Get", &(iface, name))
+    };
+    let metered = match get("/org/freedesktop/NetworkManager", NM, "Metered") {
+        Ok(v) => u32::try_from(v).unwrap_or(0),
+        Err(e) => {
+            tracing::debug!("metered: no answer from NetworkManager ({e})");
+            if !matches!(e, zbus::Error::MethodError(..)) {
+                *CONN
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+            }
+            return None;
+        }
+    };
+    let network = get("/org/freedesktop/NetworkManager", NM, "PrimaryConnection")
+        .ok()
+        .and_then(|v| OwnedObjectPath::try_from(v).ok())
+        .filter(|p| p.as_str() != "/")
+        .and_then(|p| {
+            get(
+                p.as_str(),
+                "org.freedesktop.NetworkManager.Connection.Active",
+                "Id",
+            )
+            .ok()
+        })
+        .and_then(|v| String::try_from(v).ok())
+        .unwrap_or_default();
+    // NMMetered: 1 yes, 3 guessed yes (0 unknown, 2 no, 4 guessed no).
+    Some(crate::metered::NetState {
+        metered: matches!(metered, 1 | 3),
+        network,
+    })
 }
