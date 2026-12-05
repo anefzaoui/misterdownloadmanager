@@ -64,6 +64,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	Matches {n} article now (it adds new ones only):|Matches {n} articles now (it adds new ones only):	Yn cyfateb i {n} erthygl nawr (mae'n ychwanegu rhai newydd yn unig):|Yn cyfateb i {n} erthygl nawr (mae'n ychwanegu rhai newydd yn unig):|Yn cyfateb i {n} erthygl nawr (mae'n ychwanegu rhai newydd yn unig):|Yn cyfateb i {n} erthygl nawr (mae'n ychwanegu rhai newydd yn unig):|Yn cyfateb i {n} erthygl nawr (mae'n ychwanegu rhai newydd yn unig):|Yn cyfateb i {n} erthygl nawr (mae'n ychwanegu rhai newydd yn unig):
+#. count in a dialog box
+#. confirmation dialog for Delete Missing; {n} = number of missing completed list entries
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Remove {n} missing download from the list? Only the list entry will be removed; no files on disk will be deleted.|Remove {n} missing downloads from the list? Only the list entries will be removed; no files on disk will be deleted.	A ydych am dynnu {n} lawrlwythiad coll o'r rhestr? Dim ond cofnod y rhestr a gaiff ei dynnu; ni chaiff ffeiliau ar y ddisg eu dileu.|A ydych am dynnu {n} lawrlwythiad coll o'r rhestr? Dim ond cofnod y rhestr a gaiff ei dynnu; ni chaiff ffeiliau ar y ddisg eu dileu.|A ydych am dynnu {n} lawrlwythiad coll o'r rhestr? Dim ond cofnodion y rhestr a gânt eu tynnu; ni chaiff ffeiliau ar y ddisg eu dileu.|A ydych am dynnu {n} lawrlwythiad coll o'r rhestr? Dim ond cofnodion y rhestr a gânt eu tynnu; ni chaiff ffeiliau ar y ddisg eu dileu.|A ydych am dynnu {n} lawrlwythiad coll o'r rhestr? Dim ond cofnodion y rhestr a gânt eu tynnu; ni chaiff ffeiliau ar y ddisg eu dileu.|A ydych am dynnu {n} lawrlwythiad coll o'r rhestr? Dim ond cofnodion y rhestr a gânt eu tynnu; ni chaiff ffeiliau ar y ddisg eu dileu.
 #. count in archtest.rs
 #. in a download's log: the archive test found files in it that don't read back whole; {n} how many, {files} their names
 #. {n} = a number (keep the braces as they are)
@@ -1529,6 +1534,11 @@
 #. text in settingsnames.rs
 #, machine
 	Change folder for this category on last selected	Newid ffolder y categori hwn i'r un a ddewiswyd ddiwethaf
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: pick another folder for it; the ... means it opens a window: keep it
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Change...	Newid...
 #. text in the Options window
 #. Import settings: what a screen reader calls the list of changes
 #, machine
@@ -1537,6 +1547,10 @@
 #. Import settings: what a screen reader calls the list of the changes to check first (programs, folders, connections)
 #, machine
 	Changes to check first	Newidiadau i'w gwirio'n gyntaf
+#. text in startcheck.rs
+#. button in the window that says what MDM found missing at its start: look again (after fixing it)
+#, machine
+	Check again	Gwirio eto
 #. text in the Link grabber window
 #. Link grabber button (IDM's): tick every link
 #, machine
@@ -1813,6 +1827,9 @@
 #. window title in a dialog box
 #, machine
 	Confirm deletion of downloads	Cadarnhau dileu lawrlwythiadau
+#. text in a dialog box; window title in a dialog box
+#, machine
+	Confirm deletion of missing downloads	Cadarnhau dileu lawrlwythiadau coll
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -2128,6 +2145,14 @@
 #. text in a dialog box; window title in a dialog box
 #, machine
 	Delete category	Dileu categori
+#. message or event log entry in the main window
+#. title of the notice when Delete Missing finds no finished download whose file is gone
+#, machine
+	Delete Missing	Dileu lawrlwythiadau coll
+#. text in phonedl.rs
+#. the phone's ⋮ menu: remove completed downloads whose files are missing from disk
+#, machine
+	Delete missing	Dileu lawrlwythiadau coll
 #. message or event log entry in the main window; text in phonesystem.rs; text in the Scheduler window
 #. the phone's queue page: delete this queue (its downloads stay)
 #, machine
@@ -2942,6 +2967,10 @@
 #. window title: the question asked when the name typed in Download File Info's Save As is a file already there
 #, machine
 	File already exists	Mae ffeil eisoes yn bodoli
+#. text in the download list
+#. spoken by a screen reader and shown in tooltips for a completed download whose file is missing on disk
+#, machine
+	File is missing	Ffeil ar goll
 #. text in the Options window
 #. tooltip of "Mark downloaded files as coming from the internet" on Linux
 #, machine
@@ -3464,6 +3493,10 @@
 #. the phone's Download video page: the row that opens where MDM takes yt-dlp and ffmpeg from
 #, machine
 	Helpers	Cynorthwywyr
+#. text in startcheck.rs
+#. title of the window that says MDM can't use its helpers' folder (where it keeps yt-dlp, ffmpeg and its other helper programs)
+#, machine
+	Helpers' folder	Ffolder y cynorthwywyr
 #. text in errors.rs; button in gallerydlg.rs; text in the Download video window
 #. button in Download video: where MDM takes yt-dlp and ffmpeg from
 #. the trailing ... means it opens a window: keep it
@@ -4410,10 +4443,27 @@
 #. Options → Remote → Pair a device: the remote control isn't listening (no network, port taken): the Remote page says why
 #, machine
 	MDM can't be reached on the network now: Options → Remote says why.	Ni ellir cyrraedd MDM ar y rhwydwaith nawr: mae Opsiynau → Anghysbell yn dweud pam.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where MDM can't make or write its helpers' folder; {folder} = the folder's path
+#, machine
+	MDM can't save files in its helpers' folder ({folder}), so it can't download or update yt-dlp, ffmpeg and its other helpers there, and videos may not download. Check that your user may write there and that its drive has free space, then choose Check again.	Ni all MDM gadw ffeiliau yn ffolder ei gynorthwywyr ({folder}), felly ni all lawrlwytho nac ddiweddaru yt-dlp, ffmpeg a'i raglenni cynorthwyol eraill yno, ac efallai na fydd fideos yn lawrlwytho. Gwiriwch fod gan eich defnyddiwr ganiatâd i ysgrifennu yno a bod lle rhydd ar y gyriant, yna dewiswch Gwirio eto.
+#. text in moved.rs
+#. a notice when a download's folder can't be written (no permission, a read-only drive): the download goes on in another folder; {name} = the file's name, {folder} and {place} = folders' paths
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	MDM can't save into {folder}, so {name} is downloading to {place} instead.	Ni all MDM gadw i mewn i {folder}, felly mae {name} yn lawrlwytho i {place} yn lle hynny.
+#. text in moved.rs
+#. a start's notice: MDM's helpers' folder can't be written, so its helper programs are kept in another folder; nothing is wrong otherwise; {folder} and {place} = folders' paths
+#, machine
+	MDM can't write to its helpers' folder ({folder}), so it keeps yt-dlp, ffmpeg and its other helpers in {place} instead. Everything works as before, and MDM goes back to its own folder once it can write there again.	Ni all MDM ysgrifennu i ffolder ei gynorthwywyr ({folder}), felly mae'n cadw yt-dlp, ffmpeg a'i gynorthwywyr eraill yn {place} yn lle hynny. Mae popeth yn gweithio fel o'r blaen, a bydd MDM yn dychwelyd i'w ffolder ei hun unwaith y gall ysgrifennu yno eto.
 #. text in remote.rs
 #. remote control page (on a phone): the address typed isn't one MDM downloads (not http, https, ftp or magnet)
 #, machine
 	MDM cannot download this address.	Ni all MDM lawrlwytho'r cyfeiriad hwn.
+#. text in startcheck.rs
+#. added under the text of the window that says what MDM found missing at its start, when Check again found it still missing
+#, machine
+	MDM checked again: it is still so.	Gwiriodd MDM eto: mae'r broblem yn parhau.
 #. text in remote.rs
 #. remote control page (on a phone): adding a download failed
 #, machine
@@ -4439,6 +4489,10 @@
 #. the phone's Helpers: what the page is about
 #, machine
 	MDM downloads its own copies of these programs, checked against their publishers' signatures, and keeps them up to date.	Mae MDM yn lawrlwytho ei gopïau ei hun o'r rhaglenni hyn, wedi'u gwirio yn erbyn llofnodion eu cyhoeddwyr, ac yn eu cadw'n gyfredol.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where the system names no folder for MDM's data (the user's application data)
+#, machine
+	MDM found no folder for its data (your user folder's application data), so it has nowhere to keep yt-dlp, ffmpeg and its other helpers, and videos won't download. Check that your user folder is there and can be written to, then choose Check again.	Ni chanfu MDM ffolder ar gyfer ei ddata (data cymhwysiad ffolder eich defnyddiwr), felly nid oes unlle i gadw yt-dlp, ffmpeg a'i raglenni cynorthwyol eraill, ac ni fydd fideos yn lawrlwytho. Gwiriwch fod ffolder eich defnyddiwr yno a bod modd ysgrifennu iddi, yna dewiswch Gwirio eto.
 #. text in helpers.rs
 #. Video helpers: MDM can't download this helper on this Windows (ffmpeg on 32-bit Windows); "Use another program" is the button below
 #, machine
@@ -4463,6 +4517,10 @@
 #. Import settings: the public trackers' list MDM uses when none is typed
 #, machine
 	MDM's default list	Rhestr ddiofyn MDM
+#. text in startcheck.rs
+#. the helpers' folder window (Linux, macOS), at a start where the folder is on a drive mounted "noexec" (keep the word): no program can run from it; {folder} = the folder's path; MDM_DATA_DIR = keep the name
+#, machine
+	MDM's helpers' folder ({folder}) is on a drive that doesn't let programs run (mounted noexec), so yt-dlp, ffmpeg and MDM's other helpers can't start, and videos won't download. Mount the drive without noexec, or start MDM with its data folder on another drive (MDM_DATA_DIR), then choose Check again.	Mae ffolder cynorthwywyr MDM ({folder}) ar gyriant nad yw'n caniatáu rhedeg rhaglenni (wedi'i osod fel noexec), felly ni all yt-dlp, ffmpeg a chynorthwywyr eraill MDM gychwyn, ac ni fydd fideos yn lawrlwytho. Gosodwch y gyriant heb noexec, neu gychwynnwch MDM gyda'i ffolder ddata ar gyriant arall (MDM_DATA_DIR), yna dewiswch Gwirio eto.
 #. text in errors.rs
 #. error installing ffmpeg: the list of builds MDM accepts couldn't be read; {detail} = the technical detail, in English
 #, machine
@@ -5117,6 +5175,10 @@
 #. the phone's browser: find in page: no match; {n} is not used
 #, machine
 	No matches	Dim canlyniadau
+#. message or event log entry in the main window
+#. message when Delete Missing finds no finished download whose file is gone
+#, machine
+	No missing downloads found.	Ni ddaethpwyd o hyd i unrhyw lawrlwythiadau coll.
 #. message or event log entry in the main window
 #. a video's or gallery's log: MDM looked for a newer yt-dlp (or gallery-dl) and the one it has is the newest; {name} = its name
 #. {name} = a file name (keep the braces as they are)
@@ -5874,10 +5936,6 @@
 #. a finished torrent's sharing in its progress window: paused because the connection is metered (mobile data, a hotspot)
 #, machine
 	Paused while the connection is metered	Wedi'i oedi tra bod y cysylltiad wedi'i fesur
-#. message or event log entry in the main window
-#. the phone's empty Unfinished filter: under its title
-#, machine
-	Paused and waiting downloads show here.	Mae lawrlwythiadau wedi'u hoedi ac yn aros yn ymddangos yma.
 #. text in phonetorrent.rs; text in a download's progress window
 #. tab title: the other computers sharing the torrent
 #, machine
@@ -5947,6 +6005,10 @@
 #. Torrent settings: the port to listen on (empty: any)
 #, machine
 	Port:	Porthladd:
+#. text in moved.rs
+#. title of the window that says a portable copy can't write to its own data folder
+#, machine
+	Portable copy	Copi cludadwy
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -6548,6 +6610,10 @@
 #. label before the folder the torrent is saved in
 #, machine
 	Saved in	Cadwyd yn
+#. text in moved.rs
+#. title of the window that says a download went to another folder than its own
+#, machine
+	Saved to another folder	Wedi'i gadw i ffolder arall
 #. text in settingsio.rs
 #. Options → Export / Import settings: Export to a file saved them; {file} is the file's name
 #, machine
@@ -8398,6 +8464,10 @@
 #. remote control page (on a phone): the file chosen is too large for a .torrent file
 #, machine
 	This file is too large to be a torrent.	Mae'r ffeil hon yn rhy fawr i fod yn ffeil cenllif.
+#. message or event log entry in the main window
+#. a download's log: its folder can't be written, so it goes on in another folder; {folder} = that folder
+#, machine
+	This folder can't be written: saving to {folder} instead	Does dim modd ysgrifennu i'r ffolder hon: wrthi'n cadw i {folder} yn lle hynny
 #. text in a dialog box
 #, machine
 	This folder does not exist:	Nid yw'r ffolder hon yn bodoli:
@@ -8472,6 +8542,10 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	This page couldn't be loaded: {error}	Ni ellid llwytho'r dudalen hon: {error}
+#. text in moved.rs
+#. a start's notice in a portable copy (one that keeps its list and settings in a "data" folder next to it): that folder can't be written (a write-protected USB stick, or a folder such as Program Files); {folder} and {place} = folders' paths
+#, machine
+	This portable copy can't write to its data folder ({folder}): the drive may be write-protected, or the folder is one only administrators can change, such as Program Files. MDM keeps its list and settings in {place} for now. To keep them next to MDM, move it to a folder you can write to, or turn off the drive's write protection.	Ni all y copi cludadwy hwn ysgrifennu at ei ffolder ddata ({folder}): efallai bod y gyriant wedi'i ddiogelu rhag ysgrifennu, neu mae'r ffolder yn un na all ond gweinyddwyr ei newid, fel Program Files. Mae MDM yn cadw ei restr a'i osodiadau yn {place} am y tro. Er mwyn eu cadw wrth ymyl MDM, symudwch ef i ffolder y gallwch ysgrifennu ati, neu diffoddwch ddiogelwch ysgrifennu'r gyriant.
 #. text in the Options window
 #. Options → Accounts: a portable copy (it writes nothing outside its folder) keeps the sign-ins in its own settings, encrypted so that only this Windows account can read them
 #, machine
@@ -9136,6 +9210,10 @@
 #. text in a dialog box
 #, machine
 	Use them for this torrent? What matches it is kept, the rest replaced.	Ydych chi am eu defnyddio ar gyfer y cenllif hwn? Cedwir yr hyn sy'n cyfateb, ac amnewidir y gweddill.
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: that folder becomes its category's folder
+#, machine
+	Use this folder from now on	Defnyddio'r ffolder hon o hyn ymlaen
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: the rule is on
 #, machine
@@ -11665,8 +11743,17 @@ menu	Dark Mode support	Cefnogaeth Modd Tywyll
 #, machine
 menu	Delete	Dileu
 #. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+menu	Delete &Missing	&Dileu lawrlwythiadau coll
+#. menu command in the main window
 #, machine
 menu	Delete from queue	Dileu o'r ciw
+#. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+menu	Delete Missing	Dileu lawrlwythiadau coll
 #. menu command in the main window
 #. View → Draw with: a graphics system's name (Microsoft's), usually kept as is
 #, machine
@@ -12091,6 +12178,10 @@ toolbar	Delete	Dileu
 #, machine
 toolbar	Delete Completed	Dileu'r rhai sydd wedi'u cwblhau
 #. toolbar button in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+toolbar	Delete Missing	Dileu lawrlwythiadau coll
+#. toolbar button in the main window
 #. plural noun: opens the Options window (settings)
 #, machine
 toolbar	Options	Dewisiadau
@@ -12139,3 +12230,7 @@ unit	{n} MB	{n} MB
 #. {n} = a number (keep the braces as they are)
 #, machine
 unit	{n} MB/sec	{n} MB/eiliad
+#. message or event log entry in the main window
+#. the phone's empty Unfinished filter: under its title
+#, machine
+	Paused and waiting downloads show here.	Mae lawrlwythiadau wedi'u hoedi ac yn aros yn ymddangos yma.
