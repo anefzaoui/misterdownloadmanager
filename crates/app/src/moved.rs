@@ -4,7 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::dialogs::{Choice, Outcome};
+use crate::dialogs::{Offer, Outcome};
 use crate::i18n::{fmt, t};
 
 /// What went somewhere else.
@@ -60,7 +60,7 @@ pub struct Notice {
     kind: Kind,
     place: PathBuf,
     acts: Vec<Act>,
-    choice: Choice,
+    choice: Offer,
 }
 
 fn shown(p: &Path) -> String {
@@ -140,7 +140,7 @@ impl Notice {
             Kind::Download { id, .. } => format!("moved-download-{id}"),
         };
         Notice {
-            choice: Choice {
+            choice: Offer {
                 id,
                 title,
                 text,

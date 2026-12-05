@@ -21,7 +21,7 @@ use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use crate::dialogs::{Choice, Outcome};
+use crate::dialogs::{Offer, Outcome};
 use crate::i18n::{fmt, t};
 use crate::selfcheck::{Found, Lack, Need};
 use mdm_ipc::writable::{Moved, Settled};
@@ -167,7 +167,7 @@ pub fn explain(id: &str, lack: &Lack, folder: Option<&Path>) -> Option<Explained
 struct Shown {
     need: &'static Need,
     fixes: Vec<Fix>,
-    choice: Choice,
+    choice: Offer,
     /// "Check again", while it runs.
     again: Option<Slot<Found>>,
 }
@@ -185,7 +185,7 @@ impl Shown {
         };
         Some(Shown {
             need,
-            choice: Choice {
+            choice: Offer {
                 id: format!("start-check-{}", need.id),
                 title: e.title,
                 text,

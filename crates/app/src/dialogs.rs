@@ -5149,16 +5149,16 @@ pub fn message(ctx: &egui::Context, id: &str, title: &str, text: &str) -> Outcom
     )
 }
 
-// ---- A choice: a text, its own buttons, "Don't show this again" ------------------------------
+// ---- An offer: a text, its own buttons, "Don't show this again" -----------------------------
 
 /// A notice that offers what can be done about it (the start's check, #2544): its text wrapped
 /// (the window grows with it), a row of buttons of its own to the right, the first the default
-/// (Enter), and "Don't show this again" under the text when [`Choice::dont_show`] offers it.
+/// (Enter), and "Don't show this again" under the text when [`Offer::dont_show`] offers it.
 /// The title and the buttons' labels are English, marked for the catalog where they are written
 /// (`i18n::mark`) and translated here; the text is in the interface's language already. A phone:
 /// a sheet, the first button its footer's main action, the last its other one, those between as
 /// rows, and the checkbox a switch.
-pub struct Choice {
+pub struct Offer {
     pub id: String,
     pub title: &'static str,
     pub text: String,
@@ -5167,7 +5167,7 @@ pub struct Choice {
     pub dont_show: Option<bool>,
 }
 
-impl Choice {
+impl Offer {
     /// Its width (client, English px).
     const W: f32 = 460.0;
 
@@ -5273,7 +5273,7 @@ impl Choice {
         }
         match kit::ask_sheet(
             ctx,
-            egui::Id::unique(("choice-phone", self.id.as_str())),
+            egui::Id::unique(("offer-phone", self.id.as_str())),
             crate::i18n::t(self.title),
             &[(self.text.as_str(), t.on_surface)],
             &rows,
