@@ -46,6 +46,7 @@ mod launch;
 mod linkparts;
 mod list;
 mod lookwatch;
+mod metered;
 mod model;
 mod mover;
 mod native;
@@ -78,6 +79,10 @@ mod secrets;
 mod selection;
 mod selfcheck;
 mod settings;
+mod settingsio;
+// Each setting's name and its value in words, for the import review (#1891).
+mod settingsnames;
+mod sharecap;
 // The offer of Mesa's software renderer (#476): Windows only, where WARP draws without a card;
 // Linux and macOS have their own software OpenGL.
 mod moved;
@@ -175,6 +180,15 @@ pub fn app_picture() -> std::sync::Arc<egui::IconData> {
         std::sync::Arc::new(eframe::icon_data::from_png_bytes(png).unwrap_or_default())
     })
     .clone()
+}
+
+/// Hands off the person's computer: nothing opens in their browser, file manager or programs
+/// ([`launch`]). An off-screen run ([`offscreen`]) logs what would have opened instead, and so do
+/// this crate's own tests, which run on a computer someone is using: the expired-link tests
+/// opened their test server's `http://127.0.0.1:<port>/page` in that person's browser. (The
+/// clipboard needs no such rule: tests write only a private one, `win32::private_clipboard`.)
+pub fn hands_off() -> bool {
+    offscreen() || cfg!(test)
 }
 
 /// MDM_OFFSCREEN=1, for screenshots and checks (tools/lab/docs-shots.ps1): every window opens

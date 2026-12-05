@@ -71,6 +71,11 @@
 | 🚀 [Download](#download) | ⚡ [Why switch](#why-switch-from-idm) | 🖼️ [Screenshots](#screenshots) | ✨ [Getting started](docs/getting-started.md) | 📜 [Help and tutorials](docs/README.md) |
 | --- | --- | --- | --- | --- |
 
+<p align="center">
+  <b>📱 MDM for Android: coming soon to Google Play</b><br>
+  <a href="#on-android-a-preview-built-from-source"><img src="docs/images/android-play-shots.webp" width="920" alt="Mister Download Manager on Android: the download list, a video's quality picker, a torrent's files, resuming after a drop, queues and the scheduler, the built-in browser finding a video, and the same app on a computer"></a>
+</p>
+
 ## Why switch from IDM?
 
 **Same window you know. Your downloads finish sooner. And it costs nothing.**
@@ -201,7 +206,8 @@ on in the background with their notifications, and links shared to it from other
 its own web browser, with tabs, private tabs and an ad and tracker blocker that is on to begin
 with (Brave's adblock-rust over EasyList and EasyPrivacy, a shield per site to turn it off),
 whose downloads and videos go straight to MDM ([docs/android-browser.md](docs/android-browser.md)). It isn't
-in the releases yet: to try it now, build it from source ([android/README.md](android/README.md)).
+in the releases yet, and it's coming soon to Google Play: to try it now, build it from source
+([android/README.md](android/README.md)).
 
 ## 🌍 In your language
 
@@ -354,7 +360,8 @@ right-to-left window.
   right-click menu's **Download all links** brings the page's pictures too, hidden until you ask.
 - **Downloads videos** from web pages (a button appears just above the video, never over the picture, on many pages before it plays, dark or light as the site is; playlists,
   subtitles, also those a page's own player shows, the sound alone), **image galleries** with gallery-dl, and **torrents and magnet links**
-  (sequential order, RSS feeds, sharing limits, your own trackers and an optional public tracker list for more peers).
+  (sequential order, RSS feeds, your own trackers and an optional public tracker list for more peers; finished torrents share
+  only once you say yes, stop at a share ratio of 1.00, use at most half your upload speed and pause on metered connections).
 - **Many links at once**: the Link grabber sorts them into packages and extracts the archives
   (zip, 7z, rar) when they're in. Give it an **FTP folder or a web server's "Index of" page** and it
   lists every file in it and its subfolders, keeping the folder tree when they download; paste a
@@ -394,6 +401,9 @@ right-to-left window.
   to 200 %, with **View → Interface size**. 87 languages, and a portable version for USB sticks.
 - **Works from the keyboard and with screen readers** (Narrator, NVDA): every window, dialog and
   menu ([the keys](docs/keyboard-shortcuts.md)).
+- **Takes your setup along**: export your settings to a file, or copy them as text and paste them
+  in MDM on another computer or phone; you see each change before it's made, and passwords never
+  leave the computer ([how](docs/options.md#export-and-import-settings)).
 - **No ads, no trial, no account**. Free and open source.
 
 Step by step: [your first download](docs/guide-first-download.md) ·
