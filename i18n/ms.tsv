@@ -1449,6 +1449,10 @@
 #. {category} = a category name such as "Music" (keep the braces as they are)
 #, machine
 	Change folder for "{category}" category on last selected	Tukar folder kategori "{category}" kepada folder terakhir yang dipilih
+#. text in startcheck.rs
+#. button in the window that says what MDM found missing at its start: look again (after fixing it)
+#, machine
+	Check again	Semak lagi
 #. text in the Link grabber window
 #. Link grabber button (IDM's): tick every link
 #, machine
@@ -3290,6 +3294,10 @@
 #. the phone's Download video page: the row that opens where MDM takes yt-dlp and ffmpeg from
 #, machine
 	Helpers	Pembantu
+#. text in startcheck.rs
+#. title of the window that says MDM can't use its helpers' folder (where it keeps yt-dlp, ffmpeg and its other helper programs)
+#, machine
+	Helpers' folder	Folder pembantu
 #. text in errors.rs; button in gallerydlg.rs; text in the Download video window
 #. button in Download video: where MDM takes yt-dlp and ffmpeg from
 #. the trailing ... means it opens a window: keep it
@@ -4174,10 +4182,18 @@
 #. Options → Remote → Pair a device: the remote control isn't listening (no network, port taken): the Remote page says why
 #, machine
 	MDM can't be reached on the network now: Options → Remote says why.	MDM tidak dapat dicapai pada rangkaian sekarang: Pilihan → Jauh menyatakan sebabnya.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where MDM can't make or write its helpers' folder; {folder} = the folder's path
+#, machine
+	MDM can't save files in its helpers' folder ({folder}), so it can't download or update yt-dlp, ffmpeg and its other helpers there, and videos may not download. Check that your user may write there and that its drive has free space, then choose Check again.	MDM tidak dapat menyimpan fail dalam folder pembantunya ({folder}), jadi ia tidak dapat memuat turun atau mengemas kini yt-dlp, ffmpeg dan pembantu lain di sana, serta video mungkin tidak dapat dimuat turun. Semak sama ada pengguna anda dibenarkan menulis di situ dan pemacu mempunyai ruang kosong, kemudian pilih Semak lagi.
 #. text in remote.rs
 #. remote control page (on a phone): the address typed isn't one MDM downloads (not http, https, ftp or magnet)
 #, machine
 	MDM cannot download this address.	MDM tidak dapat memuat turun alamat ini.
+#. text in startcheck.rs
+#. added under the text of the window that says what MDM found missing at its start, when Check again found it still missing
+#, machine
+	MDM checked again: it is still so.	MDM telah menyemak lagi: keadaannya masih sama.
 #. text in remote.rs
 #. remote control page (on a phone): adding a download failed
 #, machine
@@ -4203,6 +4219,10 @@
 #. the phone's Helpers: what the page is about
 #, machine
 	MDM downloads its own copies of these programs, checked against their publishers' signatures, and keeps them up to date.	MDM memuat turun salinan program ini sendiri, disemak terhadap tandatangan penerbitnya, dan memastikan ia sentiasa terkini.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where the system names no folder for MDM's data (the user's application data)
+#, machine
+	MDM found no folder for its data (your user folder's application data), so it has nowhere to keep yt-dlp, ffmpeg and its other helpers, and videos won't download. Check that your user folder is there and can be written to, then choose Check again.	MDM tidak menemui sebarang folder untuk datanya (data aplikasi dalam folder pengguna anda), jadi ia tiada tempat untuk menyimpan yt-dlp, ffmpeg dan pembantu lain, dan video tidak akan dimuat turun. Semak sama ada folder pengguna anda wujud dan boleh ditulis, kemudian pilih Semak lagi.
 #. text in helpers.rs
 #. Video helpers: MDM can't download this helper on this Windows (ffmpeg on 32-bit Windows); "Use another program" is the button below
 #, machine
@@ -4223,6 +4243,10 @@
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 #, machine
 	MDM's browser isn't signed in to {site} yet. Sign in there, then tap Signed in, try again.	Penyemak imbas MDM belum log masuk ke {site} lagi. Log masuk di sana, kemudian ketik Log masuk, cuba lagi.
+#. text in startcheck.rs
+#. the helpers' folder window (Linux, macOS), at a start where the folder is on a drive mounted "noexec" (keep the word): no program can run from it; {folder} = the folder's path; MDM_DATA_DIR = keep the name
+#, machine
+	MDM's helpers' folder ({folder}) is on a drive that doesn't let programs run (mounted noexec), so yt-dlp, ffmpeg and MDM's other helpers can't start, and videos won't download. Mount the drive without noexec, or start MDM with its data folder on another drive (MDM_DATA_DIR), then choose Check again.	Folder pembantu MDM ({folder}) berada pada pemacu yang tidak membenarkan program dijalankan (dilekapkan noexec), jadi yt-dlp, ffmpeg dan pembantu MDM lain tidak dapat dimulakan, dan video tidak akan dimuat turun. Lekapkan pemacu tanpa noexec, atau mulakan MDM dengan folder datanya pada pemacu lain (MDM_DATA_DIR), kemudian pilih Semak lagi.
 #. text in errors.rs
 #. error installing ffmpeg: the list of builds MDM accepts couldn't be read; {detail} = the technical detail, in English
 #, machine

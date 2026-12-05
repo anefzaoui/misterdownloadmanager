@@ -84,6 +84,7 @@ mod setup;
 mod sitewait;
 #[cfg(windows)]
 mod softgl;
+mod startcheck;
 mod store;
 mod sysprogress;
 mod theme;

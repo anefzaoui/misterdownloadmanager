@@ -1269,6 +1269,10 @@
 #. {category} = a category name such as "Music" (keep the braces as they are)
 #, machine
 	Change folder for "{category}" category on last selected	上次选择下载时更改“{category}”类别的文件夹
+#. text in startcheck.rs
+#. button in the window that says what MDM found missing at its start: look again (after fixing it)
+#, machine
+	Check again	重新检查
 #. text in the Link grabber window
 #. Link grabber button (IDM's): tick every link
 	Check all	全选
@@ -3035,6 +3039,10 @@
 #. the phone's Download video page: the row that opens where MDM takes yt-dlp and ffmpeg from
 #, machine
 	Helpers	帮助程序
+#. text in startcheck.rs
+#. title of the window that says MDM can't use its helpers' folder (where it keeps yt-dlp, ffmpeg and its other helper programs)
+#, machine
+	Helpers' folder	辅助程序文件夹
 #. text in errors.rs; button in gallerydlg.rs; text in the Download video window
 #. button in Download video: where MDM takes yt-dlp and ffmpeg from
 #. the trailing ... means it opens a window: keep it
@@ -3871,10 +3879,18 @@
 #. Options → Remote → Pair a device: the remote control isn't listening (no network, port taken): the Remote page says why
 #, machine
 	MDM can't be reached on the network now: Options → Remote says why.	现在无法通过网络访问 MDM：原因见“选项”→“远程”。
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where MDM can't make or write its helpers' folder; {folder} = the folder's path
+#, machine
+	MDM can't save files in its helpers' folder ({folder}), so it can't download or update yt-dlp, ffmpeg and its other helpers there, and videos may not download. Check that your user may write there and that its drive has free space, then choose Check again.	MDM 无法将文件保存到辅助程序文件夹 ({folder})，因此无法在该处下载或更新 yt-dlp、ffmpeg 及其它辅助程序，视频可能无法下载。请检查您的用户账户是否有写入权限以及磁盘是否有可用空间，然后点击“重新检查”。
 #. text in remote.rs
 #. remote control page (on a phone): the address typed isn't one MDM downloads (not http, https, ftp or magnet)
 #, machine
 	MDM cannot download this address.	MDM 无法下载此地址。
+#. text in startcheck.rs
+#. added under the text of the window that says what MDM found missing at its start, when Check again found it still missing
+#, machine
+	MDM checked again: it is still so.	MDM 已重新检查：问题仍然存在。
 #. text in remote.rs
 #. remote control page (on a phone): adding a download failed
 #, machine
@@ -3900,6 +3916,10 @@
 #. the phone's Helpers: what the page is about
 #, machine
 	MDM downloads its own copies of these programs, checked against their publishers' signatures, and keeps them up to date.	MDM 会下载这些程序的副本，并对照其发布者的签名进行检查，然后保持它们为最新版本。
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where the system names no folder for MDM's data (the user's application data)
+#, machine
+	MDM found no folder for its data (your user folder's application data), so it has nowhere to keep yt-dlp, ffmpeg and its other helpers, and videos won't download. Check that your user folder is there and can be written to, then choose Check again.	MDM 未找到存放其数据的文件夹（用户文件夹中的应用程序数据），因此没有位置存放 yt-dlp、ffmpeg 及其他辅助程序，视频将无法下载。请检查您的用户文件夹是否存在且可写入，然后点击“重新检查”。
 #. text in helpers.rs
 #. Video helpers: MDM can't download this helper on this Windows (ffmpeg on 32-bit Windows); "Use another program" is the button below
 #, machine
@@ -3920,6 +3940,10 @@
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 #, machine
 	MDM's browser isn't signed in to {site} yet. Sign in there, then tap Signed in, try again.	MDM 的浏览器尚未登录 {site}。请在那里登录，然后点击“已登录，重试”。
+#. text in startcheck.rs
+#. the helpers' folder window (Linux, macOS), at a start where the folder is on a drive mounted "noexec" (keep the word): no program can run from it; {folder} = the folder's path; MDM_DATA_DIR = keep the name
+#, machine
+	MDM's helpers' folder ({folder}) is on a drive that doesn't let programs run (mounted noexec), so yt-dlp, ffmpeg and MDM's other helpers can't start, and videos won't download. Mount the drive without noexec, or start MDM with its data folder on another drive (MDM_DATA_DIR), then choose Check again.	MDM 辅助程序文件夹 ({folder}) 所在的磁盘驱动器禁止运行程序（挂载了 noexec），导致 yt-dlp、ffmpeg 和 MDM 的其它辅助程序无法启动，视频将无法下载。请重新挂载该驱动器且不带 noexec 选项，或将 MDM 数据文件夹指定在其它驱动器上启动 (MDM_DATA_DIR)，然后点击“重新检查”。
 #. text in errors.rs
 #. error installing ffmpeg: the list of builds MDM accepts couldn't be read; {detail} = the technical detail, in English
 #, machine

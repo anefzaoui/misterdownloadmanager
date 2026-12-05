@@ -1442,6 +1442,10 @@
 #. {category} = a category name such as "Music" (keep the braces as they are)
 #, machine
 	Change folder for "{category}" category on last selected	শেষ নিৰ্বাচিতত "{category}" শ্ৰেণীৰ বাবে ফোল্ডাৰ সলনি কৰক
+#. text in startcheck.rs
+#. button in the window that says what MDM found missing at its start: look again (after fixing it)
+#, machine
+	Check again	পুনৰ পৰীক্ষা কৰক
 #. text in the Link grabber window
 #. Link grabber button (IDM's): tick every link
 #, machine
@@ -3279,6 +3283,10 @@
 #. the phone's Download video page: the row that opens where MDM takes yt-dlp and ffmpeg from
 #, machine
 	Helpers	সহায়কসমূহ
+#. text in startcheck.rs
+#. title of the window that says MDM can't use its helpers' folder (where it keeps yt-dlp, ffmpeg and its other helper programs)
+#, machine
+	Helpers' folder	সহায়িকা ফোল্ডাৰ
 #. text in errors.rs; button in gallerydlg.rs; text in the Download video window
 #. button in Download video: where MDM takes yt-dlp and ffmpeg from
 #. the trailing ... means it opens a window: keep it
@@ -4163,10 +4171,18 @@
 #. Options → Remote → Pair a device: the remote control isn't listening (no network, port taken): the Remote page says why
 #, machine
 	MDM can't be reached on the network now: Options → Remote says why.	MDM-ত এতিয়া নেটৱৰ্কত উপনীত হ’ব নোৱাৰি: বিকল্প → ৰিম’ট-এ কিয় বুলি কয়।
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where MDM can't make or write its helpers' folder; {folder} = the folder's path
+#, machine
+	MDM can't save files in its helpers' folder ({folder}), so it can't download or update yt-dlp, ffmpeg and its other helpers there, and videos may not download. Check that your user may write there and that its drive has free space, then choose Check again.	MDM-এ ইয়াৰ সহায়িকা ফোল্ডাৰত ({folder}) ফাইল সংৰক্ষণ কৰিব নোৱাৰে, সেয়েহে ই তাত yt-dlp, ffmpeg আৰু আন সহায়িকাসমূহ ডাউনলোড বা আপডেট কৰিব নোৱাৰে, আৰু ভিডিঅ’ ডাউনলোড নহ’বও পাৰে। আপোনাৰ ব্যৱহাৰকাৰীৰ তাত লিখাৰ অনুমতি আছে নে নাই আৰু ইয়াৰ ড্ৰাইভত খালী ঠাই আছে নে নাই পৰীক্ষা কৰক, তাৰ পিছত পুনৰ পৰীক্ষা কৰক বাছক।
 #. text in remote.rs
 #. remote control page (on a phone): the address typed isn't one MDM downloads (not http, https, ftp or magnet)
 #, machine
 	MDM cannot download this address.	MDM-এ এই ঠিকনাটো ডাউনল’ড কৰিব নোৱাৰে।
+#. text in startcheck.rs
+#. added under the text of the window that says what MDM found missing at its start, when Check again found it still missing
+#, machine
+	MDM checked again: it is still so.	MDM-এ পুনৰ পৰীক্ষা কৰিলে: ই এতিয়াও একে হৈয়ে আছে।
 #. text in remote.rs
 #. remote control page (on a phone): adding a download failed
 #, machine
@@ -4192,6 +4208,10 @@
 #. the phone's Helpers: what the page is about
 #, machine
 	MDM downloads its own copies of these programs, checked against their publishers' signatures, and keeps them up to date.	MDM-এ এই প্ৰগ্ৰামসমূহৰ নিজা কপি ডাউনলোড কৰে, প্ৰকাশকসকলৰ স্বাক্ষৰৰ সৈতে সেয়া পৰীক্ষা কৰে আৰু সেইবোৰ আপ-টু-ডেট কৰি ৰাখে।
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where the system names no folder for MDM's data (the user's application data)
+#, machine
+	MDM found no folder for its data (your user folder's application data), so it has nowhere to keep yt-dlp, ffmpeg and its other helpers, and videos won't download. Check that your user folder is there and can be written to, then choose Check again.	MDM-এ ইয়াৰ তথ্যৰ বাবে কোনো ফোল্ডাৰ বিচাৰি নাপালে (আপোনাৰ ব্যৱহাৰকাৰী ফোল্ডাৰৰ এপ্লিকেশ্বন তথ্য), গতিকে yt-dlp, ffmpeg আৰু আন সহায়িকাসমূহ ৰাখিবলৈ কোনো ঠাই নাই, আৰু ভিডিঅ’ ডাউনলোড নহ’ব। আপোনাৰ ব্যৱহাৰকাৰী ফোল্ডাৰটো তাত আছে নে নাই আৰু তাত লিখিব পাৰি নে নাই পৰীক্ষা কৰক, তাৰ পিছত পুনৰ পৰীক্ষা কৰক বাছক।
 #. text in helpers.rs
 #. Video helpers: MDM can't download this helper on this Windows (ffmpeg on 32-bit Windows); "Use another program" is the button below
 #, machine
@@ -4212,6 +4232,10 @@
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 #, machine
 	MDM's browser isn't signed in to {site} yet. Sign in there, then tap Signed in, try again.	MDM-ৰ ব্ৰাউজাৰত এতিয়াও {site}-ত ছাইন ইন কৰা হোৱা নাই। তাত ছাইন ইন কৰক, তাৰ পিছত “ছাইন ইন কৰা হ'ল, পুনৰ চেষ্টা কৰক” টেপ কৰক।
+#. text in startcheck.rs
+#. the helpers' folder window (Linux, macOS), at a start where the folder is on a drive mounted "noexec" (keep the word): no program can run from it; {folder} = the folder's path; MDM_DATA_DIR = keep the name
+#, machine
+	MDM's helpers' folder ({folder}) is on a drive that doesn't let programs run (mounted noexec), so yt-dlp, ffmpeg and MDM's other helpers can't start, and videos won't download. Mount the drive without noexec, or start MDM with its data folder on another drive (MDM_DATA_DIR), then choose Check again.	MDM-ৰ সহায়িকা ফোল্ডাৰটো ({folder}) এটা এনে ড্ৰাইভত আছে যিয়ে প্ৰগ্ৰামসমূহ চলিবলৈ নিদিয়ে (noexec মাউণ্ট কৰা হৈছে), যাৰ বাবে yt-dlp, ffmpeg আৰু MDM-ৰ অন্যান্য সহায়িকাসমূহ আৰম্ভ হ’ব নোৱাৰে, আৰু ভিডিঅ’ ডাউনলোড নহ’ব। ড্ৰাইভটো noexec অবিহনে মাউণ্ট কৰক, বা অন্য কোনো ড্ৰাইভত থকা তথ্য ফোল্ডাৰৰ সৈতে MDM আৰম্ভ কৰক (MDM_DATA_DIR), তাৰ পিছত পুনৰ পৰীক্ষা কৰক বাছক।
 #. text in errors.rs
 #. error installing ffmpeg: the list of builds MDM accepts couldn't be read; {detail} = the technical detail, in English
 #, machine

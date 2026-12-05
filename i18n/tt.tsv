@@ -1442,6 +1442,10 @@
 #. {category} = a category name such as "Music" (keep the braces as they are)
 #, machine
 	Change folder for "{category}" category on last selected	Соңгы сайланган өчен "{category}" категориясе папкасын үзгәртү
+#. text in startcheck.rs
+#. button in the window that says what MDM found missing at its start: look again (after fixing it)
+#, machine
+	Check again	Кабат тикшерү
 #. text in the Link grabber window
 #. Link grabber button (IDM's): tick every link
 #, machine
@@ -3279,6 +3283,10 @@
 #. the phone's Download video page: the row that opens where MDM takes yt-dlp and ffmpeg from
 #, machine
 	Helpers	Ярдәмчеләр
+#. text in startcheck.rs
+#. title of the window that says MDM can't use its helpers' folder (where it keeps yt-dlp, ffmpeg and its other helper programs)
+#, machine
+	Helpers' folder	Ярдәмче программалар папкасы
 #. text in errors.rs; button in gallerydlg.rs; text in the Download video window
 #. button in Download video: where MDM takes yt-dlp and ffmpeg from
 #. the trailing ... means it opens a window: keep it
@@ -4163,10 +4171,18 @@
 #. Options → Remote → Pair a device: the remote control isn't listening (no network, port taken): the Remote page says why
 #, machine
 	MDM can't be reached on the network now: Options → Remote says why.	MDM челтәрдә хәзерге вакытта ирешеп булмый: Көйләүләр → Ерактан идарә итү ни өчен икәнен әйтә.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where MDM can't make or write its helpers' folder; {folder} = the folder's path
+#, machine
+	MDM can't save files in its helpers' folder ({folder}), so it can't download or update yt-dlp, ffmpeg and its other helpers there, and videos may not download. Check that your user may write there and that its drive has free space, then choose Check again.	MDM үзенең ярдәмче программалар папкасына ({folder}) файлларны саклый алмый, шуңа күрә анда yt-dlp, ffmpeg һәм башка ярдәмчеләрне йөкли яки яңарта алмый, һәм видеолар йөкләнмәскә мөмкин. Кулланучыгызның анда язу хокукы барлыгын һәм дискта буш урын булуын тикшерегез, аннары «Кабат тикшерү»не сайлагыз.
 #. text in remote.rs
 #. remote control page (on a phone): the address typed isn't one MDM downloads (not http, https, ftp or magnet)
 #, machine
 	MDM cannot download this address.	MDM бу адресны йөкли алмый.
+#. text in startcheck.rs
+#. added under the text of the window that says what MDM found missing at its start, when Check again found it still missing
+#, machine
+	MDM checked again: it is still so.	MDM кабат тикшерде: хата төзәтелмәгән.
 #. text in remote.rs
 #. remote control page (on a phone): adding a download failed
 #, machine
@@ -4192,6 +4208,10 @@
 #. the phone's Helpers: what the page is about
 #, machine
 	MDM downloads its own copies of these programs, checked against their publishers' signatures, and keeps them up to date.	MDM бу программаларның үз күчермәләрен йөкли, аларны нәшер итүчеләрнең имзалары белән тикшерә һәм яңартып тора.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where the system names no folder for MDM's data (the user's application data)
+#, machine
+	MDM found no folder for its data (your user folder's application data), so it has nowhere to keep yt-dlp, ffmpeg and its other helpers, and videos won't download. Check that your user folder is there and can be written to, then choose Check again.	MDM үз мәгълүматлары өчен папка тапмады (кулланучы папкагыздагы кушымта мәгълүматлары), шуңа күрә аның yt-dlp, ffmpeg һәм башка ярдәмчеләрне саклар җире юк, һәм видеолар йөкләнмәячәк. Кулланучы папкагызның барлыгын һәм аңа язу мөмкинлеген тикшерегез, аннары «Кабат тикшерү»не сайлагыз.
 #. text in helpers.rs
 #. Video helpers: MDM can't download this helper on this Windows (ffmpeg on 32-bit Windows); "Use another program" is the button below
 #, machine
@@ -4212,6 +4232,10 @@
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 #, machine
 	MDM's browser isn't signed in to {site} yet. Sign in there, then tap Signed in, try again.	MDM браузерында {site} сайтына әле керелмәгән. Анда керегез, аннары «Кердем, кабатлагыз» төймәсенә басыгыз.
+#. text in startcheck.rs
+#. the helpers' folder window (Linux, macOS), at a start where the folder is on a drive mounted "noexec" (keep the word): no program can run from it; {folder} = the folder's path; MDM_DATA_DIR = keep the name
+#, machine
+	MDM's helpers' folder ({folder}) is on a drive that doesn't let programs run (mounted noexec), so yt-dlp, ffmpeg and MDM's other helpers can't start, and videos won't download. Mount the drive without noexec, or start MDM with its data folder on another drive (MDM_DATA_DIR), then choose Check again.	MDM ярдәмче программалары папкасы ({folder}) программаларны эшләтеп җибәрү тыелган дискта урнашкан (noexec белән тоташтырылган), шуңа күрә yt-dlp, ffmpeg һәм башка MDM ярдәмчеләре эшли алмый, һәм видеолар йөкләнмәячәк. Дискны noexec параметрысыз тоташтырыгыз яки MDM программасын аның мәгълүмат папкасын башка дискка күрсәтеп җибәрегез (MDM_DATA_DIR), аннары «Кабат тикшерү»не сайлагыз.
 #. text in errors.rs
 #. error installing ffmpeg: the list of builds MDM accepts couldn't be read; {detail} = the technical detail, in English
 #, machine

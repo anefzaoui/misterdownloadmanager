@@ -1133,6 +1133,9 @@
 #. text in the Options window
 #. {category} = a category name such as "Music" (keep the braces as they are)
 	Change folder for "{category}" category on last selected	Change folder for "{category}" category on last selected
+#. text in startcheck.rs
+#. button in the window that says what MDM found missing at its start: look again (after fixing it)
+	Check again	Check again
 #. text in the Link grabber window
 #. Link grabber button (IDM's): tick every link
 	Check all	Check all
@@ -1677,7 +1680,7 @@
 #. text in the Options window
 #. checkbox, Options → Downloads: Download complete and MDM's other windows that open by themselves wait while a full-screen game, app or video, a presentation or the locked screen is on, and show when the user is back
 	Don't show pop-ups while a full-screen app or presentation is running	Don't show pop-ups while a full-screen app or presentation is running
-#. text in a dialog box
+#. checkbox in a dialog box; text in a dialog box
 	Don't show this again	Don't show this again
 #. checkbox in a dialog box; checkbox in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window)
 	Don't show this dialog again	Don't show this dialog again
@@ -2525,13 +2528,16 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Heard Island and McDonald Islands	Heard Island and McDonald Islands
-#. button in the Options window; text in phoneoptions.rs; text in phonesystem.rs
+#. button in the Options window; text in phoneoptions.rs; text in phonesystem.rs; text in startcheck.rs
 #. noun: button that opens the help
 	Help	Help
 #. text in galleryphone.rs; window title in helpers.rs; text in helpersphone.rs; text in videophone.rs
 #. window title: where MDM takes its helper programs (yt-dlp, ffmpeg, gallery-dl) from
 #. the phone's Download video page: the row that opens where MDM takes yt-dlp and ffmpeg from
 	Helpers	Helpers
+#. text in startcheck.rs
+#. title of the window that says MDM can't use its helpers' folder (where it keeps yt-dlp, ffmpeg and its other helper programs)
+	Helpers' folder	Helpers' folder
 #. text in errors.rs; button in gallerydlg.rs; text in the Download video window
 #. button in Download video: where MDM takes yt-dlp and ffmpeg from
 #. the trailing ... means it opens a window: keep it
@@ -3203,9 +3209,15 @@
 #. text in the Options window
 #. Options → Remote → Pair a device: the remote control isn't listening (no network, port taken): the Remote page says why
 	MDM can't be reached on the network now: Options → Remote says why.	MDM can't be reached on the network now: Options → Remote says why.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where MDM can't make or write its helpers' folder; {folder} = the folder's path
+	MDM can't save files in its helpers' folder ({folder}), so it can't download or update yt-dlp, ffmpeg and its other helpers there, and videos may not download. Check that your user may write there and that its drive has free space, then choose Check again.	MDM can't save files in its helpers' folder ({folder}), so it can't download or update yt-dlp, ffmpeg and its other helpers there, and videos may not download. Check that your user may write there and that its drive has free space, then choose Check again.
 #. text in remote.rs
 #. remote control page (on a phone): the address typed isn't one MDM downloads (not http, https, ftp or magnet)
 	MDM cannot download this address.	MDM cannot download this address.
+#. text in startcheck.rs
+#. added under the text of the window that says what MDM found missing at its start, when Check again found it still missing
+	MDM checked again: it is still so.	MDM checked again: it is still so.
 #. text in remote.rs
 #. remote control page (on a phone): adding a download failed
 	MDM could not add it.	MDM could not add it.
@@ -3225,6 +3237,9 @@
 #. text in helpersphone.rs
 #. the phone's Helpers: what the page is about
 	MDM downloads its own copies of these programs, checked against their publishers' signatures, and keeps them up to date.	MDM downloads its own copies of these programs, checked against their publishers' signatures, and keeps them up to date.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where the system names no folder for MDM's data (the user's application data)
+	MDM found no folder for its data (your user folder's application data), so it has nowhere to keep yt-dlp, ffmpeg and its other helpers, and videos won't download. Check that your user folder is there and can be written to, then choose Check again.	MDM found no folder for its data (your user folder's application data), so it has nowhere to keep yt-dlp, ffmpeg and its other helpers, and videos won't download. Check that your user folder is there and can be written to, then choose Check again.
 #. text in helpers.rs
 #. Video helpers: MDM can't download this helper on this Windows (ffmpeg on 32-bit Windows); "Use another program" is the button below
 	MDM has no copy for this system: install it, or use another program	MDM has no copy for this system: install it, or use another program
@@ -3240,6 +3255,9 @@
 #. the phone's Download video page: "Signed in, try again" found no sign-in for the site in MDM's browser; {site} the site
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 	MDM's browser isn't signed in to {site} yet. Sign in there, then tap Signed in, try again.	MDM's browser isn't signed in to {site} yet. Sign in there, then tap Signed in, try again.
+#. text in startcheck.rs
+#. the helpers' folder window (Linux, macOS), at a start where the folder is on a drive mounted "noexec" (keep the word): no program can run from it; {folder} = the folder's path; MDM_DATA_DIR = keep the name
+	MDM's helpers' folder ({folder}) is on a drive that doesn't let programs run (mounted noexec), so yt-dlp, ffmpeg and MDM's other helpers can't start, and videos won't download. Mount the drive without noexec, or start MDM with its data folder on another drive (MDM_DATA_DIR), then choose Check again.	MDM's helpers' folder ({folder}) is on a drive that doesn't let programs run (mounted noexec), so yt-dlp, ffmpeg and MDM's other helpers can't start, and videos won't download. Mount the drive without noexec, or start MDM with its data folder on another drive (MDM_DATA_DIR), then choose Check again.
 #. text in errors.rs
 #. error installing ffmpeg: the list of builds MDM accepts couldn't be read; {detail} = the technical detail, in English
 	MDM's list of checked ffmpeg builds can't be read ({detail})	MDM's list of checked ffmpeg builds can't be read ({detail})
@@ -3837,7 +3855,7 @@
 #. text in the Link grabber window
 #. Link grabber, a link's status: a web page sent it (Click'n'Load), so it isn't looked up (name, size, online) before it is added
 	Not looked up	Not looked up
-#. text in cnl.rs; button in softgl.rs
+#. text in cnl.rs; button in softgl.rs; text in startcheck.rs
 #. button in the Click'n'Load window: refuse these links, ask again next time
 	Not now	Not now
 #. text in helpers.rs
@@ -4037,7 +4055,7 @@
 #. text in phonedl.rs
 #. the phone's ⋮ menu
 	Open a torrent file	Open a torrent file
-#. button in crashui.rs; button in a dialog box; text in a dialog box; text in phonedl.rs; text in a download's progress window; button in torrentfiles.rs; text in torrentfiles.rs
+#. button in crashui.rs; button in a dialog box; text in a dialog box; text in phonedl.rs; text in a download's progress window; text in startcheck.rs; button in torrentfiles.rs; text in torrentfiles.rs
 #. crash report window button: show the report's file in its folder
 #. title of the message when the folder of a downloaded file can't be shown
 #. button that opens the torrent's containing folder in the file manager

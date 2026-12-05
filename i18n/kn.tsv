@@ -1442,6 +1442,10 @@
 #. {category} = a category name such as "Music" (keep the braces as they are)
 #, machine
 	Change folder for "{category}" category on last selected	ಕೊನೆಯದಾಗಿ ಆಯ್ಕೆಮಾಡಿದ "{category}" ವರ್ಗದ ಫೋಲ್ಡರ್ ಬದಲಾಯಿಸಿ
+#. text in startcheck.rs
+#. button in the window that says what MDM found missing at its start: look again (after fixing it)
+#, machine
+	Check again	ಮತ್ತೊಮ್ಮೆ ಪರಿಶೀಲಿಸಿ
 #. text in the Link grabber window
 #. Link grabber button (IDM's): tick every link
 #, machine
@@ -3284,6 +3288,10 @@
 #. the phone's Download video page: the row that opens where MDM takes yt-dlp and ffmpeg from
 #, machine
 	Helpers	ಸಹಾಯಕರು
+#. text in startcheck.rs
+#. title of the window that says MDM can't use its helpers' folder (where it keeps yt-dlp, ffmpeg and its other helper programs)
+#, machine
+	Helpers' folder	ಸಹಾಯಕ ಪ್ರೋಗ್ರಾಂಗಳ ಫೋಲ್ಡರ್
 #. text in errors.rs; button in gallerydlg.rs; text in the Download video window
 #. button in Download video: where MDM takes yt-dlp and ffmpeg from
 #. the trailing ... means it opens a window: keep it
@@ -4168,10 +4176,18 @@
 #. Options → Remote → Pair a device: the remote control isn't listening (no network, port taken): the Remote page says why
 #, machine
 	MDM can't be reached on the network now: Options → Remote says why.	MDM ಅನ್ನು ಈಗ ನೆಟ್‌ವರ್ಕ್‌ನಲ್ಲಿ ತಲುಪಲು ಸಾಧ್ಯವಿಲ್ಲ: ಆಯ್ಕೆಗಳು → ರಿಮೋಟ್ ಏಕೆ ಎಂದು ಹೇಳುತ್ತದೆ.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where MDM can't make or write its helpers' folder; {folder} = the folder's path
+#, machine
+	MDM can't save files in its helpers' folder ({folder}), so it can't download or update yt-dlp, ffmpeg and its other helpers there, and videos may not download. Check that your user may write there and that its drive has free space, then choose Check again.	MDM ತನ್ನ ಸಹಾಯಕ ಪ್ರೋಗ್ರಾಂಗಳ ಫೋಲ್ಡರ್‌ನಲ್ಲಿ ({folder}) ಫೈಲ್‌ಗಳನ್ನು ಉಳಿಸಲು ಸಾಧ್ಯವಾಗುತ್ತಿಲ್ಲ, ಆದ್ದರಿಂದ yt-dlp, ffmpeg ಮತ್ತು ಇತರ ಸಹಾಯಕರನ್ನು ಅಲ್ಲಿ ಡೌನ್‌ಲೋಡ್ ಮಾಡಲು ಅಥವಾ ನವೀಕರಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ, ಹಾಗೂ ವೀಡಿಯೊಗಳು ಡೌನ್‌ಲೋಡ್ ಆಗದಿರಬಹುದು. ನಿಮ್ಮ ಬಳಕೆದಾರರಿಗೆ ಅಲ್ಲಿ ಬರೆಯುವ ಅನುಮತಿ ಇದೆಯೇ ಮತ್ತು ಅದರ ಡ್ರೈವ್‌ನಲ್ಲಿ ಮುಕ್ತ ಸ್ಥಳಾವಕಾಶವಿದೆಯೇ ಎಂದು ಪರಿಶೀಲಿಸಿ, ನಂತರ ಮತ್ತೊಮ್ಮೆ ಪರಿಶೀಲಿಸಿ ಆಯ್ಕೆಮಾಡಿ.
 #. text in remote.rs
 #. remote control page (on a phone): the address typed isn't one MDM downloads (not http, https, ftp or magnet)
 #, machine
 	MDM cannot download this address.	MDM ಈ ವಿಳಾಸವನ್ನು ಡೌನ್‌ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಿಲ್ಲ.
+#. text in startcheck.rs
+#. added under the text of the window that says what MDM found missing at its start, when Check again found it still missing
+#, machine
+	MDM checked again: it is still so.	MDM ಮತ್ತೊಮ್ಮೆ ಪರಿಶೀಲಿಸಿದೆ: ಸಮಸ್ಯೆ ಇನ್ನೂ ಮುಂದುವರಿದಿದೆ.
 #. text in remote.rs
 #. remote control page (on a phone): adding a download failed
 #, machine
@@ -4197,6 +4213,10 @@
 #. the phone's Helpers: what the page is about
 #, machine
 	MDM downloads its own copies of these programs, checked against their publishers' signatures, and keeps them up to date.	MDM ಈ ಪ್ರೋಗ್ರಾಂಗಳ ತನ್ನದೇ ಆದ ಪ್ರತಿಗಳನ್ನು ಡೌನ್‌ಲೋಡ್ ಮಾಡುತ್ತದೆ, ಅವುಗಳ ಪ್ರಕಾಶಕರ ಸಹಿಗಳ ವಿರುದ್ಧ ಪರಿಶೀಲಿಸುತ್ತದೆ ಮತ್ತು ಅವುಗಳನ್ನು ನವೀಕೃತವಾಗಿರಿಸುತ್ತದೆ.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where the system names no folder for MDM's data (the user's application data)
+#, machine
+	MDM found no folder for its data (your user folder's application data), so it has nowhere to keep yt-dlp, ffmpeg and its other helpers, and videos won't download. Check that your user folder is there and can be written to, then choose Check again.	MDM ಗೆ ತನ್ನ ಡೇಟಾಗಾಗಿ ಯಾವುದೇ ಫೋಲ್ಡರ್ ಕಂಡುಬಂದಿಲ್ಲ (ನಿಮ್ಮ ಬಳಕೆದಾರ ಫೋಲ್ಡರ್‌ನ ಅಪ್ಲಿಕೇಶನ್ ಡೇಟಾ), ಆದ್ದರಿಂದ yt-dlp, ffmpeg ಮತ್ತು ಅದರ ಇತರ ಸಹಾಯಕ ಪ್ರೋಗ್ರಾಂಗಳನ್ನು ಉಳಿಸಿಕೊಳ್ಳಲು ಸ್ಥಳವಿಲ್ಲ, ಹಾಗೂ ವೀಡಿಯೊಗಳು ಡೌನ್‌ಲೋಡ್ ಆಗುವುದಿಲ್ಲ. ನಿಮ್ಮ ಬಳಕೆದಾರ ಫೋಲ್ಡರ್ ಲಭ್ಯವಿದೆಯೇ ಮತ್ತು ಅದಕ್ಕೆ ಬರೆಯಲು ಸಾಧ್ಯವೇ ಎಂದು ಪರಿಶೀಲಿಸಿ, ನಂತರ ಮತ್ತೊಮ್ಮೆ ಪರಿಶೀಲಿಸಿ ಆಯ್ಕೆಮಾಡಿ.
 #. text in helpers.rs
 #. Video helpers: MDM can't download this helper on this Windows (ffmpeg on 32-bit Windows); "Use another program" is the button below
 #, machine
@@ -4217,6 +4237,10 @@
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 #, machine
 	MDM's browser isn't signed in to {site} yet. Sign in there, then tap Signed in, try again.	MDM ನ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಇನ್ನೂ {site} ಗೆ ಸೈನ್ ಇನ್ ಆಗಿಲ್ಲ. ಅಲ್ಲಿ ಸೈನ್ ಇನ್ ಮಾಡಿ, ನಂತರ “ಸೈನ್ ಇನ್ ಆಗಿದ್ದೇನೆ, ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ” ಟ್ಯಾಪ್ ಮಾಡಿ.
+#. text in startcheck.rs
+#. the helpers' folder window (Linux, macOS), at a start where the folder is on a drive mounted "noexec" (keep the word): no program can run from it; {folder} = the folder's path; MDM_DATA_DIR = keep the name
+#, machine
+	MDM's helpers' folder ({folder}) is on a drive that doesn't let programs run (mounted noexec), so yt-dlp, ffmpeg and MDM's other helpers can't start, and videos won't download. Mount the drive without noexec, or start MDM with its data folder on another drive (MDM_DATA_DIR), then choose Check again.	MDM ನ ಸಹಾಯಕ ಪ್ರೋಗ್ರಾಂಗಳ ಫೋಲ್ಡರ್ ({folder}) ಪ್ರೋಗ್ರಾಂಗಳನ್ನು ರನ್ ಮಾಡಲು ಅನುಮತಿಸದ ಡ್ರೈವ್‌ನಲ್ಲಿದೆ (noexec ನೊಂದಿಗೆ ಮೌಂಟ್ ಮಾಡಲಾಗಿದೆ), ಆದ್ದರಿಂದ yt-dlp, ffmpeg ಮತ್ತು MDM ನ ಇತರ ಸಹಾಯಕರು ಪ್ರಾರಂಭವಾಗುವುದಿಲ್ಲ, ಹಾಗೂ ವೀಡಿಯೊಗಳು ಡೌನ್‌ಲೋಡ್ ಆಗುವುದಿಲ್ಲ. ಡ್ರೈವ್ ಅನ್ನು noexec ಇಲ್ಲದೆ ಮೌಂಟ್ ಮಾಡಿ, ಅಥವಾ MDM ಅನ್ನು ಅದರ ಡೇಟಾ ಫೋಲ್ಡರ್ ಬೇರೆ ಡ್ರೈವ್‌ನಲ್ಲಿರುವಂತೆ ಪ್ರಾರಂಭಿಸಿ (MDM_DATA_DIR), ನಂತರ ಮತ್ತೊಮ್ಮೆ ಪರಿಶೀಲಿಸಿ ಆಯ್ಕೆಮಾಡಿ.
 #. text in errors.rs
 #. error installing ffmpeg: the list of builds MDM accepts couldn't be read; {detail} = the technical detail, in English
 #, machine

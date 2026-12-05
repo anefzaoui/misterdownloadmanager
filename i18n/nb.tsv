@@ -1451,6 +1451,10 @@
 #. {category} = a category name such as "Music" (keep the braces as they are)
 #, machine
 	Change folder for "{category}" category on last selected	Endre mappe for kategorien «{category}» for den sist valgte
+#. text in startcheck.rs
+#. button in the window that says what MDM found missing at its start: look again (after fixing it)
+#, machine
+	Check again	Kontroller på nytt
 #. text in the Link grabber window
 #. Link grabber button (IDM's): tick every link
 #, machine
@@ -3293,6 +3297,10 @@
 #. the phone's Download video page: the row that opens where MDM takes yt-dlp and ffmpeg from
 #, machine
 	Helpers	Hjelpere
+#. text in startcheck.rs
+#. title of the window that says MDM can't use its helpers' folder (where it keeps yt-dlp, ffmpeg and its other helper programs)
+#, machine
+	Helpers' folder	Hjelpeprogrammer-mappe
 #. text in errors.rs; button in gallerydlg.rs; text in the Download video window
 #. button in Download video: where MDM takes yt-dlp and ffmpeg from
 #. the trailing ... means it opens a window: keep it
@@ -4177,10 +4185,18 @@
 #. Options → Remote → Pair a device: the remote control isn't listening (no network, port taken): the Remote page says why
 #, machine
 	MDM can't be reached on the network now: Options → Remote says why.	MDM kan ikke nås på nettverket nå: Alternativer → Fjernkontroll sier hvorfor.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where MDM can't make or write its helpers' folder; {folder} = the folder's path
+#, machine
+	MDM can't save files in its helpers' folder ({folder}), so it can't download or update yt-dlp, ffmpeg and its other helpers there, and videos may not download. Check that your user may write there and that its drive has free space, then choose Check again.	MDM kan ikke lagre filer i mappen for hjelpeprogrammer ({folder}), og kan derfor ikke laste ned eller oppdatere yt-dlp, ffmpeg og andre hjelpeprogrammer der. Videoer kan kanskje ikke lastes ned. Kontroller at brukeren din har skrivetilgang dit og at stasjonen har ledig plass, og velg deretter Kontroller på nytt.
 #. text in remote.rs
 #. remote control page (on a phone): the address typed isn't one MDM downloads (not http, https, ftp or magnet)
 #, machine
 	MDM cannot download this address.	MDM kan ikke laste ned denne adressen.
+#. text in startcheck.rs
+#. added under the text of the window that says what MDM found missing at its start, when Check again found it still missing
+#, machine
+	MDM checked again: it is still so.	MDM kontrollerte på nytt: Det mangler fortsatt.
 #. text in remote.rs
 #. remote control page (on a phone): adding a download failed
 #, machine
@@ -4206,6 +4222,10 @@
 #. the phone's Helpers: what the page is about
 #, machine
 	MDM downloads its own copies of these programs, checked against their publishers' signatures, and keeps them up to date.	MDM laster ned egne kopier av disse programmene, kontrollert mot utgivernes signaturer, og holder dem oppdatert.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where the system names no folder for MDM's data (the user's application data)
+#, machine
+	MDM found no folder for its data (your user folder's application data), so it has nowhere to keep yt-dlp, ffmpeg and its other helpers, and videos won't download. Check that your user folder is there and can be written to, then choose Check again.	MDM fant ingen mappe for dataene sine (programdata i brukermappen din), og har derfor ingen steder å lagre yt-dlp, ffmpeg og andre hjelpeprogrammer, og videoer blir ikke lastet ned. Kontroller at brukermappen finnes og kan skrives til, og velg deretter Kontroller på nytt.
 #. text in helpers.rs
 #. Video helpers: MDM can't download this helper on this Windows (ffmpeg on 32-bit Windows); "Use another program" is the button below
 #, machine
@@ -4226,6 +4246,10 @@
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 #, machine
 	MDM's browser isn't signed in to {site} yet. Sign in there, then tap Signed in, try again.	MDMs nettleser er ikke logget på {site} ennå. Logg på der, og trykk deretter på Logget på, prøv igjen.
+#. text in startcheck.rs
+#. the helpers' folder window (Linux, macOS), at a start where the folder is on a drive mounted "noexec" (keep the word): no program can run from it; {folder} = the folder's path; MDM_DATA_DIR = keep the name
+#, machine
+	MDM's helpers' folder ({folder}) is on a drive that doesn't let programs run (mounted noexec), so yt-dlp, ffmpeg and MDM's other helpers can't start, and videos won't download. Mount the drive without noexec, or start MDM with its data folder on another drive (MDM_DATA_DIR), then choose Check again.	MDMs mappe for hjelpeprogrammer ({folder}) er på en stasjon som ikke tillater kjøring av programmer (montert med noexec). yt-dlp, ffmpeg og andre hjelpeprogrammer kan derfor ikke starte, og videoer blir ikke lastet ned. Monter stasjonen uten noexec, eller start MDM med datamappen på en annen stasjon (MDM_DATA_DIR), og velg deretter Kontroller på nytt.
 #. text in errors.rs
 #. error installing ffmpeg: the list of builds MDM accepts couldn't be read; {detail} = the technical detail, in English
 #, machine

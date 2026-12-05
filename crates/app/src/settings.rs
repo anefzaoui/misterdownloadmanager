@@ -320,6 +320,10 @@ pub struct Settings {
     /// Mesa's software renderer was offered once, at a start drawn with Windows' WARP (#476,
     /// softgl.rs); View → Draw with offers it from then on.
     pub software_renderer_asked: bool,
+    /// The start's checks (#2544, startcheck.rs) whose window the user turned off with "Don't
+    /// show this again": their ids (selfcheck.rs `NEEDS`). Still checked and logged; not shown.
+    /// One found there again leaves the list: a new problem shows.
+    pub start_checks_off: Vec<String>,
     /// General: offer to download (Download File Info) links of the listed file types copied
     /// to the clipboard. On by default: without the browser extension, copying a link is the
     /// quickest way in.
@@ -752,6 +756,7 @@ impl Default for Settings {
             helpers_asked: false,
             extension_never_ask: false,
             software_renderer_asked: false,
+            start_checks_off: Vec::new(),
             clipboard_autostart: true,
             minimize_to_tray: true,
             tray_panel: true,

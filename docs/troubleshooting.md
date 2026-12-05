@@ -61,6 +61,16 @@ When none of this helps, the browser keeps the download, so nothing is lost. The
 
 See [If a video won't download](video.md#if-a-video-wont-download).
 
+## MDM says it can't use its helpers' folder {#helpers-folder}
+
+At every start MDM checks the folder where it keeps yt-dlp, ffmpeg and its other helpers (`tools` in [its data folder](#where-your-data-is)). When it can't use it, a window says why, with **Check again**, **Open folder** and **Help**:
+
+- **It can't save files there:** the folder is read-only, belongs to another user, or its drive is full or gone. Give your user the right to write there (on Windows: the folder's **Properties → Security**; on Linux or macOS: `chmod u+w`) or free some space, then choose **Check again**.
+- **Programs can't run there (Linux, macOS):** the drive is mounted `noexec`. Mount it without `noexec`, or start MDM with its data folder on another drive (`MDM_DATA_DIR=/path/to/folder`).
+- **MDM found no data folder:** the system names no folder for programs' data (your user folder is missing or not writable).
+
+**Don't show this again** stops the window for that problem; MDM still checks and writes what it found to its log, and the window comes back if the folder works again and later breaks.
+
 ## A magnet link takes a long time
 
 A magnet link has to get the torrent's file list from other peers first. That can take a minute or two, and longer for torrents with few peers. If nobody answers in about three minutes, MDM gives up; try again later, or use the `.torrent` file if the site offers one.

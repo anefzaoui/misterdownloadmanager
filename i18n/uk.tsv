@@ -1442,6 +1442,10 @@
 #. {category} = a category name such as "Music" (keep the braces as they are)
 #, machine
 	Change folder for "{category}" category on last selected	Змінити папку для категорії "{category}" на останню вибрану
+#. text in startcheck.rs
+#. button in the window that says what MDM found missing at its start: look again (after fixing it)
+#, machine
+	Check again	Повторити перевірку
 #. text in the Link grabber window
 #. Link grabber button (IDM's): tick every link
 #, machine
@@ -3279,6 +3283,10 @@
 #. the phone's Download video page: the row that opens where MDM takes yt-dlp and ffmpeg from
 #, machine
 	Helpers	Допоміжні програми
+#. text in startcheck.rs
+#. title of the window that says MDM can't use its helpers' folder (where it keeps yt-dlp, ffmpeg and its other helper programs)
+#, machine
+	Helpers' folder	Папка допоміжних програм
 #. text in errors.rs; button in gallerydlg.rs; text in the Download video window
 #. button in Download video: where MDM takes yt-dlp and ffmpeg from
 #. the trailing ... means it opens a window: keep it
@@ -4163,10 +4171,18 @@
 #. Options → Remote → Pair a device: the remote control isn't listening (no network, port taken): the Remote page says why
 #, machine
 	MDM can't be reached on the network now: Options → Remote says why.	MDM зараз недоступний у мережі: у розділі «Параметри → Віддалений доступ» вказано причину.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where MDM can't make or write its helpers' folder; {folder} = the folder's path
+#, machine
+	MDM can't save files in its helpers' folder ({folder}), so it can't download or update yt-dlp, ffmpeg and its other helpers there, and videos may not download. Check that your user may write there and that its drive has free space, then choose Check again.	MDM не вдається зберегти файли в папці допоміжних програм ({folder}), тому неможливо завантажити чи оновити там yt-dlp, ffmpeg та інші компоненти, і відео можуть не завантажуватися. Переконайтеся, що ваш обліковий запис має права на запис до цієї папки, а на диску достатньо вільного місця, і виберіть «Повторити перевірку».
 #. text in remote.rs
 #. remote control page (on a phone): the address typed isn't one MDM downloads (not http, https, ftp or magnet)
 #, machine
 	MDM cannot download this address.	MDM не може завантажити цю адресу.
+#. text in startcheck.rs
+#. added under the text of the window that says what MDM found missing at its start, when Check again found it still missing
+#, machine
+	MDM checked again: it is still so.	MDM повторив перевірку: проблему не усунуто.
 #. text in remote.rs
 #. remote control page (on a phone): adding a download failed
 #, machine
@@ -4192,6 +4208,10 @@
 #. the phone's Helpers: what the page is about
 #, machine
 	MDM downloads its own copies of these programs, checked against their publishers' signatures, and keeps them up to date.	MDM завантажує власні копії цих програм, перевірені за підписами їхніх видавців, і підтримує їх в актуальному стані.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where the system names no folder for MDM's data (the user's application data)
+#, machine
+	MDM found no folder for its data (your user folder's application data), so it has nowhere to keep yt-dlp, ffmpeg and its other helpers, and videos won't download. Check that your user folder is there and can be written to, then choose Check again.	MDM не вдалося знайти папку для своїх даних (дані програм у вашій папці користувача), тому немає місця для збереження yt-dlp, ffmpeg та інших допоміжних програм, і відео не завантажуватимуться. Переконайтеся, що ваша папка користувача існує та доступна для запису, і виберіть «Повторити перевірку».
 #. text in helpers.rs
 #. Video helpers: MDM can't download this helper on this Windows (ffmpeg on 32-bit Windows); "Use another program" is the button below
 #, machine
@@ -4212,6 +4232,10 @@
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 #, machine
 	MDM's browser isn't signed in to {site} yet. Sign in there, then tap Signed in, try again.	У браузері MDM ще не виконано вхід на сайт {site}. Увійдіть на ньому, а потім натисніть «Увійшли, спробуйте ще раз».
+#. text in startcheck.rs
+#. the helpers' folder window (Linux, macOS), at a start where the folder is on a drive mounted "noexec" (keep the word): no program can run from it; {folder} = the folder's path; MDM_DATA_DIR = keep the name
+#, machine
+	MDM's helpers' folder ({folder}) is on a drive that doesn't let programs run (mounted noexec), so yt-dlp, ffmpeg and MDM's other helpers can't start, and videos won't download. Mount the drive without noexec, or start MDM with its data folder on another drive (MDM_DATA_DIR), then choose Check again.	Папка допоміжних програм MDM ({folder}) розміщена на диску, де заборонено запуск програм (змонтовано з параметром noexec), тому yt-dlp, ffmpeg та інші компоненти MDM не можуть запуститися, і відео не завантажуватимуться. Змонтуйте диск без параметра noexec або запустіть MDM із папкою даних на іншому диску (MDM_DATA_DIR), після чого виберіть «Повторити перевірку».
 #. text in errors.rs
 #. error installing ffmpeg: the list of builds MDM accepts couldn't be read; {detail} = the technical detail, in English
 #, machine
