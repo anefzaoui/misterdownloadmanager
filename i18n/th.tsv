@@ -64,6 +64,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	Matches {n} article now (it adds new ones only):|Matches {n} articles now (it adds new ones only):	ตรงกับ {n} บทความในขณะนี้ (เพิ่มเฉพาะบทความใหม่เท่านั้น):
+#. count in a dialog box
+#. confirmation dialog for Delete Missing; {n} = number of missing completed list entries
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Remove {n} missing download from the list? Only the list entry will be removed; no files on disk will be deleted.|Remove {n} missing downloads from the list? Only the list entries will be removed; no files on disk will be deleted.	ต้องการลบ {n} รายการดาวน์โหลดที่ไฟล์สูญหายออกจากรายการหรือไม่ จะลบเฉพาะรายการเท่านั้น โดยไม่ลบไฟล์ใดๆ ในดิสก์
 #. count in archtest.rs
 #. in a download's log: the archive test found files in it that don't read back whole; {n} how many, {files} their names
 #. {n} = a number (keep the braces as they are)
@@ -84,6 +89,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	This import changes {n} setting. Check it, then choose Apply.|This import changes {n} settings. Check them, then choose Apply.	การนำเข้านี้จะเปลี่ยนการตั้งค่า {n} รายการ ตรวจสอบรายการ แล้วเลือก นำไปใช้
+#. count in a dialog box
+#. the Turn off computer / Exit when done window: it waits until no download is still running or finishing (writing its file, being extracted…); {n} = how many are left
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Waiting for {n} download to finish.|Waiting for {n} downloads to finish.	กำลังรอให้การดาวน์โหลด {n} รายการเสร็จสิ้น
 #. count in a dialog box
 #. under the first failed downloads in the summary of a group of downloads: {n} more failed (Show in list shows them all)
 #. {n} = a number (keep the braces as they are)
@@ -854,6 +864,29 @@
 #. Options → Add an account: a note under the user name and password fields (Mega-Debrid bans the address for some minutes after a few wrong passwords)
 #, machine
 	After a few wrong passwords the service blocks this connection for some minutes.	หลังจากป้อนรหัสผ่านผิดหลายครั้ง บริการจะบล็อกการเชื่อมต่อนี้เป็นเวลาหลายนาที
+#. text in a dialog box
+#. the Exit when done window, under "Waiting for 2 downloads to finish.": after they finish, MDM closes
+#, machine
+	After that, Mister Download Manager will exit.	หลังจากนั้น Mister Download Manager จะปิดลง
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then sleep
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will go to sleep in {n} seconds.	หลังจากนั้น คอมพิวเตอร์จะเข้าสู่โหมดสลีปในอีก {n} วินาที
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then hibernate
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will hibernate in {n} seconds.	หลังจากนั้น คอมพิวเตอร์จะเข้าสู่โหมดไฮเบอร์เนตในอีก {n} วินาที
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then shut down
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will shut down in {n} seconds.	หลังจากนั้น คอมพิวเตอร์จะปิดเครื่องในอีก {n} วินาที
+#. text in a dialog box
+#. the Hang up modem when done window, under "Waiting for 2 downloads to finish.": after they finish, the dial-up connection is ended
+#, machine
+	After that, the dial-up connection will be ended.	หลังจากนั้น การเชื่อมต่อแบบโทรเข้าอินเทอร์เน็ตจะสิ้นสุดลง
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1808,6 +1841,9 @@
 #. window title in a dialog box
 #, machine
 	Confirm deletion of downloads	ยืนยันการลบการดาวน์โหลด
+#. text in a dialog box; window title in a dialog box
+#, machine
+	Confirm deletion of missing downloads	ยืนยันการลบรายการดาวน์โหลดที่ไฟล์สูญหาย
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -2123,6 +2159,14 @@
 #. text in a dialog box; window title in a dialog box
 #, machine
 	Delete category	ลบหมวดหมู่
+#. message or event log entry in the main window
+#. title of the notice when Delete Missing finds no finished download whose file is gone
+#, machine
+	Delete Missing	ลบรายการดาวน์โหลดที่ไฟล์สูญหาย
+#. text in phonedl.rs
+#. the phone's ⋮ menu: remove completed downloads whose files are missing from disk
+#, machine
+	Delete missing	ลบรายการดาวน์โหลดที่ไฟล์สูญหาย
 #. message or event log entry in the main window; text in phonesystem.rs; text in the Scheduler window
 #. the phone's queue page: delete this queue (its downloads stay)
 #, machine
@@ -2937,6 +2981,10 @@
 #. window title: the question asked when the name typed in Download File Info's Save As is a file already there
 #, machine
 	File already exists	มีไฟล์อยู่แล้ว
+#. text in the download list
+#. spoken by a screen reader and shown in tooltips for a completed download whose file is missing on disk
+#, machine
+	File is missing	ไฟล์สูญหาย
 #. text in the Options window
 #. tooltip of "Mark downloaded files as coming from the internet" on Linux
 #, machine
@@ -5033,6 +5081,10 @@
 #. tooltip on the Scheduler's weekdays when none is ticked
 #, machine
 	No day is ticked: the queue will not start	ไม่ได้เลือกวัน: คิวจะไม่เริ่มทำงาน
+#. text in a dialog box
+#. the Turn off computer window, once every download running has finished (or failed, or was stopped): the countdown follows
+#, machine
+	No download is running any more.	ไม่มีการดาวน์โหลดที่กำลังทำงานอยู่อีกต่อไป
 #. message or event log entry in the main window
 #, machine
 	No download links were found in the clipboard. Copy a text with http, https, ftp or magnet links in it, and try again.	ไม่พบลิงก์ดาวน์โหลดในคลิปบอร์ด คัดลอกข้อความที่มีลิงก์ http, https, ftp หรือ magnet แล้วลองอีกครั้ง
@@ -5125,6 +5177,10 @@
 #. the phone's browser: find in page: no match; {n} is not used
 #, machine
 	No matches	ไม่พบรายการที่ตรงกัน
+#. message or event log entry in the main window
+#. message when Delete Missing finds no finished download whose file is gone
+#, machine
+	No missing downloads found.	ไม่พบรายการดาวน์โหลดที่ไฟล์สูญหาย
 #. message or event log entry in the main window
 #. a video's or gallery's log: MDM looked for a newer yt-dlp (or gallery-dl) and the one it has is the newest; {name} = its name
 #. {name} = a file name (keep the braces as they are)
@@ -11667,8 +11723,17 @@ menu	Dark Mode support	รองรับโหมดมืด
 #, machine
 menu	Delete	ลบ
 #. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+menu	Delete &Missing	&ลบรายการดาวน์โหลดที่ไฟล์สูญหาย
+#. menu command in the main window
 #, machine
 menu	Delete from queue	ลบออกจากคิว
+#. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+menu	Delete Missing	ลบรายการดาวน์โหลดที่ไฟล์สูญหาย
 #. menu command in the main window
 #. View → Draw with: a graphics system's name (Microsoft's), usually kept as is
 #, machine
@@ -12088,6 +12153,10 @@ toolbar	Delete	ลบ
 #. toolbar button in the main window
 #, machine
 toolbar	Delete Completed	ลบรายการที่เสร็จแล้ว
+#. toolbar button in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+toolbar	Delete Missing	ลบรายการดาวน์โหลดที่ไฟล์สูญหาย
 #. toolbar button in the main window
 #. plural noun: opens the Options window (settings)
 #, machine

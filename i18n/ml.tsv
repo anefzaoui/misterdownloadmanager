@@ -64,6 +64,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	Matches {n} article now (it adds new ones only):|Matches {n} articles now (it adds new ones only):	ഇപ്പോൾ {n} ലേഖനവുമായി പൊരുത്തപ്പെടുന്നു (പുതിയവ മാത്രം ചേർക്കുന്നു):|ഇപ്പോൾ {n} ലേഖനങ്ങളുമായി പൊരുത്തപ്പെടുന്നു (പുതിയവ മാത്രം ചേർക്കുന്നു):
+#. count in a dialog box
+#. confirmation dialog for Delete Missing; {n} = number of missing completed list entries
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Remove {n} missing download from the list? Only the list entry will be removed; no files on disk will be deleted.|Remove {n} missing downloads from the list? Only the list entries will be removed; no files on disk will be deleted.	കാണാതായ {n} ഡൗൺലോഡ് ലിസ്റ്റിൽ നിന്ന് നീക്കം ചെയ്യണോ? ലിസ്റ്റിലെ വിവരങ്ങൾ മാത്രമേ നീക്കം ചെയ്യപ്പെടുകയുള്ളൂ; ഡിസ്കിലെ ഫയലുകളൊന്നും ഇല്ലാതാക്കില്ല.|കാണാതായ {n} ഡൗൺലോഡുകൾ ലിസ്റ്റിൽ നിന്ന് നീക്കം ചെയ്യണോ? ലിസ്റ്റിലെ വിവരങ്ങൾ മാത്രമേ നീക്കം ചെയ്യപ്പെടുകയുള്ളൂ; ഡിസ്കിലെ ഫയലുകളൊന്നും ഇല്ലാതാക്കില്ല.
 #. count in archtest.rs
 #. in a download's log: the archive test found files in it that don't read back whole; {n} how many, {files} their names
 #. {n} = a number (keep the braces as they are)
@@ -84,6 +89,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	This import changes {n} setting. Check it, then choose Apply.|This import changes {n} settings. Check them, then choose Apply.	ഈ ഇമ്പോർട്ട് {n} ക്രമീകരണത്തിൽ മാറ്റം വരുത്തുന്നു. ഇത് പരിശോധിച്ച് 'പ്രയോഗിക്കുക' എന്നത് തിരഞ്ഞെടുക്കുക.|ഈ ഇമ്പോർട്ട് {n} ക്രമീകരണങ്ങളിൽ മാറ്റം വരുത്തുന്നു. അവ പരിശോധിച്ച് 'പ്രയോഗിക്കുക' എന്നത് തിരഞ്ഞെടുക്കുക.
+#. count in a dialog box
+#. the Turn off computer / Exit when done window: it waits until no download is still running or finishing (writing its file, being extracted…); {n} = how many are left
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Waiting for {n} download to finish.|Waiting for {n} downloads to finish.	{n} ഡൗൺലോഡ് പൂർത്തിയാകാൻ കാത്തിരിക്കുന്നു.|{n} ഡൗൺലോഡുകൾ പൂർത്തിയാകാൻ കാത്തിരിക്കുന്നു.
 #. count in a dialog box
 #. under the first failed downloads in the summary of a group of downloads: {n} more failed (Show in list shows them all)
 #. {n} = a number (keep the braces as they are)
@@ -854,6 +864,29 @@
 #. Options → Add an account: a note under the user name and password fields (Mega-Debrid bans the address for some minutes after a few wrong passwords)
 #, machine
 	After a few wrong passwords the service blocks this connection for some minutes.	കുറച്ച് തെറ്റായ പാസ്‌വേഡുകൾക്ക് ശേഷം സേവനം ഈ കണക്ഷൻ കുറച്ച് മിനിറ്റുകൾക്ക് തടയും.
+#. text in a dialog box
+#. the Exit when done window, under "Waiting for 2 downloads to finish.": after they finish, MDM closes
+#, machine
+	After that, Mister Download Manager will exit.	അതിനുശേഷം, Mister Download Manager പുറത്തുകടക്കും.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then sleep
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will go to sleep in {n} seconds.	അതിനുശേഷം, {n} സെക്കൻഡിനുള്ളിൽ കമ്പ്യൂട്ടർ സ്ലീപ്പ് മോഡിലേക്ക് പോകും.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then hibernate
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will hibernate in {n} seconds.	അതിനുശേഷം, {n} സെക്കൻഡിനുള്ളിൽ കമ്പ്യൂട്ടർ ഹൈബർനേറ്റ് ചെയ്യും.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then shut down
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will shut down in {n} seconds.	അതിനുശേഷം, {n} സെക്കൻഡിനുള്ളിൽ കമ്പ്യൂട്ടർ ഷട്ട്ഡൗൺ ചെയ്യും.
+#. text in a dialog box
+#. the Hang up modem when done window, under "Waiting for 2 downloads to finish.": after they finish, the dial-up connection is ended
+#, machine
+	After that, the dial-up connection will be ended.	അതിനുശേഷം, ഡയൽ-അപ്പ് കണക്ഷൻ അവസാനിപ്പിക്കും.
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1808,6 +1841,9 @@
 #. window title in a dialog box
 #, machine
 	Confirm deletion of downloads	ഡൗൺലോഡുകൾ ഇല്ലാതാക്കുന്നത് സ്ഥിരീകരിക്കുക
+#. text in a dialog box; window title in a dialog box
+#, machine
+	Confirm deletion of missing downloads	കാണാതായ ഡൗൺലോഡുകൾ നീക്കം ചെയ്യുന്നത് സ്ഥിരീകരിക്കുക
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -2123,6 +2159,14 @@
 #. text in a dialog box; window title in a dialog box
 #, machine
 	Delete category	വിഭാഗം ഇല്ലാതാക്കുക
+#. message or event log entry in the main window
+#. title of the notice when Delete Missing finds no finished download whose file is gone
+#, machine
+	Delete Missing	ഡിസ്കിൽ ഇല്ലാത്തവ നീക്കം ചെയ്യുക
+#. text in phonedl.rs
+#. the phone's ⋮ menu: remove completed downloads whose files are missing from disk
+#, machine
+	Delete missing	ഡിസ്കിൽ ഇല്ലാത്തവ നീക്കം ചെയ്യുക
 #. message or event log entry in the main window; text in phonesystem.rs; text in the Scheduler window
 #. the phone's queue page: delete this queue (its downloads stay)
 #, machine
@@ -2937,6 +2981,10 @@
 #. window title: the question asked when the name typed in Download File Info's Save As is a file already there
 #, machine
 	File already exists	ഫയൽ ഇതിനകം നിലവിലുണ്ട്
+#. text in the download list
+#. spoken by a screen reader and shown in tooltips for a completed download whose file is missing on disk
+#, machine
+	File is missing	ഫയൽ കാണാനില്ല
 #. text in the Options window
 #. tooltip of "Mark downloaded files as coming from the internet" on Linux
 #, machine
@@ -5049,6 +5097,10 @@
 #. tooltip on the Scheduler's weekdays when none is ticked
 #, machine
 	No day is ticked: the queue will not start	ദിവസങ്ങളൊന്നും തിരഞ്ഞെടുത്തിട്ടില്ല: ക്യൂ ആരംഭിക്കില്ല
+#. text in a dialog box
+#. the Turn off computer window, once every download running has finished (or failed, or was stopped): the countdown follows
+#, machine
+	No download is running any more.	ഡൗൺലോഡുകളൊന്നും ഇപ്പോൾ പ്രവർത്തിക്കുന്നില്ല.
 #. message or event log entry in the main window
 #, machine
 	No download links were found in the clipboard. Copy a text with http, https, ftp or magnet links in it, and try again.	ക്ലിപ്പ്ബോർഡിൽ ഡൗൺലോഡ് ലിങ്കുകളൊന്നും കണ്ടെത്തിയില്ല. http, https, ftp അല്ലെങ്കിൽ മാഗ്നറ്റ് ലിങ്കുകളുള്ള ഒരു ടെക്സ്റ്റ് പകർത്തി വീണ്ടും ശ്രമിക്കുക.
@@ -5141,6 +5193,10 @@
 #. the phone's browser: find in page: no match; {n} is not used
 #, machine
 	No matches	പൊരുത്തങ്ങളൊന്നുമില്ല
+#. message or event log entry in the main window
+#. message when Delete Missing finds no finished download whose file is gone
+#, machine
+	No missing downloads found.	കാണാതായ ഡൗൺലോഡുകളൊന്നും കണ്ടെത്തിയില്ല.
 #. message or event log entry in the main window
 #. a video's or gallery's log: MDM looked for a newer yt-dlp (or gallery-dl) and the one it has is the newest; {name} = its name
 #. {name} = a file name (keep the braces as they are)
@@ -11701,8 +11757,17 @@ menu	Dark Mode support	ഡാർക്ക് മോഡ് പിന്തുണ
 #, machine
 menu	Delete	ഇല്ലാതാക്കുക
 #. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+menu	Delete &Missing	ഡിസ്കിൽ ഇല്ലാത്തവ &നീക്കം ചെയ്യുക
+#. menu command in the main window
 #, machine
 menu	Delete from queue	ക്യൂവിൽ നിന്ന് ഇല്ലാതാക്കുക
+#. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+menu	Delete Missing	ഡിസ്കിൽ ഇല്ലാത്തവ നീക്കം ചെയ്യുക
 #. menu command in the main window
 #. View → Draw with: a graphics system's name (Microsoft's), usually kept as is
 #, machine
@@ -12126,6 +12191,10 @@ toolbar	Delete	ഇല്ലാതാക്കുക
 #. toolbar button in the main window
 #, machine
 toolbar	Delete Completed	പൂർത്തിയായവ ഇല്ലാതാക്കുക
+#. toolbar button in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+toolbar	Delete Missing	ഡിസ്കിൽ ഇല്ലാത്തവ നീക്കം ചെയ്യുക
 #. toolbar button in the main window
 #. plural noun: opens the Options window (settings)
 #, machine

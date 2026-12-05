@@ -54,6 +54,11 @@
 #. RSS feeds window, Download rules: how many articles the feeds hold now that the rule matches (it adds only new ones)
 #. {n} = a number (keep the braces as they are)
 @plural	Matches {n} article now (it adds new ones only):|Matches {n} articles now (it adds new ones only):	Сейчас найдена {n} статья (добавляются только новые):|Сейчас найдены {n} статьи (добавляются только новые):|Сейчас найдено {n} статей (добавляются только новые):
+#. count in a dialog box
+#. confirmation dialog for Delete Missing; {n} = number of missing completed list entries
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Remove {n} missing download from the list? Only the list entry will be removed; no files on disk will be deleted.|Remove {n} missing downloads from the list? Only the list entries will be removed; no files on disk will be deleted.	Удалить {n} отсутствующую загрузку из списка? Будет удалена только запись из списка, файлы на диске затронуты не будут.|Удалить {n} отсутствующие загрузки из списка? Будут удалены только записи из списка, файлы на диске затронуты не будут.|Удалить {n} отсутствующих загрузок из списка? Будут удалены только записи из списка, файлы на диске затронуты не будут.
 #. count in archtest.rs
 #. in a download's log: the archive test found files in it that don't read back whole; {n} how many, {files} their names
 #. {n} = a number (keep the braces as they are)
@@ -71,6 +76,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	This import changes {n} setting. Check it, then choose Apply.|This import changes {n} settings. Check them, then choose Apply.	Этот импорт изменит {n} параметр. Проверьте его, затем нажмите «Применить».|Этот импорт изменит {n} параметра. Проверьте их, затем нажмите «Применить».|Этот импорт изменит {n} параметров. Проверьте их, затем нажмите «Применить».
+#. count in a dialog box
+#. the Turn off computer / Exit when done window: it waits until no download is still running or finishing (writing its file, being extracted…); {n} = how many are left
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Waiting for {n} download to finish.|Waiting for {n} downloads to finish.	Ожидание завершения {n} загрузки.|Ожидание завершения {n} загрузок.|Ожидание завершения {n} загрузок.
 #. count in a dialog box
 #. under the first failed downloads in the summary of a group of downloads: {n} more failed (Show in list shows them all)
 #. {n} = a number (keep the braces as they are)
@@ -723,6 +733,29 @@
 #. text in the Options window; text in phoneoptions.rs
 #. Options → Add an account: a note under the user name and password fields (Mega-Debrid bans the address for some minutes after a few wrong passwords)
 	After a few wrong passwords the service blocks this connection for some minutes.	После нескольких неверных паролей сервис блокирует это подключение на несколько минут.
+#. text in a dialog box
+#. the Exit when done window, under "Waiting for 2 downloads to finish.": after they finish, MDM closes
+#, machine
+	After that, Mister Download Manager will exit.	После этого Mister Download Manager закроется.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then sleep
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will go to sleep in {n} seconds.	После этого компьютер перейдёт в спящий режим через {n} с.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then hibernate
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will hibernate in {n} seconds.	После этого компьютер перейдёт в режим гибернации через {n} с.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then shut down
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will shut down in {n} seconds.	После этого компьютер завершит работу через {n} с.
+#. text in a dialog box
+#. the Hang up modem when done window, under "Waiting for 2 downloads to finish.": after they finish, the dial-up connection is ended
+#, machine
+	After that, the dial-up connection will be ended.	После этого коммутируемое подключение будет разорвано.
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Aland Islands	Аландские острова
@@ -1504,6 +1537,9 @@
 	Confirm before deleting downloads	Подтверждать удаление загрузок
 #. window title in a dialog box
 	Confirm deletion of downloads	Подтверждение удаления загрузок
+#. text in a dialog box; window title in a dialog box
+#, machine
+	Confirm deletion of missing downloads	Подтверждение удаления загрузок с отсутствующими файлами
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Congo	Конго
@@ -1766,6 +1802,14 @@
 	Delete archives after extracting	Удалять архивы после извлечения
 #. text in a dialog box; window title in a dialog box
 	Delete category	Удалить категорию
+#. message or event log entry in the main window
+#. title of the notice when Delete Missing finds no finished download whose file is gone
+#, machine
+	Delete Missing	Удаление загрузок с отсутствующими файлами
+#. text in phonedl.rs
+#. the phone's ⋮ menu: remove completed downloads whose files are missing from disk
+#, machine
+	Delete missing	Удалить загрузки с отсутствующими файлами
 #. message or event log entry in the main window; text in phonesystem.rs; text in the Scheduler window
 #. the phone's queue page: delete this queue (its downloads stay)
 	Delete queue	Удалить очередь
@@ -2427,6 +2471,10 @@
 #. text in a dialog box
 #. window title: the question asked when the name typed in Download File Info's Save As is a file already there
 	File already exists	Файл уже существует
+#. text in the download list
+#. spoken by a screen reader and shown in tooltips for a completed download whose file is missing on disk
+#, machine
+	File is missing	Файл отсутствует
 #. text in the Options window
 #. tooltip of "Mark downloaded files as coming from the internet" on Linux
 	File managers show where the files marked this way came from. Unticked, no download is marked.	Файловые менеджеры показывают, откуда скачан файл с такой меткой. Если чекбокс снят, метка не ставится.
@@ -4155,6 +4203,10 @@
 #. text in the Scheduler window
 #. tooltip on the Scheduler's weekdays when none is ticked
 	No day is ticked: the queue will not start	Не выбран ни один день: очередь не запустится
+#. text in a dialog box
+#. the Turn off computer window, once every download running has finished (or failed, or was stopped): the countdown follows
+#, machine
+	No download is running any more.	Активных загрузок больше нет.
 #. message or event log entry in the main window
 	No download links were found in the clipboard. Copy a text with http, https, ftp or magnet links in it, and try again.	В буфере обмена не найдено ссылок для загрузки. Скопируйте текст со ссылками http, https, ftp или magnet-ссылками и повторите попытку.
 #. text in preview.rs
@@ -4233,6 +4285,10 @@
 #. the phone's browser: find in page: no match; {n} is not used
 #, machine
 	No matches	Совпадений нет
+#. message or event log entry in the main window
+#. message when Delete Missing finds no finished download whose file is gone
+#, machine
+	No missing downloads found.	Загрузки с отсутствующими файлами не найдены.
 #. message or event log entry in the main window
 #. a video's or gallery's log: MDM looked for a newer yt-dlp (or gallery-dl) and the one it has is the newest; {name} = its name
 #. {name} = a file name (keep the braces as they are)
@@ -10749,8 +10805,17 @@ menu	Dark Mode support	Следовать теме системы
 #, machine
 menu	Delete	Удалить
 #. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+menu	Delete &Missing	Удалить загрузки с &отсутствующими файлами
+#. menu command in the main window
 #, machine
 menu	Delete from queue	Удалить из очереди
+#. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+menu	Delete Missing	Удалить загрузки с отсутствующими файлами
 #. menu command in the main window
 #. View → Draw with: a graphics system's name (Microsoft's), usually kept as is
 #, machine
@@ -11167,6 +11232,10 @@ toolbar	Add URL	Добавить URL
 toolbar	Delete	Удалить
 #. toolbar button in the main window
 toolbar	Delete Completed	Удалить завершённые
+#. toolbar button in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+toolbar	Delete Missing	Удалить загрузки с отсутствующими файлами
 #. toolbar button in the main window
 #. plural noun: opens the Options window (settings)
 #, machine

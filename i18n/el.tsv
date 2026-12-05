@@ -64,6 +64,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	Matches {n} article now (it adds new ones only):|Matches {n} articles now (it adds new ones only):	Αντιστοιχεί τώρα {n} άρθρο (προστίθενται μόνο νέα):|Αντιστοιχούν τώρα {n} άρθρα (προστίθενται μόνο νέα):
+#. count in a dialog box
+#. confirmation dialog for Delete Missing; {n} = number of missing completed list entries
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Remove {n} missing download from the list? Only the list entry will be removed; no files on disk will be deleted.|Remove {n} missing downloads from the list? Only the list entries will be removed; no files on disk will be deleted.	Θέλετε να αφαιρέσετε από τη λίστα {n} λήψη με αρχείο που λείπει; Θα αφαιρεθεί μόνο η καταχώριση από τη λίστα. Δεν θα διαγραφούν αρχεία από τον δίσκο.|Θέλετε να αφαιρέσετε από τη λίστα {n} λήψεις με αρχεία που λείπουν; Θα αφαιρεθούν μόνο οι καταχωρίσεις από τη λίστα. Δεν θα διαγραφούν αρχεία από τον δίσκο.
 #. count in archtest.rs
 #. in a download's log: the archive test found files in it that don't read back whole; {n} how many, {files} their names
 #. {n} = a number (keep the braces as they are)
@@ -84,6 +89,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	This import changes {n} setting. Check it, then choose Apply.|This import changes {n} settings. Check them, then choose Apply.	Αυτή η εισαγωγή αλλάζει {n} ρύθμιση. Ελέγξτε την και, στη συνέχεια, επιλέξτε «Εφαρμογή».|Αυτή η εισαγωγή αλλάζει {n} ρυθμίσεις. Ελέγξτε τις και, στη συνέχεια, επιλέξτε «Εφαρμογή».
+#. count in a dialog box
+#. the Turn off computer / Exit when done window: it waits until no download is still running or finishing (writing its file, being extracted…); {n} = how many are left
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Waiting for {n} download to finish.|Waiting for {n} downloads to finish.	Αναμονή για την ολοκλήρωση {n} λήψης.|Αναμονή για την ολοκλήρωση {n} λήψεων.
 #. count in a dialog box
 #. under the first failed downloads in the summary of a group of downloads: {n} more failed (Show in list shows them all)
 #. {n} = a number (keep the braces as they are)
@@ -854,6 +864,29 @@
 #. Options → Add an account: a note under the user name and password fields (Mega-Debrid bans the address for some minutes after a few wrong passwords)
 #, machine
 	After a few wrong passwords the service blocks this connection for some minutes.	Μετά από μερικούς λανθασμένους κωδικούς πρόσβασης, η υπηρεσία αποκλείει αυτήν τη σύνδεση για μερικά λεπτά.
+#. text in a dialog box
+#. the Exit when done window, under "Waiting for 2 downloads to finish.": after they finish, MDM closes
+#, machine
+	After that, Mister Download Manager will exit.	Στη συνέχεια, η εφαρμογή Mister Download Manager θα τερματιστεί.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then sleep
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will go to sleep in {n} seconds.	Στη συνέχεια, ο υπολογιστής θα τεθεί σε αναστολή λειτουργίας σε {n} δευτερόλεπτα.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then hibernate
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will hibernate in {n} seconds.	Στη συνέχεια, ο υπολογιστής θα τεθεί σε αδρανοποίηση σε {n} δευτερόλεπτα.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then shut down
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will shut down in {n} seconds.	Στη συνέχεια, ο υπολογιστής θα τερματίσει τη λειτουργία του σε {n} δευτερόλεπτα.
+#. text in a dialog box
+#. the Hang up modem when done window, under "Waiting for 2 downloads to finish.": after they finish, the dial-up connection is ended
+#, machine
+	After that, the dial-up connection will be ended.	Στη συνέχεια, η σύνδεση μέσω τηλεφώνου θα τερματιστεί.
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1808,6 +1841,9 @@
 #. window title in a dialog box
 #, machine
 	Confirm deletion of downloads	Επιβεβαίωση διαγραφής λήψεων
+#. text in a dialog box; window title in a dialog box
+#, machine
+	Confirm deletion of missing downloads	Επιβεβαίωση αφαίρεσης λήψεων με αρχεία που λείπουν
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -2123,6 +2159,14 @@
 #. text in a dialog box; window title in a dialog box
 #, machine
 	Delete category	Διαγραφή κατηγορίας
+#. message or event log entry in the main window
+#. title of the notice when Delete Missing finds no finished download whose file is gone
+#, machine
+	Delete Missing	Αφαίρεση λήψεων με αρχεία που λείπουν
+#. text in phonedl.rs
+#. the phone's ⋮ menu: remove completed downloads whose files are missing from disk
+#, machine
+	Delete missing	Αφαίρεση λήψεων με αρχεία που λείπουν
 #. message or event log entry in the main window; text in phonesystem.rs; text in the Scheduler window
 #. the phone's queue page: delete this queue (its downloads stay)
 #, machine
@@ -2937,6 +2981,10 @@
 #. window title: the question asked when the name typed in Download File Info's Save As is a file already there
 #, machine
 	File already exists	Το αρχείο υπάρχει ήδη
+#. text in the download list
+#. spoken by a screen reader and shown in tooltips for a completed download whose file is missing on disk
+#, machine
+	File is missing	Το αρχείο λείπει
 #. text in the Options window
 #. tooltip of "Mark downloaded files as coming from the internet" on Linux
 #, machine
@@ -5049,6 +5097,10 @@
 #. tooltip on the Scheduler's weekdays when none is ticked
 #, machine
 	No day is ticked: the queue will not start	Δεν έχει επιλεγεί καμία ημέρα: η ουρά δεν θα ξεκινήσει
+#. text in a dialog box
+#. the Turn off computer window, once every download running has finished (or failed, or was stopped): the countdown follows
+#, machine
+	No download is running any more.	Δεν εκτελείται πλέον καμία λήψη.
 #. message or event log entry in the main window
 #, machine
 	No download links were found in the clipboard. Copy a text with http, https, ftp or magnet links in it, and try again.	Δεν βρέθηκαν σύνδεσμοι λήψης στο πρόχειρο. Αντιγράψτε ένα κείμενο με συνδέσμους http, https, ftp ή magnet και δοκιμάστε ξανά.
@@ -5141,6 +5193,10 @@
 #. the phone's browser: find in page: no match; {n} is not used
 #, machine
 	No matches	Δεν βρέθηκαν αντιστοιχίες
+#. message or event log entry in the main window
+#. message when Delete Missing finds no finished download whose file is gone
+#, machine
+	No missing downloads found.	Δεν βρέθηκαν λήψεις των οποίων τα αρχεία λείπουν.
 #. message or event log entry in the main window
 #. a video's or gallery's log: MDM looked for a newer yt-dlp (or gallery-dl) and the one it has is the newest; {name} = its name
 #. {name} = a file name (keep the braces as they are)
@@ -11691,8 +11747,17 @@ menu	Dark Mode support	Υποστήριξη Σκοτεινής λειτουργ�
 #, machine
 menu	Delete	Διαγραφή
 #. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+menu	Delete &Missing	&Αφαίρεση λήψεων με αρχεία που λείπουν
+#. menu command in the main window
 #, machine
 menu	Delete from queue	Διαγραφή από την ουρά
+#. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+menu	Delete Missing	Αφαίρεση λήψεων με αρχεία που λείπουν
 #. menu command in the main window
 #. View → Draw with: a graphics system's name (Microsoft's), usually kept as is
 #, machine
@@ -12116,6 +12181,10 @@ toolbar	Delete	Διαγραφή
 #. toolbar button in the main window
 #, machine
 toolbar	Delete Completed	Διαγραφή ολοκληρωμένων
+#. toolbar button in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+toolbar	Delete Missing	Αφαίρεση λήψεων με αρχεία που λείπουν
 #. toolbar button in the main window
 #. plural noun: opens the Options window (settings)
 #, machine
