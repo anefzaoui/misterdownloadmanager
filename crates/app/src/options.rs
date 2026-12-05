@@ -1251,13 +1251,18 @@ impl OptionsDialog {
                 if !top.is_empty() {
                     heading(ui, review, top.clone(), FIRST_GROUP, y);
                     y += 16.0;
-                    // Room for the other list's heading and three of its rows, when it has any.
+                    // All its rows when both lists fit; else room for the other list's heading
+                    // and three of its rows, when it has any.
+                    let need = 27.0 + 17.0 * shown(review, open, &top) as f32;
+                    let rest_rows = shown(review, open, &rest);
                     let room = if rest.is_empty() {
                         0.0
+                    } else if need + 24.0 + 27.0 + 17.0 * rest_rows as f32 <= bottom - y {
+                        24.0 + 27.0 + 17.0 * rest_rows as f32
                     } else {
-                        24.0 + 27.0 + 17.0 * shown(review, open, &rest).min(3) as f32
+                        24.0 + 27.0 + 17.0 * rest_rows.min(3) as f32
                     };
-                    let h = (27.0 + 17.0 * shown(review, open, &top) as f32).min(bottom - y - room);
+                    let h = need.min(bottom - y - room);
                     review_list(
                         ui,
                         o,
@@ -8241,8 +8246,16 @@ fn review_list(
             Line::Item(c, i) => {
                 let it = &review.changes[c].items[i];
                 let tick = if it.on { Tick::On } else { Tick::Off };
+                // Each in its own direction (a site's `*.example.org` in a right-to-left
+                // language).
+                let iso = crate::i18n::isolate;
                 (
-                    [it.name.clone(), it.now_text(), it.new_text(), String::new()],
+                    [
+                        iso(&it.name),
+                        iso(&it.now_text()),
+                        iso(&it.new_text()),
+                        String::new(),
+                    ],
                     1.0,
                     Some(tick),
                     None,
