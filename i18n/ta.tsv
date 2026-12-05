@@ -1442,6 +1442,11 @@
 #. {category} = a category name such as "Music" (keep the braces as they are)
 #, machine
 	Change folder for "{category}" category on last selected	கடைசியாகத் தேர்ந்தெடுக்கப்பட்டதில் "{category}" வகையின் கோப்புறையை மாற்றவும்
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: pick another folder for it; the ... means it opens a window: keep it
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Change...	மாற்று...
 #. text in startcheck.rs
 #. button in the window that says what MDM found missing at its start: look again (after fixing it)
 #, machine
@@ -4180,6 +4185,15 @@
 #. the helpers' folder window, at a start where MDM can't make or write its helpers' folder; {folder} = the folder's path
 #, machine
 	MDM can't save files in its helpers' folder ({folder}), so it can't download or update yt-dlp, ffmpeg and its other helpers there, and videos may not download. Check that your user may write there and that its drive has free space, then choose Check again.	MDM ஆல் அதன் உதவி நிரல்களின் கோப்புறையில் ({folder}) கோப்புகளைச் சேமிக்க முடியவில்லை, எனவே yt-dlp, ffmpeg மற்றும் அதன் பிற உதவி நிரல்களைப் பதிவிறக்கவோ புதுப்பிக்கவோ முடியாது, வீடியோக்களும் பதிவிறங்காமல் போகலாம். உங்கள் பயனர் கணக்கிற்கு எழுத அனுமதி உள்ளதா மற்றும் அதன் இயக்ககத்தில் காலியிடம் உள்ளதா எனச் சரிபார்த்துவிட்டு, மீண்டும் சரிபார்க்கவும் என்பதைத் தேர்ந்தெடுக்கவும்.
+#. text in moved.rs
+#. a notice when a download's folder can't be written (no permission, a read-only drive): the download goes on in another folder; {name} = the file's name, {folder} and {place} = folders' paths
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	MDM can't save into {folder}, so {name} is downloading to {place} instead.	MDM ஆல் {folder} இல் சேமிக்க முடியவில்லை, எனவே அதற்குப் பதிலாக {name} என்பது {place} இல் பதிவிறக்கப்படுகிறது.
+#. text in moved.rs
+#. a start's notice: MDM's helpers' folder can't be written, so its helper programs are kept in another folder; nothing is wrong otherwise; {folder} and {place} = folders' paths
+#, machine
+	MDM can't write to its helpers' folder ({folder}), so it keeps yt-dlp, ffmpeg and its other helpers in {place} instead. Everything works as before, and MDM goes back to its own folder once it can write there again.	MDM ஆல் அதன் உதவிக் கோப்புறைக்குள் ({folder}) எழுத முடியவில்லை, எனவே அதற்குப் பதிலாக yt-dlp, ffmpeg மற்றும் அதன் பிற உதவிக் கருவிகளை {place} இல் வைக்கிறது. அனைத்தும் முன்பு போலவே இயங்கும், மீண்டும் எழுத முடிந்தவுடன் MDM தனது சொந்தக் கோப்புறைக்கே மாறிவிடும்.
 #. text in remote.rs
 #. remote control page (on a phone): the address typed isn't one MDM downloads (not http, https, ftp or magnet)
 #, machine
@@ -5631,6 +5645,10 @@
 #. Torrent settings: the port to listen on (empty: any)
 #, machine
 	Port:	போர்ட்:
+#. text in moved.rs
+#. title of the window that says a portable copy can't write to its own data folder
+#, machine
+	Portable copy	போர்ட்டபிள் நகல்
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -6172,6 +6190,10 @@
 #. label before the folder the torrent is saved in
 #, machine
 	Saved in	சேமிக்கப்பட்ட இடம்
+#. text in moved.rs
+#. title of the window that says a download went to another folder than its own
+#, machine
+	Saved to another folder	மற்றொரு கோப்புறைக்குச் சேமிக்கப்பட்டது
 #. text in a download's progress window
 #. a live stream's status: stopped, and what was recorded being made into the video file kept
 #. the trailing ... means it is still going on: keep it
@@ -7928,6 +7950,10 @@
 #. remote control page (on a phone): the file chosen is too large for a .torrent file
 #, machine
 	This file is too large to be a torrent.	இந்தக் கோப்பு ஒரு டோரண்டாக இருக்க முடியாத அளவுக்குப் பெரியது.
+#. message or event log entry in the main window
+#. a download's log: its folder can't be written, so it goes on in another folder; {folder} = that folder
+#, machine
+	This folder can't be written: saving to {folder} instead	இந்தக் கோப்புறையில் எழுத முடியாது: பதிலாக {folder} கோப்புறையில் சேமிக்கப்படுகிறது
 #. text in a dialog box
 #, machine
 	This folder does not exist:	இந்தக் கோப்புறை இல்லை:
@@ -7995,6 +8021,10 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	This page couldn't be loaded: {error}	இந்தப் பக்கத்தை ஏற்ற முடியவில்லை: {error}
+#. text in moved.rs
+#. a start's notice in a portable copy (one that keeps its list and settings in a "data" folder next to it): that folder can't be written (a write-protected USB stick, or a folder such as Program Files); {folder} and {place} = folders' paths
+#, machine
+	This portable copy can't write to its data folder ({folder}): the drive may be write-protected, or the folder is one only administrators can change, such as Program Files. MDM keeps its list and settings in {place} for now. To keep them next to MDM, move it to a folder you can write to, or turn off the drive's write protection.	இந்தப் போர்ட்டபிள் நகலால் அதன் தரவுக் கோப்புறையில் ({folder}) எழுத முடியாது: இயக்கி எழுதுதல்-பாதுகாக்கப்பட்டிருக்கலாம், அல்லது கோப்புறை Program Files போன்ற நிர்வாகிகள் மட்டுமே மாற்றக்கூடிய ஒன்றாக இருக்கலாம். MDM தற்காலிகமாக அதன் பட்டியலையும் அமைப்புகளையும் {place} இல் வைத்திருக்கிறது. அவற்றை MDM-க்கு அருகிலேயே வைத்திருக்க, எழுதக்கூடிய கோப்புறைக்கு அதை நகர்த்தவும், அல்லது இயக்ககத்தின் எழுதுதல் பாதுகாப்பை முடக்கவும்.
 #. text in the Options window
 #. Options → Accounts: a portable copy (it writes nothing outside its folder) keeps the sign-ins in its own settings, encrypted so that only this Windows account can read them
 #, machine
@@ -8639,6 +8669,10 @@
 #. text in a dialog box
 #, machine
 	Use them for this torrent? What matches it is kept, the rest replaced.	இந்த டொரண்டிற்கு அவற்றைப் பயன்படுத்த வேண்டுமா? பொருந்துபவை வைக்கப்படும், மீதமுள்ளவை மாற்றப்படும்.
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: that folder becomes its category's folder
+#, machine
+	Use this folder from now on	இனி இந்தக் கோப்புறையைப் பயன்படுத்தவும்
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: the rule is on
 #, machine

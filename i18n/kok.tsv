@@ -1442,6 +1442,11 @@
 #. {category} = a category name such as "Music" (keep the braces as they are)
 #, machine
 	Change folder for "{category}" category on last selected	निमण्या निवडलेल्याचेर "{category}" श्रेणी खातीर फोल्डर बदला
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: pick another folder for it; the ... means it opens a window: keep it
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Change...	बदलात...
 #. text in startcheck.rs
 #. button in the window that says what MDM found missing at its start: look again (after fixing it)
 #, machine
@@ -4168,6 +4173,15 @@
 #. the helpers' folder window, at a start where MDM can't make or write its helpers' folder; {folder} = the folder's path
 #, machine
 	MDM can't save files in its helpers' folder ({folder}), so it can't download or update yt-dlp, ffmpeg and its other helpers there, and videos may not download. Check that your user may write there and that its drive has free space, then choose Check again.	MDM कडेन हेल्पर्स फोल्डरांत ({folder}) फायली साठोवपाक जायनात, देखून थंय yt-dlp, ffmpeg आनी हेर हेल्पर्स डाउनलोड वा अपडेट करूंक मेळनात, आनी व्हिडिओ डाउनलोड जावचे नात. तुमकां थंय बरौपाची अनुमती आसा आनी ड्राइव्हार सुवात आसा काय ना तें तपासात, मागीर परतून तपासात पर्याय निवडात.
+#. text in moved.rs
+#. a notice when a download's folder can't be written (no permission, a read-only drive): the download goes on in another folder; {name} = the file's name, {folder} and {place} = folders' paths
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	MDM can't save into {folder}, so {name} is downloading to {place} instead.	MDM {folder} हातूंत साठोवंक शकना, देखून {name} {place} हातूंत डाउनलोड जाता.
+#. text in moved.rs
+#. a start's notice: MDM's helpers' folder can't be written, so its helper programs are kept in another folder; nothing is wrong otherwise; {folder} and {place} = folders' paths
+#, machine
+	MDM can't write to its helpers' folder ({folder}), so it keeps yt-dlp, ffmpeg and its other helpers in {place} instead. Everything works as before, and MDM goes back to its own folder once it can write there again.	MDM आपल्या मदतनीस फोल्डरांत ({folder}) बरवंक शकना, देखून yt-dlp, ffmpeg आनी हेर मदतनीस साधनां {place} हातूंत दवरता. सगळें पयलींसारखेंच काम करता, आनी थंय परतून बरवंक मेळटकच MDM परत आपल्या फोल्डरांत वता.
 #. text in remote.rs
 #. remote control page (on a phone): the address typed isn't one MDM downloads (not http, https, ftp or magnet)
 #, machine
@@ -5615,6 +5629,10 @@
 #. Torrent settings: the port to listen on (empty: any)
 #, machine
 	Port:	पोर्ट:
+#. text in moved.rs
+#. title of the window that says a portable copy can't write to its own data folder
+#, machine
+	Portable copy	पोर्टेबल प्रत
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -6160,6 +6178,10 @@
 #. label before the folder the torrent is saved in
 #, machine
 	Saved in	हांगा सांबाळ्ळें
+#. text in moved.rs
+#. title of the window that says a download went to another folder than its own
+#, machine
+	Saved to another folder	दुसऱ्या फोल्डरांत जतन जालें
 #. text in a download's progress window
 #. a live stream's status: stopped, and what was recorded being made into the video file kept
 #. the trailing ... means it is still going on: keep it
@@ -7916,6 +7938,10 @@
 #. remote control page (on a phone): the file chosen is too large for a .torrent file
 #, machine
 	This file is too large to be a torrent.	ही फाइल टॉरेंट जावपाक खूब व्हडली आसा.
+#. message or event log entry in the main window
+#. a download's log: its folder can't be written, so it goes on in another folder; {folder} = that folder
+#, machine
+	This folder can't be written: saving to {folder} instead	ह्या फोल्डरांत बरोवंक मेळना: बदलाक {folder} हातूंत जतन जाता
 #. text in a dialog box
 #, machine
 	This folder does not exist:	हो फोल्डर अस्तित्वांत ना:
@@ -7983,6 +8009,10 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	This page couldn't be loaded: {error}	हें पान लोड करूंक शकलें ना: {error}
+#. text in moved.rs
+#. a start's notice in a portable copy (one that keeps its list and settings in a "data" folder next to it): that folder can't be written (a write-protected USB stick, or a folder such as Program Files); {folder} and {place} = folders' paths
+#, machine
+	This portable copy can't write to its data folder ({folder}): the drive may be write-protected, or the folder is one only administrators can change, such as Program Files. MDM keeps its list and settings in {place} for now. To keep them next to MDM, move it to a folder you can write to, or turn off the drive's write protection.	ही पोर्टेबल प्रत तिच्या डेटा फोल्डरांत ({folder}) बरोवंक शकना: ड्रायव्ह राइट-प्रोटेक्टेड आसूं येता, वा हें फोल्डर Program Files सारकें फकत ॲडमिनिस्ट्रेटर बदलूंक शकतात तसलें आसा. MDM तिची वळेरी आनी मांडणी सध्या {place} हातूंत दवरता. तीं MDM शेजरा दवरपा खातीर, तुमी बरोवंक शकतात अशा फोल्डरांत व्हरून दवरात, वा ड्रायव्हाचें राइट-प्रोटेक्शन बंद करात.
 #. text in the Options window
 #. Options → Accounts: a portable copy (it writes nothing outside its folder) keeps the sign-ins in its own settings, encrypted so that only this Windows account can read them
 #, machine
@@ -8623,6 +8653,10 @@
 #. text in a dialog box
 #, machine
 	Use them for this torrent? What matches it is kept, the rest replaced.	ह्या टॉरेंटा खातीर तांचो वापर करचो? जें जुळटा तें दवरलें वतलें, बाकीचें बदललें वतलें.
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: that folder becomes its category's folder
+#, machine
+	Use this folder from now on	आतांपासून हो फोल्डर वापरात
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: the rule is on
 #, machine

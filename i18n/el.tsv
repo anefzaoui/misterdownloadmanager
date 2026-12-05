@@ -1442,6 +1442,11 @@
 #. {category} = a category name such as "Music" (keep the braces as they are)
 #, machine
 	Change folder for "{category}" category on last selected	Αλλαγή φακέλου για την κατηγορία «{category}» στην τελευταία επιλεγμένη
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: pick another folder for it; the ... means it opens a window: keep it
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Change...	Αλλαγή...
 #. text in startcheck.rs
 #. button in the window that says what MDM found missing at its start: look again (after fixing it)
 #, machine
@@ -4175,6 +4180,15 @@
 #. the helpers' folder window, at a start where MDM can't make or write its helpers' folder; {folder} = the folder's path
 #, machine
 	MDM can't save files in its helpers' folder ({folder}), so it can't download or update yt-dlp, ffmpeg and its other helpers there, and videos may not download. Check that your user may write there and that its drive has free space, then choose Check again.	Το MDM δεν μπορεί να αποθηκεύσει αρχεία στον φάκελο βοηθητικών προγραμμάτων του ({folder}), επομένως δεν μπορεί να λάβει ή να ενημερώσει τα yt-dlp, ffmpeg και άλλα βοηθητικά προγράμματα εκεί, και τα βίντεο ενδέχεται να μην λαμβάνονται. Βεβαιωθείτε ότι ο χρήστης σας έχει δικαιώματα εγγραφής εκεί και ότι η μονάδα δίσκου έχει ελεύθερο χώρο, και μετά επιλέξτε «Έλεγχος ξανά».
+#. text in moved.rs
+#. a notice when a download's folder can't be written (no permission, a read-only drive): the download goes on in another folder; {name} = the file's name, {folder} and {place} = folders' paths
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	MDM can't save into {folder}, so {name} is downloading to {place} instead.	Το MDM δεν μπορεί να αποθηκεύσει στον φάκελο {folder}, επομένως γίνεται λήψη του αρχείου {name} στον φάκελο {place}.
+#. text in moved.rs
+#. a start's notice: MDM's helpers' folder can't be written, so its helper programs are kept in another folder; nothing is wrong otherwise; {folder} and {place} = folders' paths
+#, machine
+	MDM can't write to its helpers' folder ({folder}), so it keeps yt-dlp, ffmpeg and its other helpers in {place} instead. Everything works as before, and MDM goes back to its own folder once it can write there again.	Το MDM δεν μπορεί να γράψει στον φάκελο των βοηθητικών προγραμμάτων του ({folder}), επομένως διατηρεί τα yt-dlp, ffmpeg και τα άλλα βοηθητικά προγράμματα στον φάκελο {place}. Όλα λειτουργούν όπως πριν και το MDM θα επιστρέψει στον δικό του φάκελο μόλις είναι δυνατή η εγγραφή εκεί.
 #. text in remote.rs
 #. remote control page (on a phone): the address typed isn't one MDM downloads (not http, https, ftp or magnet)
 #, machine
@@ -5626,6 +5640,10 @@
 #. Torrent settings: the port to listen on (empty: any)
 #, machine
 	Port:	Θύρα:
+#. text in moved.rs
+#. title of the window that says a portable copy can't write to its own data folder
+#, machine
+	Portable copy	Φορητή έκδοση
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -6171,6 +6189,10 @@
 #. label before the folder the torrent is saved in
 #, machine
 	Saved in	Αποθηκεύτηκε σε
+#. text in moved.rs
+#. title of the window that says a download went to another folder than its own
+#, machine
+	Saved to another folder	Αποθηκεύτηκε σε άλλον φάκελο
 #. text in a download's progress window
 #. a live stream's status: stopped, and what was recorded being made into the video file kept
 #. the trailing ... means it is still going on: keep it
@@ -7927,6 +7949,10 @@
 #. remote control page (on a phone): the file chosen is too large for a .torrent file
 #, machine
 	This file is too large to be a torrent.	Αυτό το αρχείο είναι πολύ μεγάλο για να είναι torrent.
+#. message or event log entry in the main window
+#. a download's log: its folder can't be written, so it goes on in another folder; {folder} = that folder
+#, machine
+	This folder can't be written: saving to {folder} instead	Δεν είναι δυνατή η εγγραφή σε αυτόν τον φάκελο: αποθήκευση στο {folder}
 #. text in a dialog box
 #, machine
 	This folder does not exist:	Αυτός ο φάκελος δεν υπάρχει:
@@ -7994,6 +8020,10 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	This page couldn't be loaded: {error}	Δεν ήταν δυνατή η φόρτωση αυτής της σελίδας: {error}
+#. text in moved.rs
+#. a start's notice in a portable copy (one that keeps its list and settings in a "data" folder next to it): that folder can't be written (a write-protected USB stick, or a folder such as Program Files); {folder} and {place} = folders' paths
+#, machine
+	This portable copy can't write to its data folder ({folder}): the drive may be write-protected, or the folder is one only administrators can change, such as Program Files. MDM keeps its list and settings in {place} for now. To keep them next to MDM, move it to a folder you can write to, or turn off the drive's write protection.	Αυτό το φορητό αντίγραφο δεν μπορεί να γράψει στον φάκελο δεδομένων του ({folder}): η μονάδα δίσκου μπορεί να έχει προστασία εγγραφής ή ο φάκελος μπορεί να τροποποιηθεί μόνο από διαχειριστές, όπως ο Program Files. Το MDM διατηρεί τη λίστα και τις ρυθμίσεις του στο {place} προς το παρόν. Για να τα διατηρήσετε δίπλα στο MDM, μετακινήστε το σε έναν φάκελο με δυνατότητα εγγραφής ή απενεργοποιήστε την προστασία εγγραφής της μονάδας δίσκου.
 #. text in the Options window
 #. Options → Accounts: a portable copy (it writes nothing outside its folder) keeps the sign-ins in its own settings, encrypted so that only this Windows account can read them
 #, machine
@@ -8638,6 +8668,10 @@
 #. text in a dialog box
 #, machine
 	Use them for this torrent? What matches it is kept, the rest replaced.	Να τα χρησιμοποιήσετε για αυτό το torrent; Ό,τι ταιριάζει διατηρείται, τα υπόλοιπα αντικαθίστανται.
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: that folder becomes its category's folder
+#, machine
+	Use this folder from now on	Χρήση αυτού του φακέλου από εδώ και στο εξής
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: the rule is on
 #, machine

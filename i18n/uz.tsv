@@ -1451,6 +1451,11 @@
 #. {category} = a category name such as "Music" (keep the braces as they are)
 #, machine
 	Change folder for "{category}" category on last selected	Oxirgi tanlangan "{category}" turkumi uchun jildni oʻzgartirish
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: pick another folder for it; the ... means it opens a window: keep it
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Change...	O‘zgartirish...
 #. text in startcheck.rs
 #. button in the window that says what MDM found missing at its start: look again (after fixing it)
 #, machine
@@ -4189,6 +4194,15 @@
 #. the helpers' folder window, at a start where MDM can't make or write its helpers' folder; {folder} = the folder's path
 #, machine
 	MDM can't save files in its helpers' folder ({folder}), so it can't download or update yt-dlp, ffmpeg and its other helpers there, and videos may not download. Check that your user may write there and that its drive has free space, then choose Check again.	MDM yordamchi dasturlar jildida ({folder}) fayllarni saqlay olmayapti, shu sababli yt-dlp, ffmpeg va boshqa yordamchi dasturlarni yuklab ololmaydi yoki yangilay olmaydi, videolar esa yuklab olinmasligi mumkin. Foydalanuvchingiz u yerga yozish huquqiga ega ekanini va diskda boʻsh joy borligini tekshiring, soʻng “Qayta tekshirish”ni tanlang.
+#. text in moved.rs
+#. a notice when a download's folder can't be written (no permission, a read-only drive): the download goes on in another folder; {name} = the file's name, {folder} and {place} = folders' paths
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	MDM can't save into {folder}, so {name} is downloading to {place} instead.	MDM {folder} jildiga saqlay olmaydi, shu sababli {name} fayli {place} jildiga yuklab olinmoqda.
+#. text in moved.rs
+#. a start's notice: MDM's helpers' folder can't be written, so its helper programs are kept in another folder; nothing is wrong otherwise; {folder} and {place} = folders' paths
+#, machine
+	MDM can't write to its helpers' folder ({folder}), so it keeps yt-dlp, ffmpeg and its other helpers in {place} instead. Everything works as before, and MDM goes back to its own folder once it can write there again.	MDM o‘z yordamchilari jildiga ({folder}) yoza olmaydi, shuning uchun yt-dlp, ffmpeg va boshqa yordamchi vositalarni {place} jildida saqlaydi. Barcha narsa avvalgidek ishlaydi va MDM yana yozish imkoni bo‘lishi bilan o‘z jildiga qaytadi.
 #. text in remote.rs
 #. remote control page (on a phone): the address typed isn't one MDM downloads (not http, https, ftp or magnet)
 #, machine
@@ -5640,6 +5654,10 @@
 #. Torrent settings: the port to listen on (empty: any)
 #, machine
 	Port:	Port:
+#. text in moved.rs
+#. title of the window that says a portable copy can't write to its own data folder
+#, machine
+	Portable copy	Portativ nusxa
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -6185,6 +6203,10 @@
 #. label before the folder the torrent is saved in
 #, machine
 	Saved in	Saqlangan joyi
+#. text in moved.rs
+#. title of the window that says a download went to another folder than its own
+#, machine
+	Saved to another folder	Boshqa jildga saqlandi
 #. text in a download's progress window
 #. a live stream's status: stopped, and what was recorded being made into the video file kept
 #. the trailing ... means it is still going on: keep it
@@ -7941,6 +7963,10 @@
 #. remote control page (on a phone): the file chosen is too large for a .torrent file
 #, machine
 	This file is too large to be a torrent.	Bu fayl torrent boʻlish uchun juda katta.
+#. message or event log entry in the main window
+#. a download's log: its folder can't be written, so it goes on in another folder; {folder} = that folder
+#, machine
+	This folder can't be written: saving to {folder} instead	Bu jildga yozib bo‘lmaydi: buning o‘rniga {folder} jildiga saqlanmoqda
 #. text in a dialog box
 #, machine
 	This folder does not exist:	Bu jild mavjud emas:
@@ -8008,6 +8034,10 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	This page couldn't be loaded: {error}	Bu sahifani ochib bo‘lmadi: {error}
+#. text in moved.rs
+#. a start's notice in a portable copy (one that keeps its list and settings in a "data" folder next to it): that folder can't be written (a write-protected USB stick, or a folder such as Program Files); {folder} and {place} = folders' paths
+#, machine
+	This portable copy can't write to its data folder ({folder}): the drive may be write-protected, or the folder is one only administrators can change, such as Program Files. MDM keeps its list and settings in {place} for now. To keep them next to MDM, move it to a folder you can write to, or turn off the drive's write protection.	Ushbu ko‘chma nusxa o‘zining ma’lumotlar jildiga ({folder}) yoza olmaydi: disk yozishdan himoyalangan bo‘lishi yoki jild faqat administratorlar o‘zgartira oladigan jild (masalan, Program Files) bo‘lishi mumkin. MDM ro‘yxat va sozlamalarini hozircha {place} manzilida saqlaydi. Ularni MDM yonida saqlash uchun uni yozish mumkin bo‘lgan jildga ko‘chiring yoki diskning yozishdan himoyasini o‘chiring.
 #. text in the Options window
 #. Options → Accounts: a portable copy (it writes nothing outside its folder) keeps the sign-ins in its own settings, encrypted so that only this Windows account can read them
 #, machine
@@ -8652,6 +8682,10 @@
 #. text in a dialog box
 #, machine
 	Use them for this torrent? What matches it is kept, the rest replaced.	Ularni ushbu torrent uchun ishlatasizmi? Mos keladiganlari saqlanadi, qolganlari almashtiriladi.
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: that folder becomes its category's folder
+#, machine
+	Use this folder from now on	Bundan keyin shu jilddan foydalaning
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: the rule is on
 #, machine

@@ -1442,6 +1442,11 @@
 #. {category} = a category name such as "Music" (keep the braces as they are)
 #, machine
 	Change folder for "{category}" category on last selected	Промени фасциклу за категорију „{category}“ на последње изабрану
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: pick another folder for it; the ... means it opens a window: keep it
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Change...	Промени...
 #. text in startcheck.rs
 #. button in the window that says what MDM found missing at its start: look again (after fixing it)
 #, machine
@@ -4171,6 +4176,15 @@
 #. the helpers' folder window, at a start where MDM can't make or write its helpers' folder; {folder} = the folder's path
 #, machine
 	MDM can't save files in its helpers' folder ({folder}), so it can't download or update yt-dlp, ffmpeg and its other helpers there, and videos may not download. Check that your user may write there and that its drive has free space, then choose Check again.	MDM не може да сачува датотеке у фасциклу помоћних програма ({folder}), па не може тамо да преузме нити ажурира yt-dlp, ffmpeg и остале помоћне програме, а видео снимци се можда неће преузимати. Проверите да ли ваш кориснички налог има право уписа и да ли диск има слободног простора, па изаберите „Провери поново“.
+#. text in moved.rs
+#. a notice when a download's folder can't be written (no permission, a read-only drive): the download goes on in another folder; {name} = the file's name, {folder} and {place} = folders' paths
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	MDM can't save into {folder}, so {name} is downloading to {place} instead.	MDM не може да сачува у {folder}, па се {name} преузима у {place}.
+#. text in moved.rs
+#. a start's notice: MDM's helpers' folder can't be written, so its helper programs are kept in another folder; nothing is wrong otherwise; {folder} and {place} = folders' paths
+#, machine
+	MDM can't write to its helpers' folder ({folder}), so it keeps yt-dlp, ffmpeg and its other helpers in {place} instead. Everything works as before, and MDM goes back to its own folder once it can write there again.	MDM не може да пише у своју фасциклу помоћних алата ({folder}), па yt-dlp, ffmpeg и остале помоћне алатке чува у {place}. Све ради као и пре, а MDM ће се вратити у своју фасциклу чим поново буде могао да пише тамо.
 #. text in remote.rs
 #. remote control page (on a phone): the address typed isn't one MDM downloads (not http, https, ftp or magnet)
 #, machine
@@ -5622,6 +5636,10 @@
 #. Torrent settings: the port to listen on (empty: any)
 #, machine
 	Port:	Порт:
+#. text in moved.rs
+#. title of the window that says a portable copy can't write to its own data folder
+#, machine
+	Portable copy	Преносна копија
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -6163,6 +6181,10 @@
 #. label before the folder the torrent is saved in
 #, machine
 	Saved in	Сачувано у
+#. text in moved.rs
+#. title of the window that says a download went to another folder than its own
+#, machine
+	Saved to another folder	Сачувано у другу фасциклу
 #. text in a download's progress window
 #. a live stream's status: stopped, and what was recorded being made into the video file kept
 #. the trailing ... means it is still going on: keep it
@@ -7919,6 +7941,10 @@
 #. remote control page (on a phone): the file chosen is too large for a .torrent file
 #, machine
 	This file is too large to be a torrent.	Ова датотека је превелика да би била торент.
+#. message or event log entry in the main window
+#. a download's log: its folder can't be written, so it goes on in another folder; {folder} = that folder
+#, machine
+	This folder can't be written: saving to {folder} instead	У ову фасциклу се не може писати: уместо тога чува се у {folder}
 #. text in a dialog box
 #, machine
 	This folder does not exist:	Ова фасцикла не постоји:
@@ -7986,6 +8012,10 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	This page couldn't be loaded: {error}	Ова страница није могла да се учита: {error}
+#. text in moved.rs
+#. a start's notice in a portable copy (one that keeps its list and settings in a "data" folder next to it): that folder can't be written (a write-protected USB stick, or a folder such as Program Files); {folder} and {place} = folders' paths
+#, machine
+	This portable copy can't write to its data folder ({folder}): the drive may be write-protected, or the folder is one only administrators can change, such as Program Files. MDM keeps its list and settings in {place} for now. To keep them next to MDM, move it to a folder you can write to, or turn off the drive's write protection.	Ова преносна копија не може да пише у своју фасциклу са подацима ({folder}): диск је можда заштићен од уписивања или је фасцикла таква да је само администратори могу мењати, као што је Program Files. MDM за сада чува списак и поставке у {place}. Да бисте их држали поред програма MDM, преместите га у фасциклу у коју можете писати или искључите заштиту диска од уписивања.
 #. text in the Options window
 #. Options → Accounts: a portable copy (it writes nothing outside its folder) keeps the sign-ins in its own settings, encrypted so that only this Windows account can read them
 #, machine
@@ -8630,6 +8660,10 @@
 #. text in a dialog box
 #, machine
 	Use them for this torrent? What matches it is kept, the rest replaced.	Желите ли да их користите за овај торент? Оно што се подудара биће задржано, а остало замењено.
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: that folder becomes its category's folder
+#, machine
+	Use this folder from now on	Убудуће користи ову фасциклу
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: the rule is on
 #, machine

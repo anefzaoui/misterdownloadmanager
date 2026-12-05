@@ -324,6 +324,10 @@ pub struct Settings {
     /// show this again": their ids (selfcheck.rs `NEEDS`). Still checked and logged; not shown.
     /// One found there again leaves the list: a new problem shows.
     pub start_checks_off: Vec<String>,
+    /// What of MDM's is kept elsewhere because its own folder can't be written (#2544,
+    /// mdm_ipc::writable): the helpers' folder. Used again at the next start, forgotten once the
+    /// folder can be written again.
+    pub moved_places: Vec<mdm_ipc::writable::Moved>,
     /// General: offer to download (Download File Info) links of the listed file types copied
     /// to the clipboard. On by default: without the browser extension, copying a link is the
     /// quickest way in.
@@ -757,6 +761,7 @@ impl Default for Settings {
             extension_never_ask: false,
             software_renderer_asked: false,
             start_checks_off: Vec::new(),
+            moved_places: Vec::new(),
             clipboard_autostart: true,
             minimize_to_tray: true,
             tray_panel: true,

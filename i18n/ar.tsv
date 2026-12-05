@@ -1252,6 +1252,11 @@
 #. text in the Options window
 #. {category} = a category name such as "Music" (keep the braces as they are)
 	Change folder for "{category}" category on last selected	تغيير مجلد فئة "{category}" للعنصر المحدد الأخير
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: pick another folder for it; the ... means it opens a window: keep it
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Change...	تغيير...
 #. text in startcheck.rs
 #. button in the window that says what MDM found missing at its start: look again (after fixing it)
 #, machine
@@ -3560,6 +3565,15 @@
 #. the helpers' folder window, at a start where MDM can't make or write its helpers' folder; {folder} = the folder's path
 #, machine
 	MDM can't save files in its helpers' folder ({folder}), so it can't download or update yt-dlp, ffmpeg and its other helpers there, and videos may not download. Check that your user may write there and that its drive has free space, then choose Check again.	لا يستطيع MDM حفظ الملفات في مجلد البرامج المساعدة ({folder})، لذا لا يمكنه تنزيل أو تحديث yt-dlp وffmpeg وبرامجه المساعدة الأخرى هناك، وقد لا يتم تنزيل مقاطع الفيديو. تحقق من أن المستخدم يملك إذن الكتابة هناك ومن وجود مساحة فارغة في القرص، ثم اختر «إعادة الفحص».
+#. text in moved.rs
+#. a notice when a download's folder can't be written (no permission, a read-only drive): the download goes on in another folder; {name} = the file's name, {folder} and {place} = folders' paths
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	MDM can't save into {folder}, so {name} is downloading to {place} instead.	لا يمكن لـ MDM الحفظ في {folder}، لذا يجري تنزيل {name} إلى {place} بدلا من ذلك.
+#. text in moved.rs
+#. a start's notice: MDM's helpers' folder can't be written, so its helper programs are kept in another folder; nothing is wrong otherwise; {folder} and {place} = folders' paths
+#, machine
+	MDM can't write to its helpers' folder ({folder}), so it keeps yt-dlp, ffmpeg and its other helpers in {place} instead. Everything works as before, and MDM goes back to its own folder once it can write there again.	لا يمكن لـ MDM الكتابة في مجلد البرامج المساعدة ({folder})، لذا يحتفظ بـ yt-dlp وffmpeg وبرامجه المساعدة الأخرى في {place} بدلا من ذلك. يعمل كل شيء كما كان، وسيعود MDM إلى مجلده الخاص بمجرد أن يتمكن من الكتابة فيه مجددا.
 #. text in remote.rs
 #. remote control page (on a phone): the address typed isn't one MDM downloads (not http, https, ftp or magnet)
 #, machine
@@ -4837,6 +4851,10 @@
 #. Options → Remote: label before the port number box
 #. Torrent settings: the port to listen on (empty: any)
 	Port:	المنفذ:
+#. text in moved.rs
+#. title of the window that says a portable copy can't write to its own data folder
+#, machine
+	Portable copy	نسخة محمولة
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Portugal	البرتغال
@@ -5312,6 +5330,10 @@
 #. label over the folder the downloads were saved in
 #. label before the folder the torrent is saved in
 	Saved in	محفوظ في
+#. text in moved.rs
+#. title of the window that says a download went to another folder than its own
+#, machine
+	Saved to another folder	تم الحفظ في مجلد آخر
 #. text in a download's progress window
 #. a live stream's status: stopped, and what was recorded being made into the video file kept
 #. the trailing ... means it is still going on: keep it
@@ -6833,6 +6855,10 @@
 #. remote control page (on a phone): the file chosen is too large for a .torrent file
 #, machine
 	This file is too large to be a torrent.	هذا الملف كبير جدا ليكون ملف تورنت.
+#. message or event log entry in the main window
+#. a download's log: its folder can't be written, so it goes on in another folder; {folder} = that folder
+#, machine
+	This folder can't be written: saving to {folder} instead	يتعذر الكتابة في هذا المجلد: سيتم الحفظ في {folder} بدلا من ذلك
 #. text in a dialog box
 	This folder does not exist:	هذا المجلد غير موجود:
 #. message or event log entry in the main window
@@ -6892,6 +6918,10 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	This page couldn't be loaded: {error}	تعذر تحميل هذه الصفحة: {error}
+#. text in moved.rs
+#. a start's notice in a portable copy (one that keeps its list and settings in a "data" folder next to it): that folder can't be written (a write-protected USB stick, or a folder such as Program Files); {folder} and {place} = folders' paths
+#, machine
+	This portable copy can't write to its data folder ({folder}): the drive may be write-protected, or the folder is one only administrators can change, such as Program Files. MDM keeps its list and settings in {place} for now. To keep them next to MDM, move it to a folder you can write to, or turn off the drive's write protection.	لا يمكن لهذه النسخة المحمولة الكتابة في مجلد بياناتها ({folder}): قد يكون القرص محميا ضد الكتابة، أو أن المجلد لا يعدله إلا المسؤولون، مثل Program Files. يحتفظ MDM بقائمته وإعداداته في {place} في الوقت الحالي. للاحتفاظ بها بجوار MDM، انقله إلى مجلد يمكنك الكتابة فيه، أو أوقف تشغيل الحماية ضد الكتابة على القرص.
 #. text in the Options window
 #. Options → Accounts: a portable copy (it writes nothing outside its folder) keeps the sign-ins in its own settings, encrypted so that only this Windows account can read them
 	This portable copy keeps sign-ins and passwords in its own settings, encrypted for your Windows account.	تحتفظ هذه النسخة المحمولة ببيانات تسجيل الدخول وكلمات المرور في إعداداتها الخاصة، وهي مشفرة لحساب Windows الخاص بك.
@@ -7443,6 +7473,10 @@
 	Use the token	استخدام الرمز
 #. text in a dialog box
 	Use them for this torrent? What matches it is kept, the rest replaced.	هل تريد استخدامها لهذا التورنت؟ يبقى ما يتطابق معه، ويستبدل الباقي.
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: that folder becomes its category's folder
+#, machine
+	Use this folder from now on	استخدام هذا المجلد من الآن فصاعدا
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: the rule is on
 	Use this rule	استخدام هذه القاعدة

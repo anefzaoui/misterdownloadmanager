@@ -5,6 +5,13 @@
 //! headless run, a check the user turned off with "Don't show this again" (the settings'
 //! `start_checks_off`), a cause this file has no words for, or a check that couldn't tell.
 //!
+//! A folder of MDM's that can't be written (the helpers') isn't a problem shown first: another
+//! place that works is found (mdm_ipc::writable: the per-user places, then the system's
+//! temporary folder), proved by a test write, remembered in the settings (`moved_places`) and
+//! forgotten once the folder can be written again; a calm notice says where things went
+//! (moved.rs). The window shows only when every place failed. A portable copy whose `data` folder
+//! is read-only says so the same way.
+//!
 //! A new row of `NEEDS` asked at start gets its words in [`explain`]. The network's row
 //! (#2545, `netcheck::self_check` in #2551) goes there once it is on main: its causes, each with
 //! its text and its fixes (a [`Fix::Help`] page of its own, or a new [`Fix`] for a button that
@@ -17,8 +24,70 @@ use std::sync::{Arc, Mutex};
 use crate::dialogs::{Choice, Outcome};
 use crate::i18n::{fmt, t};
 use crate::selfcheck::{Found, Lack, Need};
+use mdm_ipc::writable::{Moved, Settled};
 
 type Slot<T> = Arc<Mutex<Option<T>>>;
+
+/// What the start's thread found: each need's answer, the places remembered after it, and the
+/// moves to tell the user about (where it belongs, where it went).
+struct Answer {
+    found: Vec<(&'static Need, Found)>,
+    remembered: Vec<Moved>,
+    told: Vec<(PathBuf, PathBuf)>,
+}
+
+/// The helpers' folder: where it belongs when it can be used there (what was remembered for it
+/// forgotten), else the first other place that works (`others`, then remembered), its answer
+/// made `Ok` then. The folder to use instead of `original` (none: `original`), and a move to
+/// tell (a new one).
+fn place_helpers(
+    found: &mut Found,
+    original: &Path,
+    others: &[PathBuf],
+    remembered: &mut Vec<Moved>,
+    prove: impl Fn(&Path) -> Result<(), String>,
+) -> (Option<PathBuf>, Option<(PathBuf, PathBuf)>) {
+    let movable = match found {
+        Found::Ok(_) => true,
+        Found::Missing(l) => matches!(l.cause, "not-writable" | "noexec"),
+        _ => false,
+    };
+    if !movable {
+        return (None, None);
+    }
+    match mdm_ipc::writable::settle("helpers", original, others, remembered, prove) {
+        Settled::Original { .. } => {
+            if matches!(found, Found::Missing(_)) {
+                *found = Found::Ok(format!("{} can be used", original.display()));
+            }
+            (None, None)
+        }
+        Settled::Elsewhere { dir, why, new } => {
+            *found = Found::Ok(format!("{why}: using {} instead", dir.display()));
+            let tell = new.then(|| (original.to_owned(), dir.clone()));
+            (Some(dir), tell)
+        }
+        // Nowhere: the window says so (found stays missing).
+        Settled::AllFailed(_) => (None, None),
+    }
+}
+
+/// [`place_helpers`] for this computer's places, its answer put to use (mdm_tools::use_tools_dir).
+fn place_helpers_here(
+    found: &mut Found,
+    remembered: &mut Vec<Moved>,
+) -> Option<(PathBuf, PathBuf)> {
+    let original = mdm_tools::own_tools_dir()?;
+    let (used, tell) = place_helpers(
+        found,
+        &original,
+        &mdm_ipc::writable::app_places("tools"),
+        remembered,
+        crate::selfcheck::helpers_usable,
+    );
+    mdm_tools::use_tools_dir(used);
+    tell
+}
 
 /// The help page's part about the helpers' folder (docs/troubleshooting.md).
 const HELPERS_HELP: &str = "troubleshooting.md#helpers-folder";
@@ -129,28 +198,44 @@ impl Shown {
     }
 }
 
-/// The start's check: its answer, while the thread works, then a window per missing need.
+/// The start's check: its answer, while the thread works, then a window per missing need, and
+/// the notices of what went elsewhere.
 pub struct StartCheck {
-    found: Option<Slot<Vec<(&'static Need, Found)>>>,
+    found: Option<Slot<Answer>>,
     shown: VecDeque<Shown>,
+    notices: VecDeque<crate::moved::Notice>,
 }
 
 impl StartCheck {
     /// Asks the [`Need::at_start`] rows on a thread of its own; the window draws again when they
     /// have answered.
-    pub fn start(ctx: &egui::Context) -> Self {
-        let slot: Slot<Vec<(&'static Need, Found)>> = Arc::new(Mutex::new(None));
+    /// `remembered`: the settings' `moved_places`.
+    pub fn start(ctx: &egui::Context, mut remembered: Vec<Moved>) -> Self {
+        let slot: Slot<Answer> = Arc::new(Mutex::new(None));
         let (out, ctx) = (slot.clone(), ctx.clone());
         crate::launch::spawn("start-check", move || {
-            let found = crate::selfcheck::at_start();
+            let mut found = crate::selfcheck::at_start();
+            let mut told = Vec::new();
+            for (need, f) in &mut found {
+                if need.id == "helpers"
+                    && let Some(t) = place_helpers_here(f, &mut remembered)
+                {
+                    told.push(t);
+                }
+            }
             if let Ok(mut s) = out.lock() {
-                *s = Some(found);
+                *s = Some(Answer {
+                    found,
+                    remembered,
+                    told,
+                });
             }
             ctx.request_repaint();
         });
         StartCheck {
             found: Some(slot),
             shown: VecDeque::new(),
+            notices: VecDeque::new(),
         }
     }
 
@@ -172,6 +257,28 @@ impl StartCheck {
         StartCheck {
             found: None,
             shown: Shown::of(need, &lack, false).into_iter().collect(),
+            notices: VecDeque::new(),
+        }
+    }
+
+    /// `/show moved:<kind>` (screenshots): the notice that the helpers (`helpers`) or a portable
+    /// copy's data (`portable`) went elsewhere, with sample folders.
+    pub fn sample_notice(kind: &str) -> Self {
+        let data = mdm_ipc::data_dir().unwrap_or_default();
+        let notice = if kind == "portable" {
+            crate::moved::Notice::portable(Path::new(r"E:\MDM\data"), &data)
+        } else {
+            crate::moved::Notice::helpers(
+                &data.join("tools"),
+                &std::env::temp_dir()
+                    .join("misterdownloadmanager")
+                    .join("tools"),
+            )
+        };
+        StartCheck {
+            found: None,
+            shown: VecDeque::new(),
+            notices: VecDeque::from([notice]),
         }
     }
 
@@ -179,13 +286,38 @@ impl StartCheck {
     /// (`off`, the settings' `start_checks_off`) and the causes with no words left out. A need
     /// turned off and found there again leaves `off` (`true` in `changed`): "Don't show this
     /// again" lasts as long as the problem, and a new one shows.
-    pub fn waiting(&mut self, off: &mut Vec<String>, changed: &mut bool) -> bool {
+    /// `remembered`: the settings' `moved_places`, made what the check left.
+    pub fn waiting(
+        &mut self,
+        off: &mut Vec<String>,
+        remembered: &mut Vec<Moved>,
+        changed: &mut bool,
+    ) -> bool {
         let answer = self
             .found
             .as_ref()
             .and_then(|s| s.lock().ok().and_then(|mut s| s.take()));
-        if let Some(found) = answer {
+        if let Some(Answer {
+            found,
+            remembered: now,
+            told,
+        }) = answer
+        {
             self.found = None;
+            if *remembered != now {
+                *remembered = now;
+                *changed = true;
+            }
+            for (original, place) in told {
+                self.notices
+                    .push_back(crate::moved::Notice::helpers(&original, &place));
+            }
+            if let (Some(portable), Some(data)) =
+                (mdm_ipc::portable_read_only(), mdm_ipc::data_dir())
+            {
+                self.notices
+                    .push_back(crate::moved::Notice::portable(&portable, &data));
+            }
             for (need, f) in found {
                 let turned_off = off.iter().any(|o| o == need.id);
                 let lack = match f {
@@ -205,13 +337,21 @@ impl StartCheck {
                 }
             }
         }
-        !self.shown.is_empty()
+        !self.shown.is_empty() || !self.notices.is_empty()
     }
 
     /// The first waiting window, one at a time. A window closed with "Don't show this again"
     /// ticked returns its need's id, for the settings' `start_checks_off`.
     pub fn show(&mut self, ctx: &egui::Context) -> Option<&'static str> {
-        let s = self.shown.front_mut()?;
+        let Some(s) = self.shown.front_mut() else {
+            // Then what went elsewhere, one notice at a time.
+            if let Some(n) = self.notices.front_mut()
+                && !matches!(n.show(ctx), Outcome::Open)
+            {
+                self.notices.pop_front();
+            }
+            return None;
+        };
         // "Check again" answered: fixed closes the window, still missing says so.
         let again = s
             .again
@@ -270,7 +410,12 @@ fn ask_again(need: &'static Need, ctx: &egui::Context) -> Slot<Found> {
     let slot: Slot<Found> = Arc::new(Mutex::new(None));
     let (out, ctx) = (slot.clone(), ctx.clone());
     crate::launch::spawn("start-check", move || {
-        let found = crate::selfcheck::again(need);
+        let mut found = crate::selfcheck::again(need);
+        // Fixed by another place that works now (a drive with room again, a folder made
+        // writable): used from now on, remembered at the next start.
+        if need.id == "helpers" {
+            let _ = place_helpers_here(&mut found, &mut Vec::new());
+        }
         if let Ok(mut s) = out.lock() {
             *s = Some(found);
         }
@@ -347,32 +492,110 @@ mod tests {
         assert_eq!(nearest_there(tmp.path()), tmp.path());
     }
 
+    /// A start check whose thread answered `found`.
+    fn answered(found: Vec<(&'static Need, Found)>) -> StartCheck {
+        StartCheck {
+            found: Some(Arc::new(Mutex::new(Some(Answer {
+                found,
+                remembered: Vec::new(),
+                told: Vec::new(),
+            })))),
+            shown: VecDeque::new(),
+            notices: VecDeque::new(),
+        }
+    }
+
     #[test]
     fn turned_off_and_wordless_needs_wait_for_no_window_and_fixed_ones_are_on_again() {
         let need = NEEDS.iter().find(|n| n.id == "helpers").unwrap();
-        let answer = |cause| -> StartCheck {
-            let slot = Arc::new(Mutex::new(Some(vec![(need, Lack::missing(cause, "test"))])));
-            StartCheck {
-                found: Some(slot),
-                shown: VecDeque::new(),
-            }
-        };
-        let mut changed = false;
-        assert!(answer("not-writable").waiting(&mut Vec::new(), &mut changed));
+        let answer = |cause| answered(vec![(need, Lack::missing(cause, "test"))]);
+        let (mut changed, mut places) = (false, Vec::new());
+        assert!(answer("not-writable").waiting(&mut Vec::new(), &mut places, &mut changed));
         let mut off = vec!["helpers".to_owned()];
-        assert!(!answer("not-writable").waiting(&mut off, &mut changed));
+        assert!(!answer("not-writable").waiting(&mut off, &mut places, &mut changed));
         assert_eq!(off, ["helpers"]);
-        assert!(!answer("forced").waiting(&mut Vec::new(), &mut changed));
+        assert!(!answer("forced").waiting(&mut Vec::new(), &mut places, &mut changed));
         assert!(!changed);
         // Nothing missing: nothing waits, and a need turned off is on again.
-        let mut ok = StartCheck {
-            found: Some(Arc::new(Mutex::new(Some(vec![(
-                need,
-                Found::Ok("fine".into()),
-            )])))),
-            shown: VecDeque::new(),
-        };
-        assert!(!ok.waiting(&mut off, &mut changed));
+        let mut ok = answered(vec![(need, Found::Ok("fine".into()))]);
+        assert!(!ok.waiting(&mut off, &mut places, &mut changed));
         assert!(off.is_empty() && changed);
+    }
+
+    /// A prover that accepts only the folders named.
+    fn only(good: &'static [&'static str]) -> impl Fn(&Path) -> Result<(), String> {
+        move |p: &Path| {
+            if good.iter().any(|g| Path::new(g) == p) {
+                Ok(())
+            } else {
+                Err(format!("{} is read-only", p.display()))
+            }
+        }
+    }
+
+    #[test]
+    fn an_unwritable_helpers_folder_goes_elsewhere_and_shows_no_window() {
+        let others = [PathBuf::from("local"), PathBuf::from("temp")];
+        let mut remembered = Vec::new();
+        let mut found = Lack::missing("not-writable", "orig is read-only");
+        let (used, tell) = place_helpers(
+            &mut found,
+            Path::new("orig"),
+            &others,
+            &mut remembered,
+            only(&["temp"]),
+        );
+        assert_eq!(used, Some(PathBuf::from("temp")));
+        assert_eq!(tell, Some((PathBuf::from("orig"), PathBuf::from("temp"))));
+        assert!(matches!(found, Found::Ok(_)), "{found:?}");
+        assert_eq!(remembered.len(), 1);
+        // The next start: the same place, nothing new to tell.
+        let mut found = Lack::missing("not-writable", "orig is read-only");
+        let (used, tell) = place_helpers(
+            &mut found,
+            Path::new("orig"),
+            &others,
+            &mut remembered,
+            only(&["temp", "local"]),
+        );
+        assert_eq!(used, Some(PathBuf::from("temp")));
+        assert_eq!(tell, None);
+        // Writable again: back home, forgotten.
+        let mut found = Found::Ok("orig can be used".into());
+        let (used, _) = place_helpers(
+            &mut found,
+            Path::new("orig"),
+            &others,
+            &mut remembered,
+            only(&["orig"]),
+        );
+        assert_eq!(used, None);
+        assert!(remembered.is_empty());
+    }
+
+    #[test]
+    fn every_place_failed_keeps_the_window() {
+        let mut remembered = Vec::new();
+        let mut found = Lack::missing("not-writable", "orig is read-only");
+        let (used, tell) = place_helpers(
+            &mut found,
+            Path::new("orig"),
+            &[PathBuf::from("temp")],
+            &mut remembered,
+            only(&[]),
+        );
+        assert_eq!((used, tell), (None, None));
+        assert!(matches!(found, Found::Missing(_)));
+        // No data folder at all: nothing to move.
+        let mut none = Lack::missing("no-data-folder", "MDM has no data folder");
+        let (used, _) = place_helpers(
+            &mut none,
+            Path::new("orig"),
+            &[],
+            &mut remembered,
+            only(&["orig"]),
+        );
+        assert_eq!(used, None);
+        assert!(matches!(none, Found::Missing(_)));
     }
 }

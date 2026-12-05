@@ -1663,6 +1663,11 @@ pub struct App {
     /// What MDM needs, asked at every start (startcheck.rs, #2544): started at the first tick,
     /// headless too (it logs); its windows wait for the first start's questions.
     start_check: Option<crate::startcheck::StartCheck>,
+    /// Downloads that went to another folder because theirs can't be written (#2544): their
+    /// notices, one at a time.
+    moved_notices: std::collections::VecDeque<crate::moved::Notice>,
+    /// Downloads moved so once already this run (never twice: a second refusal is an error).
+    moved_downloads: std::collections::HashSet<u64>,
     /// Mesa's software renderer's offer (softgl.rs, #476: Windows, where WARP draws), the list
     /// read for the start's offer, and whether this run has weighed it.
     #[cfg(windows)]
@@ -2702,6 +2707,8 @@ impl App {
             extension: None,
             extension_weighed: false,
             start_check: None,
+            moved_notices: Default::default(),
+            moved_downloads: Default::default(),
             #[cfg(windows)]
             soft_gl: None,
             #[cfg(windows)]
@@ -4444,9 +4451,35 @@ impl App {
             // whose `tools` is a file shows the helpers' folder's); `startcheck:<cause>`, the
             // helpers' folder's window for that cause (not-writable, noexec, no-data-folder).
             "startcheck" if tab.is_empty() => {
-                self.start_check = Some(crate::startcheck::StartCheck::start(ctx))
+                self.start_check = Some(crate::startcheck::StartCheck::start(
+                    ctx,
+                    self.settings.moved_places.clone(),
+                ))
             }
             "startcheck" => self.start_check = Some(crate::startcheck::StartCheck::sample(tab)),
+            // What went elsewhere (moved.rs): `moved:helpers`, `moved:portable`, or
+            // `moved:download` (the list's first download, sample folders).
+            "moved" if tab == "download" => {
+                if let Some(i) = self.items.first() {
+                    let dir = i
+                        .dest
+                        .parent()
+                        .map(std::path::Path::to_path_buf)
+                        .unwrap_or_default();
+                    let place = mdm_ipc::writable::download_places()
+                        .into_iter()
+                        .next()
+                        .unwrap_or_default();
+                    self.moved_notices.push_back(crate::moved::Notice::download(
+                        i.id,
+                        &i.file_name,
+                        i.category,
+                        &dir,
+                        &place,
+                    ));
+                }
+            }
+            "moved" => self.start_check = Some(crate::startcheck::StartCheck::sample_notice(tab)),
             // The Safari row's "How to Add" steps, open (screenshots).
             "safari-steps" => {
                 let mut offer = crate::extension::Extension::new();
@@ -11845,6 +11878,8 @@ impl App {
         self.poll_tests(&mut finished, ctx);
         // A video or gallery whose helper seems out of date: a newer one first (#1544).
         failed.retain(|id| !self.heal_if_outdated(*id, ctx));
+        // A folder that can't be written: another that can, and on it goes (#2544).
+        failed.retain(|id| !self.move_if_unwritable(*id));
         failed.extend(self.healed(ctx));
         for id in &finished {
             self.heal_retry.remove(id);
@@ -12155,6 +12190,98 @@ impl App {
         self.healing.insert(id, Healing { tool, slot, error });
         self.dirty = true;
         true
+    }
+
+    /// A download that failed because its folder can't be written (no permission, a read-only
+    /// drive; moved.rs `unwritable`), before it got any data: started again in the first of the
+    /// usual places that a test write proves (mdm_ipc::writable: Downloads\Mister Download
+    /// Manager, then Documents), once, and said calmly (moved.rs) with what to do next time.
+    /// Every place failed, or data already there: it fails as it did.
+    fn move_if_unwritable(&mut self, id: u64) -> bool {
+        if self.moved_downloads.contains(&id) {
+            return false;
+        }
+        let Some(item) = self.items.iter().find(|i| i.id == id) else {
+            return false;
+        };
+        let Some(dir) = item.dest.parent().map(std::path::Path::to_path_buf) else {
+            return false;
+        };
+        let Some(e) = item.snap.as_ref().and_then(|s| s.failure.as_ref()) else {
+            return false;
+        };
+        if item.downloaded > 0 || item.video.is_some() || item.gallery.is_some() {
+            return false;
+        }
+        let Some(why) = crate::moved::unwritable(e, &dir) else {
+            return false;
+        };
+        tracing::warn!("download {id}: {why}");
+        let places = mdm_ipc::writable::download_places();
+        let place = match mdm_ipc::writable::find_writable(&places, mdm_ipc::writable::probe) {
+            Ok((_, place)) => place,
+            Err(tried) => {
+                for t in tried {
+                    tracing::warn!("download {id}: {}", t.why);
+                }
+                return false;
+            }
+        };
+        let (name, category) = (item.file_name.clone(), item.category);
+        let dest = mdm_engine::naming::unique_path(&place, &name);
+        tracing::info!("download {id}: saving to {} instead", dest.display());
+        self.moved_downloads.insert(id);
+        let Some(item) = self.item(id) else {
+            return false;
+        };
+        item.note(crate::i18n::fmt(
+            // i18n: a download's log: its folder can't be written, so it goes on in another folder; {folder} = that folder
+            crate::i18n::t("This folder can't be written: saving to {folder} instead"),
+            &[(
+                "folder",
+                &crate::i18n::ltr(&crate::dialogs::display_path(&place)),
+            )],
+        ));
+        item.dest = dest;
+        item.error = None;
+        self.moved_notices.push_back(crate::moved::Notice::download(
+            id, &name, category, &dir, &place,
+        ));
+        self.dirty = true;
+        self.start(id, false);
+        true
+    }
+
+    /// The notices of downloads that went elsewhere, one at a time (#2544).
+    fn moved_notices(&mut self, ctx: &egui::Context) {
+        let Some(n) = self.moved_notices.front_mut() else {
+            return;
+        };
+        match n.show(ctx) {
+            Outcome::Open => {}
+            Outcome::Closed | Outcome::Done(None) => {
+                self.moved_notices.pop_front();
+            }
+            Outcome::Done(Some(answer)) => {
+                self.moved_notices.pop_front();
+                match answer {
+                    crate::moved::Answer::UseFromNow { category, dir } => {
+                        if self
+                            .settings
+                            .keep_category_dir(category, &dir, &self.downloads)
+                        {
+                            tracing::info!(
+                                "{} saves into {} from now on",
+                                category.key(),
+                                dir.display()
+                            );
+                            self.dirty = true;
+                        }
+                    }
+                    crate::moved::Answer::Change { id } => self.move_many(vec![id]),
+                }
+            }
+        }
     }
 
     /// The downloads whose newer helper was looked for (#1544): started again with it when one
@@ -16100,7 +16227,11 @@ impl App {
             && self.settings.language_asked
             && self.settings.helpers_asked
             && let Some(check) = &mut self.start_check
-            && check.waiting(&mut self.settings.start_checks_off, &mut self.dirty)
+            && check.waiting(
+                &mut self.settings.start_checks_off,
+                &mut self.settings.moved_places,
+                &mut self.dirty,
+            )
             && self
                 .hold
                 .lets(crate::hold::PopUp::StartCheck, Instant::now())
@@ -16109,6 +16240,9 @@ impl App {
             tracing::info!("start check: {off}'s window turned off (Don't show this again)");
             self.settings.start_checks_off.push(off.to_owned());
             self.dirty = true;
+        }
+        if !self.headless {
+            self.moved_notices(ctx);
         }
         #[cfg(windows)]
         self.software_renderer_offer(ctx);
@@ -17519,7 +17653,10 @@ impl App {
         crate::crash::hidden(away);
         crate::crash::armed();
         if self.start_check.is_none() {
-            self.start_check = Some(crate::startcheck::StartCheck::start(ctx));
+            self.start_check = Some(crate::startcheck::StartCheck::start(
+                ctx,
+                self.settings.moved_places.clone(),
+            ));
         }
         crate::crash::step(crate::crash::Step::Commands);
         let mut handled = false;

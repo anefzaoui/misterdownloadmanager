@@ -394,9 +394,19 @@ fn renderer() -> Found {
 /// unix.rs `mounted_noexec`). Windows can't tell whether a policy or an antivirus would stop a
 /// program there without running one: not asked.
 fn helpers() -> Found {
-    match mdm_tools::tools_dir() {
+    // Where they belong: the start check finds another place itself when this one fails
+    // (startcheck.rs, mdm_ipc::writable).
+    match mdm_tools::own_tools_dir() {
         Some(dir) => helpers_in(&dir),
         None => Lack::missing("no-data-folder", "MDM has no data folder"),
+    }
+}
+
+/// [`helpers_in`] as a test of a place for mdm_ipc::writable: why it can't be used.
+pub fn helpers_usable(dir: &std::path::Path) -> Result<(), String> {
+    match helpers_in(dir) {
+        Found::Missing(l) => Err(l.detail),
+        _ => Ok(()),
     }
 }
 

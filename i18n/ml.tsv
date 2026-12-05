@@ -1442,6 +1442,11 @@
 #. {category} = a category name such as "Music" (keep the braces as they are)
 #, machine
 	Change folder for "{category}" category on last selected	അവസാനം തിരഞ്ഞെടുത്തതിൽ "{category}" വിഭാഗത്തിനായുള്ള ഫോൾഡർ മാറ്റുക
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: pick another folder for it; the ... means it opens a window: keep it
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Change...	മാറ്റുക...
 #. text in startcheck.rs
 #. button in the window that says what MDM found missing at its start: look again (after fixing it)
 #, machine
@@ -4175,6 +4180,15 @@
 #. the helpers' folder window, at a start where MDM can't make or write its helpers' folder; {folder} = the folder's path
 #, machine
 	MDM can't save files in its helpers' folder ({folder}), so it can't download or update yt-dlp, ffmpeg and its other helpers there, and videos may not download. Check that your user may write there and that its drive has free space, then choose Check again.	MDM-ന് അതിന്റെ സഹായ പ്രോഗ്രാമുകളുടെ ഫോൾഡറിൽ ({folder}) ഫയലുകൾ സംരക്ഷിക്കാൻ കഴിയില്ല, അതിനാൽ yt-dlp, ffmpeg എന്നിവയും മറ്റ് സഹായ പ്രോഗ്രാമുകളും അവിടെ ഡൗൺലോഡ് ചെയ്യാനോ അപ്‌ഡേറ്റ് ചെയ്യാനോ സാധിക്കില്ല, ഒപ്പം വീഡിയോകൾ ഡൗൺലോഡ് ആകണമെന്നുമില്ല. നിങ്ങളുടെ ഉപയോക്താവിന് അവിടെ എഴുതാൻ അനുമതിയുണ്ടോയെന്നും ഡ്രൈവിൽ ആവശ്യത്തിന് സ്ഥലമുണ്ടോയെന്നും പരിശോധിക്കുക, തുടർന്ന് വീണ്ടും പരിശോധിക്കുക തിരഞ്ഞെടുക്കുക.
+#. text in moved.rs
+#. a notice when a download's folder can't be written (no permission, a read-only drive): the download goes on in another folder; {name} = the file's name, {folder} and {place} = folders' paths
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	MDM can't save into {folder}, so {name} is downloading to {place} instead.	MDM-ന് {folder}-ലേക്ക് സംരക്ഷിക്കാൻ കഴിയില്ല, അതിനാൽ {name} പകരം {place}-ലേക്ക് ഡൗൺലോഡ് ചെയ്യുന്നു.
+#. text in moved.rs
+#. a start's notice: MDM's helpers' folder can't be written, so its helper programs are kept in another folder; nothing is wrong otherwise; {folder} and {place} = folders' paths
+#, machine
+	MDM can't write to its helpers' folder ({folder}), so it keeps yt-dlp, ffmpeg and its other helpers in {place} instead. Everything works as before, and MDM goes back to its own folder once it can write there again.	MDM-ന് അതിന്റെ സഹായ പ്രോഗ്രാമുകളുടെ ഫോൾഡറിലേക്ക് ({folder}) എഴുതാൻ കഴിയില്ല, അതിനാൽ ഇത് yt-dlp, ffmpeg എന്നിവയും മറ്റ് സഹായ പ്രോഗ്രാമുകളും പകരം {place}-ൽ സൂക്ഷിക്കുന്നു. എല്ലാം മുമ്പത്തെപ്പോലെ പ്രവർത്തിക്കുന്നു, വീണ്ടും അവിടെ എഴുതാൻ കഴിയുമ്പോൾ MDM സ്വന്തം ഫോൾഡറിലേക്ക് മടങ്ങും.
 #. text in remote.rs
 #. remote control page (on a phone): the address typed isn't one MDM downloads (not http, https, ftp or magnet)
 #, machine
@@ -5626,6 +5640,10 @@
 #. Torrent settings: the port to listen on (empty: any)
 #, machine
 	Port:	പോർട്ട്:
+#. text in moved.rs
+#. title of the window that says a portable copy can't write to its own data folder
+#, machine
+	Portable copy	പോർട്ടബിൾ പകർപ്പ്
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -6167,6 +6185,10 @@
 #. label before the folder the torrent is saved in
 #, machine
 	Saved in	സംരക്ഷിച്ച സ്ഥലം
+#. text in moved.rs
+#. title of the window that says a download went to another folder than its own
+#, machine
+	Saved to another folder	മറ്റൊരു ഫോൾഡറിലേക്ക് സംരക്ഷിച്ചു
 #. text in a download's progress window
 #. a live stream's status: stopped, and what was recorded being made into the video file kept
 #. the trailing ... means it is still going on: keep it
@@ -7923,6 +7945,10 @@
 #. remote control page (on a phone): the file chosen is too large for a .torrent file
 #, machine
 	This file is too large to be a torrent.	ഈ ഫയൽ ടോറന്റ് ആകാൻ കഴിയാത്തത്ര വലുതാണ്.
+#. message or event log entry in the main window
+#. a download's log: its folder can't be written, so it goes on in another folder; {folder} = that folder
+#, machine
+	This folder can't be written: saving to {folder} instead	ഈ ഫോൾഡറിലേക്ക് എഴുതാനാകില്ല: പകരം {folder}-ലേക്ക് സംരക്ഷിക്കുന്നു
 #. text in a dialog box
 #, machine
 	This folder does not exist:	ഈ ഫോൾഡർ നിലവിലില്ല:
@@ -7990,6 +8016,10 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	This page couldn't be loaded: {error}	ഈ പേജ് ലോഡ് ചെയ്യാനായില്ല: {error}
+#. text in moved.rs
+#. a start's notice in a portable copy (one that keeps its list and settings in a "data" folder next to it): that folder can't be written (a write-protected USB stick, or a folder such as Program Files); {folder} and {place} = folders' paths
+#, machine
+	This portable copy can't write to its data folder ({folder}): the drive may be write-protected, or the folder is one only administrators can change, such as Program Files. MDM keeps its list and settings in {place} for now. To keep them next to MDM, move it to a folder you can write to, or turn off the drive's write protection.	ഈ പോർട്ടബിൾ പകർപ്പിന് അതിന്റെ ഡാറ്റ ഫോൾഡറിലേക്ക് ({folder}) എഴുതാനാകില്ല: ഡ്രൈവ് റൈറ്റ്-പ്രൊട്ടക്റ്റ് ചെയ്‌തതാകാം, അല്ലെങ്കിൽ ഫോൾഡർ Program Files പോലെ അഡ്മിനിസ്ട്രേറ്റർമാർക്ക് മാത്രം മാറ്റാനാകുന്ന ഒന്നാകാം. MDM തൽക്കാലം അതിന്റെ ലിസ്റ്റും ക്രമീകരണങ്ങളും {place}-ൽ സൂക്ഷിക്കുന്നു. അവ MDM-ന് സമീപം തന്നെ സൂക്ഷിക്കാൻ, നിങ്ങൾക്ക് എഴുതാനാകുന്ന ഒരു ഫോൾഡറിലേക്ക് ഇത് മാറ്റുക, അല്ലെങ്കിൽ ഡ്രൈവിന്റെ റൈറ്റ്-പ്രൊട്ടക്ഷൻ ഓഫാക്കുക.
 #. text in the Options window
 #. Options → Accounts: a portable copy (it writes nothing outside its folder) keeps the sign-ins in its own settings, encrypted so that only this Windows account can read them
 #, machine
@@ -8634,6 +8664,10 @@
 #. text in a dialog box
 #, machine
 	Use them for this torrent? What matches it is kept, the rest replaced.	ഈ ടോറൻ്റിനായി അവ ഉപയോഗിക്കണോ? പൊരുത്തപ്പെടുന്നവ നിലനിർത്തും, ബാക്കിയുള്ളവ മാറ്റിസ്ഥാപിക്കും.
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: that folder becomes its category's folder
+#, machine
+	Use this folder from now on	ഇനി മുതൽ ഈ ഫോൾഡർ ഉപയോഗിക്കുക
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: the rule is on
 #, machine

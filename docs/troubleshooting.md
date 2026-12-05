@@ -61,9 +61,19 @@ When none of this helps, the browser keeps the download, so nothing is lost. The
 
 See [If a video won't download](video.md#if-a-video-wont-download).
 
-## MDM says it can't use its helpers' folder {#helpers-folder}
+## MDM saved something in another folder {#helpers-folder}
 
-At every start MDM checks the folder where it keeps yt-dlp, ffmpeg and its other helpers (`tools` in [its data folder](#where-your-data-is)). When it can't use it, a window says why, with **Check again**, **Open folder** and **Help**:
+When MDM can't write where it wants to, it doesn't stop with an error. It tries a short list of places that are usually writable, in order, checks each one with a real test write, uses the first that works, and tells you where things went:
+
+- **Its helpers** (yt-dlp, ffmpeg and the others, normally `tools` in [its data folder](#where-your-data-is)): your user's own application folders (on Windows `%LOCALAPPDATA%\misterdownloadmanager\tools`, then `%APPDATA%`; on Linux `~/.local/share/misterdownloadmanager/tools`; on a Mac `~/Library/Application Support/misterdownloadmanager/tools`), then the system's temporary folder. MDM remembers the folder that worked and keeps using it. At every start it tries its own folder first, and goes back to it as soon as it can write there again.
+- **A download** whose folder can't be written (no permission, a read-only drive), before any of it was saved: `Downloads\Mister Download Manager`, then `Documents`. Only that download moves. The window that says so offers **Use this folder from now on** (the download's category saves there from then on), **Change...** (pick another folder for this download) and **Open folder**. A drive or network share that is gone isn't a folder that can't be written: that download waits for it, as before.
+- **A portable copy** whose `data` folder is read-only (a write-protected USB stick, or a copy inside Program Files): its list and settings go to the installed copy's place (`%APPDATA%\misterdownloadmanager`), and MDM says so at every start until the folder can be written again. Move the copy to a folder you can write to, or turn off the stick's write protection.
+
+The log says, each time, which folder couldn't be written and why.
+
+### When no place works
+
+Only if every place failed for the helpers does MDM show a window saying why, with **Check again**, **Open folder** and **Help**:
 
 - **It can't save files there:** the folder is read-only, belongs to another user, or its drive is full or gone. Give your user the right to write there (on Windows: the folder's **Properties → Security**; on Linux or macOS: `chmod u+w`) or free some space, then choose **Check again**.
 - **Programs can't run there (Linux, macOS):** the drive is mounted `noexec`. Mount it without `noexec`, or start MDM with its data folder on another drive (`MDM_DATA_DIR=/path/to/folder`).
