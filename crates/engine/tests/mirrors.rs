@@ -331,6 +331,7 @@ async fn dropped_mirror_stops_getting_capped_requests_for_remaining_segment() {
     let path = "/gen/16M/m.bin?seed=10";
     let mut options = opts(&[&mirror], path);
     options.max_connections = 4;
+    let options_connections = options.max_connections as usize;
     options.request_cap = Some(512 << 10);
     let dl = start(&own, path, options, &dir);
     let mut failed = false;
@@ -357,17 +358,21 @@ async fn dropped_mirror_stops_getting_capped_requests_for_remaining_segment() {
         "{:?}",
         last.mirrors[0].state
     );
-    // Allow concurrent requests already dispatched before the first 410 completed, while proving
-    // no further capped pieces were sent after the mirror was dropped.
+    // After the first refusal, each of the other connections may still send one request it had
+    // already decided on before it saw the mirror dropped; none sends the rest of its segment's
+    // capped pieces there. A count, not a time window: it holds however slow the runner is.
     let later: Vec<_> = log
         .iter()
-        .filter(|e| e.t_start_ms > first_410.t_end_ms + 50)
+        .filter(|e| e.t_start_ms > first_410.t_end_ms)
         .collect();
+    let racing = options_connections - 1;
     assert!(
-        later.is_empty(),
-        "dropped mirror still received {} request(s) after refusal at {} ms: {:?}",
+        later.len() <= racing,
+        "dropped mirror still received {} request(s) after its first refusal at {} ms (at most {} \
+         may race it): {:?}",
         later.len(),
         first_410.t_end_ms,
+        racing,
         later
     );
 }
