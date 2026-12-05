@@ -39,7 +39,10 @@ pub fn run_detached_with_fallback(
 pub fn open(target: impl AsRef<OsStr>) {
     let target = target.as_ref().to_owned();
     if crate::hands_off() {
-        tracing::info!("open (off-screen or a test, not opened): {}", target.to_string_lossy());
+        tracing::info!(
+            "open (off-screen or a test, not opened): {}",
+            target.to_string_lossy()
+        );
         return;
     }
     spawn("launch", move || {
