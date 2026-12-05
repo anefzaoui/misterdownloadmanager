@@ -580,6 +580,10 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ **Turn off computer when done** (and Exit, Hang up), a download's or a queue's, waits until no
+  download is running or finishing any more, saying how many it waits for, before its 30-second
+  countdown: other downloads are no longer cut off halfway
+  ([#2535](https://github.com/anefzaoui/misterdownloadmanager/issues/2535))
 - ✅ Main window with a drawn title bar: its buttons at the window's top edge and the bar as tall
   as the dialogs', no strip of the sizing frame above it (Aero's buttons hang from the top again)
   ([#2555](https://github.com/anefzaoui/misterdownloadmanager/issues/2555))
