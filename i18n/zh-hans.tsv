@@ -1918,7 +1918,7 @@
 #, machine
 	Delete category	删除类别
 #. message or event log entry in the main window
-#. title of the notice when Delete Missing finds no missing completed downloads
+#. title of the notice when Delete Missing finds no finished download whose file is gone
 	Delete Missing	删除缺失任务
 #. text in phonedl.rs
 #. the phone's ⋮ menu: remove completed downloads whose files are missing from disk
@@ -4757,7 +4757,7 @@
 #, machine
 	No matches	无匹配项
 #. message or event log entry in the main window
-#. message when Delete Missing finds no missing completed downloads
+#. message when Delete Missing finds no finished download whose file is gone
 	No missing downloads found.	未找到缺失的下载任务。
 #. message or event log entry in the main window
 #. a video's or gallery's log: MDM looked for a newer yt-dlp (or gallery-dl) and the one it has is the newest; {name} = its name
