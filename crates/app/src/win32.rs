@@ -5125,6 +5125,22 @@ impl Drop for LookKeys {
     }
 }
 
+/// Whether Windows says the internet connection is metered (#2486): a limited or charged
+/// plan, roaming, or over its data limit, as Settings marks it. Not said: as metered.
+pub fn metered() -> bool {
+    use windows::Networking::Connectivity::{NetworkCostType, NetworkInformation};
+    let Ok(cost) =
+        NetworkInformation::GetInternetConnectionProfile().and_then(|p| p.GetConnectionCost())
+    else {
+        // No connection, or Windows doesn't say: as metered, nothing is fetched by itself.
+        return true;
+    };
+    cost.NetworkCostType()
+        .map_or(true, |t| t != NetworkCostType::Unrestricted)
+        || cost.Roaming().unwrap_or(false)
+        || cost.OverDataLimit().unwrap_or(false)
+}
+
 /// Windows' "Animation effects" (Settings → Accessibility → Visual effects; Control Panel's
 /// "Animate controls and elements inside windows"): whether motion inside windows is on
 /// (#2188, as #2138 read it).

@@ -1515,6 +1515,26 @@ impl Programs {
             mdm_tools::autoupdate::set_auto(dir, auto);
             self.updates.auto = auto;
         }
+        // On a metered connection too (#2486): unticked, the automatic checks wait for another
+        // network. Windows says which connections are metered.
+        #[cfg(windows)]
+        {
+            let mut on_metered = self.updates.on_metered;
+            winui::checkbox(
+                ui,
+                o + egui::vec2(32.0, 350.0),
+                &mut on_metered,
+                // i18n: Helpers: checkbox under "Keep MDM's helpers up to date automatically": also check and update on a connection Windows marks as metered (a phone's hotspot, a capped data plan)
+                "Also on a metered connection",
+                enabled && auto,
+            );
+            if on_metered != self.updates.on_metered
+                && let Some(dir) = self.dir.as_deref()
+            {
+                mdm_tools::autoupdate::set_on_metered(dir, on_metered);
+                self.updates.on_metered = on_metered;
+            }
+        }
         let [check_at, close_at] = winui::button_row(
             &p,
             &[("Check for updates", 284.0, 123.0), ("Close", 413.0, 77.0)],
@@ -1999,6 +2019,12 @@ impl Keeper {
             return;
         };
         self.last = Some(std::time::Instant::now());
+        // A metered connection (a phone's hotspot, a capped plan): the automatic round waits
+        // for the next look, unless Helpers says "Also on a metered connection" (#2486).
+        if !mdm_tools::autoupdate::read(&dir).on_metered && metered() {
+            tracing::info!("helper update check: the connection is metered: it waits");
+            return;
+        }
         self.running.store(true, Ordering::Release);
         let running = self.running.clone();
         let net = crate::settings::own_net();
@@ -2010,6 +2036,14 @@ impl Keeper {
             running.store(false, Ordering::Release);
         });
     }
+}
+
+/// Whether the connection is metered (#2486): Windows says so; elsewhere none is.
+fn metered() -> bool {
+    #[cfg(windows)]
+    return crate::win32::metered();
+    #[cfg(not(windows))]
+    false
 }
 
 #[cfg(test)]
