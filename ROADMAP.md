@@ -573,6 +573,8 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ A text in the interface's language is never held up while another language is unpacked
+  (the window's lookups waited for it; a macOS test of a restart's start failed behind it)
 - ✅ The Windows setup checks that MDM can run (`--self-check`) and offers to install a missing
   Microsoft runtime, or explains an old graphics driver
   ([#2544](https://github.com/anefzaoui/misterdownloadmanager/issues/2544))
@@ -586,6 +588,12 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ Android: TikTok videos download from a page open in MDM's own browser; yt-dlp reads pages
   as a computer, not as the phone's browser
   ([#2557](https://github.com/anefzaoui/misterdownloadmanager/issues/2557))
+
+- ✅ Video look-ups try today's Chrome and Firefox when a site refuses one browser, remember what
+  works for each site, and keep the list current from a daily-rebuilt file in this repository
+  that holds only browsers proven on real TikTok, YouTube and Instagram videos with every yt-dlp
+  MDM runs (Windows, macOS, Linux, Android)
+  ([#2559](https://github.com/anefzaoui/misterdownloadmanager/issues/2559))
 
 - ✅ A server that allows one connection keeps it when the file takes a moment to get ready; the
   Android emulator test waits for a video's finished file, bounds every step and lets the app's
