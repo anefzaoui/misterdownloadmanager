@@ -588,6 +588,13 @@ Everything below ships together, in version 0.6.0, the next release.
   archives, other), Select all, Select none and Invert, what is chosen in a bar at the bottom, and
   only the rows on the screen drawn, so 10,000 files scroll smoothly
   ([#2601](https://github.com/anefzaoui/misterdownloadmanager/issues/2601))
+- ✅ Why MDM can't connect while the browser can: the cause found on the computer (an antivirus
+  or firewall, a Windows Firewall rule, a proxy, the DNS, a VPN) and the steps for that program,
+  once ([#2545](https://github.com/anefzaoui/misterdownloadmanager/issues/2545))
+- ✅ **Turn off computer when done** (and Exit, Hang up), a download's or a queue's, waits until no
+  download is running or finishing any more, saying how many it waits for, before its 30-second
+  countdown: other downloads are no longer cut off halfway
+  ([#2535](https://github.com/anefzaoui/misterdownloadmanager/issues/2535))
 - ✅ Finished downloads whose file is gone dimmed in the list (never one on an unplugged drive or
   an offline share), and **Delete Missing** to take them off it, always asked first
   ([#2574](https://github.com/anefzaoui/misterdownloadmanager/issues/2574))
@@ -621,6 +628,10 @@ Everything below ships together, in version 0.6.0, the next release.
   ([#1891](https://github.com/anefzaoui/misterdownloadmanager/issues/1891))
 
 - ✅ Tests: the browser popup's icon test waits for the system's answer instead of a 5-second clock
+
+- ✅ Android browser: TikTok's site no longer leaves you on its "open in the app" page; pages can't
+  move the tab to an app's link service by themselves, and app links fall back to their web page
+  ([#2608](https://github.com/anefzaoui/misterdownloadmanager/issues/2608))
 
 - ✅ Android: TikTok videos download from a page open in MDM's own browser; yt-dlp reads pages
   as a computer, not as the phone's browser
@@ -657,6 +668,9 @@ Everything below ships together, in version 0.6.0, the next release.
   clip or a picture of MDM doing it (a still picture when the visitor asks for less motion); a
   searchable "What's new in 0.6" page grouped the same way; MDM's own windows on the feature pages,
   in light and dark
+- ✅ Website: the clips' windows have their Windows 11 look (rounded corners, border, shadow), are
+  recorded at their real size so the title bar is in proportion, and the download window's block
+  comes first on the home page
 - ✅ Builds between releases say `0.6.0-pre.1` (About, the title, crash reports, the
   Linux packages as `0.6.0~pre.1`, the add-on), from one version source; a pre-release is never
   released ([#2471](https://github.com/anefzaoui/misterdownloadmanager/issues/2471))
