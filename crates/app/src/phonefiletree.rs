@@ -399,8 +399,8 @@ impl FileTree {
         if df == 0 {
             return false;
         }
-        for k in m as usize..n.end as usize {
-            let x = &mut self.nodes[k];
+        let end = n.end as usize;
+        for x in &mut self.nodes[m as usize..end] {
             (x.on_files, x.on_bytes) = if on { (x.files, x.bytes) } else { (0, 0) };
         }
         let mut p = self.nodes[m as usize].parent;
