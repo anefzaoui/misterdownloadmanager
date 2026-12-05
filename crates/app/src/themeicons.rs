@@ -32,6 +32,7 @@ pub const NEEDS: &[(&str, &str)] = &[
     ("tb-stop-all", "Toolbar: Stop all"),
     ("tb-delete", "Toolbar: Delete"),
     ("tb-delete-completed", "Toolbar: Delete completed"),
+    ("tb-delete-missing", "Toolbar: Delete missing"),
     ("tb-options", "Toolbar: Options"),
     ("tb-scheduler", "Toolbar: Scheduler"),
     ("tb-start-queue", "Toolbar: Start queue"),
@@ -776,7 +777,7 @@ mod tests {
         ids.dedup();
         assert_eq!(ids.len(), n);
         let metro = set("metro").unwrap();
-        for (need, _) in NEEDS {
+        for (need, _) in NEEDS.iter().filter(|(n, _)| !pending_set_icon(n)) {
             assert!(metro.has(need), "metro lacks {need}");
             let (_, f) = metro.file(need, 16.0).unwrap();
             // One colour, to be tinted: Fluent's drawings recoloured white, MDM's own pictures
@@ -800,6 +801,12 @@ mod tests {
     /// A need a built-in set may lack: another of its own stands in ([`STAND_INS`]).
     fn stood_in(need: &str) -> bool {
         STAND_INS.iter().any(|(n, _)| *n == need)
+    }
+
+    /// Needs whose built-in theme icons the maintainer will draw separately (#2574); built-in
+    /// sets without them fall back to the classic outline icon.
+    fn pending_set_icon(need: &str) -> bool {
+        need == "tb-delete-missing"
     }
 
     /// Every built-in set draws a need added after it, in its own style: its own icon where it
@@ -857,7 +864,10 @@ mod tests {
     fn era_sets_have_every_picture_but_the_title_bars_glyphs() {
         for name in ["luna", "aero", "aqua"] {
             let set = set(name).unwrap();
-            for (need, _) in NEEDS.iter().filter(|(n, _)| !stood_in(n)) {
+            for (need, _) in NEEDS
+                .iter()
+                .filter(|(n, _)| !stood_in(n) && !pending_set_icon(n))
+            {
                 let bar = matches!(
                     *need,
                     "ui-minimize" | "ui-maximize" | "ui-restore" | "ui-close"
@@ -954,7 +964,10 @@ mod tests {
     #[test]
     fn adwaita_mixes_pictures_and_symbolic_icons() {
         let adw = set("adwaita").unwrap();
-        for (need, _) in NEEDS.iter().filter(|(n, _)| !stood_in(n)) {
+        for (need, _) in NEEDS
+            .iter()
+            .filter(|(n, _)| !stood_in(n) && !pending_set_icon(n))
+        {
             for px in [16u32, 24] {
                 let f = adw.files.get(&((*need).to_owned(), px));
                 assert!(f.is_some(), "adwaita lacks {need} at {px}");
@@ -997,7 +1010,10 @@ mod tests {
     #[test]
     fn breeze_has_every_need_and_keeps_its_colours() {
         let set = set("breeze").unwrap();
-        for (need, _) in NEEDS.iter().filter(|(n, _)| !stood_in(n)) {
+        for (need, _) in NEEDS
+            .iter()
+            .filter(|(n, _)| !stood_in(n) && !pending_set_icon(n))
+        {
             assert!(set.has(need), "breeze lacks {need}");
             for px in [16.0, 32.0] {
                 let (_, f) = set.file(need, px).unwrap();

@@ -573,6 +573,12 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ Completed downloads whose files are missing from disk (while their save folder is still
+  present, never unplugged drives, offline shares, or downloads moved away) are checked lazily in
+  the background without polling, dimmed in the download list in the active theme's muted colour,
+  and can be cleaned up with **Delete Missing** (in the **Downloads** menu, the list's right-click
+  menu, and the toolbar) after a mandatory confirmation dialog that removes only the list entries
+  ([#2574](https://github.com/anefzaoui/misterdownloadmanager/issues/2574))
 - ✅ Main window with a drawn title bar: its buttons at the window's top edge and the bar as tall
   as the dialogs', no strip of the sizing frame above it (Aero's buttons hang from the top again)
   ([#2555](https://github.com/anefzaoui/misterdownloadmanager/issues/2555))
