@@ -779,8 +779,8 @@ def android_files() -> str:
 
 
 def per_language(doc: str, code: str) -> str:
-    """What a page in language `code` gets of its own beyond its words (sitei18n.localize): the
-    fonts for its script, only there (fonts.py), and Google's Play badge in its language."""
+    """What a page in language `code` gets of its own beyond its words: the fonts for its
+    script, only there (fonts.py), and Google's Play badge in its language."""
     doc = doc.replace('<link rel="stylesheet" href="/styles.css">',
                       f'<link rel="stylesheet" href="/styles.css">\n  {fonts.head_links(code)}'.rstrip(), 1)
     if code != "en" and (WEB / "assets" / "play" / f"{code}.png").is_file():
@@ -788,6 +788,19 @@ def per_language(doc: str, code: str) -> str:
         doc = doc.replace('<img class="play-img play-pad" src="/assets/play/en.png"',
                           f'<img class="play-img {layout}" src="/assets/play/{code}.png"')
     return doc
+
+
+def per_language_pages(available: dict[str, list[str]]) -> None:
+    """per_language() on every page sitei18n.localize wrote, each in its language. Done here, after
+    it, so sitei18n.py (which the app's help.rs reads) doesn't change for the website alone."""
+    for path, codes in available.items():
+        for code in codes:
+            page = sitei18n.file_of(OUT, path if code == "en" else sitei18n.lang_path(path, code))
+            if page.is_file():
+                doc = page.read_text("utf-8")
+                new = per_language(doc, code)
+                if new != doc:
+                    page.write_text(new, "utf-8", newline="\n")
 
 
 def header(section: str = "") -> str:
@@ -2650,8 +2663,8 @@ def main() -> None:
     if not only and os.environ.get("MDM_SITE_LANGS"):
         only = [c.strip() for c in os.environ["MDM_SITE_LANGS"].split(",") if c.strip()]
     # MDM_SITE_PREVIEW=1: the English pages with their language picker, nothing translated (fast).
-    available = sitei18n.localize(OUT, SITE, only, translated=os.environ.get("MDM_SITE_PREVIEW") != "1",
-                                  per_lang=per_language)
+    available = sitei18n.localize(OUT, SITE, only, translated=os.environ.get("MDM_SITE_PREVIEW") != "1")
+    per_language_pages(available)
     finish(available)
     langs = len({c for v in available.values() for c in v})
     print(f"{len(PAGES)} pages in {langs} language(s) -> {OUT}")
