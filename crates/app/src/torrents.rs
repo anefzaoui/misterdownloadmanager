@@ -2943,7 +2943,10 @@ mod tests {
             Some("Sharing")
         );
         // Whole in the Status column at its default width (#2584's review).
-        assert_eq!(ShareNow::Metered.text().as_deref(), Some("Paused (metered)"));
+        assert_eq!(
+            ShareNow::Metered.text().as_deref(),
+            Some("Paused (metered)")
+        );
         assert!(ShareNow::Metered.stoppable() && !ShareNow::Asking.stoppable());
         assert_eq!(
             sharing_row(ShareNow::Off, false, false, false, None),
