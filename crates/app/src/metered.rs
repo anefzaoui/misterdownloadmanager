@@ -132,7 +132,9 @@ impl Watch {
         if due && !s.busy {
             s.asked_at = Some(Instant::now());
             if cfg!(target_os = "android") {
-                s.now = self.probe.read();
+                let got = self.probe.read();
+                log_change(&s.now, &got);
+                s.now = got;
                 s.answered = true;
             } else {
                 s.busy = true;
@@ -142,16 +144,7 @@ impl Watch {
                     .spawn(move || {
                         let got = probe.read();
                         let mut s = shared.lock().unwrap();
-                        if s.now.as_ref().map(|n| n.metered) != got.as_ref().map(|n| n.metered) {
-                            tracing::info!(
-                                "torrents: the connection is {}",
-                                match &got {
-                                    Some(n) if n.metered => "metered",
-                                    Some(_) => "not metered",
-                                    None => "not told metered or not",
-                                }
-                            );
-                        }
+                        log_change(&s.now, &got);
                         s.now = got;
                         s.answered = true;
                         s.busy = false;
@@ -162,6 +155,20 @@ impl Watch {
             }
         }
         (s.now.clone(), s.answered)
+    }
+}
+
+/// The log's line when the connection's answer changes (the first one too).
+fn log_change(was: &Option<NetState>, got: &Option<NetState>) {
+    if was.as_ref().map(|n| n.metered) != got.as_ref().map(|n| n.metered) {
+        tracing::info!(
+            "torrents: the connection is {}",
+            match got {
+                Some(n) if n.metered => "metered",
+                Some(_) => "not metered",
+                None => "not told metered or not",
+            }
+        );
     }
 }
 
