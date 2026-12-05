@@ -64,6 +64,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	Matches {n} article now (it adds new ones only):|Matches {n} articles now (it adds new ones only):	अहिले {n} वटा लेखसँग मेल खान्छ (यसले नयाँ मात्र थप्छ):|अहिले {n} वटा लेखसँग मेल खान्छ (यसले नयाँ मात्र थप्छ):
+#. count in a dialog box
+#. confirmation dialog for Delete Missing; {n} = number of missing completed list entries
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Remove {n} missing download from the list? Only the list entry will be removed; no files on disk will be deleted.|Remove {n} missing downloads from the list? Only the list entries will be removed; no files on disk will be deleted.	सूचीबाट हराइरहेको {n} वटा डाउनलोड हटाउने? सूची प्रविष्टि मात्र हटाइनेछ; डिस्कमा कुनै फाइलहरू मेटाइने छैनन्।|सूचीबाट हराइरहेका {n} वटा डाउनलोडहरू हटाउने? सूची प्रविष्टिहरू मात्र हटाइनेछन्; डिस्कमा कुनै फाइलहरू मेटाइने छैनन्।
 #. count in archtest.rs
 #. in a download's log: the archive test found files in it that don't read back whole; {n} how many, {files} their names
 #. {n} = a number (keep the braces as they are)
@@ -85,6 +90,11 @@
 #, machine
 @plural	This import changes {n} setting. Check it, then choose Apply.|This import changes {n} settings. Check them, then choose Apply.	यो आयातले {n} वटा सेटिङ परिवर्तन गर्छ। यसलाई जाँच गर्नुहोस्, त्यसपछि लागू गर्नुहोस् चयन गर्नुहोस्।|यो आयातले {n} वटा सेटिङहरू परिवर्तन गर्छ। तिनीहरूलाई जाँच गर्नुहोस्, त्यसपछि लागू गर्नुहोस् चयन गर्नुहोस्।
 #. count in a dialog box
+#. the Turn off computer / Exit when done window: it waits until no download is still running or finishing (writing its file, being extracted…); {n} = how many are left
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Waiting for {n} download to finish.|Waiting for {n} downloads to finish.	{n} वटा डाउनलोड पूरा हुन पर्खिँदै।|{n} वटा डाउनलोडहरू पूरा हुन पर्खिँदै।
+#. count in a dialog box
 #. under the first failed downloads in the summary of a group of downloads: {n} more failed (Show in list shows them all)
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -94,6 +104,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	and {n} other file|and {n} other files	र {n} वटा अन्य फाइल|र {n} वटा अन्य फाइल
+#. count in phonefiletree.rs
+#. the phone's torrent files: under a folder's name; {chosen} of its {n} files are chosen and {size} is the folder's size (as in: 312 of 2000 files · 4.1 GB)
+#. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+@plural	{chosen} of {n} file · {size}|{chosen} of {n} files · {size}	{n} मध्ये {chosen} फाइल · {size}|{n} मध्ये {chosen} फाइलहरू · {size}
 #. count in a download's progress window
 #. a connection closed because the server allows only that many
 #. {host} = a server name such as "example.com"; {n} = a number (keep the braces as they are)
@@ -176,6 +191,16 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} file had the name of a file there already and was numbered|{n} files had the name of a file there already and were numbered	{n} वटा फाइलको नाम त्यहाँ पहिले नै भएको फाइलसँग मिलेकाले नम्बर थपियो|{n} वटा फाइलको नाम त्यहाँ पहिले नै भएको फाइलसँग मिलेकाले नम्बर थपियो
+#. count in phonefiletree.rs
+#. the phone's torrent files: how many files the search and the kind filter show
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	{n} file matches|{n} files match	{n} फाइल भेटियो|{n} फाइलहरू भेटिए
+#. count in phonefiletree.rs
+#. the phone's torrent files: the bar at the bottom; {n} files and {size} of {total} bytes are chosen to download (as in: 312 files · 4.2 GB of 38 GB chosen)
+#. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+@plural	{n} file · {size} of {total} chosen|{n} files · {size} of {total} chosen	{n} फाइल · {total} मध्ये {size} चयनित|{n} फाइलहरू · {total} मध्ये {size} चयनित
 #. count in preview.rs
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -858,6 +883,29 @@
 #. Options → Add an account: a note under the user name and password fields (Mega-Debrid bans the address for some minutes after a few wrong passwords)
 #, machine
 	After a few wrong passwords the service blocks this connection for some minutes.	केही पटक गलत पासवर्ड प्रविष्ट गरेपछि सेवाले यो जडानलाई केही मिनेटका लागि अवरुद्ध गर्छ।
+#. text in a dialog box
+#. the Exit when done window, under "Waiting for 2 downloads to finish.": after they finish, MDM closes
+#, machine
+	After that, Mister Download Manager will exit.	त्यसपछि, Mister Download Manager बन्द हुनेछ।
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then sleep
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will go to sleep in {n} seconds.	त्यसपछि, कम्प्युटर {n} सेकेन्डमा स्लीप मोडमा जानेछ।
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then hibernate
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will hibernate in {n} seconds.	त्यसपछि, कम्प्युटर {n} सेकेन्डमा हाइबरनेट हुनेछ।
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then shut down
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will shut down in {n} seconds.	त्यसपछि, कम्प्युटर {n} सेकेन्डमा बन्द हुनेछ।
+#. text in a dialog box
+#. the Hang up modem when done window, under "Waiting for 2 downloads to finish.": after they finish, the dial-up connection is ended
+#, machine
+	After that, the dial-up connection will be ended.	त्यसपछि, डायल-अप जडान समाप्त गरिनेछ।
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1176,6 +1224,10 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Asking...	सोध्दै...
+#. text in phonefiletree.rs
+#. the phone's torrent files: a filter chip that shows only sound files (songs)
+#, machine
+	Audio	अडियो
 #. text in the Download video window
 #. the phone's Download video page: the choices that are the sound alone
 #, machine
@@ -1533,6 +1585,11 @@
 #. text in settingsnames.rs
 #, machine
 	Change folder for this category on last selected	अन्तिम पटक चयन गरिएकोमा यो कोटिका लागि फोल्डर परिवर्तन गर्नुहोस्
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: pick another folder for it; the ... means it opens a window: keep it
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Change...	परिवर्तन गर्नुहोस्...
 #. text in the Options window
 #. Import settings: what a screen reader calls the list of changes
 #, machine
@@ -1541,6 +1598,10 @@
 #. Import settings: what a screen reader calls the list of the changes to check first (programs, folders, connections)
 #, machine
 	Changes to check first	पहिले जाँच गर्नुपर्ने परिवर्तनहरू
+#. text in startcheck.rs
+#. button in the window that says what MDM found missing at its start: look again (after fixing it)
+#, machine
+	Check again	फेरि जाँच गर्नुहोस्
 #. text in the Link grabber window
 #. Link grabber button (IDM's): tick every link
 #, machine
@@ -1664,6 +1725,10 @@
 #. the Columns dialog: what it is for, above its list of the download list's columns
 #, machine
 	Choose columns to show	देखाउनका लागि स्तम्भहरू छान्नुहोस्
+#. text in torrentphone.rs
+#. the phone's Add torrent: the row that opens the torrent's files, to choose which to download
+#, machine
+	Choose files	फाइलहरू छान्नुहोस्
 #. text in langpick.rs
 #, machine
 	Choose the language Mister Download Manager shows its windows in:	Mister Download Manager ले आफ्ना विन्डोहरू देखाउने भाषा छान्नुहोस्:
@@ -1817,6 +1882,9 @@
 #. window title in a dialog box
 #, machine
 	Confirm deletion of downloads	डाउनलोडहरू मेटाउने पुष्टि गर्नुहोस्
+#. text in a dialog box; window title in a dialog box
+#, machine
+	Confirm deletion of missing downloads	फाइल नभेटिएका डाउनलोड हटाउने पुष्टि गर्नुहोस्
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -2132,6 +2200,14 @@
 #. text in a dialog box; window title in a dialog box
 #, machine
 	Delete category	श्रेणी मेट्नुहोस्
+#. message or event log entry in the main window
+#. title of the notice when Delete Missing finds no finished download whose file is gone
+#, machine
+	Delete Missing	फाइल नभेटिएका डाउनलोड हटाउनुहोस्
+#. text in phonedl.rs
+#. the phone's ⋮ menu: remove completed downloads whose files are missing from disk
+#, machine
+	Delete missing	फाइल नभेटिएका डाउनलोड हटाउनुहोस्
 #. message or event log entry in the main window; text in phonesystem.rs; text in the Scheduler window
 #. the phone's queue page: delete this queue (its downloads stay)
 #, machine
@@ -2946,6 +3022,10 @@
 #. window title: the question asked when the name typed in Download File Info's Save As is a file already there
 #, machine
 	File already exists	फाइल पहिले नै अवस्थित छ
+#. text in the download list
+#. spoken by a screen reader and shown in tooltips for a completed download whose file is missing on disk
+#, machine
+	File is missing	फाइल हराइरहेको छ
 #. text in the Options window
 #. tooltip of "Mark downloaded files as coming from the internet" on Linux
 #, machine
@@ -3468,6 +3548,10 @@
 #. the phone's Download video page: the row that opens where MDM takes yt-dlp and ffmpeg from
 #, machine
 	Helpers	सहायकहरू
+#. text in startcheck.rs
+#. title of the window that says MDM can't use its helpers' folder (where it keeps yt-dlp, ffmpeg and its other helper programs)
+#, machine
+	Helpers' folder	सहायक कार्यक्रमहरूको फोल्डर
 #. text in errors.rs; button in gallerydlg.rs; text in the Download video window
 #. button in Download video: where MDM takes yt-dlp and ffmpeg from
 #. the trailing ... means it opens a window: keep it
@@ -3740,6 +3824,10 @@
 #. text in a dialog box
 #, machine
 	Invalid address	अवैध ठेगाना
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that chooses the files not chosen and leaves out the chosen ones
+#, machine
+	Invert	छनोट उल्टाउनुहोस्
 #. text in the Options window
 #. Options → DNS over HTTPS: label before the server's IP addresses, which may be left empty
 #, machine
@@ -4069,6 +4157,10 @@
 #. text in the Options window
 #, machine
 	Launch Mister Download Manager on startup	कम्प्युटर सुरु हुँदा Mister Download Manager सुरु गर्नुहोस्
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that leaves out every file the search and the kind filter show
+#, machine
+	Leave these out	यी डाउनलोड नगर्नुहोस्
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -4418,10 +4510,27 @@
 #. Options → Remote → Pair a device: the remote control isn't listening (no network, port taken): the Remote page says why
 #, machine
 	MDM can't be reached on the network now: Options → Remote says why.	MDM अहिले नेटवर्कमा पुग्न सकिँदैन: विकल्पहरू → रिमोटले किन भन्छ।
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where MDM can't make or write its helpers' folder; {folder} = the folder's path
+#, machine
+	MDM can't save files in its helpers' folder ({folder}), so it can't download or update yt-dlp, ffmpeg and its other helpers there, and videos may not download. Check that your user may write there and that its drive has free space, then choose Check again.	MDM ले यसको सहायक कार्यक्रमहरूको फोल्डर ({folder}) मा फाइलहरू सुरक्षित गर्न सक्दैन, त्यसैले त्यहाँ yt-dlp, ffmpeg र यसका अन्य सहायक कार्यक्रमहरू डाउनलोड वा अद्यावधिक गर्न सक्दैन, र भिडियोहरू डाउनलोड नहुन सक्छन्। तपाईंको प्रयोगकर्ता खातालाई त्यहाँ लेख्ने अनुमति छ र ड्राइभमा खाली ठाउँ छ भनी जाँच गर्नुहोस्, त्यसपछि फेरि जाँच गर्नुहोस् चयन गर्नुहोस्।
+#. text in moved.rs
+#. a notice when a download's folder can't be written (no permission, a read-only drive): the download goes on in another folder; {name} = the file's name, {folder} and {place} = folders' paths
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	MDM can't save into {folder}, so {name} is downloading to {place} instead.	MDM ले {folder} मा सुरक्षित गर्न सक्दैन, त्यसैले {name} लाई सट्टामा {place} मा डाउनलोड गरिँदैछ।
+#. text in moved.rs
+#. a start's notice: MDM's helpers' folder can't be written, so its helper programs are kept in another folder; nothing is wrong otherwise; {folder} and {place} = folders' paths
+#, machine
+	MDM can't write to its helpers' folder ({folder}), so it keeps yt-dlp, ffmpeg and its other helpers in {place} instead. Everything works as before, and MDM goes back to its own folder once it can write there again.	MDM ले यसको सहयोगी प्रोग्रामहरूको फोल्डर ({folder}) मा लेख्न सक्दैन, त्यसैले yt-dlp, ffmpeg र यसका अन्य सहयोगी प्रोग्रामहरूलाई {place} मा राख्छ। सबै कुरा पहिले जस्तै काम गर्छ, र त्यहाँ फेरि लेख्न सकेपछि MDM आफ्नै फोल्डरमा फर्कन्छ।
 #. text in remote.rs
 #. remote control page (on a phone): the address typed isn't one MDM downloads (not http, https, ftp or magnet)
 #, machine
 	MDM cannot download this address.	MDM ले यो ठेगाना डाउनलोड गर्न सक्दैन।
+#. text in startcheck.rs
+#. added under the text of the window that says what MDM found missing at its start, when Check again found it still missing
+#, machine
+	MDM checked again: it is still so.	MDM ले फेरि जाँच गर्‍यो: यो अझै पनि त्यस्तै छ।
 #. text in remote.rs
 #. remote control page (on a phone): adding a download failed
 #, machine
@@ -4447,6 +4556,10 @@
 #. the phone's Helpers: what the page is about
 #, machine
 	MDM downloads its own copies of these programs, checked against their publishers' signatures, and keeps them up to date.	MDM ले यी प्रोग्रामहरूको आफ्नै प्रतिलिपि डाउनलोड गर्छ, तिनलाई प्रकाशकका हस्ताक्षरबाट प्रमाणित गर्छ र अद्यावधिक राख्छ।
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where the system names no folder for MDM's data (the user's application data)
+#, machine
+	MDM found no folder for its data (your user folder's application data), so it has nowhere to keep yt-dlp, ffmpeg and its other helpers, and videos won't download. Check that your user folder is there and can be written to, then choose Check again.	MDM ले आफ्नो डेटा (तपाईंको प्रयोगकर्ता फोल्डरको अनुप्रयोग डेटा) का लागि कुनै फोल्डर फेला पारेन, त्यसैले yt-dlp, ffmpeg र यसका अन्य सहायक कार्यक्रमहरू राख्ने ठाउँ छैन, र भिडियोहरू डाउनलोड हुने छैनन्। तपाईंको प्रयोगकर्ता फोल्डर उपलब्ध छ र त्यसमा लेख्न सकिन्छ भनी जाँच गर्नुहोस्, त्यसपछि फेरि जाँच गर्नुहोस् चयन गर्नुहोस्।
 #. text in helpers.rs
 #. Video helpers: MDM can't download this helper on this Windows (ffmpeg on 32-bit Windows); "Use another program" is the button below
 #, machine
@@ -4471,6 +4584,10 @@
 #. Import settings: the public trackers' list MDM uses when none is typed
 #, machine
 	MDM's default list	MDM को पूर्वनिर्धारित सूची
+#. text in startcheck.rs
+#. the helpers' folder window (Linux, macOS), at a start where the folder is on a drive mounted "noexec" (keep the word): no program can run from it; {folder} = the folder's path; MDM_DATA_DIR = keep the name
+#, machine
+	MDM's helpers' folder ({folder}) is on a drive that doesn't let programs run (mounted noexec), so yt-dlp, ffmpeg and MDM's other helpers can't start, and videos won't download. Mount the drive without noexec, or start MDM with its data folder on another drive (MDM_DATA_DIR), then choose Check again.	MDM को सहायक कार्यक्रमहरूको फोल्डर ({folder}) कार्यक्रमहरू चलाउन नदिने ड्राइभमा छ (noexec माउन्ट गरिएको), त्यसैले yt-dlp, ffmpeg र MDM का अन्य सहायक कार्यक्रमहरू सुरु हुन सक्दैनन्, र भिडियोहरू डाउनलोड हुने छैनन्। ड्राइभलाई noexec बिना माउन्ट गर्नुहोस्, वा अर्को ड्राइभमा डेटा फोल्डर राखेर MDM सुरु गर्नुहोस् (MDM_DATA_DIR), त्यसपछि फेरि जाँच गर्नुहोस् चयन गर्नुहोस्।
 #. text in errors.rs
 #. error installing ffmpeg: the list of builds MDM accepts couldn't be read; {detail} = the technical detail, in English
 #, machine
@@ -5033,6 +5150,10 @@
 #. tooltip on the Scheduler's weekdays when none is ticked
 #, machine
 	No day is ticked: the queue will not start	कुनै दिन टिक गरिएको छैन: लाम सुरु हुने छैन
+#. text in a dialog box
+#. the Turn off computer window, once every download running has finished (or failed, or was stopped): the countdown follows
+#, machine
+	No download is running any more.	कुनै पनि डाउनलोड चलिरहेको छैन।
 #. message or event log entry in the main window
 #, machine
 	No download links were found in the clipboard. Copy a text with http, https, ftp or magnet links in it, and try again.	क्लिपबोर्डमा कुनै डाउनलोड लिङ्कहरू फेला परेनन्। http, https, ftp वा म्याग्नेट लिङ्कहरू भएको पाठ प्रतिलिपि गर्नुहोस् र फेरि प्रयास गर्नुहोस्।
@@ -5084,6 +5205,10 @@
 #. Scheduler → Files in the queue: the title in the empty list
 #, machine
 	No files in this queue	यो लाममा कुनै फाइल छैन
+#. text in phonefiletree.rs
+#. the phone's torrent files: the search and the kind filter show no file
+#, machine
+	No files match	कुनै फाइल मेल खाएन
 #. text in a dialog box
 #, machine
 	No folders yet	अहिलेसम्म कुनै फोल्डर छैन
@@ -5125,6 +5250,10 @@
 #. the phone's browser: find in page: no match; {n} is not used
 #, machine
 	No matches	कुनै मिलान छैन
+#. message or event log entry in the main window
+#. message when Delete Missing finds no finished download whose file is gone
+#, machine
+	No missing downloads found.	कुनै हराइरहेका डाउनलोडहरू फेला परेनन्।
 #. message or event log entry in the main window
 #. a video's or gallery's log: MDM looked for a newer yt-dlp (or gallery-dl) and the one it has is the newest; {name} = its name
 #. {name} = a file name (keep the braces as they are)
@@ -5517,6 +5646,10 @@
 #. text in the Options window
 #, machine
 	One address per line; * stands for any text: example.com/private/*	प्रति लाइन एउटा ठेगाना; * कुनै पनि पाठको लागि खडा हुन्छ: example.com/private/*
+#. text in phonefiletree.rs
+#. the phone's torrent files: said when an action would leave no file chosen; a torrent already added downloads one file at least; {file} is the file kept
+#, machine
+	One file stays chosen: {file}	एउटा फाइल चयन गरिएको रहन्छ: {file}
 #. text in settingsnames.rs
 #, machine
 	One folder for every download	प्रत्येक डाउनलोडका लागि एउटा फोल्डर
@@ -5886,10 +6019,6 @@
 #. a finished torrent's sharing in its progress window: paused because the connection is metered (mobile data, a hotspot)
 #, machine
 	Paused while the connection is metered	जडान मिटर गरिएको बेला पज गरियो
-#. message or event log entry in the main window
-#. the phone's empty Unfinished filter: under its title
-#, machine
-	Paused and waiting downloads show here.	पज गरिएका र पर्खिरहेका डाउनलोडहरू यहाँ देखिन्छन्।
 #. text in phonetorrent.rs; text in a download's progress window
 #. tab title: the other computers sharing the torrent
 #, machine
@@ -5915,6 +6044,10 @@
 #. text in settingsnames.rs
 #, machine
 	Phone: delete the finished files too	फोन: पूरा भएका फाइलहरू पनि मेटाउनुहोस्
+#. text in phonefiletree.rs
+#. the phone's torrent files: a filter chip that shows only picture files (photos, covers)
+#, machine
+	Pictures	तस्बिरहरू
 #. text in a download's progress window
 #. tab title: the parts the torrent is made of
 #, machine
@@ -5959,6 +6092,10 @@
 #. Torrent settings: the port to listen on (empty: any)
 #, machine
 	Port:	पोर्ट:
+#. text in moved.rs
+#. title of the window that says a portable copy can't write to its own data folder
+#, machine
+	Portable copy	पोर्टेबल प्रतिलिपि
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -6556,6 +6693,10 @@
 #. label before the folder the torrent is saved in
 #, machine
 	Saved in	यसमा बचत गरियो
+#. text in moved.rs
+#. title of the window that says a download went to another folder than its own
+#, machine
+	Saved to another folder	अर्को फोल्डरमा सुरक्षित गरियो
 #. text in settingsio.rs
 #. Options → Export / Import settings: Export to a file saved them; {file} is the file's name
 #, machine
@@ -6588,6 +6729,10 @@
 #. the phone's browser's settings: the search engine
 #, machine
 	Search engine	खोज इन्जिन
+#. text in phonefiletree.rs
+#. the phone's torrent files: the hint in the search box over the list of files
+#, machine
+	Search files	फाइलहरू खोज्नुहोस्
 #. text in phonebrowser.rs
 #. the phone's browser: the address bar's hint
 #, machine
@@ -6642,6 +6787,10 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Select the previous / next download	अघिल्लो / अर्को डाउनलोड चयन गर्नुहोस्
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that chooses every file the search and the kind filter show
+#, machine
+	Select these	यी चयन गर्नुहोस्
 #. text in the Add torrent window; text in torrentphone.rs
 #. the files chosen: {files} = "3 files", {size} = their total size
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
@@ -8406,6 +8555,10 @@
 #. remote control page (on a phone): the file chosen is too large for a .torrent file
 #, machine
 	This file is too large to be a torrent.	यो फाइल टोरेन्ट हुनको लागि धेरै ठूलो छ।
+#. message or event log entry in the main window
+#. a download's log: its folder can't be written, so it goes on in another folder; {folder} = that folder
+#, machine
+	This folder can't be written: saving to {folder} instead	यो फोल्डरमा लेख्न सकिँदैन: यसको सट्टा {folder} मा सुरक्षित गरिँदै छ
 #. text in a dialog box
 #, machine
 	This folder does not exist:	यो फोल्डर अवस्थित छैन:
@@ -8480,6 +8633,10 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	This page couldn't be loaded: {error}	यो पृष्ठ लोड गर्न सकिएन: {error}
+#. text in moved.rs
+#. a start's notice in a portable copy (one that keeps its list and settings in a "data" folder next to it): that folder can't be written (a write-protected USB stick, or a folder such as Program Files); {folder} and {place} = folders' paths
+#, machine
+	This portable copy can't write to its data folder ({folder}): the drive may be write-protected, or the folder is one only administrators can change, such as Program Files. MDM keeps its list and settings in {place} for now. To keep them next to MDM, move it to a folder you can write to, or turn off the drive's write protection.	यो पोर्टेबल प्रतिलिपिले आफ्नो डेटा फोल्डर ({folder}) मा लेख्न सक्दैन: ड्राइभ राइट-सुरक्षित हुन सक्छ, वा यो फोल्डर Program Files जस्तै प्रशासकहरूले मात्र परिवर्तन गर्न सक्ने हुन सक्छ। MDM ले आफ्नो सूची र सेटिङहरू अहिलेका लागि {place} मा राख्छ। तिनीहरूलाई MDM सँगै राख्न, तपाईंले लेख्न सक्ने फोल्डरमा सार्नुहोस्, वा ड्राइभको राइट सुरक्षा बन्द गर्नुहोस्।
 #. text in the Options window
 #. Options → Accounts: a portable copy (it writes nothing outside its folder) keeps the sign-ins in its own settings, encrypted so that only this Windows account can read them
 #, machine
@@ -9144,6 +9301,10 @@
 #. text in a dialog box
 #, machine
 	Use them for this torrent? What matches it is kept, the rest replaced.	यस टोरेन्टका लागि तिनीहरूलाई प्रयोग गर्ने? मिल्ने कुरा राखिन्छ, बाँकी प्रतिस्थापन गरिन्छ।
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: that folder becomes its category's folder
+#, machine
+	Use this folder from now on	अबदेखि यो फोल्डर प्रयोग गर्नुहोस्
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: the rule is on
 #, machine
@@ -11669,8 +11830,17 @@ menu	Dark Mode support	गाढा मोड समर्थन
 #, machine
 menu	Delete	मेटाउनुहोस्
 #. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+menu	Delete &Missing	&फाइल नभेटिएका डाउनलोड हटाउनुहोस्
+#. menu command in the main window
 #, machine
 menu	Delete from queue	लामबाट मेटाउनुहोस्
+#. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+menu	Delete Missing	फाइल नभेटिएका डाउनलोड हटाउनुहोस्
 #. menu command in the main window
 #. View → Draw with: a graphics system's name (Microsoft's), usually kept as is
 #, machine
@@ -12095,6 +12265,10 @@ toolbar	Delete	मेट्नुहोस्
 #, machine
 toolbar	Delete Completed	पूरा भएका डाउनलोड मेटाउनुहोस्
 #. toolbar button in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+toolbar	Delete Missing	फाइल नभेटिएका डाउनलोड हटाउनुहोस्
+#. toolbar button in the main window
 #. plural noun: opens the Options window (settings)
 #, machine
 toolbar	Options	विकल्पहरू
@@ -12143,3 +12317,7 @@ unit	{n} MB	{n} MB
 #. {n} = a number (keep the braces as they are)
 #, machine
 unit	{n} MB/sec	{n} MB/सेकेन्ड
+#. message or event log entry in the main window
+#. the phone's empty Unfinished filter: under its title
+#, machine
+	Paused and waiting downloads show here.	पज गरिएका र पर्खिरहेका डाउनलोडहरू यहाँ देखिन्छन्।

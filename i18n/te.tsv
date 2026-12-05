@@ -64,6 +64,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	Matches {n} article now (it adds new ones only):|Matches {n} articles now (it adds new ones only):	ఇప్పుడు {n} కథనంతో సరిపోలుతుంది (ఇది కొత్త వాటిని మాత్రమే జోడిస్తుంది):|ఇప్పుడు {n} కథనాలతో సరిపోలుతుంది (ఇది కొత్త వాటిని మాత్రమే జోడిస్తుంది):
+#. count in a dialog box
+#. confirmation dialog for Delete Missing; {n} = number of missing completed list entries
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Remove {n} missing download from the list? Only the list entry will be removed; no files on disk will be deleted.|Remove {n} missing downloads from the list? Only the list entries will be removed; no files on disk will be deleted.	జాబితా నుండి {n} ఫైల్ లేని డౌన్‌లోడ్‌ను తీసివేయాలా? జాబితా అంశం మాత్రమే తీసివేయబడుతుంది; డిస్క్‌లోని ఫైల్‌లు ఏవీ తొలగించబడవు.|జాబితా నుండి {n} ఫైల్‌లు లేని డౌన్‌లోడ్‌లను తీసివేయాలా? జాబితా అంశాలు మాత్రమే తీసివేయబడతాయి; డిస్క్‌లోని ఫైల్‌లు ఏవీ తొలగించబడవు.
 #. count in archtest.rs
 #. in a download's log: the archive test found files in it that don't read back whole; {n} how many, {files} their names
 #. {n} = a number (keep the braces as they are)
@@ -85,6 +90,11 @@
 #, machine
 @plural	This import changes {n} setting. Check it, then choose Apply.|This import changes {n} settings. Check them, then choose Apply.	ఈ దిగుమతి {n} సెట్టింగ్‌ను మారుస్తుంది. దాన్ని తనిఖీ చేసి, ఆపై వర్తింపజేయి ఎంచుకోండి.|ఈ దిగుమతి {n} సెట్టింగ్‌లను మారుస్తుంది. వాటిని తనిఖీ చేసి, ఆపై వర్తింపజేయి ఎంచుకోండి.
 #. count in a dialog box
+#. the Turn off computer / Exit when done window: it waits until no download is still running or finishing (writing its file, being extracted…); {n} = how many are left
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Waiting for {n} download to finish.|Waiting for {n} downloads to finish.	{n} డౌన్‌లోడ్ పూర్తయ్యే వరకు వేచి చూస్తోంది.|{n} డౌన్‌లోడ్‌లు పూర్తయ్యే వరకు వేచి చూస్తోంది.
+#. count in a dialog box
 #. under the first failed downloads in the summary of a group of downloads: {n} more failed (Show in list shows them all)
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -94,6 +104,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	and {n} other file|and {n} other files	మరియు {n} ఇతర ఫైల్|మరియు {n} ఇతర ఫైల్‌లు
+#. count in phonefiletree.rs
+#. the phone's torrent files: under a folder's name; {chosen} of its {n} files are chosen and {size} is the folder's size (as in: 312 of 2000 files · 4.1 GB)
+#. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+@plural	{chosen} of {n} file · {size}|{chosen} of {n} files · {size}	{n} ఫైల్‌లో {chosen} · {size}|{n} ఫైళ్ళలో {chosen} · {size}
 #. count in a download's progress window
 #. a connection closed because the server allows only that many
 #. {host} = a server name such as "example.com"; {n} = a number (keep the braces as they are)
@@ -176,6 +191,16 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} file had the name of a file there already and was numbered|{n} files had the name of a file there already and were numbered	{n} ఫైల్‌కు ఇప్పటికే ఉన్న ఫైల్ పేరు ఉండటంతో దానికి నంబర్ జోడించబడింది|{n} ఫైల్‌లకు ఇప్పటికే ఉన్న ఫైల్ పేర్లు ఉండటంతో వాటికి నంబర్‌లు జోడించబడ్డాయి
+#. count in phonefiletree.rs
+#. the phone's torrent files: how many files the search and the kind filter show
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	{n} file matches|{n} files match	{n} ఫైల్ సరిపోలింది|{n} ఫైళ్ళు సరిపోలాయి
+#. count in phonefiletree.rs
+#. the phone's torrent files: the bar at the bottom; {n} files and {size} of {total} bytes are chosen to download (as in: 312 files · 4.2 GB of 38 GB chosen)
+#. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+@plural	{n} file · {size} of {total} chosen|{n} files · {size} of {total} chosen	{n} ఫైల్ · {total}లో {size} ఎంచుకున్నారు|{n} ఫైళ్లు · {total}లో {size} ఎంచుకున్నారు
 #. count in preview.rs
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -858,6 +883,29 @@
 #. Options → Add an account: a note under the user name and password fields (Mega-Debrid bans the address for some minutes after a few wrong passwords)
 #, machine
 	After a few wrong passwords the service blocks this connection for some minutes.	కొన్ని తప్పు పాస్‌వర్డ్‌ల తర్వాత సేవ ఈ కనెక్షన్‌ను కొన్ని నిమిషాల పాటు బ్లాక్ చేస్తుంది.
+#. text in a dialog box
+#. the Exit when done window, under "Waiting for 2 downloads to finish.": after they finish, MDM closes
+#, machine
+	After that, Mister Download Manager will exit.	ఆ తర్వాత, Mister Download Manager నిష్క్రమిస్తుంది.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then sleep
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will go to sleep in {n} seconds.	ఆ తర్వాత, కంప్యూటర్ {n} సెకన్లలో స్లీప్ మోడ్‌లోకి వెళుతుంది.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then hibernate
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will hibernate in {n} seconds.	ఆ తర్వాత, కంప్యూటర్ {n} సెకన్లలో హైబర్నేట్ అవుతుంది.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then shut down
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will shut down in {n} seconds.	ఆ తర్వాత, కంప్యూటర్ {n} సెకన్లలో షట్‌డౌన్ అవుతుంది.
+#. text in a dialog box
+#. the Hang up modem when done window, under "Waiting for 2 downloads to finish.": after they finish, the dial-up connection is ended
+#, machine
+	After that, the dial-up connection will be ended.	ఆ తర్వాత, డయల్-అప్ కనెక్షన్ ముగించబడుతుంది.
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1176,6 +1224,10 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Asking...	అడుగుతోంది...
+#. text in phonefiletree.rs
+#. the phone's torrent files: a filter chip that shows only sound files (songs)
+#, machine
+	Audio	ఆడియో
 #. text in the Download video window
 #. the phone's Download video page: the choices that are the sound alone
 #, machine
@@ -1533,6 +1585,11 @@
 #. text in settingsnames.rs
 #, machine
 	Change folder for this category on last selected	చివరగా ఎంచుకున్న దానిపై ఈ వర్గం కోసం ఫోల్డర్‌ను మార్చండి
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: pick another folder for it; the ... means it opens a window: keep it
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Change...	మార్చండి...
 #. text in the Options window
 #. Import settings: what a screen reader calls the list of changes
 #, machine
@@ -1541,6 +1598,10 @@
 #. Import settings: what a screen reader calls the list of the changes to check first (programs, folders, connections)
 #, machine
 	Changes to check first	ముందుగా తనిఖీ చేయాల్సిన మార్పులు
+#. text in startcheck.rs
+#. button in the window that says what MDM found missing at its start: look again (after fixing it)
+#, machine
+	Check again	మళ్లీ తనిఖీ చేయండి
 #. text in the Link grabber window
 #. Link grabber button (IDM's): tick every link
 #, machine
@@ -1664,6 +1725,10 @@
 #. the Columns dialog: what it is for, above its list of the download list's columns
 #, machine
 	Choose columns to show	చూపించడానికి నిలువు వరుసలను ఎంచుకోండి
+#. text in torrentphone.rs
+#. the phone's Add torrent: the row that opens the torrent's files, to choose which to download
+#, machine
+	Choose files	ఫైళ్ళను ఎంచుకోండి
 #. text in langpick.rs
 #, machine
 	Choose the language Mister Download Manager shows its windows in:	Mister Download Manager దాని విండోలను చూపించే భాషను ఎంచుకోండి:
@@ -1817,6 +1882,9 @@
 #. window title in a dialog box
 #, machine
 	Confirm deletion of downloads	డౌన్‌లోడ్‌ల తొలగింపును నిర్ధారించండి
+#. text in a dialog box; window title in a dialog box
+#, machine
+	Confirm deletion of missing downloads	ఫైల్‌లు లేని డౌన్‌లోడ్‌ల తొలగింపును నిర్ధారించండి
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -2132,6 +2200,14 @@
 #. text in a dialog box; window title in a dialog box
 #, machine
 	Delete category	వర్గాన్ని తొలగించు
+#. message or event log entry in the main window
+#. title of the notice when Delete Missing finds no finished download whose file is gone
+#, machine
+	Delete Missing	ఫైల్‌లు లేని వాటిని తొలగించు
+#. text in phonedl.rs
+#. the phone's ⋮ menu: remove completed downloads whose files are missing from disk
+#, machine
+	Delete missing	ఫైల్‌లు లేని వాటిని తొలగించండి
 #. message or event log entry in the main window; text in phonesystem.rs; text in the Scheduler window
 #. the phone's queue page: delete this queue (its downloads stay)
 #, machine
@@ -2946,6 +3022,10 @@
 #. window title: the question asked when the name typed in Download File Info's Save As is a file already there
 #, machine
 	File already exists	ఫైల్ ఇప్పటికే ఉంది
+#. text in the download list
+#. spoken by a screen reader and shown in tooltips for a completed download whose file is missing on disk
+#, machine
+	File is missing	ఫైల్ కనిపించడం లేదు
 #. text in the Options window
 #. tooltip of "Mark downloaded files as coming from the internet" on Linux
 #, machine
@@ -3468,6 +3548,10 @@
 #. the phone's Download video page: the row that opens where MDM takes yt-dlp and ffmpeg from
 #, machine
 	Helpers	సహాయకులు
+#. text in startcheck.rs
+#. title of the window that says MDM can't use its helpers' folder (where it keeps yt-dlp, ffmpeg and its other helper programs)
+#, machine
+	Helpers' folder	హెల్పర్ల ఫోల్డర్
 #. text in errors.rs; button in gallerydlg.rs; text in the Download video window
 #. button in Download video: where MDM takes yt-dlp and ffmpeg from
 #. the trailing ... means it opens a window: keep it
@@ -3740,6 +3824,10 @@
 #. text in a dialog box
 #, machine
 	Invalid address	చెల్లని చిరునామా
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that chooses the files not chosen and leaves out the chosen ones
+#, machine
+	Invert	విలోమం చేయి
 #. text in the Options window
 #. Options → DNS over HTTPS: label before the server's IP addresses, which may be left empty
 #, machine
@@ -4069,6 +4157,10 @@
 #. text in the Options window
 #, machine
 	Launch Mister Download Manager on startup	Windows ప్రారంభమైనప్పుడు Mister Download Managerను అమలు చేయి
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that leaves out every file the search and the kind filter show
+#, machine
+	Leave these out	వీటిని మినహాయించు
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -4418,10 +4510,27 @@
 #. Options → Remote → Pair a device: the remote control isn't listening (no network, port taken): the Remote page says why
 #, machine
 	MDM can't be reached on the network now: Options → Remote says why.	MDM ఇప్పుడు నెట్‌వర్క్‌లో అందుబాటులో లేదు: ఎంపికలు → రిమోట్ ఎందుకు అని చెబుతుంది.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where MDM can't make or write its helpers' folder; {folder} = the folder's path
+#, machine
+	MDM can't save files in its helpers' folder ({folder}), so it can't download or update yt-dlp, ffmpeg and its other helpers there, and videos may not download. Check that your user may write there and that its drive has free space, then choose Check again.	MDM తన సహాయకాల ఫోల్డర్ ({folder})లో ఫైల్‌లను సేవ్ చేయలేకపోతోంది, కాబట్టి అక్కడ yt-dlp, ffmpeg మరియు ఇతర సహాయక ప్రోగ్రామ్‌లను డౌన్‌లోడ్ చేయలేను లేదా నవీకరించలేను; వీడియోలు డౌన్‌లోడ్ కాకపోవచ్చు. మీ వినియోగదారు ఖాతాకు అక్కడ ఫైల్‌లు రాసే అనుమతి ఉందో లేదో, అలాగే డ్రైవ్‌లో ఖాళీ స్థలం ఉందో లేదో తనిఖీ చేసి, ఆపై మళ్లీ తనిఖీ చేయండి ఎంచుకోండి.
+#. text in moved.rs
+#. a notice when a download's folder can't be written (no permission, a read-only drive): the download goes on in another folder; {name} = the file's name, {folder} and {place} = folders' paths
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	MDM can't save into {folder}, so {name} is downloading to {place} instead.	MDM {folder}లో సేవ్ చేయలేకపోతోంది, కాబట్టి {name} బదులుగా {place}కి డౌన్‌లోడ్ చేయబడుతోంది.
+#. text in moved.rs
+#. a start's notice: MDM's helpers' folder can't be written, so its helper programs are kept in another folder; nothing is wrong otherwise; {folder} and {place} = folders' paths
+#, machine
+	MDM can't write to its helpers' folder ({folder}), so it keeps yt-dlp, ffmpeg and its other helpers in {place} instead. Everything works as before, and MDM goes back to its own folder once it can write there again.	MDM తన సహాయకాల ఫోల్డర్ ({folder})కి రాయలేకపోతోంది, కాబట్టి ఇది yt-dlp, ffmpeg మరియు ఇతర సహాయకాలను బదులుగా {place}లో ఉంచుతుంది. మిగతావన్నీ మునుపటిలా పనిచేస్తాయి, MDM మళ్లీ రాయగలిగిన తర్వాత తన స్వంత ఫోల్డర్‌కు తిరిగి మారుతుంది.
 #. text in remote.rs
 #. remote control page (on a phone): the address typed isn't one MDM downloads (not http, https, ftp or magnet)
 #, machine
 	MDM cannot download this address.	MDM ఈ చిరునామాను డౌన్‌లోడ్ చేయదు.
+#. text in startcheck.rs
+#. added under the text of the window that says what MDM found missing at its start, when Check again found it still missing
+#, machine
+	MDM checked again: it is still so.	MDM మళ్లీ తనిఖీ చేసింది: పరిస్థితి ఇంకా అలాగే ఉంది.
 #. text in remote.rs
 #. remote control page (on a phone): adding a download failed
 #, machine
@@ -4447,6 +4556,10 @@
 #. the phone's Helpers: what the page is about
 #, machine
 	MDM downloads its own copies of these programs, checked against their publishers' signatures, and keeps them up to date.	MDM ఈ ప్రోగ్రామ్‌ల స్వంత కాపీలను డౌన్‌లోడ్ చేసి, వాటి ప్రచురణకర్తల సంతకాలతో సరిపోల్చి ధృవీకరిస్తుంది మరియు వాటిని తాజాగా ఉంచుతుంది.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where the system names no folder for MDM's data (the user's application data)
+#, machine
+	MDM found no folder for its data (your user folder's application data), so it has nowhere to keep yt-dlp, ffmpeg and its other helpers, and videos won't download. Check that your user folder is there and can be written to, then choose Check again.	MDM తన డేటా కోసం ఎలాంటి ఫోల్డర్‌ను కనుగొనలేకపోయింది (మీ యూజర్ ఫోల్డర్ అప్లికేషన్ డేటా), కాబట్టి yt-dlp, ffmpeg మరియు ఇతర హెల్పర్లను ఉంచడానికి దీనికి స్థలం లేదు, మరియు వీడియోలు డౌన్‌లోడ్ కావు. మీ యూజర్ ఫోల్డర్ ఉందో లేదో మరియు అందులో రాయవచ్చో లేదో తనిఖీ చేయండి, ఆపై మళ్లీ తనిఖీ చేయండి ఎంచుకోండి.
 #. text in helpers.rs
 #. Video helpers: MDM can't download this helper on this Windows (ffmpeg on 32-bit Windows); "Use another program" is the button below
 #, machine
@@ -4471,6 +4584,10 @@
 #. Import settings: the public trackers' list MDM uses when none is typed
 #, machine
 	MDM's default list	MDM డిఫాల్ట్ జాబితా
+#. text in startcheck.rs
+#. the helpers' folder window (Linux, macOS), at a start where the folder is on a drive mounted "noexec" (keep the word): no program can run from it; {folder} = the folder's path; MDM_DATA_DIR = keep the name
+#, machine
+	MDM's helpers' folder ({folder}) is on a drive that doesn't let programs run (mounted noexec), so yt-dlp, ffmpeg and MDM's other helpers can't start, and videos won't download. Mount the drive without noexec, or start MDM with its data folder on another drive (MDM_DATA_DIR), then choose Check again.	MDM హెల్పర్ల ఫోల్డర్ ({folder}) ప్రోగ్రామ్‌లను రన్ చేయనివ్వని డ్రైవ్‌లో ఉంది (noexec గా మౌంట్ చేయబడింది), కాబట్టి yt-dlp, ffmpeg మరియు ఇతర MDM హెల్పర్లు ప్రారంభం కాలేవు, మరియు వీడియోలు డౌన్‌లోడ్ కావు. noexec లేకుండా డ్రైవ్‌ను మౌంట్ చేయండి, లేదా MDM ని మరొక డ్రైవ్‌లోని డేటా ఫోల్డర్‌తో ప్రారంభించండి (MDM_DATA_DIR), ఆపై మళ్లీ తనిఖీ చేయండి ఎంచుకోండి.
 #. text in errors.rs
 #. error installing ffmpeg: the list of builds MDM accepts couldn't be read; {detail} = the technical detail, in English
 #, machine
@@ -5033,6 +5150,10 @@
 #. tooltip on the Scheduler's weekdays when none is ticked
 #, machine
 	No day is ticked: the queue will not start	ఏ రోజునూ టిక్ చేయలేదు: క్యూ ప్రారంభం కాదు
+#. text in a dialog box
+#. the Turn off computer window, once every download running has finished (or failed, or was stopped): the countdown follows
+#, machine
+	No download is running any more.	ప్రస్తుతం ఏ డౌన్‌లోడ్ కూడా అమలులో లేదు.
 #. message or event log entry in the main window
 #, machine
 	No download links were found in the clipboard. Copy a text with http, https, ftp or magnet links in it, and try again.	క్లిప్‌బోర్డ్‌లో డౌన్‌లోడ్ లింక్‌లు కనుగొనబడలేదు. http, https, ftp లేదా మాగ్నెట్ లింక్‌లతో కూడిన వచనాన్ని కాపీ చేసి, మళ్లీ ప్రయత్నించండి.
@@ -5084,6 +5205,10 @@
 #. Scheduler → Files in the queue: the title in the empty list
 #, machine
 	No files in this queue	ఈ క్యూలో ఫైల్‌లు లేవు
+#. text in phonefiletree.rs
+#. the phone's torrent files: the search and the kind filter show no file
+#, machine
+	No files match	ఏ ఫైళ్ళూ సరిపోలలేదు
 #. text in a dialog box
 #, machine
 	No folders yet	ఇంకా ఫోల్డర్‌లు లేవు
@@ -5125,6 +5250,10 @@
 #. the phone's browser: find in page: no match; {n} is not used
 #, machine
 	No matches	సరిపోలికలు లేవు
+#. message or event log entry in the main window
+#. message when Delete Missing finds no finished download whose file is gone
+#, machine
+	No missing downloads found.	ఫైల్‌లు లేని డౌన్‌లోడ్‌లు ఏవీ కనుగొనబడలేదు.
 #. message or event log entry in the main window
 #. a video's or gallery's log: MDM looked for a newer yt-dlp (or gallery-dl) and the one it has is the newest; {name} = its name
 #. {name} = a file name (keep the braces as they are)
@@ -5517,6 +5646,10 @@
 #. text in the Options window
 #, machine
 	One address per line; * stands for any text: example.com/private/*	ప్రతి లైన్‌కు ఒక చిరునామా; * ఏదైనా టెక్స్ట్ కోసం: example.com/private/*
+#. text in phonefiletree.rs
+#. the phone's torrent files: said when an action would leave no file chosen; a torrent already added downloads one file at least; {file} is the file kept
+#, machine
+	One file stays chosen: {file}	ఒక ఫైల్ ఎంచుకోబడి ఉంటుంది: {file}
 #. text in settingsnames.rs
 #, machine
 	One folder for every download	ప్రతి డౌన్‌లోడ్‌కు ఒక ఫోల్డర్
@@ -5886,10 +6019,6 @@
 #. a finished torrent's sharing in its progress window: paused because the connection is metered (mobile data, a hotspot)
 #, machine
 	Paused while the connection is metered	కనెక్షన్ పరిమితంగా ఉన్నప్పుడు పాజ్ చేయబడింది
-#. message or event log entry in the main window
-#. the phone's empty Unfinished filter: under its title
-#, machine
-	Paused and waiting downloads show here.	పాజ్ చేయబడిన మరియు వేచి ఉన్న డౌన్‌లోడ్‌లు ఇక్కడ కనిపిస్తాయి.
 #. text in phonetorrent.rs; text in a download's progress window
 #. tab title: the other computers sharing the torrent
 #, machine
@@ -5915,6 +6044,10 @@
 #. text in settingsnames.rs
 #, machine
 	Phone: delete the finished files too	ఫోన్: పూర్తయిన ఫైల్‌లను కూడా తొలగించు
+#. text in phonefiletree.rs
+#. the phone's torrent files: a filter chip that shows only picture files (photos, covers)
+#, machine
+	Pictures	చిత్రాలు
 #. text in a download's progress window
 #. tab title: the parts the torrent is made of
 #, machine
@@ -5959,6 +6092,10 @@
 #. Torrent settings: the port to listen on (empty: any)
 #, machine
 	Port:	పోర్ట్:
+#. text in moved.rs
+#. title of the window that says a portable copy can't write to its own data folder
+#, machine
+	Portable copy	పోర్టబుల్ కాపీ
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -6556,6 +6693,10 @@
 #. label before the folder the torrent is saved in
 #, machine
 	Saved in	సేవ్ చేసిన స్థలం
+#. text in moved.rs
+#. title of the window that says a download went to another folder than its own
+#, machine
+	Saved to another folder	మరొక ఫోల్డర్‌లో సేవ్ చేయబడింది
 #. text in settingsio.rs
 #. Options → Export / Import settings: Export to a file saved them; {file} is the file's name
 #, machine
@@ -6588,6 +6729,10 @@
 #. the phone's browser's settings: the search engine
 #, machine
 	Search engine	శోధన ఇంజిన్
+#. text in phonefiletree.rs
+#. the phone's torrent files: the hint in the search box over the list of files
+#, machine
+	Search files	ఫైళ్ళను శోధించండి
 #. text in phonebrowser.rs
 #. the phone's browser: the address bar's hint
 #, machine
@@ -6642,6 +6787,10 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Select the previous / next download	మునుపటి / తదుపరి డౌన్‌లోడ్‌ను ఎంచుకోండి
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that chooses every file the search and the kind filter show
+#, machine
+	Select these	వీటిని ఎంచుకోండి
 #. text in the Add torrent window; text in torrentphone.rs
 #. the files chosen: {files} = "3 files", {size} = their total size
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
@@ -8406,6 +8555,10 @@
 #. remote control page (on a phone): the file chosen is too large for a .torrent file
 #, machine
 	This file is too large to be a torrent.	ఈ ఫైల్ టోరెంట్‌గా ఉండటానికి చాలా పెద్దది.
+#. message or event log entry in the main window
+#. a download's log: its folder can't be written, so it goes on in another folder; {folder} = that folder
+#, machine
+	This folder can't be written: saving to {folder} instead	ఈ ఫోల్డర్‌లో వ్రాయడం సాధ్యం కాలేదు: బదులుగా {folder}లో సేవ్ చేస్తోంది
 #. text in a dialog box
 #, machine
 	This folder does not exist:	ఈ ఫోల్డర్ ఉనికిలో లేదు:
@@ -8480,6 +8633,10 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	This page couldn't be loaded: {error}	ఈ పేజీని లోడ్ చేయలేకపోయింది: {error}
+#. text in moved.rs
+#. a start's notice in a portable copy (one that keeps its list and settings in a "data" folder next to it): that folder can't be written (a write-protected USB stick, or a folder such as Program Files); {folder} and {place} = folders' paths
+#, machine
+	This portable copy can't write to its data folder ({folder}): the drive may be write-protected, or the folder is one only administrators can change, such as Program Files. MDM keeps its list and settings in {place} for now. To keep them next to MDM, move it to a folder you can write to, or turn off the drive's write protection.	ఈ పోర్టబుల్ కాపీ దాని డేటా ఫోల్డర్ ({folder})కు వ్రాయలేకపోతోంది: డ్రైవ్ వ్రాత-రక్షితమై ఉండవచ్చు, లేదా ఫోల్డర్ కేవలం అడ్మినిస్ట్రేటర్‌లు మాత్రమే మార్చగలిగే Program Files వంటిది కావచ్చు. ప్రస్తుతానికి MDM దాని జాబితాను, సెట్టింగ్‌లను {place}లో ఉంచుతుంది. వాటిని MDM పక్కనే ఉంచడానికి, మీరు వ్రాయగలిగే ఫోల్డర్‌కి దాన్ని తరలించండి లేదా డ్రైవ్ యొక్క వ్రాత రక్షణను నిలిపివేయండి.
 #. text in the Options window
 #. Options → Accounts: a portable copy (it writes nothing outside its folder) keeps the sign-ins in its own settings, encrypted so that only this Windows account can read them
 #, machine
@@ -9144,6 +9301,10 @@
 #. text in a dialog box
 #, machine
 	Use them for this torrent? What matches it is kept, the rest replaced.	ఈ టొరెంట్ కోసం వాటిని ఉపయోగించాలా? సరిపోలినవి ఉంచబడతాయి, మిగిలినవి భర్తీ చేయబడతాయి.
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: that folder becomes its category's folder
+#, machine
+	Use this folder from now on	ఇప్పటి నుండి ఈ ఫోల్డర్‌ను ఉపయోగించండి
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: the rule is on
 #, machine
@@ -11672,8 +11833,17 @@ menu	Dark Mode support	డార్క్ మోడ్ మద్దతు
 #, machine
 menu	Delete	తొలగించండి
 #. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+menu	Delete &Missing	ఫైల్‌లు లేని వాటిని &తొలగించండి
+#. menu command in the main window
 #, machine
 menu	Delete from queue	క్యూ నుండి తొలగించండి
+#. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+menu	Delete Missing	ఫైల్‌లు లేని వాటిని తొలగించండి
 #. menu command in the main window
 #. View → Draw with: a graphics system's name (Microsoft's), usually kept as is
 #, machine
@@ -12098,6 +12268,10 @@ toolbar	Delete	తొలగించండి
 #, machine
 toolbar	Delete Completed	పూర్తయిన వాటిని తొలగించండి
 #. toolbar button in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+toolbar	Delete Missing	ఫైల్‌లు లేని వాటిని తొలగించండి
+#. toolbar button in the main window
 #. plural noun: opens the Options window (settings)
 #, machine
 toolbar	Options	ఎంపికలు
@@ -12146,3 +12320,7 @@ unit	{n} MB	{n} MB
 #. {n} = a number (keep the braces as they are)
 #, machine
 unit	{n} MB/sec	{n} MB/సెకను
+#. message or event log entry in the main window
+#. the phone's empty Unfinished filter: under its title
+#, machine
+	Paused and waiting downloads show here.	పాజ్ చేయబడిన మరియు వేచి ఉన్న డౌన్‌లోడ్‌లు ఇక్కడ కనిపిస్తాయి.

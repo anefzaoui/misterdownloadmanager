@@ -64,6 +64,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	Matches {n} article now (it adds new ones only):|Matches {n} articles now (it adds new ones only):	Se potrivește acum cu {n} articol (adaugă doar articole noi):|Se potrivește acum cu {n} articole (adaugă doar articole noi):|Se potrivește acum cu {n} articole (adaugă doar articole noi):
+#. count in a dialog box
+#. confirmation dialog for Delete Missing; {n} = number of missing completed list entries
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Remove {n} missing download from the list? Only the list entry will be removed; no files on disk will be deleted.|Remove {n} missing downloads from the list? Only the list entries will be removed; no files on disk will be deleted.	Eliminați {n} descărcare lipsă din listă? Doar intrarea din listă va fi eliminată; niciun fișier de pe disc nu va fi șters.|Eliminați {n} descărcări lipsă din listă? Doar intrările din listă vor fi eliminate; niciun fișier de pe disc nu va fi șters.|Eliminați {n} de descărcări lipsă din listă? Doar intrările din listă vor fi eliminate; niciun fișier de pe disc nu va fi șters.
 #. count in archtest.rs
 #. in a download's log: the archive test found files in it that don't read back whole; {n} how many, {files} their names
 #. {n} = a number (keep the braces as they are)
@@ -85,6 +90,11 @@
 #, machine
 @plural	This import changes {n} setting. Check it, then choose Apply.|This import changes {n} settings. Check them, then choose Apply.	Acest import modifică {n} setare. Verificați setarea, apoi selectați Aplicare.|Acest import modifică {n} setări. Verificați setările, apoi selectați Aplicare.|Acest import modifică {n} de setări. Verificați setările, apoi selectați Aplicare.
 #. count in a dialog box
+#. the Turn off computer / Exit when done window: it waits until no download is still running or finishing (writing its file, being extracted…); {n} = how many are left
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Waiting for {n} download to finish.|Waiting for {n} downloads to finish.	Se așteaptă finalizarea unei descărcări ({n}).|Se așteaptă finalizarea a {n} descărcări.|Se așteaptă finalizarea a {n} de descărcări.
+#. count in a dialog box
 #. under the first failed downloads in the summary of a group of downloads: {n} more failed (Show in list shows them all)
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -94,6 +104,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	and {n} other file|and {n} other files	și {n} alt fișier|și {n} alte fișiere|și {n} alte fișiere
+#. count in phonefiletree.rs
+#. the phone's torrent files: under a folder's name; {chosen} of its {n} files are chosen and {size} is the folder's size (as in: 312 of 2000 files · 4.1 GB)
+#. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+@plural	{chosen} of {n} file · {size}|{chosen} of {n} files · {size}	{chosen} din {n} fișier · {size}|{chosen} din {n} fișiere · {size}|{chosen} din {n} de fișiere · {size}
 #. count in a download's progress window
 #. a connection closed because the server allows only that many
 #. {host} = a server name such as "example.com"; {n} = a number (keep the braces as they are)
@@ -176,6 +191,16 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} file had the name of a file there already and was numbered|{n} files had the name of a file there already and were numbered	{n} fișier avea deja numele unui fișier existent și a fost numerotat|{n} fișiere aveau deja numele unui fișier existent și au fost numerotate|{n} fișiere aveau deja numele unui fișier existent și au fost numerotate
+#. count in phonefiletree.rs
+#. the phone's torrent files: how many files the search and the kind filter show
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	{n} file matches|{n} files match	{n} fișier se potrivește|{n} fișiere se potrivesc|{n} de fișiere se potrivesc
+#. count in phonefiletree.rs
+#. the phone's torrent files: the bar at the bottom; {n} files and {size} of {total} bytes are chosen to download (as in: 312 files · 4.2 GB of 38 GB chosen)
+#. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+@plural	{n} file · {size} of {total} chosen|{n} files · {size} of {total} chosen	{n} fișier · {size} din {total} selectat|{n} fișiere · {size} din {total} selectate|{n} de fișiere · {size} din {total} selectate
 #. count in preview.rs
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -858,6 +883,29 @@
 #. Options → Add an account: a note under the user name and password fields (Mega-Debrid bans the address for some minutes after a few wrong passwords)
 #, machine
 	After a few wrong passwords the service blocks this connection for some minutes.	După câteva parole greșite, serviciul blochează această conexiune pentru câteva minute.
+#. text in a dialog box
+#. the Exit when done window, under "Waiting for 2 downloads to finish.": after they finish, MDM closes
+#, machine
+	After that, Mister Download Manager will exit.	După aceea, Mister Download Manager se va închide.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then sleep
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will go to sleep in {n} seconds.	După aceea, computerul va intra în repaus în {n} secunde.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then hibernate
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will hibernate in {n} seconds.	După aceea, computerul va hiberna în {n} secunde.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then shut down
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will shut down in {n} seconds.	După aceea, computerul se va închide în {n} secunde.
+#. text in a dialog box
+#. the Hang up modem when done window, under "Waiting for 2 downloads to finish.": after they finish, the dial-up connection is ended
+#, machine
+	After that, the dial-up connection will be ended.	După aceea, conexiunea dial-up va fi întreruptă.
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1185,6 +1233,10 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Asking...	Se întreabă...
+#. text in phonefiletree.rs
+#. the phone's torrent files: a filter chip that shows only sound files (songs)
+#, machine
+	Audio	Audio
 #. text in the Download video window
 #. the phone's Download video page: the choices that are the sound alone
 #, machine
@@ -1542,6 +1594,11 @@
 #. text in settingsnames.rs
 #, machine
 	Change folder for this category on last selected	Schimbați folderul pentru această categorie cu ultimul selectat
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: pick another folder for it; the ... means it opens a window: keep it
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Change...	Modificare...
 #. text in the Options window
 #. Import settings: what a screen reader calls the list of changes
 #, machine
@@ -1550,6 +1607,10 @@
 #. Import settings: what a screen reader calls the list of the changes to check first (programs, folders, connections)
 #, machine
 	Changes to check first	Modificări de verificat mai întâi
+#. text in startcheck.rs
+#. button in the window that says what MDM found missing at its start: look again (after fixing it)
+#, machine
+	Check again	Verifică din nou
 #. text in the Link grabber window
 #. Link grabber button (IDM's): tick every link
 #, machine
@@ -1673,6 +1734,10 @@
 #. the Columns dialog: what it is for, above its list of the download list's columns
 #, machine
 	Choose columns to show	Alegeți coloanele de afișat
+#. text in torrentphone.rs
+#. the phone's Add torrent: the row that opens the torrent's files, to choose which to download
+#, machine
+	Choose files	Alegeți fișierele
 #. text in langpick.rs
 #, machine
 	Choose the language Mister Download Manager shows its windows in:	Alegeți limba în care Mister Download Manager își afișează ferestrele:
@@ -1826,6 +1891,9 @@
 #. window title in a dialog box
 #, machine
 	Confirm deletion of downloads	Confirmare ștergere descărcări
+#. text in a dialog box; window title in a dialog box
+#, machine
+	Confirm deletion of missing downloads	Confirmare ștergere descărcări lipsă
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -2141,6 +2209,14 @@
 #. text in a dialog box; window title in a dialog box
 #, machine
 	Delete category	Ștergeți categoria
+#. message or event log entry in the main window
+#. title of the notice when Delete Missing finds no finished download whose file is gone
+#, machine
+	Delete Missing	Eliminare descărcări lipsă
+#. text in phonedl.rs
+#. the phone's ⋮ menu: remove completed downloads whose files are missing from disk
+#, machine
+	Delete missing	Eliminare descărcări lipsă
 #. message or event log entry in the main window; text in phonesystem.rs; text in the Scheduler window
 #. the phone's queue page: delete this queue (its downloads stay)
 #, machine
@@ -2955,6 +3031,10 @@
 #. window title: the question asked when the name typed in Download File Info's Save As is a file already there
 #, machine
 	File already exists	Fișierul există deja
+#. text in the download list
+#. spoken by a screen reader and shown in tooltips for a completed download whose file is missing on disk
+#, machine
+	File is missing	Fișierul lipsește
 #. text in the Options window
 #. tooltip of "Mark downloaded files as coming from the internet" on Linux
 #, machine
@@ -3477,6 +3557,10 @@
 #. the phone's Download video page: the row that opens where MDM takes yt-dlp and ffmpeg from
 #, machine
 	Helpers	Ajutoare
+#. text in startcheck.rs
+#. title of the window that says MDM can't use its helpers' folder (where it keeps yt-dlp, ffmpeg and its other helper programs)
+#, machine
+	Helpers' folder	Folderul programelor auxiliare
 #. text in errors.rs; button in gallerydlg.rs; text in the Download video window
 #. button in Download video: where MDM takes yt-dlp and ffmpeg from
 #. the trailing ... means it opens a window: keep it
@@ -3749,6 +3833,10 @@
 #. text in a dialog box
 #, machine
 	Invalid address	Adresă nevalidă
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that chooses the files not chosen and leaves out the chosen ones
+#, machine
+	Invert	Inversează
 #. text in the Options window
 #. Options → DNS over HTTPS: label before the server's IP addresses, which may be left empty
 #, machine
@@ -4077,6 +4165,10 @@
 #. text in the Options window
 #, machine
 	Launch Mister Download Manager on startup	Lansați Mister Download Manager la pornire
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that leaves out every file the search and the kind filter show
+#, machine
+	Leave these out	Exclude-le pe acestea
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -4426,10 +4518,27 @@
 #. Options → Remote → Pair a device: the remote control isn't listening (no network, port taken): the Remote page says why
 #, machine
 	MDM can't be reached on the network now: Options → Remote says why.	MDM nu poate fi accesat în rețea acum: Opțiuni → La distanță spune de ce.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where MDM can't make or write its helpers' folder; {folder} = the folder's path
+#, machine
+	MDM can't save files in its helpers' folder ({folder}), so it can't download or update yt-dlp, ffmpeg and its other helpers there, and videos may not download. Check that your user may write there and that its drive has free space, then choose Check again.	MDM nu poate salva fișiere în folderul programelor auxiliare ({folder}), prin urmare nu poate descărca sau actualiza yt-dlp, ffmpeg și celelalte programe auxiliare în acea locație, iar videoclipurile s-ar putea să nu se descarce. Verificați dacă utilizatorul dvs. are permisiuni de scriere și dacă unitatea are spațiu liber, apoi alegeți „Verifică din nou”.
+#. text in moved.rs
+#. a notice when a download's folder can't be written (no permission, a read-only drive): the download goes on in another folder; {name} = the file's name, {folder} and {place} = folders' paths
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	MDM can't save into {folder}, so {name} is downloading to {place} instead.	MDM nu poate salva în {folder}, așadar {name} se descarcă în {place}.
+#. text in moved.rs
+#. a start's notice: MDM's helpers' folder can't be written, so its helper programs are kept in another folder; nothing is wrong otherwise; {folder} and {place} = folders' paths
+#, machine
+	MDM can't write to its helpers' folder ({folder}), so it keeps yt-dlp, ffmpeg and its other helpers in {place} instead. Everything works as before, and MDM goes back to its own folder once it can write there again.	MDM nu poate scrie în folderul de programe auxiliare ({folder}), așadar păstrează yt-dlp, ffmpeg și celelalte instrumente auxiliare în {place}. Totul funcționează ca înainte, iar MDM va reveni la folderul propriu de îndată ce va putea scrie din nou acolo.
 #. text in remote.rs
 #. remote control page (on a phone): the address typed isn't one MDM downloads (not http, https, ftp or magnet)
 #, machine
 	MDM cannot download this address.	MDM nu poate descărca această adresă.
+#. text in startcheck.rs
+#. added under the text of the window that says what MDM found missing at its start, when Check again found it still missing
+#, machine
+	MDM checked again: it is still so.	MDM a verificat din nou: problema persistă.
 #. text in remote.rs
 #. remote control page (on a phone): adding a download failed
 #, machine
@@ -4455,6 +4564,10 @@
 #. the phone's Helpers: what the page is about
 #, machine
 	MDM downloads its own copies of these programs, checked against their publishers' signatures, and keeps them up to date.	MDM descarcă propriile copii ale acestor programe, verificate în raport cu semnăturile editorilor lor, și le menține actualizate.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where the system names no folder for MDM's data (the user's application data)
+#, machine
+	MDM found no folder for its data (your user folder's application data), so it has nowhere to keep yt-dlp, ffmpeg and its other helpers, and videos won't download. Check that your user folder is there and can be written to, then choose Check again.	MDM nu a găsit niciun folder pentru datele sale (datele de aplicație din folderul dvs. de utilizator), prin urmare nu are unde să păstreze yt-dlp, ffmpeg și celelalte programe auxiliare, iar videoclipurile nu se vor descărca. Asigurați-vă că folderul dvs. de utilizator există și are permisiuni de scriere, apoi alegeți „Verifică din nou”.
 #. text in helpers.rs
 #. Video helpers: MDM can't download this helper on this Windows (ffmpeg on 32-bit Windows); "Use another program" is the button below
 #, machine
@@ -4479,6 +4592,10 @@
 #. Import settings: the public trackers' list MDM uses when none is typed
 #, machine
 	MDM's default list	Lista implicită a MDM
+#. text in startcheck.rs
+#. the helpers' folder window (Linux, macOS), at a start where the folder is on a drive mounted "noexec" (keep the word): no program can run from it; {folder} = the folder's path; MDM_DATA_DIR = keep the name
+#, machine
+	MDM's helpers' folder ({folder}) is on a drive that doesn't let programs run (mounted noexec), so yt-dlp, ffmpeg and MDM's other helpers can't start, and videos won't download. Mount the drive without noexec, or start MDM with its data folder on another drive (MDM_DATA_DIR), then choose Check again.	Folderul programelor auxiliare MDM ({folder}) se află pe o unitate care nu permite rularea programelor (montată cu noexec), prin urmare yt-dlp, ffmpeg și celelalte programe auxiliare MDM nu pot porni, iar videoclipurile nu se vor descărca. Montați unitatea fără noexec sau porniți MDM cu folderul de date pe o altă unitate (MDM_DATA_DIR), apoi alegeți „Verifică din nou”.
 #. text in errors.rs
 #. error installing ffmpeg: the list of builds MDM accepts couldn't be read; {detail} = the technical detail, in English
 #, machine
@@ -5041,6 +5158,10 @@
 #. tooltip on the Scheduler's weekdays when none is ticked
 #, machine
 	No day is ticked: the queue will not start	Nicio zi nu este bifată: coada nu va porni
+#. text in a dialog box
+#. the Turn off computer window, once every download running has finished (or failed, or was stopped): the countdown follows
+#, machine
+	No download is running any more.	Nicio descărcare nu mai este în curs.
 #. message or event log entry in the main window
 #, machine
 	No download links were found in the clipboard. Copy a text with http, https, ftp or magnet links in it, and try again.	Nu au fost găsite linkuri de descărcare în clipboard. Copiați un text cu linkuri http, https, ftp sau magnet și încercați din nou.
@@ -5092,6 +5213,10 @@
 #. Scheduler → Files in the queue: the title in the empty list
 #, machine
 	No files in this queue	Niciun fișier în această coadă
+#. text in phonefiletree.rs
+#. the phone's torrent files: the search and the kind filter show no file
+#, machine
+	No files match	Niciun fișier nu se potrivește
 #. text in a dialog box
 #, machine
 	No folders yet	Niciun folder încă
@@ -5133,6 +5258,10 @@
 #. the phone's browser: find in page: no match; {n} is not used
 #, machine
 	No matches	Nicio potrivire
+#. message or event log entry in the main window
+#. message when Delete Missing finds no finished download whose file is gone
+#, machine
+	No missing downloads found.	Nu s-au găsit descărcări lipsă.
 #. message or event log entry in the main window
 #. a video's or gallery's log: MDM looked for a newer yt-dlp (or gallery-dl) and the one it has is the newest; {name} = its name
 #. {name} = a file name (keep the braces as they are)
@@ -5525,6 +5654,10 @@
 #. text in the Options window
 #, machine
 	One address per line; * stands for any text: example.com/private/*	O adresă pe linie; * înseamnă orice text: example.com/private/*
+#. text in phonefiletree.rs
+#. the phone's torrent files: said when an action would leave no file chosen; a torrent already added downloads one file at least; {file} is the file kept
+#, machine
+	One file stays chosen: {file}	Un fișier rămâne selectat: {file}
 #. text in settingsnames.rs
 #, machine
 	One folder for every download	Un singur folder pentru fiecare descărcare
@@ -5894,10 +6027,6 @@
 #. a finished torrent's sharing in its progress window: paused because the connection is metered (mobile data, a hotspot)
 #, machine
 	Paused while the connection is metered	În pauză cât timp conexiunea este tarifată după utilizare
-#. message or event log entry in the main window
-#. the phone's empty Unfinished filter: under its title
-#, machine
-	Paused and waiting downloads show here.	Descărcările întrerupte și în așteptare apar aici.
 #. text in phonetorrent.rs; text in a download's progress window
 #. tab title: the other computers sharing the torrent
 #, machine
@@ -5923,6 +6052,10 @@
 #. text in settingsnames.rs
 #, machine
 	Phone: delete the finished files too	Telefon: se șterg și fișierele finalizate
+#. text in phonefiletree.rs
+#. the phone's torrent files: a filter chip that shows only picture files (photos, covers)
+#, machine
+	Pictures	Imagini
 #. text in a download's progress window
 #. tab title: the parts the torrent is made of
 #, machine
@@ -5967,6 +6100,10 @@
 #. Torrent settings: the port to listen on (empty: any)
 #, machine
 	Port:	Port:
+#. text in moved.rs
+#. title of the window that says a portable copy can't write to its own data folder
+#, machine
+	Portable copy	Copie portabilă
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -6568,6 +6705,10 @@
 #. label before the folder the torrent is saved in
 #, machine
 	Saved in	Salvat în
+#. text in moved.rs
+#. title of the window that says a download went to another folder than its own
+#, machine
+	Saved to another folder	Salvat în alt folder
 #. text in settingsio.rs
 #. Options → Export / Import settings: Export to a file saved them; {file} is the file's name
 #, machine
@@ -6600,6 +6741,10 @@
 #. the phone's browser's settings: the search engine
 #, machine
 	Search engine	Motor de căutare
+#. text in phonefiletree.rs
+#. the phone's torrent files: the hint in the search box over the list of files
+#, machine
+	Search files	Căutare fișiere
 #. text in phonebrowser.rs
 #. the phone's browser: the address bar's hint
 #, machine
@@ -6654,6 +6799,10 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Select the previous / next download	Selectați descărcarea anterioară/următoare
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that chooses every file the search and the kind filter show
+#, machine
+	Select these	Selectează-le pe acestea
 #. text in the Add torrent window; text in torrentphone.rs
 #. the files chosen: {files} = "3 files", {size} = their total size
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
@@ -8418,6 +8567,10 @@
 #. remote control page (on a phone): the file chosen is too large for a .torrent file
 #, machine
 	This file is too large to be a torrent.	Acest fișier este prea mare pentru a fi un torrent.
+#. message or event log entry in the main window
+#. a download's log: its folder can't be written, so it goes on in another folder; {folder} = that folder
+#, machine
+	This folder can't be written: saving to {folder} instead	Nu se poate scrie în acest folder: se salvează în {folder}
 #. text in a dialog box
 #, machine
 	This folder does not exist:	Acest director nu există:
@@ -8492,6 +8645,10 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	This page couldn't be loaded: {error}	Această pagină nu a putut fi încărcată: {error}
+#. text in moved.rs
+#. a start's notice in a portable copy (one that keeps its list and settings in a "data" folder next to it): that folder can't be written (a write-protected USB stick, or a folder such as Program Files); {folder} and {place} = folders' paths
+#, machine
+	This portable copy can't write to its data folder ({folder}): the drive may be write-protected, or the folder is one only administrators can change, such as Program Files. MDM keeps its list and settings in {place} for now. To keep them next to MDM, move it to a folder you can write to, or turn off the drive's write protection.	Această copie portabilă nu poate scrie în folderul său de date ({folder}): unitatea poate fi protejată la scriere sau folderul poate fi modificat doar de administratori, cum ar fi Program Files. Deocamdată, MDM își păstrează lista și setările în {place}. Pentru a le păstra lângă MDM, mutați-l într-un folder în care puteți scrie sau dezactivați protecția la scriere a unității.
 #. text in the Options window
 #. Options → Accounts: a portable copy (it writes nothing outside its folder) keeps the sign-ins in its own settings, encrypted so that only this Windows account can read them
 #, machine
@@ -9156,6 +9313,10 @@
 #. text in a dialog box
 #, machine
 	Use them for this torrent? What matches it is kept, the rest replaced.	Le utilizați pentru acest torrent? Se păstrează ceea ce se potrivește, restul se înlocuiește.
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: that folder becomes its category's folder
+#, machine
+	Use this folder from now on	Utilizați acest folder de acum înainte
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: the rule is on
 #, machine
@@ -11693,8 +11854,17 @@ menu	Dark Mode support	Suport pentru modul întunecat
 #, machine
 menu	Delete	Ștergere
 #. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+menu	Delete &Missing	Eliminare descărcări &lipsă
+#. menu command in the main window
 #, machine
 menu	Delete from queue	Ștergeți din coadă
+#. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+menu	Delete Missing	Eliminare descărcări lipsă
 #. menu command in the main window
 #. View → Draw with: a graphics system's name (Microsoft's), usually kept as is
 #, machine
@@ -12119,6 +12289,10 @@ toolbar	Delete	Ștergere
 #, machine
 toolbar	Delete Completed	Ștergere finalizate
 #. toolbar button in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+toolbar	Delete Missing	Eliminare descărcări lipsă
+#. toolbar button in the main window
 #. plural noun: opens the Options window (settings)
 #, machine
 toolbar	Options	Opțiuni
@@ -12167,3 +12341,7 @@ unit	{n} MB	{n} MB
 #. {n} = a number (keep the braces as they are)
 #, machine
 unit	{n} MB/sec	{n} MB/s
+#. message or event log entry in the main window
+#. the phone's empty Unfinished filter: under its title
+#, machine
+	Paused and waiting downloads show here.	Descărcările întrerupte și în așteptare apar aici.

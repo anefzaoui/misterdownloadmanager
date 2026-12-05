@@ -64,6 +64,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	Matches {n} article now (it adds new ones only):|Matches {n} articles now (it adds new ones only):	Jelenleg {n} cikk egyezik (csak újakat ad hozzá):|Jelenleg {n} cikk egyezik (csak újakat ad hozzá):
+#. count in a dialog box
+#. confirmation dialog for Delete Missing; {n} = number of missing completed list entries
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Remove {n} missing download from the list? Only the list entry will be removed; no files on disk will be deleted.|Remove {n} missing downloads from the list? Only the list entries will be removed; no files on disk will be deleted.	Biztosan el szeretné távolítani a listából a(z) {n} hiányzó letöltést? Csak a listaelem kerül eltávolításra; a lemezen lévő fájlok nem törlődnek.|Biztosan el szeretné távolítani a listából a(z) {n} hiányzó letöltést? Csak a listaelemek kerülnek eltávolításra; a lemezen lévő fájlok nem törlődnek.
 #. count in archtest.rs
 #. in a download's log: the archive test found files in it that don't read back whole; {n} how many, {files} their names
 #. {n} = a number (keep the braces as they are)
@@ -85,6 +90,11 @@
 #, machine
 @plural	This import changes {n} setting. Check it, then choose Apply.|This import changes {n} settings. Check them, then choose Apply.	Az importálás {n} beállítást módosít. Ellenőrizze, majd kattintson az Alkalmaz gombra.|Az importálás {n} beállítást módosít. Ellenőrizze őket, majd kattintson az Alkalmaz gombra.
 #. count in a dialog box
+#. the Turn off computer / Exit when done window: it waits until no download is still running or finishing (writing its file, being extracted…); {n} = how many are left
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Waiting for {n} download to finish.|Waiting for {n} downloads to finish.	Várakozás {n} letöltés befejezésére.|Várakozás {n} letöltés befejezésére.
+#. count in a dialog box
 #. under the first failed downloads in the summary of a group of downloads: {n} more failed (Show in list shows them all)
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -94,6 +104,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	and {n} other file|and {n} other files	és {n} másik fájl|és {n} másik fájl
+#. count in phonefiletree.rs
+#. the phone's torrent files: under a folder's name; {chosen} of its {n} files are chosen and {size} is the folder's size (as in: 312 of 2000 files · 4.1 GB)
+#. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+@plural	{chosen} of {n} file · {size}|{chosen} of {n} files · {size}	{chosen} / {n} fájl · {size}|{chosen} / {n} fájl · {size}
 #. count in a download's progress window
 #. a connection closed because the server allows only that many
 #. {host} = a server name such as "example.com"; {n} = a number (keep the braces as they are)
@@ -176,6 +191,16 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} file had the name of a file there already and was numbered|{n} files had the name of a file there already and were numbered	{n} fájl neve már létezett, ezért számozva lett|{n} fájl neve már létezett, ezért számozva lett
+#. count in phonefiletree.rs
+#. the phone's torrent files: how many files the search and the kind filter show
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	{n} file matches|{n} files match	{n} fájl felel meg|{n} fájl felel meg
+#. count in phonefiletree.rs
+#. the phone's torrent files: the bar at the bottom; {n} files and {size} of {total} bytes are chosen to download (as in: 312 files · 4.2 GB of 38 GB chosen)
+#. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+@plural	{n} file · {size} of {total} chosen|{n} files · {size} of {total} chosen	{n} fájl · {size} / {total} kiválasztva|{n} fájl · {size} / {total} kiválasztva
 #. count in preview.rs
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -858,6 +883,29 @@
 #. Options → Add an account: a note under the user name and password fields (Mega-Debrid bans the address for some minutes after a few wrong passwords)
 #, machine
 	After a few wrong passwords the service blocks this connection for some minutes.	Néhány rossz jelszó után a szolgáltatás néhány percre blokkolja ezt a kapcsolatot.
+#. text in a dialog box
+#. the Exit when done window, under "Waiting for 2 downloads to finish.": after they finish, MDM closes
+#, machine
+	After that, Mister Download Manager will exit.	Ezt követően a(z) Mister Download Manager bezárul.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then sleep
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will go to sleep in {n} seconds.	Ezt követően a számítógép {n} másodperc múlva alvó állapotba lép.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then hibernate
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will hibernate in {n} seconds.	Ezt követően a számítógép {n} másodperc múlva hibernált állapotba lép.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then shut down
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will shut down in {n} seconds.	Ezt követően a számítógép {n} másodperc múlva leáll.
+#. text in a dialog box
+#. the Hang up modem when done window, under "Waiting for 2 downloads to finish.": after they finish, the dial-up connection is ended
+#, machine
+	After that, the dial-up connection will be ended.	Ezt követően a telefonos kapcsolat bontásra kerül.
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1185,6 +1233,10 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Asking...	Kérdezés...
+#. text in phonefiletree.rs
+#. the phone's torrent files: a filter chip that shows only sound files (songs)
+#, machine
+	Audio	Hang
 #. text in the Download video window
 #. the phone's Download video page: the choices that are the sound alone
 #, machine
@@ -1542,6 +1594,11 @@
 #. text in settingsnames.rs
 #, machine
 	Change folder for this category on last selected	A kategória mappájának módosítása a legutóbb kijelöltre
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: pick another folder for it; the ... means it opens a window: keep it
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Change...	Módosítás...
 #. text in the Options window
 #. Import settings: what a screen reader calls the list of changes
 #, machine
@@ -1550,6 +1607,10 @@
 #. Import settings: what a screen reader calls the list of the changes to check first (programs, folders, connections)
 #, machine
 	Changes to check first	Először ellenőrizendő módosítások
+#. text in startcheck.rs
+#. button in the window that says what MDM found missing at its start: look again (after fixing it)
+#, machine
+	Check again	Újraellenőrzés
 #. text in the Link grabber window
 #. Link grabber button (IDM's): tick every link
 #, machine
@@ -1673,6 +1734,10 @@
 #. the Columns dialog: what it is for, above its list of the download list's columns
 #, machine
 	Choose columns to show	Válassza ki a megjelenítendő oszlopokat
+#. text in torrentphone.rs
+#. the phone's Add torrent: the row that opens the torrent's files, to choose which to download
+#, machine
+	Choose files	Fájlok kiválasztása
 #. text in langpick.rs
 #, machine
 	Choose the language Mister Download Manager shows its windows in:	Válassza ki azt a nyelvet, amelyen a Mister Download Manager megjeleníti az ablakait:
@@ -1826,6 +1891,9 @@
 #. window title in a dialog box
 #, machine
 	Confirm deletion of downloads	Letöltések törlésének megerősítése
+#. text in a dialog box; window title in a dialog box
+#, machine
+	Confirm deletion of missing downloads	Hiányzó letöltések törlésének megerősítése
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -2141,6 +2209,14 @@
 #. text in a dialog box; window title in a dialog box
 #, machine
 	Delete category	Kategória törlése
+#. message or event log entry in the main window
+#. title of the notice when Delete Missing finds no finished download whose file is gone
+#, machine
+	Delete Missing	Hiányzók törlése
+#. text in phonedl.rs
+#. the phone's ⋮ menu: remove completed downloads whose files are missing from disk
+#, machine
+	Delete missing	Hiányzók törlése
 #. message or event log entry in the main window; text in phonesystem.rs; text in the Scheduler window
 #. the phone's queue page: delete this queue (its downloads stay)
 #, machine
@@ -2955,6 +3031,10 @@
 #. window title: the question asked when the name typed in Download File Info's Save As is a file already there
 #, machine
 	File already exists	A fájl már létezik
+#. text in the download list
+#. spoken by a screen reader and shown in tooltips for a completed download whose file is missing on disk
+#, machine
+	File is missing	A fájl hiányzik
 #. text in the Options window
 #. tooltip of "Mark downloaded files as coming from the internet" on Linux
 #, machine
@@ -3477,6 +3557,10 @@
 #. the phone's Download video page: the row that opens where MDM takes yt-dlp and ffmpeg from
 #, machine
 	Helpers	Segédprogramok
+#. text in startcheck.rs
+#. title of the window that says MDM can't use its helpers' folder (where it keeps yt-dlp, ffmpeg and its other helper programs)
+#, machine
+	Helpers' folder	Segédprogramok mappája
 #. text in errors.rs; button in gallerydlg.rs; text in the Download video window
 #. button in Download video: where MDM takes yt-dlp and ffmpeg from
 #. the trailing ... means it opens a window: keep it
@@ -3749,6 +3833,10 @@
 #. text in a dialog box
 #, machine
 	Invalid address	Érvénytelen cím
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that chooses the files not chosen and leaves out the chosen ones
+#, machine
+	Invert	Megfordítás
 #. text in the Options window
 #. Options → DNS over HTTPS: label before the server's IP addresses, which may be left empty
 #, machine
@@ -4078,6 +4166,10 @@
 #. text in the Options window
 #, machine
 	Launch Mister Download Manager on startup	A(z) Mister Download Manager indítása a rendszer indításakor
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that leaves out every file the search and the kind filter show
+#, machine
+	Leave these out	Ezek kihagyása
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -4427,10 +4519,27 @@
 #. Options → Remote → Pair a device: the remote control isn't listening (no network, port taken): the Remote page says why
 #, machine
 	MDM can't be reached on the network now: Options → Remote says why.	Az MDM jelenleg nem érhető el a hálózaton: az Opciók → Távoli menüpontban található az ok.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where MDM can't make or write its helpers' folder; {folder} = the folder's path
+#, machine
+	MDM can't save files in its helpers' folder ({folder}), so it can't download or update yt-dlp, ffmpeg and its other helpers there, and videos may not download. Check that your user may write there and that its drive has free space, then choose Check again.	Az MDM nem tud fájlokat menteni a segédprogramjai mappájába ({folder}), ezért nem tudja letölteni vagy frissíteni ott a yt-dlp, az ffmpeg és az egyéb segédprogramokat, így előfordulhat, hogy a videók nem töltődnek le. Ellenőrizze, hogy a felhasználói fiókja rendelkezik-e írási joggal, és van-e szabad hely a meghajtón, majd válassza az Újraellenőrzés lehetőséget.
+#. text in moved.rs
+#. a notice when a download's folder can't be written (no permission, a read-only drive): the download goes on in another folder; {name} = the file's name, {folder} and {place} = folders' paths
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	MDM can't save into {folder}, so {name} is downloading to {place} instead.	Az MDM nem tud a(z) {folder} mappába menteni, ezért a(z) {name} letöltése ide történik: {place}.
+#. text in moved.rs
+#. a start's notice: MDM's helpers' folder can't be written, so its helper programs are kept in another folder; nothing is wrong otherwise; {folder} and {place} = folders' paths
+#, machine
+	MDM can't write to its helpers' folder ({folder}), so it keeps yt-dlp, ffmpeg and its other helpers in {place} instead. Everything works as before, and MDM goes back to its own folder once it can write there again.	Az MDM nem tud írni a segédprogramok mappájába ({folder}), ezért a yt-dlp, a ffmpeg és a többi segédprogram a következő helyen található: {place}. Minden a megszokott módon működik, és amint újra írható, az MDM visszatér az eredeti mappájához.
 #. text in remote.rs
 #. remote control page (on a phone): the address typed isn't one MDM downloads (not http, https, ftp or magnet)
 #, machine
 	MDM cannot download this address.	Az MDM nem tudja letölteni ezt a címet.
+#. text in startcheck.rs
+#. added under the text of the window that says what MDM found missing at its start, when Check again found it still missing
+#, machine
+	MDM checked again: it is still so.	Az MDM újra ellenőrizte: a probléma továbbra is fennáll.
 #. text in remote.rs
 #. remote control page (on a phone): adding a download failed
 #, machine
@@ -4456,6 +4565,10 @@
 #. the phone's Helpers: what the page is about
 #, machine
 	MDM downloads its own copies of these programs, checked against their publishers' signatures, and keeps them up to date.	Az MDM letölti ezen programok saját másolatait, ellenőrizve a kiadók aláírásaival, és naprakészen tartja őket.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where the system names no folder for MDM's data (the user's application data)
+#, machine
+	MDM found no folder for its data (your user folder's application data), so it has nowhere to keep yt-dlp, ffmpeg and its other helpers, and videos won't download. Check that your user folder is there and can be written to, then choose Check again.	Az MDM nem talált mappát az adataihoz (a felhasználói mappa alkalmazásadatai), így nem tudja hol tárolni a yt-dlp, az ffmpeg és az egyéb segédprogramokat, a videók pedig nem fognak letöltődni. Ellenőrizze, hogy a felhasználói mappa létezik-e és írható-e, majd válassza az Újraellenőrzés lehetőséget.
 #. text in helpers.rs
 #. Video helpers: MDM can't download this helper on this Windows (ffmpeg on 32-bit Windows); "Use another program" is the button below
 #, machine
@@ -4480,6 +4593,10 @@
 #. Import settings: the public trackers' list MDM uses when none is typed
 #, machine
 	MDM's default list	Az MDM alapértelmezett listája
+#. text in startcheck.rs
+#. the helpers' folder window (Linux, macOS), at a start where the folder is on a drive mounted "noexec" (keep the word): no program can run from it; {folder} = the folder's path; MDM_DATA_DIR = keep the name
+#, machine
+	MDM's helpers' folder ({folder}) is on a drive that doesn't let programs run (mounted noexec), so yt-dlp, ffmpeg and MDM's other helpers can't start, and videos won't download. Mount the drive without noexec, or start MDM with its data folder on another drive (MDM_DATA_DIR), then choose Check again.	Az MDM segédprogramjainak mappája ({folder}) olyan meghajtón található, amely nem engedélyezi programok futtatását (noexec kapcsolóval van csatolva), így a yt-dlp, az ffmpeg és az MDM egyéb segédprogramjai nem tudnak elindulni, és a videók nem töltődnek le. Csatolja a meghajtót a noexec opció nélkül, vagy indítsa el az MDM-et úgy, hogy az adatmappája egy másik meghajtón legyen (MDM_DATA_DIR), majd válassza az Újraellenőrzés lehetőséget.
 #. text in errors.rs
 #. error installing ffmpeg: the list of builds MDM accepts couldn't be read; {detail} = the technical detail, in English
 #, machine
@@ -5042,6 +5159,10 @@
 #. tooltip on the Scheduler's weekdays when none is ticked
 #, machine
 	No day is ticked: the queue will not start	Nincs bejelölve nap: a sor nem fog elindulni
+#. text in a dialog box
+#. the Turn off computer window, once every download running has finished (or failed, or was stopped): the countdown follows
+#, machine
+	No download is running any more.	Már egyetlen letöltés sem fut.
 #. message or event log entry in the main window
 #, machine
 	No download links were found in the clipboard. Copy a text with http, https, ftp or magnet links in it, and try again.	Nem található letöltési hivatkozás a vágólapon. Másoljon egy szöveget http, https, ftp vagy magnet hivatkozásokkal, majd próbálja újra.
@@ -5093,6 +5214,10 @@
 #. Scheduler → Files in the queue: the title in the empty list
 #, machine
 	No files in this queue	Nincsenek fájlok ebben a várólistában
+#. text in phonefiletree.rs
+#. the phone's torrent files: the search and the kind filter show no file
+#, machine
+	No files match	Nincs egyező fájl
 #. text in a dialog box
 #, machine
 	No folders yet	Még nincsenek mappák
@@ -5134,6 +5259,10 @@
 #. the phone's browser: find in page: no match; {n} is not used
 #, machine
 	No matches	Nincs találat
+#. message or event log entry in the main window
+#. message when Delete Missing finds no finished download whose file is gone
+#, machine
+	No missing downloads found.	Nem találhatók hiányzó letöltések.
 #. message or event log entry in the main window
 #. a video's or gallery's log: MDM looked for a newer yt-dlp (or gallery-dl) and the one it has is the newest; {name} = its name
 #. {name} = a file name (keep the braces as they are)
@@ -5526,6 +5655,10 @@
 #. text in the Options window
 #, machine
 	One address per line; * stands for any text: example.com/private/*	Egy cím soronként; a * bármilyen szöveget jelöl: example.com/private/*
+#. text in phonefiletree.rs
+#. the phone's torrent files: said when an action would leave no file chosen; a torrent already added downloads one file at least; {file} is the file kept
+#, machine
+	One file stays chosen: {file}	Egy fájl kiválasztva marad: {file}
 #. text in settingsnames.rs
 #, machine
 	One folder for every download	Minden letöltés külön mappába
@@ -5895,10 +6028,6 @@
 #. a finished torrent's sharing in its progress window: paused because the connection is metered (mobile data, a hotspot)
 #, machine
 	Paused while the connection is metered	Szünetel, amíg a kapcsolat forgalmi díjas
-#. message or event log entry in the main window
-#. the phone's empty Unfinished filter: under its title
-#, machine
-	Paused and waiting downloads show here.	A szüneteltetett és várakozó letöltések itt jelennek meg.
 #. text in phonetorrent.rs; text in a download's progress window
 #. tab title: the other computers sharing the torrent
 #, machine
@@ -5924,6 +6053,10 @@
 #. text in settingsnames.rs
 #, machine
 	Phone: delete the finished files too	Telefon: a letöltött fájlok törlése is
+#. text in phonefiletree.rs
+#. the phone's torrent files: a filter chip that shows only picture files (photos, covers)
+#, machine
+	Pictures	Képek
 #. text in a download's progress window
 #. tab title: the parts the torrent is made of
 #, machine
@@ -5968,6 +6101,10 @@
 #. Torrent settings: the port to listen on (empty: any)
 #, machine
 	Port:	Port:
+#. text in moved.rs
+#. title of the window that says a portable copy can't write to its own data folder
+#, machine
+	Portable copy	Hordozható változat
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -6569,6 +6706,10 @@
 #. label before the folder the torrent is saved in
 #, machine
 	Saved in	Mentve ide
+#. text in moved.rs
+#. title of the window that says a download went to another folder than its own
+#, machine
+	Saved to another folder	Mentve egy másik mappába
 #. text in settingsio.rs
 #. Options → Export / Import settings: Export to a file saved them; {file} is the file's name
 #, machine
@@ -6601,6 +6742,10 @@
 #. the phone's browser's settings: the search engine
 #, machine
 	Search engine	Keresőmotor
+#. text in phonefiletree.rs
+#. the phone's torrent files: the hint in the search box over the list of files
+#, machine
+	Search files	Fájlok keresése
 #. text in phonebrowser.rs
 #. the phone's browser: the address bar's hint
 #, machine
@@ -6655,6 +6800,10 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Select the previous / next download	Az előző/következő letöltés kijelölése
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that chooses every file the search and the kind filter show
+#, machine
+	Select these	Ezek kijelölése
 #. text in the Add torrent window; text in torrentphone.rs
 #. the files chosen: {files} = "3 files", {size} = their total size
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
@@ -8419,6 +8568,10 @@
 #. remote control page (on a phone): the file chosen is too large for a .torrent file
 #, machine
 	This file is too large to be a torrent.	Ez a fájl túl nagy ahhoz, hogy torrent legyen.
+#. message or event log entry in the main window
+#. a download's log: its folder can't be written, so it goes on in another folder; {folder} = that folder
+#, machine
+	This folder can't be written: saving to {folder} instead	Ez a mappa nem írható: mentés helyette ide: {folder}
 #. text in a dialog box
 #, machine
 	This folder does not exist:	Ez a mappa nem létezik:
@@ -8493,6 +8646,10 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	This page couldn't be loaded: {error}	Ezt az oldalt nem sikerült betölteni: {error}
+#. text in moved.rs
+#. a start's notice in a portable copy (one that keeps its list and settings in a "data" folder next to it): that folder can't be written (a write-protected USB stick, or a folder such as Program Files); {folder} and {place} = folders' paths
+#, machine
+	This portable copy can't write to its data folder ({folder}): the drive may be write-protected, or the folder is one only administrators can change, such as Program Files. MDM keeps its list and settings in {place} for now. To keep them next to MDM, move it to a folder you can write to, or turn off the drive's write protection.	Ez a hordozható példány nem tud írni az adatmappájába ({folder}): a meghajtó írásvédett lehet, vagy a mappa módosításához rendszergazdai jogosultság szükséges (például Program Files). Az MDM ideiglenesen itt tárolja a listát és a beállításokat: {place}. Ha az MDM mellett szeretné tárolni őket, helyezze át egy írható mappába, vagy kapcsolja ki a meghajtó írásvédelmét.
 #. text in the Options window
 #. Options → Accounts: a portable copy (it writes nothing outside its folder) keeps the sign-ins in its own settings, encrypted so that only this Windows account can read them
 #, machine
@@ -9157,6 +9314,10 @@
 #. text in a dialog box
 #, machine
 	Use them for this torrent? What matches it is kept, the rest replaced.	Használja őket ehhez a torrenthez? Ami egyezik, az megmarad, a többi lecserélődik.
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: that folder becomes its category's folder
+#, machine
+	Use this folder from now on	E mappa használata ezentúl
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: the rule is on
 #, machine
@@ -11694,8 +11855,17 @@ menu	Dark Mode support	Sötét mód támogatása
 #, machine
 menu	Delete	Törlés
 #. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+menu	Delete &Missing	&Hiányzók törlése
+#. menu command in the main window
 #, machine
 menu	Delete from queue	Törlés a sorból
+#. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+menu	Delete Missing	Hiányzók törlése
 #. menu command in the main window
 #. View → Draw with: a graphics system's name (Microsoft's), usually kept as is
 #, machine
@@ -12120,6 +12290,10 @@ toolbar	Delete	Törlés
 #, machine
 toolbar	Delete Completed	Befejezettek törlése
 #. toolbar button in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+toolbar	Delete Missing	Hiányzók törlése
+#. toolbar button in the main window
 #. plural noun: opens the Options window (settings)
 #, machine
 toolbar	Options	Beállítások
@@ -12168,3 +12342,7 @@ unit	{n} MB	{n} MB
 #. {n} = a number (keep the braces as they are)
 #, machine
 unit	{n} MB/sec	{n} MB/mp
+#. message or event log entry in the main window
+#. the phone's empty Unfinished filter: under its title
+#, machine
+	Paused and waiting downloads show here.	A szüneteltetett és várakozó letöltések itt jelennek meg.

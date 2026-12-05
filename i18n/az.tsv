@@ -64,6 +64,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	Matches {n} article now (it adds new ones only):|Matches {n} articles now (it adds new ones only):	Hal-hazırda {n} məqalə uyğun gəlir (yalnız yenilərini əlavə edir):|Hal-hazırda {n} məqalə uyğun gəlir (yalnız yenilərini əlavə edir):
+#. count in a dialog box
+#. confirmation dialog for Delete Missing; {n} = number of missing completed list entries
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Remove {n} missing download from the list? Only the list entry will be removed; no files on disk will be deleted.|Remove {n} missing downloads from the list? Only the list entries will be removed; no files on disk will be deleted.	Çatışmayan {n} endirmə siyahıdan silinsin? Yalnız siyahı qeydi silinəcək; diskdə heç bir fayl silinməyəcək.|Çatışmayan {n} endirmə siyahıdan silinsin? Yalnız siyahı qeydləri silinəcək; diskdə heç bir fayl silinməyəcək.
 #. count in archtest.rs
 #. in a download's log: the archive test found files in it that don't read back whole; {n} how many, {files} their names
 #. {n} = a number (keep the braces as they are)
@@ -85,6 +90,11 @@
 #, machine
 @plural	This import changes {n} setting. Check it, then choose Apply.|This import changes {n} settings. Check them, then choose Apply.	Bu idxal {n} parametri dəyişir. Onu yoxlayın, sonra Tətbiq et seçimini edin.|Bu idxal {n} parametri dəyişir. Onları yoxlayın, sonra Tətbiq et seçimini edin.
 #. count in a dialog box
+#. the Turn off computer / Exit when done window: it waits until no download is still running or finishing (writing its file, being extracted…); {n} = how many are left
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Waiting for {n} download to finish.|Waiting for {n} downloads to finish.	{n} endirmənin tamamlanması gözlənilir.|{n} endirmənin tamamlanması gözlənilir.
+#. count in a dialog box
 #. under the first failed downloads in the summary of a group of downloads: {n} more failed (Show in list shows them all)
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -94,6 +104,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	and {n} other file|and {n} other files	və {n} digər fayl|və {n} digər fayl
+#. count in phonefiletree.rs
+#. the phone's torrent files: under a folder's name; {chosen} of its {n} files are chosen and {size} is the folder's size (as in: 312 of 2000 files · 4.1 GB)
+#. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+@plural	{chosen} of {n} file · {size}|{chosen} of {n} files · {size}	{n} fayldan {chosen} seçilib · {size}|{n} fayldan {chosen} seçilib · {size}
 #. count in a download's progress window
 #. a connection closed because the server allows only that many
 #. {host} = a server name such as "example.com"; {n} = a number (keep the braces as they are)
@@ -176,6 +191,16 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} file had the name of a file there already and was numbered|{n} files had the name of a file there already and were numbered	{n} faylın adı artıq orada olan faylın adı ilə üst-üstə düşdüyü üçün nömrələndi|{n} faylın adı artıq orada olan faylın adı ilə üst-üstə düşdüyü üçün nömrələndi
+#. count in phonefiletree.rs
+#. the phone's torrent files: how many files the search and the kind filter show
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	{n} file matches|{n} files match	{n} fayl uyğun gəlir|{n} fayl uyğun gəlir
+#. count in phonefiletree.rs
+#. the phone's torrent files: the bar at the bottom; {n} files and {size} of {total} bytes are chosen to download (as in: 312 files · 4.2 GB of 38 GB chosen)
+#. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+@plural	{n} file · {size} of {total} chosen|{n} files · {size} of {total} chosen	{n} fayl · {total} həcmdən {size} seçilib|{n} fayl · {total} həcmdən {size} seçilib
 #. count in preview.rs
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -858,6 +883,29 @@
 #. Options → Add an account: a note under the user name and password fields (Mega-Debrid bans the address for some minutes after a few wrong passwords)
 #, machine
 	After a few wrong passwords the service blocks this connection for some minutes.	Bir neçə səhv paroldan sonra xidmət bu bağlantını bir neçə dəqiqəlik bloklayır.
+#. text in a dialog box
+#. the Exit when done window, under "Waiting for 2 downloads to finish.": after they finish, MDM closes
+#, machine
+	After that, Mister Download Manager will exit.	Bundan sonra Mister Download Manager proqramından çıxılacaq.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then sleep
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will go to sleep in {n} seconds.	Bundan sonra kompüter {n} saniyə ərzində yuxu rejiminə keçəcək.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then hibernate
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will hibernate in {n} seconds.	Bundan sonra kompüter {n} saniyə ərzində qış yuxusu rejiminə keçəcək.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then shut down
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will shut down in {n} seconds.	Bundan sonra kompüter {n} saniyə ərzində sönəcək.
+#. text in a dialog box
+#. the Hang up modem when done window, under "Waiting for 2 downloads to finish.": after they finish, the dial-up connection is ended
+#, machine
+	After that, the dial-up connection will be ended.	Bundan sonra kommutasiyalı bağlantı kəsiləcək.
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1185,6 +1233,10 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Asking...	Sorğulanır...
+#. text in phonefiletree.rs
+#. the phone's torrent files: a filter chip that shows only sound files (songs)
+#, machine
+	Audio	Audio
 #. text in the Download video window
 #. the phone's Download video page: the choices that are the sound alone
 #, machine
@@ -1542,6 +1594,11 @@
 #. text in settingsnames.rs
 #, machine
 	Change folder for this category on last selected	Bu kateqoriyanın qovluğunu sonuncu seçilmişə dəyiş
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: pick another folder for it; the ... means it opens a window: keep it
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Change...	Dəyişdir...
 #. text in the Options window
 #. Import settings: what a screen reader calls the list of changes
 #, machine
@@ -1550,6 +1607,10 @@
 #. Import settings: what a screen reader calls the list of the changes to check first (programs, folders, connections)
 #, machine
 	Changes to check first	İlk öncə yoxlanılacaq dəyişikliklər
+#. text in startcheck.rs
+#. button in the window that says what MDM found missing at its start: look again (after fixing it)
+#, machine
+	Check again	Yenidən yoxla
 #. text in the Link grabber window
 #. Link grabber button (IDM's): tick every link
 #, machine
@@ -1673,6 +1734,10 @@
 #. the Columns dialog: what it is for, above its list of the download list's columns
 #, machine
 	Choose columns to show	Göstəriləcək sütunları seçin
+#. text in torrentphone.rs
+#. the phone's Add torrent: the row that opens the torrent's files, to choose which to download
+#, machine
+	Choose files	Faylları seçin
 #. text in langpick.rs
 #, machine
 	Choose the language Mister Download Manager shows its windows in:	Mister Download Manager-in pəncərələrini göstərdiyi dili seçin:
@@ -1826,6 +1891,9 @@
 #. window title in a dialog box
 #, machine
 	Confirm deletion of downloads	Yükləmələrin silinməsini təsdiqləyin
+#. text in a dialog box; window title in a dialog box
+#, machine
+	Confirm deletion of missing downloads	Çatışmayan endirmələrin silinməsini təsdiq edin
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -2141,6 +2209,14 @@
 #. text in a dialog box; window title in a dialog box
 #, machine
 	Delete category	Kateqoriyanı sil
+#. message or event log entry in the main window
+#. title of the notice when Delete Missing finds no finished download whose file is gone
+#, machine
+	Delete Missing	Çatışmayanları sil
+#. text in phonedl.rs
+#. the phone's ⋮ menu: remove completed downloads whose files are missing from disk
+#, machine
+	Delete missing	Çatışmayanları sil
 #. message or event log entry in the main window; text in phonesystem.rs; text in the Scheduler window
 #. the phone's queue page: delete this queue (its downloads stay)
 #, machine
@@ -2955,6 +3031,10 @@
 #. window title: the question asked when the name typed in Download File Info's Save As is a file already there
 #, machine
 	File already exists	Fayl artıq mövcuddur
+#. text in the download list
+#. spoken by a screen reader and shown in tooltips for a completed download whose file is missing on disk
+#, machine
+	File is missing	Fayl tapılmadı
 #. text in the Options window
 #. tooltip of "Mark downloaded files as coming from the internet" on Linux
 #, machine
@@ -3477,6 +3557,10 @@
 #. the phone's Download video page: the row that opens where MDM takes yt-dlp and ffmpeg from
 #, machine
 	Helpers	Köməkçilər
+#. text in startcheck.rs
+#. title of the window that says MDM can't use its helpers' folder (where it keeps yt-dlp, ffmpeg and its other helper programs)
+#, machine
+	Helpers' folder	Köməkçi proqramlar qovluğu
 #. text in errors.rs; button in gallerydlg.rs; text in the Download video window
 #. button in Download video: where MDM takes yt-dlp and ffmpeg from
 #. the trailing ... means it opens a window: keep it
@@ -3749,6 +3833,10 @@
 #. text in a dialog box
 #, machine
 	Invalid address	Yanlış ünvan
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that chooses the files not chosen and leaves out the chosen ones
+#, machine
+	Invert	Seçimi tərsinə çevir
 #. text in the Options window
 #. Options → DNS over HTTPS: label before the server's IP addresses, which may be left empty
 #, machine
@@ -4078,6 +4166,10 @@
 #. text in the Options window
 #, machine
 	Launch Mister Download Manager on startup	Başlanğıcda Mister Download Manager-i işə sal
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that leaves out every file the search and the kind filter show
+#, machine
+	Leave these out	Bunları çıxar
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -4427,10 +4519,27 @@
 #. Options → Remote → Pair a device: the remote control isn't listening (no network, port taken): the Remote page says why
 #, machine
 	MDM can't be reached on the network now: Options → Remote says why.	MDM-ə şəbəkədən çatmaq mümkün deyil: Seçimlər → Uzaqdan səbəbi göstərir.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where MDM can't make or write its helpers' folder; {folder} = the folder's path
+#, machine
+	MDM can't save files in its helpers' folder ({folder}), so it can't download or update yt-dlp, ffmpeg and its other helpers there, and videos may not download. Check that your user may write there and that its drive has free space, then choose Check again.	MDM köməkçi proqramlar qovluğunda ({folder}) faylları saxlaya bilmir, buna görə də yt-dlp, ffmpeg və digər köməkçilərini orada endirə və ya yeniləyə bilmir və videolar endirilməyə bilər. İstifadəçinizin ora yazmaq icazəsi olduğunu və diskdə boş yer olduğunu yoxlayın, sonra «Yenidən yoxla» seçimini edin.
+#. text in moved.rs
+#. a notice when a download's folder can't be written (no permission, a read-only drive): the download goes on in another folder; {name} = the file's name, {folder} and {place} = folders' paths
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	MDM can't save into {folder}, so {name} is downloading to {place} instead.	MDM {folder} qovluğuna saxlaya bilmir, ona görə də {name} əvəzinə {place} qovluğuna endirilir.
+#. text in moved.rs
+#. a start's notice: MDM's helpers' folder can't be written, so its helper programs are kept in another folder; nothing is wrong otherwise; {folder} and {place} = folders' paths
+#, machine
+	MDM can't write to its helpers' folder ({folder}), so it keeps yt-dlp, ffmpeg and its other helpers in {place} instead. Everything works as before, and MDM goes back to its own folder once it can write there again.	MDM köməkçi proqramlar qovluğuna ({folder}) yaza bilmir, ona görə də yt-dlp, ffmpeg və digər köməkçilərini əvəzinə {place} qovluğunda saxlayır. Hər şey əvvəlki kimi işləyir və MDM ora yenidən yaza bildikdə öz qovluğuna qayıdacaq.
 #. text in remote.rs
 #. remote control page (on a phone): the address typed isn't one MDM downloads (not http, https, ftp or magnet)
 #, machine
 	MDM cannot download this address.	MDM bu ünvanı yükləyə bilməz.
+#. text in startcheck.rs
+#. added under the text of the window that says what MDM found missing at its start, when Check again found it still missing
+#, machine
+	MDM checked again: it is still so.	MDM yenidən yoxladı: vəziyyət hələ də eynidir.
 #. text in remote.rs
 #. remote control page (on a phone): adding a download failed
 #, machine
@@ -4456,6 +4565,10 @@
 #. the phone's Helpers: what the page is about
 #, machine
 	MDM downloads its own copies of these programs, checked against their publishers' signatures, and keeps them up to date.	MDM bu proqramların öz nüsxələrini nəşriyyatçıların imzaları ilə yoxlayaraq endirir və onları yenilənmiş vəziyyətdə saxlayır.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where the system names no folder for MDM's data (the user's application data)
+#, machine
+	MDM found no folder for its data (your user folder's application data), so it has nowhere to keep yt-dlp, ffmpeg and its other helpers, and videos won't download. Check that your user folder is there and can be written to, then choose Check again.	MDM öz məlumatları üçün qovluq tapmadı (istifadəçi qovluğunuzun tətbiq məlumatları qovluğu), buna görə də yt-dlp, ffmpeg və digər köməkçi proqramlarını saxlamağa yeri yoxdur və videolar endirilməyəcək. İstifadəçi qovluğunuzun mövcud olduğunu və ora yazmaq mümkün olduğunu yoxlayın, sonra «Yenidən yoxla» seçin.
 #. text in helpers.rs
 #. Video helpers: MDM can't download this helper on this Windows (ffmpeg on 32-bit Windows); "Use another program" is the button below
 #, machine
@@ -4480,6 +4593,10 @@
 #. Import settings: the public trackers' list MDM uses when none is typed
 #, machine
 	MDM's default list	MDM-in standart siyahısı
+#. text in startcheck.rs
+#. the helpers' folder window (Linux, macOS), at a start where the folder is on a drive mounted "noexec" (keep the word): no program can run from it; {folder} = the folder's path; MDM_DATA_DIR = keep the name
+#, machine
+	MDM's helpers' folder ({folder}) is on a drive that doesn't let programs run (mounted noexec), so yt-dlp, ffmpeg and MDM's other helpers can't start, and videos won't download. Mount the drive without noexec, or start MDM with its data folder on another drive (MDM_DATA_DIR), then choose Check again.	MDM-in köməkçi proqramlar qovluğu ({folder}) proqramların işə salınmasına icazə verməyən diskdədir (noexec ilə qoşulub), buna görə də yt-dlp, ffmpeg və MDM-in digər köməkçi proqramları işə düşə bilmir və videolar endirilməyəcək. Diski noexec olmadan qoşun və ya MDM-i məlumat qovluğu başqa diskdə olmaqla başladın (MDM_DATA_DIR), sonra «Yenidən yoxla» seçin.
 #. text in errors.rs
 #. error installing ffmpeg: the list of builds MDM accepts couldn't be read; {detail} = the technical detail, in English
 #, machine
@@ -5042,6 +5159,10 @@
 #. tooltip on the Scheduler's weekdays when none is ticked
 #, machine
 	No day is ticked: the queue will not start	Heç bir gün işarələnməyib: növbə başlamayacaq
+#. text in a dialog box
+#. the Turn off computer window, once every download running has finished (or failed, or was stopped): the countdown follows
+#, machine
+	No download is running any more.	Artıq heç bir endirmə icra olunmur.
 #. message or event log entry in the main window
 #, machine
 	No download links were found in the clipboard. Copy a text with http, https, ftp or magnet links in it, and try again.	Bufer lövhəsində endirmə keçidləri tapılmadı. http, https, ftp və ya maqnit keçidləri olan mətni kopyalayın və yenidən cəhd edin.
@@ -5093,6 +5214,10 @@
 #. Scheduler → Files in the queue: the title in the empty list
 #, machine
 	No files in this queue	Bu növbədə fayl yoxdur
+#. text in phonefiletree.rs
+#. the phone's torrent files: the search and the kind filter show no file
+#, machine
+	No files match	Uyğun gələn fayl yoxdur
 #. text in a dialog box
 #, machine
 	No folders yet	Hələlik qovluq yoxdur
@@ -5134,6 +5259,10 @@
 #. the phone's browser: find in page: no match; {n} is not used
 #, machine
 	No matches	Uyğunluq tapılmadı
+#. message or event log entry in the main window
+#. message when Delete Missing finds no finished download whose file is gone
+#, machine
+	No missing downloads found.	Çatışmayan endirmə tapılmadı.
 #. message or event log entry in the main window
 #. a video's or gallery's log: MDM looked for a newer yt-dlp (or gallery-dl) and the one it has is the newest; {name} = its name
 #. {name} = a file name (keep the braces as they are)
@@ -5526,6 +5655,10 @@
 #. text in the Options window
 #, machine
 	One address per line; * stands for any text: example.com/private/*	Hər sətirdə bir ünvan; * istənilən mətni bildirir: example.com/private/*
+#. text in phonefiletree.rs
+#. the phone's torrent files: said when an action would leave no file chosen; a torrent already added downloads one file at least; {file} is the file kept
+#, machine
+	One file stays chosen: {file}	Bir fayl seçilmiş qalır: {file}
 #. text in settingsnames.rs
 #, machine
 	One folder for every download	Hər endirmə üçün bir qovluq
@@ -5895,10 +6028,6 @@
 #. a finished torrent's sharing in its progress window: paused because the connection is metered (mobile data, a hotspot)
 #, machine
 	Paused while the connection is metered	Bağlantı ölçülən olduğuna görə dayandırıldı
-#. message or event log entry in the main window
-#. the phone's empty Unfinished filter: under its title
-#, machine
-	Paused and waiting downloads show here.	Dayandırılmış və gözləyən endirmələr burada göstərilir.
 #. text in phonetorrent.rs; text in a download's progress window
 #. tab title: the other computers sharing the torrent
 #, machine
@@ -5924,6 +6053,10 @@
 #. text in settingsnames.rs
 #, machine
 	Phone: delete the finished files too	Telefon: tamamlanmış faylları da sil
+#. text in phonefiletree.rs
+#. the phone's torrent files: a filter chip that shows only picture files (photos, covers)
+#, machine
+	Pictures	Şəkillər
 #. text in a download's progress window
 #. tab title: the parts the torrent is made of
 #, machine
@@ -5968,6 +6101,10 @@
 #. Torrent settings: the port to listen on (empty: any)
 #, machine
 	Port:	Port:
+#. text in moved.rs
+#. title of the window that says a portable copy can't write to its own data folder
+#, machine
+	Portable copy	Portativ nüsxə
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -6569,6 +6706,10 @@
 #. label before the folder the torrent is saved in
 #, machine
 	Saved in	Saxlanıldığı yer
+#. text in moved.rs
+#. title of the window that says a download went to another folder than its own
+#, machine
+	Saved to another folder	Başqa qovluqda saxlanıldı
 #. text in settingsio.rs
 #. Options → Export / Import settings: Export to a file saved them; {file} is the file's name
 #, machine
@@ -6601,6 +6742,10 @@
 #. the phone's browser's settings: the search engine
 #, machine
 	Search engine	Axtarış sistemi
+#. text in phonefiletree.rs
+#. the phone's torrent files: the hint in the search box over the list of files
+#, machine
+	Search files	Faylları axtarın
 #. text in phonebrowser.rs
 #. the phone's browser: the address bar's hint
 #, machine
@@ -6655,6 +6800,10 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Select the previous / next download	Əvvəlki / növbəti yükləməni seç
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that chooses every file the search and the kind filter show
+#, machine
+	Select these	Bunları seç
 #. text in the Add torrent window; text in torrentphone.rs
 #. the files chosen: {files} = "3 files", {size} = their total size
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
@@ -8419,6 +8568,10 @@
 #. remote control page (on a phone): the file chosen is too large for a .torrent file
 #, machine
 	This file is too large to be a torrent.	Bu fayl torrent olmaq üçün çox böyükdür.
+#. message or event log entry in the main window
+#. a download's log: its folder can't be written, so it goes on in another folder; {folder} = that folder
+#, machine
+	This folder can't be written: saving to {folder} instead	Bu qovluğa yazmaq mümkün deyil: bunun əvəzinə {folder} qovluğunda saxlanılır
 #. text in a dialog box
 #, machine
 	This folder does not exist:	Bu qovluq mövcud deyil:
@@ -8493,6 +8646,10 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	This page couldn't be loaded: {error}	Bu səhifəni yükləmək mümkün olmadı: {error}
+#. text in moved.rs
+#. a start's notice in a portable copy (one that keeps its list and settings in a "data" folder next to it): that folder can't be written (a write-protected USB stick, or a folder such as Program Files); {folder} and {place} = folders' paths
+#, machine
+	This portable copy can't write to its data folder ({folder}): the drive may be write-protected, or the folder is one only administrators can change, such as Program Files. MDM keeps its list and settings in {place} for now. To keep them next to MDM, move it to a folder you can write to, or turn off the drive's write protection.	Bu portativ nüsxə öz data qovluğuna ({folder}) yaza bilmir: disk yazıdan qorunmuş ola bilər və ya qovluq yalnız inzibatçıların dəyişə biləcəyi qovluqdur (məsələn, Program Files). MDM siyahısını və parametrlərini hələlik {place} yerində saxlayır. Onları MDM ilə yanaşı saxlamaq üçün tətbiqi yaza bildiyiniz qovluğa köçürün və ya diskin yazı mühafizəsini söndürün.
 #. text in the Options window
 #. Options → Accounts: a portable copy (it writes nothing outside its folder) keeps the sign-ins in its own settings, encrypted so that only this Windows account can read them
 #, machine
@@ -9157,6 +9314,10 @@
 #. text in a dialog box
 #, machine
 	Use them for this torrent? What matches it is kept, the rest replaced.	Onları bu torrent üçün istifadə etmək istəyirsiniz? Uyğun olanlar saxlanılır, qalanları əvəz olunur.
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: that folder becomes its category's folder
+#, machine
+	Use this folder from now on	Bundan sonra bu qovluqdan istifadə et
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: the rule is on
 #, machine
@@ -11686,8 +11847,17 @@ menu	Dark Mode support	Tünd rejim dəstəyi
 #, machine
 menu	Delete	Sil
 #. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+menu	Delete &Missing	Çatışmayanları &sil
+#. menu command in the main window
 #, machine
 menu	Delete from queue	Növbədən sil
+#. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+menu	Delete Missing	Çatışmayanları sil
 #. menu command in the main window
 #. View → Draw with: a graphics system's name (Microsoft's), usually kept as is
 #, machine
@@ -12112,6 +12282,10 @@ toolbar	Delete	Sil
 #, machine
 toolbar	Delete Completed	Tamamlanmışları sil
 #. toolbar button in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+toolbar	Delete Missing	Çatışmayanları sil
+#. toolbar button in the main window
 #. plural noun: opens the Options window (settings)
 #, machine
 toolbar	Options	Seçimlər
@@ -12160,3 +12334,7 @@ unit	{n} MB	{n} MB
 #. {n} = a number (keep the braces as they are)
 #, machine
 unit	{n} MB/sec	{n} MB/san
+#. message or event log entry in the main window
+#. the phone's empty Unfinished filter: under its title
+#, machine
+	Paused and waiting downloads show here.	Dayandırılmış və gözləyən endirmələr burada göstərilir.
