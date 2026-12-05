@@ -5135,8 +5135,7 @@ pub fn metered() -> bool {
         // No connection, or Windows doesn't say: as metered, nothing is fetched by itself.
         return true;
     };
-    cost.NetworkCostType()
-        .map_or(true, |t| t != NetworkCostType::Unrestricted)
+    cost.NetworkCostType().ok() != Some(NetworkCostType::Unrestricted)
         || cost.Roaming().unwrap_or(false)
         || cost.OverDataLimit().unwrap_or(false)
 }
