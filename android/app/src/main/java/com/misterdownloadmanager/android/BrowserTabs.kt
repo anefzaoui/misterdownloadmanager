@@ -256,8 +256,15 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
         }
         if (redirect && tappedRedirect) return false
         logRedirect(if (redirect) "stopped a server redirect to" else "stopped (not tapped)", host)
+        if (redirect) redirectStopped = true
         return true
     }
+
+    /**
+     * A server's redirect was stopped: WebView then ends that navigation with onPageFinished for
+     * the address it never reached, which mustn't become the tab's address or go in the history.
+     */
+    private var redirectStopped = false
 
     /**
      * An intent: link that wasn't opened: its web fallback (`S.browser_fallback_url`), when it is
@@ -417,6 +424,15 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
 
         override fun onPageFinished(view: WebView, url: String) {
             tab.loading = false
+            val shown = view.url
+            if (tab.redirectStopped && shown != null && shown != url) {
+                // The end of a navigation stopped on its way (stopAppRedirect): the page shown stays.
+                tab.redirectStopped = false
+                tab.url = shown
+                tab.screen?.tabChanged(tab)
+                return
+            }
+            tab.redirectStopped = false
             tab.url = url
             view.title?.let { if (it.isNotBlank()) tab.title = it }
             if (!tab.private && tab.error == null) Browser.History.add(url, tab.title)
