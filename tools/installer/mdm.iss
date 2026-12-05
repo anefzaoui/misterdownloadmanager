@@ -278,7 +278,9 @@ const
   StatusDllInitFailed = -1073741502;
   StatusEntryPointNotFound = -1073741511;
   StatusOrdinalNotFound = -1073741512;
-  { An installer's "done, Windows must restart". }
+  { An installer's "done, Windows should restart": Microsoft's runtime says so when it couldn't
+    replace a file in use. MDM carries its runtime inside and doesn't need that restart, so setup
+    never offers one (a restart chosen by default on the last page would take one stray Enter). }
   ErrorSuccessRebootRequired = 3010;
 
 type
@@ -301,7 +303,6 @@ type
 var
   Needs: array of TNeed;
   DownloadPage: TDownloadWizardPage;
-  RestartNeeded: Boolean;
 
 procedure AddNeed(Id: String; Code: Integer; OnStartFailure: Boolean; Title, Text, Url, FileName, Params, Button, ButtonUrl: String);
 var
@@ -337,11 +338,6 @@ procedure InitializeWizard;
 begin
   InitNeeds;
   DownloadPage := CreateDownloadPage(CustomMessage('NeedDownloadingTitle'), CustomMessage('NeedDownloadingDesc'), nil);
-end;
-
-function NeedRestart(): Boolean;
-begin
-  Result := RestartNeeded;
 end;
 
 { Runs the installed MDM's --self-check; its output goes to the log. False: it couldn't be run at
@@ -468,7 +464,7 @@ begin
   end;
   Log(Format('Self-check: %s ended with %d', [Needs[N].FileName, Code]));
   if Code = ErrorSuccessRebootRequired then
-    RestartNeeded := True
+    Log('Self-check: Microsoft''s runtime asks for a restart to finish cleaning up; MDM doesn''t need it')
   { 0: installed; 1638: a newer one was there; 1602: the user stopped it. }
   else if (Code <> 0) and (Code <> 1638) and (Code <> 1602) then
     MsgBox(FmtMessage(CustomMessage('NeedInstallFailed'), [IntToStr(Code)]), mbError, MB_OK);
