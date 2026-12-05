@@ -64,6 +64,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	Matches {n} article now (it adds new ones only):|Matches {n} articles now (it adds new ones only):	Trenutno odgovara {n} članku (dodaje samo nove):|Trenutno odgovara {n} članka (dodaje samo nove):|Trenutno odgovara {n} članaka (dodaje samo nove):
+#. count in a dialog box
+#. confirmation dialog for Delete Missing; {n} = number of missing completed list entries
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Remove {n} missing download from the list? Only the list entry will be removed; no files on disk will be deleted.|Remove {n} missing downloads from the list? Only the list entries will be removed; no files on disk will be deleted.	Želite li ukloniti {n} nedostajuće preuzimanje sa liste? Uklonit će se samo stavka sa liste; nijedna datoteka na disku neće biti izbrisana.|Želite li ukloniti {n} nedostajuća preuzimanja sa liste? Uklonit će se samo stavke sa liste; nijedna datoteka na disku neće biti izbrisana.|Želite li ukloniti {n} nedostajućih preuzimanja sa liste? Uklonit će se samo stavke sa liste; nijedna datoteka na disku neće biti izbrisana.
 #. count in archtest.rs
 #. in a download's log: the archive test found files in it that don't read back whole; {n} how many, {files} their names
 #. {n} = a number (keep the braces as they are)
@@ -1548,6 +1553,11 @@
 #. text in settingsnames.rs
 #, machine
 	Change folder for this category on last selected	Promijeni mapu za ovu kategoriju prema zadnjem odabiru
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: pick another folder for it; the ... means it opens a window: keep it
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Change...	Promijenite...
 #. text in the Options window
 #. Import settings: what a screen reader calls the list of changes
 #, machine
@@ -1556,6 +1566,10 @@
 #. Import settings: what a screen reader calls the list of the changes to check first (programs, folders, connections)
 #, machine
 	Changes to check first	Promjene koje prvo treba provjeriti
+#. text in startcheck.rs
+#. button in the window that says what MDM found missing at its start: look again (after fixing it)
+#, machine
+	Check again	Provjeri ponovo
 #. text in the Link grabber window
 #. Link grabber button (IDM's): tick every link
 #, machine
@@ -1836,6 +1850,9 @@
 #. window title in a dialog box
 #, machine
 	Confirm deletion of downloads	Potvrdite brisanje preuzimanja
+#. text in a dialog box; window title in a dialog box
+#, machine
+	Confirm deletion of missing downloads	Potvrda brisanja nedostajućih preuzimanja
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -2151,6 +2168,14 @@
 #. text in a dialog box; window title in a dialog box
 #, machine
 	Delete category	Izbriši kategoriju
+#. message or event log entry in the main window
+#. title of the notice when Delete Missing finds no finished download whose file is gone
+#, machine
+	Delete Missing	Brisanje nedostajućih
+#. text in phonedl.rs
+#. the phone's ⋮ menu: remove completed downloads whose files are missing from disk
+#, machine
+	Delete missing	Uklonite preuzimanja koja nedostaju
 #. message or event log entry in the main window; text in phonesystem.rs; text in the Scheduler window
 #. the phone's queue page: delete this queue (its downloads stay)
 #, machine
@@ -2965,6 +2990,10 @@
 #. window title: the question asked when the name typed in Download File Info's Save As is a file already there
 #, machine
 	File already exists	Datoteka već postoji
+#. text in the download list
+#. spoken by a screen reader and shown in tooltips for a completed download whose file is missing on disk
+#, machine
+	File is missing	Datoteka nedostaje
 #. text in the Options window
 #. tooltip of "Mark downloaded files as coming from the internet" on Linux
 #, machine
@@ -3487,6 +3516,10 @@
 #. the phone's Download video page: the row that opens where MDM takes yt-dlp and ffmpeg from
 #, machine
 	Helpers	Pomoćni programi
+#. text in startcheck.rs
+#. title of the window that says MDM can't use its helpers' folder (where it keeps yt-dlp, ffmpeg and its other helper programs)
+#, machine
+	Helpers' folder	Mapa pomoćnih programa
 #. text in errors.rs; button in gallerydlg.rs; text in the Download video window
 #. button in Download video: where MDM takes yt-dlp and ffmpeg from
 #. the trailing ... means it opens a window: keep it
@@ -4441,10 +4474,27 @@
 #. Options → Remote → Pair a device: the remote control isn't listening (no network, port taken): the Remote page says why
 #, machine
 	MDM can't be reached on the network now: Options → Remote says why.	MDM trenutno nije dostupan na mreži: Opcije → Daljinski upravljač objašnjava zašto.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where MDM can't make or write its helpers' folder; {folder} = the folder's path
+#, machine
+	MDM can't save files in its helpers' folder ({folder}), so it can't download or update yt-dlp, ffmpeg and its other helpers there, and videos may not download. Check that your user may write there and that its drive has free space, then choose Check again.	MDM ne može sačuvati datoteke u mapi pomoćnih programa ({folder}), pa tamo ne može preuzeti niti ažurirati yt-dlp, ffmpeg i druge pomoćne programe, te preuzimanje videozapisa možda neće raditi. Provjerite ima li vaš korisnički račun dozvolu za pisanje i ima li dovoljno prostora na disku, a zatim odaberite „Provjeri ponovo“.
+#. text in moved.rs
+#. a notice when a download's folder can't be written (no permission, a read-only drive): the download goes on in another folder; {name} = the file's name, {folder} and {place} = folders' paths
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	MDM can't save into {folder}, so {name} is downloading to {place} instead.	MDM ne može sačuvati u {folder}, pa se {name} umjesto toga preuzima u {place}.
+#. text in moved.rs
+#. a start's notice: MDM's helpers' folder can't be written, so its helper programs are kept in another folder; nothing is wrong otherwise; {folder} and {place} = folders' paths
+#, machine
+	MDM can't write to its helpers' folder ({folder}), so it keeps yt-dlp, ffmpeg and its other helpers in {place} instead. Everything works as before, and MDM goes back to its own folder once it can write there again.	MDM ne može pisati u svoju mapu pomoćnih programa ({folder}), pa yt-dlp, ffmpeg i ostale pomoćne programe čuva u {place}. Sve radi kao i prije, a MDM će se vratiti u svoju mapu čim ponovo bude mogao pisati u nju.
 #. text in remote.rs
 #. remote control page (on a phone): the address typed isn't one MDM downloads (not http, https, ftp or magnet)
 #, machine
 	MDM cannot download this address.	MDM ne može preuzeti ovu adresu.
+#. text in startcheck.rs
+#. added under the text of the window that says what MDM found missing at its start, when Check again found it still missing
+#, machine
+	MDM checked again: it is still so.	MDM je ponovo provjerio: stanje je nepromijenjeno.
 #. text in remote.rs
 #. remote control page (on a phone): adding a download failed
 #, machine
@@ -4470,6 +4520,10 @@
 #. the phone's Helpers: what the page is about
 #, machine
 	MDM downloads its own copies of these programs, checked against their publishers' signatures, and keeps them up to date.	MDM preuzima vlastite kopije ovih programa, provjerene prema potpisima njihovih izdavača, i održava ih ažurnima.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where the system names no folder for MDM's data (the user's application data)
+#, machine
+	MDM found no folder for its data (your user folder's application data), so it has nowhere to keep yt-dlp, ffmpeg and its other helpers, and videos won't download. Check that your user folder is there and can be written to, then choose Check again.	MDM nije pronašao mapu za svoje podatke (podaci aplikacija u vašoj korisničkoj mapi), pa nema gdje čuvati yt-dlp, ffmpeg i druge pomoćne programe, te preuzimanje videozapisa neće raditi. Provjerite postoji li vaša korisnička mapa i može li se u nju pisati, a zatim odaberite „Provjeri ponovo“.
 #. text in helpers.rs
 #. Video helpers: MDM can't download this helper on this Windows (ffmpeg on 32-bit Windows); "Use another program" is the button below
 #, machine
@@ -4494,6 +4548,10 @@
 #. Import settings: the public trackers' list MDM uses when none is typed
 #, machine
 	MDM's default list	MDM-ova zadana lista
+#. text in startcheck.rs
+#. the helpers' folder window (Linux, macOS), at a start where the folder is on a drive mounted "noexec" (keep the word): no program can run from it; {folder} = the folder's path; MDM_DATA_DIR = keep the name
+#, machine
+	MDM's helpers' folder ({folder}) is on a drive that doesn't let programs run (mounted noexec), so yt-dlp, ffmpeg and MDM's other helpers can't start, and videos won't download. Mount the drive without noexec, or start MDM with its data folder on another drive (MDM_DATA_DIR), then choose Check again.	Mapa pomoćnih programa MDM-a ({folder}) nalazi se na disku koji ne dozvoljava pokretanje programa (montiran s parametrom noexec), pa se yt-dlp, ffmpeg i drugi pomoćni programi ne mogu pokrenuti i preuzimanje videozapisa neće raditi. Montirajte disk bez parametra noexec ili pokrenite MDM s mapom podataka na drugom disku (MDM_DATA_DIR), a zatim odaberite „Provjerite ponovo“.
 #. text in errors.rs
 #. error installing ffmpeg: the list of builds MDM accepts couldn't be read; {detail} = the technical detail, in English
 #, machine
@@ -5152,6 +5210,10 @@
 #. the phone's browser: find in page: no match; {n} is not used
 #, machine
 	No matches	Nema podudaranja
+#. message or event log entry in the main window
+#. message when Delete Missing finds no finished download whose file is gone
+#, machine
+	No missing downloads found.	Nisu pronađena nedostajuća preuzimanja.
 #. message or event log entry in the main window
 #. a video's or gallery's log: MDM looked for a newer yt-dlp (or gallery-dl) and the one it has is the newest; {name} = its name
 #. {name} = a file name (keep the braces as they are)
@@ -5913,10 +5975,6 @@
 #. a finished torrent's sharing in its progress window: paused because the connection is metered (mobile data, a hotspot)
 #, machine
 	Paused while the connection is metered	Pauzirano dok je veza s ograničenim prometom
-#. message or event log entry in the main window
-#. the phone's empty Unfinished filter: under its title
-#, machine
-	Paused and waiting downloads show here.	Pauzirana preuzimanja i preuzimanja na čekanju prikazuju se ovdje.
 #. text in phonetorrent.rs; text in a download's progress window
 #. tab title: the other computers sharing the torrent
 #, machine
@@ -5990,6 +6048,10 @@
 #. Torrent settings: the port to listen on (empty: any)
 #, machine
 	Port:	Port:
+#. text in moved.rs
+#. title of the window that says a portable copy can't write to its own data folder
+#, machine
+	Portable copy	Prijenosna kopija
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -6591,6 +6653,10 @@
 #. label before the folder the torrent is saved in
 #, machine
 	Saved in	Sačuvano u
+#. text in moved.rs
+#. title of the window that says a download went to another folder than its own
+#, machine
+	Saved to another folder	Sačuvano u drugu mapu
 #. text in settingsio.rs
 #. Options → Export / Import settings: Export to a file saved them; {file} is the file's name
 #, machine
@@ -8449,6 +8515,10 @@
 #. remote control page (on a phone): the file chosen is too large for a .torrent file
 #, machine
 	This file is too large to be a torrent.	Ova datoteka je prevelika da bi bila torrent.
+#. message or event log entry in the main window
+#. a download's log: its folder can't be written, so it goes on in another folder; {folder} = that folder
+#, machine
+	This folder can't be written: saving to {folder} instead	Pisanje u ovu mapu nije moguće: sprema se u {folder}
 #. text in a dialog box
 #, machine
 	This folder does not exist:	Ova mapa ne postoji:
@@ -8523,6 +8593,10 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	This page couldn't be loaded: {error}	Ovu stranicu nije moguće učitati: {error}
+#. text in moved.rs
+#. a start's notice in a portable copy (one that keeps its list and settings in a "data" folder next to it): that folder can't be written (a write-protected USB stick, or a folder such as Program Files); {folder} and {place} = folders' paths
+#, machine
+	This portable copy can't write to its data folder ({folder}): the drive may be write-protected, or the folder is one only administrators can change, such as Program Files. MDM keeps its list and settings in {place} for now. To keep them next to MDM, move it to a folder you can write to, or turn off the drive's write protection.	Ova prenosiva kopija ne može pisati u svoju mapu s podacima ({folder}): pogon je možda zaštićen od pisanja ili je to mapa koju mogu mijenjati samo administratori, poput Program Files. MDM privremeno čuva svoju listu i postavke u {place}. Da biste ih zadržali uz MDM, premjestite ga u mapu u koju možete pisati ili isključite zaštitu od pisanja na pogonu.
 #. text in the Options window
 #. Options → Accounts: a portable copy (it writes nothing outside its folder) keeps the sign-ins in its own settings, encrypted so that only this Windows account can read them
 #, machine
@@ -9187,6 +9261,10 @@
 #. text in a dialog box
 #, machine
 	Use them for this torrent? What matches it is kept, the rest replaced.	Želite li ih koristiti za ovaj torrent? Ono što se podudara zadržava se, a ostalo se zamjenjuje.
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: that folder becomes its category's folder
+#, machine
+	Use this folder from now on	Koristite ovu mapu ubuduće
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: the rule is on
 #, machine
@@ -11716,8 +11794,17 @@ menu	Dark Mode support	Podrška za tamni način rada
 #, machine
 menu	Delete	Izbrišite
 #. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+menu	Delete &Missing	Uklonite &preuzimanja koja nedostaju
+#. menu command in the main window
 #, machine
 menu	Delete from queue	Izbriši iz reda
+#. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+menu	Delete Missing	Uklonite preuzimanja koja nedostaju
 #. menu command in the main window
 #. View → Draw with: a graphics system's name (Microsoft's), usually kept as is
 #, machine
@@ -12142,6 +12229,10 @@ toolbar	Delete	Izbriši
 #, machine
 toolbar	Delete Completed	Izbriši dovršena
 #. toolbar button in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+toolbar	Delete Missing	Uklonite preuzimanja koja nedostaju
+#. toolbar button in the main window
 #. plural noun: opens the Options window (settings)
 #, machine
 toolbar	Options	Opcije
@@ -12190,3 +12281,7 @@ unit	{n} MB	{n} MB
 #. {n} = a number (keep the braces as they are)
 #, machine
 unit	{n} MB/sec	{n} MB/s
+#. message or event log entry in the main window
+#. the phone's empty Unfinished filter: under its title
+#, machine
+	Paused and waiting downloads show here.	Pauzirana preuzimanja i preuzimanja na čekanju prikazuju se ovdje.

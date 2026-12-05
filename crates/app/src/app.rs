@@ -478,6 +478,15 @@ fn menu_answer(step: DupStep, start_now: bool) -> &'static str {
     }
 }
 
+/// What Delete Missing looks at the disk for (#2574).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum MissingScanFor {
+    /// Which entries to name in the question.
+    Ask,
+    /// Yes pressed: which of them to take off the list (a file back meanwhile keeps its entry).
+    Remove,
+}
+
 /// Menu, toolbar and context-menu commands.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Cmd {
@@ -501,6 +510,7 @@ enum Cmd {
     /// The phone's summary card: every paused or failed download goes on (Pause all's other side).
     ResumeAll,
     DeleteCompleted,
+    DeleteMissing,
     /// Start / stop a queue (index into `App::queues`).
     StartQueue(usize),
     StopQueue(usize),
@@ -1575,6 +1585,17 @@ struct Healing {
     error: Option<String>,
 }
 
+/// A download whose folder refused it, asked off the window's thread where it can go instead
+/// (#2544, [`App::move_if_unwritable`]): the place and the new path, or none (it fails as it did).
+type RelocateSlot = Arc<Mutex<Option<Option<(PathBuf, PathBuf)>>>>;
+
+/// A download being given another folder (#2544): the answer, its own folder, its error.
+struct Relocating {
+    slot: RelocateSlot,
+    dir: PathBuf,
+    error: Option<String>,
+}
+
 pub struct App {
     rt: tokio::runtime::Handle,
     items: Vec<Item>,
@@ -1660,6 +1681,17 @@ pub struct App {
     /// The browser extension's offer (extension.rs), and whether this run has weighed it.
     extension: Option<crate::extension::Extension>,
     extension_weighed: bool,
+    /// What MDM needs, asked at every start (startcheck.rs, #2544): started at the first tick,
+    /// headless too (it logs); its windows wait for the first start's questions.
+    start_check: Option<crate::startcheck::StartCheck>,
+    /// Downloads that went to another folder because theirs can't be written (#2544): their
+    /// notices, one at a time.
+    moved_notices: std::collections::VecDeque<crate::moved::Notice>,
+    /// Downloads moved so once already this run (never twice: a second refusal is an error).
+    moved_downloads: std::collections::HashSet<u64>,
+    /// Downloads whose folder refused them, while another is looked for off the window's thread
+    /// ([`Relocating`]); they count as running meanwhile, as `healing`'s do.
+    relocating: HashMap<u64, Relocating>,
     /// Mesa's software renderer's offer (softgl.rs, #476: Windows, where WARP draws), the list
     /// read for the start's offer, and whether this run has weighed it.
     #[cfg(windows)]
@@ -1886,6 +1918,15 @@ pub struct App {
     /// Whether finished downloads' files are still where they were saved, for the browser
     /// popup's list and the automation API's (#1496).
     on_disk: crate::recent::OnDisk,
+    /// Lazy cached check of whether completed downloads' files are missing on disk (#2574).
+    missing: crate::recent::MissingFiles,
+    /// Delete Missing's look at the disk under way (#2574): for the question, or, Yes pressed,
+    /// once more just before the entries go.
+    missing_scan: Option<(MissingScanFor, crate::recent::MissingScan)>,
+    /// Last observed main-window focus state, to refresh visible completed rows on refocus (#2574).
+    last_window_focused: Option<bool>,
+    /// Set on an unfocused -> focused transition and consumed after the next list draw (#2574).
+    recheck_visible_on_focus: bool,
     /// Options → Proxy / Socks → Network adapter (#35): the watch, the route seen last frame, and
     /// the downloads stopped because it changed, to start again when it allows.
     netwatch: crate::netwatch::NetWatch,
@@ -1980,6 +2021,7 @@ pub struct App {
     /// Add batch download from clipboard (#709): its read, until it answers.
     batch_clip: Option<crate::clipboard::Prefill>,
     confirm_delete: Option<dialogs::ConfirmDelete>,
+    confirm_delete_missing: Option<dialogs::ConfirmDeleteMissing>,
     /// The Columns dialog (header right-click).
     columns_dialog: Option<dialogs::Columns>,
     /// Queue right-click → Delete, asking first: the queue and the question.
@@ -2713,6 +2755,10 @@ impl App {
             shown_existing: None,
             extension: None,
             extension_weighed: false,
+            start_check: None,
+            moved_notices: Default::default(),
+            moved_downloads: Default::default(),
+            relocating: HashMap::new(),
             #[cfg(windows)]
             soft_gl: None,
             #[cfg(windows)]
@@ -2840,6 +2886,10 @@ impl App {
             cnl,
             free_space: Default::default(),
             on_disk: Default::default(),
+            missing: Default::default(),
+            missing_scan: None,
+            last_window_focused: None,
+            recheck_visible_on_focus: false,
             netwatch: Default::default(),
             debrid: Default::default(),
             debrid_from: 0,
@@ -2887,6 +2937,7 @@ impl App {
             exiting: false,
             headless: false,
             confirm_delete: None,
+            confirm_delete_missing: None,
             columns_dialog: None,
             confirm_queue_delete: None,
             confirm_redownload: None,
@@ -3273,6 +3324,48 @@ impl App {
             private: it
                 .private_mark(self.settings.keep_private_downloads)
                 .map(|m| m.tip().to_owned()),
+            missing: self.is_item_missing(it),
+        }
+    }
+
+    fn track_window_focus(&mut self, ctx: &egui::Context) {
+        let now_focused = ctx.input(|i| i.viewport().focused);
+        if self.last_window_focused == Some(false) && now_focused == Some(true) {
+            self.recheck_visible_on_focus = true;
+            ctx.request_ui_pass(egui::ViewportId::ROOT);
+        }
+        if now_focused.is_some() {
+            self.last_window_focused = now_focused;
+        }
+    }
+
+    fn is_item_missing(&self, it: &Item) -> bool {
+        it.status == Status::Complete && !it.moved_away && self.missing.is_missing(&it.dest)
+    }
+
+    /// Trigger lazy background checks for unseen visible completed rows, or refresh all visible
+    /// completed rows once after an unfocused -> focused window transition (#2574).
+    fn check_visible_missing(
+        &mut self,
+        ids: &[u64],
+        visible: std::ops::Range<usize>,
+        ctx: &egui::Context,
+    ) {
+        let recheck = std::mem::take(&mut self.recheck_visible_on_focus);
+        let paths: Vec<PathBuf> = visible
+            .filter_map(|idx| ids.get(idx))
+            .filter_map(|id| self.items.iter().find(|it| it.id == *id))
+            .filter(|it| it.status == Status::Complete && !it.moved_away)
+            .map(|it| it.dest.clone())
+            .collect();
+        if paths.is_empty() {
+            return;
+        }
+        let refs: Vec<&std::path::Path> = paths.iter().map(PathBuf::as_path).collect();
+        if recheck {
+            self.missing.invalidate_and_request(&refs, &self.rt, ctx);
+        } else {
+            self.missing.request_unseen(&refs, &self.rt, ctx);
         }
     }
 
@@ -4610,6 +4703,14 @@ impl App {
                 winui::open_combo_for_shot(tab);
                 ctx.request_repaint();
             }
+            // Off-screen test copies: `select-text:<part>` (or `<part>@<from>-<to>`, in
+            // characters) selects the read-only value holding <part> in the windows' next draw,
+            // as a double-click or a drag on it does (D2527's shots; a posted click has no pointer
+            // position by the time it is seen).
+            "select-text" if crate::offscreen() => {
+                winui::select_text_for_shot(tab);
+                ctx.request_repaint();
+            }
             // Add torrent with its magnet box empty, as the toolbar's Add magnet link opens it.
             "add-magnet" => self.run(Cmd::AddMagnet, None, ctx),
             // Off-screen test copies: Download later's queue selection panel for the first
@@ -4826,6 +4927,39 @@ impl App {
                 ]));
             }
             "extension" => self.extension = Some(crate::extension::Extension::new()),
+            // The start's check asked again, its windows shown as at a start (a data folder
+            // whose `tools` is a file shows the helpers' folder's); `startcheck:<cause>`, the
+            // helpers' folder's window for that cause (not-writable, noexec, no-data-folder).
+            "startcheck" if tab.is_empty() => {
+                self.start_check = Some(crate::startcheck::StartCheck::start(
+                    ctx,
+                    self.settings.moved_places.clone(),
+                ))
+            }
+            "startcheck" => self.start_check = Some(crate::startcheck::StartCheck::sample(tab)),
+            // What went elsewhere (moved.rs): `moved:helpers`, `moved:portable`, or
+            // `moved:download` (the list's first download, sample folders).
+            "moved" if tab == "download" => {
+                if let Some(i) = self.items.first() {
+                    let dir = i
+                        .dest
+                        .parent()
+                        .map(std::path::Path::to_path_buf)
+                        .unwrap_or_default();
+                    let place = mdm_ipc::writable::download_places()
+                        .into_iter()
+                        .next()
+                        .unwrap_or_default();
+                    self.moved_notices.push_back(crate::moved::Notice::download(
+                        i.id,
+                        &i.file_name,
+                        i.category,
+                        &dir,
+                        &place,
+                    ));
+                }
+            }
+            "moved" => self.start_check = Some(crate::startcheck::StartCheck::sample_notice(tab)),
             // The Safari row's "How to Add" steps, open (screenshots).
             "safari-steps" => {
                 let mut offer = crate::extension::Extension::new();
@@ -4891,6 +5025,7 @@ impl App {
                 }
             }
             "delete-completed" => self.run(Cmd::DeleteCompleted, None, ctx),
+            "delete-missing" => self.run(Cmd::DeleteMissing, None, ctx),
             // File Properties' Refresh download address on the first download, OK pressed:
             // `properties-address:<address>` (checks of a slow disk: the window never waits for
             // its resume state to be rewritten).
@@ -6178,6 +6313,11 @@ impl App {
     /// window (#1170).
     fn remove_downloads(&mut self, ids: &[u64], files: bool) {
         let before = self.shown_ids();
+        let removed_paths: Vec<PathBuf> = ids
+            .iter()
+            .filter_map(|id| self.items.iter().find(|i| i.id == *id))
+            .map(|i| i.dest.clone())
+            .collect();
         self.extracts.forget(ids);
         self.tests.forget(ids);
         let doomed = ids
@@ -6185,6 +6325,11 @@ impl App {
             .filter_map(|id| self.take_off_list(*id, files))
             .collect();
         self.deleter.delete(doomed);
+        for p in removed_paths {
+            if !self.items.iter().any(|i| i.dest == p) {
+                self.missing.forget(&p);
+            }
+        }
         let after = self.shown_ids();
         // A phone (phone.rs) picks nothing after a removal: the row after isn't what the person
         // picked, and selection mode ends with nothing picked. The desktop picks it, as Explorer.
@@ -6370,6 +6515,110 @@ impl App {
             .map(|i| i.id)
             .collect();
         self.ask_delete(done, false);
+    }
+
+    /// Delete Missing (#2574): every finished download (not one moved away, none running) whose
+    /// file is gone from a folder that is there (`model::finished_file_gone`: an unplugged drive
+    /// or an offline share never counts), looked at off the window's thread; then always the
+    /// question with how many (never skipped, never the files: there are none).
+    fn delete_missing(&mut self, ctx: &egui::Context) {
+        if self.missing_scan.is_some() || self.confirm_delete_missing.is_some() {
+            return;
+        }
+        let candidates = self.missing_candidates(None);
+        if candidates.is_empty() {
+            self.no_missing_notice();
+            return;
+        }
+        self.missing_scan = Some((
+            MissingScanFor::Ask,
+            crate::recent::MissingFiles::scan_all(candidates, &self.rt, ctx),
+        ));
+    }
+
+    /// The downloads Delete Missing may take off the list (#2574), all or `only` these, with
+    /// where their files were saved.
+    fn missing_candidates(&self, only: Option<&[u64]>) -> Vec<(u64, PathBuf)> {
+        self.items
+            .iter()
+            .filter(|i| i.status == Status::Complete && !i.moved_away && i.live.is_none())
+            .filter(|i| only.is_none_or(|ids| ids.contains(&i.id)))
+            .map(|i| (i.id, i.dest.clone()))
+            .collect()
+    }
+
+    fn no_missing_notice(&mut self) {
+        self.notice = Some((
+            // i18n: title of the notice when Delete Missing finds no finished download whose file is gone
+            crate::i18n::mark("Delete Missing"),
+            // i18n: message when Delete Missing finds no finished download whose file is gone
+            crate::i18n::t("No missing downloads found.").to_owned(),
+        ));
+    }
+
+    /// Each frame: Delete Missing's look at the disk, once it answers (#2574).
+    fn poll_missing_scan(&mut self) {
+        let Some((_, rx)) = &self.missing_scan else {
+            return;
+        };
+        let results = match rx.try_recv() {
+            Ok(results) => results,
+            Err(std::sync::mpsc::TryRecvError::Empty) => return,
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => Vec::new(),
+        };
+        let Some((purpose, _)) = self.missing_scan.take() else {
+            return;
+        };
+        let updates: Vec<(PathBuf, bool)> = results
+            .iter()
+            .map(|(_, path, gone)| (path.clone(), *gone))
+            .collect();
+        self.missing.set_known(&updates);
+        // Still a finished download, at the same place, not moved away nor started again while
+        // the disk was looked at.
+        let ids: Vec<u64> = results
+            .into_iter()
+            .filter(|(_, _, gone)| *gone)
+            .filter(|(id, path, _)| {
+                self.items.iter().any(|i| {
+                    i.id == *id
+                        && i.dest == *path
+                        && i.status == Status::Complete
+                        && !i.moved_away
+                        && i.live.is_none()
+                })
+            })
+            .map(|(id, _, _)| id)
+            .collect();
+        match purpose {
+            MissingScanFor::Ask if ids.is_empty() => self.no_missing_notice(),
+            MissingScanFor::Ask => {
+                self.confirm_delete_missing = Some(dialogs::ConfirmDeleteMissing::new(ids));
+            }
+            // Yes: only the entries whose file is still gone now (one back since stays). The
+            // list only: no file is touched.
+            MissingScanFor::Remove => {
+                if !ids.is_empty() {
+                    self.remove_downloads(&ids, false);
+                }
+            }
+        }
+    }
+
+    /// Yes in Delete Missing's question (#2574): the disk is looked at once more, off the
+    /// window's thread, and only the entries whose file is still gone are taken off the list.
+    fn confirmed_delete_missing(&mut self, ctx: &egui::Context) {
+        let Some(question) = self.confirm_delete_missing.take() else {
+            return;
+        };
+        let candidates = self.missing_candidates(Some(question.ids.as_slice()));
+        if candidates.is_empty() {
+            return;
+        }
+        self.missing_scan = Some((
+            MissingScanFor::Remove,
+            crate::recent::MissingFiles::scan_all(candidates, &self.rt, ctx),
+        ));
     }
 
     /// The global cap's rate now: on, and (if asked) only while the user is active (input in
@@ -8008,7 +8257,10 @@ impl App {
                     );
                     return;
                 }
+                let old = item.dest.clone();
                 take_place(item, target.clone());
+                self.missing.invalidate(&old);
+                self.missing.invalidate(&target);
                 for c in &mut self.complete {
                     if c.id == id {
                         c.path = target.clone();
@@ -8271,8 +8523,11 @@ impl App {
         match r {
             Ok(actual_to) => {
                 if let Some(item) = self.item(id) {
+                    let old = item.dest.clone();
                     item.rename_on_complete = None;
                     take_place(item, actual_to.clone());
+                    self.missing.invalidate(&old);
+                    self.missing.invalidate(&actual_to);
                 }
                 for c in &mut self.complete {
                     if c.id == id {
@@ -10880,6 +11135,7 @@ impl App {
                 line(&serde_json::json!({ "dir": dir }))
             }
             ipc::Received::Placed { path, size, from } => {
+                self.missing.invalidate(&path);
                 let name = path
                     .file_name()
                     .map(|n| n.to_string_lossy().into_owned())
@@ -11269,6 +11525,7 @@ impl App {
         // So does one whose files are being moved (#1739): it starts once they are there.
         if self.video_places.waiting(id)
             || self.healing.contains_key(&id)
+            || self.relocating.contains_key(&id)
             || i.move_from.is_some()
             || self.mover.is_moving(id)
         {
@@ -11461,13 +11718,17 @@ impl App {
             dragged_from,
         } in dialogs::dragged_out()
         {
+            let missing = self.missing.clone();
             let Some(item) = self.item(id).filter(|i| i.dest == from) else {
                 continue;
             };
+            let old = item.dest.clone();
             match &out {
                 dialogs::DraggedOut::Moved(to) => {
                     tracing::info!("drag out: download {id} moved with its file");
                     take_place(item, to.clone());
+                    missing.invalidate(&old);
+                    missing.invalidate(to);
                     let folder = to.parent().unwrap_or(to).display().to_string();
                     let note = match dragged_from {
                         DraggedFrom::Complete => {
@@ -11483,6 +11744,7 @@ impl App {
                 dialogs::DraggedOut::MovedAway => {
                     tracing::info!("drag out: download {id}'s file moved where MDM can't follow");
                     item.moved_away = true;
+                    missing.invalidate(&old);
                     item.note(match dragged_from {
                         DraggedFrom::Complete => crate::i18n::t(
                             "Dragged out of Download complete and moved to a place MDM couldn't learn",
@@ -11585,6 +11847,7 @@ impl App {
                 }
             }
             Cmd::DeleteCompleted => self.delete_completed(),
+            Cmd::DeleteMissing => self.delete_missing(ctx),
             Cmd::StartQueue(q) => self.start_queue(q),
             Cmd::StopQueue(q) => self.stop_queue(q),
             Cmd::Browse(c) => {
@@ -12289,6 +12552,7 @@ impl App {
                     Status::Complete => {
                         // Downloaded again: its file is where MDM saved it.
                         i.moved_away = false;
+                        self.missing.invalidate(&i.dest);
                         finished.push(i.id);
                     }
                     Status::Error => failed.push(i.id),
@@ -12302,7 +12566,10 @@ impl App {
         self.poll_tests(&mut finished, ctx);
         // A video or gallery whose helper seems out of date: a newer one first (#1544).
         failed.retain(|id| !self.heal_if_outdated(*id, ctx));
+        // A folder that can't be written: another that can, and on it goes (#2544).
+        failed.retain(|id| !self.move_if_unwritable(*id, ctx));
         failed.extend(self.healed(ctx));
+        failed.extend(self.relocated(ctx));
         for id in &finished {
             self.heal_retry.remove(id);
             self.interactive_starts.remove(id);
@@ -12614,6 +12881,138 @@ impl App {
         true
     }
 
+    /// A download that failed because its folder can't be written (no permission, a read-only
+    /// drive; moved.rs `unwritable`), before it got any data: started again in the first of the
+    /// usual places that a test write proves (mdm_ipc::writable: Downloads\Mister Download
+    /// Manager, then Documents), once, and said calmly (moved.rs) with what to do next time.
+    /// Every place failed, or data already there: it fails as it did. The folders are asked on a
+    /// thread of their own (a share may take its time; no frame waits for a disk), the download
+    /// waiting as running meanwhile ([`App::relocated`] goes on). Returns whether it waits.
+    fn move_if_unwritable(&mut self, id: u64, ctx: &egui::Context) -> bool {
+        if self.moved_downloads.contains(&id) || self.relocating.contains_key(&id) {
+            return false;
+        }
+        let Some(item) = self.items.iter().find(|i| i.id == id) else {
+            return false;
+        };
+        let Some(dir) = item.dest.parent().map(std::path::Path::to_path_buf) else {
+            return false;
+        };
+        let Some(e) = item.snap.as_ref().and_then(|s| s.failure.as_ref()) else {
+            return false;
+        };
+        if item.downloaded > 0 || item.video.is_some() || item.gallery.is_some() {
+            return false;
+        }
+        if !crate::moved::may_be_unwritable(e) {
+            return false;
+        }
+        let slot: RelocateSlot = Arc::default();
+        let (out, wake) = (slot.clone(), ctx.clone());
+        let (asked, name) = (dir.clone(), item.file_name.clone());
+        self.rt.spawn_blocking(move || {
+            let found = crate::moved::elsewhere(id, &asked, &name);
+            *out.lock().unwrap_or_else(|e| e.into_inner()) = Some(found);
+            wake.request_repaint();
+        });
+        let Some(item) = self.item(id) else {
+            return false;
+        };
+        let error = item.error.take();
+        item.status = Status::Downloading;
+        self.relocating.insert(id, Relocating { slot, dir, error });
+        self.dirty = true;
+        true
+    }
+
+    /// The downloads whose folder refused them (#2544): started again in the place found, said
+    /// calmly (moved.rs), else failed as they did (returned, for the failures' bookkeeping). A
+    /// download stopped or removed meanwhile is left as it is.
+    fn relocated(&mut self, ctx: &egui::Context) -> Vec<u64> {
+        let done: Vec<(u64, Option<(PathBuf, PathBuf)>)> = self
+            .relocating
+            .iter()
+            .filter_map(|(id, r)| {
+                let mut s = r.slot.lock().unwrap_or_else(|e| e.into_inner());
+                s.take().map(|found| (*id, found))
+            })
+            .collect();
+        if !self.relocating.is_empty() {
+            ctx.request_repaint_after(Duration::from_millis(250));
+        }
+        let mut failed = Vec::new();
+        for (id, found) in done {
+            let Some(r) = self.relocating.remove(&id) else {
+                continue;
+            };
+            if found.is_some() {
+                self.moved_downloads.insert(id);
+            }
+            let Some(item) = self.item(id) else {
+                continue;
+            };
+            if item.live.is_some() || item.status != Status::Downloading {
+                continue;
+            }
+            let Some((place, dest)) = found else {
+                item.status = Status::Error;
+                item.error = r.error;
+                failed.push(id);
+                self.dirty = true;
+                continue;
+            };
+            tracing::info!("download {id}: saving to {} instead", dest.display());
+            item.note(crate::i18n::fmt(
+                // i18n: a download's log: its folder can't be written, so it goes on in another folder; {folder} = that folder
+                crate::i18n::t("This folder can't be written: saving to {folder} instead"),
+                &[(
+                    "folder",
+                    &crate::i18n::ltr(&crate::dialogs::display_path(&place)),
+                )],
+            ));
+            item.dest = dest;
+            let (name, category) = (item.file_name.clone(), item.category);
+            self.moved_notices.push_back(crate::moved::Notice::download(
+                id, &name, category, &r.dir, &place,
+            ));
+            self.dirty = true;
+            self.start(id, false);
+        }
+        failed
+    }
+
+    /// The notices of downloads that went elsewhere, one at a time (#2544).
+    fn moved_notices(&mut self, ctx: &egui::Context) {
+        let Some(n) = self.moved_notices.front_mut() else {
+            return;
+        };
+        match n.show(ctx) {
+            Outcome::Open => {}
+            Outcome::Closed | Outcome::Done(None) => {
+                self.moved_notices.pop_front();
+            }
+            Outcome::Done(Some(answer)) => {
+                self.moved_notices.pop_front();
+                match answer {
+                    crate::moved::Answer::UseFromNow { category, dir } => {
+                        if self
+                            .settings
+                            .keep_category_dir(category, &dir, &self.downloads)
+                        {
+                            tracing::info!(
+                                "{} saves into {} from now on",
+                                category.key(),
+                                dir.display()
+                            );
+                            self.dirty = true;
+                        }
+                    }
+                    crate::moved::Answer::Change { id } => self.move_many(vec![id]),
+                }
+            }
+        }
+    }
+
     /// The downloads whose newer helper was looked for (#1544): started again with it when one
     /// was found, else failed as they did (returned, for the failures' bookkeeping). A download
     /// stopped or removed meanwhile is left as it is.
@@ -12672,9 +13071,11 @@ impl App {
         failed
     }
 
-    /// Stopped while a newer helper was being looked for (#1544): it stays stopped.
+    /// Stopped while a newer helper was being looked for (#1544), or another folder (#2544): it
+    /// stays stopped.
     fn stop_healing(&mut self, id: u64) {
-        if self.healing.remove(&id).is_some()
+        let waited = self.healing.remove(&id).is_some() | self.relocating.remove(&id).is_some();
+        if waited
             && let Some(item) = self.item(id)
             && item.live.is_none()
         {
@@ -12746,6 +13147,7 @@ impl App {
             || i.status == Status::Downloading
             || self.quota.held.contains(&i.id)
             || self.healing.contains_key(&i.id)
+            || self.relocating.contains_key(&i.id)
         {
             return Standing::Pending;
         }
@@ -12878,6 +13280,59 @@ impl App {
         }
     }
 
+    fn toolbar_buttons(&self) -> [(Icon, &'static str, bool, Cmd); 12] {
+        let picked = self.chosen(None);
+        // A finished torrent being shared stops too (#2577).
+        let running = picked
+            .iter()
+            .any(|i| i.live.is_some() || i.sharing.stoppable());
+        let resumable = picked.iter().any(|i| i.can_start());
+        let deletable = picked.iter().any(|i| i.live.is_none());
+        let can_stop_all = self.can_stop_all();
+        let any_complete = self.items.iter().any(|i| i.status == Status::Complete);
+        [
+            (Icon::AddUrl, "Add URL", true, Cmd::AddUrl),
+            (Icon::AddTorrent, "Add Torrent", true, Cmd::OpenTorrentFile),
+            // i18n: verb: continue the selected downloads
+            (Icon::Resume, "Resume", resumable, Cmd::Resume),
+            // i18n: verb: stop the selected downloads
+            (Icon::Stop, "Stop", running, Cmd::Stop),
+            (Icon::StopAll, "Stop All", can_stop_all, Cmd::StopAll),
+            // i18n: verb: delete the selected downloads
+            (Icon::Delete, "Delete", deletable, Cmd::Remove),
+            (
+                Icon::DeleteCompleted,
+                "Delete Completed",
+                any_complete,
+                Cmd::DeleteCompleted,
+            ),
+            // i18n: verb: removes completed downloads whose files are missing from the list
+            (
+                Icon::DeleteMissing,
+                "Delete Missing",
+                any_complete,
+                Cmd::DeleteMissing,
+            ),
+            // i18n: plural noun: opens the Options window (settings)
+            (Icon::Options, "Options", true, Cmd::Options),
+            // i18n: noun: the tool that starts and stops queues on time
+            (Icon::Scheduler, "Scheduler", true, Cmd::Scheduler),
+            (
+                Icon::StartQueue,
+                "Start Queue",
+                // The button acts on the main queue (the others: its arrow, the menus).
+                self.queues.first().is_some_and(|q| !q.running),
+                Cmd::StartQueue(0),
+            ),
+            (
+                Icon::StopQueue,
+                "Stop Queue",
+                self.queues.first().is_some_and(|q| q.running),
+                Cmd::StopQueue(0),
+            ),
+        ]
+    }
+
     // ---- menus -----------------------------------------------------------------------------
 
     /// IDM 6.42's menus (notes/ui-spec/menus.md); unbuilt features are greyed out.
@@ -12982,6 +13437,13 @@ impl App {
                 I(
                     "&Delete All Completed",
                     Cmd::DeleteCompleted,
+                    self.items.iter().any(|i| i.status == Status::Complete),
+                    false,
+                ),
+                // i18n: verb: removes completed downloads whose files are missing from the list
+                I(
+                    "Delete &Missing",
+                    Cmd::DeleteMissing,
                     self.items.iter().any(|i| i.status == Status::Complete),
                     false,
                 ),
@@ -13667,6 +14129,13 @@ impl App {
                 self.items.iter().any(|i| i.status == Status::Complete),
                 false,
             ),
+            // i18n: verb: removes completed downloads whose files are missing from the list
+            I(
+                "Delete &Missing",
+                Cmd::DeleteMissing,
+                self.items.iter().any(|i| i.status == Status::Complete),
+                false,
+            ),
         ]
     }
 
@@ -13781,6 +14250,13 @@ impl App {
             I("Remove", Cmd::Remove, any_idle, false),
             // i18n: verb: removes the download from the list and its file from the disk
             I("Remove with files", Cmd::RemoveWithFiles, any_idle, false),
+            // i18n: verb: removes completed downloads whose files are missing from the list
+            I(
+                "Delete Missing",
+                Cmd::DeleteMissing,
+                self.items.iter().any(|i| i.status == Status::Complete),
+                false,
+            ),
             Sep,
             Sub(
                 if in_queue {
@@ -14556,49 +15032,7 @@ impl App {
         }
 
         // Toolbar — full labels (IDM truncates "Delete Co...", "Start Qu...": user decision).
-        let picked = self.chosen(None);
-        // A finished torrent being shared stops too (#2577).
-        let running = picked
-            .iter()
-            .any(|i| i.live.is_some() || i.sharing.stoppable());
-        let resumable = picked.iter().any(|i| i.can_start());
-        let deletable = picked.iter().any(|i| i.live.is_none());
-        let can_stop_all = self.can_stop_all();
-        let any_complete = self.items.iter().any(|i| i.status == Status::Complete);
-        let buttons = [
-            (Icon::AddUrl, "Add URL", true, Cmd::AddUrl),
-            (Icon::AddTorrent, "Add Torrent", true, Cmd::OpenTorrentFile),
-            // i18n: verb: continue the selected downloads
-            (Icon::Resume, "Resume", resumable, Cmd::Resume),
-            // i18n: verb: stop the selected downloads
-            (Icon::Stop, "Stop", running, Cmd::Stop),
-            (Icon::StopAll, "Stop All", can_stop_all, Cmd::StopAll),
-            // i18n: verb: delete the selected downloads
-            (Icon::Delete, "Delete", deletable, Cmd::Remove),
-            (
-                Icon::DeleteCompleted,
-                "Delete Completed",
-                any_complete,
-                Cmd::DeleteCompleted,
-            ),
-            // i18n: plural noun: opens the Options window (settings)
-            (Icon::Options, "Options", true, Cmd::Options),
-            // i18n: noun: the tool that starts and stops queues on time
-            (Icon::Scheduler, "Scheduler", true, Cmd::Scheduler),
-            (
-                Icon::StartQueue,
-                "Start Queue",
-                // The button acts on the main queue (the others: its arrow, the menus).
-                self.queues.first().is_some_and(|q| !q.running),
-                Cmd::StartQueue(0),
-            ),
-            (
-                Icon::StopQueue,
-                "Stop Queue",
-                self.queues.first().is_some_and(|q| q.running),
-                Cmd::StopQueue(0),
-            ),
-        ];
+        let buttons = self.toolbar_buttons();
         let tb: Vec<(Icon, &str, bool)> = buttons.iter().map(|(i, l, e, _)| (*i, *l, *e)).collect();
         let tb_keys = (self.toolbar_keys && free).then_some(self.toolbar_at);
         // The preview pane's toggle at the band's end (#1368), its picture on the pane's side.
@@ -14780,6 +15214,7 @@ impl App {
             &mut self.icons,
             &tip,
         );
+        self.check_visible_missing(&ids, r.visible_rows.clone(), &ctx);
         if self.list.has_keys() {
             self.tree_keys = false;
             self.toolbar_keys = false;
@@ -16171,7 +16606,9 @@ impl App {
         item.refetched = false;
         // So is what its server's checksum said of it (#2064).
         item.checksum_warning = None;
+        let dest = item.dest.clone();
         item.note(crate::i18n::t("Downloading again from the start"));
+        self.missing.invalidate(&dest);
         self.tests.forget(&[id]);
         self.dirty = true;
         self.deleter.delete(vec![doomed]);
@@ -16557,6 +16994,31 @@ impl App {
                 }
                 Outcome::Closed => self.extension = None,
             }
+        }
+        // What the start's check found missing (startcheck.rs), one window at a time: after the
+        // first start's questions, never on a server, and it waits during a full-screen app.
+        if !self.headless
+            && self.lang_picker.is_none()
+            && self.setup.is_none()
+            && self.settings.language_asked
+            && self.settings.helpers_asked
+            && let Some(check) = &mut self.start_check
+            && check.waiting(
+                &mut self.settings.start_checks_off,
+                &mut self.settings.moved_places,
+                &mut self.dirty,
+            )
+            && self
+                .hold
+                .lets(crate::hold::PopUp::StartCheck, Instant::now())
+            && let Some(off) = check.show(ctx)
+        {
+            tracing::info!("start check: {off}'s window turned off (Don't show this again)");
+            self.settings.start_checks_off.push(off.to_owned());
+            self.dirty = true;
+        }
+        if !self.headless {
+            self.moved_notices(ctx);
         }
         #[cfg(windows)]
         self.software_renderer_offer(ctx);
@@ -16950,6 +17412,13 @@ impl App {
                 Outcome::Done((files, dont_show)) => {
                     self.confirmed_delete(files, dont_show);
                 }
+            }
+        }
+        if let Some(d) = &mut self.confirm_delete_missing {
+            match d.show(ctx) {
+                Outcome::Open => {}
+                Outcome::Closed => self.confirm_delete_missing = None,
+                Outcome::Done(()) => self.confirmed_delete_missing(ctx),
             }
         }
         if let Some(d) = &mut self.columns_dialog {
@@ -18001,6 +18470,12 @@ impl App {
         let away = crate::crash::out_of_sight(self.hidden, minimized, windows);
         crate::crash::hidden(away);
         crate::crash::armed();
+        if self.start_check.is_none() {
+            self.start_check = Some(crate::startcheck::StartCheck::start(
+                ctx,
+                self.settings.moved_places.clone(),
+            ));
+        }
         crate::crash::step(crate::crash::Step::Commands);
         let mut handled = false;
         // A command that may open a window (not a question answered at once).
@@ -18089,6 +18564,8 @@ impl App {
         self.apply_state_reads();
         self.apply_video_places();
         self.apply_gone_looks(ctx);
+        self.track_window_focus(ctx);
+        self.poll_missing_scan();
         self.poll(ctx);
         crate::crash::step(crate::crash::Step::RemoteTorrents);
         self.poll_remote_torrents();
@@ -21163,6 +21640,11 @@ mod access_key_tests {
         }
         // The progress window's tab row and a read-only field have a menu of one item each.
         levels("text box".into(), &crate::winui::text_box_menu(), &mut out);
+        levels(
+            "read-only text".into(),
+            &crate::winui::readonly_text_menu(),
+            &mut out,
+        );
         out
     }
 
@@ -23820,6 +24302,350 @@ mod delete_tests {
         assert!(!main_video.exists(), "main video deleted");
         assert!(!chapter_1.exists(), "chapter file deleted");
         assert!(user_file.exists(), "Song - Live.mp4 must survive deletion");
+    }
+}
+
+/// #2574: lazy missing-file detection, theme-native dimming, 3 UI entry points, and mandatory
+/// confirmation dialog for Delete Missing.
+#[cfg(test)]
+mod delete_missing_tests {
+    use super::*;
+    use std::path::Path;
+
+    fn make_item(id: u64, dest: PathBuf, status: Status, moved_away: bool) -> Item {
+        let name = dest.file_name().unwrap().to_string_lossy().into_owned();
+        let url = url::Url::parse(&format!("http://127.0.0.1:9/{name}")).unwrap();
+        let mut i = Item::new(id, url, dest, Category::General);
+        i.status = status;
+        i.moved_away = moved_away;
+        i
+    }
+
+    fn app_with_items(items: Vec<Item>, confirm_delete: bool) -> std::mem::ManuallyDrop<App> {
+        let rt = Box::leak(Box::new(
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap(),
+        ));
+        let settings = Settings {
+            confirm_delete,
+            ..Default::default()
+        };
+        let loaded = store::Loaded {
+            next_id: 100,
+            items,
+            columns: None,
+            settings,
+            queues: Vec::new(),
+        };
+        let (_, commands) = std::sync::mpsc::channel();
+        std::mem::ManuallyDrop::new(App::assemble(
+            &egui::Context::default(),
+            rt.handle().clone(),
+            commands,
+            loaded,
+            crate::Start::Shown,
+        ))
+    }
+
+    fn pump_missing_scan(app: &mut App) {
+        let deadline = Instant::now() + Duration::from_secs(60);
+        while app.missing_scan.is_some() && Instant::now() < deadline {
+            app.poll_missing_scan();
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert!(app.missing_scan.is_none(), "missing scan finished in time");
+    }
+
+    fn wait_cached(app: &App, path: &Path) {
+        let deadline = Instant::now() + Duration::from_secs(60);
+        while app.missing.cached(path).is_none() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert!(
+            app.missing.cached(path).is_some(),
+            "background check completed for {}",
+            path.display()
+        );
+    }
+
+    #[test]
+    fn missing_rule_excludes_moved_away_and_unreachable_dirs() {
+        let dir = tempfile::tempdir().unwrap();
+        let present = dir.path().join("present.bin");
+        std::fs::write(&present, b"ok").unwrap();
+        let missing = dir.path().join("missing.bin");
+        let moved = dir.path().join("moved.bin");
+        let unplugged = dir.path().join("unplugged-drive").join("gone.bin");
+        let stopped_missing = dir.path().join("stopped.bin");
+
+        let items = vec![
+            make_item(1, present.clone(), Status::Complete, false),
+            make_item(2, missing.clone(), Status::Complete, false),
+            make_item(3, moved.clone(), Status::Complete, true),
+            make_item(4, unplugged.clone(), Status::Complete, false),
+            make_item(5, stopped_missing.clone(), Status::Stopped, false),
+        ];
+        let mut app = app_with_items(items, true);
+        let ctx = egui::Context::default();
+        let (ids, _) = app.list_rows();
+        app.check_visible_missing(&ids, 0..ids.len(), &ctx);
+
+        wait_cached(&app, &present);
+        wait_cached(&app, &missing);
+        wait_cached(&app, &unplugged);
+        assert_eq!(
+            app.missing.cached(&moved),
+            None,
+            "moved_away items are not scanned"
+        );
+        assert_eq!(
+            app.missing.cached(&stopped_missing),
+            None,
+            "unfinished items are not scanned"
+        );
+
+        let (_, rows) = app.list_rows();
+        assert!(!rows[0].missing, "present file not dimmed");
+        assert!(
+            rows[1].missing,
+            "missing completed file in existing dir is dimmed"
+        );
+        assert!(!rows[2].missing, "moved_away file never counts as missing");
+        assert!(
+            !rows[3].missing,
+            "missing parent dir never counts as missing"
+        );
+        assert!(!rows[4].missing, "unfinished file never counts as missing");
+    }
+
+    #[test]
+    fn focus_transition_rechecks_visible_completed_rows() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("video.mp4");
+        std::fs::write(&path, b"video").unwrap();
+        let mut app = app_with_items(
+            vec![make_item(1, path.clone(), Status::Complete, false)],
+            true,
+        );
+        let ctx = egui::Context::default();
+        let (ids, _) = app.list_rows();
+        app.check_visible_missing(&ids, 0..1, &ctx);
+        wait_cached(&app, &path);
+        assert!(!app.list_rows().1[0].missing);
+
+        // Delete the file while cached; no polling runs on its own.
+        std::fs::remove_file(&path).unwrap();
+        assert!(!app.list_rows().1[0].missing);
+
+        // Simulate window unfocused -> focused transition through App::track_window_focus.
+        let run_focus = |focused: bool, app: &mut App| {
+            let mut raw = egui::RawInput::default();
+            raw.viewports.insert(
+                egui::ViewportId::ROOT,
+                egui::ViewportInfo {
+                    focused: Some(focused),
+                    ..Default::default()
+                },
+            );
+            let mut out = ctx.run_ui(raw, |ui| {
+                app.track_window_focus(ui.ctx());
+            });
+            out.textures_delta.clear();
+        };
+        run_focus(false, &mut app);
+        assert!(!app.recheck_visible_on_focus);
+        run_focus(true, &mut app);
+        assert!(app.recheck_visible_on_focus);
+        app.check_visible_missing(&ids, 0..1, &ctx);
+        wait_cached(&app, &path);
+        assert!(
+            app.list_rows().1[0].missing,
+            "refreshed after focus transition"
+        );
+    }
+
+    #[test]
+    fn delete_missing_always_confirms_and_removes_only_missing_entries_without_touching_disk() {
+        let dir = tempfile::tempdir().unwrap();
+        let keep_file = dir.path().join("keep.bin");
+        std::fs::write(&keep_file, b"keep").unwrap();
+        let missing_a = dir.path().join("missing-a.bin");
+        let missing_b = dir.path().join("missing-b.bin");
+        let moved = dir.path().join("moved.bin");
+        let unplugged = dir.path().join("offline-nas").join("movie.mkv");
+
+        let items = vec![
+            make_item(1, missing_a.clone(), Status::Complete, false),
+            make_item(2, keep_file.clone(), Status::Complete, false),
+            make_item(3, moved.clone(), Status::Complete, true),
+            make_item(4, unplugged.clone(), Status::Complete, false),
+            make_item(5, missing_b.clone(), Status::Complete, false),
+            make_item(6, dir.path().join("stopped.bin"), Status::Stopped, false),
+        ];
+        // Even with confirm_delete == false, Delete Missing MUST always confirm.
+        let mut app = app_with_items(items, false);
+        let ctx = egui::Context::default();
+        app.run(Cmd::DeleteMissing, None, &ctx);
+        pump_missing_scan(&mut app);
+
+        let ask = app
+            .confirm_delete_missing
+            .as_ref()
+            .expect("confirmation dialog always opens when confirm_delete is false");
+        assert_eq!(ask.ids, vec![1, 5]);
+        let prompt = ask.prompt();
+        assert!(prompt.contains('2'), "states exact entry count: {prompt}");
+        assert!(
+            prompt.contains("no files on disk will be deleted"),
+            "clarifies no disk deletion: {prompt}"
+        );
+        assert_eq!(app.items.len(), 6, "nothing removed before Yes");
+
+        // Confirm Yes: looks at the disk once more, then removes only ids 1 and 5 with
+        // files = false, leaving all others and disk intact.
+        app.confirmed_delete_missing(&ctx);
+        assert_eq!(
+            app.items.len(),
+            6,
+            "nothing removed before the second look answers"
+        );
+        pump_missing_scan(&mut app);
+        let remaining: Vec<u64> = app.items.iter().map(|i| i.id).collect();
+        assert_eq!(remaining, vec![2, 3, 4, 6]);
+        assert!(app.deleter.finish(Duration::from_secs(10)));
+        assert!(keep_file.exists());
+        assert_eq!(app.missing.cached(&missing_a), None, "cache cleaned");
+        assert_eq!(app.missing.cached(&missing_b), None, "cache cleaned");
+        assert!(
+            !app.settings.confirm_delete,
+            "confirm_delete setting unchanged"
+        );
+    }
+
+    #[test]
+    fn delete_missing_no_cancels_and_zero_missing_shows_notice() {
+        let dir = tempfile::tempdir().unwrap();
+        let present = dir.path().join("present.bin");
+        std::fs::write(&present, b"ok").unwrap();
+        let gone = dir.path().join("gone.bin");
+        let mut app = app_with_items(
+            vec![
+                make_item(1, present.clone(), Status::Complete, false),
+                make_item(2, gone.clone(), Status::Complete, false),
+            ],
+            true,
+        );
+        let ctx = egui::Context::default();
+        app.run(Cmd::DeleteMissing, None, &ctx);
+        pump_missing_scan(&mut app);
+        assert!(app.confirm_delete_missing.is_some());
+        // Cancel (No)
+        app.confirm_delete_missing = None;
+        assert_eq!(app.items.len(), 2);
+
+        // Now restore gone.bin -> 0 missing -> shows non-destructive notice.
+        std::fs::write(&gone, b"back").unwrap();
+        app.run(Cmd::DeleteMissing, None, &ctx);
+        pump_missing_scan(&mut app);
+        assert!(app.confirm_delete_missing.is_none());
+        let (_, text) = app.notice.as_ref().expect("notice shown");
+        assert_eq!(text, "No missing downloads found.");
+    }
+
+    /// Yes removes only what is still gone when it is pressed: a file put back while the
+    /// question was open keeps its entry.
+    #[test]
+    fn delete_missing_looks_again_when_yes_is_pressed() {
+        let dir = tempfile::tempdir().unwrap();
+        let back = dir.path().join("back.bin");
+        let gone = dir.path().join("gone.bin");
+        let mut app = app_with_items(
+            vec![
+                make_item(1, back.clone(), Status::Complete, false),
+                make_item(2, gone.clone(), Status::Complete, false),
+            ],
+            true,
+        );
+        let ctx = egui::Context::default();
+        app.run(Cmd::DeleteMissing, None, &ctx);
+        pump_missing_scan(&mut app);
+        assert_eq!(
+            app.confirm_delete_missing.as_ref().map(|q| q.ids.clone()),
+            Some(vec![1, 2])
+        );
+        std::fs::write(&back, b"back").unwrap();
+        app.confirmed_delete_missing(&ctx);
+        pump_missing_scan(&mut app);
+        let remaining: Vec<u64> = app.items.iter().map(|i| i.id).collect();
+        assert_eq!(remaining, vec![1], "the file put back keeps its entry");
+        assert!(back.exists());
+    }
+
+    #[test]
+    fn delete_missing_exposed_in_downloads_menu_context_menus_and_toolbar() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = app_with_items(
+            vec![make_item(
+                1,
+                dir.path().join("done.bin"),
+                Status::Complete,
+                false,
+            )],
+            true,
+        );
+        // 1. Downloads menu bar right after &Delete All Completed
+        let dl_menu = app.menu_entries(2);
+        let pos_dc = dl_menu
+            .iter()
+            .position(|e| matches!(e, MenuEntry::Item(_, Cmd::DeleteCompleted, true, false)))
+            .expect("Downloads menu has DeleteCompleted");
+        assert!(matches!(
+            dl_menu.get(pos_dc + 1),
+            Some(MenuEntry::Item(
+                "Delete &Missing",
+                Cmd::DeleteMissing,
+                true,
+                false
+            ))
+        ));
+
+        // 2. Context menus (item_entries & blank_entries)
+        let item_menu = app.item_entries(Some(1));
+        assert!(item_menu.iter().any(|e| matches!(
+            e,
+            MenuEntry::Item("Delete Missing", Cmd::DeleteMissing, true, false)
+        )));
+        let blank_menu = app.blank_entries();
+        assert!(blank_menu.iter().any(|e| matches!(
+            e,
+            MenuEntry::Item("Delete &Missing", Cmd::DeleteMissing, true, false)
+        )));
+
+        // 3. Toolbar immediately to the right of Delete Completed
+        let tb = app.toolbar_buttons();
+        let tb_dc = tb
+            .iter()
+            .position(|(_, _, _, cmd)| *cmd == Cmd::DeleteCompleted)
+            .expect("toolbar has DeleteCompleted");
+        assert_eq!(
+            tb.get(tb_dc + 1),
+            Some(&(
+                Icon::DeleteMissing,
+                "Delete Missing",
+                true,
+                Cmd::DeleteMissing
+            ))
+        );
+
+        // Disabled when no completed downloads exist.
+        app.items[0].status = Status::Stopped;
+        assert!(
+            app.toolbar_buttons()
+                .iter()
+                .any(|(_, _, en, cmd)| *cmd == Cmd::DeleteMissing && !*en)
+        );
     }
 }
 

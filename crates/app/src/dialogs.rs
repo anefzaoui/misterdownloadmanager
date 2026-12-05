@@ -1414,14 +1414,14 @@ impl AddUrl {
                         o.y + y + 3.0,
                         winui::BG(),
                     );
-                    winui::fit(
+                    winui::select_fit(
                         ui,
-                        &p,
                         o.x + x,
                         o.y + y,
                         e,
                         red,
                         o.x + right,
+                        false,
                         "add-url-error",
                     );
                 }
@@ -2918,17 +2918,15 @@ impl FileInfo {
                         winui::group_box(&p, group.translate(v), Some((o.x + 104.0, gap_end)));
                     }
                     winui::checkbox(ui, o + lay.remember, &mut self.remember, &caption, true);
-                    let mut folder = format!(
+                    let folder = format!(
                         "{}\\",
                         display_path(&self.folder_of(self.category)).trim_end_matches('\\')
                     );
                     let folder_rc = lay.folder.translate(v);
-                    // Read-only, and not a password box: bool::default() for both flags.
+                    // Greyed as IDM shows it, and still selected and copied (D2527).
                     let folder_resp =
-                        winui::edit(ui, folder_rc, &mut folder, bool::default(), bool::default());
+                        winui::readonly_greyed(ui, folder_rc, &folder, "remembered-folder");
                     winui::name(&folder_resp, crate::i18n::t("Category folder"));
-                    // Greyed as IDM shows it, and still copyable.
-                    winui::copyable(ui, folder_rc, "remembered-folder", &folder, false);
 
                     // i18n: noun: label before a free-text box describing the file
                     lay.description_label
@@ -2989,9 +2987,16 @@ impl FileInfo {
                         }
                         Some(Err(reason)) => {
                             let text = reason.text();
-                            let (rect, cut) =
-                                winui::text_fit(&p, sx, sy, text, winui::ERROR(), o.x + lay.right);
-                            winui::copyable(ui, rect, own("file-info-failed"), text, cut);
+                            winui::select_fit(
+                                ui,
+                                sx,
+                                sy,
+                                text,
+                                winui::ERROR(),
+                                o.x + lay.right,
+                                false,
+                                own("file-info-failed"),
+                            );
                         }
                     }
 
@@ -3083,15 +3088,16 @@ impl FileInfo {
                             winui::TEXT()
                         };
                         let w = winui::text_width(&p, &line).min(92.0 + wide);
-                        let (at, cut) = winui::text_fit(
-                            &p,
+                        winui::select_fit(
+                            ui,
                             o.x + lay.size.x - w / 2.0,
                             o.y + lay.size.y + 15.0,
                             &line,
                             color,
                             o.x + 562.0 + wide,
+                            false,
+                            own("file-info-free"),
                         );
-                        winui::copyable(ui, at, own("file-info-free"), &line, cut);
                     }
                     // As wide as its label in this language (#192), around the column's centre, from
                     // 8 px after the group box (it ends at 462) to the window's edge.
@@ -4371,25 +4377,25 @@ impl Complete {
                 if let Some(warning) = &self.warning {
                     let mark = crate::icons::Mark::Warn;
                     let x = winui::note_mark(ui, &p, o.x + 51.0, o.y + 52.0, Some(mark));
-                    winui::fit(
+                    winui::select_fit(
                         ui,
-                        &p,
                         x,
                         o.y + 52.0,
                         warning,
                         mark.ink(),
                         o.x + 444.0,
+                        false,
                         ("complete-warning", self.id),
                     );
                 } else if !self.notices.is_empty() {
-                    winui::fit(
+                    winui::select_fit(
                         ui,
-                        &p,
                         o.x + 51.0,
                         o.y + 52.0,
                         &self.notices.join(" "),
                         winui::ERROR(),
                         o.x + wide - 11.0,
+                        false,
                         ("complete-notice", self.id),
                     );
                 }
@@ -4784,14 +4790,14 @@ impl GroupDone {
                             baseline,
                             Some(crate::icons::Mark::Fail),
                         );
-                        winui::fit(
+                        winui::select_fit(
                             ui,
-                            &p,
                             x,
                             baseline,
                             &line,
                             winui::ERROR(),
                             o.x + 444.0,
+                            false,
                             ("group-failed", k),
                         );
                     }
@@ -5147,6 +5153,151 @@ pub fn message(ctx: &egui::Context, id: &str, title: &str, text: &str) -> Outcom
             }
         },
     )
+}
+
+// ---- An offer: a text, its own buttons, "Don't show this again" -----------------------------
+
+/// A notice that offers what can be done about it (the start's check, #2544): its text wrapped
+/// (the window grows with it), a row of buttons of its own to the right, the first the default
+/// (Enter), and "Don't show this again" under the text when [`Offer::dont_show`] offers it.
+/// The title and the buttons' labels are English, marked for the catalog where they are written
+/// (`i18n::mark`) and translated here; the text is in the interface's language already. A phone:
+/// a sheet, the first button its footer's main action, the last its other one, those between as
+/// rows, and the checkbox a switch.
+pub struct Offer {
+    pub id: String,
+    pub title: &'static str,
+    pub text: String,
+    pub buttons: Vec<&'static str>,
+    /// "Don't show this again", ticked or not; `None`: not offered.
+    pub dont_show: Option<bool>,
+}
+
+impl Offer {
+    /// Its width (client, English px).
+    const W: f32 = 460.0;
+
+    /// `Done(k)`: button `k` pressed (it stays open: the caller closes it, or keeps it for a
+    /// button that acts and waits); `Closed`: Escape, Back or its title bar's close.
+    pub fn show(&mut self, ctx: &egui::Context) -> Outcome<usize> {
+        if crate::app::phone::active(ctx) {
+            return self.phone(ctx);
+        }
+        let w = Self::W;
+        let id = self.id.as_str();
+        let extra = grow_extra(ctx, id);
+        let check = if self.dont_show.is_some() { 24.0 } else { 0.0 };
+        let (text, buttons) = (self.text.as_str(), &self.buttons);
+        let dont_show = &mut self.dont_show;
+        let mut pressed = None;
+        let out: Outcome<()> = question(
+            ctx,
+            id,
+            self.title,
+            [w, 96.0 + check + extra],
+            false,
+            winui::BG(),
+            |ui, o| {
+                let p = ui.painter().clone();
+                let lines = winui::paragraph(
+                    &p,
+                    o.x + 12.0,
+                    o.y + 22.0,
+                    text,
+                    winui::TEXT(),
+                    o.x + w - 12.0,
+                    13.0,
+                );
+                grow_to(ui.ctx(), id, lines, 3);
+                let o = o + vec2(0.0, extra);
+                if let Some(ticked) = dont_show.as_mut() {
+                    winui::checkbox(
+                        ui,
+                        o + vec2(12.0, 64.0),
+                        ticked,
+                        "Don't show this again",
+                        true,
+                    );
+                }
+                let y = 64.0 + check;
+                let row: Vec<(&str, f32)> = buttons.iter().map(|b| (*b, 80.0)).collect();
+                let at = winui::buttons_to_right(&p, w - 12.0, 8.0, &row, 200.0);
+                for (k, (label, (x, bw))) in buttons.iter().zip(at).enumerate() {
+                    let kind = if k == 0 {
+                        ButtonKind::Default
+                    } else {
+                        ButtonKind::Normal
+                    };
+                    if winui::button(ui, r(o, x, y, bw, 23.0), label, kind, false, None).clicked() {
+                        pressed = Some(k);
+                    }
+                }
+                if pressed.is_none() && !buttons.is_empty() && winui::enter_pressed(ui) {
+                    pressed = Some(0);
+                }
+                if winui::escape_pressed(ui) {
+                    Outcome::Closed
+                } else {
+                    Outcome::Open
+                }
+            },
+        );
+        match (out, pressed) {
+            (Outcome::Open, Some(k)) => Outcome::Done(k),
+            (Outcome::Open, None) => Outcome::Open,
+            _ => Outcome::Closed,
+        }
+    }
+
+    fn phone(&mut self, ctx: &egui::Context) -> Outcome<usize> {
+        use crate::phonekit::{self as kit, AskOut, Row, Trailing};
+        let t = kit::tones();
+        let n = self.buttons.len();
+        // The footer: the last button, then the first (Android's main action at the end).
+        let footer: Vec<(&str, kit::Style, bool)> = match n {
+            0 => Vec::new(),
+            1 => vec![(crate::i18n::t(self.buttons[0]), kit::Style::Primary, true)],
+            _ => vec![
+                (crate::i18n::t(self.buttons[n - 1]), kit::Style::Tonal, true),
+                (crate::i18n::t(self.buttons[0]), kit::Style::Primary, true),
+            ],
+        };
+        let between = if n > 2 {
+            &self.buttons[1..n - 1]
+        } else {
+            &[][..]
+        };
+        let mut rows: Vec<Row> = between
+            .iter()
+            .map(|b| Row::new(crate::i18n::t(b)))
+            .collect();
+        if let Some(ticked) = self.dont_show {
+            rows.push(
+                Row::new(crate::i18n::t("Don't show this again"))
+                    .trailing(Trailing::Switch(ticked)),
+            );
+        }
+        match kit::ask_sheet(
+            ctx,
+            egui::Id::unique(("offer-phone", self.id.as_str())),
+            crate::i18n::t(self.title),
+            &[(self.text.as_str(), t.on_surface)],
+            &rows,
+            &footer,
+        ) {
+            AskOut::Open => Outcome::Open,
+            AskOut::Closed => Outcome::Closed,
+            AskOut::Row(k) if k < between.len() => Outcome::Done(k + 1),
+            AskOut::Row(_) => {
+                if let Some(ticked) = &mut self.dont_show {
+                    *ticked = !*ticked;
+                }
+                Outcome::Open
+            }
+            AskOut::Button(0) if n > 1 => Outcome::Done(n - 1),
+            AskOut::Button(_) => Outcome::Done(0),
+        }
+    }
 }
 
 // ---- Download limit reached (light) ---------------------------------------------------------
@@ -5572,6 +5723,105 @@ it from Mister Download Manager list of downloads?",
                     Outcome::Closed
                 } else if yes || winui::enter_pressed(ui) {
                     Outcome::Done((self.files, self.dont_show))
+                } else {
+                    Outcome::Open
+                }
+            },
+        )
+    }
+}
+
+// ---- Confirm deletion of missing downloads (light) ---------------------------------------------
+
+/// "Confirm deletion of missing downloads": Delete Missing (#2574). Always asks before removing
+/// missing completed entries from the list (never bypassed by `confirm_delete`), with no disk
+/// deletion option and no "Don't show again". **No** is the default (Enter, Esc): nothing goes
+/// on one key. `Done(())` on Yes.
+pub struct ConfirmDeleteMissing {
+    pub ids: Vec<u64>,
+}
+
+impl ConfirmDeleteMissing {
+    pub fn new(ids: Vec<u64>) -> Self {
+        Self { ids }
+    }
+
+    pub fn prompt(&self) -> String {
+        let n = self.ids.len() as u64;
+        crate::i18n::fmt(
+            // i18n: confirmation dialog for Delete Missing; {n} = number of missing completed list entries
+            &crate::i18n::tn(
+                n,
+                "Remove {n} missing download from the list? Only the list entry will be removed; no files on disk will be deleted.",
+                "Remove {n} missing downloads from the list? Only the list entries will be removed; no files on disk will be deleted.",
+            ),
+            &[("n", &crate::i18n::integer(n))],
+        )
+    }
+
+    pub fn show(&mut self, ctx: &egui::Context) -> Outcome<()> {
+        if crate::app::phone::active(ctx) {
+            let mut d = crate::phonekit::Dialog::confirm(
+                crate::i18n::t("Confirm deletion of missing downloads"),
+                &self.prompt(),
+                crate::i18n::t("Remove"),
+                true,
+            );
+            return match crate::phonekit::dialog(
+                ctx,
+                egui::Id::unique("confirm-delete-missing-phone"),
+                &mut d,
+            ) {
+                crate::phonekit::DialogOut::Confirmed => Outcome::Done(()),
+                crate::phonekit::DialogOut::Cancelled => Outcome::Closed,
+                _ => Outcome::Open,
+            };
+        }
+        let text = self.prompt();
+        let extra = grow_extra(ctx, "confirm-delete-missing");
+        let wide = 390.0;
+        let tall = 112.0;
+        question(
+            ctx,
+            "confirm-delete-missing",
+            "Confirm deletion of missing downloads",
+            [wide, tall + extra],
+            false,
+            winui::LIGHT_BG(),
+            |ui, o| {
+                let p = ui.painter().clone();
+                let lines = winui::paragraph(
+                    &p,
+                    o.x + 11.0,
+                    o.y + 21.0,
+                    &text,
+                    winui::LIGHT_TEXT(),
+                    o.x + wide - 12.0,
+                    13.0,
+                );
+                grow_to(ui.ctx(), "confirm-delete-missing", lines, 3);
+                let o = o + vec2(0.0, extra);
+                let yes = winui::button_light(
+                    ui,
+                    r(o, 102.0, 74.0, 73.0, 21.0),
+                    "Yes",
+                    ButtonKind::Normal,
+                    false,
+                )
+                .clicked();
+                // No is the default: Enter keeps every entry; only Yes removes.
+                let no = winui::button_light(
+                    ui,
+                    r(o, 215.0, 74.0, 73.0, 21.0),
+                    "No",
+                    ButtonKind::Default,
+                    false,
+                )
+                .clicked();
+                if yes {
+                    Outcome::Done(())
+                } else if no || winui::escape_pressed(ui) || winui::enter_pressed(ui) {
+                    Outcome::Closed
                 } else {
                     Outcome::Open
                 }
