@@ -79,6 +79,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	This also deletes {n} finished file.|This also deletes {n} finished files.	यसले {n} वटा पूरा भएका फाइल पनि मेटाउँछ।|यसले {n} वटा पूरा भएका फाइल पनि मेटाउँछ।
+#. count in the Options window; count in phonesettings.rs
+#. Import settings: above the list of changes; {n} is how many settings Apply changes
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	This import changes {n} setting. Check it, then choose Apply.|This import changes {n} settings. Check them, then choose Apply.	यो आयातले {n} वटा सेटिङ परिवर्तन गर्छ। यसलाई जाँच गर्नुहोस्, त्यसपछि लागू गर्नुहोस् चयन गर्नुहोस्।|यो आयातले {n} वटा सेटिङहरू परिवर्तन गर्छ। तिनीहरूलाई जाँच गर्नुहोस्, त्यसपछि लागू गर्नुहोस् चयन गर्नुहोस्।
 #. count in a dialog box
 #. under the first failed downloads in the summary of a group of downloads: {n} more failed (Show in list shows them all)
 #. {n} = a number (keep the braces as they are)
@@ -127,6 +132,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} download|{n} downloads	{n} वटा डाउनलोड|{n} वटा डाउनलोड
+#. count in android.rs
+#. a notification's title over several downloads that completed at once; {n} = how many
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	{n} download complete|{n} downloads complete	{n} वटा डाउनलोड पूरा भयो|{n} वटा डाउनलोडहरू पूरा भए
 #. count in a dialog box
 #. the summary of downloads added together (the Downloads complete window; the tip of the tray icon): {n} of them finished
 #. {n} = a number (keep the braces as they are)
@@ -222,6 +232,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} selected|{n} selected	{n} वटा चयन गरिए|{n} वटा चयन गरिए
+#. count in phonesettings.rs
+#. Import settings → Apply: done; {n} is how many settings changed
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	{n} setting changed.|{n} settings changed.	{n} वटा सेटिङ परिवर्तन भयो।|{n} वटा सेटिङहरू परिवर्तन भए।
 #. count in phoneoptions.rs
 #. the phone's Settings → Connection: how many sites have a saved login
 #. {n} = a number (keep the braces as they are)
@@ -255,7 +270,8 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} tracker: {peers}|{n} trackers: {peers}	{n} वटा ट्र्याकर: {peers}|{n} वटा ट्र्याकर: {peers}
-#. count in phonesystem.rs
+#. count in phone.rs; count in phonesystem.rs
+#. the phone's summary card: how many downloads wait in a queue for their turn
 #. the phone's queue card: how many of its downloads wait for their turn
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -307,6 +323,11 @@
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
 	&Apply	लागू &गर्नुहोस्
+#. text in the Link grabber window
+#. Link grabber, right-click menu of the highlighted rows: tick them (their links will be downloaded)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+	&Check	जाँ&च गर्नुहोस्
 #. text in the Scheduler window; button in standard windows
 #. verb: close the window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -338,6 +359,11 @@
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
 	&Tutorials	&ट्यूटोरियलहरू
+#. text in the Link grabber window
+#. Link grabber, right-click menu of the highlighted rows: untick them (their links will be left out)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+	&Uncheck	चिन्ह &हटाउनुहोस्
 #. text in phonesystem.rs
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
@@ -347,6 +373,18 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 	(+{n} more)	(+{n} थप)
+#. text in settingsio.rs
+#. Import settings: a text setting that is empty
+#, machine
+	(empty)	(खाली)
+#. text in settingsio.rs
+#. Import settings: a list setting that holds nothing (no folders, no sites)
+#, machine
+	(none)	(कुनै पनि छैन)
+#. text in settingsio.rs
+#. Import settings: a setting that is not set (no font chosen, no limit)
+#, machine
+	(not set)	(सेट गरिएको छैन)
 #. text in the Options window
 #. under Download panels site exclusions list
 #, machine
@@ -450,6 +488,10 @@
 #. why Part is greyed in Download video: the page is a playlist, whose videos are downloaded whole
 #, machine
 	A playlist's videos are downloaded whole	प्लेलिस्टका भिडियोहरू पूर्ण रूपमा डाउनलोड हुन्छन्
+#. text in crashui.rs
+#. crash report window: this copy is a test build made between releases, whose symbols (names for the report's lines) are not published
+#, machine
+	A pre-release build: its symbols aren't published, so some lines of the report show addresses instead of names (the developers can still read them).	एक पूर्व-रिलीज संस्करण: यसका सिम्बोलहरू प्रकाशित छैनन्, त्यसैले प्रतिवेदनका केही पङ्क्तिहरूले नामको सट्टा ठेगानाहरू देखाउँछन् (विकासकर्ताहरूले अझै पनि तिनीहरूलाई पढ्न सक्छन्)।
 #. message or event log entry in the main window
 #, machine
 	A private torrent: the public tracker list isn't added	एक निजी टोरेन्ट: सार्वजनिक ट्र्याकर सूची थपिएको छैन
@@ -849,7 +891,7 @@
 #. the phone's Settings → Link grabber → "Only these file types": none chosen, every type is kept
 #, machine
 	All file types	सबै फाइल प्रकारहरू
-#. message or event log entry in the main window; text in standard windows
+#. message or event log entry in the main window; text in settingsio.rs; text in standard windows
 #, machine
 	All files	सबै फाइलहरू
 #. text in galleryphone.rs
@@ -875,6 +917,10 @@
 #. the phone's notice's button: turn MDM's notifications on in Android's settings
 #, machine
 	Allow	अनुमति दिनुहोस्
+#. text in phonesystem.rs
+#. the phone's queue page: a row under the start time when Android's "Alarms & reminders" doesn't allow MDM's alarms; a tap opens that setting
+#, machine
+	Allow alarms for an exact start	सटीक समयमा सुरु हुने अलार्महरूलाई अनुमति दिनुहोस्
 #. text in the Options window; text in phoneoptions.rs
 #. checkbox under the number of connections per download; {n} is 32
 #. {n} = a number (keep the braces as they are)
@@ -1032,6 +1078,9 @@
 #. the phone's Settings → Torrents → Port: no fixed port; a free one is picked at each start
 #, machine
 	Any free port	कुनै पनि खाली पोर्ट
+#. button in the Options window; text in phonesettings.rs
+#, machine
+	Apply	लागू गर्नुहोस्
 #. text in the Scheduler window
 #, machine
 	April	अप्रिल
@@ -1092,6 +1141,11 @@
 #. option (radio button) in the Options window; text in phoneoptions.rs
 #, machine
 	As the system's region writes them	प्रणालीको क्षेत्रले लेखेअनुसार
+#. text in phonebrowser.rs
+#. the phone's browser, the certificate chain's page: its first line; {host} the site's name
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+#, machine
+	As {host} sent it just now, the site's own certificate first.	{host} ले भर्खरै पठाए अनुसार, पहिले साइटको आफ्नै प्रमाणपत्र।
 #. text in phonesettings.rs
 #. the phone's Settings → General: a switch; on, each new download (shared, caught in the browser, from a link) opens a sheet with its name, size and folder before it starts
 #, machine
@@ -1267,6 +1321,10 @@
 #. text in the Options window
 #, machine
 	Bring back {names} as they were shipped: their names, file types and folders? Your own categories, General and Torrents stay as they are. Downloads already moved to General stay there.	के {names} लाई तिनीहरू पठाइएका बेलाको जस्तै तिनीहरूको नाम, फाइल प्रकार र फोल्डरहरू सहित फिर्ता ल्याउने हो? तपाईंका आफ्नै वर्गहरू, सामान्य र टोरेन्टहरू जस्ताका त्यस्तै रहन्छन्। सामान्यमा सारिएका डाउनलोडहरू त्यहीँ रहन्छन्।
+#. text in the Options window
+#. Options → Export / Import settings: above Import from a file... and Paste text
+#, machine
+	Bring settings from another Mister Download Manager: choose its file, or copy its text there and paste it here. You see every change before it is made.	अर्को Mister Download Manager बाट सेटिङहरू ल्याउनुहोस्: यसको फाइल छान्नुहोस्, वा त्यहाँ यसको पाठ प्रतिलिपि गर्नुहोस् र यहाँ टाँस्नुहोस्। तपाईंले परिवर्तन हुनुअघि प्रत्येक परिवर्तन देख्न सक्नुहुन्छ।
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1344,6 +1402,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	Cameroon	क्यामरून
+#. text in settingsio.rs
+#. Import settings: a setting whose new value this version can't read; the setting stays as it is
+#, machine
+	Can't be read here: left as it is	यहाँ पढ्न सकिँदैन: जस्तो छ त्यस्तै छोडियो
 #. text in the Link grabber window
 #. Link grabber, a link's status: a server that can't send parts of a file, so the download can't resume; there is nothing to do here. The sentence is the cell's hover tip
 #, machine
@@ -1356,7 +1418,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Canada	क्यानाडा
-#. button in the Batch download window; text in batchphone.rs; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; text in phonebrowser.rs; text in phonedl.rs; text in phonekit.rs; button in a download's progress window; text in a download's progress window; text in remote.rs; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; button in traypanel.rs; text in the Download video window; text in zipphone.rs; text in zippreview.rs
+#. button in the Batch download window; text in batchphone.rs; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; text in phonebrowser.rs; text in phonedl.rs; text in phonekit.rs; text in phonesettings.rs; button in a download's progress window; text in a download's progress window; button in the Refresh download address window; text in remote.rs; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; button in traypanel.rs; text in the Download video window; text in zipphone.rs; text in zippreview.rs
 #. button: stop downloading the update
 #. the phone's browser: a button, cancel
 #, machine
@@ -1412,6 +1474,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	Central African Republic	मध्य अफ्रिकी गणतन्त्र
+#. text in phonebrowser.rs
+#. the phone's browser, the lock's sheet: the heading over the site's certificate's details
+#, machine
+	Certificate	प्रमाणपत्र
 #. text in the Options window
 #. column title: SHA-256 certificate fingerprint
 #, machine
@@ -1421,6 +1487,10 @@
 #. Options → Remote → Status: the certificate's fingerprint, which the phone's browser shows when it warns about it; {fingerprint} = hex digits
 #, machine
 	Certificate (SHA-256): {fingerprint}	प्रमाणपत्र (SHA-256): {fingerprint}
+#. text in phonebrowser.rs
+#. the phone's browser, the lock's sheet: a row (and the page it opens) with every certificate from the site's to its authority's
+#, machine
+	Certificate chain	प्रमाणपत्र शृङ्खला
 #. text in the Options window
 #. Options → DNS over TLS: label before the name the server's certificate shows
 #, machine
@@ -1430,6 +1500,11 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Certificates...	प्रमाणपत्रहरू...
+#. text in phonebrowser.rs
+#. the phone's browser, the lock's sheet: how many certificates the chain has; {n} a number
+#. {n} = a number (keep the braces as they are)
+#, machine
+	Certificates: {n}	प्रमाणपत्रहरू: {n}
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1442,6 +1517,10 @@
 #. {category} = a category name such as "Music" (keep the braces as they are)
 #, machine
 	Change folder for "{category}" category on last selected	अन्तिम पटक चयन गरिएकोमा "{category}" श्रेणीका लागि फोल्डर परिवर्तन गर्नुहोस्
+#. text in the Options window
+#. Import settings: what a screen reader calls the list of changes
+#, machine
+	Changes	परिवर्तनहरू
 #. text in the Link grabber window
 #. Link grabber button (IDM's): tick every link
 #, machine
@@ -1510,6 +1589,12 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Checking the file...	फाइल जाँच गरिँदैछ...
+#. text in the Refresh download address window
+#. status in the Refresh download address window while checking a caught link; {host} = the server name
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Checking the new address ({host})...	नयाँ ठेगाना ({host}) जाँच गर्दै...
 #. text in helpers.rs
 #. Video helpers: a program just chosen is being checked
 #. the trailing ... means it is still going on: keep it
@@ -1525,6 +1610,10 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Checking...	जाँच गर्दै...
+#. text in phonebrowser.rs
+#. the phone's browser, the lock's sheet: a value still being asked from the site
+#, machine
+	Checking…	जाँच गर्दै…
 #. text in the download list (sizes, speeds, status)
 #. a download's status: it finished, but the checksum its server announced didn't match its file (the file is kept). Short: the list's Status column is narrow
 #, machine
@@ -1733,12 +1822,19 @@
 #. text in extension.rs
 #, machine
 	Connected: downloads from your browser now come here.	जडान भयो: तपाईंको ब्राउजरबाट डाउनलोडहरू अब यहाँ आउँछन्।
+#. text in a download's progress window
+#. a connection's state: connecting to one of the download's mirrors (another server with the same file); {host} is its name
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Connecting to mirror {host}...	मिरर {host} मा जडान गर्दै...
 #. text in phonekit.rs; text in a download's progress window
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Connecting...	जडान गर्दै...
-#. text in the Options window; text in phonesettings.rs
+#. text in the Options window; text in phonebrowser.rs; text in phonesettings.rs
 #. tab title: connection settings
+#. the phone's browser, the lock's sheet: the connection's protocol and cipher ("TLSv1.3 · TLS_AES_128_GCM_SHA256")
 #, machine
 	Connection	जडान
 #. text in phonebrowser.rs
@@ -1812,6 +1908,9 @@
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Copied to the clipboard.	क्लिपबोर्डमा प्रतिलिपि गरियो।
+#. text in settingsio.rs
+#, machine
+	Copied. Paste them in the other MDM with Paste text.	प्रतिलिपि गरियो। अन्य MDM मा “पाठ टाँस्नुहोस्” प्रयोग गरेर टाँस्नुहोस्।
 #. button in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Copy	प्रतिलिपि गर्नुहोस्
@@ -1823,6 +1922,10 @@
 #. the phone's browser's menu: copy the page's address
 #, machine
 	Copy address	ठेगाना प्रतिलिपि गर्नुहोस्
+#. text in settingsio.rs
+#. button (and the phone's row): Options → Export / Import settings: puts the settings on the clipboard as text, to paste in a message
+#, machine
+	Copy as text	पाठको रूपमा प्रतिलिपि गर्नुहोस्
 #. button in the Options window; text in phoneoptions.rs
 #. button: copy the sign-in code
 #, machine
@@ -1855,6 +1958,11 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	Could not be read: {error}	पढ्न सकिएन: {error}
+#. text in the Refresh download address window
+#. error in the Refresh download address window when checking a candidate link failed; {error} = the reason
+#. {error} = an error message (keep the braces as they are)
+#, machine
+	Could not check that address: {error}	त्यो ठेगाना जाँच गर्न सकिएन: {error}
 #. text in errors.rs
 #. a helper (yt-dlp, ffmpeg) couldn't be downloaded: the proxy set in Options ({proxy}, its address) didn't let MDM connect
 #, machine
@@ -2075,6 +2183,10 @@
 #. the DHT (finding peers without trackers) is turned off in Torrent settings
 #, machine
 	DHT off	DHT बन्द
+#. text in the Refresh download address window
+#. error in the Refresh download address window when the new link's file size differs; {got} = the new link's size, {expected} = this download's size
+#, machine
+	Different file: size is {got}, expected {expected}.	फरक फाइल: साइज {got} छ, {expected} अपेक्षा गरिएको थियो।
 #. text in batchphone.rs
 #. the phone's Batch download: how many digits each number has, zeros in front (001 has 3)
 #, machine
@@ -2146,7 +2258,7 @@
 #. text in a dialog box
 #, machine
 	Don't show this again	यो फेरि नदेखाउनुहोस्
-#. checkbox in a dialog box
+#. checkbox in a dialog box; checkbox in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window)
 #, machine
 	Don't show this dialog again	यो संवाद फेरि नदेखाउनुहोस्
 #. text in the Options window
@@ -2663,6 +2775,27 @@
 #. message or event log entry in the main window; text in the Options window
 #, machine
 	Export	निर्यात गर्नुहोस्
+#. text in the Options window
+#. window title: Options → Export / Import...: the settings saved to a file or copied as text, and brought back
+#, machine
+	Export / Import settings	सेटिङ निर्यात / इम्पोर्ट
+#. text in the Options window
+#. button at the bottom of Options, beside OK: opens the window that exports the settings to a file or as text, and imports them
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Export / Import...	निर्यात / इम्पोर्ट...
+#. text in phonesettings.rs
+#. the phone's Settings: the page that exports the settings to a file or as text, and imports them
+#, machine
+	Export and import	निर्यात र इम्पोर्ट
+#. text in settingsio.rs
+#, machine
+	Export settings	सेटिङहरू निर्यात गर्नुहोस्
+#. text in settingsio.rs
+#. button (and the phone's row): Options → Export / Import settings: saves the settings in a file
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Export to a file...	फाइलमा निर्यात गर्नुहोस्...
 #. button in the Options window
 #. the trailing ... means it opens a window: keep it
 #, machine
@@ -2781,7 +2914,7 @@
 #. Zip preview's column: the file's name (its path inside the ZIP)
 #, machine
 	File Name	फाइलको नाम
-#. text in phoneforms.rs; text in the Download video window; text in videophone.rs
+#. text in a dialog box; text in phoneforms.rs; text in the Download video window; text in videophone.rs
 #. Move/Rename on a phone: the label over the file's new name
 #, machine
 	File name	फाइलको नाम
@@ -2919,6 +3052,9 @@
 #. Move/Rename on a phone: the row of the folder the file goes to (a tap picks another)
 #, machine
 	Folder	फोल्डर
+#. item in the Categories tree in phonetorrent.rs
+#, machine
+	folder	फोल्डर
 #. text in phoneoptions.rs
 #. the phone's Settings → Link grabber: how many levels of subfolders are read from an FTP folder or a web server's folder listing given to Link grabber (0: the folder's own files only)
 #, machine
@@ -3000,6 +3136,11 @@
 #. a promise in the helpers window: the helpers are free, official and checked
 #, machine
 	Free, official and checked	नि:शुल्क, आधिकारिक र जाँच गरिएको
+#. text in a dialog box
+#. Download File Info, under the file's size: the free space in the folder it is saved to; {size} a size ("12.3 GB")
+#. {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+	Free: {size}	खाली ठाउँ: {size}
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -3030,6 +3171,10 @@
 #. message or event log entry in the main window
 #, machine
 	from a magnet link	म्याग्नेट लिङ्कबाट
+#. text in settingsio.rs
+#. Import settings: a setting from a newer version of MDM that this version doesn't know; it is kept, and used once MDM is updated
+#, machine
+	From a newer version: kept for later	नयाँ संस्करणबाट: पछि प्रयोग गर्न राखिएको
 #. message or event log entry in the main window
 #, machine
 	from a page (yt-dlp)	पृष्ठबाट (yt-dlp)
@@ -3309,6 +3454,10 @@
 #. button in a download's progress window
 #, machine
 	Hide tab	ट्याब लुकाउनुहोस्
+#. text in the Options window
+#. General checkbox on macOS: closing the main window also hides its Dock icon; downloads continue in the menu bar
+#, machine
+	Hide the Dock icon when closing the main window	मुख्य विन्डो बन्द गर्दा Dock आइकन लुकाउनुहोस्
 #. text in a download's progress window; text in standard windows
 #. tooltip of a button in a download's progress window: hides the window to the notification area (system tray); the download goes on
 #, machine
@@ -3421,6 +3570,15 @@
 #. message or event log entry in the main window; text in the Options window
 #, machine
 	Import	आयात गर्नुहोस्
+#. text in settingsio.rs
+#. button (and the phone's row): Options → Export / Import settings: reads settings from a file, then shows what they change
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Import from a file...	फाइलबाट इम्पोर्ट गर्नुहोस्...
+#. text in the Options window; text in settingsio.rs
+#. window title: the settings an import would change, shown before they are applied
+#, machine
+	Import settings	सेटिङ इम्पोर्ट
 #. button in the Options window
 #. the trailing ... means it opens a window: keep it
 #, machine
@@ -3561,6 +3719,14 @@
 #. a country's name (where a download's server is)
 #, machine
 	Israel	इजरायल
+#. text in phonebrowser.rs
+#. the phone's browser, the lock's sheet: who issued the certificate (its authority)
+#, machine
+	Issued by	जारीकर्ता
+#. text in phonebrowser.rs
+#. the phone's browser, the lock's sheet: who the certificate was issued to (the site)
+#, machine
+	Issued to	जारी गरिएको व्यक्ति/संस्था
 #. text in a dialog box
 #. Certificate warning: the certificate's issuer (CA or signer)
 #, machine
@@ -3974,6 +4140,10 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 	Loaded, {n} rules	लोड गरियो, {n} वटा नियम
+#. text in torrentfiles.rs
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Loading torrent files...	टोरेंट फाइलहरू लोड गर्दै...
 #. text in the Add torrent window
 #. where a magnet's peers came from: computers on your own network; {peers} = "3 peers"
 #, machine
@@ -4321,6 +4491,14 @@
 #. Torrent settings: the unit after the minutes box
 #, machine
 	minutes	मिनेट
+#. text in a download's Properties window
+#. a download's Connection settings on a phone: the row of its mirrors, other addresses of the same file that parts of it come from
+#, machine
+	Mirrors	मिररहरू
+#. text in requestedit.rs
+#. a download's Connection settings: label above the box of its mirrors, other addresses of the same file that parts of it may come from, one a line
+#, machine
+	Mirrors, other addresses of the same file, one a line:	मिररहरू, उही फाइलका अन्य ठेगानाहरू, प्रति लाइन एक:
 #. text in a download's progress window
 #. legend: pieces not downloaded yet
 #, machine
@@ -4616,10 +4794,15 @@
 #. Own trackers: under the box
 #, machine
 	Never added to private torrents. Existing torrents stay as they are.	निजी टोरेन्टहरूमा कहिल्यै थपिएको छैन। अवस्थित टोरेन्टहरू जस्ताको तस्तै रहन्छन्।
+#. text in settingsio.rs
+#. Options → Export / Import settings (and the phone's page): what the exported settings never hold
+#, machine
+	Never included: passwords and sign-ins (they stay in the system's keychain), the download list, and what belongs to this computer, such as window positions.	समावेश नहुने: पासवर्ड र साइन-इनहरू (तिनीहरू प्रणालीको किचेनमा रहन्छन्), डाउनलोड सूची, र विन्डोको स्थानजस्ता यस कम्प्युटरसँग सम्बन्धित कुराहरू।
 #. text in the Options window
 #, machine
 	Never show it on these sites:	यी साइटहरूमा कहिल्यै नदेखाउनुहोस्:
-#. button in the Options window
+#. text in the Options window; button in the Options window
+#. column title: Import settings: the value the import gives it
 #. button: create a new item
 #, machine
 	New	नयाँ
@@ -4628,6 +4811,11 @@
 #. {host} = a server name such as "example.com" (keep the braces as they are)
 #, machine
 	New address from the browser ({host}): going on from it	ब्राउजरबाट नयाँ ठेगाना ({host}): त्यसैबाट अघि बढ्दै
+#. message or event log entry in the main window
+#. event log: a link copied to the clipboard gave a download that waited for a new address its address, and it goes on from there; {host} = the new address's server
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+#, machine
+	New address from the clipboard ({host}): going on from it	क्लिपबोर्डबाट नयाँ ठेगाना ({host}): त्यसबाट डाउनलोड जारी
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -4894,6 +5082,10 @@
 #, machine
 	No trackers	कुनै ट्र्याकर छैन
 #. text in the Download video window
+#. the phone's Download video page: yt-dlp found no video on the page; "Video found" is the name of the button MDM's browser shows over a page that plays a video
+#, machine
+	No video found on this page. Open it in MDM's browser, play the video, then tap Video found.	यो पृष्ठमा कुनै भिडियो फेला परेन। यसलाई MDM को ब्राउजरमा खोल्नुहोस्, भिडियो बजाउनुहोस्, अनि भिडियो फेला पर्यो मा ट्याप गर्नुहोस्।
+#. text in the Download video window
 #. the Download video window: yt-dlp found no video on the page
 #, machine
 	No video found on this page. Play the video, then use the Download video button over it.	यस पृष्ठमा कुनै भिडियो फेला परेन। भिडियो प्ले गर्नुहोस्, त्यसपछि यसमाथि रहेको डाउनलोड भिडियो बटन प्रयोग गर्नुहोस्।
@@ -4958,6 +5150,10 @@
 #. Add trackers: a line that isn't a tracker's address (http, https or udp)
 #, machine
 	Not a tracker address: {line}	ट्र्याकर ठेगाना होइन: {line}
+#. text in requestedit.rs
+#. a download's Connection settings: a line of the Mirrors box isn't a web address; {address} is what was typed; keep https:// as it is
+#, machine
+	Not a web address: {address} (type each mirror whole, from https://)	वेब ठेगाना होइन: {address} (प्रत्येक मिरर https:// बाट सुरु हुने गरी पूरा टाइप गर्नुहोस्)
 #. text in android.rs
 #. why a web page couldn't be opened on the phone: the address isn't a web page
 #, machine
@@ -4981,6 +5177,10 @@
 #. Link grabber, a link's status: a Hugging Face repository or folder, or a GitHub release or tag, that isn't there. The sentence is the cell's hover tip
 #, machine
 	Not found	फेला परेन
+#. text in settingsio.rs
+#. Import settings: the new value names a folder or file that this computer doesn't have; {path} is the first one. Applied all the same
+#, machine
+	Not found on this computer: {path}	यस कम्प्युटरमा फेला परेन: {path}
 #. value in a column's filter list in the download list
 #, machine
 	Not in a queue	कुनै कतारमा छैन
@@ -5017,6 +5217,10 @@
 #. the phone's queue card: the queue has no start or stop time
 #, machine
 	Not scheduled	तालिका बनाइएको छैन
+#. text in phonetorrent.rs
+#. the phone's torrent page: a finished torrent isn't shared with other people now
+#, machine
+	Not sharing	साझा गरिएको छैन
 #. text in debrid.rs
 #. Options → Accounts: the service doesn't take this file host (shouldn't happen when signing in)
 #, machine
@@ -5041,6 +5245,10 @@
 #. Allowed certificates table: short reason label
 #, machine
 	Not yet valid	अझै मान्य छैन
+#. text in the Options window
+#. column title: Import settings: what to know about a change (a folder not found here)
+#, machine
+	Note	नोट
 #. text in a dialog box
 #. \\n starts a new line: break lines where they fit the translation
 #, machine
@@ -5082,6 +5290,14 @@
 #. text in the Scheduler window
 #, machine
 	November	नोभेम्बर
+#. text in the Options window
+#. column title: Import settings: the setting's value now
+#, machine
+	Now	हाल
+#. text in phonesettings.rs
+#. the phone's Import settings, under the value a setting gets: its value before
+#, machine
+	Now: {value}	अहिले: {value}
 #. text in the Options window; text in phoneoptions.rs
 #, machine
 	Number	सङ्ख्या
@@ -5099,7 +5315,8 @@
 #. text in the Scheduler window
 #, machine
 	October	अक्टोबर
-#. option (radio button) in the Options window
+#. option (radio button) in the Options window; text in settingsio.rs
+#. Import settings: an on/off setting's value: off
 #, machine
 	Off	बन्द
 #. tooltip (why a control is greyed) in the Add torrent window
@@ -5144,6 +5361,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	Oman	ओमान
+#. text in settingsio.rs
+#. Import settings: an on/off setting's value: on
+#, machine
+	On	चालु
 #. text in the Options window
 #. Options → Remote → aria2 RPC: on; {address} = the address programs are given (http://127.0.0.1:6800/jsonrpc)
 #, machine
@@ -5233,6 +5454,10 @@
 #. Options → Remote, at the bottom of the page
 #, machine
 	Only paired devices see or change anything. The first time, the phone's browser warns about MDM's own certificate: its fingerprint is the one above.	जोडिएका यन्त्रहरूले मात्र केही देख्न वा परिवर्तन गर्न सक्छन्। पहिलो पटक, फोनको ब्राउजरले MDM को आफ्नै प्रमाणपत्रको बारेमा चेतावनी दिन्छ: यसको फिंगरप्रिन्ट माथिको जस्तै हो।
+#. text in the Add torrent window
+#. Torrent settings: the hover text of "Save .torrent links as a normal download"
+#, machine
+	Only the .torrent file is downloaded, like any file. Magnet links and .torrent files on this computer are not affected.	कुनै पनि फाइल जस्तै केवल .torrent फाइल मात्र डाउनलोड हुन्छ। म्याग्नेट लिङ्कहरू र यस कम्प्युटरमा रहेका .torrent फाइलहरू प्रभावित हुँदैनन्।
 #. text in playlistdlg.rs; text in playlistphone.rs
 #. in Download video, a list longer than MDM lists: only its first {n} videos are shown
 #. {n} = a number (keep the braces as they are)
@@ -5302,6 +5527,10 @@
 #. the notification-area icon's panel (#1365): its button that opens the main window (also the tray menu's first item)
 #, machine
 	Open Mister Download Manager	Mister Download Manager खोल्नुहोस्
+#. button in the Refresh download address window
+#. verb: open the download's web page in the browser
+#, machine
+	Open page	पृष्ठ खोल्नुहोस्
 #. text in extension.rs
 #. step 2 of turning on the Safari extension; Cmd is the Command key
 #, machine
@@ -5310,6 +5539,10 @@
 #. step 1 of turning on the Safari extension
 #, machine
 	Open Safari.	Safari खोल्नुहोस्।
+#. text in phonesystem.rs
+#. the phone's dialog's button: opens Android's "Alarms & reminders" setting for MDM
+#, machine
+	Open settings	सेटिङहरू खोल्नुहोस्
 #. text in phone.rs
 #. the phone's empty list: a button that opens the app's browser
 #, machine
@@ -5333,6 +5566,10 @@
 #. button: open the service's page where the code is typed
 #, machine
 	Open the page	पृष्ठ खोल्नुहोस्
+#. text in the Refresh download address window
+#. instruction in the Refresh download address window while waiting for a fresh link
+#, machine
+	Open the page you downloaded it from and click the download again, or copy the new link.	तपाईंले डाउनलोड गर्नुभएको पृष्ठ खोल्नुहोस् र डाउनलोडमा फेरि क्लिक गर्नुहोस्, वा नयाँ लिङ्क प्रतिलिपि गर्नुहोस्।
 #. text in crashui.rs
 #. crash report window button: open the GitHub issue already filed (and copy the report to add it there)
 #, machine
@@ -5389,6 +5626,10 @@
 #. text in the Options window; text in phoneoptions.rs
 #, machine
 	Other	अन्य
+#. text in a download's Properties window
+#. a download's Connection settings on a phone: the label of the box of its mirrors, other addresses of the same file
+#, machine
+	Other addresses of the same file, separated by spaces	उही फाइलका अन्य ठेगानाहरू, स्पेसद्वारा छुट्याइएका
 #. text in the Add torrent window
 #. Own trackers window title
 #, machine
@@ -5472,7 +5713,7 @@
 #. label in Download video before the choice to download only a part of the video or sound (from one time to another)
 #, machine
 	Part	भाग
-#. text in the Batch download window; text in batchphone.rs; text in a dialog box; label in the Options window; text in the Options window; text in phoneoptions.rs; text in a download's Properties window
+#. text in the Batch download window; text in batchphone.rs; text in a dialog box; label in the Options window; text in the Options window; text in phonedl.rs; text in phoneoptions.rs; text in a download's Properties window
 #, machine
 	Password	पासवर्ड
 #. text in the Link grabber window; text in the Options window; text in phoneoptions.rs; text in requestedit.rs
@@ -5489,6 +5730,10 @@
 #. "Look up" is the button that reads the torrent: use its translation
 #, machine
 	Paste a magnet link or choose a .torrent file, then Look up.	म्याग्नेट लिङ्क टाँस्नुहोस् वा .torrent फाइल छान्नुहोस्, त्यसपछि खोज्नुहोस्।
+#. button in the Refresh download address window
+#. verb: check the download link currently on the clipboard
+#, machine
+	Paste link	लिङ्क टाँस्नुहोस्
 #. text in grabberphone.rs
 #. the phone's Link grabber: takes the links copied to the clipboard
 #, machine
@@ -5501,6 +5746,10 @@
 #. the phone's Add a link sheet, under the address until a link is in it
 #, machine
 	Paste or type a link: its file shows here	लिङ्क टाँस्नुहोस् वा टाइप गर्नुहोस्: यसको फाइल यहाँ देखिन्छ
+#. text in settingsio.rs
+#. button (and the phone's row): Options → Export / Import settings: reads settings copied as text from the clipboard, then shows what they change
+#, machine
+	Paste text	पाठ टाँस्नुहोस्
 #. text in the Checksum window
 #. why Verify / OK is greyed in Verify checksum
 #, machine
@@ -5544,7 +5793,7 @@
 #. message or event log entry in the main window
 #. the phone's empty Unfinished filter: under its title
 #, machine
-	Paused and waiting downloads show here.	पज गरिएका र पर्खिरहेका डाउनलोडहरू यहाँ देखिन्छन्।
+	Paused, waiting and failed downloads show here.	रोकिएका, पर्खिरहेका र असफल भएका डाउनलोडहरू यहाँ देखिन्छन्।
 #. text in phonetorrent.rs; text in a download's progress window
 #. tab title: the other computers sharing the torrent
 #, machine
@@ -5625,6 +5874,7 @@
 #, machine
 	Press keys...	कुञ्जीहरू थिच्नुहोस्...
 #. button in a dialog box; text in a dialog box
+#. title of the message when an unfinished download can't be previewed
 #, machine
 	Preview	पूर्वावलोकन
 #. text in a dialog box
@@ -5677,6 +5927,11 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Properties of the selected download	चयन गरिएको डाउनलोडका गुणहरू
+#. button in the Refresh download address window
+#. verb: open the download's File Properties window to enter the address by hand
+#. the trailing ... means it opens a window: keep it
+#, machine
+	Properties...	गुणहरू...
 #. text in a download's progress window
 #, machine
 	Property	गुण
@@ -5766,6 +6021,9 @@
 #. choice in Download video's Part: cut where the video has a keyframe, the streams copied as they are (fast; it may start a little before From)
 #, machine
 	Quick cut, at keyframes	द्रुत कट, किफ्रेमहरूमा
+#. item in the Categories tree in phonetorrent.rs
+#, machine
+	ratio	अनुपात
 #. text in the Options window
 #. Options → Sites Logins → Cookies for video sites: a note under the choices
 #, machine
@@ -5792,6 +6050,11 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Reading {file}...	{file} पढ्दै...
+#. text in the Options window; text in phonesettings.rs
+#. Options → Export / Import settings: an import is being read
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Reading...	पढ्दै...
 #. text in helpers.rs
 #, machine
 	Reads a page and lists every quality the site offers, up to 4K, from YouTube, Vimeo and over a thousand other sites.	एउटा पृष्ठ पढ्छ र YouTube, Vimeo र हजारौं अन्य साइटहरूबाट 4K सम्म साइटले प्रस्ताव गर्ने हरेक गुणस्तर सूचीबद्ध गर्दछ।
@@ -5812,6 +6075,12 @@
 #. a download's event log: its file was handed over by a paired phone or computer; {device} = its name
 #, machine
 	Received from {device}	{device} बाट प्राप्त भयो
+#. text in a download's progress window
+#. a connection's state: receiving data from one of the download's mirrors (another server with the same file); {host} is its name
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Receiving data from mirror {host}...	मिरर {host} बाट डेटा प्राप्त गर्दै...
 #. text in a download's progress window
 #. the trailing ... means it is still going on: keep it
 #, machine
@@ -5845,6 +6114,9 @@
 #. RSS feeds window: fetch the selected feed again now
 #, machine
 	Refresh	ताजा गर्नुहोस्
+#. window title in the Refresh download address window
+#, machine
+	Refresh download address	डाउनलोड ठेगाना ताजा गर्नुहोस्
 #. text in the Link grabber window; text in phonedl.rs
 #. Link grabber, a link's status: the remedy from the failure's sentence, for a download link that expired. The sentence is the cell's hover tip
 #. the phone's selection menu: give the download a new address (its old one expired)
@@ -6003,7 +6275,7 @@
 #. event log entry, past tense: the download resumed (just now)
 #, machine
 	Resumed	जारी राखियो
-#. button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phonesystem.rs
+#. button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phonedl.rs; text in phonesystem.rs
 #. button: check for updates again
 #, machine
 	Retry	पुनःप्रयास गर्नुहोस्
@@ -6093,6 +6365,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	San Marino	सान मारिनो
+#. text in a dialog box
+#. Certificate warning: Subject Alternative Names (SAN) on the certificate
+#, machine
+	SAN: {san}	विषय वैकल्पिक नाम: {san}
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -6108,6 +6384,10 @@
 #. verb: a phone's form's main button: keep what was typed
 #, machine
 	Save	बचत गर्नुहोस्
+#. checkbox in the Add torrent window
+#. Torrent settings: download http/https .torrent links as normal files instead of opening Add torrent (#1958)
+#, machine
+	Save .torrent links as a normal download	.torrent लिङ्कहरूलाई सामान्य डाउनलोडको रूपमा सुरक्षित गर्नुहोस्
 #. text in a dialog box
 #, machine
 	Save As	यसको रूपमा बचत गर्नुहोस्
@@ -6143,11 +6423,15 @@
 #. status shown in green beside the Rename box once the new name is saved
 #, machine
 	Saved	बचत गरियो
-#. text in a dialog box; text in a download's progress window
+#. text in a dialog box; text in phonetorrent.rs; text in a download's progress window
 #. label over the folder the downloads were saved in
 #. label before the folder the torrent is saved in
 #, machine
 	Saved in	यसमा बचत गरियो
+#. text in settingsio.rs
+#. Options → Export / Import settings: Export to a file saved them; {file} is the file's name
+#, machine
+	Saved to {file}.	{file} मा सुरक्षित गरियो।
 #. text in a download's progress window
 #. a live stream's status: stopped, and what was recorded being made into the video file kept
 #. the trailing ... means it is still going on: keep it
@@ -6329,6 +6613,10 @@
 #. event log: File Properties: the download goes through the debrid account again
 #, machine
 	Set to download through the debrid account	डिब्रिड खाता मार्फत डाउनलोड गर्न सेट गरियो
+#. text in the Options window
+#. column title: Import settings: the setting's name
+#, machine
+	Setting	सेटिङ
 #. text in extension.rs
 #. a check of Test browser integration: setting it up failed; {error} is the system's own message, in English
 #. {error} = an error message (keep the braces as they are)
@@ -6348,6 +6636,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	Seychelles	सेशेल्स
+#. text in phonebrowser.rs
+#. the phone's browser, the lock's sheet: the certificate's SHA-256 fingerprint (a technical term, keep "SHA-256")
+#, machine
+	SHA-256 fingerprint	SHA-256 फिंगरप्रिन्ट
 #. text in a dialog box; text in phonebrowser.rs; text in phonedl.rs
 #. the phone's message when no app opens a file: send it to another app instead
 #. the phone's Download complete: send the file to another app
@@ -6367,7 +6659,7 @@
 #. the phone's browser: a link's long-press sheet: share its address
 #, machine
 	Share link	लिङ्क साझेदारी गर्नुहोस्
-#. text in phonesettings.rs; text in a download's progress window
+#. text in phonesettings.rs; text in phonetorrent.rs; text in a download's progress window
 #. the phone's Settings → Torrents: the share ratio sharing stops at (uploaded / downloaded)
 #. sent divided by received
 #, machine
@@ -6376,14 +6668,24 @@
 #. the phone's Help page: the answer to "How do I download from another app?"
 #, machine
 	Share the link (or the page) and choose Mister Download Manager. Or copy it, open the app and tap Add link.	लिङ्क (वा पृष्ठ) सेयर गर्नुहोस् र Mister Download Manager छान्नुहोस्। वा यसलाई प्रतिलिपि गर्नुहोस्, एप खोल्नुहोस् र लिङ्क थप्नुहोस् ट्याप गर्नुहोस्।
-#. text in a download's progress window
+#. item in the Categories tree in phonetorrent.rs
+#, machine
+	shared	साझा गरिएका
+#. text in phonetorrent.rs; text in a download's progress window
 #. a torrent's General tab: how long it has been shared once finished, in all
 #, machine
 	Shared for	यसका लागि साझा गरियो
-#. text in a download's progress window
+#. text in phonetorrent.rs; text in a download's progress window
 #. noun: sharing the torrent with others after it is downloaded
 #, machine
 	Sharing	साझेदारी गर्दै
+#. item in the Categories tree in phonetorrent.rs
+#, machine
+	sharing	साझा गर्दै
+#. text in phonetorrent.rs
+#. the phone's torrent page: a finished torrent is being shared with other people now
+#, machine
+	Sharing now	अहिले साझा गर्दै
 #. message or event log entry in the main window
 #. event log entry, past tense: a finished torrent stopped being shared to others after the time set in Torrent settings; {time} = e.g. 1 hour(s) 15 min
 #. {time} = a time of day (keep the braces as they are)
@@ -6508,7 +6810,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Sierra Leone	सिएरा लियोन
-#. button in the Options window; text in phoneoptions.rs
+#. button in the Options window; text in phone.rs; text in phonedl.rs; text in phoneoptions.rs
 #. button: sign in to the debrid service with the user name and password typed in
 #, machine
 	Sign in	साइन इन गर्नुहोस्
@@ -6859,9 +7161,17 @@
 #. text in a download's progress window
 #, machine
 	Start positions and download progress by connections	जडानहरूद्वारा सुरु स्थिति र डाउनलोड प्रगति
+#. text in phonetorrent.rs
+#. the phone's torrent page: a button: share a finished torrent with other people again
+#, machine
+	Start sharing	साझा गर्न सुरु गर्नुहोस्
 #. checkbox in a dialog box; text in a dialog box
 #, machine
 	Start the queue now	अहिले लाम सुरु गर्नुहोस्
+#. text in phonesystem.rs
+#. the phone's dialog after a queue's start time is set: title
+#, machine
+	Start the queue on time?	के कतार निर्धारित समयमा सुरु गर्ने?
 #. text in phonesettings.rs
 #. the phone's Settings → General: what "Add new downloads without starting them" does
 #, machine
@@ -6921,7 +7231,7 @@
 #. column title: the account's state (premium, days left)
 #, machine
 	State	स्थिति
-#. text in the Link grabber window; group box title in the Options window; text in phonedl.rs; text in a download's progress window; text in the Scheduler window
+#. text in the Link grabber window; group box title in the Options window; text in phonedl.rs; text in a download's progress window; text in the Scheduler window; text in torrentfiles.rs
 #. the phone's sort dialog: grouped by status (downloading, paused, finished...)
 #. noun: label before the download's state
 #. column title: the download's state
@@ -6975,6 +7285,10 @@
 #. text in the tray icon's menu
 #, machine
 	Stop main download queue	मुख्य डाउनलोड लाम रोक्नुहोस्
+#. text in phonetorrent.rs
+#. the phone's torrent page: a button: stop sharing a finished torrent with other people
+#, machine
+	Stop sharing	साझा गर्न बन्द गर्नुहोस्
 #. text in the Add torrent window
 #. Torrent settings, under "Keep sharing": or stop sharing a finished torrent after sharing it for the number of minutes in the box after it
 #, machine
@@ -7032,6 +7346,11 @@
 #. Sunday, as short as a calendar's column head (two letters in English)
 #, machine
 	Su	आइ
+#. text in videolookup.rs
+#. fallback label in the video subtitle list when a captured track has no name or language ({n} = 1, 2…, {ext} = VTT, SRT…)
+#. {n} = a number (keep the braces as they are)
+#, machine
+	Subtitle {n} ({ext})	उपशीर्षक {n} ({ext})
 #. text in the Download video window; text in videophone.rs
 #. label before the list of a video's subtitle languages
 #, machine
@@ -7119,6 +7438,10 @@
 #. the phone's Link grabber: takes the page or links typed in the box above
 #, machine
 	Take its links	यसका लिङ्कहरू लिनुहोस्
+#. text in the Options window; text in phonesettings.rs
+#. Options → Export / Import settings: above Export to a file... and Copy as text
+#, machine
+	Take these settings to another computer or phone: save them in a file, or copy them as text to paste in a message or a note.	यी सेटिङहरू अर्को कम्प्युटर वा फोनमा लैजानुहोस्: तिनीहरूलाई कुनै फाइलमा सुरक्षित गर्नुहोस्, वा सन्देश वा नोटमा टाँस्न पाठको रूपमा प्रतिलिपि गर्नुहोस्।
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -7184,10 +7507,18 @@
 #. why Batch download's OK is greyed
 #, machine
 	That is more than 100,000 files: make the range smaller	त्यो 100,000 भन्दा बढी फाइलहरू हो: दायरा सानो बनाउनुहोस्
+#. text in the Refresh download address window
+#. error in the Refresh download address window when the copied link is the expired one
+#, machine
+	That is the same address. Get a fresh link from the page.	त्यो उही ठेगाना हो। पृष्ठबाट नयाँ लिङ्क प्राप्त गर्नुहोस्।
 #. text in the Options window
 #. Options → Archives, in red: the program chosen with "Use another program..." isn't 7-Zip's command line program (an archiver's window was picked instead); 7z.exe is that program's file name
 #, machine
 	That isn't 7-Zip's command line program (7z.exe).	त्यो 7-Zip को कमान्ड लाइन प्रोग्राम (7z.exe) होइन।
+#. text in the Refresh download address window
+#. error in the Refresh download address window when the new link leads to an HTML page
+#, machine
+	That link leads to a web page, not the file.	त्यो लिङ्कले वेब पृष्ठमा लैजान्छ, फाइलमा होइन।
 #. text in the Download video window
 #. why Download Now is greyed in Download video: Part's times are the whole video's (untick Only a part to download it whole)
 #, machine
@@ -7265,13 +7596,53 @@
 #. under "An older registry entry is in the way" (Test browser integration, Windows): the entry is in the part of the registry 32-bit programs use, which the browsers read before the right entry; it leads to another copy of MDM or to one that was deleted; then what the Set it up button does about it
 #, machine
 	The browsers read it before the right one, and it leads to another copy of Mister Download Manager or to one that is gone. Set it up gives your account an entry of its own, which the browsers read first.	ब्राउजरहरूले यसलाई सही प्रविष्टि अघि पढ्छन्, र यसले Mister Download Manager को अर्को प्रतिलिपि वा हराएको प्रतिलिपिमा लैजान्छ। Set it up ले तपाईंको खातालाई आफ्नै प्रविष्टि दिन्छ, जुन ब्राउजरहरूले पहिले पढ्छन्।
+#. text in phonebrowser.rs
+#. the phone's browser, the lock's sheet: why a site's certificate isn't valid
+#, machine
+	The certificate has expired.	प्रमाणपत्रको म्याद समाप्त भएको छ।
+#. text in phonebrowser.rs
+#. the phone's browser, the lock's sheet: why a site's certificate isn't valid (it names another site)
+#, machine
+	The certificate is for another site.	यो प्रमाणपत्र अर्को साइटका लागि हो।
+#. text in phonebrowser.rs
+#. the phone's browser, the lock's sheet: why a site's certificate isn't valid (an unknown certificate authority)
+#, machine
+	The certificate isn't from an authority this phone trusts.	यो प्रमाणपत्र यो फोनले विश्वास गरेको निकायबाट जारी गरिएको होइन।
+#. text in phonebrowser.rs
+#. the phone's browser, the lock's sheet: why a site's certificate isn't valid (its start date is still to come)
+#, machine
+	The certificate isn't valid yet.	प्रमाणपत्र अझै मान्य भएको छैन।
+#. text in phonebrowser.rs
+#. the phone's browser, the lock's sheet: why a site's certificate isn't valid (any other reason)
+#, machine
+	The certificate isn't valid.	प्रमाणपत्र मान्य छैन।
+#. text in phonebrowser.rs
+#. the phone's browser, the lock's sheet: why a site's certificate isn't valid
+#, machine
+	The certificate's dates aren't valid.	प्रमाणपत्रका मितिहरू मान्य छैनन्।
+#. text in phonebrowser.rs
+#. the phone's browser, the lock's sheet: the site didn't answer the check for its certificate chain
+#, machine
+	The chain couldn't be read.	चेन पढ्न सकिएन।
 #. text in the Options window
 #. Options → Remote → Status: the settings were changed; they apply on OK
 #, machine
 	The changes apply when you click OK.	तपाईंले ठीक क्लिक गर्दा परिवर्तनहरू लागू हुन्छन्।
+#. text in the Refresh download address window
+#. error in the Refresh download address window when the clipboard holds no supported download link
+#, machine
+	The clipboard does not hold a valid download link.	क्लिपबोर्डमा कुनै मान्य डाउनलोड लिङ्क छैन।
+#. text in the Refresh download address window
+#. error in the Refresh download address window when the clipboard is empty
+#, machine
+	The clipboard holds no text.	क्लिपबोर्डमा कुनै पाठ छैन।
 #. message or event log entry in the main window
 #, machine
 	The clipboard holds no text. Copy some links, or a text with links in it, and try again.	क्लिपबोर्डमा कुनै पाठ छैन। केही लिङ्कहरू, वा लिङ्कहरू भएको पाठ प्रतिलिपि गर्नुहोस् र फेरि प्रयास गर्नुहोस्।
+#. text in settingsio.rs
+#. Options → Export / Import settings: Paste text found no text on the clipboard
+#, machine
+	The clipboard holds no text. Copy the settings first.	क्लिपबोर्डमा कुनै पाठ छैन। पहिले सेटिङहरू प्रतिलिपि गर्नुहोस्।
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #. Tell a friend: Copy failed (another program holds the clipboard)
 #, machine
@@ -7407,6 +7778,10 @@
 #. Send to device: why it was not sent: the file arrived damaged (its checksum differs)
 #, machine
 	the file arrived damaged. Send it again.	फाइल बिग्रिएको अवस्थामा आइपुग्यो। यसलाई फेरि पठाउनुहोस्।
+#. text in the Refresh download address window
+#. error in the Refresh download address window when the file on the server changed (different ETag, date, or digest)
+#, machine
+	The file at that address has changed on the server.	सर्भरमा त्यो ठेगानाको फाइल परिवर्तन भएको छ।
 #. text in errors.rs
 #, machine
 	the file changed on the server	सर्भरमा फाइल परिवर्तन भयो
@@ -7417,7 +7792,7 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	The file could not be moved: {error}	फाइल सार्न सकिएन: {error}
-#. message or event log entry in the main window; text in the Options window
+#. message or event log entry in the main window; text in the Options window; text in settingsio.rs
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	The file could not be read: {error}	फाइल पढ्न सकिएन: {error}
@@ -7437,6 +7812,15 @@
 #. {algorithm} = a checksum algorithm such as "SHA-256" (keep the braces as they are)
 #, machine
 	The file matches ({algorithm})	फाइल मिल्छ ({algorithm})
+#. text in a dialog box
+#. why Start Download is greyed in Download File Info (and Save As is red): the name typed, with the temporary files saved beside it while it downloads, is longer than the system allows in that folder
+#, machine
+	The file name is too long for this folder: shorten it	फाइलको नाम यो फोल्डरका लागि धेरै लामो छ: यसलाई छोटो बनाउनुहोस्
+#. text in the Download video window
+#. why Download Now is greyed in Download video (and the File name box is red): the name, with the temporary files saved beside it while it downloads, is longer than the system allows in this folder; {count} = how many characters to remove
+#. {count} = a number (keep the braces as they are)
+#, machine
+	The file name is too long for this folder: shorten it by {count} characters	फाइलको नाम यो फोल्डरका लागि धेरै लामो छ: यसलाई {count} वटा वर्णले छोटो बनाउनुहोस्
 #. text in errors.rs
 #. why a download failed on Linux or macOS (#1102): the file name is longer than the system allows ({limit} bytes, 255; a letter can take several bytes), counting the temporary files saved beside the file while it downloads. {path} = the path
 #, machine
@@ -7501,10 +7885,18 @@
 #. text in whereis.rs
 #, machine
 	the local network	स्थानीय नेटवर्क
+#. text in moving downloads to another folder
+#. why a download could not be moved (after "The file could not be moved: "): MDM's own thread for moves failed; the user can try the move again
+#, machine
+	the move stopped unexpectedly, try again	सार्ने कार्य अप्रत्याशित रूपमा रोकियो, फेरि प्रयास गर्नुहोस्
 #. text in a download's progress window
 #. reason shown on the Rename box when the entered name exceeds the length limit
 #, machine
 	The name is too long	नाम धेरै लामो छ
+#. text in a download's progress window
+#. reason shown on the Rename box when the entered name is too long for the download's folder (the system's limit, counting the temporary files saved beside the file while it downloads)
+#, machine
+	The name is too long for this folder	यो फोल्डरका लागि नाम धेरै लामो छ
 #. text in errors.rs; text in torrent downloads
 #. an error: the network adapter chosen in Options (a VPN's, usually) is off or gone; {adapter} its name
 #, machine
@@ -7631,6 +8023,15 @@
 #. Options → Accounts: the service doesn't say whether the account is premium (Mega-Debrid, signed in with an API key); a free account's links are refused when downloading
 #, machine
 	the service doesn't say whether it is premium	सेवाले खाता प्रिमियम हो कि होइन भन्दैन
+#. text in settingsio.rs
+#. Options → Export / Import settings: Export to a file failed; {error} is the system's reason
+#. {error} = an error message (keep the braces as they are)
+#, machine
+	The settings could not be saved: {error}	सेटिङहरू सुरक्षित गर्न सकिएन: {error}
+#. text in phonebrowser.rs
+#. the phone's browser, the certificate chain's page: the chain read for this page starts with another certificate than the page's (a site with several certificates)
+#, machine
+	The site answered this check with another certificate than the page's: sites with several certificates do.	साइटले यो जाँचमा पृष्ठको भन्दा फरक प्रमाणपत्र दियो: धेरै प्रमाणपत्रहरू भएका साइटहरूले यसो गर्छन्।
 #. text in the Download video window
 #. the phone's Download video page: the site's name couldn't be looked up (no internet, or a mistyped address)
 #, machine
@@ -7804,6 +8205,10 @@
 #. Send to device: why it was not sent: not enough free space on the device
 #, machine
 	there is not enough free space on it.	त्यसमा पर्याप्त खाली ठाउँ छैन।
+#. text in settingsio.rs
+#. Options → Export / Import settings: Paste text or Import from a file found nothing to read
+#, machine
+	There is nothing to import: the text is empty.	आयात गर्न केही पनि छैन: पाठ खाली छ।
 #. text in extracting archives (a download's log, the Archive password window)
 #. why an archive wasn't extracted (after "Couldn't extract {name}: "); HatchZip is a program's name
 #, machine
@@ -7812,9 +8217,20 @@
 #. why a download's file could not be moved to another drive (after "The file could not be moved: "); {needed} and {free} are sizes ("1.2 GB")
 #, machine
 	there isn't enough free space there ({needed} needed, {free} free)	त्यहाँ पर्याप्त खाली ठाउँ छैन ({needed} आवश्यक, {free} खाली)
+#. text in a dialog box
+#. Download File Info's notice as Start Download is pressed, when the file won't fit in the folder it is saved to; {needed} the space the download needs there (the file and some room kept free) and {free} the free space there, sizes ("1.2 GB"). OK goes back to the dialog
+#, machine
+	There isn't enough free space there: {needed} needed, {free} free. Choose another folder, or use Download Later and start it once there is room.	त्यहाँ पर्याप्त खाली ठाउँ छैन: {needed} आवश्यक, {free} खाली। अर्को फोल्डर रोज्नुहोस्, वा पछि डाउनलोड गर्नुहोस् प्रयोग गरी ठाउँ भएपछि सुरु गर्नुहोस्।
+#. text in settingsio.rs
+#, machine
+	These settings are already the same here.	यी सेटिङहरू यहाँ पहिलेदेखि नै उस्तै छन्।
 #. text in a download's progress window
 #, machine
 	These settings are unavailable when "Show download complete dialog" is turned on	"डाउनलोड पूरा भएको संवाद देखाउनुहोस्" अन हुँदा यी सेटिङहरू उपलब्ध हुँदैनन्
+#. text in the Options window; text in phonesettings.rs
+#. Import settings: the settings were exported by a newer version of MDM
+#, machine
+	They come from a newer Mister Download Manager: what this version doesn't know is kept for when it is updated.	यी नयाँ Mister Download Manager बाट आएका हुन्: यो संस्करणलाई थाहा नभएका कुराहरू यसलाई अद्यावधिक गर्दाका लागि राखिन्छ।
 #. text in helpers.rs
 #, machine
 	They keep downloading if you close this window.	यो विन्डो बन्द गरे पनि डाउनलोड भइरहन्छ।
@@ -7942,6 +8358,10 @@
 #. Zip preview (#1775): the address isn't a ZIP archive whose list of files MDM can read on the server
 #, machine
 	this isn't a ZIP archive MDM can look inside on the server: download the whole file	यो ZIP अभिलेखभित्रका फाइलहरू MDM ले सर्भरबाट हेर्न सक्दैन: सम्पूर्ण फाइल डाउनलोड गर्नुहोस्
+#. text in settingsio.rs
+#. Options → Export / Import settings: what was pasted or picked is something else than settings copied or exported from Mister Download Manager
+#, machine
+	This isn't Mister Download Manager settings. Copy them with Copy as text, or save them with Export to a file, in the other MDM.	यो Mister Download Manager का सेटिङहरू होइन। अर्को MDM मा पाठको रूपमा प्रतिलिपि गर्नुहोस् वा फाइलमा निर्यात गर्नुहोस्।
 #. text in playlistdlg.rs
 #. in Download video, a playlist or channel that lists no video
 #, machine
@@ -8124,6 +8544,10 @@
 #. why Download Now is greyed in Download video: Part's To time isn't after its From time
 #, machine
 	To must come after From	सम्मको समय बाटको समयभन्दा पछि हुनुपर्छ
+#. text in phonesystem.rs
+#. the phone's dialog after a queue's start time is set, when Android's "Alarms & reminders" doesn't allow MDM's alarms; "Alarms & reminders" is the name of Android's setting
+#, machine
+	To open Mister Download Manager at the start time, Android needs it allowed in Alarms & reminders. Without it, the queue may start a few minutes early, or late while the phone sleeps.	Mister Download Manager लाई सुरु हुने समयमा खोल्न, Android को Alarms & reminders मा यसलाई अनुमति दिनुपर्छ। यो अनुमति नदिँदा, फोन स्लीप मोडमा हुँदा लाम केही मिनेट चाँडो वा ढिलो सुरु हुन सक्छ।
 #. text in the Batch download window; text in batchphone.rs
 #, machine
 	To:	यसका लागि:
@@ -8163,11 +8587,17 @@
 #. text in the download list (sizes, speeds, status)
 #, machine
 	Torrent downloads (magnet links and .torrent files)	टोरेन्ट डाउनलोडहरू (म्याग्नेट लिङ्कहरू र .torrent फाइलहरू)
+#. text in torrentphone.rs
+#, machine
+	Torrent file	Torrent फाइल
 #. message or event log entry in the main window; text in phonedl.rs; text in a download's Properties window; text in the Add torrent window; window title in torrentfiles.rs; text in torrentfiles.rs; text in torrentphone.rs
 #. the kind of file the Open dialog lists
 #. title of the separate window listing a torrent's files
 #, machine
 	Torrent files	टोरेन्ट फाइलहरू
+#. text in torrentfiles.rs
+#, machine
+	Torrent files could not be read.	Torrent फाइलहरू पढ्न सकिएन।
 #. message or event log entry in the main window; text in phonesettings.rs; window title in the Add torrent window; text in the Add torrent window
 #, machine
 	Torrent settings	टोरेन्ट सेटिङहरू
@@ -8425,7 +8855,8 @@
 #. a country's name (where a download's server is)
 #, machine
 	United States Minor Outlying Islands	संयुक्त राज्य अमेरिकाका साना बाहिरी टापुहरू
-#. text in a download's Properties window
+#. text in phonebrowser.rs; text in a download's Properties window
+#. the phone's browser, the lock's sheet: a value that couldn't be read
 #. the web page is not known
 #, machine
 	Unknown	अज्ञात
@@ -8630,7 +9061,7 @@
 #. the phone's Help page: the section of the user guide's pages
 #, machine
 	User guide	प्रयोगकर्ता गाइड
-#. text in the Options window; text in phoneoptions.rs
+#. text in the Options window; text in phonedl.rs; text in phoneoptions.rs
 #. Options → Add an account: label before the field for the user name at the debrid service
 #, machine
 	User name:	प्रयोगकर्ता नाम:
@@ -8662,6 +9093,14 @@
 #. a country's name (where a download's server is)
 #, machine
 	Uzbekistan	उज्बेकिस्तान
+#. text in phonebrowser.rs
+#. the phone's browser, the lock's sheet: the first day the certificate is valid
+#, machine
+	Valid from	देखि मान्य
+#. text in phonebrowser.rs
+#. the phone's browser, the lock's sheet: the last day the certificate is valid
+#, machine
+	Valid until	सम्म मान्य
 #. text in a dialog box
 #. Certificate warning: certificate start date when end date is unavailable; {from} is YYYY-MM-DD
 #, machine
@@ -8816,6 +9255,11 @@
 #. event log: after Refresh download address, the download waits for the browser's next download of the same file, whose address it takes
 #, machine
 	Waiting for a new address from the browser	ब्राउजरबाट नयाँ ठेगाना आउन्जेल पर्खँदै
+#. text in the Refresh download address window
+#. status in the Refresh download address window while listening for a link
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Waiting for a new address from the browser or clipboard...	ब्राउजर वा क्लिपबोर्डबाट नयाँ ठेगानाको प्रतीक्षा गर्दैछ...
 #. text in phonesystem.rs
 #. the phone's queue page: a download that waits for its turn in the queue
 #, machine
@@ -8897,6 +9341,14 @@
 #. the phone's crash report: a box for what the person was doing when it closed
 #, machine
 	What were you doing? (optional)	तपाईं के गर्दै हुनुहुन्थ्यो? (ऐच्छिक)
+#. text in phonebrowser.rs
+#. the phone's browser, the lock's sheet: under "Connection is not secure" (a page over plain HTTP)
+#, machine
+	What you send and see here can be read or changed on its way: don't type a password or a card number on this site.	तपाईंले यहाँ पठाउने र हेर्ने कुराहरू बाटोमै पढ्न वा परिवर्तन गर्न सकिन्छ: यो साइटमा पासवर्ड वा कार्ड नम्बर टाइप नगर्नुहोस्।
+#. text in phonebrowser.rs
+#. the phone's browser, the lock's sheet: under "Connection is secure"
+#, machine
+	What you send and see here is encrypted on its way to and from this site.	तपाईंले यहाँ पठाउने र हेर्ने कुराहरू यो साइटमा आवतजावत गर्दा गुप्तिकरण गरिन्छ।
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	What's new:	नयाँ के छ:
@@ -8965,6 +9417,10 @@
 #. the phone's browser's settings: under "Block ads and trackers"; EasyList and EasyPrivacy are names
 #, machine
 	With the EasyList and EasyPrivacy lists. Each site's shield turns it off for that site.	EasyList र EasyPrivacy सूचीहरूसँग। प्रत्येक साइटको शिल्डले त्यो साइटका लागि विज्ञापन र ट्र्याकर ब्लक गर्ने सुविधा बन्द गर्छ।
+#. text in phonesystem.rs
+#. the phone's queue page: under "Allow alarms for an exact start"
+#, machine
+	Without Alarms & reminders, Android may start the queue a few minutes early, or late while the phone sleeps.	Alarms & reminders बिना, फोन स्लीप मोडमा हुँदा Android ले लामलाई केही मिनेट चाँडो वा ढिलो सुरु गर्न सक्छ।
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: under the boxes; | separates alternatives, * and ? are wildcards, 1x2 is season 1 episode 2
 #, machine
@@ -9222,6 +9678,10 @@
 #. a kind of file, by its extension: {ext} = "ZIP", "PDF"…
 #, machine
 	{ext} File	{ext} फाइल
+#. text in a dialog box
+#. Preview of an unfinished download on a drive (FAT32, exFAT) where it can't be opened under its own name
+#, machine
+	{file} can't be previewed on this drive.	यो ड्राइभमा {file} पूर्वावलोकन गर्न सकिँदैन।
 #. text in the main window's messages (deleting downloads' files); text in torrent downloads
 #. a message: a deleted download's file stayed on the disk; {file} = its name
 #. error dialog when a torrent's files could not be deleted; {file} is the download's name, {error} why
@@ -9251,6 +9711,10 @@
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
 #, machine
 	{file} is too large to be a list of addresses ({size}). Import reads text files, web pages and .ef2 exports of up to {limit}.	{file} ठेगानाहरूको सूची हुनको लागि धेरै ठूलो छ ({size})। आयातले पाठ फाइलहरू, वेब पृष्ठहरू र {limit} सम्मका .ef2 निर्यातहरू पढ्छ।
+#. text in a dialog box
+#. Preview of a download with no data on the disk yet (or already finished)
+#, machine
+	{file} isn't there: nothing of it is on the disk yet.	{file} त्यहाँ छैन: डिस्कमा अहिलेसम्म यसको केही पनि छैन।
 #. text in phonesystem.rs
 #. the phone's dialog: {file} leaves the queue but stays in the downloads
 #, machine
@@ -9324,6 +9788,11 @@
 #, machine
 	{host} refused the request ({status}): too many requests from your network for now	{host} ले अनुरोध अस्वीकार गर्यो ({status}): तपाईंको नेटवर्कबाट अहिले धेरै अनुरोधहरू छन्
 #. text in the download list (sizes, speeds, status)
+#. the phone's short time: hours and minutes, as "1 h 6 min" (a time left); {h} = hours, {m} = minutes
+#. {h} = hours; {m} = minutes (keep the braces as they are)
+#, machine
+	{h} h {m} min	{h} घण्टा {m} मिनेट
+#. text in the download list (sizes, speeds, status)
 #. {h} = hours; {m} = minutes (keep the braces as they are)
 #, machine
 	{h} hour(s) {m} min	{h} घण्टा {m} मिनेट
@@ -9356,6 +9825,11 @@
 #. the calendar's title: {month} = a month's name, {year} = its year
 #, machine
 	{month} {year}	{month} {year}
+#. text in the download list (sizes, speeds, status)
+#. the phone's short time: minutes, as "52 min" (a time left); {m} = minutes
+#. {m} = minutes (keep the braces as they are)
+#, machine
+	{m} min	{m} मिनेट
 #. text in the download list (sizes, speeds, status)
 #. {m} = minutes; {s} = seconds (keep the braces as they are)
 #, machine
@@ -9663,6 +10137,11 @@
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
 #, machine
 	{size} is too big for this {file_system} drive (files up to 4 GB)	{size} यो {file_system} ड्राइभको लागि धेरै ठूलो छ (4 GB सम्मका फाइलहरू)
+#. text in the download list (sizes, speeds, status)
+#. the phone's short time: seconds, as "45 s" (a time left); {s} = seconds
+#. {s} = seconds (keep the braces as they are)
+#, machine
+	{s} s	{s} सेकेन्ड
 #. text in the download list (sizes, speeds, status)
 #. {s} = seconds (keep the braces as they are)
 #, machine
@@ -10253,6 +10732,10 @@ extension	No video or sound found on this page yet. Play it, then open this agai
 #, machine
 extension	No video to download here	यहाँ डाउनलोड गर्न मिल्ने भिडियो छैन
 #. text in the browser extension
+#. video overlay menu chip to download video without subtitles
+#, machine
+extension	None	कुनै पनि होइन
+#. text in the browser extension
 #. under the extension's name in the toolbar button's popup: the browser can't reach the app (why is said below it); short
 #, machine
 extension	Not connected	जडान भएन
@@ -10484,6 +10967,10 @@ extension	Start Mister Download Manager	Mister Download Manager सुरु ग
 #. the trailing ... means it is still going on: keep it
 #, machine
 extension	Starting...	सुरु गर्दै...
+#. text in the browser extension
+#. video overlay menu filter label for subtitle track selection
+#, machine
+extension	Subtitles	उपशीर्षकहरू
 #. text in the browser extension
 #. link at the foot of the toolbar button's popup to the creator's GitHub Sponsors page (MDM is free; this is an optional donation)
 #, machine
@@ -11291,6 +11778,10 @@ menu	OpenGL's last start ended before its first frame	OpenGL को पछिल
 #. the trailing ... means it opens a window: keep it
 #, machine
 menu	Pair a device...	यन्त्र जोडा बनाउनुहोस्...
+#. menu command in the main window
+#. verb: plays a file that is still downloading (it then downloads in order)
+#, machine
+menu	Preview	चलाउनुहोस्
 #. menu command in the main window; menu command in phonedl.rs; menu command in a download's progress window
 #. what double-clicking a download does — noun: show its properties
 #. noun: opens the download's Properties window

@@ -64,6 +64,10 @@
 #. under "Also delete the files from disk", while it is ticked: how many of the downloads being deleted are finished, whose complete files are deleted from the disk too
 #. {n} = a number (keep the braces as they are)
 @plural	This also deletes {n} finished file.|This also deletes {n} finished files.	This also deletes {n} finished file.|This also deletes {n} finished files.
+#. count in the Options window; count in phonesettings.rs
+#. Import settings: above the list of changes; {n} is how many settings Apply changes
+#. {n} = a number (keep the braces as they are)
+@plural	This import changes {n} setting. Check it, then choose Apply.|This import changes {n} settings. Check them, then choose Apply.	This import changes {n} setting. Check it, then choose Apply.|This import changes {n} settings. Check them, then choose Apply.
 #. count in a dialog box
 #. under the first failed downloads in the summary of a group of downloads: {n} more failed (Show in list shows them all)
 #. {n} = a number (keep the braces as they are)
@@ -181,6 +185,10 @@
 #. count in the main window; count in phone.rs
 #. {n} = a number (keep the braces as they are)
 @plural	{n} selected|{n} selected	{n} selected|{n} selected
+#. count in phonesettings.rs
+#. Import settings → Apply: done; {n} is how many settings changed
+#. {n} = a number (keep the braces as they are)
+@plural	{n} setting changed.|{n} settings changed.	{n} setting changed.|{n} settings changed.
 #. count in phoneoptions.rs
 #. the phone's Settings → Connection: how many sites have a saved login
 #. {n} = a number (keep the braces as they are)
@@ -288,6 +296,15 @@
 #. Certificate warning: appended to truncated SAN list; {n} = remaining names count
 #. {n} = a number (keep the braces as they are)
 	(+{n} more)	(+{n} more)
+#. text in settingsio.rs
+#. Import settings: a text setting that is empty
+	(empty)	(empty)
+#. text in settingsio.rs
+#. Import settings: a list setting that holds nothing (no folders, no sites)
+	(none)	(none)
+#. text in settingsio.rs
+#. Import settings: a setting that is not set (no font chosen, no limit)
+	(not set)	(not set)
 #. text in the Options window
 #. under Download panels site exclusions list
 	(separate by spaces; * matches anything)	(separate by spaces; * matches anything)
@@ -667,7 +684,7 @@
 #. text in phoneoptions.rs
 #. the phone's Settings → Link grabber → "Only these file types": none chosen, every type is kept
 	All file types	All file types
-#. message or event log entry in the main window; text in standard windows
+#. message or event log entry in the main window; text in settingsio.rs; text in standard windows
 	All files	All files
 #. text in galleryphone.rs
 #. the phone's Download a gallery: no limit on how many files
@@ -806,6 +823,8 @@
 #. text in phonesettings.rs
 #. the phone's Settings → Torrents → Port: no fixed port; a free one is picked at each start
 	Any free port	Any free port
+#. button in the Options window; text in phonesettings.rs
+	Apply	Apply
 #. text in the Scheduler window
 	April	April
 #. window title in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window); text in the Link grabber window; text in grabberphone.rs
@@ -993,6 +1012,9 @@
 	Brazil	Brazil
 #. text in the Options window
 	Bring back {names} as they were shipped: their names, file types and folders? Your own categories, General and Torrents stay as they are. Downloads already moved to General stay there.	Bring back {names} as they were shipped: their names, file types and folders? Your own categories, General and Torrents stay as they are. Downloads already moved to General stay there.
+#. text in the Options window
+#. Options → Export / Import settings: above Import from a file... and Paste text
+	Bring settings from another Mister Download Manager: choose its file, or copy its text there and paste it here. You see every change before it is made.	Bring settings from another Mister Download Manager: choose its file, or copy its text there and paste it here. You see every change before it is made.
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	British Indian Ocean Territory	British Indian Ocean Territory
@@ -1050,6 +1072,9 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Cameroon	Cameroon
+#. text in settingsio.rs
+#. Import settings: a setting whose new value this version can't read; the setting stays as it is
+	Can't be read here: left as it is	Can't be read here: left as it is
 #. text in the Link grabber window
 #. Link grabber, a link's status: a server that can't send parts of a file, so the download can't resume; there is nothing to do here. The sentence is the cell's hover tip
 	Can't resume	Can't resume
@@ -1059,7 +1084,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Canada	Canada
-#. button in the Batch download window; text in batchphone.rs; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; text in phonebrowser.rs; text in phonedl.rs; text in phonekit.rs; button in a download's progress window; text in a download's progress window; button in the Refresh download address window; text in remote.rs; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; button in traypanel.rs; text in the Download video window; text in zipphone.rs; text in zippreview.rs
+#. button in the Batch download window; text in batchphone.rs; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; text in phonebrowser.rs; text in phonedl.rs; text in phonekit.rs; text in phonesettings.rs; button in a download's progress window; text in a download's progress window; button in the Refresh download address window; text in remote.rs; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; button in traypanel.rs; text in the Download video window; text in zipphone.rs; text in zippreview.rs
 #. button: stop downloading the update
 #. the phone's browser: a button, cancel
 	Cancel	Cancel
@@ -1133,6 +1158,9 @@
 #. text in the Options window
 #. {category} = a category name such as "Music" (keep the braces as they are)
 	Change folder for "{category}" category on last selected	Change folder for "{category}" category on last selected
+#. text in the Options window
+#. Import settings: what a screen reader calls the list of changes
+	Changes	Changes
 #. text in the Link grabber window
 #. Link grabber button (IDM's): tick every link
 	Check all	Check all
@@ -1426,6 +1454,8 @@
 	Copied	Copied
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Copied to the clipboard.	Copied to the clipboard.
+#. text in settingsio.rs
+	Copied. Paste them in the other MDM with Paste text.	Copied. Paste them in the other MDM with Paste text.
 #. button in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Copy	Copy
 #. text in phonesystem.rs
@@ -1434,6 +1464,9 @@
 #. text in phonebrowser.rs
 #. the phone's browser's menu: copy the page's address
 	Copy address	Copy address
+#. text in settingsio.rs
+#. button (and the phone's row): Options → Export / Import settings: puts the settings on the clipboard as text, to paste in a message
+	Copy as text	Copy as text
 #. button in the Options window; text in phoneoptions.rs
 #. button: copy the sign-in code
 	Copy code	Copy code
@@ -2064,6 +2097,22 @@
 	Expired	Expired
 #. message or event log entry in the main window; text in the Options window
 	Export	Export
+#. text in the Options window
+#. window title: Options → Export / Import...: the settings saved to a file or copied as text, and brought back
+	Export / Import settings	Export / Import settings
+#. text in the Options window
+#. button at the bottom of Options, beside OK: opens the window that exports the settings to a file or as text, and imports them
+#. the trailing ... means it is still going on: keep it
+	Export / Import...	Export / Import...
+#. text in phonesettings.rs
+#. the phone's Settings: the page that exports the settings to a file or as text, and imports them
+	Export and import	Export and import
+#. text in settingsio.rs
+	Export settings	Export settings
+#. text in settingsio.rs
+#. button (and the phone's row): Options → Export / Import settings: saves the settings in a file
+#. the trailing ... means it is still going on: keep it
+	Export to a file...	Export to a file...
 #. button in the Options window
 #. the trailing ... means it opens a window: keep it
 	Export...	Export...
@@ -2342,6 +2391,9 @@
 	from a gallery (gallery-dl)	from a gallery (gallery-dl)
 #. message or event log entry in the main window
 	from a magnet link	from a magnet link
+#. text in settingsio.rs
+#. Import settings: a setting from a newer version of MDM that this version doesn't know; it is kept, and used once MDM is updated
+	From a newer version: kept for later	From a newer version: kept for later
 #. message or event log entry in the main window
 	from a page (yt-dlp)	from a page (yt-dlp)
 #. message or event log entry in the main window
@@ -2637,6 +2689,13 @@
 	Ignore file modification time changes when resuming a download	Ignore file modification time changes when resuming a download
 #. message or event log entry in the main window; text in the Options window
 	Import	Import
+#. text in settingsio.rs
+#. button (and the phone's row): Options → Export / Import settings: reads settings from a file, then shows what they change
+#. the trailing ... means it is still going on: keep it
+	Import from a file...	Import from a file...
+#. text in the Options window; text in settingsio.rs
+#. window title: the settings an import would change, shown before they are applied
+	Import settings	Import settings
 #. button in the Options window
 #. the trailing ... means it opens a window: keep it
 	Import...	Import...
@@ -3544,9 +3603,13 @@
 #. text in the Add torrent window
 #. Own trackers: under the box
 	Never added to private torrents. Existing torrents stay as they are.	Never added to private torrents. Existing torrents stay as they are.
+#. text in settingsio.rs
+#. Options → Export / Import settings (and the phone's page): what the exported settings never hold
+	Never included: passwords and sign-ins (they stay in the system's keychain), the download list, and what belongs to this computer, such as window positions.	Never included: passwords and sign-ins (they stay in the system's keychain), the download list, and what belongs to this computer, such as window positions.
 #. text in the Options window
 	Never show it on these sites:	Never show it on these sites:
-#. button in the Options window
+#. text in the Options window; button in the Options window
+#. column title: Import settings: the value the import gives it
 #. button: create a new item
 	New	New
 #. message or event log entry in the main window
@@ -3824,6 +3887,9 @@
 #. text in the Link grabber window
 #. Link grabber, a link's status: a Hugging Face repository or folder, or a GitHub release or tag, that isn't there. The sentence is the cell's hover tip
 	Not found	Not found
+#. text in settingsio.rs
+#. Import settings: the new value names a folder or file that this computer doesn't have; {path} is the first one. Applied all the same
+	Not found on this computer: {path}	Not found on this computer: {path}
 #. value in a column's filter list in the download list
 	Not in a queue	Not in a queue
 #. text in helpersphone.rs
@@ -3871,6 +3937,9 @@
 #. text in the Options window; text in phoneoptions.rs
 #. Allowed certificates table: short reason label
 	Not yet valid	Not yet valid
+#. text in the Options window
+#. column title: Import settings: what to know about a change (a folder not found here)
+	Note	Note
 #. text in a dialog box
 #. \\n starts a new line: break lines where they fit the translation
 	Note: Internet servers may break connection when the speed is too limited! Thus it's not\nrecommended to use Speed Limiter to download from servers that do not support\n"resume" feature.	Note: Internet servers may break connection when the speed is too limited! Thus it's not\nrecommended to use Speed Limiter to download from servers that do not support\n"resume" feature.
@@ -3901,6 +3970,12 @@
 	Notifications are off. You won't see how downloads go, and Android may stop them when you leave the app.	Notifications are off. You won't see how downloads go, and Android may stop them when you leave the app.
 #. text in the Scheduler window
 	November	November
+#. text in the Options window
+#. column title: Import settings: the setting's value now
+	Now	Now
+#. text in phonesettings.rs
+#. the phone's Import settings, under the value a setting gets: its value before
+	Now: {value}	Now: {value}
 #. text in the Options window; text in phoneoptions.rs
 	Number	Number
 #. text in requestedit.rs
@@ -3913,7 +3988,8 @@
 	Numbers	Numbers
 #. text in the Scheduler window
 	October	October
-#. option (radio button) in the Options window
+#. option (radio button) in the Options window; text in settingsio.rs
+#. Import settings: an on/off setting's value: off
 	Off	Off
 #. tooltip (why a control is greyed) in the Add torrent window
 #. why "Connect over uTP too" is greyed in Torrent settings: the proxy is on
@@ -3946,6 +4022,9 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Oman	Oman
+#. text in settingsio.rs
+#. Import settings: an on/off setting's value: on
+	On	On
 #. text in the Options window
 #. Options → Remote → aria2 RPC: on; {address} = the address programs are given (http://127.0.0.1:6800/jsonrpc)
 	On at {address}	On at {address}
@@ -4231,6 +4310,9 @@
 #. text in a dialog box
 #. the phone's Add a link sheet, under the address until a link is in it
 	Paste or type a link: its file shows here	Paste or type a link: its file shows here
+#. text in settingsio.rs
+#. button (and the phone's row): Options → Export / Import settings: reads settings copied as text from the clipboard, then shows what they change
+	Paste text	Paste text
 #. text in the Checksum window
 #. why Verify / OK is greyed in Verify checksum
 	Paste the checksum the download's page gives	Paste the checksum the download's page gives
@@ -4456,6 +4538,10 @@
 #. the status strip while Tasks → Import reads a file; {file} is its name
 #. the trailing ... means it is still going on: keep it
 	Reading {file}...	Reading {file}...
+#. text in the Options window; text in phonesettings.rs
+#. Options → Export / Import settings: an import is being read
+#. the trailing ... means it is still going on: keep it
+	Reading...	Reading...
 #. text in helpers.rs
 	Reads a page and lists every quality the site offers, up to 4K, from YouTube, Vimeo and over a thousand other sites.	Reads a page and lists every quality the site offers, up to 4K, from YouTube, Vimeo and over a thousand other sites.
 #. message or event log entry in the main window
@@ -4739,6 +4825,9 @@
 #. label over the folder the downloads were saved in
 #. label before the folder the torrent is saved in
 	Saved in	Saved in
+#. text in settingsio.rs
+#. Options → Export / Import settings: Export to a file saved them; {file} is the file's name
+	Saved to {file}.	Saved to {file}.
 #. text in a download's progress window
 #. a live stream's status: stopped, and what was recorded being made into the video file kept
 #. the trailing ... means it is still going on: keep it
@@ -4873,6 +4962,9 @@
 #. message or event log entry in the main window
 #. event log: File Properties: the download goes through the debrid account again
 	Set to download through the debrid account	Set to download through the debrid account
+#. text in the Options window
+#. column title: Import settings: the setting's name
+	Setting	Setting
 #. text in extension.rs
 #. a check of Test browser integration: setting it up failed; {error} is the system's own message, in English
 #. {error} = an error message (keep the braces as they are)
@@ -5488,6 +5580,9 @@
 #. text in grabberphone.rs
 #. the phone's Link grabber: takes the page or links typed in the box above
 	Take its links	Take its links
+#. text in the Options window; text in phonesettings.rs
+#. Options → Export / Import settings: above Export to a file... and Copy as text
+	Take these settings to another computer or phone: save them in a file, or copy them as text to paste in a message or a note.	Take these settings to another computer or phone: save them in a file, or copy them as text to paste in a message or a note.
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Tanzania	Tanzania
@@ -5634,6 +5729,9 @@
 	The clipboard holds no text.	The clipboard holds no text.
 #. message or event log entry in the main window
 	The clipboard holds no text. Copy some links, or a text with links in it, and try again.	The clipboard holds no text. Copy some links, or a text with links in it, and try again.
+#. text in settingsio.rs
+#. Options → Export / Import settings: Paste text found no text on the clipboard
+	The clipboard holds no text. Copy the settings first.	The clipboard holds no text. Copy the settings first.
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #. Tell a friend: Copy failed (another program holds the clipboard)
 	The clipboard is busy: try again.	The clipboard is busy: try again.
@@ -5744,7 +5842,7 @@
 #. message or event log entry in the main window
 #. {error} = an error message (keep the braces as they are)
 	The file could not be moved: {error}	The file could not be moved: {error}
-#. message or event log entry in the main window; text in the Options window
+#. message or event log entry in the main window; text in the Options window; text in settingsio.rs
 #. {error} = an error message (keep the braces as they are)
 	The file could not be read: {error}	The file could not be read: {error}
 #. text in the Checksum window
@@ -5915,6 +6013,10 @@
 #. text in debrid.rs
 #. Options → Accounts: the service doesn't say whether the account is premium (Mega-Debrid, signed in with an API key); a free account's links are refused when downloading
 	the service doesn't say whether it is premium	the service doesn't say whether it is premium
+#. text in settingsio.rs
+#. Options → Export / Import settings: Export to a file failed; {error} is the system's reason
+#. {error} = an error message (keep the braces as they are)
+	The settings could not be saved: {error}	The settings could not be saved: {error}
 #. text in phonebrowser.rs
 #. the phone's browser, the certificate chain's page: the chain read for this page starts with another certificate than the page's (a site with several certificates)
 	The site answered this check with another certificate than the page's: sites with several certificates do.	The site answered this check with another certificate than the page's: sites with several certificates do.
@@ -6047,6 +6149,9 @@
 #. message or event log entry in the main window
 #. Send to device: why it was not sent: not enough free space on the device
 	there is not enough free space on it.	there is not enough free space on it.
+#. text in settingsio.rs
+#. Options → Export / Import settings: Paste text or Import from a file found nothing to read
+	There is nothing to import: the text is empty.	There is nothing to import: the text is empty.
 #. text in extracting archives (a download's log, the Archive password window)
 #. why an archive wasn't extracted (after "Couldn't extract {name}: "); HatchZip is a program's name
 	there isn't enough free space for its files, HatchZip says; nothing was changed	there isn't enough free space for its files, HatchZip says; nothing was changed
@@ -6056,8 +6161,13 @@
 #. text in a dialog box
 #. Download File Info's notice as Start Download is pressed, when the file won't fit in the folder it is saved to; {needed} the space the download needs there (the file and some room kept free) and {free} the free space there, sizes ("1.2 GB"). OK goes back to the dialog
 	There isn't enough free space there: {needed} needed, {free} free. Choose another folder, or use Download Later and start it once there is room.	There isn't enough free space there: {needed} needed, {free} free. Choose another folder, or use Download Later and start it once there is room.
+#. text in settingsio.rs
+	These settings are already the same here.	These settings are already the same here.
 #. text in a download's progress window
 	These settings are unavailable when "Show download complete dialog" is turned on	These settings are unavailable when "Show download complete dialog" is turned on
+#. text in the Options window; text in phonesettings.rs
+#. Import settings: the settings were exported by a newer version of MDM
+	They come from a newer Mister Download Manager: what this version doesn't know is kept for when it is updated.	They come from a newer Mister Download Manager: what this version doesn't know is kept for when it is updated.
 #. text in helpers.rs
 	They keep downloading if you close this window.	They keep downloading if you close this window.
 #. text in errors.rs
@@ -6152,6 +6262,9 @@
 #. text in errors.rs
 #. Zip preview (#1775): the address isn't a ZIP archive whose list of files MDM can read on the server
 	this isn't a ZIP archive MDM can look inside on the server: download the whole file	this isn't a ZIP archive MDM can look inside on the server: download the whole file
+#. text in settingsio.rs
+#. Options → Export / Import settings: what was pasted or picked is something else than settings copied or exported from Mister Download Manager
+	This isn't Mister Download Manager settings. Copy them with Copy as text, or save them with Export to a file, in the other MDM.	This isn't Mister Download Manager settings. Copy them with Copy as text, or save them with Export to a file, in the other MDM.
 #. text in playlistdlg.rs
 #. in Download video, a playlist or channel that lists no video
 	This list has no videos	This list has no videos

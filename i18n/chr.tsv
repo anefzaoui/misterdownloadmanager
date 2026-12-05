@@ -79,6 +79,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	This also deletes {n} finished file.|This also deletes {n} finished files.	ᎯᎠ {n} ᎤᏍᏆᏛᎯ Ꮧ फाइल ᎾᏍᏉ ᏚᏓᎴᏔᏅ.|ᎯᎠ {n} ᎤᏍᏆᏛᎯ Ꮧ फाइल ᎾᏍᏉ ᏚᏓᎴᏔᏅ.
+#. count in the Options window; count in phonesettings.rs
+#. Import settings: above the list of changes; {n} is how many settings Apply changes
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	This import changes {n} setting. Check it, then choose Apply.|This import changes {n} settings. Check them, then choose Apply.	ᎯᎠ ᎠᏠᎯᏍᏗ {n} ᎦᏟᏌᏅ ᏓᎦᏁᏟᏴᏏ. ᏕᏣᎪᎵᏯ, ᎿᏊᏃ ᏫᎲᎦ ᎬᏔᏂᏓᏍᏗ.|ᎯᎠ ᎠᏠᎯᏍᏗ {n} ᏗᎦᏟᏌᏅ ᏓᎦᏁᏟᏴᏏ. ᏕᏣᎪᎵᏯ, ᎿᏊᏃ ᏫᎲᎦ ᎬᏔᏂᏓᏍᏗ.
 #. count in a dialog box
 #. under the first failed downloads in the summary of a group of downloads: {n} more failed (Show in list shows them all)
 #. {n} = a number (keep the braces as they are)
@@ -127,6 +132,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} download|{n} downloads	{n} ᎠᏗᏰᏍᏗ|{n} ᎠᏗᏰᏍᏗ
+#. count in android.rs
+#. a notification's title over several downloads that completed at once; {n} = how many
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	{n} download complete|{n} downloads complete	{n} ᎠᏍᏆᏓ ᎦdownloadᏍᎬᎢ|{n} ᏚᏂᏍᏆᏛ ᏕᎦdownloadᏍᎬᎢ
 #. count in a dialog box
 #. the summary of downloads added together (the Downloads complete window; the tip of the tray icon): {n} of them finished
 #. {n} = a number (keep the braces as they are)
@@ -222,6 +232,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} selected|{n} selected	{n} ᎠᏑᏰᏛ|{n} ᎠᏑᏰᏛ
+#. count in phonesettings.rs
+#. Import settings → Apply: done; {n} is how many settings changed
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	{n} setting changed.|{n} settings changed.	{n} ᎦᏙᏢᏒ ᎤᏓᏁᏟᏴᏒ.|{n} ᏕᎦᏙᏢᏒ ᏚᏓᏁᏟᏴᏒ.
 #. count in phoneoptions.rs
 #. the phone's Settings → Connection: how many sites have a saved login
 #. {n} = a number (keep the braces as they are)
@@ -255,7 +270,8 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} tracker: {peers}|{n} trackers: {peers}	{n} ᏚᏓᏟᏌᏅᎯ: {peers}|{n} ᏚᏓᏟᏌᏅᎯ: {peers}
-#. count in phonesystem.rs
+#. count in phone.rs; count in phonesystem.rs
+#. the phone's summary card: how many downloads wait in a queue for their turn
 #. the phone's queue card: how many of its downloads wait for their turn
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -307,6 +323,11 @@
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
 	&Apply	&ᎦᏁᏟᏴᏓ
+#. text in the Link grabber window
+#. Link grabber, right-click menu of the highlighted rows: tick them (their links will be downloaded)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+	&Check	&ᎰᏩ ᎭᏅᎾ
 #. text in the Scheduler window; button in standard windows
 #. verb: close the window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -338,6 +359,11 @@
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
 	&Tutorials	ᏗᏕᎶᏆᏍᏗ &ᎢᏗᏓᏛᏅᎢ
+#. text in the Link grabber window
+#. Link grabber, right-click menu of the highlighted rows: untick them (their links will be left out)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+	&Uncheck	&ᏞᏍᏗ ᎰᏩ ᏱᎭᏅᏁᏍᏗ
 #. text in phonesystem.rs
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
@@ -347,6 +373,18 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 	(+{n} more)	(+{n} ᎤᏟᎢ)
+#. text in settingsio.rs
+#. Import settings: a text setting that is empty
+#, machine
+	(empty)	(ᎤᏏᏩ)
+#. text in settingsio.rs
+#. Import settings: a list setting that holds nothing (no folders, no sites)
+#, machine
+	(none)	(Ꮭ ᎪᎱᏍᏗ)
+#. text in settingsio.rs
+#. Import settings: a setting that is not set (no font chosen, no limit)
+#, machine
+	(not set)	(Ꮭ ᏱᏚᏚᎪᏔᏅ)
 #. text in the Options window
 #. under Download panels site exclusions list
 #, machine
@@ -450,6 +488,10 @@
 #. why Part is greyed in Download video: the page is a playlist, whose videos are downloaded whole
 #, machine
 	A playlist's videos are downloaded whole	ᏗᏓᏟᏴᏍᏗ ᏗᎪᏪᎵ ᏗᏓᎴᏅᏗᏍᎬᎢ ᏗᏓᏟᏴᏍᏗ ᏂᎦᏛ ᏗᏯᏙᎯᏍᏗ
+#. text in crashui.rs
+#. crash report window: this copy is a test build made between releases, whose symbols (names for the report's lines) are not published
+#, machine
+	A pre-release build: its symbols aren't published, so some lines of the report show addresses instead of names (the developers can still read them).	ᎠᏏ ᏂᎦᎾᏄᎪᎬᎾ ᎤᎾᏓᏁᏣ: ᎤᏃᏪᎸ Ꮭ ᏱᏚᏂᏃᏴᏝ, ᎾᏍᎩᏃ ᎢᎦᏛ ᎤᏙᏪᎸ ᏗᎦᏎᏍᏗ ᏕᎤᏙᎥ ᏗᎦᏐᏅ ᏓᎾᏅᏁᎭ (ᏗᏃᏢᏍᎩ ᎠᏏ ᏰᎵ ᏯᏂᎪᎵᏯ).
 #. message or event log entry in the main window
 #, machine
 	A private torrent: the public tracker list isn't added	ᎤᏕᎵᏛ ᎢᎾᎨᎢ: ᎦᏚᏏ ᎢᎾᎨᎢ ᏗᎪᏪᎵ ᎥᏝ ᎬᏩᎵᎪᏗ ᏱᎨᏎᎢ
@@ -849,7 +891,7 @@
 #. the phone's Settings → Link grabber → "Only these file types": none chosen, every type is kept
 #, machine
 	All file types	ᏂᎦᏗᏳ ᏗᎪᏪᎵ ᎢᏯᏓᏛᏁᏗ
-#. message or event log entry in the main window; text in standard windows
+#. message or event log entry in the main window; text in settingsio.rs; text in standard windows
 #, machine
 	All files	ᏂᎦᏗᏳ ᏗᏟᎶᏍᏔᏅᎯ ᎦᎸᎠᏗ
 #. text in galleryphone.rs
@@ -875,6 +917,10 @@
 #. the phone's notice's button: turn MDM's notifications on in Android's settings
 #, machine
 	Allow	ᎤᎵᏍᎪᎸᏓ
+#. text in phonesystem.rs
+#. the phone's queue page: a row under the start time when Android's "Alarms & reminders" doesn't allow MDM's alarms; a tap opens that setting
+#, machine
+	Allow alarms for an exact start	ᎤᎵᏰᎢᎸᏍᏗ ᎪᎱᏍᏗ ᏗᎦᏃᎩᏍᏗᏍᎩ ᎥᏝᏕᏍᏗ ᎤᎵᏳᎩ ᎤᎴᏅᏗᏱ
 #. text in the Options window; text in phoneoptions.rs
 #. checkbox under the number of connections per download; {n} is 32
 #. {n} = a number (keep the braces as they are)
@@ -1032,6 +1078,9 @@
 #. the phone's Settings → Torrents → Port: no fixed port; a free one is picked at each start
 #, machine
 	Any free port	ᎢᎸᎯᏢ ᏂᎦᎵᏍᏔᏅᎾ ᎦᎶᎯᏍᏗᏱ
+#. button in the Options window; text in phonesettings.rs
+#, machine
+	Apply	ᎥᏉᎯᏳᎲᎦ
 #. text in the Scheduler window
 #, machine
 	April	ᎠᎾᏱᎵᏒ
@@ -1101,6 +1150,11 @@
 #. option (radio button) in the Options window; text in phoneoptions.rs
 #, machine
 	As the system's region writes them	ᎠᏰᎵ ᎤᏤᎵ ᎢᎬᏁᎸᎯ ᎾᏍᎩᏯᎢ
+#. text in phonebrowser.rs
+#. the phone's browser, the certificate chain's page: its first line; {host} the site's name
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+#, machine
+	As {host} sent it just now, the site's own certificate first.	{host} ᎾᏞᎧᎭ ᏧᏓᏅᏎᎢ, ᎾᎿ ᎤᏩᏌ ᎤᎾᏓᏁᏣ ᎢᎬᏱ.
 #. text in phonesettings.rs
 #. the phone's Settings → General: a switch; on, each new download (shared, caught in the browser, from a link) opens a sheet with its name, size and folder before it starts
 #, machine
@@ -1276,6 +1330,10 @@
 #. text in the Options window
 #, machine
 	Bring back {names} as they were shipped: their names, file types and folders? Your own categories, General and Torrents stay as they are. Downloads already moved to General stay there.	ᏙᎴᎰᏍᏗ {names} ᎾᏍᎩᏯ ᏧᎾᎴᏅᏔᏅᎢ: ᏚᎾᏙᎥᎢ, ᏗᎪᏪᎵ ᎢᏳᏍᏗ ᎨᏒᎢ ᎠᎴ ᏧᎾᏁᎳᏗᏍᏗ? ᏂᎯ ᏗᏣᏤᎵ ᏗᏓᏟᎶᏍᏔᏅᎢ, ᎦᎸᎳᏗᏢ ᎠᎴ ᏗᏔᎴᏅᏗ ᎾᏍᎩᏯᏉ ᏄᎾᏍᏛᎢ. ᏗᏔᎴᏅᏗ ᎦᎸᎳᏗᏢ ᏗᎨᏒ ᎾᎿᏉ ᏓᏂᏁᎢ.
+#. text in the Options window
+#. Options → Export / Import settings: above Import from a file... and Paste text
+#, machine
+	Bring settings from another Mister Download Manager: choose its file, or copy its text there and paste it here. You see every change before it is made.	ᏕᎦᏙᏢᏒ ᏐᎢ Mister Download Manager ᏫᎩ: ᎤᏍᏆᏂᎪᏛ ᎯᏑᏯ, ᎠᎴ ᎤᏬᏪᎸ ᎾᎿ ᎯᏬᏪᎳᎦ ᎠᎴ ᎠᏂ ᎭᏐᏅᏣ. ᏂᎦᏛ ᏧᏓᏁᏟᏴᏒ ᏕᎯᎪᏩᏘᏍᎨᏍᏗ ᎠᏏ ᏄᎾᎵᏍᏔᏅᎾ.
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1353,6 +1411,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	Cameroon	ᎧᎺᎷᏂ
+#. text in settingsio.rs
+#. Import settings: a setting whose new value this version can't read; the setting stays as it is
+#, machine
+	Can't be read here: left as it is	Ꮭ ᏰᎵ ᎠᏂ ᏯᎪᎵᏰᎭ: ᏄᏍᏛᏉ ᏓᎯᏍᏗ
 #. text in the Link grabber window
 #. Link grabber, a link's status: a server that can't send parts of a file, so the download can't resume; there is nothing to do here. The sentence is the cell's hover tip
 #, machine
@@ -1365,7 +1427,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Canada	ᎧᎾᏓ
-#. button in the Batch download window; text in batchphone.rs; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; text in phonebrowser.rs; text in phonedl.rs; text in phonekit.rs; button in a download's progress window; text in a download's progress window; text in remote.rs; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; button in traypanel.rs; text in the Download video window; text in zipphone.rs; text in zippreview.rs
+#. button in the Batch download window; text in batchphone.rs; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; text in phonebrowser.rs; text in phonedl.rs; text in phonekit.rs; text in phonesettings.rs; button in a download's progress window; text in a download's progress window; button in the Refresh download address window; text in remote.rs; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; button in traypanel.rs; text in the Download video window; text in zipphone.rs; text in zippreview.rs
 #. button: stop downloading the update
 #. the phone's browser: a button, cancel
 #, machine
@@ -1421,6 +1483,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	Central African Republic	ᎠᏰᏟ ᎠᏂᎠᏫᎨᏯ ᎦᎸᎳᏗ
+#. text in phonebrowser.rs
+#. the phone's browser, the lock's sheet: the heading over the site's certificate's details
+#, machine
+	Certificate	ᎤᎾᏓᏁᏣ
 #. text in the Options window
 #. column title: SHA-256 certificate fingerprint
 #, machine
@@ -1430,6 +1496,10 @@
 #. Options → Remote → Status: the certificate's fingerprint, which the phone's browser shows when it warns about it; {fingerprint} = hex digits
 #, machine
 	Certificate (SHA-256): {fingerprint}	ᏗᏓᎴᏂᏍᏙᏗ (SHA-256): {fingerprint}
+#. text in phonebrowser.rs
+#. the phone's browser, the lock's sheet: a row (and the page it opens) with every certificate from the site's to its authority's
+#, machine
+	Certificate chain	ᎤᎾᏓᏁᏣ ᏚᏓᏕᏒᏛ
 #. text in the Options window
 #. Options → DNS over TLS: label before the name the server's certificate shows
 #, machine
@@ -1439,6 +1509,11 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Certificates...	ᎪᏪᎵ...
+#. text in phonebrowser.rs
+#. the phone's browser, the lock's sheet: how many certificates the chain has; {n} a number
+#. {n} = a number (keep the braces as they are)
+#, machine
+	Certificates: {n}	ᏗᎾᏓᏁᏣ: {n}
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1451,6 +1526,10 @@
 #. {category} = a category name such as "Music" (keep the braces as they are)
 #, machine
 	Change folder for "{category}" category on last selected	ᏓᏓᏁᏟᏴᏏ ᏗᏓᏍᏆᏂᎪᏗᏍᏗ "{category}" ᏗᏓᏟᏌᏅᎢ ᎤᎵᏍᏆᎸᏗ ᎢᏯᏓᏑᏰᏛ ᏂᎦᎵᏍᏔᏅᎢ
+#. text in the Options window
+#. Import settings: what a screen reader calls the list of changes
+#, machine
+	Changes	ᏧᏓᏁᏟᏴᏒ
 #. text in the Link grabber window
 #. Link grabber button (IDM's): tick every link
 #, machine
@@ -1519,6 +1598,12 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Checking the file...	ᎠᎾᎦᏔᏃᏍᎬᎢ...
+#. text in the Refresh download address window
+#. status in the Refresh download address window while checking a caught link; {host} = the server name
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Checking the new address ({host})...	ᎢᏤ ᎦᏚᎢ ({host}) ᎦᎪᎵᏰᎭ...
 #. text in helpers.rs
 #. Video helpers: a program just chosen is being checked
 #. the trailing ... means it is still going on: keep it
@@ -1534,6 +1619,10 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Checking...	ᏓᎦᏃᏍᏓᏅᎢ...
+#. text in phonebrowser.rs
+#. the phone's browser, the lock's sheet: a value still being asked from the site
+#, machine
+	Checking…	ᎠᏕᎶᎰᏍᎬ…
 #. text in the download list (sizes, speeds, status)
 #. a download's status: it finished, but the checksum its server announced didn't match its file (the file is kept). Short: the list's Status column is narrow
 #, machine
@@ -1742,12 +1831,19 @@
 #. text in extension.rs
 #, machine
 	Connected: downloads from your browser now come here.	ᏗᏟᎶᏍᏔᏅᎯ ᏗᎪᏪᎵ ᏗᎬᏔᏅᎯ: ᏗᏟᎶᏍᏔᏅᎯ ᏗᎪᏪᎵ ᎢᏣᎳᎩᏍᎩ ᏗᏟᎶᏍᏔᏅᎯ ᏗᎪᏪᎵ ᏗᎬᏔᏅᎯ ᏗᎦᎴᏴᏔᏅᎯ ᎾᎿᏂ ᏓᎾᎵᏍᏔᏂ.
+#. text in a download's progress window
+#. a connection's state: connecting to one of the download's mirrors (another server with the same file); {host} is its name
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Connecting to mirror {host}...	Mirror {host} ᎦᏱᎵᏐᏗᎭ...
 #. text in phonekit.rs; text in a download's progress window
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Connecting...	ᏓᏓᏚᏓᎸᎢ...
-#. text in the Options window; text in phonesettings.rs
+#. text in the Options window; text in phonebrowser.rs; text in phonesettings.rs
 #. tab title: connection settings
+#. the phone's browser, the lock's sheet: the connection's protocol and cipher ("TLSv1.3 · TLS_AES_128_GCM_SHA256")
 #, machine
 	Connection	ᏗᏙᏯᏅᎯᏍᏗ
 #. text in phonebrowser.rs
@@ -1821,6 +1917,9 @@
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Copied to the clipboard.	ᎤᏓᏁᏟᏴᏒᎯ ᏗᎦᏃᏍᏓᏅᎢ.
+#. text in settingsio.rs
+#, machine
+	Copied. Paste them in the other MDM with Paste text.	ᏚᏬᏪᎳᏅ. ᏐᎢ MDM ᎭᏐᏅᏣ "ᎤᏬᏪᎸ ᎭᏐᏅᏣ" ᎬᏗᏍᎬᎢ.
 #. button in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Copy	ᎠᏓᏁᏟᏴᏍᏗ
@@ -1832,6 +1931,10 @@
 #. the phone's browser's menu: copy the page's address
 #, machine
 	Copy address	ᏗᎦᏛᏅᏗ ᎤᏅᏒ
+#. text in settingsio.rs
+#. button (and the phone's row): Options → Export / Import settings: puts the settings on the clipboard as text, to paste in a message
+#, machine
+	Copy as text	ᎪᏪᎵ ᏄᏍᏛ ᎯᏬᏪᎳᎦ
 #. button in the Options window; text in phoneoptions.rs
 #. button: copy the sign-in code
 #, machine
@@ -1864,6 +1967,11 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	Could not be read: {error}	ᎥᏝ ᏰᎵ ᏱᎪᎵᏰᏗ: {error}
+#. text in the Refresh download address window
+#. error in the Refresh download address window when checking a candidate link failed; {error} = the reason
+#. {error} = an error message (keep the braces as they are)
+#, machine
+	Could not check that address: {error}	Ꮭ ᏰᎵ Ꮎ ᎦᏚᎢ ᏯᎪᎵᏰᎡ: {error}
 #. text in errors.rs
 #. a helper (yt-dlp, ffmpeg) couldn't be downloaded: the proxy set in Options ({proxy}, its address) didn't let MDM connect
 #, machine
@@ -2084,6 +2192,10 @@
 #. the DHT (finding peers without trackers) is turned off in Torrent settings
 #, machine
 	DHT off	DHT ᎤᏙᏢᏒᎢ
+#. text in the Refresh download address window
+#. error in the Refresh download address window when the new link's file size differs; {got} = the new link's size, {expected} = this download's size
+#, machine
+	Different file: size is {got}, expected {expected}.	ᏅᏩᏓᎴ ᎤᏍᏆᏂᎪᏛ: ᎤᏍᏛ {got}, ᎠᏏᏁᏛ ᎨᏒ {expected}.
 #. text in batchphone.rs
 #. the phone's Batch download: how many digits each number has, zeros in front (001 has 3)
 #, machine
@@ -2155,7 +2267,7 @@
 #. text in a dialog box
 #, machine
 	Don't show this again	ᏞᏍᏗ ᎯᎠ ᏔᎵᏁ ᎬᏂᎨᏒ ᎢᎬᏁᎸ
-#. checkbox in a dialog box
+#. checkbox in a dialog box; checkbox in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window)
 #, machine
 	Don't show this dialog again	ᎠᏗᏍᎪᏗᏱ ᏂᏓᎴᏅᎲᎾ ᎯᎠ ᏗᏓᏟᎶᏍᏔᏅᎢ ᎢᎬᏱ
 #. text in the Options window
@@ -2672,6 +2784,27 @@
 #. message or event log entry in the main window; text in the Options window
 #, machine
 	Export	ᎦᎴᏴᏔᏅ
+#. text in the Options window
+#. window title: Options → Export / Import...: the settings saved to a file or copied as text, and brought back
+#, machine
+	Export / Import settings	ᏕᎦᏙᏢᏒ ᏫᏓᏓᏁᎶᏅᏗ / ᏗᎦᏁᏟᏴᏍᏗ
+#. text in the Options window
+#. button at the bottom of Options, beside OK: opens the window that exports the settings to a file or as text, and imports them
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Export / Import...	ᏫᏓᏓᏁᎶᏅᏗ / ᏗᎦᏁᏟᏴᏍᏗ...
+#. text in phonesettings.rs
+#. the phone's Settings: the page that exports the settings to a file or as text, and imports them
+#, machine
+	Export and import	ᏫᏓᏓᏁᎶᏅᏗ ᎠᎴ ᏗᎦᏁᏟᏴᏍᏗ
+#. text in settingsio.rs
+#, machine
+	Export settings	ᏕᎦᏙᏢᏒ ᏫᏓᏓᏁᎶᏅᏗ
+#. text in settingsio.rs
+#. button (and the phone's row): Options → Export / Import settings: saves the settings in a file
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Export to a file...	ᎤᏍᏆᏂᎪᏛ ᏫᎦᎸᏍᏙᏗ...
 #. button in the Options window
 #. the trailing ... means it opens a window: keep it
 #, machine
@@ -2790,7 +2923,7 @@
 #. Zip preview's column: the file's name (its path inside the ZIP)
 #, machine
 	File Name	ᎢᏗᏢ ᏚᏙᎥ
-#. text in phoneforms.rs; text in the Download video window; text in videophone.rs
+#. text in a dialog box; text in phoneforms.rs; text in the Download video window; text in videophone.rs
 #. Move/Rename on a phone: the label over the file's new name
 #, machine
 	File name	ᎢᏗᏢ ᏚᏙᎥ
@@ -2928,6 +3061,9 @@
 #. Move/Rename on a phone: the row of the folder the file goes to (a tap picks another)
 #, machine
 	Folder	ᏗᏟᎶᏍᏔᏅᎯ
+#. item in the Categories tree in phonetorrent.rs
+#, machine
+	folder	ᏧᏍᏆᏂᎪᏙᏗ
 #. text in phoneoptions.rs
 #. the phone's Settings → Link grabber: how many levels of subfolders are read from an FTP folder or a web server's folder listing given to Link grabber (0: the folder's own files only)
 #, machine
@@ -3009,6 +3145,11 @@
 #. a promise in the helpers window: the helpers are free, official and checked
 #, machine
 	Free, official and checked	ᏂᏚᎾᏓᏁᎸᎾ, ᏂᏚᎾᏓᏁᎸᎾ ᎠᎴ ᏂᏚᎾᏓᏁᎸᎾ
+#. text in a dialog box
+#. Download File Info, under the file's size: the free space in the folder it is saved to; {size} a size ("12.3 GB")
+#. {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+	Free: {size}	ᎤᏏᏩ: {size}
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -3039,6 +3180,10 @@
 #. message or event log entry in the main window
 #, machine
 	from a magnet link	ᏗᏓᎴᏂᏍᏗ ᏗᏓᎴᏂᏍᏗ
+#. text in settingsio.rs
+#. Import settings: a setting from a newer version of MDM that this version doesn't know; it is kept, and used once MDM is updated
+#, machine
+	From a newer version: kept for later	ᎢᏤ ᎤᎾᏓᏁᏣ ᏅᏓᏳᏓᎴᏅᎯ: ᎣᏂ ᎠᏥᏍᏆᏂᎪᏓᏁᎸ
 #. message or event log entry in the main window
 #, machine
 	from a page (yt-dlp)	ᏗᏓᎴᏂᏍᏗ ᏗᏓᎴᏂᏍᏗ (yt-dlp)
@@ -3318,6 +3463,10 @@
 #. button in a download's progress window
 #, machine
 	Hide tab	ᏗᏓᎴᏂᏍᏗ ᏗᏓᎴᏂᏍᏗ
+#. text in the Options window
+#. General checkbox on macOS: closing the main window also hides its Dock icon; downloads continue in the menu bar
+#, machine
+	Hide the Dock icon when closing the main window	Dock ᏗᏟᎶᏍᏙᏗ ᎬᏍᎦᎸᏍᎨᏍᏗ ᏄᎬᏫᏳᏒ ᎠWindow ᎬᏍᏚᎲᎢ
 #. text in a download's progress window; text in standard windows
 #. tooltip of a button in a download's progress window: hides the window to the notification area (system tray); the download goes on
 #, machine
@@ -3430,6 +3579,15 @@
 #. message or event log entry in the main window; text in the Options window
 #, machine
 	Import	ᏗᏓᎴᏂᏍᏗ
+#. text in settingsio.rs
+#. button (and the phone's row): Options → Export / Import settings: reads settings from a file, then shows what they change
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Import from a file...	ᎤᏍᏆᏂᎪᏛ ᏗᎦᏁᏟᏴᏍᏗ...
+#. text in the Options window; text in settingsio.rs
+#. window title: the settings an import would change, shown before they are applied
+#, machine
+	Import settings	ᏕᎦᏙᏢᏒ ᏗᎦᏁᏟᏴᏍᏗ
 #. button in the Options window
 #. the trailing ... means it opens a window: keep it
 #, machine
@@ -3570,6 +3728,14 @@
 #. a country's name (where a download's server is)
 #, machine
 	Israel	ᎢᏏᎵ
+#. text in phonebrowser.rs
+#. the phone's browser, the lock's sheet: who issued the certificate (its authority)
+#, machine
+	Issued by	ᎤᏕᎸᎯ
+#. text in phonebrowser.rs
+#. the phone's browser, the lock's sheet: who the certificate was issued to (the site)
+#, machine
+	Issued to	ᎤᎾᏕᎸᏓᏁᎸᎯ
 #. text in a dialog box
 #. Certificate warning: the certificate's issuer (CA or signer)
 #, machine
@@ -3983,6 +4149,10 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 	Loaded, {n} rules	ᎤᎵ loaded, {n} ᏗᎧᏃᎩᏛ
+#. text in torrentfiles.rs
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Loading torrent files...	Torrent ᏗᏍᏆᏂᎪᏙᏗ ᏓᏟᏏᏍᎬ...
 #. text in the Add torrent window
 #. where a magnet's peers came from: computers on your own network; {peers} = "3 peers"
 #, machine
@@ -4330,6 +4500,14 @@
 #. Torrent settings: the unit after the minutes box
 #, machine
 	minutes	ᎢᏯᏔᏬᏍᏔᏅ
+#. text in a download's Properties window
+#. a download's Connection settings on a phone: the row of its mirrors, other addresses of the same file that parts of it come from
+#, machine
+	Mirrors	ᏗᏓᏙᏢᏍᎩ
+#. text in requestedit.rs
+#. a download's Connection settings: label above the box of its mirrors, other addresses of the same file that parts of it may come from, one a line
+#, machine
+	Mirrors, other addresses of the same file, one a line:	ᏗᏓᏅᏖᏍᎩ, ᏐᎢ ᏗᎦᏔᎲᎢ ᎾᏍᎩᏯ ᎦᏬᏂᎯᏍᏗ ᏗᎦᏅᎯᏛ, ᏌᏉ ᎨᏒ ᎢᎦᎢ:
 #. text in a download's progress window
 #. legend: pieces not downloaded yet
 #, machine
@@ -4625,10 +4803,15 @@
 #. Own trackers: under the box
 #, machine
 	Never added to private torrents. Existing torrents stay as they are.	ᎾᎿ ᏥᏕᎦᏕᎶᏆᏍᎦ ᎾᎿ ᏥᏕᎦᏕᎶᏆᏍᎦ ᎾᎿ ᏥᏕᎦᏕᎶᏆᏍᎦ. ᎾᎿ ᏥᏕᎦᏕᎶᏆᏍᎦ ᎾᎿ ᏥᏕᎦᏕᎶᏆᏍᎦ ᎾᎿ ᏥᏕᎦᏕᎶᏆᏍᎦ.
+#. text in settingsio.rs
+#. Options → Export / Import settings (and the phone's page): what the exported settings never hold
+#, machine
+	Never included: passwords and sign-ins (they stay in the system's keychain), the download list, and what belongs to this computer, such as window positions.	ᎥᏝ ᎢᎸᎯᏳ ᏯᎵᎪᏔᏃ: ᎤᏕᎵᏒ ᏕᎪᏪᎸ ᎠᎴ ᎥᎦᎵᏍᏗ ᏗᎦᎸᏙᏗ (ᎾᎿ ᎠᏍᏆᏂᎪᏙᏗ ᏄᏍᏛ ᎢᏳᎵᏍᏙᏗᏱ ᏕᎦᎸᏫᏍᏓᏁᎲᎢ ᏓᎵᎪᏁᎭ), ᎠᏁᏢᏍᏗ ᏗᎧᏃᏗ, ᎠᎴ ᎯᎠ ᏗᎧᏅᏗᏱ ᎤᏤᎵᎦ, ᎾᏍᎩᏯ ᎠWINDOW ᏕᎨᏒᎢ.
 #. text in the Options window
 #, machine
 	Never show it on these sites:	ᏞᏍᏗ ᎯᎠ ᎾᎿ ᏚᏓᏂᎸᏨᎢ ᎬᏂᎨᏒ ᎢᎬᏁᎸᎩ:
-#. button in the Options window
+#. text in the Options window; button in the Options window
+#. column title: Import settings: the value the import gives it
 #. button: create a new item
 #, machine
 	New	ᎢᏤ
@@ -4637,6 +4820,11 @@
 #. {host} = a server name such as "example.com" (keep the braces as they are)
 #, machine
 	New address from the browser ({host}): going on from it	ᎢᏤ ᏗᏓᎴᏂᏍᏗ ᏗᎦᎴᏴᏔᏅᎯ ({host}): ᎾᎿ ᎢᏗᏢ ᏫᎶᎯ
+#. message or event log entry in the main window
+#. event log: a link copied to the clipboard gave a download that waited for a new address its address, and it goes on from there; {host} = the new address's server
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+#, machine
+	New address from the clipboard ({host}): going on from it	ᎢᏤ ᏗᎦᏔᎲᎢ ᎠᏓᏁᏟᏗᏍᎩᏱ ᏧᏪᏛ ({host}): ᎾᎿ ᏓᏥᏏᏐᎢ
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -4903,6 +5091,10 @@
 #, machine
 	No trackers	ᎥᏝ ᏚᏓᏟᏌᏅᎯ ᏱᎾᎿᎢ
 #. text in the Download video window
+#. the phone's Download video page: yt-dlp found no video on the page; "Video found" is the name of the button MDM's browser shows over a page that plays a video
+#, machine
+	No video found on this page. Open it in MDM's browser, play the video, then tap Video found.	ᎥᏝ ᎪᎱᏍᏗ ᏗᏟᎶᏍᏔᏅ ᏯᏂᏙᎥ ᎯᎠ ᎤᏆᏓᏛᎢ. ᏫᎭᏍᏚᎢ ᎾᎿ MDM Ꭰ браузер, ᏫᏗᎧᏃᏴᎭ ᏗᏟᎶᏍᏔᏅ, ᎿᏉ ᎯᏨᎦ "ᏗᏟᎶᏍᏔᏅ ᎤᏂᏙᎲ".
+#. text in the Download video window
 #. the Download video window: yt-dlp found no video on the page
 #, machine
 	No video found on this page. Play the video, then use the Download video button over it.	ᎥᏝ ᏗᏓᏂᏴᏗ ᏗᏕᎬᏔᏅᎢ ᎯᎠ ᏗᏓᏂᏴᏗ ᏗᏕᎬᏔᏅᎢ. ᏗᏓᏂᏴᏗ ᏗᏕᎬᏔᏅᎢ, ᎿᏉ ᏗᏓᏂᏴᏗ ᏗᏕᎬᏔᏅᎢ ᏗᏓᏂᏴᏗ ᏗᏕᎬᏔᏅᎢ ᏗᏓᏂᏴᏗ ᏗᏕᎬᏔᏅᎢ.
@@ -4967,6 +5159,10 @@
 #. Add trackers: a line that isn't a tracker's address (http, https or udp)
 #, machine
 	Not a tracker address: {line}	ᎥᏝ ᏗᎦᏙᎯ ᎤᏤᎵᏛ ᏗᎦᏛᏗ: {line}
+#. text in requestedit.rs
+#. a download's Connection settings: a line of the Mirrors box isn't a web address; {address} is what was typed; keep https:// as it is
+#, machine
+	Not a web address: {address} (type each mirror whole, from https://)	ᎥᏝ ᏏᏍᏛ ᏗᎦᏔᎲᎢ ᏱᎩ: {address} (ᏂᎦᏗᏳ ᏗᏓᏅᏖᏍᎩ ᎧᎵ ᎰᏪᎸᎦ, https:// ᏧᏓᎴᏅᏗ)
 #. text in android.rs
 #. why a web page couldn't be opened on the phone: the address isn't a web page
 #, machine
@@ -4990,6 +5186,10 @@
 #. Link grabber, a link's status: a Hugging Face repository or folder, or a GitHub release or tag, that isn't there. The sentence is the cell's hover tip
 #, machine
 	Not found	ᎥᏝ ᏱᏚᏩᏛᎮᎢ
+#. text in settingsio.rs
+#. Import settings: the new value names a folder or file that this computer doesn't have; {path} is the first one. Applied all the same
+#, machine
+	Not found on this computer: {path}	ᎥᏝ ᏳᏂᏙᎲ ᎯᎠ ᏗᎧᏅᏗᏱ: {path}
 #. value in a column's filter list in the download list
 #, machine
 	Not in a queue	ᎥᏝ ᎤᎾᏓᏟᏌᏅᎢ
@@ -5026,6 +5226,10 @@
 #. the phone's queue card: the queue has no start or stop time
 #, machine
 	Not scheduled	ᎥᏝ ᏱᏚᎵᏍᎪᎸᏓ
+#. text in phonetorrent.rs
+#. the phone's torrent page: a finished torrent isn't shared with other people now
+#, machine
+	Not sharing	ᎥᏝ ᏯᎾᏓᏁᎭ
 #. text in debrid.rs
 #. Options → Accounts: the service doesn't take this file host (shouldn't happen when signing in)
 #, machine
@@ -5050,6 +5254,10 @@
 #. Allowed certificates table: short reason label
 #, machine
 	Not yet valid	ᎠᏏᏉ ᎥᏝ ᏱᏚᏙᎯᏳᏁᎢ
+#. text in the Options window
+#. column title: Import settings: what to know about a change (a folder not found here)
+#, machine
+	Note	ᎪᏪᎵ
 #. text in a dialog box
 #. \\n starts a new line: break lines where they fit the translation
 #, machine
@@ -5091,6 +5299,14 @@
 #. text in the Scheduler window
 #, machine
 	November	ᏅᏓᏕᏆ
+#. text in the Options window
+#. column title: Import settings: the setting's value now
+#, machine
+	Now	ᎿᏉ
+#. text in phonesettings.rs
+#. the phone's Import settings, under the value a setting gets: its value before
+#, machine
+	Now: {value}	ᏃᏊ: {value}
 #. text in the Options window; text in phoneoptions.rs
 #, machine
 	Number	ᎠᎦᏎᏍᏗ
@@ -5108,7 +5324,8 @@
 #. text in the Scheduler window
 #, machine
 	October	ᏚᎵᏍᏗ
-#. option (radio button) in the Options window
+#. option (radio button) in the Options window; text in settingsio.rs
+#. Import settings: an on/off setting's value: off
 #, machine
 	Off	ᎠᎦᏘᎴᎢ
 #. tooltip (why a control is greyed) in the Add torrent window
@@ -5153,6 +5370,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	Oman	ᎣᎺᏂ
+#. text in settingsio.rs
+#. Import settings: an on/off setting's value: on
+#, machine
+	On	ᎠᏥᏍᏔᏅᎯ
 #. text in the Options window
 #. Options → Remote → aria2 RPC: on; {address} = the address programs are given (http://127.0.0.1:6800/jsonrpc)
 #, machine
@@ -5242,6 +5463,10 @@
 #. Options → Remote, at the bottom of the page
 #, machine
 	Only paired devices see or change anything. The first time, the phone's browser warns about MDM's own certificate: its fingerprint is the one above.	ᎢᏗᎾᏓᏟᏃᏅᎯᏉ ᎢᎬᏩᏃᎷᎩ ᎠᎴ ᎢᎬᏩᏁᏟᏴᏍᎩ ᏂᎦᎥᎢ. ᎢᎬᏱᏱ, ᎢᎦᎷᎨᏍᏗ ᎤᏃᎴ-ᎠᏂᏃᏔᏅᎯ MDM ᎤᏩᏒ ᎤᏤᎵᎦ ᎪᏪᎵ ᎤᏃᎯᏳᏓᏁᎯ ᎤᏃᏍᏕᏍᏗ: ᎤᏃᏰᏂ-ᎤᏃᎴᏍᏙᏗ ᎦᎸᎳᏗᏢ ᏥᎩ.
+#. text in the Add torrent window
+#. Torrent settings: the hover text of "Save .torrent links as a normal download"
+#, machine
+	Only the .torrent file is downloaded, like any file. Magnet links and .torrent files on this computer are not affected.	ᎾᏍᎩᏉ .torrent ᎦᏬᏂᎯᏍᏗ ᏗᎦᏅᎯᏛ ᎠᏁᏢᏅᎯ, ᎾᏍᎩᏯ ᏂᎦᎥ ᎦᏬᏂᎯᏍᏗ ᏗᎦᏅᎯᏛ. Magnet ᏕᏓᏕᏍᏛ ᎠᎴ .torrent ᏕᎦᏬᏂᎯᏍᏗ ᏗᎦᏅᎯᏛ ᎯᎠ ᏗᎧᏅᏗᏱ ᎥᏝ ᏱᏚᏂᎸᏉᏗᎭ.
 #. text in playlistdlg.rs; text in playlistphone.rs
 #. in Download video, a list longer than MDM lists: only its first {n} videos are shown
 #. {n} = a number (keep the braces as they are)
@@ -5311,6 +5536,10 @@
 #. the notification-area icon's panel (#1365): its button that opens the main window (also the tray menu's first item)
 #, machine
 	Open Mister Download Manager	ᎤᏍᏚᎢᏓ Mister Download Manager
+#. button in the Refresh download address window
+#. verb: open the download's web page in the browser
+#, machine
+	Open page	ᎤᏆᏓᏛ ᎯᏍᏚᎢ
 #. text in extension.rs
 #. step 2 of turning on the Safari extension; Cmd is the Command key
 #, machine
@@ -5319,6 +5548,10 @@
 #. step 1 of turning on the Safari extension
 #, machine
 	Open Safari.	Safari ᎠᏍᏚᎢᏍᏗ.
+#. text in phonesystem.rs
+#. the phone's dialog's button: opens Android's "Alarms & reminders" setting for MDM
+#, machine
+	Open settings	ᏗᎧᎿᏩᏛᏍᏗ ᎯᏍᏚᎢ
 #. text in phone.rs
 #. the phone's empty list: a button that opens the app's browser
 #, machine
@@ -5342,6 +5575,10 @@
 #. button: open the service's page where the code is typed
 #, machine
 	Open the page	ᎤᏟ ᎢᎦᎢ ᏗᏓᏚᎪᏗ
+#. text in the Refresh download address window
+#. instruction in the Refresh download address window while waiting for a fresh link
+#, machine
+	Open the page you downloaded it from and click the download again, or copy the new link.	ᏫᎭᏍᏚᎢ ᎤᏆᏓᏛ ᎾᎿ ᏥᏘᏁᏢᏅᎢ ᎠᎴ ᏔᎵᏁ ᎯᏨᎦ ᎠᏁᏢᏍᏗ, ᎠᎴ ᎢᏤ ᏕᏓᏕᏍᏛ ᎯᎪᏪᎸᎦ.
 #. text in crashui.rs
 #. crash report window button: open the GitHub issue already filed (and copy the report to add it there)
 #, machine
@@ -5398,6 +5635,10 @@
 #. text in the Options window; text in phoneoptions.rs
 #, machine
 	Other	ᏅᏩᏓᎴ
+#. text in a download's Properties window
+#. a download's Connection settings on a phone: the label of the box of its mirrors, other addresses of the same file
+#, machine
+	Other addresses of the same file, separated by spaces	ᏐᎢ ᏗᎦᏔᎲᎢ ᎾᏍᎩᏯ ᎦᏬᏂᎯᏍᏗ ᏗᎦᏅᎯᏛ, ᎤᏜᏅᏛ ᏗᏓᏓᎴᏗᏍᎩ
 #. text in the Add torrent window
 #. Own trackers window title
 #, machine
@@ -5481,7 +5722,7 @@
 #. label in Download video before the choice to download only a part of the video or sound (from one time to another)
 #, machine
 	Part	ᎢᎦᏛ
-#. text in the Batch download window; text in batchphone.rs; text in a dialog box; label in the Options window; text in the Options window; text in phoneoptions.rs; text in a download's Properties window
+#. text in the Batch download window; text in batchphone.rs; text in a dialog box; label in the Options window; text in the Options window; text in phonedl.rs; text in phoneoptions.rs; text in a download's Properties window
 #, machine
 	Password	ᎤᏕᎵᏛ ᏗᎧᏃᎩᏍᏗ
 #. text in the Link grabber window; text in the Options window; text in phoneoptions.rs; text in requestedit.rs
@@ -5498,6 +5739,10 @@
 #. "Look up" is the button that reads the torrent: use its translation
 #, machine
 	Paste a magnet link or choose a .torrent file, then Look up.	ᎠᏍᏓᏩᏛᏍᏗ ᎤᏤᎵᎦ ᏗᎦᏛᏗ ᎦᏁᏟᏴᏛ ᏗᏔᎴᏍᏗ ᎠᎴ ᎦᏁᏟᏴᏛ .torrent ᏗᏔᎴᏍᏗ, ᎿᏉ ᎤᏲᏍᏗ.
+#. button in the Refresh download address window
+#. verb: check the download link currently on the clipboard
+#, machine
+	Paste link	ᏕᏓᏕᏍᏛ ᎯᏅᎦ
 #. text in grabberphone.rs
 #. the phone's Link grabber: takes the links copied to the clipboard
 #, machine
@@ -5510,6 +5755,10 @@
 #. the phone's Add a link sheet, under the address until a link is in it
 #, machine
 	Paste or type a link: its file shows here	ᎭᏓᏁᏟᏴᏏ ᎠᎴ ᎭᏓᏁᏟᏴᏏ link: ᎾᎿ ᎢᏗᏟᏍᏔᏅᎯ ᎦᎾᏄᎪᎦ
+#. text in settingsio.rs
+#. button (and the phone's row): Options → Export / Import settings: reads settings copied as text from the clipboard, then shows what they change
+#, machine
+	Paste text	ᎪᏪᎵ ᎯᏅᎦ
 #. text in the Checksum window
 #. why Verify / OK is greyed in Verify checksum
 #, machine
@@ -5553,7 +5802,7 @@
 #. message or event log entry in the main window
 #. the phone's empty Unfinished filter: under its title
 #, machine
-	Paused and waiting downloads show here.	ᎠᎴᏅᏗᏍᎬ ᎠᎴ ᎤᏂᎦᏘᏴ ᏗᎦᏃᏍᏓᏁᏗ Ꭲവിടെ ᎬᏂᎨᏒ ᎢᎬᏁᏗ.
+	Paused, waiting and failed downloads show here.	ᏗᎦᏘᏐᏅᎯ, ᏓᏂᎦᏘᏴ ᎠᎴ ᎤᏂᏄᎸᏅᎯ ᎠᏁᏢᏗ ᎯᎠ ᎠᏂᎾᏄᎪᎦ.
 #. text in phonetorrent.rs; text in a download's progress window
 #. tab title: the other computers sharing the torrent
 #, machine
@@ -5634,6 +5883,7 @@
 #, machine
 	Press keys...	ᎾᏍᎩ ᎢᏗᏢ ᎢᏤᎳᏍᏓ...
 #. button in a dialog box; text in a dialog box
+#. title of the message when an unfinished download can't be previewed
 #, machine
 	Preview	ᎦᏁᏟᏴᏛ
 #. text in a dialog box
@@ -5686,6 +5936,11 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Properties of the selected download	ᎾᏍᎩᏯ ᎦᏁᏟᏴᏛ ᏗᏔᎴᏍᏗ ᎤᏤᎵᎦ ᏗᏟᎶᏍᏔᏅ
+#. button in the Refresh download address window
+#. verb: open the download's File Properties window to enter the address by hand
+#. the trailing ... means it opens a window: keep it
+#, machine
+	Properties...	ᏄᏍᏛ ᏓᏳᏓᎴᏅᎢ...
 #. text in a download's progress window
 #, machine
 	Property	ᏗᏟᎶᏍᏔᏅ
@@ -5775,6 +6030,9 @@
 #. choice in Download video's Part: cut where the video has a keyframe, the streams copied as they are (fast; it may start a little before From)
 #, machine
 	Quick cut, at keyframes	ᎤᏔᎾ ᎢᏗᎦᏟᏌᏅ, ᏗᏟᎶᏍᏔᏅᎯ
+#. item in the Categories tree in phonetorrent.rs
+#, machine
+	ratio	ᎠᏟᎶᎥ
 #. text in the Options window
 #. Options → Sites Logins → Cookies for video sites: a note under the choices
 #, machine
@@ -5801,6 +6059,11 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Reading {file}...	{file} ᏕᎪᎵᏰCLUDES...
+#. text in the Options window; text in phonesettings.rs
+#. Options → Export / Import settings: an import is being read
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Reading...	ᎠᎪᎵᏰᏍᎬᎢ...
 #. text in helpers.rs
 #, machine
 	Reads a page and lists every quality the site offers, up to 4K, from YouTube, Vimeo and over a thousand other sites.	ᏓᏓᏁᏟᏴᏍᎪᎢ ᎤᎾᏛᏅᎢᏍᏓᏁᎸᎢ ᎠᎴ ᏓᏓᏁᏟᏴᏍᎪᎢ ᏂᎦᎥ ᎤᏟᏍᏗ ᏂᏚᎾᏓᏁᎸᎢ, 4K ᎢᏴᏛ, YouTube-ᏂᏚᎾᏓᏁᎸᎢ, Vimeo-ᏂᏚᎾᏓᏁᎸᎢ ᎠᎴ ᎢᏯᎦᏴᎵ ᎤᏟᏍᏗ ᏂᏚᎾᏓᏁᎸᎢ.
@@ -5821,6 +6084,12 @@
 #. a download's event log: its file was handed over by a paired phone or computer; {device} = its name
 #, machine
 	Received from {device}	{device} ᎨᏒ ᏗᏓᏂᎸᏨᎯ
+#. text in a download's progress window
+#. a connection's state: receiving data from one of the download's mirrors (another server with the same file); {host} is its name
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Receiving data from mirror {host}...	ᏗᏓᏅᏖᏍᎩ {host} ᏓᏳᏓᎴᏅᎯ ᎠᏓᏁᏢᏍᎬᎢ...
 #. text in a download's progress window
 #. the trailing ... means it is still going on: keep it
 #, machine
@@ -5854,6 +6123,9 @@
 #. RSS feeds window: fetch the selected feed again now
 #, machine
 	Refresh	ᎢᏤᎢᏳᏍᏗ
+#. window title in the Refresh download address window
+#, machine
+	Refresh download address	ᎠᏁᏢᏍᏗ ᏗᎦᏔᎲᎢ ᎢᏤ ᎢᏗᎬᏁᏗ
 #. text in the Link grabber window; text in phonedl.rs
 #. Link grabber, a link's status: the remedy from the failure's sentence, for a download link that expired. The sentence is the cell's hover tip
 #. the phone's selection menu: give the download a new address (its old one expired)
@@ -6012,7 +6284,7 @@
 #. event log entry, past tense: the download resumed (just now)
 #, machine
 	Resumed	ᏙᎴᎢ
-#. button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phonesystem.rs
+#. button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phonedl.rs; text in phonesystem.rs
 #. button: check for updates again
 #, machine
 	Retry	ᏔᎵᏁ ᎢᏗᎪᏩᏛᏗ
@@ -6117,6 +6389,10 @@
 #. verb: a phone's form's main button: keep what was typed
 #, machine
 	Save	ᏓᏍᏆᏂᎪᏔᏅ
+#. checkbox in the Add torrent window
+#. Torrent settings: download http/https .torrent links as normal files instead of opening Add torrent (#1958)
+#, machine
+	Save .torrent links as a normal download	ᏗᏍᏆᏂᎪᏙᏗ .torrent ᏕᏓᏕᏍᏛ ᎾᏍᎩᏯ ᏂᎦᎥ ᎤᏠᏱ ᎠᏁᏢᏍᏗ
 #. text in a dialog box
 #, machine
 	Save As	ᏕᏣᏍᏆᏂᎪᏙᏗ
@@ -6152,11 +6428,15 @@
 #. status shown in green beside the Rename box once the new name is saved
 #, machine
 	Saved	ᏕᏣᏍᏆᏂᎪᏔᏅ
-#. text in a dialog box; text in a download's progress window
+#. text in a dialog box; text in phonetorrent.rs; text in a download's progress window
 #. label over the folder the downloads were saved in
 #. label before the folder the torrent is saved in
 #, machine
 	Saved in	ᏕᏣᏍᏆᏂᎪᏙᏗ
+#. text in settingsio.rs
+#. Options → Export / Import settings: Export to a file saved them; {file} is the file's name
+#, machine
+	Saved to {file}.	ᎠᏍᏆᏂᎪᏔᏅᎯ ᎾᎿ {file}.
 #. text in a download's progress window
 #. a live stream's status: stopped, and what was recorded being made into the video file kept
 #. the trailing ... means it is still going on: keep it
@@ -6338,6 +6618,10 @@
 #. event log: File Properties: the download goes through the debrid account again
 #, machine
 	Set to download through the debrid account	ᎠᏰᏟᎢᏳᏍᏗ ᏗᏗᏍᎪᏗ ᏗᎬᏔᏂᏙᎯ ᎤᎾᎫᏴᏗ ᎢᏗᏓᏛᏗ.
+#. text in the Options window
+#. column title: Import settings: the setting's name
+#, machine
+	Setting	ᏗᎧᎿᏩᏛᏍᏗ
 #. text in extension.rs
 #. a check of Test browser integration: setting it up failed; {error} is the system's own message, in English
 #. {error} = an error message (keep the braces as they are)
@@ -6357,6 +6641,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	Seychelles	ᏎᏱᏤᎵᏏ
+#. text in phonebrowser.rs
+#. the phone's browser, the lock's sheet: the certificate's SHA-256 fingerprint (a technical term, keep "SHA-256")
+#, machine
+	SHA-256 fingerprint	SHA-256 ᎠᏰᎸᏙᏗ
 #. text in a dialog box; text in phonebrowser.rs; text in phonedl.rs
 #. the phone's message when no app opens a file: send it to another app instead
 #. the phone's Download complete: send the file to another app
@@ -6376,7 +6664,7 @@
 #. the phone's browser: a link's long-press sheet: share its address
 #, machine
 	Share link	ᏗᏯᏙᎯ ᏗᏕᎬᏔᏅᎢ
-#. text in phonesettings.rs; text in a download's progress window
+#. text in phonesettings.rs; text in phonetorrent.rs; text in a download's progress window
 #. the phone's Settings → Torrents: the share ratio sharing stops at (uploaded / downloaded)
 #. sent divided by received
 #, machine
@@ -6385,14 +6673,24 @@
 #. the phone's Help page: the answer to "How do I download from another app?"
 #, machine
 	Share the link (or the page) and choose Mister Download Manager. Or copy it, open the app and tap Add link.	ᎭᏓᏁᏟᏴᏏ link (ᎠᎴ ᎾᎿ ᏗᏟᏍᏔᏅᎯ) ᎠᎴ ᎭᏓᎴᏴᏔᏅᎯ Mister Download Manager. ᎠᎴ ᎭᏓᏁᏟᏴᏏ, ᎭᏓᎴᏴᏔᏅᎯ app ᎠᎴ ᎭᏓᎴᏴᏔᏅᎯ Add link.
-#. text in a download's progress window
+#. item in the Categories tree in phonetorrent.rs
+#, machine
+	shared	ᎠᏂᏁᎲ
+#. text in phonetorrent.rs; text in a download's progress window
 #. a torrent's General tab: how long it has been shared once finished, in all
 #, machine
 	Shared for	ᎤᎾᏙᏢᏒᎢ
-#. text in a download's progress window
+#. text in phonetorrent.rs; text in a download's progress window
 #. noun: sharing the torrent with others after it is downloaded
 #, machine
 	Sharing	ᎦᏃᏍᏓᏁᏗ
+#. item in the Categories tree in phonetorrent.rs
+#, machine
+	sharing	ᎠᏂᏁᎦ
+#. text in phonetorrent.rs
+#. the phone's torrent page: a finished torrent is being shared with other people now
+#, machine
+	Sharing now	ᎿᏉ ᎠᎾᏓᏁᎭ
 #. message or event log entry in the main window
 #. event log entry, past tense: a finished torrent stopped being shared to others after the time set in Torrent settings; {time} = e.g. 1 hour(s) 15 min
 #. {time} = a time of day (keep the braces as they are)
@@ -6517,7 +6815,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Sierra Leone	ᏏᎡᎳ ᎵᎣᏂ
-#. button in the Options window; text in phoneoptions.rs
+#. button in the Options window; text in phone.rs; text in phonedl.rs; text in phoneoptions.rs
 #. button: sign in to the debrid service with the user name and password typed in
 #, machine
 	Sign in	ᎾᏍᎩ ᎢᏗᏢ ᎢᏤᎳᏍᏓ
@@ -6868,9 +7166,17 @@
 #. text in a download's progress window
 #, machine
 	Start positions and download progress by connections	ᎤᎾᎴᏅᏗ ᎦᏟᏗ ᎠᎴ ᏗᏗᏍᎪᏗ ᎦᏟᏗ ᏗᏕᎪᏗ
+#. text in phonetorrent.rs
+#. the phone's torrent page: a button: share a finished torrent with other people again
+#, machine
+	Start sharing	ᏗᏓᏁᏗ ᎤᎴᏅᏗ
 #. checkbox in a dialog box; text in a dialog box
 #, machine
 	Start the queue now	ᎤᎾᎴᏅᏗ ᎦᏟᏗ ᎪᎯ
+#. text in phonesystem.rs
+#. the phone's dialog after a queue's start time is set: title
+#, machine
+	Start the queue on time?	ᎦᏟᏐᏛ ᎤᏍᏆᎸᎲ ᎤᎴᏅᏗᏍᎪ?
 #. text in phonesettings.rs
 #. the phone's Settings → General: what "Add new downloads without starting them" does
 #, machine
@@ -6930,7 +7236,7 @@
 #. column title: the account's state (premium, days left)
 #, machine
 	State	ᏄᏍᏛᎢ
-#. text in the Link grabber window; group box title in the Options window; text in phonedl.rs; text in a download's progress window; text in the Scheduler window
+#. text in the Link grabber window; group box title in the Options window; text in phonedl.rs; text in a download's progress window; text in the Scheduler window; text in torrentfiles.rs
 #. the phone's sort dialog: grouped by status (downloading, paused, finished...)
 #. noun: label before the download's state
 #. column title: the download's state
@@ -6984,6 +7290,10 @@
 #. text in the tray icon's menu
 #, machine
 	Stop main download queue	ᎤᎾᎴᏅᏗ ᎤᎾᏙᏢᏒ ᏗᏗᏍᎪᏗ ᎦᏟᏗ
+#. text in phonetorrent.rs
+#. the phone's torrent page: a button: stop sharing a finished torrent with other people
+#, machine
+	Stop sharing	ᏗᏓᏁᏗ ᎤᏲᎯᏍᏗ
 #. text in the Add torrent window
 #. Torrent settings, under "Keep sharing": or stop sharing a finished torrent after sharing it for the number of minutes in the box after it
 #, machine
@@ -7041,6 +7351,11 @@
 #. Sunday, as short as a calendar's column head (two letters in English)
 #, machine
 	Su	ᎤᎾᏙ
+#. text in videolookup.rs
+#. fallback label in the video subtitle list when a captured track has no name or language ({n} = 1, 2…, {ext} = VTT, SRT…)
+#. {n} = a number (keep the braces as they are)
+#, machine
+	Subtitle {n} ({ext})	ᎤᏍᏗ ᏗᎪᏪᎶᏗ {n} ({ext})
 #. text in the Download video window; text in videophone.rs
 #. label before the list of a video's subtitle languages
 #, machine
@@ -7128,6 +7443,10 @@
 #. the phone's Link grabber: takes the page or links typed in the box above
 #, machine
 	Take its links	ᏧᏓᎾᎷᎪᎢ ᏙᎴᎰᎯ
+#. text in the Options window; text in phonesettings.rs
+#. Options → Export / Import settings: above Export to a file... and Copy as text
+#, machine
+	Take these settings to another computer or phone: save them in a file, or copy them as text to paste in a message or a note.	ᎯᎠ ᏗᎧᎿᏩᏛᏍᏗ ᏐᎢ ᏗᎧᏅᏗᏱ ᎠᎴ ᏗᎵᏃᎮᏗᏱ ᏫᏗᎨᎯ: ᎦᏬᏂᎯᏍᏗ ᏗᎦᏅᎯᏛ ᎯᏍᏆᏂᎪᏓ, ᎠᎴ ᎪᏪᎵ ᎯᎪᏪᎸᎦ ᎾᏍᎩ ᎦᏬᏂᎯᏍᏗ ᎠᎴ ᎪᏪᎵ ᏫᎯᏅᏗᏱ.
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -7193,10 +7512,18 @@
 #. why Batch download's OK is greyed
 #, machine
 	That is more than 100,000 files: make the range smaller	ᎾᏍᎩ 100,000 ᏗᏓᏟᎶᏍᏗ ᎤᏟᎯ: ᎢᎦᎢᏍᏗ ᎢᏗᎪᏩᏛᏗ
+#. text in the Refresh download address window
+#. error in the Refresh download address window when the copied link is the expired one
+#, machine
+	That is the same address. Get a fresh link from the page.	ᎾᏍᎩᏉ ᏗᎦᏔᎲᎢ ᏂᎦᎵᏍᏗ. ᎢᏤ ᏕᏓᏕᏍᏛ ᎤᏆᏓᏛ ᏫᎯᎩ.
 #. text in the Options window
 #. Options → Archives, in red: the program chosen with "Use another program..." isn't 7-Zip's command line program (an archiver's window was picked instead); 7z.exe is that program's file name
 #, machine
 	That isn't 7-Zip's command line program (7z.exe).	ᎾᏍᎩ ᎥᏝ 7-Zip ᎤᏤᎵ ᏗᎧᎾᏩᏛᏍᏗ ᏱᎩ (7z.exe).
+#. text in the Refresh download address window
+#. error in the Refresh download address window when the new link leads to an HTML page
+#, machine
+	That link leads to a web page, not the file.	ᎾᏍᎩ ᏕᏓᏕᏍᏛ ᏏᏍᏛ ᎤᏆᏓᏛ ᏩᏘᏁᎦ, ᎥᏝ ᎦᏬᏂᎯᏍᏗ ᏗᎦᏅᎯᏛ ᏱᎩ.
 #. text in the Download video window
 #. why Download Now is greyed in Download video: Part's times are the whole video's (untick Only a part to download it whole)
 #, machine
@@ -7274,13 +7601,53 @@
 #. under "An older registry entry is in the way" (Test browser integration, Windows): the entry is in the part of the registry 32-bit programs use, which the browsers read before the right entry; it leads to another copy of MDM or to one that was deleted; then what the Set it up button does about it
 #, machine
 	The browsers read it before the right one, and it leads to another copy of Mister Download Manager or to one that is gone. Set it up gives your account an entry of its own, which the browsers read first.	ᎾᎿ ᏗᎦᏁᏟᏴᏍᏗ ᎨᏒᎢ ᎾᎿ ᏗᎦᏁᏟᏴᏍᏗ ᎨᏒᎢ ᎾᎿ ᏗᎦᏁᏟᏴᏍᏗ ᎨᏒᎢ, ᎠᎴ ᎾᎿ ᏗᎦᏁᏟᏴᏍᏗ ᎨᏒᎢ ᎾᎿ ᏗᎦᏁᏟᏴᏍᏗ ᎨᏒᎢ ᎾᎿ Mister Download Manager ᎠᎴ ᎾᎿ ᏗᎦᏁᏟᏴᏍᏗ ᎨᏒᎢ. ᎾᎿ Set it up ᎾᎿ ᏗᎦᏁᏟᏴᏍᏗ ᎨᏒᎢ ᎾᎿ ᏗᎦᏁᏟᏴᏍᏗ ᎨᏒᎢ, ᎾᎿ ᏗᎦᏁᏟᏴᏍᏗ ᎨᏒᎢ ᎾᎿ ᏗᎦᏁᏟᏴᏍᏗ ᎨᏒᎢ.
+#. text in phonebrowser.rs
+#. the phone's browser, the lock's sheet: why a site's certificate isn't valid
+#, machine
+	The certificate has expired.	ᎠᏁᏢᏙᏗ ᎪᏪᎵ ᎤᎶᏐᏅ.
+#. text in phonebrowser.rs
+#. the phone's browser, the lock's sheet: why a site's certificate isn't valid (it names another site)
+#, machine
+	The certificate is for another site.	ᎠᏁᏢᏙᏗ ᎪᏪᎵ ᏐᎢ ᏚᏙᏢᏒ ᎤᏤᎵᎦ ᎢᎩ.
+#. text in phonebrowser.rs
+#. the phone's browser, the lock's sheet: why a site's certificate isn't valid (an unknown certificate authority)
+#, machine
+	The certificate isn't from an authority this phone trusts.	ᏗᎪᏪᎵ ᎠᏂ ᏗᏟᏃᎮᏗᏍᎩ ᎥᏝ ᏳᏬᎯᏳᏅ.
+#. text in phonebrowser.rs
+#. the phone's browser, the lock's sheet: why a site's certificate isn't valid (its start date is still to come)
+#, machine
+	The certificate isn't valid yet.	ᏗᎪᏪᎵ ᎥᏝ ᎪᎯ ᎨᏒ ᏱᏚᏳᎪᏛᎢ.
+#. text in phonebrowser.rs
+#. the phone's browser, the lock's sheet: why a site's certificate isn't valid (any other reason)
+#, machine
+	The certificate isn't valid.	ᏗᎪᏪᎵ ᎥᏝ ᏚᏳᎪᏛ ᏱᎩ.
+#. text in phonebrowser.rs
+#. the phone's browser, the lock's sheet: why a site's certificate isn't valid
+#, machine
+	The certificate's dates aren't valid.	ᏗᎪᏪᎵ ᎤᏍᏆᎸᎲᎢ ᎥᏝ ᏚᏳᎪᏛ ᏱᎩ.
+#. text in phonebrowser.rs
+#. the phone's browser, the lock's sheet: the site didn't answer the check for its certificate chain
+#, machine
+	The chain couldn't be read.	ᎦᏌᏂᏌᏛ ᎥᏝ ᎬᎪᎵᏰᏗ ᏱᎨᏎᎢ.
 #. text in the Options window
 #. Options → Remote → Status: the settings were changed; they apply on OK
 #, machine
 	The changes apply when you click OK.	ᏗᎦᏁᏟᏴᏍᏗ ᎢᏗᏢᏗᏍᏗ ᎢᏳᏃ ᎣᏏᏳ ᎢᎬᏂᏍᏗ.
+#. text in the Refresh download address window
+#. error in the Refresh download address window when the clipboard holds no supported download link
+#, machine
+	The clipboard does not hold a valid download link.	ᎦᎸᏙᏗ ᎥᏝ ᏚᏳᎪᏛ ᎠᎧᎵᏍᏗ ᏕᎦᏛᏍᏗ ᏳᏂ.
+#. text in the Refresh download address window
+#. error in the Refresh download address window when the clipboard is empty
+#, machine
+	The clipboard holds no text.	ᎦᎸᏙᏗ ᎥᏝ ᎪᏪᎵ ᏳᏂ.
 #. message or event log entry in the main window
 #, machine
 	The clipboard holds no text. Copy some links, or a text with links in it, and try again.	ᏗᏟᎶᏍᏔᏅᎯ ᎥᏝ ᏱᏚᎭ ᎪᏪᎵ. ᎯᏟᏍᏓ ᎢᎦᎢ ᏗᏕᎬᏔᏅᎯ, ᎠᎴ ᎪᏪᎵ ᏗᏕᎬᏔᏅᎯ ᎢᏧᎳᎭ, ᎠᎴ ᏔᎵᏁ ᎯᎪᎵᏰᏓ.
+#. text in settingsio.rs
+#. Options → Export / Import settings: Paste text found no text on the clipboard
+#, machine
+	The clipboard holds no text. Copy the settings first.	ᎦᎸᏙᏗ ᎥᏝ ᎪᏪᎵ ᏳᏂ. ᎢᎬᏱ ᏗᎧᎸᏐᏅᎯ ᏗᏟᎶᏍᏙᏗ.
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #. Tell a friend: Copy failed (another program holds the clipboard)
 #, machine
@@ -7416,6 +7783,10 @@
 #. Send to device: why it was not sent: the file arrived damaged (its checksum differs)
 #, machine
 	the file arrived damaged. Send it again.	ᎾᏍᎩ ᏗᎦᏁᏟᏴᏍᏗ ᏗᏟᏍᏔᏅᎯ ᎤᏲᏨᎯ ᎨᏒᎢ. ᏔᎵᏁ ᎯᏅᏂᏍᏗ.
+#. text in the Refresh download address window
+#. error in the Refresh download address window when the file on the server changed (different ETag, date, or digest)
+#, machine
+	The file at that address has changed on the server.	ᎦᏙᎬ ᎥᎿ ᎠᏤᎸ ᎤᏁᏟᏴᏒ ᎭᏫᏂᏗᏢ.
 #. text in errors.rs
 #, machine
 	the file changed on the server	ᎢᎬᎾᏕᏏᏗ ᎤᎵᏓᏍᏔᏅ ᎢᎬᎾᏕᏏᏗ ᎢᎬᎾᏕᏏᏗ ᎢᎬᎾᏕᏏᏗ
@@ -7426,7 +7797,7 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	The file could not be moved: {error}	ᏗᏓᏟᎶᏍᏗ ᏂᎨᏒᎾ ᎢᏗᎬᏔᏅᎯ: {error}
-#. message or event log entry in the main window; text in the Options window
+#. message or event log entry in the main window; text in the Options window; text in settingsio.rs
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	The file could not be read: {error}	ᎾᏍᎩ ᏗᏟᎶᏍᏔᏅᎯ ᎥᏝ ᏰᎵ ᏱᎦᎪᎵᏰᏍᎦ: {error}
@@ -7446,6 +7817,15 @@
 #. {algorithm} = a checksum algorithm such as "SHA-256" (keep the braces as they are)
 #, machine
 	The file matches ({algorithm})	ᎾᏍᎩ ᏗᏟᎶᏍᏔᏅᎯ ᏚᏓᎾᏫᏛ ({algorithm})
+#. text in a dialog box
+#. why Start Download is greyed in Download File Info (and Save As is red): the name typed, with the temporary files saved beside it while it downloads, is longer than the system allows in that folder
+#, machine
+	The file name is too long for this folder: shorten it	ᎦᏙᎬ ᏚᏙᎥ ᎤᎶᏒᏍᏔᏅ ᎢᏅᎯᏓ ᎠᎭᏂ ᏕᎦᏁᎸᎢ: ᏍᏆᎳ ᏱᎲᎦ
+#. text in the Download video window
+#. why Download Now is greyed in Download video (and the File name box is red): the name, with the temporary files saved beside it while it downloads, is longer than the system allows in this folder; {count} = how many characters to remove
+#. {count} = a number (keep the braces as they are)
+#, machine
+	The file name is too long for this folder: shorten it by {count} characters	ᎦᏙᎬ ᏚᏙᎥ ᎤᎶᏒᏍᏔᏅ ᎢᏅᎯᏓ ᎠᎭᏂ ᏕᎦᏁᎸᎢ: ᏍᏆᎳ ᏱᎲᎦ {count} ᎪᏪᎵ ᏗᏕᎶᏆᏛ
 #. text in errors.rs
 #. why a download failed on Linux or macOS (#1102): the file name is longer than the system allows ({limit} bytes, 255; a letter can take several bytes), counting the temporary files saved beside the file while it downloads. {path} = the path
 #, machine
@@ -7510,10 +7890,18 @@
 #. text in whereis.rs
 #, machine
 	the local network	ᎠᎦᏙᎵᏍᏗ ᎠᎹᏰᏟ
+#. text in moving downloads to another folder
+#. why a download could not be moved (after "The file could not be moved: "): MDM's own thread for moves failed; the user can try the move again
+#, machine
+	the move stopped unexpectedly, try again	ᎠᎲᏏᏗᏍᎬ ᎤᏣᏘᏂ ᏂᎦᎵᏍᏓ ᎤᏲᎢᏍᏔᏅ, ᏔᎵᏁ ᎭᏛᏁᎸᎭ
 #. text in a download's progress window
 #. reason shown on the Rename box when the entered name exceeds the length limit
 #, machine
 	The name is too long	ᏚᏙᎥ ᎤᎶᏒᏍᏔᏅ ᎬᏅᎯ
+#. text in a download's progress window
+#. reason shown on the Rename box when the entered name is too long for the download's folder (the system's limit, counting the temporary files saved beside the file while it downloads)
+#, machine
+	The name is too long for this folder	ᏚᏙᎥ ᎤᎶᏒᏍᏔᏅ ᎢᏅᎯᏓ ᎠᎭᏂ ᏕᎦᏁᎸᎢ
 #. text in errors.rs; text in torrent downloads
 #. an error: the network adapter chosen in Options (a VPN's, usually) is off or gone; {adapter} its name
 #, machine
@@ -7590,6 +7978,9 @@
 #. \\n starts a new line: break lines where they fit the translation
 #, machine
 	The selected download is not complete. Are you sure you want to delete\nit from Mister Download Manager list of downloads?	ᎾᏍᎩ ᎤᎾᏙᏢᏒ ᏗᎦᏁᏟᏴᏍᏗ ᎥᏝ ᏱᏚᎵᏍᏆᏗᏒ. ᎯᏍᎦᏚᎩᏍᎪ ᎯᏚᎵᎭ ᎯᎠ ᎯᏲᏍᏗᏱ\nMister Download Manager ᏗᎦᏁᏟᏴᏍᏗ ᏗᎦᏁᏟᏴᏍᏗ ᎤᎾᏙᏢᏒ?
+#. text in the Download video window
+#, machine
+	The selected quality is no longer available. Choose another quality.	ᎦᏁᏟᏴᏍᏗ ᎤᏍᏆᎸᎲ. ᏐᎢ ᎭᏑᏰᏍᎨᏍᏗ.
 #. text in errors.rs
 #, machine
 	the server answered {status}	ᎤᎾᏓᏅᏏᏍᎩ ᎤᏁᏨ {status}
@@ -7637,6 +8028,15 @@
 #. Options → Accounts: the service doesn't say whether the account is premium (Mega-Debrid, signed in with an API key); a free account's links are refused when downloading
 #, machine
 	the service doesn't say whether it is premium	ᏗᎦᏛᏗ ᎥᏝ ᏱᏚᎭ ᎾᏍᎩ ᎤᏟ ᎢᎦᎢ ᎢᏳᏍᏗ
+#. text in settingsio.rs
+#. Options → Export / Import settings: Export to a file failed; {error} is the system's reason
+#. {error} = an error message (keep the braces as they are)
+#, machine
+	The settings could not be saved: {error}	ᏗᏟᎶᏍᏙᏗ ᎥᏝ ᎬᏍᏆᏂᎪᏙᏗ ᏱᎨᏎᎢ: {error}
+#. text in phonebrowser.rs
+#. the phone's browser, the certificate chain's page: the chain read for this page starts with another certificate than the page's (a site with several certificates)
+#, machine
+	The site answered this check with another certificate than the page's: sites with several certificates do.	ᏑᏓᎴᎩ ᏗᎪᏪᎵ ᎤᏂᎩᏍᏔᏅ ᎭᏫᏂᏗᏢ ᏗᏟᏃᎮᏗᏍᎩ.
 #. text in the Download video window
 #. the phone's Download video page: the site's name couldn't be looked up (no internet, or a mistyped address)
 #, machine
@@ -7810,6 +8210,10 @@
 #. Send to device: why it was not sent: not enough free space on the device
 #, machine
 	there is not enough free space on it.	ᎥᏝ ᏰᎵ ᎢᎬᎾᏕᎾ ᎨᏒ ᏱᎩ ᎾᎿ.
+#. text in settingsio.rs
+#. Options → Export / Import settings: Paste text or Import from a file found nothing to read
+#, machine
+	There is nothing to import: the text is empty.	ᎥᏝ ᎪᎱᏍᏗ ᎬᏴᏍᏙᏗ ᏱᎩ: ᎪᏪᎵ ᎠᏎᏉ ᎢᎩ.
 #. text in extracting archives (a download's log, the Archive password window)
 #. why an archive wasn't extracted (after "Couldn't extract {name}: "); HatchZip is a program's name
 #, machine
@@ -7818,9 +8222,20 @@
 #. why a download's file could not be moved to another drive (after "The file could not be moved: "); {needed} and {free} are sizes ("1.2 GB")
 #, machine
 	there isn't enough free space there ({needed} needed, {free} free)	ᎠᏂ ᎥᏝ ᏰᎵ ᎢᎦᎢ ᏂᎨᏒᎾ ᎦᏙᎯ ᏱᎩ ({needed} ᎠᏎᎸᏗ, {free} ᏂᎨᏒᎾ)
+#. text in a dialog box
+#. Download File Info's notice as Start Download is pressed, when the file won't fit in the folder it is saved to; {needed} the space the download needs there (the file and some room kept free) and {free} the free space there, sizes ("1.2 GB"). OK goes back to the dialog
+#, machine
+	There isn't enough free space there: {needed} needed, {free} free. Choose another folder, or use Download Later and start it once there is room.	ᎥᏝ ᏰᎵ ᏳᏜᏅᏛ: {needed} ᎤᏂᎬᏎ, {free} ᎤᏜᏅᏛ. ᏐᎢ ᏕᎦᏁᎸ ᎭᏑᏰᏍᎨᏍᏗ, ᎠᎴ ᎣᏂᎨᏒ ᎭᎧᎵᏏ.
+#. text in settingsio.rs
+#, machine
+	These settings are already the same here.	ᎯᎠ ᏗᏟᎶᏍᏙᏗ ᎤᏠᏱᎭ ᎦᏳᎳ ᎢᎩ.
 #. text in a download's progress window
 #, machine
 	These settings are unavailable when "Show download complete dialog" is turned on	ᎯᎠ ᎢᏯᏓᏛᏁᏗ ᎥᏝ ᏱᏚᎾᏙᏢᏒ ᎾᏍᎩ ᎢᏳᎵᏍᏙᏗ "Show download complete dialog" ᎤᎾᏙᏢᏒ ᎢᏳᎵᏍᏙᏗ
+#. text in the Options window; text in phonesettings.rs
+#. Import settings: the settings were exported by a newer version of MDM
+#, machine
+	They come from a newer Mister Download Manager: what this version doesn't know is kept for when it is updated.	ᎢᏤᎢ Mister Download Manager ᏧᏓᏅᏒᎯ: ᎯᎠ ᎾᏂᎦᏔᎲᎾ ᎨᏒ ᎤᏕᎵᏒ ᏗᎦᎸᏙᏗ ᎢᏳ ᎪᎯᎩ ᎢᏤ ᏱᏂᎦᎵᏍᏓ.
 #. text in helpers.rs
 #, machine
 	They keep downloading if you close this window.	ᏓᏓᏂᏱᏍᎬᎢ ᎢᏳᏃ ᎯᎠ ᏗᏓᏂᏱᏍᎩ ᏗᏟᎶᏍᏔᏅᎯ ᏕᎭᏔᏍᎪᎢ.
@@ -7948,6 +8363,10 @@
 #. Zip preview (#1775): the address isn't a ZIP archive whose list of files MDM can read on the server
 #, machine
 	this isn't a ZIP archive MDM can look inside on the server: download the whole file	ᎯᎠ ᎥᏝ ZIP ᎢᏯᏂᏛ ᏱᏚᏓᎴᏅ MDM ᎥᏝ ᏱᏚᏓᎴᏅ: ᏂᎦᏛ ᎪᏪᎸ ᏗᎦᎴᏅᏔᏅᎯ.
+#. text in settingsio.rs
+#. Options → Export / Import settings: what was pasted or picked is something else than settings copied or exported from Mister Download Manager
+#, machine
+	This isn't Mister Download Manager settings. Copy them with Copy as text, or save them with Export to a file, in the other MDM.	ᎯᎠ ᎥᏝ Mister Download Manager ᏗᏟᎶᏍᏙᏗ ᏱᎩ. ᏕᏣᏬᏢᎯ ᎪᏪᎸᎢ ᎦᎸᏙᏗ ᎠᏂ, ᎠᎴ ᎰᏪᎸᎦ ᏐᎢ MDM ᎨᏒᎢ.
 #. text in playlistdlg.rs
 #. in Download video, a playlist or channel that lists no video
 #, machine
@@ -8130,6 +8549,10 @@
 #. why Download Now is greyed in Download video: Part's To time isn't after its From time
 #, machine
 	To must come after From	To ᎤᎶᏐᏅᎯ From ᎢᏳᎵᏍᏙᏗᎢ
+#. text in phonesystem.rs
+#. the phone's dialog after a queue's start time is set, when Android's "Alarms & reminders" doesn't allow MDM's alarms; "Alarms & reminders" is the name of Android's setting
+#, machine
+	To open Mister Download Manager at the start time, Android needs it allowed in Alarms & reminders. Without it, the queue may start a few minutes early, or late while the phone sleeps.	ᎩᎳ ᎢᏳᎵᏍᏙᏗᏱ ᎤᎵᏍᏚᎢᏍᏗ Mister Download Manager, Android ᎤᏓᎵᏍᎦᎸᏙᏗ ᎤᏚᎵᎭ. ᏄᎵᏍᎦᎸᏛᎾ, ᎥᎿ ᏗᏓᏁᏟᏴᏍᏗ ᎢᎸᏍᎩ ᎢᏳᏎᎵᏔᏁ ᎢᎬᏱ ᏱᏓᎴᏅ, ᎠᎴ ᎣᏂ ᎠᏓᏅᏖᏍᎬᎢ.
 #. text in the Batch download window; text in batchphone.rs
 #, machine
 	To:	ᎢᏗ:
@@ -8169,11 +8592,17 @@
 #. text in the download list (sizes, speeds, status)
 #, machine
 	Torrent downloads (magnet links and .torrent files)	Torrent ᏗᎦᏁᏟᏴᏍᏗ (magnet links ᎠᎴ .torrent ᏗᏟᎶᏍᏔᏅᎯ)
+#. text in torrentphone.rs
+#, machine
+	Torrent file	Torrent ᎦᏙᎬ
 #. message or event log entry in the main window; text in phonedl.rs; text in a download's Properties window; text in the Add torrent window; window title in torrentfiles.rs; text in torrentfiles.rs; text in torrentphone.rs
 #. the kind of file the Open dialog lists
 #. title of the separate window listing a torrent's files
 #, machine
 	Torrent files	Torrent ᏗᏟᎶᏍᏔᏅᎯ
+#. text in torrentfiles.rs
+#, machine
+	Torrent files could not be read.	Torrent ᎦᏙᎬ ᎥᏝ ᎬᎪᎵᏰᏗ ᏱᎨᏎᎢ.
 #. message or event log entry in the main window; text in phonesettings.rs; window title in the Add torrent window; text in the Add torrent window
 #, machine
 	Torrent settings	Torrent ᎢᏯᏓᏛᏁᏗ
@@ -8431,7 +8860,8 @@
 #. a country's name (where a download's server is)
 #, machine
 	United States Minor Outlying Islands	ᎤᎾᎵᎪᏒᎯ ᏍᏓᏗᎢ ᏧᎾᏍᏗ ᏙᏱᏗᏢ ᏚᎦᏚᏛᎢ
-#. text in a download's Properties window
+#. text in phonebrowser.rs; text in a download's Properties window
+#. the phone's browser, the lock's sheet: a value that couldn't be read
 #. the web page is not known
 #, machine
 	Unknown	ᏄᏬᎵᏍᏔᏅᎾ
@@ -8636,7 +9066,7 @@
 #. the phone's Help page: the section of the user guide's pages
 #, machine
 	User guide	ᏗᏓᎾᎷᎩ ᏗᏓᎾᎷᎩ
-#. text in the Options window; text in phoneoptions.rs
+#. text in the Options window; text in phonedl.rs; text in phoneoptions.rs
 #. Options → Add an account: label before the field for the user name at the debrid service
 #, machine
 	User name:	ᏴᏫ ᏚᏙᎥ:
@@ -8668,6 +9098,14 @@
 #. a country's name (where a download's server is)
 #, machine
 	Uzbekistan	ᎤᏍᏇᎩᏍᏓᏂ
+#. text in phonebrowser.rs
+#. the phone's browser, the lock's sheet: the first day the certificate is valid
+#, machine
+	Valid from	ᏚᏳᎪᏛ ᏅᏓᏳᏓᎴᏅᏓ
+#. text in phonebrowser.rs
+#. the phone's browser, the lock's sheet: the last day the certificate is valid
+#, machine
+	Valid until	ᏚᏳᎪᏛ ᏫᎬᏩᏍᏗ
 #. text in a dialog box
 #. Certificate warning: certificate start date when end date is unavailable; {from} is YYYY-MM-DD
 #, machine
@@ -8822,6 +9260,11 @@
 #. event log: after Refresh download address, the download waits for the browser's next download of the same file, whose address it takes
 #, machine
 	Waiting for a new address from the browser	ᎠᏓᏅᏖᏍᎬᎢ ᎢᏤ ᏗᎦᏁᏟᏴᏍᏗ ᏗᎦᎷᏤᏗ ᏗᎦᏁᏟᏴᏍᏗ ᎢᏗᏴᏓ
+#. text in the Refresh download address window
+#. status in the Refresh download address window while listening for a link
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Waiting for a new address from the browser or clipboard...	ᎠᎦᏘᏯ ᎢᏤ ᎦᏚᎢ ᏅᏓᏳᏓᎴᏅᏓ ᏗᏟᏃᎮᏗᏍᎩ ᎠᎴ ᎦᎸᏙᏗ...
 #. text in phonesystem.rs
 #. the phone's queue page: a download that waits for its turn in the queue
 #, machine
@@ -8903,6 +9346,14 @@
 #. the phone's crash report: a box for what the person was doing when it closed
 #, machine
 	What were you doing? (optional)	ᎦᏙ ᎢᏣᏛᏁᎮᎢ? (ᎢᏝᏍᎪᏯᏍᏗ)
+#. text in phonebrowser.rs
+#. the phone's browser, the lock's sheet: under "Connection is not secure" (a page over plain HTTP)
+#, machine
+	What you send and see here can be read or changed on its way: don't type a password or a card number on this site.	ᏂᏚᏍᏛ ᎭᏫᏍᎬ ᎠᎴ ᎯᎪᏩᏘᏍᎬ ᏰᎵ ᎬᎪᎵᏰᏗ ᎠᎴ ᎬᏁᏟᏴᏍᏗ ᏂᎦᎵᏍᏗᎭ: ᏞᏍᏗ ᎤᏕᎵᏒ-ᎧᏁᏨ ᎠᎴ ᏧᎬᏩᎶᏗ ᎦᏅᎯᏛ ᎰᏪᎳᏅᎩ.
+#. text in phonebrowser.rs
+#. the phone's browser, the lock's sheet: under "Connection is secure"
+#, machine
+	What you send and see here is encrypted on its way to and from this site.	ᏂᏚᏍᏛ ᎭᏫᏍᎬ ᎠᎴ ᎯᎪᏩᏘᏍᎬ ᎦᎵᏍᏆᎸᏛ ᎨᏐ ᎾᎿ ᎦᏁᏟᏴᏍᏗ ᏕᎦᏛᏍᏗ.
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	What's new:	ᎢᏤᎢᏳᏍᏗ:
@@ -8971,6 +9422,10 @@
 #. the phone's browser's settings: under "Block ads and trackers"; EasyList and EasyPrivacy are names
 #, machine
 	With the EasyList and EasyPrivacy lists. Each site's shield turns it off for that site.	EasyList ᎠᎴ EasyPrivacy ᏗᏕᎬᏔᏅᎢ. ᎾᏍᎩ ᎯᎠ ᎦᎷᎯᏍᏗ ᎤᏤᎵ ᎤᎾᏓᏅᏘ ᏚᏲᏍᏔᏅᎢ.
+#. text in phonesystem.rs
+#. the phone's queue page: under "Allow alarms for an exact start"
+#, machine
+	Without Alarms & reminders, Android may start the queue a few minutes early, or late while the phone sleeps.	ᎠᎵᏍᏕᎵᏍᎩ ᏄᏛᏁᎸᎾ, Android ᎥᎿ ᏗᏓᏁᏟᏴᏍᏗ ᎢᎬᏱ ᏱᏓᎴᏅ, ᎠᎴ ᎣᏂ ᎠᏓᏅᏖᏍᎬᎢ.
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: under the boxes; | separates alternatives, * and ? are wildcards, 1x2 is season 1 episode 2
 #, machine
@@ -9228,6 +9683,10 @@
 #. a kind of file, by its extension: {ext} = "ZIP", "PDF"…
 #, machine
 	{ext} File	{ext} ᏗᏟᎶᏍᏔᏅᎯ
+#. text in a dialog box
+#. Preview of an unfinished download on a drive (FAT32, exFAT) where it can't be opened under its own name
+#, machine
+	{file} can't be previewed on this drive.	{file} ᎥᏝ ᏰᎵ ᎬᎪᎵᏰᏗ ᏱᎩ ᎠᎭᏂ ᎦᏙᎬ ᎠᏍᏆᏂᎪᏙᏗᏍᎩ.
 #. text in the main window's messages (deleting downloads' files); text in torrent downloads
 #. a message: a deleted download's file stayed on the disk; {file} = its name
 #. error dialog when a torrent's files could not be deleted; {file} is the download's name, {error} why
@@ -9257,6 +9716,10 @@
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
 #, machine
 	{file} is too large to be a list of addresses ({size}). Import reads text files, web pages and .ef2 exports of up to {limit}.	{file} ᎤᏔᎾᏓᎪᏗ {size} ᎢᎬᏁᏗ ᏂᎨᏒᎾ. Import ᎪᎵᏰᏗ ᏗᎪᏪᎵ, ᎢᏗᏔᎴᎬᎢ, ᎠᎴ .ef2 ᏗᎦᎴᏴᏔᏅᎢ {limit} ᎢᏴᎦᏘ.
+#. text in a dialog box
+#. Preview of a download with no data on the disk yet (or already finished)
+#, machine
+	{file} isn't there: nothing of it is on the disk yet.	{file} ᎥᏝ ᏳᏙᏢᎭ: ᎥᏝ ᎪᎱᏍᏗ ᏳᏜᏅᏛ ᎪᎯ ᎨᏒᎢ.
 #. text in phonesystem.rs
 #. the phone's dialog: {file} leaves the queue but stays in the downloads
 #, machine
@@ -9330,6 +9793,11 @@
 #, machine
 	{host} refused the request ({status}): too many requests from your network for now	{host} ᎤᎾᎦᏎᏍᏔᏅᎯ ᎢᏗᎬᏔᏅᎯ ({status}): ᎤᏟ ᎢᎦᎢ ᎢᏗᎬᏔᏅᎯ ᏣᏤᎵ ᎢᏗᎬᏔᏅᎯ ᎢᏳᎢ
 #. text in the download list (sizes, speeds, status)
+#. the phone's short time: hours and minutes, as "1 h 6 min" (a time left); {h} = hours, {m} = minutes
+#. {h} = hours; {m} = minutes (keep the braces as they are)
+#, machine
+	{h} h {m} min	{h} ᏑᏟ {m} ᎢᏯ
+#. text in the download list (sizes, speeds, status)
 #. {h} = hours; {m} = minutes (keep the braces as they are)
 #, machine
 	{h} hour(s) {m} min	{h} ᎢᏳᏟᎶᏓ {m} ᎢᏯᏔᏬᏍᏔᏅᎯ
@@ -9362,6 +9830,11 @@
 #. the calendar's title: {month} = a month's name, {year} = its year
 #, machine
 	{month} {year}	{month} {year}
+#. text in the download list (sizes, speeds, status)
+#. the phone's short time: minutes, as "52 min" (a time left); {m} = minutes
+#. {m} = minutes (keep the braces as they are)
+#, machine
+	{m} min	{m} ᎢᏯ
 #. text in the download list (sizes, speeds, status)
 #. {m} = minutes; {s} = seconds (keep the braces as they are)
 #, machine
@@ -9669,6 +10142,11 @@
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
 #, machine
 	{size} is too big for this {file_system} drive (files up to 4 GB)	{size} ᎤᏟ ᎡᏉᎯ ᎯᎠ {file_system} ᏓᎾᏁᎶᏗᏍᎩ ᎤᏍᏆᎸᎡ (ᎠᏑᏴᏔ 4 GB ᎢᏴ).
+#. text in the download list (sizes, speeds, status)
+#. the phone's short time: seconds, as "45 s" (a time left); {s} = seconds
+#. {s} = seconds (keep the braces as they are)
+#, machine
+	{s} s	{s} s
 #. text in the download list (sizes, speeds, status)
 #. {s} = seconds (keep the braces as they are)
 #, machine
@@ -10259,6 +10737,10 @@ extension	No video or sound found on this page yet. Play it, then open this agai
 #, machine
 extension	No video to download here	ᎥᏝ ᏗᎪᏪᎵ ᏗᎪᏪᎵ ᎾᎿ
 #. text in the browser extension
+#. video overlay menu chip to download video without subtitles
+#, machine
+extension	None	Ꮭ ᎪᎱᏍᏗ
+#. text in the browser extension
 #. under the extension's name in the toolbar button's popup: the browser can't reach the app (why is said below it); short
 #, machine
 extension	Not connected	ᏗᏙᏪᎳᏅᎯ
@@ -10491,6 +10973,10 @@ extension	Start Mister Download Manager	ᎢᏴᏛ ᏩᏍᎦᎸᏓ Mister Downloa
 #, machine
 extension	Starting...	ᎠᎴᏅᏗᎭ...
 #. text in the browser extension
+#. video overlay menu filter label for subtitle track selection
+#, machine
+extension	Subtitles	ᎦᏬᏂᎯᏍᏗ ᎪᏪᎵ
+#. text in the browser extension
 #. link at the foot of the toolbar button's popup to the creator's GitHub Sponsors page (MDM is free; this is an optional donation)
 #, machine
 extension	Support MDM	MDM ᎠᎵᏍᏕᎸᏙᏗ
@@ -10547,6 +11033,10 @@ extension	These are the downloads of the Mister Download Manager at {server}. Op
 #. why a download stayed with the browser: the app's Options don't capture downloads from this browser (its box is unticked in the list of browsers)
 #, machine
 extension	This browser isn't ticked in Options → General.	ᎯᎠ ᏗᏓᏟᎶᏍᏗ ᎨᏒ ᎥᏝ ᎤᎵᏍᎪᎸᏔᏅᎯ ᏱᎩ ᎾᎿ ᎪᎯᏍᏗ → ᎦᎸᎳᏗᏢ.
+#. text in the browser extension
+#. browser video download could not use the confirmed lookup; ask the user to select again instead of silently changing the format
+#, machine
+extension	This choice expired. Choose a quality again.	ᎯᎠ ᎠᏑᏰᏍᏗ ᎤᏍᏆᎸᎲ. ᏔᎵᏁ ᎭᏑᏰᏍᎨᏍᏗ.
 #. text in the browser extension
 #. choice under Send downloads to: the Mister Download Manager on this computer
 #, machine
@@ -11288,6 +11778,10 @@ menu	OpenGL's last start ended before its first frame	OpenGL ᎤᎾᎴᏅᎲᎯ 
 #. the trailing ... means it opens a window: keep it
 #, machine
 menu	Pair a device...	ᏗᏟᏍᏔᏅᎢ ᏗᎦᏁᏟᏴᏍᏗ...
+#. menu command in the main window
+#. verb: plays a file that is still downloading (it then downloads in order)
+#, machine
+menu	Preview	ᎢᎬᏱ ᎠᎪᏩᏛᏗ
 #. menu command in the main window; menu command in phonedl.rs; menu command in a download's progress window
 #. what double-clicking a download does — noun: show its properties
 #. noun: opens the download's Properties window

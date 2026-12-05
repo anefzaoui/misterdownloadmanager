@@ -208,6 +208,39 @@ Control MDM from your phone or another computer on the local network: see
   web pages may call it, and its secret. Beside the button, what it does now. See
   [Use MDM as an aria2 RPC server](aria2-rpc.md).
 
+## Export and import settings
+
+**Export / Import...**, at the bottom of the window beside **OK** (on every page but **Save to**,
+whose **Restore the built-in categories** has that place), takes your settings to another
+computer, or back after a fresh install:
+
+- **Export to a file...** saves them in a file (`mdm-settings.json`), and **Import from a file...**
+  reads one.
+- **Copy as text** puts the same settings on the clipboard as text, to paste in a chat, a mail or
+  a note, and **Paste text** reads them back in the other MDM: no file needed to move a home setup
+  to a work PC. A pasted message with words around the settings is fine.
+
+Importing never changes anything by itself. MDM first shows every setting the import would change,
+its value now and the new one, and **Apply** makes them all (and saves them as **OK** does), while
+**Cancel** makes none. A setting the text doesn't have stays as it is, so settings from an older
+version change only what they hold. Settings from a newer version are read as far as this one
+understands them, and the ones it doesn't know are kept for when MDM is updated. A folder, a
+program, a sound or a font that isn't on this computer is flagged in the list (a download folder
+can still be made later), and a value this version can't read is left as it is. Text that isn't
+MDM's settings is refused with the reason.
+
+What is never included: passwords and sign-ins (Sites Logins, the proxy's and site rules'
+passwords, debrid accounts, archive passwords, the aria2 secret, and request headers that sign in,
+which stay in the system's keychain), the download list (it has its own export, **Tasks →
+Export**), and what belongs to one computer: window places and sizes, the address and folder
+histories, what MDM asked once, how it draws there, and its file associations. A site rule keeps
+the password this computer already has for it.
+
+The file is readable JSON: `{"mdm_settings": 1, "mdm_version": "…", "settings": {…}}`, one key a
+setting, in the same names as the settings file.
+
+On a phone, the same four commands are in **Settings → Export and import**.
+
 ## Elsewhere
 
 A few settings live outside this window:

@@ -78,6 +78,7 @@ mod secrets;
 mod selection;
 mod selfcheck;
 mod settings;
+mod settingsio;
 // The offer of Mesa's software renderer (#476): Windows only, where WARP draws without a card;
 // Linux and macOS have their own software OpenGL.
 mod setup;
