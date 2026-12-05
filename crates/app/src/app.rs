@@ -4112,7 +4112,8 @@ impl App {
                     let mut page = phonesettings::SettingsPage::new(sec);
                     if let Some(t) = page.transfer.as_deref_mut() {
                         match then.split_once(':').unwrap_or((then, "")) {
-                            ("import", path) if !path.is_empty() => {
+                            // Off-screen test copies only, as options:import:<file>.
+                            ("import", path) if !path.is_empty() && crate::offscreen() => {
                                 t.io.pending = Some(crate::settingsio::start_review(
                                     ctx,
                                     &self.settings,
@@ -4684,12 +4685,11 @@ impl App {
                 // Export / Import settings (#1891): options:settings opens it, options:paste
                 // reviews the clipboard's text (off-screen: MDM_TEST_CLIPBOARD's file),
                 // options:import:<file> that file and options:export:<file> saves them there,
-                // as a pick there would.
+                // as a pick there would. A file named on the command channel only in off-screen
+                // test copies (the checks' runs): a person picks the file in its dialog.
                 if matches!(tab, "settings" | "paste" | "import" | "export") {
-                    self.options = self
-                        .options
-                        .take()
-                        .map(|o| o.with_transfer(ctx, tab, category));
+                    let path = if crate::offscreen() { category } else { "" };
+                    self.options = self.options.take().map(|o| o.with_transfer(ctx, tab, path));
                 }
             }
             _ => {}
@@ -17011,8 +17011,11 @@ impl App {
                     self.options = None;
                     let before = self.settings.clone();
                     self.apply_options(new);
-                    // Imported settings (#1891) may change the look, which View sets elsewhere.
+                    // Imported settings (#1891) may change the look, which View sets elsewhere,
+                    // and the speed limiter's or the torrents' sharing, which their own dialogs
+                    // set: what runs follows, as after the phone's pages.
                     self.follow_look(&before, ctx);
+                    self.follow_running(&before);
                 }
             }
         }

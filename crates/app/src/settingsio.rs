@@ -82,6 +82,9 @@ pub const LEFT_OUT: &[(&str, Left)] = &[
     // The addresses and folders used here: the list's, not settings.
     ("url_history", Left::Machine),
     ("folder_history", Left::Machine),
+    // The certificates this computer's person chose to trust anyway (Connection → Certificate):
+    // a trust decision made here, never carried to another computer or brought in from one.
+    ("allowed_certs", Left::Machine),
 ];
 
 /// Keys whose names look like a secret's and aren't, and why.
@@ -155,33 +158,90 @@ fn secret_header(name: &str) -> bool {
     n == "cookie" || n == "authorization" || n == "proxy-authorization" || secret_like(&n)
 }
 
-/// A web address with a user name or password in it (`socks5://me:pw@host`), without them.
-fn without_login(text: &str) -> Option<String> {
-    if !text.contains('@') || !text.contains("://") {
+/// An address with a sign-in in it, without it: `socks5://me:pw@host` and `me:pw@host:1080`
+/// (a proxy typed without its scheme, as Options keeps it) become `socks5://host` and
+/// `host:1080`. Without a scheme, only a user name with a password (`me:pw@`) is taken out,
+/// unless `address` says the text is an address (a proxy's), when a user name alone is too.
+fn without_login(text: &str, address: bool) -> Option<String> {
+    let t = text.trim();
+    if !t.contains('@') {
         return None;
     }
-    let mut url = url::Url::parse(text.trim()).ok()?;
-    if url.username().is_empty() && url.password().is_none() {
-        return None;
+    if let Some((scheme, rest)) = t.split_once("://") {
+        if let Ok(mut url) = url::Url::parse(t) {
+            if url.username().is_empty() && url.password().is_none() {
+                return None;
+            }
+            url.set_username("").ok()?;
+            url.set_password(None).ok()?;
+            return Some(url.to_string());
+        }
+        return without_userinfo(rest, true).map(|rest| format!("{scheme}://{rest}"));
     }
-    url.set_username("").ok()?;
-    url.set_password(None).ok()?;
-    Some(url.to_string())
+    without_userinfo(t, address)
 }
 
-/// Every string in `v` that is an address with a login, without it.
-fn scrub_logins(v: &mut Value) {
+/// `user:pw@host/rest` without its `user:pw@` (with `any`, `user@` too), when what follows the
+/// `@` is a host (a name, an address, a port): never a part of a path or of a sentence.
+fn without_userinfo(rest: &str, any: bool) -> Option<String> {
+    let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let (authority, tail) = rest.split_at(end);
+    let (user, host) = authority.rsplit_once('@')?;
+    let host_like = !host.is_empty()
+        && host
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || ".-_:[]".contains(c));
+    let user_like = !user.is_empty() && !user.contains(['\\', ' ', '\t']);
+    (host_like && user_like && (any || user.contains(':'))).then(|| format!("{host}{tail}"))
+}
+
+/// Every string in `v` with a sign-in in it, without it ([`without_login`]).
+fn scrub_logins(v: &mut Value, address: bool) {
     match v {
         Value::String(s) => {
-            if let Some(clean) = without_login(s) {
+            if let Some(clean) = without_login(s, address) {
                 *s = clean;
             }
         }
-        Value::Array(a) => a.iter_mut().for_each(scrub_logins),
-        Value::Object(o) => o.values_mut().for_each(scrub_logins),
+        Value::Array(a) => a.iter_mut().for_each(|v| scrub_logins(v, address)),
+        Value::Object(o) => o.values_mut().for_each(|v| scrub_logins(v, address)),
         _ => {}
     }
 }
+
+/// Whether an address carries a sign-in of its own: a query (`?passkey=…`, `?token=…`) or a
+/// path part that looks like a key (a private tracker's `/0a1b…9f/announce`, a DNS service's
+/// account in its DNS over HTTPS address). Such an address is the account's, not a setting.
+pub fn private_address(text: &str) -> bool {
+    let Ok(url) = url::Url::parse(text.trim()) else {
+        return false;
+    };
+    url.query().is_some_and(|q| !q.is_empty())
+        || url.path_segments().into_iter().flatten().any(key_like)
+}
+
+/// A part of an address that looks like a key: 16 letters and digits or more, both in it.
+fn key_like(part: &str) -> bool {
+    part.len() >= 16
+        && part
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+        && part.chars().any(|c| c.is_ascii_digit())
+        && part.chars().any(|c| c.is_ascii_alphabetic())
+}
+
+/// The settings that are addresses, each left out when it carries a sign-in of its own
+/// ([`private_address`]); a list keeps its other entries.
+const ADDRESSES: &[&str] = &[
+    "torrent_extra_trackers",
+    "torrent_blocklist",
+    "torrent_public_trackers_url",
+    "dns_doh_url",
+    "proxy_script",
+];
+
+/// The settings that name a proxy: a user name in them goes too ([`without_login`]).
+const PROXY_ADDRESSES: &[&str] = &["proxy_host"];
 
 /// The settings' object as it may be carried: the keys left out gone, site rules without their
 /// proxy password and secret headers, no address with a login in it. Both ways: what is written,
@@ -197,10 +257,29 @@ fn carried_object(
             if let Some(Value::Array(headers)) = rule.get_mut("headers") {
                 headers.retain(|h| !h.get(0).and_then(Value::as_str).is_some_and(secret_header));
             }
+            if let Some(proxy) = rule.get_mut("proxy") {
+                scrub_logins(proxy, true);
+            }
+        }
+    }
+    for key in PROXY_ADDRESSES {
+        if let Some(v) = o.get_mut(*key) {
+            scrub_logins(v, true);
+        }
+    }
+    for key in ADDRESSES {
+        match o.get_mut(*key) {
+            Some(Value::Array(list)) => {
+                list.retain(|v| !v.as_str().is_some_and(private_address));
+            }
+            Some(Value::String(text)) if private_address(text) => {
+                o.remove(*key);
+            }
+            _ => {}
         }
     }
     let mut v = Value::Object(o);
-    scrub_logins(&mut v);
+    scrub_logins(&mut v, false);
     match v {
         Value::Object(o) => o,
         _ => Map::new(),
@@ -290,6 +369,8 @@ pub enum Refused {
     Empty,
     /// Something else than MDM's settings.
     NotSettings,
+    /// More than a settings file could be ([`MAX_BYTES`]).
+    TooLarge,
 }
 
 impl Refused {
@@ -302,6 +383,10 @@ impl Refused {
             Refused::NotSettings => crate::i18n::t(
                 "This isn't Mister Download Manager settings. Copy them with Copy as text, or save them with Export to a file, in the other MDM.",
             ),
+            // i18n: Options → Export / Import settings: the file picked or the text pasted is far larger than settings are (over 1 MB)
+            Refused::TooLarge => {
+                crate::i18n::t("This is too large to be Mister Download Manager settings.")
+            }
         }
     }
 }
@@ -309,6 +394,9 @@ impl Refused {
 /// `text` read as MDM's settings: the whole text, or the one object in it (pasted from a chat or
 /// a mail with words around it, or in a code block).
 pub fn read(text: &str) -> Result<Incoming, Refused> {
+    if text.len() as u64 > MAX_BYTES {
+        return Err(Refused::TooLarge);
+    }
     let text = text.trim_start_matches('\u{feff}').trim();
     if text.is_empty() {
         return Err(Refused::Empty);
@@ -348,8 +436,12 @@ pub fn read(text: &str) -> Result<Incoming, Refused> {
 pub enum Note {
     None,
     /// Folders or files it names that this computer doesn't have (they may be made later: a
-    /// download's folder is). Applied all the same.
-    Missing(Vec<String>),
+    /// download's folder is), and those on another computer (`\\server\share`), never looked
+    /// at before Apply: looking would reach that computer. Applied all the same.
+    Paths {
+        missing: Vec<String>,
+        network: Vec<String>,
+    },
     /// A key this version doesn't know (a newer MDM's): kept for when MDM is updated.
     Kept,
     /// A value this version can't read: left as it is, not applied.
@@ -361,10 +453,304 @@ pub enum Note {
 pub struct Change {
     /// Its key, as the file names it.
     pub key: String,
+    /// What it decides when that matters most ([`RISKY`]): shown first, under Options' name.
+    pub risk: Option<Risk>,
     /// Its value now and the new one, as text ([`shown`]).
     pub now: String,
     pub new: String,
     pub note: Note,
+}
+
+/// What a setting decides that an import should not change unseen: shown first in the review,
+/// each with what it does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Risk {
+    /// It runs a program, or has one read its own configuration.
+    Runs,
+    /// Where downloads are saved.
+    Folders,
+    /// Where MDM's connections go: a proxy, a DNS server, a site's rule, a list fetched.
+    Connections,
+    /// Which browser's cookies yt-dlp signs in with.
+    Cookies,
+    /// Other programs or devices that may reach MDM.
+    Listens,
+    /// Sites that may send links to MDM.
+    Sites,
+    /// Whether MDM asks before a download starts.
+    Asks,
+}
+
+impl Risk {
+    /// The review's note for it.
+    pub fn text(self) -> &'static str {
+        match self {
+            // i18n: Import settings: what a changed setting does (the 7-Zip program, yt-dlp's own config file)
+            Risk::Runs => crate::i18n::t("Runs a program"),
+            // i18n: Import settings: what a changed setting does (the categories' folders)
+            Risk::Folders => crate::i18n::t("Where downloads are saved"),
+            // i18n: Import settings: what a changed setting does (the proxy, DNS, site rules)
+            Risk::Connections => crate::i18n::t("Where MDM's connections go"),
+            // i18n: Import settings: what a changed setting does (the browser whose cookies yt-dlp reads)
+            Risk::Cookies => crate::i18n::t("Which browser's sign-ins yt-dlp uses"),
+            // i18n: Import settings: what a changed setting does (remote control, aria2 RPC, incoming torrent connections)
+            Risk::Listens => crate::i18n::t("Lets other programs or devices reach MDM"),
+            // i18n: Import settings: what a changed setting does (Click'n'Load and the sites allowed to use it)
+            Risk::Sites => crate::i18n::t("Which sites may send links to MDM"),
+            // i18n: Import settings: what a changed setting does (the start download dialog)
+            Risk::Asks => crate::i18n::t("Whether MDM asks before a download starts"),
+        }
+    }
+}
+
+/// The settings that decide what runs, where files go and whom MDM connects to or trusts, in
+/// the order the review shows them, each with Options' name for it.
+const RISKY: &[(&str, Risk, &str)] = &[
+    // i18n: Import settings: the setting Options → Archives → Use another program... chooses
+    (
+        "seven_zip_path",
+        Risk::Runs,
+        crate::i18n::mark("7-Zip program"),
+    ),
+    (
+        "ytdlp_config",
+        Risk::Runs,
+        crate::i18n::mark("Use my yt-dlp config file"),
+    ),
+    (
+        "category_dirs",
+        Risk::Folders,
+        crate::i18n::mark("Category folder"),
+    ),
+    (
+        "custom_categories",
+        Risk::Folders,
+        crate::i18n::mark("Categories"),
+    ),
+    // i18n: Import settings: Options → Save to's choice to save every download in General's folder
+    (
+        "one_folder",
+        Risk::Folders,
+        crate::i18n::mark("One folder for every download"),
+    ),
+    (
+        "proxy_mode",
+        Risk::Connections,
+        crate::i18n::mark("Proxy / socks configuration"),
+    ),
+    // i18n: Import settings: Options → Proxy / Socks: the proxy taken from the browser's settings
+    (
+        "proxy_from_browser",
+        Risk::Connections,
+        crate::i18n::mark("Proxy from the browser"),
+    ),
+    // i18n: Import settings: Options → Proxy / Socks: HTTP, SOCKS4 or SOCKS5
+    (
+        "proxy_kind",
+        Risk::Connections,
+        crate::i18n::mark("Proxy type"),
+    ),
+    (
+        "proxy_host",
+        Risk::Connections,
+        crate::i18n::mark("Proxy server address"),
+    ),
+    // i18n: Import settings: Options → Proxy / Socks: the proxy server's port
+    (
+        "proxy_port",
+        Risk::Connections,
+        crate::i18n::mark("Proxy port"),
+    ),
+    // i18n: Import settings: Options → Proxy / Socks: the user name the proxy is signed in to with (never its password)
+    (
+        "proxy_user",
+        Risk::Connections,
+        crate::i18n::mark("Proxy user name"),
+    ),
+    // i18n: Import settings: Options → Proxy / Socks: the automatic configuration script's address
+    (
+        "proxy_script",
+        Risk::Connections,
+        crate::i18n::mark("Proxy configuration script"),
+    ),
+    (
+        "proxy_remote_dns",
+        Risk::Connections,
+        crate::i18n::mark("Look up site names through the proxy"),
+    ),
+    // i18n: Import settings: Torrent settings: torrents' connections through the proxy too
+    (
+        "torrent_proxy",
+        Risk::Connections,
+        crate::i18n::mark("Torrents through the proxy"),
+    ),
+    (
+        "dns_mode",
+        Risk::Connections,
+        crate::i18n::mark("DNS settings"),
+    ),
+    // i18n: Import settings: Options → Connection → DNS settings: the DNS service chosen
+    (
+        "dns_provider",
+        Risk::Connections,
+        crate::i18n::mark("DNS service"),
+    ),
+    // i18n: Import settings: Options → Connection → DNS settings: the DNS servers' addresses typed
+    (
+        "dns_servers",
+        Risk::Connections,
+        crate::i18n::mark("DNS servers"),
+    ),
+    (
+        "dns_doh_url",
+        Risk::Connections,
+        crate::i18n::mark("DNS over HTTPS address"),
+    ),
+    (
+        "dns_tls_name",
+        Risk::Connections,
+        crate::i18n::mark("DNS over TLS"),
+    ),
+    // i18n: Import settings: Options → Connection → DNS settings: the NextDNS configuration's ID
+    (
+        "dns_nextdns_id",
+        Risk::Connections,
+        crate::i18n::mark("NextDNS ID"),
+    ),
+    (
+        "site_rules",
+        Risk::Connections,
+        crate::i18n::mark("Site rules"),
+    ),
+    // i18n: Import settings: Options → Connection: the network adapter downloads go through
+    (
+        "net_adapter",
+        Risk::Connections,
+        crate::i18n::mark("Network adapter"),
+    ),
+    // i18n: Import settings: Torrent settings: the address of the list of blocked peers
+    (
+        "torrent_blocklist",
+        Risk::Connections,
+        crate::i18n::mark("Torrent blocklist"),
+    ),
+    // i18n: Import settings: Torrent settings: the address of the public trackers' list
+    (
+        "torrent_public_trackers_url",
+        Risk::Connections,
+        crate::i18n::mark("Public trackers list"),
+    ),
+    (
+        "video_cookies",
+        Risk::Cookies,
+        crate::i18n::mark("Cookies for video sites"),
+    ),
+    // i18n: Import settings: Options → Downloads → Cookies for video sites: the browser's profile
+    (
+        "video_cookies_profile",
+        Risk::Cookies,
+        crate::i18n::mark("Browser profile for cookies"),
+    ),
+    (
+        "remote_on",
+        Risk::Listens,
+        crate::i18n::mark("Let phones and computers on the local network control MDM"),
+    ),
+    // i18n: Import settings: Options → Remote: the remote control's port
+    (
+        "remote_port",
+        Risk::Listens,
+        crate::i18n::mark("Remote control port"),
+    ),
+    // i18n: Import settings: Options → Remote → Listen on: the address the remote control answers on
+    (
+        "remote_listen",
+        Risk::Listens,
+        crate::i18n::mark("Remote control address"),
+    ),
+    (
+        "aria2_on",
+        Risk::Listens,
+        crate::i18n::mark("Answer aria2 RPC calls"),
+    ),
+    // i18n: Import settings: Options → Remote → aria2 RPC: its port
+    (
+        "aria2_port",
+        Risk::Listens,
+        crate::i18n::mark("aria2 RPC port"),
+    ),
+    (
+        "aria2_network",
+        Risk::Listens,
+        crate::i18n::mark("Also from the local network (Remote's Listen on)"),
+    ),
+    // i18n: Import settings: the local automation API (status queries over MDM's command channel)
+    (
+        "automation_api",
+        Risk::Listens,
+        crate::i18n::mark("Automation API"),
+    ),
+    // i18n: Import settings: Torrent settings: accept connections from other peers
+    (
+        "torrent_incoming",
+        Risk::Listens,
+        crate::i18n::mark("Incoming torrent connections"),
+    ),
+    // i18n: Import settings: Torrent settings: open the torrent port on the router (UPnP)
+    (
+        "torrent_upnp",
+        Risk::Listens,
+        crate::i18n::mark("Open the torrent port on the router"),
+    ),
+    (
+        "cnl_on",
+        Risk::Sites,
+        crate::i18n::mark("Accept Click'n'Load from web pages (port 9666)"),
+    ),
+    // i18n: Import settings: the sites allowed or blocked from sending links by Click'n'Load
+    (
+        "cnl_sites",
+        Risk::Sites,
+        crate::i18n::mark("Click'n'Load sites"),
+    ),
+    (
+        "show_start_dialog",
+        Risk::Asks,
+        crate::i18n::mark("Show start download dialog"),
+    ),
+];
+
+/// What a setting decides, when it is one of [`RISKY`].
+fn risk(key: &str) -> Option<Risk> {
+    RISKY.iter().find(|(k, _, _)| *k == key).map(|(_, r, _)| *r)
+}
+
+impl Change {
+    /// Its name in the review: Options' own for the settings that decide most, else its key.
+    pub fn label(&self) -> String {
+        RISKY
+            .iter()
+            .find(|(k, _, _)| *k == self.key)
+            .map(|(_, _, label)| crate::i18n::t(label).to_owned())
+            .unwrap_or_else(|| crate::i18n::ltr(&self.key))
+    }
+
+    /// The review's note: what it decides, then what to know about its value (a path, which
+    /// may be long, last).
+    pub fn note(&self) -> String {
+        let risk = self.risk.map(Risk::text).unwrap_or_default();
+        let note = note_text(&self.note);
+        match (risk.is_empty(), note.is_empty()) {
+            (_, true) => risk.to_owned(),
+            (true, false) => note,
+            (false, false) => format!("{risk} · {note}"),
+        }
+    }
+
+    /// Whether its note warns (a path that isn't here or wasn't looked at, a value not read).
+    pub fn warns(&self) -> bool {
+        matches!(self.note, Note::Paths { .. } | Note::NotRead)
+    }
 }
 
 /// What an import would change ([`review`]).
@@ -381,6 +767,11 @@ pub struct Review {
 }
 
 impl Review {
+    /// How many of the changes come first, under their own heading ([`RISKY`]).
+    pub fn risky(&self) -> usize {
+        self.changes.iter().filter(|c| c.risk.is_some()).count()
+    }
+
     /// How many changes Apply makes.
     pub fn applied(&self) -> usize {
         self.changes
@@ -412,44 +803,58 @@ impl Here {
     }
 }
 
-/// The paths a setting's value names that `here` doesn't have.
-fn missing(key: &str, v: &Value, here: &Here) -> Vec<String> {
-    let path =
-        |s: &str| (!s.trim().is_empty() && !(here.exists)(Path::new(s))).then(|| s.to_owned());
-    let mut out = Vec::new();
-    match key {
-        "interface_font" | "seven_zip_path" => out.extend(v.as_str().and_then(path)),
-        // Its profile may be a name rather than a folder: only a full path is looked for.
-        "video_cookies_profile" => out.extend(
-            v.as_str()
-                .filter(|s| Path::new(s).is_absolute())
-                .and_then(path),
-        ),
-        // [category, folder] pairs.
-        "category_dirs" => {
-            for pair in v.as_array().into_iter().flatten() {
-                out.extend(pair.get(1).and_then(Value::as_str).and_then(path));
-            }
+/// Whether a path is on another computer (`\\server\share`, `//server/share`,
+/// `\\?\UNC\server\share`): looking at it would reach that computer, so it isn't looked at.
+pub fn network_path(p: &str) -> bool {
+    let mut c = p.trim_start().chars();
+    matches!((c.next(), c.next()), (Some('\\' | '/'), Some('\\' | '/')))
+}
+
+/// The paths a setting's value names that `here` doesn't have, and those on another computer
+/// (never looked at: [`network_path`]).
+fn missing(key: &str, v: &Value, here: &Here) -> (Vec<String>, Vec<String>) {
+    let (mut gone, mut network) = (Vec::new(), Vec::new());
+    let mut path = |s: &str| {
+        if s.trim().is_empty() {
+        } else if network_path(s) {
+            network.push(s.to_owned());
+        } else if !(here.exists)(Path::new(s)) {
+            gone.push(s.to_owned());
         }
-        // [on, sound file].
-        "sounds" => {
+    };
+    match key {
+        "interface_font" | "seven_zip_path" => v.as_str().into_iter().for_each(&mut path),
+        // Its profile may be a name rather than a folder: only a full path is looked for.
+        "video_cookies_profile" => v
+            .as_str()
+            .filter(|s| network_path(s) || Path::new(s).is_absolute())
+            .into_iter()
+            .for_each(&mut path),
+        // [category, folder] pairs; [on, sound file].
+        "category_dirs" | "sounds" => {
             for pair in v.as_array().into_iter().flatten() {
-                out.extend(pair.get(1).and_then(Value::as_str).and_then(path));
+                pair.get(1)
+                    .and_then(Value::as_str)
+                    .into_iter()
+                    .for_each(&mut path);
             }
         }
         "custom_categories" => {
             for c in v.as_array().into_iter().flatten() {
-                out.extend(c.get("folder").and_then(Value::as_str).and_then(path));
+                c.get("folder")
+                    .and_then(Value::as_str)
+                    .into_iter()
+                    .for_each(&mut path);
             }
         }
         "theme" => {
             if let Some(id) = v.as_str().filter(|id| !(here.theme)(id)) {
-                out.push(id.to_owned());
+                gone.push(id.to_owned());
             }
         }
         _ => {}
     }
-    out
+    (gone, network)
 }
 
 /// What importing `incoming` into `current` would change, and the settings it would make.
@@ -476,6 +881,7 @@ pub fn review(current: &Settings, incoming: &Incoming, here: &Here) -> Review {
                 made.insert(key.clone(), new.clone());
                 changes.push(Change {
                     key: key.clone(),
+                    risk: None,
                     now: shown(now.unwrap_or(&Value::Null)),
                     new: shown(new),
                     note: Note::Kept,
@@ -503,15 +909,16 @@ pub fn review(current: &Settings, incoming: &Incoming, here: &Here) -> Review {
                         continue;
                     }
                     made = trial;
-                    let lost = missing(key, &read_back, here);
+                    let (missing, network) = missing(key, &read_back, here);
                     changes.push(Change {
                         key: key.clone(),
+                        risk: risk(key),
                         now: shown(now.unwrap_or(&Value::Null)),
                         new: shown(&read_back),
-                        note: if lost.is_empty() {
+                        note: if missing.is_empty() && network.is_empty() {
                             Note::None
                         } else {
-                            Note::Missing(lost)
+                            Note::Paths { missing, network }
                         },
                     });
                 }
@@ -519,6 +926,7 @@ pub fn review(current: &Settings, incoming: &Incoming, here: &Here) -> Review {
                     tracing::info!("settings import: {key} not read ({e})");
                     changes.push(Change {
                         key: key.clone(),
+                        risk: risk(key),
                         now: shown(now.unwrap_or(&Value::Null)),
                         new: shown(new),
                         note: Note::NotRead,
@@ -526,6 +934,14 @@ pub fn review(current: &Settings, incoming: &Incoming, here: &Here) -> Review {
                 }
             }
         }
+        // What decides what runs, where files go and whom MDM trusts first, in RISKY's order;
+        // the rest as the file has them.
+        changes.sort_by_key(|c| {
+            RISKY
+                .iter()
+                .position(|(k, _, _)| *k == c.key)
+                .unwrap_or(RISKY.len())
+        });
         let mut settings: Settings =
             serde_json::from_value(Value::Object(made)).unwrap_or_else(|_| current.clone());
         // As a list read at start is (store::load_from).
@@ -648,11 +1064,24 @@ fn compact(v: &Value) -> String {
 pub fn note_text(note: &Note) -> String {
     match note {
         Note::None => String::new(),
-        Note::Missing(paths) => crate::i18n::fmt(
-            // i18n: Import settings: the new value names a folder or file that this computer doesn't have; {path} is the first one. Applied all the same
-            crate::i18n::t("Not found on this computer: {path}"),
-            &[("path", &crate::i18n::ltr(&paths[0]))],
-        ),
+        Note::Paths { missing, network } => {
+            let mut parts = Vec::new();
+            if let Some(path) = missing.first() {
+                parts.push(crate::i18n::fmt(
+                    // i18n: Import settings: the new value names a folder or file that this computer doesn't have; {path} is the first one. Applied all the same
+                    crate::i18n::t("Not found on this computer: {path}"),
+                    &[("path", &crate::i18n::ltr(path))],
+                ));
+            }
+            if let Some(path) = network.first() {
+                parts.push(crate::i18n::fmt(
+                    // i18n: Import settings: the new value names a folder on another computer (\\server\share); it isn't looked at before Apply, as looking would reach that computer. {path} is the first one
+                    crate::i18n::t("Network path, not checked: {path}"),
+                    &[("path", &crate::i18n::ltr(path))],
+                ));
+            }
+            parts.join(" · ")
+        }
         // i18n: Import settings: a setting from a newer version of MDM that this version doesn't know; it is kept, and used once MDM is updated
         Note::Kept => crate::i18n::t("From a newer version: kept for later").to_owned(),
         // i18n: Import settings: a setting whose new value this version can't read; the setting stays as it is
@@ -660,14 +1089,36 @@ pub fn note_text(note: &Note) -> String {
     }
 }
 
-/// The settings file at `path`, as text (no more than a settings file could be).
+/// The settings file at `path`, as text: no more than a settings file could be and one byte,
+/// so a larger file is said to be too large ([`read`]) rather than not settings.
 pub fn read_file(path: &Path) -> std::io::Result<String> {
     use std::io::Read as _;
     let mut bytes = Vec::new();
     std::fs::File::open(path)?
-        .take(MAX_BYTES)
+        .take(MAX_BYTES + 1)
         .read_to_end(&mut bytes)?;
     Ok(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+#[cfg_attr(not(any(target_os = "android", test)), allow(dead_code))]
+/// `path`, or when `taken` says it is, the first `name (2).json`, `name (3).json`... that isn't
+/// (where a picker that doesn't ask would write over an earlier export).
+pub fn free_name(path: &Path, taken: impl Fn(&Path) -> bool) -> std::path::PathBuf {
+    if !taken(path) {
+        return path.to_owned();
+    }
+    let stem = path
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let ext = path
+        .extension()
+        .map(|e| format!(".{}", e.to_string_lossy()))
+        .unwrap_or_default();
+    (2..10_000)
+        .map(|n| path.with_file_name(format!("{stem} ({n}){ext}")))
+        .find(|p| !taken(p))
+        .unwrap_or_else(|| path.to_owned())
 }
 
 /// An import being read: the text taken apart and reviewed beside the window's thread.
@@ -689,6 +1140,7 @@ pub fn start_review(
             (Some(t), _) => Ok(t),
             (None, Some(p)) => read_file(&p).map_err(|e| {
                 crate::i18n::fmt(
+                    // i18n: Options → Export / Import settings: Import from a file couldn't open or read the file picked; {error} is the system's reason
                     crate::i18n::t("The file could not be read: {error}"),
                     &[("error", &e.to_string())],
                 )
@@ -802,6 +1254,10 @@ impl Transfer {
     /// review done (returned, for the window to show).
     pub fn poll(&mut self, ctx: &egui::Context, s: &Settings) -> Option<Review> {
         if let Some(path) = crate::winui::picked(ctx, PICK_EXPORT) {
+            // Android's picker gives a folder and the name proposed, and asks nothing about a
+            // file already there: an earlier export is kept, this one takes the next free name.
+            #[cfg(target_os = "android")]
+            let path = free_name(&path, |p| p.exists());
             self.export_to(&path, s);
         }
         if let Some(path) = crate::winui::picked(ctx, PICK_IMPORT) {
@@ -814,6 +1270,9 @@ impl Transfer {
                 Some(text) => {
                     self.pasting = None;
                     match text {
+                        Some(t) if t.len() as u64 > MAX_BYTES => {
+                            self.say(Refused::TooLarge.text(), true)
+                        }
                         Some(t) => self.pending = Some(start_review(ctx, s, Some(t), None)),
                         None => self.say(
                             // i18n: Options → Export / Import settings: Paste text found no text on the clipboard
@@ -870,7 +1329,7 @@ pub const PASTE_TEXT: &str = crate::i18n::mark("Paste text");
 /// Never included, said under the buttons (desktop and phone).
 // i18n: Options → Export / Import settings (and the phone's page): what the exported settings never hold
 pub const NEVER_INCLUDED: &str = crate::i18n::mark(
-    "Never included: passwords and sign-ins (they stay in the system's keychain), the download list, and what belongs to this computer, such as window positions.",
+    "Never included: passwords and sign-ins (they stay in the system's keychain), addresses that carry a sign-in or a private key, the download list, and what belongs to this computer, such as window positions and trusted certificates.",
 );
 
 #[cfg(test)]
@@ -1062,16 +1521,36 @@ mod tests {
             complete_snoozed_until: Some(1),
             window_system: Some(crate::settings::WindowSystemPick::X11),
             interface_font: Some("font.ttf".into()),
+            window: Some([1, 2, 3, 4]),
+            drop_target_pos: Some((1, 2)),
+            grabber_size: Some([1, 2]),
+            torrent_associations: Some(true),
+            language: Some("de".into()),
+            browsers: vec![("Brave".into(), true)],
+            excluded_addresses: vec!["https://a.test/x".into()],
+            category_dirs: vec![("Music".into(), "/m".into())],
+            url_history: vec!["https://a.test/S3CRET-history".into()],
+            folder_history: vec!["/f".into()],
+            conn_exceptions: vec![("a.test".into(), 2)],
+            site_logins: vec![("a.test".into(), "me".into(), "S3CRET-login".into())],
+            debrid_accounts: vec![crate::settings::DebridAccount {
+                id: 1,
+                user: "me".into(),
+                secret: "S3CRET-debrid".into(),
+                ..Default::default()
+            }],
+            torrent_extra_trackers: vec!["https://t.test/announce?passkey=S3CRET-pk".into()],
+            cnl_sites: vec![("a.test".into(), true)],
             ..Default::default()
         };
         s.site_rules.push(mdm_ipc::siterules::SiteRule {
             site: "a.test".into(),
-            proxy: Some("p.test:1".into()),
+            proxy: Some("u:S3CRET-rule-inline@p.test:1".into()),
             proxy_user: "u".into(),
-            proxy_pass: "p".into(),
+            proxy_pass: "S3CRET-rule".into(),
+            headers: vec![("Authorization".into(), "S3CRET-header".into())],
             ..Default::default()
         });
-        s.debrid_accounts.push(Default::default());
         s.custom_categories.push(crate::model::CustomCategory {
             id: 1,
             name: "N".into(),
@@ -1079,7 +1558,30 @@ mod tests {
             sites: String::new(),
             folder: Some("f".into()),
         });
+        s.allowed_certs = serde_json::from_value(json!([{
+            "host": "a.test", "port": 443, "sha256": "ab".repeat(32), "problem": "untrusted"
+        }]))
+        .unwrap();
+        s.builtin_categories = serde_json::from_value(json!([{
+            "category": serde_json::to_value(crate::model::Category::Music).unwrap(),
+            "name": "Tunes",
+            "sites": "a.test",
+        }]))
+        .unwrap();
+        s.proxy_pass = "S3CRET-proxy".into();
+        s.proxy_host = "ann:S3CRET-inline@proxy.test".into();
+        s.archive_passwords = "S3CRET-zip".into();
+        s.aria2_token = "S3CRET-aria2".into();
+        s.dns_doh_url = "https://doh.test/S3CRETabcdef0123456789".into();
+        s.extra.clear();
         let every = crate::secrets::prepared(|| serde_json::to_value(&s).unwrap());
+        // Every list is filled, so what its entries hold is walked too: a new list setting
+        // fails here until it is given an entry above.
+        for (k, v) in every.as_object().unwrap() {
+            if let Value::Array(a) = v {
+                assert!(!a.is_empty(), "{k}: give it an entry in this test");
+            }
+        }
         let mut unlisted = Vec::new();
         fn walk(v: &Value, path: &str, out: &mut Vec<String>) {
             match v {
@@ -1111,6 +1613,31 @@ mod tests {
             "secret-like settings exported: {leaked:?}; list them in settingsio::LEFT_OUT \
              (or NOT_SECRET with the reason), and strip nested ones in carried_object"
         );
+        // No value in it carries a sign-in: none of the markers above, no `user:password@`,
+        // no address with a key of its own.
+        let text = serde_json::to_string(&exported).unwrap();
+        assert!(!text.contains("S3CRET"), "{text}");
+        fn strings(v: &Value, out: &mut Vec<String>) {
+            match v {
+                Value::String(s) => out.push(s.clone()),
+                Value::Array(a) => a.iter().for_each(|v| strings(v, out)),
+                Value::Object(o) => o.values().for_each(|v| strings(v, out)),
+                _ => {}
+            }
+        }
+        let mut all = Vec::new();
+        strings(&exported, &mut all);
+        for text in &all {
+            assert!(without_login(text, false).is_none(), "{text}");
+        }
+        for key in ADDRESSES {
+            let mut values = Vec::new();
+            strings(&exported[*key], &mut values);
+            assert!(
+                !values.iter().any(|v| private_address(v)),
+                "{key}: {values:?}"
+            );
+        }
         // Every secret-like top-level field is in one of the two lists.
         for p in unlisted.iter().filter(|p| !p.contains(['.', '['])) {
             assert!(
@@ -1249,24 +1776,258 @@ mod tests {
                 .find(|c| c.key == k)
                 .map(|c| c.note.clone())
         };
-        assert_eq!(
-            note("category_dirs"),
-            Some(Note::Missing(vec!["/home/ann/missing/Music".into()]))
-        );
-        assert_eq!(
-            note("seven_zip_path"),
-            Some(Note::Missing(vec!["/opt/missing/7zz".into()]))
-        );
-        assert_eq!(
-            note("sounds"),
-            Some(Note::Missing(vec!["/sounds/missing.wav".into()]))
-        );
-        assert_eq!(
-            note("theme"),
-            Some(Note::Missing(vec!["gone-theme".into()]))
-        );
+        let gone = |p: &str| {
+            Some(Note::Paths {
+                missing: vec![p.into()],
+                network: Vec::new(),
+            })
+        };
+        assert_eq!(note("category_dirs"), gone("/home/ann/missing/Music"));
+        assert_eq!(note("seven_zip_path"), gone("/opt/missing/7zz"));
+        assert_eq!(note("sounds"), gone("/sounds/missing.wav"));
+        assert_eq!(note("theme"), gone("gone-theme"));
         assert_eq!(note("interface_font"), Some(Note::None));
         assert_eq!(r.settings.seven_zip_path, "/opt/missing/7zz");
-        assert!(note_text(&Note::Missing(vec!["x".into()])).contains('x'));
+        assert!(note_text(&gone("x").unwrap()).contains('x'));
+    }
+
+    /// A path on another computer is never looked at before Apply (looking would reach it): it
+    /// is flagged as not checked, and applied as the others.
+    #[test]
+    fn network_paths_are_flagged_not_looked_at() {
+        let here = Here {
+            exists: |p| {
+                assert!(
+                    !network_path(&p.to_string_lossy()),
+                    "looked at {}",
+                    p.display()
+                );
+                true
+            },
+            theme: |_| true,
+        };
+        for p in [
+            r"\\server\share\Music",
+            "//server/share/Music",
+            r"\\?\UNC\server\share\Music",
+            r"\\127.0.0.1@8445\DavWWWRoot\Music",
+            r"/\server\share",
+        ] {
+            assert!(network_path(p), "{p}");
+        }
+        for p in [r"C:\Music", "/home/ann/Music", r"\Music", "Music"] {
+            assert!(!network_path(p), "{p}");
+        }
+        let home = Settings {
+            category_dirs: vec![
+                ("Music".into(), r"\\server\share\Music".into()),
+                ("Video".into(), "/srv/Video".into()),
+            ],
+            seven_zip_path: "//server/tools/7z.exe".into(),
+            video_cookies_profile: r"\\server\profiles\ann".into(),
+            ..Default::default()
+        };
+        let r = review(&Settings::default(), &read(&export(&home)).unwrap(), &here);
+        let note = |k: &str| {
+            r.changes
+                .iter()
+                .find(|c| c.key == k)
+                .map(|c| c.note.clone())
+        };
+        let unchecked = |p: &str| {
+            Some(Note::Paths {
+                missing: Vec::new(),
+                network: vec![p.into()],
+            })
+        };
+        assert_eq!(note("category_dirs"), unchecked(r"\\server\share\Music"));
+        assert_eq!(note("seven_zip_path"), unchecked("//server/tools/7z.exe"));
+        assert_eq!(
+            note("video_cookies_profile"),
+            unchecked(r"\\server\profiles\ann")
+        );
+        let c = r.changes.iter().find(|c| c.key == "category_dirs").unwrap();
+        assert!(c.warns());
+        assert!(c.note().contains(r"\\server\share\Music"), "{}", c.note());
+        assert_eq!(
+            r.settings.category_dirs, home.category_dirs,
+            "applied all the same"
+        );
+    }
+
+    /// A proxy's sign-in written into its address (with its scheme, or without it as Options
+    /// keeps a typed `socks5://` address), a site rule's proxy's too, never leaves; an address
+    /// that carries a key of its own (a private tracker's, a DNS service's account) is left out.
+    #[test]
+    fn sign_ins_in_addresses_stay_out() {
+        assert_eq!(
+            without_login("ann:S3CRET@proxy.example.test:1080", false).as_deref(),
+            Some("proxy.example.test:1080")
+        );
+        assert_eq!(
+            without_login("ann@proxy.example.test", true).as_deref(),
+            Some("proxy.example.test")
+        );
+        assert_eq!(
+            without_login("ann@example.test", false),
+            None,
+            "a mail address"
+        );
+        assert_eq!(without_login(r"C:\Users\a:b@c", false), None, "a path");
+        assert_eq!(
+            without_login("http://ann:S3CRET@proxy.example.test:8080/x", false).as_deref(),
+            Some("http://proxy.example.test:8080/x")
+        );
+        let mut home = Settings {
+            proxy_host: "ann:S3CRET-host@proxy.example.test".into(),
+            proxy_script: "http://pac.example.test/proxy.pac?token=S3CRET-pac".into(),
+            dns_doh_url: "https://doh.example.test/dns-query/S3CRETabcdef0123456789".into(),
+            torrent_blocklist: "https://lists.example.test/block.p2p?key=S3CRET-bl".into(),
+            torrent_extra_trackers: vec![
+                "udp://tracker.example.test:1337/announce".into(),
+                "https://private.example.test/0a1b2c3d4e5f6a7bS3CRET9e8d7c6b5a4/announce".into(),
+                "https://private.example.test/announce.php?passkey=S3CRET".into(),
+                "https://bob:S3CRET-tr@tracker.example.test/announce".into(),
+            ],
+            ..Default::default()
+        };
+        home.site_rules.push(mdm_ipc::siterules::SiteRule {
+            site: "a.test".into(),
+            proxy: Some("bob:S3CRET-rule@rule-proxy.example.test:3128".into()),
+            ..Default::default()
+        });
+        let text = export(&home);
+        assert!(!text.contains("S3CRET"), "{text}");
+        let v: Value = serde_json::from_str(&text).unwrap();
+        let s = &v["settings"];
+        assert_eq!(s["proxy_host"], json!("proxy.example.test"));
+        assert_eq!(
+            s["site_rules"][0]["proxy"],
+            json!("rule-proxy.example.test:3128")
+        );
+        assert_eq!(
+            s["torrent_extra_trackers"],
+            json!([
+                "udp://tracker.example.test:1337/announce",
+                "https://tracker.example.test/announce"
+            ])
+        );
+        for k in ["proxy_script", "dns_doh_url", "torrent_blocklist"] {
+            assert!(s.get(k).is_none(), "{k}: {s}");
+        }
+        // Public addresses travel.
+        let public = Settings {
+            dns_doh_url: "https://dns.example.test/dns-query".into(),
+            torrent_blocklist: "https://lists.example.test/level1.gz".into(),
+            ..Default::default()
+        };
+        let v: Value = serde_json::from_str(&export(&public)).unwrap();
+        assert_eq!(
+            v["settings"]["dns_doh_url"],
+            json!("https://dns.example.test/dns-query")
+        );
+        assert_eq!(
+            v["settings"]["torrent_blocklist"],
+            json!("https://lists.example.test/level1.gz")
+        );
+        // A hand-written text can't bring one in either: this computer's own stays.
+        let work = Settings {
+            dns_doh_url: "https://dns.example.test/dns-query".into(),
+            ..Default::default()
+        };
+        let hand = json!({"mdm_settings": 1, "settings": {
+            "dns_doh_url": "https://doh.example.test/q?account=S3CRET",
+            "proxy_host": "x:S3CRET@p.example.test",
+        }});
+        let r = import(&work, &hand.to_string());
+        assert_eq!(r.settings.dns_doh_url, "https://dns.example.test/dns-query");
+        assert_eq!(r.settings.proxy_host, "p.example.test");
+    }
+
+    /// The certificates trusted on this computer are its own decision: never exported, never
+    /// imported.
+    #[test]
+    fn trusted_certificates_stay_on_this_computer() {
+        let cert: mdm_engine::AllowedCert = serde_json::from_value(json!({
+            "host": "self-signed.example.test",
+            "port": 443,
+            "sha256": "ab".repeat(32),
+            "problem": "untrusted",
+        }))
+        .unwrap();
+        let home = Settings {
+            allowed_certs: vec![cert.clone()],
+            ..Default::default()
+        };
+        let text = export(&home);
+        assert!(!text.contains("self-signed.example.test"), "{text}");
+        let mut hand: Value = serde_json::from_str(&text).unwrap();
+        hand["settings"]["allowed_certs"] = serde_json::to_value(vec![cert]).unwrap();
+        let r = import(&Settings::default(), &hand.to_string());
+        assert!(r.settings.allowed_certs.is_empty());
+        assert!(r.changes.iter().all(|c| c.key != "allowed_certs"));
+    }
+
+    /// What decides what runs, where files go and whom MDM connects to comes first, under
+    /// Options' names, each with what it does; the rest follow under their keys.
+    #[test]
+    fn deciding_changes_come_first() {
+        let home = Settings {
+            max_connections: 16,
+            show_start_dialog: false,
+            seven_zip_path: "/opt/7zz".into(),
+            proxy_host: "proxy.example.test".into(),
+            remote_on: true,
+            cnl_sites: vec![("a.test".into(), true)],
+            ..Default::default()
+        };
+        let r = import(&Settings::default(), &export(&home));
+        let keys: Vec<&str> = r.changes.iter().map(|c| c.key.as_str()).collect();
+        assert_eq!(
+            keys,
+            [
+                "seven_zip_path",
+                "proxy_host",
+                "remote_on",
+                "cnl_sites",
+                "show_start_dialog",
+                "max_connections"
+            ]
+        );
+        assert_eq!(r.risky(), 5);
+        let c = &r.changes[0];
+        assert_eq!(
+            (c.risk, c.label().as_str()),
+            (Some(Risk::Runs), "7-Zip program")
+        );
+        assert!(c.note().contains("Runs a program"), "{}", c.note());
+        assert_eq!(r.changes[5].label(), crate::i18n::ltr("max_connections"));
+        assert_eq!(r.changes[5].note(), "");
+        // Every key in the table is a setting.
+        let known = known_keys();
+        for (k, _, _) in RISKY {
+            assert!(known.contains(*k), "{k}");
+        }
+    }
+
+    /// Paste text and Import from a file read no more than a settings file could be, and say
+    /// so; an export beside an earlier one on a phone takes the next free name.
+    #[test]
+    fn too_large_and_free_names() {
+        let big = format!(
+            "{{\"mdm_settings\": 1, \"settings\": {{\"x\": \"{}\"}}}}",
+            "a".repeat(MAX_BYTES as usize)
+        );
+        assert_eq!(read(&big), Err(Refused::TooLarge));
+        let dir = std::env::temp_dir().join(format!("mdm-settingsio-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("big.json");
+        std::fs::write(&file, &big).unwrap();
+        assert_eq!(read(&read_file(&file).unwrap()), Err(Refused::TooLarge));
+        std::fs::remove_dir_all(&dir).unwrap();
+        let at = Path::new("/d/mdm-settings.json");
+        assert_eq!(free_name(at, |_| false), at);
+        let taken = |p: &Path| !p.ends_with("mdm-settings (3).json");
+        assert_eq!(free_name(at, taken), Path::new("/d/mdm-settings (3).json"));
     }
 }

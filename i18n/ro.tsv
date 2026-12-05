@@ -132,11 +132,6 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} download|{n} downloads	{n} descărcare|{n} descărcări|{n} descărcări
-#. count in android.rs
-#. a notification's title over several downloads that completed at once; {n} = how many
-#. {n} = a number (keep the braces as they are)
-#, machine
-@plural	{n} download complete|{n} downloads complete	{n} descărcare finalizată|{n} descărcări finalizate|{n} de descărcări finalizate
 #. count in a dialog box
 #. the summary of downloads added together (the Downloads complete window; the tip of the tray icon): {n} of them finished
 #. {n} = a number (keep the braces as they are)
@@ -270,8 +265,7 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} tracker: {peers}|{n} trackers: {peers}	{n} tracker: {peers}|{n} trackere: {peers}|{n} trackere: {peers}
-#. count in phone.rs; count in phonesystem.rs
-#. the phone's summary card: how many downloads wait in a queue for their turn
+#. count in phonesystem.rs
 #. the phone's queue card: how many of its downloads wait for their turn
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -323,11 +317,6 @@
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
 	&Apply	&Aplicare
-#. text in the Link grabber window
-#. Link grabber, right-click menu of the highlighted rows: tick them (their links will be downloaded)
-#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
-#, machine
-	&Check	&Bifează
 #. text in the Scheduler window; button in standard windows
 #. verb: close the window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -359,11 +348,6 @@
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
 	&Tutorials	&Tutoriale
-#. text in the Link grabber window
-#. Link grabber, right-click menu of the highlighted rows: untick them (their links will be left out)
-#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
-#, machine
-	&Uncheck	&Debifează
 #. text in phonesystem.rs
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
@@ -417,6 +401,9 @@
 #. window title: 7-Zip (a program's name) must be installed
 #, machine
 	7-Zip needed	Este necesar 7-Zip
+#. text in settingsio.rs
+#, machine
+	7-Zip program	Programul 7-Zip
 #. tab in the main window
 #, machine
 	720p	720p
@@ -488,10 +475,6 @@
 #. why Part is greyed in Download video: the page is a playlist, whose videos are downloaded whole
 #, machine
 	A playlist's videos are downloaded whole	Videoclipurile dintr-un playlist sunt descărcate integral
-#. text in crashui.rs
-#. crash report window: this copy is a test build made between releases, whose symbols (names for the report's lines) are not published
-#, machine
-	A pre-release build: its symbols aren't published, so some lines of the report show addresses instead of names (the developers can still read them).	O versiune preliminară: simbolurile acesteia nu sunt publicate, prin urmare unele linii din raport afișează adrese în loc de nume (dezvoltatorii le pot citi totuși).
 #. message or event log entry in the main window
 #, machine
 	A private torrent: the public tracker list isn't added	Un torrent privat: lista publică de trackere nu este adăugată
@@ -891,7 +874,7 @@
 #. the phone's Settings → Link grabber → "Only these file types": none chosen, every type is kept
 #, machine
 	All file types	Toate tipurile de fișiere
-#. message or event log entry in the main window; text in settingsio.rs; text in standard windows
+#. message or event log entry in the main window; text in standard windows
 #, machine
 	All files	Toate fișierele
 #. text in galleryphone.rs
@@ -917,10 +900,6 @@
 #. the phone's notice's button: turn MDM's notifications on in Android's settings
 #, machine
 	Allow	Permiteți
-#. text in phonesystem.rs
-#. the phone's queue page: a row under the start time when Android's "Alarms & reminders" doesn't allow MDM's alarms; a tap opens that setting
-#, machine
-	Allow alarms for an exact start	Permiteți alarme pentru o pornire exactă
 #. text in the Options window; text in phoneoptions.rs
 #. checkbox under the number of connections per download; {n} is 32
 #. {n} = a number (keep the braces as they are)
@@ -1123,6 +1102,9 @@
 #. window title: Options → Remote → aria2 RPC... (aria2 is a program's name: keep it)
 #, machine
 	aria2 RPC	aria2 RPC
+#. text in settingsio.rs
+#, machine
+	aria2 RPC port	Port RPC aria2
 #. text in the settings
 #. the aria2 RPC's secret (Options → Remote → aria2 RPC) in the system's keychain (Credential Manager, the keyring): its name there
 #, machine
@@ -1150,11 +1132,6 @@
 #. option (radio button) in the Options window; text in phoneoptions.rs
 #, machine
 	As the system's region writes them	Așa cum le afișează regiunea sistemului
-#. text in phonebrowser.rs
-#. the phone's browser, the certificate chain's page: its first line; {host} the site's name
-#. {host} = a server name such as "example.com" (keep the braces as they are)
-#, machine
-	As {host} sent it just now, the site's own certificate first.	Așa cum a trimis {host} adineauri, mai întâi certificatul propriu al site-ului.
 #. text in phonesettings.rs
 #. the phone's Settings → General: a switch; on, each new download (shared, caught in the browser, from a link) opens a sheet with its name, size and folder before it starts
 #, machine
@@ -1224,6 +1201,9 @@
 #. text in the Options window
 #, machine
 	Automatically start downloading the following file types:	Porniți automat descărcarea următoarelor tipuri de fișiere:
+#. text in settingsio.rs
+#, machine
+	Automation API	API de automatizare
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1362,6 +1342,9 @@
 #. text in extension.rs
 #, machine
 	Browser integration isn't set up on this computer, so no browser can reach Mister Download Manager yet.	Integrarea browserului nu este configurată pe acest computer, așa că niciun browser nu poate accesa Mister Download Manager încă.
+#. text in settingsio.rs
+#, machine
+	Browser profile for cookies	Profil de browser pentru cookie-uri
 #. text in phonebrowser.rs
 #. the phone's browser's settings page's title
 #, machine
@@ -1427,7 +1410,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Canada	Canada
-#. button in the Batch download window; text in batchphone.rs; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; text in phonebrowser.rs; text in phonedl.rs; text in phonekit.rs; text in phonesettings.rs; button in a download's progress window; text in a download's progress window; button in the Refresh download address window; text in remote.rs; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; button in traypanel.rs; text in the Download video window; text in zipphone.rs; text in zippreview.rs
+#. button in the Batch download window; text in batchphone.rs; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; text in phonebrowser.rs; text in phonedl.rs; text in phonekit.rs; button in a download's progress window; text in a download's progress window; text in remote.rs; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; button in traypanel.rs; text in the Download video window; text in zipphone.rs; text in zippreview.rs
 #. button: stop downloading the update
 #. the phone's browser: a button, cancel
 #, machine
@@ -1483,10 +1466,6 @@
 #. a country's name (where a download's server is)
 #, machine
 	Central African Republic	Republica Centrafricană
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: the heading over the site's certificate's details
-#, machine
-	Certificate	Certificat
 #. text in the Options window
 #. column title: SHA-256 certificate fingerprint
 #, machine
@@ -1496,10 +1475,6 @@
 #. Options → Remote → Status: the certificate's fingerprint, which the phone's browser shows when it warns about it; {fingerprint} = hex digits
 #, machine
 	Certificate (SHA-256): {fingerprint}	Certificat (SHA-256): {fingerprint}
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: a row (and the page it opens) with every certificate from the site's to its authority's
-#, machine
-	Certificate chain	Lanț de certificate
 #. text in the Options window
 #. Options → DNS over TLS: label before the name the server's certificate shows
 #, machine
@@ -1509,11 +1484,6 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Certificates...	Certificate...
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: how many certificates the chain has; {n} a number
-#. {n} = a number (keep the braces as they are)
-#, machine
-	Certificates: {n}	Certificate: {n}
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1530,6 +1500,10 @@
 #. Import settings: what a screen reader calls the list of changes
 #, machine
 	Changes	Modificări
+#. text in the Options window
+#. Import settings: what a screen reader calls the list of the changes to check first (programs, folders, connections)
+#, machine
+	Changes to check first	Modificări de verificat mai întâi
 #. text in the Link grabber window
 #. Link grabber button (IDM's): tick every link
 #, machine
@@ -1555,6 +1529,10 @@
 #. {name} = a file name (keep the braces as they are)
 #, machine
 	Check the proxy in Options → {proxy}, or download {name} yourself and choose it in {helpers} → {other}.	Verificați proxy-ul în Opțiuni → {proxy} sau descărcați {name} și alegeți-l în {helpers} → {other}.
+#. text in the Options window; text in phonesettings.rs
+#. Import settings: heading over the changes listed first
+#, machine
+	Check these first: programs, folders, connections and access to MDM.	Verificați mai întâi acestea: programe, foldere, conexiuni și accesul la MDM.
 #. text in helpers.rs
 #, machine
 	Check your connection, then try again, or get them later from the video window.	Verificați-vă conexiunea, apoi încercați din nou sau obțineți-le mai târziu din fereastra video.
@@ -1598,12 +1576,6 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Checking the file...	Se verifică fișierul...
-#. text in the Refresh download address window
-#. status in the Refresh download address window while checking a caught link; {host} = the server name
-#. {host} = a server name such as "example.com" (keep the braces as they are)
-#. the trailing ... means it is still going on: keep it
-#, machine
-	Checking the new address ({host})...	Se verifică noua adresă ({host})...
 #. text in helpers.rs
 #. Video helpers: a program just chosen is being checked
 #. the trailing ... means it is still going on: keep it
@@ -1619,10 +1591,6 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Checking...	Se verifică...
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: a value still being asked from the site
-#, machine
-	Checking…	Se verifică…
 #. text in the download list (sizes, speeds, status)
 #. a download's status: it finished, but the checksum its server announced didn't match its file (the file is kept). Short: the list's Status column is narrow
 #, machine
@@ -1714,6 +1682,9 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	Click'n'Load can't start: {error}	Click'n'Load nu poate porni: {error}
+#. text in settingsio.rs
+#, machine
+	Click'n'Load sites	Site-uri Click'n'Load
 #. text in a download's progress window
 #. column title: the peer's torrent program
 #, machine
@@ -1831,19 +1802,12 @@
 #. text in extension.rs
 #, machine
 	Connected: downloads from your browser now come here.	Conectat: descărcările din browserul dvs. ajung acum aici.
-#. text in a download's progress window
-#. a connection's state: connecting to one of the download's mirrors (another server with the same file); {host} is its name
-#. {host} = a server name such as "example.com" (keep the braces as they are)
-#. the trailing ... means it is still going on: keep it
-#, machine
-	Connecting to mirror {host}...	Se conectează la oglinda {host}...
 #. text in phonekit.rs; text in a download's progress window
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Connecting...	Se conectează...
-#. text in the Options window; text in phonebrowser.rs; text in phonesettings.rs
+#. text in the Options window; text in phonesettings.rs
 #. tab title: connection settings
-#. the phone's browser, the lock's sheet: the connection's protocol and cipher ("TLSv1.3 · TLS_AES_128_GCM_SHA256")
 #, machine
 	Connection	Conexiune
 #. text in phonebrowser.rs
@@ -1967,11 +1931,6 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	Could not be read: {error}	Nu a putut fi citit: {error}
-#. text in the Refresh download address window
-#. error in the Refresh download address window when checking a candidate link failed; {error} = the reason
-#. {error} = an error message (keep the braces as they are)
-#, machine
-	Could not check that address: {error}	Adresa nu a putut fi verificată: {error}
 #. text in errors.rs
 #. a helper (yt-dlp, ffmpeg) couldn't be downloaded: the proxy set in Options ({proxy}, its address) didn't let MDM connect
 #, machine
@@ -2192,10 +2151,6 @@
 #. the DHT (finding peers without trackers) is turned off in Torrent settings
 #, machine
 	DHT off	DHT dezactivat
-#. text in the Refresh download address window
-#. error in the Refresh download address window when the new link's file size differs; {got} = the new link's size, {expected} = this download's size
-#, machine
-	Different file: size is {got}, expected {expected}.	Fișier diferit: dimensiunea este {got}, se aștepta {expected}.
 #. text in batchphone.rs
 #. the phone's Batch download: how many digits each number has, zeros in front (001 has 3)
 #, machine
@@ -2225,6 +2180,12 @@
 #. a way of asking a DNS, in its name in messages: "Cloudflare (DNS over TLS)"
 #, machine
 	DNS over TLS	DNS peste TLS
+#. text in settingsio.rs
+#, machine
+	DNS servers	Servere DNS
+#. text in settingsio.rs
+#, machine
+	DNS service	Serviciu DNS
 #. window title in the Options window
 #. window title: the settings of the DNS chosen in Options → Connection
 #, machine
@@ -2267,7 +2228,7 @@
 #. text in a dialog box
 #, machine
 	Don't show this again	Nu mai afișați acest mesaj
-#. checkbox in a dialog box; checkbox in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window)
+#. checkbox in a dialog box
 #, machine
 	Don't show this dialog again	Nu mai afișați acest dialog
 #. text in the Options window
@@ -2923,7 +2884,7 @@
 #. Zip preview's column: the file's name (its path inside the ZIP)
 #, machine
 	File Name	Nume fișier
-#. text in a dialog box; text in phoneforms.rs; text in the Download video window; text in videophone.rs
+#. text in phoneforms.rs; text in the Download video window; text in videophone.rs
 #. Move/Rename on a phone: the label over the file's new name
 #, machine
 	File name	Nume fișier
@@ -3061,9 +3022,6 @@
 #. Move/Rename on a phone: the row of the folder the file goes to (a tap picks another)
 #, machine
 	Folder	Folder
-#. item in the Categories tree in phonetorrent.rs
-#, machine
-	folder	dosar
 #. text in phoneoptions.rs
 #. the phone's Settings → Link grabber: how many levels of subfolders are read from an FTP folder or a web server's folder listing given to Link grabber (0: the folder's own files only)
 #, machine
@@ -3145,11 +3103,6 @@
 #. a promise in the helpers window: the helpers are free, official and checked
 #, machine
 	Free, official and checked	Gratuit, oficial și verificat
-#. text in a dialog box
-#. Download File Info, under the file's size: the free space in the folder it is saved to; {size} a size ("12.3 GB")
-#. {size} = a file size such as "4.2 MB" (keep the braces as they are)
-#, machine
-	Free: {size}	Liber: {size}
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -3463,10 +3416,6 @@
 #. button in a download's progress window
 #, machine
 	Hide tab	Ascundeți fila
-#. text in the Options window
-#. General checkbox on macOS: closing the main window also hides its Dock icon; downloads continue in the menu bar
-#, machine
-	Hide the Dock icon when closing the main window	Ascunde pictograma din Dock la închiderea ferestrei principale
 #. text in a download's progress window; text in standard windows
 #. tooltip of a button in a download's progress window: hides the window to the notification area (system tray); the download goes on
 #, machine
@@ -3623,6 +3572,9 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 	In this queue ({n})	În această coadă ({n})
+#. text in settingsio.rs
+#, machine
+	Incoming torrent connections	Conexiuni torrent de intrare
 #. text in standard windows
 #. a spin box's arrow, for screen readers: one more
 #, machine
@@ -3728,14 +3680,6 @@
 #. a country's name (where a download's server is)
 #, machine
 	Israel	Israel
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: who issued the certificate (its authority)
-#, machine
-	Issued by	Emis de
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: who the certificate was issued to (the site)
-#, machine
-	Issued to	Emis pentru
 #. text in a dialog box
 #. Certificate warning: the certificate's issuer (CA or signer)
 #, machine
@@ -4019,6 +3963,10 @@
 #. Options → Remote → aria2 RPC check box: web pages of other sites may call it (AriaNg opened in a browser tab); they still need the secret
 #, machine
 	Let web pages use it (AriaNg in a browser tab)	Permite paginilor web să-l utilizeze (AriaNg într-o filă de browser)
+#. text in settingsio.rs
+#. Import settings: what a changed setting does (remote control, aria2 RPC, incoming torrent connections)
+#, machine
+	Lets other programs or devices reach MDM	Permite altor programe sau dispozitive să acceseze MDM
 #. text in helpers.rs
 #. Video helpers: what the JavaScript runtime is for, after its name (yt-dlp is a program's name)
 #, machine
@@ -4148,10 +4096,6 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 	Loaded, {n} rules	Încărcate: {n} reguli
-#. text in torrentfiles.rs
-#. the trailing ... means it is still going on: keep it
-#, machine
-	Loading torrent files...	Se încarcă fișierele torrent...
 #. text in the Add torrent window
 #. where a magnet's peers came from: computers on your own network; {peers} = "3 peers"
 #, machine
@@ -4499,14 +4443,6 @@
 #. Torrent settings: the unit after the minutes box
 #, machine
 	minutes	minute
-#. text in a download's Properties window
-#. a download's Connection settings on a phone: the row of its mirrors, other addresses of the same file that parts of it come from
-#, machine
-	Mirrors	Oglinzi
-#. text in requestedit.rs
-#. a download's Connection settings: label above the box of its mirrors, other addresses of the same file that parts of it may come from, one a line
-#, machine
-	Mirrors, other addresses of the same file, one a line:	Servere oglindă, alte adrese pentru același fișier, câte una pe linie:
 #. text in a download's progress window
 #. legend: pieces not downloaded yet
 #, machine
@@ -4792,12 +4728,19 @@
 #. the phone's Settings → Connection: the section of the User-Agent, the DNS, the proxy, the sites' logins and rules, the accounts
 #, machine
 	Network	Rețea
+#. text in settingsio.rs
+#, machine
+	Network adapter	Adaptor de rețea
 #. text in the Options window
 #, machine
 	Network adapter:	Adaptor de rețea:
 #. text in errors.rs
 #, machine
 	network error	eroare de rețea
+#. text in settingsio.rs
+#. Import settings: the new value names a folder on another computer (\\\\server\\share); it isn't looked at before Apply, as looking would reach that computer. {path} is the first one
+#, machine
+	Network path, not checked: {path}	Cale de rețea, neverificată: {path}
 #. text in the Add torrent window
 #. Own trackers: under the box
 #, machine
@@ -4805,12 +4748,11 @@
 #. text in settingsio.rs
 #. Options → Export / Import settings (and the phone's page): what the exported settings never hold
 #, machine
-	Never included: passwords and sign-ins (they stay in the system's keychain), the download list, and what belongs to this computer, such as window positions.	Nu sunt incluse niciodată: parolele și datele de conectare (rămân în lanțul de chei al sistemului), lista de descărcări și elementele specifice acestui computer, cum ar fi pozițiile ferestrelor.
+	Never included: passwords and sign-ins (they stay in the system's keychain), addresses that carry a sign-in or a private key, the download list, and what belongs to this computer, such as window positions and trusted certificates.	Nu sunt incluse niciodată: parolele și conectările (rămân în managerul de acreditări al sistemului), adresele care conțin date de conectare sau o cheie privată, lista de descărcări și elementele specifice acestui computer, cum ar fi pozițiile ferestrelor și certificatele de încredere.
 #. text in the Options window
 #, machine
 	Never show it on these sites:	Nu se afișează niciodată pe aceste site-uri:
-#. text in the Options window; button in the Options window
-#. column title: Import settings: the value the import gives it
+#. button in the Options window
 #. button: create a new item
 #, machine
 	New	Nou
@@ -4819,11 +4761,6 @@
 #. {host} = a server name such as "example.com" (keep the braces as they are)
 #, machine
 	New address from the browser ({host}): going on from it	Adresă nouă de la browser ({host}): se continuă de la aceasta
-#. message or event log entry in the main window
-#. event log: a link copied to the clipboard gave a download that waited for a new address its address, and it goes on from there; {host} = the new address's server
-#. {host} = a server name such as "example.com" (keep the braces as they are)
-#, machine
-	New address from the clipboard ({host}): going on from it	Adresă nouă din clipboard ({host}): descărcarea continuă de la aceasta
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -4879,6 +4816,9 @@
 #. button of the first start's setup window: the next step
 #, machine
 	Next	Înainte
+#. text in settingsio.rs
+#, machine
+	NextDNS ID	ID NextDNS
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -5090,10 +5030,6 @@
 #, machine
 	No trackers	Niciun tracker
 #. text in the Download video window
-#. the phone's Download video page: yt-dlp found no video on the page; "Video found" is the name of the button MDM's browser shows over a page that plays a video
-#, machine
-	No video found on this page. Open it in MDM's browser, play the video, then tap Video found.	Nu s-a găsit niciun videoclip pe această pagină. Deschideți-o în browserul MDM, redați videoclipul, apoi atingeți „Videoclip găsit”.
-#. text in the Download video window
 #. the Download video window: yt-dlp found no video on the page
 #, machine
 	No video found on this page. Play the video, then use the Download video button over it.	Niciun videoclip găsit pe această pagină. Redați videoclipul, apoi utilizați butonul Descărcare videoclip deasupra acestuia.
@@ -5158,10 +5094,6 @@
 #. Add trackers: a line that isn't a tracker's address (http, https or udp)
 #, machine
 	Not a tracker address: {line}	Nu este o adresă de tracker: {line}
-#. text in requestedit.rs
-#. a download's Connection settings: a line of the Mirrors box isn't a web address; {address} is what was typed; keep https:// as it is
-#, machine
-	Not a web address: {address} (type each mirror whole, from https://)	Nu este o adresă web: {address} (introduceți fiecare adresă oglindă completă, începând cu https://)
 #. text in android.rs
 #. why a web page couldn't be opened on the phone: the address isn't a web page
 #, machine
@@ -5225,10 +5157,6 @@
 #. the phone's queue card: the queue has no start or stop time
 #, machine
 	Not scheduled	Nu este programată
-#. text in phonetorrent.rs
-#. the phone's torrent page: a finished torrent isn't shared with other people now
-#, machine
-	Not sharing	Fără partajare
 #. text in debrid.rs
 #. Options → Accounts: the service doesn't take this file host (shouldn't happen when signing in)
 #, machine
@@ -5323,8 +5251,7 @@
 #. text in the Scheduler window
 #, machine
 	October	Octombrie
-#. option (radio button) in the Options window; text in settingsio.rs
-#. Import settings: an on/off setting's value: off
+#. option (radio button) in the Options window
 #, machine
 	Off	Dezactivat
 #. tooltip (why a control is greyed) in the Add torrent window
@@ -5427,6 +5354,9 @@
 #. text in the Options window
 #, machine
 	One address per line; * stands for any text: example.com/private/*	O adresă pe linie; * înseamnă orice text: example.com/private/*
+#. text in settingsio.rs
+#, machine
+	One folder for every download	Un singur folder pentru fiecare descărcare
 #. text in the Options window
 #. Archive passwords window: how the list is used
 #, machine
@@ -5462,10 +5392,6 @@
 #. Options → Remote, at the bottom of the page
 #, machine
 	Only paired devices see or change anything. The first time, the phone's browser warns about MDM's own certificate: its fingerprint is the one above.	Doar dispozitivele asociate pot vedea sau modifica ceva. Prima dată, browserul telefonului avertizează despre propriul certificat MDM: amprenta sa este cea de mai sus.
-#. text in the Add torrent window
-#. Torrent settings: the hover text of "Save .torrent links as a normal download"
-#, machine
-	Only the .torrent file is downloaded, like any file. Magnet links and .torrent files on this computer are not affected.	Se descarcă doar fișierul .torrent, ca orice alt fișier. Linkurile magnet și fișierele .torrent de pe acest computer nu sunt afectate.
 #. text in playlistdlg.rs; text in playlistphone.rs
 #. in Download video, a list longer than MDM lists: only its first {n} videos are shown
 #. {n} = a number (keep the braces as they are)
@@ -5535,10 +5461,6 @@
 #. the notification-area icon's panel (#1365): its button that opens the main window (also the tray menu's first item)
 #, machine
 	Open Mister Download Manager	Deschide Mister Download Manager
-#. button in the Refresh download address window
-#. verb: open the download's web page in the browser
-#, machine
-	Open page	Deschideți pagina
 #. text in extension.rs
 #. step 2 of turning on the Safari extension; Cmd is the Command key
 #, machine
@@ -5547,10 +5469,6 @@
 #. step 1 of turning on the Safari extension
 #, machine
 	Open Safari.	Deschideți Safari.
-#. text in phonesystem.rs
-#. the phone's dialog's button: opens Android's "Alarms & reminders" setting for MDM
-#, machine
-	Open settings	Deschideți setările
 #. text in phone.rs
 #. the phone's empty list: a button that opens the app's browser
 #, machine
@@ -5574,10 +5492,6 @@
 #. button: open the service's page where the code is typed
 #, machine
 	Open the page	Deschideți pagina
-#. text in the Refresh download address window
-#. instruction in the Refresh download address window while waiting for a fresh link
-#, machine
-	Open the page you downloaded it from and click the download again, or copy the new link.	Deschideți pagina de unde ați descărcat fișierul și faceți clic din nou pe descărcare sau copiați noul link.
 #. text in crashui.rs
 #. crash report window button: open the GitHub issue already filed (and copy the report to add it there)
 #, machine
@@ -5588,6 +5502,9 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Open the selected download's menu	Deschideți meniul descărcării selectate
+#. text in settingsio.rs
+#, machine
+	Open the torrent port on the router	Deschideți portul pentru torrente pe ruter
 #. message or event log entry in the main window; text in the Add torrent window; text in torrentphone.rs
 #, machine
 	Open torrent file	Deschideți fișierul torrent
@@ -5634,10 +5551,10 @@
 #. text in the Options window; text in phoneoptions.rs
 #, machine
 	Other	Altele
-#. text in a download's Properties window
-#. a download's Connection settings on a phone: the label of the box of its mirrors, other addresses of the same file
+#. text in the Options window; text in phonesettings.rs
+#. Import settings: heading over the rest of the changes
 #, machine
-	Other addresses of the same file, separated by spaces	Alte adrese ale aceluiași fișier, separate prin spații
+	Other settings	Alte setări
 #. text in the Add torrent window
 #. Own trackers window title
 #, machine
@@ -5721,7 +5638,7 @@
 #. label in Download video before the choice to download only a part of the video or sound (from one time to another)
 #, machine
 	Part	Parte
-#. text in the Batch download window; text in batchphone.rs; text in a dialog box; label in the Options window; text in the Options window; text in phonedl.rs; text in phoneoptions.rs; text in a download's Properties window
+#. text in the Batch download window; text in batchphone.rs; text in a dialog box; label in the Options window; text in the Options window; text in phoneoptions.rs; text in a download's Properties window
 #, machine
 	Password	Parolă
 #. text in the Link grabber window; text in the Options window; text in phoneoptions.rs; text in requestedit.rs
@@ -5738,10 +5655,6 @@
 #. "Look up" is the button that reads the torrent: use its translation
 #, machine
 	Paste a magnet link or choose a .torrent file, then Look up.	Lipiți un link magnet sau alegeți un fișier .torrent, apoi Căutați.
-#. button in the Refresh download address window
-#. verb: check the download link currently on the clipboard
-#, machine
-	Paste link	Lipire link
 #. text in grabberphone.rs
 #. the phone's Link grabber: takes the links copied to the clipboard
 #, machine
@@ -5801,7 +5714,7 @@
 #. message or event log entry in the main window
 #. the phone's empty Unfinished filter: under its title
 #, machine
-	Paused, waiting and failed downloads show here.	Descărcările întrerupte, în așteptare și eșuate sunt afișate aici.
+	Paused and waiting downloads show here.	Descărcările întrerupte și în așteptare apar aici.
 #. text in phonetorrent.rs; text in a download's progress window
 #. tab title: the other computers sharing the torrent
 #, machine
@@ -5882,7 +5795,6 @@
 #, machine
 	Press keys...	Apăsați tastele...
 #. button in a dialog box; text in a dialog box
-#. title of the message when an unfinished download can't be previewed
 #, machine
 	Preview	Previzualizare
 #. text in a dialog box
@@ -5935,11 +5847,6 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Properties of the selected download	Proprietățile descărcării selectate
-#. button in the Refresh download address window
-#. verb: open the download's File Properties window to enter the address by hand
-#. the trailing ... means it opens a window: keep it
-#, machine
-	Properties...	Proprietăți...
 #. text in a download's progress window
 #, machine
 	Property	Proprietate
@@ -5954,6 +5861,15 @@
 #. page title in the Options window
 #, machine
 	Proxy / socks configuration	Configurare proxy / socks
+#. text in settingsio.rs
+#, machine
+	Proxy configuration script	Script de configurare proxy
+#. text in settingsio.rs
+#, machine
+	Proxy from the browser	Proxy din browser
+#. text in settingsio.rs
+#, machine
+	Proxy port	Port proxy
 #. text in phoneoptions.rs
 #. the phone's Settings → Proxy / Socks: the manual proxy's address and port (and its login)
 #, machine
@@ -5965,6 +5881,12 @@
 #. label in the Options window
 #, machine
 	Proxy server address	Adresă server proxy
+#. text in settingsio.rs
+#, machine
+	Proxy type	Tip proxy
+#. text in settingsio.rs
+#, machine
+	Proxy user name	Nume de utilizator proxy
 #. text in requestedit.rs
 #. Site rule: label before the proxy's user name (its login), under the proxy's address
 #, machine
@@ -5977,6 +5899,9 @@
 #. Torrent settings on a phone: the row of the public tracker list's address
 #, machine
 	Public tracker list	Listă de trackere publice
+#. text in settingsio.rs
+#, machine
+	Public trackers list	Listă de trackere publice
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -6029,9 +5954,6 @@
 #. choice in Download video's Part: cut where the video has a keyframe, the streams copied as they are (fast; it may start a little before From)
 #, machine
 	Quick cut, at keyframes	Tăiere rapidă, la cadre cheie
-#. item in the Categories tree in phonetorrent.rs
-#, machine
-	ratio	raport
 #. text in the Options window
 #. Options → Sites Logins → Cookies for video sites: a note under the choices
 #, machine
@@ -6084,12 +6006,6 @@
 #, machine
 	Received from {device}	Primit de la {device}
 #. text in a download's progress window
-#. a connection's state: receiving data from one of the download's mirrors (another server with the same file); {host} is its name
-#. {host} = a server name such as "example.com" (keep the braces as they are)
-#. the trailing ... means it is still going on: keep it
-#, machine
-	Receiving data from mirror {host}...	Se primesc date de la serverul oglindă {host}...
-#. text in a download's progress window
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Receiving data...	Se primesc date...
@@ -6122,9 +6038,6 @@
 #. RSS feeds window: fetch the selected feed again now
 #, machine
 	Refresh	Actualizare
-#. window title in the Refresh download address window
-#, machine
-	Refresh download address	Reîmprospătare adresă de descărcare
 #. text in the Link grabber window; text in phonedl.rs
 #. Link grabber, a link's status: the remedy from the failure's sentence, for a download link that expired. The sentence is the cell's hover tip
 #. the phone's selection menu: give the download a new address (its old one expired)
@@ -6161,6 +6074,12 @@
 #. Options page title: control MDM from a phone or another computer on the local network
 #, machine
 	Remote control	Telecomandă
+#. text in settingsio.rs
+#, machine
+	Remote control address	Adresă de control la distanță
+#. text in settingsio.rs
+#, machine
+	Remote control port	Port de control la distanță
 #. button in the Options window; text in phoneoptions.rs; text in remote.rs; button in rssdlg.rs
 #. verb: remove the item
 #. remote control page (on a phone): button: remove a download from the list
@@ -6283,7 +6202,7 @@
 #. event log entry, past tense: the download resumed (just now)
 #, machine
 	Resumed	Reluată
-#. button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phonedl.rs; text in phonesystem.rs
+#. button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phonesystem.rs
 #. button: check for updates again
 #, machine
 	Retry	Reîncercați
@@ -6309,6 +6228,10 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 	Running · {n}	Se execută · {n}
+#. text in settingsio.rs
+#. Import settings: what a changed setting does (the 7-Zip program, yt-dlp's own config file)
+#, machine
+	Runs a program	Execută un program
 #. text in batchphone.rs
 #. the phone's Batch download: the row choosing what the asterisk runs through (numbers or letters)
 #, machine
@@ -6392,10 +6315,6 @@
 #. verb: a phone's form's main button: keep what was typed
 #, machine
 	Save	Salvare
-#. checkbox in the Add torrent window
-#. Torrent settings: download http/https .torrent links as normal files instead of opening Add torrent (#1958)
-#, machine
-	Save .torrent links as a normal download	Salvare linkuri .torrent ca descărcare normală
 #. text in a dialog box
 #, machine
 	Save As	Salvare ca
@@ -6431,7 +6350,7 @@
 #. status shown in green beside the Rename box once the new name is saved
 #, machine
 	Saved	Salvat
-#. text in a dialog box; text in phonetorrent.rs; text in a download's progress window
+#. text in a dialog box; text in a download's progress window
 #. label over the folder the downloads were saved in
 #. label before the folder the torrent is saved in
 #, machine
@@ -6644,10 +6563,6 @@
 #. a country's name (where a download's server is)
 #, machine
 	Seychelles	Seychelles
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: the certificate's SHA-256 fingerprint (a technical term, keep "SHA-256")
-#, machine
-	SHA-256 fingerprint	Amprentă SHA-256
 #. text in a dialog box; text in phonebrowser.rs; text in phonedl.rs
 #. the phone's message when no app opens a file: send it to another app instead
 #. the phone's Download complete: send the file to another app
@@ -6667,7 +6582,7 @@
 #. the phone's browser: a link's long-press sheet: share its address
 #, machine
 	Share link	Partajați linkul
-#. text in phonesettings.rs; text in phonetorrent.rs; text in a download's progress window
+#. text in phonesettings.rs; text in a download's progress window
 #. the phone's Settings → Torrents: the share ratio sharing stops at (uploaded / downloaded)
 #. sent divided by received
 #, machine
@@ -6676,24 +6591,14 @@
 #. the phone's Help page: the answer to "How do I download from another app?"
 #, machine
 	Share the link (or the page) and choose Mister Download Manager. Or copy it, open the app and tap Add link.	Partajați linkul (sau pagina) și alegeți Mister Download Manager. Sau copiați-l, deschideți aplicația și atingeți Adăugați link.
-#. item in the Categories tree in phonetorrent.rs
-#, machine
-	shared	partajat
-#. text in phonetorrent.rs; text in a download's progress window
+#. text in a download's progress window
 #. a torrent's General tab: how long it has been shared once finished, in all
 #, machine
 	Shared for	Partajat timp de
-#. text in phonetorrent.rs; text in a download's progress window
+#. text in a download's progress window
 #. noun: sharing the torrent with others after it is downloaded
 #, machine
 	Sharing	Partajare
-#. item in the Categories tree in phonetorrent.rs
-#, machine
-	sharing	partajare
-#. text in phonetorrent.rs
-#. the phone's torrent page: a finished torrent is being shared with other people now
-#, machine
-	Sharing now	Se partajează acum
 #. message or event log entry in the main window
 #. event log entry, past tense: a finished torrent stopped being shared to others after the time set in Torrent settings; {time} = e.g. 1 hour(s) 15 min
 #. {time} = a time of day (keep the braces as they are)
@@ -6818,7 +6723,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Sierra Leone	Sierra Leone
-#. button in the Options window; text in phone.rs; text in phonedl.rs; text in phoneoptions.rs
+#. button in the Options window; text in phoneoptions.rs
 #. button: sign in to the debrid service with the user name and password typed in
 #, machine
 	Sign in	Conectare
@@ -7169,17 +7074,9 @@
 #. text in a download's progress window
 #, machine
 	Start positions and download progress by connections	Poziții de pornire și progresul descărcării pe conexiuni
-#. text in phonetorrent.rs
-#. the phone's torrent page: a button: share a finished torrent with other people again
-#, machine
-	Start sharing	Pornire partajare
 #. checkbox in a dialog box; text in a dialog box
 #, machine
 	Start the queue now	Porniți coada acum
-#. text in phonesystem.rs
-#. the phone's dialog after a queue's start time is set: title
-#, machine
-	Start the queue on time?	Doriți să porniți coada la ora stabilită?
 #. text in phonesettings.rs
 #. the phone's Settings → General: what "Add new downloads without starting them" does
 #, machine
@@ -7239,7 +7136,7 @@
 #. column title: the account's state (premium, days left)
 #, machine
 	State	Stare
-#. text in the Link grabber window; group box title in the Options window; text in phonedl.rs; text in a download's progress window; text in the Scheduler window; text in torrentfiles.rs
+#. text in the Link grabber window; group box title in the Options window; text in phonedl.rs; text in a download's progress window; text in the Scheduler window
 #. the phone's sort dialog: grouped by status (downloading, paused, finished...)
 #. noun: label before the download's state
 #. column title: the download's state
@@ -7293,10 +7190,6 @@
 #. text in the tray icon's menu
 #, machine
 	Stop main download queue	Opriți coada principală de descărcare
-#. text in phonetorrent.rs
-#. the phone's torrent page: a button: stop sharing a finished torrent with other people
-#, machine
-	Stop sharing	Oprire partajare
 #. text in the Add torrent window
 #. Torrent settings, under "Keep sharing": or stop sharing a finished torrent after sharing it for the number of minutes in the box after it
 #, machine
@@ -7354,11 +7247,6 @@
 #. Sunday, as short as a calendar's column head (two letters in English)
 #, machine
 	Su	Du
-#. text in videolookup.rs
-#. fallback label in the video subtitle list when a captured track has no name or language ({n} = 1, 2…, {ext} = VTT, SRT…)
-#. {n} = a number (keep the braces as they are)
-#, machine
-	Subtitle {n} ({ext})	Subtitrare {n} ({ext})
 #. text in the Download video window; text in videophone.rs
 #. label before the list of a video's subtitle languages
 #, machine
@@ -7515,18 +7403,10 @@
 #. why Batch download's OK is greyed
 #, machine
 	That is more than 100,000 files: make the range smaller	Sunt mai mult de 100.000 de fișiere: micșorați intervalul
-#. text in the Refresh download address window
-#. error in the Refresh download address window when the copied link is the expired one
-#, machine
-	That is the same address. Get a fresh link from the page.	Aceasta este aceeași adresă. Obțineți un link nou de pe pagină.
 #. text in the Options window
 #. Options → Archives, in red: the program chosen with "Use another program..." isn't 7-Zip's command line program (an archiver's window was picked instead); 7z.exe is that program's file name
 #, machine
 	That isn't 7-Zip's command line program (7z.exe).	Acesta nu este programul de linie de comandă al 7-Zip (7z.exe).
-#. text in the Refresh download address window
-#. error in the Refresh download address window when the new link leads to an HTML page
-#, machine
-	That link leads to a web page, not the file.	Acel link duce la o pagină web, nu la fișier.
 #. text in the Download video window
 #. why Download Now is greyed in Download video: Part's times are the whole video's (untick Only a part to download it whole)
 #, machine
@@ -7604,46 +7484,10 @@
 #. under "An older registry entry is in the way" (Test browser integration, Windows): the entry is in the part of the registry 32-bit programs use, which the browsers read before the right entry; it leads to another copy of MDM or to one that was deleted; then what the Set it up button does about it
 #, machine
 	The browsers read it before the right one, and it leads to another copy of Mister Download Manager or to one that is gone. Set it up gives your account an entry of its own, which the browsers read first.	Browserele citesc această intrare înaintea celei corecte, iar aceasta duce la o altă copie a Mister Download Manager sau la una care nu mai există. Butonul Configurați creează pentru contul dvs. o intrare proprie, pe care browserele o citesc prima.
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: why a site's certificate isn't valid
-#, machine
-	The certificate has expired.	Certificatul a expirat.
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: why a site's certificate isn't valid (it names another site)
-#, machine
-	The certificate is for another site.	Certificatul este pentru alt site.
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: why a site's certificate isn't valid (an unknown certificate authority)
-#, machine
-	The certificate isn't from an authority this phone trusts.	Certificatul nu provine de la o autoritate de încredere pentru acest telefon.
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: why a site's certificate isn't valid (its start date is still to come)
-#, machine
-	The certificate isn't valid yet.	Certificatul nu este încă valid.
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: why a site's certificate isn't valid (any other reason)
-#, machine
-	The certificate isn't valid.	Certificatul nu este valid.
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: why a site's certificate isn't valid
-#, machine
-	The certificate's dates aren't valid.	Datele certificatului nu sunt valide.
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: the site didn't answer the check for its certificate chain
-#, machine
-	The chain couldn't be read.	Lanțul de certificate nu a putut fi citit.
 #. text in the Options window
 #. Options → Remote → Status: the settings were changed; they apply on OK
 #, machine
 	The changes apply when you click OK.	Modificările se aplică atunci când faceți clic pe OK.
-#. text in the Refresh download address window
-#. error in the Refresh download address window when the clipboard holds no supported download link
-#, machine
-	The clipboard does not hold a valid download link.	Clipboardul nu conține un link de descărcare valid.
-#. text in the Refresh download address window
-#. error in the Refresh download address window when the clipboard is empty
-#, machine
-	The clipboard holds no text.	Clipboardul nu conține text.
 #. message or event log entry in the main window
 #, machine
 	The clipboard holds no text. Copy some links, or a text with links in it, and try again.	Clipboardul nu conține text. Copiați câteva linkuri sau un text cu linkuri și încercați din nou.
@@ -7786,10 +7630,6 @@
 #. Send to device: why it was not sent: the file arrived damaged (its checksum differs)
 #, machine
 	the file arrived damaged. Send it again.	fișierul a ajuns deteriorat. Trimiteți-l din nou.
-#. text in the Refresh download address window
-#. error in the Refresh download address window when the file on the server changed (different ETag, date, or digest)
-#, machine
-	The file at that address has changed on the server.	Fișierul de la acea adresă s-a modificat pe server.
 #. text in errors.rs
 #, machine
 	the file changed on the server	fișierul s-a modificat pe server
@@ -7800,7 +7640,7 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	The file could not be moved: {error}	Fișierul nu a putut fi mutat: {error}
-#. message or event log entry in the main window; text in the Options window; text in settingsio.rs
+#. message or event log entry in the main window; text in the Options window
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	The file could not be read: {error}	Fișierul nu a putut fi citit: {error}
@@ -7820,15 +7660,6 @@
 #. {algorithm} = a checksum algorithm such as "SHA-256" (keep the braces as they are)
 #, machine
 	The file matches ({algorithm})	Fișierul se potrivește ({algorithm})
-#. text in a dialog box
-#. why Start Download is greyed in Download File Info (and Save As is red): the name typed, with the temporary files saved beside it while it downloads, is longer than the system allows in that folder
-#, machine
-	The file name is too long for this folder: shorten it	Numele fișierului este prea lung pentru acest folder: scurtați-l
-#. text in the Download video window
-#. why Download Now is greyed in Download video (and the File name box is red): the name, with the temporary files saved beside it while it downloads, is longer than the system allows in this folder; {count} = how many characters to remove
-#. {count} = a number (keep the braces as they are)
-#, machine
-	The file name is too long for this folder: shorten it by {count} characters	Numele fișierului este prea lung pentru acest folder: scurtați-l cu {count} caractere
 #. text in errors.rs
 #. why a download failed on Linux or macOS (#1102): the file name is longer than the system allows ({limit} bytes, 255; a letter can take several bytes), counting the temporary files saved beside the file while it downloads. {path} = the path
 #, machine
@@ -7893,18 +7724,10 @@
 #. text in whereis.rs
 #, machine
 	the local network	rețeaua locală
-#. text in moving downloads to another folder
-#. why a download could not be moved (after "The file could not be moved: "): MDM's own thread for moves failed; the user can try the move again
-#, machine
-	the move stopped unexpectedly, try again	mutarea s-a oprit în mod neașteptat, încercați din nou
 #. text in a download's progress window
 #. reason shown on the Rename box when the entered name exceeds the length limit
 #, machine
 	The name is too long	Numele este prea lung
-#. text in a download's progress window
-#. reason shown on the Rename box when the entered name is too long for the download's folder (the system's limit, counting the temporary files saved beside the file while it downloads)
-#, machine
-	The name is too long for this folder	Numele este prea lung pentru acest folder
 #. text in errors.rs; text in torrent downloads
 #. an error: the network adapter chosen in Options (a VPN's, usually) is off or gone; {adapter} its name
 #, machine
@@ -8036,10 +7859,6 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	The settings could not be saved: {error}	Setările nu au putut fi salvate: {error}
-#. text in phonebrowser.rs
-#. the phone's browser, the certificate chain's page: the chain read for this page starts with another certificate than the page's (a site with several certificates)
-#, machine
-	The site answered this check with another certificate than the page's: sites with several certificates do.	Site-ul a răspuns la această verificare cu un alt certificat decât cel al paginii: acest lucru este normal pentru site-urile cu mai multe certificate.
 #. text in the Download video window
 #. the phone's Download video page: the site's name couldn't be looked up (no internet, or a mistyped address)
 #, machine
@@ -8225,10 +8044,6 @@
 #. why a download's file could not be moved to another drive (after "The file could not be moved: "); {needed} and {free} are sizes ("1.2 GB")
 #, machine
 	there isn't enough free space there ({needed} needed, {free} free)	nu există suficient spațiu liber acolo (sunt necesari {needed}, sunt disponibili {free})
-#. text in a dialog box
-#. Download File Info's notice as Start Download is pressed, when the file won't fit in the folder it is saved to; {needed} the space the download needs there (the file and some room kept free) and {free} the free space there, sizes ("1.2 GB"). OK goes back to the dialog
-#, machine
-	There isn't enough free space there: {needed} needed, {free} free. Choose another folder, or use Download Later and start it once there is room.	Nu există suficient spațiu liber: necesar {needed}, liber {free}. Alegeți alt folder sau utilizați „Descărcare ulterioară” și porniți-o când va fi loc.
 #. text in settingsio.rs
 #, machine
 	These settings are already the same here.	Aceste setări sunt deja identice aici.
@@ -8362,6 +8177,9 @@
 #. a check of Test browser integration: a portable copy can't be connected
 #, machine
 	This is the installed copy, not a portable one	Aceasta este copia instalată, nu una portabilă
+#. text in settingsio.rs
+#, machine
+	This is too large to be Mister Download Manager settings.	Fișierul este prea mare pentru a conține setări Mister Download Manager.
 #. text in errors.rs
 #. Zip preview (#1775): the address isn't a ZIP archive whose list of files MDM can read on the server
 #, machine
@@ -8552,10 +8370,6 @@
 #. why Download Now is greyed in Download video: Part's To time isn't after its From time
 #, machine
 	To must come after From	La trebuie să vină după De la
-#. text in phonesystem.rs
-#. the phone's dialog after a queue's start time is set, when Android's "Alarms & reminders" doesn't allow MDM's alarms; "Alarms & reminders" is the name of Android's setting
-#, machine
-	To open Mister Download Manager at the start time, Android needs it allowed in Alarms & reminders. Without it, the queue may start a few minutes early, or late while the phone sleeps.	Pentru a deschide Mister Download Manager la ora de pornire, Android necesită permisiune în „Alarme și mementouri”. Fără aceasta, coada poate porni cu câteva minute mai devreme sau cu întârziere în timp ce telefonul este în modul inactiv.
 #. text in the Batch download window; text in batchphone.rs
 #, machine
 	To:	Către:
@@ -8592,20 +8406,17 @@
 #. noun: label before the torrent file or magnet link
 #, machine
 	Torrent	Torrent
+#. text in settingsio.rs
+#, machine
+	Torrent blocklist	Listă de blocare torrente
 #. text in the download list (sizes, speeds, status)
 #, machine
 	Torrent downloads (magnet links and .torrent files)	Descărcări torrent (linkuri magnet și fișiere .torrent)
-#. text in torrentphone.rs
-#, machine
-	Torrent file	Fișier torrent
 #. message or event log entry in the main window; text in phonedl.rs; text in a download's Properties window; text in the Add torrent window; window title in torrentfiles.rs; text in torrentfiles.rs; text in torrentphone.rs
 #. the kind of file the Open dialog lists
 #. title of the separate window listing a torrent's files
 #, machine
 	Torrent files	Fișiere torrent
-#. text in torrentfiles.rs
-#, machine
-	Torrent files could not be read.	Fișierele torrent nu au putut fi citite.
 #. message or event log entry in the main window; text in phonesettings.rs; window title in the Add torrent window; text in the Add torrent window
 #, machine
 	Torrent settings	Setări torrent
@@ -8622,6 +8433,9 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	torrents could not start: {error}	descărcările torrent nu au putut porni: {error}
+#. text in settingsio.rs
+#, machine
+	Torrents through the proxy	Torrente prin proxy
 #. text in preview.rs
 #. label in the preview pane: the size of the selected downloads added up
 #, machine
@@ -8863,8 +8677,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	United States Minor Outlying Islands	Insulele Minore Îndepărtate ale Statelor Unite
-#. text in phonebrowser.rs; text in a download's Properties window
-#. the phone's browser, the lock's sheet: a value that couldn't be read
+#. text in a download's Properties window
 #. the web page is not known
 #, machine
 	Unknown	Necunoscut
@@ -9069,7 +8882,7 @@
 #. the phone's Help page: the section of the user guide's pages
 #, machine
 	User guide	Ghid de utilizare
-#. text in the Options window; text in phonedl.rs; text in phoneoptions.rs
+#. text in the Options window; text in phoneoptions.rs
 #. Options → Add an account: label before the field for the user name at the debrid service
 #, machine
 	User name:	Nume de utilizator:
@@ -9101,14 +8914,6 @@
 #. a country's name (where a download's server is)
 #, machine
 	Uzbekistan	Uzbekistan
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: the first day the certificate is valid
-#, machine
-	Valid from	Valid de la
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: the last day the certificate is valid
-#, machine
-	Valid until	Valid până la
 #. text in a dialog box
 #. Certificate warning: certificate start date when end date is unavailable; {from} is YYYY-MM-DD
 #, machine
@@ -9263,11 +9068,6 @@
 #. event log: after Refresh download address, the download waits for the browser's next download of the same file, whose address it takes
 #, machine
 	Waiting for a new address from the browser	Se așteaptă o adresă nouă de la browser
-#. text in the Refresh download address window
-#. status in the Refresh download address window while listening for a link
-#. the trailing ... means it is still going on: keep it
-#, machine
-	Waiting for a new address from the browser or clipboard...	Se așteaptă o adresă nouă din browser sau din clipboard...
 #. text in phonesystem.rs
 #. the phone's queue page: a download that waits for its turn in the queue
 #, machine
@@ -9349,14 +9149,6 @@
 #. the phone's crash report: a box for what the person was doing when it closed
 #, machine
 	What were you doing? (optional)	Ce făceați? (opțional)
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: under "Connection is not secure" (a page over plain HTTP)
-#, machine
-	What you send and see here can be read or changed on its way: don't type a password or a card number on this site.	Ceea ce trimiteți și vedeți aici poate fi citit sau modificat pe traseu: nu introduceți parole sau numere de card pe acest site.
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: under "Connection is secure"
-#, machine
-	What you send and see here is encrypted on its way to and from this site.	Ceea ce trimiteți și vedeți aici este criptat pe traseul către și de la acest site.
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	What's new:	Ce este nou:
@@ -9379,6 +9171,26 @@
 #. the phone's queue page: what happens when every download of the queue is done
 #, machine
 	When the queue is done	Când coada este finalizată
+#. text in settingsio.rs
+#. Import settings: what a changed setting does (the categories' folders)
+#, machine
+	Where downloads are saved	Locul unde se salvează descărcările
+#. text in settingsio.rs
+#. Import settings: what a changed setting does (the proxy, DNS, site rules)
+#, machine
+	Where MDM's connections go	Unde se direcționează conexiunile MDM
+#. text in settingsio.rs
+#. Import settings: what a changed setting does (the start download dialog)
+#, machine
+	Whether MDM asks before a download starts	Dacă MDM solicită confirmarea înainte de începerea unei descărcări
+#. text in settingsio.rs
+#. Import settings: what a changed setting does (the browser whose cookies yt-dlp reads)
+#, machine
+	Which browser's sign-ins yt-dlp uses	Browserul ale cărui conectări sunt utilizate de yt-dlp
+#. text in settingsio.rs
+#. Import settings: what a changed setting does (Click'n'Load and the sites allowed to use it)
+#, machine
+	Which sites may send links to MDM	Site-urile care pot trimite linkuri către MDM
 #. text in phonesystem.rs
 #. the phone's Help page: a question
 #, machine
@@ -9425,10 +9237,6 @@
 #. the phone's browser's settings: under "Block ads and trackers"; EasyList and EasyPrivacy are names
 #, machine
 	With the EasyList and EasyPrivacy lists. Each site's shield turns it off for that site.	Cu listele EasyList și EasyPrivacy. Scutul fiecărui site îl dezactivează pentru acel site.
-#. text in phonesystem.rs
-#. the phone's queue page: under "Allow alarms for an exact start"
-#, machine
-	Without Alarms & reminders, Android may start the queue a few minutes early, or late while the phone sleeps.	Fără „Alarme și mementouri”, Android poate porni coada cu câteva minute mai devreme sau cu întârziere în timp ce telefonul este în modul inactiv.
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: under the boxes; | separates alternatives, * and ? are wildcards, 1x2 is season 1 episode 2
 #, machine
@@ -9686,10 +9494,6 @@
 #. a kind of file, by its extension: {ext} = "ZIP", "PDF"…
 #, machine
 	{ext} File	Fișier {ext}
-#. text in a dialog box
-#. Preview of an unfinished download on a drive (FAT32, exFAT) where it can't be opened under its own name
-#, machine
-	{file} can't be previewed on this drive.	{file} nu poate fi previzualizat pe această unitate.
 #. text in the main window's messages (deleting downloads' files); text in torrent downloads
 #. a message: a deleted download's file stayed on the disk; {file} = its name
 #. error dialog when a torrent's files could not be deleted; {file} is the download's name, {error} why
@@ -9719,10 +9523,6 @@
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
 #, machine
 	{file} is too large to be a list of addresses ({size}). Import reads text files, web pages and .ef2 exports of up to {limit}.	{file} este prea mare pentru a fi o listă de adrese ({size}). Importul citește fișiere text, pagini web și exporturi .ef2 de până la {limit}.
-#. text in a dialog box
-#. Preview of a download with no data on the disk yet (or already finished)
-#, machine
-	{file} isn't there: nothing of it is on the disk yet.	{file} nu există: nu conține încă date pe disc.
 #. text in phonesystem.rs
 #. the phone's dialog: {file} leaves the queue but stays in the downloads
 #, machine
@@ -9800,11 +9600,6 @@
 #, machine
 	{host} refused the request ({status}): too many requests from your network for now	{host} a refuzat solicitarea ({status}): prea multe solicitări din rețeaua dvs. pentru moment
 #. text in the download list (sizes, speeds, status)
-#. the phone's short time: hours and minutes, as "1 h 6 min" (a time left); {h} = hours, {m} = minutes
-#. {h} = hours; {m} = minutes (keep the braces as they are)
-#, machine
-	{h} h {m} min	{h} h {m} min
-#. text in the download list (sizes, speeds, status)
 #. {h} = hours; {m} = minutes (keep the braces as they are)
 #, machine
 	{h} hour(s) {m} min	{h} oră(e) {m} min
@@ -9837,11 +9632,6 @@
 #. the calendar's title: {month} = a month's name, {year} = its year
 #, machine
 	{month} {year}	{month} {year}
-#. text in the download list (sizes, speeds, status)
-#. the phone's short time: minutes, as "52 min" (a time left); {m} = minutes
-#. {m} = minutes (keep the braces as they are)
-#, machine
-	{m} min	{m} min
 #. text in the download list (sizes, speeds, status)
 #. {m} = minutes; {s} = seconds (keep the braces as they are)
 #, machine
@@ -10149,11 +9939,6 @@
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
 #, machine
 	{size} is too big for this {file_system} drive (files up to 4 GB)	{size} este prea mare pentru această unitate {file_system} (fișiere de până la 4 GB)
-#. text in the download list (sizes, speeds, status)
-#. the phone's short time: seconds, as "45 s" (a time left); {s} = seconds
-#. {s} = seconds (keep the braces as they are)
-#, machine
-	{s} s	{s} s
 #. text in the download list (sizes, speeds, status)
 #. {s} = seconds (keep the braces as they are)
 #, machine
@@ -11790,10 +11575,6 @@ menu	OpenGL's last start ended before its first frame	Ultima pornire OpenGL s-a 
 #. the trailing ... means it opens a window: keep it
 #, machine
 menu	Pair a device...	Asociați un dispozitiv...
-#. menu command in the main window
-#. verb: plays a file that is still downloading (it then downloads in order)
-#, machine
-menu	Preview	Previzualizare
 #. menu command in the main window; menu command in phonedl.rs; menu command in a download's progress window
 #. what double-clicking a download does — noun: show its properties
 #. noun: opens the download's Properties window

@@ -329,6 +329,8 @@
 #. window title in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window)
 #. window title: 7-Zip (a program's name) must be installed
 	7-Zip needed	7-Zip needed
+#. text in settingsio.rs
+	7-Zip program	7-Zip program
 #. tab in the main window
 	720p	720p
 #. text in the Options window
@@ -461,7 +463,7 @@
 #. the phone's summary card: the time the running downloads still need, "about 24 min left"
 #. {time} = a time of day (keep the braces as they are)
 	about {time} left	about {time} left
-#. text in the Options window
+#. text in the Options window; text in settingsio.rs
 #. Options → Archives → Link grabber check box: Click'n'Load, a link site's button that sends its links to a program on this computer (port 9666, as JDownloader)
 	Accept Click'n'Load from web pages (port 9666)	Accept Click'n'Load from web pages (port 9666)
 #. text in phonesettings.rs; checkbox in the Add torrent window
@@ -732,7 +734,7 @@
 	Also attach the crash data (.dmp): it may hold addresses, cookies and passwords	Also attach the crash data (.dmp): it may hold addresses, cookies and passwords
 #. text in a dialog box
 	Also delete the file from disk	Also delete the file from disk
-#. text in the Options window
+#. text in the Options window; text in settingsio.rs
 #. Options → Remote → aria2 RPC check box: also take calls from other devices, on the addresses chosen in Remote's "Listen on"
 	Also from the local network (Remote's Listen on)	Also from the local network (Remote's Listen on)
 #. checkbox in the Options window
@@ -802,7 +804,7 @@
 #. text in the Options window; text in phoneoptions.rs
 #. Site rule: OK with a site another rule already has
 	Another rule is for this site already: change that one	Another rule is for this site already: change that one
-#. checkbox in the Options window
+#. checkbox in the Options window; text in settingsio.rs
 #. Options → Remote → aria2 RPC check box (off by default)
 	Answer aria2 RPC calls	Answer aria2 RPC calls
 #. text in the Options window
@@ -857,6 +859,8 @@
 #. window title in the Options window
 #. window title: Options → Remote → aria2 RPC... (aria2 is a program's name: keep it)
 	aria2 RPC	aria2 RPC
+#. text in settingsio.rs
+	aria2 RPC port	aria2 RPC port
 #. text in the settings
 #. the aria2 RPC's secret (Options → Remote → aria2 RPC) in the system's keychain (Credential Manager, the keyring): its name there
 	aria2 RPC secret	aria2 RPC secret
@@ -933,6 +937,8 @@
 	Automatically put in "{category}" category the following file types:	Automatically put in "{category}" category the following file types:
 #. text in the Options window
 	Automatically start downloading the following file types:	Automatically start downloading the following file types:
+#. text in settingsio.rs
+	Automation API	Automation API
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Azerbaijan	Azerbaijan
@@ -1036,6 +1042,8 @@
 	Browser extension	Browser extension
 #. text in extension.rs
 	Browser integration isn't set up on this computer, so no browser can reach Mister Download Manager yet.	Browser integration isn't set up on this computer, so no browser can reach Mister Download Manager yet.
+#. text in settingsio.rs
+	Browser profile for cookies	Browser profile for cookies
 #. text in phonebrowser.rs
 #. the phone's browser's settings page's title
 	Browser settings	Browser settings
@@ -1105,7 +1113,7 @@
 #. text in extension.rs
 #. the headline of the window that offers the browser extension
 	Catch downloads from your browser	Catch downloads from your browser
-#. text in the main window (menus, toolbar, Categories pane); text in phonesettings.rs
+#. text in the main window (menus, toolbar, Categories pane); text in phonesettings.rs; text in settingsio.rs
 #. title of the side pane that lists the categories
 	Categories	Categories
 #. page title in the Options window
@@ -1114,7 +1122,7 @@
 #. noun: label before the list of categories
 #. remote control page (on a phone): label of the category choice for a new download
 	Category	Category
-#. text in categories.rs; text in a dialog box
+#. text in categories.rs; text in a dialog box; text in settingsio.rs
 #. title of the folder picker of the category dialog
 	Category folder	Category folder
 #. text in categories.rs
@@ -1161,6 +1169,9 @@
 #. text in the Options window
 #. Import settings: what a screen reader calls the list of changes
 	Changes	Changes
+#. text in the Options window
+#. Import settings: what a screen reader calls the list of the changes to check first (programs, folders, connections)
+	Changes to check first	Changes to check first
 #. text in the Link grabber window
 #. Link grabber button (IDM's): tick every link
 	Check all	Check all
@@ -1180,6 +1191,9 @@
 #. what to do when the proxy set in Options didn't let a helper's download connect; {proxy} = the Options tab Proxy / Socks; {name} = yt-dlp, ffmpeg or gallery-dl; {helpers} and {other} = the buttons Helpers and Use another program
 #. {name} = a file name (keep the braces as they are)
 	Check the proxy in Options → {proxy}, or download {name} yourself and choose it in {helpers} → {other}.	Check the proxy in Options → {proxy}, or download {name} yourself and choose it in {helpers} → {other}.
+#. text in the Options window; text in phonesettings.rs
+#. Import settings: heading over the changes listed first
+	Check these first: programs, folders, connections and access to MDM.	Check these first: programs, folders, connections and access to MDM.
 #. text in helpers.rs
 	Check your connection, then try again, or get them later from the video window.	Check your connection, then try again, or get them later from the video window.
 #. text in the Options window
@@ -1302,6 +1316,8 @@
 #. notice: Click'n'Load couldn't start; {error} the system's reason
 #. {error} = an error message (keep the braces as they are)
 	Click'n'Load can't start: {error}	Click'n'Load can't start: {error}
+#. text in settingsio.rs
+	Click'n'Load sites	Click'n'Load sites
 #. text in a download's progress window
 #. column title: the peer's torrent program
 	Client	Client
@@ -1446,7 +1462,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Cook Islands	Cook Islands
-#. group box title in the Options window
+#. group box title in the Options window; text in settingsio.rs
 #. Options → Sites Logins: group box title: yt-dlp signs in to video sites with a browser's cookies
 	Cookies for video sites	Cookies for video sites
 #. text in phonebrowser.rs
@@ -1677,12 +1693,16 @@
 #. text in the settings
 #. a way of asking a DNS, in its name in messages: "Cloudflare (DNS over HTTPS)"
 	DNS over HTTPS	DNS over HTTPS
-#. text in phoneoptions.rs
+#. text in phoneoptions.rs; text in settingsio.rs
 	DNS over HTTPS address	DNS over HTTPS address
-#. text in the settings
+#. text in the settings; text in settingsio.rs
 #. a way of asking a DNS, in its name in messages: "Cloudflare (DNS over TLS)"
 	DNS over TLS	DNS over TLS
-#. window title in the Options window
+#. text in settingsio.rs
+	DNS servers	DNS servers
+#. text in settingsio.rs
+	DNS service	DNS service
+#. window title in the Options window; text in settingsio.rs
 #. window title: the settings of the DNS chosen in Options → Connection
 	DNS settings	DNS settings
 #. text in the Options window; text in phoneoptions.rs
@@ -2721,6 +2741,8 @@
 #. the phone's queue page: the section of the queue's downloads, "In this queue (3)"
 #. {n} = a number (keep the braces as they are)
 	In this queue ({n})	In this queue ({n})
+#. text in settingsio.rs
+	Incoming torrent connections	Incoming torrent connections
 #. text in standard windows
 #. a spin box's arrow, for screen readers: one more
 	Increase	Increase
@@ -3011,12 +3033,15 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Lesotho	Lesotho
-#. checkbox in the Options window
+#. checkbox in the Options window; text in settingsio.rs
 #. Options → Remote check box (off by default)
 	Let phones and computers on the local network control MDM	Let phones and computers on the local network control MDM
 #. checkbox in the Options window
 #. Options → Remote → aria2 RPC check box: web pages of other sites may call it (AriaNg opened in a browser tab); they still need the secret
 	Let web pages use it (AriaNg in a browser tab)	Let web pages use it (AriaNg in a browser tab)
+#. text in settingsio.rs
+#. Import settings: what a changed setting does (remote control, aria2 RPC, incoming torrent connections)
+	Lets other programs or devices reach MDM	Lets other programs or devices reach MDM
 #. text in helpers.rs
 #. Video helpers: what the JavaScript runtime is for, after its name (yt-dlp is a program's name)
 	lets yt-dlp list all of YouTube's qualities	lets yt-dlp list all of YouTube's qualities
@@ -3132,7 +3157,7 @@
 	Look links up when they arrive (name, size, online)	Look links up when they arrive (name, size, online)
 #. text in the Add torrent window; text in torrentphone.rs; text in the Download video window; text in videophone.rs
 	Look up	Look up
-#. text in the Options window
+#. text in the Options window; text in settingsio.rs
 #. Options → Proxy / Socks → Manual, SOCKS: the proxy turns the sites' names into addresses (socks5h), so this computer's DNS never sees them
 	Look up site names through the proxy	Look up site names through the proxy
 #. tooltip (why a control is greyed) in the Download video window; text in videophone.rs
@@ -3596,16 +3621,21 @@
 #. text in phoneoptions.rs
 #. the phone's Settings → Connection: the section of the User-Agent, the DNS, the proxy, the sites' logins and rules, the accounts
 	Network	Network
+#. text in settingsio.rs
+	Network adapter	Network adapter
 #. text in the Options window
 	Network adapter:	Network adapter:
 #. text in errors.rs
 	network error	network error
+#. text in settingsio.rs
+#. Import settings: the new value names a folder on another computer (\\\\server\\share); it isn't looked at before Apply, as looking would reach that computer. {path} is the first one
+	Network path, not checked: {path}	Network path, not checked: {path}
 #. text in the Add torrent window
 #. Own trackers: under the box
 	Never added to private torrents. Existing torrents stay as they are.	Never added to private torrents. Existing torrents stay as they are.
 #. text in settingsio.rs
 #. Options → Export / Import settings (and the phone's page): what the exported settings never hold
-	Never included: passwords and sign-ins (they stay in the system's keychain), the download list, and what belongs to this computer, such as window positions.	Never included: passwords and sign-ins (they stay in the system's keychain), the download list, and what belongs to this computer, such as window positions.
+	Never included: passwords and sign-ins (they stay in the system's keychain), addresses that carry a sign-in or a private key, the download list, and what belongs to this computer, such as window positions and trusted certificates.	Never included: passwords and sign-ins (they stay in the system's keychain), addresses that carry a sign-in or a private key, the download list, and what belongs to this computer, such as window positions and trusted certificates.
 #. text in the Options window
 	Never show it on these sites:	Never show it on these sites:
 #. text in the Options window; button in the Options window
@@ -3661,6 +3691,8 @@
 #. the phone's browser: a button, the next match
 #. button of the first start's setup window: the next step
 	Next	Next
+#. text in settingsio.rs
+	NextDNS ID	NextDNS ID
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Nicaragua	Nicaragua
@@ -4064,6 +4096,8 @@
 	Once it is added, this window says so. Chrome may also ask by itself at its next start.	Once it is added, this window says so. Chrome may also ask by itself at its next start.
 #. text in the Options window
 	One address per line; * stands for any text: example.com/private/*	One address per line; * stands for any text: example.com/private/*
+#. text in settingsio.rs
+	One folder for every download	One folder for every download
 #. text in the Options window
 #. Archive passwords window: how the list is used
 	One password per line, tried in this order on an encrypted archive before MDM asks. The one that fits moves to the top.	One password per line, tried in this order on an encrypted archive before MDM asks. The one that fits moves to the top.
@@ -4185,6 +4219,8 @@
 	Open the selected download	Open the selected download
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Open the selected download's menu	Open the selected download's menu
+#. text in settingsio.rs
+	Open the torrent port on the router	Open the torrent port on the router
 #. message or event log entry in the main window; text in the Add torrent window; text in torrentphone.rs
 	Open torrent file	Open torrent file
 #. text in phonedl.rs
@@ -4222,6 +4258,9 @@
 #. text in a download's Properties window
 #. a download's Connection settings on a phone: the label of the box of its mirrors, other addresses of the same file
 	Other addresses of the same file, separated by spaces	Other addresses of the same file, separated by spaces
+#. text in the Options window; text in phonesettings.rs
+#. Import settings: heading over the rest of the changes
+	Other settings	Other settings
 #. text in the Add torrent window
 #. Own trackers window title
 	Own trackers	Own trackers
@@ -4458,16 +4497,26 @@
 #. text in errors.rs; text in the Options window; text in phoneoptions.rs; text in phonesettings.rs
 #. tab title
 	Proxy / Socks	Proxy / Socks
-#. page title in the Options window
+#. page title in the Options window; text in settingsio.rs
 	Proxy / socks configuration	Proxy / socks configuration
+#. text in settingsio.rs
+	Proxy configuration script	Proxy configuration script
+#. text in settingsio.rs
+	Proxy from the browser	Proxy from the browser
+#. text in settingsio.rs
+	Proxy port	Proxy port
 #. text in phoneoptions.rs
 #. the phone's Settings → Proxy / Socks: the manual proxy's address and port (and its login)
 	Proxy server	Proxy server
 #. text in the settings
 #. the proxy's password in the system's keychain (Credential Manager, the keyring): its name there, followed by the proxy's address
 	proxy server	proxy server
-#. label in the Options window
+#. label in the Options window; text in settingsio.rs
 	Proxy server address	Proxy server address
+#. text in settingsio.rs
+	Proxy type	Proxy type
+#. text in settingsio.rs
+	Proxy user name	Proxy user name
 #. text in requestedit.rs
 #. Site rule: label before the proxy's user name (its login), under the proxy's address
 	Proxy user:	Proxy user:
@@ -4477,6 +4526,8 @@
 #. text in the Add torrent window
 #. Torrent settings on a phone: the row of the public tracker list's address
 	Public tracker list	Public tracker list
+#. text in settingsio.rs
+	Public trackers list	Public trackers list
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Puerto Rico	Puerto Rico
@@ -4616,6 +4667,10 @@
 #. text in the Options window
 #. Options page title: control MDM from a phone or another computer on the local network
 	Remote control	Remote control
+#. text in settingsio.rs
+	Remote control address	Remote control address
+#. text in settingsio.rs
+	Remote control port	Remote control port
 #. button in the Options window; text in phoneoptions.rs; text in remote.rs; button in rssdlg.rs
 #. verb: remove the item
 #. remote control page (on a phone): button: remove a download from the list
@@ -4729,6 +4784,9 @@
 #. the phone's queue page: the queue runs, "Running · 2 downloading"
 #. {n} = a number (keep the braces as they are)
 	Running · {n}	Running · {n}
+#. text in settingsio.rs
+#. Import settings: what a changed setting does (the 7-Zip program, yt-dlp's own config file)
+	Runs a program	Runs a program
 #. text in batchphone.rs
 #. the phone's Batch download: the row choosing what the asterisk runs through (numbers or letters)
 	Runs through	Runs through
@@ -5097,7 +5155,7 @@
 	Show queue selection panel on closing batch download dialogs	Show queue selection panel on closing batch download dialogs
 #. checkbox in the Options window
 	Show queue selection panel on pressing "Download Later" button	Show queue selection panel on pressing "Download Later" button
-#. checkbox in the Options window
+#. checkbox in the Options window; text in settingsio.rs
 	Show start download dialog	Show start download dialog
 #. checkbox in the Options window; text in phoneoptions.rs; checkbox in the Scheduler window
 	Show warning before stopping downloads	Show warning before stopping downloads
@@ -5182,7 +5240,7 @@
 #. text in phonesettings.rs
 #. the phone's page of one site rule (its site, User-Agent, headers, proxy)
 	Site rule	Site rule
-#. window title in the Options window; text in the Options window; text in phonesettings.rs
+#. window title in the Options window; text in the Options window; text in phonesettings.rs; text in settingsio.rs
 #. window title: per-site settings (User-Agent, headers, connections, the browser-like connection) by site pattern
 #. Site rules window: the list's name for screen readers
 	Site rules	Site rules
@@ -5843,6 +5901,7 @@
 #. {error} = an error message (keep the braces as they are)
 	The file could not be moved: {error}	The file could not be moved: {error}
 #. message or event log entry in the main window; text in the Options window; text in settingsio.rs
+#. Options → Export / Import settings: Import from a file couldn't open or read the file picked; {error} is the system's reason
 #. {error} = an error message (keep the braces as they are)
 	The file could not be read: {error}	The file could not be read: {error}
 #. text in the Checksum window
@@ -6259,6 +6318,8 @@
 #. text in extension.rs
 #. a check of Test browser integration: a portable copy can't be connected
 	This is the installed copy, not a portable one	This is the installed copy, not a portable one
+#. text in settingsio.rs
+	This is too large to be Mister Download Manager settings.	This is too large to be Mister Download Manager settings.
 #. text in errors.rs
 #. Zip preview (#1775): the address isn't a ZIP archive whose list of files MDM can read on the server
 	this isn't a ZIP archive MDM can look inside on the server: download the whole file	this isn't a ZIP archive MDM can look inside on the server: download the whole file
@@ -6432,6 +6493,8 @@
 #. where a download comes from: Web (web or FTP server) or Torrent (BitTorrent)
 #. noun: label before the torrent file or magnet link
 	Torrent	Torrent
+#. text in settingsio.rs
+	Torrent blocklist	Torrent blocklist
 #. text in the download list (sizes, speeds, status)
 	Torrent downloads (magnet links and .torrent files)	Torrent downloads (magnet links and .torrent files)
 #. text in torrentphone.rs
@@ -6454,6 +6517,8 @@
 #. an error, with the reason
 #. {error} = an error message (keep the braces as they are)
 	torrents could not start: {error}	torrents could not start: {error}
+#. text in settingsio.rs
+	Torrents through the proxy	Torrents through the proxy
 #. text in preview.rs
 #. label in the preview pane: the size of the selected downloads added up
 	Total size:	Total size:
@@ -6749,7 +6814,7 @@
 #. Helpers: the "Use MDM's own copy" button's name for a screen reader; {name} = the helper (Node.js)
 #. {name} = a file name (keep the braces as they are)
 	Use MDM's own copy of {name}	Use MDM's own copy of {name}
-#. checkbox in the Options window
+#. checkbox in the Options window; text in settingsio.rs
 #. Options → Sites Logins: checkbox under Cookies for video sites: yt-dlp also reads the person's own yt-dlp config file
 	Use my yt-dlp config file	Use my yt-dlp config file
 #. text in the Batch download window
@@ -7022,6 +7087,21 @@
 #. text in phonesystem.rs
 #. the phone's queue page: what happens when every download of the queue is done
 	When the queue is done	When the queue is done
+#. text in settingsio.rs
+#. Import settings: what a changed setting does (the categories' folders)
+	Where downloads are saved	Where downloads are saved
+#. text in settingsio.rs
+#. Import settings: what a changed setting does (the proxy, DNS, site rules)
+	Where MDM's connections go	Where MDM's connections go
+#. text in settingsio.rs
+#. Import settings: what a changed setting does (the start download dialog)
+	Whether MDM asks before a download starts	Whether MDM asks before a download starts
+#. text in settingsio.rs
+#. Import settings: what a changed setting does (the browser whose cookies yt-dlp reads)
+	Which browser's sign-ins yt-dlp uses	Which browser's sign-ins yt-dlp uses
+#. text in settingsio.rs
+#. Import settings: what a changed setting does (Click'n'Load and the sites allowed to use it)
+	Which sites may send links to MDM	Which sites may send links to MDM
 #. text in phonesystem.rs
 #. the phone's Help page: a question
 	Why did a download stop?	Why did a download stop?

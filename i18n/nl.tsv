@@ -132,11 +132,6 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} download|{n} downloads	{n} download|{n} downloads
-#. count in android.rs
-#. a notification's title over several downloads that completed at once; {n} = how many
-#. {n} = a number (keep the braces as they are)
-#, machine
-@plural	{n} download complete|{n} downloads complete	{n} download voltooid|{n} downloads voltooid
 #. count in a dialog box
 #. the summary of downloads added together (the Downloads complete window; the tip of the tray icon): {n} of them finished
 #. {n} = a number (keep the braces as they are)
@@ -270,8 +265,7 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} tracker: {peers}|{n} trackers: {peers}	{n} tracker: {peers}|{n} trackers: {peers}
-#. count in phone.rs; count in phonesystem.rs
-#. the phone's summary card: how many downloads wait in a queue for their turn
+#. count in phonesystem.rs
 #. the phone's queue card: how many of its downloads wait for their turn
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -323,11 +317,6 @@
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
 	&Apply	&Toepassen
-#. text in the Link grabber window
-#. Link grabber, right-click menu of the highlighted rows: tick them (their links will be downloaded)
-#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
-#, machine
-	&Check	&Selecteren
 #. text in the Scheduler window; button in standard windows
 #. verb: close the window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -359,11 +348,6 @@
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
 	&Tutorials	&Handleidingen
-#. text in the Link grabber window
-#. Link grabber, right-click menu of the highlighted rows: untick them (their links will be left out)
-#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
-#, machine
-	&Uncheck	&Deselecteren
 #. text in phonesystem.rs
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
@@ -417,6 +401,9 @@
 #. window title: 7-Zip (a program's name) must be installed
 #, machine
 	7-Zip needed	7-Zip vereist
+#. text in settingsio.rs
+#, machine
+	7-Zip program	7-Zip-programma
 #. tab in the main window
 #, machine
 	720p	720p
@@ -488,10 +475,6 @@
 #. why Part is greyed in Download video: the page is a playlist, whose videos are downloaded whole
 #, machine
 	A playlist's videos are downloaded whole	De video's van een afspeellijst worden volledig gedownload
-#. text in crashui.rs
-#. crash report window: this copy is a test build made between releases, whose symbols (names for the report's lines) are not published
-#, machine
-	A pre-release build: its symbols aren't published, so some lines of the report show addresses instead of names (the developers can still read them).	Een prereleaseversie: de bijbehorende symbolen zijn niet gepubliceerd, waardoor sommige regels in het rapport adressen in plaats van namen tonen (de ontwikkelaars kunnen deze nog steeds lezen).
 #. message or event log entry in the main window
 #, machine
 	A private torrent: the public tracker list isn't added	Een privé-torrent: de openbare trackerlijst wordt niet toegevoegd
@@ -891,7 +874,7 @@
 #. the phone's Settings → Link grabber → "Only these file types": none chosen, every type is kept
 #, machine
 	All file types	Alle bestandstypen
-#. message or event log entry in the main window; text in settingsio.rs; text in standard windows
+#. message or event log entry in the main window; text in standard windows
 #, machine
 	All files	Alle bestanden
 #. text in galleryphone.rs
@@ -917,10 +900,6 @@
 #. the phone's notice's button: turn MDM's notifications on in Android's settings
 #, machine
 	Allow	Toestaan
-#. text in phonesystem.rs
-#. the phone's queue page: a row under the start time when Android's "Alarms & reminders" doesn't allow MDM's alarms; a tap opens that setting
-#, machine
-	Allow alarms for an exact start	Alarmen toestaan voor een exacte starttijd
 #. text in the Options window; text in phoneoptions.rs
 #. checkbox under the number of connections per download; {n} is 32
 #. {n} = a number (keep the braces as they are)
@@ -1123,6 +1102,9 @@
 #. window title: Options → Remote → aria2 RPC... (aria2 is a program's name: keep it)
 #, machine
 	aria2 RPC	aria2 RPC
+#. text in settingsio.rs
+#, machine
+	aria2 RPC port	aria2 RPC-poort
 #. text in the settings
 #. the aria2 RPC's secret (Options → Remote → aria2 RPC) in the system's keychain (Credential Manager, the keyring): its name there
 #, machine
@@ -1150,11 +1132,6 @@
 #. option (radio button) in the Options window; text in phoneoptions.rs
 #, machine
 	As the system's region writes them	Zoals de systeemregio ze schrijft
-#. text in phonebrowser.rs
-#. the phone's browser, the certificate chain's page: its first line; {host} the site's name
-#. {host} = a server name such as "example.com" (keep the braces as they are)
-#, machine
-	As {host} sent it just now, the site's own certificate first.	Zoals zojuist verzonden door {host}, met het eigen certificaat van de site voorop.
 #. text in phonesettings.rs
 #. the phone's Settings → General: a switch; on, each new download (shared, caught in the browser, from a link) opens a sheet with its name, size and folder before it starts
 #, machine
@@ -1224,6 +1201,9 @@
 #. text in the Options window
 #, machine
 	Automatically start downloading the following file types:	De volgende bestandstypen automatisch downloaden:
+#. text in settingsio.rs
+#, machine
+	Automation API	Automatiserings-API
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1362,6 +1342,9 @@
 #. text in extension.rs
 #, machine
 	Browser integration isn't set up on this computer, so no browser can reach Mister Download Manager yet.	Browserintegratie is niet ingesteld op deze computer, dus geen enkele browser kan Mister Download Manager nog bereiken.
+#. text in settingsio.rs
+#, machine
+	Browser profile for cookies	Browserprofiel voor cookies
 #. text in phonebrowser.rs
 #. the phone's browser's settings page's title
 #, machine
@@ -1427,7 +1410,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Canada	Canada
-#. button in the Batch download window; text in batchphone.rs; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; text in phonebrowser.rs; text in phonedl.rs; text in phonekit.rs; text in phonesettings.rs; button in a download's progress window; text in a download's progress window; button in the Refresh download address window; text in remote.rs; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; button in traypanel.rs; text in the Download video window; text in zipphone.rs; text in zippreview.rs
+#. button in the Batch download window; text in batchphone.rs; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; text in phonebrowser.rs; text in phonedl.rs; text in phonekit.rs; button in a download's progress window; text in a download's progress window; text in remote.rs; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; button in traypanel.rs; text in the Download video window; text in zipphone.rs; text in zippreview.rs
 #. button: stop downloading the update
 #. the phone's browser: a button, cancel
 #, machine
@@ -1483,10 +1466,6 @@
 #. a country's name (where a download's server is)
 #, machine
 	Central African Republic	Centraal-Afrikaanse Republiek
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: the heading over the site's certificate's details
-#, machine
-	Certificate	Certificaat
 #. text in the Options window
 #. column title: SHA-256 certificate fingerprint
 #, machine
@@ -1496,10 +1475,6 @@
 #. Options → Remote → Status: the certificate's fingerprint, which the phone's browser shows when it warns about it; {fingerprint} = hex digits
 #, machine
 	Certificate (SHA-256): {fingerprint}	Certificaat (SHA-256): {fingerprint}
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: a row (and the page it opens) with every certificate from the site's to its authority's
-#, machine
-	Certificate chain	Certificaatketen
 #. text in the Options window
 #. Options → DNS over TLS: label before the name the server's certificate shows
 #, machine
@@ -1509,11 +1484,6 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Certificates...	Certificaten...
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: how many certificates the chain has; {n} a number
-#. {n} = a number (keep the braces as they are)
-#, machine
-	Certificates: {n}	Certificaten: {n}
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1530,6 +1500,10 @@
 #. Import settings: what a screen reader calls the list of changes
 #, machine
 	Changes	Wijzigingen
+#. text in the Options window
+#. Import settings: what a screen reader calls the list of the changes to check first (programs, folders, connections)
+#, machine
+	Changes to check first	Eerst te controleren wijzigingen
 #. text in the Link grabber window
 #. Link grabber button (IDM's): tick every link
 #, machine
@@ -1555,6 +1529,10 @@
 #. {name} = a file name (keep the braces as they are)
 #, machine
 	Check the proxy in Options → {proxy}, or download {name} yourself and choose it in {helpers} → {other}.	Controleer de proxy in Opties → {proxy}, of download {name} zelf en kies deze in {helpers} → {other}.
+#. text in the Options window; text in phonesettings.rs
+#. Import settings: heading over the changes listed first
+#, machine
+	Check these first: programs, folders, connections and access to MDM.	Controleer eerst het volgende: programma's, mappen, verbindingen en toegang tot MDM.
 #. text in helpers.rs
 #, machine
 	Check your connection, then try again, or get them later from the video window.	Controleer uw verbinding en probeer het opnieuw, of haal ze later op via het videovenster.
@@ -1598,12 +1576,6 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Checking the file...	Bestand controleren...
-#. text in the Refresh download address window
-#. status in the Refresh download address window while checking a caught link; {host} = the server name
-#. {host} = a server name such as "example.com" (keep the braces as they are)
-#. the trailing ... means it is still going on: keep it
-#, machine
-	Checking the new address ({host})...	Nieuw adres controleren ({host})...
 #. text in helpers.rs
 #. Video helpers: a program just chosen is being checked
 #. the trailing ... means it is still going on: keep it
@@ -1619,10 +1591,6 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Checking...	Controleren...
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: a value still being asked from the site
-#, machine
-	Checking…	Controleren…
 #. text in the download list (sizes, speeds, status)
 #. a download's status: it finished, but the checksum its server announced didn't match its file (the file is kept). Short: the list's Status column is narrow
 #, machine
@@ -1714,6 +1682,9 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	Click'n'Load can't start: {error}	Click'n'Load kan niet starten: {error}
+#. text in settingsio.rs
+#, machine
+	Click'n'Load sites	Click'n'Load-websites
 #. text in a download's progress window
 #. column title: the peer's torrent program
 #, machine
@@ -1831,19 +1802,12 @@
 #. text in extension.rs
 #, machine
 	Connected: downloads from your browser now come here.	Verbonden: downloads van uw browser komen nu hier.
-#. text in a download's progress window
-#. a connection's state: connecting to one of the download's mirrors (another server with the same file); {host} is its name
-#. {host} = a server name such as "example.com" (keep the braces as they are)
-#. the trailing ... means it is still going on: keep it
-#, machine
-	Connecting to mirror {host}...	Verbinden met mirror {host}...
 #. text in phonekit.rs; text in a download's progress window
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Connecting...	Verbinden...
-#. text in the Options window; text in phonebrowser.rs; text in phonesettings.rs
+#. text in the Options window; text in phonesettings.rs
 #. tab title: connection settings
-#. the phone's browser, the lock's sheet: the connection's protocol and cipher ("TLSv1.3 · TLS_AES_128_GCM_SHA256")
 #, machine
 	Connection	Verbinding
 #. text in phonebrowser.rs
@@ -1967,11 +1931,6 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	Could not be read: {error}	Kon niet worden gelezen: {error}
-#. text in the Refresh download address window
-#. error in the Refresh download address window when checking a candidate link failed; {error} = the reason
-#. {error} = an error message (keep the braces as they are)
-#, machine
-	Could not check that address: {error}	Kan dat adres niet controleren: {error}
 #. text in errors.rs
 #. a helper (yt-dlp, ffmpeg) couldn't be downloaded: the proxy set in Options ({proxy}, its address) didn't let MDM connect
 #, machine
@@ -2192,10 +2151,6 @@
 #. the DHT (finding peers without trackers) is turned off in Torrent settings
 #, machine
 	DHT off	DHT uitgeschakeld
-#. text in the Refresh download address window
-#. error in the Refresh download address window when the new link's file size differs; {got} = the new link's size, {expected} = this download's size
-#, machine
-	Different file: size is {got}, expected {expected}.	Ander bestand: grootte is {got}, verwacht {expected}.
 #. text in batchphone.rs
 #. the phone's Batch download: how many digits each number has, zeros in front (001 has 3)
 #, machine
@@ -2225,6 +2180,12 @@
 #. a way of asking a DNS, in its name in messages: "Cloudflare (DNS over TLS)"
 #, machine
 	DNS over TLS	DNS via TLS
+#. text in settingsio.rs
+#, machine
+	DNS servers	DNS-servers
+#. text in settingsio.rs
+#, machine
+	DNS service	DNS-service
 #. window title in the Options window
 #. window title: the settings of the DNS chosen in Options → Connection
 #, machine
@@ -2267,7 +2228,7 @@
 #. text in a dialog box
 #, machine
 	Don't show this again	Dit niet meer weergeven
-#. checkbox in a dialog box; checkbox in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window)
+#. checkbox in a dialog box
 #, machine
 	Don't show this dialog again	Dit dialoogvenster niet meer weergeven
 #. text in the Options window
@@ -2923,7 +2884,7 @@
 #. Zip preview's column: the file's name (its path inside the ZIP)
 #, machine
 	File Name	Bestandsnaam
-#. text in a dialog box; text in phoneforms.rs; text in the Download video window; text in videophone.rs
+#. text in phoneforms.rs; text in the Download video window; text in videophone.rs
 #. Move/Rename on a phone: the label over the file's new name
 #, machine
 	File name	Bestandsnaam
@@ -3061,9 +3022,6 @@
 #. Move/Rename on a phone: the row of the folder the file goes to (a tap picks another)
 #, machine
 	Folder	Map
-#. item in the Categories tree in phonetorrent.rs
-#, machine
-	folder	map
 #. text in phoneoptions.rs
 #. the phone's Settings → Link grabber: how many levels of subfolders are read from an FTP folder or a web server's folder listing given to Link grabber (0: the folder's own files only)
 #, machine
@@ -3145,11 +3103,6 @@
 #. a promise in the helpers window: the helpers are free, official and checked
 #, machine
 	Free, official and checked	Gratis, officieel en gecontroleerd
-#. text in a dialog box
-#. Download File Info, under the file's size: the free space in the folder it is saved to; {size} a size ("12.3 GB")
-#. {size} = a file size such as "4.2 MB" (keep the braces as they are)
-#, machine
-	Free: {size}	Beschikbaar: {size}
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -3463,10 +3416,6 @@
 #. button in a download's progress window
 #, machine
 	Hide tab	Tabblad verbergen
-#. text in the Options window
-#. General checkbox on macOS: closing the main window also hides its Dock icon; downloads continue in the menu bar
-#, machine
-	Hide the Dock icon when closing the main window	Dock-pictogram verbergen bij sluiten van hoofdvenster
 #. text in a download's progress window; text in standard windows
 #. tooltip of a button in a download's progress window: hides the window to the notification area (system tray); the download goes on
 #, machine
@@ -3623,6 +3572,9 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 	In this queue ({n})	In deze wachtrij ({n})
+#. text in settingsio.rs
+#, machine
+	Incoming torrent connections	Inkomende torrentverbindingen
 #. text in standard windows
 #. a spin box's arrow, for screen readers: one more
 #, machine
@@ -3728,14 +3680,6 @@
 #. a country's name (where a download's server is)
 #, machine
 	Israel	Israël
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: who issued the certificate (its authority)
-#, machine
-	Issued by	Uitgegeven door
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: who the certificate was issued to (the site)
-#, machine
-	Issued to	Uitgegeven aan
 #. text in a dialog box
 #. Certificate warning: the certificate's issuer (CA or signer)
 #, machine
@@ -4020,6 +3964,10 @@
 #. Options → Remote → aria2 RPC check box: web pages of other sites may call it (AriaNg opened in a browser tab); they still need the secret
 #, machine
 	Let web pages use it (AriaNg in a browser tab)	Webpagina's toestaan het te gebruiken (AriaNg in een browsertabblad)
+#. text in settingsio.rs
+#. Import settings: what a changed setting does (remote control, aria2 RPC, incoming torrent connections)
+#, machine
+	Lets other programs or devices reach MDM	Geeft andere programma's of apparaten toegang tot MDM
 #. text in helpers.rs
 #. Video helpers: what the JavaScript runtime is for, after its name (yt-dlp is a program's name)
 #, machine
@@ -4149,10 +4097,6 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 	Loaded, {n} rules	Geladen: {n} regels
-#. text in torrentfiles.rs
-#. the trailing ... means it is still going on: keep it
-#, machine
-	Loading torrent files...	Torrent-bestanden laden...
 #. text in the Add torrent window
 #. where a magnet's peers came from: computers on your own network; {peers} = "3 peers"
 #, machine
@@ -4500,14 +4444,6 @@
 #. Torrent settings: the unit after the minutes box
 #, machine
 	minutes	minuten
-#. text in a download's Properties window
-#. a download's Connection settings on a phone: the row of its mirrors, other addresses of the same file that parts of it come from
-#, machine
-	Mirrors	Mirrors
-#. text in requestedit.rs
-#. a download's Connection settings: label above the box of its mirrors, other addresses of the same file that parts of it may come from, one a line
-#, machine
-	Mirrors, other addresses of the same file, one a line:	Mirrors, andere adressen van hetzelfde bestand, één per regel:
 #. text in a download's progress window
 #. legend: pieces not downloaded yet
 #, machine
@@ -4793,12 +4729,19 @@
 #. the phone's Settings → Connection: the section of the User-Agent, the DNS, the proxy, the sites' logins and rules, the accounts
 #, machine
 	Network	Netwerk
+#. text in settingsio.rs
+#, machine
+	Network adapter	Netwerkadapter
 #. text in the Options window
 #, machine
 	Network adapter:	Netwerkadapter:
 #. text in errors.rs
 #, machine
 	network error	netwerkfout
+#. text in settingsio.rs
+#. Import settings: the new value names a folder on another computer (\\\\server\\share); it isn't looked at before Apply, as looking would reach that computer. {path} is the first one
+#, machine
+	Network path, not checked: {path}	Netwerkpad, niet gecontroleerd: {path}
 #. text in the Add torrent window
 #. Own trackers: under the box
 #, machine
@@ -4806,12 +4749,11 @@
 #. text in settingsio.rs
 #. Options → Export / Import settings (and the phone's page): what the exported settings never hold
 #, machine
-	Never included: passwords and sign-ins (they stay in the system's keychain), the download list, and what belongs to this computer, such as window positions.	Nooit opgenomen: wachtwoorden en aanmeldingen (deze blijven in de sleutelhanger van het systeem), de downloadlijst en gegevens die bij deze computer horen, zoals vensterposities.
+	Never included: passwords and sign-ins (they stay in the system's keychain), addresses that carry a sign-in or a private key, the download list, and what belongs to this computer, such as window positions and trusted certificates.	Nooit inbegrepen: wachtwoorden en aanmeldingen (deze blijven in de sleutelhanger van het systeem), adressen met een aanmelding of privésleutel, de downloadlijst en gegevens van deze computer, zoals vensterposities en vertrouwde certificaten.
 #. text in the Options window
 #, machine
 	Never show it on these sites:	Nooit weergeven op deze sites:
-#. text in the Options window; button in the Options window
-#. column title: Import settings: the value the import gives it
+#. button in the Options window
 #. button: create a new item
 #, machine
 	New	Nieuw
@@ -4820,11 +4762,6 @@
 #. {host} = a server name such as "example.com" (keep the braces as they are)
 #, machine
 	New address from the browser ({host}): going on from it	Nieuw adres via de browser ({host}): hiermee doorgaan
-#. message or event log entry in the main window
-#. event log: a link copied to the clipboard gave a download that waited for a new address its address, and it goes on from there; {host} = the new address's server
-#. {host} = a server name such as "example.com" (keep the braces as they are)
-#, machine
-	New address from the clipboard ({host}): going on from it	Nieuw adres van het klembord ({host}): download wordt hiermee voortgezet
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -4880,6 +4817,9 @@
 #. button of the first start's setup window: the next step
 #, machine
 	Next	Volgende
+#. text in settingsio.rs
+#, machine
+	NextDNS ID	NextDNS-id
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -5091,10 +5031,6 @@
 #, machine
 	No trackers	Geen trackers
 #. text in the Download video window
-#. the phone's Download video page: yt-dlp found no video on the page; "Video found" is the name of the button MDM's browser shows over a page that plays a video
-#, machine
-	No video found on this page. Open it in MDM's browser, play the video, then tap Video found.	Geen video gevonden op deze pagina. Open deze in de browser van MDM, speel de video af en tik vervolgens op Video gevonden.
-#. text in the Download video window
 #. the Download video window: yt-dlp found no video on the page
 #, machine
 	No video found on this page. Play the video, then use the Download video button over it.	Geen video gevonden op deze pagina. Speel de video af en gebruik vervolgens de knop Video downloaden erboven.
@@ -5159,10 +5095,6 @@
 #. Add trackers: a line that isn't a tracker's address (http, https or udp)
 #, machine
 	Not a tracker address: {line}	Geen trackeradres: {line}
-#. text in requestedit.rs
-#. a download's Connection settings: a line of the Mirrors box isn't a web address; {address} is what was typed; keep https:// as it is
-#, machine
-	Not a web address: {address} (type each mirror whole, from https://)	Geen webadres: {address} (typ elke mirror volledig, beginnend met https://)
 #. text in android.rs
 #. why a web page couldn't be opened on the phone: the address isn't a web page
 #, machine
@@ -5226,10 +5158,6 @@
 #. the phone's queue card: the queue has no start or stop time
 #, machine
 	Not scheduled	Niet gepland
-#. text in phonetorrent.rs
-#. the phone's torrent page: a finished torrent isn't shared with other people now
-#, machine
-	Not sharing	Niet aan het delen
 #. text in debrid.rs
 #. Options → Accounts: the service doesn't take this file host (shouldn't happen when signing in)
 #, machine
@@ -5324,8 +5252,7 @@
 #. text in the Scheduler window
 #, machine
 	October	Oktober
-#. option (radio button) in the Options window; text in settingsio.rs
-#. Import settings: an on/off setting's value: off
+#. option (radio button) in the Options window
 #, machine
 	Off	Uit
 #. tooltip (why a control is greyed) in the Add torrent window
@@ -5428,6 +5355,9 @@
 #. text in the Options window
 #, machine
 	One address per line; * stands for any text: example.com/private/*	Eén adres per regel; * staat voor elke tekst: example.com/private/*
+#. text in settingsio.rs
+#, machine
+	One folder for every download	Eén map voor elke download
 #. text in the Options window
 #. Archive passwords window: how the list is used
 #, machine
@@ -5463,10 +5393,6 @@
 #. Options → Remote, at the bottom of the page
 #, machine
 	Only paired devices see or change anything. The first time, the phone's browser warns about MDM's own certificate: its fingerprint is the one above.	Alleen gekoppelde apparaten kunnen iets zien of wijzigen. De eerste keer waarschuwt de browser van de telefoon voor het eigen certificaat van MDM: de vingerafdruk is de hierboven getoonde.
-#. text in the Add torrent window
-#. Torrent settings: the hover text of "Save .torrent links as a normal download"
-#, machine
-	Only the .torrent file is downloaded, like any file. Magnet links and .torrent files on this computer are not affected.	Alleen het .torrent-bestand wordt gedownload, net als elk ander bestand. Dit heeft geen invloed op magnet-links en .torrent-bestanden op deze computer.
 #. text in playlistdlg.rs; text in playlistphone.rs
 #. in Download video, a list longer than MDM lists: only its first {n} videos are shown
 #. {n} = a number (keep the braces as they are)
@@ -5536,10 +5462,6 @@
 #. the notification-area icon's panel (#1365): its button that opens the main window (also the tray menu's first item)
 #, machine
 	Open Mister Download Manager	Mister Download Manager openen
-#. button in the Refresh download address window
-#. verb: open the download's web page in the browser
-#, machine
-	Open page	Pagina openen
 #. text in extension.rs
 #. step 2 of turning on the Safari extension; Cmd is the Command key
 #, machine
@@ -5548,10 +5470,6 @@
 #. step 1 of turning on the Safari extension
 #, machine
 	Open Safari.	Open Safari.
-#. text in phonesystem.rs
-#. the phone's dialog's button: opens Android's "Alarms & reminders" setting for MDM
-#, machine
-	Open settings	Instellingen openen
 #. text in phone.rs
 #. the phone's empty list: a button that opens the app's browser
 #, machine
@@ -5575,10 +5493,6 @@
 #. button: open the service's page where the code is typed
 #, machine
 	Open the page	Pagina openen
-#. text in the Refresh download address window
-#. instruction in the Refresh download address window while waiting for a fresh link
-#, machine
-	Open the page you downloaded it from and click the download again, or copy the new link.	Open de pagina waarvan u het bestand hebt gedownload en klik opnieuw op downloaden, of kopieer de nieuwe link.
 #. text in crashui.rs
 #. crash report window button: open the GitHub issue already filed (and copy the report to add it there)
 #, machine
@@ -5589,6 +5503,9 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Open the selected download's menu	Het menu van de geselecteerde download openen
+#. text in settingsio.rs
+#, machine
+	Open the torrent port on the router	Torrentpoort openen op de router
 #. message or event log entry in the main window; text in the Add torrent window; text in torrentphone.rs
 #, machine
 	Open torrent file	Torrentbestand openen
@@ -5635,10 +5552,10 @@
 #. text in the Options window; text in phoneoptions.rs
 #, machine
 	Other	Overig
-#. text in a download's Properties window
-#. a download's Connection settings on a phone: the label of the box of its mirrors, other addresses of the same file
+#. text in the Options window; text in phonesettings.rs
+#. Import settings: heading over the rest of the changes
 #, machine
-	Other addresses of the same file, separated by spaces	Andere adressen van hetzelfde bestand, gescheiden door spaties
+	Other settings	Overige instellingen
 #. text in the Add torrent window
 #. Own trackers window title
 #, machine
@@ -5722,7 +5639,7 @@
 #. label in Download video before the choice to download only a part of the video or sound (from one time to another)
 #, machine
 	Part	Deel
-#. text in the Batch download window; text in batchphone.rs; text in a dialog box; label in the Options window; text in the Options window; text in phonedl.rs; text in phoneoptions.rs; text in a download's Properties window
+#. text in the Batch download window; text in batchphone.rs; text in a dialog box; label in the Options window; text in the Options window; text in phoneoptions.rs; text in a download's Properties window
 #, machine
 	Password	Wachtwoord
 #. text in the Link grabber window; text in the Options window; text in phoneoptions.rs; text in requestedit.rs
@@ -5739,10 +5656,6 @@
 #. "Look up" is the button that reads the torrent: use its translation
 #, machine
 	Paste a magnet link or choose a .torrent file, then Look up.	Plak een magnet-link of kies een .torrent-bestand en klik vervolgens op Zoeken.
-#. button in the Refresh download address window
-#. verb: check the download link currently on the clipboard
-#, machine
-	Paste link	Link plakken
 #. text in grabberphone.rs
 #. the phone's Link grabber: takes the links copied to the clipboard
 #, machine
@@ -5802,7 +5715,7 @@
 #. message or event log entry in the main window
 #. the phone's empty Unfinished filter: under its title
 #, machine
-	Paused, waiting and failed downloads show here.	Gepauzeerde, wachtende en mislukte downloads worden hier weergegeven.
+	Paused and waiting downloads show here.	Gepauzeerde en wachtende downloads worden hier weergegeven.
 #. text in phonetorrent.rs; text in a download's progress window
 #. tab title: the other computers sharing the torrent
 #, machine
@@ -5883,7 +5796,6 @@
 #, machine
 	Press keys...	Druk op toetsen...
 #. button in a dialog box; text in a dialog box
-#. title of the message when an unfinished download can't be previewed
 #, machine
 	Preview	Voorbeeld
 #. text in a dialog box
@@ -5936,11 +5848,6 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Properties of the selected download	Eigenschappen van de geselecteerde download
-#. button in the Refresh download address window
-#. verb: open the download's File Properties window to enter the address by hand
-#. the trailing ... means it opens a window: keep it
-#, machine
-	Properties...	Eigenschappen...
 #. text in a download's progress window
 #, machine
 	Property	Eigenschap
@@ -5955,6 +5862,15 @@
 #. page title in the Options window
 #, machine
 	Proxy / socks configuration	Proxy-/Socks-configuratie
+#. text in settingsio.rs
+#, machine
+	Proxy configuration script	Proxyconfiguratiescript
+#. text in settingsio.rs
+#, machine
+	Proxy from the browser	Proxy van de browser
+#. text in settingsio.rs
+#, machine
+	Proxy port	Proxypoort
 #. text in phoneoptions.rs
 #. the phone's Settings → Proxy / Socks: the manual proxy's address and port (and its login)
 #, machine
@@ -5966,6 +5882,12 @@
 #. label in the Options window
 #, machine
 	Proxy server address	Adres proxyserver
+#. text in settingsio.rs
+#, machine
+	Proxy type	Proxytype
+#. text in settingsio.rs
+#, machine
+	Proxy user name	Proxygebruikersnaam
 #. text in requestedit.rs
 #. Site rule: label before the proxy's user name (its login), under the proxy's address
 #, machine
@@ -5978,6 +5900,9 @@
 #. Torrent settings on a phone: the row of the public tracker list's address
 #, machine
 	Public tracker list	Openbare trackerlijst
+#. text in settingsio.rs
+#, machine
+	Public trackers list	Lijst met openbare trackers
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -6030,9 +5955,6 @@
 #. choice in Download video's Part: cut where the video has a keyframe, the streams copied as they are (fast; it may start a little before From)
 #, machine
 	Quick cut, at keyframes	Snel knippen, bij keyframes
-#. item in the Categories tree in phonetorrent.rs
-#, machine
-	ratio	verhouding
 #. text in the Options window
 #. Options → Sites Logins → Cookies for video sites: a note under the choices
 #, machine
@@ -6085,12 +6007,6 @@
 #, machine
 	Received from {device}	Ontvangen van {device}
 #. text in a download's progress window
-#. a connection's state: receiving data from one of the download's mirrors (another server with the same file); {host} is its name
-#. {host} = a server name such as "example.com" (keep the braces as they are)
-#. the trailing ... means it is still going on: keep it
-#, machine
-	Receiving data from mirror {host}...	Gegevens ontvangen van mirror {host}...
-#. text in a download's progress window
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Receiving data...	Gegevens ontvangen...
@@ -6123,9 +6039,6 @@
 #. RSS feeds window: fetch the selected feed again now
 #, machine
 	Refresh	Vernieuwen
-#. window title in the Refresh download address window
-#, machine
-	Refresh download address	Downloadadres vernieuwen
 #. text in the Link grabber window; text in phonedl.rs
 #. Link grabber, a link's status: the remedy from the failure's sentence, for a download link that expired. The sentence is the cell's hover tip
 #. the phone's selection menu: give the download a new address (its old one expired)
@@ -6162,6 +6075,12 @@
 #. Options page title: control MDM from a phone or another computer on the local network
 #, machine
 	Remote control	Afstandsbediening
+#. text in settingsio.rs
+#, machine
+	Remote control address	Adres voor afstandsbediening
+#. text in settingsio.rs
+#, machine
+	Remote control port	Poort voor afstandsbediening
 #. button in the Options window; text in phoneoptions.rs; text in remote.rs; button in rssdlg.rs
 #. verb: remove the item
 #. remote control page (on a phone): button: remove a download from the list
@@ -6284,7 +6203,7 @@
 #. event log entry, past tense: the download resumed (just now)
 #, machine
 	Resumed	Hervat
-#. button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phonedl.rs; text in phonesystem.rs
+#. button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phonesystem.rs
 #. button: check for updates again
 #, machine
 	Retry	Opnieuw proberen
@@ -6310,6 +6229,10 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 	Running · {n}	Actief · {n}
+#. text in settingsio.rs
+#. Import settings: what a changed setting does (the 7-Zip program, yt-dlp's own config file)
+#, machine
+	Runs a program	Voert een programma uit
 #. text in batchphone.rs
 #. the phone's Batch download: the row choosing what the asterisk runs through (numbers or letters)
 #, machine
@@ -6393,10 +6316,6 @@
 #. verb: a phone's form's main button: keep what was typed
 #, machine
 	Save	Opslaan
-#. checkbox in the Add torrent window
-#. Torrent settings: download http/https .torrent links as normal files instead of opening Add torrent (#1958)
-#, machine
-	Save .torrent links as a normal download	.torrent-links opslaan als een normale download
 #. text in a dialog box
 #, machine
 	Save As	Opslaan als
@@ -6432,7 +6351,7 @@
 #. status shown in green beside the Rename box once the new name is saved
 #, machine
 	Saved	Opgeslagen
-#. text in a dialog box; text in phonetorrent.rs; text in a download's progress window
+#. text in a dialog box; text in a download's progress window
 #. label over the folder the downloads were saved in
 #. label before the folder the torrent is saved in
 #, machine
@@ -6645,10 +6564,6 @@
 #. a country's name (where a download's server is)
 #, machine
 	Seychelles	Seychellen
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: the certificate's SHA-256 fingerprint (a technical term, keep "SHA-256")
-#, machine
-	SHA-256 fingerprint	SHA-256-vingerafdruk
 #. text in a dialog box; text in phonebrowser.rs; text in phonedl.rs
 #. the phone's message when no app opens a file: send it to another app instead
 #. the phone's Download complete: send the file to another app
@@ -6668,7 +6583,7 @@
 #. the phone's browser: a link's long-press sheet: share its address
 #, machine
 	Share link	Link delen
-#. text in phonesettings.rs; text in phonetorrent.rs; text in a download's progress window
+#. text in phonesettings.rs; text in a download's progress window
 #. the phone's Settings → Torrents: the share ratio sharing stops at (uploaded / downloaded)
 #. sent divided by received
 #, machine
@@ -6677,24 +6592,14 @@
 #. the phone's Help page: the answer to "How do I download from another app?"
 #, machine
 	Share the link (or the page) and choose Mister Download Manager. Or copy it, open the app and tap Add link.	Deel de koppeling (of de pagina) en kies Mister Download Manager. Of kopieer deze, open de app en tik op Koppeling toevoegen.
-#. item in the Categories tree in phonetorrent.rs
-#, machine
-	shared	gedeeld
-#. text in phonetorrent.rs; text in a download's progress window
+#. text in a download's progress window
 #. a torrent's General tab: how long it has been shared once finished, in all
 #, machine
 	Shared for	Gedeeld gedurende
-#. text in phonetorrent.rs; text in a download's progress window
+#. text in a download's progress window
 #. noun: sharing the torrent with others after it is downloaded
 #, machine
 	Sharing	Delen
-#. item in the Categories tree in phonetorrent.rs
-#, machine
-	sharing	delen
-#. text in phonetorrent.rs
-#. the phone's torrent page: a finished torrent is being shared with other people now
-#, machine
-	Sharing now	Nu aan het delen
 #. message or event log entry in the main window
 #. event log entry, past tense: a finished torrent stopped being shared to others after the time set in Torrent settings; {time} = e.g. 1 hour(s) 15 min
 #. {time} = a time of day (keep the braces as they are)
@@ -6819,7 +6724,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Sierra Leone	Sierra Leone
-#. button in the Options window; text in phone.rs; text in phonedl.rs; text in phoneoptions.rs
+#. button in the Options window; text in phoneoptions.rs
 #. button: sign in to the debrid service with the user name and password typed in
 #, machine
 	Sign in	Aanmelden
@@ -7170,17 +7075,9 @@
 #. text in a download's progress window
 #, machine
 	Start positions and download progress by connections	Startposities en downloadvoortgang per verbinding
-#. text in phonetorrent.rs
-#. the phone's torrent page: a button: share a finished torrent with other people again
-#, machine
-	Start sharing	Delen starten
 #. checkbox in a dialog box; text in a dialog box
 #, machine
 	Start the queue now	De wachtrij nu starten
-#. text in phonesystem.rs
-#. the phone's dialog after a queue's start time is set: title
-#, machine
-	Start the queue on time?	De wachtrij op tijd starten?
 #. text in phonesettings.rs
 #. the phone's Settings → General: what "Add new downloads without starting them" does
 #, machine
@@ -7240,7 +7137,7 @@
 #. column title: the account's state (premium, days left)
 #, machine
 	State	Status
-#. text in the Link grabber window; group box title in the Options window; text in phonedl.rs; text in a download's progress window; text in the Scheduler window; text in torrentfiles.rs
+#. text in the Link grabber window; group box title in the Options window; text in phonedl.rs; text in a download's progress window; text in the Scheduler window
 #. the phone's sort dialog: grouped by status (downloading, paused, finished...)
 #. noun: label before the download's state
 #. column title: the download's state
@@ -7294,10 +7191,6 @@
 #. text in the tray icon's menu
 #, machine
 	Stop main download queue	Hoofddownloadwachtrij stoppen
-#. text in phonetorrent.rs
-#. the phone's torrent page: a button: stop sharing a finished torrent with other people
-#, machine
-	Stop sharing	Delen stoppen
 #. text in the Add torrent window
 #. Torrent settings, under "Keep sharing": or stop sharing a finished torrent after sharing it for the number of minutes in the box after it
 #, machine
@@ -7355,11 +7248,6 @@
 #. Sunday, as short as a calendar's column head (two letters in English)
 #, machine
 	Su	Zo
-#. text in videolookup.rs
-#. fallback label in the video subtitle list when a captured track has no name or language ({n} = 1, 2…, {ext} = VTT, SRT…)
-#. {n} = a number (keep the braces as they are)
-#, machine
-	Subtitle {n} ({ext})	Ondertitel {n} ({ext})
 #. text in the Download video window; text in videophone.rs
 #. label before the list of a video's subtitle languages
 #, machine
@@ -7516,18 +7404,10 @@
 #. why Batch download's OK is greyed
 #, machine
 	That is more than 100,000 files: make the range smaller	Dat zijn meer dan 100.000 bestanden: maak het bereik kleiner
-#. text in the Refresh download address window
-#. error in the Refresh download address window when the copied link is the expired one
-#, machine
-	That is the same address. Get a fresh link from the page.	Dat is hetzelfde adres. Haal een nieuwe link op van de pagina.
 #. text in the Options window
 #. Options → Archives, in red: the program chosen with "Use another program..." isn't 7-Zip's command line program (an archiver's window was picked instead); 7z.exe is that program's file name
 #, machine
 	That isn't 7-Zip's command line program (7z.exe).	Dat is niet het opdrachtregelprogramma van 7-Zip (7z.exe).
-#. text in the Refresh download address window
-#. error in the Refresh download address window when the new link leads to an HTML page
-#, machine
-	That link leads to a web page, not the file.	Die link verwijst naar een webpagina, niet naar het bestand.
 #. text in the Download video window
 #. why Download Now is greyed in Download video: Part's times are the whole video's (untick Only a part to download it whole)
 #, machine
@@ -7605,46 +7485,10 @@
 #. under "An older registry entry is in the way" (Test browser integration, Windows): the entry is in the part of the registry 32-bit programs use, which the browsers read before the right entry; it leads to another copy of MDM or to one that was deleted; then what the Set it up button does about it
 #, machine
 	The browsers read it before the right one, and it leads to another copy of Mister Download Manager or to one that is gone. Set it up gives your account an entry of its own, which the browsers read first.	De browsers lezen deze vóór de juiste, en deze verwijst naar een andere kopie van Mister Download Manager of naar een die is verwijderd. Instellen geeft uw account een eigen vermelding, die de browsers als eerste lezen.
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: why a site's certificate isn't valid
-#, machine
-	The certificate has expired.	Het certificaat is verlopen.
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: why a site's certificate isn't valid (it names another site)
-#, machine
-	The certificate is for another site.	Het certificaat is voor een andere site.
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: why a site's certificate isn't valid (an unknown certificate authority)
-#, machine
-	The certificate isn't from an authority this phone trusts.	Het certificaat is niet afkomstig van een instantie die door deze telefoon wordt vertrouwd.
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: why a site's certificate isn't valid (its start date is still to come)
-#, machine
-	The certificate isn't valid yet.	Het certificaat is nog niet geldig.
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: why a site's certificate isn't valid (any other reason)
-#, machine
-	The certificate isn't valid.	Het certificaat is niet geldig.
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: why a site's certificate isn't valid
-#, machine
-	The certificate's dates aren't valid.	De datums van het certificaat zijn ongeldig.
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: the site didn't answer the check for its certificate chain
-#, machine
-	The chain couldn't be read.	De certificaatketen kan niet worden gelezen.
 #. text in the Options window
 #. Options → Remote → Status: the settings were changed; they apply on OK
 #, machine
 	The changes apply when you click OK.	De wijzigingen worden toegepast wanneer u op OK klikt.
-#. text in the Refresh download address window
-#. error in the Refresh download address window when the clipboard holds no supported download link
-#, machine
-	The clipboard does not hold a valid download link.	Het klembord bevat geen geldige downloadkoppeling.
-#. text in the Refresh download address window
-#. error in the Refresh download address window when the clipboard is empty
-#, machine
-	The clipboard holds no text.	Het klembord bevat geen tekst.
 #. message or event log entry in the main window
 #, machine
 	The clipboard holds no text. Copy some links, or a text with links in it, and try again.	Het klembord bevat geen tekst. Kopieer links of tekst met links en probeer het opnieuw.
@@ -7787,10 +7631,6 @@
 #. Send to device: why it was not sent: the file arrived damaged (its checksum differs)
 #, machine
 	the file arrived damaged. Send it again.	het bestand is beschadigd aangekomen. Verzend het opnieuw.
-#. text in the Refresh download address window
-#. error in the Refresh download address window when the file on the server changed (different ETag, date, or digest)
-#, machine
-	The file at that address has changed on the server.	Het bestand op dat adres is gewijzigd op de server.
 #. text in errors.rs
 #, machine
 	the file changed on the server	het bestand is gewijzigd op de server
@@ -7801,7 +7641,7 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	The file could not be moved: {error}	Het bestand kon niet worden verplaatst: {error}
-#. message or event log entry in the main window; text in the Options window; text in settingsio.rs
+#. message or event log entry in the main window; text in the Options window
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	The file could not be read: {error}	Het bestand kon niet worden gelezen: {error}
@@ -7821,15 +7661,6 @@
 #. {algorithm} = a checksum algorithm such as "SHA-256" (keep the braces as they are)
 #, machine
 	The file matches ({algorithm})	Het bestand komt overeen ({algorithm})
-#. text in a dialog box
-#. why Start Download is greyed in Download File Info (and Save As is red): the name typed, with the temporary files saved beside it while it downloads, is longer than the system allows in that folder
-#, machine
-	The file name is too long for this folder: shorten it	De bestandsnaam is te lang voor deze map: maak deze korter
-#. text in the Download video window
-#. why Download Now is greyed in Download video (and the File name box is red): the name, with the temporary files saved beside it while it downloads, is longer than the system allows in this folder; {count} = how many characters to remove
-#. {count} = a number (keep the braces as they are)
-#, machine
-	The file name is too long for this folder: shorten it by {count} characters	De bestandsnaam is te lang voor deze map: maak deze {count} tekens korter
 #. text in errors.rs
 #. why a download failed on Linux or macOS (#1102): the file name is longer than the system allows ({limit} bytes, 255; a letter can take several bytes), counting the temporary files saved beside the file while it downloads. {path} = the path
 #, machine
@@ -7894,18 +7725,10 @@
 #. text in whereis.rs
 #, machine
 	the local network	het lokale netwerk
-#. text in moving downloads to another folder
-#. why a download could not be moved (after "The file could not be moved: "): MDM's own thread for moves failed; the user can try the move again
-#, machine
-	the move stopped unexpectedly, try again	het verplaatsen is onverwacht gestopt; probeer het opnieuw
 #. text in a download's progress window
 #. reason shown on the Rename box when the entered name exceeds the length limit
 #, machine
 	The name is too long	De naam is te lang
-#. text in a download's progress window
-#. reason shown on the Rename box when the entered name is too long for the download's folder (the system's limit, counting the temporary files saved beside the file while it downloads)
-#, machine
-	The name is too long for this folder	De naam is te lang voor deze map
 #. text in errors.rs; text in torrent downloads
 #. an error: the network adapter chosen in Options (a VPN's, usually) is off or gone; {adapter} its name
 #, machine
@@ -8037,10 +7860,6 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	The settings could not be saved: {error}	De instellingen kunnen niet worden opgeslagen: {error}
-#. text in phonebrowser.rs
-#. the phone's browser, the certificate chain's page: the chain read for this page starts with another certificate than the page's (a site with several certificates)
-#, machine
-	The site answered this check with another certificate than the page's: sites with several certificates do.	De site heeft bij deze controle een ander certificaat teruggestuurd dan het certificaat van de pagina: sites met meerdere certificaten doen dit.
 #. text in the Download video window
 #. the phone's Download video page: the site's name couldn't be looked up (no internet, or a mistyped address)
 #, machine
@@ -8226,10 +8045,6 @@
 #. why a download's file could not be moved to another drive (after "The file could not be moved: "); {needed} and {free} are sizes ("1.2 GB")
 #, machine
 	there isn't enough free space there ({needed} needed, {free} free)	er is onvoldoende vrije ruimte ({needed} nodig, {free} vrij)
-#. text in a dialog box
-#. Download File Info's notice as Start Download is pressed, when the file won't fit in the folder it is saved to; {needed} the space the download needs there (the file and some room kept free) and {free} the free space there, sizes ("1.2 GB"). OK goes back to the dialog
-#, machine
-	There isn't enough free space there: {needed} needed, {free} free. Choose another folder, or use Download Later and start it once there is room.	Er is onvoldoende vrije schijfruimte: {needed} vereist, {free} beschikbaar. Kies een andere map of gebruik Later downloaden en start zodra er voldoende ruimte is.
 #. text in settingsio.rs
 #, machine
 	These settings are already the same here.	Deze instellingen zijn hier al hetzelfde.
@@ -8363,6 +8178,9 @@
 #. a check of Test browser integration: a portable copy can't be connected
 #, machine
 	This is the installed copy, not a portable one	Dit is de geïnstalleerde kopie, geen draagbare
+#. text in settingsio.rs
+#, machine
+	This is too large to be Mister Download Manager settings.	Dit is te groot voor instellingen van Mister Download Manager.
 #. text in errors.rs
 #. Zip preview (#1775): the address isn't a ZIP archive whose list of files MDM can read on the server
 #, machine
@@ -8553,10 +8371,6 @@
 #. why Download Now is greyed in Download video: Part's To time isn't after its From time
 #, machine
 	To must come after From	Tot moet na Van komen
-#. text in phonesystem.rs
-#. the phone's dialog after a queue's start time is set, when Android's "Alarms & reminders" doesn't allow MDM's alarms; "Alarms & reminders" is the name of Android's setting
-#, machine
-	To open Mister Download Manager at the start time, Android needs it allowed in Alarms & reminders. Without it, the queue may start a few minutes early, or late while the phone sleeps.	Om Mister Download Manager op de starttijd te openen, moet dit in Android zijn toegestaan bij Wekkers en herinneringen. Zonder deze toestemming start de wachtrij mogelijk een paar minuten te vroeg, of juist te laat wanneer de telefoon in de slaapstand staat.
 #. text in the Batch download window; text in batchphone.rs
 #, machine
 	To:	Naar:
@@ -8593,20 +8407,17 @@
 #. noun: label before the torrent file or magnet link
 #, machine
 	Torrent	Torrent
+#. text in settingsio.rs
+#, machine
+	Torrent blocklist	Torrent-blokkeerlijst
 #. text in the download list (sizes, speeds, status)
 #, machine
 	Torrent downloads (magnet links and .torrent files)	Torrent-downloads (magnet-links en .torrent-bestanden)
-#. text in torrentphone.rs
-#, machine
-	Torrent file	Torrent-bestand
 #. message or event log entry in the main window; text in phonedl.rs; text in a download's Properties window; text in the Add torrent window; window title in torrentfiles.rs; text in torrentfiles.rs; text in torrentphone.rs
 #. the kind of file the Open dialog lists
 #. title of the separate window listing a torrent's files
 #, machine
 	Torrent files	Torrent-bestanden
-#. text in torrentfiles.rs
-#, machine
-	Torrent files could not be read.	Torrent-bestanden kunnen niet worden gelezen.
 #. message or event log entry in the main window; text in phonesettings.rs; window title in the Add torrent window; text in the Add torrent window
 #, machine
 	Torrent settings	Torrent-instellingen
@@ -8623,6 +8434,9 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	torrents could not start: {error}	Torrents konden niet starten: {error}
+#. text in settingsio.rs
+#, machine
+	Torrents through the proxy	Torrents via de proxy
 #. text in preview.rs
 #. label in the preview pane: the size of the selected downloads added up
 #, machine
@@ -8864,8 +8678,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	United States Minor Outlying Islands	Kleine afgelegen eilanden van de Verenigde Staten
-#. text in phonebrowser.rs; text in a download's Properties window
-#. the phone's browser, the lock's sheet: a value that couldn't be read
+#. text in a download's Properties window
 #. the web page is not known
 #, machine
 	Unknown	Onbekend
@@ -9070,7 +8883,7 @@
 #. the phone's Help page: the section of the user guide's pages
 #, machine
 	User guide	Gebruikershandleiding
-#. text in the Options window; text in phonedl.rs; text in phoneoptions.rs
+#. text in the Options window; text in phoneoptions.rs
 #. Options → Add an account: label before the field for the user name at the debrid service
 #, machine
 	User name:	Gebruikersnaam:
@@ -9102,14 +8915,6 @@
 #. a country's name (where a download's server is)
 #, machine
 	Uzbekistan	Oezbekistan
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: the first day the certificate is valid
-#, machine
-	Valid from	Geldig vanaf
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: the last day the certificate is valid
-#, machine
-	Valid until	Geldig tot
 #. text in a dialog box
 #. Certificate warning: certificate start date when end date is unavailable; {from} is YYYY-MM-DD
 #, machine
@@ -9264,11 +9069,6 @@
 #. event log: after Refresh download address, the download waits for the browser's next download of the same file, whose address it takes
 #, machine
 	Waiting for a new address from the browser	Wachten op een nieuw adres van de browser
-#. text in the Refresh download address window
-#. status in the Refresh download address window while listening for a link
-#. the trailing ... means it is still going on: keep it
-#, machine
-	Waiting for a new address from the browser or clipboard...	Wachten op een nieuw adres vanuit de browser of het klembord...
 #. text in phonesystem.rs
 #. the phone's queue page: a download that waits for its turn in the queue
 #, machine
@@ -9350,14 +9150,6 @@
 #. the phone's crash report: a box for what the person was doing when it closed
 #, machine
 	What were you doing? (optional)	Wat deed u? (optioneel)
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: under "Connection is not secure" (a page over plain HTTP)
-#, machine
-	What you send and see here can be read or changed on its way: don't type a password or a card number on this site.	Wat u hier verzendt en ziet, kan onderweg worden gelezen of gewijzigd: voer geen wachtwoorden of creditcardnummers in op deze site.
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: under "Connection is secure"
-#, machine
-	What you send and see here is encrypted on its way to and from this site.	Wat u hier verzendt en ziet, wordt onderweg van en naar deze site versleuteld.
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	What's new:	Wat is er nieuw:
@@ -9380,6 +9172,26 @@
 #. the phone's queue page: what happens when every download of the queue is done
 #, machine
 	When the queue is done	Wanneer alle downloads in de wachtrij zijn voltooid
+#. text in settingsio.rs
+#. Import settings: what a changed setting does (the categories' folders)
+#, machine
+	Where downloads are saved	Waar downloads worden opgeslagen
+#. text in settingsio.rs
+#. Import settings: what a changed setting does (the proxy, DNS, site rules)
+#, machine
+	Where MDM's connections go	Waar de verbindingen van MDM naartoe gaan
+#. text in settingsio.rs
+#. Import settings: what a changed setting does (the start download dialog)
+#, machine
+	Whether MDM asks before a download starts	Of MDM vraagt voordat een download start
+#. text in settingsio.rs
+#. Import settings: what a changed setting does (the browser whose cookies yt-dlp reads)
+#, machine
+	Which browser's sign-ins yt-dlp uses	Van welke browser yt-dlp aanmeldingen gebruikt
+#. text in settingsio.rs
+#. Import settings: what a changed setting does (Click'n'Load and the sites allowed to use it)
+#, machine
+	Which sites may send links to MDM	Welke websites links naar MDM mogen verzenden
 #. text in phonesystem.rs
 #. the phone's Help page: a question
 #, machine
@@ -9426,10 +9238,6 @@
 #. the phone's browser's settings: under "Block ads and trackers"; EasyList and EasyPrivacy are names
 #, machine
 	With the EasyList and EasyPrivacy lists. Each site's shield turns it off for that site.	Met de EasyList- en EasyPrivacy-lijsten. Het schild van elke site schakelt het uit voor die site.
-#. text in phonesystem.rs
-#. the phone's queue page: under "Allow alarms for an exact start"
-#, machine
-	Without Alarms & reminders, Android may start the queue a few minutes early, or late while the phone sleeps.	Zonder Wekkers en herinneringen start Android de wachtrij mogelijk een paar minuten te vroeg, of juist te laat wanneer de telefoon in de slaapstand staat.
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: under the boxes; | separates alternatives, * and ? are wildcards, 1x2 is season 1 episode 2
 #, machine
@@ -9687,10 +9495,6 @@
 #. a kind of file, by its extension: {ext} = "ZIP", "PDF"…
 #, machine
 	{ext} File	{ext}-bestand
-#. text in a dialog box
-#. Preview of an unfinished download on a drive (FAT32, exFAT) where it can't be opened under its own name
-#, machine
-	{file} can't be previewed on this drive.	Er kan geen voorbeeld van {file} worden weergegeven op dit station.
 #. text in the main window's messages (deleting downloads' files); text in torrent downloads
 #. a message: a deleted download's file stayed on the disk; {file} = its name
 #. error dialog when a torrent's files could not be deleted; {file} is the download's name, {error} why
@@ -9720,10 +9524,6 @@
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
 #, machine
 	{file} is too large to be a list of addresses ({size}). Import reads text files, web pages and .ef2 exports of up to {limit}.	{file} is te groot om een lijst met adressen te zijn ({size}). Importeren leest tekstbestanden, webpagina's en .ef2-exports tot {limit}.
-#. text in a dialog box
-#. Preview of a download with no data on the disk yet (or already finished)
-#, machine
-	{file} isn't there: nothing of it is on the disk yet.	{file} is niet aanwezig: er staat nog niets van op de schijf.
 #. text in phonesystem.rs
 #. the phone's dialog: {file} leaves the queue but stays in the downloads
 #, machine
@@ -9801,11 +9601,6 @@
 #, machine
 	{host} refused the request ({status}): too many requests from your network for now	{host} weigerde het verzoek ({status}): te veel verzoeken van uw netwerk voor nu
 #. text in the download list (sizes, speeds, status)
-#. the phone's short time: hours and minutes, as "1 h 6 min" (a time left); {h} = hours, {m} = minutes
-#. {h} = hours; {m} = minutes (keep the braces as they are)
-#, machine
-	{h} h {m} min	{h} u {m} min
-#. text in the download list (sizes, speeds, status)
 #. {h} = hours; {m} = minutes (keep the braces as they are)
 #, machine
 	{h} hour(s) {m} min	{h} uur {m} min
@@ -9838,11 +9633,6 @@
 #. the calendar's title: {month} = a month's name, {year} = its year
 #, machine
 	{month} {year}	{month} {year}
-#. text in the download list (sizes, speeds, status)
-#. the phone's short time: minutes, as "52 min" (a time left); {m} = minutes
-#. {m} = minutes (keep the braces as they are)
-#, machine
-	{m} min	{m} min
 #. text in the download list (sizes, speeds, status)
 #. {m} = minutes; {s} = seconds (keep the braces as they are)
 #, machine
@@ -10150,11 +9940,6 @@
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
 #, machine
 	{size} is too big for this {file_system} drive (files up to 4 GB)	{size} is te groot voor deze {file_system}-schijf (bestanden tot 4 GB)
-#. text in the download list (sizes, speeds, status)
-#. the phone's short time: seconds, as "45 s" (a time left); {s} = seconds
-#. {s} = seconds (keep the braces as they are)
-#, machine
-	{s} s	{s} s
 #. text in the download list (sizes, speeds, status)
 #. {s} = seconds (keep the braces as they are)
 #, machine
@@ -11791,10 +11576,6 @@ menu	OpenGL's last start ended before its first frame	De laatste start van OpenG
 #. the trailing ... means it opens a window: keep it
 #, machine
 menu	Pair a device...	Een apparaat koppelen...
-#. menu command in the main window
-#. verb: plays a file that is still downloading (it then downloads in order)
-#, machine
-menu	Preview	Voorbeeld afspelen
 #. menu command in the main window; menu command in phonedl.rs; menu command in a download's progress window
 #. what double-clicking a download does — noun: show its properties
 #. noun: opens the download's Properties window

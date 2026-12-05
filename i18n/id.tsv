@@ -118,11 +118,6 @@
 #. the phone's queue card: how many downloads the queue holds
 #. {n} = a number (keep the braces as they are)
 @plural	{n} download|{n} downloads	{n} unduhan
-#. count in android.rs
-#. a notification's title over several downloads that completed at once; {n} = how many
-#. {n} = a number (keep the braces as they are)
-#, machine
-@plural	{n} download complete|{n} downloads complete	{n} unduhan selesai
 #. count in a dialog box
 #. the summary of downloads added together (the Downloads complete window; the tip of the tray icon): {n} of them finished
 #. {n} = a number (keep the braces as they are)
@@ -244,8 +239,7 @@
 #. where a magnet's peers came from: {n} = trackers asked; {peers} = "3 peers"
 #. {n} = a number (keep the braces as they are)
 @plural	{n} tracker: {peers}|{n} trackers: {peers}	{n} pelacak: {peers}
-#. count in phone.rs; count in phonesystem.rs
-#. the phone's summary card: how many downloads wait in a queue for their turn
+#. count in phonesystem.rs
 #. the phone's queue card: how many of its downloads wait for their turn
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -293,11 +287,6 @@
 #. verb: save the changes
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 	&Apply	&Terapkan
-#. text in the Link grabber window
-#. Link grabber, right-click menu of the highlighted rows: tick them (their links will be downloaded)
-#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
-#, machine
-	&Check	&Centang
 #. text in the Scheduler window; button in standard windows
 #. verb: close the window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -324,11 +313,6 @@
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
 	&Tutorials	&Tutorial
-#. text in the Link grabber window
-#. Link grabber, right-click menu of the highlighted rows: untick them (their links will be left out)
-#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
-#, machine
-	&Uncheck	&Hapus centang
 #. text in phonesystem.rs
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
@@ -376,6 +360,9 @@
 #. window title in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window)
 #. window title: 7-Zip (a program's name) must be installed
 	7-Zip needed	7-Zip diperlukan
+#. text in settingsio.rs
+#, machine
+	7-Zip program	Program 7-Zip
 #. tab in the main window
 	720p	720p
 #. text in the Options window
@@ -437,10 +424,6 @@
 #. why Part is greyed in Download video: the page is a playlist, whose videos are downloaded whole
 #, machine
 	A playlist's videos are downloaded whole	Video dalam daftar putar diunduh secara utuh
-#. text in crashui.rs
-#. crash report window: this copy is a test build made between releases, whose symbols (names for the report's lines) are not published
-#, machine
-	A pre-release build: its symbols aren't published, so some lines of the report show addresses instead of names (the developers can still read them).	Versi pra-rilis: simbolnya tidak dipublikasikan, sehingga beberapa baris laporan menampilkan alamat alih-alih nama (pengembang masih dapat membacanya).
 #. message or event log entry in the main window
 #, machine
 	A private torrent: the public tracker list isn't added	Torrent privat: daftar pelacak publik tidak ditambahkan
@@ -785,7 +768,7 @@
 #. the phone's Settings → Link grabber → "Only these file types": none chosen, every type is kept
 #, machine
 	All file types	Semua jenis file
-#. message or event log entry in the main window; text in settingsio.rs; text in standard windows
+#. message or event log entry in the main window; text in standard windows
 	All files	Semua file
 #. text in galleryphone.rs
 #. the phone's Download a gallery: no limit on how many files
@@ -808,10 +791,6 @@
 #. the phone's notice's button: turn MDM's notifications on in Android's settings
 #, machine
 	Allow	Izinkan
-#. text in phonesystem.rs
-#. the phone's queue page: a row under the start time when Android's "Alarms & reminders" doesn't allow MDM's alarms; a tap opens that setting
-#, machine
-	Allow alarms for an exact start	Izinkan alarm untuk waktu mulai yang tepat
 #. text in the Options window; text in phoneoptions.rs
 #. checkbox under the number of connections per download; {n} is 32
 #. {n} = a number (keep the braces as they are)
@@ -987,6 +966,9 @@
 #. window title: Options → Remote → aria2 RPC... (aria2 is a program's name: keep it)
 #, machine
 	aria2 RPC	aria2 RPC
+#. text in settingsio.rs
+#, machine
+	aria2 RPC port	Port RPC aria2
 #. text in the settings
 #. the aria2 RPC's secret (Options → Remote → aria2 RPC) in the system's keychain (Credential Manager, the keyring): its name there
 #, machine
@@ -1010,11 +992,6 @@
 	As in Options	Seperti di Opsi
 #. option (radio button) in the Options window; text in phoneoptions.rs
 	As the system's region writes them	Sesuai pengaturan wilayah sistem
-#. text in phonebrowser.rs
-#. the phone's browser, the certificate chain's page: its first line; {host} the site's name
-#. {host} = a server name such as "example.com" (keep the braces as they are)
-#, machine
-	As {host} sent it just now, the site's own certificate first.	Sebagaimana dikirimkan {host} barusan, sertifikat situs itu sendiri berada di urutan pertama.
 #. text in phonesettings.rs
 #. the phone's Settings → General: a switch; on, each new download (shared, caught in the browser, from a link) opens a sheet with its name, size and folder before it starts
 #, machine
@@ -1070,6 +1047,9 @@
 	Automatically put in "{category}" category the following file types:	Secara otomatis masukkan ke kategori "{category}" jenis file berikut:
 #. text in the Options window
 	Automatically start downloading the following file types:	Mulai mengunduh jenis file berikut secara otomatis:
+#. text in settingsio.rs
+#, machine
+	Automation API	API Otomatisasi
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Azerbaijan	Azerbaijan
@@ -1182,6 +1162,9 @@
 	Browser extension	Ekstensi browser
 #. text in extension.rs
 	Browser integration isn't set up on this computer, so no browser can reach Mister Download Manager yet.	Integrasi browser belum diatur di komputer ini, jadi belum ada browser yang dapat menjangkau Mister Download Manager.
+#. text in settingsio.rs
+#, machine
+	Browser profile for cookies	Profil browser untuk cookie
 #. text in phonebrowser.rs
 #. the phone's browser's settings page's title
 #, machine
@@ -1235,7 +1218,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Canada	Kanada
-#. button in the Batch download window; text in batchphone.rs; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; text in phonebrowser.rs; text in phonedl.rs; text in phonekit.rs; text in phonesettings.rs; button in a download's progress window; text in a download's progress window; button in the Refresh download address window; text in remote.rs; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; button in traypanel.rs; text in the Download video window; text in zipphone.rs; text in zippreview.rs
+#. button in the Batch download window; text in batchphone.rs; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; text in phonebrowser.rs; text in phonedl.rs; text in phonekit.rs; button in a download's progress window; text in a download's progress window; text in remote.rs; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; button in traypanel.rs; text in the Download video window; text in zipphone.rs; text in zippreview.rs
 #. button: stop downloading the update
 #. the phone's browser: a button, cancel
 	Cancel	Batal
@@ -1276,10 +1259,6 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Central African Republic	Republik Afrika Tengah
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: the heading over the site's certificate's details
-#, machine
-	Certificate	Sertifikat
 #. text in the Options window
 #. column title: SHA-256 certificate fingerprint
 #, machine
@@ -1288,10 +1267,6 @@
 #. Certificate warning: the certificate's SHA-256 fingerprint
 #. Options → Remote → Status: the certificate's fingerprint, which the phone's browser shows when it warns about it; {fingerprint} = hex digits
 	Certificate (SHA-256): {fingerprint}	Sertifikat (SHA-256): {fingerprint}
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: a row (and the page it opens) with every certificate from the site's to its authority's
-#, machine
-	Certificate chain	Rantai sertifikat
 #. text in the Options window
 #. Options → DNS over TLS: label before the name the server's certificate shows
 	Certificate name:	Nama sertifikat:
@@ -1300,11 +1275,6 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Certificates...	Sertifikat...
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: how many certificates the chain has; {n} a number
-#. {n} = a number (keep the braces as they are)
-#, machine
-	Certificates: {n}	Sertifikat: {n}
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Chad	Chad
@@ -1318,6 +1288,10 @@
 #. Import settings: what a screen reader calls the list of changes
 #, machine
 	Changes	Perubahan
+#. text in the Options window
+#. Import settings: what a screen reader calls the list of the changes to check first (programs, folders, connections)
+#, machine
+	Changes to check first	Perubahan yang perlu diperiksa terlebih dahulu
 #. text in the Link grabber window
 #. Link grabber button (IDM's): tick every link
 	Check all	Centang semua
@@ -1338,6 +1312,10 @@
 #. what to do when the proxy set in Options didn't let a helper's download connect; {proxy} = the Options tab Proxy / Socks; {name} = yt-dlp, ffmpeg or gallery-dl; {helpers} and {other} = the buttons Helpers and Use another program
 #. {name} = a file name (keep the braces as they are)
 	Check the proxy in Options → {proxy}, or download {name} yourself and choose it in {helpers} → {other}.	Periksa proksi di Opsi → {proxy}, atau unduh {name} sendiri dan pilih di {helpers} → {other}.
+#. text in the Options window; text in phonesettings.rs
+#. Import settings: heading over the changes listed first
+#, machine
+	Check these first: programs, folders, connections and access to MDM.	Periksa ini terlebih dahulu: program, folder, koneksi, dan akses ke MDM.
 #. text in helpers.rs
 	Check your connection, then try again, or get them later from the video window.	Periksa koneksi Anda, lalu coba lagi, atau dapatkan nanti dari jendela video.
 #. text in the Options window
@@ -1374,12 +1352,6 @@
 #. why Verify is greyed: the file is being checked
 #. the trailing ... means it is still going on: keep it
 	Checking the file...	Memeriksa file...
-#. text in the Refresh download address window
-#. status in the Refresh download address window while checking a caught link; {host} = the server name
-#. {host} = a server name such as "example.com" (keep the braces as they are)
-#. the trailing ... means it is still going on: keep it
-#, machine
-	Checking the new address ({host})...	Memeriksa alamat baru ({host})...
 #. text in helpers.rs
 #. Video helpers: a program just chosen is being checked
 #. the trailing ... means it is still going on: keep it
@@ -1392,10 +1364,6 @@
 #. Test browser integration, while it reads where browser integration stands (a moment, usually)
 #. the trailing ... means it is still going on: keep it
 	Checking...	Memeriksa...
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: a value still being asked from the site
-#, machine
-	Checking…	Memeriksa…
 #. text in the download list (sizes, speeds, status)
 #. a download's status: it finished, but the checksum its server announced didn't match its file (the file is kept). Short: the list's Status column is narrow
 #, machine
@@ -1478,6 +1446,9 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	Click'n'Load can't start: {error}	Click'n'Load tidak dapat dimulai: {error}
+#. text in settingsio.rs
+#, machine
+	Click'n'Load sites	Situs Click'n'Load
 #. text in a download's progress window
 #. column title: the peer's torrent program
 	Client	Klien
@@ -1576,18 +1547,11 @@
 	Connected	Terhubung
 #. text in extension.rs
 	Connected: downloads from your browser now come here.	Terhubung: unduhan dari browser Anda sekarang masuk ke sini.
-#. text in a download's progress window
-#. a connection's state: connecting to one of the download's mirrors (another server with the same file); {host} is its name
-#. {host} = a server name such as "example.com" (keep the braces as they are)
-#. the trailing ... means it is still going on: keep it
-#, machine
-	Connecting to mirror {host}...	Menyambungkan ke cermin {host}...
 #. text in phonekit.rs; text in a download's progress window
 #. the trailing ... means it is still going on: keep it
 	Connecting...	Menyambungkan...
-#. text in the Options window; text in phonebrowser.rs; text in phonesettings.rs
+#. text in the Options window; text in phonesettings.rs
 #. tab title: connection settings
-#. the phone's browser, the lock's sheet: the connection's protocol and cipher ("TLSv1.3 · TLS_AES_128_GCM_SHA256")
 	Connection	Koneksi
 #. text in phonebrowser.rs
 #. the phone's browser: the security indicator: the page came over plain HTTP
@@ -1700,11 +1664,6 @@
 #. RSS feeds window: the selected feed's last fetch failed, with why
 #. {error} = an error message (keep the braces as they are)
 	Could not be read: {error}	Tidak dapat dibaca: {error}
-#. text in the Refresh download address window
-#. error in the Refresh download address window when checking a candidate link failed; {error} = the reason
-#. {error} = an error message (keep the braces as they are)
-#, machine
-	Could not check that address: {error}	Tidak dapat memeriksa alamat tersebut: {error}
 #. text in errors.rs
 #. a helper (yt-dlp, ffmpeg) couldn't be downloaded: the proxy set in Options ({proxy}, its address) didn't let MDM connect
 	could not connect through the proxy {proxy}	tidak dapat menyambung melalui proksi {proxy}
@@ -1884,10 +1843,6 @@
 #. text in the Add torrent window
 #. the DHT (finding peers without trackers) is turned off in Torrent settings
 	DHT off	DHT nonaktif
-#. text in the Refresh download address window
-#. error in the Refresh download address window when the new link's file size differs; {got} = the new link's size, {expected} = this download's size
-#, machine
-	Different file: size is {got}, expected {expected}.	File berbeda: ukurannya {got}, seharusnya {expected}.
 #. text in batchphone.rs
 #. the phone's Batch download: how many digits each number has, zeros in front (001 has 3)
 #, machine
@@ -1912,6 +1867,12 @@
 #. text in the settings
 #. a way of asking a DNS, in its name in messages: "Cloudflare (DNS over TLS)"
 	DNS over TLS	DNS melalui TLS
+#. text in settingsio.rs
+#, machine
+	DNS servers	Server DNS
+#. text in settingsio.rs
+#, machine
+	DNS service	Layanan DNS
 #. window title in the Options window
 #. window title: the settings of the DNS chosen in Options → Connection
 	DNS settings	Pengaturan DNS
@@ -1946,7 +1907,7 @@
 #. text in a dialog box
 #, machine
 	Don't show this again	Jangan tampilkan ini lagi
-#. checkbox in a dialog box; checkbox in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window)
+#. checkbox in a dialog box
 	Don't show this dialog again	Jangan tampilkan dialog ini lagi
 #. text in the Options window
 	Don't start downloading automatically from the following addresses:	Jangan mulai mengunduh secara otomatis dari alamat berikut:
@@ -2489,7 +2450,7 @@
 #. text in a download's progress window; text in the Scheduler window
 #. Zip preview's column: the file's name (its path inside the ZIP)
 	File Name	Nama File
-#. text in a dialog box; text in phoneforms.rs; text in the Download video window; text in videophone.rs
+#. text in phoneforms.rs; text in the Download video window; text in videophone.rs
 #. Move/Rename on a phone: the label over the file's new name
 	File name	Nama file
 #. checkbox in the Find window
@@ -2601,9 +2562,6 @@
 #. Move/Rename on a phone: the row of the folder the file goes to (a tap picks another)
 #, machine
 	Folder	Folder
-#. item in the Categories tree in phonetorrent.rs
-#, machine
-	folder	folder
 #. text in phoneoptions.rs
 #. the phone's Settings → Link grabber: how many levels of subfolders are read from an FTP folder or a web server's folder listing given to Link grabber (0: the folder's own files only)
 #, machine
@@ -2671,11 +2629,6 @@
 #. text in helpers.rs
 #. a promise in the helpers window: the helpers are free, official and checked
 	Free, official and checked	Gratis, resmi, dan diperiksa
-#. text in a dialog box
-#. Download File Info, under the file's size: the free space in the folder it is saved to; {size} a size ("12.3 GB")
-#. {size} = a file size such as "4.2 MB" (keep the braces as they are)
-#, machine
-	Free: {size}	Tersedia: {size}
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	French Guiana	Guyana Prancis
@@ -2936,10 +2889,6 @@
 	Hide images located on this web page	Sembunyikan gambar yang ada di halaman web ini
 #. button in a download's progress window
 	Hide tab	Sembunyikan tab
-#. text in the Options window
-#. General checkbox on macOS: closing the main window also hides its Dock icon; downloads continue in the menu bar
-#, machine
-	Hide the Dock icon when closing the main window	Sembunyikan ikon Dock saat menutup jendela utama
 #. text in a download's progress window; text in standard windows
 #. tooltip of a button in a download's progress window: hides the window to the notification area (system tray); the download goes on
 	Hide to the notification area	Sembunyikan ke area notifikasi
@@ -3071,6 +3020,9 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 	In this queue ({n})	Dalam antrean ini ({n})
+#. text in settingsio.rs
+#, machine
+	Incoming torrent connections	Koneksi torrent masuk
 #. text in standard windows
 #. a spin box's arrow, for screen readers: one more
 	Increase	Tambah
@@ -3156,14 +3108,6 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Israel	Israel
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: who issued the certificate (its authority)
-#, machine
-	Issued by	Diterbitkan oleh
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: who the certificate was issued to (the site)
-#, machine
-	Issued to	Diterbitkan untuk
 #. text in a dialog box
 #. Certificate warning: the certificate's issuer (CA or signer)
 #, machine
@@ -3400,6 +3344,10 @@
 #. Options → Remote → aria2 RPC check box: web pages of other sites may call it (AriaNg opened in a browser tab); they still need the secret
 #, machine
 	Let web pages use it (AriaNg in a browser tab)	Izinkan halaman web menggunakannya (AriaNg di tab browser)
+#. text in settingsio.rs
+#. Import settings: what a changed setting does (remote control, aria2 RPC, incoming torrent connections)
+#, machine
+	Lets other programs or devices reach MDM	Mengizinkan program atau perangkat lain menjangkau MDM
 #. text in helpers.rs
 #. Video helpers: what the JavaScript runtime is for, after its name (yt-dlp is a program's name)
 #, machine
@@ -3510,10 +3458,6 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 	Loaded, {n} rules	Dimuat, {n} aturan
-#. text in torrentfiles.rs
-#. the trailing ... means it is still going on: keep it
-#, machine
-	Loading torrent files...	Memuat file torrent...
 #. text in the Add torrent window
 #. where a magnet's peers came from: computers on your own network; {peers} = "3 peers"
 	Local network: {peers}	Jaringan lokal: {peers}
@@ -3805,14 +3749,6 @@
 #. RSS feeds window: the unit after the minutes box
 #. Torrent settings: the unit after the minutes box
 	minutes	menit
-#. text in a download's Properties window
-#. a download's Connection settings on a phone: the row of its mirrors, other addresses of the same file that parts of it come from
-#, machine
-	Mirrors	Cermin
-#. text in requestedit.rs
-#. a download's Connection settings: label above the box of its mirrors, other addresses of the same file that parts of it may come from, one a line
-#, machine
-	Mirrors, other addresses of the same file, one a line:	Mirror, alamat lain untuk file yang sama, satu per baris:
 #. text in a download's progress window
 #. legend: pieces not downloaded yet
 	Missing	Belum diunduh
@@ -4045,10 +3981,17 @@
 #. the phone's Settings → Connection: the section of the User-Agent, the DNS, the proxy, the sites' logins and rules, the accounts
 #, machine
 	Network	Jaringan
+#. text in settingsio.rs
+#, machine
+	Network adapter	Adaptor jaringan
 #. text in the Options window
 	Network adapter:	Adaptor jaringan:
 #. text in errors.rs
 	network error	kesalahan jaringan
+#. text in settingsio.rs
+#. Import settings: the new value names a folder on another computer (\\\\server\\share); it isn't looked at before Apply, as looking would reach that computer. {path} is the first one
+#, machine
+	Network path, not checked: {path}	Jalur jaringan, belum diperiksa: {path}
 #. text in the Add torrent window
 #. Own trackers: under the box
 #, machine
@@ -4056,11 +3999,10 @@
 #. text in settingsio.rs
 #. Options → Export / Import settings (and the phone's page): what the exported settings never hold
 #, machine
-	Never included: passwords and sign-ins (they stay in the system's keychain), the download list, and what belongs to this computer, such as window positions.	Tidak pernah disertakan: kata sandi dan kredensial masuk (tetap berada di rantai kunci sistem), daftar unduhan, dan hal-hal milik komputer ini, seperti posisi jendela.
+	Never included: passwords and sign-ins (they stay in the system's keychain), addresses that carry a sign-in or a private key, the download list, and what belongs to this computer, such as window positions and trusted certificates.	Tidak pernah disertakan: kata sandi dan kredensial masuk (tetap berada di gantungan kunci sistem), alamat yang memuat info masuk atau kunci privat, daftar unduhan, dan hal-hal milik komputer ini, seperti posisi jendela serta sertifikat tepercaya.
 #. text in the Options window
 	Never show it on these sites:	Jangan pernah tampilkan di situs ini:
-#. text in the Options window; button in the Options window
-#. column title: Import settings: the value the import gives it
+#. button in the Options window
 #. button: create a new item
 	New	Baru
 #. message or event log entry in the main window
@@ -4068,11 +4010,6 @@
 #. {host} = a server name such as "example.com" (keep the braces as they are)
 #, machine
 	New address from the browser ({host}): going on from it	Alamat baru dari browser ({host}): melanjutkan dari sana
-#. message or event log entry in the main window
-#. event log: a link copied to the clipboard gave a download that waited for a new address its address, and it goes on from there; {host} = the new address's server
-#. {host} = a server name such as "example.com" (keep the braces as they are)
-#, machine
-	New address from the clipboard ({host}): going on from it	Alamat baru dari clipboard ({host}): melanjutkan unduhan
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	New Caledonia	Kaledonia Baru
@@ -4122,6 +4059,9 @@
 #. button of the first start's setup window: the next step
 #, machine
 	Next	Berikutnya
+#. text in settingsio.rs
+#, machine
+	NextDNS ID	ID NextDNS
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Nicaragua	Nikaragua
@@ -4304,10 +4244,6 @@
 #. the magnet link names no tracker (a server that lists a torrent's peers)
 	No trackers	Tidak ada pelacak
 #. text in the Download video window
-#. the phone's Download video page: yt-dlp found no video on the page; "Video found" is the name of the button MDM's browser shows over a page that plays a video
-#, machine
-	No video found on this page. Open it in MDM's browser, play the video, then tap Video found.	Video tidak ditemukan di halaman ini. Buka di browser MDM, putar videonya, lalu ketuk Video ditemukan.
-#. text in the Download video window
 #. the Download video window: yt-dlp found no video on the page
 	No video found on this page. Play the video, then use the Download video button over it.	Tidak ada video yang ditemukan di halaman ini. Putar video, lalu gunakan tombol Unduh video di atasnya.
 #. text in the Download video window
@@ -4357,10 +4293,6 @@
 #. text in the Add torrent window
 #. Add trackers: a line that isn't a tracker's address (http, https or udp)
 	Not a tracker address: {line}	Bukan alamat pelacak: {line}
-#. text in requestedit.rs
-#. a download's Connection settings: a line of the Mirrors box isn't a web address; {address} is what was typed; keep https:// as it is
-#, machine
-	Not a web address: {address} (type each mirror whole, from https://)	Bukan alamat web: {address} (masukkan setiap mirror secara lengkap, mulai dari https://)
 #. text in android.rs
 #. why a web page couldn't be opened on the phone: the address isn't a web page
 #, machine
@@ -4417,10 +4349,6 @@
 #. the phone's queue card: the queue has no start or stop time
 #, machine
 	Not scheduled	Tidak terjadwal
-#. text in phonetorrent.rs
-#. the phone's torrent page: a finished torrent isn't shared with other people now
-#, machine
-	Not sharing	Tidak membagikan
 #. text in debrid.rs
 #. Options → Accounts: the service doesn't take this file host (shouldn't happen when signing in)
 	not supported by this service	tidak didukung oleh layanan ini
@@ -4505,8 +4433,7 @@
 	Numbers	Angka
 #. text in the Scheduler window
 	October	Oktober
-#. option (radio button) in the Options window; text in settingsio.rs
-#. Import settings: an on/off setting's value: off
+#. option (radio button) in the Options window
 	Off	Nonaktif
 #. tooltip (why a control is greyed) in the Add torrent window
 #. why "Connect over uTP too" is greyed in Torrent settings: the proxy is on
@@ -4592,6 +4519,9 @@
 	Once it is added, this window says so. Chrome may also ask by itself at its next start.	Setelah ditambahkan, jendela ini akan memberi tahu Anda. Chrome mungkin juga akan bertanya sendiri saat dimulai berikutnya.
 #. text in the Options window
 	One address per line; * stands for any text: example.com/private/*	Satu alamat per baris; * berarti teks apa pun: example.com/private/*
+#. text in settingsio.rs
+#, machine
+	One folder for every download	Satu folder untuk setiap unduhan
 #. text in the Options window
 #. Archive passwords window: how the list is used
 #, machine
@@ -4622,10 +4552,6 @@
 #. text in the Options window
 #. Options → Remote, at the bottom of the page
 	Only paired devices see or change anything. The first time, the phone's browser warns about MDM's own certificate: its fingerprint is the one above.	Hanya perangkat yang dipasangkan yang dapat melihat atau mengubah apa pun. Pertama kali, browser ponsel akan memperingatkan tentang sertifikat MDM sendiri: sidik jarinya adalah yang di atas.
-#. text in the Add torrent window
-#. Torrent settings: the hover text of "Save .torrent links as a normal download"
-#, machine
-	Only the .torrent file is downloaded, like any file. Magnet links and .torrent files on this computer are not affected.	Hanya file .torrent yang diunduh, seperti file biasa. Tautan magnet dan file .torrent di komputer ini tidak terpengaruh.
 #. text in playlistdlg.rs; text in playlistphone.rs
 #. in Download video, a list longer than MDM lists: only its first {n} videos are shown
 #. {n} = a number (keep the braces as they are)
@@ -4688,20 +4614,12 @@
 #. text in the tray icon's menu; text in traypanel.rs
 #. the notification-area icon's panel (#1365): its button that opens the main window (also the tray menu's first item)
 	Open Mister Download Manager	Buka Mister Download Manager
-#. button in the Refresh download address window
-#. verb: open the download's web page in the browser
-#, machine
-	Open page	Buka halaman
 #. text in extension.rs
 #. step 2 of turning on the Safari extension; Cmd is the Command key
 	Open Safari's settings (Cmd+,).	Buka pengaturan Safari (Cmd+,).
 #. text in extension.rs
 #. step 1 of turning on the Safari extension
 	Open Safari.	Buka Safari.
-#. text in phonesystem.rs
-#. the phone's dialog's button: opens Android's "Alarms & reminders" setting for MDM
-#, machine
-	Open settings	Buka pengaturan
 #. text in phone.rs
 #. the phone's empty list: a button that opens the app's browser
 #, machine
@@ -4722,10 +4640,6 @@
 #. button in the Options window; text in phoneoptions.rs
 #. button: open the service's page where the code is typed
 	Open the page	Buka halaman
-#. text in the Refresh download address window
-#. instruction in the Refresh download address window while waiting for a fresh link
-#, machine
-	Open the page you downloaded it from and click the download again, or copy the new link.	Buka halaman tempat Anda mengunduhnya lalu klik unduh lagi, atau salin tautan baru.
 #. text in crashui.rs
 #. crash report window button: open the GitHub issue already filed (and copy the report to add it there)
 	Open the reported issue	Buka masalah yang dilaporkan
@@ -4733,6 +4647,9 @@
 	Open the selected download	Buka unduhan yang dipilih
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Open the selected download's menu	Buka menu unduhan yang dipilih
+#. text in settingsio.rs
+#, machine
+	Open the torrent port on the router	Buka port torrent pada router
 #. message or event log entry in the main window; text in the Add torrent window; text in torrentphone.rs
 	Open torrent file	Buka file torrent
 #. text in phonedl.rs
@@ -4774,10 +4691,10 @@
 #. text in the Options window; text in phoneoptions.rs
 #, machine
 	Other	Lainnya
-#. text in a download's Properties window
-#. a download's Connection settings on a phone: the label of the box of its mirrors, other addresses of the same file
+#. text in the Options window; text in phonesettings.rs
+#. Import settings: heading over the rest of the changes
 #, machine
-	Other addresses of the same file, separated by spaces	Alamat lain untuk file yang sama, dipisahkan dengan spasi
+	Other settings	Pengaturan lainnya
 #. text in the Add torrent window
 #. Own trackers window title
 #, machine
@@ -4847,7 +4764,7 @@
 #. label in Download video before the choice to download only a part of the video or sound (from one time to another)
 #, machine
 	Part	Bagian
-#. text in the Batch download window; text in batchphone.rs; text in a dialog box; label in the Options window; text in the Options window; text in phonedl.rs; text in phoneoptions.rs; text in a download's Properties window
+#. text in the Batch download window; text in batchphone.rs; text in a dialog box; label in the Options window; text in the Options window; text in phoneoptions.rs; text in a download's Properties window
 	Password	Kata Sandi
 #. text in the Link grabber window; text in the Options window; text in phoneoptions.rs; text in requestedit.rs
 #. Link grabber: the package's archives' password (a label before its box)
@@ -4861,10 +4778,6 @@
 #. text in the Add torrent window
 #. "Look up" is the button that reads the torrent: use its translation
 	Paste a magnet link or choose a .torrent file, then Look up.	Tempel tautan magnet atau pilih file .torrent, lalu Cari.
-#. button in the Refresh download address window
-#. verb: check the download link currently on the clipboard
-#, machine
-	Paste link	Tempel tautan
 #. text in grabberphone.rs
 #. the phone's Link grabber: takes the links copied to the clipboard
 #, machine
@@ -4917,7 +4830,7 @@
 #. message or event log entry in the main window
 #. the phone's empty Unfinished filter: under its title
 #, machine
-	Paused, waiting and failed downloads show here.	Unduhan yang dijeda, menunggu, dan gagal ditampilkan di sini.
+	Paused and waiting downloads show here.	Unduhan yang dijeda dan menunggu ditampilkan di sini.
 #. text in phonetorrent.rs; text in a download's progress window
 #. tab title: the other computers sharing the torrent
 	Peers	Peer
@@ -4981,7 +4894,6 @@
 #, machine
 	Press keys...	Tekan tombol...
 #. button in a dialog box; text in a dialog box
-#. title of the message when an unfinished download can't be previewed
 	Preview	Pratinjau
 #. text in a dialog box
 #. tooltip of the greyed Preview button in Download File Info
@@ -5029,11 +4941,6 @@
 	Properties	Properti
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Properties of the selected download	Properti unduhan yang dipilih
-#. button in the Refresh download address window
-#. verb: open the download's File Properties window to enter the address by hand
-#. the trailing ... means it opens a window: keep it
-#, machine
-	Properties...	Properti...
 #. text in a download's progress window
 	Property	Properti
 #. text in the Options window
@@ -5045,6 +4952,15 @@
 	Proxy / Socks	Proksi / Socks
 #. page title in the Options window
 	Proxy / socks configuration	Konfigurasi proksi / socks
+#. text in settingsio.rs
+#, machine
+	Proxy configuration script	Skrip konfigurasi proxy
+#. text in settingsio.rs
+#, machine
+	Proxy from the browser	Proxy dari browser
+#. text in settingsio.rs
+#, machine
+	Proxy port	Port proxy
 #. text in phoneoptions.rs
 #. the phone's Settings → Proxy / Socks: the manual proxy's address and port (and its login)
 #, machine
@@ -5054,6 +4970,12 @@
 	proxy server	server proksi
 #. label in the Options window
 	Proxy server address	Alamat server proksi
+#. text in settingsio.rs
+#, machine
+	Proxy type	Jenis proxy
+#. text in settingsio.rs
+#, machine
+	Proxy user name	Nama pengguna proxy
 #. text in requestedit.rs
 #. Site rule: label before the proxy's user name (its login), under the proxy's address
 #, machine
@@ -5066,6 +4988,9 @@
 #. Torrent settings on a phone: the row of the public tracker list's address
 #, machine
 	Public tracker list	Daftar pelacak publik
+#. text in settingsio.rs
+#, machine
+	Public trackers list	Daftar pelacak publik
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Puerto Rico	Puerto Riko
@@ -5108,9 +5033,6 @@
 #. choice in Download video's Part: cut where the video has a keyframe, the streams copied as they are (fast; it may start a little before From)
 #, machine
 	Quick cut, at keyframes	Potongan cepat pada keyframe
-#. item in the Categories tree in phonetorrent.rs
-#, machine
-	ratio	rasio
 #. text in the Options window
 #. Options → Sites Logins → Cookies for video sites: a note under the choices
 	Read on this computer only, and sent only to the video's site.	Hanya dibaca di komputer ini, dan hanya dikirim ke situs video.
@@ -5155,12 +5077,6 @@
 #, machine
 	Received from {device}	Diterima dari {device}
 #. text in a download's progress window
-#. a connection's state: receiving data from one of the download's mirrors (another server with the same file); {host} is its name
-#. {host} = a server name such as "example.com" (keep the braces as they are)
-#. the trailing ... means it is still going on: keep it
-#, machine
-	Receiving data from mirror {host}...	Menerima data dari mirror {host}...
-#. text in a download's progress window
 #. the trailing ... means it is still going on: keep it
 	Receiving data...	Menerima data...
 #. message or event log entry in the main window
@@ -5188,9 +5104,6 @@
 #. button in rssdlg.rs
 #. RSS feeds window: fetch the selected feed again now
 	Refresh	Segarkan
-#. window title in the Refresh download address window
-#, machine
-	Refresh download address	Segarkan alamat unduhan
 #. text in the Link grabber window; text in phonedl.rs
 #. Link grabber, a link's status: the remedy from the failure's sentence, for a download link that expired. The sentence is the cell's hover tip
 #. the phone's selection menu: give the download a new address (its old one expired)
@@ -5221,6 +5134,12 @@
 #. text in the Options window
 #. Options page title: control MDM from a phone or another computer on the local network
 	Remote control	Kontrol jarak jauh
+#. text in settingsio.rs
+#, machine
+	Remote control address	Alamat kendali jarak jauh
+#. text in settingsio.rs
+#, machine
+	Remote control port	Port kendali jarak jauh
 #. button in the Options window; text in phoneoptions.rs; text in remote.rs; button in rssdlg.rs
 #. verb: remove the item
 #. remote control page (on a phone): button: remove a download from the list
@@ -5330,7 +5249,7 @@
 #. message or event log entry in the main window
 #. event log entry, past tense: the download resumed (just now)
 	Resumed	Dilanjutkan
-#. button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phonedl.rs; text in phonesystem.rs
+#. button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phonesystem.rs
 #. button: check for updates again
 	Retry	Coba lagi
 #. text in phone.rs
@@ -5352,6 +5271,10 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 	Running · {n}	Berjalan · {n}
+#. text in settingsio.rs
+#. Import settings: what a changed setting does (the 7-Zip program, yt-dlp's own config file)
+#, machine
+	Runs a program	Menjalankan program
 #. text in batchphone.rs
 #. the phone's Batch download: the row choosing what the asterisk runs through (numbers or letters)
 #, machine
@@ -5417,10 +5340,6 @@
 #. verb: a phone's form's main button: keep what was typed
 #, machine
 	Save	Simpan
-#. checkbox in the Add torrent window
-#. Torrent settings: download http/https .torrent links as normal files instead of opening Add torrent (#1958)
-#, machine
-	Save .torrent links as a normal download	Simpan tautan .torrent sebagai unduhan biasa
 #. text in a dialog box
 	Save As	Simpan Sebagai
 #. text in a download's progress window
@@ -5450,7 +5369,7 @@
 #. text in a download's progress window
 #. status shown in green beside the Rename box once the new name is saved
 	Saved	Tersimpan
-#. text in a dialog box; text in phonetorrent.rs; text in a download's progress window
+#. text in a dialog box; text in a download's progress window
 #. label over the folder the downloads were saved in
 #. label before the folder the torrent is saved in
 	Saved in	Disimpan di
@@ -5628,10 +5547,6 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Seychelles	Seychelles
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: the certificate's SHA-256 fingerprint (a technical term, keep "SHA-256")
-#, machine
-	SHA-256 fingerprint	Sidik jari SHA-256
 #. text in a dialog box; text in phonebrowser.rs; text in phonedl.rs
 #. the phone's message when no app opens a file: send it to another app instead
 #. the phone's Download complete: send the file to another app
@@ -5651,7 +5566,7 @@
 #. the phone's browser: a link's long-press sheet: share its address
 #, machine
 	Share link	Bagikan tautan
-#. text in phonesettings.rs; text in phonetorrent.rs; text in a download's progress window
+#. text in phonesettings.rs; text in a download's progress window
 #. the phone's Settings → Torrents: the share ratio sharing stops at (uploaded / downloaded)
 #. sent divided by received
 	Share ratio	Rasio berbagi
@@ -5659,22 +5574,12 @@
 #. the phone's Help page: the answer to "How do I download from another app?"
 #, machine
 	Share the link (or the page) and choose Mister Download Manager. Or copy it, open the app and tap Add link.	Bagikan tautan (atau halaman) dan pilih Mister Download Manager. Atau salin, buka aplikasi, dan ketuk Tambah tautan.
-#. item in the Categories tree in phonetorrent.rs
-#, machine
-	shared	dibagikan
-#. text in phonetorrent.rs; text in a download's progress window
+#. text in a download's progress window
 #. a torrent's General tab: how long it has been shared once finished, in all
 	Shared for	Dibagikan selama
-#. text in phonetorrent.rs; text in a download's progress window
+#. text in a download's progress window
 #. noun: sharing the torrent with others after it is downloaded
 	Sharing	Berbagi
-#. item in the Categories tree in phonetorrent.rs
-#, machine
-	sharing	membagikan
-#. text in phonetorrent.rs
-#. the phone's torrent page: a finished torrent is being shared with other people now
-#, machine
-	Sharing now	Sedang membagikan
 #. message or event log entry in the main window
 #. event log entry, past tense: a finished torrent stopped being shared to others after the time set in Torrent settings; {time} = e.g. 1 hour(s) 15 min
 #. {time} = a time of day (keep the braces as they are)
@@ -5779,7 +5684,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Sierra Leone	Sierra Leone
-#. button in the Options window; text in phone.rs; text in phonedl.rs; text in phoneoptions.rs
+#. button in the Options window; text in phoneoptions.rs
 #. button: sign in to the debrid service with the user name and password typed in
 #, machine
 	Sign in	Masuk
@@ -6082,16 +5987,8 @@
 	Start now	Mulai sekarang
 #. text in a download's progress window
 	Start positions and download progress by connections	Posisi mulai dan progres unduhan berdasarkan koneksi
-#. text in phonetorrent.rs
-#. the phone's torrent page: a button: share a finished torrent with other people again
-#, machine
-	Start sharing	Mulai membagikan
 #. checkbox in a dialog box; text in a dialog box
 	Start the queue now	Mulai antrean sekarang
-#. text in phonesystem.rs
-#. the phone's dialog after a queue's start time is set: title
-#, machine
-	Start the queue on time?	Mulai antrean tepat waktu?
 #. text in phonesettings.rs
 #. the phone's Settings → General: what "Add new downloads without starting them" does
 #, machine
@@ -6143,7 +6040,7 @@
 #. text in the Options window
 #. column title: the account's state (premium, days left)
 	State	Status
-#. text in the Link grabber window; group box title in the Options window; text in phonedl.rs; text in a download's progress window; text in the Scheduler window; text in torrentfiles.rs
+#. text in the Link grabber window; group box title in the Options window; text in phonedl.rs; text in a download's progress window; text in the Scheduler window
 #. the phone's sort dialog: grouped by status (downloading, paused, finished...)
 #. noun: label before the download's state
 #. column title: the download's state
@@ -6191,10 +6088,6 @@
 	Stop listing	Hentikan pencantuman
 #. text in the tray icon's menu
 	Stop main download queue	Hentikan antrean unduhan utama
-#. text in phonetorrent.rs
-#. the phone's torrent page: a button: stop sharing a finished torrent with other people
-#, machine
-	Stop sharing	Hentikan berbagi
 #. text in the Add torrent window
 #. Torrent settings, under "Keep sharing": or stop sharing a finished torrent after sharing it for the number of minutes in the box after it
 	Stop sharing after sharing for	Berhenti berbagi setelah berbagi selama
@@ -6241,11 +6134,6 @@
 #. text in the Scheduler window
 #. Sunday, as short as a calendar's column head (two letters in English)
 	Su	Mi
-#. text in videolookup.rs
-#. fallback label in the video subtitle list when a captured track has no name or language ({n} = 1, 2…, {ext} = VTT, SRT…)
-#. {n} = a number (keep the braces as they are)
-#, machine
-	Subtitle {n} ({ext})	Subtitle {n} ({ext})
 #. text in the Download video window; text in videophone.rs
 #. label before the list of a video's subtitle languages
 	Subtitles	Subtitel
@@ -6375,18 +6263,10 @@
 #. text in the Batch download window
 #. why Batch download's OK is greyed
 	That is more than 100,000 files: make the range smaller	Itu lebih dari 100.000 file: perkecil rentang
-#. text in the Refresh download address window
-#. error in the Refresh download address window when the copied link is the expired one
-#, machine
-	That is the same address. Get a fresh link from the page.	Itu alamat yang sama. Dapatkan tautan baru dari halaman tersebut.
 #. text in the Options window
 #. Options → Archives, in red: the program chosen with "Use another program..." isn't 7-Zip's command line program (an archiver's window was picked instead); 7z.exe is that program's file name
 #, machine
 	That isn't 7-Zip's command line program (7z.exe).	Itu bukan program baris perintah 7-Zip (7z.exe).
-#. text in the Refresh download address window
-#. error in the Refresh download address window when the new link leads to an HTML page
-#, machine
-	That link leads to a web page, not the file.	Tautan tersebut mengarah ke halaman web, bukan file.
 #. text in the Download video window
 #. why Download Now is greyed in Download video: Part's times are the whole video's (untick Only a part to download it whole)
 #, machine
@@ -6455,45 +6335,9 @@
 #. under "An older registry entry is in the way" (Test browser integration, Windows): the entry is in the part of the registry 32-bit programs use, which the browsers read before the right entry; it leads to another copy of MDM or to one that was deleted; then what the Set it up button does about it
 #, machine
 	The browsers read it before the right one, and it leads to another copy of Mister Download Manager or to one that is gone. Set it up gives your account an entry of its own, which the browsers read first.	Browser membacanya sebelum yang benar, dan itu mengarah ke salinan Mister Download Manager lain atau ke yang sudah tidak ada. Siapkan memberikan akun Anda entri sendiri, yang dibaca browser terlebih dahulu.
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: why a site's certificate isn't valid
-#, machine
-	The certificate has expired.	Sertifikat telah kedaluwarsa.
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: why a site's certificate isn't valid (it names another site)
-#, machine
-	The certificate is for another site.	Sertifikat ini untuk situs lain.
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: why a site's certificate isn't valid (an unknown certificate authority)
-#, machine
-	The certificate isn't from an authority this phone trusts.	Sertifikat bukan dari otoritas yang dipercayai ponsel ini.
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: why a site's certificate isn't valid (its start date is still to come)
-#, machine
-	The certificate isn't valid yet.	Sertifikat belum valid.
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: why a site's certificate isn't valid (any other reason)
-#, machine
-	The certificate isn't valid.	Sertifikat tidak valid.
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: why a site's certificate isn't valid
-#, machine
-	The certificate's dates aren't valid.	Tanggal sertifikat tidak valid.
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: the site didn't answer the check for its certificate chain
-#, machine
-	The chain couldn't be read.	Rantai sertifikat tidak dapat dibaca.
 #. text in the Options window
 #. Options → Remote → Status: the settings were changed; they apply on OK
 	The changes apply when you click OK.	Perubahan akan diterapkan saat Anda mengeklik OK.
-#. text in the Refresh download address window
-#. error in the Refresh download address window when the clipboard holds no supported download link
-#, machine
-	The clipboard does not hold a valid download link.	Papan klip tidak memuat tautan unduhan yang valid.
-#. text in the Refresh download address window
-#. error in the Refresh download address window when the clipboard is empty
-#, machine
-	The clipboard holds no text.	Papan klip tidak memuat teks.
 #. message or event log entry in the main window
 	The clipboard holds no text. Copy some links, or a text with links in it, and try again.	Papan klip tidak berisi teks. Salin beberapa tautan, atau teks dengan tautan di dalamnya, lalu coba lagi.
 #. text in settingsio.rs
@@ -6610,10 +6454,6 @@
 #. Send to device: why it was not sent: the file arrived damaged (its checksum differs)
 #, machine
 	the file arrived damaged. Send it again.	file tiba rusak. Kirim lagi.
-#. text in the Refresh download address window
-#. error in the Refresh download address window when the file on the server changed (different ETag, date, or digest)
-#, machine
-	The file at that address has changed on the server.	File pada alamat tersebut telah berubah di server.
 #. text in errors.rs
 	the file changed on the server	file berubah di server
 #. message or event log entry in the main window
@@ -6621,7 +6461,7 @@
 #. message or event log entry in the main window
 #. {error} = an error message (keep the braces as they are)
 	The file could not be moved: {error}	File tidak dapat dipindahkan: {error}
-#. message or event log entry in the main window; text in the Options window; text in settingsio.rs
+#. message or event log entry in the main window; text in the Options window
 #. {error} = an error message (keep the braces as they are)
 	The file could not be read: {error}	File tidak dapat dibaca: {error}
 #. text in the Checksum window
@@ -6638,15 +6478,6 @@
 #. text in the Checksum window
 #. {algorithm} = a checksum algorithm such as "SHA-256" (keep the braces as they are)
 	The file matches ({algorithm})	File cocok ({algorithm})
-#. text in a dialog box
-#. why Start Download is greyed in Download File Info (and Save As is red): the name typed, with the temporary files saved beside it while it downloads, is longer than the system allows in that folder
-#, machine
-	The file name is too long for this folder: shorten it	Nama file terlalu panjang untuk folder ini: perpendek namanya
-#. text in the Download video window
-#. why Download Now is greyed in Download video (and the File name box is red): the name, with the temporary files saved beside it while it downloads, is longer than the system allows in this folder; {count} = how many characters to remove
-#. {count} = a number (keep the braces as they are)
-#, machine
-	The file name is too long for this folder: shorten it by {count} characters	Nama file terlalu panjang untuk folder ini: kurangi sebanyak {count} karakter
 #. text in errors.rs
 #. why a download failed on Linux or macOS (#1102): the file name is longer than the system allows ({limit} bytes, 255; a letter can take several bytes), counting the temporary files saved beside the file while it downloads. {path} = the path
 #, machine
@@ -6699,17 +6530,9 @@
 	The list could not be saved: {error}	Daftar tidak dapat disimpan: {error}
 #. text in whereis.rs
 	the local network	jaringan lokal
-#. text in moving downloads to another folder
-#. why a download could not be moved (after "The file could not be moved: "): MDM's own thread for moves failed; the user can try the move again
-#, machine
-	the move stopped unexpectedly, try again	pemindahan berhenti secara tak terduga, coba lagi
 #. text in a download's progress window
 #. reason shown on the Rename box when the entered name exceeds the length limit
 	The name is too long	Nama terlalu panjang
-#. text in a download's progress window
-#. reason shown on the Rename box when the entered name is too long for the download's folder (the system's limit, counting the temporary files saved beside the file while it downloads)
-#, machine
-	The name is too long for this folder	Nama terlalu panjang untuk folder ini
 #. text in errors.rs; text in torrent downloads
 #. an error: the network adapter chosen in Options (a VPN's, usually) is off or gone; {adapter} its name
 	the network adapter {adapter} is not connected	adaptor jaringan {adapter} tidak terhubung
@@ -6824,10 +6647,6 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	The settings could not be saved: {error}	Pengaturan tidak dapat disimpan: {error}
-#. text in phonebrowser.rs
-#. the phone's browser, the certificate chain's page: the chain read for this page starts with another certificate than the page's (a site with several certificates)
-#, machine
-	The site answered this check with another certificate than the page's: sites with several certificates do.	Situs merespons pemeriksaan ini dengan sertifikat yang berbeda dari sertifikat halaman: situs dengan beberapa sertifikat melakukan hal ini.
 #. text in the Download video window
 #. the phone's Download video page: the site's name couldn't be looked up (no internet, or a mistyped address)
 #, machine
@@ -6992,10 +6811,6 @@
 #. why a download's file could not be moved to another drive (after "The file could not be moved: "); {needed} and {free} are sizes ("1.2 GB")
 #, machine
 	there isn't enough free space there ({needed} needed, {free} free)	tidak ada cukup ruang kosong di sana ({needed} diperlukan, {free} kosong)
-#. text in a dialog box
-#. Download File Info's notice as Start Download is pressed, when the file won't fit in the folder it is saved to; {needed} the space the download needs there (the file and some room kept free) and {free} the free space there, sizes ("1.2 GB"). OK goes back to the dialog
-#, machine
-	There isn't enough free space there: {needed} needed, {free} free. Choose another folder, or use Download Later and start it once there is room.	Ruang kosong tidak mencukupi di sana: diperlukan {needed}, kosong {free}. Pilih folder lain, atau gunakan Unduh Nanti dan mulai setelah ada ruang yang cukup.
 #. text in settingsio.rs
 #, machine
 	These settings are already the same here.	Pengaturan ini sudah sama di sini.
@@ -7106,6 +6921,9 @@
 #. text in extension.rs
 #. a check of Test browser integration: a portable copy can't be connected
 	This is the installed copy, not a portable one	Ini adalah salinan yang terinstal, bukan portabel
+#. text in settingsio.rs
+#, machine
+	This is too large to be Mister Download Manager settings.	Ukuran ini terlalu besar untuk pengaturan Mister Download Manager.
 #. text in errors.rs
 #. Zip preview (#1775): the address isn't a ZIP archive whose list of files MDM can read on the server
 #, machine
@@ -7272,10 +7090,6 @@
 #. why Download Now is greyed in Download video: Part's To time isn't after its From time
 #, machine
 	To must come after From	Hingga harus setelah Dari
-#. text in phonesystem.rs
-#. the phone's dialog after a queue's start time is set, when Android's "Alarms & reminders" doesn't allow MDM's alarms; "Alarms & reminders" is the name of Android's setting
-#, machine
-	To open Mister Download Manager at the start time, Android needs it allowed in Alarms & reminders. Without it, the queue may start a few minutes early, or late while the phone sleeps.	Untuk membuka Mister Download Manager pada waktu mulai, Android perlu mengizinkannya di Alarm & pengingat. Tanpa izin ini, antrean mungkin dimulai beberapa menit lebih awal, atau terlambat saat ponsel dalam mode tidur.
 #. text in the Batch download window; text in batchphone.rs
 	To:	Ke:
 #. text in phone.rs
@@ -7305,18 +7119,15 @@
 #. where a download comes from: Web (web or FTP server) or Torrent (BitTorrent)
 #. noun: label before the torrent file or magnet link
 	Torrent	Torrent
+#. text in settingsio.rs
+#, machine
+	Torrent blocklist	Daftar blokir torrent
 #. text in the download list (sizes, speeds, status)
 	Torrent downloads (magnet links and .torrent files)	Unduhan torrent (tautan magnet dan file .torrent)
-#. text in torrentphone.rs
-#, machine
-	Torrent file	File torrent
 #. message or event log entry in the main window; text in phonedl.rs; text in a download's Properties window; text in the Add torrent window; window title in torrentfiles.rs; text in torrentfiles.rs; text in torrentphone.rs
 #. the kind of file the Open dialog lists
 #. title of the separate window listing a torrent's files
 	Torrent files	File torrent
-#. text in torrentfiles.rs
-#, machine
-	Torrent files could not be read.	File torrent tidak dapat dibaca.
 #. message or event log entry in the main window; text in phonesettings.rs; window title in the Add torrent window; text in the Add torrent window
 	Torrent settings	Pengaturan torrent
 #. text in torrent downloads
@@ -7329,6 +7140,9 @@
 #. an error, with the reason
 #. {error} = an error message (keep the braces as they are)
 	torrents could not start: {error}	torrent tidak dapat dimulai: {error}
+#. text in settingsio.rs
+#, machine
+	Torrents through the proxy	Torrent melalui proxy
 #. text in preview.rs
 #. label in the preview pane: the size of the selected downloads added up
 #, machine
@@ -7526,8 +7340,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	United States Minor Outlying Islands	Kepulauan Terluar Kecil Amerika Serikat
-#. text in phonebrowser.rs; text in a download's Properties window
-#. the phone's browser, the lock's sheet: a value that couldn't be read
+#. text in a download's Properties window
 #. the web page is not known
 	Unknown	Tidak diketahui
 #. text in a dialog box; text in a download's progress window; text in whereis.rs
@@ -7707,7 +7520,7 @@
 #. the phone's Help page: the section of the user guide's pages
 #, machine
 	User guide	Panduan pengguna
-#. text in the Options window; text in phonedl.rs; text in phoneoptions.rs
+#. text in the Options window; text in phoneoptions.rs
 #. Options → Add an account: label before the field for the user name at the debrid service
 #, machine
 	User name:	Nama pengguna:
@@ -7734,14 +7547,6 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Uzbekistan	Uzbekistan
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: the first day the certificate is valid
-#, machine
-	Valid from	Berlaku dari
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: the last day the certificate is valid
-#, machine
-	Valid until	Berlaku hingga
 #. text in a dialog box
 #. Certificate warning: certificate start date when end date is unavailable; {from} is YYYY-MM-DD
 #, machine
@@ -7874,11 +7679,6 @@
 #. event log: after Refresh download address, the download waits for the browser's next download of the same file, whose address it takes
 #, machine
 	Waiting for a new address from the browser	Menunggu alamat baru dari browser
-#. text in the Refresh download address window
-#. status in the Refresh download address window while listening for a link
-#. the trailing ... means it is still going on: keep it
-#, machine
-	Waiting for a new address from the browser or clipboard...	Menunggu alamat baru dari browser atau papan klip...
 #. text in phonesystem.rs
 #. the phone's queue page: a download that waits for its turn in the queue
 #, machine
@@ -7950,14 +7750,6 @@
 #. the phone's crash report: a box for what the person was doing when it closed
 #, machine
 	What were you doing? (optional)	Apa yang Anda lakukan? (opsional)
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: under "Connection is not secure" (a page over plain HTTP)
-#, machine
-	What you send and see here can be read or changed on its way: don't type a password or a card number on this site.	Yang Anda kirim dan lihat di sini dapat dibaca atau diubah selama transmisi: jangan ketik kata sandi atau nomor kartu di situs ini.
-#. text in phonebrowser.rs
-#. the phone's browser, the lock's sheet: under "Connection is secure"
-#, machine
-	What you send and see here is encrypted on its way to and from this site.	Yang Anda kirim dan lihat di sini dienkripsi selama transmisi ke dan dari situs ini.
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	What's new:	Yang baru:
 #. text in remote.rs
@@ -7978,6 +7770,26 @@
 #. the phone's queue page: what happens when every download of the queue is done
 #, machine
 	When the queue is done	Saat antrean selesai
+#. text in settingsio.rs
+#. Import settings: what a changed setting does (the categories' folders)
+#, machine
+	Where downloads are saved	Tempat penyimpanan unduhan
+#. text in settingsio.rs
+#. Import settings: what a changed setting does (the proxy, DNS, site rules)
+#, machine
+	Where MDM's connections go	Tujuan koneksi MDM
+#. text in settingsio.rs
+#. Import settings: what a changed setting does (the start download dialog)
+#, machine
+	Whether MDM asks before a download starts	Apakah MDM meminta konfirmasi sebelum unduhan dimulai
+#. text in settingsio.rs
+#. Import settings: what a changed setting does (the browser whose cookies yt-dlp reads)
+#, machine
+	Which browser's sign-ins yt-dlp uses	Browser yang info masuknya digunakan oleh yt-dlp
+#. text in settingsio.rs
+#. Import settings: what a changed setting does (Click'n'Load and the sites allowed to use it)
+#, machine
+	Which sites may send links to MDM	Situs yang dapat mengirimkan tautan ke MDM
 #. text in phonesystem.rs
 #. the phone's Help page: a question
 #, machine
@@ -8016,10 +7828,6 @@
 #. the phone's browser's settings: under "Block ads and trackers"; EasyList and EasyPrivacy are names
 #, machine
 	With the EasyList and EasyPrivacy lists. Each site's shield turns it off for that site.	Dengan daftar EasyList dan EasyPrivacy. Perisai setiap situs mematikannya untuk situs tersebut.
-#. text in phonesystem.rs
-#. the phone's queue page: under "Allow alarms for an exact start"
-#, machine
-	Without Alarms & reminders, Android may start the queue a few minutes early, or late while the phone sleeps.	Tanpa Alarm & pengingat, Android mungkin memulai antrean beberapa menit lebih awal, atau terlambat saat ponsel dalam mode tidur.
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: under the boxes; | separates alternatives, * and ? are wildcards, 1x2 is season 1 episode 2
 	Words: all of them; | between alternatives; * and ?. Episodes: 1x2;1x5-8;2x1-. Each episode once.	Kata: semuanya; | di antara alternatif; * dan ?. Episode: 1x2;1x5-8;2x1-. Setiap episode hanya sekali.
@@ -8226,10 +8034,6 @@
 #. text in a download's Properties window
 #. a kind of file, by its extension: {ext} = "ZIP", "PDF"…
 	{ext} File	File {ext}
-#. text in a dialog box
-#. Preview of an unfinished download on a drive (FAT32, exFAT) where it can't be opened under its own name
-#, machine
-	{file} can't be previewed on this drive.	{file} tidak dapat dipratinjau di drive ini.
 #. text in the main window's messages (deleting downloads' files); text in torrent downloads
 #. a message: a deleted download's file stayed on the disk; {file} = its name
 #. error dialog when a torrent's files could not be deleted; {file} is the download's name, {error} why
@@ -8254,10 +8058,6 @@
 #. Import refused a file; {size} = its size and {limit} = the largest Import reads, like "4.50 GB" and "64.00 MB"
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
 	{file} is too large to be a list of addresses ({size}). Import reads text files, web pages and .ef2 exports of up to {limit}.	{file} terlalu besar untuk menjadi daftar alamat ({size}). Impor membaca file teks, halaman web, dan ekspor .ef2 hingga {limit}.
-#. text in a dialog box
-#. Preview of a download with no data on the disk yet (or already finished)
-#, machine
-	{file} isn't there: nothing of it is on the disk yet.	{file} tidak ada: belum ada data di disk.
 #. text in phonesystem.rs
 #. the phone's dialog: {file} leaves the queue but stays in the downloads
 #, machine
@@ -8325,11 +8125,6 @@
 #. {host} = a server name such as "example.com" (keep the braces as they are)
 	{host} refused the request ({status}): too many requests from your network for now	{host} menolak permintaan ({status}): terlalu banyak permintaan dari jaringan Anda untuk saat ini
 #. text in the download list (sizes, speeds, status)
-#. the phone's short time: hours and minutes, as "1 h 6 min" (a time left); {h} = hours, {m} = minutes
-#. {h} = hours; {m} = minutes (keep the braces as they are)
-#, machine
-	{h} h {m} min	{h} j {m} mnt
-#. text in the download list (sizes, speeds, status)
 #. {h} = hours; {m} = minutes (keep the braces as they are)
 	{h} hour(s) {m} min	{h} jam {m} menit
 #. text in errors.rs
@@ -8357,11 +8152,6 @@
 #. text in the Scheduler window
 #. the calendar's title: {month} = a month's name, {year} = its year
 	{month} {year}	{month} {year}
-#. text in the download list (sizes, speeds, status)
-#. the phone's short time: minutes, as "52 min" (a time left); {m} = minutes
-#. {m} = minutes (keep the braces as they are)
-#, machine
-	{m} min	{m} mnt
 #. text in the download list (sizes, speeds, status)
 #. {m} = minutes; {s} = seconds (keep the braces as they are)
 	{m} min {s} sec	{m} menit {s} detik
@@ -8636,11 +8426,6 @@
 #. text in errors.rs
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
 	{size} is too big for this {file_system} drive (files up to 4 GB)	{size} terlalu besar untuk drive {file_system} ini (file hingga 4 GB)
-#. text in the download list (sizes, speeds, status)
-#. the phone's short time: seconds, as "45 s" (a time left); {s} = seconds
-#. {s} = seconds (keep the braces as they are)
-#, machine
-	{s} s	{s} dtk
 #. text in the download list (sizes, speeds, status)
 #. {s} = seconds (keep the braces as they are)
 	{s} sec	{s} detik
@@ -10028,10 +9813,6 @@ menu	OpenGL's last start ended before its first frame	Upaya terakhir memulai Ope
 #. the trailing ... means it opens a window: keep it
 #, machine
 menu	Pair a device...	Pasangkan perangkat...
-#. menu command in the main window
-#. verb: plays a file that is still downloading (it then downloads in order)
-#, machine
-menu	Preview	Putar
 #. menu command in the main window; menu command in phonedl.rs; menu command in a download's progress window
 #. what double-clicking a download does — noun: show its properties
 #. noun: opens the download's Properties window

@@ -792,20 +792,24 @@ impl App {
     /// New settings from a phone page, applied as Options' OK applies them, and what changed in
     /// the torrents' and the speed limiter's applied too.
     pub(crate) fn phone_apply(&mut self, new: Settings) {
-        let torrents_before = (
-            self.settings.torrent_keep_sharing,
-            self.settings.sharing_limits(),
-        );
-        let limiter = new.speed_limit_on != self.settings.speed_limit_on
-            || new.speed_limit_kb != self.settings.speed_limit_kb;
+        let before = self.settings.clone();
         self.apply_options(new);
-        if limiter {
+        self.follow_running(&before);
+    }
+
+    /// What runs beside the settings follows a change of them made elsewhere than its own
+    /// dialog (a phone's page, an import, #1891): the speed limiter, and the finished torrents'
+    /// sharing with its limits (as Torrent settings' OK does).
+    pub(crate) fn follow_running(&mut self, before: &Settings) {
+        if (before.speed_limit_on, before.speed_limit_kb)
+            != (self.settings.speed_limit_on, self.settings.speed_limit_kb)
+        {
             self.apply_speed_limit();
         }
-        // Keep sharing, and its limits: the torrents already finished follow (as Torrent
-        // settings' OK does).
         let share = self.settings.torrent_keep_sharing;
-        if (share, self.settings.sharing_limits()) != torrents_before {
+        if (share, self.settings.sharing_limits())
+            != (before.torrent_keep_sharing, before.sharing_limits())
+        {
             self.torrent_host.set_sharing(
                 &self.rt,
                 self.session_hashes(),
@@ -1597,7 +1601,7 @@ impl App {
     /// value now and the new one, until Apply (which applies them all) or Cancel.
     fn transfer_rows(&mut self, ui: &mut Ui, x: &mut PhoneTransfer) {
         use crate::app::phoneoptions::note;
-        use crate::settingsio::{self as io, Note};
+        use crate::settingsio as io;
         let ctx = ui.ctx().clone();
         if let Some(review) = x.io.poll(&ctx, &self.settings) {
             x.review = Some(review);
@@ -1622,15 +1626,23 @@ impl App {
                     false,
                 );
             }
-            for c in &review.changes {
+            let risky = review.risky();
+            for (i, c) in review.changes.iter().enumerate() {
+                // What decides what runs, where files go and whom MDM connects to first, under
+                // its heading; the rest under theirs (as on the desktop).
+                if i == 0 && risky > 0 {
+                    kit::section_header(
+                        ui,
+                        crate::i18n::t(
+                            "Check these first: programs, folders, connections and access to MDM.",
+                        ),
+                    );
+                } else if i == risky && risky > 0 {
+                    kit::section_header(ui, crate::i18n::t("Other settings"));
+                }
                 // The value the import gives, then the one it replaces: no arrow, which would
                 // point the wrong way in a right-to-left language.
-                kit::info_row(
-                    ui,
-                    &crate::i18n::ltr(&c.key),
-                    &crate::i18n::isolate(&c.new),
-                    None,
-                );
+                kit::info_row(ui, &c.label(), &crate::i18n::isolate(&c.new), None);
                 note(
                     ui,
                     &crate::i18n::fmt(
@@ -1640,12 +1652,9 @@ impl App {
                     ),
                     false,
                 );
-                if c.note != Note::None {
-                    note(
-                        ui,
-                        &io::note_text(&c.note),
-                        matches!(c.note, Note::Missing(_) | Note::NotRead),
-                    );
+                let said = c.note();
+                if !said.is_empty() {
+                    note(ui, &said, c.warns());
                 }
             }
             ui.add_space(8.0);

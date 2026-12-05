@@ -222,24 +222,33 @@ computer, or back after a fresh install:
 
 Importing never changes anything by itself. MDM first shows every setting the import would change,
 its value now and the new one, and **Apply** makes them all (and saves them as **OK** does), while
-**Cancel** makes none. A setting the text doesn't have stays as it is, so settings from an older
-version change only what they hold. Settings from a newer version are read as far as this one
-understands them, and the ones it doesn't know are kept for when MDM is updated. A folder, a
-program, a sound or a font that isn't on this computer is flagged in the list (a download folder
-can still be made later), and a value this version can't read is left as it is. Text that isn't
-MDM's settings is refused with the reason.
+**Cancel** makes none. The settings that run a program (7-Zip, yt-dlp's own config file), choose
+where downloads go, or change where MDM connects and what may reach it (the proxy, DNS, site
+rules, cookies for video sites, Remote, aria2 RPC, Click'n'Load, the start download dialog) come
+first, under **Check these first**, by their names in Options and with what each does; the others
+follow under their names in the file. A setting the text doesn't have stays as it is, so settings
+from an older version change only what they hold. Settings from a newer version are read as far
+as this one understands them, and the ones it doesn't know are kept for when MDM is updated. A
+folder, a program, a sound or a font that isn't on this computer is flagged in the list (a
+download folder can still be made later). A folder on another computer (`\\server\share`) is
+flagged as not checked: MDM doesn't open it before **Apply**. A value this version can't read is
+left as it is. Text that isn't MDM's settings, or is far larger than settings are, is refused
+with the reason.
 
 What is never included: passwords and sign-ins (Sites Logins, the proxy's and site rules'
 passwords, debrid accounts, archive passwords, the aria2 secret, and request headers that sign in,
-which stay in the system's keychain), the download list (it has its own export, **Tasks →
-Export**), and what belongs to one computer: window places and sizes, the address and folder
-histories, what MDM asked once, how it draws there, and its file associations. A site rule keeps
-the password this computer already has for it.
+which stay in the system's keychain), a sign-in written into an address (a proxy's
+`user:password@host`), addresses that carry a key of their own (a private tracker's, a DNS
+service's account address, a list's address with a key in it), the download list (it has its own
+export, **Tasks → Export**), and what belongs to one computer: window places and sizes, the
+address and folder histories, what MDM asked once, how it draws there, its file associations and
+the certificates trusted on it. A site rule keeps the password this computer already has for it.
 
 The file is readable JSON: `{"mdm_settings": 1, "mdm_version": "…", "settings": {…}}`, one key a
 setting, in the same names as the settings file.
 
-On a phone, the same four commands are in **Settings → Export and import**.
+On a phone, the same four commands are in **Settings → Export and import**. An export there,
+beside an earlier `mdm-settings.json`, is saved as `mdm-settings (2).json` and so on.
 
 ## Elsewhere
 

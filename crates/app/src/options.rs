@@ -101,7 +101,8 @@ enum Sub {
     /// Export / Import... (#1891): the settings to a file or the clipboard, and back.
     Transfer,
     /// Import settings: what an import changes, before it is applied, and its list.
-    Review(Box<(crate::settingsio::Review, winui::RowList)>),
+    /// The changes that decide most, and the others: each list's own state.
+    Review(Box<(crate::settingsio::Review, winui::RowList, winui::RowList)>),
 }
 
 /// One row of Site rules: a rule and its number of connections (the exception under its
@@ -933,10 +934,13 @@ impl OptionsDialog {
     fn transfer_window(&mut self, ctx: &egui::Context) -> bool {
         let current = self.resolved();
         if let Some(review) = self.transfer.poll(ctx, &current) {
+            let mut first = winui::RowList::default();
+            // i18n: Import settings: what a screen reader calls the list of the changes to check first (programs, folders, connections)
+            first.name = crate::i18n::t("Changes to check first");
             let mut list = winui::RowList::default();
             // i18n: Import settings: what a screen reader calls the list of changes
             list.name = crate::i18n::t("Changes");
-            self.sub = Some(Sub::Review(Box::new((review, list))));
+            self.sub = Some(Sub::Review(Box::new((review, first, list))));
             return false;
         }
         let busy = self.transfer.busy();
@@ -1099,21 +1103,16 @@ impl OptionsDialog {
         &mut self,
         ctx: &egui::Context,
         review: &crate::settingsio::Review,
+        first: &mut winui::RowList,
         list: &mut winui::RowList,
     ) -> Outcome<()> {
-        use crate::settingsio::note_text;
-        let rows: Vec<Vec<String>> = review
-            .changes
-            .iter()
-            .map(|c| {
-                vec![
-                    crate::i18n::ltr(&c.key),
-                    c.now.clone(),
-                    c.new.clone(),
-                    note_text(&c.note),
-                ]
-            })
-            .collect();
+        let row =
+            |c: &crate::settingsio::Change| vec![c.label(), c.now.clone(), c.new.clone(), c.note()];
+        let risky = review.risky();
+        let (top_rows, rest_rows): (Vec<Vec<String>>, Vec<Vec<String>>) = (
+            review.changes[..risky].iter().map(row).collect(),
+            review.changes[risky..].iter().map(row).collect(),
+        );
         let applied = review.applied();
         window(
             ctx,
@@ -1157,27 +1156,79 @@ impl OptionsDialog {
                         14.0,
                     );
                 }
-                // The list under the lines above it, to the buttons.
-                let top = 22.0 + 14.0 * lines.max(1) as f32;
-                report(
-                    ui,
-                    o,
-                    r(o, 14.0, top, 592.0, 350.0 - top),
-                    &[
-                        // i18n: column title: Import settings: the setting's name
-                        (crate::i18n::mark("Setting"), 160.0),
-                        // i18n: column title: Import settings: the setting's value now
-                        (crate::i18n::mark("Now"), 290.0),
-                        // i18n: column title: Import settings: the value the import gives it
-                        (crate::i18n::mark("New"), 430.0),
-                        // i18n: column title: Import settings: what to know about a change (a folder not found here)
-                        (crate::i18n::mark("Note"), 606.0),
-                    ],
-                    &rows,
-                    list,
-                    true,
-                    "opt-settings-review-list",
-                );
+                let cols: &[(&str, f32)] = &[
+                    // i18n: column title: Import settings: the setting's name
+                    (crate::i18n::mark("Setting"), 160.0),
+                    // i18n: column title: Import settings: the setting's value now
+                    (crate::i18n::mark("Now"), 290.0),
+                    // i18n: column title: Import settings: the value the import gives it
+                    (crate::i18n::mark("New"), 430.0),
+                    // i18n: column title: Import settings: what to know about a change (a folder not found here)
+                    (crate::i18n::mark("Note"), 606.0),
+                ];
+                // The lists under the lines above them, to the buttons: the changes that decide
+                // what runs, where files go and whom MDM connects to first, under their heading,
+                // then the others under theirs.
+                let bottom = 350.0;
+                let mut y = 22.0 + 14.0 * lines.max(1) as f32;
+                if !top_rows.is_empty() {
+                    let heading = winui::paragraph(
+                        &p,
+                        o.x + 14.0,
+                        o.y + y + 10.0,
+                        // i18n: Import settings: heading over the changes listed first
+                        crate::i18n::t(
+                            "Check these first: programs, folders, connections and access to MDM.",
+                        ),
+                        LIGHT_TEXT(),
+                        o.x + 606.0,
+                        14.0,
+                    );
+                    y += 14.0 * heading.max(1) as f32 + 2.0;
+                    // Room for the other list's heading and three of its rows, when it has any.
+                    let rest = if rest_rows.is_empty() {
+                        0.0
+                    } else {
+                        24.0 + 27.0 + 17.0 * rest_rows.len().min(3) as f32
+                    };
+                    let h = (27.0 + 17.0 * top_rows.len() as f32).min(bottom - y - rest);
+                    report(
+                        ui,
+                        o,
+                        r(o, 14.0, y, 592.0, h),
+                        cols,
+                        &top_rows,
+                        first,
+                        true,
+                        "opt-settings-review-first",
+                    );
+                    y += h;
+                    if !rest_rows.is_empty() {
+                        winui::paragraph(
+                            &p,
+                            o.x + 14.0,
+                            o.y + y + 18.0,
+                            // i18n: Import settings: heading over the rest of the changes
+                            crate::i18n::t("Other settings"),
+                            LIGHT_TEXT(),
+                            o.x + 606.0,
+                            14.0,
+                        );
+                        y += 24.0;
+                    }
+                }
+                if !rest_rows.is_empty() {
+                    report(
+                        ui,
+                        o,
+                        r(o, 14.0, y, 592.0, bottom - y),
+                        cols,
+                        &rest_rows,
+                        list,
+                        true,
+                        "opt-settings-review-list",
+                    );
+                }
                 let [apply_at, cancel_at] = winui::button_row(
                     &p,
                     &[("Apply", 444.0, 78.0), ("Cancel", 528.0, 78.0)],
@@ -5668,13 +5719,13 @@ impl OptionsDialog {
                 }
             }
             Sub::Review(mut review) => {
-                let (r, list) = &mut *review;
-                match self.review_window(ctx, r, list) {
+                let (r, first, list) = &mut *review;
+                match self.review_window(ctx, r, first, list) {
                     Outcome::Open => self.sub = Some(Sub::Review(review)),
                     // Cancel: back to Export / Import, nothing changed.
                     Outcome::Closed => self.sub = Some(Sub::Transfer),
                     Outcome::Done(()) => {
-                        let (r, _) = *review;
+                        let (r, _, _) = *review;
                         self.take_imported(r.settings);
                     }
                 }
@@ -8267,6 +8318,37 @@ mod tests {
     /// #1558: an address typed the old way (`socks5://host`) opens as Type SOCKS5 with the host
     /// alone (names looked up here, as it worked); socks5h with them through the proxy. The
     /// change is the dialog's: OK saves it. Choosing a type drops a scheme left in the address.
+    /// #1891: Export and Copy as text take Options' copy of the settings, where a proxy typed as
+    /// `socks5://user:password@host` is already `user:password@host` (its scheme moved into
+    /// Type), as is one typed without its scheme: neither password reaches the text.
+    #[test]
+    fn an_export_from_options_carries_no_proxy_password() {
+        for typed in [
+            "socks5://ann:S3CRET@proxy.example.test:1080",
+            "ann:S3CRET@proxy.example.test:1080",
+        ] {
+            let mut s = Settings {
+                proxy_mode: 3,
+                proxy_host: typed.into(),
+                ..Settings::default()
+            };
+            s.site_rules.push(mdm_ipc::siterules::SiteRule {
+                site: "a.test".into(),
+                proxy: Some("bob:S3CRET-rule@rule.example.test:3128".into()),
+                ..Default::default()
+            });
+            let dialog = OptionsDialog::new(&s, std::path::Path::new("."), Vec::new());
+            let draft = dialog.resolved();
+            assert_eq!(draft.proxy_host, "ann:S3CRET@proxy.example.test:1080");
+            let text = crate::settingsio::export(&draft);
+            assert!(!text.contains("S3CRET"), "{text}");
+            assert!(
+                text.contains("\"proxy_host\": \"proxy.example.test:1080\""),
+                "{text}"
+            );
+        }
+    }
+
     #[test]
     fn an_old_socks_address_opens_as_its_type() {
         let s = Settings {
