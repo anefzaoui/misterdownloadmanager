@@ -12750,11 +12750,11 @@ impl App {
             if item.live.is_some() || item.status != Status::Downloading {
                 continue;
             }
-            self.dirty = true;
             let Some((place, dest)) = found else {
                 item.status = Status::Error;
                 item.error = r.error;
                 failed.push(id);
+                self.dirty = true;
                 continue;
             };
             tracing::info!("download {id}: saving to {} instead", dest.display());
@@ -12771,6 +12771,7 @@ impl App {
             self.moved_notices.push_back(crate::moved::Notice::download(
                 id, &name, category, &r.dir, &place,
             ));
+            self.dirty = true;
             self.start(id, false);
         }
         failed
