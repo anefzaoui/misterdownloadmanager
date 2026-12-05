@@ -54,6 +54,7 @@ mod netwatch;
 mod options;
 mod pacfetch;
 mod palette;
+mod phonefiletree;
 mod phonekit;
 mod playlistdlg;
 mod preview;

@@ -580,6 +580,11 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ Android: a torrent's files as folders when adding it and on its Torrent files page: a check
+  box per folder that takes or leaves it whole, a search, filters by kind (audio, video, pictures,
+  archives, other), Select all, Select none and Invert, what is chosen in a bar at the bottom, and
+  only the rows on the screen drawn, so 10,000 files scroll smoothly
+  ([#2601](https://github.com/anefzaoui/misterdownloadmanager/issues/2601))
 - ✅ Main window with a drawn title bar: its buttons at the window's top edge and the bar as tall
   as the dialogs', no strip of the sizing frame above it (Aero's buttons hang from the top again)
   ([#2555](https://github.com/anefzaoui/misterdownloadmanager/issues/2555))
