@@ -1890,7 +1890,9 @@ html[lang|="it"] .said-tr[data-same="it"], html[lang|="tr"] .said-tr[data-same="
 .goal-tall, .goal-tall.flip { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
 .goal-tall .goal-media { justify-self: center; width: min(100%, 340px); }
 .goal-narrow .goal-media { justify-self: center; width: min(100%, 560px); }
-.goal h2 { max-width: 13ch; font-size: clamp(36px, 4.6vw, 64px); font-weight: 900; font-stretch: 70%; line-height: .97; letter-spacing: -.018em; color: var(--on-board); }
+.goal h2 { max-width: 13ch; font-size: clamp(36px, 4.6vw, 64px); font-weight: 900; font-stretch: 70%; line-height: .97; letter-spacing: -.018em; color: var(--on-board); hyphens: auto; }
+/* German and Dutch join words into long ones: the headline takes its column and breaks them with a hyphen. */
+:is(:lang(de), :lang(nl)) .goal h2 { max-width: none; }
 .goal-line { max-width: 44ch; margin-top: 20px; font-size: 19px; line-height: 1.5; color: var(--on-board-2); }
 .goal-items { margin: 30px 0 0; padding: 0; list-style: none; border-top: 1.5px solid var(--on-board); }
 .goal-items a { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; padding: 13px 2px 14px; border-bottom: 1px solid color-mix(in srgb, var(--on-board) 26%, transparent); color: var(--on-board); text-decoration: none; }
@@ -1957,10 +1959,10 @@ html[lang|="it"] .said-tr[data-same="it"], html[lang|="tr"] .said-tr[data-same="
 .wn-search input::placeholder { color: var(--ink-3); opacity: 1; }
 .wn-count { margin: 0; padding-inline: 4px; font-size: 15px; font-weight: 650; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .wn-chips ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 clamp(28px, 4vw, 44px); padding: 0; list-style: none; }
-.wn-chips a { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px 8px 14px; border-radius: 999px; background: color-mix(in srgb, var(--on-board) 12%, transparent); color: var(--on-board); font-size: 15px; font-weight: 650; text-decoration: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on-board) 34%, transparent); }
+.wn-chips a { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px 8px 14px; border-radius: 6px; background: color-mix(in srgb, var(--on-board) 12%, transparent); color: var(--on-board); font-size: 15px; font-weight: 650; text-decoration: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on-board) 34%, transparent); }
 .wn-chips a:hover { background: color-mix(in srgb, var(--on-board) 20%, transparent); }
 .wn-chips a:focus-visible { outline: 3px solid var(--on-board); outline-offset: 2px; }
-.wn-chips span { min-width: 1.6em; padding: 1px 6px; border-radius: 999px; background: var(--on-board); color: var(--board-deep); font-size: 12.5px; font-weight: 750; text-align: center; font-variant-numeric: tabular-nums; }
+.wn-chips span { min-width: 1.6em; padding: 1px 6px; border-radius: 4px; background: var(--on-board); color: var(--board-deep); font-size: 12.5px; font-weight: 750; text-align: center; font-variant-numeric: tabular-nums; }
 .wn-empty { margin: 0 0 28px; padding: 18px 20px; border-radius: 10px; background: var(--paper); color: var(--ink); font-size: 17px; box-shadow: var(--shadow-sheet); }
 .wn-group { scroll-margin-top: 170px; margin-bottom: clamp(28px, 4vw, 44px); border-radius: var(--radius); background: var(--paper); color: var(--ink); box-shadow: var(--shadow-sheet); overflow: hidden; }
 .wn-group[hidden] { display: none; }
