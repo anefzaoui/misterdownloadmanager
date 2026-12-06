@@ -3,8 +3,9 @@
 //! names the page; the Downloads page shows how the downloads go (the speed, Pause all, a meter
 //! of them together), the categories as chips, then the list, its rows tall enough for a finger,
 //! each with its type's tile, its name and source, its progress and its own button; MDM's green
-//! "Add link" floats over it; a bar at the bottom holds the four pages (Downloads, Browser,
-//! Queues, Settings), the chosen one underlined in the accent. Windows open as pages over it, or
+//! "Add link" floats over it; a bar at the bottom holds the five pages (Home, Downloads,
+//! Browser, Queues, Settings), the chosen one underlined in the accent. Home is the dashboard
+//! (`phone_home`): the rate, the counts, the storage, the connection and the next queue. Windows open as pages over it, or
 //! as sheets rising from the bottom (Add a link). Everything a command does is the desktop's
 //! ([`App::run`]): only the layout differs.
 //!
@@ -18,7 +19,7 @@ use super::*;
 
 /// The top bar's height (a page's title and its buttons): Material's small top app bar.
 const BAR_H: f32 = crate::phonekit::dp::APP_BAR;
-/// The bottom bar's height: the four pages, each an icon in its indicator over its name.
+/// The bottom bar's height: the pages, each an icon in its indicator over its name.
 const NAV_H: f32 = crate::phonekit::dp::NAV;
 /// A button a finger presses: Android's 48 dp touch target.
 const TOUCH: f32 = 48.0;
@@ -788,10 +789,12 @@ pub(crate) fn open_browser(url: Option<String>, entry: BrowserEntry) -> bool {
     }
 }
 
-/// The four pages of the bottom bar.
+/// The pages of the bottom bar. Home is where the app opens and where Back returns: the
+/// dashboard of the downloads, the connection and the storage; the other pages are the work.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum Tab {
     #[default]
+    Home,
     Downloads,
     /// A placeholder until the phone's browser comes (its own work).
     Browser,
@@ -800,11 +803,19 @@ pub(crate) enum Tab {
 }
 
 impl Tab {
-    const ALL: [Tab; 4] = [Tab::Downloads, Tab::Browser, Tab::Queues, Tab::Settings];
+    const ALL: [Tab; 5] = [
+        Tab::Home,
+        Tab::Downloads,
+        Tab::Browser,
+        Tab::Queues,
+        Tab::Settings,
+    ];
 
     /// Its name in the bottom bar.
     pub(crate) fn label(self) -> &'static str {
         match self {
+            // i18n: the phone's bottom bar: the dashboard page (the speed, the counts, the storage)
+            Tab::Home => crate::i18n::t("Home"),
             Tab::Downloads => crate::i18n::t("Downloads"),
             // i18n: the phone's bottom bar: the page of the app's own web browser
             Tab::Browser => crate::i18n::t("Browser"),
@@ -816,6 +827,7 @@ impl Tab {
 
     fn icon(self) -> Ico {
         match self {
+            Tab::Home => Ico::Home,
             Tab::Downloads => Ico::Download,
             Tab::Browser => Ico::Globe,
             Tab::Queues => Ico::Queues,
@@ -826,6 +838,7 @@ impl Tab {
     /// Its name for `/show phone-tab:<name>` (tests, screenshots).
     pub(crate) fn named(name: &str) -> Option<Tab> {
         match name {
+            "home" => Some(Tab::Home),
             "downloads" => Some(Tab::Downloads),
             "browser" => Some(Tab::Browser),
             "queues" => Some(Tab::Queues),
@@ -882,7 +895,7 @@ impl App {
         );
         ui.painter()
             .rect_filled(full, 0.0, crate::phonekit::tones().surface);
-        // Landscape (a phone on its side, a tablet): the four pages on a rail along the left,
+        // Landscape (a phone on its side, a tablet): the pages on a rail along the left,
         // the page beside it at the screen's whole height (a bottom bar took a quarter of it).
         // Right to left too: the rail on the right, and the page mirrors in its own rect (its
         // surface, below), so its clip rects are where it is drawn.
@@ -967,6 +980,10 @@ impl App {
         let page_surface =
             (rail && winui::rtl()).then(|| winui::Surface::enter(page.min.x, page.max.x));
         let picking = match tab {
+            Tab::Home => {
+                self.phone_home(ui, page, &mut chosen);
+                false
+            }
             Tab::Downloads => self.phone_downloads(ui, page, false, &mut chosen),
             // The queues as cards, each with its own page (phonesystem.rs).
             Tab::Queues => {
@@ -983,7 +1000,7 @@ impl App {
             }
         };
 
-        // The bottom bar: the four pages; in selection mode, the commands for the downloads
+        // The bottom bar: the pages; in selection mode, the commands for the downloads
         // picked.
         let picked = if picking {
             // What applies to the picked downloads, and only that (phonedl.rs).
@@ -1005,14 +1022,15 @@ impl App {
                 set_tab(&ctx, t);
             }
         }
-        // Back on another page than Downloads goes to Downloads (a menu over it closes first,
-        // and a desktop window's page over it takes Back itself).
-        if tab != Tab::Downloads
+        // Back on any page but Home goes Home (a menu over it closes first, and a desktop
+        // window's page over it takes Back itself). Home is the root: from it, Back leaves the
+        // app, as Android's own do ([`App::phone_overlay`]).
+        if tab != Tab::Home
             && self.popup.is_none()
             && !legacy
             && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
         {
-            set_tab(&ctx, Tab::Downloads);
+            set_tab(&ctx, Tab::Home);
         }
 
         // A row's menu, the "more" menu, a chip's: the desktop's entries, in a sheet from the
@@ -1538,6 +1556,319 @@ impl App {
         picking
     }
 
+    /// The Home page (the bottom bar's first): the dashboard of the downloads — the transfer
+    /// rate with Pause all, the counts of the rest, the storage left, the connection, the next
+    /// scheduled queue and the torrents' upload — every figure read from what the app already
+    /// holds (one ledger, no second one), and the counts open the downloads they count. What
+    /// can't be acted on is drawn as a fact, not as a row that takes taps: no dead ends.
+    fn phone_home(
+        &mut self,
+        ui: &mut Ui,
+        page: egui::Rect,
+        chosen: &mut Option<(Cmd, Option<u64>)>,
+    ) {
+        use crate::phonekit::{self as kit, Type};
+        let ctx = ui.ctx().clone();
+        let t = kit::tones();
+        ui.painter().rect_filled(page, 0.0, t.surface);
+        let bar = egui::Rect::from_min_size(page.min, egui::vec2(page.width(), kit::dp::APP_BAR));
+        let below = egui::Rect::from_min_max(pos2(page.min.x, bar.max.y), page.max);
+        let mut body = ui.new_child(egui::UiBuilder::new().max_rect(below));
+        body.set_clip_rect(below.intersect(ui.clip_rect()));
+        let id = egui::Id::unique("phone-home");
+        // The cards' margin: the same as the Downloads page's ([`EDGE`]), so the pages line up
+        // as they cross-fade.
+        let edge = EDGE;
+        // The rows of counts and facts, in English x offset from the page's start (mapped to
+        // the screen with `winui::rect`, so right to left they mirror as a whole).
+        let gap = 12.0;
+        const TILE_H: f32 = 88.0;
+        const STRIP_H: f32 = 56.0;
+
+        // The counts, counted the way the Downloads page's chips count them (`in_view`, so the
+        // downloads deleted a moment ago with Undo offered are left out, #2481): each figure
+        // opens exactly the list it names.
+        let count = |v: View| self.items.iter().filter(|i| self.in_view(v, i)).count() as u64;
+        let waiting = self
+            .items
+            .iter()
+            .filter(|i| i.live.is_none() && i.status == model::Status::Queued)
+            .filter(|i| !(self.phone_trash.is_some() && self.in_trash(i.id)))
+            .count() as u64;
+        let stats: [(u64, &str, View); 4] = [
+            // i18n: the phone's Home page: the count of the downloads running now
+            (
+                count(View::Active),
+                crate::i18n::t("Downloading"),
+                View::Active,
+            ),
+            // i18n: the phone's Home page: the count of the downloads not finished (running,
+            // waiting or paused, failed included), as the Downloads page's filter counts them
+            (
+                count(View::Unfinished(None)),
+                crate::i18n::t("Unfinished"),
+                View::Unfinished(None),
+            ),
+            // i18n: the phone's Home page: the count of the downloads finished
+            (
+                count(View::Finished(None)),
+                crate::i18n::t("Finished"),
+                View::Finished(None),
+            ),
+            // i18n: the phone's Home page: the count of the downloads that failed
+            (count(View::Failed), crate::i18n::t("Failed"), View::Failed),
+        ];
+        // The facts of the strip: what the disk has left, the network, the next scheduled
+        // queue, and the torrents' upload (a real zero when none is a torrent).
+        // The space where downloads go, as the app already looks it up for the other windows
+        // (General's folder, 10 s at most, off this thread).
+        let free = self
+            .free_space()
+            .map(model::size)
+            // i18n: the phone's Home page: the storage's free space could not be read
+            .unwrap_or_else(|| crate::i18n::t("Unknown").to_owned());
+        // The connection as MDM already watches it (10 s at most, off the window's thread on a
+        // computer), not asked again here: the dashboard is drawn every frame.
+        let (net, metered) = match self.metered.now().0 {
+            Some(s) => (s.network.clone(), s.metered),
+            None => (String::new(), false),
+        };
+        let connection = if !phone_online() {
+            // i18n: the phone's Home page: the phone has no network that reaches the internet
+            crate::i18n::t("Offline").to_owned()
+        } else if metered {
+            // i18n: the phone's Home page: the phone is on its carrier's data, counted by the plan
+            crate::i18n::t("Mobile data").to_owned()
+        } else if net.contains("wifi") || net.contains("ethernet") {
+            // i18n: the phone's Home page: the phone is on a Wi-Fi network
+            crate::i18n::t("Wi-Fi").to_owned()
+        } else {
+            // i18n: the phone's Home page: the phone has a network, of a kind it doesn't name
+            crate::i18n::t("Connected").to_owned()
+        };
+        let next = self
+            .queues
+            .iter()
+            .filter(|q| !q.running)
+            .filter_map(|q| q.schedule.start_at)
+            .min()
+            .map(|(h, m, _)| crate::regional::clock_time(u32::from(h), u32::from(m)))
+            // i18n: the phone's Home page: no queue has a start time set
+            .unwrap_or_else(|| crate::i18n::t("None").to_owned());
+        let upload: f64 = self
+            .items
+            .iter()
+            .filter_map(|i| i.torrent.as_ref())
+            .map(|tr| tr.up_speed)
+            .fold(0.0, |a, b| a + b);
+        let upload = if upload > 0.0 {
+            phone_rate(upload)
+        } else {
+            // i18n: the phone's Home page: nothing is uploading (a speed's place)
+            crate::i18n::t("None").to_owned()
+        };
+
+        let scroll = kit::scroll(
+            &mut body,
+            id,
+            egui::ScrollArea::vertical()
+                .id_salt(id)
+                .auto_shrink([false, false]),
+            |ui| {
+                ui.spacing_mut().item_spacing = egui::vec2(0.0, 0.0);
+                ui.add_space(8.0);
+                let full = ui.available_width();
+                let card_w = (full - 2.0 * edge).max(0.0);
+                // ---- the hero: the rate of everything running, Pause all (or Resume all), the
+                // meter of what is unfinished; or, with nothing left, the way in.
+                let at = egui::Rect::from_min_size(
+                    pos2(ui.cursor().min.x + edge, ui.cursor().min.y),
+                    egui::vec2(card_w, 0.0),
+                );
+                let (cmd, h) = self.summary_card(ui, at, false);
+                if let Some(c) = cmd {
+                    *chosen = Some((c, None));
+                }
+                if h > 0.0 {
+                    ui.add_space(h);
+                } else {
+                    // Nothing running, paused or failed: a card saying so, and Add link — the
+                    // one thing left to do (MDM's green: it starts a download).
+                    let idle_h = 104.0;
+                    let card = winui::rect(egui::Rect::from_min_size(
+                        at.min,
+                        egui::vec2(card_w, idle_h),
+                    ));
+                    ui.painter().rect_filled(card, 16.0, t.container);
+                    let x0 = kit::start_x(card, 16.0);
+                    let text_w = (card_w - 32.0).max(40.0);
+                    // i18n: the phone's Home page, once nothing is left to download
+                    let title = crate::i18n::t("Everything is downloaded");
+                    // i18n: the phone's Home page, under "Everything is downloaded"
+                    let sub = crate::i18n::t("Add a link to start another download.");
+                    let tg =
+                        kit::layout(ui, title, Type::TitleMedium.font(), t.on_surface, text_w, 1);
+                    let sg = kit::layout(
+                        ui,
+                        sub,
+                        Type::BodySmall.font(),
+                        t.on_surface_variant,
+                        text_w,
+                        2,
+                    );
+                    let tg_h = tg.size().y;
+                    kit::draw_from_start(ui, tg, x0, card.min.y + 14.0);
+                    kit::draw_from_start(ui, sg, x0, card.min.y + 14.0 + tg_h + 2.0);
+                    // i18n: the phone's main button: add a download by its address (opens Add a link)
+                    let label = crate::i18n::t("Add link");
+                    let bw = kit::button_width(ui, label).min(text_w);
+                    let btn = kit::from_start(x0, card.min.y + idle_h - 16.0 - 40.0, bw, 40.0);
+                    if kit::button(
+                        ui,
+                        btn,
+                        egui::Id::unique("phone-home-add"),
+                        label,
+                        kit::Style::Go,
+                        true,
+                        false,
+                    )
+                    .clicked()
+                    {
+                        *chosen = Some((Cmd::AddUrl, None));
+                    }
+                    ui.add_space(idle_h);
+                }
+                ui.add_space(12.0);
+                // ---- the counts: two rows of two, each opening the downloads it counts.
+                let tw = ((full - 2.0 * edge - gap) / 2.0).max(0.0);
+                for pair in 0..2 {
+                    let (row, _) =
+                        ui.allocate_exact_size(egui::vec2(full, TILE_H), egui::Sense::hover());
+                    let eng = winui::rect(row);
+                    for k in 0..2 {
+                        let (n, label, view) = stats[pair * 2 + k];
+                        let cell = winui::rect(egui::Rect::from_min_size(
+                            pos2(eng.min.x + edge + (tw + gap) * k as f32, eng.min.y),
+                            egui::vec2(tw, TILE_H),
+                        ));
+                        let resp = ui.interact(
+                            cell,
+                            egui::Id::unique(("phone-home-tile", pair * 2 + k)),
+                            egui::Sense::click(),
+                        );
+                        ui.painter().rect_filled(cell, 16.0, t.container);
+                        kit::pressed(ui, cell, &resp, 16.0, t.on_surface);
+                        // The figure large; its name under it, cut rather than wrapped (a
+                        // long language at a large font).
+                        let num = crate::i18n::isolate(&n.to_string());
+                        let g = kit::layout(
+                            ui,
+                            &num,
+                            Type::HeadlineMedium.font(),
+                            t.on_surface,
+                            (tw - 32.0).max(20.0),
+                            1,
+                        );
+                        let l = kit::layout(
+                            ui,
+                            label,
+                            Type::LabelMedium.font(),
+                            t.on_surface_variant,
+                            (tw - 32.0).max(20.0),
+                            1,
+                        );
+                        let x0 = kit::start_x(cell, 16.0);
+                        let gh = g.size().y;
+                        kit::draw_from_start(ui, g, x0, cell.min.y + 12.0);
+                        kit::draw_from_start(ui, l, x0, cell.min.y + 12.0 + gh + 2.0);
+                        let speech = crate::i18n::fmt(
+                            // i18n: a count on the phone's Home page, and what is counted: "3 downloading"
+                            crate::i18n::t("{count} {label}"),
+                            &[("count", &num), ("label", label)],
+                        );
+                        winui::expose(&resp, egui::Role::Button, &speech, true, None);
+                        if resp.clicked() {
+                            self.view = view;
+                            self.list.scroll = 0.0;
+                            set_tab(&ctx, Tab::Downloads);
+                        }
+                    }
+                    ui.add_space(gap);
+                }
+                // ---- the facts: the storage left, the network, the next scheduled queue and
+                // the torrents' upload, as four short columns (no taps: they are answers).
+                let (row, _) =
+                    ui.allocate_exact_size(egui::vec2(full, STRIP_H), egui::Sense::hover());
+                let eng = winui::rect(row);
+                let cw = ((full - 2.0 * edge - 3.0 * gap) / 4.0).max(1.0);
+                let facts: [(&str, &str); 4] = [
+                    // i18n: the phone's Home page: the storage the downloads folder has left
+                    (crate::i18n::t("Free space"), &free),
+                    // i18n: the phone's Home page: the network the phone is on
+                    (crate::i18n::t("Connection"), &connection),
+                    // i18n: the phone's Home page: when the next scheduled queue starts
+                    (crate::i18n::t("Next run"), &next),
+                    // i18n: the phone's Home page: the speed the torrents upload at
+                    (crate::i18n::t("Upload"), &upload),
+                ];
+                for (k, (label, value)) in facts.iter().enumerate() {
+                    let cell = winui::rect(egui::Rect::from_min_size(
+                        pos2(eng.min.x + edge + (cw + gap) * k as f32, eng.min.y + 6.0),
+                        egui::vec2(cw, STRIP_H - 12.0),
+                    ));
+                    let x0 = kit::start_x(cell, 0.0);
+                    let lg = kit::layout(
+                        ui,
+                        label,
+                        Type::LabelSmall.font(),
+                        t.on_surface_variant,
+                        cw,
+                        1,
+                    );
+                    let vg = kit::layout(ui, value, Type::TitleSmall.font(), t.on_surface, cw, 1);
+                    let lh = lg.size().y;
+                    kit::draw_from_start(ui, lg, x0, cell.min.y);
+                    kit::draw_from_start(ui, vg, x0, cell.min.y + lh + 2.0);
+                }
+                ui.add_space(12.0);
+                // A waiting download isn't paused: said under the counts, where the eye looks
+                // for it (#2481 counts them apart).
+                if waiting > 0 {
+                    let row_h = 32.0;
+                    let (row, _) =
+                        ui.allocate_exact_size(egui::vec2(full, row_h), egui::Sense::hover());
+                    let note = crate::i18n::tn(
+                        waiting,
+                        // i18n: the phone's Home page: downloads that wait in a queue for their turn
+                        "{n} waiting in a queue",
+                        "{n} waiting in a queue",
+                    );
+                    let g = kit::layout(
+                        ui,
+                        &note,
+                        Type::BodySmall.font(),
+                        t.on_surface_variant,
+                        (full - 2.0 * edge).max(40.0),
+                        1,
+                    );
+                    let gh = g.size().y;
+                    kit::draw_from_start(ui, g, kit::start_x(row, edge), row.center().y - gh / 2.0);
+                    ui.add_space(4.0);
+                }
+                ui.add_space(24.0);
+            },
+        );
+        let scrolled = scroll.state.clamped_offset().y > 1.0;
+        let spec = kit::Bar {
+            title: Tab::Home.label(),
+            nav: kit::Nav::None,
+            actions: &[],
+            scrolled,
+            busy: false,
+        };
+        kit::app_bar(ui, bar, egui::Id::unique("phone-home-bar"), &spec);
+    }
+
     /// The card of how the downloads go, at English `at`: the speed of the running ones
     /// together, Pause all (on the Queues page: Start or Stop the queue shown), a meter of
     /// the unfinished downloads together, and a line of how many run, how many are paused, how
@@ -2044,7 +2375,7 @@ impl App {
             || self.phone_modal()
             || self.popup.is_some()
             || !self.phone_pages.is_empty()
-            || current_tab(ctx) != Tab::Downloads
+            || !matches!(current_tab(ctx), Tab::Home)
             || ctx
                 .data(|d| d.get_temp::<bool>(picking_id()))
                 .unwrap_or(false)
@@ -2329,11 +2660,14 @@ pub(crate) enum Ico {
     Trash,
     /// Sort: lines growing shorter.
     Sort,
+    // --- C: the dashboard.
+    /// Home: a house, the bottom bar's first page.
+    Home,
 }
 
 impl Ico {
     /// Every icon, for their review page (the phone's parts, `/show phone-parts`).
-    pub(crate) const ALL: [Ico; 34] = [
+    pub(crate) const ALL: [Ico; 35] = [
         Ico::Search,
         Ico::More,
         Ico::Pause,
@@ -2368,6 +2702,7 @@ impl Ico {
         Ico::Share,
         Ico::Trash,
         Ico::Sort,
+        Ico::Home,
     ];
 }
 
@@ -2541,6 +2876,12 @@ pub(crate) fn icon(
             line(&[(4.0, 7.0), (20.0, 7.0)]);
             line(&[(4.0, 12.0), (15.0, 12.0)]);
             line(&[(4.0, 17.0), (10.0, 17.0)]);
+        }
+        Ico::Home => {
+            line(&[(3.0, 11.0), (12.0, 3.5), (21.0, 11.0)]);
+            line(&[(5.5, 9.5), (5.5, 20.0), (18.5, 20.0), (18.5, 9.5)]);
+            // The way in: an opening in the front, a step above the floor.
+            line(&[(10.0, 20.0), (10.0, 14.5), (14.0, 14.5), (14.0, 20.0)]);
         }
         Ico::Error => {
             p.circle_stroke(at(12.0, 12.0), 9.0 * s, stroke);
@@ -3659,6 +4000,20 @@ pub(crate) fn phone_rate(speed: f64) -> String {
     model::phone_speed(speed)
 }
 
+/// Whether the phone reaches the internet: Android's answer, and always off it (the dashboard's
+/// connection, [`App::phone_home`], is also drawn where the phone's layout is looked at on a
+/// computer).
+fn phone_online() -> bool {
+    #[cfg(target_os = "android")]
+    {
+        crate::android::online()
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        true
+    }
+}
+
 #[cfg(test)]
 mod when_tests {
     use crate::regional::{DateOrder, Formats};
@@ -3697,6 +4052,30 @@ mod when_tests {
         };
         assert_eq!(when_on(at("2026-03-02 09:00"), today, us), "March 2");
         assert!(when_on(at("2026-11-30 21:41"), today, us).starts_with("Today 9:41"));
+    }
+}
+
+#[cfg(test)]
+mod tab_tests {
+    use super::Tab;
+
+    /// The bottom bar's pages: Home first, where the app opens, and every page named the way
+    /// `/show phone-tab:…` (tests, screenshots) names it.
+    #[test]
+    fn the_bottom_bars_pages() {
+        assert_eq!(Tab::ALL[0], Tab::Home);
+        assert_eq!(Tab::default(), Tab::Home);
+        assert_eq!(Tab::ALL.len(), 5);
+        for (tab, name) in [
+            (Tab::Home, "home"),
+            (Tab::Downloads, "downloads"),
+            (Tab::Browser, "browser"),
+            (Tab::Queues, "queues"),
+            (Tab::Settings, "settings"),
+        ] {
+            assert_eq!(Tab::named(name), Some(tab));
+        }
+        assert_eq!(Tab::named("nope"), None);
     }
 }
 
@@ -3742,6 +4121,7 @@ mod icon_tests {
             Ico::Share => 31,
             Ico::Trash => 32,
             Ico::Sort => 33,
+            Ico::Home => 34,
         }
     }
 
@@ -3749,6 +4129,6 @@ mod icon_tests {
     fn the_review_page_has_every_icon_once() {
         let mut seen: Vec<usize> = Ico::ALL.iter().map(|i| place(*i)).collect();
         seen.sort_unstable();
-        assert_eq!(seen, (0..34).collect::<Vec<_>>());
+        assert_eq!(seen, (0..35).collect::<Vec<_>>());
     }
 }
