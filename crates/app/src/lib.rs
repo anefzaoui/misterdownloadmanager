@@ -55,6 +55,7 @@ mod netwatch;
 mod options;
 mod pacfetch;
 mod palette;
+mod phonefiletree;
 mod phonekit;
 mod phonesel;
 mod playlistdlg;
@@ -200,6 +201,14 @@ pub fn hands_off() -> bool {
 pub fn offscreen() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| std::env::var_os("MDM_OFFSCREEN").is_some_and(|v| v == "1"))
+}
+
+/// Pictures (MDM_TEST_ACTIVE): every window drawn as the focused one, title bars (winui::caption,
+/// win32::keep_from_foreground for the system's own) and all, though off-screen windows never
+/// have the focus. One switch, read once.
+pub fn test_active() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("MDM_TEST_ACTIVE").is_some())
 }
 
 /// The clipboard's text, if any. Never read in an off-screen run ([`offscreen`]): its windows

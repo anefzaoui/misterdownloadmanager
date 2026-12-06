@@ -8892,9 +8892,8 @@ pub mod caption {
     ) -> TitleBar {
         // MDM_TEST_ACTIVE: every bar drawn as the active window's (pictures of windows off the
         // screens, which never have the focus).
-        static ALWAYS_ACTIVE: std::sync::LazyLock<bool> =
-            std::sync::LazyLock::new(|| std::env::var_os("MDM_TEST_ACTIVE").is_some());
-        let active = *ALWAYS_ACTIVE || ui.ctx().input(|i| i.viewport().focused) != Some(false);
+        let active =
+            crate::test_active() || ui.ctx().input(|i| i.viewport().focused) != Some(false);
         let rtl = rtl();
         let p = ui.painter().clone();
         let st = style();
@@ -11014,16 +11013,19 @@ example.org"; // values typed in, not texts to translate
                 .filter(|(_, n)| n.role() == Role::TextInput)
                 .map(|(_, n)| (n.label().map(str::to_owned), n.value().map(str::to_owned)))
                 .collect();
+            // The update's node order isn't the drawing order (it differs between 32 and 64-bit
+            // builds): compare the lines, not their order.
+            nodes.sort();
         }
         assert_eq!(
             nodes,
             [
-                (Some("Type".into()), Some("ZIP archive".into())),
                 (None, Some("Result: complete".into())),
                 (
                     Some("Address".into()),
                     Some("https://example.com/a.zip".into())
                 ),
+                (Some("Type".into()), Some("ZIP archive".into())),
             ]
         );
     }

@@ -104,6 +104,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	and {n} other file|and {n} other files	및 다른 파일 {n}개
+#. count in phonefiletree.rs
+#. the phone's torrent files: under a folder's name; {chosen} of its {n} files are chosen and {size} is the folder's size (as in: 312 of 2000 files · 4.1 GB)
+#. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+@plural	{chosen} of {n} file · {size}|{chosen} of {n} files · {size}	파일 {n}개 중 {chosen}개 · {size}
 #. count in a download's progress window
 #. a connection closed because the server allows only that many
 #. {host} = a server name such as "example.com"; {n} = a number (keep the braces as they are)
@@ -186,6 +191,16 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} file had the name of a file there already and was numbered|{n} files had the name of a file there already and were numbered	{n}개 파일의 이름이 이미 있는 파일과 같아서 번호가 매겨졌습니다.
+#. count in phonefiletree.rs
+#. the phone's torrent files: how many files the search and the kind filter show
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	{n} file matches|{n} files match	일치하는 파일 {n}개
+#. count in phonefiletree.rs
+#. the phone's torrent files: the bar at the bottom; {n} files and {size} of {total} bytes are chosen to download (as in: 312 files · 4.2 GB of 38 GB chosen)
+#. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+@plural	{n} file · {size} of {total} chosen|{n} files · {size} of {total} chosen	파일 {n}개 · {total} 중 {size} 선택됨
 #. count in preview.rs
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -524,6 +539,10 @@
 #. an error: a server on this computer redirected the download to the internet, which would not go through the chosen network adapter; {adapter} its name
 #, machine
 	a server on this computer sent the download elsewhere, which would not go through {adapter}	이 컴퓨터의 서버가 다운로드를 다른 곳으로 보냈습니다. {adapter}를 통해 전송되지 않습니다.
+#. text in the Options window; text in phonesettings.rs
+#. Import settings: why the settings that run a program (the 7-Zip program, yt-dlp's own config) are not ticked when the review opens
+#, machine
+	A setting that runs a program is not ticked: tick it only if you trust where the file comes from.	프로그램을 실행하는 설정은 선택되어 있지 않습니다. 파일의 출처를 신뢰하는 경우에만 선택하세요.
 #. message or event log entry in the main window
 #. tooltip on the disabled Rename box for a single-file torrent
 #, machine
@@ -917,6 +936,10 @@
 #. the phone's Download a gallery: no limit on how many files
 #, machine
 	All of them	모두
+#. text in phonesettings.rs
+#. the phone's Import settings: a group's row (under its heading) that ticks all its changes
+#, machine
+	All of this group	이 그룹 모두
 #. text in grabberphone.rs
 #. the phone's Link grabber: a package's row that ticks all its links
 #, machine
@@ -1104,6 +1127,11 @@
 #. Import settings: no smallest size: files of any size are taken over
 #, machine
 	Any size	모든 크기
+#. text in the Options window; text in phonesettings.rs
+#. button: Import settings: makes the changes ticked; {n} is how many are ticked, {total} how many the import has
+#. {n} = a number (keep the braces as they are)
+#, machine
+	Apply {n} of {total}	{total}개 중 {n}개 적용
 #. button in the Options window; text in phonesettings.rs
 #, machine
 	Apply	적용
@@ -1196,6 +1224,10 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Asking...	요청 중...
+#. text in phonefiletree.rs
+#. the phone's torrent files: a filter chip that shows only sound files (songs)
+#, machine
+	Audio	오디오
 #. text in the Download video window
 #. the phone's Download video page: the choices that are the sound alone
 #, machine
@@ -1693,6 +1725,10 @@
 #. the Columns dialog: what it is for, above its list of the download list's columns
 #, machine
 	Choose columns to show	표시할 열 선택
+#. text in torrentphone.rs
+#. the phone's Add torrent: the row that opens the torrent's files, to choose which to download
+#, machine
+	Choose files	파일 선택
 #. text in langpick.rs
 #, machine
 	Choose the language Mister Download Manager shows its windows in:	표시할 Mister Download Manager 창의 언어를 선택하세요:
@@ -3679,6 +3715,10 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	In the categories: the selected category's menu	범주에서: 선택한 범주의 메뉴
+#. text in settingsio.rs
+#. Import settings: an entry of a list setting (a tracker's address) that the list has, shown by its name alone
+#, machine
+	In the list	목록에 있음
 #. text in the Options window
 #. Options → Accounts: the account's sign-in is in the system's keyring (Linux), which is locked now; MDM never unlocks it
 #, machine
@@ -3784,6 +3824,10 @@
 #. text in a dialog box
 #, machine
 	Invalid address	잘못된 주소
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that chooses the files not chosen and leaves out the chosen ones
+#, machine
+	Invert	반전
 #. text in the Options window
 #. Options → DNS over HTTPS: label before the server's IP addresses, which may be left empty
 #, machine
@@ -4113,6 +4157,10 @@
 #. text in the Options window
 #, machine
 	Launch Mister Download Manager on startup	시작 시 Mister Download Manager 실행
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that leaves out every file the search and the kind filter show
+#, machine
+	Leave these out	이 항목 제외
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -5157,6 +5205,10 @@
 #. Scheduler → Files in the queue: the title in the empty list
 #, machine
 	No files in this queue	이 대기열에 파일 없음
+#. text in phonefiletree.rs
+#. the phone's torrent files: the search and the kind filter show no file
+#, machine
+	No files match	일치하는 파일 없음
 #. text in a dialog box
 #, machine
 	No folders yet	아직 폴더가 없습니다.
@@ -5357,6 +5409,10 @@
 #. value in a column's filter list in the download list
 #, machine
 	Not in a queue	큐에 없음
+#. text in settingsio.rs
+#. Import settings: an entry of a list setting (a site rule, a tracker, a category) that the list doesn't have (before the import, or after it)
+#, machine
+	Not in the list	목록에 없음
 #. text in helpersphone.rs
 #. the phone's Helpers: a helper isn't on the phone
 #, machine
@@ -5590,6 +5646,10 @@
 #. text in the Options window
 #, machine
 	One address per line; * stands for any text: example.com/private/*	한 줄에 주소 하나씩; *는 모든 텍스트를 나타냅니다. 예: example.com/private/*
+#. text in phonefiletree.rs
+#. the phone's torrent files: said when an action would leave no file chosen; a torrent already added downloads one file at least; {file} is the file kept
+#, machine
+	One file stays chosen: {file}	파일 한 개는 계속 선택되어 있어야 합니다: {file}
 #. text in settingsnames.rs
 #, machine
 	One folder for every download	다운로드마다 폴더 하나 사용
@@ -5984,6 +6044,10 @@
 #. text in settingsnames.rs
 #, machine
 	Phone: delete the finished files too	휴대폰: 완료된 파일도 삭제
+#. text in phonefiletree.rs
+#. the phone's torrent files: a filter chip that shows only picture files (photos, covers)
+#, machine
+	Pictures	사진
 #. text in a download's progress window
 #. tab title: the parts the torrent is made of
 #, machine
@@ -6665,6 +6729,10 @@
 #. the phone's browser's settings: the search engine
 #, machine
 	Search engine	검색 엔진
+#. text in phonefiletree.rs
+#. the phone's torrent files: the hint in the search box over the list of files
+#, machine
+	Search files	파일 검색
 #. text in phonebrowser.rs
 #. the phone's browser: the address bar's hint
 #, machine
@@ -6719,6 +6787,10 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Select the previous / next download	이전/다음 다운로드 선택
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that chooses every file the search and the kind filter show
+#, machine
+	Select these	이 항목 선택
 #. text in the Add torrent window; text in torrentphone.rs
 #. the files chosen: {files} = "3 files", {size} = their total size
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
