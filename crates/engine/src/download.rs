@@ -196,6 +196,11 @@ pub struct Options {
     pub shed_slow: bool,
     /// Connection caps learned per host, shared by the downloads that use the same table.
     pub host_limits: Option<Arc<crate::hosts::HostLimits>>,
+    /// Learn the host's best number of connections and use what was learned (#1240, part 1,
+    /// `crate::stepping`): Options → Connection's switch, off by default. The app turns it off
+    /// for a site with its own number of connections; a debrid service's link never learns.
+    /// Off, a download goes exactly as it did before the learning existed.
+    pub learn_connections: bool,
     /// Resume across a changed modification time (IDM: "Ignore file modification time changes
     /// when resuming a download"): servers that stamp every answer with a new date would
     /// otherwise make each resume start over. Only an ETag then tells a changed file.
@@ -350,6 +355,7 @@ impl Default for Options {
             checksum: None,
             shed_slow: true,
             host_limits: None,
+            learn_connections: false,
             ignore_mtime: false,
             server_time: false,
             replace_existing: false,
@@ -5599,6 +5605,8 @@ async fn supervise(ctx: Arc<Ctx>, first: Option<Body>) -> Result<(), Error> {
     let mut set = JoinSet::new();
     let mut next_id: WorkerId = 0;
     let probing = first.is_some();
+    // Part of the file was already here (a resume), read before any connection adds to it.
+    let resumed = ctx.shared.with_planner(|p| p.downloaded()) > 0;
     ctx.shared.with_planner(|p| p.set_stall_after(STALL_AFTER));
     if let Some(body) = first {
         // The probe's body is byte 0 onward: reserve that segment for connection 0 before any
@@ -5607,15 +5615,33 @@ async fn supervise(ctx: Arc<Ctx>, first: Option<Body>) -> Result<(), Error> {
         set.spawn(worker(ctx.clone(), 0, Some(body)));
         next_id = 1;
     }
-    // No more connections than the host is known to allow.
-    let host = ctx.target().url.host_str().unwrap_or("").to_owned();
-    let learned = ctx.opts.host_limits.as_ref().and_then(|h| h.cap(&host));
+    // No more connections than the host is known to allow, nor (with the learning on) than
+    // the best count learned for it: never more than the download's own number.
+    let host = crate::hosts::key_for(&ctx.target().url);
+    let limits = ctx.opts.host_limits.clone();
+    // The learning (#1240, part 1): Options → Connection's switch, never through a debrid
+    // service (its link's speed is the service's, and its own cap rules the count).
+    let learn = ctx.opts.learn_connections && ctx.opts.unlocker.is_none();
+    // Counted while its connections run: another download's stepping waits for a line of its
+    // own (`crate::stepping`).
+    let _running = limits.as_ref().map(|l| l.running());
+    let learned_cap = limits.as_ref().and_then(|h| h.cap(&host));
+    let learned_opt = limits
+        .as_ref()
+        .and_then(|h| h.optimal(&host))
+        .filter(|_| learn);
     let wanted = ctx.opts.connections();
-    if let Some(cap) = learned.filter(|c| *c < wanted) {
+    if let Some(cap) = learned_cap.filter(|c| *c < wanted) {
         ctx.shared
             .event(format!("{host} allows {cap} connection(s) (learned)"));
+    } else if let Some(opt) = learned_opt.filter(|c| *c < wanted) {
+        ctx.shared.event(format!(
+            "{host} is fastest at {opt} connection(s) (learned)"
+        ));
     }
-    let max = learned.map_or(wanted, |c| c.min(wanted));
+    let max = limits
+        .as_ref()
+        .map_or(wanted, |h| h.limit_for(&host, wanted, learn));
     // A small file starts with fewer connections (one per INITIAL_PIECE): opened all at once
     // they would cut it into slivers and fetch some twice (benchmark 2026-10-30: 256 KiB took
     // 13-19 requests; IDM, which ramps up in waves, took 4). Later splits still go down to
@@ -5623,6 +5649,49 @@ async fn supervise(ctx: Arc<Ctx>, first: Option<Body>) -> Result<(), Error> {
     let size = ctx.shared.with_planner(|p| p.size());
     let by_size = u32::try_from(size.div_ceil(INITIAL_PIECE)).unwrap_or(u32::MAX);
     let max = max.min(by_size.max(1)).max(1);
+    // Stepping up from 2 to learn the host's best count (`crate::stepping`), only where a
+    // measured speed is the host's: see `Gate`. A POST or the browser-like connection is held
+    // to one connection until a 206 (`held` below): it never steps.
+    let gate = crate::stepping::Gate {
+        on: learn,
+        limited: ctx.opts.speed_limit.is_some()
+            || ctx.shared.limiter.get().is_some()
+            || ctx.opts.global.as_ref().is_some_and(|g| g.get().is_some()),
+        request_cap: ctx.opts.cap().is_some(),
+        ftp: ctx.ftp.is_some(),
+        held: ctx.wait_for_ranges
+            || ctx.browser.is_some()
+            || ctx.opts.post.is_some()
+            || ctx.target().post.is_some(),
+        single_stream: ctx.ranges.load(Ordering::SeqCst) == RANGES_NO,
+        resumed,
+        others_running: limits.as_ref().is_some_and(|l| l.others_running()),
+        learned: learned_opt.is_some(),
+    };
+    let mut ctl: Option<crate::stepping::Stepper> = None;
+    let mut _step_slot: Option<crate::stepping::StepSlot> = None;
+    // The target generation the stepping started on: after a switch to another address (an
+    // expired one refreshed) the speeds are another address's, and the stepping is voided.
+    let mut step_gen = 0;
+    let start = max.min(2);
+    if gate.open()
+        && crate::stepping::worth_stepping(size, start)
+        && start < max
+        && let Some(l) = &limits
+        && l.try_begin_stepping(&host)
+    {
+        ctl = Some(crate::stepping::Stepper::new(
+            max,
+            start,
+            std::time::Instant::now(),
+        ));
+        step_gen = ctx.target().generation;
+        _step_slot = Some(crate::stepping::StepSlot::new(l.clone(), host.clone()));
+        ctx.shared
+            .event(format!("{host}: learning its best number of connections"));
+    }
+    // How many connections may be open now: the ceiling, or the stepping's allowance.
+    let mut target = ctl.as_ref().map_or(max, |p| p.allowed());
     // A POST the server hasn't shown to take ranges: one connection, until a 206 says the
     // others may follow (a second POST may do the form's work twice). The browser-like
     // connection's (#668): while the first answer streams the whole file, a second connection
@@ -5644,11 +5713,13 @@ async fn supervise(ctx: Arc<Ctx>, first: Option<Body>) -> Result<(), Error> {
         // connections than it had shares what is left).
         ctx.shared.with_planner(|p| p.spread(max));
     }
-    while next_id < if held { scouts.min(max) } else { max } {
+    while next_id < if held { scouts.min(target) } else { target } {
         set.spawn(worker(ctx.clone(), next_id, None));
         next_id += 1;
     }
     let mut last_err = None;
+    let mut step_tick = tokio::time::interval(Duration::from_millis(500));
+    step_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
         let joined = tokio::select! {
             joined = set.join_next() => match joined {
@@ -5657,14 +5728,65 @@ async fn supervise(ctx: Arc<Ctx>, first: Option<Body>) -> Result<(), Error> {
             },
             () = ctx.range_answered.notified(), if held => {
                 held = false;
-                if ctx.browser.is_some() && next_id < max {
+                if ctx.browser.is_some() && next_id < target && ctl.is_none() {
                     ctx.shared.event(format!(
-                        "{host} takes ranges on the browser-like connection: {max} connections"
+                        "{host} takes ranges on the browser-like connection: {target} connections"
                     ));
                 }
-                while next_id < max {
+                while next_id < target {
                     set.spawn(worker(ctx.clone(), next_id, None));
                     next_id += 1;
+                }
+                continue;
+            },
+            _ = step_tick.tick(), if ctl.is_some() && !held => {
+                let p = ctl.as_mut().expect("ctl checked by the arm's guard");
+                // Another address (the target was switched), a single stream after all (the
+                // server ignores ranges), or another download sharing the line: what the
+                // stepping measures from now on isn't this host's count. Voided: no more
+                // steps, nothing recorded. The slot stays held for this download's life.
+                if ctx.target().generation != step_gen
+                    || ctx.ranges.load(Ordering::SeqCst) == RANGES_NO
+                    || limits.as_ref().is_some_and(|l| l.others_running())
+                {
+                    p.void();
+                    ctl = None;
+                    continue;
+                }
+                let now = std::time::Instant::now();
+                let total = ctx.shared.received.load(Ordering::Relaxed);
+                // The work a new connection could still take: bytes no connection claimed yet.
+                let remaining = ctx.shared.with_planner(|p| {
+                    p.segments().iter().map(|s| s.end - s.reserved).sum::<u64>()
+                });
+                // A window in which a connection stood still for the disk is skipped inside.
+                let disk_held = ctx
+                    .shared
+                    .disk_held
+                    .lock()
+                    .unwrap()
+                    .is_some_and(|t| t.elapsed() < crate::stepping::OBSERVE);
+                // A refusal cap learned meanwhile bounds the stepping.
+                if let Some(cap) = limits.as_ref().and_then(|h| h.cap(&host)) {
+                    p.on_cap(now, cap);
+                }
+                if let crate::stepping::Act::Spawn(n) = p.on_tick(now, total, disk_held, remaining)
+                {
+                    target = n;
+                    ctx.shared
+                        .event(format!("{host}: trying {n} connections"));
+                    while next_id < target {
+                        set.spawn(worker(ctx.clone(), next_id, None));
+                        next_id += 1;
+                    }
+                }
+                if let Some(opt) = p.should_record(now, false)
+                    && let Some(l) = &limits
+                {
+                    l.record_optimal(&host, opt);
+                    ctx.shared.event(format!(
+                        "{host} is fastest at {opt} connection(s) (measured)"
+                    ));
                 }
                 continue;
             }
@@ -5702,6 +5824,21 @@ async fn supervise(ctx: Arc<Ctx>, first: Option<Body>) -> Result<(), Error> {
             set.spawn(worker(ctx.clone(), next_id, None));
             next_id += 1;
         }
+    }
+    // Every byte is in: record the best count the stepping measured, if it measured one
+    // (`Stepper::finish`), unless the server turned out to ignore ranges or the address
+    // changed after the last tick.
+    if let Some(p) = &mut ctl
+        && ctx.target().generation == step_gen
+        && ctx.ranges.load(Ordering::SeqCst) != RANGES_NO
+        && ctx.shared.with_planner(|pl| pl.is_complete())
+        && let Some(opt) = p.finish(std::time::Instant::now())
+        && let Some(l) = &limits
+    {
+        l.record_optimal(&host, opt);
+        ctx.shared.event(format!(
+            "{host} is fastest at {opt} connection(s) (measured)"
+        ));
     }
     mirror_summary(&ctx);
     Ok(())
@@ -5893,7 +6030,7 @@ async fn worker(ctx: Arc<Ctx>, id: WorkerId, mut first: Option<Body>) -> Result<
                     && others
                     && let Some(limits) = &ctx.opts.host_limits
                 {
-                    let host = ctx.target().url.host_str().unwrap_or("").to_owned();
+                    let host = crate::hosts::key_for(&ctx.target().url);
                     if let Some(cap) = limits.refused(&host, receiving as u32)
                         && working as u32 >= cap
                     {
@@ -7437,7 +7574,7 @@ async fn receive(
                     // This connection's first data: tell the host's learned cap how many are
                     // receiving now.
                     let now = ctx.shared.with_planner(|p| p.receiving_workers()) as u32;
-                    limits.working(ctx.target().url.host_str().unwrap_or(""), now);
+                    limits.working(&crate::hosts::key_for(&ctx.target().url), now);
                 }
                 out.push(&chunk[..n as usize]);
                 pace.received += n;
@@ -7828,7 +7965,7 @@ impl Pace {
 }
 
 /// `bytes` over `d`, bytes/s (`u64::MAX` for no time at all: nothing is slower than that).
-fn rate(bytes: u64, d: Duration) -> u64 {
+pub(crate) fn rate(bytes: u64, d: Duration) -> u64 {
     let secs = d.as_secs_f64();
     if secs > 0.0 {
         (bytes as f64 / secs) as u64
