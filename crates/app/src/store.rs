@@ -24,13 +24,21 @@ struct ListFile {
     items: Vec<Item>,
     #[serde(default)]
     columns: Option<Layout>,
-    #[serde(default)]
+    #[serde(default = "earlier_settings")]
     settings: Settings,
     #[serde(default)]
     queues: Vec<Queue>,
     /// The list format: 2 since queues default to 4 files at once (D-012).
     #[serde(default)]
     version: u32,
+}
+
+/// A list without settings is an earlier version's: no first start (category folders).
+fn earlier_settings() -> Settings {
+    Settings {
+        category_folders_initialized: true,
+        ..Settings::default()
+    }
 }
 
 /// The list format written now.
@@ -795,6 +803,27 @@ mod tests {
         let edited = format!("{old} NZB");
         std::fs::write(&p, list(&edited)).unwrap();
         assert_eq!(load_from(&p, empty()).settings.auto_types, edited);
+    }
+
+    /// An update keeps the category folders it never made (the user may have deleted them);
+    /// only a first start, with no list yet, prepares them.
+    #[test]
+    fn an_existing_list_counts_as_past_the_first_start() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("downloads.json");
+        assert!(!load_from(&p, empty()).settings.category_folders_initialized);
+        for list in [
+            serde_json::json!({ "next_id": 1, "items": [], "settings": { "language": "de" } }),
+            serde_json::json!({ "next_id": 1, "items": [] }),
+        ] {
+            std::fs::write(&p, list.to_string()).unwrap();
+            assert!(load_from(&p, empty()).settings.category_folders_initialized);
+        }
+        let list = serde_json::json!({
+            "next_id": 1, "items": [], "settings": { "category_folders_initialized": false },
+        });
+        std::fs::write(&p, list.to_string()).unwrap();
+        assert!(!load_from(&p, empty()).settings.category_folders_initialized);
     }
 
     /// Loading the list reads nothing in the downloads' folders (their resume states are read

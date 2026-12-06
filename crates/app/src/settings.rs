@@ -314,8 +314,11 @@ pub struct Settings {
     pub language_asked: bool,
     /// The video helpers (yt-dlp, ffmpeg) have been offered once, at a start (helpers.rs).
     pub helpers_asked: bool,
-    /// The installed desktop app has prepared its category folders. Failed setup retries
-    /// on the next start; adding a category schedules another round.
+    /// The installed desktop app has prepared its category folders (or tried once: a folder
+    /// that can't be made is reported once, not at every start). Adding a category schedules
+    /// another round. A settings file saved before this existed reads true: an update creates
+    /// no folders; only a first start, with no settings yet, does.
+    #[serde(default = "already_prepared")]
     pub category_folders_initialized: bool,
     /// The browser extension is offered at each start until a browser has it, unless "Don't ask
     /// again" was pressed (extension.rs).
@@ -754,6 +757,11 @@ impl Settings {
             }
         }
     }
+}
+
+/// `category_folders_initialized` of a settings file that doesn't have it: an earlier version's.
+pub(crate) fn already_prepared() -> bool {
+    true
 }
 
 impl Default for Settings {

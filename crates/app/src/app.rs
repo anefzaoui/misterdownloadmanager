@@ -2045,7 +2045,7 @@ pub struct App {
     /// The next duplicate check is passed (the user chose to add it anyway).
     duplicate_cleared: bool,
     downloads: PathBuf,
-    /// Directory setup runs on a worker; an unsuccessful round retries at the next start.
+    /// Directory setup runs on a worker; its answer, error or not, ends the round.
     category_setup: Option<crate::launch::Asked<Vec<PathBuf>, Result<(), String>>>,
     dirty: bool,
     /// `secrets::Vault::confirmed` when last seen.
@@ -18661,11 +18661,12 @@ impl App {
             return;
         }
         self.category_setup = None;
+        // Done either way: a folder that can't be made (a drive or share that isn't connected)
+        // is said once, not at every start; a download makes its own folder when it saves.
+        self.settings.category_folders_initialized = true;
+        self.dirty = true;
         match result {
-            Ok(()) => {
-                self.settings.category_folders_initialized = true;
-                self.dirty = true;
-            }
+            Ok(()) => {}
             Err(error) => {
                 // i18n: title of an error preparing the download category folders
                 self.notice = Some((crate::i18n::mark("Category folders"), error));
@@ -26523,11 +26524,13 @@ mod category_setup_tests {
         let saved = serde_json::to_string(&app.settings).unwrap();
         let reloaded: Settings = serde_json::from_str(&saved).unwrap();
         assert!(reloaded.category_folders_initialized);
+        // A settings file saved before this existed is an update, not a first start.
         assert!(
-            !serde_json::from_str::<Settings>("{}")
+            serde_json::from_str::<Settings>("{}")
                 .unwrap()
                 .category_folders_initialized
         );
+        assert!(!Settings::default().category_folders_initialized);
         let video = dir.path().join("Video");
         assert!(video.is_dir());
         std::fs::remove_dir(&video).unwrap();
@@ -26539,7 +26542,7 @@ mod category_setup_tests {
     }
 
     #[test]
-    fn category_setup_defers_its_error_and_retries_after_a_restart() {
+    fn category_setup_defers_its_error_and_says_it_once() {
         let _registry = crate::model::isolate_categories();
         let dir = tempfile::tempdir().unwrap();
         let blocked = dir.path().join("Video");
@@ -26556,16 +26559,17 @@ mod category_setup_tests {
         first.notice = None;
         first.poll_category_folders(&ctx);
         assert_eq!(first.notice.as_ref().unwrap().0, "Category folders");
-        assert!(!first.settings.category_folders_initialized);
+        // Said once: the round is over and saved as done, so the next start stays quiet.
+        assert!(first.settings.category_folders_initialized);
+        assert!(first.dirty);
         assert!(first.category_setup.is_none());
         assert_eq!(std::fs::read(&blocked).unwrap(), b"keep me");
-        std::fs::remove_file(&blocked).unwrap();
-        let mut restarted = app(dir.path());
-        restarted.poll_category_folders(&ctx);
-        finish_worker(&restarted, &ctx).unwrap();
-        restarted.poll_category_folders(&ctx);
-        assert!(restarted.settings.category_folders_initialized);
-        assert!(blocked.is_dir());
+        first.notice = None;
+        first.poll_category_folders(&ctx);
+        assert!(first.notice.is_none(), "not said again");
+        let saved = serde_json::to_string(&first.settings).unwrap();
+        let reloaded: Settings = serde_json::from_str(&saved).unwrap();
+        assert!(reloaded.category_folders_initialized);
     }
 
     #[test]
