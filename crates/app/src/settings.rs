@@ -314,6 +314,9 @@ pub struct Settings {
     pub language_asked: bool,
     /// The video helpers (yt-dlp, ffmpeg) have been offered once, at a start (helpers.rs).
     pub helpers_asked: bool,
+    /// The installed desktop app has prepared its category folders. Failed setup retries
+    /// on the next start; adding a category schedules another round.
+    pub category_folders_initialized: bool,
     /// The browser extension is offered at each start until a browser has it, unless "Don't ask
     /// again" was pressed (extension.rs).
     pub extension_never_ask: bool,
@@ -796,6 +799,7 @@ impl Default for Settings {
             language: None,
             language_asked: false,
             helpers_asked: false,
+            category_folders_initialized: false,
             extension_never_ask: false,
             software_renderer_asked: false,
             win7_switch_asked: false,
@@ -1173,6 +1177,46 @@ impl Settings {
         downloads: &std::path::Path,
     ) -> std::path::PathBuf {
         crate::model::category_folder(cat, downloads, &self.category_dirs)
+    }
+
+    /// Every active category's own folder, including custom categories and saved overrides.
+    /// The one-folder download preference doesn't change a category's configured folder.
+    pub fn category_folders(&self, downloads: &std::path::Path) -> Vec<std::path::PathBuf> {
+        std::iter::once(crate::model::Category::General)
+            .chain(crate::model::Category::BUILT_IN)
+            .filter(|cat| {
+                !self
+                    .builtin_categories
+                    .iter()
+                    .any(|e| e.category == *cat && e.deleted)
+            })
+            .map(|cat| self.category_dir(cat, downloads))
+            .chain(self.custom_categories.iter().map(|c| {
+                c.folder
+                    .as_ref()
+                    .map(std::path::PathBuf::from)
+                    .unwrap_or_else(|| {
+                        crate::model::default_downloads(downloads, &self.category_dirs)
+                            .join(mdm_engine::naming::sanitize(&c.name))
+                    })
+            }))
+            .collect()
+    }
+
+    /// Only committed settings count: Options may publish a draft to preview its categories.
+    pub fn categories_added_since(&self, before: &Self) -> bool {
+        self.custom_categories.iter().any(|c| {
+            !before
+                .custom_categories
+                .iter()
+                .any(|old| old.id == c.id && old.name == c.name)
+        }) || before.builtin_categories.iter().any(|old| {
+            old.deleted
+                && !self
+                    .builtin_categories
+                    .iter()
+                    .any(|e| e.category == old.category && e.deleted)
+        })
     }
 
     /// The folder a new download of this category goes to: its category's, or General's for
