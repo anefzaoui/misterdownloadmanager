@@ -583,6 +583,8 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ Command line: `/p folder` is **Download File Info**'s folder too, not only with `/n` or `/a`
+  ([#2633](https://github.com/anefzaoui/misterdownloadmanager/issues/2633))
 - ✅ The browser add-on no longer turns every web page into a download (`download.htm`) in
   browsers on Chromium 123 to 127 (Chrome of those versions and the browsers built on them):
   the rule that makes PDFs and songs downloads is set from Chromium 128 on only
