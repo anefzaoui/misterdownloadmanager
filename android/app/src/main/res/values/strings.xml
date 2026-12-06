@@ -10,7 +10,11 @@
     <string name="startup_failed_title">MDM couldn\'t start</string>
     <string name="startup_failed_body">The app\'s engine stopped before it drew its window. The details below say where it stopped; they help fix the problem.</string>
     <string name="startup_stage">Stopped at: %1$s</string>
-    <string name="startup_timeout">The app\'s engine didn\'t draw its first frame within %1$s seconds (stopped at: %2$s).</string>
+    <!-- %1$s: the seconds waited (3 to 300), %2$s: the stage it stopped at (startup_stage_*). -->
+    <plurals name="startup_timeout">
+        <item quantity="one">The app\'s engine didn\'t draw its first frame within %1$s second (stopped at: %2$s).</item>
+        <item quantity="other">The app\'s engine didn\'t draw its first frame within %1$s seconds (stopped at: %2$s).</item>
+    </plurals>
     <string name="startup_library_failed">The app\'s native library couldn\'t be loaded (%1$s: %2$s).</string>
     <string name="startup_retry">Try again</string>
     <string name="startup_copy">Copy details</string>

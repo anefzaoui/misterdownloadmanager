@@ -5092,11 +5092,13 @@ dependencies = [
  "breakpad-symbols",
  "chrono",
  "crash-handler",
+ "getrandom 0.3.4",
  "libc",
  "mdm-engine",
  "minidump",
  "minidump-processor",
  "minidump-unwind",
+ "minidump-writer",
  "minidumper",
  "reqwest 0.13.5",
  "serde",
@@ -5239,6 +5241,7 @@ dependencies = [
  "anyhow",
  "aws-lc-rs",
  "axum",
+ "base64 0.23.1",
  "bytes",
  "clap",
  "crc32fast",
@@ -10268,6 +10271,7 @@ dependencies = [
 [[package]]
 name = "windows-link"
 version = "0.2.1"
+source = "git+https://github.com/anefzaoui/windows-link.git?rev=e2d5bea2b4d391d0a430a4fd69c07441c6535126#e2d5bea2b4d391d0a430a4fd69c07441c6535126"
 
 [[package]]
 name = "windows-numerics"

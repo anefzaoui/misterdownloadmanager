@@ -110,8 +110,8 @@ impl App {
                 .auto_shrink([false, false]),
             |ui| {
                 ui.spacing_mut().item_spacing.y = 0.0;
-                // Named field, not row: tools/i18n/extract.py reads field(…)'s second argument as a
-                // label (SINKS), and this one's is the row's id.
+                // Named field, not row: tools/i18n/extract.py reads any row(…)'s second argument
+                // as a label (SINKS), and this one's is the row's id, not a text to translate.
                 let field = |ui: &mut Ui, k: &str, title: &str, summary: &str, value: &str| {
                     let r = Row::new(title)
                         .summary(summary)

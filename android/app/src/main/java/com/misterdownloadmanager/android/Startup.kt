@@ -30,9 +30,11 @@ import java.util.Locale
  * The launch, watched: the activity's stage, the engine's first frame, and — when neither comes —
  * an error screen in place of the launch screen that would otherwise wait for ever.
  *
- * The activity begins here before GameActivity's `onCreate` loads libmdm.so, so a library that
- * won't load is covered too. libmdm.so reports its own stages and its first frame through
- * `MainActivity.startupStage`/`startupReady`, and a failure through `startupFailed`
+ * The activity begins here before GameActivity's `onCreate`, so a throw from it is logged. A
+ * libmdm.so that won't load isn't shown: GameActivity loads it before it calls Activity's own
+ * `onCreate`, so Android ends that launch itself (SuperNotCalledException). libmdm.so reports its
+ * own stages and its first frame through `MainActivity.startupStage`/`startupReady`, and a
+ * failure through `startupFailed`
  * (crates/android): those calls come from its thread, so they are posted here. A watchdog on the
  * main thread is the last resort, for an engine that hangs without saying anything.
  *
@@ -126,7 +128,12 @@ object Startup {
 
     /** libmdm.so stopped before its first frame (`MainActivity.startupFailed`). */
     fun fromNativeFailure(stage: String, why: String) {
-        main.post { fail(stage, why) }
+        main.post failure@{
+            val m = machine ?: return@failure
+            // A name this build doesn't know (a newer libmdm.so's) says no more than the stage
+            // this side reached: the screen names that one rather than "an unknown stage".
+            fail(if (StartupMachine.stateOf(stage) != null) stage else m.stage, why)
+        }
     }
 
     /** GameActivity couldn't load libmdm.so, or its own `onCreate` threw. */
@@ -167,10 +174,11 @@ object Startup {
             schedule(m.remaining(now))
             return
         }
-        val seconds = (timeoutOf(a) / 1000).toString()
+        val seconds = (timeoutOf(a) / 1000).toInt()
         fail(
             m.stage,
-            a.getString(R.string.startup_timeout, seconds, stageLabel(a, m.stage)),
+            // The number as text: Latin digits in every language, as the rest of the app writes it.
+            a.resources.getQuantityString(R.plurals.startup_timeout, seconds, seconds.toString(), stageLabel(a, m.stage)),
         )
     }
 
@@ -243,7 +251,10 @@ object Startup {
         try {
             val board = a.getSystemService(ClipboardManager::class.java)
             board.setPrimaryClip(ClipData.newPlainText("MDM", details))
-            Toast.makeText(a, R.string.startup_copied, Toast.LENGTH_SHORT).show()
+            // Android 13 and later confirm a copy themselves: a second message would repeat it.
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                Toast.makeText(a, R.string.startup_copied, Toast.LENGTH_SHORT).show()
+            }
         } catch (e: Exception) {
             Log.w(TAG, "the details couldn't be copied", e)
         }
@@ -252,6 +263,9 @@ object Startup {
     private fun share(a: MainActivity) {
         try {
             val dir = File(a.cacheDir, "diagnostics").apply { mkdirs() }
+            // One file at a time: an earlier share's is no use any more, and the folder is only
+            // ever this screen's (file_paths.xml shares it alone).
+            dir.listFiles()?.forEach { if (it.isFile && it.name.startsWith("mdm-startup-")) it.delete() }
             val file = File(dir, "mdm-startup-${System.currentTimeMillis()}.txt")
             file.writeText(details)
             val uri = FileProvider.getUriForFile(a, "${a.packageName}.files", file)
@@ -283,8 +297,13 @@ object Startup {
         return a.getString(id)
     }
 
-    /** What the error screen shows and what Share and Copy hand over: enough to diagnose it. */
-    private fun diagnostics(a: MainActivity, m: StartupMachine): String {
+    /**
+     * What the error screen shows and what Share and Copy hand over: enough to diagnose it, with
+     * links, logins and tokens taken out ([LogRedaction]): a log can hold a signed link.
+     */
+    private fun diagnostics(a: MainActivity, m: StartupMachine): String = LogRedaction.redact(rawDiagnostics(a, m))
+
+    private fun rawDiagnostics(a: MainActivity, m: StartupMachine): String {
         val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
         val sb = StringBuilder()
         sb.append("Mister Download Manager ").append(BuildConfig.VERSION_NAME)
