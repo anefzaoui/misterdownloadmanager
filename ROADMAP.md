@@ -244,8 +244,18 @@ Everything below ships together, in version 0.5.0.
   gives a few seeds per variant and derives every other colour, so a role added later arrives
   in this look rather than the classic one
   ([#45](https://github.com/anefzaoui/misterdownloadmanager/issues/45))
+- ✅ Themes: the toolbar's Preview button drawn by every icon set (Luna, Aero, Aqua, Metro,
+  Adwaita, Breeze), mirrored in right-to-left languages, and each set's icon for the coming
+  "Delete the entries whose file is gone" button
+  ([#2574](https://github.com/anefzaoui/misterdownloadmanager/issues/2574))
 - ✅ Dark mode: grey notes and error texts readable (4.5:1), Options' failed checks no longer dark
   red on the dark dialog ([#45](https://github.com/anefzaoui/misterdownloadmanager/issues/45))
+- ✅ Themes compared with the real systems: Aero's title bar one smooth glass gradient (no step
+  across its middle) with Windows 7's joined caption buttons, Metro's red Close at rest, Aqua's
+  red, amber and green buttons ([#45](https://github.com/anefzaoui/misterdownloadmanager/issues/45))
+- ✅ Drop-down lists open lined up with their box (left edges together, right edges in a
+  right-to-left language), their rows' pictures and names under the box's own; every label
+  beside a box on the box's text line
 - ✅ A minimized MDM keeps working: queues, the Scheduler, download limits, the kill switch and
   saving the list no longer wait for the window to be restored
 - ✅ Download video: every button fits its text in every language (German **ffmpeg installieren**
@@ -573,17 +583,90 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ A file a server sends compressed (`Content-Encoding: gzip`, deflate, br or zstd, as an S3 or
+  CloudFront object stored compressed) is saved as the file itself, uncompressed once it has
+  arrived, with its own size; a `.tar.gz` sent so stays a `.tar.gz`, and data that doesn't
+  uncompress fails the download instead of completing
+  ([#2643](https://github.com/anefzaoui/misterdownloadmanager/issues/2643))
+- ✅ Linux: the window no longer stops answering at start on a slow disk: the debrid accounts'
+  connection is set up off the window's thread (none without an account), and the system's
+  certificates are read once and kept instead of for every connection
+  ([#2640](https://github.com/anefzaoui/misterdownloadmanager/issues/2640))
+- ✅ Command line: `/p folder` is **Download File Info**'s folder too, not only with `/n` or `/a`
+  ([#2633](https://github.com/anefzaoui/misterdownloadmanager/issues/2633))
+- ✅ Android: a download whose part file Android took away from MDM after a reinstall finishes
+  anyway (copied to a file of MDM's own under its name) instead of failing at its very end
+  ([#2638](https://github.com/anefzaoui/misterdownloadmanager/issues/2638))
+- ✅ The browser add-on no longer turns every web page into a download (`download.htm`) in
+  browsers on Chromium 123 to 127 (Chrome of those versions and the browsers built on them):
+  the rule that makes PDFs and songs downloads is set from Chromium 128 on only
+  ([#2619](https://github.com/anefzaoui/misterdownloadmanager/issues/2619))
+- ✅ The screenshots' demo ZIP is a real archive, so the list in the pictures no longer shows it
+  as Damaged after the archive test ([#1661](https://github.com/anefzaoui/misterdownloadmanager/issues/1661))
+
+- ✅ Android: a torrent's files as folders when adding it and on its Torrent files page: a check
+  box per folder that takes or leaves it whole, a search, filters by kind (audio, video, pictures,
+  archives, other), Select all, Select none and Invert, what is chosen in a bar at the bottom, and
+  only the rows on the screen drawn, so 10,000 files scroll smoothly
+  ([#2601](https://github.com/anefzaoui/misterdownloadmanager/issues/2601))
+- ✅ Why MDM can't connect while the browser can: the cause found on the computer (an antivirus
+  or firewall, a Windows Firewall rule, a proxy, the DNS, a VPN) and the steps for that program,
+  once ([#2545](https://github.com/anefzaoui/misterdownloadmanager/issues/2545))
+- ✅ Windows 7 without a graphics driver: Mesa's software renderer (llvmpipe) offered, installed
+  and drawn with, as on Windows 10 and 11, on 64-bit and 32-bit Windows 7
+  ([#2651](https://github.com/anefzaoui/misterdownloadmanager/issues/2651))
+- ✅ **Turn off computer when done** (and Exit, Hang up), a download's or a queue's, waits until no
+  download is running or finishing any more, saying how many it waits for, before its 30-second
+  countdown: other downloads are no longer cut off halfway
+  ([#2535](https://github.com/anefzaoui/misterdownloadmanager/issues/2535))
+- ✅ Finished downloads whose file is gone dimmed in the list (never one on an unplugged drive or
+  an offline share), and **Delete Missing** to take them off it, always asked first
+  ([#2574](https://github.com/anefzaoui/misterdownloadmanager/issues/2574))
+- ✅ Read-only addresses, paths and values can be selected and copied like normal text: a caret,
+  drag and Shift+arrows, double-click for all of it, right-click Copy and Select all, Ctrl+C; a
+  value cut with "..." copies whole
+  ([#2566](https://github.com/anefzaoui/misterdownloadmanager/issues/2566), [discussion #2527](https://github.com/anefzaoui/misterdownloadmanager/discussions/2527))
+- ✅ Phone: text fields and read-only values select like Android's own: hold or double-tap a word,
+  drag the handles, Android's selection toolbar (Cut, Copy, Paste, Select all, Share, Translate
+  and other apps for text) ([#2556](https://github.com/anefzaoui/misterdownloadmanager/issues/2556))
+
+- ✅ Main window with a drawn title bar: its buttons at the window's top edge and the bar as tall
+  as the dialogs', no strip of the sizing frame above it (Aero's buttons hang from the top again)
+  ([#2555](https://github.com/anefzaoui/misterdownloadmanager/issues/2555))
+- ✅ Main window with a drawn title bar: Windows no longer paints its sizing frame over the bar's
+  top (a light strip with OpenGL; Metro's buttons looked cut off)
+  ([#2624](https://github.com/anefzaoui/misterdownloadmanager/issues/2624))
 - ✅ A text in the interface's language is never held up while another language is unpacked
   (the window's lookups waited for it; a macOS test of a restart's start failed behind it)
 - ✅ The Windows setup checks that MDM can run (`--self-check`) and offers to install a missing
   Microsoft runtime, or explains an old graphics driver
   ([#2544](https://github.com/anefzaoui/misterdownloadmanager/issues/2544))
+- ✅ MDM checks what it needs at every start and offers the fix in its own window; a folder it
+  can't write to (helpers, a download's, a read-only portable copy) falls back to one that works,
+  remembered and said ([#2544](https://github.com/anefzaoui/misterdownloadmanager/issues/2544))
 - ✅ Windows: MDM's own motion follows Windows' "Animation effects" setting, without a restart
   ([#2188](https://github.com/anefzaoui/misterdownloadmanager/issues/2188))
 - ✅ Tests never open the browser or another program on the computer they run on: the expired-link
   tests had opened their test server's page in the browser of whoever was using it
 - ✅ README: a first look at the Android app, coming soon to Google Play
+- ✅ Settings: **Options → Export / Import...** saves them in a file or copies them as text to paste
+  on another computer or phone, and reads either back, showing every change before it is made; no
+  passwords, download list or window places in it
+  ([#1891](https://github.com/anefzaoui/misterdownloadmanager/issues/1891))
+- ✅ Import settings: choose what comes in, a check box on every change (all ticked, the settings
+  that run a program unticked), on each group's heading and on each entry of a list (one site rule
+  from a file, not the rest); **Apply** makes only those ticked and says how many; on the phone too
+  ([#2600](https://github.com/anefzaoui/misterdownloadmanager/issues/2600))
+
 - ✅ Tests: the browser popup's icon test waits for the system's answer instead of a 5-second clock
+
+- ✅ Android browser: a site's own "open in the app" page that can't open the app by itself takes
+  you back to the page you were on
+  ([#2621](https://github.com/anefzaoui/misterdownloadmanager/issues/2621))
+
+- ✅ Android browser: TikTok's site no longer leaves you on its "open in the app" page; pages can't
+  move the tab to an app's link service by themselves, and app links fall back to their web page
+  ([#2608](https://github.com/anefzaoui/misterdownloadmanager/issues/2608))
 
 - ✅ Android: TikTok videos download from a page open in MDM's own browser; yt-dlp reads pages
   as a computer, not as the phone's browser
@@ -615,7 +698,14 @@ Everything below ships together, in version 0.6.0, the next release.
   ([#2466](https://github.com/anefzaoui/misterdownloadmanager/issues/2466))
 
 - ✅ Website: the feature pages, the questions and answers and the text for AI assistants say what version 0.6.0
-  brings, with seven new feature pages; the "What's new" page and the home blocks follow
+  brings, with seven new feature pages
+- ✅ Website: the home page shows what MDM does for you in seven blocks, each with a short silent
+  clip or a picture of MDM doing it (a still picture when the visitor asks for less motion); a
+  searchable "What's new in 0.6" page grouped the same way; MDM's own windows on the feature pages,
+  in light and dark
+- ✅ Website: the clips' windows have their Windows 11 look (rounded corners, border, shadow), are
+  recorded at their real size so the title bar is in proportion, and the download window's block
+  comes first on the home page
 - ✅ Builds between releases say `0.6.0-pre.1` (About, the title, crash reports, the
   Linux packages as `0.6.0~pre.1`, the add-on), from one version source; a pre-release is never
   released ([#2471](https://github.com/anefzaoui/misterdownloadmanager/issues/2471))
@@ -747,6 +837,11 @@ Everything below ships together, in version 0.6.0, the next release.
   disk: MDM keeps the piece map when a finished torrent leaves the session (when sharing is off or
   a seeding limit is reached) and removes it on delete, Recheck, or file replacement
   ([#2079](https://github.com/anefzaoui/misterdownloadmanager/issues/2079))
+- ✅ Torrents share after they finish, with guard rails: asked once in plain words (Yes / No) the
+  first time a torrent finishes, stopping at a share ratio of 1.00, using at most half of the
+  measured upload speed, and paused on metered connections (mobile data, hotspots; Wi-Fi only on
+  Android); each one changeable in Torrent settings
+  ([discussion #2577](https://github.com/anefzaoui/misterdownloadmanager/discussions/2577))
 - ✅ The browser add-on's Download video button over TikTok's videos in Chromium browsers (a player
   that paints its picture on a canvas over a transparent video), checked logged out on a video's own
   page and its feed at Facebook, X, LinkedIn, Reddit, TikTok and Dailymotion
@@ -1180,6 +1275,8 @@ Everything below ships together, in version 0.6.0, the next release.
   the download menu and on the download page (the APK for any phone, then one per kind of phone),
   fonts of their own for Arabic, Persian, Russian, Ukrainian, Hindi, Bengali, Thai, Chinese,
   Japanese and Korean (loaded only on their pages), and a new top band
+- ✅ Website: under the Android buttons, a crying face for "No YouTube downloads" and a heart-eyes
+  face for "YouTube downloads too" (Microsoft's Fluent Emoji)
 - 🔄 Website: the star count read live by the stats service (written; live once the service is next deployed)
 - 🔄 Website: a page asked for with `Accept: text/markdown` answered in Markdown (the Worker is
   written, not switched on)
@@ -2206,10 +2303,10 @@ Everything below ships together, in version 0.6.0, the next release.
   minutes opens at once, and the pick starts without looking the video up a second time
   video and audio in their own tabs: the one picked downloads at once with only its progress window,
   MDM's main window staying where it is; "Open in Mister Download Manager…" keeps the Download video
-  window. A stream the page plays (HLS, including safe same-scheme variants on another CDN) is
-  listed at once; opening Download video reuses a recent lookup only for a matching browser request
-  context, and direct `.m3u8` or `.mpd` links skip the page scrape. The pick starts without looking
-  the video up a second time
+  window. A stream the page plays (HLS, including safe same-scheme variants on another CDN, and
+  static single-period DASH `.mpd` manifests) is listed at once; opening Download video reuses a
+  recent lookup only for a matching browser request context, and direct `.m3u8` or `.mpd` links
+  skip the page scrape. The pick starts without looking the video up a second time
   video and audio in their own tabs. Picking a quality follows **Show start download dialog**:
   when enabled, Download video opens with that quality selected for confirmation; when disabled,
   the choice starts or enters the main queue according to Options. A hidden main window stays
@@ -2219,10 +2316,10 @@ Everything below ships together, in version 0.6.0, the next release.
   minutes opens at once, and the pick starts without looking the video up a second time
   video and audio in their own tabs: the one picked downloads at once with only its progress window,
   MDM's main window staying where it is; "Open in Mister Download Manager…" keeps the Download video
-  window. A stream the page plays (HLS, including safe same-scheme variants on another CDN) is
-  listed at once; opening Download video reuses a recent lookup only for a matching browser request
-  context, and direct `.m3u8` or `.mpd` links skip the page scrape. The pick starts without looking
-  the video up a second time
+  window. A stream the page plays (HLS, including safe same-scheme variants on another CDN, and
+  static single-period DASH `.mpd` manifests) is listed at once; opening Download video reuses a
+  recent lookup only for a matching browser request context, and direct `.m3u8` or `.mpd` links
+  skip the page scrape. The pick starts without looking the video up a second time
   ([#449](https://github.com/anefzaoui/misterdownloadmanager/pull/449))
 - ✅ Picking a video quality already in the list (the menu over a video, the Download video window)
   follows Options' duplicate setting instead of downloading it again
@@ -2831,6 +2928,13 @@ Everything below ships together, in version 0.6.0, the next release.
   phone, and its ffmpeg is no longer unpacked a second time after an install; every video
   feature tested against it in an Android emulator
   ([#2349](https://github.com/anefzaoui/misterdownloadmanager/issues/2349))
+- ✅ Tests: three checks that failed now and then on busy CI runners hold there: the mirror that
+  fails midway is always asked again, however slow the site's first answer; the Refresh download
+  address check accepts a download that already finished when it looks; and the slow-flush check
+  judges the disk it models, not the runner's own busy disk
+- ✅ Tests: the check that a theme follows pywal's colour file when `wal` writes it again no
+  longer fails now and then, when the theme-picking test ran beside it and cleared what it checks
+- ✅ Website: the Themes page shows the themes as they look now (the title bars of each era, Aero's caption,\n  the icons), taken on a stock Windows with every window drawn as the focused one
 
 ## Being worked on
 
@@ -2838,6 +2942,16 @@ These ship in a later version, when they're ready.
 
 ### Being built
 
+- 🔄 Automatic crash, freeze and error reports, for those who agree once: a relay files each
+  problem as one GitHub issue, kept up to date, with nothing personal in it; the report MDM
+  would send and its checks are in review, the question, "See what's sent" and the Options switch
+  come next ([#2707](https://github.com/anefzaoui/misterdownloadmanager/issues/2707))
+  problem as one GitHub issue, kept up to date, with nothing personal in it; the relay and the
+  per-release function index it checks stacks against are in review, the app's side comes next
+  ([#2707](https://github.com/anefzaoui/misterdownloadmanager/issues/2707))
+- ✅ Tests: `tools/extension/e2e.mjs` writes a marker file when creating its `E2E_WORK` folder, refuses to delete a non-empty folder without it, and rejects drive roots, the repository and user folders ([#2639](https://github.com/anefzaoui/misterdownloadmanager/issues/2639))
+- ✅ Tests: the Android emulator test installs the next edition only once Android has let go of the last one's files in the Download folder, so its first download is no longer refused at the end ("Operation not permitted") when Android gets to that late
+- ✅ Tests: the check that selectable read-only lines are named by their row compares the lines, not the order the accessibility update lists them in, which differs on 32-bit Windows
 - 🔄 A file name typed too long for its folder (with the files saved beside it while it
   downloads), of any file type, is caught as it is typed, instead of the download failing at 0%
   with "the file name is too long": **Download video from a page**'s File name and **Download
@@ -2922,6 +3036,13 @@ These ship in a later version, when they're ready.
   releases. With
   it, Send to device from and to the phone
   ([#2141](https://github.com/anefzaoui/misterdownloadmanager/issues/2141))
+- 🔄 Windows 7 SP1, 64-bit and 32-bit (experimental): a build of its own (Rust's Windows 7
+  targets), OpenGL only, its own update files, and a check on every build that Windows 7 has each
+  function the programs use; tried on Windows 7 SP1 virtual machines, 64-bit and 32-bit, and a
+  Windows 7 copy on Windows 10 or 11 offers the regular one. Still to do: real Windows 7 PCs; the
+  browser extension on Windows 7's last browsers (Chrome 109, Firefox ESR 115); a yt-dlp MDM can
+  check that runs there; Mesa's software OpenGL offered without a graphics driver; crash reports
+  ([Windows 7](docs/windows-7.md))
 
 ### Bugs being looked into
 
