@@ -193,6 +193,8 @@ fn post_opts() -> Options {
     Options {
         post: Some(bytes::Bytes::from_static(FORM)),
         retry_delay: Duration::from_millis(50),
+        // 8: the fan-out these tests had before 32 became the default (#1575).
+        max_connections: 8,
         ..Options::default()
     }
 }
@@ -609,6 +611,8 @@ async fn the_hook_sees_the_part_file_before_any_data() {
                 std::fs::write(ads, "[ZoneTransfer]\r\nZoneId=3\r\n").unwrap();
             }
         })),
+        // 8: the fan-out these tests had before 32 became the default (#1575).
+        max_connections: 8,
         ..Options::default()
     };
     let dir = tempfile::tempdir().unwrap();

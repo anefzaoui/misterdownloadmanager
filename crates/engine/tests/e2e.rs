@@ -25,6 +25,9 @@ async fn server(faults: &str) -> LabServer {
 fn fast_opts() -> Options {
     Options {
         retry_delay: std::time::Duration::from_millis(50),
+        // 8, the fan-out the tests had before 32 became the default: a dozen test threads
+        // each opening 32 connections at once overwhelms this machine's loopback (#1575).
+        max_connections: 8,
         ..Options::default()
     }
 }
@@ -93,7 +96,12 @@ fn max_concurrent(log: &[LogEntry]) -> usize {
 #[tokio::test]
 async fn segmented_download_uses_many_connections() {
     let s = server("rate=4M").await;
-    let (log, size) = fetch(&s, "/gen/8M/a.bin?seed=1", 1, fast_opts()).await;
+    // The one test that asks for the whole default fan-out; the others keep to 8 (#1575).
+    let opts = Options {
+        max_connections: Options::default().max_connections,
+        ..fast_opts()
+    };
+    let (log, size) = fetch(&s, "/gen/8M/a.bin?seed=1", 1, opts).await;
     assert_eq!(size, 8 << 20);
     // The probe plus one ranged request per other connection (more only if a split happens,
     // which depends on timing when all connections run at the same speed).
@@ -159,6 +167,8 @@ async fn connections_skip_a_dead_address() {
             vec!["192.0.2.1".parse().unwrap(), "127.0.0.1".parse().unwrap()],
         )],
         connect_timeout: std::time::Duration::from_secs(120),
+        // 8: the fan-out these tests had before 32 became the default (#1575).
+        max_connections: 8,
         ..Options::default()
     };
     let dir = tempfile::tempdir().unwrap();

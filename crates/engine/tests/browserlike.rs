@@ -28,6 +28,8 @@ fn opts() -> Options {
     Options {
         retry_delay: Duration::from_millis(50),
         user_agent: CHROME.to_owned(),
+        // 8: the fan-out these tests had before 32 became the default (#1575).
+        max_connections: 8,
         ..Options::default()
     }
 }

@@ -50,7 +50,7 @@ enum Cmd {
         #[arg(long = "mirror")]
         mirrors: Vec<url::Url>,
         /// Maximum connections (1 to 128). Default: the app's exception for the address's site
-        /// (Options → Connection, #1778), else 8.
+        /// (Options → Connection, #1778), else 32.
         #[arg(short, long,
               value_parser = clap::value_parser!(u32).range(1..=MAX_CONNECTIONS_UNLOCKED as i64))]
         connections: Option<u32>,
@@ -479,7 +479,7 @@ enum Cmd {
         /// The `<file>.mdm.json` next to the unfinished download.
         state: PathBuf,
         /// Maximum connections (1 to 128). Default: the app's exception for the address's site
-        /// (Options → Connection, #1778), else 8.
+        /// (Options → Connection, #1778), else 32.
         #[arg(short, long,
               value_parser = clap::value_parser!(u32).range(1..=MAX_CONNECTIONS_UNLOCKED as i64))]
         connections: Option<u32>,
@@ -2378,7 +2378,7 @@ impl std::error::Error for NoFormat {}
 /// refuses the browser's and the browser-like connection too, #1422; a `--user-agent` or a
 /// `User-Agent` header given is the only one sent), through this command's connection (#1556).
 /// The app's site rules for `url` (#1778) on what the command line gave: its number of
-/// connections (`given`, else the site's exception, else 8), the headers it didn't give, the
+/// connections (`given`, else the site's exception, else 32), the headers it didn't give, the
 /// rule's User-Agent unless one was given (the user's choice then: no other tried), the
 /// browser-like connection from the first request, and the rule's proxy (#1960; none when the
 /// command gave its own, [`Conn::of`]).

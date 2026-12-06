@@ -16,6 +16,8 @@ use mdm_labserver::{Config, LabServer, zip};
 fn opts() -> Options {
     Options {
         retry_delay: Duration::from_millis(50),
+        // 8: the fan-out these tests had before 32 became the default (#1575).
+        max_connections: 8,
         ..Options::default()
     }
 }

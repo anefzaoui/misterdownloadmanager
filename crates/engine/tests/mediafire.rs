@@ -30,6 +30,8 @@ fn opts() -> Options {
             .map(|h| (h.to_string(), vec!["127.0.0.1".parse().unwrap()]))
             .collect(),
         retry_delay: Duration::from_millis(50),
+        // 8: the fan-out these tests had before 32 became the default (#1575).
+        max_connections: 8,
         ..Options::default()
     }
 }
