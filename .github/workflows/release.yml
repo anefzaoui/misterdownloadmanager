@@ -249,10 +249,8 @@ jobs:
 
       # AWS-LC (rustls's) is built with NASM, as in the Windows job.
       - name: NASM
-        shell: pwsh
-        run: |
-          choco install nasm --version 2.16.3 --no-progress -y
-          "C:\Program Files\NASM" >> $env:GITHUB_PATH
+        # nasm.us at a pinned SHA256, Chocolatey's feed only if that download fails.
+        uses: ./.github/actions/nasm
 
       - name: Tests
         shell: pwsh
@@ -278,7 +276,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }} # downloads the build's helpers signed in (fetch_release.py)
         run: |
-          $v = [regex]::Match((Get-Content Cargo.toml -Raw), '(?m)^version\s*=\s*"([^"]+)"').Groups[1].Value
+          $v = python tools/release/version.py get
           $exes = "misterdownloadmanager", "misterdownloadmanager-nmhost", "misterdownloadmanager-cli", "misterdownloadmanager-mcp" |
             ForEach-Object { "target/${{ matrix.target }}/release/$_.exe" }
           python tools/installer/symbols.py windows-win7-${{ matrix.arch }} $v target/dist @exes
