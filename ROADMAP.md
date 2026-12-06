@@ -585,6 +585,9 @@ Everything below ships together, in version 0.6.0, the next release.
 
 - ✅ Command line: `/p folder` is **Download File Info**'s folder too, not only with `/n` or `/a`
   ([#2633](https://github.com/anefzaoui/misterdownloadmanager/issues/2633))
+- ✅ Android: a download whose part file Android took away from MDM after a reinstall finishes
+  anyway (copied to a file of MDM's own under its name) instead of failing at its very end
+  ([#2638](https://github.com/anefzaoui/misterdownloadmanager/issues/2638))
 - ✅ The browser add-on no longer turns every web page into a download (`download.htm`) in
   browsers on Chromium 123 to 127 (Chrome of those versions and the browsers built on them):
   the rule that makes PDFs and songs downloads is set from Chromium 128 on only
@@ -2927,6 +2930,7 @@ These ship in a later version, when they're ready.
 
 ### Being built
 
+- ✅ Tests: `tools/extension/e2e.mjs` writes a marker file when creating its `E2E_WORK` folder, refuses to delete a non-empty folder without it, and rejects drive roots, the repository and user folders ([#2639](https://github.com/anefzaoui/misterdownloadmanager/issues/2639))
 - ✅ Tests: the Android emulator test installs the next edition only once Android has let go of the last one's files in the Download folder, so its first download is no longer refused at the end ("Operation not permitted") when Android gets to that late
 - ✅ Tests: the check that selectable read-only lines are named by their row compares the lines, not the order the accessibility update lists them in, which differs on 32-bit Windows
 - 🔄 A file name typed too long for its folder (with the files saved beside it while it
