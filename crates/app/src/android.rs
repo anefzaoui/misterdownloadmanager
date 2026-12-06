@@ -716,30 +716,6 @@ fn wait_for_previous_run(
 /// start-up (lib.rs `app`), without the crash monitor's process (Android starts no second copy of
 /// the app), the command line, the hand-over to a running copy (one process holds the activity)
 /// and the notification-area icon.
-/// The one run per process: waits for a previous run to have ended, at most
-/// [`PREVIOUS_RUN_WAIT`]. None when it hasn't: the caller reports a start-up failure instead of
-/// waiting for ever behind a screen that never ended (the launch screen would stay).
-#[cfg(target_os = "android")]
-fn wait_for_previous_run(
-    lock: &'static std::sync::Mutex<()>,
-) -> Option<std::sync::MutexGuard<'static, ()>> {
-    const PREVIOUS_RUN_WAIT: Duration = Duration::from_secs(15);
-    let deadline = std::time::Instant::now() + PREVIOUS_RUN_WAIT;
-    loop {
-        match lock.try_lock() {
-            Ok(guard) => return Some(guard),
-            Err(std::sync::TryLockError::Poisoned(e)) => return Some(e.into_inner()),
-            Err(std::sync::TryLockError::WouldBlock) => {
-                if std::time::Instant::now() >= deadline {
-                    tracing::warn!("the previous screen hasn't ended: not starting a second run");
-                    return None;
-                }
-                std::thread::sleep(Duration::from_millis(50));
-            }
-        }
-    }
-}
-
 #[cfg(target_os = "android")]
 pub fn run(
     android_app: egui_winit::winit::platform::android::activity::AndroidApp,
