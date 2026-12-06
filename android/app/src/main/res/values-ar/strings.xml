@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The start-up error screen in Arabic (Startup.kt, values/strings.xml). The screen follows the
+     phone's language: it has to work when the app's own engine — which carries the other 86
+     languages — is the thing that failed. -->
+<resources>
+    <string name="startup_failed_title">تعذّر تشغيل MDM</string>
+    <string name="startup_failed_body">توقّف محرّك التطبيق قبل أن يرسم نافذته. التفاصيل أدناه تبيّن أين توقّف، وتساعد على إصلاح المشكلة.</string>
+    <string name="startup_stage">توقّف عند: %1$s</string>
+    <string name="startup_timeout">لم يرسم محرّك التطبيق إطاره الأول خلال %1$s ثانية (توقّف عند: %2$s).</string>
+    <string name="startup_library_failed">تعذّر تحميل مكتبة التطبيق الأصلية (%1$s: %2$s).</string>
+    <string name="startup_retry">إعادة المحاولة</string>
+    <string name="startup_copy">نسخ التفاصيل</string>
+    <string name="startup_copied">التفاصيل في الحافظة</string>
+    <string name="startup_share">مشاركة السجل</string>
+    <string name="startup_share_subject">تعذّر تشغيل MDM</string>
+    <string name="startup_details_title">تفاصيل تقنية</string>
+    <string name="startup_stage_initializing">البدء</string>
+    <string name="startup_stage_native_library">تحميل مكتبة التطبيق الأصلية</string>
+    <string name="startup_stage_engine_starting">بدء محرّك التطبيق</string>
+    <string name="startup_stage_ui_initializing">تهيئة النافذة</string>
+    <string name="startup_stage_first_frame">رسم الإطار الأول</string>
+    <string name="startup_stage_recovering">الاستعادة</string>
+    <string name="startup_stage_ready">جاهز</string>
+    <string name="startup_stage_unknown">مرحلة غير معروفة</string>
+</resources>
