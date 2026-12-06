@@ -583,6 +583,9 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ A Windows Internet Shortcut (`.url`) dropped on the window or the drop target downloads the
+  address it holds, as a dropped link does
+  ([#2684](https://github.com/anefzaoui/misterdownloadmanager/issues/2684))
 - ✅ Command line: `/p folder` is **Download File Info**'s folder too, not only with `/n` or `/a`
   ([#2633](https://github.com/anefzaoui/misterdownloadmanager/issues/2633))
 - ✅ Android: a download whose part file Android took away from MDM after a reinstall finishes

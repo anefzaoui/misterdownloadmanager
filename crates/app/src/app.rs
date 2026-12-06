@@ -2278,7 +2278,13 @@ fn shortcut_address(s: &str) -> Option<String> {
     if bytes.len() as u64 > SHORTCUT_LIMIT {
         return None;
     }
-    internet_shortcut_url(&crate::transfer::list_text(&bytes))
+    let url = internet_shortcut_url(&crate::transfer::list_text(&bytes))?;
+    // Only an address MDM downloads (http, https, ftp, a magnet link). Anything else in a
+    // shortcut (a `file://` link, a path on this computer) is ignored, as before (#2684): a
+    // shortcut never stands in for a local list or .torrent file nobody dropped.
+    let downloadable = url::Url::parse(&url).is_ok_and(|u| mdm_engine::supported(&u))
+        || mdm_torrent::Source::magnet(&url).is_some();
+    downloadable.then_some(url)
 }
 
 /// The `URL=` line of a Windows Internet Shortcut's text: the first one in its
@@ -25516,6 +25522,24 @@ mod internet_shortcut_tests {
         std::fs::write(&empty, "nothing here\n").unwrap();
         assert_eq!(shortcut_address(&empty.to_string_lossy()), None);
         assert_eq!(shortcut_address("https://example.org/a.url"), None);
+        // A magnet link is downloaded; a file:// link or a path on this computer is ignored,
+        // as other addresses MDM doesn't download are.
+        let magnet = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567";
+        let mag = dir.path().join("mag.url");
+        std::fs::write(&mag, format!("[InternetShortcut]\nURL={magnet}\n")).unwrap();
+        assert_eq!(
+            shortcut_address(&mag.to_string_lossy()).as_deref(),
+            Some(magnet)
+        );
+        for local in [
+            "file:///C:/lists/links.txt",
+            r"C:\lists\links.txt",
+            "/tmp/a.torrent",
+        ] {
+            let f = dir.path().join("local.url");
+            std::fs::write(&f, format!("[InternetShortcut]\nURL={local}\n")).unwrap();
+            assert_eq!(shortcut_address(&f.to_string_lossy()), None, "{local}");
+        }
     }
 }
 
