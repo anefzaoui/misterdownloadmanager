@@ -115,7 +115,7 @@ start_in() {
 # Every screen in the mode the phone is in now, named `<lang>-<mode>-<screen>`.
 screens() {
   local tag=$1
-  # Home first: where the app opens, with the downloads start_in added already counted.
+  # Home, the dashboard, with the downloads start_in added already counted.
   show phone-tab:home 3
   shot "$tag-home"
   show phone-tab:downloads 4

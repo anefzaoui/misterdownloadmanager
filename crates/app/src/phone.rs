@@ -3,9 +3,10 @@
 //! names the page; the Downloads page shows how the downloads go (the speed, Pause all, a meter
 //! of them together), the categories as chips, then the list, its rows tall enough for a finger,
 //! each with its type's tile, its name and source, its progress and its own button; MDM's green
-//! "Add link" floats over it; a bar at the bottom holds the five pages (Home, Downloads,
-//! Browser, Queues, Settings), the chosen one underlined in the accent. Home is the dashboard
-//! (`phone_home`): the rate, the counts, the storage, the connection and the next queue. Windows open as pages over it, or
+//! "Add link" floats over it; a bar at the bottom holds the five pages (Downloads, Home,
+//! Browser, Queues, Settings), the chosen one underlined in the accent. Downloads is where the app
+//! opens, as the desktop opens on its list; Home is the dashboard (`phone_home`): the rate, the
+//! counts, the storage, the connection and the next queue. Windows open as pages over it, or
 //! as sheets rising from the bottom (Add a link). Everything a command does is the desktop's
 //! ([`App::run`]): only the layout differs.
 //!
@@ -789,13 +790,14 @@ pub(crate) fn open_browser(url: Option<String>, entry: BrowserEntry) -> bool {
     }
 }
 
-/// The pages of the bottom bar. Home is where the app opens and where Back returns: the
-/// dashboard of the downloads, the connection and the storage; the other pages are the work.
+/// The pages of the bottom bar. Downloads is where the app opens and where Back returns, as the
+/// desktop opens on its list; Home is the dashboard of the downloads, the connection and the
+/// storage.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum Tab {
     #[default]
-    Home,
     Downloads,
+    Home,
     /// A placeholder until the phone's browser comes (its own work).
     Browser,
     Queues,
@@ -804,8 +806,8 @@ pub(crate) enum Tab {
 
 impl Tab {
     const ALL: [Tab; 5] = [
-        Tab::Home,
         Tab::Downloads,
+        Tab::Home,
         Tab::Browser,
         Tab::Queues,
         Tab::Settings,
@@ -1022,15 +1024,14 @@ impl App {
                 set_tab(&ctx, t);
             }
         }
-        // Back on any page but Home goes Home (a menu over it closes first, and a desktop
-        // window's page over it takes Back itself). Home is the root: from it, Back leaves the
-        // app, as Android's own do ([`App::phone_overlay`]).
-        if tab != Tab::Home
+        // Back on another page than Downloads goes to Downloads (a menu over it closes first,
+        // and a desktop window's page over it takes Back itself).
+        if tab != Tab::Downloads
             && self.popup.is_none()
             && !legacy
             && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
         {
-            set_tab(&ctx, Tab::Home);
+            set_tab(&ctx, Tab::Downloads);
         }
 
         // A row's menu, the "more" menu, a chip's: the desktop's entries, in a sheet from the
@@ -1556,7 +1557,7 @@ impl App {
         picking
     }
 
-    /// The Home page (the bottom bar's first): the dashboard of the downloads — the transfer
+    /// The Home page (the bottom bar's second): the dashboard of the downloads — the transfer
     /// rate with Pause all, the counts of the rest, the storage left, the connection, the next
     /// scheduled queue and the torrents' upload — every figure read from what the app already
     /// holds (one ledger, no second one), and the counts open the downloads they count. What
@@ -1646,13 +1647,16 @@ impl App {
             // i18n: the phone's Home page: the phone has a network, of a kind it doesn't name
             crate::i18n::t("Connected").to_owned()
         };
+        // The soonest a queue really starts (`wake::next_start`: its weekdays or its "Once at"
+        // date, after now), with the day when it isn't today.
+        let now = crate::clock::now().naive_local();
         let next = self
             .queues
             .iter()
             .filter(|q| !q.running)
-            .filter_map(|q| q.schedule.start_at)
+            .filter_map(|q| crate::wake::next_start(&q.schedule, now))
             .min()
-            .map(|(h, m, _)| crate::regional::clock_time(u32::from(h), u32::from(m)))
+            .map(|at| next_run_on(at, now.date(), crate::regional::current()))
             // i18n: the phone's Home page: no queue has a start time set
             .unwrap_or_else(|| crate::i18n::t("None").to_owned());
         let upload: f64 = self
@@ -2375,7 +2379,7 @@ impl App {
             || self.phone_modal()
             || self.popup.is_some()
             || !self.phone_pages.is_empty()
-            || !matches!(current_tab(ctx), Tab::Home)
+            || current_tab(ctx) != Tab::Downloads
             || ctx
                 .data(|d| d.get_temp::<bool>(picking_id()))
                 .unwrap_or(false)
@@ -2661,7 +2665,7 @@ pub(crate) enum Ico {
     /// Sort: lines growing shorter.
     Sort,
     // --- C: the dashboard.
-    /// Home: a house, the bottom bar's first page.
+    /// Home: a house, the bottom bar's dashboard page.
     Home,
 }
 
@@ -3103,6 +3107,33 @@ fn when_on(
     } else {
         format!("{date} {}", day.year())
     }
+}
+
+/// When the next scheduled queue starts, as the phone's Home page says it (`App::phone_home`):
+/// the time alone today, "Tomorrow" and the time, else the day as a finished row says it
+/// ([`when_on`]: "2 March", the year when it isn't this one) and the time.
+fn next_run_on(
+    start: chrono::NaiveDateTime,
+    today: chrono::NaiveDate,
+    f: crate::regional::Formats,
+) -> String {
+    use chrono::Timelike;
+    let time = crate::i18n::ltr(&crate::regional::clock_time_in(
+        f.clock24,
+        start.hour(),
+        start.minute(),
+    ));
+    if start.date() == today {
+        return time;
+    }
+    if today.succ_opt() == Some(start.date()) {
+        return crate::i18n::fmt(
+            // i18n: the phone's Home page: when the next scheduled queue starts, tomorrow; {time} = 08:00 or 8:00 AM
+            crate::i18n::t("Tomorrow {time}"),
+            &[("time", &time)],
+        );
+    }
+    format!("{} {time}", when_on(start, today, f))
 }
 
 struct PhoneRow {
@@ -4030,6 +4061,62 @@ mod when_tests {
         chrono::NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M").unwrap()
     }
 
+    /// What `super::next_run_on` says, without its direction marks.
+    fn next_run_on(t: chrono::NaiveDateTime, d: chrono::NaiveDate, f: Formats) -> String {
+        super::next_run_on(t, d, f)
+            .chars()
+            .filter(|c| !matches!(c, '\u{200e}' | '\u{200f}' | '\u{2066}'..='\u{2069}'))
+            .collect()
+    }
+
+    /// The Home page's next run: the time alone today, Tomorrow, else the day and the time.
+    #[test]
+    fn the_next_run_says_its_day() {
+        let today = chrono::NaiveDate::from_ymd_opt(2026, 11, 30).unwrap();
+        let f = Formats {
+            custom: true,
+            order: DateOrder::Dmy,
+            clock24: true,
+            week_start: 1,
+        };
+        assert_eq!(next_run_on(at("2026-11-30 21:00"), today, f), "21:00");
+        assert_eq!(
+            next_run_on(at("2026-12-01 08:00"), today, f),
+            "Tomorrow 08:00"
+        );
+        assert_eq!(
+            next_run_on(at("2026-12-06 08:00"), today, f),
+            "6 December 08:00"
+        );
+        assert_eq!(
+            next_run_on(at("2027-01-02 08:00"), today, f),
+            "2 January 2027 08:00"
+        );
+    }
+
+    /// The soonest start is the one that comes first from now, not the earliest time of day:
+    /// at 20:00, a daily 21:00 comes before a daily 08:00, and a Sunday-only queue waits for
+    /// its Sunday.
+    #[test]
+    fn the_next_run_is_the_soonest_from_now() {
+        let now = at("2026-11-30 20:00"); // a Monday
+        let daily = |h: u8| crate::queue::Schedule {
+            start_at: Some((h, 0, 0)),
+            days: [true; 7],
+            ..Default::default()
+        };
+        let sunday = crate::queue::Schedule {
+            start_at: Some((7, 0, 0)),
+            days: [true, false, false, false, false, false, false],
+            ..Default::default()
+        };
+        let soonest = [daily(8), daily(21), sunday]
+            .iter()
+            .filter_map(|s| crate::wake::next_start(s, now))
+            .min();
+        assert_eq!(soonest, Some(at("2026-11-30 21:00")));
+    }
+
     /// N4: a finished row says Today, Yesterday or the day and month (the year when it isn't
     /// this one), in the regional order and clock.
     #[test]
@@ -4059,12 +4146,14 @@ mod when_tests {
 mod tab_tests {
     use super::Tab;
 
-    /// The bottom bar's pages: Home first, where the app opens, and every page named the way
-    /// `/show phone-tab:…` (tests, screenshots) names it.
+    /// The bottom bar's pages: Downloads first, where the app opens (as the desktop opens on its
+    /// list), Home beside it, and every page named the way `/show phone-tab:…` (tests,
+    /// screenshots) names it.
     #[test]
     fn the_bottom_bars_pages() {
-        assert_eq!(Tab::ALL[0], Tab::Home);
-        assert_eq!(Tab::default(), Tab::Home);
+        assert_eq!(Tab::ALL[0], Tab::Downloads);
+        assert_eq!(Tab::ALL[1], Tab::Home);
+        assert_eq!(Tab::default(), Tab::Downloads);
         assert_eq!(Tab::ALL.len(), 5);
         for (tab, name) in [
             (Tab::Home, "home"),
