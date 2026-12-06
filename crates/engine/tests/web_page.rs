@@ -29,6 +29,8 @@ async fn get(
     let opts = Options {
         expected_type: mime.map(str::to_owned),
         retry_delay: std::time::Duration::from_millis(50),
+        // 8: the fan-out these tests had before 32 became the default (#1575).
+        max_connections: 8,
         ..Options::default()
     };
     let out = Download::start(req, opts)
@@ -175,6 +177,8 @@ async fn get_sized(url: &str, size: Option<u64>) -> (Result<Vec<u8>, Error>, Vec
     let opts = Options {
         expected_size: size,
         retry_delay: std::time::Duration::from_millis(50),
+        // 8: the fan-out these tests had before 32 became the default (#1575).
+        max_connections: 8,
         ..Options::default()
     };
     let out = Download::start(req, opts)
@@ -358,6 +362,8 @@ async fn handed_over(
         expected_size: Some(size),
         browser_final: browser_final.map(|u| u.parse().unwrap()),
         retry_delay: std::time::Duration::from_millis(50),
+        // 8: the fan-out these tests had before 32 became the default (#1575).
+        max_connections: 8,
         ..Options::default()
     };
     let out = Download::start(req, opts)

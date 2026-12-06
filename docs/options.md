@@ -72,7 +72,7 @@ MDM doesn't use a temporary folder: every connection writes straight into the fi
 ![Options on its Connection page: connections per download, the network adapter and per-server exceptions](images/help/options-connection.webp)
 *Connection: how many connections, through which network adapter.*
 
-- **Default max. conn. number** — how many connections each download may use, from 1 to 32 (8 by default). Type the number or use the arrows.
+- **Default max. conn. number** — how many connections each download may use, from 1 to 32 (32 by default). Type the number or use the arrows.
 - **Allow more than 32 connections** — raises the most to 128, for the number above and for the exceptions. Most servers allow far fewer from one address; MDM notices and asks those for fewer. Turned off again, any higher number comes back to 32.
 - **Exceptions** — a different number for some servers. **New** adds one (the server's name and the number of connections); **Edit** and **Delete** change or remove the selected one. Rows marked **(auto)** are limits MDM learned by itself from servers that refused more connections. They can't be edited and fade away by themselves.
 - **Site rules...** — a User-Agent, request headers, a number of connections, **Always connect the way a browser does** and a proxy (none, or one of its own with its login), by site. See [Site rules](connections-and-speed.md#site-rules).

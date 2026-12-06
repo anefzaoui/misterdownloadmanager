@@ -25,6 +25,8 @@ fn opts(mirrors: &[&LabServer], path: &str) -> Options {
             .map(|s| s.url(path).parse().unwrap())
             .collect(),
         retry_delay: Duration::from_millis(50),
+        // 8: the fan-out these tests had before 32 became the default (#1575).
+        max_connections: 8,
         ..Options::default()
     }
 }
@@ -116,6 +118,8 @@ async fn a_mirror_on_another_host_gets_none_of_the_sites_credentials() {
             https: true,
         },
         retry_delay: Duration::from_millis(50),
+        // 8: the fan-out these tests had before 32 became the default (#1575).
+        max_connections: 8,
         ..Options::default()
     };
     let dl = Download::start(

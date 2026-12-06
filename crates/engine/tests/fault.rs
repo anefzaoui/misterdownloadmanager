@@ -72,6 +72,8 @@ fn closed_port() -> Closed {
 fn opts() -> Options {
     Options {
         connect_timeout: Duration::from_secs(10),
+        // 8: the fan-out these tests had before 32 became the default (#1575).
+        max_connections: 8,
         ..Options::default()
     }
 }
