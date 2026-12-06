@@ -587,6 +587,11 @@ Everything below ships together, in version 0.6.0, the next release.
   connection is set up off the window's thread (none without an account), and the system's
   certificates are read once and kept instead of for every connection
   ([#2640](https://github.com/anefzaoui/misterdownloadmanager/issues/2640))
+- ✅ Command line: `/p folder` is **Download File Info**'s folder too, not only with `/n` or `/a`
+  ([#2633](https://github.com/anefzaoui/misterdownloadmanager/issues/2633))
+- ✅ Android: a download whose part file Android took away from MDM after a reinstall finishes
+  anyway (copied to a file of MDM's own under its name) instead of failing at its very end
+  ([#2638](https://github.com/anefzaoui/misterdownloadmanager/issues/2638))
 - ✅ The browser add-on no longer turns every web page into a download (`download.htm`) in
   browsers on Chromium 123 to 127 (Chrome of those versions and the browsers built on them):
   the rule that makes PDFs and songs downloads is set from Chromium 128 on only
@@ -2929,6 +2934,13 @@ These ship in a later version, when they're ready.
 
 ### Being built
 
+- 🔄 Automatic crash, freeze and error reports, for those who agree once: a relay files each
+  problem as one GitHub issue, kept up to date, with nothing personal in it; the report MDM
+  would send and its checks are in review, the question, "See what's sent" and the Options switch
+  come next ([#2707](https://github.com/anefzaoui/misterdownloadmanager/issues/2707))
+  problem as one GitHub issue, kept up to date, with nothing personal in it; the relay and the
+  per-release function index it checks stacks against are in review, the app's side comes next
+  ([#2707](https://github.com/anefzaoui/misterdownloadmanager/issues/2707))
 - ✅ Tests: `tools/extension/e2e.mjs` writes a marker file when creating its `E2E_WORK` folder, refuses to delete a non-empty folder without it, and rejects drive roots, the repository and user folders ([#2639](https://github.com/anefzaoui/misterdownloadmanager/issues/2639))
 - ✅ Tests: the Android emulator test installs the next edition only once Android has let go of the last one's files in the Download folder, so its first download is no longer refused at the end ("Operation not permitted") when Android gets to that late
 - ✅ Tests: the check that selectable read-only lines are named by their row compares the lines, not the order the accessibility update lists them in, which differs on 32-bit Windows
@@ -3016,6 +3028,13 @@ These ship in a later version, when they're ready.
   releases. With
   it, Send to device from and to the phone
   ([#2141](https://github.com/anefzaoui/misterdownloadmanager/issues/2141))
+- 🔄 Windows 7 SP1, 64-bit and 32-bit (experimental): a build of its own (Rust's Windows 7
+  targets), OpenGL only, its own update files, and a check on every build that Windows 7 has each
+  function the programs use; tried on Windows 7 SP1 virtual machines, 64-bit and 32-bit, and a
+  Windows 7 copy on Windows 10 or 11 offers the regular one. Still to do: real Windows 7 PCs; the
+  browser extension on Windows 7's last browsers (Chrome 109, Firefox ESR 115); a yt-dlp MDM can
+  check that runs there; Mesa's software OpenGL offered without a graphics driver; crash reports
+  ([Windows 7](docs/windows-7.md))
 
 ### Bugs being looked into
 
