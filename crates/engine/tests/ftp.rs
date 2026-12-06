@@ -20,8 +20,6 @@ fn opts(s: &FtpServer) -> Options {
         retry_delay: Duration::from_millis(50),
         extra_roots: s.ca_der().into_iter().collect(),
         hosts: vec![("localhost".into(), vec!["127.0.0.1".parse().unwrap()])],
-        // 8: the fan-out these tests had before 32 became the default (#1575).
-        max_connections: 8,
         ..Options::default()
     }
 }

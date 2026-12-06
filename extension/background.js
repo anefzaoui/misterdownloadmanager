@@ -2269,8 +2269,19 @@ function untyped(name) {
 // id, `videoplayback`), or a long hash (#345).
 function meansNothing(name) {
   const [stem, ext] = splitExtension(name);
-  const hash = stem.length >= 24 && /^[A-Za-z0-9=_-]+$/.test(stem) && (stem.match(/[-_]/g) || []).length <= 2;
-  return !ext || isScriptName(name) || hash;
+  return !ext || isScriptName(name) || looksHashed(stem);
+}
+// A hash or a random token, not words (#345, #2730): 24 characters or more of letters, digits and
+// `=`, at most two `-` or `_`; hex digits only, or letters of which fewer than one in four is a
+// vowel (base64). Words carry vowels, so a long name run together (`MicrosoftEdgeEnterpriseX64`)
+// stays a name. The engine's `naming::looks_hashed` is the same test.
+function looksHashed(stem) {
+  if (!(stem.length >= 24 && /^[A-Za-z0-9=_-]+$/.test(stem) && (stem.match(/[-_]/g) || []).length <= 2)) return false;
+  const core = stem.replace(/[^A-Za-z0-9]/g, "");
+  if (/^[0-9A-Fa-f]+$/.test(core)) return true;
+  const letters = (core.match(/[A-Za-z]/g) || []).length;
+  const vowels = (core.match(/[aeiou]/gi) || []).length;
+  return vowels * 4 < letters;
 }
 // The tab's title as a file's stem: what a file name can't hold becomes a space, at most 150 characters.
 function cleanTitle(title) {

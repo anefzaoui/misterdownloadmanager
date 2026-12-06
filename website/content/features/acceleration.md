@@ -9,14 +9,14 @@ group: downloading
 order: 10
 since: 0.1.0
 shot: /assets/screens/progress-light.webp
-shot_alt: The progress window: one file over many connections, each one's share of the file drawn as it fills
+shot_alt: The progress window: one file over eight connections, each one's share of the file drawn as it fills
 where: Options → Connection
 help: connections-and-speed.md
 ---
 
 ## No connection sits idle
 
-MDM opens 32 connections by default, and you can set anything from 1 to 32 in **Options →
+MDM opens 8 connections by default, and you can set anything from 1 to 32 in **Options →
 Connection**. When a connection finishes its part, it takes over half of the largest part still
 left, so the work is shared out again and again until the file is done. A connection that falls
 far behind the others is dropped and opened again.

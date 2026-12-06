@@ -96,8 +96,6 @@ fn options(unlocker: Arc<Fake>) -> Options {
         unlocker: Some(unlocker),
         retry_delay: Duration::from_millis(50),
         max_retries: 2,
-        // 8: the fan-out these tests had before 32 became the default (#1575).
-        max_connections: 8,
         ..Options::default()
     }
 }

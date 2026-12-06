@@ -115,9 +115,7 @@ pub struct Options {
     /// address once each proved to be the same file (`crate::mirrors`). Empty: none, and the
     /// download goes as it always did.
     pub mirrors: Vec<Url>,
-    /// Max simultaneous connections: 32, the ceiling (`MAX_CONNECTIONS`), so a server that
-    /// caps each connection is used to the full. IDM's default is 8; a host that refuses the
-    /// extra connections is learned and capped (`hosts`). Read through
+    /// Max simultaneous connections. IDM's default is 8 (notes/ENGINE.md §4). Read through
     /// [`Options::connections`], which keeps it in `1..=MAX_CONNECTIONS_UNLOCKED`.
     pub max_connections: u32,
     /// Smallest half a split may leave. IDM split pieces down to ≤ 12.6 KB (lab S4, D-007).
@@ -328,7 +326,7 @@ impl Default for Options {
     fn default() -> Self {
         Options {
             mirrors: Vec::new(),
-            max_connections: 32,
+            max_connections: 8,
             min_split: 12 * 1024,
             connect_timeout: Duration::from_secs(30),
             read_timeout: Duration::from_secs(30),
@@ -8789,11 +8787,6 @@ mod tests {
 
     #[test]
     fn connections_stay_in_range() {
-        assert_eq!(
-            Options::default().connections(),
-            MAX_CONNECTIONS,
-            "the default uses the whole ceiling"
-        );
         let with = |n| Options {
             max_connections: n,
             ..Options::default()

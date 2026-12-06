@@ -907,7 +907,7 @@ impl OptionsDialog {
         s.max_connections = self
             .conns
             .parse()
-            .unwrap_or(s.max_connections)
+            .unwrap_or(8)
             .clamp(1, s.connection_limit());
         s.limits_mb = self.mb.parse().unwrap_or(s.limits_mb).max(1);
         s.capture_min_kb = self.min_kb.parse().unwrap_or(0);

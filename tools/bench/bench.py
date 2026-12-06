@@ -292,7 +292,7 @@ def main():
         "mdm_commit": subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"],
                                      capture_output=True, text=True).stdout.strip(),
         "server": f"labserver (this repo), 127.0.0.1:{PORT}, generated content",
-        "settings": "both at their defaults: MDM 32 connections, IDM 8",
+        "settings": "both at defaults: 8 connections",
     }
     (out / "environment.json").write_text(json.dumps(env, indent=1))
 

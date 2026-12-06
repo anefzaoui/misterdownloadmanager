@@ -987,6 +987,13 @@ ok("a pre-release add-on nudges only an app older than the latest release");
   assert.equal(seen.nameGuessed, true, "the hash is only the address's guess");
   assert.equal(seen.title, "The Real Film", "the title goes even when the load was seen");
   assert.equal(seen.pageUrl, "https://watch.test/film", "its page goes too");
+  // Words run together are a name, not a hash: it stays, and no title goes with it.
+  const words = "TheLordOfTheRingsExtendedEdition";
+  // (The server's name for it, not the address's: an address's own name is always a guess, #948.)
+  const long = await offered({ url: "https://cdn.test/v/get/7.mkv", finalUrl: "https://cdn.test/v/get/7.mkv", filename: `${words}.mkv`, mime: "video/x-matroska", tabId: 5 });
+  assert.equal(long.nameGuessed, undefined, "a long name of words is the file's own");
+  assert.equal(long.title, undefined, "no title for a name that says something");
+  assert.equal(long.filename, `${words}.mkv`);
   const own = await offered({ url: "https://cdn.test/v/real.mkv", finalUrl: "https://cdn.test/v/real.mkv", filename: "Real Film (2024).mkv", mime: "video/x-matroska", tabId: 5 });
   assert.equal(own.nameGuessed, undefined, "a name of its own stays");
   assert.equal(own.title, undefined, "no title needed");

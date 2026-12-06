@@ -23219,8 +23219,6 @@ mod redownload_tests {
                 // No windows: the test looks at the rows.
                 show_progress: false,
                 show_complete: false,
-                // 8: the fan-out these tests had before 32 became the default (#1575).
-                max_connections: 8,
                 ..Settings::default()
             },
             queues: Vec::new(),
@@ -23498,8 +23496,6 @@ mod fresh_address_tests {
                 // No windows: the test looks at the rows.
                 show_progress: false,
                 show_complete: false,
-                // 8: the fan-out these tests had before 32 became the default (#1575).
-                max_connections: 8,
                 ..Settings::default()
             },
             queues: Vec::new(),
@@ -23567,8 +23563,6 @@ mod fresh_address_tests {
                 },
                 Options {
                     save_interval: Duration::from_millis(100),
-                    // 8: the fan-out these tests had before 32 became the default (#1575).
-                    max_connections: 8,
                     ..Options::default()
                 },
             )
@@ -24075,8 +24069,6 @@ mod killed_tests {
                 },
                 Options {
                     save_interval: Duration::from_millis(100),
-                    // 8: the fan-out these tests had before 32 became the default (#1575).
-                    max_connections: 8,
                     ..Options::default()
                 },
             )
@@ -25238,8 +25230,6 @@ mod stop_and_keep_tests {
                 // No windows: the test looks at the rows.
                 show_progress: false,
                 show_complete: false,
-                // 8: the fan-out these tests had before 32 became the default (#1575).
-                max_connections: 8,
                 ..Settings::default()
             },
             queues,
@@ -25454,8 +25444,6 @@ mod duration_column_tests {
             settings: Settings {
                 show_progress: false,
                 show_complete: false,
-                // 8: the fan-out these tests had before 32 became the default (#1575).
-                max_connections: 8,
                 ..Settings::default()
             },
             queues: Vec::new(),
@@ -25964,8 +25952,6 @@ mod when_done_wait_tests {
                 // No windows: the test looks at the rows.
                 show_progress: false,
                 show_complete: false,
-                // 8: the fan-out these tests had before 32 became the default (#1575).
-                max_connections: 8,
                 ..Settings::default()
             },
             queues: Vec::new(),

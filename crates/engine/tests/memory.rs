@@ -49,8 +49,6 @@ async fn memory_held_for_the_disk_stays_within_its_cap() {
         Options {
             retry_delay: std::time::Duration::from_millis(50),
             slow_disk: Some(disk),
-            // The 8 connections this test measures (32 would trip this machine's loopback, #1575).
-            max_connections: 8,
             ..Options::default()
         },
     );
