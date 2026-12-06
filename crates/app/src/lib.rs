@@ -50,10 +50,12 @@ mod metered;
 mod model;
 mod mover;
 mod native;
+mod netcheck;
 mod netwatch;
 mod options;
 mod pacfetch;
 mod palette;
+mod phonefiletree;
 mod phonekit;
 mod phonesel;
 mod playlistdlg;
@@ -199,6 +201,14 @@ pub fn hands_off() -> bool {
 pub fn offscreen() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| std::env::var_os("MDM_OFFSCREEN").is_some_and(|v| v == "1"))
+}
+
+/// Pictures (MDM_TEST_ACTIVE): every window drawn as the focused one, title bars (winui::caption,
+/// win32::keep_from_foreground for the system's own) and all, though off-screen windows never
+/// have the focus. One switch, read once.
+pub fn test_active() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("MDM_TEST_ACTIVE").is_some())
 }
 
 /// The clipboard's text, if any. Never read in an off-screen run ([`offscreen`]): its windows
@@ -488,6 +498,12 @@ pub fn main() -> std::process::ExitCode {
     // the system's keychain with it (#44).
     if std::env::args().nth(1).as_deref() == Some("--forget-sign-ins") {
         return secrets::forget_all();
+    }
+    // The network notice's Unblock (#2545, netcheck.rs), started elevated: turns off the Windows
+    // Firewall rules that block this program's own outgoing connections, and nothing else.
+    #[cfg(windows)]
+    if std::env::args().nth(1).as_deref() == Some(netcheck::UNBLOCK) {
+        return netcheck::unblock_main();
     }
     // The local time's offset, asked on a thread of its own from now on (#536).
     clock::start();

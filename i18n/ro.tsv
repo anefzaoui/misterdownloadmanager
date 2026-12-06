@@ -64,6 +64,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	Matches {n} article now (it adds new ones only):|Matches {n} articles now (it adds new ones only):	Se potrivește acum cu {n} articol (adaugă doar articole noi):|Se potrivește acum cu {n} articole (adaugă doar articole noi):|Se potrivește acum cu {n} articole (adaugă doar articole noi):
+#. count in a dialog box
+#. confirmation dialog for Delete Missing; {n} = number of missing completed list entries
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Remove {n} missing download from the list? Only the list entry will be removed; no files on disk will be deleted.|Remove {n} missing downloads from the list? Only the list entries will be removed; no files on disk will be deleted.	Eliminați {n} descărcare lipsă din listă? Doar intrarea din listă va fi eliminată; niciun fișier de pe disc nu va fi șters.|Eliminați {n} descărcări lipsă din listă? Doar intrările din listă vor fi eliminate; niciun fișier de pe disc nu va fi șters.|Eliminați {n} de descărcări lipsă din listă? Doar intrările din listă vor fi eliminate; niciun fișier de pe disc nu va fi șters.
 #. count in archtest.rs
 #. in a download's log: the archive test found files in it that don't read back whole; {n} how many, {files} their names
 #. {n} = a number (keep the braces as they are)
@@ -85,6 +90,11 @@
 #, machine
 @plural	This import changes {n} setting. Check it, then choose Apply.|This import changes {n} settings. Check them, then choose Apply.	Acest import modifică {n} setare. Verificați setarea, apoi selectați Aplicare.|Acest import modifică {n} setări. Verificați setările, apoi selectați Aplicare.|Acest import modifică {n} de setări. Verificați setările, apoi selectați Aplicare.
 #. count in a dialog box
+#. the Turn off computer / Exit when done window: it waits until no download is still running or finishing (writing its file, being extracted…); {n} = how many are left
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Waiting for {n} download to finish.|Waiting for {n} downloads to finish.	Se așteaptă finalizarea unei descărcări ({n}).|Se așteaptă finalizarea a {n} descărcări.|Se așteaptă finalizarea a {n} de descărcări.
+#. count in a dialog box
 #. under the first failed downloads in the summary of a group of downloads: {n} more failed (Show in list shows them all)
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -94,6 +104,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	and {n} other file|and {n} other files	și {n} alt fișier|și {n} alte fișiere|și {n} alte fișiere
+#. count in phonefiletree.rs
+#. the phone's torrent files: under a folder's name; {chosen} of its {n} files are chosen and {size} is the folder's size (as in: 312 of 2000 files · 4.1 GB)
+#. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+@plural	{chosen} of {n} file · {size}|{chosen} of {n} files · {size}	{chosen} din {n} fișier · {size}|{chosen} din {n} fișiere · {size}|{chosen} din {n} de fișiere · {size}
 #. count in a download's progress window
 #. a connection closed because the server allows only that many
 #. {host} = a server name such as "example.com"; {n} = a number (keep the braces as they are)
@@ -176,6 +191,16 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} file had the name of a file there already and was numbered|{n} files had the name of a file there already and were numbered	{n} fișier avea deja numele unui fișier existent și a fost numerotat|{n} fișiere aveau deja numele unui fișier existent și au fost numerotate|{n} fișiere aveau deja numele unui fișier existent și au fost numerotate
+#. count in phonefiletree.rs
+#. the phone's torrent files: how many files the search and the kind filter show
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	{n} file matches|{n} files match	{n} fișier se potrivește|{n} fișiere se potrivesc|{n} de fișiere se potrivesc
+#. count in phonefiletree.rs
+#. the phone's torrent files: the bar at the bottom; {n} files and {size} of {total} bytes are chosen to download (as in: 312 files · 4.2 GB of 38 GB chosen)
+#. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+@plural	{n} file · {size} of {total} chosen|{n} files · {size} of {total} chosen	{n} fișier · {size} din {total} selectat|{n} fișiere · {size} din {total} selectate|{n} de fișiere · {size} din {total} selectate
 #. count in preview.rs
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -514,6 +539,10 @@
 #. an error: a server on this computer redirected the download to the internet, which would not go through the chosen network adapter; {adapter} its name
 #, machine
 	a server on this computer sent the download elsewhere, which would not go through {adapter}	un server de pe acest computer a trimis descărcarea în altă parte, care nu ar trece prin {adapter}
+#. text in the Options window; text in phonesettings.rs
+#. Import settings: why the settings that run a program (the 7-Zip program, yt-dlp's own config) are not ticked when the review opens
+#, machine
+	A setting that runs a program is not ticked: tick it only if you trust where the file comes from.	O setare care execută un program nu este bifată: bifați-o doar dacă aveți încredere în sursa fișierului.
 #. message or event log entry in the main window
 #. tooltip on the disabled Rename box for a single-file torrent
 #, machine
@@ -854,6 +883,29 @@
 #. Options → Add an account: a note under the user name and password fields (Mega-Debrid bans the address for some minutes after a few wrong passwords)
 #, machine
 	After a few wrong passwords the service blocks this connection for some minutes.	După câteva parole greșite, serviciul blochează această conexiune pentru câteva minute.
+#. text in a dialog box
+#. the Exit when done window, under "Waiting for 2 downloads to finish.": after they finish, MDM closes
+#, machine
+	After that, Mister Download Manager will exit.	După aceea, Mister Download Manager se va închide.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then sleep
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will go to sleep in {n} seconds.	După aceea, computerul va intra în repaus în {n} secunde.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then hibernate
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will hibernate in {n} seconds.	După aceea, computerul va hiberna în {n} secunde.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then shut down
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will shut down in {n} seconds.	După aceea, computerul se va închide în {n} secunde.
+#. text in a dialog box
+#. the Hang up modem when done window, under "Waiting for 2 downloads to finish.": after they finish, the dial-up connection is ended
+#, machine
+	After that, the dial-up connection will be ended.	După aceea, conexiunea dial-up va fi întreruptă.
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -884,6 +936,10 @@
 #. the phone's Download a gallery: no limit on how many files
 #, machine
 	All of them	Toate
+#. text in phonesettings.rs
+#. the phone's Import settings: a group's row (under its heading) that ticks all its changes
+#, machine
+	All of this group	Toate setările din acest grup
 #. text in grabberphone.rs
 #. the phone's Link grabber: a package's row that ticks all its links
 #, machine
@@ -1071,6 +1127,11 @@
 #. Import settings: no smallest size: files of any size are taken over
 #, machine
 	Any size	Orice dimensiune
+#. text in the Options window; text in phonesettings.rs
+#. button: Import settings: makes the changes ticked; {n} is how many are ticked, {total} how many the import has
+#. {n} = a number (keep the braces as they are)
+#, machine
+	Apply {n} of {total}	Aplicați {n} din {total}
 #. button in the Options window; text in phonesettings.rs
 #, machine
 	Apply	Aplicare
@@ -1172,6 +1233,10 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Asking...	Se întreabă...
+#. text in phonefiletree.rs
+#. the phone's torrent files: a filter chip that shows only sound files (songs)
+#, machine
+	Audio	Audio
 #. text in the Download video window
 #. the phone's Download video page: the choices that are the sound alone
 #, machine
@@ -1669,6 +1734,10 @@
 #. the Columns dialog: what it is for, above its list of the download list's columns
 #, machine
 	Choose columns to show	Alegeți coloanele de afișat
+#. text in torrentphone.rs
+#. the phone's Add torrent: the row that opens the torrent's files, to choose which to download
+#, machine
+	Choose files	Alegeți fișierele
 #. text in langpick.rs
 #, machine
 	Choose the language Mister Download Manager shows its windows in:	Alegeți limba în care Mister Download Manager își afișează ferestrele:
@@ -1822,6 +1891,9 @@
 #. window title in a dialog box
 #, machine
 	Confirm deletion of downloads	Confirmare ștergere descărcări
+#. text in a dialog box; window title in a dialog box
+#, machine
+	Confirm deletion of missing downloads	Confirmare ștergere descărcări lipsă
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -2137,6 +2209,14 @@
 #. text in a dialog box; window title in a dialog box
 #, machine
 	Delete category	Ștergeți categoria
+#. message or event log entry in the main window
+#. title of the notice when Delete Missing finds no finished download whose file is gone
+#, machine
+	Delete Missing	Eliminare descărcări lipsă
+#. text in phonedl.rs
+#. the phone's ⋮ menu: remove completed downloads whose files are missing from disk
+#, machine
+	Delete missing	Eliminare descărcări lipsă
 #. message or event log entry in the main window; text in phonesystem.rs; text in the Scheduler window
 #. the phone's queue page: delete this queue (its downloads stay)
 #, machine
@@ -2951,6 +3031,10 @@
 #. window title: the question asked when the name typed in Download File Info's Save As is a file already there
 #, machine
 	File already exists	Fișierul există deja
+#. text in the download list
+#. spoken by a screen reader and shown in tooltips for a completed download whose file is missing on disk
+#, machine
+	File is missing	Fișierul lipsește
 #. text in the Options window
 #. tooltip of "Mark downloaded files as coming from the internet" on Linux
 #, machine
@@ -3640,6 +3724,10 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	In the categories: the selected category's menu	În categorii: meniul categoriei selectate
+#. text in settingsio.rs
+#. Import settings: an entry of a list setting (a tracker's address) that the list has, shown by its name alone
+#, machine
+	In the list	În listă
 #. text in the Options window
 #. Options → Accounts: the account's sign-in is in the system's keyring (Linux), which is locked now; MDM never unlocks it
 #, machine
@@ -3745,6 +3833,10 @@
 #. text in a dialog box
 #, machine
 	Invalid address	Adresă nevalidă
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that chooses the files not chosen and leaves out the chosen ones
+#, machine
+	Invert	Inversează
 #. text in the Options window
 #. Options → DNS over HTTPS: label before the server's IP addresses, which may be left empty
 #, machine
@@ -4073,6 +4165,10 @@
 #. text in the Options window
 #, machine
 	Launch Mister Download Manager on startup	Lansați Mister Download Manager la pornire
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that leaves out every file the search and the kind filter show
+#, machine
+	Leave these out	Exclude-le pe acestea
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -5062,6 +5158,10 @@
 #. tooltip on the Scheduler's weekdays when none is ticked
 #, machine
 	No day is ticked: the queue will not start	Nicio zi nu este bifată: coada nu va porni
+#. text in a dialog box
+#. the Turn off computer window, once every download running has finished (or failed, or was stopped): the countdown follows
+#, machine
+	No download is running any more.	Nicio descărcare nu mai este în curs.
 #. message or event log entry in the main window
 #, machine
 	No download links were found in the clipboard. Copy a text with http, https, ftp or magnet links in it, and try again.	Nu au fost găsite linkuri de descărcare în clipboard. Copiați un text cu linkuri http, https, ftp sau magnet și încercați din nou.
@@ -5113,6 +5213,10 @@
 #. Scheduler → Files in the queue: the title in the empty list
 #, machine
 	No files in this queue	Niciun fișier în această coadă
+#. text in phonefiletree.rs
+#. the phone's torrent files: the search and the kind filter show no file
+#, machine
+	No files match	Niciun fișier nu se potrivește
 #. text in a dialog box
 #, machine
 	No folders yet	Niciun folder încă
@@ -5154,6 +5258,10 @@
 #. the phone's browser: find in page: no match; {n} is not used
 #, machine
 	No matches	Nicio potrivire
+#. message or event log entry in the main window
+#. message when Delete Missing finds no finished download whose file is gone
+#, machine
+	No missing downloads found.	Nu s-au găsit descărcări lipsă.
 #. message or event log entry in the main window
 #. a video's or gallery's log: MDM looked for a newer yt-dlp (or gallery-dl) and the one it has is the newest; {name} = its name
 #. {name} = a file name (keep the braces as they are)
@@ -5309,6 +5417,10 @@
 #. value in a column's filter list in the download list
 #, machine
 	Not in a queue	Nu este într-o coadă
+#. text in settingsio.rs
+#. Import settings: an entry of a list setting (a site rule, a tracker, a category) that the list doesn't have (before the import, or after it)
+#, machine
+	Not in the list	Nu este în listă
 #. text in helpersphone.rs
 #. the phone's Helpers: a helper isn't on the phone
 #, machine
@@ -5542,6 +5654,10 @@
 #. text in the Options window
 #, machine
 	One address per line; * stands for any text: example.com/private/*	O adresă pe linie; * înseamnă orice text: example.com/private/*
+#. text in phonefiletree.rs
+#. the phone's torrent files: said when an action would leave no file chosen; a torrent already added downloads one file at least; {file} is the file kept
+#, machine
+	One file stays chosen: {file}	Un fișier rămâne selectat: {file}
 #. text in settingsnames.rs
 #, machine
 	One folder for every download	Un singur folder pentru fiecare descărcare
@@ -5936,6 +6052,10 @@
 #. text in settingsnames.rs
 #, machine
 	Phone: delete the finished files too	Telefon: se șterg și fișierele finalizate
+#. text in phonefiletree.rs
+#. the phone's torrent files: a filter chip that shows only picture files (photos, covers)
+#, machine
+	Pictures	Imagini
 #. text in a download's progress window
 #. tab title: the parts the torrent is made of
 #, machine
@@ -6621,6 +6741,10 @@
 #. the phone's browser's settings: the search engine
 #, machine
 	Search engine	Motor de căutare
+#. text in phonefiletree.rs
+#. the phone's torrent files: the hint in the search box over the list of files
+#, machine
+	Search files	Căutare fișiere
 #. text in phonebrowser.rs
 #. the phone's browser: the address bar's hint
 #, machine
@@ -6675,6 +6799,10 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Select the previous / next download	Selectați descărcarea anterioară/următoare
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that chooses every file the search and the kind filter show
+#, machine
+	Select these	Selectează-le pe acestea
 #. text in the Add torrent window; text in torrentphone.rs
 #. the files chosen: {files} = "3 files", {size} = their total size
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
@@ -11726,8 +11854,17 @@ menu	Dark Mode support	Suport pentru modul întunecat
 #, machine
 menu	Delete	Ștergere
 #. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+menu	Delete &Missing	Eliminare descărcări &lipsă
+#. menu command in the main window
 #, machine
 menu	Delete from queue	Ștergeți din coadă
+#. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+menu	Delete Missing	Eliminare descărcări lipsă
 #. menu command in the main window
 #. View → Draw with: a graphics system's name (Microsoft's), usually kept as is
 #, machine
@@ -12151,6 +12288,10 @@ toolbar	Delete	Ștergere
 #. toolbar button in the main window
 #, machine
 toolbar	Delete Completed	Ștergere finalizate
+#. toolbar button in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+toolbar	Delete Missing	Eliminare descărcări lipsă
 #. toolbar button in the main window
 #. plural noun: opens the Options window (settings)
 #, machine

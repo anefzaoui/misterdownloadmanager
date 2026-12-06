@@ -64,6 +64,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	Matches {n} article now (it adds new ones only):|Matches {n} articles now (it adds new ones only):	இப்போது {n} கட்டுரையுடன் பொருந்துகிறது (புதியவற்றை மட்டுமே சேர்க்கிறது):|இப்போது {n} கட்டுரைகளுடன் பொருந்துகிறது (புதியவற்றை மட்டுமே சேர்க்கிறது):
+#. count in a dialog box
+#. confirmation dialog for Delete Missing; {n} = number of missing completed list entries
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Remove {n} missing download from the list? Only the list entry will be removed; no files on disk will be deleted.|Remove {n} missing downloads from the list? Only the list entries will be removed; no files on disk will be deleted.	பட்டியலிலிருந்து கோப்பு இல்லாத {n} பதிவிறக்கத்தை நீக்க வேண்டுமா? பட்டியல் உள்ளீடு மட்டுமே நீக்கப்படும்; வட்டில் உள்ள கோப்புகள் எதுவும் நீக்கப்படாது.|பட்டியலிலிருந்து கோப்பு இல்லாத {n} பதிவிறக்கங்களை நீக்க வேண்டுமா? பட்டியல் உள்ளீடுகள் மட்டுமே நீக்கப்படும்; வட்டில் உள்ள கோப்புகள் எதுவும் நீக்கப்படாது.
 #. count in archtest.rs
 #. in a download's log: the archive test found files in it that don't read back whole; {n} how many, {files} their names
 #. {n} = a number (keep the braces as they are)
@@ -85,6 +90,11 @@
 #, machine
 @plural	This import changes {n} setting. Check it, then choose Apply.|This import changes {n} settings. Check them, then choose Apply.	இந்த இறக்குமதி {n} அமைப்பை மாற்றுகிறது. அதைச் சரிபார்த்து, பின்னர் 'பயன்படுத்து' என்பதைத் தேர்வுசெய்யவும்.|இந்த இறக்குமதி {n} அமைப்புகளை மாற்றுகிறது. அவற்றைச் சரிபார்த்து, பின்னர் 'பயன்படுத்து' என்பதைத் தேர்வுசெய்யவும்.
 #. count in a dialog box
+#. the Turn off computer / Exit when done window: it waits until no download is still running or finishing (writing its file, being extracted…); {n} = how many are left
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Waiting for {n} download to finish.|Waiting for {n} downloads to finish.	{n} பதிவிறக்கம் முடிவடையும் வரை காத்திருக்கிறது.|{n} பதிவிறக்கங்கள் முடிவடையும் வரை காத்திருக்கிறது.
+#. count in a dialog box
 #. under the first failed downloads in the summary of a group of downloads: {n} more failed (Show in list shows them all)
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -94,6 +104,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	and {n} other file|and {n} other files	மேலும் {n} கோப்பு|மேலும் {n} கோப்புகள்
+#. count in phonefiletree.rs
+#. the phone's torrent files: under a folder's name; {chosen} of its {n} files are chosen and {size} is the folder's size (as in: 312 of 2000 files · 4.1 GB)
+#. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+@plural	{chosen} of {n} file · {size}|{chosen} of {n} files · {size}	{n} கோப்பில் {chosen} தேர்ந்தெடுக்கப்பட்டது · {size}|{n} கோப்புகளில் {chosen} தேர்ந்தெடுக்கப்பட்டன · {size}
 #. count in a download's progress window
 #. a connection closed because the server allows only that many
 #. {host} = a server name such as "example.com"; {n} = a number (keep the braces as they are)
@@ -176,6 +191,16 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} file had the name of a file there already and was numbered|{n} files had the name of a file there already and were numbered	{n} கோப்பின் பெயர் ஏற்கனவே இருந்த கோப்பின் பெயருடன் ஒத்திருந்ததால் எண்ணிடப்பட்டது|{n} கோப்புகளின் பெயர்கள் ஏற்கனவே இருந்த கோப்புகளின் பெயர்களுடன் ஒத்திருந்ததால் எண்ணிடப்பட்டன
+#. count in phonefiletree.rs
+#. the phone's torrent files: how many files the search and the kind filter show
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	{n} file matches|{n} files match	{n} கோப்பு பொருந்துகிறது|{n} கோப்புகள் பொருந்துகின்றன
+#. count in phonefiletree.rs
+#. the phone's torrent files: the bar at the bottom; {n} files and {size} of {total} bytes are chosen to download (as in: 312 files · 4.2 GB of 38 GB chosen)
+#. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+@plural	{n} file · {size} of {total} chosen|{n} files · {size} of {total} chosen	{n} கோப்பு · {total}-இல் {size} தேர்ந்தெடுக்கப்பட்டது|{n} கோப்புகள் · {total}-இல் {size} தேர்ந்தெடுக்கப்பட்டன
 #. count in preview.rs
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -514,6 +539,10 @@
 #. an error: a server on this computer redirected the download to the internet, which would not go through the chosen network adapter; {adapter} its name
 #, machine
 	a server on this computer sent the download elsewhere, which would not go through {adapter}	இந்தக் கணினியில் உள்ள ஒரு சேவையகம் பதிவிறக்கத்தை வேறு இடத்திற்கு அனுப்பியது; அது {adapter} வழியாகச் செல்லாது
+#. text in the Options window; text in phonesettings.rs
+#. Import settings: why the settings that run a program (the 7-Zip program, yt-dlp's own config) are not ticked when the review opens
+#, machine
+	A setting that runs a program is not ticked: tick it only if you trust where the file comes from.	ஒரு நிரலை இயக்கும் அமைப்பு தேர்வு செய்யப்படவில்லை: இக்கோப்பு எங்கிருந்து வருகிறது என்பதில் உங்களுக்கு நம்பிக்கை இருந்தால் மட்டுமே தேர்வு செய்யவும்.
 #. message or event log entry in the main window
 #. tooltip on the disabled Rename box for a single-file torrent
 #, machine
@@ -854,6 +883,29 @@
 #. Options → Add an account: a note under the user name and password fields (Mega-Debrid bans the address for some minutes after a few wrong passwords)
 #, machine
 	After a few wrong passwords the service blocks this connection for some minutes.	சில தவறான கடவுச்சொற்களுக்குப் பிறகு, சேவை இந்த இணைப்பை சில நிமிடங்களுக்குத் தடுக்கிறது.
+#. text in a dialog box
+#. the Exit when done window, under "Waiting for 2 downloads to finish.": after they finish, MDM closes
+#, machine
+	After that, Mister Download Manager will exit.	அதன் பிறகு, Mister Download Manager மூடப்படும்.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then sleep
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will go to sleep in {n} seconds.	அதன் பிறகு, கணினி {n} வினாடிகளில் உறக்கநிலைக்குச் செல்லும்.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then hibernate
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will hibernate in {n} seconds.	அதன் பிறகு, கணினி {n} வினாடிகளில் மிகையுறக்கநிலைக்குச் செல்லும்.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then shut down
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will shut down in {n} seconds.	அதன் பிறகு, கணினி {n} வினாடிகளில் பணிநிறுத்தம் செய்யப்படும்.
+#. text in a dialog box
+#. the Hang up modem when done window, under "Waiting for 2 downloads to finish.": after they finish, the dial-up connection is ended
+#, machine
+	After that, the dial-up connection will be ended.	அதன் பிறகு, டயல்-அப் இணைப்பு துண்டிக்கப்படும்.
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -884,6 +936,10 @@
 #. the phone's Download a gallery: no limit on how many files
 #, machine
 	All of them	அனைத்தும்
+#. text in phonesettings.rs
+#. the phone's Import settings: a group's row (under its heading) that ticks all its changes
+#, machine
+	All of this group	இந்தக் குழுவின் அனைத்தும்
 #. text in grabberphone.rs
 #. the phone's Link grabber: a package's row that ticks all its links
 #, machine
@@ -1071,6 +1127,11 @@
 #. Import settings: no smallest size: files of any size are taken over
 #, machine
 	Any size	எந்த அளவும்
+#. text in the Options window; text in phonesettings.rs
+#. button: Import settings: makes the changes ticked; {n} is how many are ticked, {total} how many the import has
+#. {n} = a number (keep the braces as they are)
+#, machine
+	Apply {n} of {total}	{total}-இல் {n}-ஐப் பயன்படுத்தவும்
 #. button in the Options window; text in phonesettings.rs
 #, machine
 	Apply	பயன்படுத்து
@@ -1163,6 +1224,10 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Asking...	கேட்கிறது...
+#. text in phonefiletree.rs
+#. the phone's torrent files: a filter chip that shows only sound files (songs)
+#, machine
+	Audio	ஆடியோ
 #. text in the Download video window
 #. the phone's Download video page: the choices that are the sound alone
 #, machine
@@ -1660,6 +1725,10 @@
 #. the Columns dialog: what it is for, above its list of the download list's columns
 #, machine
 	Choose columns to show	காட்ட வேண்டிய நெடுவரிசைகளைத் தேர்வுசெய்யவும்
+#. text in torrentphone.rs
+#. the phone's Add torrent: the row that opens the torrent's files, to choose which to download
+#, machine
+	Choose files	கோப்புகளைத் தேர்வுசெய்க
 #. text in langpick.rs
 #, machine
 	Choose the language Mister Download Manager shows its windows in:	Mister Download Manager சாளரங்களைக் காட்டும் மொழியைத் தேர்ந்தெடுக்கவும்:
@@ -1813,6 +1882,9 @@
 #. window title in a dialog box
 #, machine
 	Confirm deletion of downloads	பதிவிறக்கங்களை நீக்குவதை உறுதிப்படுத்தவும்
+#. text in a dialog box; window title in a dialog box
+#, machine
+	Confirm deletion of missing downloads	கோப்பு இல்லாத பதிவிறக்கங்களை நீக்குவதை உறுதிப்படுத்தவும்
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -2128,6 +2200,14 @@
 #. text in a dialog box; window title in a dialog box
 #, machine
 	Delete category	வகையை நீக்கவும்
+#. message or event log entry in the main window
+#. title of the notice when Delete Missing finds no finished download whose file is gone
+#, machine
+	Delete Missing	கோப்பு இல்லாத பதிவிறக்கங்களை நீக்குதல்
+#. text in phonedl.rs
+#. the phone's ⋮ menu: remove completed downloads whose files are missing from disk
+#, machine
+	Delete missing	கோப்பு இல்லாத பதிவிறக்கங்களை நீக்கவும்
 #. message or event log entry in the main window; text in phonesystem.rs; text in the Scheduler window
 #. the phone's queue page: delete this queue (its downloads stay)
 #, machine
@@ -2942,6 +3022,10 @@
 #. window title: the question asked when the name typed in Download File Info's Save As is a file already there
 #, machine
 	File already exists	கோப்பு ஏற்கனவே உள்ளது
+#. text in the download list
+#. spoken by a screen reader and shown in tooltips for a completed download whose file is missing on disk
+#, machine
+	File is missing	கோப்பைக் காணவில்லை
 #. text in the Options window
 #. tooltip of "Mark downloaded files as coming from the internet" on Linux
 #, machine
@@ -3631,6 +3715,10 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	In the categories: the selected category's menu	வகைகளில்: தேர்ந்தெடுக்கப்பட்ட வகையின் மெனு
+#. text in settingsio.rs
+#. Import settings: an entry of a list setting (a tracker's address) that the list has, shown by its name alone
+#, machine
+	In the list	பட்டியலில் உள்ளது
 #. text in the Options window
 #. Options → Accounts: the account's sign-in is in the system's keyring (Linux), which is locked now; MDM never unlocks it
 #, machine
@@ -3736,6 +3824,10 @@
 #. text in a dialog box
 #, machine
 	Invalid address	தவறான முகவரி
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that chooses the files not chosen and leaves out the chosen ones
+#, machine
+	Invert	நேர்மாறாக்கு
 #. text in the Options window
 #. Options → DNS over HTTPS: label before the server's IP addresses, which may be left empty
 #, machine
@@ -4065,6 +4157,10 @@
 #. text in the Options window
 #, machine
 	Launch Mister Download Manager on startup	தொடங்கும்போது Mister Download Manager ஐத் தொடங்கவும்
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that leaves out every file the search and the kind filter show
+#, machine
+	Leave these out	இவற்றைத் தவிர்த்திடுக
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -5054,6 +5150,10 @@
 #. tooltip on the Scheduler's weekdays when none is ticked
 #, machine
 	No day is ticked: the queue will not start	எந்த நாளும் குறிக்கப்படவில்லை: வரிசை தொடங்காது
+#. text in a dialog box
+#. the Turn off computer window, once every download running has finished (or failed, or was stopped): the countdown follows
+#, machine
+	No download is running any more.	பதிவிறக்கம் எதுவும் தற்போது இயங்கவில்லை.
 #. message or event log entry in the main window
 #, machine
 	No download links were found in the clipboard. Copy a text with http, https, ftp or magnet links in it, and try again.	கிளிப்போர்டில் பதிவிறக்க இணைப்புகள் எதுவும் கண்டறியப்படவில்லை. http, https, ftp அல்லது காந்த இணைப்புகள் உள்ள உரையை நகலெடுத்து மீண்டும் முயற்சிக்கவும்.
@@ -5105,6 +5205,10 @@
 #. Scheduler → Files in the queue: the title in the empty list
 #, machine
 	No files in this queue	இந்த வரிசையில் கோப்புகள் இல்லை
+#. text in phonefiletree.rs
+#. the phone's torrent files: the search and the kind filter show no file
+#, machine
+	No files match	கோப்புகள் எதுவும் பொருந்தவில்லை
 #. text in a dialog box
 #, machine
 	No folders yet	இதுவரை கோப்புறைகள் இல்லை
@@ -5146,6 +5250,10 @@
 #. the phone's browser: find in page: no match; {n} is not used
 #, machine
 	No matches	பொருத்தங்கள் இல்லை
+#. message or event log entry in the main window
+#. message when Delete Missing finds no finished download whose file is gone
+#, machine
+	No missing downloads found.	கோப்பு இல்லாத பதிவிறக்கங்கள் எதுவும் காணப்படவில்லை.
 #. message or event log entry in the main window
 #. a video's or gallery's log: MDM looked for a newer yt-dlp (or gallery-dl) and the one it has is the newest; {name} = its name
 #. {name} = a file name (keep the braces as they are)
@@ -5301,6 +5409,10 @@
 #. value in a column's filter list in the download list
 #, machine
 	Not in a queue	வரிசையில் இல்லை
+#. text in settingsio.rs
+#. Import settings: an entry of a list setting (a site rule, a tracker, a category) that the list doesn't have (before the import, or after it)
+#, machine
+	Not in the list	பட்டியலில் இல்லை
 #. text in helpersphone.rs
 #. the phone's Helpers: a helper isn't on the phone
 #, machine
@@ -5534,6 +5646,10 @@
 #. text in the Options window
 #, machine
 	One address per line; * stands for any text: example.com/private/*	ஒரு வரிக்கு ஒரு முகவரி; * என்பது எந்த உரைக்கும் பொருந்தும்: example.com/private/*
+#. text in phonefiletree.rs
+#. the phone's torrent files: said when an action would leave no file chosen; a torrent already added downloads one file at least; {file} is the file kept
+#, machine
+	One file stays chosen: {file}	ஒரு கோப்பு தேர்ந்தெடுக்கப்பட்ட நிலையில் இருக்கும்: {file}
 #. text in settingsnames.rs
 #, machine
 	One folder for every download	ஒவ்வொரு பதிவிறக்கத்திற்கும் ஒரு கோப்புறை
@@ -5928,6 +6044,10 @@
 #. text in settingsnames.rs
 #, machine
 	Phone: delete the finished files too	தொலைபேசி: முடிந்த கோப்புகளையும் நீக்குதல்
+#. text in phonefiletree.rs
+#. the phone's torrent files: a filter chip that shows only picture files (photos, covers)
+#, machine
+	Pictures	படங்கள்
 #. text in a download's progress window
 #. tab title: the parts the torrent is made of
 #, machine
@@ -6609,6 +6729,10 @@
 #. the phone's browser's settings: the search engine
 #, machine
 	Search engine	தேடுபொறி
+#. text in phonefiletree.rs
+#. the phone's torrent files: the hint in the search box over the list of files
+#, machine
+	Search files	கோப்புகளைத் தேடுக
 #. text in phonebrowser.rs
 #. the phone's browser: the address bar's hint
 #, machine
@@ -6663,6 +6787,10 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Select the previous / next download	முந்தைய / அடுத்த பதிவிறக்கத்தைத் தேர்ந்தெடுக்கவும்
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that chooses every file the search and the kind filter show
+#, machine
+	Select these	இவற்றைத் தேர்ந்தெடுக்கவும்
 #. text in the Add torrent window; text in torrentphone.rs
 #. the files chosen: {files} = "3 files", {size} = their total size
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
@@ -11710,8 +11838,17 @@ menu	Dark Mode support	டார்க் பயன்முறை ஆதரவ�
 #, machine
 menu	Delete	நீக்கவும்
 #. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+menu	Delete &Missing	கோப்பு இல்லாத பதிவிறக்கங்களை &நீக்கவும்
+#. menu command in the main window
 #, machine
 menu	Delete from queue	வரிசையிலிருந்து நீக்கவும்
+#. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+menu	Delete Missing	கோப்பு இல்லாத பதிவிறக்கங்களை நீக்கவும்
 #. menu command in the main window
 #. View → Draw with: a graphics system's name (Microsoft's), usually kept as is
 #, machine
@@ -12135,6 +12272,10 @@ toolbar	Delete	நீக்கவும்
 #. toolbar button in the main window
 #, machine
 toolbar	Delete Completed	முடிக்கப்பட்டவற்றை நீக்கவும்
+#. toolbar button in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+toolbar	Delete Missing	கோப்பு இல்லாத பதிவிறக்கங்களை நீக்கவும்
 #. toolbar button in the main window
 #. plural noun: opens the Options window (settings)
 #, machine

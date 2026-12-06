@@ -64,6 +64,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	Matches {n} article now (it adds new ones only):|Matches {n} articles now (it adds new ones only):	आता {n} लेख जुळटा (तो फकत नवे जोडटा):|आता {n} लेख जुळटात (तो फकत नवे जोडटा):
+#. count in a dialog box
+#. confirmation dialog for Delete Missing; {n} = number of missing completed list entries
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Remove {n} missing download from the list? Only the list entry will be removed; no files on disk will be deleted.|Remove {n} missing downloads from the list? Only the list entries will be removed; no files on disk will be deleted.	सूचीतल्यान {n} फायल मेळना अशें डाउनलोड काडून उडोवपाची तुमची खात्री आसा? फकत सूचींतली नोंद काडटले; डिस्कांतली कसलीच फायल डिलीट जावची ना.|सूचीतल्यान {n} फायल मेळना अशे डाउनलोड काडून उडोवपाची तुमची खात्री आसा? फकत सूचींतल्यो नोंदी काडटले; डिस्कांतली कसलीच फायल डिलीट जावची ना.
 #. count in archtest.rs
 #. in a download's log: the archive test found files in it that don't read back whole; {n} how many, {files} their names
 #. {n} = a number (keep the braces as they are)
@@ -85,6 +90,11 @@
 #, machine
 @plural	This import changes {n} setting. Check it, then choose Apply.|This import changes {n} settings. Check them, then choose Apply.	ह्या आयातान {n} सेटिंग बदलता. ती तपासात, मागीर 'लागू करात' निवडाात.|ह्या आयातान {n} सेटिंग्स बदलतात. तीं तपासात, मागीर 'लागू करात' निवडाात.
 #. count in a dialog box
+#. the Turn off computer / Exit when done window: it waits until no download is still running or finishing (writing its file, being extracted…); {n} = how many are left
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Waiting for {n} download to finish.|Waiting for {n} downloads to finish.	{n} डाउनलोड पुराय जावपाची वाट पळयता.|{n} डाउनलोड पुराय जावपाची वाट पळयता.
+#. count in a dialog box
 #. under the first failed downloads in the summary of a group of downloads: {n} more failed (Show in list shows them all)
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -94,6 +104,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	and {n} other file|and {n} other files	आनी {n} हेर फायल|आनी {n} हेर फायली
+#. count in phonefiletree.rs
+#. the phone's torrent files: under a folder's name; {chosen} of its {n} files are chosen and {size} is the folder's size (as in: 312 of 2000 files · 4.1 GB)
+#. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+@plural	{chosen} of {n} file · {size}|{chosen} of {n} files · {size}	{n} फायलींपैकी {chosen} फायल · {size}|{n} फायलींपैकी {chosen} फायली · {size}
 #. count in a download's progress window
 #. a connection closed because the server allows only that many
 #. {host} = a server name such as "example.com"; {n} = a number (keep the braces as they are)
@@ -176,6 +191,16 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} file had the name of a file there already and was numbered|{n} files had the name of a file there already and were numbered	{n} फायलीक पयलींच थंय आशिल्ल्या फायलीचें नांव आशिल्लें आनी ताका क्रमांक दिलो|{n} फायलींक पयलींच थंय आशिल्ल्या फायलींचें नांव आशिल्लें आनी तांकां क्रमांक दिलो
+#. count in phonefiletree.rs
+#. the phone's torrent files: how many files the search and the kind filter show
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	{n} file matches|{n} files match	{n} फायल जुळता|{n} फायली जुळतात
+#. count in phonefiletree.rs
+#. the phone's torrent files: the bar at the bottom; {n} files and {size} of {total} bytes are chosen to download (as in: 312 files · 4.2 GB of 38 GB chosen)
+#. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+@plural	{n} file · {size} of {total} chosen|{n} files · {size} of {total} chosen	{n} फायल · {total} तंतली {size} निवडल्या|{n} फायली · {total} तंतली {size} निवडल्या
 #. count in preview.rs
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -514,6 +539,10 @@
 #. an error: a server on this computer redirected the download to the internet, which would not go through the chosen network adapter; {adapter} its name
 #, machine
 	a server on this computer sent the download elsewhere, which would not go through {adapter}	ह्या संगणकाचेर आशिल्ल्या सर्व्हरान डाउनलोड दुसरीकडेन धाडलें, जें {adapter} वरवीं वचचें ना
+#. text in the Options window; text in phonesettings.rs
+#. Import settings: why the settings that run a program (the 7-Zip program, yt-dlp's own config) are not ticked when the review opens
+#, machine
+	A setting that runs a program is not ticked: tick it only if you trust where the file comes from.	प्रोग्रॅम चालू करपी सेटिंग टीक केल्ली ना: फायल खंयच्यान आयल्या हाचेर विस्वास आसल्यारच ती टीक करात.
 #. message or event log entry in the main window
 #. tooltip on the disabled Rename box for a single-file torrent
 #, machine
@@ -854,6 +883,29 @@
 #. Options → Add an account: a note under the user name and password fields (Mega-Debrid bans the address for some minutes after a few wrong passwords)
 #, machine
 	After a few wrong passwords the service blocks this connection for some minutes.	कांय चुकीच्या पासवर्ड उपरांत सेवा कांय मिनटां खातीर हें कनेक्शन ब्लॉक करता.
+#. text in a dialog box
+#. the Exit when done window, under "Waiting for 2 downloads to finish.": after they finish, MDM closes
+#, machine
+	After that, Mister Download Manager will exit.	ते उपरांत, Mister Download Manager बंद जातलें.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then sleep
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will go to sleep in {n} seconds.	ते उपरांत, संगणक {n} सेकंदांनी स्लीप मोडात वतलो.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then hibernate
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will hibernate in {n} seconds.	ते उपरांत, संगणक {n} सेकंदांनी हायबरनेट जातलो.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then shut down
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will shut down in {n} seconds.	ते उपरांत, संगणक {n} सेकंदांनी बंद जातलो.
+#. text in a dialog box
+#. the Hang up modem when done window, under "Waiting for 2 downloads to finish.": after they finish, the dial-up connection is ended
+#, machine
+	After that, the dial-up connection will be ended.	ते उपरांत, डायल-अप जोडणी बंद जातली.
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -884,6 +936,10 @@
 #. the phone's Download a gallery: no limit on how many files
 #, machine
 	All of them	सगळीं
+#. text in phonesettings.rs
+#. the phone's Import settings: a group's row (under its heading) that ticks all its changes
+#, machine
+	All of this group	ह्या गटांतलें सगळें
 #. text in grabberphone.rs
 #. the phone's Link grabber: a package's row that ticks all its links
 #, machine
@@ -1071,6 +1127,11 @@
 #. Import settings: no smallest size: files of any size are taken over
 #, machine
 	Any size	खंयचोय आकार
+#. text in the Options window; text in phonesettings.rs
+#. button: Import settings: makes the changes ticked; {n} is how many are ticked, {total} how many the import has
+#. {n} = a number (keep the braces as they are)
+#, machine
+	Apply {n} of {total}	{total} तलीं {n} लागू करात
 #. button in the Options window; text in phonesettings.rs
 #, machine
 	Apply	लागू करात
@@ -1163,6 +1224,10 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Asking...	विचारता...
+#. text in phonefiletree.rs
+#. the phone's torrent files: a filter chip that shows only sound files (songs)
+#, machine
+	Audio	ऑडिओ
 #. text in the Download video window
 #. the phone's Download video page: the choices that are the sound alone
 #, machine
@@ -1660,6 +1725,10 @@
 #. the Columns dialog: what it is for, above its list of the download list's columns
 #, machine
 	Choose columns to show	दाखोवपा खातीर स्तंभ विंचून काडात
+#. text in torrentphone.rs
+#. the phone's Add torrent: the row that opens the torrent's files, to choose which to download
+#, machine
+	Choose files	फायली निवडा
 #. text in langpick.rs
 #, machine
 	Choose the language Mister Download Manager shows its windows in:	Mister Download Manager जें भाशेंत आपलीं जनेलां दाखयता ती भास विंचून काडात:
@@ -1813,6 +1882,9 @@
 #. window title in a dialog box
 #, machine
 	Confirm deletion of downloads	डाउनलोड काडपाची पुष्टी
+#. text in a dialog box; window title in a dialog box
+#, machine
+	Confirm deletion of missing downloads	फायल मेळना अशे डाउनलोड काडून उडोवपाची पुष्टी करात
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -2128,6 +2200,14 @@
 #. text in a dialog box; window title in a dialog box
 #, machine
 	Delete category	वर्ग काडून उडोवचो
+#. message or event log entry in the main window
+#. title of the notice when Delete Missing finds no finished download whose file is gone
+#, machine
+	Delete Missing	फायल मेळना अशे डाउनलोड काडून उडोवप
+#. text in phonedl.rs
+#. the phone's ⋮ menu: remove completed downloads whose files are missing from disk
+#, machine
+	Delete missing	फायल मेळना अशे डाउनलोड काडून उडयात
 #. message or event log entry in the main window; text in phonesystem.rs; text in the Scheduler window
 #. the phone's queue page: delete this queue (its downloads stay)
 #, machine
@@ -2942,6 +3022,10 @@
 #. window title: the question asked when the name typed in Download File Info's Save As is a file already there
 #, machine
 	File already exists	फायल पयलींच आसा
+#. text in the download list
+#. spoken by a screen reader and shown in tooltips for a completed download whose file is missing on disk
+#, machine
+	File is missing	फायल मेळना
 #. text in the Options window
 #. tooltip of "Mark downloaded files as coming from the internet" on Linux
 #, machine
@@ -3623,6 +3707,10 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	In the categories: the selected category's menu	श्रेणींनीत: निवडिल्ले श्रेणीचें मेनू
+#. text in settingsio.rs
+#. Import settings: an entry of a list setting (a tracker's address) that the list has, shown by its name alone
+#, machine
+	In the list	सुचींत आसा
 #. text in the Options window
 #. Options → Accounts: the account's sign-in is in the system's keyring (Linux), which is locked now; MDM never unlocks it
 #, machine
@@ -3724,6 +3812,10 @@
 #. text in a dialog box
 #, machine
 	Invalid address	अवैध पत्तो
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that chooses the files not chosen and leaves out the chosen ones
+#, machine
+	Invert	उलट करा
 #. text in the Options window
 #. Options → DNS over HTTPS: label before the server's IP addresses, which may be left empty
 #, machine
@@ -4053,6 +4145,10 @@
 #. text in the Options window
 #, machine
 	Launch Mister Download Manager on startup	सुरू करतना Mister Download Manager सुरू करचें
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that leaves out every file the search and the kind filter show
+#, machine
+	Leave these out	ह्यो वगळा
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -5038,6 +5134,10 @@
 #. tooltip on the Scheduler's weekdays when none is ticked
 #, machine
 	No day is ticked: the queue will not start	खंयचोच दीस निवडूंक ना: रांग सुरू जावची ना
+#. text in a dialog box
+#. the Turn off computer window, once every download running has finished (or failed, or was stopped): the countdown follows
+#, machine
+	No download is running any more.	आतां खंयचोच डाउनलोड चालू ना.
 #. message or event log entry in the main window
 #, machine
 	No download links were found in the clipboard. Copy a text with http, https, ftp or magnet links in it, and try again.	क्लिपबोर्डांत डाउनलोड लिंको मेळ्ळ्यो नात. http, https, ftp वा मॅग्नेट लिंको आशिल्लो मजकूर कॉपी करात आनी परतून यत्न करात.
@@ -5089,6 +5189,10 @@
 #. Scheduler → Files in the queue: the title in the empty list
 #, machine
 	No files in this queue	ह्या रांगेत फायली ना
+#. text in phonefiletree.rs
+#. the phone's torrent files: the search and the kind filter show no file
+#, machine
+	No files match	कसलीच फायल जुळना
 #. text in a dialog box
 #, machine
 	No folders yet	अजून फोल्डरां नात
@@ -5130,6 +5234,10 @@
 #. the phone's browser: find in page: no match; {n} is not used
 #, machine
 	No matches	जुळपी मेळ्ळें ना
+#. message or event log entry in the main window
+#. message when Delete Missing finds no finished download whose file is gone
+#, machine
+	No missing downloads found.	फायल मेळना अशे डाउनलोड मेळ्ळे नात.
 #. message or event log entry in the main window
 #. a video's or gallery's log: MDM looked for a newer yt-dlp (or gallery-dl) and the one it has is the newest; {name} = its name
 #. {name} = a file name (keep the braces as they are)
@@ -5285,6 +5393,10 @@
 #. value in a column's filter list in the download list
 #, machine
 	Not in a queue	रांगेत ना
+#. text in settingsio.rs
+#. Import settings: an entry of a list setting (a site rule, a tracker, a category) that the list doesn't have (before the import, or after it)
+#, machine
+	Not in the list	सुचींत ना
 #. text in helpersphone.rs
 #. the phone's Helpers: a helper isn't on the phone
 #, machine
@@ -5518,6 +5630,10 @@
 #. text in the Options window
 #, machine
 	One address per line; * stands for any text: example.com/private/*	दरेक वळीक एक पत्तो; * खंयच्याय मजकुरा खातीर उबो रावता: example.com/private/*
+#. text in phonefiletree.rs
+#. the phone's torrent files: said when an action would leave no file chosen; a torrent already added downloads one file at least; {file} is the file kept
+#, machine
+	One file stays chosen: {file}	एक फायल निवडिल्ली उरता: {file}
 #. text in settingsnames.rs
 #, machine
 	One folder for every download	दर एका डाउनलोड खातीर एक फोल्डर
@@ -5912,6 +6028,10 @@
 #. text in settingsnames.rs
 #, machine
 	Phone: delete the finished files too	फोन: पुराय जाल्ल्यो फायलीय काडून उडयात
+#. text in phonefiletree.rs
+#. the phone's torrent files: a filter chip that shows only picture files (photos, covers)
+#, machine
+	Pictures	चित्रां
 #. text in a download's progress window
 #. tab title: the parts the torrent is made of
 #, machine
@@ -6597,6 +6717,10 @@
 #. the phone's browser's settings: the search engine
 #, machine
 	Search engine	सोद इंजिन
+#. text in phonefiletree.rs
+#. the phone's torrent files: the hint in the search box over the list of files
+#, machine
+	Search files	फायली सोधा
 #. text in phonebrowser.rs
 #. the phone's browser: the address bar's hint
 #, machine
@@ -6651,6 +6775,10 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Select the previous / next download	आदलो / फुडलो डाउनलोड निवडात
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that chooses every file the search and the kind filter show
+#, machine
+	Select these	ह्यो निवडा
 #. text in the Add torrent window; text in torrentphone.rs
 #. the files chosen: {files} = "3 files", {size} = their total size
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
@@ -11690,8 +11818,17 @@ menu	Dark Mode support	डार्क मोड आदार
 #, machine
 menu	Delete	काडात
 #. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+menu	Delete &Missing	&गळिल्ले काडून उडयात
+#. menu command in the main window
 #, machine
 menu	Delete from queue	रांगेंतल्यान काडात
+#. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+menu	Delete Missing	फायल मेळना अशे डाउनलोड काडून उडयात
 #. menu command in the main window
 #. View → Draw with: a graphics system's name (Microsoft's), usually kept as is
 #, machine
@@ -12115,6 +12252,10 @@ toolbar	Delete	काडून उडयात
 #. toolbar button in the main window
 #, machine
 toolbar	Delete Completed	पूर्ण जाल्लीं काडून उडयात
+#. toolbar button in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+toolbar	Delete Missing	फायल मेळना अशे डाउनलोड काडून उडयात
 #. toolbar button in the main window
 #. plural noun: opens the Options window (settings)
 #, machine

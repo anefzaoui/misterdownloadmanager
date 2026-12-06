@@ -56,6 +56,10 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	Matches {n} article now (it adds new ones only):|Matches {n} articles now (it adds new ones only):	当前匹配 {n} 篇文章（仅添加新文章）：
+#. count in a dialog box
+#. confirmation dialog for Delete Missing; {n} = number of missing completed list entries
+#. {n} = a number (keep the braces as they are)
+@plural	Remove {n} missing download from the list? Only the list entry will be removed; no files on disk will be deleted.|Remove {n} missing downloads from the list? Only the list entries will be removed; no files on disk will be deleted.	确定要从列表中移除 {n} 个缺失的下载任务吗？仅移除列表记录，不会删除磁盘上的任何文件。
 #. count in archtest.rs
 #. in a download's log: the archive test found files in it that don't read back whole; {n} how many, {files} their names
 #. {n} = a number (keep the braces as they are)
@@ -75,6 +79,11 @@
 #, machine
 @plural	This import changes {n} setting. Check it, then choose Apply.|This import changes {n} settings. Check them, then choose Apply.	此导入将更改 {n} 项设置。请检查这些设置，然后选择“应用”。
 #. count in a dialog box
+#. the Turn off computer / Exit when done window: it waits until no download is still running or finishing (writing its file, being extracted…); {n} = how many are left
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Waiting for {n} download to finish.|Waiting for {n} downloads to finish.	正在等待 {n} 个下载完成。
+#. count in a dialog box
 #. under the first failed downloads in the summary of a group of downloads: {n} more failed (Show in list shows them all)
 #. {n} = a number (keep the braces as they are)
 @plural	and {n} more|and {n} more	另有 {n} 个
@@ -82,6 +91,11 @@
 #. "files already there" question, under the first path: {n} = how many more
 #. {n} = a number (keep the braces as they are)
 @plural	and {n} other file|and {n} other files	以及其他 {n} 个文件
+#. count in phonefiletree.rs
+#. the phone's torrent files: under a folder's name; {chosen} of its {n} files are chosen and {size} is the folder's size (as in: 312 of 2000 files · 4.1 GB)
+#. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+@plural	{chosen} of {n} file · {size}|{chosen} of {n} files · {size}	已选 {chosen}/{n} 个文件 · {size}
 #. count in a download's progress window
 #. a connection closed because the server allows only that many
 #. {host} = a server name such as "example.com"; {n} = a number (keep the braces as they are)
@@ -156,6 +170,16 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} file had the name of a file there already and was numbered|{n} files had the name of a file there already and were numbered	已为 {n} 个同名文件重新编号
+#. count in phonefiletree.rs
+#. the phone's torrent files: how many files the search and the kind filter show
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	{n} file matches|{n} files match	{n} 个文件匹配
+#. count in phonefiletree.rs
+#. the phone's torrent files: the bar at the bottom; {n} files and {size} of {total} bytes are chosen to download (as in: 312 files · 4.2 GB of 38 GB chosen)
+#. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+@plural	{n} file · {size} of {total} chosen|{n} files · {size} of {total} chosen	已选 {n} 个文件 · {size}/{total}
 #. count in preview.rs
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -456,6 +480,10 @@
 #. an error: a server on this computer redirected the download to the internet, which would not go through the chosen network adapter; {adapter} its name
 #, machine
 	a server on this computer sent the download elsewhere, which would not go through {adapter}	本机服务器将下载重定向到其他地址，不会经过 {adapter}
+#. text in the Options window; text in phonesettings.rs
+#. Import settings: why the settings that run a program (the 7-Zip program, yt-dlp's own config) are not ticked when the review opens
+#, machine
+	A setting that runs a program is not ticked: tick it only if you trust where the file comes from.	涉及运行程序的设置默认未勾选：仅当您信任文件来源时才勾选。
 #. message or event log entry in the main window
 #. tooltip on the disabled Rename box for a single-file torrent
 #, machine
@@ -757,6 +785,29 @@
 #. text in the Options window; text in phoneoptions.rs
 #. Options → Add an account: a note under the user name and password fields (Mega-Debrid bans the address for some minutes after a few wrong passwords)
 	After a few wrong passwords the service blocks this connection for some minutes.	连续输错几次密码后，服务会屏蔽此连接几分钟。
+#. text in a dialog box
+#. the Exit when done window, under "Waiting for 2 downloads to finish.": after they finish, MDM closes
+#, machine
+	After that, Mister Download Manager will exit.	之后，Mister Download Manager 将退出。
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then sleep
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will go to sleep in {n} seconds.	之后，计算机将在 {n} 秒后进入睡眠状态。
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then hibernate
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will hibernate in {n} seconds.	之后，计算机将在 {n} 秒后进入休眠状态。
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then shut down
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will shut down in {n} seconds.	之后，计算机将在 {n} 秒后关机。
+#. text in a dialog box
+#. the Hang up modem when done window, under "Waiting for 2 downloads to finish.": after they finish, the dial-up connection is ended
+#, machine
+	After that, the dial-up connection will be ended.	之后，将断开拨号连接。
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Aland Islands	奥兰群岛
@@ -781,6 +832,10 @@
 #. the phone's Download a gallery: no limit on how many files
 #, machine
 	All of them	全部
+#. text in phonesettings.rs
+#. the phone's Import settings: a group's row (under its heading) that ticks all its changes
+#, machine
+	All of this group	该组的全部项
 #. text in grabberphone.rs
 #. the phone's Link grabber: a package's row that ticks all its links
 #, machine
@@ -951,6 +1006,11 @@
 #. Import settings: no smallest size: files of any size are taken over
 #, machine
 	Any size	任意大小
+#. text in the Options window; text in phonesettings.rs
+#. button: Import settings: makes the changes ticked; {n} is how many are ticked, {total} how many the import has
+#. {n} = a number (keep the braces as they are)
+#, machine
+	Apply {n} of {total}	应用 {n} 项 (共 {total} 项)
 #. button in the Options window; text in phonesettings.rs
 #, machine
 	Apply	应用
@@ -1028,6 +1088,10 @@
 #. Options → DNS settings: the test is running
 #. the trailing ... means it is still going on: keep it
 	Asking...	正在查询...
+#. text in phonefiletree.rs
+#. the phone's torrent files: a filter chip that shows only sound files (songs)
+#, machine
+	Audio	音频
 #. text in the Download video window
 #. the phone's Download video page: the choices that are the sound alone
 #, machine
@@ -1481,6 +1545,10 @@
 #. the Columns dialog: what it is for, above its list of the download list's columns
 #, machine
 	Choose columns to show	选择要显示的列
+#. text in torrentphone.rs
+#. the phone's Add torrent: the row that opens the torrent's files, to choose which to download
+#, machine
+	Choose files	选择文件
 #. text in langpick.rs
 #, machine
 	Choose the language Mister Download Manager shows its windows in:	选择 Mister Download Manager 显示窗口的语言：
@@ -1621,6 +1689,8 @@
 #. window title in a dialog box
 #, machine
 	Confirm deletion of downloads	确认删除下载任务
+#. text in a dialog box; window title in a dialog box
+	Confirm deletion of missing downloads	确认删除缺失的下载任务
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Congo	刚果（布）
@@ -1920,6 +1990,12 @@
 #. text in a dialog box; window title in a dialog box
 #, machine
 	Delete category	删除类别
+#. message or event log entry in the main window
+#. title of the notice when Delete Missing finds no finished download whose file is gone
+	Delete Missing	删除缺失任务
+#. text in phonedl.rs
+#. the phone's ⋮ menu: remove completed downloads whose files are missing from disk
+	Delete missing	删除缺失任务
 #. message or event log entry in the main window; text in phonesystem.rs; text in the Scheduler window
 #. the phone's queue page: delete this queue (its downloads stay)
 #, machine
@@ -2717,6 +2793,9 @@
 #. window title: the question asked when the name typed in Download File Info's Save As is a file already there
 #, machine
 	File already exists	文件已存在
+#. text in the download list
+#. spoken by a screen reader and shown in tooltips for a completed download whose file is missing on disk
+	File is missing	文件已缺失
 #. text in the Options window
 #. tooltip of "Mark downloaded files as coming from the internet" on Linux
 #, machine
@@ -3378,6 +3457,10 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	In the categories: the selected category's menu	在类别中：打开所选类别的菜单
+#. text in settingsio.rs
+#. Import settings: an entry of a list setting (a tracker's address) that the list has, shown by its name alone
+#, machine
+	In the list	列表中已有
 #. text in the Options window
 #. Options → Accounts: the account's sign-in is in the system's keyring (Linux), which is locked now; MDM never unlocks it
 #, machine
@@ -3481,6 +3564,10 @@
 #. text in a dialog box
 #, machine
 	Invalid address	地址无效
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that chooses the files not chosen and leaves out the chosen ones
+#, machine
+	Invert	反选
 #. text in the Options window
 #. Options → DNS over HTTPS: label before the server's IP addresses, which may be left empty
 #, machine
@@ -3789,6 +3876,10 @@
 #. text in the Options window
 #, machine
 	Launch Mister Download Manager on startup	开机时运行 Mister Download Manager
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that leaves out every file the search and the kind filter show
+#, machine
+	Leave these out	排除这些
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Lebanon	黎巴嫩
@@ -4736,6 +4827,10 @@
 #. tooltip on the Scheduler's weekdays when none is ticked
 #, machine
 	No day is ticked: the queue will not start	未勾选任何一天：队列不会启动
+#. text in a dialog box
+#. the Turn off computer window, once every download running has finished (or failed, or was stopped): the countdown follows
+#, machine
+	No download is running any more.	没有正在运行的下载了。
 #. message or event log entry in the main window
 #, machine
 	No download links were found in the clipboard. Copy a text with http, https, ftp or magnet links in it, and try again.	剪贴板中未找到下载链接。请复制包含 http、https、ftp 或 magnet 链接的文本，然后重试。
@@ -4787,6 +4882,10 @@
 #. Scheduler → Files in the queue: the title in the empty list
 #, machine
 	No files in this queue	此队列中没有文件
+#. text in phonefiletree.rs
+#. the phone's torrent files: the search and the kind filter show no file
+#, machine
+	No files match	没有匹配的文件
 #. text in a dialog box
 #, machine
 	No folders yet	尚无文件夹
@@ -4828,6 +4927,9 @@
 #. the phone's browser: find in page: no match; {n} is not used
 #, machine
 	No matches	无匹配项
+#. message or event log entry in the main window
+#. message when Delete Missing finds no finished download whose file is gone
+	No missing downloads found.	未找到缺失的下载任务。
 #. message or event log entry in the main window
 #. a video's or gallery's log: MDM looked for a newer yt-dlp (or gallery-dl) and the one it has is the newest; {name} = its name
 #. {name} = a file name (keep the braces as they are)
@@ -4978,6 +5080,10 @@
 #. value in a column's filter list in the download list
 #, machine
 	Not in a queue	不在队列中
+#. text in settingsio.rs
+#. Import settings: an entry of a list setting (a site rule, a tracker, a category) that the list doesn't have (before the import, or after it)
+#, machine
+	Not in the list	列表中没有
 #. text in helpersphone.rs
 #. the phone's Helpers: a helper isn't on the phone
 #, machine
@@ -5208,6 +5314,10 @@
 #. text in the Options window
 #, machine
 	One address per line; * stands for any text: example.com/private/*	每行一个地址；* 代表任意文本：example.com/private/*
+#. text in phonefiletree.rs
+#. the phone's torrent files: said when an action would leave no file chosen; a torrent already added downloads one file at least; {file} is the file kept
+#, machine
+	One file stays chosen: {file}	至少保留一个文件：{file}
 #. text in settingsnames.rs
 #, machine
 	One folder for every download	为每个下载使用单独的文件夹
@@ -5594,6 +5704,10 @@
 #. text in settingsnames.rs
 #, machine
 	Phone: delete the finished files too	手机：同时删除已完成的文件
+#. text in phonefiletree.rs
+#. the phone's torrent files: a filter chip that shows only picture files (photos, covers)
+#, machine
+	Pictures	图片
 #. text in a download's progress window
 #. tab title: the parts the torrent is made of
 #, machine
@@ -6253,6 +6367,10 @@
 #. the phone's browser's settings: the search engine
 #, machine
 	Search engine	搜索引擎
+#. text in phonefiletree.rs
+#. the phone's torrent files: the hint in the search box over the list of files
+#, machine
+	Search files	搜索文件
 #. text in phonebrowser.rs
 #. the phone's browser: the address bar's hint
 #, machine
@@ -6307,6 +6425,10 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Select the previous / next download	选择上一个/下一个下载任务
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that chooses every file the search and the kind filter show
+#, machine
+	Select these	选择这些
 #. text in the Add torrent window; text in torrentphone.rs
 #. the files chosen: {files} = "3 files", {size} = their total size
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
@@ -11263,8 +11385,15 @@ menu	Dark Mode support	深色模式支持
 #, machine
 menu	Delete	删除
 #. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+menu	Delete &Missing	删除缺失任务(&M)
+#. menu command in the main window
 #, machine
 menu	Delete from queue	从队列中删除
+#. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+menu	Delete Missing	删除缺失任务
 #. menu command in the main window
 #. View → Draw with: a graphics system's name (Microsoft's), usually kept as is
 #, machine
@@ -11664,6 +11793,9 @@ toolbar	Add URL	添加 URL
 toolbar	Delete	删除
 #. toolbar button in the main window
 toolbar	Delete Completed	删除已完成任务
+#. toolbar button in the main window
+#. verb: removes completed downloads whose files are missing from the list
+toolbar	Delete Missing	删除缺失任务
 #. toolbar button in the main window
 #. plural noun: opens the Options window (settings)
 toolbar	Options	选项

@@ -64,6 +64,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	Matches {n} article now (it adds new ones only):|Matches {n} articles now (it adds new ones only):	Тренутно одговара {n} чланку (додаје само нове):|Тренутно одговара {n} чланка (додаје само нове):|Тренутно одговара {n} чланака (додаје само нове):
+#. count in a dialog box
+#. confirmation dialog for Delete Missing; {n} = number of missing completed list entries
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Remove {n} missing download from the list? Only the list entry will be removed; no files on disk will be deleted.|Remove {n} missing downloads from the list? Only the list entries will be removed; no files on disk will be deleted.	Желите ли да уклоните {n} недостајуће преузимање са листе? Биће уклоњена само ставка са листе; ниједна датотека на диску неће бити избрисана.|Желите ли да уклоните {n} недостајућа преузимања са листе? Биће уклоњене само ставке са листе; ниједна датотека на диску неће бити избрисана.|Желите ли да уклоните {n} недостајућих преузимања са листе? Биће уклоњене само ставке са листе; ниједна датотека на диску неће бити избрисана.
 #. count in archtest.rs
 #. in a download's log: the archive test found files in it that don't read back whole; {n} how many, {files} their names
 #. {n} = a number (keep the braces as they are)
@@ -85,6 +90,11 @@
 #, machine
 @plural	This import changes {n} setting. Check it, then choose Apply.|This import changes {n} settings. Check them, then choose Apply.	Овај увоз мења {n} поставку. Проверите је, па изаберите „Примени“.|Овај увоз мења {n} поставке. Проверите их, па изаберите „Примени“.|Овај увоз мења {n} поставки. Проверите их, па изаберите „Примени“.
 #. count in a dialog box
+#. the Turn off computer / Exit when done window: it waits until no download is still running or finishing (writing its file, being extracted…); {n} = how many are left
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Waiting for {n} download to finish.|Waiting for {n} downloads to finish.	Чека се завршетак {n} преузимања.|Чека се завршетак {n} преузимања.|Чека се завршетак {n} преузимања.
+#. count in a dialog box
 #. under the first failed downloads in the summary of a group of downloads: {n} more failed (Show in list shows them all)
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -94,6 +104,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	and {n} other file|and {n} other files	и још {n} датотека|и још {n} датотеке|и још {n} датотека
+#. count in phonefiletree.rs
+#. the phone's torrent files: under a folder's name; {chosen} of its {n} files are chosen and {size} is the folder's size (as in: 312 of 2000 files · 4.1 GB)
+#. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+@plural	{chosen} of {n} file · {size}|{chosen} of {n} files · {size}	{chosen} од {n} датотека · {size}|{chosen} од {n} датотеке · {size}|{chosen} од {n} датотека · {size}
 #. count in a download's progress window
 #. a connection closed because the server allows only that many
 #. {host} = a server name such as "example.com"; {n} = a number (keep the braces as they are)
@@ -176,6 +191,16 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} file had the name of a file there already and was numbered|{n} files had the name of a file there already and were numbered	{n} датотека је већ имала исто име и преименована је додавањем броја|{n} датотеке су већ имале исто име и преименоване су додавањем броја|{n} датотека је већ имала исто име и преименована је додавањем броја
+#. count in phonefiletree.rs
+#. the phone's torrent files: how many files the search and the kind filter show
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	{n} file matches|{n} files match	{n} датотека се подудара|{n} датотеке се подударају|{n} датотека се подудара
+#. count in phonefiletree.rs
+#. the phone's torrent files: the bar at the bottom; {n} files and {size} of {total} bytes are chosen to download (as in: 312 files · 4.2 GB of 38 GB chosen)
+#. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+@plural	{n} file · {size} of {total} chosen|{n} files · {size} of {total} chosen	{n} датотека · изабрано {size} од {total}|{n} датотеке · изабрано {size} од {total}|{n} датотека · изабрано {size} од {total}
 #. count in preview.rs
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -514,6 +539,10 @@
 #. an error: a server on this computer redirected the download to the internet, which would not go through the chosen network adapter; {adapter} its name
 #, machine
 	a server on this computer sent the download elsewhere, which would not go through {adapter}	сервер на овом рачунару је преусмерио преузимање на друго место, које не би прошло кроз {adapter}
+#. text in the Options window; text in phonesettings.rs
+#. Import settings: why the settings that run a program (the 7-Zip program, yt-dlp's own config) are not ticked when the review opens
+#, machine
+	A setting that runs a program is not ticked: tick it only if you trust where the file comes from.	Подешавање које покреће програм није означено: означите га само ако верујете пореклу датотеке.
 #. message or event log entry in the main window
 #. tooltip on the disabled Rename box for a single-file torrent
 #, machine
@@ -854,6 +883,29 @@
 #. Options → Add an account: a note under the user name and password fields (Mega-Debrid bans the address for some minutes after a few wrong passwords)
 #, machine
 	After a few wrong passwords the service blocks this connection for some minutes.	Након неколико погрешних лозинки, услуга блокира ову везу на неколико минута.
+#. text in a dialog box
+#. the Exit when done window, under "Waiting for 2 downloads to finish.": after they finish, MDM closes
+#, machine
+	After that, Mister Download Manager will exit.	Након тога ће се Mister Download Manager затворити.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then sleep
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will go to sleep in {n} seconds.	Након тога рачунар прелази у стање спавања за {n} с.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then hibernate
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will hibernate in {n} seconds.	Након тога рачунар прелази у хибернацију за {n} с.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then shut down
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will shut down in {n} seconds.	Након тога рачунар се искључује за {n} с.
+#. text in a dialog box
+#. the Hang up modem when done window, under "Waiting for 2 downloads to finish.": after they finish, the dial-up connection is ended
+#, machine
+	After that, the dial-up connection will be ended.	Након тога ће се прекинути телефонска веза.
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -884,6 +936,10 @@
 #. the phone's Download a gallery: no limit on how many files
 #, machine
 	All of them	Све
+#. text in phonesettings.rs
+#. the phone's Import settings: a group's row (under its heading) that ticks all its changes
+#, machine
+	All of this group	Све из ове групе
 #. text in grabberphone.rs
 #. the phone's Link grabber: a package's row that ticks all its links
 #, machine
@@ -1071,6 +1127,11 @@
 #. Import settings: no smallest size: files of any size are taken over
 #, machine
 	Any size	Било која величина
+#. text in the Options window; text in phonesettings.rs
+#. button: Import settings: makes the changes ticked; {n} is how many are ticked, {total} how many the import has
+#. {n} = a number (keep the braces as they are)
+#, machine
+	Apply {n} of {total}	Примени {n} од {total}
 #. button in the Options window; text in phonesettings.rs
 #, machine
 	Apply	Примени
@@ -1163,6 +1224,10 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Asking...	Питање у току...
+#. text in phonefiletree.rs
+#. the phone's torrent files: a filter chip that shows only sound files (songs)
+#, machine
+	Audio	Звук
 #. text in the Download video window
 #. the phone's Download video page: the choices that are the sound alone
 #, machine
@@ -1660,6 +1725,10 @@
 #. the Columns dialog: what it is for, above its list of the download list's columns
 #, machine
 	Choose columns to show	Изаберите колоне за приказ
+#. text in torrentphone.rs
+#. the phone's Add torrent: the row that opens the torrent's files, to choose which to download
+#, machine
+	Choose files	Изабери датотеке
 #. text in langpick.rs
 #, machine
 	Choose the language Mister Download Manager shows its windows in:	Изаберите језик на ком ће Mister Download Manager приказивати своје прозоре:
@@ -1808,6 +1877,9 @@
 #. window title in a dialog box
 #, machine
 	Confirm deletion of downloads	Потврди брисање преузимања
+#. text in a dialog box; window title in a dialog box
+#, machine
+	Confirm deletion of missing downloads	Потврда уклањања преузимања чије датотеке недостају
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -2123,6 +2195,14 @@
 #. text in a dialog box; window title in a dialog box
 #, machine
 	Delete category	Избриши категорију
+#. message or event log entry in the main window
+#. title of the notice when Delete Missing finds no finished download whose file is gone
+#, machine
+	Delete Missing	Уклањање преузимања чије датотеке недостају
+#. text in phonedl.rs
+#. the phone's ⋮ menu: remove completed downloads whose files are missing from disk
+#, machine
+	Delete missing	Уклони преузимања чије датотеке недостају
 #. message or event log entry in the main window; text in phonesystem.rs; text in the Scheduler window
 #. the phone's queue page: delete this queue (its downloads stay)
 #, machine
@@ -2933,6 +3013,10 @@
 #. window title: the question asked when the name typed in Download File Info's Save As is a file already there
 #, machine
 	File already exists	Датотека већ постоји
+#. text in the download list
+#. spoken by a screen reader and shown in tooltips for a completed download whose file is missing on disk
+#, machine
+	File is missing	Датотека недостаје
 #. text in the Options window
 #. tooltip of "Mark downloaded files as coming from the internet" on Linux
 #, machine
@@ -3622,6 +3706,10 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	In the categories: the selected category's menu	У категоријама: мени изабране категорије
+#. text in settingsio.rs
+#. Import settings: an entry of a list setting (a tracker's address) that the list has, shown by its name alone
+#, machine
+	In the list	На списку
 #. text in the Options window
 #. Options → Accounts: the account's sign-in is in the system's keyring (Linux), which is locked now; MDM never unlocks it
 #, machine
@@ -3727,6 +3815,10 @@
 #. text in a dialog box
 #, machine
 	Invalid address	Неважећа адреса
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that chooses the files not chosen and leaves out the chosen ones
+#, machine
+	Invert	Преокрени избор
 #. text in the Options window
 #. Options → DNS over HTTPS: label before the server's IP addresses, which may be left empty
 #, machine
@@ -4056,6 +4148,10 @@
 #. text in the Options window
 #, machine
 	Launch Mister Download Manager on startup	Покрени Mister Download Manager при покретању система
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that leaves out every file the search and the kind filter show
+#, machine
+	Leave these out	Изостави ове
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -5045,6 +5141,10 @@
 #. tooltip on the Scheduler's weekdays when none is ticked
 #, machine
 	No day is ticked: the queue will not start	Ниједан дан није означен: ред неће почети
+#. text in a dialog box
+#. the Turn off computer window, once every download running has finished (or failed, or was stopped): the countdown follows
+#, machine
+	No download is running any more.	Више нема активних преузимања.
 #. message or event log entry in the main window
 #, machine
 	No download links were found in the clipboard. Copy a text with http, https, ftp or magnet links in it, and try again.	Нису пронађене везе за преузимање у остави. Копирајте текст са http, https, ftp или магнетним везама и покушајте поново.
@@ -5096,6 +5196,10 @@
 #. Scheduler → Files in the queue: the title in the empty list
 #, machine
 	No files in this queue	Нема датотека у овом реду
+#. text in phonefiletree.rs
+#. the phone's torrent files: the search and the kind filter show no file
+#, machine
+	No files match	Нема датотека које се подударају
 #. text in a dialog box
 #, machine
 	No folders yet	Још нема фасцикли
@@ -5137,6 +5241,10 @@
 #. the phone's browser: find in page: no match; {n} is not used
 #, machine
 	No matches	Нема подударања
+#. message or event log entry in the main window
+#. message when Delete Missing finds no finished download whose file is gone
+#, machine
+	No missing downloads found.	Није пронађено ниједно недостајуће преузимање.
 #. message or event log entry in the main window
 #. a video's or gallery's log: MDM looked for a newer yt-dlp (or gallery-dl) and the one it has is the newest; {name} = its name
 #. {name} = a file name (keep the braces as they are)
@@ -5292,6 +5400,10 @@
 #. value in a column's filter list in the download list
 #, machine
 	Not in a queue	Није у реду чекања
+#. text in settingsio.rs
+#. Import settings: an entry of a list setting (a site rule, a tracker, a category) that the list doesn't have (before the import, or after it)
+#, machine
+	Not in the list	Није на списку
 #. text in helpersphone.rs
 #. the phone's Helpers: a helper isn't on the phone
 #, machine
@@ -5525,6 +5637,10 @@
 #. text in the Options window
 #, machine
 	One address per line; * stands for any text: example.com/private/*	Једна адреса по реду; * означава било који текст: example.com/private/*
+#. text in phonefiletree.rs
+#. the phone's torrent files: said when an action would leave no file chosen; a torrent already added downloads one file at least; {file} is the file kept
+#, machine
+	One file stays chosen: {file}	Једна датотека остаје изабрана: {file}
 #. text in settingsnames.rs
 #, machine
 	One folder for every download	Посебна фасцикла за свако преузимање
@@ -5919,6 +6035,10 @@
 #. text in settingsnames.rs
 #, machine
 	Phone: delete the finished files too	Телефон: избриши и завршене датотеке
+#. text in phonefiletree.rs
+#. the phone's torrent files: a filter chip that shows only picture files (photos, covers)
+#, machine
+	Pictures	Слике
 #. text in a download's progress window
 #. tab title: the parts the torrent is made of
 #, machine
@@ -6600,6 +6720,10 @@
 #. the phone's browser's settings: the search engine
 #, machine
 	Search engine	Претраживач
+#. text in phonefiletree.rs
+#. the phone's torrent files: the hint in the search box over the list of files
+#, machine
+	Search files	Претражи датотеке
 #. text in phonebrowser.rs
 #. the phone's browser: the address bar's hint
 #, machine
@@ -6654,6 +6778,10 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Select the previous / next download	Изабери претходно / следеће преузимање
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that chooses every file the search and the kind filter show
+#, machine
+	Select these	Изабери ове
 #. text in the Add torrent window; text in torrentphone.rs
 #. the files chosen: {files} = "3 files", {size} = their total size
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
@@ -11695,8 +11823,17 @@ menu	Dark Mode support	Подршка за тамни режим
 #, machine
 menu	Delete	Избриши
 #. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+menu	Delete &Missing	Уклони преузимања чије датотеке &недостају
+#. menu command in the main window
 #, machine
 menu	Delete from queue	Избриши из реда
+#. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+menu	Delete Missing	Уклони преузимања чије датотеке недостају
 #. menu command in the main window
 #. View → Draw with: a graphics system's name (Microsoft's), usually kept as is
 #, machine
@@ -12120,6 +12257,10 @@ toolbar	Delete	Избриши
 #. toolbar button in the main window
 #, machine
 toolbar	Delete Completed	Избриши завршена
+#. toolbar button in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+toolbar	Delete Missing	Уклони преузимања чије датотеке недостају
 #. toolbar button in the main window
 #. plural noun: opens the Options window (settings)
 #, machine

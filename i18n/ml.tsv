@@ -64,6 +64,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	Matches {n} article now (it adds new ones only):|Matches {n} articles now (it adds new ones only):	ഇപ്പോൾ {n} ലേഖനവുമായി പൊരുത്തപ്പെടുന്നു (പുതിയവ മാത്രം ചേർക്കുന്നു):|ഇപ്പോൾ {n} ലേഖനങ്ങളുമായി പൊരുത്തപ്പെടുന്നു (പുതിയവ മാത്രം ചേർക്കുന്നു):
+#. count in a dialog box
+#. confirmation dialog for Delete Missing; {n} = number of missing completed list entries
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Remove {n} missing download from the list? Only the list entry will be removed; no files on disk will be deleted.|Remove {n} missing downloads from the list? Only the list entries will be removed; no files on disk will be deleted.	കാണാതായ {n} ഡൗൺലോഡ് ലിസ്റ്റിൽ നിന്ന് നീക്കം ചെയ്യണോ? ലിസ്റ്റിലെ വിവരങ്ങൾ മാത്രമേ നീക്കം ചെയ്യപ്പെടുകയുള്ളൂ; ഡിസ്കിലെ ഫയലുകളൊന്നും ഇല്ലാതാക്കില്ല.|കാണാതായ {n} ഡൗൺലോഡുകൾ ലിസ്റ്റിൽ നിന്ന് നീക്കം ചെയ്യണോ? ലിസ്റ്റിലെ വിവരങ്ങൾ മാത്രമേ നീക്കം ചെയ്യപ്പെടുകയുള്ളൂ; ഡിസ്കിലെ ഫയലുകളൊന്നും ഇല്ലാതാക്കില്ല.
 #. count in archtest.rs
 #. in a download's log: the archive test found files in it that don't read back whole; {n} how many, {files} their names
 #. {n} = a number (keep the braces as they are)
@@ -85,6 +90,11 @@
 #, machine
 @plural	This import changes {n} setting. Check it, then choose Apply.|This import changes {n} settings. Check them, then choose Apply.	ഈ ഇമ്പോർട്ട് {n} ക്രമീകരണത്തിൽ മാറ്റം വരുത്തുന്നു. ഇത് പരിശോധിച്ച് 'പ്രയോഗിക്കുക' എന്നത് തിരഞ്ഞെടുക്കുക.|ഈ ഇമ്പോർട്ട് {n} ക്രമീകരണങ്ങളിൽ മാറ്റം വരുത്തുന്നു. അവ പരിശോധിച്ച് 'പ്രയോഗിക്കുക' എന്നത് തിരഞ്ഞെടുക്കുക.
 #. count in a dialog box
+#. the Turn off computer / Exit when done window: it waits until no download is still running or finishing (writing its file, being extracted…); {n} = how many are left
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Waiting for {n} download to finish.|Waiting for {n} downloads to finish.	{n} ഡൗൺലോഡ് പൂർത്തിയാകാൻ കാത്തിരിക്കുന്നു.|{n} ഡൗൺലോഡുകൾ പൂർത്തിയാകാൻ കാത്തിരിക്കുന്നു.
+#. count in a dialog box
 #. under the first failed downloads in the summary of a group of downloads: {n} more failed (Show in list shows them all)
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -94,6 +104,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	and {n} other file|and {n} other files	കൂടാതെ {n} മറ്റ് ഫയലും|കൂടാതെ {n} മറ്റ് ഫയലുകളും
+#. count in phonefiletree.rs
+#. the phone's torrent files: under a folder's name; {chosen} of its {n} files are chosen and {size} is the folder's size (as in: 312 of 2000 files · 4.1 GB)
+#. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+@plural	{chosen} of {n} file · {size}|{chosen} of {n} files · {size}	{n} ഫയലിൽ {chosen} എണ്ണം · {size}|{n} ഫയലുകളിൽ {chosen} എണ്ണം · {size}
 #. count in a download's progress window
 #. a connection closed because the server allows only that many
 #. {host} = a server name such as "example.com"; {n} = a number (keep the braces as they are)
@@ -176,6 +191,16 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} file had the name of a file there already and was numbered|{n} files had the name of a file there already and were numbered	{n} ഫയലിന് അവിടെയുള്ള ഫയലിന്റെ അതേ പേരായിരുന്നതിനാൽ നമ്പർ ചേർത്തു|{n} ഫയലുകൾക്ക് അവിടെയുള്ള ഫയലുകളുടെ അതേ പേരായിരുന്നതിനാൽ നമ്പർ ചേർത്തു
+#. count in phonefiletree.rs
+#. the phone's torrent files: how many files the search and the kind filter show
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	{n} file matches|{n} files match	{n} ഫയൽ പൊരുത്തപ്പെടുന്നു|{n} ഫയലുകൾ പൊരുത്തപ്പെടുന്നു
+#. count in phonefiletree.rs
+#. the phone's torrent files: the bar at the bottom; {n} files and {size} of {total} bytes are chosen to download (as in: 312 files · 4.2 GB of 38 GB chosen)
+#. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+@plural	{n} file · {size} of {total} chosen|{n} files · {size} of {total} chosen	{n} ഫയൽ · {total}-ൽ {size} തിരഞ്ഞെടുത്തു|{n} ഫയലുകൾ · {total}-ൽ {size} തിരഞ്ഞെടുത്തു
 #. count in preview.rs
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -514,6 +539,10 @@
 #. an error: a server on this computer redirected the download to the internet, which would not go through the chosen network adapter; {adapter} its name
 #, machine
 	a server on this computer sent the download elsewhere, which would not go through {adapter}	ഈ കമ്പ്യൂട്ടറിലെ ഒരു സെർവർ ഡൗൺലോഡ് മറ്റൊരിടത്തേക്ക് അയച്ചു, അത് {adapter} വഴി പോകില്ല
+#. text in the Options window; text in phonesettings.rs
+#. Import settings: why the settings that run a program (the 7-Zip program, yt-dlp's own config) are not ticked when the review opens
+#, machine
+	A setting that runs a program is not ticked: tick it only if you trust where the file comes from.	ഒരു പ്രോഗ്രാം പ്രവർത്തിപ്പിക്കുന്ന ക്രമീകരണം തിരഞ്ഞെടുത്തിട്ടില്ല: ഫയൽ എവിടെ നിന്നാണ് വരുന്നതെന്ന് നിങ്ങൾക്ക് വിശ്വാസമുണ്ടെങ്കിൽ മാത്രം അത് തിരഞ്ഞെടുക്കുക.
 #. message or event log entry in the main window
 #. tooltip on the disabled Rename box for a single-file torrent
 #, machine
@@ -854,6 +883,29 @@
 #. Options → Add an account: a note under the user name and password fields (Mega-Debrid bans the address for some minutes after a few wrong passwords)
 #, machine
 	After a few wrong passwords the service blocks this connection for some minutes.	കുറച്ച് തെറ്റായ പാസ്‌വേഡുകൾക്ക് ശേഷം സേവനം ഈ കണക്ഷൻ കുറച്ച് മിനിറ്റുകൾക്ക് തടയും.
+#. text in a dialog box
+#. the Exit when done window, under "Waiting for 2 downloads to finish.": after they finish, MDM closes
+#, machine
+	After that, Mister Download Manager will exit.	അതിനുശേഷം, Mister Download Manager പുറത്തുകടക്കും.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then sleep
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will go to sleep in {n} seconds.	അതിനുശേഷം, {n} സെക്കൻഡിനുള്ളിൽ കമ്പ്യൂട്ടർ സ്ലീപ്പ് മോഡിലേക്ക് പോകും.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then hibernate
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will hibernate in {n} seconds.	അതിനുശേഷം, {n} സെക്കൻഡിനുള്ളിൽ കമ്പ്യൂട്ടർ ഹൈബർനേറ്റ് ചെയ്യും.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then shut down
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will shut down in {n} seconds.	അതിനുശേഷം, {n} സെക്കൻഡിനുള്ളിൽ കമ്പ്യൂട്ടർ ഷട്ട്ഡൗൺ ചെയ്യും.
+#. text in a dialog box
+#. the Hang up modem when done window, under "Waiting for 2 downloads to finish.": after they finish, the dial-up connection is ended
+#, machine
+	After that, the dial-up connection will be ended.	അതിനുശേഷം, ഡയൽ-അപ്പ് കണക്ഷൻ അവസാനിപ്പിക്കും.
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -884,6 +936,10 @@
 #. the phone's Download a gallery: no limit on how many files
 #, machine
 	All of them	അവയെല്ലാം
+#. text in phonesettings.rs
+#. the phone's Import settings: a group's row (under its heading) that ticks all its changes
+#, machine
+	All of this group	ഈ ഗ്രൂപ്പിലുള്ളവയെല്ലാം
 #. text in grabberphone.rs
 #. the phone's Link grabber: a package's row that ticks all its links
 #, machine
@@ -1071,6 +1127,11 @@
 #. Import settings: no smallest size: files of any size are taken over
 #, machine
 	Any size	ഏത് വലുപ്പവും
+#. text in the Options window; text in phonesettings.rs
+#. button: Import settings: makes the changes ticked; {n} is how many are ticked, {total} how many the import has
+#. {n} = a number (keep the braces as they are)
+#, machine
+	Apply {n} of {total}	{total}-ൽ {n} എണ്ണം പ്രയോഗിക്കുക
 #. button in the Options window; text in phonesettings.rs
 #, machine
 	Apply	ബാധകമാക്കുക
@@ -1163,6 +1224,10 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Asking...	ചോദിക്കുന്നു...
+#. text in phonefiletree.rs
+#. the phone's torrent files: a filter chip that shows only sound files (songs)
+#, machine
+	Audio	ഓഡിയോ
 #. text in the Download video window
 #. the phone's Download video page: the choices that are the sound alone
 #, machine
@@ -1660,6 +1725,10 @@
 #. the Columns dialog: what it is for, above its list of the download list's columns
 #, machine
 	Choose columns to show	കാണിക്കേണ്ട നിരകൾ തിരഞ്ഞെടുക്കുക
+#. text in torrentphone.rs
+#. the phone's Add torrent: the row that opens the torrent's files, to choose which to download
+#, machine
+	Choose files	ഫയലുകൾ തിരഞ്ഞെടുക്കുക
 #. text in langpick.rs
 #, machine
 	Choose the language Mister Download Manager shows its windows in:	Mister Download Manager അതിൻ്റെ വിൻഡോകളിൽ കാണിക്കുന്ന ഭാഷ തിരഞ്ഞെടുക്കുക:
@@ -1808,6 +1877,9 @@
 #. window title in a dialog box
 #, machine
 	Confirm deletion of downloads	ഡൗൺലോഡുകൾ ഇല്ലാതാക്കുന്നത് സ്ഥിരീകരിക്കുക
+#. text in a dialog box; window title in a dialog box
+#, machine
+	Confirm deletion of missing downloads	കാണാതായ ഡൗൺലോഡുകൾ നീക്കം ചെയ്യുന്നത് സ്ഥിരീകരിക്കുക
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -2123,6 +2195,14 @@
 #. text in a dialog box; window title in a dialog box
 #, machine
 	Delete category	വിഭാഗം ഇല്ലാതാക്കുക
+#. message or event log entry in the main window
+#. title of the notice when Delete Missing finds no finished download whose file is gone
+#, machine
+	Delete Missing	ഡിസ്കിൽ ഇല്ലാത്തവ നീക്കം ചെയ്യുക
+#. text in phonedl.rs
+#. the phone's ⋮ menu: remove completed downloads whose files are missing from disk
+#, machine
+	Delete missing	ഡിസ്കിൽ ഇല്ലാത്തവ നീക്കം ചെയ്യുക
 #. message or event log entry in the main window; text in phonesystem.rs; text in the Scheduler window
 #. the phone's queue page: delete this queue (its downloads stay)
 #, machine
@@ -2937,6 +3017,10 @@
 #. window title: the question asked when the name typed in Download File Info's Save As is a file already there
 #, machine
 	File already exists	ഫയൽ ഇതിനകം നിലവിലുണ്ട്
+#. text in the download list
+#. spoken by a screen reader and shown in tooltips for a completed download whose file is missing on disk
+#, machine
+	File is missing	ഫയൽ കാണാനില്ല
 #. text in the Options window
 #. tooltip of "Mark downloaded files as coming from the internet" on Linux
 #, machine
@@ -3626,6 +3710,10 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	In the categories: the selected category's menu	വിഭാഗങ്ങളിൽ: തിരഞ്ഞെടുത്ത വിഭാഗത്തിന്റെ മെനു
+#. text in settingsio.rs
+#. Import settings: an entry of a list setting (a tracker's address) that the list has, shown by its name alone
+#, machine
+	In the list	പട്ടികയിൽ ഉൾപ്പെട്ടവ
 #. text in the Options window
 #. Options → Accounts: the account's sign-in is in the system's keyring (Linux), which is locked now; MDM never unlocks it
 #, machine
@@ -3731,6 +3819,10 @@
 #. text in a dialog box
 #, machine
 	Invalid address	അസാധുവായ വിലാസം
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that chooses the files not chosen and leaves out the chosen ones
+#, machine
+	Invert	വിപരീതമാക്കുക
 #. text in the Options window
 #. Options → DNS over HTTPS: label before the server's IP addresses, which may be left empty
 #, machine
@@ -4060,6 +4152,10 @@
 #. text in the Options window
 #, machine
 	Launch Mister Download Manager on startup	സിസ്റ്റം ആരംഭിക്കുമ്പോൾ Mister Download Manager പ്രവർത്തിപ്പിക്കുക
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that leaves out every file the search and the kind filter show
+#, machine
+	Leave these out	ഇവ ഒഴിവാക്കുക
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -5049,6 +5145,10 @@
 #. tooltip on the Scheduler's weekdays when none is ticked
 #, machine
 	No day is ticked: the queue will not start	ദിവസങ്ങളൊന്നും തിരഞ്ഞെടുത്തിട്ടില്ല: ക്യൂ ആരംഭിക്കില്ല
+#. text in a dialog box
+#. the Turn off computer window, once every download running has finished (or failed, or was stopped): the countdown follows
+#, machine
+	No download is running any more.	ഡൗൺലോഡുകളൊന്നും ഇപ്പോൾ പ്രവർത്തിക്കുന്നില്ല.
 #. message or event log entry in the main window
 #, machine
 	No download links were found in the clipboard. Copy a text with http, https, ftp or magnet links in it, and try again.	ക്ലിപ്പ്ബോർഡിൽ ഡൗൺലോഡ് ലിങ്കുകളൊന്നും കണ്ടെത്തിയില്ല. http, https, ftp അല്ലെങ്കിൽ മാഗ്നറ്റ് ലിങ്കുകളുള്ള ഒരു ടെക്സ്റ്റ് പകർത്തി വീണ്ടും ശ്രമിക്കുക.
@@ -5100,6 +5200,10 @@
 #. Scheduler → Files in the queue: the title in the empty list
 #, machine
 	No files in this queue	ഈ ക്യൂവിൽ ഫയലുകളൊന്നും ഇല്ല
+#. text in phonefiletree.rs
+#. the phone's torrent files: the search and the kind filter show no file
+#, machine
+	No files match	ഫയലുകളൊന്നും പൊരുത്തപ്പെടുന്നില്ല
 #. text in a dialog box
 #, machine
 	No folders yet	ഫോൾഡറുകളൊന്നും ഇതുവരെയില്ല
@@ -5141,6 +5245,10 @@
 #. the phone's browser: find in page: no match; {n} is not used
 #, machine
 	No matches	പൊരുത്തങ്ങളൊന്നുമില്ല
+#. message or event log entry in the main window
+#. message when Delete Missing finds no finished download whose file is gone
+#, machine
+	No missing downloads found.	കാണാതായ ഡൗൺലോഡുകളൊന്നും കണ്ടെത്തിയില്ല.
 #. message or event log entry in the main window
 #. a video's or gallery's log: MDM looked for a newer yt-dlp (or gallery-dl) and the one it has is the newest; {name} = its name
 #. {name} = a file name (keep the braces as they are)
@@ -5296,6 +5404,10 @@
 #. value in a column's filter list in the download list
 #, machine
 	Not in a queue	ഒരു ക്യൂവിലുമില്ല
+#. text in settingsio.rs
+#. Import settings: an entry of a list setting (a site rule, a tracker, a category) that the list doesn't have (before the import, or after it)
+#, machine
+	Not in the list	പട്ടികയിൽ ഉൾപ്പെടാത്തവ
 #. text in helpersphone.rs
 #. the phone's Helpers: a helper isn't on the phone
 #, machine
@@ -5529,6 +5641,10 @@
 #. text in the Options window
 #, machine
 	One address per line; * stands for any text: example.com/private/*	ഓരോ വരിയിലും ഒരു വിലാസം; * എന്നത് ഏതൊരു ടെക്‌സ്‌റ്റിനെയും സൂചിപ്പിക്കുന്നു: example.com/private/*
+#. text in phonefiletree.rs
+#. the phone's torrent files: said when an action would leave no file chosen; a torrent already added downloads one file at least; {file} is the file kept
+#, machine
+	One file stays chosen: {file}	ഒരു ഫയൽ തിരഞ്ഞെടുത്തതായി തുടരുന്നു: {file}
 #. text in settingsnames.rs
 #, machine
 	One folder for every download	ഓരോ ഡൗൺലോഡിനും ഒരു ഫോൾഡർ
@@ -5923,6 +6039,10 @@
 #. text in settingsnames.rs
 #, machine
 	Phone: delete the finished files too	ഫോൺ: പൂർത്തിയായ ഫയലുകളും ഇല്ലാതാക്കുക
+#. text in phonefiletree.rs
+#. the phone's torrent files: a filter chip that shows only picture files (photos, covers)
+#, machine
+	Pictures	ചിത്രങ്ങൾ
 #. text in a download's progress window
 #. tab title: the parts the torrent is made of
 #, machine
@@ -6604,6 +6724,10 @@
 #. the phone's browser's settings: the search engine
 #, machine
 	Search engine	തിരയൽ എഞ്ചിൻ
+#. text in phonefiletree.rs
+#. the phone's torrent files: the hint in the search box over the list of files
+#, machine
+	Search files	ഫയലുകൾ തിരയുക
 #. text in phonebrowser.rs
 #. the phone's browser: the address bar's hint
 #, machine
@@ -6658,6 +6782,10 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Select the previous / next download	മുമ്പത്തെ / അടുത്ത ഡൗൺലോഡ് തിരഞ്ഞെടുക്കുക
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that chooses every file the search and the kind filter show
+#, machine
+	Select these	ഇവ തിരഞ്ഞെടുക്കുക
 #. text in the Add torrent window; text in torrentphone.rs
 #. the files chosen: {files} = "3 files", {size} = their total size
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
@@ -11701,8 +11829,17 @@ menu	Dark Mode support	ഡാർക്ക് മോഡ് പിന്തുണ
 #, machine
 menu	Delete	ഇല്ലാതാക്കുക
 #. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+menu	Delete &Missing	ഡിസ്കിൽ ഇല്ലാത്തവ &നീക്കം ചെയ്യുക
+#. menu command in the main window
 #, machine
 menu	Delete from queue	ക്യൂവിൽ നിന്ന് ഇല്ലാതാക്കുക
+#. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+menu	Delete Missing	ഡിസ്കിൽ ഇല്ലാത്തവ നീക്കം ചെയ്യുക
 #. menu command in the main window
 #. View → Draw with: a graphics system's name (Microsoft's), usually kept as is
 #, machine
@@ -12126,6 +12263,10 @@ toolbar	Delete	ഇല്ലാതാക്കുക
 #. toolbar button in the main window
 #, machine
 toolbar	Delete Completed	പൂർത്തിയായവ ഇല്ലാതാക്കുക
+#. toolbar button in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+toolbar	Delete Missing	ഡിസ്കിൽ ഇല്ലാത്തവ നീക്കം ചെയ്യുക
 #. toolbar button in the main window
 #. plural noun: opens the Options window (settings)
 #, machine

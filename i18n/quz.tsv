@@ -64,6 +64,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	Matches {n} article now (it adds new ones only):|Matches {n} articles now (it adds new ones only):	Kunanqa {n} willakuykunata tupachin (musuqkunallatam yapakun):
+#. count in a dialog box
+#. confirmation dialog for Delete Missing; {n} = number of missing completed list entries
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Remove {n} missing download from the list? Only the list entry will be removed; no files on disk will be deleted.|Remove {n} missing downloads from the list? Only the list entries will be removed; no files on disk will be deleted.	¿{n} chinkasqa uraykachisqata suyumanta qulluyta munankichu? Suyupi kaqllatam qullukunqa; kiskipi kaq khipukunaqa manam qullusqachu kanqa.
 #. count in archtest.rs
 #. in a download's log: the archive test found files in it that don't read back whole; {n} how many, {files} their names
 #. {n} = a number (keep the braces as they are)
@@ -85,6 +90,11 @@
 #, machine
 @plural	This import changes {n} setting. Check it, then choose Apply.|This import changes {n} settings. Check them, then choose Apply.	Kay apamuyqa {n} allinchaytam t'ikranqa. Qhaway, hinaspa «Ruway» nisqata akllay.
 #. count in a dialog box
+#. the Turn off computer / Exit when done window: it waits until no download is still running or finishing (writing its file, being extracted…); {n} = how many are left
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Waiting for {n} download to finish.|Waiting for {n} downloads to finish.	{n} uraykachiy tukukunanta suyachkan.
+#. count in a dialog box
 #. under the first failed downloads in the summary of a group of downloads: {n} more failed (Show in list shows them all)
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -94,6 +104,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	and {n} other file|and {n} other files	hinallataq {n} huk willañiqi
+#. count in phonefiletree.rs
+#. the phone's torrent files: under a folder's name; {chosen} of its {n} files are chosen and {size} is the folder's size (as in: 312 of 2000 files · 4.1 GB)
+#. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+@plural	{chosen} of {n} file · {size}|{chosen} of {n} files · {size}	{chosen} / {n} k'ipikunamanta · {size}
 #. count in a download's progress window
 #. a connection closed because the server allows only that many
 #. {host} = a server name such as "example.com"; {n} = a number (keep the braces as they are)
@@ -176,6 +191,16 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} file had the name of a file there already and was numbered|{n} files had the name of a file there already and were numbered	Huk {n} willaq qillqaña chaypi kaq willaq qillqap sutinta chaskirqa, chayrayku yupaywan churasqa karqa
+#. count in phonefiletree.rs
+#. the phone's torrent files: how many files the search and the kind filter show
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	{n} file matches|{n} files match	{n} k'ipi tupachisqa
+#. count in phonefiletree.rs
+#. the phone's torrent files: the bar at the bottom; {n} files and {size} of {total} bytes are chosen to download (as in: 312 files · 4.2 GB of 38 GB chosen)
+#. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+@plural	{n} file · {size} of {total} chosen|{n} files · {size} of {total} chosen	{n} k'ipi · {size} / {total}-manta akllasqa
 #. count in preview.rs
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -514,6 +539,10 @@
 #. an error: a server on this computer redirected the download to the internet, which would not go through the chosen network adapter; {adapter} its name
 #, machine
 	a server on this computer sent the download elsewhere, which would not go through {adapter}	Kay antañiqiqpi huk sirwiqmi uraykachayta huk laduman kachamurqa, chaytaq {adapter} nisqawan mana purinqachu
+#. text in the Options window; text in phonesettings.rs
+#. Import settings: why the settings that run a program (the 7-Zip program, yt-dlp's own config) are not ticked when the review opens
+#, machine
+	A setting that runs a program is not ticked: tick it only if you trust where the file comes from.	Huk wakichita purichiq allinchayqa manam marq'asqachu kachkan: maymantachus khipu hamusqanpi iñispallayki marq'ay.
 #. message or event log entry in the main window
 #. tooltip on the disabled Rename box for a single-file torrent
 #, machine
@@ -854,6 +883,29 @@
 #. Options → Add an account: a note under the user name and password fields (Mega-Debrid bans the address for some minutes after a few wrong passwords)
 #, machine
 	After a few wrong passwords the service blocks this connection for some minutes.	Pisi pantasqa contraseñakunamanta chay yanapana kay t'inkikunata huk pisi minutukunapaq hark'an.
+#. text in a dialog box
+#. the Exit when done window, under "Waiting for 2 downloads to finish.": after they finish, MDM closes
+#, machine
+	After that, Mister Download Manager will exit.	Chaymantaqa, Mister Download Manager lluqsinqa.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then sleep
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will go to sleep in {n} seconds.	Chaymantaqa, antañiqiqmi puñunqa {n} sikundupi.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then hibernate
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will hibernate in {n} seconds.	Chaymantaqa, antañiqiqmi ancha puñuyman rinqa {n} sikundupi.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then shut down
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will shut down in {n} seconds.	Chaymantaqa, antañiqiqmi wañunqa {n} sikundupi.
+#. text in a dialog box
+#. the Hang up modem when done window, under "Waiting for 2 downloads to finish.": after they finish, the dial-up connection is ended
+#, machine
+	After that, the dial-up connection will be ended.	Chaymantaqa, qayay t'inkinakuy tukusqa kanqa.
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -884,6 +936,10 @@
 #. the phone's Download a gallery: no limit on how many files
 #, machine
 	All of them	Llapan
+#. text in phonesettings.rs
+#. the phone's Import settings: a group's row (under its heading) that ticks all its changes
+#, machine
+	All of this group	Kay huñupa tukuynin
 #. text in grabberphone.rs
 #. the phone's Link grabber: a package's row that ticks all its links
 #, machine
@@ -1071,6 +1127,11 @@
 #. Import settings: no smallest size: files of any size are taken over
 #, machine
 	Any size	Ima sayaypas
+#. text in the Options window; text in phonesettings.rs
+#. button: Import settings: makes the changes ticked; {n} is how many are ticked, {total} how many the import has
+#. {n} = a number (keep the braces as they are)
+#, machine
+	Apply {n} of {total}	{total}-manta {n}-ta churay
 #. button in the Options window; text in phonesettings.rs
 #, machine
 	Apply	Ruway
@@ -1172,6 +1233,10 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Asking...	Tapukuchkan...
+#. text in phonefiletree.rs
+#. the phone's torrent files: a filter chip that shows only sound files (songs)
+#, machine
+	Audio	Uyarinakuna
 #. text in the Download video window
 #. the phone's Download video page: the choices that are the sound alone
 #, machine
@@ -1669,6 +1734,10 @@
 #. the Columns dialog: what it is for, above its list of the download list's columns
 #, machine
 	Choose columns to show	Rikuchinapaq columnakunata akllay
+#. text in torrentphone.rs
+#. the phone's Add torrent: the row that opens the torrent's files, to choose which to download
+#, machine
+	Choose files	K'ipikunata akllay
 #. text in langpick.rs
 #, machine
 	Choose the language Mister Download Manager shows its windows in:	Akllay imayna rimay simipi Mister Download Manager qhawachinqa ventanankunata:
@@ -1822,6 +1891,9 @@
 #. window title in a dialog box
 #, machine
 	Confirm deletion of downloads	Uraykachiykunata pichayta takyachiy
+#. text in a dialog box; window title in a dialog box
+#, machine
+	Confirm deletion of missing downloads	Chinkasqa uraykachisqakuna qulluyta takyachiy
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -2137,6 +2209,14 @@
 #. text in a dialog box; window title in a dialog box
 #, machine
 	Delete category	Qutu pichay
+#. message or event log entry in the main window
+#. title of the notice when Delete Missing finds no finished download whose file is gone
+#, machine
+	Delete Missing	Chinkasqakunata qulluy
+#. text in phonedl.rs
+#. the phone's ⋮ menu: remove completed downloads whose files are missing from disk
+#, machine
+	Delete missing	Chinkasqakunata qulluy
 #. message or event log entry in the main window; text in phonesystem.rs; text in the Scheduler window
 #. the phone's queue page: delete this queue (its downloads stay)
 #, machine
@@ -2951,6 +3031,10 @@
 #. window title: the question asked when the name typed in Download File Info's Save As is a file already there
 #, machine
 	File already exists	Khipuña kachkan
+#. text in the download list
+#. spoken by a screen reader and shown in tooltips for a completed download whose file is missing on disk
+#, machine
+	File is missing	Khipuqa manam kanchu
 #. text in the Options window
 #. tooltip of "Mark downloaded files as coming from the internet" on Linux
 #, machine
@@ -3640,6 +3724,10 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	In the categories: the selected category's menu	Sapaqchasqakunapi: akllasqa sapaqchasqap menuynin
+#. text in settingsio.rs
+#. Import settings: an entry of a list setting (a tracker's address) that the list has, shown by its name alone
+#, machine
+	In the list	Lista ukhupi
 #. text in the Options window
 #. Options → Accounts: the account's sign-in is in the system's keyring (Linux), which is locked now; MDM never unlocks it
 #, machine
@@ -3745,6 +3833,10 @@
 #. text in a dialog box
 #, machine
 	Invalid address	Mana allin direccion
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that chooses the files not chosen and leaves out the chosen ones
+#, machine
+	Invert	T'ikray
 #. text in the Options window
 #. Options → DNS over HTTPS: label before the server's IP addresses, which may be left empty
 #, machine
@@ -4074,6 +4166,10 @@
 #. text in the Options window
 #, machine
 	Launch Mister Download Manager on startup	Mister Download Managerta qallariypi kicharichiy
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that leaves out every file the search and the kind filter show
+#, machine
+	Leave these out	Kaykunata saqiy
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -5063,6 +5159,10 @@
 #. tooltip on the Scheduler's weekdays when none is ticked
 #, machine
 	No day is ticked: the queue will not start	Manan ima p'unchawpas akllasqa kanchu: churanakuy manan qallarinqachu
+#. text in a dialog box
+#. the Turn off computer window, once every download running has finished (or failed, or was stopped): the countdown follows
+#, machine
+	No download is running any more.	Manam ima uraykachiypas purichkanñachu.
 #. message or event log entry in the main window
 #, machine
 	No download links were found in the clipboard. Copy a text with http, https, ftp or magnet links in it, and try again.	Khipu qhawanapi mana uraykachina khipukuna tarisqachu. http, https, ftp utaq magnet khipukunayuq qillqata khipu qhawanaman churay, chaymanta huktañataq ruway.
@@ -5114,6 +5214,10 @@
 #. Scheduler → Files in the queue: the title in the empty list
 #, machine
 	No files in this queue	Kay siq'ipi manaraq khipukuna kanchu
+#. text in phonefiletree.rs
+#. the phone's torrent files: the search and the kind filter show no file
+#, machine
+	No files match	Manam ima k'ipipas tupanchu
 #. text in a dialog box
 #, machine
 	No folders yet	Manaraqmi mayqin karpetapas kanchu
@@ -5155,6 +5259,10 @@
 #. the phone's browser: find in page: no match; {n} is not used
 #, machine
 	No matches	Mana tupaqkuna kanchu
+#. message or event log entry in the main window
+#. message when Delete Missing finds no finished download whose file is gone
+#, machine
+	No missing downloads found.	Manam chinkasqa uraykachisqakuna tarisqachu.
 #. message or event log entry in the main window
 #. a video's or gallery's log: MDM looked for a newer yt-dlp (or gallery-dl) and the one it has is the newest; {name} = its name
 #. {name} = a file name (keep the braces as they are)
@@ -5310,6 +5418,10 @@
 #. value in a column's filter list in the download list
 #, machine
 	Not in a queue	Mana churanapi
+#. text in settingsio.rs
+#. Import settings: an entry of a list setting (a site rule, a tracker, a category) that the list doesn't have (before the import, or after it)
+#, machine
+	Not in the list	Mana listapi kaqchu
 #. text in helpersphone.rs
 #. the phone's Helpers: a helper isn't on the phone
 #, machine
@@ -5543,6 +5655,10 @@
 #. text in the Options window
 #, machine
 	One address per line; * stands for any text: example.com/private/*	Sapa siq'ipi huk chimpapuray; * nisqaqa mayqin qillqapas kanman: example.com/private/*
+#. text in phonefiletree.rs
+#. the phone's torrent files: said when an action would leave no file chosen; a torrent already added downloads one file at least; {file} is the file kept
+#, machine
+	One file stays chosen: {file}	Huk k'ipi akllasqalla qhepan: {file}
 #. text in settingsnames.rs
 #, machine
 	One folder for every download	Huk khipu k'itilli sapa uraykachiypaq
@@ -5937,6 +6053,10 @@
 #. text in settingsnames.rs
 #, machine
 	Phone: delete the finished files too	Telefonopi: tukusqa khipukunatapas qulluy
+#. text in phonefiletree.rs
+#. the phone's torrent files: a filter chip that shows only picture files (photos, covers)
+#, machine
+	Pictures	Rikch'akuna
 #. text in a download's progress window
 #. tab title: the parts the torrent is made of
 #, machine
@@ -6622,6 +6742,10 @@
 #. the phone's browser's settings: the search engine
 #, machine
 	Search engine	Maskana motor
+#. text in phonefiletree.rs
+#. the phone's torrent files: the hint in the search box over the list of files
+#, machine
+	Search files	K'ipikunata machkay
 #. text in phonebrowser.rs
 #. the phone's browser: the address bar's hint
 #, machine
@@ -6676,6 +6800,10 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Select the previous / next download	Ñawpaq / qatiq uraykuchiyta akllay
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that chooses every file the search and the kind filter show
+#, machine
+	Select these	Kaykunata akllay
 #. text in the Add torrent window; text in torrentphone.rs
 #. the files chosen: {files} = "3 files", {size} = their total size
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
@@ -11719,8 +11847,17 @@ menu	Dark Mode support	Laqha kawsayta yanapay
 #, machine
 menu	Delete	Pichay
 #. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+menu	Delete &Missing	&Chinkasqakunata qulluy
+#. menu command in the main window
 #, machine
 menu	Delete from queue	Churananamanta pichay
+#. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+menu	Delete Missing	Chinkasqakunata qulluy
 #. menu command in the main window
 #. View → Draw with: a graphics system's name (Microsoft's), usually kept as is
 #, machine
@@ -12144,6 +12281,10 @@ toolbar	Delete	Pichay
 #. toolbar button in the main window
 #, machine
 toolbar	Delete Completed	Tukusqakunata pichay
+#. toolbar button in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+toolbar	Delete Missing	Chinkasqakunata qulluy
 #. toolbar button in the main window
 #. plural noun: opens the Options window (settings)
 #, machine

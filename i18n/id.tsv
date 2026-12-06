@@ -57,6 +57,11 @@
 #. RSS feeds window, Download rules: how many articles the feeds hold now that the rule matches (it adds only new ones)
 #. {n} = a number (keep the braces as they are)
 @plural	Matches {n} article now (it adds new ones only):|Matches {n} articles now (it adds new ones only):	Cocok dengan {n} artikel saat ini (hanya menambahkan artikel baru):
+#. count in a dialog box
+#. confirmation dialog for Delete Missing; {n} = number of missing completed list entries
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Remove {n} missing download from the list? Only the list entry will be removed; no files on disk will be deleted.|Remove {n} missing downloads from the list? Only the list entries will be removed; no files on disk will be deleted.	Hapus {n} unduhan yang hilang dari daftar? Hanya entri daftar yang akan dihapus; tidak ada file pada disk yang akan dihapus.
 #. count in archtest.rs
 #. in a download's log: the archive test found files in it that don't read back whole; {n} how many, {files} their names
 #. {n} = a number (keep the braces as they are)
@@ -77,6 +82,11 @@
 #, machine
 @plural	This import changes {n} setting. Check it, then choose Apply.|This import changes {n} settings. Check them, then choose Apply.	Impor ini mengubah {n} pengaturan. Periksa, lalu pilih Terapkan.
 #. count in a dialog box
+#. the Turn off computer / Exit when done window: it waits until no download is still running or finishing (writing its file, being extracted…); {n} = how many are left
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Waiting for {n} download to finish.|Waiting for {n} downloads to finish.	Menunggu {n} unduhan selesai.
+#. count in a dialog box
 #. under the first failed downloads in the summary of a group of downloads: {n} more failed (Show in list shows them all)
 #. {n} = a number (keep the braces as they are)
 @plural	and {n} more|and {n} more	dan {n} lainnya
@@ -84,6 +94,11 @@
 #. "files already there" question, under the first path: {n} = how many more
 #. {n} = a number (keep the braces as they are)
 @plural	and {n} other file|and {n} other files	dan {n} file lainnya
+#. count in phonefiletree.rs
+#. the phone's torrent files: under a folder's name; {chosen} of its {n} files are chosen and {size} is the folder's size (as in: 312 of 2000 files · 4.1 GB)
+#. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+@plural	{chosen} of {n} file · {size}|{chosen} of {n} files · {size}	{chosen} dari {n} file · {size}
 #. count in a download's progress window
 #. a connection closed because the server allows only that many
 #. {host} = a server name such as "example.com"; {n} = a number (keep the braces as they are)
@@ -156,6 +171,16 @@
 #. in a download's log, after extracting
 #. {n} = a number (keep the braces as they are)
 @plural	{n} file had the name of a file there already and was numbered|{n} files had the name of a file there already and were numbered	{n} file memiliki nama yang sudah ada dan diberi nomor
+#. count in phonefiletree.rs
+#. the phone's torrent files: how many files the search and the kind filter show
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	{n} file matches|{n} files match	{n} file cocok
+#. count in phonefiletree.rs
+#. the phone's torrent files: the bar at the bottom; {n} files and {size} of {total} bytes are chosen to download (as in: 312 files · 4.2 GB of 38 GB chosen)
+#. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+@plural	{n} file · {size} of {total} chosen|{n} files · {size} of {total} chosen	{n} file · {size} dari {total} dipilih
 #. count in preview.rs
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -458,6 +483,10 @@
 #. text in errors.rs
 #. an error: a server on this computer redirected the download to the internet, which would not go through the chosen network adapter; {adapter} its name
 	a server on this computer sent the download elsewhere, which would not go through {adapter}	server di komputer ini mengirim unduhan ke tempat lain, yang tidak akan melalui {adapter}
+#. text in the Options window; text in phonesettings.rs
+#. Import settings: why the settings that run a program (the 7-Zip program, yt-dlp's own config) are not ticked when the review opens
+#, machine
+	A setting that runs a program is not ticked: tick it only if you trust where the file comes from.	Pengaturan yang menjalankan program tidak dicentang: centang hanya jika Anda memercayai asal file tersebut.
 #. message or event log entry in the main window
 #. tooltip on the disabled Rename box for a single-file torrent
 	A single-file torrent keeps its name	Torrent satu file mempertahankan namanya
@@ -753,6 +782,29 @@
 #. Options → Add an account: a note under the user name and password fields (Mega-Debrid bans the address for some minutes after a few wrong passwords)
 #, machine
 	After a few wrong passwords the service blocks this connection for some minutes.	Setelah beberapa kali salah kata sandi, layanan akan memblokir koneksi ini selama beberapa menit.
+#. text in a dialog box
+#. the Exit when done window, under "Waiting for 2 downloads to finish.": after they finish, MDM closes
+#, machine
+	After that, Mister Download Manager will exit.	Setelah itu, Mister Download Manager akan keluar.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then sleep
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will go to sleep in {n} seconds.	Setelah itu, komputer akan beralih ke mode tidur dalam {n} detik.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then hibernate
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will hibernate in {n} seconds.	Setelah itu, komputer akan berhibernasi dalam {n} detik.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then shut down
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will shut down in {n} seconds.	Setelah itu, komputer akan dimatikan dalam {n} detik.
+#. text in a dialog box
+#. the Hang up modem when done window, under "Waiting for 2 downloads to finish.": after they finish, the dial-up connection is ended
+#, machine
+	After that, the dial-up connection will be ended.	Setelah itu, koneksi dial-up akan diputus.
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Aland Islands	Kepulauan Aland
@@ -777,6 +829,10 @@
 #. the phone's Download a gallery: no limit on how many files
 #, machine
 	All of them	Semuanya
+#. text in phonesettings.rs
+#. the phone's Import settings: a group's row (under its heading) that ticks all its changes
+#, machine
+	All of this group	Semua dalam grup ini
 #. text in grabberphone.rs
 #. the phone's Link grabber: a package's row that ticks all its links
 #, machine
@@ -941,6 +997,11 @@
 #. Import settings: no smallest size: files of any size are taken over
 #, machine
 	Any size	Semua ukuran
+#. text in the Options window; text in phonesettings.rs
+#. button: Import settings: makes the changes ticked; {n} is how many are ticked, {total} how many the import has
+#. {n} = a number (keep the braces as they are)
+#, machine
+	Apply {n} of {total}	Terapkan {n} dari {total}
 #. button in the Options window; text in phonesettings.rs
 #, machine
 	Apply	Terapkan
@@ -1028,6 +1089,10 @@
 #. Options → DNS settings: the test is running
 #. the trailing ... means it is still going on: keep it
 	Asking...	Menanyakan...
+#. text in phonefiletree.rs
+#. the phone's torrent files: a filter chip that shows only sound files (songs)
+#, machine
+	Audio	Audio
 #. text in the Download video window
 #. the phone's Download video page: the choices that are the sound alone
 #, machine
@@ -1438,6 +1503,10 @@
 #. the Columns dialog: what it is for, above its list of the download list's columns
 #, machine
 	Choose columns to show	Pilih kolom untuk ditampilkan
+#. text in torrentphone.rs
+#. the phone's Add torrent: the row that opens the torrent's files, to choose which to download
+#, machine
+	Choose files	Pilih file
 #. text in langpick.rs
 	Choose the language Mister Download Manager shows its windows in:	Pilih bahasa yang akan ditampilkan di jendela Mister Download Manager:
 #. text in the Options window
@@ -1570,6 +1639,9 @@
 	Confirm before deleting downloads	Konfirmasi sebelum menghapus unduhan
 #. window title in a dialog box
 	Confirm deletion of downloads	Konfirmasi penghapusan unduhan
+#. text in a dialog box; window title in a dialog box
+#, machine
+	Confirm deletion of missing downloads	Konfirmasi penghapusan unduhan yang hilang
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Congo	Kongo
@@ -1841,6 +1913,14 @@
 	Delete archives after extracting	Hapus arsip setelah mengekstrak
 #. text in a dialog box; window title in a dialog box
 	Delete category	Hapus kategori
+#. message or event log entry in the main window
+#. title of the notice when Delete Missing finds no finished download whose file is gone
+#, machine
+	Delete Missing	Hapus yang Hilang
+#. text in phonedl.rs
+#. the phone's ⋮ menu: remove completed downloads whose files are missing from disk
+#, machine
+	Delete missing	Hapus yang hilang
 #. message or event log entry in the main window; text in phonesystem.rs; text in the Scheduler window
 #. the phone's queue page: delete this queue (its downloads stay)
 	Delete queue	Hapus antrean
@@ -2519,6 +2599,10 @@
 #. window title: the question asked when the name typed in Download File Info's Save As is a file already there
 #, machine
 	File already exists	File sudah ada
+#. text in the download list
+#. spoken by a screen reader and shown in tooltips for a completed download whose file is missing on disk
+#, machine
+	File is missing	File hilang
 #. text in the Options window
 #. tooltip of "Mark downloaded files as coming from the internet" on Linux
 	File managers show where the files marked this way came from. Unticked, no download is marked.	Manajer file menunjukkan dari mana file yang ditandai dengan cara ini berasal. Jika tidak dicentang, tidak ada unduhan yang ditandai.
@@ -3089,6 +3173,10 @@
 	In every	Di setiap
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	In the categories: the selected category's menu	Dalam kategori: menu kategori yang dipilih
+#. text in settingsio.rs
+#. Import settings: an entry of a list setting (a tracker's address) that the list has, shown by its name alone
+#, machine
+	In the list	Ada di daftar
 #. text in the Options window
 #. Options → Accounts: the account's sign-in is in the system's keyring (Linux), which is locked now; MDM never unlocks it
 	in the locked keyring	di gantungan kunci yang terkunci
@@ -3179,6 +3267,10 @@
 	Into a folder named after it, when it holds several things	Ke dalam folder yang dinamai sesuai namanya, jika berisi beberapa item
 #. text in a dialog box
 	Invalid address	Alamat tidak valid
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that chooses the files not chosen and leaves out the chosen ones
+#, machine
+	Invert	Balikkan
 #. text in the Options window
 #. Options → DNS over HTTPS: label before the server's IP addresses, which may be left empty
 	IP addresses (optional):	Alamat IP (opsional):
@@ -3457,6 +3549,10 @@
 	Latvia	Latvia
 #. text in the Options window
 	Launch Mister Download Manager on startup	Jalankan Mister Download Manager saat Windows dimulai
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that leaves out every file the search and the kind filter show
+#, machine
+	Leave these out	Kecualikan ini
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Lebanon	Lebanon
@@ -4294,6 +4390,10 @@
 #. text in the Scheduler window
 #. tooltip on the Scheduler's weekdays when none is ticked
 	No day is ticked: the queue will not start	Tidak ada hari yang dicentang: antrean tidak akan dimulai
+#. text in a dialog box
+#. the Turn off computer window, once every download running has finished (or failed, or was stopped): the countdown follows
+#, machine
+	No download is running any more.	Tidak ada lagi unduhan yang sedang berjalan.
 #. message or event log entry in the main window
 	No download links were found in the clipboard. Copy a text with http, https, ftp or magnet links in it, and try again.	Tidak ada tautan unduhan yang ditemukan di papan klip. Salin teks dengan tautan http, https, ftp, atau magnet di dalamnya, lalu coba lagi.
 #. text in preview.rs
@@ -4340,6 +4440,10 @@
 #. Scheduler → Files in the queue: the title in the empty list
 #, machine
 	No files in this queue	Tidak ada file dalam antrean ini
+#. text in phonefiletree.rs
+#. the phone's torrent files: the search and the kind filter show no file
+#, machine
+	No files match	Tidak ada file yang cocok
 #. text in a dialog box
 	No folders yet	Belum ada folder
 #. text in a dialog box
@@ -4374,6 +4478,10 @@
 #. the phone's browser: find in page: no match; {n} is not used
 #, machine
 	No matches	Tidak ada yang cocok
+#. message or event log entry in the main window
+#. message when Delete Missing finds no finished download whose file is gone
+#, machine
+	No missing downloads found.	Tidak ada unduhan hilang yang ditemukan.
 #. message or event log entry in the main window
 #. a video's or gallery's log: MDM looked for a newer yt-dlp (or gallery-dl) and the one it has is the newest; {name} = its name
 #. {name} = a file name (keep the braces as they are)
@@ -4505,6 +4613,10 @@
 	Not found on this computer: {path}	Tidak ditemukan di komputer ini: {path}
 #. value in a column's filter list in the download list
 	Not in a queue	Tidak dalam antrean
+#. text in settingsio.rs
+#. Import settings: an entry of a list setting (a site rule, a tracker, a category) that the list doesn't have (before the import, or after it)
+#, machine
+	Not in the list	Tidak ada di daftar
 #. text in helpersphone.rs
 #. the phone's Helpers: a helper isn't on the phone
 #, machine
@@ -4707,6 +4819,10 @@
 	Once it is added, this window says so. Chrome may also ask by itself at its next start.	Setelah ditambahkan, jendela ini akan memberi tahu Anda. Chrome mungkin juga akan bertanya sendiri saat dimulai berikutnya.
 #. text in the Options window
 	One address per line; * stands for any text: example.com/private/*	Satu alamat per baris; * berarti teks apa pun: example.com/private/*
+#. text in phonefiletree.rs
+#. the phone's torrent files: said when an action would leave no file chosen; a torrent already added downloads one file at least; {file} is the file kept
+#, machine
+	One file stays chosen: {file}	Satu file tetap dipilih: {file}
 #. text in settingsnames.rs
 #, machine
 	One folder for every download	Satu folder untuk setiap unduhan
@@ -5047,6 +5163,10 @@
 #. text in settingsnames.rs
 #, machine
 	Phone: delete the finished files too	Ponsel: hapus juga file yang selesai
+#. text in phonefiletree.rs
+#. the phone's torrent files: a filter chip that shows only picture files (photos, covers)
+#, machine
+	Pictures	Gambar
 #. text in a download's progress window
 #. tab title: the parts the torrent is made of
 	Pieces	Potongan
@@ -5637,6 +5757,10 @@
 #. the phone's browser's settings: the search engine
 #, machine
 	Search engine	Mesin pencari
+#. text in phonefiletree.rs
+#. the phone's torrent files: the hint in the search box over the list of files
+#, machine
+	Search files	Cari file
 #. text in phonebrowser.rs
 #. the phone's browser: the address bar's hint
 #, machine
@@ -5679,6 +5803,10 @@
 	Select the first / last download	Pilih unduhan pertama / terakhir
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Select the previous / next download	Pilih unduhan sebelumnya / berikutnya
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that chooses every file the search and the kind filter show
+#, machine
+	Select these	Pilih ini
 #. text in the Add torrent window; text in torrentphone.rs
 #. the files chosen: {files} = "3 files", {size} = their total size
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
@@ -10009,7 +10137,16 @@ menu	Dark Mode support	Dukungan Mode Gelap
 #. verb: deletes the queue
 menu	Delete	Hapus
 #. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+menu	Delete &Missing	Hapus yang &Hilang
+#. menu command in the main window
 menu	Delete from queue	Hapus dari antrean
+#. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+menu	Delete Missing	Hapus yang Hilang
 #. menu command in the main window
 #. View → Draw with: a graphics system's name (Microsoft's), usually kept as is
 menu	Direct3D	Direct3D
@@ -10341,6 +10478,10 @@ toolbar	Add URL	Tambah URL
 toolbar	Delete	Hapus
 #. toolbar button in the main window
 toolbar	Delete Completed	Hapus yang Selesai
+#. toolbar button in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+toolbar	Delete Missing	Hapus yang Hilang
 #. toolbar button in the main window
 #. plural noun: opens the Options window (settings)
 toolbar	Options	Opsi
