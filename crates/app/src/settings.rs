@@ -219,7 +219,8 @@ pub struct Settings {
     pub global_limit_on: bool,
     pub global_limit_kb: u64,
     pub global_only_active: bool,
-    /// Options → Connection → "Default max. conn. number" (IDM default 8).
+    /// Options → Connection → "Default max. conn. number": 32, the ceiling, so a server that
+    /// caps each connection is used to the full (IDM's default is 8).
     pub max_connections: u32,
     /// Beyond IDM (issue #12): "Allow more than 32 connections" raises the ceiling of that
     /// number and of the exceptions from `MAX_CONNECTIONS` to `MAX_CONNECTIONS_UNLOCKED`.
@@ -762,7 +763,7 @@ impl Default for Settings {
             global_limit_on: false,
             global_limit_kb: 500,
             global_only_active: false,
-            max_connections: 8,
+            max_connections: 32,
             many_connections: false,
             show_complete: true,
             complete_snoozed_until: None,
@@ -2694,6 +2695,11 @@ mod tests {
     /// exceptions match the same way: `*` any text, the first match winning.
     #[test]
     fn site_rules_and_exceptions() {
+        assert_eq!(
+            Settings::default().max_connections,
+            mdm_engine::download::MAX_CONNECTIONS,
+            "the default uses the whole ceiling"
+        );
         let url = |u: &str| url::Url::parse(u).unwrap();
         let s = Settings {
             conn_exceptions: vec![("*.example.test".into(), 4), ("dl.example.test".into(), 2)],
@@ -2707,7 +2713,7 @@ mod tests {
             ..Settings::default()
         };
         assert_eq!(s.connections_for(&url("https://dl.example.test/f")), 4);
-        assert_eq!(s.connections_for(&url("https://example.test/f")), 8);
+        assert_eq!(s.connections_for(&url("https://example.test/f")), 32);
         let got = s.site_settings(&url("https://dl.example.test/f"));
         assert_eq!(got.user_agent.as_deref(), Some("Rule/1"));
         assert!(got.browser_like);
@@ -2814,7 +2820,7 @@ mod tests {
         };
         let url = |u: &str| url::Url::parse(u).unwrap();
         assert_eq!(s.connections_for(&url("ftp://ftp.slow.org/a")), 1);
-        assert_eq!(s.connections_for(&url("https://fast.org/a")), 8);
+        assert_eq!(s.connections_for(&url("https://fast.org/a")), 32);
         // Beyond 32 only once allowed (issue #12), and never beyond 128.
         s.max_connections = 100;
         s.conn_exceptions.push(("big.org".into(), 500));
