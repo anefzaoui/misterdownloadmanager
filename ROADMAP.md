@@ -583,6 +583,10 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ Mesa's software renderer (llvmpipe) downloads from MDM's own build of Mesa, made from
+  pal1000's mesa-dist-win: about 15 MB on 64-bit Windows and 13 MB on 32-bit instead of 66 MB,
+  built for Windows 7 and later, the same renderer
+  ([#476](https://github.com/anefzaoui/misterdownloadmanager/issues/476))
 - ✅ Proxy auto-config: `dateRange()` reads single dates, ranges with years and wrong calls by the rules ([#2757](https://github.com/anefzaoui/misterdownloadmanager/pull/2757))
 - ✅ A file a server sends compressed (`Content-Encoding: gzip`, deflate, br or zstd, as an S3 or
   CloudFront object stored compressed) is saved as the file itself, uncompressed once it has
