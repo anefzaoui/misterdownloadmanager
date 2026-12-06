@@ -3,10 +3,11 @@
 [← Back to docs index](README.md)
 
 MDM has a build of its own for **Windows 7 SP1**, 64-bit and 32-bit, **from a later release**:
-version 0.5.2 and the releases before it have no Windows 7 files. It is **experimental**: it is
-built and checked on newer Windows, and hasn't been tried on a real Windows 7 PC yet. If you run
-Windows 7, you can help: tell us how it went in an
-[issue](https://github.com/anefzaoui/misterdownloadmanager/issues).
+version 0.5.2 and the releases before it have no Windows 7 files. It is **experimental**: it was
+tried on Windows 7 SP1 virtual machines (64-bit in English, 32-bit in French: the window, the
+notification-area icon, Options, HTTPS downloads, torrents, pause and resume, setup and its
+uninstaller), not yet on real PCs with their own graphics drivers. If you run Windows 7, you can
+help: tell us how it went in an [issue](https://github.com/anefzaoui/misterdownloadmanager/issues).
 
 ## Choose a download
 
@@ -32,13 +33,14 @@ they are. **Not now** keeps the Windows 7 copy, and it isn't asked again.
 
 ## What Windows 7 needs
 
-- **Service Pack 1** and its updates from Windows Update. Setup refuses to run on Windows 7
-  without SP1.
+- **Service Pack 1.** Setup refuses to run on Windows 7 without it. MDM itself needs no other
+  update: it ran on a Windows 7 SP1 that never had one (its C runtime is built in).
 - **A graphics driver with OpenGL 2.1 or later**: the one from your graphics card's maker (NVIDIA,
   AMD, Intel), or from Windows Update. Windows 7 has no Direct3D 12, so MDM draws its windows with
   OpenGL only. Windows' own OpenGL (version 1.1, what a PC without its graphics driver, a virtual
   machine without its guest tools or Remote Desktop gets) can't draw them: MDM then says so in a
-  message and ends.
+  message and ends. Mesa's software OpenGL (llvmpipe) does draw MDM on Windows 7, 64-bit and
+  32-bit, with no graphics driver at all: MDM will offer it there as it does on Windows 10 and 11.
 - **Nothing for certificates:** MDM checks each secure (HTTPS) site's certificate with Windows
   first, as on Windows 10 and 11. Where Windows' own store can't vouch for a site (a Windows 7
   whose root certificates stopped updating lacks the newer roots, such as Let's Encrypt's), MDM
@@ -65,6 +67,11 @@ they are. **Not now** keeps the Windows 7 copy, and it isn't asked again.
   Windows 7 are Chrome 109 and Firefox ESR 115: the extension can't be added there yet. Add
   downloads with **Add URL**, the clipboard or the drop target
   ([Adding downloads](adding-downloads.md)).
+- **Crash reports:** not yet on Windows 7. MDM's crash monitor talks to MDM over a kind of local
+  connection Windows 7 doesn't have; everything else works without it.
+- **Share and metered connections:** Windows 7 has no share sheet, so Share... isn't offered there,
+  and it doesn't tell programs whether a connection is metered, so MDM doesn't pause sharing
+  torrents on one.
 - **Text:** Windows 7's DirectWrite lacks what MDM's classic text drawing uses, so MDM draws its
   text itself, as it does for scripts DirectWrite doesn't draw.
 

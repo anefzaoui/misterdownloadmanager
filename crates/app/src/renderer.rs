@@ -726,6 +726,8 @@ pub fn gl_failed() -> Option<Why> {
 /// For View → Draw with's note: why Mesa's llvmpipe can't draw here, if it can't (#476; Windows,
 /// where it draws).
 #[cfg(windows)]
+// Read by View → Draw with, which a build without wgpu (Windows 7's) doesn't have.
+#[cfg_attr(not(gpu), allow(dead_code))]
 pub fn llvmpipe_failed() -> Option<Why> {
     LLVMPIPE_FAILED_WHY.lock().ok().and_then(|f| *f)
 }
@@ -2393,6 +2395,8 @@ pub fn test_device_lost() {
 /// panicked with "called `Result::unwrap()` on an `Err` value: Lost" at
 /// `wgpu-core-30.0.1\src\device\queue.rs`. Only from wgpu's own code; `testing`
 /// (`/show crash-test:wgpu-lost`): MDM's own test panic with that message counts too.
+// No wgpu to lose a device in a build without it (Windows 7's).
+#[cfg_attr(not(gpu), allow(dead_code))]
 pub fn wgpu_lost_panic(message: &str, location: &str, testing: bool) -> bool {
     // `DeviceError::Lost` debug-printed by an `unwrap`, or shown ("Parent device is lost",
     // wgpu-hal's "Device is lost") by an `expect` or a panic of its own.
