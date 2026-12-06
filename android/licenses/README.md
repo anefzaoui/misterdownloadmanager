@@ -6,19 +6,19 @@ AAB's `assets/licenses/`, next to the texts the build generates from the compone
 repository, makes the package's licence set reviewable in a diff instead of appearing only at build
 time.
 
-| Component | Version in this build | Licence | Text |
+| Component | Its version is set in | Licence | Text |
 | --- | --- | --- | --- |
-| Mister Download Manager | 0.6.0-pre.1 | GPL-3.0-or-later | `LICENSE` at the repository root, copied as `GPL-3.0.txt` |
-| Python (standard library, inside `libpython.zip.so`) | 3.12, as built by youtubedl-android 0.18.1 | PSF License Agreement | `Python-3.12.txt` |
-| QuickJS (`libqjs.so`) | as built by youtubedl-android 0.18.1 | MIT | `QuickJS.txt` |
-| yt-dlp | 2026.11.23 (frozen in the Play edition; the full edition installs its own) | Unlicense | `yt-dlp.txt` |
-| Kotlin standard library, AndroidX (appcompat, core-ktx, webkit, games-activity), rustls-platform-verifier | as declared in `android/app/build.gradle.kts` and `Cargo.lock` | Apache-2.0 | `Apache-2.0.txt` |
-| AWS-LC (the TLS and hashing code inside `libmdm.so`, via `aws-lc-sys` 0.47.0) | 0.47.0 | Apache-2.0 OR ISC, with OpenSSL-derived parts | `AWS-LC.txt` |
-| LLVM libc++ (`libc++_shared.so`, from NDK 28.2.13676358) | NDK r28c | Apache-2.0 WITH LLVM-exception | `LLVM-libc++.txt` |
+| Mister Download Manager | `Cargo.toml` (the workspace's version) | GPL-3.0-or-later | `LICENSE` at the repository root, copied as `GPL-3.0.txt` |
+| Python (standard library, inside `libpython.zip.so`) | `build.gradle.kts` (3.12, as youtubedl-android builds it) | PSF License Agreement | `Python-3.12.txt` |
+| QuickJS (`libqjs.so`) | `build.gradle.kts` (as youtubedl-android builds it) | MIT | `QuickJS.txt` |
+| yt-dlp | `build.gradle.kts`'s `ytDlpVersion` (frozen in the Play edition; the full edition installs its own) | Unlicense | `yt-dlp.txt` |
+| Kotlin standard library, AndroidX (appcompat, core-ktx, webkit, games-activity), rustls-platform-verifier | `build.gradle.kts` and `Cargo.lock` | Apache-2.0 | `Apache-2.0.txt` |
+| AWS-LC (the TLS and hashing code inside `libmdm.so`, via `aws-lc-sys`) | `Cargo.lock` | Apache-2.0 OR ISC, with OpenSSL-derived parts | `AWS-LC.txt` |
+| LLVM libc++ (`libc++_shared.so`, from the NDK) | `build.gradle.kts`'s `ndkVersion` | Apache-2.0 WITH LLVM-exception | `LLVM-libc++.txt` |
 
 Not in this folder, because the build writes them from the source it compiled:
 
-- **7-Zip** — `DOC/License.txt` of `7z2606-src`, copied by `build7zip`; the program ships as
+- **7-Zip** — `DOC/License.txt` of the 7-Zip source `build7zip` compiles, copied by it; the program ships as
   `lib7zz.so` and runs as a separate process.
 - **ffmpeg, libav\*, lame, libvpx, dav1d, opus, openh264, OpenSSL** — copied from ffmpeg's build by
   `slimFfmpeg` into `assets/licenses/ffmpeg/`.

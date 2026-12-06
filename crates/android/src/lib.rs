@@ -54,8 +54,10 @@ fn start(app: AndroidApp) {
         Ok(f) => f,
         Err(e) => {
             log::error!("the activity's folders: {e}");
+            // The stage names are StartupMachine's (Startup.kt shows them in the phone's
+            // language): the folders are part of starting the engine.
             report(mdm_app::android::StartupReport::Failed {
-                stage: "folders",
+                stage: "engine-starting",
                 why: &e,
             });
             return;
@@ -74,7 +76,7 @@ fn start(app: AndroidApp) {
         log::error!("the app stopped: {e}");
         if !mdm_app::android::ending() {
             report(mdm_app::android::StartupReport::Failed {
-                stage: "engine",
+                stage: "ui-initializing",
                 why: &e.to_string(),
             });
         }
@@ -83,7 +85,7 @@ fn start(app: AndroidApp) {
         // it was drawn, with nothing behind it.
         log::warn!("the engine stopped before the window closed");
         report(mdm_app::android::StartupReport::Failed {
-            stage: "engine",
+            stage: "ui-initializing",
             why: "the engine stopped before the window closed",
         });
     }

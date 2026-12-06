@@ -64,8 +64,9 @@ class MainActivity : GameActivity() {
         // screen and the first frame.
         setTheme(R.style.Theme_Mdm)
         // The launch, watched from before libmdm.so is loaded (Startup): the launch screen may
-        // never be the last thing a person sees. GameActivity loads the library in the
-        // super.onCreate below, so a library that won't load is covered from here.
+        // never be the last thing a person sees. A throw from GameActivity's onCreate below is
+        // logged; one before it called Activity's own onCreate (a libmdm.so that won't load)
+        // still ends the launch in Android's SuperNotCalledException.
         Startup.begin(this)
         Startup.reached(StartupMachine.State.NATIVE_LIBRARY)
         try {
