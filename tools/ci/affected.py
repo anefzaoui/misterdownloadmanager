@@ -47,6 +47,8 @@ ROOT_FULL = [
     ".github/workflows/**",
     ".github/actions/**",
     "tools/ci/**",
+    # Windows 7's build: its toolchain and the windows-link fork's check (a patch in every build).
+    "tools/win7/**",
     "deny.toml",
     # The version's forms for every build that isn't Rust's (the installers, the add-on's pack, the
     # release workflows): tools/release/version.py, Cargo.toml's one reader.
@@ -171,6 +173,9 @@ INERT = [
     # Rebuilds data/user-agents.json: run by its own workflow, read by no crate; its tests run in
     # ci.yml's checks job, which runs on every pull request.
     "tools/useragents/**",
+    # The crash relay (a Cloudflare Worker): tested by its own workflow, crash-relay.yml, on every
+    # pull request that touches it; read by no crate.
+    "services/crash-relay/**",
     "tools/demo-cli.ps1",
     "tools/ui-click.ps1",
 ]
