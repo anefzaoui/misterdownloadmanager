@@ -2107,11 +2107,17 @@ impl Keeper {
 }
 
 /// Whether the connection is metered for the automatic helper checks (#2486), as the system says
-/// (`metered::system`, #2577). Not told: on Windows that means no internet connection or no
-/// answer, and the checks wait; elsewhere (macOS, Linux without NetworkManager) nothing is ever
-/// told, and they go.
+/// (`metered::System`, #2577, which an off-screen test run can set with `MDM_LAB_METERED`). Not
+/// told: on Windows 8 and later that means no internet connection or no answer, and the checks
+/// wait; elsewhere nothing is ever told, and they go: macOS, Linux without NetworkManager, and
+/// Windows 7's build (Windows 7 tells programs nothing about metered connections, so waiting
+/// there would stop the automatic updates for good).
 fn metered() -> bool {
-    metered_when(crate::metered::system().map(|s| s.metered), cfg!(windows))
+    use crate::metered::Probe as _;
+    metered_when(
+        crate::metered::System.read().map(|s| s.metered),
+        cfg!(all(windows, not(target_vendor = "win7"))),
+    )
 }
 
 /// [`metered`]'s rule: the system's answer, else `windows` (not told counts as metered there).
