@@ -30,11 +30,18 @@
         </intent>
     </queries>
 
+    <!-- Plain HTTP: the browser opens http:// pages as well as https:// ones (a router's page, an
+         intranet, an older site), and the local addresses it types for you are http by nature. Since
+         Android 9 (API 28) cleartext is off unless an app asks for it, and WebView enforces the app's
+         policy: without this every such page fails with net::ERR_CLEARTEXT_NOT_PERMITTED. Downloads
+         are unaffected either way (the engine brings its own TLS stack), and an https page still
+         loads no http subresource (MIXED_CONTENT_NEVER_ALLOW, BrowserTabs.kt). -->
     <application
         android:allowBackup="false"
         android:enableOnBackInvokedCallback="true"
         android:requestLegacyExternalStorage="true"
         android:extractNativeLibs="true"
+        android:usesCleartextTraffic="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
