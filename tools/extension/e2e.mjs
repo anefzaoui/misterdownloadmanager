@@ -1740,7 +1740,20 @@ async function videoButton(session, never) {
   if (!b) throw new Error("no button after a reload");
   near(b.l, v.l + 8, "after a reload: left edge");
   near(b.b, v.b - 8, "after a reload: bottom");
-  if (!never) return "shown, clicked (its file downloaded, Show), its menu's window, dragged, kept";
+  // #2635: only its grip moves it: pressed on its main part and moved, it stays where it is.
+  {
+    const at = { x: await mainPart(session, b), y: (b.t + b.b) / 2 };
+    await session.mouse(at.x, at.y, "down");
+    await session.mouse(at.x + 30, at.y - 30);
+    await session.mouse(at.x + 60, at.y - 60);
+    await session.mouse(at.x + 60, at.y - 60, "up");
+    await sleep(300);
+    const still = await rect(session, "mdm-video-button");
+    near(still.l, v.l + 8, "its main part pressed and moved: left edge");
+    near(still.b, v.b - 8, "its main part pressed and moved: bottom");
+    if (appWindows(appPid()).includes(VIDEO_WINDOW)) throw new Error("a press on its main part let go off it opened the video window");
+  }
+  if (!never) return "shown, clicked (its file downloaded, Show), its menu's window, dragged by its grip (not its main part), kept";
   const listed = () => {
     try {
       const s = JSON.parse(fs.readFileSync(path.join(data, "downloads.json"), "utf8").replace(/^\uFEFF/, "")).settings;
@@ -2058,7 +2071,7 @@ async function calmButton(session) {
 
     // 6. Over the player's middle again, then the popup's Reset: back in its own place in the
     // open tab, no reload.
-    b = await drag(b, (v.l + v.r) / 2 + (b.r - b.l) / 2 - 10, (v.t + v.b) / 2);
+    b = await drag((v.l + v.r) / 2 + (b.r - b.l) / 2 - 10, (v.t + v.b) / 2);
     if (!b || b.t < v.t + 30 || b.b > v.b - 30) throw new Error(`dropped in the middle again, it went to ${JSON.stringify(b)}`);
     await session.mouse(5, 5);
     const popup = await session.tab(`${session.base}popup.html`);
@@ -2127,15 +2140,14 @@ const themePage = (look, clip) => `(() => {
     '<div class="watch"><video id="player" controls preload="metadata" poster="' + POSTER + '" src="' + ${JSON.stringify(clip)} + '"></video><h1>' + title + '</h1><div class="when">' + when + '</div></div>';
   return document.querySelectorAll("video").length;
 })()`;
-// The player overlay's surfaces and the edges that follow the page theme.
+// The look the button, its menu and its tip wear, and the colours it then has.
 const PILL_SCHEME = `function () {
   const p = this.querySelector(".pill");
   if (!p) return JSON.stringify(null);
-  const menu = this.querySelector(".menu"), tip = this.querySelector(".tip");
+  const s = getComputedStyle(p);
   return JSON.stringify({
-    pill: p.classList.contains("dark"), tip: tip.classList.contains("dark"),
-    backgrounds: [p, menu, tip].map((el) => getComputedStyle(el).backgroundColor),
-    edge: getComputedStyle(p).borderTopColor, open: menu.classList.contains("open"),
+    pill: p.classList.contains("dark"), menu: this.querySelector(".menu").classList.contains("dark"), tip: this.querySelector(".tip").classList.contains("dark"),
+    bg: s.getPropertyValue("--bg").trim(), edge: s.borderTopColor, open: this.querySelector(".menu").classList.contains("open"),
   });
 }`;
 
@@ -2316,12 +2328,9 @@ async function schemeButton(t) {
   };
   const want = (l, dark, what) => {
     if (before) return;
-    const edge = dark ? "rgb(146, 146, 146)" : "rgb(122, 122, 122)";
-    if (!l || l.pill !== dark || l.tip !== dark || l.edge !== edge) throw new Error(`${what}: ${JSON.stringify(l)} (want ${edge} on the button and tip)`);
-    const [bg] = l.backgrounds;
-    if (!["rgba(51, 51, 51, 0.45)", "rgba(51, 51, 51, 0.88)"].includes(bg) || l.backgrounds.some((color) => color !== bg)) {
-      throw new Error(`${what}: expected matching translucent charcoal surfaces, got ${JSON.stringify(l.backgrounds)}`);
-    }
+    if (!l || l.pill !== dark || l.menu !== dark || l.tip !== dark) throw new Error(`${what}: ${JSON.stringify(l)} (want ${dark ? "dark" : "light"} button, menu and tip)`);
+    const bg = dark ? "#0c1a33" : "#fcfcfb";
+    if (l.bg !== bg) throw new Error(`${what}: its board ${l.bg} (want ${bg})`);
   };
   const done = [];
   try {
@@ -2333,7 +2342,7 @@ async function schemeButton(t) {
         const { b, l } = await shown(v);
         want(l, dark, `a ${page} page, a ${sys} system`);
         await shoot(`${page}-page-${sys}-system`, { l: v.l - 24, t: v.t - 76, r: v.r + 24, b: Math.min(v.b, b.b + 100) });
-        done.push(`${sys} system, ${page} page: ${l.edge} edge`);
+        done.push(`${sys} system, ${page} page: ${l.bg === "#0c1a33" ? "dark" : l.bg === "#fcfcfb" ? "light" : l.bg}`);
       }
     }
     // Moved outside the player (#1735): on the page itself, where its look shows most.
@@ -2356,7 +2365,7 @@ async function schemeButton(t) {
       await placeOn(null);
     }
     if (before) return done.join("; ");
-    // The menu shares the button's background over a dark page with a light system.
+    // The menu follows the button: open over the dark page, a light system.
     await system("light");
     await draw("dark");
     let v = await rect(s, "#player");
@@ -2370,7 +2379,7 @@ async function schemeButton(t) {
     const menuBox = await s.pill(`function () { const r = this.querySelector(".menu").getBoundingClientRect(); return JSON.stringify({ l: r.left, t: r.top, r: r.right, b: r.bottom }); }`);
     await shoot("dark-page-menu", { l: Math.min(v.l, menuBox.l) - 24, t: v.t - 24, r: Math.max(v.r, menuBox.r) + 24, b: Math.max(menuBox.b, v.t + 200) + 24 });
     await s.mouse(5, 5, "click");
-    done.push("the open menu matches the button's background");
+    done.push("its menu dark with it");
     // The site's own theme switch while the button shows: it follows, once the page's colours
     // eased (.3 s), and back again. The pointer keeps moving over the video meanwhile.
     for (const [cls, dark] of [["light", false], ["dark", true]]) {

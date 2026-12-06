@@ -1296,48 +1296,42 @@
     contain: "layout style", opacity: "1", visibility: "visible", "pointer-events": "auto",
   })) root.style.setProperty(k, v, "important");
   const shadow = root.attachShadow({ mode: "closed" });
-  // One translucent surface for the button, its tip and its menu. A sampled player colour can
-  // tint it. Logical properties mirror the overlay for right-to-left languages.
+  // It sits on the video like the player's own controls: dark frosted glass that reads over any
+  // frame (bright ones too), MDM's one blue for the action, and its own colour for each thing that
+  // stops it (green done, amber the user's step, red MDM's problem, grey can't by design). Start
+  // and end, never left and right: a right-to-left language mirrors it whole.
   const CSS = `
 :host { all: initial; }
 * { box-sizing: border-box; }
 .pill, .menu, .tip, .guide {
-  --go: #d6d6d6; --go-hi: #eeeeee; --go-ink: #1b1b1b; --accent: #f5f5f5;
-  --ok: #caffcc; --warn: #fff0ca; --err: #ffebee; --warn-dot: #f7b500;
-  --tx: #ffffff; --tx2: #ededed;
-  --bd: rgba(255, 255, 255, .23); --hov: rgba(255, 255, 255, .08);
-  --edge: #7a7a7a;
+  --go: #57cc5a; --go-hi: #47b94a; --go-ink: #08200b; --stamp: #1b7a26; --accent: #1b7a26;
+  --ok: #1b7a26; --warn: #8a5300; --err: #c42b1c; --warn-dot: #F7B500;
+  --bg: #fcfcfb; --bg2: #eef1f5; --bd: #c4ccd8; --tx: #111318; --tx2: #5f6676; --hov: rgba(87, 204, 90, .16);
+  /* The outer edge: 3:1 or more against the light page it sits on (white 3.9, #e8e8e8 3.2). */
+  --edge: #78818f;
+  --sh: 0 1px 2px rgba(17, 19, 24, .18), 0 6px 14px rgba(17, 19, 24, .18);
   --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, "Noto Sans", sans-serif;
 }
-.pill.dark, .tip.dark { --edge: #929292; }
-.pill, .menu, .tip {
-  background: rgba(var(--mdm-player-rgb, 51, 51, 51), .88);
-  color: var(--tx);
-}
-@supports (backdrop-filter: blur(8px)) or (-webkit-backdrop-filter: blur(8px)) {
-  .pill, .menu, .tip {
-    background: rgba(var(--mdm-player-rgb, 51, 51, 51), .45);
-    -webkit-backdrop-filter: blur(8px) brightness(.44);
-    backdrop-filter: blur(8px) brightness(.44);
-  }
-}
-@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-  .pill, .menu, .tip {
-    background: rgb(var(--mdm-player-rgb, 51, 51, 51));
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
+/* A dark page (or a dark system, when the page doesn't say: wearScheme): MDM's navy board; the
+   green stays. Its edge 3:1 or more against a dark page (black 5.2, #2b2b2b 3.5). */
+.pill.dark, .menu.dark, .tip.dark {
+  --accent: #7fe07f; --ok: #7fe07f; --warn: #ffd36b; --err: #ff99a4;
+  --bg: #0c1a33; --bg2: #081226; --bd: #2a3d63; --tx: #f2f5fb; --tx2: #b7c3da; --hov: rgba(87, 204, 90, .18);
+  --edge: #6b7fa8;
+  --sh: 0 2px 4px rgba(0, 0, 0, .45), 0 8px 16px rgba(0, 0, 0, .45);
 }
 [dir="rtl"] { --font: "Segoe UI", "Segoe UI Variable Text", system-ui, -apple-system, Roboto, "Noto Sans Arabic", "Noto Sans", sans-serif; }
-/* The tab groups Download, the arrow and Close in one surface. */
+/* The tab: a light raised frame at the video's edge; the Download part in green, the arrow and
+   the close (hide on this video) beside it, each its own square button. */
 .pill {
   --s: 1;
   display: inline-flex; align-items: stretch; gap: calc(3px * var(--s)); height: calc(30px * var(--s)); padding: calc(2px * var(--s));
-  border: 1px solid var(--edge); border-radius: calc(10px * var(--s));
+  background: linear-gradient(var(--bg), var(--bg2)); border: 1px solid var(--edge); border-radius: calc(5px * var(--s));
+  box-shadow: var(--sh); color: var(--tx);
   font: 400 calc(12px * var(--s))/1 var(--font); white-space: nowrap;
   opacity: 0; transform: translateY(-2px);
   transition: opacity .14s ease-out, transform .14s ease-out;
-  user-select: none; -webkit-user-select: none;
+  user-select: none; -webkit-user-select: none; touch-action: none;
 }
 .pill.shown { opacity: 1; transform: none; }
 /* Faint (fadeState): still there to find, over less of the picture; whole again under the
@@ -1350,25 +1344,26 @@ button {
   all: unset; box-sizing: border-box; display: inline-flex; align-items: center;
   color: inherit; cursor: pointer; font: inherit;
 }
-.go { gap: calc(6px * var(--s)); padding-inline-end: calc(9px * var(--s)); border-radius: calc(6px * var(--s)); }
-.pill:not(.bare) .go:hover { background: var(--hov); }
+.go { gap: calc(6px * var(--s)); padding-inline: calc(5px * var(--s)) calc(9px * var(--s)); border-radius: calc(3px * var(--s)); }
+.pill:not(.bare) .go { background: var(--go); color: var(--go-ink); box-shadow: inset 0 -1px 0 rgba(0, 0, 0, .14); }
+.pill:not(.bare) .go:hover { background: var(--go-hi); }
 .pill:not(.bare) .go .label { font-weight: 700; }
 .more, .x { width: calc(22px * var(--s)); justify-content: center; flex: none; color: var(--tx2);
-  border-radius: calc(6px * var(--s)); }
+  border: 1px solid var(--bd); border-radius: calc(3px * var(--s)); background: var(--bg); }
 .more:hover, .x:hover, .more[aria-expanded="true"] { background: var(--hov); color: var(--tx); }
 .more svg, .x svg { width: calc(10px * var(--s)); height: calc(10px * var(--s)); }
 .more[aria-expanded="true"] svg { transform: rotate(180deg); }
-/* Keep the keyboard focus ring inside the glass for contrast against the video. */
-.pill:has(button:focus-visible) { outline: 2px solid var(--tx); outline-offset: -2px; }
+/* The keyboard's ring: a dark one, outside the frame. */
+.pill:has(button:focus-visible) { outline: 2px solid var(--tx); outline-offset: 2px; }
 button:focus-visible { outline: none; }
 .more:focus-visible, .x:focus-visible, .act:focus-visible { box-shadow: 0 0 0 1px var(--tx) inset; }
-/* Only the six-dot grip takes a drag. */
-.grip { display: grid; flex: 0 0 calc(15px * var(--s)); place-content: center;
-  grid-template-columns: repeat(2, calc(2px * var(--s))); gap: calc(2px * var(--s));
-  cursor: grab; touch-action: none; }
+/* Its grip (#2635): six dots at its start, on the frame, always there, and the one part that
+   moves it; the logo and the words only download. */
+.grip { display: grid; flex: 0 0 calc(15px * var(--s)); place-content: center; grid-template-columns: repeat(2, calc(2px * var(--s)));
+  gap: calc(2px * var(--s)); border-radius: calc(3px * var(--s)); cursor: grab; touch-action: none; }
 .grip i { display: block; width: calc(2px * var(--s)); height: calc(2px * var(--s)); border-radius: 1px; background: currentColor; opacity: .55; }
-.pill.dragging .grip { cursor: grabbing; }
-.pill.bare .grip { display: none; }
+.grip:hover, .pill.dragging .grip { background: var(--hov); }
+.grip:hover i, .pill.dragging .grip i { opacity: .9; }
 .icon { display: flex; align-items: center; justify-content: center; width: calc(18px * var(--s)); height: calc(18px * var(--s)); flex: none; }
 .icon > * { display: none; }
 .icon img { width: calc(18px * var(--s)); height: calc(18px * var(--s)); }
@@ -1377,40 +1372,46 @@ button:focus-visible { outline: none; }
 .pill[data-state="sending"] .icon .spin, .pill[data-state="sent"] .icon .i-sent,
 .pill[data-state="warn"] .icon .i-warn, .pill[data-state="err"] .icon .i-err,
 .pill[data-state="off"] .icon .i-off, .pill[data-state="drm"] .icon .i-drm { display: block; }
-.spin { width: calc(14px * var(--s)) !important; height: calc(14px * var(--s)) !important; border-radius: 50%; border: 2px solid var(--bd); border-top-color: var(--tx);
+.spin { width: calc(14px * var(--s)) !important; height: calc(14px * var(--s)) !important; border-radius: 50%; border: 2px solid rgba(8, 32, 11, .25); border-top-color: var(--go-ink);
   animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
-.chip { font: 700 calc(10.5px * var(--s))/calc(15px * var(--s)) var(--font); color: var(--tx); background: rgba(255, 255, 255, .12); border-radius: 3px; padding: 0 calc(4px * var(--s)); }
-.chip.skel { width: calc(30px * var(--s)); height: calc(15px * var(--s)); padding: 0; background-size: 200% 100%;
-  background-image: linear-gradient(90deg, transparent, var(--bd), transparent);
+/* Its room kept from the skeleton on, as wide as the widest quality ("1080p"; "4K" sits in the
+   middle of it): the quality arriving leaves the button's width, and its grip, where they were. */
+.chip { font: 700 calc(10.5px * var(--s))/calc(15px * var(--s)) var(--font); color: var(--go-ink); background: rgba(255, 255, 255, .55); border-radius: 3px; padding: 0 calc(4px * var(--s));
+  min-width: calc(5ch + 9px * var(--s)); text-align: center; }
+.chip.skel { width: calc(5ch + 9px * var(--s)); height: calc(15px * var(--s)); padding: 0; background-size: 200% 100%;
+  background-image: linear-gradient(90deg, rgba(255, 255, 255, .3), rgba(255, 255, 255, .8), rgba(255, 255, 255, .3));
   animation: shimmer 1.4s linear infinite; }
 .chip:empty:not(.skel), .sub:empty, .label:empty, .acts:empty { display: none; }
 .label { font-weight: 600; }
 .sub { color: var(--tx2); }
-/* Use colour for feedback after an action. */
+/* A state says what happened in its own colour, on the frame (the green is for Download and
+   arrived only). */
 .pill[data-state="sent"] .label { color: var(--ok); }
 .pill[data-state="warn"] .label { color: var(--warn); }
 .pill[data-state="err"] .label { color: var(--err); }
 .pill[data-state="off"] .label, .pill[data-state="drm"] .label { color: var(--tx2); }
+.pill[data-state="sending"] .go { background: var(--go); color: var(--go-ink); }
 .pill[data-state="sending"] .label { font-weight: 700; }
 .acts { display: inline-flex; align-items: center; gap: 2px; padding-inline-end: calc(4px * var(--s)); }
 .act { font: 600 calc(11.5px * var(--s))/1 var(--font); color: var(--accent); padding: calc(4px * var(--s)) calc(6px * var(--s)); border-radius: calc(4px * var(--s)); }
 .act:hover { background: var(--hov); }
 .act.fill { background: var(--go); color: var(--go-ink); }
 .act.fill:hover { background: var(--go-hi); }
-.pill.bare .go { cursor: default; padding-inline: calc(5px * var(--s)) calc(4px * var(--s)); }
+.pill.bare .go { cursor: default; padding-inline-end: calc(4px * var(--s)); }
 .pill.bare .more { display: none; }
-/* Small video, or words that wouldn't fit: the logo, the arrow, the close. A state keeps
+/* Small video, or words that wouldn't fit: the logo in green, the arrow, the close; a state keeps
    its message and its main action. */
 .pill.compact .chip, .pill.compact .sub, .pill.compact .act:not(.fill) { display: none; }
 .pill.compact:not(.bare) .label { display: none; }
-.pill.compact:not(.bare) .go { padding-inline-end: calc(4px * var(--s)); }
-.pill.dragging { transition: none; transform: translateY(-1px);
+.pill.compact:not(.bare) .go { padding-inline: calc(4px * var(--s)); }
+.pill.dragging { cursor: grabbing; transition: none; transform: translateY(-1px);
   box-shadow: 0 4px 8px rgba(0, 0, 0, .25), 0 16px 32px rgba(0, 0, 0, .3); }
+.pill.dragging .grip, .pill.dragging button { cursor: grabbing; }
 /* The hover tip: exactly what one click gets, and how to move it. */
-.tip { position: absolute; top: 36px; left: 0; max-width: 320px; width: max-content; padding: 6px 9px; border-radius: 8px;
-  pointer-events: none; border: 1px solid var(--edge);
+.tip { position: absolute; top: 36px; left: 0; max-width: 320px; width: max-content; padding: 6px 9px; border-radius: 6px;
+  pointer-events: none; background: var(--bg); color: var(--tx); border: 1px solid var(--edge); box-shadow: var(--sh);
   font: 400 11.5px/1.45 var(--font); white-space: normal; display: none; }
 .tip.on { display: block; }
 .tip .what { display: block; font-weight: 600; }
@@ -1423,10 +1424,10 @@ button:focus-visible { outline: none; }
 .line.v { width: 0; border-inline-start: 1.5px dashed rgba(255, 255, 255, .75); }
 .snap { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%;
   border: 2px solid #fff; background: var(--go); }
-/* The quality menu keeps its text legible even over bright video frames. */
+/* The list: paper white (MDM's navy board on a dark page), one line per quality. */
 .menu {
-  position: absolute; width: 318px; max-width: calc(100vw - 16px); padding: 4px; border-radius: 10px;
-  border: 1px solid var(--bd);
+  position: absolute; width: 318px; max-width: calc(100vw - 16px); padding: 4px; border-radius: 6px;
+  background: var(--bg); color: var(--tx); border: 1px solid var(--edge); box-shadow: var(--sh);
   font: 400 12px/1.2 var(--font); display: none; white-space: nowrap;
 }
 .menu.open { display: block; }
@@ -1443,8 +1444,9 @@ button:focus-visible { outline: none; }
 .note .why { display: block; margin-top: 3px; font-size: 11px; overflow-wrap: anywhere; }
 .note.warn { color: var(--warn); }
 .note a { display: inline-block; margin-top: 3px; color: var(--accent); text-decoration: underline; }
-/* A thin scrollbar with a transparent track and a thumb that brightens on hover. The WebKit
-   rules cover browsers without scrollbar-color. */
+/* Its scrollbar in the menu's own ink (the browser's grey one read as a foreign part on the navy
+   board): thin, no track, a muted thumb that firms up while the pointer is on the list. Chrome 116
+   to 120 (the oldest this add-on takes) have no scrollbar-color: the same from its own parts. */
 .rows { max-height: min(300px, 45vh); overflow: auto; overscroll-behavior: contain;
   --thumb: color-mix(in srgb, var(--tx2) 55%, transparent); scrollbar-width: thin; scrollbar-color: var(--thumb) transparent; }
 .rows:hover { --thumb: color-mix(in srgb, var(--tx2) 85%, transparent); }
@@ -1454,7 +1456,6 @@ button:focus-visible { outline: none; }
 }
 .menu button { position: relative; display: flex; width: 100%; height: 28px; gap: 8px; padding-inline: 8px; border-radius: 4px; cursor: default; }
 .menu button:hover { background: var(--hov); }
-.menu button:focus-visible { outline: 2px solid var(--tx); outline-offset: -2px; }
 .menu button[hidden] { display: none; }
 .menu button.sel { background: var(--hov); }
 .menu button.sel::before { content: ""; position: absolute; inset-inline-start: 0; top: 6px; bottom: 6px; width: 3px; border-radius: 2px; background: var(--go); }
@@ -1479,9 +1480,10 @@ button:focus-visible { outline: none; }
 .fg { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .fg .fl { font: 600 10.5px/1 var(--font); color: var(--tx2); margin-inline-end: 2px; min-width: 0; }
 .menu .fc { width: auto; height: 22px; padding-inline: 8px; gap: 4px; border: 1px solid var(--bd); border-radius: 11px;
-  font: 600 11px/1 var(--font); color: var(--tx2); cursor: pointer; }
+  font: 600 11px/1 var(--font); color: var(--tx2); background: var(--bg); cursor: pointer; }
 .menu .fc:hover { background: var(--hov); color: var(--tx); }
 .menu .fc[aria-checked="true"] { border-color: var(--go); background: var(--hov); color: var(--tx); }
+.menu .fc:focus-visible { box-shadow: 0 0 0 1px var(--tx) inset; }
 .menu .skrow { height: 24px; margin: 2px 8px; border-radius: 4px; background-size: 200% 100%;
   background-image: linear-gradient(90deg, var(--hov), rgba(127, 127, 127, .12), var(--hov));
   animation: shimmer 1.4s linear infinite; }
@@ -1589,23 +1591,18 @@ button:focus-visible { outline: none; }
   item("settings").lastElementChild.textContent = t("video_settings");
   $(".tip .how").textContent = t("video_drag_dots");
 
-  // The edge follows the page theme (#2168). The surface follows the player's own controls.
-  // Keep a match while the same player's controls fade away.
+  // The look it wears (#2168, pageDark): read as it appears over a video, and again when the page
+  // changes its own (a site's theme switch: its root's class, style or theme attribute) or the
+  // system's does, while it's shown. Twice for a change: at once, and after a page's colour
+  // transition has ended.
   const systemScheme = matchMedia("(prefers-color-scheme: dark)");
   let dark = null;
-  let tintedPlayer = null;
-  function matchControls(v) {
-    const tint = playerControlTint(v);
-    if (tint || v !== tintedPlayer) root.style.setProperty("--mdm-player-rgb", tint, "important");
-    tintedPlayer = v;
-  }
   function wearScheme(v) {
     watchScheme();
-    matchControls(v);
     const d = pageDark(document, v, systemScheme.matches);
     if (d === dark) return;
     dark = d;
-    for (const el of [pill, tip]) el.classList.toggle("dark", d);
+    for (const el of [pill, menu, tip]) el.classList.toggle("dark", d);
   }
   const SCHEME_ATTRS = ["class", "style", "dark", "theme", "data-theme", "data-color-scheme", "data-color-mode", "data-bs-theme", "data-mode"];
   const schemeTimers = [];
@@ -1943,6 +1940,8 @@ button:focus-visible { outline: none; }
     lookTimer = setTimeout(() => {
       lookingFor = null;
       if (video === v && v.isConnected && pill.classList.contains("shown")) startLook(describeNow(v));
+      // Its skeleton goes when there was nothing to look up after all.
+      if (video === v) render();
     }, LOOK_DELAY_MS);
   }
 
@@ -2028,14 +2027,18 @@ button:focus-visible { outline: none; }
     }
     label.textContent = text;
     sub.textContent = small;
-    const quality = state === "ready" || state === "looking" ? chipFor(look, t) : null;
+    // Its skeleton from the moment its look-up is set to start (LOOK_DELAY_MS on): the button
+    // has its width as it appears, rather than growing under a pointer on its way to the grip.
+    const quality = state === "ready" || state === "looking"
+      ? chipFor(look, t) || (!look && video && lookingFor === video ? { skeleton: true } : null)
+      : null;
     chip.className = `chip${quality && quality.skeleton ? " skel" : ""}${quality && quality.hd ? " hd" : ""}`;
     chip.textContent = quality && quality.text ? quality.text : "";
     acts.replaceChildren(
       ...buttons.map(([name, words]) => {
         const b = document.createElement("button");
         b.type = "button";
-        // Fill the primary action ("Retry", "Open post").
+        // The one way on that matters most is green ("Retry", "Open post").
         b.className = name === "retry" || name === "post" ? "act fill" : "act";
         b.dataset.act = name;
         b.textContent = words;
@@ -2145,7 +2148,8 @@ button:focus-visible { outline: none; }
   // ---- painted: end.
 
   // ---- scheme: from here
-  // #2168: the button and its tip use an edge that contrasts with the page. First what
+  // #2168: the button and its list wear the page's own look, dark or light, not only the system's
+  // (a dark site on a light system showed a white button, and the other way round). First what
   // the page declares: `color-scheme` on its root naming one of them, or its color-scheme meta
   // doing so; else the colour behind the video, the first opaque background from its player out
   // to the page; else the system's setting, as before. Read as the button appears and when the
@@ -2224,66 +2228,6 @@ button:focus-visible { outline: none; }
     return Boolean(systemDark);
   }
   // ---- scheme: end.
-
-  // ---- player tint: from here
-  // Sample solid paint on visible buttons or on the strips grouping them. Staying inside a
-  // player's bounds keeps page navigation, adjacent videos and the video's own frame out of it.
-  function playerControlTint(v) {
-    const r = v.getBoundingClientRect();
-    if (r.width <= 0 || r.height <= 0) return "";
-    const up = (e) => e.parentElement || e.host || (e.parentNode?.host ? e.parentNode : null);
-    const scores = new Map();
-    const paints = new Map();
-    const checked = new Set();
-    const nearby = (q) => q.width >= 14 && q.height >= 14 &&
-      q.left >= r.left - 20 && q.right <= r.right + 20 && q.top >= r.top - 20 && q.bottom <= r.bottom + 20;
-    const visible = (e) => e.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) !== false;
-    const paint = (e) => {
-      if (paints.has(e)) return paints.get(e);
-      const q = e.getBoundingClientRect();
-      const s = nearby(q) && (q.height <= 88 || q.width <= 76) && q.width * q.height <= r.width * r.height * .35 &&
-        visible(e) ? getComputedStyle(e) : null;
-      let color = null;
-      if (s && s.visibility === "visible" && Number(s.opacity) > .1 && s.backgroundImage === "none") {
-        // CSSOM reports sRGB colours as rgb()/rgba(). It can also preserve an explicit sRGB space.
-        const match = /^(rgba?\(|color\(srgb )([\d., /]+)\)$/.exec(s.backgroundColor);
-        if (match) {
-          const [red, green, blue, alpha = 1] = match[2].trim().split(/[, /]+/).map(Number);
-          if (alpha >= .18) {
-            const rgb = [red, green, blue];
-            // Keep dark control colours as they are and cap brighter tints for white text on glass.
-            const scale = Math.min(match[1] === "color(srgb " ? 255 : 1, 72 / Math.max(...rgb));
-            color = { tint: rgb.map((channel) => Math.round(channel * scale)).join(", "), alpha };
-          }
-        }
-      }
-      paints.set(e, color);
-      return color;
-    };
-    for (let scope = up(v), depth = 0; scope && depth < 6; scope = up(scope), depth += 1) {
-      if (scope === document.body || scope === document.documentElement) break;
-      const q = scope.getBoundingClientRect?.();
-      if (q && (q.width > r.width + 120 || q.height > r.height + 120)) break;
-      for (const button of scope.querySelectorAll?.("button, [role=button]") || []) {
-        if (checked.has(button)) continue;
-        if (checked.size >= 80) break;
-        checked.add(button);
-        const b = button.getBoundingClientRect();
-        if (!nearby(b) || b.height > 72 || b.width > Math.min(320, r.width / 2) || !visible(button)) continue;
-        for (let e = button; e && e !== scope && e.getBoundingClientRect; e = up(e)) {
-          const color = paint(e);
-          if (!color) continue;
-          // Shared paint gets one vote per button it backs. Prefer clearer paint on ties.
-          scores.set(color.tint, (scores.get(color.tint) || 0) + color.alpha);
-          break;
-        }
-      }
-    }
-    let best = "";
-    for (const [tint, score] of scores) if (score > (scores.get(best) || 0)) best = tint;
-    return best;
-  }
-  // ---- player tint: end.
 
   // ---- a page's own sound player: from here to its end mark, run as is by
   // tools/extension/test.mjs. A sound its page plays with a player the page draws itself: the
@@ -2512,10 +2456,12 @@ button:focus-visible { outline: none; }
     // The pointer on it (or its menu open): it stays where it is, whatever the video does
     // meanwhile. A preview that grows while the pointer is over it and shrinks back when the
     // pointer goes (#560) would otherwise take the button from under the pointer. Grown or
-    // shrunk itself meanwhile (its grip shown, its words changed), it keeps its end at the
-    // video's edge it was put against.
+    // shrunk itself meanwhile (its words changed), it keeps its end at the video's edge it was
+    // put against; its start instead while the pointer is on its grip or its main part (#2635:
+    // a press on the grip just as its quality arrived missed it).
     if (!dragging && pinned && pinned.v === video && (menuOpen || root.matches(":hover"))) {
-      if (w !== pinned.w && pinned.end) {
+      const keepRight = grip.matches(":hover") || go.matches(":hover") ? rtl : pinned.end;
+      if (w !== pinned.w && keepRight) {
         pinned.left -= w - pinned.w;
         root.style.setProperty("transform", `translate(${Math.round(pinned.left)}px, ${Math.round(pinned.top)}px)`, "important");
       }
@@ -2795,13 +2741,11 @@ button:focus-visible { outline: none; }
     pill.classList.remove("faint");
     clearTimeout(hideTimer);
     root.style.setProperty("display", "block", "important");
-    if (appearing) {
-      wearScheme(v);
-      rescheme();
-    }
+    if (appearing) wearScheme(v);
     const c = describeNow(v);
+    const scheduled = lookingFor;
     if (!PRIVATE && !usable(looks.get(c.key))) scheduleLook(v);
-    if (pill.dataset.key !== String(c.key) || !fullWidth) {
+    if (pill.dataset.key !== String(c.key) || !fullWidth || lookingFor !== scheduled) {
       pill.dataset.key = String(c.key);
       render();
     }
@@ -2903,6 +2847,7 @@ button:focus-visible { outline: none; }
     if (!over && !wanted && lookingFor) {
       clearTimeout(lookTimer);
       lookingFor = null;
+      render();
     }
     const fade = fadeState(wanted, over, now - lastMove, now - lastOver, IDLE_MS, LEAVE_MS, FAINT_MS);
     if (fade === "gone") return hide();
@@ -3418,10 +3363,7 @@ button:focus-visible { outline: none; }
     tipOff();
     // Its look-up, when none was asked yet (the menu opened at once), or asked again when the app
     // was too busy for it before.
-    if (video) {
-      matchControls(video);
-      startLook(describeNow(video), true);
-    }
+    if (video) startLook(describeNow(video), true);
     menuOpen = true;
     // Back to its corner, once it was moved on this site.
     item("home").hidden = !chosen;
@@ -3567,7 +3509,8 @@ button:focus-visible { outline: none; }
     }
   });
 
-  // The separate grip starts and captures pointer drags.
+  // Its grip moves it (#2635); its main part only downloads (a click, a tap, Enter or Space).
+  // Only the user's own presses, clicks and keys (never events a page script makes up).
   grip.addEventListener("pointerdown", (e) => {
     if (e.button !== 0 || !video || dragging || !e.isTrusted) return;
     tipOff();
@@ -3622,6 +3565,7 @@ button:focus-visible { outline: none; }
     dragging = null;
     pill.classList.remove("dragging");
     guide.classList.remove("on");
+    // Taken and let go without moving: nothing (the grip is no button).
     if (!d.moved) return;
     const { roomX, roomY } = rects();
     place = snap(d.at, roomX, roomY);
@@ -3658,7 +3602,8 @@ button:focus-visible { outline: none; }
   grip.addEventListener("pointerup", endDrag);
   grip.addEventListener("pointercancel", endDrag);
   grip.addEventListener("lostpointercapture", endDrag);
-  // The main button downloads on a mouse, touch or keyboard activation.
+  // The quality one click gets (a status's own buttons do the rest): a mouse's click, a tap, or
+  // Enter / Space on the keyboard.
   go.addEventListener("click", (e) => {
     if (e.isTrusted && !pill.classList.contains("bare")) download();
   });

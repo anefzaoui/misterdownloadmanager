@@ -2465,59 +2465,25 @@ const videoPageOn = (() => {
   assert.equal(pageDark({ documentElement: null, body: null }, null, true), true, "nothing to read: the system's");
   assert.equal(colorOf("rgba(0, 0, 0, 0)").a, 0, "transparent is alpha 0");
   assert.ok(Math.abs(colorOf("rgb(255, 255, 255)").y - 1) < 1e-9 && colorOf("rgb(0, 0, 0)").y === 0, "WCAG luminance at the ends");
-  // The glass keeps its text readable while the edge follows the page theme.
+  // Each look keeps its words and its edge readable against the page it's chosen for.
   const css = source.slice(source.indexOf("const CSS = `"), source.indexOf("`;", source.indexOf("const CSS = `")));
-  const darkSelector = ".pill.dark, .tip.dark {";
   assert.ok(!css.includes("prefers-color-scheme"), "the look isn't the system's alone any more: no media query");
-  assert.ok(css.includes(darkSelector), "the dark look is a class the script sets");
-  assert.ok(source.includes("for (const el of [pill, tip]) el.classList.toggle(\"dark\", d);"), "the tip follows the button");
+  assert.ok(css.includes(".pill.dark, .menu.dark, .tip.dark {"), "the dark look is a class the script sets");
+  assert.ok(source.includes("for (const el of [pill, menu, tip]) el.classList.toggle(\"dark\", d);"), "the menu and tip follow the button");
   const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   const lum = (h) => colorOf(`rgb(${hex(h).join(", ")})`).y;
   const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
   const tokens = (block) => Object.fromEntries([...block.matchAll(/--([a-z0-9-]+): (#[0-9a-f]{6})/gi)].map((m) => [m[1], m[2]]));
-  const light = tokens(css.slice(0, css.indexOf(darkSelector)));
-  const darkT = { ...light, ...tokens(css.slice(css.indexOf(darkSelector), css.indexOf("[dir=\"rtl\"]"))) };
-  // The capped tint over white video, with the hover highlight on top.
-  const brightest = "#6b6b6b";
-  for (const k of ["tx", "tx2", "accent", "ok", "warn", "err"]) {
-    assert.ok(ratio(light[k], brightest) >= 4.5, `--${k} on bright glass is under 4.5:1`);
-  }
+  const light = tokens(css.slice(0, css.indexOf(".pill.dark, .menu.dark, .tip.dark {")));
+  const darkT = { ...light, ...tokens(css.slice(css.indexOf(".pill.dark, .menu.dark, .tip.dark {"), css.indexOf("[dir=\"rtl\"]"))) };
   for (const [name, t, pages] of [["light", light, ["#ffffff", "#f2f2f2", "#e8e8e8"]], ["dark", darkT, ["#000000", "#0f0f0f", "#212121", "#2b2b2b"]]]) {
+    for (const k of ["tx", "tx2", "accent", "ok", "warn", "err"]) {
+      for (const bg of ["bg", "bg2"]) assert.ok(ratio(t[k], t[bg]) >= 4.5, `${name}: --${k} on --${bg} is ${ratio(t[k], t[bg]).toFixed(2)}:1, under 4.5`);
+    }
     for (const p of pages) assert.ok(ratio(t.edge, p) >= 3, `${name}: its edge against a ${p} page is ${ratio(t.edge, p).toFixed(2)}:1, under 3`);
   }
-  assert.ok(ratio(light["go-ink"], light.go) >= 4.5, "the filled action's text contrast");
+  assert.ok(ratio(light["go-ink"], light.go) >= 4.5, "Download's words on its green");
   ok("#2168 video.js: the button follows the page's look (declared scheme, the colour behind the video, then the system's), readable in both");
-}
-
-{
-  const source = readText("../../extension/video.js");
-  const section = source.slice(source.indexOf("// ---- player tint: from here"), source.indexOf("// ---- player tint: end."));
-  const document = { body: {} };
-  const getComputedStyle = (el) => el.style;
-  const tint = vm.runInNewContext(`${section}\nplayerControlTint`, { document, getComputedStyle });
-  const rect = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height });
-  const make = (bounds, backgroundColor, parentElement) => ({
-    getBoundingClientRect: () => bounds, parentElement,
-    style: { backgroundColor, backgroundImage: "none", visibility: "visible", opacity: "1" },
-  });
-  const screen = rect(0, 0, 640, 360);
-  const player = make(screen, "rgb(0, 0, 0)", document.body);
-  const media = make(screen, "rgb(0, 0, 0)", player);
-  const toolbar = make(rect(0, 320, 620, 40), "rgba(33, 47, 55, 0.5)", player);
-  const play = make(rect(0, 320, 32, 40), "rgba(0, 0, 0, 0)", toolbar);
-  const volume = make(rect(32, 320, 32, 40), "rgba(0, 0, 0, 0)", toolbar);
-  const hidden = make(rect(80, 320, 32, 40), "rgb(255, 0, 0)", player);
-  hidden.checkVisibility = () => false;
-  const adjacent = make(rect(0, 390, 38, 32), "rgb(255, 0, 0)", player);
-  player.querySelectorAll = () => [hidden, adjacent, play, volume];
-  assert.equal(tint(media), "33, 47, 55", "sample the shared control background");
-  toolbar.style.backgroundColor = "rgba(0, 0, 0, 0)";
-  assert.equal(tint(media), "", "ignore the backdrop, hidden controls and adjacent page buttons");
-  play.style.backgroundColor = "color(srgb 0.5 0.25 0.125 / 0.67)";
-  assert.equal(tint(media), "72, 36, 18", "cap a bright tint while preserving its hue");
-  player.querySelectorAll = () => [];
-  assert.equal(tint(media), "", "use the fallback for a native player with no DOM controls");
-  ok("video.js: tint from visible player controls, charcoal fallback for transparent or native controls");
 }
 
 // background.js senderPage: a frame its page wrote itself (about:srcdoc, about:blank) is its tab's
@@ -3243,6 +3209,7 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
       },
       focus() {},
       blur() {},
+      setPointerCapture() {},
       getAttribute: () => null,
       getBoundingClientRect: () => ({ left: 0, top: 0, right: 640, bottom: 360, width: 640, height: 360 }),
     };
@@ -3414,6 +3381,9 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
       }
     },
     dark: () => ["pill", "menu", "tip"].map((k) => parts[`.${k}`].classList.contains("dark")),
+    // A part of its shadow tree by its selector (#2635: the grip's and the main part's handlers).
+    part: (sel) => parts[sel],
+    stored,
     shown: () => parts[".pill"].classList.contains("shown"),
     // The page restyling its root (a theme switch: its class and colours), as its observers see.
     restyle: (style) => {
@@ -3443,6 +3413,53 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
   await b.move();
   assert.equal(b.display(), "block", "off: the pointer's next move brings it back");
   ok("#670: with the option off, the button shows in full screen once the pointer moves");
+}
+{
+  // #2635: its grip is the one part that moves it; its main part only downloads, by a click, a
+  // tap or a key (a click's detail 1 as well as the keyboard's 0).
+  const b = videoButton();
+  await b.move();
+  const grip = b.part(".grip");
+  const go = b.part(".go");
+  const pill = b.part(".pill");
+  assert.ok(grip.handlers.pointerdown && grip.handlers.pointermove && grip.handlers.pointerup, "the grip takes the pointer");
+  assert.ok(!go.handlers.pointerdown && !go.handlers.pointermove, "the main part takes no drag");
+  const press = (type, x, y) => grip.handlers[type].forEach((f) => f({ type, button: 0, pointerId: 1, isTrusted: true, clientX: x, clientY: y, preventDefault() {} }));
+  // Taken and let go on the spot: nothing at all. (Its early look-up may ask meanwhile.)
+  const handed = () => b.asked.filter((m) => !/^video-(lookup|played)$/.test(m.type)).length;
+  const before = handed();
+  press("pointerdown", 600, 20);
+  press("pointerup", 600, 20);
+  await settle();
+  assert.equal(handed(), before, "a press on the grip downloads nothing");
+  assert.equal(pill.dataset.state, "ready", "nor says it's sending");
+  // Dragged: moved and kept for the site, nothing downloaded.
+  press("pointerdown", 600, 20);
+  press("pointermove", 560, 60);
+  assert.ok(pill.classList.contains("dragging"), "a move past DRAG_PX drags it");
+  press("pointerup", 40, 330);
+  await settle();
+  assert.ok(!pill.classList.contains("dragging"), "let go");
+  assert.ok(b.stored.positions && b.stored.positions["vid.test"], "its spot kept for the site");
+  assert.equal(handed(), before, "a drag downloads nothing");
+  // A page's made-up click does nothing; the user's click downloads (sending, or the look-up asked).
+  for (const f of go.handlers.click) f({ isTrusted: false, detail: 1 });
+  await settle();
+  assert.equal(pill.dataset.state, "ready", "a script's click: nothing");
+  for (const f of go.handlers.click) f({ isTrusted: true, detail: 1 });
+  await settle();
+  assert.ok(handed() > before || pill.dataset.state !== "ready", `the main part's click downloads (${pill.dataset.state})`);
+  // Its grip stays where it is as its quality arrives (a press aimed at it just then missed it):
+  // the skeleton from the moment the look-up is set to start, a short quality as wide as the
+  // skeleton, and the start kept (not the end) while the pointer is on the grip or the main part.
+  const source = readText("../../extension/video.js");
+  assert.ok(/<span class="grip"[^>]*>(<i><\/i>){6}<\/span>\s*<button class="go"/.test(source), "six dots, before the main part and outside it");
+  assert.ok(!/\.grip \{[^}]*visibility: hidden/.test(source) && !/\.pill\.bare \.grip \{ display: none/.test(source), "the grip always shows");
+  const skel = /\.chip\.skel \{ width: (calc\([^)]*\)\))/.exec(source);
+  assert.ok(skel && source.includes(`min-width: ${skel[1]}; text-align: center;`), "a chip at least as wide as its skeleton");
+  assert.ok(source.includes("chipFor(look, t) || (!look && video && lookingFor === video ? { skeleton: true } : null)"), "the skeleton once the look-up is set to start");
+  assert.ok(source.includes('const keepRight = grip.matches(":hover") || go.matches(":hover") ? rtl : pinned.end;'), "the start kept under the pointer on the grip");
+  ok("#2635: only the grip drags the button; its main part's click, tap or key downloads; the grip holds still as the quality arrives");
 }
 {
   // On: it never shows while the page is in full screen: entering it hides a placed button,
@@ -3475,8 +3492,9 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
   ok("#670: turning the option on and off while in full screen");
 }
 {
-  // #2168: the button and tip's edges follow the page and system theme. The script checks a
-  // change at once and again after the page's transition.
+  // #2168: the button, its menu and its tip wear the page's look as the button appears, and follow
+  // the page's theme switch and the system's change while it's shown. Waited for by its
+  // condition (the script checks a change at once and again after the page's transition).
   const until = async (cond, what) => {
     const end = Date.now() + 3000;
     while (!cond()) {
@@ -3486,15 +3504,14 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
   };
   const darkOn = videoButton({ systemDark: false, pageStyle: { backgroundColor: "rgb(15, 15, 15)" } });
   await darkOn.move();
-  assert.deepEqual(darkOn.dark(), [true, false, true], "the button and tip use the dark page theme");
+  assert.deepEqual(darkOn.dark(), [true, true, true], "a dark site on a light system: a dark button, menu and tip");
   await darkOn.frames();
   assert.ok(darkOn.shown(), "the button faded in");
   darkOn.restyle({ backgroundColor: "rgb(255, 255, 255)" });
   await until(() => !darkOn.dark()[0], "the site switching to light: the button follows");
-  assert.deepEqual(darkOn.dark(), [false, false, false], "the tip follows the light page theme");
+  assert.deepEqual(darkOn.dark(), [false, false, false], "its menu and tip too");
   darkOn.restyle({ colorScheme: "dark" });
   await until(() => darkOn.dark()[0], "the site declaring dark: the button follows");
-  assert.deepEqual(darkOn.dark(), [true, false, true], "the button and tip restore their dark-page borders");
 
   const lightOn = videoButton({ systemDark: true, pageStyle: { backgroundColor: "rgb(255, 255, 255)" } });
   await lightOn.move();
@@ -4106,7 +4123,7 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
   assert.ok(/acts\.addEventListener\("click", async \(e\) => \{\s*if \(!e\.isTrusted\) return;/.test(source), "a status's buttons: the user's own clicks");
   // The page's own controls: a key the open menu used doesn't reach the page, and the button (and
   // so its menu) stays where it is while the menu is open.
-  const keys = source.slice(source.indexOf('shadow.addEventListener("keydown"'), source.indexOf("// The main part: a click downloads"));
+  const keys = source.slice(source.indexOf('shadow.addEventListener("keydown"'), source.indexOf("// Its grip moves it (#2635)"));
   assert.equal(keys.match(/e\.stopPropagation\(\)/g).length, 5, "Escape, Enter and Space, arrows: not the page's too");
   assert.ok(fn("spot").includes("if (menuOpen && auto.v === video && auto.at) return auto.at;"), "spot: still while its menu is open");
   assert.equal(source.match(/innerHTML/g).length, 1, "markup only for the fixed parts");
@@ -4118,7 +4135,7 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
   // #703: asked as the button shows, once it stayed a moment over the same video (previews the
   // pointer only crosses aren't), one per video for the page's life; a plain file never.
   assert.ok(fn("startLook").includes('"video-lookup"'), "sent by startLook alone");
-  assert.ok(/if \(lookingFor === v\) return;[^]*setTimeout\(\(\) => \{[^]*if \(video === v && v\.isConnected && pill\.classList\.contains\("shown"\)\) startLook\(describeNow\(v\)\);\s*\}, LOOK_DELAY_MS\)/.test(fn("scheduleLook")), "scheduleLook: after LOOK_DELAY_MS, the same video still shown, not put off by each move");
+  assert.ok(/if \(lookingFor === v\) return;[^]*setTimeout\(\(\) => \{[^]*if \(video === v && v\.isConnected && pill\.classList\.contains\("shown"\)\) startLook\(describeNow\(v\)\);\s*\/\/[^\n]*\s*if \(video === v\) render\(\);\s*\}, LOOK_DELAY_MS\)/.test(fn("scheduleLook")), "scheduleLook: after LOOK_DELAY_MS, the same video still shown, not put off by each move (#2635: its skeleton redrawn)");
   assert.ok(fn("startLook").includes("if (usable(kept) && !(byUser && kept.state === \"busy\")) return kept;"), "one look-up per video, kept");
   assert.ok(fn("startLook").includes("!STREAM.test(c.d.src)"), "none for a plain file");
   // #1053: the pointer resting on the button starts the look-up (REST_MS), a pass over it doesn't;
@@ -4208,7 +4225,7 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
     to(60000 + w.REST_MS);
     assert.equal(asked.length, 1, "one look-up per video");
     assert.ok(/if \(!usable\(l\) \|\| l\.state === "busy"\) l = startLook\(c, true\);/.test(fn("download")), "download: shares the kept look-up");
-    assert.ok(fn("openMenu").includes("startLook(describeNow(video), true);"), "openMenu: shares it too");
+    assert.ok(fn("openMenu").includes("if (video) startLook(describeNow(video), true);"), "openMenu: shares it too");
     // An early look-up the app was too busy for (other videos' running): kept for the rests, which
     // don't ask again, but the click asks again.
     const c2 = { v, d: { url: "https://videos.test/watch?v=2", src: "", at: null, drm: false }, key: "https://videos.test/watch?v=2 " };
