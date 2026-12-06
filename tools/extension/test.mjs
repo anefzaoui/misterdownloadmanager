@@ -2465,25 +2465,59 @@ const videoPageOn = (() => {
   assert.equal(pageDark({ documentElement: null, body: null }, null, true), true, "nothing to read: the system's");
   assert.equal(colorOf("rgba(0, 0, 0, 0)").a, 0, "transparent is alpha 0");
   assert.ok(Math.abs(colorOf("rgb(255, 255, 255)").y - 1) < 1e-9 && colorOf("rgb(0, 0, 0)").y === 0, "WCAG luminance at the ends");
-  // Each look keeps its words and its edge readable against the page it's chosen for.
+  // The glass keeps its text readable while the edge follows the page theme.
   const css = source.slice(source.indexOf("const CSS = `"), source.indexOf("`;", source.indexOf("const CSS = `")));
+  const darkSelector = ".pill.dark, .tip.dark {";
   assert.ok(!css.includes("prefers-color-scheme"), "the look isn't the system's alone any more: no media query");
-  assert.ok(css.includes(".pill.dark, .menu.dark, .tip.dark {"), "the dark look is a class the script sets");
-  assert.ok(source.includes("for (const el of [pill, menu, tip]) el.classList.toggle(\"dark\", d);"), "the menu and tip follow the button");
+  assert.ok(css.includes(darkSelector), "the dark look is a class the script sets");
+  assert.ok(source.includes("for (const el of [pill, tip]) el.classList.toggle(\"dark\", d);"), "the tip follows the button");
   const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   const lum = (h) => colorOf(`rgb(${hex(h).join(", ")})`).y;
   const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
   const tokens = (block) => Object.fromEntries([...block.matchAll(/--([a-z0-9-]+): (#[0-9a-f]{6})/gi)].map((m) => [m[1], m[2]]));
-  const light = tokens(css.slice(0, css.indexOf(".pill.dark, .menu.dark, .tip.dark {")));
-  const darkT = { ...light, ...tokens(css.slice(css.indexOf(".pill.dark, .menu.dark, .tip.dark {"), css.indexOf("[dir=\"rtl\"]"))) };
+  const light = tokens(css.slice(0, css.indexOf(darkSelector)));
+  const darkT = { ...light, ...tokens(css.slice(css.indexOf(darkSelector), css.indexOf("[dir=\"rtl\"]"))) };
+  // The capped tint over white video, with the hover highlight on top.
+  const brightest = "#6b6b6b";
+  for (const k of ["tx", "tx2", "accent", "ok", "warn", "err"]) {
+    assert.ok(ratio(light[k], brightest) >= 4.5, `--${k} on bright glass is under 4.5:1`);
+  }
   for (const [name, t, pages] of [["light", light, ["#ffffff", "#f2f2f2", "#e8e8e8"]], ["dark", darkT, ["#000000", "#0f0f0f", "#212121", "#2b2b2b"]]]) {
-    for (const k of ["tx", "tx2", "accent", "ok", "warn", "err"]) {
-      for (const bg of ["bg", "bg2"]) assert.ok(ratio(t[k], t[bg]) >= 4.5, `${name}: --${k} on --${bg} is ${ratio(t[k], t[bg]).toFixed(2)}:1, under 4.5`);
-    }
     for (const p of pages) assert.ok(ratio(t.edge, p) >= 3, `${name}: its edge against a ${p} page is ${ratio(t.edge, p).toFixed(2)}:1, under 3`);
   }
-  assert.ok(ratio(light["go-ink"], light.go) >= 4.5, "Download's words on its green");
+  assert.ok(ratio(light["go-ink"], light.go) >= 4.5, "the filled action's text contrast");
   ok("#2168 video.js: the button follows the page's look (declared scheme, the colour behind the video, then the system's), readable in both");
+}
+
+{
+  const source = readText("../../extension/video.js");
+  const section = source.slice(source.indexOf("// ---- player tint: from here"), source.indexOf("// ---- player tint: end."));
+  const document = { body: {} };
+  const getComputedStyle = (el) => el.style;
+  const tint = vm.runInNewContext(`${section}\nplayerControlTint`, { document, getComputedStyle });
+  const rect = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height });
+  const make = (bounds, backgroundColor, parentElement) => ({
+    getBoundingClientRect: () => bounds, parentElement,
+    style: { backgroundColor, backgroundImage: "none", visibility: "visible", opacity: "1" },
+  });
+  const screen = rect(0, 0, 640, 360);
+  const player = make(screen, "rgb(0, 0, 0)", document.body);
+  const media = make(screen, "rgb(0, 0, 0)", player);
+  const toolbar = make(rect(0, 320, 620, 40), "rgba(33, 47, 55, 0.5)", player);
+  const play = make(rect(0, 320, 32, 40), "rgba(0, 0, 0, 0)", toolbar);
+  const volume = make(rect(32, 320, 32, 40), "rgba(0, 0, 0, 0)", toolbar);
+  const hidden = make(rect(80, 320, 32, 40), "rgb(255, 0, 0)", player);
+  hidden.checkVisibility = () => false;
+  const adjacent = make(rect(0, 390, 38, 32), "rgb(255, 0, 0)", player);
+  player.querySelectorAll = () => [hidden, adjacent, play, volume];
+  assert.equal(tint(media), "33, 47, 55", "sample the shared control background");
+  toolbar.style.backgroundColor = "rgba(0, 0, 0, 0)";
+  assert.equal(tint(media), "", "ignore the backdrop, hidden controls and adjacent page buttons");
+  play.style.backgroundColor = "color(srgb 0.5 0.25 0.125 / 0.67)";
+  assert.equal(tint(media), "72, 36, 18", "cap a bright tint while preserving its hue");
+  player.querySelectorAll = () => [];
+  assert.equal(tint(media), "", "use the fallback for a native player with no DOM controls");
+  ok("video.js: tint from visible player controls, charcoal fallback for transparent or native controls");
 }
 
 // background.js senderPage: a frame its page wrote itself (about:srcdoc, about:blank) is its tab's
@@ -3441,9 +3475,8 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
   ok("#670: turning the option on and off while in full screen");
 }
 {
-  // #2168: the button, its menu and its tip wear the page's look as the button appears, and follow
-  // the page's theme switch and the system's change while it's shown. Waited for by its
-  // condition (the script checks a change at once and again after the page's transition).
+  // #2168: the button and tip's edges follow the page and system theme. The script checks a
+  // change at once and again after the page's transition.
   const until = async (cond, what) => {
     const end = Date.now() + 3000;
     while (!cond()) {
@@ -3453,14 +3486,15 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
   };
   const darkOn = videoButton({ systemDark: false, pageStyle: { backgroundColor: "rgb(15, 15, 15)" } });
   await darkOn.move();
-  assert.deepEqual(darkOn.dark(), [true, true, true], "a dark site on a light system: a dark button, menu and tip");
+  assert.deepEqual(darkOn.dark(), [true, false, true], "the button and tip use the dark page theme");
   await darkOn.frames();
   assert.ok(darkOn.shown(), "the button faded in");
   darkOn.restyle({ backgroundColor: "rgb(255, 255, 255)" });
   await until(() => !darkOn.dark()[0], "the site switching to light: the button follows");
-  assert.deepEqual(darkOn.dark(), [false, false, false], "its menu and tip too");
+  assert.deepEqual(darkOn.dark(), [false, false, false], "the tip follows the light page theme");
   darkOn.restyle({ colorScheme: "dark" });
   await until(() => darkOn.dark()[0], "the site declaring dark: the button follows");
+  assert.deepEqual(darkOn.dark(), [true, false, true], "the button and tip restore their dark-page borders");
 
   const lightOn = videoButton({ systemDark: true, pageStyle: { backgroundColor: "rgb(255, 255, 255)" } });
   await lightOn.move();
@@ -4174,7 +4208,7 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
     to(60000 + w.REST_MS);
     assert.equal(asked.length, 1, "one look-up per video");
     assert.ok(/if \(!usable\(l\) \|\| l\.state === "busy"\) l = startLook\(c, true\);/.test(fn("download")), "download: shares the kept look-up");
-    assert.ok(fn("openMenu").includes("if (video) startLook(describeNow(video), true);"), "openMenu: shares it too");
+    assert.ok(fn("openMenu").includes("startLook(describeNow(video), true);"), "openMenu: shares it too");
     // An early look-up the app was too busy for (other videos' running): kept for the rests, which
     // don't ask again, but the click asks again.
     const c2 = { v, d: { url: "https://videos.test/watch?v=2", src: "", at: null, drm: false }, key: "https://videos.test/watch?v=2 " };
