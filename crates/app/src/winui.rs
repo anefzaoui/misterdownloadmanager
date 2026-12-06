@@ -65,12 +65,10 @@ pub fn install_fonts(defs: &mut egui::FontDefinitions, font_dir: Option<&std::pa
         ("tahoma-bold", "tahomabd.ttf"),
         ("arial-bold", "arialbd.ttf"),
     ] {
-        let fonts = match font_dir.and_then(|d| crate::theme::read_font(&d.join(file))) {
-            Some(bytes) => {
-                defs.font_data.insert(
-                    family.into(),
-                    std::sync::Arc::new(egui::FontData::from_owned(bytes)),
-                );
+        let fonts = match font_dir.and_then(|d| crate::theme::fonts_folder_font(&d.join(file))) {
+            Some(data) => {
+                defs.font_data
+                    .insert(family.into(), std::sync::Arc::new(data));
                 vec![family.to_owned()]
             }
             _ => ui.clone(),
@@ -171,6 +169,16 @@ pub fn at(p: Pos2, w: f32) -> Pos2 {
     rect(Rect::from_min_size(p, vec2(w, 0.0))).min
 }
 
+/// Where a popup anchored to a control opens: under its leading edge (its bottom-left, the
+/// bottom-right in RTL, where a popup's top-right is its anchor).
+pub fn lead_bottom(rc: Rect) -> Pos2 {
+    if rtl() {
+        rc.right_bottom()
+    } else {
+        rc.left_bottom()
+    }
+}
+
 /// A screen rect's leading (start) edge: left, or right in RTL.
 pub fn lead(rc: Rect) -> f32 {
     if rtl() { rc.right() } else { rc.left() }
@@ -254,10 +262,13 @@ pub fn banner(
     let bold = tahoma_title();
     let shown = ellipsize(p, &bold, headline, w - 18.0 - 80.0);
     let drawn = text_font(p, bold, o.x + 80.0, o.y + 36.0, &shown, TEXT());
+    // The banner's words reach a screen reader too: they were only painted before (#1407).
+    readable(ui, drawn, (key, "headline"), headline);
     if shown != headline {
         full_on_hover(ui, drawn, (key, "headline"), headline);
     }
-    let lines = paragraph(
+    let lines = readable_paragraph(
+        ui,
         p,
         o.x + 80.0,
         o.y + 57.0,
@@ -265,11 +276,137 @@ pub fn banner(
         MUTED(),
         o.x + w - 18.0,
         14.0,
+        (key, "subline"),
     );
     // As planned, two lines: the second one's baseline at 71, then 13 px of descent and margin.
     let need = 57.0 + 14.0 * (lines.max(2) as f32 - 1.0) + 13.0;
     crate::dialogs::grow_px(ui.ctx(), key, need - PLANNED);
     extra
+}
+
+/// How tall [`steps`] is.
+pub const STEPS_H: f32 = 36.0;
+
+/// The steps of a window that goes through them one after the other (the first start's setup,
+/// setup.rs), on one line from English `y` under origin `o`, `w` wide: each step's number in a
+/// circle and its name, joined by lines. The steps done are the accent's circle with a tick, the
+/// current one the accent's circle with its number and its name in bold, the ones to come an
+/// outline in the muted colour: the accent button's colours (one blue, Windows 11's stepper, in
+/// both modes; a theme's own accent button where it has one, its text readable on it). A screen reader
+/// reads "Step 2 of 3: …" (`step_of`: that sentence, translated by the caller).
+#[allow(clippy::too_many_arguments)]
+pub fn steps(
+    ui: &Ui,
+    p: &Painter,
+    o: Pos2,
+    w: f32,
+    y: f32,
+    names: &[&str],
+    current: usize,
+    step_of: &str,
+) {
+    const D: f32 = 20.0;
+    const GAP: f32 = 6.0;
+    const MARGIN: f32 = 18.0;
+    let c = crate::theme::colors();
+    let n = names.len();
+    if n == 0 {
+        return;
+    }
+    let font = |k: usize| {
+        if k == current {
+            tahoma_bold()
+        } else {
+            tahoma()
+        }
+    };
+    // The names whole when they fit with a line of at least 16 px between steps; else each cut to
+    // its share.
+    let links = (n - 1) as f32;
+    let room = w - 2.0 * MARGIN - n as f32 * (D + GAP) - links * 16.0;
+    let widths: Vec<f32> = (0..n)
+        .map(|k| text_width_font(p, font(k), names[k]))
+        .collect();
+    let total: f32 = widths.iter().sum();
+    let shown: Vec<String> = (0..n)
+        .map(|k| {
+            if total <= room {
+                names[k].to_owned()
+            } else {
+                ellipsize(p, &font(k), names[k], (room / n as f32).max(24.0))
+            }
+        })
+        .collect();
+    let shown_w: Vec<f32> = (0..n)
+        .map(|k| text_width_font(p, font(k), &shown[k]))
+        .collect();
+    let used: f32 = shown_w.iter().map(|t| D + GAP + t).sum();
+    let link = if n > 1 {
+        ((w - 2.0 * MARGIN - used) / links).max(16.0)
+    } else {
+        0.0
+    };
+    let cy = y + STEPS_H / 2.0;
+    let mut x = MARGIN;
+    for k in 0..n {
+        let circle = rect(Rect::from_min_size(
+            pos2(o.x + x, o.y + cy - D / 2.0),
+            vec2(D, D),
+        ));
+        if k <= current {
+            p.circle_filled(circle.center(), D / 2.0, c.button_accent);
+        } else {
+            p.circle_stroke(
+                circle.center(),
+                D / 2.0 - 0.5,
+                egui::Stroke::new(1.0, c.muted),
+            );
+        }
+        if k < current {
+            // A tick, drawn: the same in every font.
+            let m = circle.center();
+            let tick = [
+                pos2(m.x - 4.5, m.y + 0.5),
+                pos2(m.x - 1.5, m.y + 3.5),
+                pos2(m.x + 4.5, m.y - 3.0),
+            ];
+            p.line(tick.to_vec(), egui::Stroke::new(1.6, c.button_accent_text));
+        } else {
+            let number = crate::i18n::integer(k as u64 + 1);
+            let color = if k == current {
+                c.button_accent_text
+            } else {
+                c.muted
+            };
+            let g = galley(p, tahoma_bold(), &number, color);
+            let at = circle.center() - g.size() / 2.0;
+            p.galley(pos2(at.x.round(), at.y.round()), g, color);
+        }
+        x += D + GAP;
+        let color = if k <= current { TEXT() } else { MUTED() };
+        let drawn = text_font(p, font(k), o.x + x, o.y + cy + 4.0, &shown[k], color);
+        if shown[k] != names[k] {
+            full_on_hover(ui, drawn, ("steps", k), names[k]);
+        }
+        x += shown_w[k];
+        if k + 1 < n {
+            let line = if k < current {
+                c.button_accent
+            } else {
+                c.list_frame
+            };
+            let (x0, x1) = (o.x + x + 8.0, o.x + x + link - 8.0);
+            if x1 > x0 {
+                let rc = rect(Rect::from_min_max(
+                    pos2(x0, o.y + cy),
+                    pos2(x1, o.y + cy + 1.0),
+                ));
+                p.rect_filled(rc, 0.0, line);
+            }
+            x += link;
+        }
+    }
+    readable(ui, r(o, 0.0, y, w, STEPS_H), "steps", step_of);
 }
 
 /// A separator dot between two parts of a line ("Germany · about 35 ms"), at English `x`: a
@@ -300,7 +437,7 @@ fn caption_key(ctx: &egui::Context) -> egui::Id {
 
 fn note_caption(p: &Painter, s: &str, drawn: Rect) {
     let s = s.trim();
-    if s.is_empty() || s.chars().count() > 80 {
+    if s.is_empty() || s.chars().count() > 140 {
         return;
     }
     let ctx = p.ctx();
@@ -312,6 +449,12 @@ fn note_caption(p: &Painter, s: &str, drawn: Rect) {
 /// The caption that names `control` (screen rect): painted this pass just before it, at its
 /// leading side on the same row or right above it. Taken once.
 fn caption_for(ctx: &egui::Context, control: Rect) -> Option<String> {
+    caption_at(ctx, control, true)
+}
+
+/// [`caption_for`], from the same row only when not `above`: a value's caption ("Type:" before
+/// it), never the line of text that happens to be over it.
+fn caption_at(ctx: &egui::Context, control: Rect, above: bool) -> Option<String> {
     let key = caption_key(ctx);
     let (s, at, pass) = ctx.data(|d| d.get_temp::<(String, Rect, u64)>(key))?;
     if pass != ctx.cumulative_pass_nr() {
@@ -320,12 +463,30 @@ fn caption_for(ctx: &egui::Context, control: Rect) -> Option<String> {
     // In English (a right-to-left window has its captions at the right).
     let (c, b) = (rect(control), rect(at));
     let same_row = b.right() <= c.left() + 4.0 && b.bottom() > c.top() && b.top() < c.bottom();
-    let above = b.bottom() <= c.top() + 3.0 && b.bottom() >= c.top() - 24.0 && b.left() < c.right();
-    if !(same_row || above) {
+    let over = above
+        && b.bottom() <= c.top() + 3.0
+        && b.bottom() >= c.top() - 24.0
+        && b.left() < c.right();
+    if !(same_row || over) {
         return None;
     }
     ctx.data_mut(|d| d.remove::<(String, Rect, u64)>(key));
     Some(s.trim_end_matches(':').trim().replace('&', ""))
+}
+
+/// A control's name for screen readers, when its visible text isn't one ("+", "...", a label
+/// another control shares like "Edit..."): a reader says `name` instead.
+pub fn name(resp: &Response, name: &str) {
+    resp.ctx
+        .accesskit_node_builder(resp.id, |node| node.set_label(name.to_owned()));
+}
+
+/// A control's place among its siblings ("tab 3 of 12"): AccessKit counts from 0.
+pub fn position_in_set(resp: &Response, i: usize, n: usize) {
+    resp.ctx.accesskit_node_builder(resp.id, |node| {
+        node.set_position_in_set(i);
+        node.set_size_of_set(n);
+    });
 }
 
 /// A text box's or drop-down's name for screen readers, from its caption ([`caption_for`]).
@@ -336,9 +497,24 @@ fn name_from_caption(resp: &Response) {
     }
 }
 
-/// Segoe UI −12: menu bar, toolbar labels.
+/// Segoe UI −12: menu bar, toolbar labels; Tahoma where the theme's menus take it (Luna:
+/// `[controls] ui-font = "tahoma"`).
 pub fn segoe() -> FontId {
-    FontId::proportional(crate::theme::font_size(crate::theme::metrics().font_ui))
+    let size = crate::theme::font_size(crate::theme::metrics().font_ui);
+    match crate::theme::current().controls.ui_font {
+        crate::palette::UiFont::System => FontId::proportional(size),
+        crate::palette::UiFont::Tahoma => FontId::new(size, FontFamily::Name("tahoma".into())),
+    }
+}
+
+/// The computer's own interface font (Segoe UI on Windows), whatever View → Font chose: the
+/// "System font" menu item is drawn in it, so it stays readable when a chosen file isn't
+/// (#1489).
+pub fn system_font() -> FontId {
+    FontId::new(
+        crate::theme::font_size(crate::theme::metrics().font_ui),
+        FontFamily::Name("system-ui".into()),
+    )
 }
 
 /// Arial Bold −13: the Categories close "x".
@@ -905,6 +1081,66 @@ pub fn paragraph(
     lines.len()
 }
 
+/// [`paragraph`] that stays above `bottom`, the last row of the room its page gives it: the lines
+/// that fit are drawn, the last one cut with "..." when more were coming, and the whole text on
+/// hover. For a note at the bottom of a page that a longer translation outgrows.
+#[allow(clippy::too_many_arguments)]
+pub fn paragraph_until(
+    ui: &Ui,
+    p: &Painter,
+    x: f32,
+    baseline: f32,
+    s: &str,
+    color: Color32,
+    right: f32,
+    bottom: f32,
+    line_h: f32,
+) -> usize {
+    let flowed;
+    let s = if crate::i18n::code() == "en" {
+        s
+    } else {
+        flowed = reflow(s);
+        flowed.as_str()
+    };
+    let room = (right - x).max(1.0);
+    let lines = wrap_lines(p, s, room);
+    let shown = lines_until(p, &lines, lines_that_fit(baseline, bottom, line_h), room);
+    for (i, l) in shown.iter().enumerate() {
+        text(p, x, baseline + line_h * i as f32, l, color);
+    }
+    if shown.len() < lines.len() {
+        // The whole note, over any of its lines.
+        let whole = rect(Rect::from_min_max(
+            pos2(x, baseline - line_h),
+            pos2(
+                right,
+                baseline + line_h * (shown.len().saturating_sub(1)) as f32 + 4.0,
+            ),
+        ));
+        full_on_hover(ui, whole, ("note-until", x as i32, baseline as i32), s);
+    }
+    shown.len()
+}
+
+/// How many lines `line_h` apart, the first at `baseline`, end above `bottom`: a line's
+/// descender keeps clear of the edge below it. Always one, for a room of no height.
+fn lines_that_fit(baseline: f32, bottom: f32, line_h: f32) -> usize {
+    let rows = (bottom - baseline - 4.0) / line_h.max(1.0);
+    rows.floor().max(0.0) as usize + 1
+}
+
+/// The first `fits` of `lines`, the last cut with "..." when some were left out.
+fn lines_until(p: &Painter, lines: &[String], fits: usize, room: f32) -> Vec<String> {
+    let mut shown: Vec<String> = lines.iter().take(fits.max(1)).cloned().collect();
+    if lines.len() > shown.len()
+        && let Some(last) = shown.last_mut()
+    {
+        *last = ellipsize(p, &tahoma(), &format!("{last} ..."), room);
+    }
+    shown
+}
+
 /// Data shown as it is (a crash report, release notes), from English `x` to `right`, first
 /// baseline at `baseline`, `line_h` apart; returns the lines drawn. Its line breaks are its own
 /// in every language (a line longer than the room wraps, as in [`paragraph`]), and it reads left
@@ -946,6 +1182,12 @@ fn data_left(x: f32, right: f32) -> f32 {
 /// `s` broken into the lines it shows in `room` px: at its own line breaks, and where a line is
 /// too long, at spaces, or between any two characters in scripts written without spaces.
 fn wrap_lines(p: &Painter, s: &str, room: f32) -> Vec<String> {
+    wrap_lines_font(p, tahoma(), s, room)
+}
+
+/// [`wrap_lines`] in any font (a bold name on several lines: the preview pane's).
+pub fn wrap_lines_font(p: &Painter, font: FontId, s: &str, room: f32) -> Vec<String> {
+    let text_width = |p: &Painter, t: &str| text_width_font(p, font.clone(), t);
     let mut lines: Vec<String> = Vec::new();
     for given in s.split('\n') {
         // A Windows line end (a report written there) breaks the line too.
@@ -1003,6 +1245,170 @@ fn wrap_lines(p: &Painter, s: &str, room: f32) -> Vec<String> {
     lines
 }
 
+/// A file's name on up to `max` lines of `room` px (`width` measures a text): broken at its own
+/// separators (after a space, `_`, `-`, `.`, `,`, `+`, `~`; before an opening bracket), its
+/// extension never split and kept on the last line with the piece before it; a part with no
+/// separator wider than the room broken between its characters (a letter and its marks together).
+/// Longer than `max` lines: the last one is the name's end, cut at its start with "..." (so the
+/// extension still shows).
+pub fn name_lines(name: &str, room: f32, max: usize, width: impl Fn(&str) -> f32) -> Vec<String> {
+    let max = max.max(1);
+    if width(name) <= room {
+        return vec![name.to_owned()];
+    }
+    // The extension: after the last dot, short, after a stem of its own.
+    let (stem, ext) = match name.rfind('.') {
+        Some(at) if at > 0 && name.len() - at <= 17 && !name[at + 1..].contains(' ') => {
+            name.split_at(at)
+        }
+        _ => (name, ""),
+    };
+    // The stem in pieces, each ending at a separator.
+    let mut pieces: Vec<String> = Vec::new();
+    let mut cur = String::new();
+    for g in stem.graphemes(true) {
+        if matches!(g, "(" | "[" | "{") && !cur.is_empty() {
+            pieces.push(std::mem::take(&mut cur));
+        }
+        cur.push_str(g);
+        if matches!(g, " " | "_" | "-" | "." | "," | "+" | "~" | ")" | "]" | "}") {
+            pieces.push(std::mem::take(&mut cur));
+        }
+    }
+    if !cur.is_empty() {
+        pieces.push(cur);
+    }
+    // A piece wider than the room: cut between its characters.
+    let mut parts: Vec<String> = Vec::new();
+    for piece in pieces {
+        if width(&piece) <= room {
+            parts.push(piece);
+            continue;
+        }
+        let mut chunk = String::new();
+        for g in piece.graphemes(true) {
+            if !chunk.is_empty() && width(&format!("{chunk}{g}")) > room {
+                parts.push(std::mem::take(&mut chunk));
+            }
+            chunk.push_str(g);
+        }
+        if !chunk.is_empty() {
+            parts.push(chunk);
+        }
+    }
+    // The extension goes with the piece before it where they fit together, so it never ends up
+    // alone on a line of its own ("...10s_1MB" / ".mp4").
+    if !ext.is_empty() {
+        match parts.last_mut() {
+            Some(last) if width(&format!("{last}{ext}")) <= room => last.push_str(ext),
+            _ => parts.push(ext.to_owned()),
+        }
+    }
+    let mut lines: Vec<String> = Vec::new();
+    let mut line = String::new();
+    for part in parts {
+        if line.is_empty() || width(&format!("{line}{part}")) <= room {
+            line.push_str(&part);
+        } else {
+            lines.push(std::mem::take(&mut line));
+            line = part;
+        }
+    }
+    lines.push(line);
+    for l in &mut lines {
+        // A space a line ends on isn't seen.
+        let trimmed = l.trim_end_matches(' ').len();
+        l.truncate(trimmed.max(1).min(l.len()));
+    }
+    if lines.len() > max {
+        let rest: String = lines.split_off(max - 1).concat();
+        // The rest's end that fits after "...": the extension stays in sight.
+        let gs: Vec<&str> = rest.graphemes(true).collect();
+        let mut k = gs.len();
+        while k > 0 && width(&format!("...{}", gs[k - 1..].concat())) <= room {
+            k -= 1;
+        }
+        lines.push(format!("...{}", gs[k..].concat()));
+    }
+    lines
+}
+
+/// [`name_lines`] measured in `font`.
+pub fn name_lines_in(p: &Painter, font: FontId, name: &str, room: f32, max: usize) -> Vec<String> {
+    name_lines(name, room, max, |s| text_width_font(p, font.clone(), s))
+}
+
+#[cfg(test)]
+mod name_lines_tests {
+    use super::name_lines;
+
+    /// One unit per character: a room of 10 holds ten.
+    fn lines(name: &str, room: f32, max: usize) -> Vec<String> {
+        name_lines(name, room, max, |s| s.chars().count() as f32)
+    }
+
+    #[test]
+    fn a_name_breaks_at_its_separators_and_keeps_its_extension_whole() {
+        // #1368's: "Big_Buck_Bunny_360_10s_1MB.m" / "p4" before.
+        assert_eq!(
+            lines("Big_Buck_Bunny_360_10s_1MB.mp4", 20.0, 3),
+            ["Big_Buck_Bunny_360_", "10s_1MB.mp4"]
+        );
+        assert_eq!(lines("short.mp4", 20.0, 3), ["short.mp4"]);
+        // Not the extension alone on the last line: the piece before it goes down with it.
+        assert_eq!(
+            lines("Big_Buck_Bunny_360_10s_1MB.mp4", 26.0, 3),
+            ["Big_Buck_Bunny_360_10s_", "1MB.mp4"]
+        );
+        assert_eq!(
+            lines("with-a-rather-long-name.iso.torrent", 26.0, 3),
+            ["with-a-rather-long-name.", "iso.torrent"]
+        );
+        // The extension goes down whole rather than split.
+        assert_eq!(
+            lines("abcdefghij.torrent", 12.0, 3),
+            ["abcdefghij", ".torrent"]
+        );
+        // Spaces and dashes; the space a line ends on dropped.
+        assert_eq!(
+            lines("My holiday photos - final.zip", 12.0, 3),
+            ["My holiday", "photos -", "final.zip"]
+        );
+        // A bracket starts its line.
+        assert_eq!(
+            lines("Report(2026).pdf", 8.0, 3),
+            ["Report", "(2026)", ".pdf"]
+        );
+    }
+
+    #[test]
+    fn a_name_without_separators_breaks_between_letters_not_in_its_extension() {
+        let l = lines("abcdefghijklmnopqrstuvwxyz.torrent", 10.0, 5);
+        assert_eq!(l, ["abcdefghij", "klmnopqrst", "uvwxyz", ".torrent"]);
+        assert!(l.iter().all(|x| x.chars().count() <= 10));
+    }
+
+    #[test]
+    fn too_many_lines_end_with_the_names_end() {
+        let l = lines("a_b_c_d_e_f_g_h_i_j_k_l_m_n_o_p.mp4", 9.0, 3);
+        assert_eq!(l.len(), 3);
+        assert_eq!(l[2], "..._p.mp4");
+        assert_eq!(l[0], "a_b_c_d_");
+    }
+
+    #[test]
+    fn a_name_in_another_script_keeps_its_letters_and_marks() {
+        // Arabic letters with their marks, no separator: broken between whole characters.
+        let name = "مِلَفٌّطَوِيلٌجِدًّا.pdf";
+        let l = name_lines(name, 6.0, 4, |s| {
+            use unicode_segmentation::UnicodeSegmentation;
+            s.graphemes(true).count() as f32
+        });
+        assert_eq!(l.concat(), name);
+        assert_eq!(l.last().map(String::as_str), Some(".pdf"));
+    }
+}
+
 /// Where the text before a line's first input box goes in a [`sentence`].
 #[derive(Clone, Copy, Debug)]
 pub enum Lead {
@@ -1058,6 +1464,96 @@ pub fn sentence_pieces<'a>(template: &'a str, slots: &[&str]) -> Vec<Vec<Piece<'
             out
         })
         .collect()
+}
+
+/// Each input box's name for screen readers (#1407): the words around it in the translated
+/// sentence, in the sentence's own order — "Download {files} files at the same time" names
+/// its box "Download files at the same time", so a reader says what a box's number is,
+/// whatever language the sentence is translated into (a box first on its line is named by the
+/// words after it, as the Japanese catalog runs it). Where a line holds two boxes ("from
+/// {from} to {to}", #1662), the words between them name the box after them: the first is
+/// "from", the second "to" (a first box with no words before it keeps the ones after it). A box
+/// with no words around it takes the sentence's own words, its placeholders dropped: a
+/// slot's id is code, not a language. Any leftover `{...}` (a placeholder the caller didn't
+/// name a slot) and the `&` of a keyboard letter drop out of a name, as they do out of a
+/// caption ([`caption_for`]).
+pub fn sentence_names(template: &str, slots: &[&str]) -> Vec<String> {
+    let rows = sentence_pieces(template, slots);
+    // The sentence's own words, placeholders dropped: a box alone in a translation still
+    // reads in its language.
+    let sentence = rows
+        .iter()
+        .flatten()
+        .filter_map(|p| match *p {
+            Piece::Text(s) => {
+                let words = name_words(s);
+                (!words.is_empty()).then_some(words)
+            }
+            Piece::Slot(_) => None,
+        })
+        .collect::<Vec<_>>()
+        .join(" ");
+    slots
+        .iter()
+        .map(|slot| {
+            for row in &rows {
+                // The words before the box, then the ones after it, up to another box.
+                let mut before: Vec<String> = Vec::new();
+                let mut after: Vec<String> = Vec::new();
+                let (mut seen, mut past) = (false, false);
+                for piece in row.iter().copied() {
+                    match piece {
+                        Piece::Text(s) if !past => {
+                            let words = name_words(s);
+                            if !words.is_empty() {
+                                if seen {
+                                    after.push(words);
+                                } else {
+                                    before.push(words);
+                                }
+                            }
+                        }
+                        Piece::Slot(s) if s == *slot => seen = true,
+                        Piece::Slot(_) if seen && !past => {
+                            past = true;
+                            // The words up to the next box are that box's own.
+                            if !before.is_empty() {
+                                after.clear();
+                            }
+                        }
+                        Piece::Slot(_) => before.clear(),
+                        _ => {}
+                    }
+                }
+                if seen {
+                    before.extend(after);
+                    if !before.is_empty() {
+                        return before.join(" ");
+                    }
+                    break;
+                }
+            }
+            sentence.clone()
+        })
+        .collect()
+}
+
+/// A text piece as part of a name: any leftover `{...}` (a placeholder the caller didn't
+/// name a slot) and the `&` of a keyboard letter drop out, and with them the spaces they
+/// leave behind.
+fn name_words(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut brace = false;
+    for c in s.chars() {
+        match c {
+            '{' => brace = true,
+            '}' => brace = false,
+            '&' => {}
+            _ if !brace => out.push(c),
+            _ => {}
+        }
+    }
+    out.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// Where [`sentence`] puts things: (x, baseline, text) for each text piece, and each slot's
@@ -1183,15 +1679,13 @@ fn window_edges(p: &Painter) -> (f32, f32) {
 
 /// A tooltip with the whole of a cut text while the pointer is over it (as Windows shows
 /// for truncated list items).
-pub fn full_on_hover(
-    ui: &Ui,
-    rect: Rect,
-    salt: impl std::hash::Hash + std::fmt::Debug,
-    full: &str,
-) {
-    let id = ui.scope_id().with(("full-text", salt));
-    ui.interact(rect, id, egui::Sense::hover())
-        .on_hover_text(full);
+pub fn full_on_hover(ui: &Ui, rect: Rect, id: impl std::hash::Hash + std::fmt::Debug, full: &str) {
+    ui.interact(
+        rect,
+        ui.scope_id().with(("full-text", id)),
+        egui::Sense::hover(),
+    )
+    .on_hover_text(full);
 }
 
 // ---- row list -------------------------------------------------------------------------------
@@ -1199,6 +1693,10 @@ pub fn full_on_hover(
 /// Where a [`row_list`] is: its first row shown and its selected row (kept by the caller).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct RowList {
+    /// Allow the owner to reorder its rows by dragging. Ordinary lists keep their click behavior.
+    pub reorderable: bool,
+    /// While dragging, the next time holding the pointer at an edge may scroll one row.
+    drag_scroll_at: Option<f64>,
     pub first: usize,
     pub selected: Option<usize>,
     /// What a screen reader calls the list ("Quality", "Files"), translated: set by the window
@@ -1244,8 +1742,13 @@ impl RowList {
 /// What happened in a [`row_list`] this frame (row indexes).
 #[derive(Default, Debug)]
 pub struct RowEvents {
+    /// The row the primary pointer started dragging, and the insertion boundary on release.
+    pub drag_started: Option<usize>,
+    pub dropped_before: Option<usize>,
     /// The selection moved to this row (a click, the keys).
     pub picked: Option<usize>,
+    /// A left click on this row (even the one already selected).
+    pub clicked: Option<usize>,
     pub double_clicked: Option<usize>,
     /// Enter on the selected row (not taken: [`take_key`] it to keep it from the dialog).
     pub entered: Option<usize>,
@@ -1508,7 +2011,17 @@ pub fn row_list(
         let in_view = shown.contains(&i);
         let top = inner.top() + 1.0 + row_h * (i as f32 - st.first as f32);
         let row = Rect::from_min_max(pos2(inner.left(), top), pos2(right, top + row_h));
-        let r = rows_ui.interact(rect(row), id.with(i), pointer_only());
+        let sense = if st.reorderable {
+            pointer_drag()
+        } else {
+            pointer_only()
+        };
+        let r = rows_ui.interact(rect(row), id.with(i), sense);
+        if r.drag_started_by(egui::PointerButton::Primary) {
+            ev.drag_started = Some(i);
+            st.drag_scroll_at = Some(ui.input(|i| i.time) + 0.2);
+            resp.request_focus();
+        }
         let selected = st.selected == Some(i);
         let fill = if !in_view {
             None
@@ -1542,6 +2055,9 @@ pub fn row_list(
                 // the next mouse move: a screen reader's click moves no mouse.
                 ui.ctx().request_repaint();
             }
+        }
+        if r.clicked() {
+            ev.clicked = Some(i);
         }
         if r.double_clicked() {
             ev.double_clicked = Some(i);
@@ -1587,6 +2103,59 @@ pub fn row_list(
             focus_ring(&clip, rect(row));
         }
     }
+    if let Some(next_scroll) = st.drag_scroll_at {
+        let (down, released, pos, now) = ui.input(|i| {
+            (
+                i.pointer.primary_down(),
+                i.pointer.primary_released(),
+                i.pointer.interact_pos(),
+                i.time,
+            )
+        });
+        if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
+            st.drag_scroll_at = None;
+        } else if let Some(pos) =
+            pos.filter(|p| rect(area).contains(*p) && ui.rect_contains_pointer(rect(area)))
+        {
+            let top = area.top() + 1.0;
+            let slot = (st.first + ((pos.y - top) / row_h).round().max(0.0) as usize).min(n);
+            if released {
+                ev.dropped_before = Some(slot);
+            } else if down {
+                let y = (top + (slot.saturating_sub(st.first)) as f32 * row_h)
+                    .clamp(area.top(), area.bottom());
+                let rc = rect(area);
+                clip.line_segment(
+                    [pos2(rc.left(), y), pos2(rc.right(), y)],
+                    Stroke::new(2.0, accent()),
+                );
+                ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+                // Keep the drop position that was drawn on this frame. Scroll the next frame.
+                let step = if pos.y < top + row_h && st.first > 0 {
+                    -1
+                } else if pos.y > area.bottom() - row_h && st.first < max_first {
+                    1
+                } else {
+                    0
+                };
+                if step != 0 {
+                    if now >= next_scroll {
+                        st.first = st.first.saturating_add_signed(step);
+                        st.drag_scroll_at = Some(now + 0.1);
+                        ui.ctx().request_repaint();
+                    } else {
+                        ui.ctx()
+                            .request_repaint_after(std::time::Duration::from_secs_f64(
+                                next_scroll - now,
+                            ));
+                    }
+                }
+            }
+        }
+        if !down {
+            st.drag_scroll_at = None;
+        }
+    }
     if focused
         && st
             .selected
@@ -1615,10 +2184,10 @@ pub fn row_list(
 
 /// Text that opens or does something when clicked: link colour, underlined under the pointer.
 /// `label` is English (translated here).
-pub fn link(ui: &Ui, p: &Painter, x: f32, baseline: f32, label: &str, salt: &str) -> bool {
+pub fn link(ui: &Ui, p: &Painter, x: f32, baseline: f32, label: &str, id: &str) -> bool {
     let rect = text(p, x, baseline, crate::i18n::t(label), LINK());
     let resp = ui
-        .interact(rect, ui.scope_id().with(("link", salt)), Sense::click())
+        .interact(rect, ui.scope_id().with(("link", id)), Sense::click())
         .on_hover_cursor(egui::CursorIcon::PointingHand);
     expose(&resp, egui::Role::Link, crate::i18n::t(label), true, None);
     // A Tab stop shows that it has the keys.
@@ -1637,7 +2206,7 @@ pub fn link(ui: &Ui, p: &Painter, x: f32, baseline: f32, label: &str, salt: &str
 /// first baseline `baseline`, with a [`link`] after it (`label`, English, translated here): on
 /// the note's line when they fit together, else the note wraps and the link ends its second
 /// line. A note longer than that is cut, and shown whole on hover. True when the link is
-/// clicked; `salt` tells notes apart.
+/// clicked; `id` tells notes apart.
 #[allow(clippy::too_many_arguments)]
 pub fn note_with_link(
     ui: &Ui,
@@ -1649,13 +2218,13 @@ pub fn note_with_link(
     color: Color32,
     right: f32,
     label: &str,
-    salt: &str,
+    id: &str,
 ) -> bool {
     const GAP: f32 = 8.0;
     let link_w = text_width(p, crate::i18n::t(label));
     if text_width(p, s) + GAP + link_w <= right - x {
         text(p, x, baseline, s, color);
-        return link(ui, p, x + text_width(p, s) + GAP, baseline, label, salt);
+        return link(ui, p, x + text_width(p, s) + GAP, baseline, label, id);
     }
     let lines = wrap_lines(p, s, (right - x).max(1.0));
     let first = lines.first().map_or("", String::as_str);
@@ -1664,10 +2233,10 @@ pub fn note_with_link(
     let second = baseline + line_h;
     let (rest_rect, cut) = text_fit(p, x, second, &rest, color, right - GAP - link_w);
     if cut {
-        full_on_hover(ui, first_rect.union(rest_rect), (salt, "note"), s);
+        full_on_hover(ui, first_rect.union(rest_rect), (id, "note"), s);
     }
     let rest_w = text_width(p, &rest).min(right - GAP - link_w - x);
-    link(ui, p, x + rest_w + GAP, second, label, salt)
+    link(ui, p, x + rest_w + GAP, second, label, id)
 }
 
 /// A disabled control says why on hover: `reason` (English, translated here) while `disabled`.
@@ -1680,7 +2249,7 @@ pub fn why_disabled(resp: Response, disabled: bool, reason: &str) -> Response {
 }
 
 /// [`text_fit`] that shows the whole text on hover whenever it cut it: the one way to draw a
-/// line that may not fit (no caller can forget the hover). `salt` tells the lines apart.
+/// line that may not fit (no caller can forget the hover). `id` tells the lines apart.
 #[allow(clippy::too_many_arguments)]
 pub fn fit(
     ui: &Ui,
@@ -1690,9 +2259,9 @@ pub fn fit(
     s: &str,
     color: Color32,
     right: f32,
-    salt: impl std::hash::Hash + std::fmt::Debug,
+    id: impl std::hash::Hash + std::fmt::Debug,
 ) -> Rect {
-    fit_whole(ui, p, x, baseline, s, s, color, right, salt)
+    fit_whole(ui, p, x, baseline, s, s, color, right, id)
 }
 
 /// [`fit`] for a cell that shows one text and tips another: the Link grabber's Status says a
@@ -1707,32 +2276,11 @@ pub fn fit_whole(
     full: &str,
     color: Color32,
     right: f32,
-    salt: impl std::hash::Hash + std::fmt::Debug,
+    id: impl std::hash::Hash + std::fmt::Debug,
 ) -> Rect {
     let (rect, cut) = text_fit(p, x, baseline, shown, color, right);
     if cut || shown != full {
-        full_on_hover(ui, rect, salt, full);
-    }
-    rect
-}
-
-/// [`fit`] for a path or an address: shortened in the middle ([`ellipsize_middle`]) so the
-/// file's name stays in sight, shown whole on hover when cut.
-#[allow(clippy::too_many_arguments)]
-pub fn fit_middle(
-    ui: &Ui,
-    p: &Painter,
-    x: f32,
-    baseline: f32,
-    s: &str,
-    color: Color32,
-    right: f32,
-    salt: impl std::hash::Hash + std::fmt::Debug,
-) -> Rect {
-    let shown = ellipsize_middle(p, &tahoma(), s, (right - x).max(0.0));
-    let rect = text(p, x, baseline, &shown, color);
-    if shown != s {
-        full_on_hover(ui, rect, salt, s);
+        full_on_hover(ui, rect, id, full);
     }
     rect
 }
@@ -1743,11 +2291,11 @@ pub fn fit_middle(
 pub fn copyable(
     ui: &Ui,
     rect: Rect,
-    salt: impl std::hash::Hash + std::fmt::Debug,
+    id: impl std::hash::Hash + std::fmt::Debug,
     text: &str,
     cut: bool,
 ) -> Response {
-    let resp = ui.interact(rect, ui.scope_id().with(("copyable", salt)), pointer_only());
+    let resp = ui.interact(rect, ui.scope_id().with(("copyable", id)), pointer_only());
     copy_menu(&resp, text);
     if cut { resp.on_hover_text(text) } else { resp }
 }
@@ -1797,6 +2345,18 @@ pub fn fill_shaded(p: &Painter, rc: Rect, radius: f32, stops: &[(f32, Color32)])
 /// [`fill_shaded`] with the top corners rounded by `top` and the bottom ones by `bottom` (a
 /// button hung from a title bar's edge).
 pub fn fill_shaded_corners(p: &Painter, rc: Rect, top: f32, bottom: f32, stops: &[(f32, Color32)]) {
+    fill_shaded_sides(p, rc, (top, bottom), (true, true), stops);
+}
+
+/// [`fill_shaded_corners`] with the corners rounded only on the sides asked (`west`, `east`):
+/// a button joined to its neighbours (Windows 7's caption strip).
+pub fn fill_shaded_sides(
+    p: &Painter,
+    rc: Rect,
+    (top, bottom): (f32, f32),
+    (west, east): (bool, bool),
+    stops: &[(f32, Color32)],
+) {
     let (Some(first), Some(last)) = (stops.first(), stops.last()) else {
         return;
     };
@@ -1859,11 +2419,12 @@ pub fn fill_shaded_corners(p: &Painter, rc: Rect, top: f32, bottom: f32, stops: 
             let ca = lerp(c0, c1, (ya - y0) / (y1 - y0));
             let cb = lerp(c0, c1, (yb - y0) / (y1 - y0));
             let (ia, ib) = (inset(ya), inset(yb));
+            let side = |round: bool, i: f32| if round { i } else { 0.0 };
             let i = mesh.vertices.len() as u32;
-            mesh.colored_vertex(pos2(rc.left() + ia, ya), ca);
-            mesh.colored_vertex(pos2(rc.right() - ia, ya), ca);
-            mesh.colored_vertex(pos2(rc.left() + ib, yb), cb);
-            mesh.colored_vertex(pos2(rc.right() - ib, yb), cb);
+            mesh.colored_vertex(pos2(rc.left() + side(west, ia), ya), ca);
+            mesh.colored_vertex(pos2(rc.right() - side(east, ia), ya), ca);
+            mesh.colored_vertex(pos2(rc.left() + side(west, ib), yb), cb);
+            mesh.colored_vertex(pos2(rc.right() - side(east, ib), yb), cb);
             mesh.add_triangle(i, i + 1, i + 2);
             mesh.add_triangle(i + 1, i + 3, i + 2);
         }
@@ -1901,10 +2462,11 @@ impl Shine {
     pub fn stops(self, f: Color32, g: Color32) -> [(f32, Color32); 4] {
         use crate::derive::mix;
         match self {
+            // White over its top half, falling to the face along its bottom.
             Shine::Luna => [
-                (0.0, mix(f, g, 0.85)),
-                (0.4, mix(f, g, 0.6)),
-                (0.85, mix(f, g, 0.2)),
+                (0.0, g),
+                (0.45, mix(f, g, 0.92)),
+                (0.86, mix(f, g, 0.55)),
                 (1.0, f),
             ],
             Shine::Aero => [
@@ -2064,7 +2626,7 @@ fn era_bar(p: &Painter, rc: Rect, from: f32, to: f32, fill: Color32, mirrored: b
             (1.0, c.meter_track),
         ],
     );
-    let inner = rc.shrink(if blocks { 2.0 + m.border } else { m.border });
+    let inner = rc.shrink(if blocks { 1.0 + m.border } else { m.border });
     let w = inner.width();
     // A part of the inside, `a` to `b` of it from the bar's start.
     let span = |a: f32, b: f32| {
@@ -2083,10 +2645,16 @@ fn era_bar(p: &Painter, rc: Rect, from: f32, to: f32, fill: Color32, mirrored: b
     let (a, b) = ((from * w).round(), (to * w).round());
     if b > a && w > 0.0 {
         if blocks {
-            // Windows XP: blocks 2 points apart, lighter across their middle; whole ones, the
-            // last cut at the bar's end.
-            let stops = [(0.0, fill), (0.45, mix(fill, c.gloss, 0.55)), (1.0, fill)];
-            let bw = (inner.height() * 0.6).round().max(4.0);
+            // Windows XP: blocks 2 points apart, light along their top and bottom, deep across
+            // their middle; whole ones, the last cut at the bar's end.
+            let stops = [
+                (0.0, mix(fill, c.gloss, 0.7)),
+                (0.3, mix(fill, c.gloss, 0.3)),
+                (0.55, fill),
+                (0.8, mix(fill, c.gloss, 0.35)),
+                (1.0, mix(fill, c.gloss, 0.75)),
+            ];
+            let bw = (inner.height() * 0.5).round().max(4.0);
             let mut x = (a / (bw + 2.0)).floor() * (bw + 2.0);
             while x < b {
                 let block = span(x.max(a), (x + bw).min(w));
@@ -2157,9 +2725,9 @@ pub fn edit_frame(p: &Painter, rc: Rect, enabled: bool) {
 
 /// A single-line edit: frame + egui text editing positioned so text starts at x+5 with its
 /// baseline at top+13.
-pub fn edit(ui: &mut Ui, rc: Rect, value: &mut String, enabled: bool, password: bool) -> Response {
+pub fn edit(ui: &mut Ui, rc: Rect, value: &mut String, enabled: bool, masked: bool) -> Response {
     edit_frame(ui.painter(), rc, enabled);
-    let resp = edit_text(ui, rc, value, enabled, password, 5.0);
+    let resp = edit_text(ui, rc, value, enabled, masked, 5.0);
     edit_focus_line(ui, &resp, rc);
     resp
 }
@@ -2216,7 +2784,7 @@ fn edit_text(
     rc: Rect,
     value: &mut String,
     enabled: bool,
-    password: bool,
+    masked: bool,
     inset: f32,
 ) -> Response {
     let color = if enabled {
@@ -2224,16 +2792,7 @@ fn edit_text(
     } else {
         EDIT_TEXT_DISABLED()
     };
-    edit_text_with(
-        ui,
-        rc,
-        value,
-        enabled,
-        password,
-        inset,
-        color,
-        start_align(),
-    )
+    edit_text_with(ui, rc, value, enabled, masked, inset, color, start_align())
 }
 
 /// Text aligned to its start: left, right in RTL.
@@ -2260,7 +2819,7 @@ fn edit_text_with(
     rc: Rect,
     value: &mut String,
     enabled: bool,
-    password: bool,
+    masked: bool,
     inset: f32,
     color: Color32,
     align: egui::Align,
@@ -2310,6 +2869,17 @@ fn edit_text_with(
             state.store(ui.ctx(), edit_id);
         }
     }
+    // A line longer than its box is laid out from its left, whatever the box's alignment (#1403).
+    // egui keeps a one-line box's caret in sight by scrolling its text, measured from the text's
+    // left edge at 0; a line aligned right (a right-to-left interface's boxes, a number) is laid
+    // out left of 0, so it never scrolled: its end stayed out of sight, and End, the arrows, a
+    // click or typing there went on out of view. A line that fits keeps its alignment: there is
+    // nothing to scroll.
+    let align = if align != egui::Align::LEFT && overflows(ui, value, masked, inner.width()) {
+        egui::Align::LEFT
+    } else {
+        align
+    };
     let te = egui::TextEdit::singleline(value)
         .id(edit_id)
         .align(egui::Align2([align, egui::Align::TOP]))
@@ -2317,7 +2887,7 @@ fn edit_text_with(
         .margin(egui::Margin::ZERO)
         .font(tahoma())
         .text_color(color)
-        .password(password)
+        .password(masked)
         // Enter keeps the focus in the box (the dialog's default button answers it; a box that
         // lost the keys on Enter took the next typing nowhere).
         .return_key(None)
@@ -2338,7 +2908,7 @@ fn edit_text_with(
                         modifiers,
                         physical_key,
                         repeat,
-                    } if password
+                    } if masked
                         && modifiers.command
                         && matches!(
                             key,
@@ -2398,9 +2968,19 @@ fn edit_text_with(
         ui.data_mut(|d| d.insert_temp(was_empty, true));
     }
     if enabled {
-        edit_menu(&resp, value, password, false);
+        edit_menu(&resp, value, masked, false);
     }
     resp
+}
+
+/// Is a one-line box's text (`masked`: its dots, as egui shows them) wider than `width`?
+fn overflows(ui: &Ui, value: &str, masked: bool, width: f32) -> bool {
+    let shown = if masked {
+        "\u{2022}".repeat(value.graphemes(true).count())
+    } else {
+        value.to_owned()
+    };
+    text_width_font(ui.painter(), tahoma(), &shown) > width
 }
 
 /// Draws a text box with `add`, without the text typed with Alt held: Alt+letter is an access
@@ -2507,7 +3087,7 @@ pub fn copy_menu(resp: &Response, text: &str) {
     }
     if resp.has_focus() && ctx.input_mut(|i| i.consume_key(egui::Modifiers::SHIFT, egui::Key::F10))
     {
-        ctx.data_mut(|d| d.insert_temp(key, resp.rect.left_bottom()));
+        ctx.data_mut(|d| d.insert_temp(key, lead_bottom(resp.rect)));
     }
     let Some(at) = ctx.data(|d| d.get_temp::<Pos2>(key)) else {
         return;
@@ -2558,6 +3138,17 @@ pub fn readonly_file(
     readonly_with_icon(ui, rc, name, true, id, icon)
 }
 
+/// [`readonly_field`] greyed, as a box that can't be used now looks (Download File Info's
+/// folder while "Remember this path" holds it), its value still selected and copied.
+pub fn readonly_greyed(
+    ui: &mut Ui,
+    rc: Rect,
+    value: &str,
+    id: impl std::hash::Hash + std::fmt::Debug,
+) -> Response {
+    readonly_box(ui, rc, value, true, id, None, FieldLook::Disabled)
+}
+
 fn readonly_with_icon(
     ui: &mut Ui,
     rc: Rect,
@@ -2566,7 +3157,25 @@ fn readonly_with_icon(
     id: impl std::hash::Hash + std::fmt::Debug,
     icon: Option<crate::fileicons::Kind>,
 ) -> Response {
-    field_frame(ui.painter(), rc, FieldLook::ReadOnly);
+    readonly_box(ui, rc, value, ltr, id, icon, FieldLook::ReadOnly)
+}
+
+/// The read-only box (D2527): its value can be selected but never changed, as Windows' read-only
+/// text boxes (and GTK's, and macOS's) can. A click places a caret, a drag or Shift+arrows
+/// select, a double-click selects the whole value, Tab into it selects it all; Ctrl+C and its
+/// right-click menu (Copy, Select all) copy what is selected, or the whole value when nothing
+/// is. A value cut with "..." shows whole once the box has the focus, so all of it can be
+/// selected and copied.
+fn readonly_box(
+    ui: &mut Ui,
+    rc: Rect,
+    value: &str,
+    ltr: bool,
+    id: impl std::hash::Hash + std::fmt::Debug,
+    icon: Option<crate::fileicons::Kind>,
+    look: FieldLook,
+) -> Response {
+    field_frame(ui.painter(), rc, look);
     let p = ui.painter().clone();
     // From the field's leading edge (an English pen in its English rect).
     let mut e = rect(rc);
@@ -2575,32 +3184,568 @@ fn readonly_with_icon(
         crate::fileicons::paint_at(ui, &p, kind, pos2(e.left() + 3.0, top), 16.0);
         e.min.x += crate::fileicons::INDENT - 2.0;
     }
-    let shown = ellipsize(&p, &tahoma(), value, e.width() - 9.0);
-    let cut = shown != value;
-    let shown = if ltr && rtl() {
-        crate::i18n::ltr(&shown)
+    let text_id = widget_id(ui, ("readonly", id));
+    // The whole box takes the pointer (the text fills only a strip inside it): a press there
+    // gives the text the focus, a right-click opens its menu; first, so the text gets its own.
+    let frame = ui.interact(rc, text_id.with("frame"), pointer_only());
+    if frame.hovered() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::Text);
+    }
+    if frame.is_pointer_button_down_on() && !ui.memory(|m| m.has_focus(text_id)) {
+        ui.memory_mut(|m| m.request_focus(text_id));
+    }
+    if frame.secondary_clicked()
+        && let Some(at) = frame.interact_pointer_pos()
+    {
+        ui.data_mut(|d| d.insert_temp(text_id.with("readonly-menu"), at));
+    }
+    let area = rect(Rect::from_min_max(
+        pos2(e.left() + 5.0, e.top()),
+        pos2(e.right() - 4.0, e.bottom()),
+    ));
+    let color = if look == FieldLook::Disabled {
+        EDIT_TEXT_DISABLED()
     } else {
-        shown
+        LIGHT_TEXT()
     };
-    text(
-        &p,
-        e.left() + 5.0,
-        baseline_in(e.top(), e.height()),
-        &shown,
-        LIGHT_TEXT(),
-    );
-    let resp = ui.interact(rc, widget_id(ui, ("readonly", id)), Sense::click());
-    focus_on_press(&resp);
-    expose(&resp, egui::Role::TextInput, value, true, None);
+    let line = SelectLine {
+        area,
+        baseline: baseline_in(e.top(), e.height()),
+        value,
+        shown: None,
+        color,
+        ltr,
+        id: text_id,
+    };
+    let (resp, _, cut) = select_line(ui, &line);
+    // Named for screen readers by its caption.
+    name_from_caption(&resp);
     // Focused as every text box shows it: the accent along its bottom.
     if resp.has_focus() {
         focus_bottom(&p, rc);
     }
-    copy_menu(&resp, value);
-    if cut { resp.on_hover_text(value) } else { resp }
+    if cut && !resp.has_focus() {
+        resp.on_hover_text(value)
+    } else {
+        resp
+    }
 }
 
-pub fn edit_menu(resp: &Response, value: &mut String, password: bool, multiline: bool) {
+/// `s` without the isolates MDM wraps a value in to keep its direction apart from the text
+/// around it ([`crate::i18n::ltr`], [`crate::i18n::isolate`]: LRI, RLI, FSI, PDI): the value
+/// itself, for the clipboard. Only those: the older marks and overrides (U+200E/F, U+202A–202E)
+/// can be part of the value (a file name holding a right-to-left override) and are copied as
+/// they are.
+pub fn without_isolates(s: &str) -> String {
+    s.chars()
+        .filter(|c| !matches!(c, '\u{2066}'..='\u{2069}'))
+        .collect()
+}
+
+/// The read-only value an off-screen test copy selects on its next draw (`/show
+/// select-text:<part>[@<from>-<to>]`, for screenshots of a selection: nothing is clicked).
+static SELECT_FOR_SHOT: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// Selects the read-only value holding `spec`'s part when it is next drawn (off-screen test
+/// copies only): all of it, or the characters `<from>-<to>` after an `@`.
+pub fn select_text_for_shot(spec: &str) {
+    if crate::offscreen() {
+        *SELECT_FOR_SHOT.lock().unwrap_or_else(|e| e.into_inner()) = Some(spec.to_owned());
+    }
+}
+
+/// The selection [`select_text_for_shot`] asked for in `value` (once), in characters.
+pub(crate) fn take_select_for_shot(value: &str) -> Option<(usize, usize)> {
+    // Off-screen test copies only: no lock per line per frame anywhere else.
+    if !crate::offscreen() {
+        return None;
+    }
+    let mut want = SELECT_FOR_SHOT.lock().unwrap_or_else(|e| e.into_inner());
+    let spec = want.as_deref()?;
+    let (part, range) = spec.split_once('@').unwrap_or((spec, ""));
+    if part.is_empty() || !value.to_lowercase().contains(part) {
+        return None;
+    }
+    let n = value.chars().count();
+    let range = range
+        .split_once('-')
+        .and_then(|(a, b)| Some((a.parse::<usize>().ok()?, b.parse::<usize>().ok()?)))
+        .map_or((0, n), |(a, b)| (a.min(n), b.min(n)));
+    *want = None;
+    Some(range)
+}
+
+/// One line of read-only text that can be selected and copied ([`select_line`]).
+struct SelectLine<'a> {
+    /// Where the line may show, on screen (it is clipped there).
+    area: Rect,
+    /// Its baseline (the last cap row), as [`text`] takes it.
+    baseline: f32,
+    /// The whole value: what is selected and copied.
+    value: &'a str,
+    /// What shows while it hasn't the focus, when not the value cut to fit with "..." at its
+    /// end (a path cut in its middle).
+    shown: Option<String>,
+    color: Color32,
+    /// Data that reads left to right in every language (an address, a path).
+    ltr: bool,
+    id: egui::Id,
+}
+
+/// The events a read-only text never takes: what would type, paste, cut, delete or undo (and
+/// the input method's). Copy is answered by [`select_line`] itself.
+fn edits_readonly_text(e: &egui::Event) -> bool {
+    use egui::{Event, Key};
+    match e {
+        Event::Text(_)
+        | Event::Paste(_)
+        | Event::Cut
+        | Event::Copy
+        | Event::Ime(_)
+        | Event::MiddleClickPaste { .. } => true,
+        Event::Key { key, modifiers, .. } => {
+            matches!(key, Key::Backspace | Key::Delete)
+                || modifiers.command && matches!(key, Key::Z | Key::Y)
+        }
+        _ => false,
+    }
+}
+
+/// The selection of the text `id` in `value`, as byte offsets (lo, hi); `None` when nothing is
+/// selected.
+fn selected_bytes(ctx: &egui::Context, id: egui::Id, value: &str) -> Option<(usize, usize)> {
+    let r = selection_now(ctx, id)?;
+    let n = value.chars().count();
+    let (a, b) = (r.primary.index.0.min(n), r.secondary.index.0.min(n));
+    let (lo, hi) = (a.min(b), a.max(b));
+    let byte = |c: usize| value.char_indices().nth(c).map_or(value.len(), |(i, _)| i);
+    (lo < hi).then(|| (byte(lo), byte(hi)))
+}
+
+/// What Copy copies from the read-only text `id`: its selection, or the whole value when
+/// nothing is selected (a click on a value, then Ctrl+C).
+fn readonly_copy(ctx: &egui::Context, id: egui::Id, value: &str) -> String {
+    // Without the invisible marks that keep a size or a name's direction in a sentence.
+    without_isolates(match selected_bytes(ctx, id, value) {
+        Some((lo, hi)) => &value[lo..hi],
+        None => value,
+    })
+}
+
+/// A read-only text's right-click menu, for the access keys' test (app.rs).
+#[cfg(test)]
+pub fn readonly_text_menu() -> Vec<crate::chrome::MenuEntry<()>> {
+    use crate::chrome::MenuEntry;
+    readonly_entries(true)
+        .into_iter()
+        .map(|e| match e {
+            MenuEntry::Item(l, _, en, on) => MenuEntry::Item(l, (), en, on),
+            _ => MenuEntry::Sep,
+        })
+        .collect()
+}
+
+/// A read-only text's right-click menu (and Shift+F10's): Copy and Select all.
+fn readonly_entries(any: bool) -> [crate::chrome::MenuEntry<bool>; 3] {
+    use crate::chrome::MenuEntry;
+    [
+        MenuEntry::Item("&Copy", false, any, false),
+        MenuEntry::Sep,
+        MenuEntry::Item("Select &all", true, any, false),
+    ]
+}
+
+/// The read-only text `resp`'s right-click menu ([`readonly_entries`]): opened at a
+/// right-click or by Shift+F10, from the shared menu window (`chrome::popup`).
+fn readonly_menu(resp: &Response, value: &str) {
+    use crate::chrome::PopupResult;
+    let ctx = resp.ctx.clone();
+    let id = resp.id;
+    let key = id.with("readonly-menu");
+    if resp.secondary_clicked()
+        && let Some(p) = resp.interact_pointer_pos()
+    {
+        ctx.data_mut(|d| d.insert_temp(key, p));
+    }
+    if resp.has_focus() && ctx.input_mut(|i| i.consume_key(egui::Modifiers::SHIFT, egui::Key::F10))
+    {
+        ctx.data_mut(|d| d.insert_temp(key, resp.rect.left_bottom()));
+    }
+    let Some(at) = ctx.data(|d| d.get_temp::<Pos2>(key)) else {
+        return;
+    };
+    let entries = readonly_entries(!value.is_empty());
+    match crate::chrome::popup(
+        &ctx,
+        crate::chrome::MenuKind::Context,
+        &format!("readonly-{id:?}"),
+        at,
+        &entries,
+        &|_| None,
+    ) {
+        PopupResult::Open | PopupResult::Neighbor(_) => {}
+        PopupResult::Chosen(select_all) => {
+            ctx.data_mut(|d| d.remove::<Pos2>(key));
+            if select_all {
+                select_all_text(&ctx, id, value);
+                ctx.memory_mut(|m| m.request_focus(id));
+            } else {
+                crate::copy_text(&ctx, readonly_copy(&ctx, id, value));
+            }
+        }
+        PopupResult::Dismissed => ctx.data_mut(|d| d.remove::<Pos2>(key)),
+    }
+}
+
+/// One line of read-only text that can be selected (D2527): egui's text box on the value
+/// itself (a `&str`, which it never changes), with what a read-only box adds. Unfocused, a value
+/// too long for `area` shows cut with "..." (the box's text is drawn clear under it, for the
+/// pointer); focused, the whole value, scrolled to the caret. The response, the text's rect on
+/// screen, and whether it shows cut.
+fn select_line(ui: &mut Ui, line: &SelectLine<'_>) -> (Response, Rect, bool) {
+    use egui::epaint::text::TextDirection;
+    let ctx = ui.ctx().clone();
+    let id = line.id;
+    let value = line.value;
+    let focused = ui.memory(|m| m.has_focus(id));
+    let dir = if line.ltr {
+        TextDirection::LeftToRight
+    } else {
+        direction()
+    };
+    let p = ui.painter().clone();
+    // A line break shows as a space (as in [`text_fit`]); the value keeps it.
+    let shown = line.shown.clone().unwrap_or_else(|| {
+        let flat = value.replace("\r\n", " ").replace(['\n', '\r'], " ");
+        ellipsize(&p, &tahoma(), &flat, line.area.width())
+    });
+    let cut = shown != value;
+    // The galley's top where [`text`] puts it for this baseline.
+    let lay = |s: &str, color: Color32| {
+        let mut job = egui::text::LayoutJob::simple(s.to_owned(), tahoma(), color, f32::INFINITY);
+        job.direction = dir;
+        job.break_on_newline = false;
+        p.layout_job(job)
+    };
+    let whole = lay(value, line.color);
+    let asc = whole
+        .rows
+        .first()
+        .map(|r| r.pos.y + r.row.glyphs.first().map_or(0.0, |g| g.pos.y))
+        .unwrap_or(0.0);
+    let top = (line.baseline + 1.0 - asc).round();
+    let inner = Rect::from_min_max(
+        pos2(line.area.left().round(), top),
+        pos2(line.area.right().round(), top + whole.size().y.max(13.0)),
+    );
+    // Laid out from its left when longer than its room (as the text boxes, #1403); else at its
+    // start (the right in a right-to-left interface).
+    let overflows = whole.size().x > inner.width();
+    let align = if overflows {
+        egui::Align::LEFT
+    } else {
+        start_align()
+    };
+    // Its own drawing while it shows cut: the box's text goes clear.
+    let veiled = cut && !focused;
+    let ink = if veiled {
+        Color32::TRANSPARENT
+    } else {
+        line.color
+    };
+    // Ctrl+C: what is selected, or all of it ([`readonly_copy`]), through MDM's own clipboard
+    // (an off-screen run never touches it).
+    let copy = focused && ui.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Copy)));
+    if copy {
+        crate::copy_text(&ctx, readonly_copy(&ctx, id, value));
+    }
+    // What would change it never reaches it; kept for the rest of the window (access keys).
+    let held: Vec<egui::Event> = if focused {
+        ui.input_mut(|i| {
+            let (held, rest): (Vec<egui::Event>, Vec<egui::Event>) = std::mem::take(&mut i.events)
+                .into_iter()
+                .partition(edits_readonly_text);
+            i.events = rest;
+            held
+        })
+    } else {
+        Vec::new()
+    };
+    let before = selection_now(&ctx, id);
+    let mut layouter = |ui: &Ui, buf: &dyn egui::TextBuffer, _wrap: f32| {
+        let mut job =
+            egui::text::LayoutJob::simple(buf.as_str().to_owned(), tahoma(), ink, f32::INFINITY);
+        job.direction = dir;
+        job.break_on_newline = false;
+        ui.fonts_mut(|f| f.layout_job(job))
+    };
+    let mut buf: &str = value;
+    let te = egui::TextEdit::singleline(&mut buf)
+        .id(id)
+        .align(egui::Align2([align, egui::Align::TOP]))
+        .frame(egui::Frame::NONE)
+        .margin(egui::Margin::ZERO)
+        .font(tahoma())
+        .text_color(ink)
+        .layouter(&mut layouter)
+        .return_key(None)
+        .desired_width(inner.width());
+    let shot_range = take_select_for_shot(value);
+    if let Some((a, b)) = shot_range {
+        let mut state = egui::text_edit::TextEditState::load(&ctx, id).unwrap_or_default();
+        state
+            .cursor
+            .set_char_range(Some(egui::text::CCursorRange::two(
+                egui::text::CCursor::new(a),
+                egui::text::CCursor::new(b),
+            )));
+        state.store(&ctx, id);
+        ctx.memory_mut(|m| m.request_focus(id));
+        ctx.data_mut(|d| d.insert_temp(id.with("shot-selection"), true));
+        ctx.request_repaint();
+    }
+    let mut drawn = None;
+    let resp = ui.put(inner, |ui: &mut Ui| {
+        let out = te.show(ui);
+        drawn = Some((out.galley.clone(), out.galley_pos));
+        out.response.response
+    });
+    if !held.is_empty() {
+        ui.input_mut(|i| i.events.extend(held));
+    }
+    keep_selection_on_right_click(&resp, false, before);
+    // A double-click selects the whole value (egui's selects a word: a part of an address).
+    if resp.double_clicked() {
+        select_all_text(&ctx, id, value);
+    }
+    // A press on a value shown cut in its middle: the box under it holds the whole value, whose
+    // characters there aren't the ones in sight, so it selects all of it (a caret would land
+    // somewhere hidden). A value cut at its end shows its own start, where the caret lands.
+    // (Shown cut at this pass's start, focused by the pointer during it.)
+    if veiled && line.shown.is_some() && shot_range.is_none() && resp.has_focus() {
+        select_all_text(&ctx, id, value);
+    }
+    // Tab into it selects it all, as into a text box (a click places the caret instead).
+    if resp.gained_focus() && !ui.input(|i| i.pointer.any_down()) {
+        let shot = ctx.data_mut(|d| d.remove_temp::<bool>(id.with("shot-selection")));
+        if shot.is_none() {
+            select_all_text(&ctx, id, value);
+        }
+    }
+    let galley_rect = drawn
+        .as_ref()
+        .map(|(g, at)| Rect::from_min_size(*at, g.size()).intersect(inner))
+        .unwrap_or(inner);
+    // Its caret (egui draws one only in a text that can change): where the selection's moving
+    // end is, steady, while the window has the keys.
+    if resp.has_focus()
+        && ui.input(|i| i.focused)
+        && let Some((g, at)) = &drawn
+        && let Some(r) = selection_now(&ctx, id)
+    {
+        let caret = egui::text_selection::text_cursor_state::cursor_rect(
+            g,
+            &r.primary,
+            g.size().y.max(13.0),
+        )
+        .translate(at.to_vec2() - vec2(g.rect.left(), 0.0));
+        let x = caret.center().x.round() + 0.5;
+        if inner.expand(1.0).x_range().contains(x) {
+            ui.painter().with_clip_rect(inner.expand(1.0)).line_segment(
+                [pos2(x, inner.top()), pos2(x, inner.bottom())],
+                Stroke::new(1.0, line.color),
+            );
+        }
+    }
+    let rect = if veiled {
+        let g = lay(&shown, line.color);
+        let left = if align == egui::Align::LEFT {
+            inner.left()
+        } else {
+            inner.right() - g.size().x
+        };
+        paint_galley(&p, left, line.baseline, g, line.color)
+    } else {
+        galley_rect
+    };
+    readonly_menu(&resp, value);
+    (resp, rect, cut)
+}
+
+/// A line of read-only text from English pen `x` to `right` (a value: an address, a size, a
+/// status, an error) that can be selected and copied ([`select_line`]): cut with "..." to fit
+/// and whole on hover while it hasn't the focus. `ltr`: data that reads left to right in every
+/// language. Its rect on screen, and whether it shows cut.
+#[allow(clippy::too_many_arguments)]
+pub fn select_fit(
+    ui: &mut Ui,
+    x: f32,
+    baseline: f32,
+    s: &str,
+    color: Color32,
+    right: f32,
+    ltr: bool,
+    id: impl std::hash::Hash + std::fmt::Debug,
+) -> (Rect, bool) {
+    select_fit_shown(
+        ui,
+        x,
+        baseline,
+        s,
+        None,
+        color,
+        right,
+        ltr,
+        Named::Caption,
+        id,
+    )
+}
+
+/// [`select_fit`] with its name for screen readers given (`Some`: "Address", a helper's name),
+/// or none (`None`: a line that says what it is, which no caption names).
+#[allow(clippy::too_many_arguments)]
+pub fn select_fit_named(
+    ui: &mut Ui,
+    x: f32,
+    baseline: f32,
+    s: &str,
+    color: Color32,
+    right: f32,
+    ltr: bool,
+    name: Option<&str>,
+    id: impl std::hash::Hash + std::fmt::Debug,
+) -> (Rect, bool) {
+    let named = name.map_or(Named::Nothing, Named::Given);
+    select_fit_shown(ui, x, baseline, s, None, color, right, ltr, named, id)
+}
+
+/// The id of the [`select_fit`] line drawn with `id` in `ui`'s window (to forget its state,
+/// [`TextStates`]).
+pub fn select_fit_id(ui: &Ui, id: impl std::hash::Hash + std::fmt::Debug) -> egui::Id {
+    widget_id(ui, ("select-line", id))
+}
+
+/// The text boxes' states (caret, selection, scroll) a window that comes and goes keeps for its
+/// lines, forgotten when it goes: egui keeps a text box's state for as long as the program
+/// runs, and a window per download (progress) would leave one per line per download.
+#[derive(Default)]
+pub struct TextStates {
+    ctx: Option<egui::Context>,
+    ids: Vec<egui::Id>,
+}
+
+impl TextStates {
+    /// Note the [`select_fit`] line drawn with `id` in `ui`'s window.
+    pub fn keep(&mut self, ui: &Ui, id: impl std::hash::Hash + std::fmt::Debug) {
+        let id = select_fit_id(ui, id);
+        if !self.ids.contains(&id) {
+            self.ids.push(id);
+        }
+        if self.ctx.is_none() {
+            self.ctx = Some(ui.ctx().clone());
+        }
+    }
+
+    fn forget(&mut self) {
+        if let Some(ctx) = self.ctx.take() {
+            let ids = std::mem::take(&mut self.ids);
+            ctx.data_mut(|d| {
+                for id in ids {
+                    d.remove::<egui::text_edit::TextEditState>(id);
+                }
+            });
+        }
+    }
+}
+
+impl Drop for TextStates {
+    fn drop(&mut self) {
+        self.forget();
+    }
+}
+
+/// What a [`select_fit`] line is named for screen readers.
+enum Named<'a> {
+    /// The caption on its row ("Type:" before the value), if one was drawn there.
+    Caption,
+    Given(&'a str),
+    Nothing,
+}
+
+/// [`select_fit`] for a path or an address: shortened in its middle while it hasn't the focus
+/// ([`ellipsize_middle`]), so the file's name stays in sight.
+#[allow(clippy::too_many_arguments)]
+pub fn select_fit_middle(
+    ui: &mut Ui,
+    x: f32,
+    baseline: f32,
+    s: &str,
+    color: Color32,
+    right: f32,
+    id: impl std::hash::Hash + std::fmt::Debug,
+) -> Rect {
+    let shown = ellipsize_middle(ui.painter(), &tahoma(), s, (right - x).max(0.0));
+    let named = Named::Caption;
+    select_fit_shown(
+        ui,
+        x,
+        baseline,
+        s,
+        Some(shown),
+        color,
+        right,
+        true,
+        named,
+        id,
+    )
+    .0
+}
+
+#[allow(clippy::too_many_arguments)]
+fn select_fit_shown(
+    ui: &mut Ui,
+    x: f32,
+    baseline: f32,
+    s: &str,
+    shown: Option<String>,
+    color: Color32,
+    right: f32,
+    ltr: bool,
+    named: Named<'_>,
+    id: impl std::hash::Hash + std::fmt::Debug,
+) -> (Rect, bool) {
+    let area = rect(Rect::from_min_max(
+        pos2(x, baseline - 12.0),
+        pos2(right.max(x), baseline + 4.0),
+    ));
+    let line = SelectLine {
+        area,
+        baseline,
+        value: s,
+        shown,
+        color,
+        ltr,
+        id: select_fit_id(ui, id),
+    };
+    let (resp, rect, cut) = select_line(ui, &line);
+    // A read-only text box to a screen reader, which says its value: named by its caption on
+    // the same row, or as asked.
+    match named {
+        Named::Caption => {
+            if let Some(name) = caption_at(&resp.ctx, resp.rect, false) {
+                self::name(&resp, &name);
+            }
+        }
+        Named::Given(n) => self::name(&resp, n),
+        Named::Nothing => {}
+    }
+    if cut && !resp.has_focus() {
+        let _ = resp.on_hover_text(s);
+    }
+    (rect, cut)
+}
+
+pub fn edit_menu(resp: &Response, value: &mut String, masked: bool, multiline: bool) {
     use crate::chrome::PopupResult;
     use egui::text::{CCursor, CCursorRange};
     use egui::text_edit::TextEditState;
@@ -2619,7 +3764,7 @@ pub fn edit_menu(resp: &Response, value: &mut String, password: bool, multiline:
     // Shift+F10 (the keyboard's way to a right-click menu) opens it under the box.
     if resp.has_focus() && ctx.input_mut(|i| i.consume_key(egui::Modifiers::SHIFT, egui::Key::F10))
     {
-        open_edit_menu(&ctx, id, resp.rect.left_bottom());
+        open_edit_menu(&ctx, id, lead_bottom(resp.rect));
     }
     let Some(at) = ctx.data(|d| d.get_temp::<Pos2>(key)) else {
         return;
@@ -2647,7 +3792,7 @@ pub fn edit_menu(resp: &Response, value: &mut String, password: bool, multiline:
     let now = (state.cursor.char_range().unwrap_or_default(), value.clone());
     let entries = edit_entries(
         undoer.has_undo(&now),
-        has && !password,
+        has && !masked,
         clip.is_some(),
         has,
         n > 0,
@@ -2952,8 +4097,16 @@ pub fn combo_frame(p: &Painter, rc: Rect, focused: bool) {
     combo_chevron(p, rc);
 }
 
-/// Drop-list combo showing `value`; returns the click response.
-pub fn combo(ui: &mut Ui, rc: Rect, value: &str, id: &str) -> Response {
+/// Drop-list combo showing `value` (its list a [`drop_list`] of the caller's), with `icon` before
+/// it when given (#2008: Download File Info's category, the one its [`drop_list_icons`] has for
+/// it); returns the click response.
+pub fn combo_icon(
+    ui: &mut Ui,
+    rc: Rect,
+    value: &str,
+    icon: Option<&ItemIcon>,
+    id: &str,
+) -> Response {
     let resp = ui.interact(rc, widget_id(ui, ("combo", id)), Sense::click());
     let resp = opener_click(ui, resp);
     expose_value(&resp, egui::Role::ComboBox, value, true);
@@ -2962,12 +4115,23 @@ pub fn combo(ui: &mut Ui, rc: Rect, value: &str, id: &str) -> Response {
     dropdown_frame_light(ui.painter(), rc, State::of(&resp, true));
     combo_chevron(ui.painter(), rc);
     show_focus(ui, &resp, rc.shrink(2.0));
+    let room = if let Some(icon) = icon {
+        item_icon(ui, ui.painter(), icon, face_icon_rect(rc), TEXT(), true);
+        ITEM_ICON_ROOM
+    } else {
+        0.0
+    };
     // Short of the arrow zone: a longer value ends in "..." and shows whole on hover.
-    let shown = ellipsize(ui.painter(), &tahoma(), value, rc.width() - 5.0 - 22.0);
+    let shown = ellipsize(
+        ui.painter(),
+        &tahoma(),
+        value,
+        rc.width() - 5.0 - 22.0 - room,
+    );
     text_start(
         ui.painter(),
         tahoma(),
-        lead(rc) + 5.0 * fwd(),
+        lead(rc) + (FACE_LEAD + room) * fwd(),
         rc.top() + 13.0,
         &shown,
         TEXT(),
@@ -3080,6 +4244,20 @@ pub fn drop_list(
     empty: &str,
     open: &mut bool,
 ) -> Option<usize> {
+    drop_list_icons(ui, id, anchor, items, &[], empty, open)
+}
+
+/// [`drop_list`] whose items start with `icons` (one per item, by index; none past its end):
+/// Download File Info's categories (#2008).
+pub fn drop_list_icons(
+    ui: &mut Ui,
+    id: &str,
+    anchor: Rect,
+    items: &[String],
+    icons: &[ItemIcon],
+    empty: &str,
+    open: &mut bool,
+) -> Option<usize> {
     use crate::chrome::{MenuEntry, PopupResult, label};
     // A menu label: long addresses shortened in the middle, "&" kept as text (not an access key).
     let shown = |t: &str| {
@@ -3105,21 +4283,10 @@ pub fn drop_list(
             .map(|(i, t)| MenuEntry::Item(shown(t), i, true, false))
             .collect()
     };
-    // Under the box's leading edge (its right one in a right-to-left interface, where menus
-    // open leftwards from their top-right).
-    let at = if rtl() {
-        anchor.right_bottom()
-    } else {
-        anchor.left_bottom()
-    };
-    let menu = crate::chrome::popup(
-        ui.ctx(),
-        crate::chrome::MenuKind::List,
-        &format!("drop-{id}"),
-        at,
-        &entries,
-        &|_| None,
-    );
+    // Under the box, its leading edge on the box's, its rows lined up with the box's text.
+    let menu = crate::chrome::popup_list(ui.ctx(), &format!("drop-{id}"), anchor, &entries, &|i| {
+        icons.get(*i).cloned()
+    });
     match menu {
         PopupResult::Chosen(i) => {
             *open = false;
@@ -3756,6 +4923,58 @@ pub fn number_in(value: &str, min: u64, max: u64) -> u64 {
     value.parse::<u64>().unwrap_or(min).clamp(min, max)
 }
 
+/// A time typed in a box (a video's part, #1662): `h:mm:ss`, `m:ss` or seconds
+/// ([`mdm_tools::part::parse_time`]), digits and colons only; Up / Down step it by a second,
+/// Page Up / Down by ten, within `0..=max` (the video's length, when known). Left, a time it can
+/// read is written as the window shows times (`hours`: `0:01:30` beside a video of an hour or
+/// more) and brought within `max`. `ok`: the caller's word on it (it may be fine alone and wrong
+/// beside another box, an end before the start): its frame is red while it isn't, as a number
+/// box's out of range.
+pub fn time_field(
+    ui: &mut Ui,
+    rc: Rect,
+    value: &mut String,
+    max: Option<u32>,
+    hours: bool,
+    enabled: bool,
+    ok: bool,
+) -> Response {
+    edit_frame(ui.painter(), rc, enabled);
+    let resp = field_text(ui, rc, value, enabled);
+    value.retain(|c| c.is_ascii_digit() || c == ':');
+    value.truncate(10);
+    let max = max.unwrap_or(u32::MAX);
+    if resp.has_focus() {
+        keep_keys(ui, &resp, false, true, false);
+        let step: i64 = if take_key(ui, egui::Key::ArrowUp) {
+            1
+        } else if take_key(ui, egui::Key::ArrowDown) {
+            -1
+        } else if take_key(ui, egui::Key::PageUp) {
+            10
+        } else if take_key(ui, egui::Key::PageDown) {
+            -10
+        } else {
+            0
+        };
+        if step != 0 {
+            let now = i64::from(mdm_tools::part::parse_time(value).unwrap_or(0));
+            let next = (now + step).clamp(0, i64::from(max)) as u32;
+            *value = mdm_tools::part::clock(next, hours);
+        }
+    }
+    if resp.lost_focus()
+        && let Some(t) = mdm_tools::part::parse_time(value)
+    {
+        *value = mdm_tools::part::clock(t.min(max), hours);
+    }
+    if enabled && !ok {
+        error_frame(ui.painter(), rc);
+    }
+    edit_focus_line(ui, &resp, rc);
+    resp
+}
+
 /// [`edit_light`] on a surface `parent` (a disabled edit shows it: `#f9f9f9` on a tab page).
 pub fn edit_light_on(
     ui: &mut Ui,
@@ -3774,7 +4993,7 @@ fn edit_light_with(
     value: &mut String,
     enabled: bool,
     align_right: bool,
-    password: bool,
+    masked: bool,
     parent: Color32,
 ) -> Response {
     // `parent`: the surface a box sits on (kept for its callers; the frame paints the inside).
@@ -3791,7 +5010,7 @@ fn edit_light_with(
     } else {
         start_align()
     };
-    let resp = edit_text_with(ui, rc, value, enabled, password, 5.0, color, align);
+    let resp = edit_text_with(ui, rc, value, enabled, masked, 5.0, color, align);
     edit_focus_line(ui, &resp, rc);
     resp
 }
@@ -3858,6 +5077,10 @@ pub fn multiline_light(
             mouse_wheel: false,
             ..Default::default()
         })
+        // Scroll to the caret in the same pass: `.vertical_scroll_offset(off)` below cancels
+        // egui's animated `offset_target` on the next pass, so an animated scroll never moves
+        // `out.state.clamped_offset()`.
+        .animated(false)
         .vertical_scroll_offset(off)
         .show(&mut child, |ui| {
             // Its own id, known before it draws (keep_selection_on_right_click).
@@ -3916,6 +5139,12 @@ pub fn multiline_light(
 /// put text 1–3 px high in the 22–26 px ones).
 pub fn baseline_in(top: f32, height: f32) -> f32 {
     top + ((height - 8.0) / 2.0).floor() + 7.0
+}
+
+/// The baseline of a label beside the box `rc` (a text box, a drop-down, a read-only field):
+/// the box's own text's ([`baseline_in`]), so the two read as one line.
+pub fn label_beside(rc: Rect) -> f32 {
+    baseline_in(rc.top(), rc.height())
 }
 
 /// A button label's baseline below the button's top: as measured on Windows' buttons at their
@@ -4406,8 +5635,10 @@ pub fn focus_ring(p: &Painter, rc: Rect) {
 /// [`focus_ring`] whose ring or frame (where the theme draws one) has corners of `radius`: a
 /// control rounded otherwise than the others (Mac OS X's push buttons, round at the ends).
 pub fn focus_ring_round(p: &Painter, rc: Rect, radius: f32) {
-    // Only once the keyboard is in use in this window, as Windows shows focus rectangles.
-    if !keyboard_in_use(p.ctx()) {
+    // Only once the keyboard is in use in this window, as Windows shows focus rectangles. Never
+    // on a phone (phone.rs): its on-screen keyboard's Enter and Space turned them on, a desktop
+    // mark on a touch screen.
+    if !keyboard_in_use(p.ctx()) || crate::app::phone::active(p.ctx()) {
         return;
     }
     let ink = crate::theme::colors().focus_ring;
@@ -4500,8 +5731,9 @@ pub fn checkbox_light_until(
     } else {
         LIGHT_DISABLED()
     };
-    text(&p, english.x + 16.0, glyph.y + 10.0, &shown, color);
+    let drawn = text(&p, english.x + 16.0, glyph.y + 10.0, &shown, color);
     if cut {
+        note_caption(&p, caption, drawn);
         resp.on_hover_text(caption)
     } else {
         resp
@@ -4522,7 +5754,7 @@ crate::theme::themed! {
 /// check boxes and of the check lists (Options → Browsers, Sounds).
 /// A check box in a list's row ([`row_list`]): its 13 × 13 box at English `at`, ticked by a
 /// click (hot and pressed as any check box), not a Tab stop of its own (the list is: Space
-/// ticks the selected row). `salt` names the item, so the box stays its own while the list
+/// ticks the selected row). `id` names the item, so the box stays its own while the list
 /// scrolls. True when clicked.
 pub fn row_check(
     ui: &Ui,
@@ -4530,12 +5762,12 @@ pub fn row_check(
     at: Pos2,
     on: &mut bool,
     label: &str,
-    salt: impl std::hash::Hash + std::fmt::Debug,
+    id: impl std::hash::Hash + std::fmt::Debug,
 ) -> bool {
     let rc = rect(Rect::from_min_size(at, vec2(13.0, 13.0)));
     let resp = ui.interact(
         rc.expand(2.0),
-        widget_id(ui, ("row-check", salt)),
+        widget_id(ui, ("row-check", id)),
         pointer_only(),
     );
     if resp.clicked() {
@@ -4933,13 +6165,23 @@ pub fn radio_light_until(
     pass_focus_on(ui, &resp, enabled);
     let resp = enter_is_not_a_click(ui, resp);
     focus_on_press(&resp);
+    if resp.clicked() && !resp.has_focus() {
+        resp.request_focus();
+    }
+    // The caller updates its choice after `radio_light_until` returns, once earlier controls and
+    // the group's other buttons have already been drawn and exposed with the old one (#1692):
+    // discard this pass so the same frame lays out, paints and publishes the tree with the new
+    // choice at once (as UI Automation's SelectionItem.Select and AT-SPI's click expect).
+    if !selected && resp.clicked() && ui.ctx().current_pass_index() == 0 {
+        ui.ctx().request_discard("radio button chosen");
+    }
     show_focus(ui, &resp, hit.expand(1.0));
     expose(
         &resp,
         egui::Role::RadioButton,
         caption,
         enabled,
-        Some(selected),
+        Some(selected || resp.clicked()),
     );
     let c = glyph + vec2(6.5, 6.5);
     let state = State::of(&resp, enabled);
@@ -4993,8 +6235,9 @@ pub fn radio_light_until(
     } else {
         LIGHT_DISABLED()
     };
-    text(&p, english.x + 16.0, glyph.y + 10.0, &shown, color);
+    let drawn = text(&p, english.x + 16.0, glyph.y + 10.0, &shown, color);
     if cut {
+        note_caption(&p, caption, drawn);
         resp.on_hover_text(caption)
     } else {
         resp
@@ -5029,16 +6272,365 @@ pub fn auto_repeat(ui: &Ui, resp: &Response) -> bool {
     fire
 }
 
+/// A browser's logo before its name (the extension's window, the first start's setup, Options'
+/// browser list), in English rect `rc` (mirrored in a right-to-left interface): the browser
+/// `name` (as MDM lists it) and, when known, its `program` tell which (browsericons.rs). One MDM
+/// has none for gets a neutral globe in `ink`, never another browser's logo.
+pub fn browser_icon(
+    ui: &Ui,
+    p: &Painter,
+    name: &str,
+    program: Option<&std::path::Path>,
+    rc: Rect,
+    ink: Color32,
+) {
+    let browser = crate::browsericons::Browser::of(name, program);
+    crate::browsericons::paint(ui, p, browser, rect(rc), ink);
+}
+
+/// The side of a [`state_mark`] and a [`status_icon`], in points: a 16-point icon, as a list's
+/// file-type icons.
+pub const MARK: f32 = 16.0;
+
+/// The icon before a drop-down list's item (#2008: [`combo_light_icons`], [`combo_icon`],
+/// [`drop_list_icons`]): the same icon the thing has elsewhere in MDM.
+#[derive(Clone, PartialEq)]
+pub enum ItemIcon {
+    /// A small icon by key: a category's or a queue's, as the Categories tree and the
+    /// Scheduler draw them (Silk, or the theme set's own).
+    Shell(crate::chrome::IconKey),
+    /// A browser's own logo (browsericons.rs).
+    Browser(crate::browsericons::Browser),
+}
+
+/// Draws `icon` in the screen rect `rc` ([`MARK`] points square) on whole pixels; `ink` colours a
+/// one-colour icon (a browser MDM has no logo for). Greyed when not `enabled`, as its label is.
+pub fn item_icon(ui: &Ui, p: &Painter, icon: &ItemIcon, rc: Rect, ink: Color32, enabled: bool) {
+    use egui::emath::GuiRounding as _;
+    let rc = rc.round_to_pixels(ui.ctx().pixels_per_point());
+    let mut p = p.clone();
+    if !enabled {
+        p.multiply_opacity(0.4);
+    }
+    match icon {
+        ItemIcon::Shell(key) => crate::chrome::ShellIcons::paint_rect(ui, &p, key, rc),
+        ItemIcon::Browser(b) => crate::browsericons::paint(ui, &p, *b, rc, ink),
+    }
+}
+
+/// The drop-down an off-screen test copy opens on its next draw (`/show combo-open:<id>`, for
+/// screenshots of a list: nothing is clicked).
+static OPEN_FOR_SHOT: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// Opens the drop-down whose id is `id` when it is next drawn (off-screen test copies only).
+pub fn open_combo_for_shot(id: &str) {
+    if crate::offscreen() {
+        *OPEN_FOR_SHOT.lock().unwrap_or_else(|e| e.into_inner()) = Some(id.to_owned());
+    }
+}
+
+/// Whether the drop-down `id` is the one [`open_combo_for_shot`] asked for (once).
+pub fn take_open_for_shot(id: &str) -> bool {
+    let mut want = OPEN_FOR_SHOT.lock().unwrap_or_else(|e| e.into_inner());
+    if want.as_deref() == Some(id) {
+        *want = None;
+        true
+    } else {
+        false
+    }
+}
+
+/// How far in from a drop-down's leading edge its face draws its item's icon, or its text when
+/// it has none: its list's rows start there too (`chrome::popup_list`).
+pub const FACE_LEAD: f32 = 5.0;
+
+/// Where a drop-down's face draws its item's icon: [`MARK`] points square, 5 points in from the
+/// leading edge, centred in the box's height on a whole point. Its label starts
+/// [`ITEM_ICON_ROOM`] further in.
+fn face_icon_rect(rc: Rect) -> Rect {
+    let top = rc.top() + ((rc.height() - MARK) / 2.0).floor();
+    let start = lead(rc) + FACE_LEAD * fwd();
+    let left = if rtl() { start - MARK } else { start };
+    Rect::from_min_size(pos2(left, top), vec2(MARK, MARK))
+}
+
+/// The room an item's icon takes on a drop-down's face before its label: the icon and a gap of
+/// 5 (the list's own icon column: chrome.rs).
+pub const ITEM_ICON_ROOM: f32 = MARK + 5.0;
+
+/// A result's mark before its line or word (#2008): it holds, it failed, a warning, or under way
+/// (`crate::icons::Mark`), [`MARK`] points square at English `min` (mirrored in a right-to-left
+/// interface), in the theme's colour for it. Drawn, never a font's check or cross, so it looks
+/// the same with every font and on every system. Its top sits 12 points above the baseline of
+/// the text it leads.
+pub fn state_mark(ui: &Ui, p: &Painter, min: Pos2, mark: crate::icons::Mark) {
+    let rc = rect(Rect::from_min_size(min, vec2(MARK, MARK)));
+    paint_icon(ui, p, mark.source(mark.ink()), rc);
+}
+
+/// The room a message line's mark takes before its text ([`note_mark`]): the mark and a gap of 4.
+pub const NOTE_INDENT: f32 = MARK + 4.0;
+
+/// A message line's mark (#2008): an error's, a warning's or a result's [`state_mark`] before a
+/// red, orange or green line, so its meaning doesn't rest on colour alone (a Windows 11 InfoBar's
+/// icon, without the bar). Drawn at English `x` with its top 12 points above `baseline`, the
+/// line's (or a paragraph's first line's); returns the English x its text starts at, so a wrapped
+/// paragraph hangs after the mark. With no `mark`, nothing is drawn and the text keeps `x`.
+pub fn note_mark(
+    ui: &Ui,
+    p: &Painter,
+    x: f32,
+    baseline: f32,
+    mark: Option<crate::icons::Mark>,
+) -> f32 {
+    match mark {
+        Some(mark) => {
+            state_mark(ui, p, pos2(x, baseline - 12.0), mark);
+            x + NOTE_INDENT
+        }
+        None => x,
+    }
+}
+
+/// An empty list's block (#2008), in the screen rect `body` (the list's inside): its role
+/// `icon` in the muted ink, a bold `title`, `why` under it (wrapped to the list's width) and,
+/// when given, an `action` link (the main list's Add new download). The texts are English,
+/// translated here. In the middle of the list, or near its top when it is short; a list too short
+/// for the large icon gets a smaller one. True when the link is clicked.
+#[allow(clippy::too_many_arguments)]
+pub fn empty_state(
+    ui: &Ui,
+    p: &Painter,
+    body: Rect,
+    icon: crate::icons::EmptyIcon,
+    title: &str,
+    why: &str,
+    action: Option<&str>,
+    id: &str,
+) -> bool {
+    let p = p.with_clip_rect(p.clip_rect().intersect(body));
+    let (title, why) = (crate::i18n::t(title), crate::i18n::t(why));
+    let title_font = tahoma_bold();
+    // The reason wrapped to the list, 12 points in from each side.
+    let lines = wrap_lines_font(&p, tahoma(), why, (body.width() - 24.0).max(40.0));
+    let extra = 16.0 * lines.len().saturating_sub(1) as f32;
+    let link_h = if action.is_some() { 14.0 + 13.0 } else { 0.0 };
+    // The main list's block: icon 40, 26 to the title's baseline, 21 to the reason's, 27 to the
+    // link's; a short list's: icon 24, a little closer.
+    let large = 40.0 + 26.0 + 21.0 + extra + link_h + 3.0 + 32.0;
+    let (side, gap) = if body.height() >= large {
+        (40.0, 26.0)
+    } else {
+        (24.0, 22.0)
+    };
+    let block_h = side + gap + 21.0 + extra + link_h + 3.0;
+    let top =
+        (body.center().y - block_h / 2.0).max(body.top() + if side > 30.0 { 16.0 } else { 8.0 });
+    let cx = body.center().x;
+    // Drawn at the screen's pixel size (paint_icon), its lines 1.5 points wide.
+    let src = icon.source(side as u32, MUTED());
+    paint_icon(
+        ui,
+        &p,
+        src,
+        Rect::from_center_size(pos2(cx, top + side / 2.0), vec2(side, side)),
+    );
+    let tw = text_width_font(&p, title_font.clone(), title);
+    let mut y = top + side + gap;
+    text_at(&p, title_font, (cx - tw / 2.0).round(), y, title, TEXT());
+    y += 21.0;
+    for line in &lines {
+        let w = text_width(&p, line);
+        text_at(&p, tahoma(), (cx - w / 2.0).round(), y, line, MUTED());
+        y += 16.0;
+    }
+    match action {
+        Some(action) => {
+            let aw = text_width(&p, crate::i18n::t(action));
+            // On screen already: the link is placed in English (mirrored back in RTL).
+            let x = if rtl() {
+                mx(cx + aw / 2.0)
+            } else {
+                cx - aw / 2.0
+            };
+            link(ui, &p, x, y - 16.0 + 27.0, action, id)
+        }
+        None => false,
+    }
+}
+
+/// `s` in `color`, ending at English `right` on `baseline`, with its `mark` before it (a helper's
+/// "Installed", a browser's "Connected"); cut with "..." past the window's near edge, as
+/// [`text_right`]. The text's rect on screen.
+pub fn marked_text_right(
+    ui: &Ui,
+    p: &Painter,
+    right: f32,
+    baseline: f32,
+    mark: crate::icons::Mark,
+    s: &str,
+    color: Color32,
+) -> Rect {
+    let near = window_edges(p).0 + MARK + 4.0;
+    let (rc, _) = text_right_within(p, right, baseline, s, color, near);
+    // The text's start in English: its screen rect's leading edge, mirrored back.
+    let start = if rtl() { mx(rc.right()) } else { rc.left() };
+    state_mark(ui, p, pos2(start - 4.0 - MARK, baseline - 12.0), mark);
+    rc
+}
+
+/// A download's status icon before its status (#2008: the download list's Status column, the
+/// notification area's panel, the Scheduler's files), [`MARK`] points square at English `min`:
+/// the active theme's own `st-*` icon where its set has one, else MDM's
+/// (`crate::icons::StatusIcon`, in the state's colour). `on_selection`: drawn on a selected
+/// row's accent fill, where a one-colour icon takes the selection's text colour.
+pub fn status_icon(
+    ui: &Ui,
+    p: &Painter,
+    kind: crate::icons::StatusIcon,
+    min: Pos2,
+    on_selection: bool,
+) {
+    let rc = rect(Rect::from_min_size(min, vec2(MARK, MARK)));
+    let theme_ink = if on_selection {
+        SELECTION_TEXT()
+    } else {
+        crate::themeicons::ink(true)
+    };
+    if crate::themeicons::paint_inked(ui, p, kind.need(), rc, theme_ink, true) {
+        return;
+    }
+    let ink = if on_selection {
+        SELECTION_TEXT()
+    } else {
+        kind.ink()
+    };
+    paint_icon(ui, p, kind.source(ink), rc);
+}
+
+/// A result's `mark` in a download's status icon's place (#2064: a download complete with a
+/// warning), [`MARK`] points square at English `min`, in the mark's colour; on a selected row's
+/// accent fill (`on_selection`) in the selection's text colour, as a one-colour status icon is.
+pub fn status_mark(ui: &Ui, p: &Painter, mark: crate::icons::Mark, min: Pos2, on_selection: bool) {
+    let rc = rect(Rect::from_min_size(min, vec2(MARK, MARK)));
+    let ink = if on_selection {
+        SELECTION_TEXT()
+    } else {
+        mark.ink()
+    };
+    paint_icon(ui, p, mark.source(ink), rc);
+}
+
+/// An SVG icon in `rc` (on screen) through `p` (so it keeps to a list's clip), rasterized at the
+/// screen's pixel size on whole pixels, so it stays sharp at every scale.
+pub(crate) fn paint_icon(ui: &Ui, p: &Painter, src: egui::ImageSource<'static>, rc: Rect) {
+    use egui::emath::GuiRounding as _;
+    let rc = rc.round_to_pixels(ui.ctx().pixels_per_point());
+    let img = egui::Image::new(src)
+        .fit_to_exact_size(rc.size())
+        .texture_options(egui::TextureOptions::LINEAR);
+    if let Ok(egui::load::TexturePoll::Ready { texture }) = img.load_for_size(ui.ctx(), rc.size()) {
+        let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+        p.image(texture.id, rc, uv, Color32::WHITE);
+    }
+}
+
 /// What a control is for screen readers (Narrator, NVDA through AccessKit): its role, its name
 /// (the full translated label, "&" taken out), whether it can be used, and for a check box,
 /// radio button, tab or list row whether it is on. Our controls are painted by hand, so egui
 /// can't tell otherwise. Call right after the control's `interact`, before any tooltip.
 /// A line of text a window paints (a status, an error) made readable too: a screen reader and UI
-/// Automation find it as static text at `rc`, by `salt`, with `text` as it reads (no mnemonic).
-pub fn readable(ui: &Ui, rc: Rect, salt: impl std::hash::Hash + std::fmt::Debug, text: &str) {
-    let resp = ui.interact(rc, widget_id(ui, ("readable", salt)), Sense::hover());
+/// Automation find it as static text at `rc`, by `id`, with `text` as it reads (no mnemonic).
+pub fn readable(ui: &Ui, rc: Rect, id: impl std::hash::Hash + std::fmt::Debug, text: &str) {
+    let resp = ui.interact(rc, widget_id(ui, ("readable", id)), Sense::hover());
     let text = text.to_owned();
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &text));
+}
+
+/// A [`readable`] Label that is also a polite live region: a screen reader speaks its text as
+/// it changes, without waiting for the focus to reach it. For rare news such as a failure —
+/// never for progress or percentages, which would interrupt endlessly (#1407).
+pub fn readable_live(ui: &Ui, rc: Rect, id: impl std::hash::Hash + std::fmt::Debug, text: &str) {
+    let resp = ui.interact(rc, widget_id(ui, ("readable", id)), Sense::hover());
+    let text = text.to_owned();
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &text));
+    resp.ctx.accesskit_node_builder(resp.id, |n| {
+        n.set_live(egui::accesskit::Live::Polite);
+    });
+}
+
+/// The window's own node in the accessibility tree carries the window's title: egui leaves the
+/// root Window node unnamed, so a screen reader met `[frame] ''` where it looks for the window's
+/// name (#1407). The title is passed in, not read back from the OS window — on X11 winit's
+/// `Window::title()` is a stub that returns `""`. Call once a frame on each window's root ui.
+pub fn name_window(ui: &Ui, title: &str) {
+    if title.is_empty() {
+        return;
+    }
+    let resp = ui.interact(ui.max_rect(), egui::accesskit_root_id(), Sense::hover());
+    let title = title.to_owned();
+    resp.widget_info(move || egui::WidgetInfo::labeled(egui::Role::Window, true, &title));
+}
+
+/// A [`paragraph`] a screen reader can read too: its lines painted, then a [`readable`] Label
+/// node over them, for text that was only painted (#1407). Returns the line count, like
+/// [`paragraph`].
+#[allow(clippy::too_many_arguments)]
+pub fn readable_paragraph(
+    ui: &Ui,
+    p: &Painter,
+    x: f32,
+    baseline: f32,
+    s: &str,
+    color: Color32,
+    right: f32,
+    line_h: f32,
+    id: impl std::hash::Hash + std::fmt::Debug,
+) -> usize {
+    readable_paragraph_impl(ui, p, x, baseline, s, color, right, line_h, id, false)
+}
+
+/// A [`readable_paragraph`] that is a polite live region, like [`readable_live`]: its text is
+/// spoken as it changes, without the focus. For rare news such as a failure only (#1407).
+#[allow(clippy::too_many_arguments)]
+pub fn readable_paragraph_live(
+    ui: &Ui,
+    p: &Painter,
+    x: f32,
+    baseline: f32,
+    s: &str,
+    color: Color32,
+    right: f32,
+    line_h: f32,
+    id: impl std::hash::Hash + std::fmt::Debug,
+) -> usize {
+    readable_paragraph_impl(ui, p, x, baseline, s, color, right, line_h, id, true)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn readable_paragraph_impl(
+    ui: &Ui,
+    p: &Painter,
+    x: f32,
+    baseline: f32,
+    s: &str,
+    color: Color32,
+    right: f32,
+    line_h: f32,
+    id: impl std::hash::Hash + std::fmt::Debug,
+    live: bool,
+) -> usize {
+    let lines = paragraph(p, x, baseline, s, color, right, line_h);
+    let rc = rect(Rect::from_min_max(
+        pos2(x, baseline - 12.0),
+        pos2(right, baseline + line_h * (lines as f32 - 1.0) + 4.0),
+    ));
+    if live {
+        readable_live(ui, rc, id, s);
+    } else {
+        readable(ui, rc, id, s);
+    }
+    lines
 }
 
 pub fn expose(resp: &Response, role: egui::Role, label: &str, enabled: bool, on: Option<bool>) {
@@ -5112,6 +6704,61 @@ pub fn expose_value(resp: &Response, role: egui::Role, value: &str, enabled: boo
         info.current_text_value = Some(value.clone());
         info
     });
+}
+
+/// A download's progress as a progress bar of its own (#1190, #1406): UI Automation reads it
+/// through the RangeValue pattern, so a reader's own progress reporting — its beeps and
+/// percentages — follows it without anyone moving the focus.
+///
+/// An AccessKit node of its own rather than [`expose`]: egui's `WidgetInfo` carries a value but no
+/// range (`Response::widget_info` sets the numeric value alone), and what a reader follows is a
+/// value inside a range, 0–100 here. Unnamed on purpose: a name is read in place of the value.
+/// `frac` is the download's own fraction, 0..=1.
+pub fn expose_progress(ui: &Ui, rc: Rect, id: egui::Id, frac: f64) {
+    ui.interact(rc, id, Sense::hover());
+    ui.ctx().accesskit_node_builder(id, |n| {
+        n.set_role(egui::Role::ProgressIndicator);
+        // Its rectangle, as egui gives one to every control it makes a node of (response.rs,
+        // fill_accesskit_node_common): without it UI Automation reports the node without any
+        // bounds, so a reader's review keys have nowhere on the bar to land — only its value,
+        // through the RangeValue pattern, would reach them.
+        n.set_bounds(egui::accesskit::Rect {
+            x0: f64::from(rc.min.x),
+            y0: f64::from(rc.min.y),
+            x1: f64::from(rc.max.x),
+            y1: f64::from(rc.max.y),
+        });
+        n.set_min_numeric_value(0.0);
+        n.set_max_numeric_value(100.0);
+        n.set_numeric_value(progress_value(frac));
+    });
+}
+
+/// [`expose_progress`]'s value as UI Automation reads it, 0–100: a figure that outran its own
+/// size (a rounded-up byte count, a file that grew under it) stays inside the range, since one
+/// outside it is dropped by the reader rather than clamped by it.
+fn progress_value(frac: f64) -> f64 {
+    frac.clamp(0.0, 1.0) * 100.0
+}
+
+#[cfg(test)]
+mod progress_value_tests {
+    use super::progress_value;
+
+    #[test]
+    fn a_fraction_becomes_a_percentage() {
+        assert_eq!(progress_value(0.0), 0.0);
+        assert_eq!(progress_value(0.25), 25.0);
+        assert_eq!(progress_value(1.0), 100.0);
+        // 41.3 % through, as the "Downloaded" row says it.
+        assert!((progress_value(0.413) - 41.3).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_figure_outside_the_fraction_stays_in_the_range() {
+        assert_eq!(progress_value(-0.03), 0.0);
+        assert_eq!(progress_value(1.04), 100.0);
+    }
 }
 
 /// The click of a control that opens a popup, except the one ending the press that just closed
@@ -5389,6 +7036,61 @@ pub fn picked(ctx: &egui::Context, key: &str) -> Option<std::path::PathBuf> {
     answer
 }
 
+/// A folder's box and its "..." (the system's folder dialog, [`start_pick`] by `key`) at the
+/// box's trailing end: a window's Save to row. `rc`: the box and the button together, on screen.
+/// `empty`: what an empty box means (Batch download's "Each file's category folder"), shown
+/// muted in it while it isn't typed in. The box's response, and whether a folder was chosen with
+/// "..." this frame (it is then in `value`).
+pub fn folder_box(
+    ui: &mut Ui,
+    rc: Rect,
+    value: &mut String,
+    key: &str,
+    empty: Option<&str>,
+) -> (Response, bool) {
+    const BUTTON: f32 = 22.0;
+    const GAP: f32 = 6.0;
+    // English places: the box first, "..." after it (on its left in a right-to-left interface).
+    let e = rect(rc);
+    let field = rect(Rect::from_min_max(
+        e.min,
+        pos2(e.right() - BUTTON - GAP, e.bottom()),
+    ));
+    let dots = rect(Rect::from_min_max(pos2(e.right() - BUTTON, e.top()), e.max));
+    let typed = edit_light(ui, field, value, true, false);
+    if let Some(hint) = empty
+        && value.is_empty()
+        && !typed.has_focus()
+    {
+        let p = ui.painter().clone();
+        let ef = rect(field);
+        fit(
+            ui,
+            &p,
+            ef.left() + 5.0,
+            baseline_in(field.top(), field.height()),
+            hint,
+            MUTED(),
+            ef.right() - 4.0,
+            ("folder-box-empty", key),
+        );
+    }
+    if button_light(ui, dots, "...", ButtonKind::Normal, false).clicked() {
+        let from = value.trim().to_owned();
+        start_pick(ui.ctx(), key, move || {
+            rfd::FileDialog::new().set_directory(from).pick_folder()
+        });
+    }
+    let chose = match picked(ui.ctx(), key) {
+        Some(dir) => {
+            *value = dir.display().to_string();
+            true
+        }
+        None => false,
+    };
+    (typed, chose)
+}
+
 /// A press gives a control the keys, as in Windows (egui focuses only text boxes on a click):
 /// the arrows work in a radio group clicked, Ctrl+C in a field clicked. Its ring shows only
 /// once the keyboard is used ([`keyboard_in_use`]).
@@ -5517,6 +7219,9 @@ pub fn radio_keys(ui: &Ui, group: &[Response]) -> Option<usize> {
         .map(|k| (at as isize + step * k).rem_euclid(n) as usize)
         .find(|&j| group[j].sense.senses_click())?;
     group[next].request_focus();
+    if ui.ctx().current_pass_index() == 0 {
+        ui.ctx().request_discard("radio group arrow");
+    }
     Some(next)
 }
 
@@ -5546,6 +7251,52 @@ pub fn fill_l(p: &Painter, x0: f32, y0: f32, x1: f32, y1: f32, c: Color32) {
 /// [`px`] at an English pixel.
 pub fn px_l(p: &Painter, x: f32, y: f32, c: Color32) {
     px(p, mcol(x), y, c);
+}
+
+/// Windows XP's column headers (`[controls] header = "luna"`, `palette::HeaderLook`): the
+/// header's last three rows, English pixels `x0..=x1` ending at row `bottom`, shading toward
+/// the dividers' colour; under the pointer the theme's button glow (XP's orange). Nothing for
+/// flat headers.
+pub fn header_shade(p: &Painter, x0: f32, x1: f32, bottom: f32, hot: bool) {
+    use crate::derive::mix;
+    if crate::theme::current().controls.header != crate::palette::HeaderLook::Luna {
+        return;
+    }
+    let c = crate::theme::colors();
+    let rows = if hot && c.button_glow.a() > 0 {
+        let g = c.button_glow;
+        [mix(c.header, g, 0.55), g, crate::derive::shade(g, -0.06)]
+    } else {
+        [
+            mix(c.header, c.header_line, 0.5),
+            c.header_line,
+            c.header_sep,
+        ]
+    };
+    for (i, row) in rows.into_iter().enumerate() {
+        let y = bottom - 2.0 + i as f32;
+        fill_l(p, x0, y, x1, y, row);
+    }
+}
+
+/// A divider between two column headers at English pixel column `x`, header rows `top..=bottom`,
+/// in `line`: the header's whole height (flat headers), or Windows XP's, inset from both ends
+/// with a light line after it.
+pub fn header_divider(p: &Painter, x: f32, top: f32, bottom: f32, line: Color32) {
+    if crate::theme::current().controls.header == crate::palette::HeaderLook::Luna {
+        let (top, bottom) = (top + 3.0, bottom - 4.0);
+        fill_l(p, x, top, x, bottom, line);
+        fill_l(
+            p,
+            x + 1.0,
+            top,
+            x + 1.0,
+            bottom,
+            crate::theme::colors().gloss,
+        );
+    } else {
+        fill_l(p, x, top, x, bottom, line);
+    }
 }
 
 /// One tab of a light tab control: its x range (inclusive, from the client origin) when
@@ -5660,6 +7411,18 @@ pub fn tabs_light(
             .collect()
     };
     let mut clicked = None;
+    // The strip as a tab list in the accessibility tree, the tabs its children: UI Automation
+    // and AT-SPI read a tab's "of n" from its container, never from the tab itself — so the
+    // count is the strip's, as the download list carries its rows' (list.rs, #1407).
+    let mut strip_ui = ui.new_child(
+        egui::UiBuilder::new()
+            .max_rect(Rect::from_min_max(rc.min, pos2(rc.right(), t)))
+            .accessibility_role(egui::accesskit::Role::TabList),
+    );
+    ui.ctx().accesskit_node_builder(strip_ui.unique_id(), |n| {
+        n.set_size_of_set(tabs.len());
+    });
+    let ui = &mut strip_ui;
     let mut draw = |i: usize, tab: &LightTab, sel: bool| {
         let (sel_x, unsel_x, label_x, shown) = &placed[i];
         let (x0, x1) = if sel { *sel_x } else { *unsel_x };
@@ -5683,6 +7446,8 @@ pub fn tabs_light(
             true,
             Some(sel),
         );
+        // "tab i of n", as a Windows tab control says it (#1407).
+        position_in_set(&resp, i, tabs.len());
         let resp = enter_is_not_a_click(ui, resp);
         if resp.clicked() && !sel {
             clicked = Some(i);
@@ -5747,6 +7512,71 @@ pub fn tabs_light(
         draw(selected, tab, true);
     }
     clicked
+}
+
+#[cfg(test)]
+mod tab_list_tests {
+    use super::*;
+    use egui::accesskit::{Role, TreeUpdate};
+
+    fn pass(count: usize, selected: usize) -> TreeUpdate {
+        let ctx = egui::Context::default();
+        let mut defs = egui::FontDefinitions::default();
+        install_fonts(&mut defs, None);
+        ctx.set_fonts(defs);
+        ctx.enable_accesskit();
+        let labels = ["One", "Two", "Three", "Four"];
+        let tabs: Vec<LightTab> = (0..count)
+            .map(|i| LightTab {
+                label: labels[i],
+                sel: (i as f32 * 60.0, i as f32 * 60.0 + 62.0),
+                unsel: (i as f32 * 60.0 + 2.0, i as f32 * 60.0 + 60.0),
+            })
+            .collect();
+        let input = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(500.0, 400.0))),
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| {
+            let rc = Rect::from_min_size(pos2(10.0, 10.0), egui::vec2(400.0, 300.0));
+            tabs_light(ui, pos2(10.0, 10.0), rc, &tabs, selected);
+        });
+        out.textures_delta.clear();
+        out.platform_output
+            .accesskit_update
+            .expect("AccessKit is on")
+    }
+
+    #[test]
+    fn the_strip_is_a_tab_list_holding_its_tabs() {
+        // UI Automation and AT-SPI read a tab's "of n" from its container (#1407): the strip
+        // says the count, the tabs are its children, each with its place.
+        let u = pass(3, 1);
+        let strip = u
+            .nodes
+            .iter()
+            .find(|(_, n)| n.role() == Role::TabList)
+            .map(|(_, n)| n)
+            .expect("the strip is a tab list");
+        assert_eq!(strip.size_of_set(), Some(3));
+        let mut tabs: Vec<&egui::accesskit::Node> = u
+            .nodes
+            .iter()
+            .filter(|(_, n)| n.role() == Role::Tab)
+            .map(|(_, n)| n)
+            .collect();
+        assert_eq!(tabs.len(), 3);
+        tabs.sort_by_key(|n| n.position_in_set());
+        for (i, tab) in tabs.iter().enumerate() {
+            assert_eq!(tab.position_in_set(), Some(i));
+        }
+        for (id, _) in u.nodes.iter().filter(|(_, n)| n.role() == Role::Tab) {
+            assert!(
+                strip.children().contains(id),
+                "every tab is the tab list's child"
+            );
+        }
+    }
 }
 
 /// The 8 × 5 "v" of drop-downs, its top-left at `at`.
@@ -5822,6 +7652,21 @@ pub fn combo_light(
     enabled: bool,
     id: &str,
 ) -> Option<usize> {
+    combo_light_icons(ui, rc, items, &[], selected, enabled, id)
+}
+
+/// [`combo_light`] whose items start with `icons` (one per item, by index; none past its end),
+/// on its face and in its list (#2008): Options' category, Download Later's queue, Sites Logins'
+/// browser. The same icon each thing has elsewhere in MDM.
+pub fn combo_light_icons(
+    ui: &mut Ui,
+    rc: Rect,
+    items: &[&str],
+    icons: &[ItemIcon],
+    selected: usize,
+    enabled: bool,
+    id: &str,
+) -> Option<usize> {
     let key = widget_id(ui, ("combo-light", id));
     let sense = if enabled {
         Sense::click()
@@ -5834,6 +7679,9 @@ pub fn combo_light(
     focus_on_press(&resp);
     keep_keys(ui, &resp, false, true, false);
     let mut open = ui.data(|d| d.get_temp::<bool>(key).unwrap_or(false)) && enabled;
+    if enabled && take_open_for_shot(id) {
+        open = true;
+    }
     let popup_id = format!("combo-light-{}", key.short_debug_format());
     let mut chosen = None;
     let last = items.len().saturating_sub(1);
@@ -5886,12 +7734,19 @@ pub fn combo_light(
     if enabled && let Some(i) = assistive_choice(&resp, items, &mut open) {
         chosen = Some(i).filter(|i| *i != selected);
     }
+    // The chosen item's icon before its label.
+    let room = if let Some(icon) = icons.get(selected) {
+        item_icon(ui, &p, icon, face_icon_rect(rc), color, enabled);
+        ITEM_ICON_ROOM
+    } else {
+        0.0
+    };
     // Cut with "..." before the chevron when too long (a translation), whole on hover.
-    let label = ellipsize(&p, &tahoma(), full, rc.width() - 5.0 - 19.0);
+    let label = ellipsize(&p, &tahoma(), full, rc.width() - 5.0 - 19.0 - room);
     let drawn = text_start(
         &p,
         tahoma(),
-        lead(rc) + 5.0 * fwd(),
+        lead(rc) + (FACE_LEAD + room) * fwd(),
         rc.top() + 13.0,
         &label,
         color,
@@ -5908,6 +7763,25 @@ pub fn combo_light(
     chevron_light(&p, pos2(chevron_x, rc.top() + 8.0), enabled);
     // Over the face (drawn before it, the face hid it).
     show_focus(ui, &resp, rc.shrink(3.0));
+    // A phone: the choices in a modal dialog of radio rows, as Android's own choices are, never
+    // a list dropping from the box.
+    if open && crate::app::phone::active(ui.ctx()) {
+        let options: Vec<String> = items
+            .iter()
+            .map(|s| crate::chrome::plain(crate::i18n::t(s)).0)
+            .collect();
+        let mut d = crate::phonekit::Dialog::choice("", options, Some(selected));
+        match crate::phonekit::dialog(ui.ctx(), key.with("phone-choice"), &mut d) {
+            crate::phonekit::DialogOut::Chose(i) => {
+                open = false;
+                chosen = Some(i).filter(|i| *i != selected);
+            }
+            crate::phonekit::DialogOut::Open => {}
+            _ => open = false,
+        }
+        ui.data_mut(|d| d.insert_temp(key, open));
+        return chosen;
+    }
     if open {
         // The list: the shared popup (a window of its own, never clipped by the dialog, kept on
         // the screen; the keys, the pointer), the choice marked.
@@ -5920,19 +7794,9 @@ pub fn combo_light(
                 MenuEntry::Radio(menu_label(&shown), i, true, i == selected)
             })
             .collect();
-        let at = if rtl() {
-            rc.right_bottom()
-        } else {
-            rc.left_bottom()
-        };
-        match crate::chrome::popup(
-            ui.ctx(),
-            crate::chrome::MenuKind::List,
-            &popup_id,
-            at,
-            &entries,
-            &|_| None,
-        ) {
+        match crate::chrome::popup_list(ui.ctx(), &popup_id, rc, &entries, &|i| {
+            icons.get(*i).cloned()
+        }) {
             PopupResult::Chosen(i) => {
                 open = false;
                 chosen = Some(i).filter(|i| *i != selected);
@@ -5998,6 +7862,28 @@ pub fn menu_button(ui: &mut Ui, rc: Rect, label: &str, items: &[&str], id: &str)
     chevron_light(&p, pos2(chevron_x, rc.top() + 8.0), true);
     show_focus(ui, &resp, rc.shrink(3.0));
     let mut chosen = None;
+    // A phone: the menu's items as rows of a bottom sheet, as Android's menus are.
+    if open && crate::app::phone::active(ui.ctx()) {
+        let ctx = ui.ctx().clone();
+        let (picked, closed) = crate::phonekit::sheet(&ctx, key.with("phone-sheet"), None, |ui| {
+            ui.spacing_mut().item_spacing.y = 0.0;
+            let mut picked = None;
+            for (i, s) in items.iter().enumerate() {
+                let text = crate::chrome::plain(crate::i18n::t(s)).0;
+                let row = crate::phonekit::Row::new(&text);
+                if crate::phonekit::row(ui, key.with(("phone-item", i)), &row).clicked() {
+                    picked = Some(i);
+                }
+            }
+            picked
+        });
+        if picked.is_some() || closed {
+            open = false;
+            chosen = picked;
+        }
+        ui.data_mut(|d| d.insert_temp(key, open));
+        return chosen;
+    }
     if open {
         use crate::chrome::{MenuEntry, PopupResult, label as menu_label};
         let entries: Vec<MenuEntry<usize>> = items
@@ -6009,11 +7895,7 @@ pub fn menu_button(ui: &mut Ui, rc: Rect, label: &str, items: &[&str], id: &str)
             })
             .collect();
         // Under the button from its leading edge (a menu's top-right in right to left).
-        let at = if rtl() {
-            rc.right_bottom()
-        } else {
-            rc.left_bottom()
-        };
+        let at = lead_bottom(rc);
         match crate::chrome::popup(
             ui.ctx(),
             crate::chrome::MenuKind::Context,
@@ -6147,6 +8029,23 @@ pub fn to_tray_button(ui: &mut Ui, rc: Rect, id: &str, tip: &str) -> Response {
     resp
 }
 
+/// The flat icon button with a × drawn in the text ink: closes a borderless window of ours that
+/// has no title bar (the tray icon's panel, #1365). `tip` is English, translated here.
+pub fn close_button(ui: &mut Ui, rc: Rect, id: &str, tip: &str) -> Response {
+    let resp = icon_button_light(ui, rc, id, true, tip);
+    let c = rc.center().round();
+    let ink = Stroke::new(1.0, LIGHT_TEXT());
+    // Close's cross, 8 px across, its strokes through pixel centres.
+    let (a, b) = (
+        c + vec2(-4.0, -4.0) + vec2(0.5, 0.5),
+        c + vec2(4.0, 4.0) + vec2(0.5, 0.5),
+    );
+    ui.painter().line_segment([a, b], ink);
+    ui.painter()
+        .line_segment([pos2(a.x, b.y), pos2(b.x, a.y)], ink);
+    resp
+}
+
 /// Our "minimize it away to the notification area" glyph (#63; our own drawing): Minimize's dash
 /// at its height, shortened to 6 of its 10 px on the start side, and from its end a 45° arrow
 /// (shaft about 5.7 px, open head) down towards the screen's corner where the tray is. No
@@ -6237,9 +8136,17 @@ pub mod caption {
         era: Option<Shine>,
         tile: egui::Vec2,
         hang: bool,
+        /// Windows 8: the buttons are tiles this high hung from the bar's top, Close red at
+        /// rest on the active window, the glyphs heavier.
+        metro: Option<f32>,
     }
 
     fn style() -> Style {
+        style_of(crate::theme::current().controls.caption)
+    }
+
+    /// How a title bar of `look` is laid out.
+    fn style_of(look: crate::palette::CaptionLook) -> Style {
         use crate::palette::CaptionLook;
         let windows = Style {
             button_w: CAPTION_BUTTON_W,
@@ -6253,11 +8160,16 @@ pub mod caption {
             era: None,
             tile: egui::Vec2::ZERO,
             hang: false,
+            metro: None,
         };
-        match crate::theme::current().controls.caption {
+        match look {
             CaptionLook::System => windows,
+            // Windows 8: the title centred, the buttons 21 points high from the bar's top,
+            // Close a red tile even at rest. Only in Metro itself: Emerald (MDM's own look)
+            // takes Metro's title bar but not Windows 8's red.
             CaptionLook::Metro => Style {
                 centred: true,
+                metro: (crate::theme::current().id == "metro").then_some(21.0),
                 ..windows
             },
             // libadwaita's header bar: 24-point round buttons 6 apart, no icon, a bold title.
@@ -6330,21 +8242,70 @@ pub mod caption {
 
     /// An era's bar, shaded from its top: XP's light edge on a deep colour, Windows 7's glassy
     /// halves, Mac OS X's light grey falling to the bar's colour.
-    fn bar_stops(era: Shine, bar: Color32, g: Color32) -> Vec<(f32, Color32)> {
-        use crate::derive::{mix, shade};
+    fn bar_stops(era: Shine, bar: Color32, g: Color32, active: bool) -> Vec<(f32, Color32)> {
+        use crate::derive::{mix, shade, shade_chroma};
         match era {
+            // Windows XP's active bar, row by row (#1612; measured from XP's own screens, in
+            // the bar's 32 rows at 100 %): a light band under the window's top edge, falling
+            // back to the bar's colour by the seventh row, then lighter and more vivid again
+            // toward the bottom and a dark bottom edge. Each row's colour comes from the bar's
+            // own (on Luna's #0054e3: band #3d95ff, lighter to #0069ff, bottom #0041ce), so dark
+            // Luna's bar is shaded the same way. XP's top row, a rim of about the bar's colour,
+            // is the window's edge: Windows 11 draws its own one-pixel border over that row of
+            // a window, so the band is first, as XP's light top edge.
+            Shine::Luna if active => {
+                let top = |row: f32| (row + 0.5) / CAPTION_H;
+                let end = |row: f32| 1.0 - (row + 0.5) / CAPTION_H;
+                let v = |dl: f32, k: f32| shade_chroma(bar, dl, k);
+                vec![
+                    (top(1.0), v(0.204, 1.11)),
+                    (top(2.0), v(0.204, 1.24)),
+                    (top(3.0), v(0.12, 1.23)),
+                    (top(4.0), v(0.031, 1.04)),
+                    (top(5.0), v(0.014, 1.02)),
+                    (top(7.0), bar),
+                    (end(18.0), bar),
+                    (end(12.0), v(0.017, 1.04)),
+                    (end(8.0), v(0.041, 1.07)),
+                    (end(6.0), v(0.084, 1.17)),
+                    (end(4.0), v(0.084, 1.17)),
+                    (end(3.0), v(0.069, 1.14)),
+                    (end(2.0), v(0.043, 1.08)),
+                    (end(1.0), v(-0.015, 1.04)),
+                    (end(0.0), v(-0.057, 0.99)),
+                ]
+            }
+            // A bright rim along the top, the bar's colour, lighter again toward the bottom,
+            // then a dark bottom edge (the inactive bar, as #1628 set it).
             Shine::Luna => vec![
-                (0.0, mix(bar, g, 0.45)),
-                (0.12, mix(bar, g, 0.12)),
-                (0.5, bar),
-                (1.0, shade(bar, -0.06)),
+                (0.0, shade(bar, 0.1)),
+                (0.06, shade(bar, 0.13)),
+                (0.12, shade(bar, 0.05)),
+                (0.2, bar),
+                (0.55, bar),
+                (0.88, shade(bar, 0.05)),
+                (0.94, shade(bar, 0.02)),
+                (1.0, shade(bar, -0.1)),
             ],
-            Shine::Aero => vec![
-                (0.0, mix(bar, g, 0.45)),
-                (0.5, mix(bar, g, 0.2)),
-                (0.5, bar),
-                (1.0, mix(bar, g, 0.1)),
-            ],
+            // Windows 7's glass caption: one smooth fall from a lighter top to the bar's colour,
+            // darkening a little faster toward the bottom (as measured on Windows 7's own caption
+            // over a plain backdrop), then the glass frame's inner edge: a light row over a dark
+            // one where the window's content starts. No split: only its buttons are two-halved
+            // (the bar had a hard step at its middle).
+            Shine::Aero => {
+                let row = |n: f32| 1.0 - n / CAPTION_H;
+                let (light, dark) = (mix(bar, g, 0.55), shade(bar, -0.45));
+                vec![
+                    (0.0, mix(bar, g, 0.42)),
+                    (0.4, mix(bar, g, 0.275)),
+                    (0.72, mix(bar, g, 0.16)),
+                    (row(2.0), bar),
+                    (row(2.0), light),
+                    (row(1.0), light),
+                    (row(1.0), dark),
+                    (1.0, dark),
+                ]
+            }
             Shine::Aqua => vec![(0.0, mix(bar, g, 0.6)), (1.0, bar)],
         }
     }
@@ -6458,6 +8419,75 @@ pub mod caption {
                 CaptionButton::ToTray => to_tray_glyph_sized(p, c, s, rtl(), size),
             }
         }
+
+        /// Windows XP's own glyph (Luna, #1612) on a 21-pixel tile whose edge's top-left pixel
+        /// is `at`, as XP's pixels sit on it: Minimize a short thick bar low and to the left,
+        /// Maximize a box with a thick top, Restore two of them, Close a thick X; all whole
+        /// pixels, so crisp (rounded to the screen's at other scales). False for our own button,
+        /// which keeps [`Self::glyph`].
+        fn xp_glyph(self, ui: &Ui, p: &Painter, at: Pos2, ink: Color32, maximized: bool) -> bool {
+            use egui::emath::GuiRounding;
+            // (left, top, right, bottom) in the tile's pixels, right and bottom excluded.
+            type Spans = &'static [(u8, u8, u8, u8)];
+            const MINIMIZE: Spans = &[(5, 13, 12, 16)];
+            const MAXIMIZE: Spans = &[
+                (5, 5, 16, 8),
+                (5, 8, 6, 15),
+                (15, 8, 16, 15),
+                (5, 15, 16, 16),
+            ];
+            // The window behind (its thick top, its right side) and the one in front.
+            const RESTORE: Spans = &[
+                (8, 5, 15, 7),
+                (14, 7, 15, 12),
+                (13, 11, 14, 12),
+                (5, 8, 12, 10),
+                (5, 10, 6, 14),
+                (11, 10, 12, 14),
+                (5, 14, 12, 15),
+            ];
+            const CLOSE: Spans = &[
+                (6, 5, 7, 6),
+                (14, 5, 15, 6),
+                (5, 6, 8, 7),
+                (13, 6, 16, 7),
+                (6, 7, 9, 8),
+                (12, 7, 15, 8),
+                (7, 8, 10, 9),
+                (11, 8, 14, 9),
+                (8, 9, 13, 10),
+                (9, 10, 12, 11),
+                (8, 11, 13, 12),
+                (7, 12, 10, 13),
+                (11, 12, 14, 13),
+                (6, 13, 9, 14),
+                (12, 13, 15, 14),
+                (5, 14, 8, 15),
+                (13, 14, 16, 15),
+                (6, 15, 7, 16),
+                (14, 15, 15, 16),
+            ];
+            let spans = match self {
+                CaptionButton::Minimize => MINIMIZE,
+                CaptionButton::Maximize if maximized => RESTORE,
+                CaptionButton::Maximize => MAXIMIZE,
+                CaptionButton::Close => CLOSE,
+                CaptionButton::ToTray => return false,
+            };
+            // One mesh of whole-pixel quads: no feathering, so no soft or doubled edges, and a
+            // single pixel (the X's tips) is drawn too.
+            let ppp = ui.ctx().pixels_per_point();
+            let mut mesh = egui::Mesh::default();
+            for &(l, t, r, b) in spans {
+                let rc = Rect::from_min_max(
+                    at + vec2(l.into(), t.into()),
+                    at + vec2(r.into(), b.into()),
+                );
+                mesh.add_colored_rect(rc.round_to_pixels(ppp), ink);
+            }
+            p.add(egui::Shape::mesh(mesh));
+            true
+        }
     }
 
     /// Windows keeps the window's own title bar in UI Automation (its "TitleBar", built from the
@@ -6536,7 +8566,18 @@ pub mod caption {
             return clicked;
         }
         let circle = st.circle;
+        // Windows 8's buttons are tiles hung from the bar's top, not its whole height.
+        let face = match st.metro {
+            Some(h) => Rect::from_min_size(rc.min, vec2(rc.width(), h.min(rc.height()))),
+            None => rc,
+        };
+        // Windows 8's Close: red at rest on the active window (#c75050, #e04343 under the
+        // pointer, #993d3d pressed), its glyph white.
+        let red_close = st.metro.is_some() && close && enabled && active;
         let fill = match (pressed, hover, close) {
+            (true, _, true) if red_close => Some(Color32::from_rgb(0x99, 0x3d, 0x3d)),
+            (false, true, true) if red_close => Some(Color32::from_rgb(0xe0, 0x43, 0x43)),
+            (false, false, true) if red_close => Some(Color32::from_rgb(0xc7, 0x50, 0x50)),
             (true, _, true) => Some(close_pressed()),
             (false, true, true) => Some(CLOSE_HOVER()),
             (true, _, false) => Some(CAPTION_PRESSED()),
@@ -6551,12 +8592,14 @@ pub mod caption {
                     p.circle_filled(rc.center(), d / 2.0, f);
                 }
                 None => {
-                    p.rect_filled(rc, 0.0, f);
+                    p.rect_filled(face, 0.0, f);
                 }
             }
         }
         let ink = if st.invert && (hover || pressed) {
             CAPTION_BG()
+        } else if red_close {
+            Color32::WHITE
         } else if close && pressed {
             CLOSE_INK().gamma_multiply(0.7)
         } else if close && hover {
@@ -6566,10 +8609,11 @@ pub mod caption {
         } else {
             CAPTION_INK()
         };
-        b.glyph(ui, p, rc.center().round(), ink, maximized, 1.0, 1.0);
+        let width = if st.metro.is_some() { 1.6 } else { 1.0 };
+        b.glyph(ui, p, face.center().round(), ink, maximized, 1.0, width);
         let ring = match circle {
             Some(d) => Rect::from_center_size(rc.center(), vec2(d, d)),
-            None => rc.shrink(3.0),
+            None => face.shrink(3.0),
         };
         show_focus(ui, &resp, ring);
         let clicked = resp.clicked();
@@ -6580,9 +8624,10 @@ pub mod caption {
     }
 
     /// An era theme's caption button (#45) in its place `rc`: a shaded tile with an edge, its
-    /// own face at rest (Close red; Mac OS X's graphite until the pointer is on it), lighter
-    /// under the pointer and darker pressed, faded while greyed or the window inactive; the
-    /// glyph light on it (Windows 7's with a shadow), or Mac OS X's dark one shown only under
+    /// own face at rest (Close red; Mac OS X's red, amber and green on the active window), lighter
+    /// under the pointer and darker pressed, faded while greyed or the window inactive (or the
+    /// theme's own inactive face, edge and glyph: `caption.button.inactive` and the others); the
+    /// glyph light on it (Windows 7's outlined), or Mac OS X's dark one shown only under
     /// the pointer. There, our Hide button is a plain picture in the bar, as a toolbar's.
     fn era_button(
         ui: &Ui,
@@ -6626,12 +8671,61 @@ pub mod caption {
             },
             st.tile.y,
         );
-        let tile = if st.hang {
-            Rect::from_min_size(pos2(at.x - size.x / 2.0, rc.top()), size)
-        } else {
-            Rect::from_center_size(at, size)
+        let tile = tile_in(rc, size, st.hang);
+        // Windows 7's Minimize, Maximize and Close are one strip: each shares its edge with the
+        // next (one line between them, not two side by side), only the strip's outer bottom
+        // corners rounded. Ours (to the tray) stays a button of its own.
+        let joined = era == Shine::Aero && b != CaptionButton::ToTray;
+        // The strip's outer ends: Close's at the window's end, Minimize's toward the title.
+        let (lead_round, end_round) = match b {
+            _ if !joined => (true, true),
+            CaptionButton::Close => (false, true),
+            CaptionButton::Minimize => (true, false),
+            _ => (false, false),
         };
-        let base = if close && (era != Shine::Aqua || hover || pressed) {
+        let sides = if rtl() {
+            (end_round, lead_round)
+        } else {
+            (lead_round, end_round)
+        };
+        let tile = if joined && b != CaptionButton::Close {
+            if rtl() {
+                Rect::from_min_max(pos2(tile.min.x - 1.0, tile.min.y), tile.max)
+            } else {
+                Rect::from_min_max(tile.min, pos2(tile.max.x + 1.0, tile.max.y))
+            }
+        } else {
+            tile
+        };
+        // The glyph's place, from the tile as laid out (unchanged by the snap below).
+        let glyph_at = tile.center().round();
+        // The tile on whole pixels, once, and both its face and its edge drawn from it: an odd
+        // size centred on a whole point (Luna's 21, Windows 7's 27) has half-pixel sides, where
+        // the face (a mesh, filling every pixel whose centre it covers) began a pixel before
+        // the edge (rounded to whole pixels when drawn), a sliver of the face outside the
+        // button's top and left edge (#1612).
+        let tile = super::snap(ui.ctx().pixels_per_point(), tile);
+        // While the window isn't the active one, the theme's own faces for it where it has them
+        // (Windows XP: the buttons and Close half-faded into the bar, their edge and glyph
+        // still crisp), else the button's own faded into the bar, as a greyed one's.
+        let inactive = enabled && !active;
+        let own = if close {
+            c.caption_close_inactive
+        } else {
+            c.caption_button_inactive
+        };
+        let own = (inactive && own.a() > 0).then_some(own);
+        let base = if let Some(own) = own {
+            own
+        } else if era == Shine::Aqua && enabled && active && b != CaptionButton::ToTray {
+            // Mac OS X 10.5's buttons on the active window, at rest too: red, amber, green (as
+            // measured on its own windows); graphite only while the window isn't the active one.
+            match b {
+                CaptionButton::Minimize => Color32::from_rgb(0xf0, 0xa8, 0x30),
+                CaptionButton::Maximize => Color32::from_rgb(0x74, 0xc0, 0x48),
+                _ => CLOSE_HOVER(),
+            }
+        } else if close && (era != Shine::Aqua || hover || pressed) {
             CLOSE_HOVER()
         } else {
             CAPTION_BUTTON()
@@ -6643,7 +8737,7 @@ pub mod caption {
         } else {
             base
         };
-        let base = if enabled && active {
+        let base = if (enabled && active) || own.is_some() {
             base
         } else {
             mix(base, bar, 0.55)
@@ -6653,43 +8747,124 @@ pub mod caption {
             Shine::Aero => (0.0, 4.0),
             Shine::Aqua => (size.y / 2.0, size.y / 2.0),
         };
-        fill_shaded_corners(p, tile, top, bottom, &era.stops(base, c.gloss));
+        let stops = match era {
+            // Windows XP: a light corner at the top, the face deep below it.
+            Shine::Luna => vec![
+                (0.0, mix(base, c.gloss, 0.4)),
+                (0.3, mix(base, c.gloss, 0.1)),
+                (0.8, base),
+                (1.0, shade(base, -0.04)),
+            ],
+            _ => era.stops(base, c.gloss).to_vec(),
+        };
+        fill_shaded_sides(p, tile, (top, bottom), sides, &stops);
         let edge = match era {
-            Shine::Luna => c.gloss.gamma_multiply(0.9),
+            _ if !active && c.caption_edge_inactive.a() > 0 => c.caption_edge_inactive,
+            // Windows XP's edge is the gloss itself (white), not a softened one (#1612).
+            Shine::Luna => c.gloss,
             Shine::Aero => shade(bar, -0.35),
             Shine::Aqua => shade(base, -0.2),
         };
+        let (west, east) = sides;
         let corners = egui::CornerRadius {
             nw: top as u8,
             ne: top as u8,
-            sw: bottom as u8,
-            se: bottom as u8,
+            sw: if west { bottom as u8 } else { 0 },
+            se: if east { bottom as u8 } else { 0 },
         };
         p.rect_stroke(tile, corners, Stroke::new(1.0, edge), StrokeKind::Inside);
         let (size, width) = match era {
             Shine::Luna => (0.8, 2.0),
-            Shine::Aero => (0.9, 1.5),
+            // Windows 7: bold white glyphs.
+            Shine::Aero => (0.9, 2.0),
             Shine::Aqua => (0.55, 1.4),
         };
-        let at = tile.center().round();
+        let at = glyph_at;
         if era == Shine::Aqua {
             // Mac OS X shows its buttons' glyphs only under the pointer.
             if hover || pressed {
                 b.glyph(ui, p, at, CAPTION_INK(), maximized, size, width);
             }
         } else {
+            let glyph = c.caption_glyph_inactive;
             let ink = if enabled && active {
                 CLOSE_INK()
+            } else if inactive && glyph.a() > 0 {
+                glyph
             } else {
                 CLOSE_INK().gamma_multiply(0.7)
             };
             if era == Shine::Aero {
-                let shadow = Color32::from_black_alpha(110);
-                b.glyph(ui, p, at + vec2(1.0, 1.0), shadow, maximized, size, width);
+                // Windows 7's glyphs: white, outlined in dark all round (not a shadow below).
+                let outline = Color32::from_black_alpha(120);
+                for d in [
+                    vec2(-1.0, 0.0),
+                    vec2(1.0, 0.0),
+                    vec2(0.0, -1.0),
+                    vec2(0.0, 1.0),
+                ] {
+                    b.glyph(ui, p, at + d, outline, maximized, size, width);
+                }
             }
-            b.glyph(ui, p, at, ink, maximized, size, width);
+            // Windows XP's own glyphs, placed from the tile's edge (on whole pixels).
+            if era != Shine::Luna || !b.xp_glyph(ui, p, tile.min, ink, maximized) {
+                b.glyph(ui, p, at, ink, maximized, size, width);
+            }
         }
         show_focus(ui, resp, tile);
+    }
+
+    /// The places of a title bar's `buttons` in the bar `rect`, from the window's end inwards
+    /// (its start, right to left), each as wide as its kind is in `st` and as tall as the bar,
+    /// from its top edge; and the width they take with the room after the last one.
+    fn button_places(
+        rect: Rect,
+        st: &Style,
+        buttons: &[CaptionButton],
+        rtl: bool,
+    ) -> (Vec<Rect>, f32) {
+        let mut from_end = st.end;
+        let places = buttons
+            .iter()
+            .map(|b| {
+                let bw = if *b == CaptionButton::Close {
+                    st.close_w
+                } else {
+                    st.button_w
+                };
+                let x0 = if rtl {
+                    rect.left() + from_end
+                } else {
+                    rect.right() - from_end - bw
+                };
+                from_end += bw;
+                Rect::from_min_size(pos2(x0, rect.top()), vec2(bw, rect.height()))
+            })
+            .collect();
+        (places, from_end)
+    }
+
+    /// An era theme's button tile of `size` in its place `rc` (a zero width: the place's), on
+    /// whole points across: hung from the bar's top edge (`hang`, Windows 7), else centred in
+    /// the bar.
+    fn tile_in(rc: Rect, size: egui::Vec2, hang: bool) -> Rect {
+        let at = rc.center().round();
+        if hang {
+            Rect::from_min_size(pos2(at.x - size.x / 2.0, rc.top()), size)
+        } else {
+            Rect::from_center_size(at, size)
+        }
+    }
+
+    /// The window's 16-point icon in the bar `rect`: centred on the system menu's place at its
+    /// start (its end right to left), and in the bar's height.
+    fn icon_rect(rect: Rect, rtl: bool) -> Rect {
+        let x = if rtl {
+            rect.right() - CAPTION_ICON_W / 2.0
+        } else {
+            rect.left() + CAPTION_ICON_W / 2.0
+        };
+        Rect::from_center_size(pos2(x, rect.center().y).round(), vec2(16.0, 16.0))
     }
 
     /// What a drawn title bar did: the button pressed, and where its buttons and its icon are (in
@@ -6717,16 +8892,15 @@ pub mod caption {
     ) -> TitleBar {
         // MDM_TEST_ACTIVE: every bar drawn as the active window's (pictures of windows off the
         // screens, which never have the focus).
-        static ALWAYS_ACTIVE: std::sync::LazyLock<bool> =
-            std::sync::LazyLock::new(|| std::env::var_os("MDM_TEST_ACTIVE").is_some());
-        let active = *ALWAYS_ACTIVE || ui.ctx().input(|i| i.viewport().focused) != Some(false);
+        let active =
+            crate::test_active() || ui.ctx().input(|i| i.viewport().focused) != Some(false);
         let rtl = rtl();
         let p = ui.painter().clone();
         let st = style();
         let bar = bar_colour(active);
         let top = match st.era {
             Some(era) => {
-                let stops = bar_stops(era, bar, crate::theme::colors().gloss);
+                let stops = bar_stops(era, bar, crate::theme::colors().gloss, active);
                 fill_shaded(&p, rect, 0.0, &stops);
                 stops.first().map_or(bar, |s| s.1)
             }
@@ -6737,21 +8911,9 @@ pub mod caption {
         };
         let mut pressed = None;
         let mut rects = Vec::with_capacity(buttons.len());
-        // From the window's end inwards, each as wide as its kind is.
-        let mut from_end = st.end;
-        for (b, enabled) in buttons {
-            let bw = if *b == CaptionButton::Close {
-                st.close_w
-            } else {
-                st.button_w
-            };
-            let x0 = if rtl {
-                rect.left() + from_end
-            } else {
-                rect.right() - from_end - bw
-            };
-            from_end += bw;
-            let rc = Rect::from_min_size(pos2(x0, rect.top()), vec2(bw, rect.height()));
+        let kinds: Vec<CaptionButton> = buttons.iter().map(|(b, _)| *b).collect();
+        let (places, buttons_w) = button_places(rect, &st, &kinds, rtl);
+        for ((b, enabled), rc) in buttons.iter().zip(places) {
             if caption_button(ui, rc, *b, *enabled, active) {
                 pressed = Some(*b);
             }
@@ -6759,19 +8921,19 @@ pub mod caption {
         }
         // The frame's word on Maximize holds for this bar only.
         FRAME_MAX.with(|c| c.set((false, false)));
-        let buttons_w = from_end;
         // Without an icon, the title keeps a little room from the bar's start.
         let icon_w = if st.icon { CAPTION_ICON_W } else { 12.0 };
         if st.icon {
-            let icon_c = if rtl {
-                pos2(rect.right() - 16.0, rect.center().y)
-            } else {
-                pos2(rect.left() + 16.0, rect.center().y)
-            };
             egui::Image::new(egui::include_image!("../assets/icons/app/mdm-32.png"))
-                .paint_at(ui, Rect::from_center_size(icon_c.round(), vec2(16.0, 16.0)));
+                .paint_at(ui, icon_rect(rect, rtl));
         }
-        let font = if st.bold {
+        let font = if st.era == Some(Shine::Luna) {
+            // Windows XP's title: bold and larger than its menus.
+            FontId::new(
+                crate::theme::font_size(crate::theme::metrics().font_ui_bold),
+                egui::FontFamily::Name("tahoma-bold".into()),
+            )
+        } else if st.bold {
             FontId::new(segoe().size, egui::FontFamily::Name("tahoma-bold".into()))
         } else {
             segoe()
@@ -6860,11 +9022,154 @@ pub mod caption {
             top,
         }
     }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        /// #2555: every drawn title bar's buttons start at the bar's top edge and are as tall as
+        /// it (the bar the window's top: win32::sizable_client); Windows 7's tiles hang from that
+        /// edge, the others' are centred in it, and the icon is centred in its height. Both
+        /// directions, every style, at 100 % and 150 % (in points: the same layout).
+        #[test]
+        fn caption_buttons_hang_from_the_bar_s_top_edge() {
+            use crate::palette::CaptionLook;
+            let kinds = [
+                CaptionButton::Close,
+                CaptionButton::Maximize,
+                CaptionButton::Minimize,
+            ];
+            let bar = Rect::from_min_size(pos2(0.0, 0.0), vec2(930.0, CAPTION_H));
+            for look in [
+                CaptionLook::System,
+                CaptionLook::Metro,
+                CaptionLook::Adwaita,
+                CaptionLook::Breeze,
+                CaptionLook::Luna,
+                CaptionLook::Aero,
+                CaptionLook::Aqua,
+            ] {
+                let st = style_of(look);
+                for rtl in [false, true] {
+                    let (places, w) = button_places(bar, &st, &kinds, rtl);
+                    for rc in &places {
+                        assert_eq!(rc.top(), bar.top(), "{look:?}");
+                        assert_eq!(rc.height(), CAPTION_H, "{look:?}");
+                    }
+                    // Close at the window's end, the room the style leaves after it.
+                    let close = places[0];
+                    if rtl {
+                        assert_eq!(close.left(), bar.left() + st.end, "{look:?}");
+                    } else {
+                        assert_eq!(close.right(), bar.right() - st.end, "{look:?}");
+                    }
+                    assert_eq!(w, st.end + st.close_w + 2.0 * st.button_w, "{look:?}");
+                    let icon = icon_rect(bar, rtl);
+                    assert_eq!(icon.center().y, bar.center().y, "{look:?}");
+                    if st.era.is_some() {
+                        for rc in &places {
+                            let size = vec2(
+                                if st.tile.x > 0.0 {
+                                    st.tile.x
+                                } else {
+                                    rc.width()
+                                },
+                                st.tile.y,
+                            );
+                            let tile = tile_in(*rc, size, st.hang);
+                            if st.hang {
+                                assert_eq!(tile.top(), bar.top(), "{look:?}");
+                            } else {
+                                assert!(
+                                    (tile.center().y - bar.center().y).abs() <= 0.5,
+                                    "{look:?}"
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+            // Windows 7's: hung, 20 points high, Close 46 wide and the others 27, 6 from the end.
+            let aero = style_of(CaptionLook::Aero);
+            let (places, _) = button_places(bar, &aero, &kinds, false);
+            let tile = tile_in(places[0], vec2(places[0].width(), aero.tile.y), aero.hang);
+            assert_eq!(
+                tile,
+                Rect::from_min_size(pos2(930.0 - 6.0 - 46.0, 0.0), vec2(46.0, 20.0))
+            );
+            assert_eq!(places[1].width(), 27.0);
+        }
+
+        /// #1612: Luna's active bar has Windows XP's rows on Luna's own colour (each stop sits on
+        /// a row's centre at 100 %, so it is that row's colour), its light band first, and the
+        /// inactive bar keeps its stops.
+        #[test]
+        fn luna_active_bar_has_xp_rows() {
+            let near = |c: Color32, xp: u32| {
+                let [_, r, g, b] = xp.to_be_bytes();
+                let d = |x: u8, y: u8| x.abs_diff(y);
+                assert!(
+                    d(c.r(), r) <= 3 && d(c.g(), g) <= 3 && d(c.b(), b) <= 3,
+                    "{c:?} vs #{xp:06x}"
+                );
+            };
+            let bar = Color32::from_rgb(0x00, 0x54, 0xe3);
+            let stops = bar_stops(Shine::Luna, bar, Color32::WHITE, true);
+            let at = |row: f32| {
+                let t = (row + 0.5) / CAPTION_H;
+                stops.iter().find(|s| (s.0 - t).abs() < 1e-4).unwrap().1
+            };
+            near(at(1.0), 0x3d95ff); // the light band
+            near(stops[0].1, 0x3d95ff); // first: the window's frame takes it
+            near(at(2.0), 0x2b90ff);
+            near(at(7.0), 0x0054e3); // the bar's own colour
+            near(at(CAPTION_H - 7.0), 0x0069ff); // lighter toward the bottom
+            near(at(CAPTION_H - 1.0), 0x0041ce); // the dark bottom edge
+            let inactive = Color32::from_rgb(0x7a, 0x96, 0xdf);
+            let old = bar_stops(Shine::Luna, inactive, Color32::WHITE, false);
+            assert_eq!(old[0], (0.0, crate::derive::shade(inactive, 0.1)));
+            assert_eq!(old.len(), 8);
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// #2008: a drop-down's item icon sits 5 points in from its leading edge, centred in its
+    /// height on a whole point, the label after it; at the right in a right-to-left interface.
+    #[test]
+    fn a_drop_downs_icon_leads_its_label() {
+        let rc = Rect::from_min_size(pos2(100.0, 40.0), vec2(200.0, 21.0));
+        let ltr = face_icon_rect(rc);
+        assert_eq!(
+            ltr,
+            Rect::from_min_size(pos2(105.0, 42.0), vec2(MARK, MARK))
+        );
+        let _rtl = Surface::enter_if(true, 0.0, 400.0);
+        let rtl = face_icon_rect(rc);
+        assert_eq!(
+            rtl,
+            Rect::from_min_size(pos2(279.0, 42.0), vec2(MARK, MARK))
+        );
+        assert_eq!(ITEM_ICON_ROOM, MARK + 5.0);
+    }
+
+    /// #2008: a message line's mark goes at its x, its text after it; no mark, no room taken.
+    #[test]
+    fn a_message_lines_text_hangs_after_its_mark() {
+        let ctx = egui::Context::default();
+        let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            let p = ui.painter().clone();
+            assert_eq!(note_mark(ui, &p, 11.0, 30.0, None), 11.0);
+            assert_eq!(
+                note_mark(ui, &p, 11.0, 30.0, Some(crate::icons::Mark::Fail)),
+                11.0 + NOTE_INDENT
+            );
+        });
+        out.textures_delta.clear();
+    }
 
     /// #1192: every system dialog `start_pick` shows is counted open while it runs (the freeze
     /// watchdog doesn't take macOS's window thread in it for a frozen window), and closed once
@@ -7010,6 +9315,26 @@ mod tests {
             }
         });
         out.textures_delta.clear();
+    }
+
+    #[test]
+    fn a_note_stops_at_the_bottom_of_its_page() {
+        with_painter(|p| {
+            // Room for three lines of 13 px from 438: 438, 451, 464; 474 is the page's edge, so
+            // the fourth (477) is left out.
+            assert_eq!(lines_that_fit(438.0, 474.0, 13.0), 3);
+            assert_eq!(lines_that_fit(438.0, 481.0, 13.0), 4);
+            // A page with no room at all keeps one line, and no zero-line paragraph.
+            assert_eq!(lines_that_fit(438.0, 430.0, 13.0), 1);
+            let lines: Vec<String> = ["one", "two", "three", "four"].map(String::from).to_vec();
+            let shown = lines_until(p, &lines, 3, 300.0);
+            assert_eq!(shown.len(), 3);
+            // The left-out lines are said by the last one's "...", inside its room.
+            assert!(shown[2].ends_with("..."), "{shown:?}");
+            assert!(text_width(p, &shown[2]) <= 300.0);
+            // Every line fits: drawn as they are.
+            assert_eq!(lines_until(p, &lines, 4, 300.0), lines);
+        });
     }
 
     #[test]
@@ -7379,6 +9704,44 @@ mod tests {
         st: RowList,
         events: RowEvents,
         took: std::time::Duration,
+    }
+
+    #[test]
+    fn a_reorderable_list_drops_at_an_insertion_line_only_inside_its_rows() {
+        use egui::{Event, PointerButton};
+        let start = pos2(50.0, 22.0);
+        for (end, expected) in [(pos2(50.0, 66.0), Some(3)), (pos2(240.0, 66.0), None)] {
+            let ctx = egui::Context::default();
+            ctx.enable_accesskit();
+            let btn = |pos, pressed| Event::PointerButton {
+                pos,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            };
+            let st = RowList {
+                reorderable: true,
+                ..Default::default()
+            };
+            let idle = draw_list(&ctx, 8, st, vec![]);
+            let press = draw_list(
+                &ctx,
+                8,
+                idle.st,
+                vec![Event::PointerMoved(start), btn(start, true)],
+            );
+            let drag = draw_list(
+                &ctx,
+                8,
+                press.st,
+                vec![Event::PointerMoved(pos2(50.0, 42.0))],
+            );
+            assert_eq!(drag.events.drag_started, Some(0));
+            let moved = draw_list(&ctx, 8, drag.st, vec![Event::PointerMoved(end)]);
+            let drop = draw_list(&ctx, 8, moved.st, vec![btn(end, false)]);
+            assert_eq!(drop.events.dropped_before, expected);
+            assert!(drop.st.drag_scroll_at.is_none());
+        }
     }
 
     fn draw_list(ctx: &egui::Context, n: usize, st: RowList, events: Vec<egui::Event>) -> Drawn {
@@ -7755,6 +10118,68 @@ mod tests {
         assert_eq!(baseline_in(100.0, 26.0), 116.0);
     }
 
+    /// A label drawn beside a box on its row (a text box, a drop-down, a button: `r(o, x, y, w,
+    /// h)` within a few lines of the label, the label's baseline inside the box's height) sits on
+    /// the box's own text line ([`label_beside`]): Options' Add an account had its labels 9 px
+    /// above their boxes' text, DNS: 2 px below, Download File Info's Category 3 px above.
+    #[test]
+    fn labels_beside_a_box_sit_on_its_text_line() {
+        let num = r"(-?\d+(?:\.\d+)?)";
+        let label = regex::Regex::new(&format!(
+            r"\b(?:text|text_right|label_into|label|text_start|fit)\(\s*&?\w+,\s*(?:[\w.]+\s*\+\s*)?{num},\s*o\.y\s*\+\s*{num}"
+        ))
+        .unwrap();
+        let boxed = regex::Regex::new(&format!(
+            r"\br\(\s*o,\s*[^,()]+,\s*{num},\s*[^,()]+?(?:\([^()]*\))?[^,()]*?,\s*{num}\s*\)"
+        ))
+        .unwrap();
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut found = Vec::new();
+        for entry in std::fs::read_dir(&dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().is_none_or(|e| e != "rs") {
+                continue;
+            }
+            let src = std::fs::read_to_string(&path).unwrap();
+            let line_of = |at: usize| src[..at].matches('\n').count();
+            // Boxes a screen reader reads a line of text from (spoken_line) are not drawn.
+            let boxes: Vec<(usize, f32, f32)> = boxed
+                .captures_iter(&src)
+                .filter(|c| {
+                    let before = &src[..c.get(0).unwrap().start()];
+                    !before
+                        .rsplit('\n')
+                        .take(3)
+                        .any(|l| l.contains("spoken_line("))
+                })
+                .map(|c| {
+                    let at = line_of(c.get(0).unwrap().start());
+                    (at, c[1].parse().unwrap(), c[2].parse().unwrap())
+                })
+                .filter(|&(_, _, h)| (14.0..=26.0).contains(&h))
+                .collect();
+            for c in label.captures_iter(&src) {
+                let at = line_of(c.get(0).unwrap().start());
+                let y: f32 = c[2].parse().unwrap();
+                let near = boxes
+                    .iter()
+                    .filter(|b| b.0.abs_diff(at) <= 30 && b.1 <= y && y <= b.1 + b.2)
+                    .min_by_key(|b| b.0.abs_diff(at));
+                if let Some(&(_, top, h)) = near
+                    && baseline_in(top, h) != y
+                {
+                    found.push(format!(
+                        "{}:{} at {y}, its box's text at {}",
+                        path.file_name().unwrap().to_string_lossy(),
+                        at + 1,
+                        baseline_in(top, h)
+                    ));
+                }
+            }
+        }
+        assert!(found.is_empty(), "labels off their box's line: {found:?}");
+    }
+
     #[test]
     fn lines_land_on_whole_pixels_at_any_scaling() {
         let r = Rect::from_min_max(pos2(10.0, 3.0), pos2(11.0, 4.0));
@@ -7787,6 +10212,12 @@ mod tests {
         /// A dialog's access letter after the box (a button's "&Start"): Alt+it presses it; how
         /// many times it has.
         access: Option<(char, u32)>,
+        /// Drawn on a right-to-left surface (the box's text starts at its right).
+        rtl: bool,
+        /// Where the last pass drew the box's text on screen (its left and right ends).
+        text_span: Option<(f32, f32)>,
+        /// Top y of the galley drawn by the last pass.
+        text_y: Option<f32>,
     }
 
     impl TextBoxRun {
@@ -7810,6 +10241,9 @@ mod tests {
                 t: 0.0,
                 lines,
                 access: None,
+                rtl: false,
+                text_span: None,
+                text_y: None,
             };
             run.pass(Vec::new());
             run
@@ -7825,7 +10259,9 @@ mod tests {
             };
             let (rc, value, id, lines) = (self.rc, &mut self.value, &mut self.id, self.lines);
             let access = &mut self.access;
+            let rtl = self.rtl;
             let mut out = self.ctx.run_ui(raw, |ui| {
+                let _s = Surface::enter_if(rtl, 0.0, 600.0);
                 *id = Some(if lines {
                     multiline_light(ui, rc, value, "t1084", true).id
                 } else {
@@ -7838,6 +10274,18 @@ mod tests {
                 }
             });
             out.textures_delta.clear();
+            let text_box = out.shapes.iter().find_map(|c| match &c.shape {
+                egui::Shape::Text(t) if t.galley.text() == self.value && !self.value.is_empty() => {
+                    Some((
+                        t.pos.x + t.galley.rect.left(),
+                        t.pos.x + t.galley.rect.right(),
+                        t.pos.y,
+                    ))
+                }
+                _ => None,
+            });
+            self.text_span = text_box.map(|(l, r, _)| (l, r));
+            self.text_y = text_box.map(|(_, _, y)| y);
             out.platform_output
                 .commands
                 .into_iter()
@@ -7930,6 +10378,69 @@ mod tests {
         }
     }
 
+    /// #1403: a one-line box whose text is longer than the box follows its caret, in a
+    /// left-to-right interface and in a right-to-left one alike (there, its text aligned right,
+    /// it never scrolled: End, typing at the end and a drag past the edge went on out of sight).
+    /// A text that fits keeps to the box's start (the right, in a right-to-left interface).
+    #[test]
+    fn a_long_line_scrolls_to_its_caret_in_both_directions() {
+        use egui::PointerButton::Primary;
+        // A value typed in, not a text to translate.
+        let text = "https://downloads.example.com/archive/2026/november/collections/a-very-long-folder-name/img*.jpg";
+        let n = text.chars().count();
+        for rtl in [false, true] {
+            let mut b = TextBoxRun::new(text);
+            b.rtl = rtl;
+            b.pass(Vec::new());
+            let rc = b.rc;
+            let (left, right) = (rc.left() + 5.0, rc.right() - 5.0);
+            let mid = baseline_in(rc.top(), rc.height()) - 4.0;
+            // Unfocused, it shows its start; it runs past the box's end.
+            let (l, r) = b.text_span.expect("drawn");
+            assert_eq!(l, left, "rtl {rtl}");
+            assert!(r > rc.right(), "rtl {rtl}");
+            b.click(pos2(rc.center().x, mid), Primary);
+            let clicked = b.selection();
+            assert!(clicked.0 > 0 && clicked.0 < n, "rtl {rtl}: {clicked:?}");
+            // End: the caret at the end, the text's end in sight at the box's end.
+            b.typed(egui::Key::End, "", Default::default());
+            assert_eq!(b.selection(), (n, n), "rtl {rtl}");
+            let (l, r) = b.text_span.unwrap();
+            assert!(
+                l < rc.left() && (r - right).abs() < 1.0,
+                "rtl {rtl}: {l} {r}"
+            );
+            // Typed at the end: added there, still in sight.
+            b.typed(egui::Key::X, "X", Default::default());
+            assert!(b.value.ends_with("jpgX"), "rtl {rtl}");
+            assert!((b.text_span.unwrap().1 - right).abs() < 1.0, "rtl {rtl}");
+            // A click at the box's end puts the caret where the text there is: the end.
+            b.click(pos2(right - 1.0, mid), Primary);
+            assert_eq!(b.selection(), (n + 1, n + 1), "rtl {rtl}");
+            // Home: back to the start.
+            b.typed(egui::Key::Home, "", Default::default());
+            assert_eq!(b.selection(), (0, 0), "rtl {rtl}");
+            assert_eq!(b.text_span.unwrap().0, left, "rtl {rtl}");
+            // A drag past the box's end selects on, the text scrolling under it.
+            b.drag(pos2(rc.center().x, mid), pos2(rc.right() + 60.0, mid));
+            let (lo, hi) = b.selection();
+            assert!(lo > 0 && hi > clicked.1, "rtl {rtl}: {lo} {hi}");
+            assert!(b.text_span.unwrap().0 < left, "rtl {rtl}: scrolled");
+        }
+        // A short text keeps to the box's start: the left, or the right in a right-to-left one.
+        for rtl in [false, true] {
+            let mut b = TextBoxRun::new("https://example.com/a*.zip");
+            b.rtl = rtl;
+            b.pass(Vec::new());
+            let (l, r) = b.text_span.unwrap();
+            if rtl {
+                assert!((r - (b.rc.right() - 5.0)).abs() < 1.0, "{l} {r}");
+            } else {
+                assert_eq!(l, b.rc.left() + 5.0);
+            }
+        }
+    }
+
     /// #1084: a right-click on a text box's selection keeps it, and its menu's Copy copies it, as
     /// in Windows' boxes. Select all from the menu, a right-click anywhere in the box, Copy: the
     /// whole text (it copied nothing: the right-click had put the caret where it was).
@@ -7974,6 +10485,627 @@ example.org"; // values typed in, not texts to translate
         b.click(at, Secondary);
         assert_eq!(b.selection(), (0, text.chars().count()));
         assert_eq!(b.choose(egui::Key::C), [text]);
+    }
+
+    /// A read-only value (D2527) drawn in passes, as [`TextBoxRun`] draws a text box: a box
+    /// ([`readonly_field`]) or a line of text ([`select_fit`]).
+    struct ReadonlyRun {
+        ctx: egui::Context,
+        rc: Rect,
+        value: String,
+        /// A line of text instead of a box.
+        label: bool,
+        rtl: bool,
+        ltr: bool,
+        id: Option<egui::Id>,
+        t: f64,
+        /// The texts drawn by the last pass.
+        texts: Vec<String>,
+        /// A line shortened in its middle ([`select_fit_middle`]) instead of at its end.
+        middle: bool,
+        /// What the window under it still saw after it, in the last pass: Alt+O (an access
+        /// key), Enter (the default button) and Escape (Cancel).
+        left: [bool; 3],
+    }
+
+    impl ReadonlyRun {
+        fn new(value: &str, width: f32, label: bool) -> Self {
+            let ctx = egui::Context::default();
+            let mut defs = egui::FontDefinitions::default();
+            install_fonts(&mut defs, None);
+            ctx.set_fonts(defs);
+            let mut run = Self {
+                ctx,
+                rc: Rect::from_min_size(pos2(20.0, 20.0), egui::vec2(width, 23.0)),
+                value: value.to_owned(),
+                label,
+                rtl: false,
+                ltr: true,
+                id: None,
+                t: 0.0,
+                texts: Vec::new(),
+                middle: false,
+                left: [false; 3],
+            };
+            run.pass(Vec::new());
+            run
+        }
+
+        /// A line shortened in its middle (a path).
+        fn middle(value: &str, width: f32) -> Self {
+            let mut run = Self::new(value, width, true);
+            run.middle = true;
+            run.pass(Vec::new());
+            run
+        }
+
+        /// One pass; what it copied.
+        fn pass(&mut self, events: Vec<egui::Event>) -> Vec<String> {
+            self.t += 0.05;
+            let raw = egui::RawInput {
+                time: Some(self.t),
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(600.0, 400.0))),
+                events,
+                ..Default::default()
+            };
+            let (rc, value, label, rtl, ltr, middle) = (
+                self.rc,
+                self.value.clone(),
+                self.label,
+                self.rtl,
+                self.ltr,
+                self.middle,
+            );
+            let mut left = [false; 3];
+            let mut out = self.ctx.run_ui(raw, |ui| {
+                let _s = Surface::enter_if(rtl, 0.0, 600.0);
+                if middle {
+                    let base = baseline_in(rc.top(), rc.height());
+                    select_fit_middle(ui, rc.left(), base, &value, TEXT(), rc.right(), "t2527");
+                } else if label {
+                    let base = baseline_in(rc.top(), rc.height());
+                    select_fit(
+                        ui,
+                        rc.left(),
+                        base,
+                        &value,
+                        TEXT(),
+                        rc.right(),
+                        ltr,
+                        "t2527",
+                    );
+                } else {
+                    readonly_field(ui, rc, &value, BG(), ltr, "t2527");
+                }
+                // The dialog's own keys, asked after its controls drew.
+                left = [
+                    mnemonic_pressed(ui, 'o'),
+                    enter_pressed(ui),
+                    escape_pressed(ui),
+                ];
+            });
+            self.left = left;
+            out.textures_delta.clear();
+            self.texts = out
+                .shapes
+                .iter()
+                .filter_map(|c| match &c.shape {
+                    egui::Shape::Text(t) => Some(t.galley.text().to_owned()),
+                    _ => None,
+                })
+                .collect();
+            let id = if label {
+                widget_id_in(&self.ctx, ("select-line", "t2527"))
+            } else {
+                widget_id_in(&self.ctx, ("readonly", "t2527"))
+            };
+            self.id = Some(id);
+            out.platform_output
+                .commands
+                .into_iter()
+                .filter_map(|c| match c {
+                    egui::OutputCommand::CopyText(t) => Some(t),
+                    _ => None,
+                })
+                .collect()
+        }
+
+        fn wait(&mut self) {
+            self.t += 2.0;
+            self.pass(Vec::new());
+        }
+
+        fn mid(&self) -> f32 {
+            baseline_in(self.rc.top(), self.rc.height()) - 4.0
+        }
+
+        fn click(&mut self, p: Pos2, button: egui::PointerButton) {
+            self.wait();
+            self.pass(vec![
+                egui::Event::PointerMoved(p),
+                TextBoxRun::button(p, button, true),
+            ]);
+            self.pass(vec![TextBoxRun::button(p, button, false)]);
+            self.pass(Vec::new());
+        }
+
+        fn double_click(&mut self, p: Pos2) {
+            use egui::PointerButton::Primary;
+            self.wait();
+            self.pass(vec![
+                egui::Event::PointerMoved(p),
+                TextBoxRun::button(p, Primary, true),
+            ]);
+            self.pass(vec![TextBoxRun::button(p, Primary, false)]);
+            self.pass(vec![TextBoxRun::button(p, Primary, true)]);
+            self.pass(vec![TextBoxRun::button(p, Primary, false)]);
+            self.pass(Vec::new());
+        }
+
+        fn drag(&mut self, a: Pos2, b: Pos2) {
+            use egui::PointerButton::Primary;
+            self.wait();
+            self.pass(vec![
+                egui::Event::PointerMoved(a),
+                TextBoxRun::button(a, Primary, true),
+            ]);
+            for k in 1..=4 {
+                self.pass(vec![egui::Event::PointerMoved(a.lerp(b, k as f32 / 4.0))]);
+            }
+            self.pass(vec![TextBoxRun::button(b, Primary, false)]);
+            self.pass(Vec::new());
+        }
+
+        fn key(&mut self, key: egui::Key, modifiers: egui::Modifiers) -> Vec<String> {
+            let copied = self.pass(vec![egui::Event::Key {
+                key,
+                physical_key: Some(key),
+                pressed: true,
+                repeat: false,
+                modifiers,
+            }]);
+            self.pass(Vec::new());
+            copied
+        }
+
+        /// Ctrl+C, as egui-winit sends it; what it copied.
+        fn copy(&mut self) -> Vec<String> {
+            let copied = self.pass(vec![egui::Event::Copy]);
+            self.pass(Vec::new());
+            copied
+        }
+
+        fn selection(&self) -> (usize, usize) {
+            let r = egui::TextEdit::load_state(&self.ctx, self.id.expect("drawn"))
+                .and_then(|s| s.cursor.char_range())
+                .expect("a caret");
+            let (a, b) = (r.primary.index.0, r.secondary.index.0);
+            (a.min(b), a.max(b))
+        }
+
+        fn focused(&self) -> bool {
+            self.ctx.memory(|m| m.has_focus(self.id.expect("drawn")))
+        }
+    }
+
+    /// The id [`widget_id`] gives `key` in the root viewport (the tests' only one).
+    fn widget_id_in(ctx: &egui::Context, key: impl std::hash::Hash + std::fmt::Debug) -> egui::Id {
+        let _ = ctx;
+        egui::Id::unique((egui::ViewportId::ROOT, key))
+    }
+
+    /// D2527: a read-only box takes a caret and a selection, but nothing changes it: typing,
+    /// Backspace, Delete, paste, cut and undo do nothing, and cut copies nothing.
+    #[test]
+    fn a_readonly_box_selects_but_takes_no_edits() {
+        let text = "https://example.com/files/archive.zip"; // data, not a text to translate
+        let n = text.chars().count();
+        let mut b = ReadonlyRun::new(text, 400.0, false);
+        let mid = b.mid();
+        b.click(pos2(b.rc.left() + 40.0, mid), egui::PointerButton::Primary);
+        assert!(b.focused());
+        let (lo, hi) = b.selection();
+        assert!(lo == hi && lo > 0 && lo < n, "a caret where clicked: {lo}");
+        // Shift+arrows select from the caret.
+        b.key(egui::Key::Home, Default::default());
+        for _ in 0..8 {
+            b.key(egui::Key::ArrowRight, egui::Modifiers::SHIFT);
+        }
+        assert_eq!(b.selection(), (0, 8));
+        let before = b.selection();
+        b.pass(vec![
+            egui::Event::Key {
+                key: egui::Key::X,
+                physical_key: Some(egui::Key::X),
+                pressed: true,
+                repeat: false,
+                modifiers: Default::default(),
+            },
+            egui::Event::Text("X".into()),
+        ]);
+        b.key(egui::Key::Backspace, Default::default());
+        b.key(egui::Key::Delete, Default::default());
+        b.key(egui::Key::Z, egui::Modifiers::COMMAND);
+        assert!(b.pass(vec![egui::Event::Paste("typed".into())]).is_empty());
+        assert!(
+            b.pass(vec![egui::Event::Cut]).is_empty(),
+            "cut copies nothing"
+        );
+        b.pass(Vec::new());
+        assert_eq!(b.selection(), before, "nothing moved the selection");
+        assert!(b.texts.iter().any(|t| t == text), "{:?}", b.texts);
+        assert!(
+            !b.texts
+                .iter()
+                .any(|t| t.contains("typed") || t.contains('X'))
+        );
+        // Ctrl+C copies the selection.
+        assert_eq!(b.copy(), ["https://"]);
+    }
+
+    /// D2527: a value cut with "..." to fit copies whole: Ctrl+C with only a caret copies the
+    /// whole value, and focused, the box shows all of it to select.
+    #[test]
+    fn a_cut_value_copies_whole() {
+        let text =
+            "https://downloads.example.com/archive/2026/november/a-very-long-folder-name/file.zip"; // data
+        for label in [false, true] {
+            let mut b = ReadonlyRun::new(text, 200.0, label);
+            assert!(
+                b.texts.iter().any(|t| t.ends_with("...")),
+                "label {label}: shown cut: {:?}",
+                b.texts
+            );
+            b.click(
+                pos2(b.rc.left() + 30.0, b.mid()),
+                egui::PointerButton::Primary,
+            );
+            assert!(b.focused(), "label {label}");
+            assert_eq!(b.copy(), [text], "label {label}: a caret copies all");
+            // Focused: the whole value is drawn (scrolled to the caret), not the cut one.
+            assert!(
+                b.texts.iter().any(|t| t == text),
+                "label {label}: {:?}",
+                b.texts
+            );
+            // End, then Shift+Home: all of it, past what showed.
+            b.key(egui::Key::End, Default::default());
+            b.key(egui::Key::Home, egui::Modifiers::SHIFT);
+            assert_eq!(b.selection(), (0, text.chars().count()), "label {label}");
+            assert_eq!(b.copy(), [text], "label {label}");
+        }
+    }
+
+    /// D2527: a double-click selects the whole value (egui's selected one word: "example").
+    #[test]
+    fn a_double_click_selects_the_whole_value() {
+        let text = "https://example.com/files/archive.zip"; // data
+        for label in [false, true] {
+            let mut b = ReadonlyRun::new(text, 400.0, label);
+            b.double_click(pos2(b.rc.left() + 70.0, b.mid()));
+            assert_eq!(b.selection(), (0, text.chars().count()), "label {label}");
+            assert_eq!(b.copy(), [text], "label {label}");
+            // A drag selects part of it.
+            // From before its first letter (the box's text starts 5 px in).
+            let from = b.rc.left() + if label { 1.0 } else { 6.0 };
+            b.drag(pos2(from, b.mid()), pos2(b.rc.left() + 60.0, b.mid()));
+            let (lo, hi) = b.selection();
+            assert!(lo == 0 && hi > 3 && hi < 20, "label {label}: {lo} {hi}");
+            let part: String = text.chars().take(hi).collect();
+            assert_eq!(b.copy(), [part], "label {label}");
+        }
+    }
+
+    /// D2527: the right-click menu has Copy and Select all; Copy copies the selection, or the
+    /// whole value; Select all selects it.
+    #[test]
+    fn the_readonly_menu_copies_and_selects_all() {
+        use egui::PointerButton::Secondary;
+        let labels: Vec<&str> = readonly_entries(true)
+            .iter()
+            .filter_map(|e| match e {
+                crate::chrome::MenuEntry::Item(l, ..) => Some(*l),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(labels, ["&Copy", "Select &all"]);
+        let text = "https://example.com/files/archive.zip"; // data
+        for label in [false, true] {
+            let mut b = ReadonlyRun::new(text, 400.0, label);
+            let at = pos2(b.rc.left() + 60.0, b.mid());
+            // Unfocused: Copy copies all of it.
+            b.click(at, Secondary);
+            assert_eq!(
+                b.key(egui::Key::C, Default::default()),
+                [text],
+                "label {label}"
+            );
+            b.click(at, Secondary);
+            assert!(b.key(egui::Key::A, Default::default()).is_empty());
+            assert_eq!(b.selection(), (0, text.chars().count()), "label {label}");
+            // A part selected keeps under the right-click; Copy copies it.
+            b.key(egui::Key::Home, Default::default());
+            for _ in 0..5 {
+                b.key(egui::Key::ArrowRight, egui::Modifiers::SHIFT);
+            }
+            b.click(pos2(b.rc.left() + 12.0, b.mid()), Secondary);
+            assert_eq!(b.selection(), (0, 5), "label {label}");
+            assert_eq!(
+                b.key(egui::Key::C, Default::default()),
+                ["https"],
+                "label {label}"
+            );
+        }
+    }
+
+    /// D2527: in a right-to-left interface, a value mixing Latin and Arabic selects and copies
+    /// by its own characters: the whole of it, and the part the arrows select.
+    #[test]
+    fn a_mixed_value_selects_in_a_right_to_left_interface() {
+        let text = "https://example.com/\u{645}\u{644}\u{641}.zip"; // data
+        for (label, ltr) in [(false, true), (true, false), (true, true)] {
+            let mut b = ReadonlyRun::new(text, 400.0, label);
+            b.rtl = true;
+            b.ltr = ltr;
+            b.pass(Vec::new());
+            b.double_click(pos2(b.rc.center().x + 100.0, b.mid()));
+            assert_eq!(b.selection(), (0, text.chars().count()), "{label} {ltr}");
+            assert_eq!(b.copy(), [text]);
+            // Shift and the arrow that reads on from its start (which, by the paragraph's
+            // direction): a part selected, and copied as selected.
+            b.key(egui::Key::Home, Default::default());
+            for _ in 0..22 {
+                b.key(egui::Key::ArrowRight, egui::Modifiers::SHIFT);
+            }
+            if b.selection().0 == b.selection().1 {
+                for _ in 0..22 {
+                    b.key(egui::Key::ArrowLeft, egui::Modifiers::SHIFT);
+                }
+            }
+            let (lo, hi) = b.selection();
+            assert!(hi > lo, "{label} {ltr}: {lo} {hi}");
+            let chars: Vec<char> = text.chars().collect();
+            let part: String = chars[lo..hi].iter().collect();
+            assert_eq!(b.copy(), [part], "{label} {ltr}");
+        }
+    }
+
+    /// D2527 review: Copy takes off only the isolates MDM wraps a value in; a value that holds a
+    /// right-to-left override (or a mark of its own) is copied byte for byte. (One the value
+    /// leaves open gets its closing PDF from the isolate around it, [`crate::i18n::ltr`], so it
+    /// can't spill over the text after it: a value shown as it is keeps even that.)
+    #[test]
+    fn copy_keeps_a_values_own_direction_marks() {
+        let balanced = "invoice\u{202E}fdp\u{202C}.exe \u{200E}x\u{200F}"; // data
+        assert_eq!(without_isolates(&crate::i18n::ltr(balanced)), balanced);
+        assert_eq!(without_isolates(&crate::i18n::isolate(balanced)), balanced);
+        assert_eq!(without_isolates("\u{2067}a\u{2069}"), "a");
+        let open = "invoice\u{202E}fdp.exe"; // data
+        for label in [false, true] {
+            for (shown, copied) in [(crate::i18n::ltr(balanced), balanced), (open.into(), open)] {
+                let mut b = ReadonlyRun::new(&shown, 400.0, label);
+                b.double_click(pos2(b.rc.left() + 30.0, b.mid()));
+                assert_eq!(b.copy(), [copied], "label {label}");
+            }
+        }
+    }
+
+    /// D2527 review: a focused read-only value takes no key the window answers: Alt+letter (an
+    /// access key, with the text X11 types along with it), Enter and Escape reach the dialog.
+    #[test]
+    fn a_focused_value_leaves_the_dialogs_keys() {
+        let text = "https://example.com/files/archive.zip"; // data
+        for label in [false, true] {
+            let mut b = ReadonlyRun::new(text, 400.0, label);
+            b.click(
+                pos2(b.rc.left() + 40.0, b.mid()),
+                egui::PointerButton::Primary,
+            );
+            assert!(b.focused(), "label {label}");
+            let key = |key, modifiers| egui::Event::Key {
+                key,
+                physical_key: Some(key),
+                pressed: true,
+                repeat: false,
+                modifiers,
+            };
+            b.pass(vec![
+                key(egui::Key::O, egui::Modifiers::ALT),
+                egui::Event::Text("o".into()),
+            ]);
+            assert_eq!(
+                b.left[0],
+                !cfg!(target_os = "macos"),
+                "label {label}: Alt+O is the dialog's"
+            );
+            assert!(b.focused(), "label {label}");
+            b.pass(vec![key(egui::Key::Enter, egui::Modifiers::NONE)]);
+            assert!(b.left[1], "label {label}: Enter is the default button's");
+            assert!(b.focused(), "label {label}");
+            b.pass(vec![key(egui::Key::Escape, egui::Modifiers::NONE)]);
+            assert!(b.left[2], "label {label}: Escape is Cancel's");
+            // Nothing changed it, or moved its caret off the value.
+            assert!(b.texts.iter().any(|t| t == text), "label {label}");
+        }
+    }
+
+    /// D2527 review: a press on a path shown cut in its middle selects all of it (the box under
+    /// it holds the whole path, whose characters there aren't the ones in sight).
+    #[test]
+    fn a_press_on_a_path_cut_in_its_middle_selects_it_all() {
+        let path = "C:\\Test\\a-very-long-folder-name\\another-long-folder\\video-file.mp4"; // data
+        let mut b = ReadonlyRun::middle(path, 200.0);
+        assert!(
+            b.texts
+                .iter()
+                .any(|t| t.contains("...") && t.ends_with(".mp4")),
+            "cut in its middle: {:?}",
+            b.texts
+        );
+        b.click(
+            pos2(b.rc.right() - 20.0, b.mid()),
+            egui::PointerButton::Primary,
+        );
+        assert!(b.focused());
+        assert_eq!(b.selection(), (0, path.chars().count()));
+        assert_eq!(b.copy(), [path]);
+        // Focused, it shows whole: a press places the caret again.
+        b.click(
+            pos2(b.rc.left() + 30.0, b.mid()),
+            egui::PointerButton::Primary,
+        );
+        let (lo, hi) = b.selection();
+        assert!(lo == hi && lo > 0, "a caret: {lo} {hi}");
+    }
+
+    /// D2527 review: a selectable line is a read-only text box named by the caption on its row
+    /// ("Type:"), never by the line over it; a name given is said; no second node says it again.
+    #[test]
+    fn a_selectable_line_is_named_by_its_row() {
+        use egui::accesskit::Role;
+        let ctx = egui::Context::default();
+        let mut defs = egui::FontDefinitions::default();
+        install_fonts(&mut defs, None);
+        ctx.set_fonts(defs);
+        ctx.enable_accesskit();
+        let mut nodes = Vec::new();
+        for _ in 0..2 {
+            let input = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(500.0, 400.0))),
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| {
+                let p = ui.painter().clone();
+                text(&p, 10.0, 30.0, "Type:", TEXT());
+                select_fit(ui, 80.0, 30.0, "ZIP archive", TEXT(), 400.0, false, "a");
+                // A sentence over a line, no caption on its row.
+                text(&p, 10.0, 60.0, "The download ended.", TEXT());
+                select_fit(
+                    ui,
+                    10.0,
+                    76.0,
+                    "Result: complete",
+                    TEXT(),
+                    400.0,
+                    false,
+                    "b",
+                );
+                select_fit_named(
+                    ui,
+                    10.0,
+                    100.0,
+                    "https://example.com/a.zip",
+                    TEXT(),
+                    400.0,
+                    true,
+                    Some("Address"),
+                    "c",
+                );
+            });
+            out.textures_delta.clear();
+            let u = out
+                .platform_output
+                .accesskit_update
+                .expect("AccessKit is on");
+            nodes = u
+                .nodes
+                .into_iter()
+                .filter(|(_, n)| n.role() == Role::TextInput)
+                .map(|(_, n)| (n.label().map(str::to_owned), n.value().map(str::to_owned)))
+                .collect();
+            // The update's node order isn't the drawing order (it differs between 32 and 64-bit
+            // builds): compare the lines, not their order.
+            nodes.sort();
+        }
+        assert_eq!(
+            nodes,
+            [
+                (None, Some("Result: complete".into())),
+                (
+                    Some("Address".into()),
+                    Some("https://example.com/a.zip".into())
+                ),
+                (Some("Type".into()), Some("ZIP archive".into())),
+            ]
+        );
+    }
+
+    /// #2423: navigating down and back up with the Up/Down Arrow keys scrolls the multi-line
+    /// box to keep the caret in view instead of leaving the scroll offset pinned.
+    #[test]
+    fn a_multi_line_box_follows_arrow_keys_up_and_down() {
+        use egui::PointerButton::Primary;
+        let text = (0..12)
+            .map(|i| format!("EXT{i:02}"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let mut b = TextBoxRun::with(&text, true);
+        b.rc = Rect::from_min_size(pos2(20.0, 20.0), egui::vec2(380.0, 59.0));
+        b.pass(Vec::new());
+        let top_y = b.text_y.expect("drawn text top");
+        let at = b.rc.left_top() + egui::vec2(10.0, 8.0);
+        b.click(at, Primary);
+        for _ in 0..11 {
+            b.typed(egui::Key::ArrowDown, "", Default::default());
+        }
+        let scrolled_y = b.text_y.expect("drawn text after ArrowDown");
+        assert!(
+            scrolled_y < top_y - 20.0,
+            "ArrowDown did not scroll down: top_y={top_y}, scrolled_y={scrolled_y}"
+        );
+        for _ in 0..11 {
+            b.typed(egui::Key::ArrowUp, "", Default::default());
+        }
+        let back_y = b.text_y.expect("drawn text after ArrowUp");
+        assert!(
+            (back_y - top_y).abs() < 1.0,
+            "ArrowUp did not scroll back up: top_y={top_y}, scrolled_y={scrolled_y}, back_y={back_y}"
+        );
+        // Also the exact report sequence: scroll to the bottom, click the last line, press Up
+        // Arrow repeatedly back to the first line.
+        b.pass(vec![
+            egui::Event::PointerMoved(b.rc.center()),
+            egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Line,
+                delta: egui::vec2(0.0, -20.0),
+                modifiers: Default::default(),
+                phase: egui::TouchPhase::Move,
+                source: egui::MouseWheelSource::Unknown,
+            },
+        ]);
+        b.pass(Vec::new());
+        let wheel_bottom_y = b.text_y.expect("drawn text after wheel");
+        assert!(
+            wheel_bottom_y < top_y - 20.0,
+            "wheel did not scroll down: top_y={top_y}, wheel_bottom_y={wheel_bottom_y}"
+        );
+        b.click(pos2(b.rc.left() + 60.0, b.rc.bottom() - 8.0), Primary);
+        assert!(
+            b.selection().0 > 50,
+            "click at bottom did not place caret near end: {:?}",
+            b.selection()
+        );
+        for _ in 0..11 {
+            b.typed(egui::Key::ArrowUp, "", Default::default());
+        }
+        assert_eq!(
+            b.selection(),
+            (5, 5),
+            "11 ArrowUps from bottom line end should reach end of first line"
+        );
+        b.typed(egui::Key::ArrowUp, "", Default::default());
+        assert_eq!(
+            b.selection(),
+            (0, 0),
+            "caret did not reach start after ArrowUp"
+        );
+        let wheel_back_y = b
+            .text_y
+            .expect("drawn text after ArrowUp from bottom click");
+        assert!(
+            (wheel_back_y - top_y).abs() < 1.0,
+            "ArrowUp from bottom did not scroll back up: top_y={top_y}, wheel_bottom_y={wheel_bottom_y}, wheel_back_y={wheel_back_y}"
+        );
     }
 
     /// An open menu takes the keys whole: its item's letter, pressed as the system sends it (the
@@ -8499,6 +11631,69 @@ example.org"; // values typed in, not texts to translate
     }
 
     #[test]
+    fn the_words_around_a_box_name_it() {
+        // The same sentence `english_lands_where_the_pieces_were` lays out.
+        assert_eq!(
+            sentence_names(
+                "Download no more than {mb} MBytes\nevery {hours} hours",
+                &["mb", "hours"]
+            ),
+            vec![
+                "Download no more than MBytes".to_owned(),
+                "every hours".to_owned()
+            ]
+        );
+    }
+
+    #[test]
+    fn a_translation_names_a_box_in_its_own_words() {
+        // Boxes first on each line, as `a_translation_moves_the_boxes` places them: the words
+        // between two boxes join both their names.
+        assert_eq!(
+            sentence_names("{hours} h: {mb} MB", &["mb", "hours"]),
+            vec!["h: MB".to_owned(), "h:".to_owned()]
+        );
+        // #1662: two boxes, each after its own words: the words between them are the second's.
+        assert_eq!(
+            sentence_names("from {from} to {to}", &["from", "to"]),
+            vec!["from".to_owned(), "to".to_owned()]
+        );
+        // A box alone on its line takes the sentence's own words, placeholders dropped; a
+        // sentence of nothing but the box names it with nothing.
+        assert_eq!(
+            sentence_names("{mb}\nevery {hours} hours", &["mb"]),
+            vec!["every hours".to_owned()]
+        );
+        assert_eq!(sentence_names("{mb}", &["mb"]), vec![String::new()]);
+    }
+
+    #[test]
+    fn real_translations_name_their_boxes_in_their_own_words() {
+        // Box first, as the Japanese catalog runs it.
+        assert_eq!(
+            sentence_names("{files}個のファイルを同時にダウンロード", &["files"]),
+            vec!["個のファイルを同時にダウンロード".to_owned()]
+        );
+        // Right to left, the words in the sentence's own logical order.
+        assert_eq!(
+            sentence_names("تنزيل {files} ملفا في الوقت نفسه", &["files"]),
+            vec!["تنزيل ملفا في الوقت نفسه".to_owned()]
+        );
+    }
+
+    #[test]
+    fn a_leftover_placeholder_and_an_accelerator_letter_drop_out_of_a_name() {
+        assert_eq!(
+            sentence_names("Download {files} {n} files", &["files"]),
+            vec!["Download files".to_owned()]
+        );
+        assert_eq!(
+            sentence_names("D&ownload {files} files", &["files"]),
+            vec!["Download files".to_owned()]
+        );
+    }
+
+    #[test]
     fn a_long_lead_pushes_a_left_aligned_box() {
         let line = [SentenceLine {
             lead: Lead::Left(242.0),
@@ -8609,5 +11804,115 @@ example.org"; // values typed in, not texts to translate
         assert_eq!(texts.last().unwrap().2, "c");
         assert_eq!(texts.last().unwrap().1, 364.0);
         assert!(rects[1].min.x > 170.0);
+    }
+
+    #[test]
+    fn caption_for_keeps_whole_long_caption() {
+        let ctx = egui::Context::default();
+        let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            let p = ui.painter();
+            let long_caption =
+                "Anzahl der Wiederholungsversuche für jede Datei, wenn der Download fehlgeschlagen ist:";
+            let drawn = Rect::from_min_size(pos2(10.0, 10.0), vec2(100.0, 20.0));
+            note_caption(p, long_caption, drawn);
+            let control_rect = Rect::from_min_size(pos2(120.0, 10.0), vec2(50.0, 20.0));
+            let name = caption_for(ui.ctx(), control_rect);
+            assert_eq!(
+                name,
+                Some("Anzahl der Wiederholungsversuche für jede Datei, wenn der Download fehlgeschlagen ist".to_owned())
+            );
+        });
+        out.textures_delta.clear();
+    }
+
+    /// #1692: each round radio button is a RadioButton with Click, Focus and its checked state
+    /// (Toggled, which AccessKit maps to UI Automation's SelectionItem and AT-SPI's Checked), and
+    /// pressing an unselected one through AccessKit (or moving with the arrows) updates both
+    /// buttons' states in that same frame's tree, without waiting for a later repaint.
+    #[test]
+    fn a_radio_group_answers_assistive_select_in_the_same_frame() {
+        use egui::accesskit::{Action, Role, Toggled};
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        // Labels from variables: the catalog's extractor takes literal ones as texts to translate.
+        let (first, second) = ("Quick cut", "Exact cut");
+        let run = |choice: &mut usize, events: Vec<egui::Event>| {
+            let mut ids = [egui::Id::NULL; 2];
+            let mut out = ctx.run_ui(
+                egui::RawInput {
+                    events,
+                    focused: true,
+                    ..Default::default()
+                },
+                |ui| {
+                    let a = radio_light(ui, pos2(20.0, 20.0), *choice == 0, first, true);
+                    if a.clicked() {
+                        *choice = 0;
+                    }
+                    let b = radio_light(ui, pos2(140.0, 20.0), *choice == 1, second, true);
+                    if b.clicked() {
+                        *choice = 1;
+                    }
+                    if let Some(i) = radio_keys(ui, &[a.clone(), b.clone()]) {
+                        *choice = i;
+                    }
+                    ids = [a.id, b.id];
+                },
+            );
+            out.textures_delta.clear();
+            let tree = out
+                .platform_output
+                .accesskit_update
+                .expect("AccessKit tree");
+            let state_of = |id: egui::Id| {
+                let (_, n) = tree
+                    .nodes
+                    .iter()
+                    .find(|(nid, _)| *nid == id.accesskit_id())
+                    .expect("radio node");
+                assert_eq!(n.role(), Role::RadioButton);
+                assert!(n.supports_action(Action::Click));
+                assert!(n.supports_action(Action::Focus));
+                (n.label().unwrap_or("").to_owned(), n.toggled())
+            };
+            (
+                ids,
+                state_of(ids[0]),
+                state_of(ids[1]),
+                tree.focus,
+                out.platform_output.events,
+            )
+        };
+
+        let mut choice = 0;
+        let (ids, a, b, _, _) = run(&mut choice, vec![]);
+        assert_eq!(a, (first.to_owned(), Some(Toggled::True)));
+        assert_eq!(b, (second.to_owned(), Some(Toggled::False)));
+
+        // UI Automation's SelectionItem.Select() (and AT-SPI's "click") sends Action::Click: in
+        // this single frame, the chosen radio turns True, the previous one False, and focus moves.
+        let (ids, a, b, focus, events) =
+            run(&mut choice, vec![ask(ids[1].accesskit_id(), Action::Click)]);
+        assert_eq!(choice, 1);
+        assert_eq!(a, (first.to_owned(), Some(Toggled::False)));
+        assert_eq!(b, (second.to_owned(), Some(Toggled::True)));
+        assert_eq!(focus, ids[1].accesskit_id());
+        assert!(events.iter().any(|e| {
+            matches!(e, egui::output::OutputEvent::Clicked(info) if info.selected == Some(true))
+        }));
+
+        // An arrow key in the group switches back in the same frame too.
+        let left = egui::Event::Key {
+            key: egui::Key::ArrowLeft,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let (ids, a, b, focus, _) = run(&mut choice, vec![left]);
+        assert_eq!(choice, 0);
+        assert_eq!(a, (first.to_owned(), Some(Toggled::True)));
+        assert_eq!(b, (second.to_owned(), Some(Toggled::False)));
+        assert_eq!(focus, ids[0].accesskit_id());
     }
 }

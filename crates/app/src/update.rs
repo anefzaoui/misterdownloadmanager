@@ -33,6 +33,33 @@ pub fn asset_for(install: Install, version: &str, assets: &[(String, String)]) -
     asset_of(install, Arch::THIS, WINDOWS_7, version, assets)
 }
 
+/// Whether this copy should offer, once, to become the regular one: it is Windows 7's build
+/// (docs/windows-7.md), and this PC runs Windows 10 or later, where the regular build draws with
+/// Direct3D 12 and has the browser-like connection. Windows 8 and 8.1 keep Windows 7's build:
+/// the regular one needs Windows 10.
+pub fn offers_switch() -> bool {
+    #[cfg(windows)]
+    {
+        WINDOWS_7 && crate::win32::windows_10_or_later()
+    }
+    #[cfg(not(windows))]
+    {
+        false
+    }
+}
+
+/// The regular build's release file that replaces this Windows 7 copy, the same kind of copy for
+/// the same processor ([`offers_switch`]): the installer's setup over the installed one (the same
+/// AppId, the same folder), a zip's files over the zip's. The list and settings stay where they
+/// are, as in any update.
+pub fn regular_asset_for(
+    install: Install,
+    version: &str,
+    assets: &[(String, String)],
+) -> Option<String> {
+    asset_of(install, Arch::THIS, false, version, assets)
+}
+
 /// [`asset_for`] for a copy built for `arch`, for Windows 10 or later.
 #[cfg(test)]
 fn asset_on(
@@ -509,6 +536,22 @@ mod tests {
             asset_for(Install::Installer, "1.0.0", &assets),
             asset_of(Install::Installer, Arch::THIS, WINDOWS_7, "1.0.0", &assets)
         );
+        // The switch from Windows 7's build to the regular one takes the regular files of the
+        // same kind and processor, never Windows 7's.
+        for install in [Install::Installer, Install::PortableZip, Install::PlainZip] {
+            assert_eq!(
+                regular_asset_for(install, "1.0.0", &assets),
+                asset_of(install, Arch::THIS, false, "1.0.0", &assets)
+            );
+            assert!(
+                regular_asset_for(install, "1.0.0", &assets).is_none_or(|n| !n.contains("win7")),
+                "{install:?}"
+            );
+        }
+        // Only Windows 7's build offers it, and only on Windows 10 or later.
+        if !WINDOWS_7 {
+            assert!(!offers_switch());
+        }
     }
 
     #[test]

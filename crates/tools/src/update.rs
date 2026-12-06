@@ -686,6 +686,10 @@ Connection: close
                 [format!("MisterDownloadManager-1.0.0-win7-{a}.zip")]
             );
         }
+        // The version from tools/release/version.py: the names say its display form, Windows'
+        // file version its four numbers (a pre-release's below its release's).
+        assert!(script.contains("\"/DAppVersion=$version\", \"/DFileVersion=$($forms.win4)\""));
+        assert!(iss.contains("\nVersionInfoVersion={#FileVersion}\n"));
         for arch in [Arch::X64, Arch::Arm64, Arch::X86] {
             let (a, suffix) = match arch {
                 Arch::X64 => ("x64", String::new()),
@@ -714,6 +718,11 @@ Connection: close
         assert!(
             script.contains("\nname=\"MisterDownloadManager-$version-linux-$arch\"\n"),
             "build-linux.sh names its files differently"
+        );
+        // The packages' own versions (0.6.0~pre.1: apt and dnf upgrade it to 0.6.0).
+        assert!(
+            script.contains("\nVersion: $version_deb\n")
+                && script.contains("\nVersion: $version_rpm\n")
         );
         // Its processors, as the names say them.
         for (machine, arch) in [("x86_64", "x86_64"), ("aarch64", "arm64")] {

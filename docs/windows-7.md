@@ -25,7 +25,10 @@ setup, portable zip and plain zip are the same three kinds as for Windows 10 and
 **Help → Check for updates** keeps a Windows 7 copy on the Windows 7 files: it never updates it to
 the files for Windows 10 and 11, which don't start on Windows 7, and those never update to these.
 On Windows 10 or 11, take the usual files instead: they draw faster (Direct3D 12) and have
-everything below.
+everything below. A Windows 7 copy started on Windows 10 or 11 offers this once, in **Check for
+updates**: **Switch now** puts the regular copy of the latest release in its place (the setup over
+the installed one, or the zip's files over the zip's), and your download list and settings stay as
+they are. **Not now** keeps the Windows 7 copy, and it isn't asked again.
 
 ## What Windows 7 needs
 
@@ -36,9 +39,10 @@ everything below.
   OpenGL only. Windows' own OpenGL (version 1.1, what a PC without its graphics driver, a virtual
   machine without its guest tools or Remote Desktop gets) can't draw them: MDM then says so in a
   message and ends.
-- **Trusted certificates kept current** (Windows Update's automatic root certificate updates, on
-  unless a company turned them off): MDM checks each secure (HTTPS) site's certificate with
-  Windows, as on Windows 10 and 11.
+- **Nothing for certificates:** MDM checks each secure (HTTPS) site's certificate with Windows
+  first, as on Windows 10 and 11. Where Windows' own store can't vouch for a site (a Windows 7
+  whose root certificates stopped updating lacks the newer roots, such as Let's Encrypt's), MDM
+  checks it with Mozilla's root certificates, the ones Firefox carries, built into MDM.
 
 ## What's different on Windows 7
 
@@ -47,9 +51,11 @@ everything below.
 - **Video pages:** yt-dlp's own Windows builds no longer start on Windows 7 (since its 2024.11.04
   version), so MDM doesn't download one there. **Helpers...** says MDM has no copy for this system:
   choose a yt-dlp that runs on Windows 7 with **Use another program...**, and MDM uses it.
-- **ffmpeg** (64-bit Windows 7): MDM downloads the same build as on Windows 10, which says it
-  is made for Windows 7 and later. On 32-bit Windows 7, as on 32-bit Windows 10, none is built
-  that MDM can check: choose your own in **Helpers...**.
+  Node.js, the JavaScript runtime MDM downloads for yt-dlp elsewhere, stopped running on Windows 7
+  with its version 14: MDM doesn't download it there either.
+- **ffmpeg:** MDM downloads its own build, the same as on Windows 10, for 64-bit and 32-bit
+  Windows 7. It needs Windows' Universal C Runtime (update KB2999226, which Windows Update or any
+  Visual C++ 2015 or later runtime installs).
 - **gallery-dl:** MDM downloads its 32-bit build on both kinds of Windows 7: it is the one still
   built with a Python that runs on Windows 7.
 - **Sites with a bot check:** the browser-like connection, which MDM tries once when a site's bot
@@ -87,7 +93,7 @@ supported client"), or a note for what the documentation doesn't cover. CI runs 
 A new import fails it until it is looked up and added (`imports.py docs` fills the rows from a
 checkout of [MicrosoftDocs/sdk-api](https://github.com/MicrosoftDocs/sdk-api)). A function only
 newer Windows has is looked up when it is needed instead (`GetProcAddress`), with Windows 7's way
-beside it, as `win32.rs`'s `dpi` module does for Windows 10's DPI functions.
+beside it, as `win32.rs`'s `dpi_fns` does for Windows 10's DPI functions.
 
 Two libraries load a function by name themselves, which no import table shows: BoringSSL (the
 browser-like connection's) takes Windows 8's `ProcessPrng` and ends the program without it, so the

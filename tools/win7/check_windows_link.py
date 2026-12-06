@@ -22,7 +22,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Cargo.lock's checksums for the published crates (main before the patch).
 CRATES = {
     "0.2.1": "f0805222e57f7521d6a62e36fa9163bc891acd422f971defe97d64e70d0a4fe5",
-    "0.1.3": "5e6ad25900d524eaabdbbb96d20b4311e1e7ae1699af4fb28c17ae66c80d798a",
 }
 
 ARM = '''    // Windows 7's build: combase.dll's functions from ole32.dll (see the top of the file).

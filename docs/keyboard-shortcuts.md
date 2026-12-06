@@ -35,8 +35,8 @@ everywhere.
 | **Alt+Enter** | **Properties** of the selected download |
 | **Ctrl+M** or **F2** | Move or rename the selected download |
 | **Shift+F10** or the **Menu** key | Open the selected download's menu |
-| **Delete** | Delete the selected downloads (asks first) |
-| **Shift+Delete** | Delete the selected downloads and their files (asks first) |
+| **Delete** | Delete the selected downloads from the list (asks first, unless you turned the question off; their files stay unless you tick the box) |
+| **Shift+Delete** | Delete the selected downloads and their files (always asks first) |
 
 ## Selecting
 
@@ -108,8 +108,11 @@ In **Add URL**'s address and **Download File Info**'s **Save As**, **Up** / **Do
 the addresses and folders used before.
 
 Right-click any text box for **Undo**, **Cut**, **Copy**, **Paste**, **Delete** and **Select
-all**. A read-only value (an address, a path, a version) copies with **Ctrl+C** or its
-right-click menu.
+all**. A read-only value (an address, a path, a size, an error, a version) selects like normal
+text: click for a caret, drag or **Shift** + the arrows to select part of it, double-click for
+all of it. **Ctrl+C** or its right-click menu (**Copy**, **Select all**) copies what is
+selected, or the whole value when nothing is; a value cut with "..." copies whole. It can't be
+changed.
 
 In the Scheduler's time and date boxes, **Up** / **Down** and the number keys change the selected
 part, and **Left** / **Right** move between parts. In the calendar, the arrows move a day or a
