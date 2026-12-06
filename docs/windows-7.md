@@ -59,7 +59,8 @@ they are. **Not now** keeps the Windows 7 copy, and it isn't asked again.
   only way the Windows 7 build draws, so there is nothing to choose.
 - **Video pages:** yt-dlp's own Windows builds no longer start on Windows 7 (since its 2024.11.04
   version), so MDM doesn't download one there. **Helpers...** says MDM has no copy for this system:
-  choose a yt-dlp that runs on Windows 7 with **Use another program...**, and MDM uses it.
+  choose a yt-dlp that runs on Windows 7 with **Use another program...**, and MDM uses it. The
+  first start's **Video helpers** step offers ffmpeg alone there, and says the same.
   Node.js, the JavaScript runtime MDM downloads for yt-dlp elsewhere, stopped running on Windows 7
   with its version 14: MDM doesn't download it there either.
 - **ffmpeg:** MDM downloads its own build, the same as on Windows 10, for 64-bit and 32-bit
@@ -80,7 +81,9 @@ they are. **Not now** keeps the Windows 7 copy, and it isn't asked again.
   and it doesn't tell programs whether a connection is metered, so MDM doesn't pause sharing
   torrents on one.
 - **Text:** Windows 7's DirectWrite lacks what MDM's classic text drawing uses, so MDM draws its
-  text itself, as it does for scripts DirectWrite doesn't draw.
+  text itself, as it does for scripts DirectWrite doesn't draw. Windows 7 has a font of its own
+  for many scripts that later Windows draw with one (Mangal for Hindi, Shruti for Gujarati, Latha
+  for Tamil, Sylfaen for Georgian...), and MDM finds each of them.
 
 ## For developers
 

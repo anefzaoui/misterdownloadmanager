@@ -2942,13 +2942,11 @@ These ship in a later version, when they're ready.
 
 ### Being built
 
-- 🔄 Automatic crash, freeze and error reports, for those who agree once: a relay files each
-  problem as one GitHub issue, kept up to date, with nothing personal in it; the report MDM
-  would send and its checks are in review, the question, "See what's sent" and the Options switch
-  come next ([#2707](https://github.com/anefzaoui/misterdownloadmanager/issues/2707))
-  problem as one GitHub issue, kept up to date, with nothing personal in it; the relay and the
-  per-release function index it checks stacks against are in review, the app's side comes next
-  ([#2707](https://github.com/anefzaoui/misterdownloadmanager/issues/2707))
+- 🔄 Automatic crash, freeze and error reports, for those who agree: a relay files each problem
+  as one GitHub issue, kept up to date, with nothing personal in it; the relay and the report MDM
+  would send, with its checks, are done; the crash report window's **Send automatically** and
+  "See what's sent", the Options switch and sending with retries are in review; putting the relay
+  online comes next ([#2707](https://github.com/anefzaoui/misterdownloadmanager/issues/2707))
 - ✅ Tests: `tools/extension/e2e.mjs` writes a marker file when creating its `E2E_WORK` folder, refuses to delete a non-empty folder without it, and rejects drive roots, the repository and user folders ([#2639](https://github.com/anefzaoui/misterdownloadmanager/issues/2639))
 - ✅ Tests: the Android emulator test installs the next edition only once Android has let go of the last one's files in the Download folder, so its first download is no longer refused at the end ("Operation not permitted") when Android gets to that late
 - ✅ Tests: the check that selectable read-only lines are named by their row compares the lines, not the order the accessibility update lists them in, which differs on 32-bit Windows
@@ -3046,6 +3044,14 @@ These ship in a later version, when they're ready.
 - ✅ Windows 7: the first secure connection no longer waits 20 seconds to over a minute (Check for
   updates failed): servers are checked with Mozilla's roots first, Windows' only for what those
   can't vouch for ([#2659](https://github.com/anefzaoui/misterdownloadmanager/issues/2659))
+- ✅ Windows 7: the first start's Video helpers step offers ffmpeg alone and says how to choose a
+  yt-dlp, instead of offering one MDM can't download there
+  ([#2657](https://github.com/anefzaoui/misterdownloadmanager/issues/2657))
+- ✅ Windows 7: Georgian, Gujarati and the other languages whose script Windows 7 draws with a font
+  of its own show their names instead of boxes
+  ([#2660](https://github.com/anefzaoui/misterdownloadmanager/issues/2660))
+- ✅ Windows 7: Resume after Pause goes on with a torrent's own files instead of asking whether MDM
+  made them ([#2648](https://github.com/anefzaoui/misterdownloadmanager/issues/2648))
 
 ### Bugs being looked into
 
