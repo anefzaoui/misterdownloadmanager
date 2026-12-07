@@ -359,3 +359,5 @@ photos are committed in `art/contributors/`, since GitHub can't round a picture 
 `cargo test` runs unit tests and end-to-end downloads against `mdm-labserver` with injected
 faults (slow, dropped and refused connections, servers without ranges, changing files).
 `tools/bench` runs the published speed comparison; its raw data is in `docs/bench/`.
+
+<!-- CI scope demo for #2819 and #2820; this branch is never merged. -->
