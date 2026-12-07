@@ -1412,11 +1412,17 @@ msgstr "সারিতে যোগ করুন:"
 msgid "Add torrent"
 msgstr "টরেন্ট যোগ করুন"
 
-#. text in the Add torrent window
+#. text in the Add torrent window; text in torrentphone.rs
 #. Add trackers window title
+#. Add torrent, a button: add the new trackers to the torrent already in the download list
 #, fuzzy
 msgid "Add trackers"
 msgstr "ট্র্যাকার যোগ করুন"
+
+#. text in the Add torrent window
+#. Add torrent: under "Already in the download list"; "Add trackers" is the button: use its translation
+msgid "Add trackers gives the torrent in the list the new trackers."
+msgstr ""
 
 #. text in the Add torrent window
 #. the trailing ... means it is still going on: keep it
@@ -1715,6 +1721,11 @@ msgstr "অনুমোদিত শংসাপত্র"
 #. text in errors.rs
 msgid "already being downloaded: {path}"
 msgstr "ইতোমধ্যে ডাউনলোড হচ্ছে: {path}"
+
+#. text in the Add torrent window
+#. Add torrent: the title in the empty list of files when the torrent is already in the download list
+msgid "Already in the download list"
+msgstr ""
 
 #. text in the Link grabber window
 #. Link grabber: the package of links the download list has already
@@ -2504,7 +2515,7 @@ msgstr "পুনরায় শুরু করা যায় না: থা
 msgid "Canada"
 msgstr "কানাডা"
 
-#. text in android/notices.rs; button in the Batch download window; text in batchphone.rs; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; text in phonebrowser.rs; text in phonedl.rs; text in phonekit.rs; text in phonesettings.rs; text in a download's progress window; button in the Refresh download address window; text in remote.rs; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; button in traypanel.rs; text in the Download video window; text in zipphone.rs; text in zippreview.rs
+#. text in android/notices.rs; button in the Batch download window; text in batchphone.rs; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; text in phonebrowser.rs; text in phonedl.rs; text in phonekit.rs; text in phonesettings.rs; text in a download's progress window; button in the Refresh download address window; text in remote.rs; button in the Scheduler window; button in sharelimits.rs; text in sharelimits.rs; button in softgl.rs; button in the Add torrent window; text in torrentphone.rs; button in traypanel.rs; text in the Download video window; text in zipphone.rs; text in zippreview.rs
 #. button: stop downloading the update
 #. the phone's browser: a button, cancel
 #, fuzzy
@@ -4482,6 +4493,16 @@ msgstr "একটি ম্যাগনেট লিংক লিখুন অ�
 msgid "Enter a name for the new queue that will be"
 msgstr "নতুন সারির জন্য একটি নাম লিখুন যা হবে"
 
+#. text in sharelimits.rs
+#. Share limits: a minutes box holds no whole number above 0
+msgid "Enter a number of minutes above 0"
+msgstr ""
+
+#. text in sharelimits.rs
+#. Share limits: the share ratio box holds no number above 0
+msgid "Enter a share ratio above 0, such as 1.50"
+msgstr ""
+
 #. text in the Add torrent window
 #. Add trackers: OK with an empty box
 #, fuzzy
@@ -6351,6 +6372,11 @@ msgstr "এর ফোল্ডারে এখন পৌঁছানো যা�
 msgid "its folder {folder} can't be reached"
 msgstr "এর ফোল্ডার {folder} পৌঁছানো যাচ্ছে না"
 
+#. text in sharelimits.rs
+#. Share limits: a choice: this torrent's own limits, set below
+msgid "Its own limits:"
+msgstr ""
+
 #. text in the download list (sizes, speeds, status)
 #. why a video download failed: ffmpeg couldn't join its picture and sound into one file; {error} = ffmpeg's reason, in English
 #. {error} = an error message (keep the braces as they are)
@@ -7149,6 +7175,12 @@ msgstr "MDM {folder}-এ সংরক্ষণ করতে পারছে ন�
 msgid "MDM can't write to its helpers' folder ({folder}), so it keeps yt-dlp, ffmpeg and its other helpers in {place} instead. Everything works as before, and MDM goes back to its own folder once it can write there again."
 msgstr "MDM সাহায্যকারী প্রোগ্রামগুলোর ফোল্ডারে ({folder}) লিখতে পারছে না, তাই yt-dlp, ffmpeg ও অন্যান্য সাহায্যকারী প্রোগ্রাম {place}-এ রাখছে। সবকিছু আগের মতোই কাজ করবে, এবং সেখানে আবার লিখতে পারলে MDM নিজের ফোল্ডারে ফিরে যাবে।"
 
+#. text in the Add torrent window
+#. Add torrent: the chosen folder can't be written (read-only, no permission); {error} is the system's reason
+#. {error} = an error message (keep the braces as they are)
+msgid "MDM can't write to this folder ({error}). Choose another folder."
+msgstr ""
+
 #. text in remote.rs
 #. remote control page (on a phone): the address typed isn't one MDM downloads (not http, https, ftp or magnet)
 #, fuzzy
@@ -7457,7 +7489,7 @@ msgstr "বিজ্ঞপ্তি এলাকায় ছোট করুন"
 msgid "Minimized, the window waits on the taskbar and doesn't take the focus."
 msgstr "ছোট করা হলে, উইন্ডোটি টাস্কবারে অপেক্ষা করে এবং ফোকাস নেয় না।"
 
-#. text in phonesettings.rs; text in rssdlg.rs; text in the Add torrent window
+#. text in phonesettings.rs; text in rssdlg.rs; text in sharelimits.rs; text in the Add torrent window
 #. RSS feeds window: the unit after the minutes box
 #. Torrent settings: the unit after the minutes box
 #, fuzzy
@@ -8869,7 +8901,7 @@ msgstr ""
 msgid "Offline ({status})"
 msgstr "অফলাইন ({status})"
 
-#. button in the Batch download window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; text in moved.rs; button in the Options window; text in phonebrowser.rs; text in phonekit.rs; button in a download's Properties window; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; text in zipphone.rs; text in zippreview.rs
+#. button in the Batch download window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; text in moved.rs; button in the Options window; text in phonebrowser.rs; text in phonekit.rs; button in a download's Properties window; button in the Scheduler window; button in sharelimits.rs; text in sharelimits.rs; button in softgl.rs; button in the Add torrent window; text in zipphone.rs; text in zippreview.rs
 #. the phone's browser: OK
 #, fuzzy
 msgid "OK"
@@ -10249,6 +10281,17 @@ msgstr "শুধুমাত্র তালিকা থেকে বাদ �
 msgid "Remove from the queue"
 msgstr "সারি থেকে বাদ দিন"
 
+#. text in sharelimits.rs
+#. Share limits, what happens once a limit is reached: the torrent goes from the list and the files MDM made for it are deleted
+#. the question's window title before a torrent is set to be deleted with its files once it reaches a share limit
+msgid "Remove it and its files"
+msgstr ""
+
+#. text in sharelimits.rs
+#. Share limits, what happens once a limit is reached: the torrent goes from the download list; its files stay
+msgid "Remove it from the list"
+msgstr ""
+
 #. text in a dialog box
 #. choice in Delete category: its downloads leave the list (not their files; running ones move to General)
 msgid "Remove its downloads from the list (running ones move to General)"
@@ -11034,6 +11077,22 @@ msgstr "এতে একটি লিংক শেয়ার করুন"
 msgid "Share a link to Mister Download Manager from any app, or copy it and tap Add link."
 msgstr "যেকোনো অ্যাপ থেকে Mister Download Manager-এ একটি লিংক শেয়ার করুন, অথবা এটি কপি করে লিংক যোগ করুন-এ ট্যাপ করুন।"
 
+#. text in phonedl.rs; window title in sharelimits.rs; text in sharelimits.rs
+#. the phone's selection menu: the torrent's own share limits
+#. Share limits window title (a torrent's own limits for sharing it once finished)
+msgid "Share limits"
+msgstr ""
+
+#. message or event log entry in the main window
+#. event log entry: the torrent got share limits of its own (Share limits...)
+msgid "Share limits: its own"
+msgstr ""
+
+#. message or event log entry in the main window
+#. event log entry: the torrent's share limits are Torrent settings' for all torrents again
+msgid "Share limits: those in Torrent settings"
+msgstr ""
+
 #. text in phonebrowser.rs
 #. the phone's browser: a link's long-press sheet: share its address
 #, fuzzy
@@ -11046,7 +11105,7 @@ msgstr "লিংক শেয়ার করুন"
 msgid "Share over Wi-Fi only"
 msgstr "শুধুমাত্র Wi-Fi-এ শেয়ার করুন"
 
-#. text in phonesettings.rs; text in phonetorrent.rs; text in a download's progress window; text in settingsnames.rs
+#. text in phonesettings.rs; text in phonetorrent.rs; text in a download's progress window; text in settingsnames.rs; text in sharelimits.rs
 #. the phone's Settings → Torrents: the share ratio sharing stops at (uploaded / downloaded)
 #. sent divided by received
 msgid "Share ratio"
@@ -11087,6 +11146,12 @@ msgid "Sharing stopped"
 msgstr "শেয়ারিং থামানো হয়েছে"
 
 #. message or event log entry in the main window
+#. event log entry, past tense: a finished torrent stopped being shared after sending nothing to anyone for the time set in its Share limits; {time} = e.g. 30 min
+#. {time} = a time of day (keep the braces as they are)
+msgid "Sharing stopped after sending nothing for {time}"
+msgstr ""
+
+#. message or event log entry in the main window
 #. event log entry, past tense: a finished torrent stopped being shared to others after the time set in Torrent settings; {time} = e.g. 1 hour(s) 15 min
 #. {time} = a time of day (keep the braces as they are)
 #, fuzzy
@@ -11106,7 +11171,7 @@ msgstr "শেয়ার করা বন্ধ হয়েছে: শেয�
 msgid "Sharing stopped: {error}"
 msgstr "শেয়ার করা বন্ধ হয়েছে: {error}"
 
-#. text in phonesettings.rs; text in settingsnames.rs
+#. text in phonesettings.rs; text in settingsnames.rs; text in sharelimits.rs
 #. the phone's Settings → Torrents: how long a finished torrent is shared
 #, fuzzy
 msgid "Sharing time"
@@ -11962,11 +12027,26 @@ msgstr "এখনো আছে"
 msgid "Stop"
 msgstr "থামান"
 
-#. text in phonesettings.rs; text in settingsnames.rs
+#. text in phonesettings.rs; text in settingsnames.rs; text in sharelimits.rs
 #. the phone's Settings → Torrents: a switch; the sharing time is under it
 #, fuzzy
 msgid "Stop after a sharing time"
 msgstr "একটি শেয়ারিং সময়ের পরে থামান"
+
+#. text in sharelimits.rs
+#. the phone's Share limits page: a switch; the time without uploading is under it
+msgid "Stop after a time without uploading"
+msgstr ""
+
+#. checkbox in sharelimits.rs
+#. Share limits: stop once nothing was sent to anyone for the number of minutes in the box after it
+msgid "Stop after sending nothing for"
+msgstr ""
+
+#. checkbox in sharelimits.rs
+#. Share limits: stop after sharing it for the number of minutes in the box after it
+msgid "Stop after sharing for"
+msgstr ""
 
 #. text in a download's progress window
 #. button in the progress window of a download that never ends by itself (an internet radio, a camera feed: no size, can't be resumed): stop it and keep what has arrived as the finished file
@@ -11986,11 +12066,16 @@ msgstr "থামান এবং সংরক্ষণ করুন"
 msgid "Stop at a set time"
 msgstr "একটি নির্দিষ্ট সময়ে থামান"
 
-#. text in phonesettings.rs; text in settingsnames.rs
+#. text in phonesettings.rs; text in settingsnames.rs; text in sharelimits.rs
 #. the phone's Settings → Torrents: a switch; the share ratio is under it
 #, fuzzy
 msgid "Stop at a share ratio"
 msgstr "একটি শেয়ার অনুপাতের পরে থামান"
+
+#. checkbox in sharelimits.rs
+#. Share limits: stop once its share ratio (sent ÷ what it has) reaches the number in the box after it
+msgid "Stop at a share ratio of"
+msgstr ""
 
 #. text in the Scheduler window; checkbox in the Scheduler window
 msgid "Stop download at"
@@ -12005,8 +12090,9 @@ msgstr "তালিকাভুক্তি থামান"
 msgid "Stop main download queue"
 msgstr "প্রধান ডাউনলোড সারি থামান"
 
-#. text in phonetorrent.rs
+#. text in phonetorrent.rs; text in sharelimits.rs
 #. the phone's torrent page: a button: stop sharing a finished torrent with other people
+#. Share limits, what happens once a limit is reached: the torrent stops being shared and stays in the list
 msgid "Stop sharing"
 msgstr ""
 
@@ -13839,6 +13925,12 @@ msgstr "এই টরেন্টে এমন একটি ফাইলের �
 msgid "This torrent is already in the download list"
 msgstr "এই টরেন্টটি ইতোমধ্যেই ডাউনলোড তালিকায় আছে"
 
+#. text in the Add torrent window
+#. Add torrent, a question: the torrent added is already in the download list, and the new .torrent or magnet link has {n} trackers the list's copy doesn't; answered with the Add trackers button
+#. {n} = a number (keep the braces as they are)
+msgid "This torrent is already in the download list. Add its {n} new tracker to it?"
+msgstr ""
+
 #. message or event log entry in the main window
 #. said when a torrent is added again while an action on the same torrent is still running
 #, fuzzy
@@ -13973,6 +14065,11 @@ msgstr "টিক করা হয়েছে: {files}, {size}"
 #, fuzzy
 msgid "Time left"
 msgstr "বাকি সময়"
+
+#. text in sharelimits.rs
+#. the phone's Share limits page: how long a finished torrent may share without sending anything to anyone
+msgid "Time without uploading"
+msgstr ""
 
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -14652,7 +14749,7 @@ msgstr "আপলোড গতি"
 msgid "Uploaded"
 msgstr "আপলোড করা হয়েছে"
 
-#. text in phonesettings.rs
+#. text in phonesettings.rs; text in sharelimits.rs
 #. the phone's Settings → Torrents → Share ratio's dialog: what it takes (uploaded / downloaded, 2 = twice the torrent's size)
 #, fuzzy
 msgid "Uploaded ÷ downloaded, more than 0 (2: twice its size)"
@@ -14775,6 +14872,11 @@ msgstr "সিস্টেম সেটিংস ব্যবহার করু
 #, fuzzy
 msgid "Use the browser's proxy for the downloads it catches"
 msgstr "ব্রাউজার যে ডাউনলোডগুলো ধরে সেগুলোর জন্য ব্রাউজারের প্রক্সি ব্যবহার করুন"
+
+#. text in sharelimits.rs
+#. Share limits: a choice: the limits of Torrent settings, for all torrents
+msgid "Use the limits in Torrent settings"
+msgstr ""
 
 #. text in a dialog box
 #. the phone's duplicate-link sheet: use the download already in the list
@@ -15285,6 +15387,11 @@ msgstr "কখন"
 msgid "When \"Ask before each download\" is off"
 msgstr "“প্রতিটি ডাউনলোডের আগে জিজ্ঞাসা করুন” বন্ধ থাকলে"
 
+#. text in sharelimits.rs
+#. Share limits: before the list of what happens once a limit is reached
+msgid "When a limit is reached:"
+msgstr ""
+
 #. text in phonesettings.rs
 #. the phone's Settings → General: a row; what happens when a link added is one already in the downloads list
 #, fuzzy
@@ -15301,6 +15408,18 @@ msgstr "এটি বন্ধ থাকলে, ডাউনলোডগুল�
 #, fuzzy
 msgid "When the queue is done"
 msgstr "সারি শেষ হলে"
+
+#. text in sharelimits.rs
+#. asked once, when "Remove it and its files" is chosen in Share limits; {name} is the torrent's name
+#. {name} = a file name (keep the braces as they are)
+msgid "When {name} reaches a share limit, it will be taken off the list and the files MDM made for it deleted from the disk. Files that were already there stay. Do that?"
+msgstr ""
+
+#. text in sharelimits.rs
+#. Share limits: the first line; {name} is the torrent's name
+#. {name} = a file name (keep the braces as they are)
+msgid "When {name} stops being shared once finished:"
+msgstr ""
 
 #. text in settingsio.rs
 #. Import settings: what a changed setting does (the categories' folders)
@@ -19387,6 +19506,13 @@ msgstr "সব নির্বাচন করুন(&A)"
 msgctxt "menu"
 msgid "Send to"
 msgstr "পাঠান"
+
+#. menu command in the main window
+#. right-click → Torrent: a window for the torrent's own share limits (share ratio, time shared) and what happens when one is reached
+#. the trailing ... means it opens a window: keep it
+msgctxt "menu"
+msgid "Share limits..."
+msgstr ""
 
 #. menu command in the main window
 #. verb: sends the downloaded file to another app (Android's share sheet)
