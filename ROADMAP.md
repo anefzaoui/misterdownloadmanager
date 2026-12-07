@@ -595,6 +595,9 @@ Everything below ships together, in version 0.6.0, the next release.
   changes); the tray icon and the window keep answering
   ([#2728](https://github.com/anefzaoui/misterdownloadmanager/issues/2728); thanks to
   [@3ALLBUY14](https://github.com/3ALLBUY14))
+- ✅ Helpers: the automatic updates of yt-dlp, gallery-dl, ffmpeg and Node.js wait while the
+  connection is metered (Windows 8 and later, NetworkManager on Linux), unless **Also on a
+  metered connection** is ticked ([#2486](https://github.com/anefzaoui/misterdownloadmanager/issues/2486))
 - ✅ Torrents: IP blocklists keep lines whose description has colons or hyphens, and `.gz` lists of several parts are read whole ([#2753](https://github.com/anefzaoui/misterdownloadmanager/pull/2753))
 - ✅ Proxy auto-config: `dateRange()` reads single dates, ranges with years and wrong calls by the rules ([#2757](https://github.com/anefzaoui/misterdownloadmanager/pull/2757))
 - ✅ A link the browser hands over that a site's bot check refuses goes on from where the
