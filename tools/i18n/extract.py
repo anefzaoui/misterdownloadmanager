@@ -567,8 +567,9 @@ def main():
     OUT.parent.mkdir(exist_ok=True)
     OUT.write_text(text, encoding="utf-8", newline="")
     print(f"{len(rows)} texts, {len(plurals)} plural(s) -> {OUT}")
-    # Weblate's copy (i18n/po/): the template and every language's file follow en.tsv's rows.
-    po.export()
+    # Weblate's copy (i18n/po/): the template and every language's file follow en.tsv's rows
+    # (a new language's first file needs babel: po.py export writes it, and CI asks for it).
+    po.export(new_files=False)
     return 0
 
 

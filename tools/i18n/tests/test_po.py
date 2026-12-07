@@ -290,6 +290,37 @@ except ImportError:
     babel = None
 
 
+@unittest.skipIf(babel is None, "babel (translate.py imports it) isn't installed")
+class TranslatePy(unittest.TestCase):
+    def test_rewriting_a_catalog_keeps_a_persons_fuzzy_row_and_its_flag(self):
+        import shutil
+        import tempfile
+        translate = po.translate_py()
+        code = "ar"
+        key, row = pick(code, None)
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            shutil.copy(po.I18N / "en.tsv", tmp / "en.tsv")
+            lines = catalog_text(code).split("\n")
+            lines.insert(row["line"], "#, fuzzy")
+            (tmp / f"{code}.tsv").write_text("\n".join(lines), encoding="utf-8", newline="")
+            translate.I18N = tmp
+            rows = [{"context": c, "source": s, "notes": n, "plural": c == "@plural"}
+                    for c, s, n in translate.source_rows()]
+            have = translate.read_catalog(code)
+            done, machine = {}, {}
+            for i, r in enumerate(rows):
+                old = have.get((r["context"], r["source"]))
+                if old and not (r["context"] == "@id"):
+                    done[i], machine[i] = old
+            self.assertFalse(have[key][1], "a #, fuzzy row is a person's, not machine")
+            lang = {"code": code, "english": "Arabic", "native": "العربية"}
+            translate.write_catalog(lang, rows, done, machine)
+            after = po.Catalog((tmp / f"{code}.tsv").read_text(encoding="utf-8"))
+            self.assertEqual(after.rows[key]["flag"], "fuzzy")
+            self.assertEqual(after.rows[key]["text"], row["text"])
+
+
 @unittest.skipIf(babel is None, "babel (translate.py's plural rules) isn't installed")
 class PluralForms(unittest.TestCase):
     def test_each_files_rule_picks_the_form_craft_i18n_uses_for_0_to_1000(self):

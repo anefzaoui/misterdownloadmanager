@@ -349,8 +349,9 @@ def read(path):
     return path.read_text(encoding="utf-8") if path.exists() else None
 
 
-def rendered(codes=None):
-    """{path: text} of every file export writes (codes: only these languages and the template)."""
+def rendered(codes=None, new_files=True):
+    """{path: text} of every file export writes (codes: only these languages and the template;
+    new_files=False: none for a language that has no PO file yet, whose header needs babel)."""
     en = english()
     out = {POT: render_pot(en)}
     for code, english_name, native in languages():
@@ -358,16 +359,20 @@ def rendered(codes=None):
             continue
         path = PO_DIR / f"{code}.po"
         old = read(path)
+        if old is None and not new_files:
+            print(f"i18n/po/{code}.po isn't there yet: python tools/i18n/po.py export --langs "
+                  f"{code} (with babel installed) writes it")
+            continue
         old_header = parse_po(old)[0] if old is not None else None
         catalog = Catalog((I18N / f"{code}.tsv").read_text(encoding="utf-8"))
         out[path] = render_po(code, english_name, native, en, catalog, old_header)
     return out
 
 
-def export(codes=None, quiet=False):
+def export(codes=None, quiet=False, new_files=True):
     PO_DIR.mkdir(exist_ok=True)
     changed = 0
-    for path, text in rendered(codes).items():
+    for path, text in rendered(codes, new_files).items():
         if read(path) != text:
             path.write_text(text, encoding="utf-8", newline="")
             changed += 1
@@ -382,7 +387,9 @@ def entries_of(text):
 
 def check():
     problems = []
-    want = rendered()
+    want = rendered(new_files=False)
+    problems += [f"i18n/po/{code}.po is missing" for code, _, _ in languages()
+                 if PO_DIR / f"{code}.po" not in want]
     for path, text in want.items():
         have = read(path)
         name = path.relative_to(ROOT).as_posix()
