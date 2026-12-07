@@ -1778,19 +1778,30 @@ fn fragmented_mp4(f: &Path) -> bool {
 
 /// `f`, a fragmented MP4 ([`fragmented_mp4`]), made a regular one with its index in front:
 /// every stream copied as it is by `ffmpeg` (`-c copy`: no quality lost, at the disk's speed)
-/// into `<stem>.temp.<ext>` with `-movflags +faststart`, which then takes `f`'s place once it
+/// into a name nothing in the folder has (`<stem>.index-temp.<ext>`, numbered when taken) with
+/// `-movflags +faststart`, which then takes `f`'s place once it
 /// holds all of it ([`whole`]). Whatever fails, the temporary file goes and `f` stays as it came
 /// (it plays; only seeking is worse). The file the download is: `f` either way (#2775).
 fn defragmented(f: PathBuf, ffmpeg: &Path, progress: &Mutex<Progress>) -> PathBuf {
     let (Some(dir), Some(stem), Some(ext)) = (f.parent(), f.file_stem(), f.extension()) else {
         return f;
     };
-    // yt-dlp's own name for a file under way, as in [`remuxed`]: never a finished file.
-    let temp = dir.join(format!(
-        "{}.temp.{}",
-        stem.to_string_lossy(),
-        ext.to_string_lossy()
-    ));
+    // A name nothing in the folder has, as the subtitles' ([`mux_sidecars`]): ffmpeg's `-y` and
+    // the clean-up below only ever touch a file this run made, never one of the person's own (a
+    // `Talk.temp.mp4` of theirs).
+    let (stem, ext) = (stem.to_string_lossy(), ext.to_string_lossy());
+    let Some(temp) = (0..100u32)
+        .map(|n| {
+            dir.join(if n == 0 {
+                format!("{stem}.index-temp.{ext}")
+            } else {
+                format!("{stem}.index-temp-{n}.{ext}")
+            })
+        })
+        .find(|p| !p.exists())
+    else {
+        return f;
+    };
     let len = std::fs::metadata(&f).map_or(0, |m| m.len());
     note(
         progress,
@@ -6877,11 +6888,23 @@ mod tests {
         args.extend(["-movflags", "frag_keyframe+empty_moov", "-f", "mp4"]);
         ffmpeg_made(&ffmpeg, &args, &f);
         assert!(fragmented_mp4(&f));
+        // The person's own files under yt-dlp's and the step's first temporary names stay as
+        // they are: the step takes a name nothing in the folder has.
+        let theirs = [
+            dir.path().join("Talk.temp.mp4"),
+            dir.path().join("Talk.index-temp.mp4"),
+        ];
+        for t in &theirs {
+            std::fs::write(t, b"theirs").unwrap();
+        }
         let progress = Mutex::new(Progress::default());
         let out = defragmented(f.clone(), &ffmpeg, &progress);
         assert_eq!(out, f);
         assert!(!fragmented_mp4(&f), "a regular MP4 now");
-        assert!(!dir.path().join("Talk.temp.mp4").exists());
+        for t in &theirs {
+            assert_eq!(std::fs::read(t).unwrap(), b"theirs", "{}", t.display());
+        }
+        assert!(!dir.path().join("Talk.index-temp-1.mp4").exists());
         let frames = std::process::Command::new(&probe)
             .args(["-v", "error", "-select_streams", "v:0", "-show_entries"])
             .args(["stream=nb_frames", "-of", "csv=p=0"])
