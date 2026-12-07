@@ -4358,6 +4358,94 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
     assert.ok(fn("hide").includes("resting.leave();") && fn("teardown").includes("resting.leave();"), "hidden or torn down: no rest's look-up after");
     assert.ok(!/PRIVATE/.test(fn("openMenu")) && !/PRIVATE/.test(fn("download")), "the click and the menu look up in a private window too");
   }
+  // Background prefetch on dedicated single-video pages: starts after PREFETCH_MS of playback
+  // in a visible non-private tab, skipping Shorts, feeds, playlists and hidden tabs.
+  {
+    const w = make(
+      ["prefetchPage", "prefetchWait"],
+      "{ PREFETCH_MS: 3000, prefetchPage, prefetchWait }",
+    );
+    assert.ok(source.includes("const PREFETCH_MS = 3000;"), "PREFETCH_MS is 3 seconds");
+    // Dedicated single-video watch pages are eligible.
+    for (const url of [
+      "https://www.youtube.com/watch?v=GgyS2xBpSXg",
+      "https://m.youtube.com/watch?v=GgyS2xBpSXg&list=RD123",
+      "https://music.youtube.com/watch?v=GgyS2xBpSXg",
+      "https://youtu.be/GgyS2xBpSXg",
+      "https://vimeo.com/123456789",
+      "https://www.dailymotion.com/video/x8abcde",
+      "https://www.twitch.tv/videos/123456789",
+      "https://www.bilibili.com/video/BV1xx411c7mD",
+      "https://rumble.com/v1abcde-sample-video.html",
+    ]) {
+      assert.equal(w.prefetchPage(url), true, `prefetchPage allows ${url}`);
+    }
+    // Shorts, feeds, playlists, home/search/channel pages and non-HTTP URLs are excluded.
+    for (const url of [
+      "https://www.youtube.com/",
+      "https://www.youtube.com/shorts/abc123",
+      "https://www.youtube.com/playlist?list=PL123",
+      "https://www.youtube.com/results?search_query=music",
+      "https://www.youtube.com/@channel",
+      "https://x.com/user/status/123456",
+      "https://www.tiktok.com/@user/video/123456",
+      "https://www.instagram.com/reel/abc123/",
+      "https://www.reddit.com/r/videos/comments/abc/title/",
+      "chrome://extensions/",
+      "not a url",
+    ]) {
+      assert.equal(w.prefetchPage(url), false, `prefetchPage excludes ${url}`);
+    }
+    // Debounce & cancellation behaviour on a synthetic clock.
+    let now = 0;
+    let timers = [];
+    let next = 1;
+    const set = (f, ms) => {
+      timers.push({ id: next, at: now + ms, f });
+      return next++;
+    };
+    const clear = (id) => (timers = timers.filter((x) => x.id !== id));
+    const to = (t) => {
+      now = t;
+      while (true) {
+        const due = timers.filter((x) => x.at <= now).sort((a, b) => a.at - b.at)[0];
+        if (!due) break;
+        timers = timers.filter((x) => x.id !== due.id);
+        due.f();
+      }
+    };
+    const fired = [];
+    const pf = w.prefetchWait(3000, (v) => fired.push(v), set, clear);
+    const v1 = { id: 1 };
+    const v2 = { id: 2 };
+    pf.arm(v1, "k1");
+    to(1500);
+    // Re-arming the same (video, key) keeps the original timer instead of pushing it back.
+    pf.arm(v1, "k1");
+    to(2999);
+    assert.deepEqual(fired, [], "does not fire before PREFETCH_MS");
+    to(3000);
+    assert.deepEqual(fired, [v1], "fires once at PREFETCH_MS");
+    // Arming a new key replaces the pending timer for an earlier video.
+    pf.arm(v1, "k1");
+    to(1000);
+    pf.arm(v2, "k2");
+    to(3500);
+    assert.deepEqual(fired, [v1], "old timer cancelled when a new video is armed");
+    to(4000);
+    assert.deepEqual(fired, [v1, v2], "new video fires 3 s after it was armed");
+    // Cancel drops any pending prefetch (e.g. tab hidden or teardown).
+    pf.arm(v1, "k3");
+    to(5000);
+    pf.cancel();
+    to(10000);
+    assert.deepEqual(fired, [v1, v2], "cancel prevents pending prefetch from firing");
+    // Private windows, hidden tabs, panel setting and teardown are respected.
+    assert.ok(fn("armPrefetch").includes("if (PRIVATE || never || document.hidden) return;"), "armPrefetch skips private and hidden tabs");
+    assert.ok(fn("teardown").includes("prefetching.cancel();"), "teardown cancels pending prefetch");
+    assert.ok(fn("teardown").includes('removeEventListener("playing", onPlaying, true);'), "teardown removes playing listener");
+    assert.ok(fn("teardown").includes('document.removeEventListener("visibilitychange", onVisibilityChange);'), "teardown removes visibilitychange listener");
+  }
   // #741: only the pointer really moving shows it (a repeated move, as a browser sends when the
   // page changes under a still pointer on pause or play, doesn't), nor the focus a click gives.
   assert.ok(fn("onMove").startsWith("function onMove(e) {\n    if (e.clientX === pointer.x && e.clientY === pointer.y) return;"), "onMove: a move in place is no move");

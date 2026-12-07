@@ -1641,6 +1641,10 @@ button:focus-visible { outline: none; }
   // look-up starts now, sooner than LOOK_DELAY_MS when the pointer went straight to the button. A
   // pass over the button doesn't count.
   const REST_MS = 200;
+  // A dedicated single-video page (e.g. youtube.com/watch?v=...) playing this long in a visible
+  // non-private tab starts its look-up early, so moving to the button later finds qualities ready
+  // at once. Feeds, playlists and Shorts are excluded so scrolling never triggers extra look-ups.
+  const PREFETCH_MS = 3000;
   // A private window's video is looked up only when the user asks: the click, or the menu's arrow
   // (#1053). Neither the button showing nor the pointer resting on it sends its page to MDM.
   const PRIVATE = Boolean(ext.extension?.inIncognitoContext);
@@ -1977,6 +1981,105 @@ button:focus-visible { outline: none; }
     (f, ms) => setTimeout(f, ms),
     (id) => clearTimeout(id),
   );
+
+  // Whether `href` is a dedicated single-video watch page worth a background look-up while the
+  // video plays. Feeds, home/search/channel pages, playlists and Shorts are excluded so scrolling
+  // or browsing never triggers unasked look-ups.
+  function prefetchPage(href) {
+    try {
+      const url = new URL(href);
+      if (url.protocol !== "http:" && url.protocol !== "https:") return false;
+      const host = url.hostname.toLowerCase().replace(/^(www|m|music)\./, "");
+      const path = url.pathname;
+      const segs = path.split("/").filter(Boolean);
+      const q = (k) => Boolean(url.searchParams.get(k));
+      if (host === "youtube.com" || host === "youtube-nocookie.com") {
+        return path === "/watch" && q("v");
+      }
+      if (host === "youtu.be") return segs.length === 1;
+      if (host === "vimeo.com") return segs.some((s) => /^\d+$/.test(s));
+      if (host === "dailymotion.com") return segs[0] === "video" && Boolean(segs[1]);
+      if (host === "dai.ly") return segs.length === 1;
+      if (host === "twitch.tv") return (segs[0] === "videos" && Boolean(segs[1])) || (segs.length === 3 && segs[1] === "clip");
+      if (host === "clips.twitch.tv") return segs.length === 1;
+      if (host === "bilibili.com") return segs[0] === "video" && Boolean(segs[1]);
+      if (host === "rumble.com") return Boolean(segs[0] && segs[0].startsWith("v") && segs[0].includes("-"));
+      return false;
+    } catch {
+      return false;
+    }
+  }
+
+  // Schedules one background look-up `ms` after `arm(v, key)`. Re-arming the same `(v, key)`
+  // keeps its existing timer; a new video or key replaces it; `cancel()` drops any pending wait.
+  function prefetchWait(ms, go, set, clear) {
+    let timer = 0;
+    let armedKey = "";
+    let armedVideo = null;
+    return {
+      arm(v, key) {
+        if (!v || !key) return;
+        if (armedKey === key && armedVideo === v && timer) return;
+        clear(timer);
+        armedKey = key;
+        armedVideo = v;
+        timer = set(() => {
+          const target = armedVideo;
+          timer = 0;
+          armedKey = "";
+          armedVideo = null;
+          go(target);
+        }, ms);
+      },
+      cancel() {
+        clear(timer);
+        timer = 0;
+        armedKey = "";
+        armedVideo = null;
+      },
+    };
+  }
+
+  // Background look-up on a dedicated watch page after PREFETCH_MS of playback in a visible,
+  // non-private tab. Respects MDM's panel setting (`ask()` → `allowed`) and skips videos that
+  // already have a usable look-up.
+  const prefetching = prefetchWait(
+    PREFETCH_MS,
+    (v) => {
+      if (PRIVATE || never || document.hidden || !v.isConnected || v.paused || !eligible(v)) return;
+      if (!prefetchPage(location.href)) return;
+      ask().then(() => {
+        if (!allowed || PRIVATE || never || document.hidden || !v.isConnected || v.paused) return;
+        if (!prefetchPage(location.href)) return;
+        const c = describeNow(v);
+        if (c && c.key && !c.d.drm && !(c.d.src && !STREAM.test(c.d.src)) && !usable(looks.get(c.key))) {
+          startLook(c);
+        }
+      });
+    },
+    (f, ms) => setTimeout(f, ms),
+    (id) => clearTimeout(id),
+  );
+
+  function armPrefetch(v) {
+    if (PRIVATE || never || document.hidden) return;
+    if (!(v instanceof HTMLVideoElement) || v.paused || !v.isConnected || !eligible(v)) return;
+    if (!prefetchPage(location.href)) return;
+    const c = describeNow(v);
+    if (c && c.key && !c.d.drm && !(c.d.src && !STREAM.test(c.d.src)) && !usable(looks.get(c.key))) {
+      prefetching.arm(v, c.key);
+    }
+  }
+  const onPlaying = (e) => armPrefetch(e.target);
+  const onVisibilityChange = () => {
+    if (document.hidden) {
+      prefetching.cancel();
+      return;
+    }
+    if (PRIVATE || never || !prefetchPage(location.href)) return;
+    const playing = [...document.querySelectorAll("video")].find((v) => !v.paused && eligible(v));
+    if (playing) armPrefetch(playing);
+  };
 
   // ---- what it shows ------------------------------------------------------------------------
   // `status`: what happened after a click (sending, sent, the user's step, MDM's problem, off),
@@ -3676,6 +3779,7 @@ button:focus-visible { outline: none; }
     looks.clear();
     clearTimeout(lookTimer);
     resting.leave();
+    prefetching.cancel();
     cancelAnimationFrame(raf);
     cancelAnimationFrame(scan);
     rewritten.disconnect();
@@ -3687,10 +3791,12 @@ button:focus-visible { outline: none; }
     if (isDriveViewer) ext.runtime?.onMessage?.removeListener(onDriveFramePointer);
     if (isSubframe) ext.runtime?.onMessage?.removeListener(onTopFullscreen);
     for (const ev of FULLSCREEN_EVENTS) document.removeEventListener(ev, onFullscreenChange);
+    document.removeEventListener("visibilitychange", onVisibilityChange);
     removeEventListener("pointerdown", onPointerDown, true);
     removeEventListener("focusin", onFocusIn, true);
     removeEventListener("keydown", onTab, true);
     removeEventListener("loadstart", onLoadStart, true);
+    removeEventListener("playing", onPlaying, true);
     removeEventListener("blur", onBlur);
     root.remove();
     never = true;
@@ -3762,7 +3868,9 @@ button:focus-visible { outline: none; }
     addEventListener("focusin", onFocusIn, true);
     addEventListener("keydown", onTab, true);
     addEventListener("loadstart", onLoadStart, true);
+    addEventListener("playing", onPlaying, { capture: true, passive: true });
     addEventListener("blur", onBlur);
+    document.addEventListener("visibilitychange", onVisibilityChange);
     for (const ev of FULLSCREEN_EVENTS) document.addEventListener(ev, onFullscreenChange);
   }
   listen();
