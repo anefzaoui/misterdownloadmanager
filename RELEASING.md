@@ -57,5 +57,6 @@ winget, AUR or any other package.
 
 Right after the release: a pull request "Main is X.Y.(Z+1)-pre.1" (or the next minor version's)
 with `python tools/release/version.py set X.Y.Z-pre.1`. The changelog's `## [Unreleased]` stays
-where it is, and the cycle's changes gather in `changes/` again. A later test build of the same
+where it is (its note now names the coming version), and the cycle's changes gather in
+`changes/` again. A later test build of the same
 cycle is `-pre.2`, and so on.
