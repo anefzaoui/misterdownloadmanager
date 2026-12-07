@@ -619,6 +619,8 @@ Everything below ships together, in version 0.6.0, the next release.
   [anefzaoui/windows-link](https://github.com/anefzaoui/windows-link), pinned by commit, instead
   of a copy in this repository; CI checks the pinned commit is the published crate with that one
   change
+- ✅ A video from an HLS stream of MP4 pieces is saved as a regular MP4 with its index, so
+  players seek in it cleanly ([#2775](https://github.com/anefzaoui/misterdownloadmanager/issues/2775))
 
 - ✅ Android: a torrent's files as folders when adding it and on its Torrent files page: a check
   box per folder that takes or leaves it whole, a search, filters by kind (audio, video, pictures,
