@@ -1453,10 +1453,10 @@ fn minimize_watch() -> egui::Id {
 /// before it shows minimized.
 const TRAY_GRACE: Duration = Duration::from_secs(30);
 
-/// Linux, X11: how long a main window shown without the focus waits before it is maximized again
-/// ([`App::remaximize_tick`], #2418): by then the window manager has it.
+/// Linux, X11: how long a main window shown waits before it is maximized again where the window
+/// manager's state can't be read ([`App::remaximize_tick`], #2418): by then it has it.
 #[cfg(target_os = "linux")]
-const REMAXIMIZE_UNFOCUSED: Duration = Duration::from_secs(1);
+const REMAXIMIZE_UNTOLD: Duration = Duration::from_secs(1);
 
 /// Linux, X11: how long after it is shown the main window may still be maximized again (a window
 /// that never shows, or never reads shown, isn't maximized later, out of the blue).
@@ -6914,11 +6914,13 @@ impl App {
     }
 
     /// Linux, X11 and XWayland: the main window maximized again (`remaximize`) once the
-    /// window manager has it, shown (not minimized) and focused, or shown for
-    /// [`REMAXIMIZE_UNFOCUSED`] without the focus. Asked as the window was mapped, GNOME's mutter
-    /// dropped it (it doesn't manage the window yet), and so did a state set on the withdrawn
-    /// window before (EWMH's other way); asked once it manages the window, it holds (#2418, on
-    /// the lab's Ubuntu VM). Given up after [`REMAXIMIZE_WITHIN`], or once it reads maximized.
+    /// window manager has it back, shown in its normal state (`unix::main_window_managed`; where
+    /// that can't be told, [`REMAXIMIZE_UNTOLD`] after). Asked as the window was mapped, GNOME's
+    /// mutter dropped it (it doesn't manage the window yet), and so did a state set on the
+    /// withdrawn window before (EWMH's other way); asked once it manages the window, it holds
+    /// (#2418, on the lab's Ubuntu VM). The frame's own reading (egui's focus and minimized) is
+    /// no sign: in the frame that shows the window it is still the one from before it was
+    /// hidden. Given up after [`REMAXIMIZE_WITHIN`].
     #[cfg(target_os = "linux")]
     fn remaximize_tick(&mut self, ctx: &egui::Context) {
         let Some(since) = self.remaximize else {
@@ -6927,22 +6929,21 @@ impl App {
         // At the start, counted from the first frame (the window shows just after it).
         let since = since.unwrap_or_else(Instant::now);
         self.remaximize = Some(Some(since));
-        let (maximized, minimized, focused) = ctx.input(|i| {
-            let v = i.viewport();
-            (v.maximized, v.minimized, v.focused)
-        });
         let waited = since.elapsed();
-        if self.hidden || maximized == Some(true) || waited >= REMAXIMIZE_WITHIN {
+        if self.hidden || waited >= REMAXIMIZE_WITHIN {
             self.remaximize = None;
             return;
         }
-        if minimized == Some(false) && (focused == Some(true) || waited >= REMAXIMIZE_UNFOCUSED) {
-            tracing::info!("main window: maximized again, as it was left (#2418)");
-            ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(true));
-            self.remaximize = None;
+        let managed = crate::unix::main_window_managed().unwrap_or(waited >= REMAXIMIZE_UNTOLD);
+        if !managed {
+            ctx.request_repaint_after(Duration::from_millis(100));
             return;
         }
-        ctx.request_repaint_after(Duration::from_millis(100));
+        self.remaximize = None;
+        // Asked even when it may read maximized already (a window manager that kept the start's
+        // own ask): that reading may be the stale one, and the ask changes nothing then.
+        tracing::info!("main window: maximized again, as it was left (#2418)");
+        ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(true));
     }
 
     /// Global shortcut (#558): show and focus the window when hidden, minimized, or behind

@@ -2550,6 +2550,47 @@ fn withdraw(window: u32) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+/// Linux, X11 and XWayland: whether the window manager has the main window, shown: its ICCCM
+/// `WM_STATE` (which the window manager sets) is NormalState and the window is viewable. None
+/// where it can't be told: Wayland, no window id yet, an X11 error. Asked by
+/// `App::remaximize_tick` (#2418): a maximize asked for before then is dropped by GNOME's
+/// mutter, and what the window's own frame reads (egui's focus and minimized) is still the
+/// state from before it was hidden. One connection of its own per look; asked only while a
+/// window waits to be maximized again, a few seconds at most.
+#[cfg(target_os = "linux")]
+pub fn main_window_managed() -> Option<bool> {
+    let window = MAIN_X11_WINDOW.load(std::sync::atomic::Ordering::Relaxed);
+    if window == 0 || on_wayland() {
+        return None;
+    }
+    match managed(window) {
+        Ok(shown) => Some(shown),
+        Err(e) => {
+            tracing::debug!("the main window's state couldn't be read: {e}");
+            None
+        }
+    }
+}
+
+/// [`main_window_managed`] for X11 window `window`.
+#[cfg(target_os = "linux")]
+fn managed(window: u32) -> Result<bool, Box<dyn std::error::Error>> {
+    use x11rb::protocol::xproto::{ConnectionExt, MapState};
+    let (conn, _) = x11rb::rust_connection::RustConnection::connect(None)?;
+    let wm_state = conn.intern_atom(true, b"WM_STATE")?.reply()?.atom;
+    if wm_state == 0 {
+        // No window manager has set it on any window yet.
+        return Ok(false);
+    }
+    let state = conn
+        .get_property(false, window, wm_state, wm_state, 0, 2)?
+        .reply()?;
+    // ICCCM 4.1.3.1: the first value, 1 is NormalState (0 withdrawn, 3 iconic).
+    let normal = state.value32().and_then(|mut v| v.next()) == Some(1);
+    let viewable = conn.get_window_attributes(window)?.reply()?.map_state == MapState::VIEWABLE;
+    Ok(normal && viewable)
+}
+
 /// Linux, X11 and XWayland: MDM's window titled `title` made a dialog of the main window
 /// (`dialogs::window_of_main`, #1839): its WM_TRANSIENT_FOR the main window and its type a
 /// dialog's (EWMH), so the window manager keeps it over the main window, centred on it, and out
