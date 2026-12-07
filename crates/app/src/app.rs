@@ -1453,6 +1453,16 @@ fn minimize_watch() -> egui::Id {
 /// before it shows minimized.
 const TRAY_GRACE: Duration = Duration::from_secs(30);
 
+/// Linux, X11: how long a main window shown without the focus waits before it is maximized again
+/// ([`App::remaximize_tick`], #2418): by then the window manager has it.
+#[cfg(target_os = "linux")]
+const REMAXIMIZE_UNFOCUSED: Duration = Duration::from_secs(1);
+
+/// Linux, X11: how long after it is shown the main window may still be maximized again (a window
+/// that never shows, or never reads shown, isn't maximized later, out of the blue).
+#[cfg(target_os = "linux")]
+const REMAXIMIZE_WITHIN: Duration = Duration::from_secs(5);
+
 /// How long after the main window loses focus a tray toggle still counts it as in
 /// front (#520): clicking the icon makes the taskbar the foreground window first,
 /// so `focused` is always false by the time Toggle runs on Windows. Unknown focus
@@ -1632,6 +1642,11 @@ pub struct App {
     a11y_lang: &'static str,
     /// Maximized as last seen (the saved size is the restored window's, not the screen's).
     maximized: Option<bool>,
+    /// Linux, X11 and XWayland: the main window waits to be maximized again, once the window
+    /// manager has it ([`App::remaximize_tick`], #2418): since when (None until the first frame,
+    /// at the start).
+    #[cfg(target_os = "linux")]
+    remaximize: Option<Option<Instant>>,
     all_open: bool,
     unfinished_open: bool,
     finished_open: bool,
@@ -2739,6 +2754,14 @@ impl App {
             finished_open,
             queues_open,
             maximized: None,
+            // Maximized when it was left: winit asks as it makes the window, before GNOME's
+            // mutter manages it, which drops the ask (#2418). Asked again once it has it.
+            #[cfg(target_os = "linux")]
+            remaximize: (settings.window_maximized
+                && !crate::offscreen()
+                && !crate::unix::on_wayland()
+                && !matches!(start, crate::Start::Session | crate::Start::Hidden))
+            .then_some(None),
             a11y_lang: "",
             ui_ctx: ctx.clone(),
             tree_keys: false,
@@ -6875,18 +6898,51 @@ impl App {
         ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
         ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
         // X11 and XWayland: the window manager forgot the window was maximized when it was taken
-        // out of the window list (EWMH drops a withdrawn window's state; KDE Plasma brought it
-        // back from the tray at its maximized size but no longer maximized, #2418). Maximized
-        // again as it was last seen (the saved state for a start in the tray).
+        // out of the window list (EWMH drops a withdrawn window's state; KDE Plasma and GNOME
+        // brought it back from the tray at its maximized size but no longer maximized, #2418).
+        // Maximized again as it was last seen (the saved state for a start in the tray), once
+        // the window manager has it back ([`App::remaximize_tick`]).
         #[cfg(target_os = "linux")]
         if was_hidden
             && !crate::offscreen()
             && self.maximized.unwrap_or(self.settings.window_maximized)
         {
-            ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(true));
+            self.remaximize = Some(Some(Instant::now()));
         }
         crate::dialogs::focus(ctx, egui::ViewportId::ROOT);
         ctx.request_repaint();
+    }
+
+    /// Linux, X11 and XWayland: the main window maximized again (`remaximize`) once the
+    /// window manager has it, shown (not minimized) and focused, or shown for
+    /// [`REMAXIMIZE_UNFOCUSED`] without the focus. Asked as the window was mapped, GNOME's mutter
+    /// dropped it (it doesn't manage the window yet), and so did a state set on the withdrawn
+    /// window before (EWMH's other way); asked once it manages the window, it holds (#2418, on
+    /// the lab's Ubuntu VM). Given up after [`REMAXIMIZE_WITHIN`], or once it reads maximized.
+    #[cfg(target_os = "linux")]
+    fn remaximize_tick(&mut self, ctx: &egui::Context) {
+        let Some(since) = self.remaximize else {
+            return;
+        };
+        // At the start, counted from the first frame (the window shows just after it).
+        let since = since.unwrap_or_else(Instant::now);
+        self.remaximize = Some(Some(since));
+        let (maximized, minimized, focused) = ctx.input(|i| {
+            let v = i.viewport();
+            (v.maximized, v.minimized, v.focused)
+        });
+        let waited = since.elapsed();
+        if self.hidden || maximized == Some(true) || waited >= REMAXIMIZE_WITHIN {
+            self.remaximize = None;
+            return;
+        }
+        if minimized == Some(false) && (focused == Some(true) || waited >= REMAXIMIZE_UNFOCUSED) {
+            tracing::info!("main window: maximized again, as it was left (#2418)");
+            ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(true));
+            self.remaximize = None;
+            return;
+        }
+        ctx.request_repaint_after(Duration::from_millis(100));
     }
 
     /// Global shortcut (#558): show and focus the window when hidden, minimized, or behind
@@ -7292,6 +7348,8 @@ impl App {
                 }
             }
         }
+        #[cfg(target_os = "linux")]
+        self.remaximize_tick(ctx);
         // Options → General → "Minimize to the notification area" (#63): Minimize hides the
         // window there too, where a tray shows the icon. Wayland can't hide a window: there it
         // stays minimized, in the dock, as it was.
@@ -16070,8 +16128,13 @@ impl App {
             (v.outer_rect, v.inner_rect, v.maximized, v.minimized)
         });
         // Minimized or in the notification area, the window's state isn't the layout: X11's
-        // window manager forgets a withdrawn window was maximized (#2418).
-        if minimized == Some(true) || self.hidden {
+        // window manager forgets a withdrawn window was maximized (#2418). Nor while it waits
+        // to be maximized again (`remaximize_tick`).
+        #[cfg(target_os = "linux")]
+        let settling = self.remaximize.is_some();
+        #[cfg(not(target_os = "linux"))]
+        let settling = false;
+        if minimized == Some(true) || self.hidden || settling {
             return;
         }
         if let Some(m) = maximized {
