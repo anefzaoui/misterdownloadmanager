@@ -3044,13 +3044,13 @@ pub fn size_list(b: u64) -> String {
     }
 }
 
-/// `00:14`, `02:35`, `01:12:35` — compact active download duration (`MM:SS` under an hour,
-/// `HH:MM:SS` from one hour up).
 /// `bytes` over `ms` milliseconds, bytes/s (#2433); None for no time or nothing in.
 fn average_rate(bytes: u64, ms: u64) -> Option<f64> {
     (bytes > 0 && ms > 0).then(|| bytes as f64 * 1000.0 / ms as f64)
 }
 
+/// `00:14`, `02:35`, `01:12:35` — compact active download duration (`MM:SS` under an hour,
+/// `HH:MM:SS` from one hour up).
 pub fn duration(ms: u64) -> String {
     let s = ms / 1000;
     if s < 3600 {
@@ -3302,7 +3302,6 @@ mod size_tests {
 
 #[cfg(test)]
 mod tests {
-
     /// #2433: the average speed is what came in over the active time; none without either.
     #[test]
     fn the_average_speed_is_what_came_in_over_the_active_time() {
