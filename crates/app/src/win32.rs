@@ -11060,7 +11060,11 @@ mod classic_text_tests {
         assert_eq!(classic_advance(2.0, Some(3.2)), 3.0, "i at 14 px");
         assert_eq!(classic_advance(2.0, Some(3.43)), 3.0, "l at 15 px");
         assert_eq!(classic_advance(2.0, Some(2.51)), 2.0, "i at 11 px: GDI's 2");
-        assert_eq!(classic_advance(8.0, Some(9.2)), 8.0, "m at 11 px: a wide letter");
+        assert_eq!(
+            classic_advance(8.0, Some(9.2)),
+            8.0,
+            "m at 11 px: a wide letter"
+        );
         assert_eq!(classic_advance(5.0, Some(6.3)), 5.0, "bold I at 13 px");
         assert_eq!(classic_advance(3.0, None), 3.0);
         let mut g = glyphs();
