@@ -11,6 +11,8 @@
   * pr-changelog: the same for the changelog: an entry of its own in changes/ (`changes/<branch>.md`,
     tools/release/changelog.py; or a CHANGELOG.md edit, as a release's), or `Changelog: none
     (<why>)`; a warning only (many internal fixes have nothing to tell users).
+  * pr-private-path: the description holds no local private path (the patterns of
+    lint_rules.py's private-path rule, which reads the same file beside this one).
 
 A pull request from this repository's own branches fails on the first two; one from a fork is
 only warned, with a note (a maintainer finishes its description before merging); a bot's (the
@@ -28,6 +30,11 @@ import os
 import re
 import sys
 from dataclasses import dataclass
+
+# lint_rules.py beside this file (CI copies both from the base branch; `python -I` leaves the
+# script's own folder off the path).
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from lint_rules import private_paths  # noqa: E402
 
 VERIFIED = re.compile(r"(?mi)^\W*Verified:[ \t]*\S")
 NOT_VERIFIED = re.compile(r"(?mi)^\W*Not verified:[ \t]*\S")
@@ -100,6 +107,17 @@ def check(event: dict, files: list[str]) -> list[Result]:
                 "with its section's heading and the entry in public-safe words (`python "
                 "tools/release/changelog.py new <Section>`; CONTRIBUTING.md), or say why not in "
                 "a description line `Changelog: none (<why>)`."))
+    private = [(n, kinds) for n, line in enumerate(body.splitlines(), 1)
+               if (kinds := private_paths(line))]
+    if private:
+        where = ", ".join(f"line {n} ({', '.join(k)})" for n, k in private[:5])
+        out.append(Result(
+            "pr-private-path", strict,
+            f"the description holds a local private path: {where}. Why: a pull request is "
+            "public, and a path from one computer says how it is set up. Fix: edit the "
+            "description to write the path for anyone (%USERPROFILE%, <folder>, a made-up "
+            "example user); GitHub keeps the old text in the edit history, so ask a maintainer "
+            "if it held anything that must go."))
     if fork and any(r.level == "warning" for r in out):
         out.append(Result("pr-body", "notice",
                           "from a fork: these are warnings; a maintainer completes the "
