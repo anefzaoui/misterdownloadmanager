@@ -1630,7 +1630,7 @@ msgstr "許可"
 
 #. text in phonesystem.rs
 #. the phone's queue page: a row under the start time when Android's "Alarms & reminders" doesn't allow MDM's alarms; a tap opens that setting
-msgid "Allow alarms for an exact start"
+msgid "Allow alarms to start while closed"
 msgstr ""
 
 #. text in netcheck.rs
@@ -12106,6 +12106,12 @@ msgstr "コンピューターの起動時に通知領域で待機します"
 msgid "Started with yt-dlp {version} ({format})"
 msgstr "yt-dlp {version} ({format}) で開始しました"
 
+#. text in android.rs
+#. the phone's notification while Mister Download Manager, closed, waits a moment for a queue's start time to start it; {queue} = the queue's name
+#. {queue} = a queue name such as "Main queue" (keep the braces as they are)
+msgid "Starting the queue \"{queue}\" at its start time"
+msgstr ""
+
 #. text in helpers.rs
 #. the first start's video helpers: a helper's download has started, its size not known yet
 #. the trailing ... means it is still going on: keep it
@@ -12484,6 +12490,11 @@ msgstr "タンザニア"
 #, fuzzy
 msgid "Tap to open it and try again"
 msgstr "タップして開き、もう一度お試しください"
+
+#. text in android.rs
+#. the phone's notice at a queue's start time, under "The queue … is due to start": a tap opens Mister Download Manager and starts the queue
+msgid "Tap to start it now"
+msgstr ""
 
 #. text in phoneoptions.rs
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -13241,6 +13252,12 @@ msgstr ""
 #, fuzzy
 msgid "The proxy's user name and password can't hold line breaks or tabs"
 msgstr "プロキシのユーザー名とパスワードに改行やタブを含めることはできません"
+
+#. text in android.rs
+#. the phone's notice at a queue's start time when Android doesn't let Mister Download Manager start it while it is closed; {queue} = the queue's name
+#. {queue} = a queue name such as "Main queue" (keep the braces as they are)
+msgid "The queue \"{queue}\" is due to start"
+msgstr ""
 
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #. why updates could not be checked: the newest release on the site has no number
@@ -14268,7 +14285,7 @@ msgstr "終了時刻は開始時刻より後である必要があります"
 
 #. text in phonesystem.rs
 #. the phone's dialog after a queue's start time is set, when Android's "Alarms & reminders" doesn't allow MDM's alarms; "Alarms & reminders" is the name of Android's setting
-msgid "To open Mister Download Manager at the start time, Android needs it allowed in Alarms & reminders. Without it, the queue may start a few minutes early, or late while the phone sleeps."
+msgid "To start the queue at its start time while Mister Download Manager is closed, Android needs it allowed in Alarms & reminders. Without it, the queue starts by itself only while the app is open; otherwise a notice around the start time lets you start it."
 msgstr ""
 
 #. text in the Batch download window; text in batchphone.rs
@@ -15715,8 +15732,8 @@ msgid "With the EasyList and EasyPrivacy lists. Each site's shield turns it off 
 msgstr "EasyList と EasyPrivacy リストを使用します。各サイトのシールドは、そのサイトに対してオフにします。"
 
 #. text in phonesystem.rs
-#. the phone's queue page: under "Allow alarms for an exact start"
-msgid "Without Alarms & reminders, Android may start the queue a few minutes early, or late while the phone sleeps."
+#. the phone's queue page: under "Allow alarms to start while closed"
+msgid "Without Alarms & reminders, the queue starts by itself only while the app is open; otherwise a notice around the start time lets you start it."
 msgstr ""
 
 #. text in rssdlg.rs
