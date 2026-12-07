@@ -8,8 +8,9 @@
   * pr-roadmap: a change users see (the app's crates, the browser add-on, the Android app; not
     their tests, examples or docs) moves its item in ROADMAP.md, or the description says why not
     in a line `Roadmap: none (<why>)`.
-  * pr-changelog: the same for CHANGELOG.md, `Changelog: none (<why>)`; a warning only (many
-    internal fixes have nothing to tell users).
+  * pr-changelog: the same for the changelog: an entry of its own in changes/ (`changes/<branch>.md`,
+    tools/release/changelog.py; or a CHANGELOG.md edit, as a release's), or `Changelog: none
+    (<why>)`; a warning only (many internal fixes have nothing to tell users).
 
 A pull request from this repository's own branches fails on the first two; one from a fork is
 only warned, with a note (a maintainer finishes its description before merging); a bot's (the
@@ -33,6 +34,9 @@ NOT_VERIFIED = re.compile(r"(?mi)^\W*Not verified:[ \t]*\S")
 NO_ROADMAP = re.compile(r"(?mi)^\W*Roadmap:\s*none\s*\(\s*[^)\s][^)]*\)")
 NO_CHANGELOG = re.compile(r"(?mi)^\W*Changelog:\s*none\s*\(\s*[^)\s][^)]*\)")
 
+# The changelog's entries: one file per change directly in changes/ (its README.md isn't one).
+FRAGMENT = re.compile(r"^changes/(?!README\.md$)[^/]+\.md$")
+
 USER_FACING = re.compile(r"^(?:crates|extension|android)/")
 NOT_USER_FACING = re.compile(
     r"(?:^|/)(?:tests?|benches|examples|fixtures)/|(?:^|/)tests\.rs$|_tests?\.rs$|\.md$"
@@ -48,6 +52,10 @@ class Result:
 
 def user_facing(files: list[str]) -> list[str]:
     return [f for f in files if USER_FACING.match(f) and not NOT_USER_FACING.search(f)]
+
+
+def has_changelog_entry(files: list[str]) -> bool:
+    return "CHANGELOG.md" in files or any(FRAGMENT.match(f) for f in files)
 
 
 def check(event: dict, files: list[str]) -> list[Result]:
@@ -84,12 +92,14 @@ def check(event: dict, files: list[str]) -> list[Result]:
                 "public list of what is done and coming, and every such change moves its item. "
                 "Fix: add or move its ROADMAP.md line, or say why not in a description line "
                 "`Roadmap: none (<why>)`."))
-        if "CHANGELOG.md" not in files and not NO_CHANGELOG.search(body):
+        if not has_changelog_entry(files) and not NO_CHANGELOG.search(body):
             out.append(Result(
                 "pr-changelog", "warning",
-                f"a change users see ({sample}) adds no CHANGELOG.md line. Why: the changelog "
-                "tells users what changed in their release. Fix: add a line in public-safe "
-                "words, or say why not in a description line `Changelog: none (<why>)`."))
+                f"a change users see ({sample}) adds no changelog entry. Why: the changelog "
+                "tells users what changed in their release. Fix: add a file changes/<branch>.md "
+                "with its section's heading and the entry in public-safe words (`python "
+                "tools/release/changelog.py new <Section>`; CONTRIBUTING.md), or say why not in "
+                "a description line `Changelog: none (<why>)`."))
     if fork and any(r.level == "warning" for r in out):
         out.append(Result("pr-body", "notice",
                           "from a fork: these are warnings; a maintainer completes the "

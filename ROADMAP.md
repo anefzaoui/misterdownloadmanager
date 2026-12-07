@@ -3034,6 +3034,10 @@ Everything below ships together, in version 0.6.0, the next release.
   their own files, test servers on 127.0.0.1 only, a test copy with its own data folder, deletes
   by full path, no secrets or conflict markers, no English copied in as a translation); a few
   scripts and a test fixed to match
+- ✅ Contributing: each change's changelog entry is a small file of its own in `changes/`, put
+  together into CHANGELOG.md by `tools/release/changelog.py` where it is read and moved into the
+  version's section at the release, so pull requests no longer collide on the changelog; CI
+  checks every entry
 
 ## Being worked on
 

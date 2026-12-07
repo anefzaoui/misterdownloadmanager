@@ -15,8 +15,8 @@ Exceptions, each with its reason:
     (an empty text covers the whole file). An entry that matches nothing fails too, so the list
     stays short and true.
 
-The pull request's description (Verified / Not verified lines, ROADMAP.md, CHANGELOG.md) is
-checked by tools/ci/pr_body.py; new rows of the translation catalogs that only copy the English
+The pull request's description (Verified / Not verified lines, ROADMAP.md, the changelog's
+entry in changes/) is checked by tools/ci/pr_body.py; new rows of the translation catalogs that only copy the English
 by tools/i18n/reviewed_guard.py. Standard library only. Tests: tools/ci/tests/test_lint_rules.py.
 """
 
@@ -33,6 +33,15 @@ from pathlib import Path
 from typing import Callable, Iterable, Iterator
 
 ROOT = Path(__file__).resolve().parents[2]
+# The changelog's reader (tools/release/changelog.py, with version.py): beside this file when the
+# PR description workflow runs the base branch's copies from its temporary folder, else in the
+# checkout's tools/release.
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(ROOT / "tools" / "release")]
+try:
+    import changelog as mdm_changelog  # noqa: E402
+except ImportError:  # only the changelog rule needs it, and says so
+    mdm_changelog = None
+
 ALLOWLIST = "tools/ci/lint_allowlist.txt"
 # The checker and its tests quote the very patterns they look for.
 SELF = {"tools/ci/lint_rules.py", "tools/ci/tests/test_lint_rules.py"}
@@ -424,6 +433,55 @@ def check_conflict_marker(tree: Tree) -> Iterator[Finding]:
             yield Finding("conflict-marker", path, n, "a merge-conflict marker", lines[n - 1])
 
 
+# ---- #19 the changelog's entries are files in changes/ ------------------------------------------
+
+FRAGMENT_WHERE = re.compile(r"^changes/[^:\s]+?:(?:(\d+):)?\s*")
+
+
+def check_changelog(tree: Tree) -> Iterator[Finding]:
+    if mdm_changelog is None:
+        yield Finding("changelog", "tools/release/changelog.py", 0,
+                      "the changelog's reader isn't there (nor beside lint_rules.py)")
+        return
+    folder = mdm_changelog.FOLDER + "/"
+    for path in tree.paths():
+        if not path.startswith(folder):
+            continue
+        name = path[len(folder):]
+        if name in mdm_changelog.NOT_FRAGMENTS:
+            continue
+        if "/" in name:
+            yield Finding("changelog", path, 0, f"a file in a folder of {folder}; fragments sit "
+                          f"directly in {folder}", name)
+            continue
+        text = tree.text(path)
+        if text is None:
+            yield Finding("changelog", path, 0, "not a UTF-8 text file", name)
+            continue
+        try:
+            mdm_changelog.parse_fragment(name, text)
+        except mdm_changelog.FragmentError as e:
+            m = FRAGMENT_WHERE.match(str(e))
+            n = int(m.group(1)) if m and m.group(1) else 0
+            what = str(e)[m.end():] if m else str(e)
+            yield Finding("changelog", path, n, what, tree.lines(path)[n - 1] if n else name)
+    text = tree.text(mdm_changelog.CHANGELOG)
+    if text is None:
+        return
+    try:
+        log = mdm_changelog.Changelog.parse(text)
+    except mdm_changelog.FragmentError as e:
+        yield Finding("changelog", mdm_changelog.CHANGELOG, 0, str(e))
+        return
+    stray = log.body_entries()
+    for n, line in stray[:3]:
+        yield Finding("changelog", mdm_changelog.CHANGELOG, n,
+                      "an entry written in CHANGELOG.md's [Unreleased]", line)
+    if len(stray) > 3:
+        yield Finding("changelog", mdm_changelog.CHANGELOG, 0,
+                      f"and {len(stray) - 3} more lines like these in [Unreleased]")
+
+
 # ---- the rules --------------------------------------------------------------------------------
 
 
@@ -480,7 +538,16 @@ RULES = [
          "listed."),
     Rule("conflict-marker", check_conflict_marker,
          "a merge-conflict marker left in a file breaks it, silently in Markdown and catalogs.",
-         "resolve the conflict (only CHANGELOG.md and ROADMAP.md keep both sides)."),
+         "resolve the conflict (only ROADMAP.md keeps both sides; changelog entries are files "
+         "in changes/, which don't collide)."),
+    Rule("changelog", check_changelog,
+         "pull requests that all wrote at the top of CHANGELOG.md collided there; each change is "
+         "now a file of its own in changes/, which the changelog's readers put in place "
+         "(tools/release/changelog.py), so two pull requests never touch the same lines.",
+         "write the change as changes/<branch>.md: its section's heading (`### Added`, "
+         "`### Changed`, `### Fixed`...) and the one `- ` entry under it, as the changelog will "
+         "show it (`python tools/release/changelog.py new <Section>`); `changelog.py adopt` "
+         "moves entries written in CHANGELOG.md's [Unreleased] into such files."),
 ]
 BY_ID = {r.id: r for r in RULES}
 
