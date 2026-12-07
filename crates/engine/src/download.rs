@@ -37,7 +37,7 @@ use crate::state::{ResumeState, Validators, state_path};
 /// Bytes buffered per connection before claiming and writing them. Each batch is one buffer of
 /// exactly this capacity, filled and never grown (`Writer::push`): what a connection holds in
 /// memory is what it counts (`Writer::in_memory`).
-const BATCH: usize = 1024 * 1024;
+const BATCH: usize = 256 * 1024;
 /// Written batches a connection keeps for the next ones rather than freeing them and asking
 /// the allocator again (`Writer::spare`): one write's worth.
 const SPARE_MAX: usize = WRITE_MAX / BATCH;
