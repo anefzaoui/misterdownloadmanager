@@ -45,6 +45,18 @@ they are. **Not now** keeps the Windows 7 copy, and it isn't asked again.
   with it, on 64-bit and 32-bit Windows 7. It uses the processor instead of a graphics card, so the
   windows come up a few seconds slower. Choose **No** to install your graphics card's driver
   instead. Once a graphics driver with OpenGL 2.1 or later is there, MDM draws with it again.
+- **For video pages, one Windows update for yt-dlp:** the yt-dlp built for Windows 7 needs two
+  functions of Windows (`AddDllDirectory` and `RemoveDllDirectory`) that a Windows 7 SP1 gets from
+  Microsoft's update KB3063858 (or from the SHA-2 update KB4474419, which Windows Update installs;
+  KB2533623 brought them first). MDM looks for the functions, not for an update's number. Where
+  they're missing, the first start's Video helpers, **Helpers...** and **Download video** say so
+  and offer **Install the Windows update**: after a confirmation, MDM downloads Microsoft's own
+  package of KB3063858 for your Windows (64-bit or 32-bit, whatever MDM's own download) from
+  Microsoft's Download Center, checks it against the SHA-256 built into MDM, and opens Windows' own
+  installer for it (Windows Update Standalone Installer), which asks for administrator rights and
+  shows its own windows. MDM says how it ended: installed, a restart needed, the prompt answered
+  No, or why it failed. Windows needs a restart to finish it; MDM installs yt-dlp meanwhile, and it
+  works after the restart.
 - **Nothing for certificates:** MDM checks each secure (HTTPS) site's certificate with Mozilla's
   root certificates first, the ones Firefox carries, built into MDM, and with Windows only when
   those can't vouch for a site (a root of your own: a company's, or your antivirus's if it checks
@@ -74,8 +86,8 @@ they are. **Not now** keeps the Windows 7 copy, and it isn't asked again.
   JavaScript runtime; **Use another program...** on that row takes another one.
 - **ffmpeg:** MDM downloads its own build, the same as on Windows 10, for 64-bit and 32-bit
   Windows 7. It needs Windows' Universal C Runtime (update KB2999226, which Windows Update or any
-  Visual C++ 2015 or later runtime installs). So does Windows 7's yt-dlp for now: on a Windows 7
-  SP1 without that update it doesn't start.
+  Visual C++ 2015 or later runtime installs). Windows 7's yt-dlp doesn't: its C runtimes are
+  inside it, so with KB3063858 (above) it runs on a Windows 7 SP1 without KB2999226.
 - **gallery-dl:** MDM downloads its 32-bit build on both kinds of Windows 7: it is the one still
   built with a Python that runs on Windows 7.
 - **Sites with a bot check:** the browser-like connection, which MDM tries once when a site's bot
