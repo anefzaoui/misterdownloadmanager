@@ -5948,6 +5948,9 @@ fn end_check_from(got: u64) -> u64 {
 /// an answer whose headers were `first` ended at `got` bytes without saying its length (#2222):
 /// its size (a 206's Content-Range, a 200's Content-Length) against what arrived. An answer for
 /// another version (another ETag, Last-Modified or content coding) says nothing about this one.
+/// A 200 is the whole file sent again, the range ignored: a file made as it is asked for (a zip
+/// built on the fly, an export, a page) may come longer the second time, so a longer one counts
+/// as this file only when both answers carry the same strong ETag or the same Last-Modified.
 fn end_says(got: u64, first: &HeaderMap, status: StatusCode, headers: &HeaderMap) -> EndSays {
     let differs = |name: header::HeaderName| match (
         header_str(first, name.clone()),
@@ -5975,9 +5978,26 @@ fn end_says(got: u64, first: &HeaderMap, status: StatusCode, headers: &HeaderMap
             Ok((start, end, None)) if start <= got && end >= got => EndSays::Short(None),
             _ => EndSays::Unknown,
         },
-        StatusCode::OK => header_str(headers, header::CONTENT_LENGTH)
-            .and_then(|n| n.trim().parse().ok())
-            .map_or(EndSays::Unknown, size),
+        StatusCode::OK => {
+            let same_version = || {
+                let strong = |h: &HeaderMap| {
+                    header_str(h, header::ETAG)
+                        .map(str::trim)
+                        .filter(|e| !e.starts_with("W/"))
+                        .map(str::to_owned)
+                };
+                let date = |h: &HeaderMap| {
+                    header_str(h, header::LAST_MODIFIED).map(|d| d.trim().to_owned())
+                };
+                matches!((strong(first), strong(headers)), (Some(a), Some(b)) if a == b)
+                    || matches!((date(first), date(headers)), (Some(a), Some(b)) if a == b)
+            };
+            match header_str(headers, header::CONTENT_LENGTH).and_then(|n| n.trim().parse().ok()) {
+                Some(len) if len == got => EndSays::Whole,
+                Some(len) if len > got && same_version() => EndSays::Short(Some(len)),
+                _ => EndSays::Unknown,
+            }
+        }
         // Nothing from the last byte on: an empty file is whole; a longer one isn't this file.
         StatusCode::RANGE_NOT_SATISFIABLE if got == 0 => EndSays::Whole,
         _ => EndSays::Unknown,
@@ -9499,10 +9519,6 @@ mod end_check_tests {
             EndSays::Whole
         );
         assert_eq!(
-            end_says(1000, &first, ok, &h(&[("content-length", "4000")])),
-            EndSays::Short(Some(4000))
-        );
-        assert_eq!(
             end_says(1000, &first, ok, &h(&[("content-length", "10")])),
             EndSays::Unknown
         );
@@ -9510,6 +9526,45 @@ mod end_check_tests {
             end_says(1000, &first, ok, &HeaderMap::new()),
             EndSays::Unknown
         );
+    }
+
+    /// A 200 is the file sent again, the range ignored: a file made as it is asked for (a zip
+    /// built on the fly, an export) may come longer the second time. Longer counts as cut short
+    /// only when both answers carry the same strong ETag or the same Last-Modified.
+    #[test]
+    fn a_longer_200_is_cut_short_only_for_the_same_version() {
+        let ok = StatusCode::OK;
+        // No validators: maybe another copy of a file made on the fly.
+        let none = HeaderMap::new();
+        let longer = h(&[("content-length", "4000")]);
+        assert_eq!(end_says(1000, &none, ok, &longer), EndSays::Unknown);
+        // The same strong ETag on both: the same file, longer than what arrived.
+        let tagged = h(&[("etag", "\"v1\"")]);
+        let longer_tagged = h(&[("etag", "\"v1\""), ("content-length", "4000")]);
+        assert_eq!(
+            end_says(1000, &tagged, ok, &longer_tagged),
+            EndSays::Short(Some(4000))
+        );
+        // The same weak ETag: equivalent, not the same bytes.
+        let weak = h(&[("etag", "W/\"v1\"")]);
+        let longer_weak = h(&[("etag", "W/\"v1\""), ("content-length", "4000")]);
+        assert_eq!(end_says(1000, &weak, ok, &longer_weak), EndSays::Unknown);
+        // The same Last-Modified on both.
+        let dated = h(&[("last-modified", "Mon, 01 Jan 2024 00:00:00 GMT")]);
+        let longer_dated = h(&[
+            ("last-modified", "Mon, 01 Jan 2024 00:00:00 GMT"),
+            ("content-length", "4000"),
+        ]);
+        assert_eq!(
+            end_says(1000, &dated, ok, &longer_dated),
+            EndSays::Short(Some(4000))
+        );
+        // A validator only one answer carries proves nothing.
+        assert_eq!(end_says(1000, &none, ok, &longer_tagged), EndSays::Unknown);
+        assert_eq!(end_says(1000, &tagged, ok, &longer), EndSays::Unknown);
+        // Equal lengths stay whole, with or without validators.
+        let same = h(&[("content-length", "1000")]);
+        assert_eq!(end_says(1000, &none, ok, &same), EndSays::Whole);
     }
 
     #[test]
