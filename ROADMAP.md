@@ -655,6 +655,9 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ Windows 7: the first start no longer offers the browser extension, which Windows 7's
   last browsers (Chrome 109, Firefox ESR 115) can't add yet
   ([#2733](https://github.com/anefzaoui/misterdownloadmanager/issues/2733))
+- ✅ Drawn without a graphics card (WARP, llvmpipe), the list redraws once a second while
+  downloads run: a third of the processor a download took
+  ([#2637](https://github.com/anefzaoui/misterdownloadmanager/issues/2637))
 
 - ✅ Android: a torrent's files as folders when adding it and on its Torrent files page: a check
   box per folder that takes or leaves it whole, a search, filters by kind (audio, video, pictures,
