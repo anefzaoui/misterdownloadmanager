@@ -1584,7 +1584,6 @@ impl App {
         // the screen with `winui::rect`, so right to left they mirror as a whole).
         let gap = 12.0;
         const TILE_H: f32 = 88.0;
-        const STRIP_H: f32 = 56.0;
 
         // The counts, counted the way the Downloads page's chips count them (`in_view`, so the
         // downloads deleted a moment ago with Undo offered are left out, #2481): each figure
@@ -1746,24 +1745,12 @@ impl App {
                 // ---- the counts: two rows of two, each opening the downloads it counts.
                 let tw = ((full - 2.0 * edge - gap) / 2.0).max(0.0);
                 for pair in 0..2 {
-                    let (row, _) =
-                        ui.allocate_exact_size(egui::vec2(full, TILE_H), egui::Sense::hover());
-                    let eng = winui::rect(row);
+                    // Each tile's figure large and its name under it, wrapped (never cut: a long
+                    // language, a large font); the row grows to the taller of its two tiles.
+                    let mut cells = Vec::new();
+                    let mut row_h = TILE_H;
                     for k in 0..2 {
                         let (n, label, view) = stats[pair * 2 + k];
-                        let cell = winui::rect(egui::Rect::from_min_size(
-                            pos2(eng.min.x + edge + (tw + gap) * k as f32, eng.min.y),
-                            egui::vec2(tw, TILE_H),
-                        ));
-                        let resp = ui.interact(
-                            cell,
-                            egui::Id::unique(("phone-home-tile", pair * 2 + k)),
-                            egui::Sense::click(),
-                        );
-                        ui.painter().rect_filled(cell, 16.0, t.container);
-                        kit::pressed(ui, cell, &resp, 16.0, t.on_surface);
-                        // The figure large; its name under it, cut rather than wrapped (a
-                        // long language at a large font).
                         let num = crate::i18n::isolate(&n.to_string());
                         let g = kit::layout(
                             ui,
@@ -1779,8 +1766,26 @@ impl App {
                             Type::LabelMedium.font(),
                             t.on_surface_variant,
                             (tw - 32.0).max(20.0),
-                            1,
+                            0,
                         );
+                        row_h = row_h.max(12.0 + g.size().y + 2.0 + l.size().y + 12.0);
+                        cells.push((num, label, view, g, l));
+                    }
+                    let (row, _) =
+                        ui.allocate_exact_size(egui::vec2(full, row_h), egui::Sense::hover());
+                    let eng = winui::rect(row);
+                    for (k, (num, label, view, g, l)) in cells.into_iter().enumerate() {
+                        let cell = winui::rect(egui::Rect::from_min_size(
+                            pos2(eng.min.x + edge + (tw + gap) * k as f32, eng.min.y),
+                            egui::vec2(tw, row_h),
+                        ));
+                        let resp = ui.interact(
+                            cell,
+                            egui::Id::unique(("phone-home-tile", pair * 2 + k)),
+                            egui::Sense::click(),
+                        );
+                        ui.painter().rect_filled(cell, 16.0, t.container);
+                        kit::pressed(ui, cell, &resp, 16.0, t.on_surface);
                         let x0 = kit::start_x(cell, 16.0);
                         let gh = g.size().y;
                         kit::draw_from_start(ui, g, x0, cell.min.y + 12.0);
@@ -1800,11 +1805,9 @@ impl App {
                     ui.add_space(gap);
                 }
                 // ---- the facts: the storage left, the network, the next scheduled queue and
-                // the torrents' upload, as four short columns (no taps: they are answers).
-                let (row, _) =
-                    ui.allocate_exact_size(egui::vec2(full, STRIP_H), egui::Sense::hover());
-                let eng = winui::rect(row);
-                let cw = ((full - 2.0 * edge - 3.0 * gap) / 4.0).max(1.0);
+                // the torrents' upload, four short columns (no taps: they are answers). When a
+                // label or a value doesn't fit its column in full (a large font, a long
+                // language), two columns of two rows: nothing is ever cut.
                 let facts: [(&str, &str); 4] = [
                     // i18n: the phone's Home page: the storage the downloads folder has left
                     (crate::i18n::t("Free space"), &free),
@@ -1815,24 +1818,53 @@ impl App {
                     // i18n: the phone's Home page: the speed the torrents upload at
                     (crate::i18n::t("Upload"), &upload),
                 ];
-                for (k, (label, value)) in facts.iter().enumerate() {
-                    let cell = winui::rect(egui::Rect::from_min_size(
-                        pos2(eng.min.x + edge + (cw + gap) * k as f32, eng.min.y + 6.0),
-                        egui::vec2(cw, STRIP_H - 12.0),
-                    ));
-                    let x0 = kit::start_x(cell, 0.0);
+                let cw4 = ((full - 2.0 * edge - 3.0 * gap) / 4.0).max(1.0);
+                let natural = |text: &str, font: egui::FontId| {
+                    kit::layout(ui, text, font, t.on_surface, 100_000.0, 1)
+                        .size()
+                        .x
+                };
+                let fits4 = facts.iter().all(|(label, value)| {
+                    natural(label, Type::LabelSmall.font()) <= cw4
+                        && natural(value, Type::TitleSmall.font()) <= cw4
+                });
+                let (cols, cw) = if fits4 {
+                    (4, cw4)
+                } else {
+                    (2, ((full - 2.0 * edge - gap) / 2.0).max(1.0))
+                };
+                let mut all = Vec::new();
+                for (label, value) in facts.iter() {
                     let lg = kit::layout(
                         ui,
                         label,
                         Type::LabelSmall.font(),
                         t.on_surface_variant,
                         cw,
-                        1,
+                        0,
                     );
-                    let vg = kit::layout(ui, value, Type::TitleSmall.font(), t.on_surface, cw, 1);
-                    let lh = lg.size().y;
-                    kit::draw_from_start(ui, lg, x0, cell.min.y);
-                    kit::draw_from_start(ui, vg, x0, cell.min.y + lh + 2.0);
+                    let vg = kit::layout(ui, value, Type::TitleSmall.font(), t.on_surface, cw, 0);
+                    all.push((lg, vg));
+                }
+                for cells in all.chunks(cols) {
+                    let h = cells
+                        .iter()
+                        .map(|(lg, vg)| lg.size().y + 2.0 + vg.size().y)
+                        .fold(0.0_f32, f32::max);
+                    let (row, _) =
+                        ui.allocate_exact_size(egui::vec2(full, h + 12.0), egui::Sense::hover());
+                    let eng = winui::rect(row);
+                    for (k, (lg, vg)) in cells.iter().enumerate() {
+                        let (lg, vg) = (lg.clone(), vg.clone());
+                        let cell = winui::rect(egui::Rect::from_min_size(
+                            pos2(eng.min.x + edge + (cw + gap) * k as f32, eng.min.y + 6.0),
+                            egui::vec2(cw, h),
+                        ));
+                        let x0 = kit::start_x(cell, 0.0);
+                        let lh = lg.size().y;
+                        kit::draw_from_start(ui, lg, x0, cell.min.y);
+                        kit::draw_from_start(ui, vg, x0, cell.min.y + lh + 2.0);
+                    }
                 }
                 ui.add_space(12.0);
                 // A waiting download isn't paused: said under the counts, where the eye looks
