@@ -2671,10 +2671,9 @@ fn client_with(
             builder.no_proxy().proxy(reqwest::Proxy::all(&proxy)?)
         }
         (Proxy::System, Some(None)) => builder.no_proxy(),
-        // reqwest reads the system's proxy by default.
         (Proxy::System, None) => {
             proxied = net::system_proxy(url).is_some();
-            builder
+            net::with_system_proxy(builder)
         }
         (
             Proxy::Manual {
@@ -2729,7 +2728,7 @@ fn client_with(
                 Some(None) => builder.no_proxy(),
                 None => {
                     proxied = net::system_proxy(url).is_some();
-                    builder
+                    net::with_system_proxy(builder)
                 }
             }
         }
