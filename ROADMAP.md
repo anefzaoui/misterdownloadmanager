@@ -585,6 +585,26 @@ Everything below ships together, in version 0.6.0, the next release.
 
 - ✅ Freeze reports: a window waiting while the computer reads MDM's memory back from its disk isn't reported as a freeze ([#2196](https://github.com/anefzaoui/misterdownloadmanager/issues/2196))
 - ✅ No freeze report for a window that stalls as the PC goes to sleep: the time Windows says it sleeps and wakes isn't counted ([#2537](https://github.com/anefzaoui/misterdownloadmanager/issues/2537))
+- ✅ A file the browser hands over under a hash name is named by the server's own name, else by
+  its page's title ([#2730](https://github.com/anefzaoui/misterdownloadmanager/issues/2730),
+  [discussion #2709](https://github.com/anefzaoui/misterdownloadmanager/discussions/2709))
+- ✅ Helpers: the automatic updates of yt-dlp, gallery-dl, ffmpeg and Node.js wait while the
+  connection is metered (Windows 8 and later, NetworkManager on Linux), unless **Also on a
+  metered connection** is ticked ([#2486](https://github.com/anefzaoui/misterdownloadmanager/issues/2486))
+- ✅ Queues: a torrent that gets no data for 5 minutes keeps looking for peers without holding its queue's place, so the next download starts ([#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
+- ✅ Torrents: a search over a torrent's files in **Add torrent**, **Torrent → Files...** and on
+  the phone: text, patterns (`*.srt`, `Season 1/*.srt`, `*.mkv !*sample*`) and `/regular
+  expressions/`; what it finds stays in its folders, with **Select these** and **Leave these
+  out**; **Torrent → Files...** shows the files as a folder tree
+- ✅ Torrents: a finished torrent keeps its own window (double click, or right-click → Torrent →
+  Details...): its files, peers, trackers, pieces and sharing; ticking more files there takes it
+  out of Complete, paused, and Resume downloads them
+  ([#2800](https://github.com/anefzaoui/misterdownloadmanager/issues/2800))
+- ✅ Torrents: **Save .torrent file as...** in the right-click menu's **Torrent** submenu saves the `.torrent` MDM keeps for a torrent (a magnet link's too, once its files are known) ([#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
+- ✅ Scheduler: the Schedule tab's check boxes, lines and time boxes in one column
+- ✅ Windows: i, l and ı keep their width in the classic text at 125 %, where they ran together (Turkish showed it most) ([#2594](https://github.com/anefzaoui/misterdownloadmanager/issues/2594))
+- ✅ The progress window's share downloaded in plain brackets outside English, `(%4,66)` ([#2594](https://github.com/anefzaoui/misterdownloadmanager/issues/2594))
+- ✅ A download whose server never says the size is no longer listed as complete when it was cut short: MDM asks the server once more when it ends, and fails it when the file goes on; where nothing can tell, its log says the size couldn't be checked ([#2222](https://github.com/anefzaoui/misterdownloadmanager/issues/2222))
 - ✅ Mesa's software renderer (llvmpipe) downloads from MDM's own build of Mesa, made from
   pal1000's mesa-dist-win: about 15 MB on 64-bit Windows and 13 MB on 32-bit instead of 66 MB,
   built for Windows 7 and later, the same renderer
@@ -3003,6 +3023,13 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ Tests: the check that a theme follows pywal's colour file when `wal` writes it again no
   longer fails now and then, when the theme-picking test ran beside it and cleared what it checks
 - ✅ Website: the Themes page shows the themes as they look now (the title bars of each era, Aero's caption,\n  the icons), taken on a stock Windows with every window drawn as the focused one
+- ✅ **Android: a Home dashboard**, a page of the bottom bar beside Downloads (the app still opens
+  on Downloads, as the desktop on its list): the transfer rate of
+  everything running with **Pause all**, four counts that open the downloads they count
+  (downloading, unfinished, finished, failed, as the Downloads page's filters count them), and the
+  phone's facts — the storage left, the connection and whether it is metered, when the next scheduled
+  queue starts and the torrents' upload — with the downloads waiting in a queue said under them; every
+  figure read from what the app already holds, and nothing drawn as a row that can't be tapped
 
 ## Being worked on
 
