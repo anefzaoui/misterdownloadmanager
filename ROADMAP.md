@@ -619,6 +619,9 @@ Everything below ships together, in version 0.6.0, the next release.
   [anefzaoui/windows-link](https://github.com/anefzaoui/windows-link), pinned by commit, instead
   of a copy in this repository; CI checks the pinned commit is the published crate with that one
   change
+- ✅ A freeze inside a Direct3D 12 graphics driver moves MDM to OpenGL from the next start, as
+  a freeze inside OpenGL's driver already did
+  ([#847](https://github.com/anefzaoui/misterdownloadmanager/issues/847))
 
 - ✅ Android: a torrent's files as folders when adding it and on its Torrent files page: a check
   box per folder that takes or leaves it whole, a search, filters by kind (audio, video, pictures,
