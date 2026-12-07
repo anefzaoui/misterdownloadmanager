@@ -60,6 +60,13 @@ it where it is, and what arrived is finished as if the server had ended it there
 the progress window's Stop and keep calls it (`App::keep_by_hand`, `Job::keep`). Every other
 stop cancels it, as any download a server can't resume.
 
+Such an answer that ends by itself (a clean close or its last chunk) may have been cut by a
+proxy or the server's time limit (#2222): `check_end` asks once more for the bytes from the last
+one that arrived (`end_says`). A size past what arrived (a 206's Content-Range, a 200's
+Content-Length, the same version) fails it with `ShortBody`; the same size finishes it; nothing
+to go by finishes it with `Outcome::size_unchecked` and a line in its log. A form (POST) isn't
+asked again, nor an answer kept with Stop and keep.
+
 A finished file whose archive test found damage it could place (a ZIP's entries, #1661: the app's
 `archtest.rs`) is made a part file again (`repair.rs`): its last resume state, handed back by a
 download asked to keep it (`Options::keep_state`, `Snapshot::kept`), is written back with only the
