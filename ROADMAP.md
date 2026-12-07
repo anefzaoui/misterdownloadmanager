@@ -601,6 +601,13 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ The daily User-Agent test also looks each video up from a home connection's address, and a
   site's "too many requests" on GitHub's shared addresses no longer drops a User-Agent that
   passed elsewhere ([#2656](https://github.com/anefzaoui/misterdownloadmanager/issues/2656))
+- ✅ Options → Connection → **Learn the best number of connections for each server** (off by
+  default): a server's large files start with 2 connections and add more while that is faster;
+  the number found fastest twice is used for that server, never above the user's own number,
+  kept in its own small file in the data folder (thanks to
+  [@Hitsuji-mememe](https://github.com/Hitsuji-mememe) and [@arifrhm](https://github.com/arifrhm))
+  ([#1240](https://github.com/anefzaoui/misterdownloadmanager/issues/1240))
+
 - ✅ Torrents: IP blocklists keep lines whose description has colons or hyphens, and `.gz` lists of several parts are read whole ([#2753](https://github.com/anefzaoui/misterdownloadmanager/pull/2753))
 - ✅ Proxy auto-config: `dateRange()` reads single dates, ranges with years and wrong calls by the rules ([#2757](https://github.com/anefzaoui/misterdownloadmanager/pull/2757))
 - ✅ A link the browser hands over that a site's bot check refuses goes on from where the
