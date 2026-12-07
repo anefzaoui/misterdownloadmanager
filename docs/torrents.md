@@ -82,6 +82,8 @@ Double-click the torrent in the list to open its progress window. Besides the us
 
 A finished torrent keeps its window. Double-click it (with **On Double click** on **Properties**, the default), or right-click it → **Torrent** → **Details...**, to open it again: its files, to tick more of them, and its sharing. Its **Status** says **Sharing** while it is shared, and **General** shows its upload speed, the share ratio and its peers. Once it isn't shared, the tabs show what its files and pieces hold. On a phone, tap the torrent: its page's **Files** tab has **Choose files**.
 
+A torrent in a queue that gets no data for 5 minutes (no peers, or none that send) keeps looking for peers, but stops holding its queue's place: the queue's next download starts meanwhile, so one torrent without peers never holds up the rest. Its event log says so, and it counts again once data comes ([Queues and scheduler](queues-and-scheduler.md)).
+
 A file is made when its first byte is downloaded, and only a ticked one is made in the folder: what an unticked file shares with a ticked one waits in MDM's own torrent data. A running torrent keeps only the files it is reading or writing open, a few hundred at most for all of MDM's torrents together (fewer where the system allows fewer, as macOS does), so a torrent of thousands of files runs where it used to fail with "Too many open files".
 
 A stopped torrent keeps none of its files open: you can move, rename or delete them, or open them in another program, while it waits. When you start it again, MDM opens them where they are; a file that was moved away or deleted meanwhile is made again and its pieces downloaded again. A finished torrent that is shared (**Keep sharing torrents after they finish**, in Torrent settings) keeps its files open only to read them: other programs can open, copy, run, move or rename them meanwhile.
@@ -100,6 +102,7 @@ Right-click a torrent in the list and open **Torrent**:
 - **Download in order** — downloads the torrent's files from their start (see below). Click it again to go back to the rarest pieces first.
 - **First and last pieces first** — with **Download in order**, each file's first and last pieces come before the rest. It's on by default.
 - **Copy magnet link** — copies a magnet link for the torrent, with its trackers.
+- **Save .torrent file as...** — saves a copy of the torrent's `.torrent` file where you choose, named after the torrent, for example to add it to another computer or another program. MDM keeps one for every torrent, so it works after the torrent finished too. A magnet link has one once its list of files is known (before that the item is greyed).
 
 Each command's outcome goes into the torrent's event log; hover its **Status** cell in the list to read it.
 
