@@ -586,6 +586,24 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ Helpers: the automatic updates of yt-dlp, gallery-dl, ffmpeg and Node.js wait while the
   connection is metered (Windows 8 and later, NetworkManager on Linux), unless **Also on a
   metered connection** is ticked ([#2486](https://github.com/anefzaoui/misterdownloadmanager/issues/2486))
+- ✅ Queues: a torrent that gets no data for 5 minutes keeps looking for peers without holding its queue's place, so the next download starts ([#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
+- ✅ Torrents: a search over a torrent's files in **Add torrent**, **Torrent → Files...** and on
+  the phone: text, patterns (`*.srt`, `Season 1/*.srt`, `*.mkv !*sample*`) and `/regular
+  expressions/`; what it finds stays in its folders, with **Select these** and **Leave these
+  out**; **Torrent → Files...** shows the files as a folder tree
+- ✅ Torrents: a finished torrent keeps its own window (double click, or right-click → Torrent →
+  Details...): its files, peers, trackers, pieces and sharing; ticking more files there takes it
+  out of Complete, paused, and Resume downloads them
+  ([#2800](https://github.com/anefzaoui/misterdownloadmanager/issues/2800))
+- ✅ Torrents: **Save .torrent file as...** in the right-click menu's **Torrent** submenu saves the `.torrent` MDM keeps for a torrent (a magnet link's too, once its files are known) ([#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
+- ✅ Scheduler: the Schedule tab's check boxes, lines and time boxes in one column
+- ✅ Windows: i, l and ı keep their width in the classic text at 125 %, where they ran together (Turkish showed it most) ([#2594](https://github.com/anefzaoui/misterdownloadmanager/issues/2594))
+- ✅ The progress window's share downloaded in plain brackets outside English, `(%4,66)` ([#2594](https://github.com/anefzaoui/misterdownloadmanager/issues/2594))
+- ✅ A download whose server never says the size is no longer listed as complete when it was cut short: MDM asks the server once more when it ends, and fails it when the file goes on; where nothing can tell, its log says the size couldn't be checked ([#2222](https://github.com/anefzaoui/misterdownloadmanager/issues/2222))
+- ✅ Mesa's software renderer (llvmpipe) downloads from MDM's own build of Mesa, made from
+  pal1000's mesa-dist-win: about 15 MB on 64-bit Windows and 13 MB on 32-bit instead of 66 MB,
+  built for Windows 7 and later, the same renderer
+  ([#476](https://github.com/anefzaoui/misterdownloadmanager/issues/476))
 - ✅ Translations: the texts of the app's sub-folders (Android's notifications) are collected and translated ([#2516](https://github.com/anefzaoui/misterdownloadmanager/issues/2516))
 - ✅ No freeze report for a window that stalls as the PC goes to sleep: the time Windows says it sleeps and wakes isn't counted ([#2537](https://github.com/anefzaoui/misterdownloadmanager/issues/2537))
 - ✅ Use system settings on Windows reads Windows' own proxy settings only, not `HTTP_PROXY` and the like, so a leftover variable no longer turns every download away ([#2228](https://github.com/anefzaoui/misterdownloadmanager/issues/2228))
@@ -644,6 +662,9 @@ Everything below ships together, in version 0.6.0, the next release.
   [anefzaoui/windows-link](https://github.com/anefzaoui/windows-link), pinned by commit, instead
   of a copy in this repository; CI checks the pinned commit is the published crate with that one
   change
+- ✅ A freeze inside a Direct3D 12 graphics driver moves MDM to OpenGL from the next start, as
+  a freeze inside OpenGL's driver already did
+  ([#847](https://github.com/anefzaoui/misterdownloadmanager/issues/847))
 - ✅ A video from an HLS stream of MP4 pieces is saved as a regular MP4 with its index, so
   players seek in it cleanly ([#2775](https://github.com/anefzaoui/misterdownloadmanager/issues/2775))
 - ✅ Drawn without a graphics card (WARP, llvmpipe), the list redraws once a second while
@@ -3100,14 +3121,17 @@ These ship in a later version, when they're ready.
   targets), OpenGL only, its own update files, and a check on every build that Windows 7 has each
   function the programs use; tried on Windows 7 SP1 virtual machines, 64-bit and 32-bit, and a
   Windows 7 copy on Windows 10 or 11 offers the regular one. Still to do: real Windows 7 PCs; the
-  browser extension on Windows 7's last browsers (Chrome 109, Firefox ESR 115); a yt-dlp MDM can
-  check that runs there; Mesa's software OpenGL offered without a graphics driver; crash reports
+  browser extension on Windows 7's last browsers (Chrome 109, Firefox ESR 115)
   ([Windows 7](docs/windows-7.md))
 - ✅ Windows 7: the first secure connection no longer waits 20 seconds to over a minute (Check for
   updates failed): servers are checked with Mozilla's roots first, Windows' only for what those
   can't vouch for ([#2659](https://github.com/anefzaoui/misterdownloadmanager/issues/2659))
-- ✅ Windows 7: the first start's Video helpers step offers ffmpeg alone and says how to choose a
-  yt-dlp, instead of offering one MDM can't download there
+- ✅ Windows 7: MDM installs the Windows update its yt-dlp needs (KB3063858, Microsoft's own
+  package, checked against a pinned SHA-256, with Windows' installer and administrator prompt)
+  where it's missing, from the first start, Helpers and Download video ([#2657](https://github.com/anefzaoui/misterdownloadmanager/issues/2657))
+- ✅ Windows 7: yt-dlp for video pages, built for Windows 7 from yt-dlp's source, with QuickJS for
+  YouTube, installed and kept up to date only as MDM's signed list names them; the first start,
+  Helpers and Download video offer it there again
   ([#2657](https://github.com/anefzaoui/misterdownloadmanager/issues/2657))
 - ✅ Windows 7: Georgian, Gujarati and the other languages whose script Windows 7 draws with a font
   of its own show their names instead of boxes
