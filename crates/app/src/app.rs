@@ -4066,6 +4066,8 @@ impl App {
         let mut sharing_now = Vec::new();
         let mut changed = false;
         let mut hashes = std::collections::HashSet::new();
+        // Torrents that just went without data long enough: noted after the loop (#2738).
+        let mut stalled = Vec::new();
         for i in self.items.iter_mut() {
             let Some(spec) = i.torrent.as_mut() else {
                 continue;
@@ -4109,13 +4111,7 @@ impl App {
                     *e = (st.done, now, false);
                 } else if !e.2 && now.duration_since(e.1) >= queue::stall_after() {
                     e.2 = true;
-                    let mins = queue::stall_after().as_secs().div_ceil(60);
-                    i.note(crate::i18n::tn(
-                        mins,
-                        // i18n: event log entry: a torrent got no data for {n} minutes (no peers, or none sending); it keeps looking, and its queue may start the next download meanwhile
-                        "No data for {n} minute: it keeps looking for peers, and its queue may start the next download meanwhile",
-                        "No data for {n} minutes: it keeps looking for peers, and its queue may start the next download meanwhile",
-                    ));
+                    stalled.push(i.id);
                     changed = true;
                 }
             }
@@ -4211,6 +4207,15 @@ impl App {
         }
         self.accountant.keep(&hashes);
         self.torrent_stall.retain(|h, _| hashes.contains(h));
+        let mins = queue::stall_after().as_secs().div_ceil(60);
+        for i in self.items.iter_mut().filter(|i| stalled.contains(&i.id)) {
+            i.note(crate::i18n::tn(
+                mins,
+                // i18n: event log entry: a torrent got no data for {n} minutes (no peers, or none sending); it keeps looking, and its queue may start the next download meanwhile
+                "No data for {n} minute: it keeps looking for peers, and its queue may start the next download meanwhile",
+                "No data for {n} minutes: it keeps looking for peers, and its queue may start the next download meanwhile",
+            ));
+        }
         if changed && self.account_saved.elapsed() >= Duration::from_secs(10) {
             self.account_saved = now;
             self.dirty = true;
