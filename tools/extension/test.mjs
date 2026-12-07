@@ -4246,7 +4246,7 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
     const page = new Function(
       "send",
       `const LOOKUP_MS = 60000;
-      ${constant("LOOK_RETRY_MS")}${constant("STREAM")}${constant("REST_MS")}${constant("usable")}
+      ${constant("LOOK_RETRY_MS")}${constant("LOOKS_TTL_MS")}${constant("LOOKS_MAX")}${constant("STREAM")}${constant("REST_MS")}${constant("usable")}
       const looks = new Map();
       const location = { href: "https://videos.test/watch?v=1" };
       const landedAt = location.href;
@@ -4259,7 +4259,7 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
       const within = (p) => p;
       // #1092: what the tab played, never asked for here.
       const playedLook = async () => null;
-      ${["pollDelay", "followLookup", "replyState", "playedWanted", "lookOf", "startLook", "restWait"].map(fn).join("\n")}
+      ${["pollDelay", "followLookup", "replyState", "playedWanted", "lookOf", "pruneLooks", "startLook", "restWait"].map(fn).join("\n")}
       return { REST_MS, looks, usable, lookOf, startLook, restWait };`,
     );
     const asked = [];
@@ -4445,6 +4445,26 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
     assert.ok(fn("teardown").includes("prefetching.cancel();"), "teardown cancels pending prefetch");
     assert.ok(fn("teardown").includes('removeEventListener("playing", onPlaying, true);'), "teardown removes playing listener");
     assert.ok(fn("teardown").includes('document.removeEventListener("visibilitychange", onVisibilityChange);'), "teardown removes visibilitychange listener");
+    // In-page `looks` cache is bounded by TTL (10 min) and max entries (12) on long-lived SPAs.
+    assert.ok(source.includes("const LOOKS_TTL_MS = 10 * 60 * 1000;"), "LOOKS_TTL_MS matches app TTL");
+    assert.ok(source.includes("const LOOKS_MAX = 12;"), "LOOKS_MAX caps in-page cache");
+    const cache = new Function(
+      `const LOOKS_TTL_MS = 10 * 60 * 1000;
+      const LOOKS_MAX = 12;
+      ${fn("pruneLooks")}
+      return { LOOKS_TTL_MS, LOOKS_MAX, pruneLooks };`,
+    )();
+    const m = new Map();
+    for (let i = 1; i <= 15; i += 1) {
+      m.set(`v${i}`, { state: "ready", at: i * 1000 });
+    }
+    m.set("expired", { state: "ready", at: 0 });
+    const nowMs = cache.LOOKS_TTL_MS + 100;
+    cache.pruneLooks(m, nowMs, "v15");
+    assert.equal(m.has("expired"), false, "pruneLooks removes entries older than LOOKS_TTL_MS");
+    assert.equal(m.size, cache.LOOKS_MAX, "pruneLooks caps map size at LOOKS_MAX");
+    assert.equal(m.has("v15"), true, "pruneLooks preserves keepKey");
+    assert.equal(m.has("v1"), false, "pruneLooks evicts oldest entries first");
   }
   // #741: only the pointer really moving shows it (a repeated move, as a browser sends when the
   // page changes under a still pointer on pause or play, doesn't), nor the focus a click gives.

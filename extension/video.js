@@ -1651,6 +1651,10 @@ button:focus-visible { outline: none; }
   // An answer that isn't a look-up's (no MDM, an older one, too many at once) is asked again after
   // this; meanwhile a click goes to MDM's window, as it did before.
   const LOOK_RETRY_MS = 15000;
+  // Matches MDM's own look-up TTL (crates/app/src/videolookup.rs) and bounds `looks` on long-lived
+  // SPA tabs (e.g. YouTube) so watching many videos never grows in-page memory unboundedly.
+  const LOOKS_TTL_MS = 10 * 60 * 1000;
+  const LOOKS_MAX = 12;
   let lookTimer = 0;
   // A stream's manifest the page plays as its file (Safari's way, Chrome's own HLS): looked up.
   const STREAM = /\.(m3u8|mpd)(?:[?#]|$)/i;
@@ -1798,7 +1802,32 @@ button:focus-visible { outline: none; }
   // A look-up worth keeping: one under way, or one that found the video (and wasn't picked from:
   // the app forgets a look-up once a quality is taken from it).
   const usable = (l) =>
-    Boolean(l) && !l.picked && (l.state === "pending" || l.state === "ready" || Date.now() - l.at < LOOK_RETRY_MS);
+    Boolean(l) &&
+    !l.picked &&
+    Date.now() - l.at < LOOKS_TTL_MS &&
+    (l.state === "pending" || l.state === "ready" || Date.now() - l.at < LOOK_RETRY_MS);
+
+  // Drops expired entries (>= LOOKS_TTL_MS) and trims `map` to at most `LOOKS_MAX` entries,
+  // evicting the oldest ones first while keeping `keepKey`.
+  function pruneLooks(map, now, keepKey) {
+    for (const [k, v] of map) {
+      if (k !== keepKey && (!v || now - v.at >= LOOKS_TTL_MS)) map.delete(k);
+    }
+    while (map.size > LOOKS_MAX) {
+      let oldestKey = null;
+      let oldestAt = Infinity;
+      for (const [k, v] of map) {
+        if (k === keepKey) continue;
+        const at = v && typeof v.at === "number" ? v.at : 0;
+        if (at < oldestAt) {
+          oldestAt = at;
+          oldestKey = k;
+        }
+      }
+      if (oldestKey === null) break;
+      map.delete(oldestKey);
+    }
+  }
 
   // Starts the look-up of what the button sends for `c` (none for a plain file, a protected video
   // or one nothing names), unless one is kept. `l.done` resolves once it ended. `byUser`: the user's
@@ -1825,6 +1854,7 @@ button:focus-visible { outline: none; }
     };
     const l = { state: "pending", at: Date.now(), href: location.href, asked };
     looks.set(c.key, l);
+    pruneLooks(looks, l.at, c.key);
     const alive = () => looks.get(c.key) === l && location.href === l.href;
     // A look-up (`more`: #1092's stream the tab played, in place of the page's) followed until
     // `end`: the background's first answer and the state it came to.
