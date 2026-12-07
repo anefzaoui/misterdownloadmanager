@@ -38,6 +38,17 @@ Each PO file keeps its header as Weblate last wrote it (dates, translator, gener
 writes a header only for a new file, whose Plural-Forms comes from translate.py's plural forms
 (babel). Strings are written unwrapped, as Weblate writes them with "Long lines wrapping: No
 wrapping" (po_line_wrap -1), so its commits change only the entries people edited.
+
+What this needs from Weblate's component (bilingual "gettext PO file", file mask i18n/po/*.po,
+template i18n/po/mdm.pot, push branch `weblate`, .github/workflows/weblate.yml):
+  * file format parameter "Long lines wrapping": No wrapping (otherwise `check` fails with
+    "other line wrapping", though `import` still reads the texts right);
+  * translation flags `placeholders:r"\{[a-z0-9_]+\}", accelerator:&`: Weblate's checks for the
+    `{name}` slots craft-i18n fills (a row whose slots differ is skipped, the English shown) and
+    the one `&` access key;
+  * none of the add-ons that rewrite these files: msgmerge ("Update PO files to match POT"),
+    "Remove blank strings", "Cleanup translation files", the POT updaters; and no "Automatic
+    translation" (machine text is translate.py's, marked `#, machine`).
 """
 
 import argparse
