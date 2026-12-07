@@ -1,4 +1,4 @@
-"""The app's catalogs (i18n/<code>.tsv) as gettext PO files for Weblate, and Weblate's edits back.
+r"""The app's catalogs (i18n/<code>.tsv) as gettext PO files for Weblate, and Weblate's edits back.
 
     python tools/i18n/po.py export [--langs fr,de]   # i18n/*.tsv -> i18n/po/mdm.pot, i18n/po/<code>.po
     python tools/i18n/po.py check                    # CI: every PO file is what export writes
