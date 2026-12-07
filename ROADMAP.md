@@ -586,6 +586,7 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ The app's own tests keep a torrent session they start on this computer (loopback, no DHT,
   local discovery or trackers), so running them no longer makes Windows Firewall ask about the
   test build
+- ✅ Android browser: a link shared to MDM or opened from another app while the browser shows a page loads in its new tab instead of a blank one ([#2613](https://github.com/anefzaoui/misterdownloadmanager/issues/2613))
 - ✅ Extracting keeps files and folders whose names are 231 to 255 characters long instead of deleting them as unsafe ([#2754](https://github.com/anefzaoui/misterdownloadmanager/pull/2754))
 - ✅ A Windows Internet Shortcut (`.url`) dropped on the window or the drop target downloads the
   address it holds, as a dropped link does
