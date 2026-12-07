@@ -591,6 +591,7 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ A download address that answers 401 without any login asked for (an iCloud Drive share's) is asked once over the other IP family, as a signed link's 403 is ([#2591](https://github.com/anefzaoui/misterdownloadmanager/issues/2591))
 - ✅ Use system settings on Windows reads Windows' own proxy settings only, not `HTTP_PROXY` and the like, so a leftover variable no longer turns every download away ([#2228](https://github.com/anefzaoui/misterdownloadmanager/issues/2228))
 - ✅ No freeze report for a window that stalls as the PC goes to sleep: the time Windows says it sleeps and wakes isn't counted ([#2537](https://github.com/anefzaoui/misterdownloadmanager/issues/2537))
+- ✅ Translations: the texts of the app's sub-folders (Android's notifications) are collected and translated ([#2516](https://github.com/anefzaoui/misterdownloadmanager/issues/2516))
 - ✅ Extracting keeps files and folders whose names are 231 to 255 characters long instead of deleting them as unsafe ([#2754](https://github.com/anefzaoui/misterdownloadmanager/pull/2754))
 - ✅ A Windows Internet Shortcut (`.url`) dropped on the window or the drop target downloads the
   address it holds, as a dropped link does
