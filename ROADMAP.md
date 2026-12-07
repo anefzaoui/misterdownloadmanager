@@ -3036,6 +3036,11 @@ Everything below ships together, in version 0.6.0, the next release.
   their own files, test servers on 127.0.0.1 only, a test copy with its own data folder, deletes
   by full path, no secrets or conflict markers, no English copied in as a translation); a few
   scripts and a test fixed to match
+- ✅ The app's translations ready for Weblate, so native speakers can fix them in the browser (the
+  Weblate project is being set up): the catalogs get a gettext copy Weblate reads and writes, its
+  edits come back into the catalogs by themselves, a machine row approved there loses its
+  machine mark, and a person's reviewed rows stay protected; pull requests on the catalogs still
+  work
 
 ## Being worked on
 
