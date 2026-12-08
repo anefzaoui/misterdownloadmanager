@@ -618,6 +618,7 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ Scheduler: the Schedule tab's check boxes, lines and time boxes in one column
 - ✅ Windows: i, l and ı keep their width in the classic text at 125 %, where they ran together (Turkish showed it most) ([#2594](https://github.com/anefzaoui/misterdownloadmanager/issues/2594))
 - ✅ The progress window's share downloaded in plain brackets outside English, `(%4,66)` ([#2594](https://github.com/anefzaoui/misterdownloadmanager/issues/2594))
+- ✅ A CDN that keeps a copy of a file on each of its servers (each its own date, no ETag) no longer stops a download as a changed file: the other copy's bytes are compared with the download's at three places, and the download goes on with both when they are the same ([#2730](https://github.com/anefzaoui/misterdownloadmanager/issues/2730))
 - ✅ A download whose server never says the size is no longer listed as complete when it was cut short: MDM asks the server once more when it ends, and fails it when the file goes on; where nothing can tell, its log says the size couldn't be checked ([#2222](https://github.com/anefzaoui/misterdownloadmanager/issues/2222))
 - ✅ Mesa's software renderer (llvmpipe) downloads from MDM's own build of Mesa, made from
   pal1000's mesa-dist-win: about 15 MB on 64-bit Windows and 13 MB on 32-bit instead of 66 MB,
@@ -684,6 +685,9 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ A freeze inside a Direct3D 12 graphics driver moves MDM to OpenGL from the next start, as
   a freeze inside OpenGL's driver already did
   ([#847](https://github.com/anefzaoui/misterdownloadmanager/issues/847))
+- ✅ A start while other programs keep the processor saturated no longer turns Direct3D 12 (and
+  then OpenGL) off for a week: the wait for the first window counts less then, and a late one is
+  tried again at the next start ([#2729](https://github.com/anefzaoui/misterdownloadmanager/issues/2729))
 - ✅ A video from an HLS stream of MP4 pieces is saved as a regular MP4 with its index, so
   players seek in it cleanly ([#2775](https://github.com/anefzaoui/misterdownloadmanager/issues/2775))
 - ✅ Drawn without a graphics card (WARP, llvmpipe), the list redraws once a second while
@@ -884,6 +888,8 @@ Everything below ships together, in version 0.6.0, the next release.
   [#972](https://github.com/anefzaoui/misterdownloadmanager/discussions/972))
 - ✅ Silence automatic 7-Zip reminders across restarts while keeping the explanation for manual extraction
   ([#2152](https://github.com/anefzaoui/misterdownloadmanager/issues/2152))
+- ✅ Archives: a chosen 7-Zip is judged by its answer, not by how fast it answers on a busy
+  computer; a program with a window is recognised without being shown
 - ✅ Android: Chinese, Japanese and Korean each drawn with the face the phone names for them
   ([#2308](https://github.com/anefzaoui/misterdownloadmanager/issues/2308))
 - ✅ Chinese (Simplified): Windows punctuation, one word per feature and about 90 sentences
@@ -2688,6 +2694,11 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ Linux: started without a Wayland display in a Wayland session (an XWayland-only start),
   MDM knows its windows are XWayland's; Download File Info and Download complete answered a click
   a second or two late while the main window was out of sight (on another workspace)
+- ✅ Linux on native Wayland: while the main window is out of sight (on another workspace), the
+  other windows (Download File Info, Download complete, the dialogs) open and answer; the
+  compositor doesn't let a window it isn't showing redraw, and every dialog was drawn only when
+  the main window was (by [@madratzz](https://github.com/madratzz),
+  [anefzaoui/egui#3](https://github.com/anefzaoui/egui/pull/3))
 - ✅ Google Drive’s print-preview PDF stays in its tab with browser capture enabled
   ([#2322](https://github.com/anefzaoui/misterdownloadmanager/issues/2322))
 - ✅ Telegram Web's downloads stay with the browser, which makes them in the page
@@ -3222,11 +3233,6 @@ These ship in a later version, when they're ready.
   "Automatically detect settings" (WPAD), and the automatic configuration scripts of Linux
   desktops and macOS, aren't read yet
   ([#1448](https://github.com/anefzaoui/misterdownloadmanager/issues/1448))
-- 🔍 Linux on native Wayland: while the main window is out of sight (on another workspace), the
-  other windows (Download File Info, Download complete, the dialogs) don't open or don't answer
-  until it is shown again, as the compositor doesn't let a window it isn't showing redraw and
-  every dialog is drawn with the main window; the fix is in MDM's copy of the window library
-  (eframe), to come with it
 - 🔍 A look-up that waits 20 s on a video server the network doesn't answer
   ([#1053](https://github.com/anefzaoui/misterdownloadmanager/issues/1053))
 - 🔍 The main window's own looks at the disk on a drive slow to answer: starting or resuming a
