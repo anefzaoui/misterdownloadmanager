@@ -583,6 +583,11 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ Windows: the helper programs (the command line's launcher, the MCP server, the browser connection) show MDM's icon and version, not Windows' plain one ([#2728](https://github.com/anefzaoui/misterdownloadmanager/issues/2728))
+- ✅ Browser add-on: the Download video button over a YouTube video embedded in a page that lays
+  a layer of its own over the player (a webinar room's recorded class), naming that video with
+  the page as its referrer ([#1965](https://github.com/anefzaoui/misterdownloadmanager/issues/1965))
+- ✅ Copies built from source: the window's file-call watch names its calls beside the window, no longer freezing it ([#2833](https://github.com/anefzaoui/misterdownloadmanager/issues/2833))
 - ✅ Torrents: adding a torrent that's already in the list (finished ones too) offers the trackers its new `.torrent` or magnet link brings ([#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
 - ✅ Torrents: share limits for each torrent (share ratio, time shared, time without sending anything) and what happens when one is reached: stop sharing, remove from the list, or remove with its files, asked once ([#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
 - ✅ Torrents: Add torrent checks that its **Save to** folder can be written, and says why not, before the torrent is added ([#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
@@ -3068,9 +3073,18 @@ Everything below ships together, in version 0.6.0, the next release.
   left-overs in the program's code, no local paths in public files or pull requests, a reminder
   to word security fixes in the changelog vaguely, and the docs and the website checked for
   spelling and for links that lead nowhere (links to other sites weekly, as a report)
+- ✅ macOS: when macOS asks whether MDM may use the local network (the first torrent asks, as it
+  looks for peers nearby), the question says why MDM wants it and that downloads from the
+  internet work without it, instead of macOS's generic text
+  ([#2735](https://github.com/anefzaoui/misterdownloadmanager/issues/2735))
 - ✅ CI catches flaky tests before they are merged: every Rust test a pull request adds or
   changes runs 10 times in a row, and one failure, named with its run, fails the check (never
   retried until it passes)
+- ✅ The app's translations ready for Weblate, so native speakers can fix them in the browser (the
+  Weblate project is being set up): the catalogs get a gettext copy Weblate reads and writes, its
+  edits come back into the catalogs by themselves, a machine row approved there loses its
+  machine mark, and a person's reviewed rows stay protected; pull requests on the catalogs still
+  work
 
 ## Being worked on
 
