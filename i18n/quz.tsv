@@ -147,6 +147,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} download|{n} downloads	{n} uraykuna
+#. count in android.rs
+#. a notification's title over several downloads that completed at once; {n} = how many
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	{n} download complete|{n} downloads complete	{n} uraykachiy tukusqa
 #. count in a dialog box
 #. the summary of downloads added together (the Downloads complete window; the tip of the tray icon): {n} of them finished
 #. {n} = a number (keep the braces as they are)
@@ -296,6 +301,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} waiting|{n} waiting	{n} suyachkan
+#. count in phone.rs
+#. the phone's Home page: downloads that wait in a queue for their turn
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	{n} waiting in a queue|{n} waiting in a queue	{n} suyachkan siq'ipi
 #. count in the main window
 #. the tip of MDM's notification area (tray) icon: {n} windows of MDM (Download complete...) wait while a full-screen game, app or presentation is on, and show when the user is back
 #. {n} = a number (keep the braces as they are)
@@ -343,6 +353,11 @@
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
 	&Apply	&Ruway
+#. text in the Link grabber window
+#. Link grabber, right-click menu of the highlighted rows: tick them (their links will be downloaded)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+	&Check	&Akllay
 #. text in the Scheduler window; button in standard windows
 #. verb: close the window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -374,6 +389,11 @@
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
 	&Tutorials	&Yachachiykuna
+#. text in the Link grabber window
+#. Link grabber, right-click menu of the highlighted rows: untick them (their links will be left out)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+	&Uncheck	&Ch'usaqyachiy
 #. text in phonesystem.rs
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
@@ -481,6 +501,10 @@
 #. the question about a name typed in Save As, above the file's path; the choices are the duplicate question's (numbered name, overwrite)
 #, machine
 	A file with this name is already there:	Kay sutiwan khipuña kachkan:
+#. text in netcheck.rs
+#. added to a download's error (#2545): the system itself refused MDM's connection
+#, machine
+	a firewall or security program blocks MDM	Firewall icha waqaychana wakichiy MDM-ta hark'an
 #. message or event log entry in the main window
 #. Link grabber added a magnet link whose torrent could not be found; {error} says why
 #. {error} = an error message (keep the braces as they are)
@@ -502,6 +526,10 @@
 #. why Part is greyed in Download video: the page is a playlist, whose videos are downloaded whole
 #, machine
 	A playlist's videos are downloaded whole	Huk playlistpa videonkunaqa llapan uraykachisqa.
+#. text in crashui.rs
+#. crash report window: this copy is a test build made between releases, whose symbols (names for the report's lines) are not published
+#, machine
+	A pre-release build: its symbols aren't published, so some lines of the report show addresses instead of names (the developers can still read them).	Manaraq lluqsisqa ruray: rikuchiqninkuna manam willasqachu, chaymi willakuypa wakin siq'inkuna sutikuna rantinpi direccionkunata rikuchin (ruraqkunaqa liyiyta atinkuraqmi).
 #. message or event log entry in the main window
 #, machine
 	A private torrent: the public tracker list isn't added	Sapaq torrent: llapa qhawaq listata mana yapasqachu
@@ -516,6 +544,10 @@
 #. the tooltip of where a download's server is, when a proxy carries the download
 #, machine
 	A proxy carries this download: the place and the time are the proxy's, not the server's.	Kay descarga huk proxywan apachisqa: kay pacha chaymanta pachaqa proxyqmi, manataqmi servidorqchu.
+#. text in netcheck.rs
+#. added to a download's error (#2545): a proxy that reads secure (HTTPS) connections
+#, machine
+	a proxy may be reading HTTPS	huk proxy HTTPS nisqata liyichkanman
 #. text in phonesystem.rs
 #. the phone's Queues tab, under the queues: what a queue is and how a download gets into one
 #, machine
@@ -593,6 +625,14 @@
 #. why the thumbnail-as-cover checkbox is greyed in Download video: the choice is the site's sound in a WebM file, which can't hold a picture
 #, machine
 	A WebM file can't hold a cover: choose M4A, MP3, Opus or FLAC	WebM khipuqa mana tapata hap'iyta atinchu: M4A, MP3, Opus utaq FLAC akllay
+#. text in netcheck.rs
+#. added to a download's error (#2545): a Windows Firewall rule stops MDM's connections
+#, machine
+	a Windows Firewall rule blocks MDM	Windows Firewall nisqapa kamachikuynin MDM-ta hark'an
+#. text in netcheck.rs
+#. the network notice's headline (#2545): Windows Firewall rules ({rules}: their names) block MDM's outgoing connections
+#, machine
+	A Windows Firewall rule blocks MDM's connections ({rules}).	Windows Firewall kamachikuy MDM-pa t'inkiykunata hark'an ({rules}).
 #. text in phonesettings.rs
 #. the phone's Settings: the page of the app's version, its policy and its links
 #, machine
@@ -663,6 +703,10 @@
 #. window title in a dialog box
 #, machine
 	Add a link	Tupaqta yapay
+#. text in phone.rs
+#. the phone's Home page, under "Everything is downloaded"
+#, machine
+	Add a link to start another download.	Huk t'inkita yapay wak uraykachiyta qallarinaykipaq.
 #. text in phoneoptions.rs
 #, machine
 	Add a login	Huk yaykuyta yapay
@@ -801,6 +845,10 @@
 #. Add torrent, a button: add the new trackers to the torrent already in the download list
 #, machine
 	Add trackers	Qatiqkunata yapay
+#. text in the Add torrent window
+#. Add torrent: under "Already in the download list"; "Add trackers" is the button: use its translation
+#, machine
+	Add trackers gives the torrent in the list the new trackers.	«Tracker-kunata yapay» nispaqa musuq tracker-kunatam siq'ipi kaq torrent-man qun.
 #. text in the Add torrent window
 #. the trailing ... means it is still going on: keep it
 #, machine
@@ -971,6 +1019,18 @@
 #. the phone's notice's button: turn MDM's notifications on in Android's settings
 #, machine
 	Allow	Saqiy
+#. text in phonesystem.rs
+#. the phone's queue page: a row under the start time when Android's "Alarms & reminders" doesn't allow MDM's alarms; a tap opens that setting
+#, machine
+	Allow alarms to start while closed	Wichq'asqa kachkaptin alarmakuna qallarinanta saqiy
+#. text in netcheck.rs
+#. the network notice's steps (#2545) when no security program is known: {windows} = the steps for Windows' own firewall; {program} = MDM's program file
+#, machine
+	Allow MDM ({program}) in your security program's firewall (its application rules or exceptions). {windows}	Waqaychana wakichiykipa firewall nisqanpi MDM ({program}) nisqata saqiy (wakichip kamachikuyninkunapi icha puchunkunapi). {windows}
+#. text in netcheck.rs
+#. the network notice's steps (#2545) on Linux and macOS when the firewall isn't known; {program} = MDM's program file
+#, machine
+	Allow MDM's outgoing connections ({program}) in this computer's firewall, or ask whoever set it up.	Kay antañiqiqpa firewall nisqanpi MDM-pa lluqsiq t'inkiyninkunata ({program}) saqiy, icha allichaqta tapuy.
 #. text in settingsnames.rs
 #. Import settings: Options → Connection: the number of connections may go above 32
 #, machine
@@ -995,6 +1055,10 @@
 #. text in errors.rs
 #, machine
 	already being downloaded: {path}	ñawpaqmantapacha uraykachasqaña: {path}
+#. text in the Add torrent window
+#. Add torrent: the title in the empty list of files when the torrent is already in the download list
+#, machine
+	Already in the download list	Ñam uraykachiy siq'ipiña kachkan
 #. text in the Link grabber window
 #. Link grabber: the package of links the download list has already
 #, machine
@@ -1018,6 +1082,10 @@
 #. Options → Remote → aria2 RPC check box: also take calls from other devices, on the addresses chosen in Remote's "Listen on"
 #, machine
 	Also from the local network (Remote's Listen on)	Kay llaqta networkmantapas (Remote nisqapa «Uyarikuy» nisqanpi)
+#. checkbox in helpers.rs
+#. Helpers: checkbox under "Keep MDM's helpers up to date automatically": also check and update on a connection the system marks as metered (a phone's hotspot, a capped data plan)
+#, machine
+	Also on a metered connection	Tupusqa t'inkiypipas
 #. checkbox in the Options window; text in settingsnames.rs
 #, machine
 	Also take files the browser would open (PDF, music, video)	Wamp'uqpa kichanan willañiqikunatapas hap'iy (PDF, takiy, video)
@@ -1219,6 +1287,11 @@
 #. option (radio button) in the Options window; text in phoneoptions.rs
 #, machine
 	As the system's region writes them	Sistemapa suyunkama qillqasqanman hina
+#. text in phonebrowser.rs
+#. the phone's browser, the certificate chain's page: its first line; {host} the site's name
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+#, machine
+	As {host} sent it just now, the site's own certificate first.	{host} kunanllaraq kachamusqanman hina, kikin kitipa certificadon ñawpaqta.
 #. text in phonesettings.rs
 #. the phone's Settings → General: a switch; on, each new download (shared, caught in the browser, from a link) opens a sheet with its name, size and folder before it starts
 #, machine
@@ -1581,6 +1654,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	Central African Republic	Central African Republic
+#. text in phonebrowser.rs
+#. the phone's browser, the lock's sheet: the heading over the site's certificate's details
+#, machine
+	Certificate	Certificado
 #. text in the Options window
 #. column title: SHA-256 certificate fingerprint
 #, machine
@@ -1590,6 +1667,10 @@
 #. Options → Remote → Status: the certificate's fingerprint, which the phone's browser shows when it warns about it; {fingerprint} = hex digits
 #, machine
 	Certificate (SHA-256): {fingerprint}	Chiqanchay (SHA-256): {fingerprint}
+#. text in phonebrowser.rs
+#. the phone's browser, the lock's sheet: a row (and the page it opens) with every certificate from the site's to its authority's
+#, machine
+	Certificate chain	Certificado watasqa
 #. text in the Options window
 #. Options → DNS over TLS: label before the name the server's certificate shows
 #, machine
@@ -1599,6 +1680,11 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Certificates...	Khipukuna...
+#. text in phonebrowser.rs
+#. the phone's browser, the lock's sheet: how many certificates the chain has; {n} a number
+#. {n} = a number (keep the braces as they are)
+#, machine
+	Certificates: {n}	Certificadokuna: {n}
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1651,6 +1737,10 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Check for updates...	Musuqyachiykunata maskay...
+#. text in netcheck.rs
+#. the network notice's steps (#2545) when no server's name is found
+#, machine
+	Check the internet connection. A VPN, a proxy or a security program's web filter can also stop names from being found: turn it off once and try again.	Internet t'inkiyta qhaway. VPN, proxy icha waqaychana wakichip llikapi ch'illchinpas sutikuna tarinanta hark'anmanmi: huk kutita thasnuy hinaspa kaqmanta ruray.
 #. text in errors.rs
 #. what to do when the proxy set in Options didn't let a helper's download connect; {proxy} = the Options tab Proxy / Socks; {name} = yt-dlp, ffmpeg or gallery-dl; {helpers} and {other} = the buttons Helpers and Use another program
 #. {name} = a file name (keep the braces as they are)
@@ -1707,6 +1797,12 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Checking the file...	Willka qillqata qhawachkan...
+#. text in the Refresh download address window
+#. status in the Refresh download address window while checking a caught link; {host} = the server name
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Checking the new address ({host})...	Musuq direccionta qhawachkan ({host})...
 #. text in helpers.rs
 #. Video helpers: a program just chosen is being checked
 #. the trailing ... means it is still going on: keep it
@@ -1722,6 +1818,10 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Checking...	Maskaspa...
+#. text in phonebrowser.rs
+#. the phone's browser, the lock's sheet: a value still being asked from the site
+#, machine
+	Checking…	Qhawachkan…
 #. text in the download list (sizes, speeds, status)
 #. a download's status: it finished, but the checksum its server announced didn't match its file (the file is kept). Short: the list's Status column is narrow
 #, machine
@@ -1769,6 +1869,10 @@
 #. Options → Sites Logins → Cookies for video sites: the title of the window, and the tooltip of the button, that pick a browser profile's folder
 #, machine
 	Choose the profile's folder	Akllay profilepa karpitan
+#. text in netcheck.rs
+#. the network notice's steps (#2545) for the DNS chosen in MDM's Options that doesn't answer; Connection and DNS are names in MDM's Options
+#, machine
+	Choose the system's DNS, or another one, in Options → Connection → DNS.	Akllanapim → T'inkiy → DNS nisqapi llikachap DNS-ninta, icha wakta akllay.
 #. text in helpers.rs; text in the Options window
 #. file picker title; {name} = yt-dlp or ffmpeg
 #. file picker title; {name} = the program to choose (yt-dlp, ffmpeg, 7-Zip)
@@ -1803,6 +1907,10 @@
 #. the phone's browser's settings: a snackbar once cleared
 #, machine
 	Cleared	Pichasqa
+#. text in netcheck.rs
+#. the network notice's steps (#2545) for LuLu (macOS); Rules, Show..., Edit Rule, Allow are LuLu's own names
+#, machine
+	Click LuLu's icon in the menu bar → Rules → Show..., find Mister Download Manager, and edit its rule (Edit Rule) to Allow.	LuLu rikch'anachata akllana k'aspipi ñit'iy → Rules → Show..., Mister Download Manager tariy, hinaspa kamachikuyninta (Edit Rule) Allow nisqaman tikray.
 #. message or event log entry in the main window; window title in cnl.rs
 #. title of the notice when Click'n'Load couldn't start
 #. window title: a web page used Click'n'Load (a link site's button that sends its links to this program)
@@ -1942,6 +2050,12 @@
 #. text in extension.rs
 #, machine
 	Connected: downloads from your browser now come here.	Tupachisqa: navegadorniykimanta uraykachiykuna kunan kayman hamunku.
+#. text in a download's progress window
+#. a connection's state: connecting to one of the download's mirrors (another server with the same file); {host} is its name
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Connecting to mirror {host}...	{host} kikinchanman t'inkichkan...
 #. text in phonekit.rs; text in a download's progress window
 #. the trailing ... means it is still going on: keep it
 #, machine
@@ -2077,6 +2191,11 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	Could not be read: {error}	Manam ñawinchayta atikunchu: {error}
+#. text in the Refresh download address window
+#. error in the Refresh download address window when checking a candidate link failed; {error} = the reason
+#. {error} = an error message (keep the braces as they are)
+#, machine
+	Could not check that address: {error}	Chay direccionta mana qhawayta atikurqanchu: {error}
 #. text in errors.rs
 #. a helper (yt-dlp, ffmpeg) couldn't be downloaded: the proxy set in Options ({proxy}, its address) didn't let MDM connect
 #, machine
@@ -2320,10 +2439,18 @@
 #. the DHT (finding peers without trackers) is turned off in Torrent settings
 #, machine
 	DHT off	DHT mana llamk'achisqa
+#. text in the Refresh download address window
+#. error in the Refresh download address window when the new link's file size differs; {got} = the new link's size, {expected} = this download's size
+#, machine
+	Different file: size is {got}, expected {expected}.	Waq khipum: tupunmi {got}, suyasqataq {expected}.
 #. text in batchphone.rs
 #. the phone's Batch download: how many digits each number has, zeros in front (001 has 3)
 #, machine
 	Digits (001 has 3)	Yupaykuna (001 kimsa yupayniyuq)
+#. text in netcheck.rs
+#. the network notice's steps (#2545) when a VPN may be in the way; split tunneling = a VPN's setting for which programs go through it
+#, machine
+	Disconnect the VPN once and try again. If MDM connects then, let MDM through in the VPN's settings (its split tunneling or allowed apps).	VPN nisqata huk kutita p'itiy hinaspa kaqmanta ruray. MDM chaypacha t'inkikuptinqa, VPN-pa allichayninkunapi (split tunneling icha saqisqa wakichikuna) MDM-ta saqiy.
 #. text in errors.rs
 #. {error} = an error message (keep the braces as they are)
 #, machine
@@ -2832,6 +2959,14 @@
 #. text in the Scheduler window
 #, machine
 	Enter a name for the new queue that will be	Musuq llaqtapa sutinta qillqay, kay kanqa
+#. text in sharelimits.rs
+#. Share limits: a minutes box holds no whole number above 0
+#, machine
+	Enter a number of minutes above 0	0-manta aswan achka minutokunata qillqay
+#. text in sharelimits.rs
+#. Share limits: the share ratio box holds no number above 0
+#, machine
+	Enter a share ratio above 0, such as 1.50	0-manta aswan achka rakinakuy tupunta qillqay, 1.50 hina
 #. text in the Add torrent window
 #. Add trackers: OK with an empty box
 #, machine
@@ -2903,6 +3038,10 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Everything at its normal size (100%)	Tukuy imapas normal sayayninpi (100%)
+#. text in phone.rs
+#. the phone's Home page, once nothing is left to download
+#, machine
+	Everything is downloaded	Tukuy imapas uraykachisqañam
 #. text in the Download video window; text in videophone.rs
 #. choice in Download video's Part: the part is encoded again so it starts and ends exactly at From and To (slower)
 #, machine
@@ -3212,6 +3351,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	Finland	Finland
+#. text in netcheck.rs
+#. the network notice's button (#2545): opens Windows' "Allow an app through Windows Firewall" page
+#, machine
+	Firewall settings	Firewall allichaykuna
 #. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #, machine
 	First day of the week:	Semanaq ñawpaq p'unchawnin:
@@ -3311,6 +3454,10 @@
 #. Options → Accounts: a debrid account without premium (it can't unlock links)
 #, machine
 	free account: links need premium	mana qullqiyuq willay: t'inkikunaqa premiumta munanku
+#. text in phone.rs
+#. the phone's Home page: the storage the downloads folder has left
+#, machine
+	Free space	Kachkaq k'iti
 #. text in helpers.rs
 #. a promise in the helpers window: the helpers are free, official and checked
 #, machine
@@ -3319,6 +3466,11 @@
 #. a promise in the helpers window of MDM's Windows 7 version: the helpers are free, open source and checked
 #, machine
 	Free, open source and checked	Mana qullqiyuq, kichasqa qallariyniyuq, qhawasqapas
+#. text in a dialog box
+#. Download File Info, under the file's size: the free space in the folder it is saved to; {size} a size ("12.3 GB")
+#. {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+	Free: {size}	Kachkaq: {size}
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -3638,6 +3790,10 @@
 #. button in a download's progress window
 #, machine
 	Hide tab	P'anqata pakay
+#. text in the Options window; text in settingsnames.rs
+#. General checkbox on macOS: closing the main window also hides its Dock icon; downloads continue in the menu bar
+#, machine
+	Hide the Dock icon when closing the main window	Hatun t'uquta wichq'aspa Dock rikch'anachata pakay
 #. text in a download's progress window; text in standard windows
 #. tooltip of a button in a download's progress window: hides the window to the notification area (system tray); the download goes on
 #, machine
@@ -3774,6 +3930,14 @@
 #. text in phoneoptions.rs
 #, machine
 	In every	Sapa
+#. text in netcheck.rs
+#. the network notice's steps (#2545) for Little Snitch (macOS); Network Monitor and Allow are its own names
+#, machine
+	In Little Snitch, allow Mister Download Manager: choose Allow for its connections in Network Monitor, or add a rule (+) for it with Allow.	Little Snitch nisqapi, Mister Download Manager-ta saqiy: Network Monitor nisqapi t'inkiyninkunapaq Allow akllay, icha paypaq kamachikuyta (+) Allow nisqawan yapay.
+#. text in netcheck.rs
+#. the network notice's steps (#2545) for OpenSnitch (Linux); {program} = MDM's program file
+#, machine
+	In OpenSnitch, allow {program}: answer Allow when it asks, or change its rule for this program to allow.	OpenSnitch nisqapi, {program}-ta saqiy: tapusuptiyki Allow kutichiy, icha kay wakichipaq kamachikuyninta saqinapaq tikray.
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	In the categories: the selected category's menu	Sapaqchasqakunapi: akllasqa sapaqchasqap menuynin
@@ -3799,6 +3963,14 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 	In this queue ({n})	Kay uraykachiy siq'ipi ({n})
+#. text in netcheck.rs
+#. the network notice's steps (#2545) for Windows' own firewall; Windows Security, Firewall & network protection, Allow an app through firewall, Change settings, Allow another app, Browse, Add, Private, Public are Windows' own names (use Windows' own translations); {program} = MDM's program file
+#, machine
+	In Windows Security, open Firewall & network protection → Allow an app through firewall → Change settings → Allow another app... → Browse, choose {program}, then Add, tick Private and Public, and OK.	Windows Security nisqapi, kichay Firewall & network protection → Allow an app through firewall → Change settings → Allow another app... → Browse, {program} akllay, chaymanta Add, Private Public nisqakunata akllay, hinaspa OK.
+#. text in netcheck.rs
+#. the network notice's steps (#2545) when an antivirus's HTTPS scanning may break MDM's secure connections; {program} = the antivirus
+#, machine
+	In {program}, add MDM ({program_file}) to the exceptions of its web or HTTPS scanning.	{program} nisqapi, web icha HTTPS qhawaypa puchunkunaman MDM ({program_file}) nisqata yapay.
 #. text in settingsnames.rs
 #. Import settings: Torrent settings: accept connections from other peers
 #, machine

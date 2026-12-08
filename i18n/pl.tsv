@@ -9467,6 +9467,11 @@
 #. text in the Add torrent window
 #, machine
 	This torrent is already in the download list	Ten torrent jest już na liście pobierania
+#. text in the Add torrent window
+#. Add torrent, a question: the torrent added is already in the download list, and the new .torrent or magnet link has {n} trackers the list's copy doesn't; answered with the Add trackers button
+#. {n} = a number (keep the braces as they are)
+#, machine
+	This torrent is already in the download list. Add its {n} new tracker to it?	Ten torrent znajduje się już na liście pobierania. Czy dodać do niego {n} nowy serwer śledzący?
 #. message or event log entry in the main window
 #. said when a torrent is added again while an action on the same torrent is still running
 #, machine
