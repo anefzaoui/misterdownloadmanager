@@ -918,6 +918,9 @@ Everything below ships together, in version 0.6.0, the next release.
   several rows, which Space or the right-click menu's **Check** / **Uncheck** tick or untick
   together ([#973](https://github.com/anefzaoui/misterdownloadmanager/discussions/973),
   [#972](https://github.com/anefzaoui/misterdownloadmanager/discussions/972))
+- ✅ A finished file deleted with its download goes to the Recycle Bin (the Trash on macOS and
+  Linux), and the delete question says which go for good, on a drive with no bin
+  ([#2661](https://github.com/anefzaoui/misterdownloadmanager/issues/2661), in [#2739](https://github.com/anefzaoui/misterdownloadmanager/issues/2739))
 - ✅ Download File Info can be made wider (its address, Save As and description boxes widen with
   it, and the next one opens as wide), and Save As shows the whole path on hover
   ([#2488](https://github.com/anefzaoui/misterdownloadmanager/issues/2488), from [discussion #2355](https://github.com/anefzaoui/misterdownloadmanager/discussions/2355))

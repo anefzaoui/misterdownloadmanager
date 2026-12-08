@@ -5845,6 +5845,8 @@ pub struct ConfirmDelete {
     pub files: bool,
     /// How many of the downloads are finished: their files go too when `files` is ticked.
     pub finished: u64,
+    /// Of those, how many go to the system's bin (#2661, `crate::trash`); the rest for good.
+    pub binned: u64,
     dont_show: bool,
 }
 
@@ -5863,6 +5865,7 @@ impl ConfirmDelete {
             remember_unfinished: unfinished_choice.is_some() && !with_files,
             files: with_files || unfinished_choice.unwrap_or(false),
             finished,
+            binned: 0,
             dont_show: false,
         }
     }
@@ -5944,15 +5947,7 @@ it from Mister Download Manager list of downloads?",
                 // Ticked, the finished downloads' files go too: said, so none is lost by
                 // surprise (#1563); under the box, beside its caption.
                 let warn = if self.files && self.finished > 0 {
-                    let text = crate::i18n::fmt(
-                        // i18n: under "Also delete the files from disk", while it is ticked: how many of the downloads being deleted are finished, whose complete files are deleted from the disk too
-                        &crate::i18n::tn(
-                            self.finished,
-                            "This also deletes {n} finished file.",
-                            "This also deletes {n} finished files.",
-                        ),
-                        &[("n", &crate::i18n::integer(self.finished))],
-                    );
+                    let text = delete_warning(self.finished, self.binned);
                     let lines = winui::paragraph(
                         &p,
                         o.x + 40.0,
@@ -6003,6 +5998,41 @@ it from Mister Download Manager list of downloads?",
             },
         )
     }
+}
+
+/// What the delete question says of the finished files going with their downloads (#1563): how
+/// many go to the system's bin (#2661: the Recycle Bin, the Trash), and how many for good (a
+/// drive with no bin).
+fn delete_warning(finished: u64, binned: u64) -> String {
+    let binned = binned.min(finished);
+    let good = finished - binned;
+    let mut lines = Vec::new();
+    if binned > 0 {
+        lines.push(crate::i18n::fmt(
+            // i18n: under "Also delete the files from disk", while it is ticked: how many finished files go to the system's bin (Windows' Recycle Bin, the Trash), where they can be restored from; {bin} is "Recycle Bin" or "Trash"
+            &crate::i18n::tn(
+                binned,
+                "This also moves {n} finished file to the {bin}.",
+                "This also moves {n} finished files to the {bin}.",
+            ),
+            &[
+                ("n", &crate::i18n::integer(binned)),
+                ("bin", crate::i18n::t(crate::trash::bin_name())),
+            ],
+        ));
+    }
+    if good > 0 {
+        lines.push(crate::i18n::fmt(
+            // i18n: under "Also delete the files from disk", while it is ticked: how many of the downloads being deleted are finished, whose complete files are deleted from the disk too (for good: their drive has no Recycle Bin or Trash)
+            &crate::i18n::tn(
+                good,
+                "This also deletes {n} finished file.",
+                "This also deletes {n} finished files.",
+            ),
+            &[("n", &crate::i18n::integer(good))],
+        ));
+    }
+    lines.join(" ")
 }
 
 // ---- Confirm deletion of missing downloads (light) ---------------------------------------------
@@ -8824,6 +8854,24 @@ mod tests {
 
     /// Download File Info's labels sit on their boxes' text baselines (the owner saw Category
     /// 3 px above its drop-down's text), and end at one x, a gap before their boxes.
+    /// #2661: the delete question says how many finished files go to the system's bin and how many
+    /// go for good (a drive with none).
+    #[test]
+    fn the_delete_question_says_where_finished_files_go() {
+        let bin = crate::trash::bin_name();
+        assert_eq!(
+            delete_warning(2, 2),
+            format!("This also moves 2 finished files to the {bin}.")
+        );
+        assert_eq!(delete_warning(1, 0), "This also deletes 1 finished file.");
+        assert_eq!(
+            delete_warning(3, 1),
+            format!(
+                "This also moves 1 finished file to the {bin}. This also deletes 2 finished files."
+            )
+        );
+    }
+
     #[test]
     fn file_info_labels_line_up_with_their_boxes() {
         for (wide, cx, dy) in [(0.0, 0.0, 0.0), (120.0, 60.0, 24.0)] {

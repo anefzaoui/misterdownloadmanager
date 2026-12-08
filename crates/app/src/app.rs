@@ -6702,12 +6702,16 @@ impl App {
             // is said if it can't go (open in a player); the row leaves the list all the same.
             let later = LeftoverSearch::of(&self.items, id, false)
                 .map(|s| Box::new(move || s.find()) as crate::deleter::Later);
-            doomed = Some(crate::deleter::Doomed::new(
-                i.file_name.clone(),
-                i.dest.clone(),
-                i.status == Status::Complete,
-                later,
-            ));
+            // Its finished file to the system's bin where it can be (#2661).
+            doomed = Some(
+                crate::deleter::Doomed::new(
+                    i.file_name.clone(),
+                    i.dest.clone(),
+                    i.status == Status::Complete,
+                    later,
+                )
+                .to_bin(),
+            );
         }
         // What Preview made for it still goes (#1682), the row gone.
         if let Some(i) = self.items.iter_mut().find(|i| i.id == id)
@@ -6751,13 +6755,22 @@ impl App {
                 .iter()
                 .filter(|i| i.status == Status::Complete && i.gallery.is_none() && i.zip.is_none())
                 .count() as u64;
-            self.confirm_delete = Some(dialogs::ConfirmDelete::new(
+            // Of those, how many go to the system's bin (#2661): the question says which go for
+            // good (a drive with none).
+            let binned = gone
+                .iter()
+                .filter(|i| i.status == Status::Complete && i.gallery.is_none() && i.zip.is_none())
+                .filter(|i| i.torrent.is_none() && crate::trash::has_bin(&i.dest))
+                .count() as u64;
+            let mut question = dialogs::ConfirmDelete::new(
                 gone.iter().map(|i| i.id).collect(),
                 first.file_name.clone(),
                 unfinished_choice,
                 files,
                 finished,
-            ));
+            );
+            question.binned = binned;
+            self.confirm_delete = Some(question);
         } else {
             let ids: Vec<u64> = gone.into_iter().map(|i| i.id).collect();
             self.remove_downloads(&ids, false);
