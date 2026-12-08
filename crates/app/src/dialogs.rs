@@ -757,12 +757,37 @@ fn dialog_window<T>(
     };
     // Its size now (resized by the user), as the last pass drew it.
     let now_key = key.with("size-now");
-    let now = if sizable {
+    let mut now = if sizable {
         ctx.data(|d| d.get_temp::<[f32; 2]>(now_key))
             .unwrap_or(shown)
     } else {
         shown
     };
+    // Its least size changed while it is open (Download video's Sound row, which comes with a
+    // video dubbed in several languages and goes with the next, #2848): its size changes by as
+    // much, as a fixed window's does, and what the user added to it stays. Not while maximized.
+    if let Some(least) = least {
+        let was_key = key.with("least-was");
+        let was = ctx.data(|d| d.get_temp::<[f32; 2]>(was_key));
+        ctx.data_mut(|d| d.insert_temp(was_key, least));
+        let maximized = ctx.input_for(vid, |i| i.viewport().maximized) == Some(true);
+        if let Some(was) = was
+            && was != least
+            && !maximized
+        {
+            now = follow_least(now, was, least, caption_h);
+            ctx.data_mut(|d| d.insert_temp(now_key, now));
+            // Windows: framed again below at that size, the frame measured as when it opened (a
+            // title bar we draw has a frame of our own, which the system's sizing would miss).
+            #[cfg(windows)]
+            ctx.data_mut(|d| d.remove::<[f32; 2]>(key.with("framed")));
+            #[cfg(not(windows))]
+            ctx.send_viewport_cmd_to(
+                vid,
+                egui::ViewportCommand::InnerSize(egui::vec2(now[0], now[1])),
+            );
+        }
+    }
     // Hidden until `keep_theme` has given it its theme (see there).
     let mut builder = crate::window_builder()
         .with_visible(false)
@@ -976,6 +1001,15 @@ fn dialog_window<T>(
     out
 }
 
+/// The size `now` (title bar included, `caption_h`) of a window the user resizes whose least
+/// client size went from `was` to `least`: larger or smaller by as much, never under `least`.
+fn follow_least(now: [f32; 2], was: [f32; 2], least: [f32; 2], caption_h: f32) -> [f32; 2] {
+    [
+        (now[0] + least[0] - was[0]).max(least[0]),
+        (now[1] + least[1] - was[1]).max(least[1] + caption_h),
+    ]
+}
+
 /// What a dialog's window keeps while it is open, forgotten: the next opening is a new one (its
 /// text boxes start afresh).
 fn forget_window(ctx: &egui::Context, vid: ViewportId, key: egui::Id) {
@@ -986,6 +1020,7 @@ fn forget_window(ctx: &egui::Context, vid: ViewportId, key: egui::Id) {
         d.remove::<bool>(key.with("focus-sent"));
         d.remove::<[f32; 2]>(key.with("start-size"));
         d.remove::<[f32; 2]>(key.with("size-now"));
+        d.remove::<[f32; 2]>(key.with("least-was"));
         d.remove::<bool>(key.with("of-main"));
         d.remove::<u32>(key.with("of-main-tries"));
     });
@@ -8744,6 +8779,29 @@ impl GroupDone {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// #2848: a window the user resized follows its least size both ways, what the user added
+    /// kept, and is never made smaller than it.
+    #[test]
+    fn a_resized_window_follows_its_least_size() {
+        // Made 100 px taller by the user; a row of 31 px comes, then goes.
+        let grown = follow_least([500.0, 622.0], [500.0, 522.0], [500.0, 553.0], 0.0);
+        assert_eq!(grown, [500.0, 653.0]);
+        assert_eq!(
+            follow_least(grown, [500.0, 553.0], [500.0, 522.0], 0.0),
+            [500.0, 622.0]
+        );
+        // At its least: it grows with it, the title bar drawn above the layout counted.
+        assert_eq!(
+            follow_least([500.0, 552.0], [500.0, 522.0], [500.0, 553.0], 30.0),
+            [500.0, 583.0]
+        );
+        // Smaller than its least (a size from before): never under it.
+        assert_eq!(
+            follow_least([400.0, 300.0], [500.0, 553.0], [500.0, 522.0], 0.0),
+            [500.0, 522.0]
+        );
+    }
 
     /// Download File Info's labels sit on their boxes' text baselines (the owner saw Category
     /// 3 px above its drop-down's text), and end at one x, a gap before their boxes.
