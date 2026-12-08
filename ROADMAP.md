@@ -587,6 +587,12 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 Everything below ships together, in version 0.6.0, the next release.
 
 - ✅ Download video: a long error is shown whole (it scrolls, and copies from its right-click menu), and the window can be resized, the list taking the room, never larger than the screen allows ([#2848](https://github.com/anefzaoui/misterdownloadmanager/issues/2848))
+- ✅ Tests: the aria2 RPC tests give the app a port no other connection can take before it
+  listens, wait until the app says it listens instead of polling, and always end the MDM they
+  started, also when a check fails
+- ✅ Tests: the engine's memory test checks the memory held for the disk while the disk holds
+  the writes, and the whole download against the larger budget a flush of its own may use, so
+  a slower machine whose flush runs during the download no longer fails it
 - ✅ Tests: four app tests that failed now and then on a busy computer no longer depend on its
   speed. The list of thousands of downloads and the torrent of 1,500 files already there count
   the work they bound (processor time, paths resolved) instead of timing it; the video look-up's
