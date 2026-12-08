@@ -1332,6 +1332,11 @@ impl Settings {
             // listener on every address makes Windows Firewall ask about each test build.
             listen_ip: crate::offscreen()
                 .then_some(std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST)),
+            // This crate's own tests run on a computer someone is using (`crate::hands_off`): a
+            // session one of them starts (a finished torrent seeding again, Add torrent's look at
+            // a magnet) stays on loopback, without the DHT, local discovery or trackers. On every
+            // address, it made Windows Firewall ask about each test build.
+            offline: cfg!(test),
             ..mdm_torrent::Config::new(state_dir)
         })
     }
@@ -1569,6 +1574,7 @@ impl Settings {
             secs: self
                 .torrent_stop_minutes_on
                 .then(|| u64::from(self.torrent_stop_minutes.max(1)) * 60),
+            idle_secs: None,
         }
     }
 
@@ -2301,6 +2307,11 @@ mod tests {
         assert_eq!(
             (c.port, c.listen, c.dht, c.lsd),
             (Some(51413), true, true, true)
+        );
+        // Torrent settings as they are, but a test's session never leaves this computer.
+        assert!(
+            c.offline,
+            "a test's torrent session listens on loopback only"
         );
     }
 
