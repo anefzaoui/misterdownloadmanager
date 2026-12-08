@@ -1472,6 +1472,37 @@ fn frame_origin(outer: egui::Pos2, inner: egui::Pos2, frame: Option<egui::Vec2>)
     frame.map_or(outer, |f| inner - f)
 }
 
+/// Linux, X11 and XWayland: the window manager's frame around the main window (left and top, in
+/// points at `ppp`) for its `inner` and `outer` rects, for [`frame_origin`]. `kept` holds the last
+/// one the window manager said, used while the rects stay the same; else read (`read`,
+/// `unix::main_window_frame`). Only a frame the window manager said is kept: a window not
+/// managed yet reads as in no frame, and an error as unknown, for that look only (kept, such a
+/// reading was saved as the place for as long as the window didn't move, #2418).
+#[cfg(target_os = "linux")]
+fn main_frame(
+    kept: &mut Option<(egui::Rect, egui::Rect, egui::Vec2)>,
+    inner: egui::Rect,
+    outer: egui::Rect,
+    ppp: f32,
+    read: impl FnOnce() -> Option<crate::unix::MainFrame>,
+) -> Option<egui::Vec2> {
+    if let Some((i, o, frame)) = *kept
+        && i == inner
+        && o == outer
+    {
+        return Some(frame);
+    }
+    *kept = None;
+    match read()? {
+        crate::unix::MainFrame::Said(left, top) => {
+            let frame = egui::vec2(left as f32, top as f32) / ppp;
+            *kept = Some((inner, outer, frame));
+            Some(frame)
+        }
+        crate::unix::MainFrame::Unframed => Some(egui::Vec2::ZERO),
+    }
+}
+
 /// How long after the main window loses focus a tray toggle still counts it as in
 /// front (#520): clicking the icon makes the taskbar the foreground window first,
 /// so `focused` is always false by the time Toggle runs on Windows. Unknown focus
@@ -2097,10 +2128,10 @@ pub struct App {
     /// The main window was brought inside the screen after the start (scale::fit_window).
     fitted: bool,
     /// Linux, X11 and XWayland: the window manager's frame around the main window (left and
-    /// top, in points) as read from the X server for its inner and outer rects
-    /// (`unix::main_window_frame`, `remember_layout`): read again when they change.
+    /// top, in points) as it said it for these inner and outer rects ([`main_frame`],
+    /// `remember_layout`): read again when they change, or when it hadn't said.
     #[cfg(target_os = "linux")]
-    frame_read: Option<(egui::Rect, egui::Rect, Option<egui::Vec2>)>,
+    frame_read: Option<(egui::Rect, egui::Rect, egui::Vec2)>,
     /// View → Theme's choices (#45), and the number of the theme watcher's answer they come from
     /// (`lookwatch::theme_files`: taken again when it changes).
     theme_list: Vec<crate::themefile::Entry>,
@@ -7152,6 +7183,13 @@ impl App {
                 self.hidden = false;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
                 ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+                // X11 and XWayland: left maximized, maximized again once the window manager has
+                // it, minimized (KDE Plasma keeps it for when it is restored), as at a show from
+                // the tray: it started hidden, and came back unmaximized (#2418).
+                #[cfg(target_os = "linux")]
+                if !crate::offscreen() && self.maximized.unwrap_or(self.settings.window_maximized) {
+                    crate::unix::remaximize_main_window("shown minimized, no notification area");
+                }
             }
         }
     }
@@ -16371,16 +16409,13 @@ impl App {
         {
             // Linux, X11: the frame as the window manager says it, not winit's copy (#2418).
             #[cfg(target_os = "linux")]
-            let frame = match self.frame_read {
-                Some((i, o, frame)) if i == inner && o == outer => frame,
-                _ => {
-                    let ppp = ctx.pixels_per_point();
-                    let frame = crate::unix::main_window_frame()
-                        .map(|(left, top)| egui::vec2(left as f32, top as f32) / ppp);
-                    self.frame_read = Some((inner, outer, frame));
-                    frame
-                }
-            };
+            let frame = main_frame(
+                &mut self.frame_read,
+                inner,
+                outer,
+                ctx.pixels_per_point(),
+                crate::unix::main_window_frame,
+            );
             #[cfg(not(target_os = "linux"))]
             let frame = None;
             let origin = frame_origin(outer.min, inner.min, frame);
@@ -27125,5 +27160,161 @@ mod layout_tests {
         assert_eq!(frame_origin(client, client, None), pos2(66.0, 106.0));
         // No frame of the window manager's (a theme that draws its own title bar): the same place.
         assert_eq!(frame_origin(first, first, Some(vec2(0.0, 0.0))), first);
+    }
+}
+
+/// #2418, Linux: the callers of `unix::remaximize_main_window` and the layout's skips while it
+/// waits, through the app's own functions (`unix::REMAXIMIZE_TEST_*`, on the test's thread: no
+/// window, no thread, no wait).
+#[cfg(all(test, target_os = "linux"))]
+mod remaximize_wiring_tests {
+    use super::*;
+    use crate::unix::{MainFrame, REMAXIMIZE_TEST_ASKED, REMAXIMIZE_TEST_PENDING};
+
+    fn app(maximized: bool, start: crate::Start) -> std::mem::ManuallyDrop<App> {
+        let rt = Box::leak(Box::new(
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap(),
+        ));
+        let loaded = store::Loaded {
+            next_id: 1,
+            items: Vec::new(),
+            columns: None,
+            settings: Settings {
+                window_maximized: maximized,
+                ..Settings::default()
+            },
+            queues: Vec::new(),
+        };
+        let (_, commands) = std::sync::mpsc::channel();
+        // Never dropped: an App saves its list as it goes.
+        std::mem::ManuallyDrop::new(App::assemble(
+            &egui::Context::default(),
+            rt.handle().clone(),
+            commands,
+            loaded,
+            start,
+        ))
+    }
+
+    fn asked() -> Vec<&'static str> {
+        REMAXIMIZE_TEST_ASKED.with_borrow_mut(std::mem::take)
+    }
+
+    #[test]
+    fn a_start_left_maximized_asks_once_at_the_first_frame() {
+        asked();
+        let mut shown = app(true, crate::Start::Shown);
+        shown.remaximize_tick();
+        shown.remaximize_tick();
+        assert_eq!(asked(), ["started maximized"]);
+        // Not left maximized, or started in the tray (asked at the show instead): not asked.
+        app(false, crate::Start::Shown).remaximize_tick();
+        app(true, crate::Start::Session).remaximize_tick();
+        assert!(asked().is_empty());
+    }
+
+    #[test]
+    fn a_show_from_the_tray_asks_when_it_was_maximized() {
+        asked();
+        let ctx = egui::Context::default();
+        let mut app = app(true, crate::Start::Shown);
+        app.hidden = true;
+        app.show_window(&ctx);
+        assert_eq!(asked(), ["shown from the notification area"]);
+        // Shown already (from minimized): not asked.
+        app.show_window(&ctx);
+        assert!(asked().is_empty());
+        // Last seen unmaximized: not asked, whatever was saved.
+        app.hidden = true;
+        app.maximized = Some(false);
+        app.show_window(&ctx);
+        assert!(asked().is_empty());
+    }
+
+    #[test]
+    fn a_start_with_the_session_shown_minimized_asks() {
+        asked();
+        let ctx = egui::Context::default();
+        let mut app = app(true, crate::Start::Session);
+        assert!(app.hidden);
+        app.tray_wait = Instant::now().checked_sub(TRAY_GRACE + Duration::from_secs(5));
+        app.settle_at_login(&ctx);
+        assert!(!app.hidden && app.tray_wait.is_none());
+        assert_eq!(asked(), ["shown minimized, no notification area"]);
+    }
+
+    /// The layout isn't saved while hidden, while the wait runs, nor in the frame after it.
+    #[test]
+    fn the_layout_waits_for_the_window_to_settle() {
+        let ctx = egui::Context::default();
+        let mut app = app(true, crate::Start::Shown);
+        let rect = egui::Rect::from_min_size(egui::pos2(66.0, 69.0), egui::vec2(930.0, 470.0));
+        let look = |app: &mut App| {
+            let mut raw = egui::RawInput::default();
+            raw.viewports.insert(
+                egui::ViewportId::ROOT,
+                egui::ViewportInfo {
+                    maximized: Some(false),
+                    minimized: Some(false),
+                    inner_rect: Some(rect),
+                    outer_rect: Some(rect),
+                    ..Default::default()
+                },
+            );
+            let mut out = ctx.run_ui(raw, |ui| app.remember_layout(ui.ctx()));
+            out.textures_delta.clear();
+        };
+        app.hidden = true;
+        look(&mut app);
+        assert!(app.settings.window_maximized, "hidden");
+        app.hidden = false;
+        REMAXIMIZE_TEST_PENDING.set(Some(true));
+        look(&mut app);
+        assert!(app.settings.window_maximized, "waiting");
+        REMAXIMIZE_TEST_PENDING.set(Some(false));
+        look(&mut app);
+        assert!(app.settings.window_maximized, "the frame after the wait");
+        look(&mut app);
+        REMAXIMIZE_TEST_PENDING.set(None);
+        assert!(!app.settings.window_maximized, "settled: saved");
+        assert_eq!(app.settings.window, Some([66, 69, 930, 470]));
+    }
+
+    /// Only a frame the window manager said is kept for the same rects; a window not managed yet
+    /// (in no frame) or an error is read again at the next look.
+    #[test]
+    fn only_a_said_frame_is_kept() {
+        let rect = egui::Rect::from_min_size(egui::pos2(66.0, 97.0), egui::vec2(930.0, 470.0));
+        let mut kept = None;
+        let mut reads = 0;
+        let mut look = |kept: &mut _, ppp, frame: Option<MainFrame>| {
+            main_frame(kept, rect, rect, ppp, || {
+                reads += 1;
+                frame
+            })
+        };
+        assert_eq!(look(&mut kept, 1.0, None), None);
+        assert_eq!(
+            look(&mut kept, 1.0, Some(MainFrame::Unframed)),
+            Some(egui::Vec2::ZERO)
+        );
+        assert_eq!(
+            look(&mut kept, 1.0, Some(MainFrame::Said(0, 28))),
+            Some(egui::vec2(0.0, 28.0))
+        );
+        // Kept: what a read would say now isn't asked.
+        assert_eq!(look(&mut kept, 1.0, None), Some(egui::vec2(0.0, 28.0)));
+        assert_eq!(reads, 3);
+        // Moved: read again. Physical pixels to points (KDE Plasma at 125 %: 35 px, 28 points).
+        let moved = rect.translate(egui::vec2(10.0, 0.0));
+        assert_eq!(
+            main_frame(&mut kept, moved, moved, 1.25, || Some(MainFrame::Said(
+                0, 35
+            ))),
+            Some(egui::vec2(0.0, 28.0))
+        );
     }
 }

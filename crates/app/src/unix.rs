@@ -2542,30 +2542,50 @@ impl FrameReader {
         })
     }
 
-    fn frame(&self, window: u32) -> Result<Option<(i32, i32)>, Box<dyn std::error::Error>> {
+    fn frame(&self, window: u32) -> Result<Option<MainFrame>, Box<dyn std::error::Error>> {
         use x11rb::protocol::xproto::{AtomEnum, ConnectionExt};
-        if self.conn.query_tree(window)?.reply()?.parent == self.root {
-            // In no frame of the window manager's (not reparented yet, or none at all).
-            return Ok(Some((0, 0)));
-        }
+        // What the window manager says comes first: one that draws the frame without taking the
+        // window into a frame window of its own (its parent stays the root) still says it here,
+        // and a start puts that frame's corner where it was saved (#2418).
         let reply = self
             .conn
             .get_property(false, window, self.extents, AtomEnum::CARDINAL, 0, 4)?
             .reply()?;
         // EWMH: left, right, top, bottom.
         let v: Vec<u32> = reply.value32().map(|v| v.collect()).unwrap_or_default();
-        Ok((v.len() == 4).then(|| (v[0] as i32, v[2] as i32)))
+        if v.len() == 4 {
+            return Ok(Some(MainFrame::Said(v[0] as i32, v[2] as i32)));
+        }
+        // Nothing said, and in no frame window of the window manager's: not managed yet, or a
+        // window manager without frames.
+        if self.conn.query_tree(window)?.reply()?.parent == self.root {
+            return Ok(Some(MainFrame::Unframed));
+        }
+        Ok(None)
     }
 }
 
-/// Linux, X11 and XWayland: the window manager's frame around the main window's client area,
-/// in physical pixels: the left and top of its `_NET_FRAME_EXTENTS` (EWMH), (0, 0) in no frame
-/// of its own; None where it can't be told (Wayland, no window yet, a window manager that
-/// doesn't say). Read from the X server each time, for `App::remember_layout` (#2418): what egui
-/// reads as the window's outer position comes from winit's copy of the frame, which some starts
-/// on GNOME kept at 0 (saved, the place moved down by the title bar at each such start).
+/// Linux, X11 and XWayland: the window manager's frame around the main window's client area, as
+/// [`main_window_frame`] reads it, in physical pixels.
 #[cfg(target_os = "linux")]
-pub fn main_window_frame() -> Option<(i32, i32)> {
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum MainFrame {
+    /// The left and top of the window's `_NET_FRAME_EXTENTS` (EWMH), as the window manager says
+    /// them: kept while the window stays where it is.
+    Said(i32, i32),
+    /// No `_NET_FRAME_EXTENTS`, and the window in no frame window of the window manager's (not
+    /// managed yet, or a window manager without frames): no frame, for now only.
+    Unframed,
+}
+
+/// Linux, X11 and XWayland: the window manager's frame around the main window's client area
+/// ([`MainFrame`]); None where it can't be told (Wayland, no window yet, an error, a window
+/// manager that frames the window and doesn't say). Read from the X server each time, for
+/// `App::remember_layout` (#2418): what egui reads as the window's outer position comes from
+/// winit's copy of the frame, which some starts on GNOME kept at 0 (saved, the place moved down
+/// by the title bar at each such start).
+#[cfg(target_os = "linux")]
+pub fn main_window_frame() -> Option<MainFrame> {
     let window = MAIN_X11_WINDOW.load(std::sync::atomic::Ordering::Relaxed);
     if window == 0 || on_wayland() {
         return None;
@@ -2672,6 +2692,8 @@ const REMAXIMIZE_WAIT_AT_MOST: std::time::Duration = std::time::Duration::from_s
 #[cfg(target_os = "linux")]
 pub fn remaximize_main_window(why: &'static str) -> bool {
     use std::sync::atomic::Ordering;
+    #[cfg(test)]
+    REMAXIMIZE_TEST_ASKED.with_borrow_mut(|asked| asked.push(why));
     let window = MAIN_X11_WINDOW.load(Ordering::Relaxed);
     if window == 0 || on_wayland() {
         return false;
@@ -2708,7 +2730,22 @@ pub fn remaximize_cancel() {
 /// and size are not the layout to save meanwhile.
 #[cfg(target_os = "linux")]
 pub fn remaximize_pending() -> bool {
+    #[cfg(test)]
+    if let Some(on) = REMAXIMIZE_TEST_PENDING.get() {
+        return on;
+    }
     REMAXIMIZE_PENDING.load(std::sync::atomic::Ordering::SeqCst) != 0
+}
+
+// Tests of the callers' wiring (app.rs, `remaximize_wiring_tests`), on the test's own thread: what
+// it asked [`remaximize_main_window`] for (there is no window, so nothing more happens), and a
+// wait to read as on or off in [`remaximize_pending`].
+#[cfg(all(test, target_os = "linux"))]
+thread_local! {
+    pub static REMAXIMIZE_TEST_ASKED: std::cell::RefCell<Vec<&'static str>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+    pub static REMAXIMIZE_TEST_PENDING: std::cell::Cell<Option<bool>> =
+        const { std::cell::Cell::new(None) };
 }
 
 /// What [`remaximize_watch`] read of the main window in one check.
@@ -2724,9 +2761,11 @@ struct WindowReading {
 
 #[cfg(target_os = "linux")]
 impl WindowReading {
-    /// The window manager has the window, shown.
+    /// The window manager has the window: shown, or minimized (iconic, which only it sets: the
+    /// start with the session shows the window so when there is no notification area). KWin
+    /// takes a maximize for a minimized window and keeps it for when it is restored.
     fn managed(self) -> bool {
-        self.wm_state == Some(1) && self.viewable
+        self.wm_state == Some(1) && self.viewable || self.wm_state == Some(3)
     }
 }
 
@@ -8086,6 +8125,18 @@ mod remaximize_tests {
             remaximize_step(unmanaged, REMAXIMIZE_WAIT_AT_MOST, None, None),
             RemaximizeStep::GiveUp
         );
+    }
+
+    /// #2418: a start with the session and no notification area shows the window minimized:
+    /// iconic, the window manager has it (asked then, kept for when it is restored); withdrawn
+    /// or unset, it doesn't.
+    #[test]
+    fn a_minimized_window_is_the_window_managers() {
+        assert!(read(Some(3), false, false).managed());
+        assert!(read(Some(1), true, false).managed());
+        assert!(!read(Some(1), false, false).managed());
+        assert!(!read(Some(0), false, false).managed());
+        assert!(!read(None, true, false).managed());
     }
 }
 
