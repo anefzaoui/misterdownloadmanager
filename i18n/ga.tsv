@@ -9467,6 +9467,11 @@
 #. text in the Add torrent window
 #, machine
 	This torrent is already in the download list	Tá an torrent seo sa liosta íoslódálacha cheana féin
+#. text in the Add torrent window
+#. Add torrent, a question: the torrent added is already in the download list, and the new .torrent or magnet link has {n} trackers the list's copy doesn't; answered with the Add trackers button
+#. {n} = a number (keep the braces as they are)
+#, machine
+	This torrent is already in the download list. Add its {n} new tracker to it?	Tá an torrent seo i liosta na n-íoslódálacha cheana féin. An bhfuil tú ag iarraidh {n} rianaitheoir nua a chur leis an torrent seo?
 #. message or event log entry in the main window
 #. said when a torrent is added again while an action on the same torrent is still running
 #, machine
@@ -10164,14 +10169,14 @@
 #. text in the Options window; text in settingsnames.rs
 #. Site rules: column title: the User-Agent the rule sends (the name a browser or program gives itself to sites)
 #, machine
-	User-Agent	Gníomhaire Úsáideora
+	User-Agent	User-Agent
 #. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #, machine
-	User-Agent for manually added downloads:	Gníomhaire Úsáideora d'íoslódálacha a cuireadh leis de láimh:
+	User-Agent for manually added downloads:	User-Agent d'íoslódálacha a chuirtear leis de láimh:
 #. text in a download's Properties window; text in requestedit.rs
 #. Site rule / a download's Connection settings: label before the User-Agent box (the name the browser or program gives itself to sites)
 #, machine
-	User-Agent:	Gníomhaire Úsáideora:
+	User-Agent:	User-Agent:
 #. text in the Options window
 #, machine
 	User:	Úsáideoir:

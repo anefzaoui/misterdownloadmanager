@@ -1252,6 +1252,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	Argentina	Аргенціна
+#. window title in the Options window
+#. window title: Options → Remote → aria2 RPC... (aria2 is a program's name: keep it)
+#, machine
+	aria2 RPC	aria2 RPC
 #. text in settingsnames.rs
 #. Import settings: Options → Remote → aria2 RPC: its port
 #, machine
@@ -1260,6 +1264,11 @@
 #. the aria2 RPC's secret (Options → Remote → aria2 RPC) in the system's keychain (Credential Manager, the keyring): its name there
 #, machine
 	aria2 RPC secret	Сакрэт aria2 RPC
+#. button in the Options window
+#. Options → Remote button: opens the settings of the aria2-compatible RPC server (AriaNg, browser add-ons made for aria2)
+#. the trailing ... means it opens a window: keep it
+#, machine
+	aria2 RPC...	aria2 RPC...
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1902,6 +1911,11 @@
 #. the network notice's steps (#2545) for LuLu (macOS); Rules, Show..., Edit Rule, Allow are LuLu's own names
 #, machine
 	Click LuLu's icon in the menu bar → Rules → Show..., find Mister Download Manager, and edit its rule (Edit Rule) to Allow.	Націсніце значок LuLu у радку меню → Rules → Show..., знайдзіце Mister Download Manager і змяніце яго правіла (Edit Rule) на Allow.
+#. message or event log entry in the main window; window title in cnl.rs
+#. title of the notice when Click'n'Load couldn't start
+#. window title: a web page used Click'n'Load (a link site's button that sends its links to this program)
+#, machine
+	Click'n'Load	Click'n'Load
 #. text in cnl.rs
 #. notice: Click'n'Load couldn't start; {port} is 9666; JDownloader is another download manager that uses the same port
 #, machine
@@ -5487,6 +5501,11 @@
 #. an error: the app has no folder for its torrent data
 #, machine
 	no data folder for torrents	няма папкі даных для торэнтаў
+#. message or event log entry in the main window
+#. event log entry: a torrent got no data for {n} minutes (no peers, or none sending); it keeps looking, and its queue may start the next download meanwhile
+#. {n} = a number (keep the braces as they are)
+#, machine
+	No data for {n} minute: it keeps looking for peers, and its queue may start the next download meanwhile	Няма даных на працягу {n} хвіліны: працягваецца пошук піраў, а чарга можа тым часам запусціць наступнае спампоўванне
 #. text in phonesystem.rs
 #. the phone's queue: no day is chosen, so the schedule never starts it
 #, machine
@@ -7118,6 +7137,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	San Marino	Сан-Марына
+#. text in a dialog box
+#. Certificate warning: Subject Alternative Names (SAN) on the certificate
+#, machine
+	SAN: {san}	SAN: {san}
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -9444,6 +9467,11 @@
 #. text in the Add torrent window
 #, machine
 	This torrent is already in the download list	Гэты торэнт ужо ёсць у спісе спамповак
+#. text in the Add torrent window
+#. Add torrent, a question: the torrent added is already in the download list, and the new .torrent or magnet link has {n} trackers the list's copy doesn't; answered with the Add trackers button
+#. {n} = a number (keep the braces as they are)
+#, machine
+	This torrent is already in the download list. Add its {n} new tracker to it?	Гэты торэнт ужо ёсць у спісе спамповак. Дадаць да яго {n} новы трэкер?
 #. message or event log entry in the main window
 #. said when a torrent is added again while an action on the same torrent is still running
 #, machine
@@ -10141,14 +10169,14 @@
 #. text in the Options window; text in settingsnames.rs
 #. Site rules: column title: the User-Agent the rule sends (the name a browser or program gives itself to sites)
 #, machine
-	User-Agent	Агент карыстальніка
+	User-Agent	User-Agent
 #. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #, machine
 	User-Agent for manually added downloads:	User-Agent для дададзеных уручную спамповак:
 #. text in a download's Properties window; text in requestedit.rs
 #. Site rule / a download's Connection settings: label before the User-Agent box (the name the browser or program gives itself to sites)
 #, machine
-	User-Agent:	Агент карыстальніка:
+	User-Agent:	User-Agent:
 #. text in the Options window
 #, machine
 	User:	Карыстальнік:
@@ -12640,10 +12668,20 @@ menu	&Undo	&Адмяніць
 #, machine
 menu	&Video downloads	&Загрузкі відэа
 #. menu command in the main window
+#. View → Window system: Wayland's own windows (the name of a Linux display system, usually kept as is)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+menu	&Wayland	&Wayland
+#. menu command in the main window
 #. View menu: submenu choosing the window system MDM's windows use on Linux (X11 through XWayland, or Wayland)
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
 menu	&Window system	Сістэма &вокнаў
+#. menu command in the main window
+#. View → Window system: X11's windows, through XWayland in a Wayland session (names of Linux display systems, usually kept as is)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+menu	&X11 (XWayland)	&X11 (XWayland)
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
@@ -12852,7 +12890,7 @@ menu	Edit queue	Рэдагаваць чаргу
 #. menu command in the main window
 #. View → Theme: a style theme's name (a white canvas, emerald fills, 6-point corners), a name: keep "Emerald" as written
 #, machine
-menu	Emerald	Ізумруд
+menu	Emerald	Emerald
 #. menu command in the main window
 #. verb: unpack the downloaded archive (zip, 7z, rar) into its folder
 #, machine
@@ -12935,7 +12973,7 @@ menu	Metal draws with a software renderer	Metal малюе з дапамогай
 #. menu command in the main window
 #. View → Theme: a style theme's name (Windows 8's flat look); keep "Metro" unless your language writes it otherwise
 #, machine
-menu	Metro	Метро
+menu	Metro	Metro
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
@@ -13021,7 +13059,7 @@ menu	Properties	Уласцівасці
 #. menu command in the main window
 #. View → Theme: the colours of pywal (a program making colour schemes from the wallpaper), followed as they change; a name: keep "pywal" as written
 #, machine
-menu	pywal	пайвал
+menu	pywal	pywal
 #. menu command in the main window
 #. verb: download the file again from the start
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation

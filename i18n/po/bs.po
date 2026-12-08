@@ -1112,7 +1112,7 @@ msgstr "Pravilo dodaje nove članke čije naslove podudara, kako dolaze."
 #. Site rules window: in the empty list of rules, under its title
 #, fuzzy
 msgid "A rule sets the connections, User-Agent, headers or proxy for one site."
-msgstr "Pravilo određuje veze, korisničkog agenta, zaglavlja ili proxy za jednu lokaciju."
+msgstr "Pravilo postavlja veze, User-Agent, zaglavlja ili proxy za jednu web lokaciju."
 
 #. text in the Options window
 #. Options → Remote → aria2 RPC: the secret typed is too short or has spaces; {n} = the least number of characters
@@ -14027,7 +14027,7 @@ msgstr "Ažuriranje je otvoreno u sistemskom instalateru paketa."
 #. Site rule / a download's Connection settings: the User-Agent typed holds a control character
 #, fuzzy
 msgid "The User-Agent has a character a header can't hold"
-msgstr "Korisnički agent sadrži znak koji zaglavlje ne može sadržavati"
+msgstr "User-Agent sadrži znak koji zaglavlje ne može sadržavati"
 
 #. text in netcheck.rs
 #. added to a download's error (#2545): {vpn} = a VPN's network adapter (ProtonVPN, wg0...)
@@ -14492,8 +14492,9 @@ msgstr "Ovaj torrent je već na listi preuzimanja"
 #. text in the Add torrent window
 #. Add torrent, a question: the torrent added is already in the download list, and the new .torrent or magnet link has {n} trackers the list's copy doesn't; answered with the Add trackers button
 #. {n} = a number (keep the braces as they are)
+#, fuzzy
 msgid "This torrent is already in the download list. Add its {n} new tracker to it?"
-msgstr ""
+msgstr "Ovaj torrent je već na listi preuzimanja. Želite li ovom torrentu dodati {n} novih trackera?"
 
 #. message or event log entry in the main window
 #. said when a torrent is added again while an action on the same torrent is still running
@@ -15541,7 +15542,7 @@ msgstr "Korisnička imena i lozinke za servere/stranice"
 #. Site rules: column title: the User-Agent the rule sends (the name a browser or program gives itself to sites)
 #, fuzzy
 msgid "User-Agent"
-msgstr "Korisnički agent"
+msgstr "User-Agent"
 
 #. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #, fuzzy

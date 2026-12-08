@@ -8597,8 +8597,9 @@ msgstr "pasgan dàta sam bith airson torrentan"
 #. message or event log entry in the main window
 #. event log entry: a torrent got no data for {n} minutes (no peers, or none sending); it keeps looking, and its queue may start the next download meanwhile
 #. {n} = a number (keep the braces as they are)
+#, fuzzy
 msgid "No data for {n} minute: it keeps looking for peers, and its queue may start the next download meanwhile"
-msgstr ""
+msgstr "Chan eil dàta ann airson {n} mionaid: tha e a’ lorg co-aoisean fhathast, is faodaidh an ciudha anath-luchdadh a-nuas a thòiseachadh san eadar-àm"
 
 #. text in phonesystem.rs
 #. the phone's queue: no day is chosen, so the schedule never starts it
@@ -14560,8 +14561,9 @@ msgstr "Tha an torrent seo air an liosta luchdadh a-nuas mu thràth"
 #. text in the Add torrent window
 #. Add torrent, a question: the torrent added is already in the download list, and the new .torrent or magnet link has {n} trackers the list's copy doesn't; answered with the Add trackers button
 #. {n} = a number (keep the braces as they are)
+#, fuzzy
 msgid "This torrent is already in the download list. Add its {n} new tracker to it?"
-msgstr ""
+msgstr "Tha an torrent seo ann an liosta nan luchdaidhean a-nuas mu thràth. A bheil thu airson na {n} tracaiche ùra aige a chur ris?"
 
 #. message or event log entry in the main window
 #. said when a torrent is added again while an action on the same torrent is still running
@@ -15614,7 +15616,7 @@ msgstr "User-Agent"
 #. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #, fuzzy
 msgid "User-Agent for manually added downloads:"
-msgstr "Àidseant-cleachdaiche airson luchdaich sìos a chaidh a chur ris le làimh:"
+msgstr "User-Agent airson luchdachaidhean a-nuas a chuirear ris le làimh:"
 
 #. text in a download's Properties window; text in requestedit.rs
 #. Site rule / a download's Connection settings: label before the User-Agent box (the name the browser or program gives itself to sites)

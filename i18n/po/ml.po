@@ -1043,7 +1043,7 @@ msgstr "ഒരു നിയമം പുതിയ ലേഖനങ്ങളെ �
 #. Site rules window: in the empty list of rules, under its title
 #, fuzzy
 msgid "A rule sets the connections, User-Agent, headers or proxy for one site."
-msgstr "ഒരു സൈറ്റിനായുള്ള കണക്ഷനുകൾ, യൂസർ-ഏജന്റ്, ഹെഡറുകൾ അല്ലെങ്കിൽ പ്രോക്സി എന്നിവ ഒരു റൂൾ സജ്ജമാക്കുന്നു."
+msgstr "ഒരു റൂൾ ഒരു സൈറ്റിനായി കണക്ഷനുകൾ, User-Agent, ഹെഡറുകൾ അല്ലെങ്കിൽ പ്രോക്സി എന്നിവ സജ്ജമാക്കുന്നു."
 
 #. text in the Options window
 #. Options → Remote → aria2 RPC: the secret typed is too short or has spaces; {n} = the least number of characters
@@ -2065,8 +2065,9 @@ msgstr "അർജന്റീന"
 
 #. window title in the Options window
 #. window title: Options → Remote → aria2 RPC... (aria2 is a program's name: keep it)
+#, fuzzy
 msgid "aria2 RPC"
-msgstr ""
+msgstr "aria2 RPC"
 
 #. text in settingsnames.rs
 #. Import settings: Options → Remote → aria2 RPC: its port
@@ -2083,8 +2084,9 @@ msgstr "aria2 RPC രഹസ്യം"
 #. button in the Options window
 #. Options → Remote button: opens the settings of the aria2-compatible RPC server (AriaNg, browser add-ons made for aria2)
 #. the trailing ... means it opens a window: keep it
+#, fuzzy
 msgid "aria2 RPC..."
-msgstr ""
+msgstr "aria2 RPC..."
 
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -10912,8 +10914,9 @@ msgstr "സാൻ മറിനോ"
 
 #. text in a dialog box
 #. Certificate warning: Subject Alternative Names (SAN) on the certificate
+#, fuzzy
 msgid "SAN: {san}"
-msgstr ""
+msgstr "SAN: {san}"
 
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -15470,18 +15473,18 @@ msgstr "സെർവറുകൾ/സൈറ്റുകൾക്കായുള�
 #. Site rules: column title: the User-Agent the rule sends (the name a browser or program gives itself to sites)
 #, fuzzy
 msgid "User-Agent"
-msgstr "ഉപയോക്തൃ-ഏജന്റ്"
+msgstr "User-Agent"
 
 #. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #, fuzzy
 msgid "User-Agent for manually added downloads:"
-msgstr "സ്വമേധയാ ചേർത്ത ഡൗൺലോഡുകൾക്കുള്ള യൂസർ-ഏജന്റ്:"
+msgstr "സ്വമേധയാ ചേർത്ത ഡൗൺലോഡുകൾക്കുള്ള User-Agent:"
 
 #. text in a download's Properties window; text in requestedit.rs
 #. Site rule / a download's Connection settings: label before the User-Agent box (the name the browser or program gives itself to sites)
 #, fuzzy
 msgid "User-Agent:"
-msgstr "ഉപയോക്തൃ-ഏജന്റ്:"
+msgstr "User-Agent:"
 
 #. text in the Options window
 #, fuzzy
@@ -19465,7 +19468,7 @@ msgstr "വീഡിയോ ഡൗൺലോഡുകൾ(&V)"
 #, fuzzy
 msgctxt "menu"
 msgid "&Wayland"
-msgstr "വേലാൻ&ഡ്"
+msgstr "&Wayland"
 
 #. menu command in the main window
 #. View menu: submenu choosing the window system MDM's windows use on Linux (X11 through XWayland, or Wayland)
@@ -19481,7 +19484,7 @@ msgstr "&വിൻഡോ സിസ്റ്റം"
 #, fuzzy
 msgctxt "menu"
 msgid "&X11 (XWayland)"
-msgstr "എക്സ്11 (&എക്സ് വേലാൻഡ്)"
+msgstr "&X11 (XWayland)"
 
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -19843,7 +19846,7 @@ msgstr "ക്യൂ എഡിറ്റ് ചെയ്യുക"
 #, fuzzy
 msgctxt "menu"
 msgid "Emerald"
-msgstr "എമറാൾഡ്"
+msgstr "Emerald"
 
 #. menu command in the main window
 #. verb: unpack the downloaded archive (zip, 7z, rar) into its folder
@@ -19989,7 +19992,7 @@ msgstr "സോഫ്റ്റ്‌വെയർ റെൻഡറർ ഉപയോ�
 #, fuzzy
 msgctxt "menu"
 msgid "Metro"
-msgstr "മെട്രോ"
+msgstr "Metro"
 
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -20138,7 +20141,7 @@ msgstr "പ്രോപ്പർട്ടികൾ"
 #, fuzzy
 msgctxt "menu"
 msgid "pywal"
-msgstr "പൈവാൽ"
+msgstr "pywal"
 
 #. menu command in the main window
 #. verb: download the file again from the start

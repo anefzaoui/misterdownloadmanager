@@ -1112,7 +1112,7 @@ msgstr "כלל מוסיף מאמרים חדשים שהכותרות שלהם תו
 #. Site rules window: in the empty list of rules, under its title
 #, fuzzy
 msgid "A rule sets the connections, User-Agent, headers or proxy for one site."
-msgstr "כלל מגדיר את החיבורים, סוכן המשתמש, הכותרות או ה־Proxy עבור אתר אחד."
+msgstr "כלל מגדיר את החיבורים, ה-User-Agent, הכותרות או ה-proxy עבור אתר אחד."
 
 #. text in the Options window
 #. Options → Remote → aria2 RPC: the secret typed is too short or has spaces; {n} = the least number of characters
@@ -1201,8 +1201,9 @@ msgstr "כלל של חומת האש של Windows חוסם את MDM"
 
 #. text in netcheck.rs
 #. the network notice's headline (#2545): Windows Firewall rules ({rules}: their names) block MDM's outgoing connections
+#, fuzzy
 msgid "A Windows Firewall rule blocks MDM's connections ({rules})."
-msgstr ""
+msgstr "כלל של חומת האש של Windows חוסם את החיבורים של MDM ({rules})."
 
 #. text in phonesettings.rs
 #. the phone's Settings: the page of the app's version, its policy and its links
@@ -1790,13 +1791,15 @@ msgstr "אפשר להתראות לפעול כשהיישום סגור"
 
 #. text in netcheck.rs
 #. the network notice's steps (#2545) when no security program is known: {windows} = the steps for Windows' own firewall; {program} = MDM's program file
+#, fuzzy
 msgid "Allow MDM ({program}) in your security program's firewall (its application rules or exceptions). {windows}"
-msgstr ""
+msgstr "אפשר את MDM ({program}) בחומת האש של תוכנת האבטחה (בכללי היישומים או בהחרגות שלה). {windows}"
 
 #. text in netcheck.rs
 #. the network notice's steps (#2545) on Linux and macOS when the firewall isn't known; {program} = MDM's program file
+#, fuzzy
 msgid "Allow MDM's outgoing connections ({program}) in this computer's firewall, or ask whoever set it up."
-msgstr ""
+msgstr "אפשר את החיבורים היוצאים של MDM ({program}) בחומת האש של מחשב זה, או פנה למי שהגדיר אותה."
 
 #. text in settingsnames.rs
 #. Import settings: Options → Connection: the number of connections may go above 32
@@ -2131,8 +2134,9 @@ msgstr "ארגנטינה"
 
 #. window title in the Options window
 #. window title: Options → Remote → aria2 RPC... (aria2 is a program's name: keep it)
+#, fuzzy
 msgid "aria2 RPC"
-msgstr ""
+msgstr "aria2 RPC"
 
 #. text in settingsnames.rs
 #. Import settings: Options → Remote → aria2 RPC: its port
@@ -2149,8 +2153,9 @@ msgstr "הסוד של aria2 RPC"
 #. button in the Options window
 #. Options → Remote button: opens the settings of the aria2-compatible RPC server (AriaNg, browser add-ons made for aria2)
 #. the trailing ... means it opens a window: keep it
+#, fuzzy
 msgid "aria2 RPC..."
-msgstr ""
+msgstr "aria2 RPC..."
 
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -3115,8 +3120,9 @@ msgstr "לחץ על הסמל של LuLu בשורת התפריטים ← Rules ←
 #. message or event log entry in the main window; window title in cnl.rs
 #. title of the notice when Click'n'Load couldn't start
 #. window title: a web page used Click'n'Load (a link site's button that sends its links to this program)
+#, fuzzy
 msgid "Click'n'Load"
-msgstr ""
+msgstr "Click'n'Load"
 
 #. text in cnl.rs
 #. notice: Click'n'Load couldn't start; {port} is 9666; JDownloader is another download manager that uses the same port
@@ -6217,8 +6223,9 @@ msgstr "ב'אבטחת Windows', פתח את 'חומת אש והגנת רשת' �
 
 #. text in netcheck.rs
 #. the network notice's steps (#2545) when an antivirus's HTTPS scanning may break MDM's secure connections; {program} = the antivirus
+#, fuzzy
 msgid "In {program}, add MDM ({program_file}) to the exceptions of its web or HTTPS scanning."
-msgstr ""
+msgstr "ב-{program}, הוסף את MDM ({program_file}) לרשימת ההחרגות של סריקת האינטרנט או ה-HTTPS."
 
 #. text in settingsnames.rs
 #. Import settings: Torrent settings: accept connections from other peers
@@ -8521,8 +8528,9 @@ msgstr "אין תיקיית נתונים לטורנטים"
 #. message or event log entry in the main window
 #. event log entry: a torrent got no data for {n} minutes (no peers, or none sending); it keeps looking, and its queue may start the next download meanwhile
 #. {n} = a number (keep the braces as they are)
+#, fuzzy
 msgid "No data for {n} minute: it keeps looking for peers, and its queue may start the next download meanwhile"
-msgstr ""
+msgstr "לא התקבלו נתונים במשך {n} דקות: המערכת ממשיכה לחפש עמיתים, ובינתיים התור שלה עשוי להתחיל את ההורדה הבאה"
 
 #. text in phonesystem.rs
 #. the phone's queue: no day is chosen, so the schedule never starts it
@@ -9475,8 +9483,9 @@ msgstr "פתח את Bitdefender ← Protection ← Firewall ← Settings ← Rul
 
 #. text in netcheck.rs
 #. the network notice's steps (#2545) for ESET; Advanced setup, Protections, Network access protection, Firewall, Rules, Edit, Add, Allow, Out, Application are ESET's own names; {program} = MDM's program file
+#, fuzzy
 msgid "Open ESET and press F5 (Advanced setup) → Protections → Network access protection → Firewall → Rules → Edit → Add: Action Allow, Direction Out, Application {program}, then OK."
-msgstr ""
+msgstr "פתח את ESET ולחץ על F5 (הגדרות מתקדמות) → הגנות → הגנה על גישה לרשת → חומת אש → כללים → עריכה → הוספה: פעולה: אפשר, כיוון: יוצא, יישום: {program}, ולאחר מכן אישור."
 
 #. text in crashui.rs; button in a dialog box; text in a dialog box; text in moved.rs; text in phonedl.rs; text in a download's progress window; text in startcheck.rs; button in torrentfiles.rs; text in torrentfiles.rs
 #. crash report window button: show the report's file in its folder
@@ -9660,8 +9669,9 @@ msgstr "פתח באמצעות..."
 #. text in netcheck.rs
 #. the network notice's steps (#2545) for a security program MDM has no steps for; {name} = its name; {program} = MDM's program file
 #. {name} = a file name (keep the braces as they are)
+#, fuzzy
 msgid "Open {name} and allow MDM ({program}) in its firewall's application rules (or exceptions)."
-msgstr ""
+msgstr "פתח את {name} ואפשר את MDM ({program}) בכללי היישומים (או בהחרגות) של חומת האש שלה."
 
 #. text in a dialog box
 #. the phone's duplicate-link sheet: under "Use the one in the list"
@@ -10973,8 +10983,9 @@ msgstr "סן מרינו"
 
 #. text in a dialog box
 #. Certificate warning: Subject Alternative Names (SAN) on the certificate
+#, fuzzy
 msgid "SAN: {san}"
-msgstr ""
+msgstr "SAN: {san}"
 
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -14392,8 +14403,9 @@ msgstr "לא ניתן לטעון דף זה: {error}"
 
 #. text in moved.rs
 #. a start's notice in a portable copy (one that keeps its list and settings in a "data" folder next to it): that folder can't be written (a write-protected USB stick, or a folder such as Program Files); {folder} and {place} = folders' paths
+#, fuzzy
 msgid "This portable copy can't write to its data folder ({folder}): the drive may be write-protected, or the folder is one only administrators can change, such as Program Files. MDM keeps its list and settings in {place} for now. To keep them next to MDM, move it to a folder you can write to, or turn off the drive's write protection."
-msgstr ""
+msgstr "עותק נייד זה אינו יכול לכתוב לתיקיית הנתונים שלו ({folder}): ייתכן שהכונן מוגן מפני כתיבה, או שזו תיקייה שרק מנהלי מערכת יכולים לשנות, כגון Program Files. MDM שומר כעת את הרשימה וההגדרות ב-{place}. כדי לשמור אותם לצד MDM, העבר אותו לתיקייה שיש לך הרשאת כתיבה אליה, או בטל את הגנת הכתיבה של הכונן."
 
 #. text in the Options window
 #. Options → Accounts: a portable copy (it writes nothing outside its folder) keeps the sign-ins in its own settings, encrypted so that only this Windows account can read them
@@ -14480,8 +14492,9 @@ msgstr "טורנט זה כבר נמצא ברשימת ההורדות"
 #. text in the Add torrent window
 #. Add torrent, a question: the torrent added is already in the download list, and the new .torrent or magnet link has {n} trackers the list's copy doesn't; answered with the Add trackers button
 #. {n} = a number (keep the braces as they are)
+#, fuzzy
 msgid "This torrent is already in the download list. Add its {n} new tracker to it?"
-msgstr ""
+msgstr "הטורנט הזה כבר נמצא ברשימת ההורדות. להוסיף אליו {n} שרתי מעקב חדשים?"
 
 #. message or event log entry in the main window
 #. said when a torrent is added again while an action on the same torrent is still running
@@ -19537,9 +19550,10 @@ msgstr "מערכת &חלונות"
 #. menu command in the main window
 #. View → Window system: X11's windows, through XWayland in a Wayland session (names of Linux display systems, usually kept as is)
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, fuzzy
 msgctxt "menu"
 msgid "&X11 (XWayland)"
-msgstr ""
+msgstr "&X11 (XWayland)"
 
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -19901,7 +19915,7 @@ msgstr "ערוך תור"
 #, fuzzy
 msgctxt "menu"
 msgid "Emerald"
-msgstr "אמרלד"
+msgstr "Emerald"
 
 #. menu command in the main window
 #. verb: unpack the downloaded archive (zip, 7z, rar) into its folder
@@ -20047,7 +20061,7 @@ msgstr "Metal מצייר באמצעות מעבד תוכנה"
 #, fuzzy
 msgctxt "menu"
 msgid "Metro"
-msgstr "מטרו"
+msgstr "Metro"
 
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation

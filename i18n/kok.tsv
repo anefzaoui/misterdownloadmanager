@@ -571,7 +571,7 @@
 #. text in the Options window
 #. Site rules window: in the empty list of rules, under its title
 #, machine
-	A rule sets the connections, User-Agent, headers or proxy for one site.	एक नेम एका सायटी खातीर जोडणी, वापरपी-एजंट, हेडर वा प्रॉक्सी सेट करता.
+	A rule sets the connections, User-Agent, headers or proxy for one site.	एक नियम एका सायटीखातीर कनेक्शनां, User-Agent, हेडर्स वा प्रॉक्सी थारायता.
 #. text in the Options window
 #. Options → Remote → aria2 RPC: the secret typed is too short or has spaces; {n} = the least number of characters
 #. {n} = a number (keep the braces as they are)
@@ -1252,6 +1252,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	Argentina	आर्जेन्टिना
+#. window title in the Options window
+#. window title: Options → Remote → aria2 RPC... (aria2 is a program's name: keep it)
+#, machine
+	aria2 RPC	aria2 RPC
 #. text in settingsnames.rs
 #. Import settings: Options → Remote → aria2 RPC: its port
 #, machine
@@ -1260,6 +1264,11 @@
 #. the aria2 RPC's secret (Options → Remote → aria2 RPC) in the system's keychain (Credential Manager, the keyring): its name there
 #, machine
 	aria2 RPC secret	aria2 RPC सिक्रेट
+#. button in the Options window
+#. Options → Remote button: opens the settings of the aria2-compatible RPC server (AriaNg, browser add-ons made for aria2)
+#. the trailing ... means it opens a window: keep it
+#, machine
+	aria2 RPC...	aria2 RPC...
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1906,7 +1915,7 @@
 #. title of the notice when Click'n'Load couldn't start
 #. window title: a web page used Click'n'Load (a link site's button that sends its links to this program)
 #, machine
-	Click'n'Load	क्लिक’न’लोड
+	Click'n'Load	Click'n'Load
 #. text in cnl.rs
 #. notice: Click'n'Load couldn't start; {port} is 9666; JDownloader is another download manager that uses the same port
 #, machine
@@ -5098,7 +5107,7 @@
 #. text in unix.rs
 #. Linux, at start, on the terminal: the libraries an X11 window needs aren't installed, so the window opens through Wayland instead, where menus can't be placed under what was clicked; {libraries} = their file names, left as they are
 #, machine
-	Mister Download Manager's X11 window needs {libraries}, which this system lacks: it opens on Wayland instead, where its menus may open away from their titles.	Mister Download Manager च्या X11 विंडोखातीर {libraries} जाय, पूण ह्या सिस्टमांत तीं नात: ताचे बदला ती वेयलँडाचेर उगडटा, जंय मेनू तांच्या शीर्षकांपासून पयस उगडूं येतात.
+	Mister Download Manager's X11 window needs {libraries}, which this system lacks: it opens on Wayland instead, where its menus may open away from their titles.	Mister Download Manager च्या X11 विंडोखातीर {libraries} जाय, जीं ह्या सिस्टीमांत नात: हाका लागून ती Wayland चेर उगडटा, जंय तिचे मेनू शीर्षकांपासून पयस उगडूंक शकतात.
 #. text in the Scheduler window
 #. Monday, as short as a calendar's column head (two letters in English)
 #, machine
@@ -5492,6 +5501,11 @@
 #. an error: the app has no folder for its torrent data
 #, machine
 	no data folder for torrents	टॉरेंटां खातीर डेटा फोल्डर ना
+#. message or event log entry in the main window
+#. event log entry: a torrent got no data for {n} minutes (no peers, or none sending); it keeps looking, and its queue may start the next download meanwhile
+#. {n} = a number (keep the braces as they are)
+#, machine
+	No data for {n} minute: it keeps looking for peers, and its queue may start the next download meanwhile	{n} मिनटां खातीर कांयच डेटा मेळूंक ना: तो पियर्स सोधत रावता, आनी दरम्यान ताची वळ फुडलें डाउनलोड सुरू करूंक शकता
 #. text in phonesystem.rs
 #. the phone's queue: no day is chosen, so the schedule never starts it
 #, machine
@@ -7126,7 +7140,7 @@
 #. text in a dialog box
 #. Certificate warning: Subject Alternative Names (SAN) on the certificate
 #, machine
-	SAN: {san}	सॅन: {san}
+	SAN: {san}	SAN: {san}
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -9148,7 +9162,7 @@
 #. text in requestedit.rs
 #. Site rule / a download's Connection settings: the User-Agent typed holds a control character
 #, machine
-	The User-Agent has a character a header can't hold	युझर-एजंटांत हेडरांत दवरूंक शकना असो वर्ण आसा
+	The User-Agent has a character a header can't hold	ह्या User-Agent त असो वर्ण आसा जो एका हेडरांत आसूंक शकना
 #. text in netcheck.rs
 #. added to a download's error (#2545): {vpn} = a VPN's network adapter (ProtonVPN, wg0...)
 #, machine
@@ -10155,14 +10169,14 @@
 #. text in the Options window; text in settingsnames.rs
 #. Site rules: column title: the User-Agent the rule sends (the name a browser or program gives itself to sites)
 #, machine
-	User-Agent	यूजर-एजंट
+	User-Agent	User-Agent
 #. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #, machine
-	User-Agent for manually added downloads:	मॅन्युअल जोडिल्ल्या डावनलोडां खातीर वापरपी-एजंट:
+	User-Agent for manually added downloads:	हातान जोडिल्ल्या डाऊनलोडां खातीर User-Agent:
 #. text in a download's Properties window; text in requestedit.rs
 #. Site rule / a download's Connection settings: label before the User-Agent box (the name the browser or program gives itself to sites)
 #, machine
-	User-Agent:	यूजर-एजंट:
+	User-Agent:	User-Agent:
 #. text in the Options window
 #, machine
 	User:	वापरपी:
@@ -12657,7 +12671,7 @@ menu	&Video downloads	व्हिडिओ डाउनलोड्स (&V)
 #. View → Window system: Wayland's own windows (the name of a Linux display system, usually kept as is)
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
-menu	&Wayland	&वेयलँड
+menu	&Wayland	&Wayland
 #. menu command in the main window
 #. View menu: submenu choosing the window system MDM's windows use on Linux (X11 through XWayland, or Wayland)
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -12667,7 +12681,7 @@ menu	&Window system	&विंडो प्रणाली
 #. View → Window system: X11's windows, through XWayland in a Wayland session (names of Linux display systems, usually kept as is)
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
-menu	&X11 (XWayland)	&X11 (Xवेयलँड)
+menu	&X11 (XWayland)	&X11 (XWayland)
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
@@ -12876,7 +12890,7 @@ menu	Edit queue	रांग संपादीत करात
 #. menu command in the main window
 #. View → Theme: a style theme's name (a white canvas, emerald fills, 6-point corners), a name: keep "Emerald" as written
 #, machine
-menu	Emerald	एमराल्ड
+menu	Emerald	Emerald
 #. menu command in the main window
 #. verb: unpack the downloaded archive (zip, 7z, rar) into its folder
 #, machine
@@ -12923,11 +12937,11 @@ menu	High contrast	उच्च कॉन्ट्रास्ट
 #. menu command in the main window
 #. View → Window system: a greyed note; MDM's windows are Wayland's now
 #, machine
-menu	In use: Wayland	वापरात: वेयलँड
+menu	In use: Wayland	वापरात आसा: Wayland
 #. menu command in the main window
 #. View → Window system: a greyed note; MDM's windows are X11's (through XWayland) now
 #, machine
-menu	In use: X11 (XWayland)	वापरात: X11 (Xवेयलँड)
+menu	In use: X11 (XWayland)	वापरात आसा: X11 (XWayland)
 #. menu command in the main window
 #. View → Draw with: a greyed note under "… didn't start here"; why: another error, written in MDM's log
 #, machine
@@ -12959,7 +12973,7 @@ menu	Metal draws with a software renderer	Metal सॉफ्टवेअर र�
 #. menu command in the main window
 #. View → Theme: a style theme's name (Windows 8's flat look); keep "Metro" unless your language writes it otherwise
 #, machine
-menu	Metro	मेट्रो
+menu	Metro	Metro
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
@@ -13045,7 +13059,7 @@ menu	Properties	गुणधर्म
 #. menu command in the main window
 #. View → Theme: the colours of pywal (a program making colour schemes from the wallpaper), followed as they change; a name: keep "pywal" as written
 #, machine
-menu	pywal	पायवॉल
+menu	pywal	pywal
 #. menu command in the main window
 #. verb: download the file again from the start
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation

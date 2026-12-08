@@ -571,7 +571,7 @@
 #. text in the Options window
 #. Site rules window: in the empty list of rules, under its title
 #, machine
-	A rule sets the connections, User-Agent, headers or proxy for one site.	ಒಂದು ನಿಯಮವು ಒಂದು ಸೈಟ್‌ಗಾಗಿ ಸಂಪರ್ಕಗಳು, ಬಳಕೆದಾರ-ಏಜೆಂಟ್, ಹೆಡರ್‌ಗಳು ಅಥವಾ ಪ್ರಾಕ್ಸಿಯನ್ನು ಹೊಂದಿಸುತ್ತದೆ.
+	A rule sets the connections, User-Agent, headers or proxy for one site.	ನಿಯಮವು ಒಂದು ಸೈಟ್‌ಗಾಗಿ ಸಂಪರ್ಕಗಳು, User-Agent, ಹೆಡರ್‌ಗಳು ಅಥವಾ proxy ಅನ್ನು ಹೊಂದಿಸುತ್ತದೆ.
 #. text in the Options window
 #. Options → Remote → aria2 RPC: the secret typed is too short or has spaces; {n} = the least number of characters
 #. {n} = a number (keep the braces as they are)
@@ -1252,6 +1252,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	Argentina	ಅರ್ಜೆಂಟೀನಾ
+#. window title in the Options window
+#. window title: Options → Remote → aria2 RPC... (aria2 is a program's name: keep it)
+#, machine
+	aria2 RPC	aria2 RPC
 #. text in settingsnames.rs
 #. Import settings: Options → Remote → aria2 RPC: its port
 #, machine
@@ -1260,6 +1264,11 @@
 #. the aria2 RPC's secret (Options → Remote → aria2 RPC) in the system's keychain (Credential Manager, the keyring): its name there
 #, machine
 	aria2 RPC secret	aria2 RPC ರಹಸ್ಯ
+#. button in the Options window
+#. Options → Remote button: opens the settings of the aria2-compatible RPC server (AriaNg, browser add-ons made for aria2)
+#. the trailing ... means it opens a window: keep it
+#, machine
+	aria2 RPC...	aria2 RPC...
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1906,7 +1915,7 @@
 #. title of the notice when Click'n'Load couldn't start
 #. window title: a web page used Click'n'Load (a link site's button that sends its links to this program)
 #, machine
-	Click'n'Load	ಕ್ಲಿಕ್'ಎನ್'ಲೋಡ್
+	Click'n'Load	Click'n'Load
 #. text in cnl.rs
 #. notice: Click'n'Load couldn't start; {port} is 9666; JDownloader is another download manager that uses the same port
 #, machine
@@ -5098,7 +5107,7 @@
 #. text in unix.rs
 #. Linux, at start, on the terminal: the libraries an X11 window needs aren't installed, so the window opens through Wayland instead, where menus can't be placed under what was clicked; {libraries} = their file names, left as they are
 #, machine
-	Mister Download Manager's X11 window needs {libraries}, which this system lacks: it opens on Wayland instead, where its menus may open away from their titles.	ಈ ಸಿಸ್ಟಂನಲ್ಲಿ {libraries} ಇಲ್ಲದ ಕಾರಣ, Mister Download Manager ನ X11 ವಿಂಡೋ ಬದಲಿಗೆ ವೇಲ್ಯಾಂಡ್‌ನಲ್ಲಿ ತೆರೆಯುತ್ತದೆ: ಅಲ್ಲಿ ಅದರ ಮೆನುಗಳು ಅವುಗಳ ಶೀರ್ಷಿಕೆಗಳಿಂದ ದೂರ ತೆರೆಯಬಹುದು.
+	Mister Download Manager's X11 window needs {libraries}, which this system lacks: it opens on Wayland instead, where its menus may open away from their titles.	Mister Download Manager ನ X11 ವಿಂಡೋಗೆ {libraries} ಅಗತ್ಯವಿದೆ, ಆದರೆ ಈ ಸಿಸ್ಟಂನಲ್ಲಿ ಅವು ಇಲ್ಲ: ಬದಲಿಗೆ ಅದನ್ನು Wayland ನಲ್ಲಿ ತೆರೆಯಲಾಗುತ್ತದೆ, ಅಲ್ಲಿ ಅದರ ಮೆನುಗಳು ಶೀರ್ಷಿಕೆಗಳಿಂದ ದೂರದಲ್ಲಿ ತೆರೆಯಬಹುದು.
 #. text in the Scheduler window
 #. Monday, as short as a calendar's column head (two letters in English)
 #, machine
@@ -7128,6 +7137,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	San Marino	ಸ್ಯಾನ್ ಮರಿನೋ
+#. text in a dialog box
+#. Certificate warning: Subject Alternative Names (SAN) on the certificate
+#, machine
+	SAN: {san}	SAN: {san}
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -10156,14 +10169,14 @@
 #. text in the Options window; text in settingsnames.rs
 #. Site rules: column title: the User-Agent the rule sends (the name a browser or program gives itself to sites)
 #, machine
-	User-Agent	ಬಳಕೆದಾರ-ಏಜೆಂಟ್
+	User-Agent	User-Agent
 #. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #, machine
-	User-Agent for manually added downloads:	ಹಸ್ತಚಾಲಿತವಾಗಿ ಸೇರಿಸಿದ ಡೌನ್‌ಲೋಡ್‌ಗಳಿಗಾಗಿ ಬಳಕೆದಾರ-ಏಜೆಂಟ್:
+	User-Agent for manually added downloads:	ಹಸ್ತಚಾಲಿತವಾಗಿ ಸೇರಿಸಲಾದ ಡೌನ್‌ಲೋಡ್‌ಗಳಿಗಾಗಿ User-Agent:
 #. text in a download's Properties window; text in requestedit.rs
 #. Site rule / a download's Connection settings: label before the User-Agent box (the name the browser or program gives itself to sites)
 #, machine
-	User-Agent:	ಬಳಕೆದಾರ-ಏಜೆಂಟ್:
+	User-Agent:	User-Agent:
 #. text in the Options window
 #, machine
 	User:	ಬಳಕೆದಾರ:
@@ -12658,12 +12671,17 @@ menu	&Video downloads	ವೀಡಿಯೊ ಡೌನ್‌ಲೋಡ್‌ಗಳು
 #. View → Window system: Wayland's own windows (the name of a Linux display system, usually kept as is)
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
-menu	&Wayland	ವೇಲ್ಯಾಂಡ್(&W)
+menu	&Wayland	&Wayland
 #. menu command in the main window
 #. View menu: submenu choosing the window system MDM's windows use on Linux (X11 through XWayland, or Wayland)
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
 menu	&Window system	ವಿಂಡೋ ವ್ಯವಸ್ಥೆ(&W)
+#. menu command in the main window
+#. View → Window system: X11's windows, through XWayland in a Wayland session (names of Linux display systems, usually kept as is)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+menu	&X11 (XWayland)	&X11 (XWayland)
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
@@ -12872,7 +12890,7 @@ menu	Edit queue	ಕ್ಯೂ ಸಂಪಾದಿಸಿ
 #. menu command in the main window
 #. View → Theme: a style theme's name (a white canvas, emerald fills, 6-point corners), a name: keep "Emerald" as written
 #, machine
-menu	Emerald	ಎಮರಾಲ್ಡ್
+menu	Emerald	Emerald
 #. menu command in the main window
 #. verb: unpack the downloaded archive (zip, 7z, rar) into its folder
 #, machine
@@ -12919,7 +12937,7 @@ menu	High contrast	ಹೆಚ್ಚಿನ ಕಾಂಟ್ರಾಸ್ಟ್
 #. menu command in the main window
 #. View → Window system: a greyed note; MDM's windows are Wayland's now
 #, machine
-menu	In use: Wayland	ಬಳಕೆಯಲ್ಲಿ: ವೇಲ್ಯಾಂಡ್
+menu	In use: Wayland	ಬಳಕೆಯಲ್ಲಿರುವುದು: Wayland
 #. menu command in the main window
 #. View → Window system: a greyed note; MDM's windows are X11's (through XWayland) now
 #, machine
@@ -12955,7 +12973,7 @@ menu	Metal draws with a software renderer	Metal ಸಾಫ್ಟ್‌ವೇರ�
 #. menu command in the main window
 #. View → Theme: a style theme's name (Windows 8's flat look); keep "Metro" unless your language writes it otherwise
 #, machine
-menu	Metro	ಮೆಟ್ರೋ
+menu	Metro	Metro
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
@@ -13041,7 +13059,7 @@ menu	Properties	ಪ್ರಾಪರ್ಟೀಸ್
 #. menu command in the main window
 #. View → Theme: the colours of pywal (a program making colour schemes from the wallpaper), followed as they change; a name: keep "pywal" as written
 #, machine
-menu	pywal	ಪೈವಾಲ್
+menu	pywal	pywal
 #. menu command in the main window
 #. verb: download the file again from the start
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation

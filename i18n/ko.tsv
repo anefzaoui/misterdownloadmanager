@@ -571,7 +571,7 @@
 #. text in the Options window
 #. Site rules window: in the empty list of rules, under its title
 #, machine
-	A rule sets the connections, User-Agent, headers or proxy for one site.	규칙은 특정 사이트에 대한 연결, 사용자 에이전트, 헤더 또는 프록시를 설정합니다.
+	A rule sets the connections, User-Agent, headers or proxy for one site.	규칙은 사이트별 연결 수, User-Agent, 헤더 또는 프록시를 설정합니다.
 #. text in the Options window
 #. Options → Remote → aria2 RPC: the secret typed is too short or has spaces; {n} = the least number of characters
 #. {n} = a number (keep the braces as they are)
@@ -1252,6 +1252,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	Argentina	아르헨티나
+#. window title in the Options window
+#. window title: Options → Remote → aria2 RPC... (aria2 is a program's name: keep it)
+#, machine
+	aria2 RPC	aria2 RPC
 #. text in settingsnames.rs
 #. Import settings: Options → Remote → aria2 RPC: its port
 #, machine
@@ -1260,6 +1264,11 @@
 #. the aria2 RPC's secret (Options → Remote → aria2 RPC) in the system's keychain (Credential Manager, the keyring): its name there
 #, machine
 	aria2 RPC secret	aria2 RPC 암호
+#. button in the Options window
+#. Options → Remote button: opens the settings of the aria2-compatible RPC server (AriaNg, browser add-ons made for aria2)
+#. the trailing ... means it opens a window: keep it
+#, machine
+	aria2 RPC...	aria2 RPC...
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1906,7 +1915,7 @@
 #. title of the notice when Click'n'Load couldn't start
 #. window title: a web page used Click'n'Load (a link site's button that sends its links to this program)
 #, machine
-	Click'n'Load	클릭앤로드
+	Click'n'Load	Click'n'Load
 #. text in cnl.rs
 #. notice: Click'n'Load couldn't start; {port} is 9666; JDownloader is another download manager that uses the same port
 #, machine
@@ -10160,14 +10169,14 @@
 #. text in the Options window; text in settingsnames.rs
 #. Site rules: column title: the User-Agent the rule sends (the name a browser or program gives itself to sites)
 #, machine
-	User-Agent	사용자 에이전트
+	User-Agent	User-Agent
 #. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #, machine
 	User-Agent for manually added downloads:	수동으로 추가된 다운로드의 User-Agent:
 #. text in a download's Properties window; text in requestedit.rs
 #. Site rule / a download's Connection settings: label before the User-Agent box (the name the browser or program gives itself to sites)
 #, machine
-	User-Agent:	사용자 에이전트:
+	User-Agent:	User-Agent:
 #. text in the Options window
 #, machine
 	User:	사용자:
@@ -10667,11 +10676,11 @@
 	Your browser	사용 중인 브라우저
 #. text in the Options window
 #, machine
-	Your default browser isn't one MDM knows: a current Chrome's User-Agent	기본 브라우저가 MDM이 아는 브라우저가 아닙니다. 현재 Chrome의 사용자 에이전트입니다.
+	Your default browser isn't one MDM knows: a current Chrome's User-Agent	기본 브라우저를 MDM에서 인식할 수 없습니다. 최신 Chrome의 User-Agent를 사용합니다.
 #. text in the Options window
 #. tooltip; {browser} is a browser and its version, e.g. "Brave 157"
 #, machine
-	Your default browser's User-Agent: {browser}	기본 브라우저의 사용자 에이전트: {browser}
+	Your default browser's User-Agent: {browser}	기본 브라우저의 User-Agent: {browser}
 #. text in the settings
 #. Options → DNS: the name of a DNS the user typed in, in messages: "your DNS (DNS over TLS)"
 #, machine
@@ -10943,6 +10952,10 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 	{folder}: only its first {n} files	{folder}: 처음 {n}개 파일만
+#. text in the Download video window
+#. frames a second of a video's choice, "24 fps"
+#, machine
+	{fps} fps	{fps} fps
 #. text in videophone.rs
 #. the phone's Download video page while a helper downloads: how much of it came; {got} and {total} are sizes ("4.2 MB")
 #, machine
@@ -12655,10 +12668,20 @@ menu	&Undo	&실행 취소
 #, machine
 menu	&Video downloads	비디오 다운로드(&V)
 #. menu command in the main window
+#. View → Window system: Wayland's own windows (the name of a Linux display system, usually kept as is)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+menu	&Wayland	&Wayland
+#. menu command in the main window
 #. View menu: submenu choosing the window system MDM's windows use on Linux (X11 through XWayland, or Wayland)
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
 menu	&Window system	창 시스템(&W)
+#. menu command in the main window
+#. View → Window system: X11's windows, through XWayland in a Wayland session (names of Linux display systems, usually kept as is)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+menu	&X11 (XWayland)	&X11 (XWayland)
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
@@ -12867,7 +12890,7 @@ menu	Edit queue	큐 편집
 #. menu command in the main window
 #. View → Theme: a style theme's name (a white canvas, emerald fills, 6-point corners), a name: keep "Emerald" as written
 #, machine
-menu	Emerald	에메랄드
+menu	Emerald	Emerald
 #. menu command in the main window
 #. verb: unpack the downloaded archive (zip, 7z, rar) into its folder
 #, machine
@@ -12950,7 +12973,7 @@ menu	Metal draws with a software renderer	Metal은 소프트웨어 렌더러로 
 #. menu command in the main window
 #. View → Theme: a style theme's name (Windows 8's flat look); keep "Metro" unless your language writes it otherwise
 #, machine
-menu	Metro	메트로
+menu	Metro	Metro
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine

@@ -1252,6 +1252,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	Argentina	อาร์เจนตินา
+#. window title in the Options window
+#. window title: Options → Remote → aria2 RPC... (aria2 is a program's name: keep it)
+#, machine
+	aria2 RPC	aria2 RPC
 #. text in settingsnames.rs
 #. Import settings: Options → Remote → aria2 RPC: its port
 #, machine
@@ -1260,6 +1264,11 @@
 #. the aria2 RPC's secret (Options → Remote → aria2 RPC) in the system's keychain (Credential Manager, the keyring): its name there
 #, machine
 	aria2 RPC secret	รหัส aria2 RPC
+#. button in the Options window
+#. Options → Remote button: opens the settings of the aria2-compatible RPC server (AriaNg, browser add-ons made for aria2)
+#. the trailing ... means it opens a window: keep it
+#, machine
+	aria2 RPC...	aria2 RPC...
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1902,6 +1911,11 @@
 #. the network notice's steps (#2545) for LuLu (macOS); Rules, Show..., Edit Rule, Allow are LuLu's own names
 #, machine
 	Click LuLu's icon in the menu bar → Rules → Show..., find Mister Download Manager, and edit its rule (Edit Rule) to Allow.	คลิกไอคอน LuLu ในแถบเมนู → Rules → Show... ค้นหา Mister Download Manager แล้วแก้ไขกฎ (Edit Rule) ให้เป็น Allow
+#. message or event log entry in the main window; window title in cnl.rs
+#. title of the notice when Click'n'Load couldn't start
+#. window title: a web page used Click'n'Load (a link site's button that sends its links to this program)
+#, machine
+	Click'n'Load	Click'n'Load
 #. text in cnl.rs
 #. notice: Click'n'Load couldn't start; {port} is 9666; JDownloader is another download manager that uses the same port
 #, machine
@@ -7123,6 +7137,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	San Marino	ซานมารีโน
+#. text in a dialog box
+#. Certificate warning: Subject Alternative Names (SAN) on the certificate
+#, machine
+	SAN: {san}	SAN: {san}
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -10148,9 +10166,17 @@
 #. page title in the Options window; text in the Options window; text in phoneoptions.rs
 #, machine
 	User names and passwords for servers/sites	ชื่อผู้ใช้และรหัสผ่านสำหรับเซิร์ฟเวอร์/ไซต์
+#. text in the Options window; text in settingsnames.rs
+#. Site rules: column title: the User-Agent the rule sends (the name a browser or program gives itself to sites)
+#, machine
+	User-Agent	User-Agent
 #. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #, machine
 	User-Agent for manually added downloads:	User-Agent สำหรับการดาวน์โหลดที่เพิ่มด้วยตนเอง:
+#. text in a download's Properties window; text in requestedit.rs
+#. Site rule / a download's Connection settings: label before the User-Agent box (the name the browser or program gives itself to sites)
+#, machine
+	User-Agent:	User-Agent:
 #. text in the Options window
 #, machine
 	User:	ผู้ใช้:
@@ -10926,6 +10952,10 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 	{folder}: only its first {n} files	{folder}: เฉพาะ {n} ไฟล์แรก
+#. text in the Download video window
+#. frames a second of a video's choice, "24 fps"
+#, machine
+	{fps} fps	{fps} fps
 #. text in videophone.rs
 #. the phone's Download video page while a helper downloads: how much of it came; {got} and {total} are sizes ("4.2 MB")
 #, machine
@@ -12638,10 +12668,20 @@ menu	&Undo	&เลิกทำ
 #, machine
 menu	&Video downloads	&ดาวน์โหลดวิดีโอ
 #. menu command in the main window
+#. View → Window system: Wayland's own windows (the name of a Linux display system, usually kept as is)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+menu	&Wayland	&Wayland
+#. menu command in the main window
 #. View menu: submenu choosing the window system MDM's windows use on Linux (X11 through XWayland, or Wayland)
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
 menu	&Window system	ระบบ&หน้าต่าง
+#. menu command in the main window
+#. View → Window system: X11's windows, through XWayland in a Wayland session (names of Linux display systems, usually kept as is)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+menu	&X11 (XWayland)	&X11 (XWayland)
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
@@ -12848,6 +12888,10 @@ menu	E&xport	&ส่งออก
 #, machine
 menu	Edit queue	แก้ไขคิว
 #. menu command in the main window
+#. View → Theme: a style theme's name (a white canvas, emerald fills, 6-point corners), a name: keep "Emerald" as written
+#, machine
+menu	Emerald	Emerald
+#. menu command in the main window
 #. verb: unpack the downloaded archive (zip, 7z, rar) into its folder
 #, machine
 menu	Extract	แตกไฟล์
@@ -12929,7 +12973,7 @@ menu	Metal draws with a software renderer	Metal วาดด้วยตัว�
 #. menu command in the main window
 #. View → Theme: a style theme's name (Windows 8's flat look); keep "Metro" unless your language writes it otherwise
 #, machine
-menu	Metro	เมโทร
+menu	Metro	Metro
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine

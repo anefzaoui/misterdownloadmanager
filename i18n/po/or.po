@@ -1043,7 +1043,7 @@ msgstr "ଏକ ନିୟମ ତାହାର ଶୀର୍ଷକ ସହ ମେଳ 
 #. Site rules window: in the empty list of rules, under its title
 #, fuzzy
 msgid "A rule sets the connections, User-Agent, headers or proxy for one site."
-msgstr "ଏକ ନିୟମ ଗୋଟିଏ ସାଇଟ୍ ପାଇଁ କନେକ୍ସନ୍, ୟୁଜର୍-ଏଜେଣ୍ଟ୍, ହେଡର୍ କିମ୍ବା ପ୍ରକ୍ସି ସେଟ୍ କରେ।"
+msgstr "ଗୋଟିଏ ନିୟମ ଗୋଟିଏ ସାଇଟ୍ ପାଇଁ ସଂଯୋଗ, User-Agent, ହେଡର୍ କିମ୍ବା ପ୍ରକ୍ସି ସେଟ୍ କରେ।"
 
 #. text in the Options window
 #. Options → Remote → aria2 RPC: the secret typed is too short or has spaces; {n} = the least number of characters
@@ -2065,8 +2065,9 @@ msgstr "ଆର୍ଜେଣ୍ଟିନା"
 
 #. window title in the Options window
 #. window title: Options → Remote → aria2 RPC... (aria2 is a program's name: keep it)
+#, fuzzy
 msgid "aria2 RPC"
-msgstr ""
+msgstr "aria2 RPC"
 
 #. text in settingsnames.rs
 #. Import settings: Options → Remote → aria2 RPC: its port
@@ -2083,8 +2084,9 @@ msgstr "aria2 RPC ସିକ୍ରେଟ୍"
 #. button in the Options window
 #. Options → Remote button: opens the settings of the aria2-compatible RPC server (AriaNg, browser add-ons made for aria2)
 #. the trailing ... means it opens a window: keep it
+#, fuzzy
 msgid "aria2 RPC..."
-msgstr ""
+msgstr "aria2 RPC..."
 
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -3049,8 +3051,9 @@ msgstr "ମେନୁ ବାର୍‌ରେ LuLu ଆଇକନ୍ କ୍ଲିକ�
 #. message or event log entry in the main window; window title in cnl.rs
 #. title of the notice when Click'n'Load couldn't start
 #. window title: a web page used Click'n'Load (a link site's button that sends its links to this program)
+#, fuzzy
 msgid "Click'n'Load"
-msgstr ""
+msgstr "Click'n'Load"
 
 #. text in cnl.rs
 #. notice: Click'n'Load couldn't start; {port} is 9666; JDownloader is another download manager that uses the same port
@@ -10911,8 +10914,9 @@ msgstr "ସାନ୍ ମାରିନୋ"
 
 #. text in a dialog box
 #. Certificate warning: Subject Alternative Names (SAN) on the certificate
+#, fuzzy
 msgid "SAN: {san}"
-msgstr ""
+msgstr "SAN: {san}"
 
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -15469,18 +15473,18 @@ msgstr "ସର୍ଭର୍/ସାଇଟ୍‌ଗୁଡ଼ିକ ପାଇଁ ଉ
 #. Site rules: column title: the User-Agent the rule sends (the name a browser or program gives itself to sites)
 #, fuzzy
 msgid "User-Agent"
-msgstr "ୟୁଜର୍-ଏଜେଣ୍ଟ୍"
+msgstr "User-Agent"
 
 #. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #, fuzzy
 msgid "User-Agent for manually added downloads:"
-msgstr "ମାନୁଆଲ୍ ଭାବରେ ଯୋଡ଼ାଯାଇଥିବା ଡାଉନଲୋଡ୍‌ଗୁଡ଼ିକ ପାଇଁ ଉପଭୋକ୍ତା-ଏଜେଣ୍ଟ:"
+msgstr "ମାନୁଆଲି ଯୋଡ଼ାଯାଇଥିବା ଡାଉନଲୋଡ୍ ପାଇଁ User-Agent:"
 
 #. text in a download's Properties window; text in requestedit.rs
 #. Site rule / a download's Connection settings: label before the User-Agent box (the name the browser or program gives itself to sites)
 #, fuzzy
 msgid "User-Agent:"
-msgstr "ୟୁଜର୍-ଏଜେଣ୍ଟ୍:"
+msgstr "User-Agent:"
 
 #. text in the Options window
 #, fuzzy
@@ -16637,8 +16641,9 @@ msgstr "{folder}: କେବଳ ଏହାର ପ୍ରଥମ {n}ଟି ଫାଇ�
 
 #. text in the Download video window
 #. frames a second of a video's choice, "24 fps"
+#, fuzzy
 msgid "{fps} fps"
-msgstr ""
+msgstr "{fps} fps"
 
 #. text in videophone.rs
 #. the phone's Download video page while a helper downloads: how much of it came; {got} and {total} are sizes ("4.2 MB")
@@ -19463,7 +19468,7 @@ msgstr "ଭିଡିଓ ଡାଉନଲୋଡ୍(&V)"
 #, fuzzy
 msgctxt "menu"
 msgid "&Wayland"
-msgstr "ୱେଲ୍ୟାଣ୍ଡ(&W)"
+msgstr "&Wayland"
 
 #. menu command in the main window
 #. View menu: submenu choosing the window system MDM's windows use on Linux (X11 through XWayland, or Wayland)
@@ -19476,9 +19481,10 @@ msgstr "ୱିଣ୍ଡୋ ସିଷ୍ଟମ୍(&W)"
 #. menu command in the main window
 #. View → Window system: X11's windows, through XWayland in a Wayland session (names of Linux display systems, usually kept as is)
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, fuzzy
 msgctxt "menu"
 msgid "&X11 (XWayland)"
-msgstr ""
+msgstr "&X11 (XWayland)"
 
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -19840,7 +19846,7 @@ msgstr "କ୍ୟୁ ସମ୍ପାଦନା କରନ୍ତୁ"
 #, fuzzy
 msgctxt "menu"
 msgid "Emerald"
-msgstr "ଏମେରାଲ୍ଡ"
+msgstr "Emerald"
 
 #. menu command in the main window
 #. verb: unpack the downloaded archive (zip, 7z, rar) into its folder
@@ -19923,7 +19929,7 @@ msgstr "ଉଚ୍ଚ କଣ୍ଟ୍ରାଷ୍ଟ"
 #, fuzzy
 msgctxt "menu"
 msgid "In use: Wayland"
-msgstr "ବ୍ୟବହାରରେ: ୱେଲ୍ୟାଣ୍ଡ"
+msgstr "ବ୍ୟବହାରରେ ଅଛି: Wayland"
 
 #. menu command in the main window
 #. View → Window system: a greyed note; MDM's windows are X11's (through XWayland) now
@@ -19986,7 +19992,7 @@ msgstr "Metal ଏକ ସଫ୍ଟୱେର୍ ରେଣ୍ଡରର୍ ବ୍ୟ
 #, fuzzy
 msgctxt "menu"
 msgid "Metro"
-msgstr "ମେଟ୍ରୋ"
+msgstr "Metro"
 
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation

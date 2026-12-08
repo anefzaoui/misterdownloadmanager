@@ -1043,7 +1043,7 @@ msgstr "بىر قائىدە ماۋزۇسى ماس كەلگەن يېڭى ماقا
 #. Site rules window: in the empty list of rules, under its title
 #, fuzzy
 msgid "A rule sets the connections, User-Agent, headers or proxy for one site."
-msgstr "بىر قائىدە بىر تور بېكەت ئۈچۈن ئۇلىنىش، ئىشلەتكۈچى ۋاكالەتچى، ماۋزۇ ياكى ۋاكالەتچى مۇلازىمېتىرنى بەلگىلەيدۇ."
+msgstr "قائىدە بىر تور بېكەتنىڭ ئۇلىنىشلىرى، User-Agent، بەت بېشى ماۋزۇلىرى ياكى ۋاكالەتچىسىنى بەلگىلەيدۇ."
 
 #. text in the Options window
 #. Options → Remote → aria2 RPC: the secret typed is too short or has spaces; {n} = the least number of characters
@@ -2084,8 +2084,9 @@ msgstr "aria2 RPC مەخپىي نومۇرى"
 #. button in the Options window
 #. Options → Remote button: opens the settings of the aria2-compatible RPC server (AriaNg, browser add-ons made for aria2)
 #. the trailing ... means it opens a window: keep it
+#, fuzzy
 msgid "aria2 RPC..."
-msgstr ""
+msgstr "aria2 RPC تەڭشىكى..."
 
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -3052,7 +3053,7 @@ msgstr "تىزىملىك بالدىقىدىكى LuLu سىنبەلگىسىنى چ
 #. window title: a web page used Click'n'Load (a link site's button that sends its links to this program)
 #, fuzzy
 msgid "Click'n'Load"
-msgstr "چېكىپ يۈكلەش"
+msgstr "Click'n'Load"
 
 #. text in cnl.rs
 #. notice: Click'n'Load couldn't start; {port} is 9666; JDownloader is another download manager that uses the same port
@@ -10913,8 +10914,9 @@ msgstr "سان مارىنو"
 
 #. text in a dialog box
 #. Certificate warning: Subject Alternative Names (SAN) on the certificate
+#, fuzzy
 msgid "SAN: {san}"
-msgstr ""
+msgstr "SAN نامى: {san}"
 
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -13956,7 +13958,7 @@ msgstr "يېڭىلاش سىستېمىنىڭ بوغچا قاچىلىغۇچىسى�
 #. Site rule / a download's Connection settings: the User-Agent typed holds a control character
 #, fuzzy
 msgid "The User-Agent has a character a header can't hold"
-msgstr "ئىشلەتكۈچى ۋاكالەتچىسىدە ماۋزۇدا بولۇشقا بولمايدىغان ھەرپ بار"
+msgstr "User-Agent دا بەت بېشىدا ئىشلىتىشكە بولمايدىغان بىر كونترول ھەرپى بار"
 
 #. text in netcheck.rs
 #. added to a download's error (#2545): {vpn} = a VPN's network adapter (ProtonVPN, wg0...)
@@ -15471,18 +15473,18 @@ msgstr "مۇلازىمېتىر/توربېكەت ئۈچۈن ئىشلەتكۈچى 
 #. Site rules: column title: the User-Agent the rule sends (the name a browser or program gives itself to sites)
 #, fuzzy
 msgid "User-Agent"
-msgstr "ئىشلەتكۈچى-ۋاكالەتچى"
+msgstr "User-Agent"
 
 #. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #, fuzzy
 msgid "User-Agent for manually added downloads:"
-msgstr "قولدا قوشۇلغان چۈشۈرۈشلەر ئۈچۈن ئىشلەتكۈچى-ۋاكالەتچى:"
+msgstr "قولدا قوشۇلغان چۈشۈرۈشلەرنىڭ User-Agent قىممىتى:"
 
 #. text in a download's Properties window; text in requestedit.rs
 #. Site rule / a download's Connection settings: label before the User-Agent box (the name the browser or program gives itself to sites)
 #, fuzzy
 msgid "User-Agent:"
-msgstr "ئىشلەتكۈچى-ۋاكالەتچى:"
+msgstr "User-Agent:"
 
 #. text in the Options window
 #, fuzzy
@@ -19466,7 +19468,7 @@ msgstr "&سىن چۈشۈرۈش"
 #, fuzzy
 msgctxt "menu"
 msgid "&Wayland"
-msgstr "ۋەيلاند(&W)"
+msgstr "&Wayland"
 
 #. menu command in the main window
 #. View menu: submenu choosing the window system MDM's windows use on Linux (X11 through XWayland, or Wayland)
@@ -19479,9 +19481,10 @@ msgstr "كۆزنەك &سىستېمىسى"
 #. menu command in the main window
 #. View → Window system: X11's windows, through XWayland in a Wayland session (names of Linux display systems, usually kept as is)
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, fuzzy
 msgctxt "menu"
 msgid "&X11 (XWayland)"
-msgstr ""
+msgstr "&X11 (XWayland)"
 
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -19843,7 +19846,7 @@ msgstr "ئۆچرەتنى تەھرىرلەش"
 #, fuzzy
 msgctxt "menu"
 msgid "Emerald"
-msgstr "زۇمرەت"
+msgstr "Emerald"
 
 #. menu command in the main window
 #. verb: unpack the downloaded archive (zip, 7z, rar) into its folder
@@ -19989,7 +19992,7 @@ msgstr "Metal يۇمشاق دېتال رەسىم يەتكۈزگۈچ ئارقىل
 #, fuzzy
 msgctxt "menu"
 msgid "Metro"
-msgstr "مېترو"
+msgstr "Metro"
 
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -20138,7 +20141,7 @@ msgstr "خاسلىقلار"
 #, fuzzy
 msgctxt "menu"
 msgid "pywal"
-msgstr "پايۋال"
+msgstr "pywal"
 
 #. menu command in the main window
 #. verb: download the file again from the start

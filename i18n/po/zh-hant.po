@@ -2982,8 +2982,9 @@ msgstr "按一下功能表列中的 LuLu 圖示 → Rules → Show...，找到 M
 #. message or event log entry in the main window; window title in cnl.rs
 #. title of the notice when Click'n'Load couldn't start
 #. window title: a web page used Click'n'Load (a link site's button that sends its links to this program)
+#, fuzzy
 msgid "Click'n'Load"
-msgstr ""
+msgstr "Click'n'Load"
 
 #. text in cnl.rs
 #. notice: Click'n'Load couldn't start; {port} is 9666; JDownloader is another download manager that uses the same port
@@ -10106,8 +10107,9 @@ msgstr "屬性"
 
 #. text in the Options window; text in settingsnames.rs
 #. Site rules: column title: the rule's proxy (empty: the one in Options → Proxy / Socks; "No proxy"; or its address)
+#, fuzzy
 msgid "Proxy"
-msgstr ""
+msgstr "代理伺服器"
 
 #. text in errors.rs; text in the Options window; text in phoneoptions.rs; text in phonesettings.rs
 #. tab title
@@ -10193,8 +10195,9 @@ msgstr "Proxy 使用者："
 
 #. text in a download's Properties window; text in requestedit.rs
 #. Site rule / a download's Connection settings: label before the proxy choice
+#, fuzzy
 msgid "Proxy:"
-msgstr ""
+msgstr "代理伺服器:"
 
 #. text in the Add torrent window
 #. Torrent settings on a phone: the row of the public tracker list's address
@@ -10842,8 +10845,9 @@ msgstr "聖馬利諾"
 
 #. text in a dialog box
 #. Certificate warning: Subject Alternative Names (SAN) on the certificate
+#, fuzzy
 msgid "SAN: {san}"
-msgstr ""
+msgstr "SAN: {san}"
 
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -15400,18 +15404,18 @@ msgstr "伺服器/網站的使用者名稱和密碼"
 #. Site rules: column title: the User-Agent the rule sends (the name a browser or program gives itself to sites)
 #, fuzzy
 msgid "User-Agent"
-msgstr "使用者代理程式"
+msgstr "User-Agent"
 
 #. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #, fuzzy
 msgid "User-Agent for manually added downloads:"
-msgstr "手動新增下載的使用者代理程式:"
+msgstr "手動新增下載項目的 User-Agent:"
 
 #. text in a download's Properties window; text in requestedit.rs
 #. Site rule / a download's Connection settings: label before the User-Agent box (the name the browser or program gives itself to sites)
 #, fuzzy
 msgid "User-Agent:"
-msgstr "使用者代理程式:"
+msgstr "User-Agent:"
 
 #. text in the Options window
 #, fuzzy
@@ -16568,8 +16572,9 @@ msgstr "{folder}：僅其前 {n} 個檔案"
 
 #. text in the Download video window
 #. frames a second of a video's choice, "24 fps"
+#, fuzzy
 msgid "{fps} fps"
-msgstr ""
+msgstr "{fps} fps"
 
 #. text in videophone.rs
 #. the phone's Download video page while a helper downloads: how much of it came; {got} and {total} are sizes ("4.2 MB")
@@ -19391,9 +19396,10 @@ msgstr "影片下載(&V)"
 #. menu command in the main window
 #. View → Window system: Wayland's own windows (the name of a Linux display system, usually kept as is)
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, fuzzy
 msgctxt "menu"
 msgid "&Wayland"
-msgstr ""
+msgstr "&Wayland"
 
 #. menu command in the main window
 #. View menu: submenu choosing the window system MDM's windows use on Linux (X11 through XWayland, or Wayland)
@@ -19406,9 +19412,10 @@ msgstr "視窗系統(&W)"
 #. menu command in the main window
 #. View → Window system: X11's windows, through XWayland in a Wayland session (names of Linux display systems, usually kept as is)
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, fuzzy
 msgctxt "menu"
 msgid "&X11 (XWayland)"
-msgstr ""
+msgstr "&X11 (XWayland)"
 
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -19770,7 +19777,7 @@ msgstr "編輯佇列"
 #, fuzzy
 msgctxt "menu"
 msgid "Emerald"
-msgstr "翡翠"
+msgstr "Emerald"
 
 #. menu command in the main window
 #. verb: unpack the downloaded archive (zip, 7z, rar) into its folder
@@ -19916,7 +19923,7 @@ msgstr "Metal 使用軟體轉譯器繪圖"
 #, fuzzy
 msgctxt "menu"
 msgid "Metro"
-msgstr "都會"
+msgstr "Metro"
 
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation

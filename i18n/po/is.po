@@ -1043,7 +1043,7 @@ msgstr "Regla bætir við nýjum greinum sem titlar hennar passa við, eftir þv
 #. Site rules window: in the empty list of rules, under its title
 #, fuzzy
 msgid "A rule sets the connections, User-Agent, headers or proxy for one site."
-msgstr "Regla stillir tengingar, notandaumboð, haus eða proxy fyrir eina síðu."
+msgstr "Regla skilgreinir tengingar, User-Agent, hausa eða milliþjón fyrir eitt vefsvæði."
 
 #. text in the Options window
 #. Options → Remote → aria2 RPC: the secret typed is too short or has spaces; {n} = the least number of characters
@@ -8459,8 +8459,9 @@ msgstr "engin gagnamappa fyrir strauma"
 #. message or event log entry in the main window
 #. event log entry: a torrent got no data for {n} minutes (no peers, or none sending); it keeps looking, and its queue may start the next download meanwhile
 #. {n} = a number (keep the braces as they are)
+#, fuzzy
 msgid "No data for {n} minute: it keeps looking for peers, and its queue may start the next download meanwhile"
-msgstr ""
+msgstr "Engin gögn í {n} mínútur: áfram er leitað að jafningjum og næsta niðurhal í biðröð gæti hafist á meðan"
 
 #. text in phonesystem.rs
 #. the phone's queue: no day is chosen, so the schedule never starts it
@@ -14422,8 +14423,9 @@ msgstr "Þetta torrent er nú þegar á niðurhalslistanum"
 #. text in the Add torrent window
 #. Add torrent, a question: the torrent added is already in the download list, and the new .torrent or magnet link has {n} trackers the list's copy doesn't; answered with the Add trackers button
 #. {n} = a number (keep the braces as they are)
+#, fuzzy
 msgid "This torrent is already in the download list. Add its {n} new tracker to it?"
-msgstr ""
+msgstr "Þetta torrent er þegar á niðurhalslistanum. Viltu bæta {n} nýjum tracker við það?"
 
 #. message or event log entry in the main window
 #. said when a torrent is added again while an action on the same torrent is still running

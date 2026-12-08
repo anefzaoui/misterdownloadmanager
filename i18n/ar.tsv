@@ -6278,7 +6278,7 @@
 #. text in a dialog box
 #. Certificate warning: Subject Alternative Names (SAN) on the certificate
 #, machine
-	SAN: {san}	الأسماء البديلة للموضوع: {san}
+	SAN: {san}	SAN: {san}
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Sao Tome and Principe	ساو تومي وبرينسيبي
@@ -8963,13 +8963,13 @@
 #. text in the Options window; text in settingsnames.rs
 #. Site rules: column title: the User-Agent the rule sends (the name a browser or program gives itself to sites)
 #, machine
-	User-Agent	وكيل المستخدم
+	User-Agent	User-Agent
 #. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 	User-Agent for manually added downloads:	User-Agent للتنزيلات المضافة يدويا:
 #. text in a download's Properties window; text in requestedit.rs
 #. Site rule / a download's Connection settings: label before the User-Agent box (the name the browser or program gives itself to sites)
 #, machine
-	User-Agent:	وكيل المستخدم:
+	User-Agent:	User-Agent:
 #. text in the Options window
 	User:	المستخدم:
 #. label in the Options window
@@ -11236,10 +11236,20 @@ menu	&Undo	&تراجع
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menu	&Video downloads	تنزيلات ال&فيديو
 #. menu command in the main window
+#. View → Window system: Wayland's own windows (the name of a Linux display system, usually kept as is)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+menu	&Wayland	&Wayland
+#. menu command in the main window
 #. View menu: submenu choosing the window system MDM's windows use on Linux (X11 through XWayland, or Wayland)
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
 menu	&Window system	نظام ال&نوافذ
+#. menu command in the main window
+#. View → Window system: X11's windows, through XWayland in a Wayland session (names of Linux display systems, usually kept as is)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+menu	&X11 (XWayland)	&X11 (XWayland)
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menu	Add &batch download	إضافة تنزيل &جماعي
@@ -11408,7 +11418,7 @@ menu	Edit queue	تحرير قائمة الانتظار
 #. menu command in the main window
 #. View → Theme: a style theme's name (a white canvas, emerald fills, 6-point corners), a name: keep "Emerald" as written
 #, machine
-menu	Emerald	زمردي
+menu	Emerald	Emerald
 #. menu command in the main window
 #. verb: unpack the downloaded archive (zip, 7z, rar) into its folder
 menu	Extract	استخراج

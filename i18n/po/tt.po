@@ -974,7 +974,7 @@ msgstr "Кагыйдә исемнәренә туры килгән яңа мәк�
 #. Site rules window: in the empty list of rules, under its title
 #, fuzzy
 msgid "A rule sets the connections, User-Agent, headers or proxy for one site."
-msgstr "Кагыйдә бер сайт өчен тоташуларны, кулланучы агентын, HTTP башлыкларын яки проксины билгели."
+msgstr "Кагыйдә бер сайт өчен тоташу параметрларын, User-Agentны, башлыкларны яки проксины билгели."
 
 #. text in the Options window
 #. Options → Remote → aria2 RPC: the secret typed is too short or has spaces; {n} = the least number of characters
@@ -1996,8 +1996,9 @@ msgstr "Аргентина"
 
 #. window title in the Options window
 #. window title: Options → Remote → aria2 RPC... (aria2 is a program's name: keep it)
+#, fuzzy
 msgid "aria2 RPC"
-msgstr ""
+msgstr "aria2 RPC"
 
 #. text in settingsnames.rs
 #. Import settings: Options → Remote → aria2 RPC: its port
@@ -2014,8 +2015,9 @@ msgstr "aria2 RPC сере"
 #. button in the Options window
 #. Options → Remote button: opens the settings of the aria2-compatible RPC server (AriaNg, browser add-ons made for aria2)
 #. the trailing ... means it opens a window: keep it
+#, fuzzy
 msgid "aria2 RPC..."
-msgstr ""
+msgstr "aria2 RPC..."
 
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -2980,8 +2982,9 @@ msgstr "Меню сызыгындагы LuLu билгесенә басыгыз �
 #. message or event log entry in the main window; window title in cnl.rs
 #. title of the notice when Click'n'Load couldn't start
 #. window title: a web page used Click'n'Load (a link site's button that sends its links to this program)
+#, fuzzy
 msgid "Click'n'Load"
-msgstr ""
+msgstr "Click'n'Load"
 
 #. text in cnl.rs
 #. notice: Click'n'Load couldn't start; {port} is 9666; JDownloader is another download manager that uses the same port
@@ -13886,7 +13889,7 @@ msgstr "Яңарту системагызның пакет урнаштыруч�
 #. Site rule / a download's Connection settings: the User-Agent typed holds a control character
 #, fuzzy
 msgid "The User-Agent has a character a header can't hold"
-msgstr "Кулланучы-Агентында башлыкта була алмый торган символ бар"
+msgstr "User-Agent кыйммәтендә башлыкта рөхсәт ителмәгән символ бар"
 
 #. text in netcheck.rs
 #. added to a download's error (#2545): {vpn} = a VPN's network adapter (ProtonVPN, wg0...)
@@ -15401,7 +15404,7 @@ msgstr "Серверлар/сайтлар өчен кулланучы исемн
 #. Site rules: column title: the User-Agent the rule sends (the name a browser or program gives itself to sites)
 #, fuzzy
 msgid "User-Agent"
-msgstr "Кулланучы-Агент"
+msgstr "User-Agent"
 
 #. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #, fuzzy
@@ -15412,7 +15415,7 @@ msgstr "Кулдан өстәлгән йөкләмәләр өчен User-Agent:"
 #. Site rule / a download's Connection settings: label before the User-Agent box (the name the browser or program gives itself to sites)
 #, fuzzy
 msgid "User-Agent:"
-msgstr "Кулланучы-Агент:"
+msgstr "User-Agent:"
 
 #. text in the Options window
 #, fuzzy
@@ -19393,9 +19396,10 @@ msgstr "Видео йөкләүләр(&V)"
 #. menu command in the main window
 #. View → Window system: Wayland's own windows (the name of a Linux display system, usually kept as is)
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, fuzzy
 msgctxt "menu"
 msgid "&Wayland"
-msgstr ""
+msgstr "&Wayland"
 
 #. menu command in the main window
 #. View menu: submenu choosing the window system MDM's windows use on Linux (X11 through XWayland, or Wayland)
@@ -19408,9 +19412,10 @@ msgstr "Тәрәзә сис&темасы"
 #. menu command in the main window
 #. View → Window system: X11's windows, through XWayland in a Wayland session (names of Linux display systems, usually kept as is)
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, fuzzy
 msgctxt "menu"
 msgid "&X11 (XWayland)"
-msgstr ""
+msgstr "&X11 (XWayland)"
 
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -19772,7 +19777,7 @@ msgstr "Чиратны үзгәртү"
 #, fuzzy
 msgctxt "menu"
 msgid "Emerald"
-msgstr "Эмералд"
+msgstr "Emerald"
 
 #. menu command in the main window
 #. verb: unpack the downloaded archive (zip, 7z, rar) into its folder
@@ -19918,7 +19923,7 @@ msgstr "Metal программалы графика төзү модуле бел
 #, fuzzy
 msgctxt "menu"
 msgid "Metro"
-msgstr "Метро"
+msgstr "Metro"
 
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation

@@ -8475,6 +8475,11 @@
 #, machine
 	The best qualities, MP3, Opus and FLAC need ffmpeg (about 7 MB).	بهترین کیفیت‌ها، MP3، Opus و FLAC به ffmpeg (حدود 7 مگابایت) نیاز دارند.
 #. text in the Download video window
+#. in Download video, on 32-bit Windows (no button: no ffmpeg build MDM can check exists for it); Helpers... is the button below
+#. the trailing ... means it is still going on: keep it
+#, machine
+	The best qualities, MP3, Opus and FLAC need ffmpeg, which MDM has no copy of for 32-bit Windows: choose your own with Helpers...	بهترین کیفیت‌ها، MP3، Opus و FLAC به ffmpeg نیاز دارند و MDM نسخه‌ای از آن را برای Windows 32 بیتی ندارد: با دکمه «ابزارهای کمکی...» نسخه خودتان را انتخاب کنید...
+#. text in the Download video window
 #. in Download video, on macOS and Linux (no button: the system installs it)
 #, machine
 	The best qualities, MP3, Opus and FLAC need ffmpeg: install it with your system's package manager (or Homebrew).	بهترین کیفیت‌ها، MP3، Opus و FLAC به ffmpeg نیاز دارند: آن را با مدیر بسته سیستم خود (یا Homebrew) نصب کنید.
@@ -10141,14 +10146,14 @@
 #. text in the Options window; text in settingsnames.rs
 #. Site rules: column title: the User-Agent the rule sends (the name a browser or program gives itself to sites)
 #, machine
-	User-Agent	عامل کاربر
+	User-Agent	User-Agent
 #. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #, machine
 	User-Agent for manually added downloads:	User-Agent برای دانلودهای اضافه شده دستی:
 #. text in a download's Properties window; text in requestedit.rs
 #. Site rule / a download's Connection settings: label before the User-Agent box (the name the browser or program gives itself to sites)
 #, machine
-	User-Agent:	عامل کاربر:
+	User-Agent:	User-Agent:
 #. text in the Options window
 #, machine
 	User:	کاربر:
@@ -12625,12 +12630,17 @@ menu	&Video downloads	دانلودهای &ویدئو
 #. View → Window system: Wayland's own windows (the name of a Linux display system, usually kept as is)
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
-menu	&Wayland	و&یلند
+menu	&Wayland	&Wayland
 #. menu command in the main window
 #. View menu: submenu choosing the window system MDM's windows use on Linux (X11 through XWayland, or Wayland)
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
 menu	&Window system	سیستم &پنجره
+#. menu command in the main window
+#. View → Window system: X11's windows, through XWayland in a Wayland session (names of Linux display systems, usually kept as is)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+menu	&X11 (XWayland)	&X11 (XWayland)
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
@@ -12839,7 +12849,7 @@ menu	Edit queue	ویرایش صف
 #. menu command in the main window
 #. View → Theme: a style theme's name (a white canvas, emerald fills, 6-point corners), a name: keep "Emerald" as written
 #, machine
-menu	Emerald	زمرد
+menu	Emerald	Emerald
 #. menu command in the main window
 #. verb: unpack the downloaded archive (zip, 7z, rar) into its folder
 #, machine
@@ -12922,7 +12932,7 @@ menu	Metal draws with a software renderer	Metal با یک رندر نرم‌اف
 #. menu command in the main window
 #. View → Theme: a style theme's name (Windows 8's flat look); keep "Metro" unless your language writes it otherwise
 #, machine
-menu	Metro	مترو
+menu	Metro	Metro
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine

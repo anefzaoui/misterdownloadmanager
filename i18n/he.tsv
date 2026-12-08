@@ -571,7 +571,7 @@
 #. text in the Options window
 #. Site rules window: in the empty list of rules, under its title
 #, machine
-	A rule sets the connections, User-Agent, headers or proxy for one site.	כלל מגדיר את החיבורים, סוכן המשתמש, הכותרות או ה־Proxy עבור אתר אחד.
+	A rule sets the connections, User-Agent, headers or proxy for one site.	כלל מגדיר את החיבורים, ה-User-Agent, הכותרות או ה-proxy עבור אתר אחד.
 #. text in the Options window
 #. Options → Remote → aria2 RPC: the secret typed is too short or has spaces; {n} = the least number of characters
 #. {n} = a number (keep the braces as they are)
@@ -629,6 +629,10 @@
 #. added to a download's error (#2545): a Windows Firewall rule stops MDM's connections
 #, machine
 	a Windows Firewall rule blocks MDM	כלל של חומת האש של Windows חוסם את MDM
+#. text in netcheck.rs
+#. the network notice's headline (#2545): Windows Firewall rules ({rules}: their names) block MDM's outgoing connections
+#, machine
+	A Windows Firewall rule blocks MDM's connections ({rules}).	כלל של חומת האש של Windows חוסם את החיבורים של MDM ({rules}).
 #. text in phonesettings.rs
 #. the phone's Settings: the page of the app's version, its policy and its links
 #, machine
@@ -1019,6 +1023,14 @@
 #. the phone's queue page: a row under the start time when Android's "Alarms & reminders" doesn't allow MDM's alarms; a tap opens that setting
 #, machine
 	Allow alarms to start while closed	אפשר להתראות לפעול כשהיישום סגור
+#. text in netcheck.rs
+#. the network notice's steps (#2545) when no security program is known: {windows} = the steps for Windows' own firewall; {program} = MDM's program file
+#, machine
+	Allow MDM ({program}) in your security program's firewall (its application rules or exceptions). {windows}	אפשר את MDM ({program}) בחומת האש של תוכנת האבטחה (בכללי היישומים או בהחרגות שלה). {windows}
+#. text in netcheck.rs
+#. the network notice's steps (#2545) on Linux and macOS when the firewall isn't known; {program} = MDM's program file
+#, machine
+	Allow MDM's outgoing connections ({program}) in this computer's firewall, or ask whoever set it up.	אפשר את החיבורים היוצאים של MDM ({program}) בחומת האש של מחשב זה, או פנה למי שהגדיר אותה.
 #. text in settingsnames.rs
 #. Import settings: Options → Connection: the number of connections may go above 32
 #, machine
@@ -1240,6 +1252,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	Argentina	ארגנטינה
+#. window title in the Options window
+#. window title: Options → Remote → aria2 RPC... (aria2 is a program's name: keep it)
+#, machine
+	aria2 RPC	aria2 RPC
 #. text in settingsnames.rs
 #. Import settings: Options → Remote → aria2 RPC: its port
 #, machine
@@ -1248,6 +1264,11 @@
 #. the aria2 RPC's secret (Options → Remote → aria2 RPC) in the system's keychain (Credential Manager, the keyring): its name there
 #, machine
 	aria2 RPC secret	הסוד של aria2 RPC
+#. button in the Options window
+#. Options → Remote button: opens the settings of the aria2-compatible RPC server (AriaNg, browser add-ons made for aria2)
+#. the trailing ... means it opens a window: keep it
+#, machine
+	aria2 RPC...	aria2 RPC...
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1890,6 +1911,11 @@
 #. the network notice's steps (#2545) for LuLu (macOS); Rules, Show..., Edit Rule, Allow are LuLu's own names
 #, machine
 	Click LuLu's icon in the menu bar → Rules → Show..., find Mister Download Manager, and edit its rule (Edit Rule) to Allow.	לחץ על הסמל של LuLu בשורת התפריטים ← Rules ← Show..., מצא את Mister Download Manager, וערוך את הכלל שלו (Edit Rule) ל-Allow.
+#. message or event log entry in the main window; window title in cnl.rs
+#. title of the notice when Click'n'Load couldn't start
+#. window title: a web page used Click'n'Load (a link site's button that sends its links to this program)
+#, machine
+	Click'n'Load	Click'n'Load
 #. text in cnl.rs
 #. notice: Click'n'Load couldn't start; {port} is 9666; JDownloader is another download manager that uses the same port
 #, machine
@@ -3941,6 +3967,10 @@
 #. the network notice's steps (#2545) for Windows' own firewall; Windows Security, Firewall & network protection, Allow an app through firewall, Change settings, Allow another app, Browse, Add, Private, Public are Windows' own names (use Windows' own translations); {program} = MDM's program file
 #, machine
 	In Windows Security, open Firewall & network protection → Allow an app through firewall → Change settings → Allow another app... → Browse, choose {program}, then Add, tick Private and Public, and OK.	ב'אבטחת Windows', פתח את 'חומת אש והגנת רשת' ← 'אפשר לאפליקציה לפעול דרך חומת האש' ← 'שנה הגדרות' ← 'אפשר לאפליקציה אחרת...' ← 'עיון', בחר ב-{program}, לאחר מכן 'הוסף', סמן 'פרטי' ו'ציבורי', ולחץ על 'אישור'.
+#. text in netcheck.rs
+#. the network notice's steps (#2545) when an antivirus's HTTPS scanning may break MDM's secure connections; {program} = the antivirus
+#, machine
+	In {program}, add MDM ({program_file}) to the exceptions of its web or HTTPS scanning.	ב-{program}, הוסף את MDM ({program_file}) לרשימת ההחרגות של סריקת האינטרנט או ה-HTTPS.
 #. text in settingsnames.rs
 #. Import settings: Torrent settings: accept connections from other peers
 #, machine
@@ -5471,6 +5501,11 @@
 #. an error: the app has no folder for its torrent data
 #, machine
 	no data folder for torrents	אין תיקיית נתונים לטורנטים
+#. message or event log entry in the main window
+#. event log entry: a torrent got no data for {n} minutes (no peers, or none sending); it keeps looking, and its queue may start the next download meanwhile
+#. {n} = a number (keep the braces as they are)
+#, machine
+	No data for {n} minute: it keeps looking for peers, and its queue may start the next download meanwhile	לא התקבלו נתונים במשך {n} דקות: המערכת ממשיכה לחפש עמיתים, ובינתיים התור שלה עשוי להתחיל את ההורדה הבאה
 #. text in phonesystem.rs
 #. the phone's queue: no day is chosen, so the schedule never starts it
 #, machine
@@ -6096,6 +6131,10 @@
 #. the network notice's steps (#2545) for Bitdefender; Protection, Firewall, Settings, Rules, Add rule, Browse, Allow, Outbound, Save are Bitdefender's own names; {program} = MDM's program file
 #, machine
 	Open Bitdefender → Protection → Firewall → Settings → Rules → Add rule: Browse to {program}, Permission Allow, direction Outbound, then Save.	פתח את Bitdefender ← Protection ← Firewall ← Settings ← Rules ← Add rule: נווט אל {program}, בחר בהרשאה Allow, בכיוון Outbound, ולאחר מכן שמור באמצעות Save.
+#. text in netcheck.rs
+#. the network notice's steps (#2545) for ESET; Advanced setup, Protections, Network access protection, Firewall, Rules, Edit, Add, Allow, Out, Application are ESET's own names; {program} = MDM's program file
+#, machine
+	Open ESET and press F5 (Advanced setup) → Protections → Network access protection → Firewall → Rules → Edit → Add: Action Allow, Direction Out, Application {program}, then OK.	פתח את ESET ולחץ על F5 (הגדרות מתקדמות) → הגנות → הגנה על גישה לרשת → חומת אש → כללים → עריכה → הוספה: פעולה: אפשר, כיוון: יוצא, יישום: {program}, ולאחר מכן אישור.
 #. text in crashui.rs; button in a dialog box; text in a dialog box; text in moved.rs; text in phonedl.rs; text in a download's progress window; text in startcheck.rs; button in torrentfiles.rs; text in torrentfiles.rs
 #. crash report window button: show the report's file in its folder
 #. title of the message when the folder of a downloaded file can't be shown
@@ -6215,6 +6254,11 @@
 #. the trailing ... means it opens a window: keep it
 #, machine
 	Open with...	פתח באמצעות...
+#. text in netcheck.rs
+#. the network notice's steps (#2545) for a security program MDM has no steps for; {name} = its name; {program} = MDM's program file
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	Open {name} and allow MDM ({program}) in its firewall's application rules (or exceptions).	פתח את {name} ואפשר את MDM ({program}) בכללי היישומים (או בהחרגות) של חומת האש שלה.
 #. text in a dialog box
 #. the phone's duplicate-link sheet: under "Use the one in the list"
 #, machine
@@ -7093,6 +7137,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	San Marino	סן מרינו
+#. text in a dialog box
+#. Certificate warning: Subject Alternative Names (SAN) on the certificate
+#, machine
+	SAN: {san}	SAN: {san}
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -9361,6 +9409,10 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	This page couldn't be loaded: {error}	לא ניתן לטעון דף זה: {error}
+#. text in moved.rs
+#. a start's notice in a portable copy (one that keeps its list and settings in a "data" folder next to it): that folder can't be written (a write-protected USB stick, or a folder such as Program Files); {folder} and {place} = folders' paths
+#, machine
+	This portable copy can't write to its data folder ({folder}): the drive may be write-protected, or the folder is one only administrators can change, such as Program Files. MDM keeps its list and settings in {place} for now. To keep them next to MDM, move it to a folder you can write to, or turn off the drive's write protection.	עותק נייד זה אינו יכול לכתוב לתיקיית הנתונים שלו ({folder}): ייתכן שהכונן מוגן מפני כתיבה, או שזו תיקייה שרק מנהלי מערכת יכולים לשנות, כגון Program Files. MDM שומר כעת את הרשימה וההגדרות ב-{place}. כדי לשמור אותם לצד MDM, העבר אותו לתיקייה שיש לך הרשאת כתיבה אליה, או בטל את הגנת הכתיבה של הכונן.
 #. text in the Options window
 #. Options → Accounts: a portable copy (it writes nothing outside its folder) keeps the sign-ins in its own settings, encrypted so that only this Windows account can read them
 #, machine
@@ -9415,6 +9467,11 @@
 #. text in the Add torrent window
 #, machine
 	This torrent is already in the download list	טורנט זה כבר נמצא ברשימת ההורדות
+#. text in the Add torrent window
+#. Add torrent, a question: the torrent added is already in the download list, and the new .torrent or magnet link has {n} trackers the list's copy doesn't; answered with the Add trackers button
+#. {n} = a number (keep the braces as they are)
+#, machine
+	This torrent is already in the download list. Add its {n} new tracker to it?	הטורנט הזה כבר נמצא ברשימת ההורדות. להוסיף אליו {n} שרתי מעקב חדשים?
 #. message or event log entry in the main window
 #. said when a torrent is added again while an action on the same torrent is still running
 #, machine
@@ -12621,6 +12678,11 @@ menu	&Wayland	&ויילנד (Wayland)
 #, machine
 menu	&Window system	מערכת &חלונות
 #. menu command in the main window
+#. View → Window system: X11's windows, through XWayland in a Wayland session (names of Linux display systems, usually kept as is)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+menu	&X11 (XWayland)	&X11 (XWayland)
+#. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
 menu	Add &batch download	הוסף הורדת &אצווה
@@ -12828,7 +12890,7 @@ menu	Edit queue	ערוך תור
 #. menu command in the main window
 #. View → Theme: a style theme's name (a white canvas, emerald fills, 6-point corners), a name: keep "Emerald" as written
 #, machine
-menu	Emerald	אמרלד
+menu	Emerald	Emerald
 #. menu command in the main window
 #. verb: unpack the downloaded archive (zip, 7z, rar) into its folder
 #, machine
@@ -12911,7 +12973,7 @@ menu	Metal draws with a software renderer	Metal מצייר באמצעות מעב
 #. menu command in the main window
 #. View → Theme: a style theme's name (Windows 8's flat look); keep "Metro" unless your language writes it otherwise
 #, machine
-menu	Metro	מטרו
+menu	Metro	Metro
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine

@@ -1043,7 +1043,7 @@ msgstr "Una regla afegeix els articles nous els títols dels quals coincideixen,
 #. Site rules window: in the empty list of rules, under its title
 #, fuzzy
 msgid "A rule sets the connections, User-Agent, headers or proxy for one site."
-msgstr "Una regla estableix les connexions, l’agent d’usuari, les capçaleres o el servidor intermediari per a un lloc."
+msgstr "Una regla defineix les connexions, el User-Agent, les capçaleres o el servidor intermediari per a un lloc web."
 
 #. text in the Options window
 #. Options → Remote → aria2 RPC: the secret typed is too short or has spaces; {n} = the least number of characters
@@ -13958,7 +13958,7 @@ msgstr "L'actualització està oberta a l'instal·lador de paquets del sistema."
 #. Site rule / a download's Connection settings: the User-Agent typed holds a control character
 #, fuzzy
 msgid "The User-Agent has a character a header can't hold"
-msgstr "L’agent d’usuari té un caràcter que una capçalera no pot contenir"
+msgstr "El User-Agent conté un caràcter no admès en una capçalera"
 
 #. text in netcheck.rs
 #. added to a download's error (#2545): {vpn} = a VPN's network adapter (ProtonVPN, wg0...)
@@ -15473,12 +15473,12 @@ msgstr "Noms d’usuari i contrasenyes per a servidors/llocs"
 #. Site rules: column title: the User-Agent the rule sends (the name a browser or program gives itself to sites)
 #, fuzzy
 msgid "User-Agent"
-msgstr "Agent d’usuari"
+msgstr "User-Agent"
 
 #. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #, fuzzy
 msgid "User-Agent for manually added downloads:"
-msgstr "Agent d’usuari per a baixades afegides manualment:"
+msgstr "User-Agent per a les baixades afegides manualment:"
 
 #. text in a download's Properties window; text in requestedit.rs
 #. Site rule / a download's Connection settings: label before the User-Agent box (the name the browser or program gives itself to sites)

@@ -1022,7 +1022,7 @@ msgstr "একটি নিয়ম নতুন নিবন্ধ আসা�
 #. Site rules window: in the empty list of rules, under its title
 #, fuzzy
 msgid "A rule sets the connections, User-Agent, headers or proxy for one site."
-msgstr "একটি নিয়ম একটি সাইটের জন্য সংযোগ, ইউজার-এজেন্ট, হেডার বা প্রক্সি সেট করে।"
+msgstr "একটি নিয়ম কোনো নির্দিষ্ট সাইটের জন্য সংযোগ, User-Agent, হেডার বা প্রক্সি নির্ধারণ করে।"
 
 #. text in the Options window
 #. Options → Remote → aria2 RPC: the secret typed is too short or has spaces; {n} = the least number of characters
@@ -2027,8 +2027,9 @@ msgstr "আর্জেন্টিনা"
 
 #. window title in the Options window
 #. window title: Options → Remote → aria2 RPC... (aria2 is a program's name: keep it)
+#, fuzzy
 msgid "aria2 RPC"
-msgstr ""
+msgstr "aria2 RPC"
 
 #. text in settingsnames.rs
 #. Import settings: Options → Remote → aria2 RPC: its port
@@ -2045,8 +2046,9 @@ msgstr "aria2 RPC গোপন কী"
 #. button in the Options window
 #. Options → Remote button: opens the settings of the aria2-compatible RPC server (AriaNg, browser add-ons made for aria2)
 #. the trailing ... means it opens a window: keep it
+#, fuzzy
 msgid "aria2 RPC..."
-msgstr ""
+msgstr "aria2 RPC..."
 
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -2989,8 +2991,9 @@ msgstr "মেনু বারে LuLu-এর আইকন → Rules → Show...
 #. message or event log entry in the main window; window title in cnl.rs
 #. title of the notice when Click'n'Load couldn't start
 #. window title: a web page used Click'n'Load (a link site's button that sends its links to this program)
+#, fuzzy
 msgid "Click'n'Load"
-msgstr ""
+msgstr "Click'n'Load"
 
 #. text in cnl.rs
 #. notice: Click'n'Load couldn't start; {port} is 9666; JDownloader is another download manager that uses the same port
@@ -10672,8 +10675,9 @@ msgstr "সান মারিনো"
 
 #. text in a dialog box
 #. Certificate warning: Subject Alternative Names (SAN) on the certificate
+#, fuzzy
 msgid "SAN: {san}"
-msgstr ""
+msgstr "SAN: {san}"
 
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -15109,18 +15113,18 @@ msgstr "সার্ভার/সাইটগুলোর জন্য ব্য
 #. Site rules: column title: the User-Agent the rule sends (the name a browser or program gives itself to sites)
 #, fuzzy
 msgid "User-Agent"
-msgstr "ইউজার-এজেন্ট"
+msgstr "User-Agent"
 
 #. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #, fuzzy
 msgid "User-Agent for manually added downloads:"
-msgstr "ম্যানুয়ালি যোগ করা ডাউনলোডের জন্য ইউজার-এজেন্ট:"
+msgstr "ম্যানুয়ালি যোগ করা ডাউনলোডের জন্য User-Agent:"
 
 #. text in a download's Properties window; text in requestedit.rs
 #. Site rule / a download's Connection settings: label before the User-Agent box (the name the browser or program gives itself to sites)
 #, fuzzy
 msgid "User-Agent:"
-msgstr "ইউজার-এজেন্ট:"
+msgstr "User-Agent:"
 
 #. text in the Options window
 #, fuzzy
@@ -19005,7 +19009,7 @@ msgstr "ভিডিও ডাউনলোড(&V)"
 #, fuzzy
 msgctxt "menu"
 msgid "&Wayland"
-msgstr "ওয়েল্যান্ড(&W)"
+msgstr "&Wayland"
 
 #. menu command in the main window
 #. View menu: submenu choosing the window system MDM's windows use on Linux (X11 through XWayland, or Wayland)
@@ -19018,9 +19022,10 @@ msgstr "উইন্ডো সিস্টেম(&W)"
 #. menu command in the main window
 #. View → Window system: X11's windows, through XWayland in a Wayland session (names of Linux display systems, usually kept as is)
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, fuzzy
 msgctxt "menu"
 msgid "&X11 (XWayland)"
-msgstr ""
+msgstr "&X11 (XWayland)"
 
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -19409,7 +19414,7 @@ msgstr "উচ্চ বৈসাদৃশ্য"
 #, fuzzy
 msgctxt "menu"
 msgid "In use: Wayland"
-msgstr "ব্যবহারে: ওয়েল্যান্ড"
+msgstr "ব্যবহৃত হচ্ছে: Wayland"
 
 #. menu command in the main window
 #. View → Window system: a greyed note; MDM's windows are X11's (through XWayland) now

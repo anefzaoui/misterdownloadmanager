@@ -1112,7 +1112,7 @@ msgstr "Noteikums pievieno jaunus rakstus, kuru virsraksti atbilst, tiklīdz tie
 #. Site rules window: in the empty list of rules, under its title
 #, fuzzy
 msgid "A rule sets the connections, User-Agent, headers or proxy for one site."
-msgstr "Regula iestata savienojumus, lietotāja aģentu, galvenes vai starpniekserveri vienai vietnei."
+msgstr "Kārtula nosaka vienas vietnes savienojumus, User-Agent, galvenes vai starpniekserveri."
 
 #. text in the Options window
 #. Options → Remote → aria2 RPC: the secret typed is too short or has spaces; {n} = the least number of characters
@@ -14027,7 +14027,7 @@ msgstr "Atjauninājums ir atvērts jūsu sistēmas pakotņu instalētājā."
 #. Site rule / a download's Connection settings: the User-Agent typed holds a control character
 #, fuzzy
 msgid "The User-Agent has a character a header can't hold"
-msgstr "Lietotāja aģentā ir rakstzīme, ko galvene nevar saturēt"
+msgstr "User-Agent satur rakstzīmi, ko galvene nevar saturēt"
 
 #. text in netcheck.rs
 #. added to a download's error (#2545): {vpn} = a VPN's network adapter (ProtonVPN, wg0...)
@@ -14492,8 +14492,9 @@ msgstr "Šis torrents jau ir lejupielāžu sarakstā"
 #. text in the Add torrent window
 #. Add torrent, a question: the torrent added is already in the download list, and the new .torrent or magnet link has {n} trackers the list's copy doesn't; answered with the Add trackers button
 #. {n} = a number (keep the braces as they are)
+#, fuzzy
 msgid "This torrent is already in the download list. Add its {n} new tracker to it?"
-msgstr ""
+msgstr "Šis torrents jau ir lejupielāžu sarakstā. Vai pievienot tam {n} jaunus trekerus?"
 
 #. message or event log entry in the main window
 #. said when a torrent is added again while an action on the same torrent is still running
@@ -15541,18 +15542,18 @@ msgstr "Lietotājvārdi un paroles serveriem/vietnēm"
 #. Site rules: column title: the User-Agent the rule sends (the name a browser or program gives itself to sites)
 #, fuzzy
 msgid "User-Agent"
-msgstr "Lietotāja aģents"
+msgstr "User-Agent"
 
 #. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #, fuzzy
 msgid "User-Agent for manually added downloads:"
-msgstr "Lietotāja aģents manuāli pievienotām lejupielādēm:"
+msgstr "User-Agent manuāli pievienotajām lejupielādēm:"
 
 #. text in a download's Properties window; text in requestedit.rs
 #. Site rule / a download's Connection settings: label before the User-Agent box (the name the browser or program gives itself to sites)
 #, fuzzy
 msgid "User-Agent:"
-msgstr "Lietotāja aģents:"
+msgstr "User-Agent:"
 
 #. text in the Options window
 #, fuzzy

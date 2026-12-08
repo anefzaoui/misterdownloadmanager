@@ -571,7 +571,7 @@
 #. text in the Options window
 #. Site rules window: in the empty list of rules, under its title
 #, machine
-	A rule sets the connections, User-Agent, headers or proxy for one site.	Taisyklė nustato prisijungimus, naudotojo agentą, antraštes arba tarpinį serverį vienai svetainei.
+	A rule sets the connections, User-Agent, headers or proxy for one site.	Taisyklė nustato ryšius, „User-Agent“, antraštes arba įgaliotąjį serverį konkrečiai svetainei.
 #. text in the Options window
 #. Options → Remote → aria2 RPC: the secret typed is too short or has spaces; {n} = the least number of characters
 #. {n} = a number (keep the braces as they are)
@@ -5501,6 +5501,11 @@
 #. an error: the app has no folder for its torrent data
 #, machine
 	no data folder for torrents	nėra torrentų duomenų aplanko
+#. message or event log entry in the main window
+#. event log entry: a torrent got no data for {n} minutes (no peers, or none sending); it keeps looking, and its queue may start the next download meanwhile
+#. {n} = a number (keep the braces as they are)
+#, machine
+	No data for {n} minute: it keeps looking for peers, and its queue may start the next download meanwhile	Duomenų negauta {n} min.: toliau ieškoma siuntėjų, o eilė gali tuo metu paleisti kitą atsisiuntimą
 #. text in phonesystem.rs
 #. the phone's queue: no day is chosen, so the schedule never starts it
 #, machine
@@ -9462,6 +9467,11 @@
 #. text in the Add torrent window
 #, machine
 	This torrent is already in the download list	Šis torrentas jau yra atsisiuntimų sąraše
+#. text in the Add torrent window
+#. Add torrent, a question: the torrent added is already in the download list, and the new .torrent or magnet link has {n} trackers the list's copy doesn't; answered with the Add trackers button
+#. {n} = a number (keep the braces as they are)
+#, machine
+	This torrent is already in the download list. Add its {n} new tracker to it?	Šis torrentas jau yra atsisiuntimų sąraše. Ar pridėti prie jo {n} naujų seklių?
 #. message or event log entry in the main window
 #. said when a torrent is added again while an action on the same torrent is still running
 #, machine
@@ -10166,7 +10176,7 @@
 #. text in a download's Properties window; text in requestedit.rs
 #. Site rule / a download's Connection settings: label before the User-Agent box (the name the browser or program gives itself to sites)
 #, machine
-	User-Agent:	Vartotojo agentas:
+	User-Agent:	User-Agent:
 #. text in the Options window
 #, machine
 	User:	Naudotojas:

@@ -1112,7 +1112,7 @@ msgstr "Taisyklė prideda naujus straipsnius, kurių pavadinimai atitinka jos s�
 #. Site rules window: in the empty list of rules, under its title
 #, fuzzy
 msgid "A rule sets the connections, User-Agent, headers or proxy for one site."
-msgstr "Taisyklė nustato prisijungimus, naudotojo agentą, antraštes arba tarpinį serverį vienai svetainei."
+msgstr "Taisyklė nustato ryšius, „User-Agent“, antraštes arba įgaliotąjį serverį konkrečiai svetainei."
 
 #. text in the Options window
 #. Options → Remote → aria2 RPC: the secret typed is too short or has spaces; {n} = the least number of characters
@@ -8528,8 +8528,9 @@ msgstr "nėra torrentų duomenų aplanko"
 #. message or event log entry in the main window
 #. event log entry: a torrent got no data for {n} minutes (no peers, or none sending); it keeps looking, and its queue may start the next download meanwhile
 #. {n} = a number (keep the braces as they are)
+#, fuzzy
 msgid "No data for {n} minute: it keeps looking for peers, and its queue may start the next download meanwhile"
-msgstr ""
+msgstr "Duomenų negauta {n} min.: toliau ieškoma siuntėjų, o eilė gali tuo metu paleisti kitą atsisiuntimą"
 
 #. text in phonesystem.rs
 #. the phone's queue: no day is chosen, so the schedule never starts it
@@ -14491,8 +14492,9 @@ msgstr "Šis torrentas jau yra atsisiuntimų sąraše"
 #. text in the Add torrent window
 #. Add torrent, a question: the torrent added is already in the download list, and the new .torrent or magnet link has {n} trackers the list's copy doesn't; answered with the Add trackers button
 #. {n} = a number (keep the braces as they are)
+#, fuzzy
 msgid "This torrent is already in the download list. Add its {n} new tracker to it?"
-msgstr ""
+msgstr "Šis torrentas jau yra atsisiuntimų sąraše. Ar pridėti prie jo {n} naujų seklių?"
 
 #. message or event log entry in the main window
 #. said when a torrent is added again while an action on the same torrent is still running
@@ -15551,7 +15553,7 @@ msgstr "„User-Agent“ rankiniu būdu pridėtiems atsisiuntimams:"
 #. Site rule / a download's Connection settings: label before the User-Agent box (the name the browser or program gives itself to sites)
 #, fuzzy
 msgid "User-Agent:"
-msgstr "Vartotojo agentas:"
+msgstr "User-Agent:"
 
 #. text in the Options window
 #, fuzzy

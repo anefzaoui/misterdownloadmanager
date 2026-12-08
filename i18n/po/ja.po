@@ -974,7 +974,7 @@ msgstr "ルールは、新しい記事が到着すると、そのタイトルに
 #. Site rules window: in the empty list of rules, under its title
 #, fuzzy
 msgid "A rule sets the connections, User-Agent, headers or proxy for one site."
-msgstr "サイト ルールでは、特定のサイトの接続、ユーザー エージェント、ヘッダー、またはプロキシを設定します。"
+msgstr "ルールにより、1 つのサイトに対する接続数、User-Agent、ヘッダー、プロキシを設定します。"
 
 #. text in the Options window
 #. Options → Remote → aria2 RPC: the secret typed is too short or has spaces; {n} = the least number of characters
@@ -1996,8 +1996,9 @@ msgstr "アルゼンチン"
 
 #. window title in the Options window
 #. window title: Options → Remote → aria2 RPC... (aria2 is a program's name: keep it)
+#, fuzzy
 msgid "aria2 RPC"
-msgstr ""
+msgstr "aria2 RPC"
 
 #. text in settingsnames.rs
 #. Import settings: Options → Remote → aria2 RPC: its port
@@ -2014,8 +2015,9 @@ msgstr "aria2 RPC シークレット"
 #. button in the Options window
 #. Options → Remote button: opens the settings of the aria2-compatible RPC server (AriaNg, browser add-ons made for aria2)
 #. the trailing ... means it opens a window: keep it
+#, fuzzy
 msgid "aria2 RPC..."
-msgstr ""
+msgstr "aria2 RPC..."
 
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -2980,8 +2982,9 @@ msgstr "メニュー バーの LuLu アイコンをクリックして ［Rules�
 #. message or event log entry in the main window; window title in cnl.rs
 #. title of the notice when Click'n'Load couldn't start
 #. window title: a web page used Click'n'Load (a link site's button that sends its links to this program)
+#, fuzzy
 msgid "Click'n'Load"
-msgstr ""
+msgstr "Click'n'Load"
 
 #. text in cnl.rs
 #. notice: Click'n'Load couldn't start; {port} is 9666; JDownloader is another download manager that uses the same port
@@ -15401,18 +15404,18 @@ msgstr "サーバー/サイトのユーザー名とパスワード"
 #. Site rules: column title: the User-Agent the rule sends (the name a browser or program gives itself to sites)
 #, fuzzy
 msgid "User-Agent"
-msgstr "ユーザー エージェント"
+msgstr "User-Agent"
 
 #. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #, fuzzy
 msgid "User-Agent for manually added downloads:"
-msgstr "手動で追加されたダウンロードのユーザー エージェント:"
+msgstr "手動で追加したダウンロードの User-Agent:"
 
 #. text in a download's Properties window; text in requestedit.rs
 #. Site rule / a download's Connection settings: label before the User-Agent box (the name the browser or program gives itself to sites)
 #, fuzzy
 msgid "User-Agent:"
-msgstr "ユーザー エージェント:"
+msgstr "User-Agent:"
 
 #. text in the Options window
 #, fuzzy
@@ -16158,13 +16161,13 @@ msgstr "お使いのブラウザー"
 #. text in the Options window
 #, fuzzy
 msgid "Your default browser isn't one MDM knows: a current Chrome's User-Agent"
-msgstr "既定のブラウザーは MDM が認識しているものではありません: 現在の Chrome のユーザー エージェント"
+msgstr "既定のブラウザーが MDM の対応ブラウザーではありません: 最新の Chrome の User-Agent"
 
 #. text in the Options window
 #. tooltip; {browser} is a browser and its version, e.g. "Brave 157"
 #, fuzzy
 msgid "Your default browser's User-Agent: {browser}"
-msgstr "既定のブラウザーのユーザー エージェント: {browser}"
+msgstr "既定のブラウザーの User-Agent: {browser}"
 
 #. text in the settings
 #. Options → DNS: the name of a DNS the user typed in, in messages: "your DNS (DNS over TLS)"
@@ -16569,8 +16572,9 @@ msgstr "{folder}: 最初の {n} ファイルのみ"
 
 #. text in the Download video window
 #. frames a second of a video's choice, "24 fps"
+#, fuzzy
 msgid "{fps} fps"
-msgstr ""
+msgstr "{fps} fps"
 
 #. text in videophone.rs
 #. the phone's Download video page while a helper downloads: how much of it came; {got} and {total} are sizes ("4.2 MB")
@@ -19392,9 +19396,10 @@ msgstr "ビデオのダウンロード(&V)"
 #. menu command in the main window
 #. View → Window system: Wayland's own windows (the name of a Linux display system, usually kept as is)
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, fuzzy
 msgctxt "menu"
 msgid "&Wayland"
-msgstr ""
+msgstr "&Wayland"
 
 #. menu command in the main window
 #. View menu: submenu choosing the window system MDM's windows use on Linux (X11 through XWayland, or Wayland)
@@ -19407,9 +19412,10 @@ msgstr "ウィンドウ システム(&W)"
 #. menu command in the main window
 #. View → Window system: X11's windows, through XWayland in a Wayland session (names of Linux display systems, usually kept as is)
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, fuzzy
 msgctxt "menu"
 msgid "&X11 (XWayland)"
-msgstr ""
+msgstr "&X11 (XWayland)"
 
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -19771,7 +19777,7 @@ msgstr "キューを編集"
 #, fuzzy
 msgctxt "menu"
 msgid "Emerald"
-msgstr "エメラルド"
+msgstr "Emerald"
 
 #. menu command in the main window
 #. verb: unpack the downloaded archive (zip, 7z, rar) into its folder
@@ -19917,7 +19923,7 @@ msgstr "Metal はソフトウェア レンダラーで描画します"
 #, fuzzy
 msgctxt "menu"
 msgid "Metro"
-msgstr "メトロ"
+msgstr "Metro"
 
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation

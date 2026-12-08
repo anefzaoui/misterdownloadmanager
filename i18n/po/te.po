@@ -1043,7 +1043,7 @@ msgstr "ఒక నియమం కొత్త కథనాలను, వాట�
 #. Site rules window: in the empty list of rules, under its title
 #, fuzzy
 msgid "A rule sets the connections, User-Agent, headers or proxy for one site."
-msgstr "ఒక నియమం ఒక సైట్ కోసం కనెక్షన్‌లు, యూజర్-ఏజెంట్, హెడర్‌లు లేదా ప్రాక్సీని సెట్ చేస్తుంది."
+msgstr "ఒక నియమం ఒక సైట్‌కు సంబంధించిన కనెక్షన్‌లు, User-Agent, హెడర్‌లు లేదా ప్రాక్సీని సెట్ చేస్తుంది."
 
 #. text in the Options window
 #. Options → Remote → aria2 RPC: the secret typed is too short or has spaces; {n} = the least number of characters
@@ -2065,8 +2065,9 @@ msgstr "అర్జెంటీనా"
 
 #. window title in the Options window
 #. window title: Options → Remote → aria2 RPC... (aria2 is a program's name: keep it)
+#, fuzzy
 msgid "aria2 RPC"
-msgstr ""
+msgstr "aria2 RPC"
 
 #. text in settingsnames.rs
 #. Import settings: Options → Remote → aria2 RPC: its port
@@ -2083,8 +2084,9 @@ msgstr "aria2 RPC రహస్యం"
 #. button in the Options window
 #. Options → Remote button: opens the settings of the aria2-compatible RPC server (AriaNg, browser add-ons made for aria2)
 #. the trailing ... means it opens a window: keep it
+#, fuzzy
 msgid "aria2 RPC..."
-msgstr ""
+msgstr "aria2 RPC..."
 
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -3051,7 +3053,7 @@ msgstr "మెనూ బార్‌లోని LuLu చిహ్నాన్�
 #. window title: a web page used Click'n'Load (a link site's button that sends its links to this program)
 #, fuzzy
 msgid "Click'n'Load"
-msgstr "క్లిక్'న్'లోడ్"
+msgstr "Click'n'Load"
 
 #. text in cnl.rs
 #. notice: Click'n'Load couldn't start; {port} is 9666; JDownloader is another download manager that uses the same port
@@ -10914,7 +10916,7 @@ msgstr "శాన్ మారినో"
 #. Certificate warning: Subject Alternative Names (SAN) on the certificate
 #, fuzzy
 msgid "SAN: {san}"
-msgstr "సబ్జెక్ట్ ప్రత్యామ్నాయ పేరు: {san}"
+msgstr "SAN: {san}"
 
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -13956,7 +13958,7 @@ msgstr "అప్‌డేట్ మీ సిస్టమ్ ప్యాకే
 #. Site rule / a download's Connection settings: the User-Agent typed holds a control character
 #, fuzzy
 msgid "The User-Agent has a character a header can't hold"
-msgstr "యూజర్-ఏజెంట్‌లో హెడర్ కలిగి ఉండలేని అక్షరం ఉంది"
+msgstr "User-Agentలో హెడర్‌లో ఉండలేని అక్షరం ఉంది"
 
 #. text in netcheck.rs
 #. added to a download's error (#2545): {vpn} = a VPN's network adapter (ProtonVPN, wg0...)
@@ -15471,18 +15473,18 @@ msgstr "సర్వర్‌లు/సైట్‌ల కోసం విని
 #. Site rules: column title: the User-Agent the rule sends (the name a browser or program gives itself to sites)
 #, fuzzy
 msgid "User-Agent"
-msgstr "యూజర్-ఏజెంట్"
+msgstr "User-Agent"
 
 #. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #, fuzzy
 msgid "User-Agent for manually added downloads:"
-msgstr "మాన్యువల్‌గా జోడించిన డౌన్‌లోడ్‌ల కోసం యూజర్-ఏజెంట్:"
+msgstr "మాన్యువల్‌గా జోడించిన డౌన్‌లోడ్‌ల కోసం User-Agent:"
 
 #. text in a download's Properties window; text in requestedit.rs
 #. Site rule / a download's Connection settings: label before the User-Agent box (the name the browser or program gives itself to sites)
 #, fuzzy
 msgid "User-Agent:"
-msgstr "యూజర్-ఏజెంట్:"
+msgstr "User-Agent:"
 
 #. text in the Options window
 #, fuzzy
@@ -16639,8 +16641,9 @@ msgstr "{folder}: దాని మొదటి {n} ఫైల్‌లు మా�
 
 #. text in the Download video window
 #. frames a second of a video's choice, "24 fps"
+#, fuzzy
 msgid "{fps} fps"
-msgstr ""
+msgstr "{fps} fps"
 
 #. text in videophone.rs
 #. the phone's Download video page while a helper downloads: how much of it came; {got} and {total} are sizes ("4.2 MB")
@@ -19465,7 +19468,7 @@ msgstr "&వీడియో డౌన్‌లోడ్‌లు"
 #, fuzzy
 msgctxt "menu"
 msgid "&Wayland"
-msgstr "&వేల్యాండ్"
+msgstr "&Wayland"
 
 #. menu command in the main window
 #. View menu: submenu choosing the window system MDM's windows use on Linux (X11 through XWayland, or Wayland)
@@ -19478,9 +19481,10 @@ msgstr "&విండో సిస్టమ్"
 #. menu command in the main window
 #. View → Window system: X11's windows, through XWayland in a Wayland session (names of Linux display systems, usually kept as is)
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, fuzzy
 msgctxt "menu"
 msgid "&X11 (XWayland)"
-msgstr ""
+msgstr "&X11 (XWayland)"
 
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -19842,7 +19846,7 @@ msgstr "క్యూను సవరించండి"
 #, fuzzy
 msgctxt "menu"
 msgid "Emerald"
-msgstr "ఎమరాల్డ్"
+msgstr "Emerald"
 
 #. menu command in the main window
 #. verb: unpack the downloaded archive (zip, 7z, rar) into its folder
@@ -19925,7 +19929,7 @@ msgstr "అధిక కాంట్రాస్ట్"
 #, fuzzy
 msgctxt "menu"
 msgid "In use: Wayland"
-msgstr "ఉపయోగంలో ఉంది: వేల్యాండ్"
+msgstr "ఉపయోగంలో ఉంది: Wayland"
 
 #. menu command in the main window
 #. View → Window system: a greyed note; MDM's windows are X11's (through XWayland) now
@@ -19988,7 +19992,7 @@ msgstr "Metal సాఫ్ట్‌వేర్ రెండరర్‌తో �
 #, fuzzy
 msgctxt "menu"
 msgid "Metro"
-msgstr "మెట్రో"
+msgstr "Metro"
 
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -20137,7 +20141,7 @@ msgstr "గుణాలు"
 #, fuzzy
 msgctxt "menu"
 msgid "pywal"
-msgstr "పైవాల్"
+msgstr "pywal"
 
 #. menu command in the main window
 #. verb: download the file again from the start

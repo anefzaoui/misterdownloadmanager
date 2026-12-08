@@ -8528,8 +8528,9 @@ msgstr "nema fascikle sa podacima za torente"
 #. message or event log entry in the main window
 #. event log entry: a torrent got no data for {n} minutes (no peers, or none sending); it keeps looking, and its queue may start the next download meanwhile
 #. {n} = a number (keep the braces as they are)
+#, fuzzy
 msgid "No data for {n} minute: it keeps looking for peers, and its queue may start the next download meanwhile"
-msgstr ""
+msgstr "Nema podataka već {n} minuta: nastavlja se traženje peerova, a red čekanja u međuvremenu može da pokrene sledeće preuzimanje."
 
 #. text in phonesystem.rs
 #. the phone's queue: no day is chosen, so the schedule never starts it
@@ -14491,8 +14492,9 @@ msgstr "Ovaj torent je već na listi preuzimanja"
 #. text in the Add torrent window
 #. Add torrent, a question: the torrent added is already in the download list, and the new .torrent or magnet link has {n} trackers the list's copy doesn't; answered with the Add trackers button
 #. {n} = a number (keep the braces as they are)
+#, fuzzy
 msgid "This torrent is already in the download list. Add its {n} new tracker to it?"
-msgstr ""
+msgstr "Ovaj torent je već na listi preuzimanja. Želite li da mu dodate {n} novih trekera?"
 
 #. message or event log entry in the main window
 #. said when a torrent is added again while an action on the same torrent is still running

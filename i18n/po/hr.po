@@ -8528,8 +8528,9 @@ msgstr "nema mape podataka za torrente"
 #. message or event log entry in the main window
 #. event log entry: a torrent got no data for {n} minutes (no peers, or none sending); it keeps looking, and its queue may start the next download meanwhile
 #. {n} = a number (keep the braces as they are)
+#, fuzzy
 msgid "No data for {n} minute: it keeps looking for peers, and its queue may start the next download meanwhile"
-msgstr ""
+msgstr "Nema podataka već {n} min: nastavlja se traženje peerova, a red čekanja u međuvremenu može pokrenuti sljedeće preuzimanje"
 
 #. text in phonesystem.rs
 #. the phone's queue: no day is chosen, so the schedule never starts it
@@ -14026,7 +14027,7 @@ msgstr "Ažuriranje je otvoreno u instalacijskom programu paketa vašeg sustava.
 #. Site rule / a download's Connection settings: the User-Agent typed holds a control character
 #, fuzzy
 msgid "The User-Agent has a character a header can't hold"
-msgstr "Korisnički agent sadrži znak koji zaglavlje ne može sadržavati"
+msgstr "User-Agent sadrži znak koji zaglavlje ne može sadržavati"
 
 #. text in netcheck.rs
 #. added to a download's error (#2545): {vpn} = a VPN's network adapter (ProtonVPN, wg0...)
@@ -15541,18 +15542,18 @@ msgstr "Korisnička imena i lozinke za poslužitelje/stranice"
 #. Site rules: column title: the User-Agent the rule sends (the name a browser or program gives itself to sites)
 #, fuzzy
 msgid "User-Agent"
-msgstr "Korisnički agent"
+msgstr "User-Agent"
 
 #. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #, fuzzy
 msgid "User-Agent for manually added downloads:"
-msgstr "Korisnički agent za ručno dodana preuzimanja:"
+msgstr "User-Agent za ručno dodana preuzimanja:"
 
 #. text in a download's Properties window; text in requestedit.rs
 #. Site rule / a download's Connection settings: label before the User-Agent box (the name the browser or program gives itself to sites)
 #, fuzzy
 msgid "User-Agent:"
-msgstr "Korisnički agent:"
+msgstr "User-Agent:"
 
 #. text in the Options window
 #, fuzzy

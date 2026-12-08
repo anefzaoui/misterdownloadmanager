@@ -1043,7 +1043,7 @@ msgstr "ஒரு விதி, வரும் புதிய கட்டு�
 #. Site rules window: in the empty list of rules, under its title
 #, fuzzy
 msgid "A rule sets the connections, User-Agent, headers or proxy for one site."
-msgstr "ஒரு விதி ஒரு தளத்திற்கான இணைப்புகள், பயனர்-முகவர், தலைப்புகள் அல்லது ப்ராக்ஸியை அமைக்கிறது."
+msgstr "ஒரு விதி என்பது ஒரு தளத்திற்கான இணைப்புகள், User-Agent, தலைப்புகள் அல்லது proxy அமைப்புகளை அமைக்கும்."
 
 #. text in the Options window
 #. Options → Remote → aria2 RPC: the secret typed is too short or has spaces; {n} = the least number of characters
@@ -2065,8 +2065,9 @@ msgstr "அர்ஜென்டினா"
 
 #. window title in the Options window
 #. window title: Options → Remote → aria2 RPC... (aria2 is a program's name: keep it)
+#, fuzzy
 msgid "aria2 RPC"
-msgstr ""
+msgstr "aria2 RPC"
 
 #. text in settingsnames.rs
 #. Import settings: Options → Remote → aria2 RPC: its port
@@ -2083,8 +2084,9 @@ msgstr "aria2 RPC ரகசியம்"
 #. button in the Options window
 #. Options → Remote button: opens the settings of the aria2-compatible RPC server (AriaNg, browser add-ons made for aria2)
 #. the trailing ... means it opens a window: keep it
+#, fuzzy
 msgid "aria2 RPC..."
-msgstr ""
+msgstr "aria2 RPC..."
 
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -3051,7 +3053,7 @@ msgstr "மெனு பட்டியில் உள்ள LuLu ஐகான�
 #. window title: a web page used Click'n'Load (a link site's button that sends its links to this program)
 #, fuzzy
 msgid "Click'n'Load"
-msgstr "கிளிக்'ன்'லோட்"
+msgstr "Click'n'Load"
 
 #. text in cnl.rs
 #. notice: Click'n'Load couldn't start; {port} is 9666; JDownloader is another download manager that uses the same port
@@ -10912,8 +10914,9 @@ msgstr "சான் மரினோ"
 
 #. text in a dialog box
 #. Certificate warning: Subject Alternative Names (SAN) on the certificate
+#, fuzzy
 msgid "SAN: {san}"
-msgstr ""
+msgstr "SAN: {san}"
 
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -13955,7 +13958,7 @@ msgstr "புதுப்பிப்பு உங்கள் கணினி�
 #. Site rule / a download's Connection settings: the User-Agent typed holds a control character
 #, fuzzy
 msgid "The User-Agent has a character a header can't hold"
-msgstr "பயனர்-முகவரில் தலைப்பில் இருக்க முடியாத ஒரு எழுத்து உள்ளது"
+msgstr "User-Agent-இல் தலைப்பு கொண்டிருக்க முடியாத எழுத்து உள்ளது"
 
 #. text in netcheck.rs
 #. added to a download's error (#2545): {vpn} = a VPN's network adapter (ProtonVPN, wg0...)
@@ -15470,18 +15473,18 @@ msgstr "சேவையகங்கள்/தளங்களுக்கான �
 #. Site rules: column title: the User-Agent the rule sends (the name a browser or program gives itself to sites)
 #, fuzzy
 msgid "User-Agent"
-msgstr "பயனர் முகவர்"
+msgstr "User-Agent"
 
 #. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #, fuzzy
 msgid "User-Agent for manually added downloads:"
-msgstr "கைமுறையாகச் சேர்க்கப்பட்ட பதிவிறக்கங்களுக்கான பயனர்-முகவர்:"
+msgstr "கைமுறையாகச் சேர்க்கப்பட்ட பதிவிறக்கங்களுக்கான User-Agent:"
 
 #. text in a download's Properties window; text in requestedit.rs
 #. Site rule / a download's Connection settings: label before the User-Agent box (the name the browser or program gives itself to sites)
 #, fuzzy
 msgid "User-Agent:"
-msgstr "பயனர் முகவர்:"
+msgstr "User-Agent:"
 
 #. text in the Options window
 #, fuzzy
@@ -16227,13 +16230,13 @@ msgstr "உங்கள் உலாவி"
 #. text in the Options window
 #, fuzzy
 msgid "Your default browser isn't one MDM knows: a current Chrome's User-Agent"
-msgstr "உங்கள் இயல்புநிலை உலாவி MDM அறிந்த ஒன்றல்ல: தற்போதைய Chrome இன் பயனர்-முகவர்"
+msgstr "உங்கள் இயல்புநிலை உலாவி MDM-க்குத் தெரிந்த ஒன்று அல்ல: தற்போதைய Chrome-இன் User-Agent"
 
 #. text in the Options window
 #. tooltip; {browser} is a browser and its version, e.g. "Brave 157"
 #, fuzzy
 msgid "Your default browser's User-Agent: {browser}"
-msgstr "உங்கள் இயல்புநிலை உலாவியின் பயனர்-முகவர்: {browser}"
+msgstr "உங்கள் இயல்புநிலை உலாவியின் User-Agent: {browser}"
 
 #. text in the settings
 #. Options → DNS: the name of a DNS the user typed in, in messages: "your DNS (DNS over TLS)"
@@ -19465,7 +19468,7 @@ msgstr "வீடியோ பதிவிறக்கங்கள்(&V)"
 #, fuzzy
 msgctxt "menu"
 msgid "&Wayland"
-msgstr "வேலேண்ட்(&W)"
+msgstr "&Wayland"
 
 #. menu command in the main window
 #. View menu: submenu choosing the window system MDM's windows use on Linux (X11 through XWayland, or Wayland)
@@ -19481,7 +19484,7 @@ msgstr "&சாளர அமைப்பு"
 #, fuzzy
 msgctxt "menu"
 msgid "&X11 (XWayland)"
-msgstr "X11 (Xவேலேண்ட்)(&X)"
+msgstr "&X11 (XWayland)"
 
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -19843,7 +19846,7 @@ msgstr "வரிசையைத் திருத்தவும்"
 #, fuzzy
 msgctxt "menu"
 msgid "Emerald"
-msgstr "எமரால்டு"
+msgstr "Emerald"
 
 #. menu command in the main window
 #. verb: unpack the downloaded archive (zip, 7z, rar) into its folder
@@ -19989,7 +19992,7 @@ msgstr "Metal ஆனது மென்பொருள் ரெண்டரர�
 #, fuzzy
 msgctxt "menu"
 msgid "Metro"
-msgstr "மெட்ரோ"
+msgstr "Metro"
 
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -20138,7 +20141,7 @@ msgstr "பண்புகள்"
 #, fuzzy
 msgctxt "menu"
 msgid "pywal"
-msgstr "பைவால்"
+msgstr "pywal"
 
 #. menu command in the main window
 #. verb: download the file again from the start
