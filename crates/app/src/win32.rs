@@ -5938,6 +5938,59 @@ impl Drop for LookKeys {
     }
 }
 
+/// Whether `file` is on a fixed drive (`C:\`), the drives Windows keeps a Recycle Bin on.
+pub fn fixed_drive(file: &std::path::Path) -> bool {
+    use std::os::windows::ffi::OsStrExt;
+    use std::path::Component;
+    use windows_sys::Win32::Storage::FileSystem::GetDriveTypeW;
+    const DRIVE_FIXED: u32 = 3;
+    // Its drive's root, `C:\`; a network path (`\\server\share`) or none: no bin.
+    let Some(Component::Prefix(p)) = file.components().next() else {
+        return false;
+    };
+    if !matches!(
+        p.kind(),
+        std::path::Prefix::Disk(_) | std::path::Prefix::VerbatimDisk(_)
+    ) {
+        return false;
+    }
+    let root: Vec<u16> = p
+        .as_os_str()
+        .encode_wide()
+        .chain("\\".encode_utf16())
+        .chain(Some(0))
+        .collect();
+    // SAFETY: a NUL-terminated wide string that lives through the call.
+    unsafe { GetDriveTypeW(root.as_ptr()) == DRIVE_FIXED }
+}
+
+/// The shell's own delete with Undo: the Recycle Bin, without asking or showing progress.
+pub fn recycle(file: &std::path::Path) -> std::io::Result<()> {
+    use std::io;
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::UI::Shell::{
+        FO_DELETE, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT, SHFILEOPSTRUCTW,
+        SHFileOperationW,
+    };
+    let path = std::path::absolute(file)?;
+    // A list of paths ends with two NULs.
+    let from: Vec<u16> = path.as_os_str().encode_wide().chain([0, 0]).collect();
+    // SAFETY: plain data; every field it reads is set below or left zero, as the shell
+    // takes it.
+    let mut op: SHFILEOPSTRUCTW = unsafe { std::mem::zeroed() };
+    op.wFunc = FO_DELETE;
+    op.pFrom = from.as_ptr();
+    op.fFlags = (FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_NOERRORUI | FOF_SILENT) as _;
+    // SAFETY: `op` and the path list it points to live through the call.
+    let code = unsafe { SHFileOperationW(&mut op) };
+    if code != 0 || op.fAnyOperationsAborted != 0 || file.exists() {
+        return Err(io::Error::other(format!(
+            "the Recycle Bin didn't take it (code {code})"
+        )));
+    }
+    Ok(())
+}
+
 /// Windows' "Animation effects" (Settings → Accessibility → Visual effects; Control Panel's
 /// "Animate controls and elements inside windows"): whether motion inside windows is on
 /// (#2188, as #2138 read it).

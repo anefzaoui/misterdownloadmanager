@@ -6710,7 +6710,7 @@ impl App {
                     i.status == Status::Complete,
                     later,
                 )
-                .to_bin(),
+                .binned(),
             );
         }
         // What Preview made for it still goes (#1682), the row gone.

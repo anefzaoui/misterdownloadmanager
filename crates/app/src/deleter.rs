@@ -84,7 +84,7 @@ impl Doomed {
     }
 
     /// Its finished file goes to the bin where its drive has one, else for good (#2661).
-    pub fn to_bin(mut self) -> Doomed {
+    pub fn binned(mut self) -> Doomed {
         self.to_bin = true;
         self
     }

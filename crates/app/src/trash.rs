@@ -31,7 +31,7 @@ pub fn has_bin(file: &Path) -> bool {
 
 #[cfg(windows)]
 fn bin_on(file: &Path) -> bool {
-    windows::fixed_drive(file)
+    crate::win32::fixed_drive(file)
 }
 
 #[cfg(target_os = "macos")]
@@ -65,12 +65,12 @@ pub fn to_bin(file: &Path) -> io::Result<()> {
 
 #[cfg(windows)]
 fn send(file: &Path) -> io::Result<()> {
-    windows::recycle(file)
+    crate::win32::recycle(file)
 }
 
 #[cfg(target_os = "macos")]
 fn send(file: &Path) -> io::Result<()> {
-    macos::trash(file)
+    crate::unix::trash_item(file)
 }
 
 #[cfg(all(unix, not(target_os = "macos"), not(target_os = "android")))]
@@ -86,97 +86,23 @@ fn send(_file: &Path) -> io::Result<()> {
     Err(io::Error::other("no bin here"))
 }
 
-#[cfg(windows)]
-mod windows {
-    use std::io;
-    use std::os::windows::ffi::OsStrExt;
-    use std::path::{Component, Path};
-
-    /// Whether `file` is on a fixed drive (`C:\`), the drives Windows keeps a Recycle Bin on.
-    pub fn fixed_drive(file: &Path) -> bool {
-        use windows_sys::Win32::Storage::FileSystem::GetDriveTypeW;
-        const DRIVE_FIXED: u32 = 3;
-        // Its drive's root, `C:\`; a network path (`\\server\share`) or none: no bin.
-        let Some(Component::Prefix(p)) = file.components().next() else {
-            return false;
-        };
-        if !matches!(
-            p.kind(),
-            std::path::Prefix::Disk(_) | std::path::Prefix::VerbatimDisk(_)
-        ) {
-            return false;
-        }
-        let root: Vec<u16> = p
-            .as_os_str()
-            .encode_wide()
-            .chain("\\".encode_utf16())
-            .chain(Some(0))
-            .collect();
-        // SAFETY: a NUL-terminated wide string that lives through the call.
-        unsafe { GetDriveTypeW(root.as_ptr()) == DRIVE_FIXED }
-    }
-
-    /// The shell's own delete with Undo: the Recycle Bin, without asking or showing progress.
-    pub fn recycle(file: &Path) -> io::Result<()> {
-        use windows_sys::Win32::UI::Shell::{
-            FO_DELETE, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT,
-            SHFILEOPSTRUCTW, SHFileOperationW,
-        };
-        let path = std::path::absolute(file)?;
-        // A list of paths ends with two NULs.
-        let from: Vec<u16> = path.as_os_str().encode_wide().chain([0, 0]).collect();
-        // SAFETY: plain data; every field it reads is set below or left zero, as the shell
-        // takes it.
-        let mut op: SHFILEOPSTRUCTW = unsafe { std::mem::zeroed() };
-        op.wFunc = FO_DELETE;
-        op.pFrom = from.as_ptr();
-        op.fFlags = (FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_NOERRORUI | FOF_SILENT) as _;
-        // SAFETY: `op` and the path list it points to live through the call.
-        let code = unsafe { SHFileOperationW(&mut op) };
-        if code != 0 || op.fAnyOperationsAborted != 0 || file.exists() {
-            return Err(io::Error::other(format!(
-                "the Recycle Bin didn't take it (code {code})"
-            )));
-        }
-        Ok(())
-    }
-}
-
-#[cfg(target_os = "macos")]
-mod macos {
-    use std::io;
-    use std::path::Path;
-
-    /// Foundation's own: the file goes to the Trash of its volume.
-    pub fn trash(file: &Path) -> io::Result<()> {
-        use objc2_foundation::{NSFileManager, NSString, NSURL};
-        let path = std::path::absolute(file)?;
-        let path = NSString::from_str(&path.to_string_lossy());
-        #[allow(unused_unsafe)]
-        // SAFETY: a file URL made from a path, and the default file manager, on this thread.
-        let done = unsafe {
-            let url = NSURL::fileURLWithPath(&path);
-            NSFileManager::defaultManager().trashItemAtURL_resultingItemURL_error(&url, None)
-        };
-        done.map_err(|e| io::Error::other(e.localizedDescription().to_string()))
-    }
-}
-
 /// The freedesktop.org Trash, as the desktops and their file managers keep it: the home
 /// folder's, `$XDG_DATA_HOME/Trash` (`~/.local/share/Trash`), its files in `files/` and what to
 /// restore them as in `info/<name>.trashinfo`.
 #[cfg(any(all(unix, not(target_os = "macos"), not(target_os = "android")), test))]
 mod freedesktop {
     use std::io::{self, Write};
-    use std::path::{Path, PathBuf};
+    use std::path::Path;
 
     /// The home folder's Trash, made if need be. None without a home.
     #[cfg(all(unix, not(target_os = "macos"), not(target_os = "android")))]
-    pub fn home_trash() -> Option<PathBuf> {
+    pub fn home_trash() -> Option<std::path::PathBuf> {
         let data = std::env::var_os("XDG_DATA_HOME")
-            .map(PathBuf::from)
+            .map(std::path::PathBuf::from)
             .filter(|p| p.is_absolute())
-            .or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".local/share")))?;
+            .or_else(|| {
+                Some(std::path::PathBuf::from(std::env::var_os("HOME")?).join(".local/share"))
+            })?;
         let trash = data.join("Trash");
         std::fs::create_dir_all(trash.join("files")).ok()?;
         std::fs::create_dir_all(trash.join("info")).ok()?;

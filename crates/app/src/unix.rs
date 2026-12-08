@@ -5911,6 +5911,23 @@ pub(crate) fn fallback_rename_no_replace(from: &Path, to: &Path) -> std::io::Res
 #[cfg(target_os = "macos")]
 pub use macos_hotkey::GlobalHotKeyOs;
 
+#[cfg(target_os = "macos")]
+/// Foundation's own Trash for a deleted download's file (#2661, `crate::trash`): the file
+/// goes to the Trash of its volume.
+pub fn trash_item(file: &std::path::Path) -> std::io::Result<()> {
+    use objc2_foundation::{NSFileManager, NSString, NSURL};
+    use std::io;
+    let path = std::path::absolute(file)?;
+    let path = NSString::from_str(&path.to_string_lossy());
+    #[allow(unused_unsafe)]
+    // SAFETY: a file URL made from a path, and the default file manager, on this thread.
+    let done = unsafe {
+        let url = NSURL::fileURLWithPath(&path);
+        NSFileManager::defaultManager().trashItemAtURL_resultingItemURL_error(&url, None)
+    };
+    done.map_err(|e| io::Error::other(e.localizedDescription().to_string()))
+}
+
 #[cfg(test)]
 mod macos_focus_tests {
     #[test]
