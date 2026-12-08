@@ -29,6 +29,7 @@ pub mod sites;
 pub mod slowdisk;
 mod sparse;
 pub mod state;
+pub mod stepping;
 pub mod tls;
 pub mod unlock;
 pub mod verify;

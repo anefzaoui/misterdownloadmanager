@@ -1051,6 +1051,12 @@ msgstr "Un segredo debe ter polo menos {n} caracteres e non conter espazos: mant
 msgid "a server on this computer sent the download elsewhere, which would not go through {adapter}"
 msgstr "un servidor neste equipo enviou a descarga a outro lugar, que non pasaría por {adapter}"
 
+#. text in the Options window
+#. hover help of the checkbox "Learn the best number of connections for each server"
+#, fuzzy
+msgid "A server's first downloads start with 2 connections and add more while that makes them faster. The fastest number is then used for that server, never more than set here. Turning this off forgets what was learned."
+msgstr "As primeiras descargas dun servidor comezan con 2 conexións e engaden máis mentres iso aumente a velocidade. Despois úsase o número máis rápido para ese servidor, nunca máis do establecido aquí. Se se desactiva isto, esquecerase o aprendido."
+
 #. text in the Options window; text in phonesettings.rs
 #. Import settings: why the settings that run a program (the 7-Zip program, yt-dlp's own config) are not ticked when the review opens
 #, fuzzy
@@ -6786,6 +6792,13 @@ msgstr "Letonia"
 #, fuzzy
 msgid "Launch Mister Download Manager on startup"
 msgstr "Iniciar Mister Download Manager ao arrancar"
+
+#. checkbox in the Options window; text in phoneoptions.rs; text in settingsnames.rs
+#. checkbox under the number of connections: MDM tries more connections on each server's downloads and keeps the number that was fastest
+#. Import settings: Options → Connection: MDM measures how many connections each server is fastest with
+#, fuzzy
+msgid "Learn the best number of connections for each server"
+msgstr "Aprender o mellor número de conexións para cada servidor"
 
 #. text in filetreeview.rs; text in phonefiletree.rs
 #. a torrent's files: a button that leaves out every file the search shows

@@ -1120,6 +1120,12 @@ msgstr "Тајна фраза мора имати најмање {n} знако�
 msgid "a server on this computer sent the download elsewhere, which would not go through {adapter}"
 msgstr "сервер на овом рачунару је преусмерио преузимање на друго место, које не би прошло кроз {adapter}"
 
+#. text in the Options window
+#. hover help of the checkbox "Learn the best number of connections for each server"
+#, fuzzy
+msgid "A server's first downloads start with 2 connections and add more while that makes them faster. The fastest number is then used for that server, never more than set here. Turning this off forgets what was learned."
+msgstr "Прва преузимања са сервера почињу са 2 везе и додају још све док се брзина повећава. Најбржа вредност се затим користи за тај сервер, али не више од овде постављене вредности. Искључивање ове опције брише научене податке."
+
 #. text in the Options window; text in phonesettings.rs
 #. Import settings: why the settings that run a program (the 7-Zip program, yt-dlp's own config) are not ticked when the review opens
 #, fuzzy
@@ -6851,6 +6857,13 @@ msgstr "Летонија"
 #, fuzzy
 msgid "Launch Mister Download Manager on startup"
 msgstr "Покрени Mister Download Manager при покретању система"
+
+#. checkbox in the Options window; text in phoneoptions.rs; text in settingsnames.rs
+#. checkbox under the number of connections: MDM tries more connections on each server's downloads and keeps the number that was fastest
+#. Import settings: Options → Connection: MDM measures how many connections each server is fastest with
+#, fuzzy
+msgid "Learn the best number of connections for each server"
+msgstr "Научите најбољи број веза за сваки сервер"
 
 #. text in filetreeview.rs; text in phonefiletree.rs
 #. a torrent's files: a button that leaves out every file the search shows

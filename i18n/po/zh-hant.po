@@ -982,6 +982,12 @@ msgstr "密碼至少需要 {n} 個字元，且不能包含空格：先前的密�
 msgid "a server on this computer sent the download elsewhere, which would not go through {adapter}"
 msgstr "此電腦上的伺服器將下載傳送到其他位置，無法透過 {adapter} 傳送"
 
+#. text in the Options window
+#. hover help of the checkbox "Learn the best number of connections for each server"
+#, fuzzy
+msgid "A server's first downloads start with 2 connections and add more while that makes them faster. The fastest number is then used for that server, never more than set here. Turning this off forgets what was learned."
+msgstr "伺服器的首次下載會以 2 個連線開始，並在能提升速度時新增更多連線。之後該伺服器將使用速度最快的連線數，且絕不超過此處的設定。關閉此選項會清除已記錄的資料。"
+
 #. text in the Options window; text in phonesettings.rs
 #. Import settings: why the settings that run a program (the 7-Zip program, yt-dlp's own config) are not ticked when the review opens
 #, fuzzy
@@ -6713,6 +6719,13 @@ msgstr "拉脫維亞"
 #, fuzzy
 msgid "Launch Mister Download Manager on startup"
 msgstr "開機時執行 Mister Download Manager"
+
+#. checkbox in the Options window; text in phoneoptions.rs; text in settingsnames.rs
+#. checkbox under the number of connections: MDM tries more connections on each server's downloads and keeps the number that was fastest
+#. Import settings: Options → Connection: MDM measures how many connections each server is fastest with
+#, fuzzy
+msgid "Learn the best number of connections for each server"
+msgstr "自動學習每個伺服器的最佳連線數"
 
 #. text in filetreeview.rs; text in phonefiletree.rs
 #. a torrent's files: a button that leaves out every file the search shows

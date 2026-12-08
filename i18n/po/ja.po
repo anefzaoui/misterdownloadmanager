@@ -982,6 +982,12 @@ msgstr "シークレットは {n} 文字以上で、スペースを含めるこ�
 msgid "a server on this computer sent the download elsewhere, which would not go through {adapter}"
 msgstr "このコンピューター上のサーバーがダウンロードを別の場所に送信しましたが、{adapter} を経由しない場所です"
 
+#. text in the Options window
+#. hover help of the checkbox "Learn the best number of connections for each server"
+#, fuzzy
+msgid "A server's first downloads start with 2 connections and add more while that makes them faster. The fastest number is then used for that server, never more than set here. Turning this off forgets what was learned."
+msgstr "サーバーの最初のダウンロードは 2 つの接続で開始し、速度が向上する限り接続数を増やします。その後、最速の接続数がそのサーバーに使用されます (ここで設定された値を超えることはありません)。これを無効にすると、学習した情報が消去されます。"
+
 #. text in the Options window; text in phonesettings.rs
 #. Import settings: why the settings that run a program (the 7-Zip program, yt-dlp's own config) are not ticked when the review opens
 #, fuzzy
@@ -6714,6 +6720,13 @@ msgstr "ラトビア"
 #, fuzzy
 msgid "Launch Mister Download Manager on startup"
 msgstr "Mister Download Manager をスタートアップ時に起動する"
+
+#. checkbox in the Options window; text in phoneoptions.rs; text in settingsnames.rs
+#. checkbox under the number of connections: MDM tries more connections on each server's downloads and keeps the number that was fastest
+#. Import settings: Options → Connection: MDM measures how many connections each server is fastest with
+#, fuzzy
+msgid "Learn the best number of connections for each server"
+msgstr "サーバーごとに最適な接続数を自動調整する"
 
 #. text in filetreeview.rs; text in phonefiletree.rs
 #. a torrent's files: a button that leaves out every file the search shows
