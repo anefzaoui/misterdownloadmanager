@@ -2832,7 +2832,7 @@ fn remaximize_watch(window: u32, round: u64, why: &str) -> Result<(), Box<dyn st
         // Each check logged: a reading like the one before, every tenth time only.
         same = if last == Some(reading) { same + 1 } else { 0 };
         last = Some(reading);
-        if same % 10 == 0 || step != RemaximizeStep::Wait {
+        if same.is_multiple_of(10) || step != RemaximizeStep::Wait {
             tracing::info!(
                 "main window: maximize again ({why}), check {check} at {} ms: WM_STATE {:?}, \
                  viewable {}, maximized {}, the window manager's for {:?} ms, asked {asks} \
