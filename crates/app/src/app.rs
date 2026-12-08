@@ -1462,15 +1462,15 @@ fn minimize_watch() -> egui::Id {
 /// before it shows minimized.
 const TRAY_GRACE: Duration = Duration::from_secs(30);
 
-/// Linux, X11: how long a main window shown waits before it is maximized again where the window
-/// manager's state can't be read ([`App::remaximize_tick`], #2418): by then it has it.
-#[cfg(target_os = "linux")]
-const REMAXIMIZE_UNTOLD: Duration = Duration::from_secs(1);
-
-/// Linux, X11: how long after it is shown the main window may still be maximized again (a window
-/// that never shows, or never reads shown, isn't maximized later, out of the blue).
-#[cfg(target_os = "linux")]
-const REMAXIMIZE_WITHIN: Duration = Duration::from_secs(5);
+/// The main window's place as saved (`App::remember_layout`): the top-left corner of its frame,
+/// where the start puts it back (lib.rs, `with_position`, which X11's window managers read as
+/// the frame's place). Its client area's place less the frame around it (`frame`, as the window
+/// manager says it) where that is known, else egui's outer position: on GNOME, some starts read
+/// that as the client area's place (winit's copy of the frame at 0), and each such start moved
+/// the window down by its title bar (#2418).
+fn frame_origin(outer: egui::Pos2, inner: egui::Pos2, frame: Option<egui::Vec2>) -> egui::Pos2 {
+    frame.map_or(outer, |f| inner - f)
+}
 
 /// How long after the main window loses focus a tray toggle still counts it as in
 /// front (#520): clicking the icon makes the taskbar the foreground window first,
@@ -1654,11 +1654,10 @@ pub struct App {
     a11y_lang: &'static str,
     /// Maximized as last seen (the saved size is the restored window's, not the screen's).
     maximized: Option<bool>,
-    /// Linux, X11 and XWayland: the main window waits to be maximized again, once the window
-    /// manager has it ([`App::remaximize_tick`], #2418): since when (None until the first frame,
-    /// at the start).
+    /// Linux, X11 and XWayland: the main window was left maximized; it is maximized again at the
+    /// first frame, once the window manager has it (`unix::remaximize_main_window`, #2418).
     #[cfg(target_os = "linux")]
-    remaximize: Option<Option<Instant>>,
+    remaximize_at_start: bool,
     all_open: bool,
     unfinished_open: bool,
     finished_open: bool,
@@ -2092,6 +2091,11 @@ pub struct App {
     zoom: f32,
     /// The main window was brought inside the screen after the start (scale::fit_window).
     fitted: bool,
+    /// Linux, X11 and XWayland: the window manager's frame around the main window (left and
+    /// top, in points) as read from the X server for its inner and outer rects
+    /// (`unix::main_window_frame`, `remember_layout`): read again when they change.
+    #[cfg(target_os = "linux")]
+    frame_read: Option<(egui::Rect, egui::Rect, Option<egui::Vec2>)>,
     /// View → Theme's choices (#45), and the number of the theme watcher's answer they come from
     /// (`lookwatch::theme_files`: taken again when it changes).
     theme_list: Vec<crate::themefile::Entry>,
@@ -2774,11 +2778,9 @@ impl App {
             // Maximized when it was left: winit asks as it makes the window, before GNOME's
             // mutter manages it, which drops the ask (#2418). Asked again once it has it.
             #[cfg(target_os = "linux")]
-            remaximize: (settings.window_maximized
+            remaximize_at_start: settings.window_maximized
                 && !crate::offscreen()
-                && !crate::unix::on_wayland()
-                && !matches!(start, crate::Start::Session | crate::Start::Hidden))
-            .then_some(None),
+                && !matches!(start, crate::Start::Session | crate::Start::Hidden),
             a11y_lang: "",
             ui_ctx: ctx.clone(),
             tree_keys: false,
@@ -3009,6 +3011,8 @@ impl App {
             theme_checked: None,
             zoom: 1.0,
             fitted: false,
+            #[cfg(target_os = "linux")]
+            frame_read: None,
             // The built-ins until the watcher's first look at the themes folder (#719).
             theme_list: crate::themefile::list_in(None, None),
             theme_files_seen: 0,
@@ -6997,49 +7001,29 @@ impl App {
         // out of the window list (EWMH drops a withdrawn window's state; KDE Plasma and GNOME
         // brought it back from the tray at its maximized size but no longer maximized, #2418).
         // Maximized again as it was last seen (the saved state for a start in the tray), once
-        // the window manager has it back ([`App::remaximize_tick`]).
+        // the window manager has it back (`unix::remaximize_main_window`); on Wayland's own
+        // windows, asked now.
         #[cfg(target_os = "linux")]
         if was_hidden
             && !crate::offscreen()
             && self.maximized.unwrap_or(self.settings.window_maximized)
+            && !crate::unix::remaximize_main_window("shown from the notification area")
         {
-            self.remaximize = Some(Some(Instant::now()));
+            ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(true));
         }
         crate::dialogs::focus(ctx, egui::ViewportId::ROOT);
         ctx.request_repaint();
     }
 
-    /// Linux, X11 and XWayland: the main window maximized again (`remaximize`) once the
-    /// window manager has it back, shown in its normal state (`unix::main_window_managed`; where
-    /// that can't be told, [`REMAXIMIZE_UNTOLD`] after). Asked as the window was mapped, GNOME's
-    /// mutter dropped it (it doesn't manage the window yet), and so did a state set on the
-    /// withdrawn window before (EWMH's other way); asked once it manages the window, it holds
-    /// (#2418, on the lab's Ubuntu VM). The frame's own reading (egui's focus and minimized) is
-    /// no sign: in the frame that shows the window it is still the one from before it was
-    /// hidden. Given up after [`REMAXIMIZE_WITHIN`].
+    /// Linux, X11 and XWayland: at the first frame, the main window left maximized is maximized
+    /// again once the window manager has it (`unix::remaximize_main_window`, #2418): GNOME's
+    /// mutter dropped winit's ask, made with the window before mutter managed it. On Wayland's
+    /// own windows winit's ask is the one.
     #[cfg(target_os = "linux")]
-    fn remaximize_tick(&mut self, ctx: &egui::Context) {
-        let Some(since) = self.remaximize else {
-            return;
-        };
-        // At the start, counted from the first frame (the window shows just after it).
-        let since = since.unwrap_or_else(Instant::now);
-        self.remaximize = Some(Some(since));
-        let waited = since.elapsed();
-        if self.hidden || waited >= REMAXIMIZE_WITHIN {
-            self.remaximize = None;
-            return;
+    fn remaximize_tick(&mut self) {
+        if std::mem::take(&mut self.remaximize_at_start) {
+            crate::unix::remaximize_main_window("started maximized");
         }
-        let managed = crate::unix::main_window_managed().unwrap_or(waited >= REMAXIMIZE_UNTOLD);
-        if !managed {
-            ctx.request_repaint_after(Duration::from_millis(100));
-            return;
-        }
-        self.remaximize = None;
-        // Asked even when it may read maximized already (a window manager that kept the start's
-        // own ask): that reading may be the stale one, and the ask changes nothing then.
-        tracing::info!("main window: maximized again, as it was left (#2418)");
-        ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(true));
     }
 
     /// Global shortcut (#558): show and focus the window when hidden, minimized, or behind
@@ -7446,7 +7430,7 @@ impl App {
             }
         }
         #[cfg(target_os = "linux")]
-        self.remaximize_tick(ctx);
+        self.remaximize_tick();
         // Options → General → "Minimize to the notification area" (#63): Minimize hides the
         // window there too, where a tray shows the icon. Wayland can't hide a window: there it
         // stays minimized, in the dock, as it was.
@@ -16355,9 +16339,9 @@ impl App {
         });
         // Minimized or in the notification area, the window's state isn't the layout: X11's
         // window manager forgets a withdrawn window was maximized (#2418). Nor while it waits
-        // to be maximized again (`remaximize_tick`).
+        // to be maximized again (`unix::remaximize_main_window`).
         #[cfg(target_os = "linux")]
-        let settling = self.remaximize.is_some();
+        let settling = crate::unix::remaximize_pending();
         #[cfg(not(target_os = "linux"))]
         let settling = false;
         if minimized == Some(true) || self.hidden || settling {
@@ -16373,9 +16357,25 @@ impl App {
         if self.maximized == Some(false)
             && let (Some(outer), Some(inner)) = (outer, inner)
         {
+            // Linux, X11: the frame as the window manager says it, not winit's copy (#2418).
+            #[cfg(target_os = "linux")]
+            let frame = match self.frame_read {
+                Some((i, o, frame)) if i == inner && o == outer => frame,
+                _ => {
+                    let ppp = ctx.pixels_per_point();
+                    let frame = crate::unix::main_window_frame()
+                        .map(|(left, top)| egui::vec2(left as f32, top as f32) / ppp);
+                    self.frame_read = Some((inner, outer, frame));
+                    frame
+                }
+            };
+            #[cfg(not(target_os = "linux"))]
+            let frame = None;
+            let origin = frame_origin(outer.min, inner.min, frame);
+            let s = &mut self.settings;
             let rect = [
-                (outer.min.x * zoom).round() as i32,
-                (outer.min.y * zoom).round() as i32,
+                (origin.x * zoom).round() as i32,
+                (origin.y * zoom).round() as i32,
                 (inner.width() * zoom).round() as i32,
                 (inner.height() * zoom).round() as i32,
             ];
@@ -27082,5 +27082,36 @@ mod finished_torrent_files_tests {
         // Running (a run of its own, a finished one being seeded too): the run takes it.
         assert_eq!(rule(true, false, false, true), (false, false));
         assert_eq!(rule(true, true, true, true), (false, false));
+    }
+}
+
+#[cfg(test)]
+mod layout_tests {
+    use super::frame_origin;
+    use egui::{Pos2, pos2, vec2};
+
+    /// A window manager that puts a window's frame where the start asked (X11's north-west
+    /// gravity, as GNOME's mutter does): the client area lands below the title bar.
+    fn start_at(saved: Pos2, title_bar: f32) -> Pos2 {
+        saved + vec2(0.0, title_bar)
+    }
+
+    /// #2418: save, start again, save, five times over: the saved place stays where it was,
+    /// even when egui's outer position reads the client area's (winit's copy of the frame at 0).
+    #[test]
+    fn the_saved_place_is_kept_over_restarts() {
+        let first = pos2(66.0, 69.0);
+        let mut saved = first;
+        for _ in 0..5 {
+            let client = start_at(saved, 37.0);
+            let stale_outer = client;
+            saved = frame_origin(stale_outer, client, Some(vec2(0.0, 37.0)));
+            assert_eq!(saved, first);
+        }
+        // What was saved before: egui's outer position alone, a title bar lower at each start.
+        let client = start_at(first, 37.0);
+        assert_eq!(frame_origin(client, client, None), pos2(66.0, 106.0));
+        // No frame of the window manager's (a theme that draws its own title bar): the same place.
+        assert_eq!(frame_origin(first, first, Some(vec2(0.0, 0.0))), first);
     }
 }
