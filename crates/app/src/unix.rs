@@ -5914,6 +5914,7 @@ pub use macos_hotkey::GlobalHotKeyOs;
 #[cfg(target_os = "macos")]
 /// Foundation's own Trash for a deleted download's file (#2661, `crate::trash`): the file
 /// goes to the Trash of its volume.
+#[allow(unsafe_code)]
 pub fn trash_item(file: &std::path::Path) -> std::io::Result<()> {
     use objc2_foundation::{NSFileManager, NSString, NSURL};
     use std::io;
