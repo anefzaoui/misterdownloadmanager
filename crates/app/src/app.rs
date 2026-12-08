@@ -1658,6 +1658,11 @@ pub struct App {
     /// first frame, once the window manager has it (`unix::remaximize_main_window`, #2418).
     #[cfg(target_os = "linux")]
     remaximize_at_start: bool,
+    /// Linux: the main window waited to be maximized again when the layout was last looked at
+    /// (`remember_layout`): the frame after the wait ends is skipped too, as its reading of the
+    /// window was taken before the wait ended.
+    #[cfg(target_os = "linux")]
+    remaximize_seen: bool,
     all_open: bool,
     unfinished_open: bool,
     finished_open: bool,
@@ -2781,6 +2786,8 @@ impl App {
             remaximize_at_start: settings.window_maximized
                 && !crate::offscreen()
                 && !matches!(start, crate::Start::Session | crate::Start::Hidden),
+            #[cfg(target_os = "linux")]
+            remaximize_seen: false,
             a11y_lang: "",
             ui_ctx: ctx.clone(),
             tree_keys: false,
@@ -16339,9 +16346,14 @@ impl App {
         });
         // Minimized or in the notification area, the window's state isn't the layout: X11's
         // window manager forgets a withdrawn window was maximized (#2418). Nor while it waits
-        // to be maximized again (`unix::remaximize_main_window`).
+        // to be maximized again (`unix::remaximize_main_window`), nor in the frame after: its
+        // reading was taken at the frame's start, and the wait may have ended since (the size
+        // the window came back at, unmaximized, was saved as its size).
         #[cfg(target_os = "linux")]
-        let settling = crate::unix::remaximize_pending();
+        let settling = {
+            let pending = crate::unix::remaximize_pending();
+            std::mem::replace(&mut self.remaximize_seen, pending) || pending
+        };
         #[cfg(not(target_os = "linux"))]
         let settling = false;
         if minimized == Some(true) || self.hidden || settling {
