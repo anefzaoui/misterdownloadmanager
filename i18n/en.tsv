@@ -65,9 +65,13 @@
 #. {n} = a number (keep the braces as they are)
 @plural	There is {n} more download waiting. Cancel it too?|There are {n} more downloads waiting. Cancel them too?	There is {n} more download waiting. Cancel it too?|There are {n} more downloads waiting. Cancel them too?
 #. count in a dialog box
-#. under "Also delete the files from disk", while it is ticked: how many of the downloads being deleted are finished, whose complete files are deleted from the disk too
+#. under "Also delete the files from disk", while it is ticked: how many of the downloads being deleted are finished, whose complete files are deleted from the disk too (for good: their drive has no Recycle Bin or Trash)
 #. {n} = a number (keep the braces as they are)
 @plural	This also deletes {n} finished file.|This also deletes {n} finished files.	This also deletes {n} finished file.|This also deletes {n} finished files.
+#. count in a dialog box
+#. under "Also delete the files from disk", while it is ticked: how many finished files go to the system's bin (Windows' Recycle Bin, the Trash), where they can be restored from; {bin} is "Recycle Bin" or "Trash"
+#. {n} = a number (keep the braces as they are)
+@plural	This also moves {n} finished file to the {bin}.|This also moves {n} finished files to the {bin}.	This also moves {n} finished file to the {bin}.|This also moves {n} finished files to the {bin}.
 #. count in the Options window; count in phonesettings.rs
 #. Import settings: above the list of changes; {n} is how many settings Apply changes
 #. {n} = a number (keep the braces as they are)
@@ -5137,6 +5141,9 @@
 #. a live stream's status: yt-dlp records it (it shows no progress, only the size so far)
 #. the trailing ... means it is still going on: keep it
 	Recording...	Recording...
+#. text in trash.rs
+#. Windows' Recycle Bin, where a deleted download's file goes (as Windows names it)
+	Recycle Bin	Recycle Bin
 #. message or event log entry in the main window; text in archtest.rs
 #. window title, verb: download the file again from the start
 	Redownload	Redownload
@@ -7277,6 +7284,9 @@
 #. text in phone.rs; text in phonetorrent.rs; text in a download's progress window
 #. the phone's summary card: over the speed of every running download together
 	Transfer rate	Transfer rate
+#. text in trash.rs
+#. the Trash on macOS and Linux, where a deleted download's file goes
+	Trash	Trash
 #. text in phonesystem.rs
 #. the phone's queue page: how many times a failed download is tried again
 	Tries for a failed download	Tries for a failed download
