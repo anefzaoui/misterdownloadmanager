@@ -155,10 +155,11 @@ pub const AVG_SPEED: usize = 15;
 /// the least it has (132 before the icon): while nobody
 /// resized it, it grows to what the list's font needs in the interface language
 /// ([`status_width`]). Linux draws with fontconfig's interface font, often DejaVu Sans, wider
-/// than Windows' Segoe UI.
+/// than Windows' Segoe UI. Average speed has room for its title in DejaVu Sans (100 px cut it
+/// to "Average spe…" on Linux).
 pub const DEFAULT_WIDTHS: [f32; COLS] = [
     150.0, 20.0, 75.0, 148.0, 75.0, 95.0, 65.0, 200.0, 145.0, 62.0, 64.0, 92.0, 100.0, 220.0,
-    150.0, 100.0,
+    150.0, 125.0,
 ];
 /// Default display order: Source first, then IDM's (Download duration and Average speed after
 /// Time left), a
