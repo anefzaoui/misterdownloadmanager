@@ -583,6 +583,9 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ Torrents: adding a torrent that's already in the list (finished ones too) offers the trackers its new `.torrent` or magnet link brings ([#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
+- ✅ Torrents: share limits for each torrent (share ratio, time shared, time without sending anything) and what happens when one is reached: stop sharing, remove from the list, or remove with its files, asked once ([#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
+- ✅ Torrents: Add torrent checks that its **Save to** folder can be written, and says why not, before the torrent is added ([#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
 - ✅ Connections per server: a server that let two connections receive at once is never learned as allowing one (found by [@Hitsuji-mememe](https://github.com/Hitsuji-mememe) in [#2590](https://github.com/anefzaoui/misterdownloadmanager/pull/2590))
 - ✅ Android: a scheduled queue starts at its start time with MDM closed, the screen off and the
   phone dozing, stops at its stop time, never twice, and its alarm is set again after a restart;
@@ -1314,6 +1317,22 @@ Everything below ships together, in version 0.6.0, the next release.
   longer fetch everything from Maven Central, which refused them at times (429)
 - ✅ CI cancels a pull request's runs when it is merged or closed: runs of pull requests already
   merged no longer hold the runners main and the open pull requests wait for
+- ✅ CI: the Android app's debug APKs are built once, then its smoke tests (Android 14 and 16) and
+  the phone's screenshots run side by side, each in its own emulator; a pull request takes the
+  screenshots only when what they show can change
+- ✅ CI: a pull request compiles the Android app's Rust once: its unsigned release build packs the
+  library the debug APKs were built with; main still builds the release for every processor
+- ✅ CI: the Android jobs' cache of Rust's downloads is saved from main only: each pull request's
+  own copy (about 470 MB) had filled GitHub's 10 GB and pushed out the Gradle caches, so Gradle
+  fetched from Maven Central again, which refused it at times (429)
+- ✅ CI: the Android store compliance check (advisory) runs on main and by hand, and on a pull
+  request only when it changes the app's manifest, its Gradle files or what they pull in
+- ✅ CI: CodeQL analyses the Rust code of a pull request only when it changes Rust files, the
+  Cargo files or CodeQL's setup; main and its weekly run analyse everything
+- ✅ CI: a shared cache of compiled code for every Rust build CI makes (Windows, Linux, macOS,
+  Windows 7, Android), written by main and read by pull requests, so a pull request doesn't
+  compile again what main already compiled where GitHub's own cache doesn't keep it (Windows 7,
+  the Android jobs). Release builds never use it
 - ✅ Torrents: trackers are checked more carefully.
 - ✅ Download video: **Split into chapters** saves a video with chapters as one file per chapter
   too (numbered, titled, without encoding again), the whole video kept; `--split-chapters` on the
@@ -3044,6 +3063,13 @@ Everything below ships together, in version 0.6.0, the next release.
   their own files, test servers on 127.0.0.1 only, a test copy with its own data folder, deletes
   by full path, no secrets or conflict markers, no English copied in as a translation); a few
   scripts and a test fixed to match
+- ✅ More checks in CI: every translation keeps its English text's placeholders, no debugging
+  left-overs in the program's code, no local paths in public files or pull requests, a reminder
+  to word security fixes in the changelog vaguely, and the docs and the website checked for
+  spelling and for links that lead nowhere (links to other sites weekly, as a report)
+- ✅ CI catches flaky tests before they are merged: every Rust test a pull request adds or
+  changes runs 10 times in a row, and one failure, named with its run, fails the check (never
+  retried until it passes)
 
 ## Being worked on
 
@@ -3152,6 +3178,13 @@ These ship in a later version, when they're ready.
 - ✅ Windows 7: the first secure connection no longer waits 20 seconds to over a minute (Check for
   updates failed): servers are checked with Mozilla's roots first, Windows' only for what those
   can't vouch for ([#2659](https://github.com/anefzaoui/misterdownloadmanager/issues/2659))
+- 🔄 **MDM's ffmpeg from its own repository,
+  [mdm-ffmpeg](https://github.com/anefzaoui/mdm-ffmpeg)**: built in GitHub Actions from FFmpeg's
+  release source (its signature checked), LGPL, for Windows (64-bit and 32-bit for Windows 7 SP1
+  and later with no update, ARM64), Linux and macOS, each build tested on its own system, with
+  checksums, its sources and a build attestation; a weekly check opens a pull request for each new
+  FFmpeg release. On Windows 7, ffmpeg's HTTPS asks for TLS 1.2
+  ([#2733](https://github.com/anefzaoui/misterdownloadmanager/issues/2733))
 - ✅ Windows 7: MDM installs the Windows update its yt-dlp needs (KB3063858, Microsoft's own
   package, checked against a pinned SHA-256, with Windows' installer and administrator prompt)
   where it's missing, from the first start, Helpers and Download video ([#2657](https://github.com/anefzaoui/misterdownloadmanager/issues/2657))
