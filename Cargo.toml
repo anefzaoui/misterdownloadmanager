@@ -50,7 +50,7 @@ skrifa = { version = "0.44.0", default-features = false, features = ["std"] }
 # A font from the system for a script MDM's own font lists don't name (theme.rs, #1125): the
 # system's own choice (DirectWrite, CoreText) through fontique, in the same egui fork; the font
 # files are mapped, not read into memory.
-egui_system_font_provider = { git = "https://github.com/anefzaoui/egui.git", rev = "0c6e27d91d016ccd5a52ed947a66d2cb7d6c341d" }
+egui_system_font_provider = { git = "https://github.com/anefzaoui/egui.git", rev = "e0d184047a6a40a1d63d13dec78fdf3cd89ad626" }
 image = { version = "0.25.10", default-features = false, features = ["png"] }
 dirs = "7.0.0"
 # Gzipped IP blocklists, read to convert them for librqbit (crates/torrent blocklist.rs).
@@ -361,16 +361,16 @@ librqbit-upnp = { git = "https://github.com/anefzaoui/rqbit.git", rev = "ce99e75
 # (ikatson/librqbit-utp#3, #4): on Windows, one packet sent to a closed port (or one oversized
 # datagram) no longer stops uTP for the whole session, and ringbuf 0.5.
 librqbit-utp = { git = "https://github.com/ikatson/librqbit-utp.git", rev = "06e1c53c8df6edb2830d6aab64a6d4bed8479908" }
-ecolor = { git = "https://github.com/anefzaoui/egui.git", rev = "0c6e27d91d016ccd5a52ed947a66d2cb7d6c341d" }
-emath = { git = "https://github.com/anefzaoui/egui.git", rev = "0c6e27d91d016ccd5a52ed947a66d2cb7d6c341d" }
-epaint = { git = "https://github.com/anefzaoui/egui.git", rev = "0c6e27d91d016ccd5a52ed947a66d2cb7d6c341d" }
-epaint_default_fonts = { git = "https://github.com/anefzaoui/egui.git", rev = "0c6e27d91d016ccd5a52ed947a66d2cb7d6c341d" }
-egui = { git = "https://github.com/anefzaoui/egui.git", rev = "0c6e27d91d016ccd5a52ed947a66d2cb7d6c341d" }
-egui-winit = { git = "https://github.com/anefzaoui/egui.git", rev = "0c6e27d91d016ccd5a52ed947a66d2cb7d6c341d" }
-egui_glow = { git = "https://github.com/anefzaoui/egui.git", rev = "0c6e27d91d016ccd5a52ed947a66d2cb7d6c341d" }
-egui-wgpu = { git = "https://github.com/anefzaoui/egui.git", rev = "0c6e27d91d016ccd5a52ed947a66d2cb7d6c341d" }
-egui_extras = { git = "https://github.com/anefzaoui/egui.git", rev = "0c6e27d91d016ccd5a52ed947a66d2cb7d6c341d" }
-eframe = { git = "https://github.com/anefzaoui/egui.git", rev = "0c6e27d91d016ccd5a52ed947a66d2cb7d6c341d" }
+ecolor = { git = "https://github.com/anefzaoui/egui.git", rev = "e0d184047a6a40a1d63d13dec78fdf3cd89ad626" }
+emath = { git = "https://github.com/anefzaoui/egui.git", rev = "e0d184047a6a40a1d63d13dec78fdf3cd89ad626" }
+epaint = { git = "https://github.com/anefzaoui/egui.git", rev = "e0d184047a6a40a1d63d13dec78fdf3cd89ad626" }
+epaint_default_fonts = { git = "https://github.com/anefzaoui/egui.git", rev = "e0d184047a6a40a1d63d13dec78fdf3cd89ad626" }
+egui = { git = "https://github.com/anefzaoui/egui.git", rev = "e0d184047a6a40a1d63d13dec78fdf3cd89ad626" }
+egui-winit = { git = "https://github.com/anefzaoui/egui.git", rev = "e0d184047a6a40a1d63d13dec78fdf3cd89ad626" }
+egui_glow = { git = "https://github.com/anefzaoui/egui.git", rev = "e0d184047a6a40a1d63d13dec78fdf3cd89ad626" }
+egui-wgpu = { git = "https://github.com/anefzaoui/egui.git", rev = "e0d184047a6a40a1d63d13dec78fdf3cd89ad626" }
+egui_extras = { git = "https://github.com/anefzaoui/egui.git", rev = "e0d184047a6a40a1d63d13dec78fdf3cd89ad626" }
+eframe = { git = "https://github.com/anefzaoui/egui.git", rev = "e0d184047a6a40a1d63d13dec78fdf3cd89ad626" }
 # winit: storytold's craft fork at a517b38 with one change, from the owner's fork (branch
 # fix/windows-taskbar-created-reentrancy, proposed to storytold/winit's craft/0.30.13): on
 # Windows, `TaskbarCreated` no longer holds the window-state lock across Explorer's COM call,
