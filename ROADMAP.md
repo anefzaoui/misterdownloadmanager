@@ -587,6 +587,9 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 Everything below ships together, in version 0.6.0, the next release.
 
 - ✅ Linux (X11, XWayland): a maximized window brought back from the tray is maximized again, a start keeps it maximized on GNOME and KDE Plasma too, and a restart keeps the window where it was ([#2418](https://github.com/anefzaoui/misterdownloadmanager/issues/2418))
+- ✅ Tests: the engine's memory test checks the memory held for the disk while the disk holds
+  the writes, and the whole download against the larger budget a flush of its own may use, so
+  a slower machine whose flush runs during the download no longer fails it
 - ✅ Tests: four app tests that failed now and then on a busy computer no longer depend on its
   speed. The list of thousands of downloads and the torrent of 1,500 files already there count
   the work they bound (processor time, paths resolved) instead of timing it; the video look-up's
