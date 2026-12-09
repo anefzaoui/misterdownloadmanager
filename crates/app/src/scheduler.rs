@@ -1451,10 +1451,8 @@ impl Scheduler {
                     self.files_anchor = None;
                 }
                 let (y0, y1) = (b.start.y.min(end.y), b.start.y.max(end.y));
-                let shown = Rect::from_min_max(
-                    pos2(x0, y0 + top - scroll),
-                    pos2(x1, y1 + top - scroll),
-                );
+                let shown =
+                    Rect::from_min_max(pos2(x0, y0 + top - scroll), pos2(x1, y1 + top - scroll));
                 let colors = crate::theme::colors();
                 let bp = ui.painter().with_clip_rect(winui::rect(body));
                 bp.rect_filled(winui::rect(shown), 0.0, colors.marquee);
@@ -2586,7 +2584,10 @@ mod tests {
         assert_eq!(rows_in_box(40.0, 5.0, 10, 17.0), 0..3);
         assert_eq!(rows_in_box(300.0, 40.0, 5, 17.0), 2..5);
         assert_eq!(rows_in_box(-20.0, 10.0, 5, 17.0), 0..1);
-        assert!(rows_in_box(100.0, 300.0, 5, 17.0).is_empty(), "below the rows");
+        assert!(
+            rows_in_box(100.0, 300.0, 5, 17.0).is_empty(),
+            "below the rows"
+        );
         assert!(rows_in_box(-30.0, -5.0, 5, 17.0).is_empty(), "above them");
         assert!(rows_in_box(0.0, 50.0, 0, 17.0).is_empty(), "no rows");
     }
