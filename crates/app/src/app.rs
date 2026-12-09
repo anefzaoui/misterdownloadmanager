@@ -154,6 +154,49 @@ fn same_video(
         .then_some(SameVideo::Likely)
 }
 
+/// The page a video was picked on (the browser's, #607, else its Referer): what Refresh
+/// download address opens, a video's address being its stream's.
+fn video_page(item: &Item) -> Option<&str> {
+    [item.page.as_deref(), item.referer.as_deref()]
+        .into_iter()
+        .flatten()
+        .find(|p| !p.is_empty())
+}
+
+/// Whether `address`, picked on `page` (the browser's) as long as `duration`, is a new address
+/// of video `item`'s stream, for it to go on from when it waits for one (Refresh download
+/// address): the same page, and its stream signed again ([`same_stream`], or [`same_shape`] as
+/// long, as [`same_video`] tells it). Its very address is no new one.
+fn refreshed_video(
+    item: &Item,
+    address: &url::Url,
+    page: Option<&str>,
+    duration: Option<u32>,
+) -> bool {
+    let Some(video) = &item.video else {
+        return false;
+    };
+    let whole = |p: &str| p.split_once('#').map_or(p, |(p, _)| p).to_owned();
+    let same_page = matches!((video_page(item), page), (Some(a), Some(b)) if whole(a) == whole(b));
+    let as_long = matches!((video.duration, duration),
+        (Some(a), Some(b)) if a.min(b) >= LENGTH_TELLS_FROM && a.abs_diff(b) <= 1);
+    item.url != *address
+        && same_page
+        && (same_stream(&item.url, address) || (as_long && same_shape(&item.url, address)))
+}
+
+/// Whether a link copied for video `item` (Refresh download address) is one it may take: its
+/// stream signed again in its query ([`same_stream`]), or the page it was picked on, which its
+/// look-up then reads. A stream signed in its path has no length to tell it by here
+/// ([`same_shape`] alone may be another video): its page, or the browser's button, gives it.
+/// Not its very address, the expired one.
+fn video_link_fits(item: &Item, url: &url::Url) -> bool {
+    let whole = |p: &str| p.split_once('#').map_or(p, |(p, _)| p).to_owned();
+    item.url != *url
+        && (same_stream(&item.url, url)
+            || video_page(item).is_some_and(|p| whole(p) == whole(url.as_str())))
+}
+
 /// The site a stream's server is of: its host but for its first label (`cdn-7.videos.test` is
 /// `videos.test`'s); an address by number as it is.
 fn stream_site(u: &url::Url) -> Option<String> {
@@ -7985,13 +8028,17 @@ impl App {
             || item.status == Status::Complete
             || item.torrent.is_some()
             || item.remote.is_some()
-            || item.video.is_some()
             || item.gallery.is_some()
             || item.zip.is_some()
         {
             return;
         }
-        let page = item.web_page().map(str::to_owned);
+        // A video's address is its stream's (or its page's): the page to open is the one it was
+        // picked on.
+        let page = match &item.video {
+            Some(_) => video_page(item).map(str::to_owned),
+            None => item.web_page().map(str::to_owned),
+        };
         if let Some(item) = self.item(id) {
             if !item.waits_for_address {
                 // i18n: event log: after Refresh download address, the download waits for the browser's next download of the same file, whose address it takes
@@ -8029,6 +8076,20 @@ impl App {
         let Some(item) = self.items.iter().find(|i| i.id == id) else {
             return;
         };
+        // A video's address is what its look-up reads (a stream's playlist, a page), not its
+        // file: no size to compare. Its stream signed again, or its own page, is taken as it is,
+        // and the look-up finds the same video there or says why not.
+        if item.video.is_some() {
+            if video_link_fits(item, &url) {
+                self.take_video_address(id, url, source);
+            } else if let Some(dlg) = self.refresh_addrs.iter_mut().find(|d| d.id == id) {
+                dlg.note_error(
+                    // i18n: error in the Refresh download address window when a video download gets a link that is neither its stream's new address nor its page
+                    crate::i18n::t("That link is not this video's stream or page.").to_owned(),
+                );
+            }
+            return;
+        }
         let (context, direct) = match &source {
             crate::refreshdlg::Source::Browser(cmd) => (
                 (**cmd).clone(),
@@ -8073,6 +8134,16 @@ impl App {
                 expected_type,
             );
         }
+    }
+
+    /// A video waiting for a new address (Refresh download address) takes `url` and goes on from
+    /// what it has; its window closes.
+    fn take_video_address(&mut self, id: u64, url: url::Url, source: crate::refreshdlg::Source) {
+        for d in self.refresh_addrs.iter().filter(|d| d.id == id) {
+            d.mark_gone();
+        }
+        self.refresh_addrs.retain(|d| d.id != id);
+        self.apply_fresh_address(id, url, None, source);
     }
 
     /// Put a new address (`url`, from the browser add-on or clipboard) in place of download `id`'s
@@ -14812,11 +14883,7 @@ impl App {
         let refreshable = !live
             && !done
             && it.is_some_and(|i| {
-                i.torrent.is_none()
-                    && i.remote.is_none()
-                    && i.video.is_none()
-                    && i.gallery.is_none()
-                    && i.zip.is_none()
+                i.torrent.is_none() && i.remote.is_none() && i.gallery.is_none() && i.zip.is_none()
             });
         // Only what a player shows before it is complete (#1682): a video or a sound file.
         let previewable = it.is_some_and(|i| {
@@ -16258,6 +16325,24 @@ impl App {
         let duration = add.duration;
         // A part (#1662) is another file than the whole video, or than another part of it.
         let part = add.part;
+        // A video waiting for a new address (Refresh download address) that this is, picked
+        // again on its page: it takes this address and goes on from what it has, instead of a
+        // new row starting over.
+        let waiting = self
+            .items
+            .iter()
+            .find(|i| {
+                i.waits_for_address
+                    && i.live.is_none()
+                    && i.video.as_ref().is_some_and(|v| v.part == part)
+                    && refreshed_video(i, &address, page.as_deref(), duration)
+            })
+            .map(|i| i.id);
+        if let Some(id) = waiting {
+            let source = crate::refreshdlg::Source::Browser(Box::new(add.context));
+            self.take_video_address(id, address, source);
+            return DupStep::Existing(id);
+        }
         let same = |i: &Item| {
             same_video(i, &address, page.as_deref(), duration, &selector)
                 .filter(|_| i.video.as_ref().is_some_and(|v| v.part == part))
@@ -20905,6 +20990,87 @@ mod duplicate_tests {
             None,
             "beyond a u32"
         );
+    }
+
+    /// Refresh download address for a video: picked again on its page, its stream signed again
+    /// (in its query, or in its path and as long) is its new address; its very address, another
+    /// page's, or another video of the site is not. A copied link: its stream signed again in
+    /// its query, or its page.
+    #[test]
+    fn a_video_waiting_for_an_address_takes_its_stream_signed_again() {
+        const PAGE: &str = "https://videos.test/watch/a-clip";
+        let at = |s: &str| url::Url::parse(s).unwrap();
+        let mut item = Item::new(
+            1,
+            at("https://hls.cdn.test/q1w2-1700000000/v/ab/cd/hls.m3u8"),
+            PathBuf::from("Clip.mp4"),
+            Category::Video,
+        );
+        item.video = Some(model::VideoSpec {
+            selector: SELECTOR.into(),
+            duration: Some(1594),
+            ..Default::default()
+        });
+        // Listed before its page was kept: its Referer tells it.
+        item.referer = Some(PAGE.into());
+        let signed_again = at("https://hls.cdn.test/z9x8-1700000999/v/ab/cd/hls.m3u8");
+        assert!(refreshed_video(
+            &item,
+            &signed_again,
+            Some(PAGE),
+            Some(1594)
+        ));
+        assert!(refreshed_video(
+            &item,
+            &signed_again,
+            Some(&format!("{PAGE}#t=30")),
+            Some(1595)
+        ));
+        assert!(
+            !refreshed_video(&item, &signed_again, Some(PAGE), Some(40)),
+            "another length"
+        );
+        assert!(
+            !refreshed_video(
+                &item,
+                &signed_again,
+                Some("https://videos.test/watch/b"),
+                Some(1594)
+            ),
+            "another page"
+        );
+        assert!(
+            !refreshed_video(&item, &signed_again, None, Some(1594)),
+            "no page"
+        );
+        assert!(
+            !refreshed_video(&item, &item.url.clone(), Some(PAGE), Some(1594)),
+            "its very address"
+        );
+        assert!(
+            !refreshed_video(
+                &item,
+                &at("https://other.test/v/ab/cd/x/hls.m3u8"),
+                Some(PAGE),
+                Some(1594)
+            ),
+            "another site"
+        );
+
+        // Copied: the page, or the stream signed again in its query; not one signed again in its
+        // path (no length to tell it by), nor the expired one.
+        assert!(video_link_fits(&item, &at(PAGE)));
+        assert!(!video_link_fits(&item, &signed_again));
+        assert!(!video_link_fits(&item, &item.url.clone()));
+        item.url = at("https://cdn-1.videos.test/hls/77/master.m3u8?hash=aa&expires=1");
+        assert!(video_link_fits(
+            &item,
+            &at("https://cdn-7.videos.test/hls/77/master.m3u8?hash=bb&expires=2")
+        ));
+        assert!(!video_link_fits(
+            &item,
+            &at("https://cdn-7.videos.test/hls/78/master.m3u8?hash=bb&expires=2")
+        ));
     }
 
     /// A length tells a video only among streams of one kind: a feed's videos as long, played
