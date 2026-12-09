@@ -593,6 +593,7 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ The notification-area icon's library moves to tray-icon 0.27 on every system
 - ✅ Download video: a long error is shown whole (it scrolls, and copies from its right-click menu), and the window can be resized, the list taking the room, never larger than the screen allows ([#2848](https://github.com/anefzaoui/misterdownloadmanager/issues/2848))
 - ✅ MDM's own Windows calls move to windows-sys 0.101; Windows 7's build keeps its checks
 - ✅ Linux: the clipboard watch sets the clipboard up once, instead of every 2 seconds (each time a warning in a GNOME Wayland session) ([#2444](https://github.com/anefzaoui/misterdownloadmanager/issues/2444))
@@ -706,6 +707,8 @@ Everything below ships together, in version 0.6.0, the next release.
   ([#2649](https://github.com/anefzaoui/misterdownloadmanager/issues/2649))
 - ✅ Windows 7's build: a weekly run tries Rust's newest nightly for it (both processors, the
   import check and the tests) and proposes the new pin when all pass
+- ✅ Windows 7's build: Rust's nightly-2026-12-07 (was nightly-2026-11-12), checked on the 64-bit and
+  32-bit Windows 7 test machines ([#2818](https://github.com/anefzaoui/misterdownloadmanager/issues/2818))
 - ✅ Windows 7's build: windows-link's one Windows 7 change comes from a fork,
   [anefzaoui/windows-link](https://github.com/anefzaoui/windows-link), pinned by commit, instead
   of a copy in this repository; CI checks the pinned commit is the published crate with that one
@@ -929,6 +932,9 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ **Options → Downloads → Exit MDM when all downloads finish**: MDM exits once nothing is left
   to download (torrents only sharing don't count) ([#2487](https://github.com/anefzaoui/misterdownloadmanager/issues/2487), from
   [discussion #1687](https://github.com/anefzaoui/misterdownloadmanager/discussions/1687))
+- ✅ An expired link is renewed from the page the download was started from, for any site that
+  lists the file's link there: the same file (its size checked) takes over with no window
+  (in [#2739](https://github.com/anefzaoui/misterdownloadmanager/issues/2739))
 - ✅ The Scheduler's window can be resized and maximized: the queues' list and the queue's files
   take the room it gains, and it opens at the size it was left at
 - ✅ Download File Info can be made wider (its address, Save As and description boxes widen with
@@ -3152,6 +3158,7 @@ Everything below ships together, in version 0.6.0, the next release.
   edits come back into the catalogs by themselves, a machine row approved there loses its
   machine mark, and a person's reviewed rows stay protected; pull requests on the catalogs still
   work
+- ✅ Lab: the screenshot script (`tools/lab/docs-shots.ps1`) waits until the window reports a theme as drawn (and for the window to appear) instead of a fixed pause, and stops with an error naming the theme when the deadline passes, so a slow build no longer shoots the previous theme ([#2916](https://github.com/anefzaoui/misterdownloadmanager/issues/2916))
 
 ## Being worked on
 
