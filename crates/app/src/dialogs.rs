@@ -1226,7 +1226,17 @@ fn toggle_maximized(ctx: &egui::Context, hwnd: Option<isize>) {
 /// paints nothing leaves a black window on screen until the window is destroyed (#207: one to
 /// several seconds on Linux).
 pub(crate) fn close_requested(ui: &Ui) -> bool {
-    ui.ctx().input(|i| i.viewport().close_requested())
+    if ui.ctx().input(|i| i.viewport().close_requested()) {
+        return true;
+    }
+    #[cfg(target_os = "macos")]
+    if ui
+        .ctx()
+        .input_mut(|i| crate::app::consume_command_key(i, egui::Key::W))
+    {
+        return true;
+    }
+    false
 }
 
 /// Bring dialog `id` to the front with the keyboard focus once it shows (a window that opens by
@@ -10512,5 +10522,32 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let shown = format_remembered_folder(d.path(), std::path::MAIN_SEPARATOR);
         assert!(shown.ends_with(std::path::MAIN_SEPARATOR));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn cmd_w_triggers_dialog_close_on_macos() {
+        let ctx = egui::Context::default();
+        let modifiers = egui::Modifiers {
+            mac_cmd: true,
+            command: true,
+            ..egui::Modifiers::NONE
+        };
+        let raw = egui::RawInput {
+            events: vec![egui::Event::Key {
+                key: egui::Key::W,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers,
+            }],
+            ..Default::default()
+        };
+        let mut closed = false;
+        let mut out = ctx.run_ui(raw, |ui| {
+            closed = close_requested(ui);
+        });
+        out.textures_delta.clear();
+        assert!(closed, "Cmd+W should close a dialog on macOS");
     }
 }
