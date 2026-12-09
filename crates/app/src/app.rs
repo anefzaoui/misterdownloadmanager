@@ -2627,6 +2627,15 @@ fn sort_key(it: &Item, col: usize, queued: bool, asc: bool) -> (f64, String) {
             ),
             String::new(),
         ),
+        // The same: an unmeasured speed (#2433) sorts to the bottom either way.
+        list::AVG_SPEED => (
+            it.average_rate().unwrap_or(if asc {
+                f64::INFINITY
+            } else {
+                f64::NEG_INFINITY
+            }),
+            String::new(),
+        ),
         _ => (0.0, it.description.to_lowercase()),
     }
 }
@@ -3464,6 +3473,7 @@ impl App {
                 // A path reads left to right in any window, as Explorer's address bar shows it.
                 crate::i18n::ltr(&it.save_folder().display().to_string()),
                 it.duration_text(),
+                it.average_rate_text(),
             ],
             // A short word and a percentage in the cell while checked or joined (#736): the
             // whole words in its tip and for a screen reader.
@@ -15246,6 +15256,7 @@ impl App {
             if let Some(h) = self.main_hwnd {
                 let m = crate::win32::max_button_state(h);
                 caption::frame_maximize(m.hot, m.pressed);
+                caption::frame_border(crate::win32::border_over_client(h));
             }
             let buttons = [
                 (CaptionButton::Close, true),
@@ -15992,6 +16003,7 @@ impl App {
         // ticked: it is a script's choice, not the user's.
         fi.remember = self.settings.change_folder_on_last && !fi.folder_given();
         fi.folders = self.settings.folder_history.clone();
+        fi.width = self.settings.file_info_width.map(|w| w as f32);
         fi.nth = dialogs::Nth::free(self.file_infos.iter().map(|f| f.nth));
         if fi.nth != dialogs::Nth::FIRST {
             tracing::info!(
@@ -18615,6 +18627,12 @@ impl App {
             for a in actions {
                 self.scheduler_action(a);
             }
+            // The size the user gives it, for its next opening; kept as it changes.
+            let size = s.size.map(|v| v.map(|x| x.round() as u32));
+            if size.is_some() && self.settings.scheduler_size != size {
+                self.settings.scheduler_size = size;
+                self.dirty = true;
+            }
             if open {
                 self.scheduler = Some(s);
             }
@@ -18655,6 +18673,12 @@ impl App {
                 self.zip_preview_asked = None;
             }
             let out = fi.show(ctx, &mut self.icons);
+            // The width the user gives it (#2488), for the next one; kept as it changes.
+            let width = fi.width.map(|w| w.round() as u32);
+            if width.is_some() && self.settings.file_info_width != width {
+                self.settings.file_info_width = width;
+                self.dirty = true;
+            }
             if std::mem::take(&mut fi.new_category) {
                 self.category_for_file_info = Some(fi.nth);
                 self.run(Cmd::AddCategory, None, ctx);
@@ -19412,6 +19436,7 @@ impl App {
             self.theme_checked = None;
             ctx.request_repaint();
         }
+        crate::theme::lab_report(&ctx);
         let desktop_changed = crate::theme::system_changed();
         if desktop_changed
             || self
