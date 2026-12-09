@@ -554,9 +554,13 @@ pieces fit.
 MDM is young: the engine, the main window and the browser integration are solid on Windows and
 Linux, and some corners are still "good enough for now".
 
-- **Translations are machine-made.** Rows marked `#, machine` in [`i18n/`](i18n) wait for a
-  native speaker; fixing one is a one-line pull request ([how](docs/languages.md)). Malay's
-  menus, toolbar and download-list columns have been reviewed by a native speaker.
+- **Translations are machine-made, and you can fix them on
+  [Weblate](https://hosted.weblate.org/projects/mister-download-manager/).** Every language's texts
+  are there in your browser: machine translations show as Translated and checked ones as
+  Approved, so rewrite a poor one or approve a good one, and Weblate sends the changes here as a
+  pull request. Rows marked `#, machine` in [`i18n/`](i18n) wait for a native speaker;
+  a pull request on the catalog works too ([how](docs/languages.md)). Malay's menus, toolbar and
+  download-list columns have been reviewed by a native speaker.
 - Not yet: code signing. The macOS builds are untested; on Linux, screen readers (Orca) and
   Flatpak browsers aren't supported yet.
 
