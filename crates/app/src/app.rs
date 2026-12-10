@@ -802,21 +802,52 @@ fn torrent_shares_folder(item: &Item) -> bool {
 /// delete question when one was asked, which said so (#2946: a file it promised to the bin is
 /// never deleted for good, even if its drive turns out to have no room for it then: it stays,
 /// and is said); else now, as it would have said.
-pub(crate) enum BinChoice {
-    /// The downloads the question promised to the bin.
-    Asked(std::collections::HashSet<u64>),
+///
+/// A download that finished while the question was open (one of a mixed selection, deleted with
+/// its files ticked) was never weighed by it: its file is decided now, the same way, so it goes
+/// to the bin where it can, rather than for good. The question isn't asked again for it: the
+/// box was ticked for the whole selection, and the bin is the answer that loses nothing.
+pub(crate) struct BinChoice {
+    /// The question's answer: the downloads it weighed, and of those, the ones it promised to
+    /// the bin. None: no question.
+    asked: Option<(
+        std::collections::HashSet<u64>,
+        std::collections::HashSet<u64>,
+    )>,
     /// Each folder's bin looked up once, by the list's size (no file looked at).
-    Now(crate::trash::Bins),
+    bins: crate::trash::Bins,
 }
 
 impl BinChoice {
+    /// No question was asked: each file decided as the question would have.
+    pub(crate) fn now() -> BinChoice {
+        BinChoice {
+            asked: None,
+            bins: Default::default(),
+        }
+    }
+
+    /// As the question said, for the downloads it `weighed`; `to_bin` are those it promised to
+    /// the bin.
+    fn asked(
+        weighed: std::collections::HashSet<u64>,
+        to_bin: std::collections::HashSet<u64>,
+    ) -> BinChoice {
+        BinChoice {
+            asked: Some((weighed, to_bin)),
+            bins: Default::default(),
+        }
+    }
+
     /// Whether `item`'s finished file goes to the bin. A torrent's files are the torrent's.
     fn goes_to_bin(&mut self, item: &Item) -> bool {
-        match self {
-            BinChoice::Asked(ids) => ids.contains(&item.id),
-            BinChoice::Now(bins) => {
+        match &self.asked {
+            Some((weighed, to_bin)) if weighed.contains(&item.id) => to_bin.contains(&item.id),
+            _ => {
                 item.torrent.is_none()
-                    && bins.take(&item.dest, item.size.unwrap_or(item.downloaded))
+                    && self
+                        .bins
+                        .take(&item.dest, item.size.unwrap_or(item.downloaded))
             }
         }
     }
@@ -6657,7 +6688,7 @@ impl App {
     /// so Delete can be pressed again. With `files`, their files go too, together, beside the
     /// window (#1170).
     fn remove_downloads(&mut self, ids: &[u64], files: bool) {
-        self.remove_downloads_to(ids, files, BinChoice::Now(Default::default()));
+        self.remove_downloads_to(ids, files, BinChoice::now());
     }
 
     /// [`Self::remove_downloads`], their finished files sent to the bin as `bin` says: as the
@@ -6831,10 +6862,14 @@ impl App {
             // (a drive with none, a bin turned off or too small for the file), and that answer
             // is kept for the delete (#2946). Each folder's drive looked up once, by the list's
             // sizes (`trash::Bins`).
-            let mut bins = BinChoice::Now(Default::default());
-            let to_bin: std::collections::HashSet<u64> = gone
+            let mut bins = BinChoice::now();
+            let weighed: Vec<&Item> = gone
                 .iter()
+                .copied()
                 .filter(|i| i.status == Status::Complete && i.gallery.is_none() && i.zip.is_none())
+                .collect();
+            let to_bin: std::collections::HashSet<u64> = weighed
+                .iter()
                 .filter(|i| bins.goes_to_bin(i))
                 .map(|i| i.id)
                 .collect();
@@ -6847,6 +6882,7 @@ impl App {
             );
             question.binned = to_bin.len() as u64;
             question.to_bin = to_bin;
+            question.weighed = weighed.iter().map(|i| i.id).collect();
             self.confirm_delete = Some(question);
         } else {
             let ids: Vec<u64> = gone.into_iter().map(|i| i.id).collect();
@@ -6875,7 +6911,11 @@ impl App {
                 self.settings.delete_unfinished_files = files;
             }
         }
-        self.remove_downloads_to(&question.ids, files, BinChoice::Asked(question.to_bin));
+        self.remove_downloads_to(
+            &question.ids,
+            files,
+            BinChoice::asked(question.weighed, question.to_bin),
+        );
         if dont_show {
             self.settings.confirm_delete = false;
         }
@@ -11829,7 +11869,7 @@ impl App {
         let mut answer = ipc::api::ActAnswer::default();
         // The deleted ones' files, together beside the window (#1170).
         let mut doomed = Vec::new();
-        let mut bin = BinChoice::Now(Default::default());
+        let mut bin = BinChoice::now();
         for &id in ids {
             let busy = self
                 .items
@@ -25452,6 +25492,36 @@ mod delete_tests {
         assert_eq!(told[0].error, "too big for the bin");
     }
 
+    /// #2946: what the question weighed is kept; a download that finished while it was open
+    /// (one of a mixed selection) was never weighed, and its file is decided then, the same
+    /// way: to the bin where its drive has room, for good where it has none.
+    #[test]
+    fn a_download_finished_while_asked_is_decided_at_the_delete() {
+        let dir = tempfile::tempdir().unwrap();
+        let (mut items, _) = three(dir.path());
+        items[2].status = Status::Complete;
+        let asked = |room| BinChoice {
+            asked: Some(([1, 2].into(), [1].into())),
+            bins: crate::trash::Bins::knowing(dir.path(), room),
+        };
+        let mut with_bin = asked(Some(u64::MAX));
+        assert!(with_bin.goes_to_bin(&items[0]), "promised to the bin");
+        assert!(!with_bin.goes_to_bin(&items[1]), "said to go for good");
+        assert!(
+            with_bin.goes_to_bin(&items[2]),
+            "not weighed: its drive has a bin"
+        );
+        let mut no_bin = asked(None);
+        assert!(
+            no_bin.goes_to_bin(&items[0]),
+            "the question's answer stands"
+        );
+        assert!(
+            !no_bin.goes_to_bin(&items[2]),
+            "not weighed: its drive has none"
+        );
+    }
+
     #[test]
     fn ordinary_unfinished_deletes_remember_the_choice_only_after_yes() {
         let dir = tempfile::tempdir().unwrap();
@@ -26120,10 +26190,7 @@ mod move_unfinished_tests {
             "it doesn't start while it moves"
         );
         assert!(!app.can_redownload(1));
-        assert!(
-            app.take_off_list(2, true, &mut BinChoice::Now(Default::default()))
-                .is_none()
-        );
+        assert!(app.take_off_list(2, true, &mut BinChoice::now()).is_none());
         assert_eq!(get(&app, 6).dest, dst.join("v.mp4"));
         assert!(get(&app, 6).number_at_start);
 

@@ -43,6 +43,12 @@ fn test_trash() -> Option<PathBuf> {
 pub struct Bins(std::collections::HashMap<PathBuf, Option<u64>>);
 
 impl Bins {
+    /// Bins that know `folder`'s room already (tests: no real drive asked).
+    #[cfg(test)]
+    pub fn knowing(folder: &Path, room: Option<u64>) -> Bins {
+        Bins([(folder.to_path_buf(), room)].into())
+    }
+
     /// Whether `file`, of `size` bytes (the list's: no file is looked at), goes to the bin.
     pub fn take(&mut self, file: &Path, size: u64) -> bool {
         if test_trash().is_some() {
@@ -493,7 +499,6 @@ mod tests {
         use crate::win32::{BinSettings, bin_room_from};
         const MB: u64 = 1024 * 1024;
         let drive = BinSettings {
-            known: true,
             drive_bytes: Some(100_000 * MB),
             ..BinSettings::default()
         };
@@ -537,7 +542,8 @@ mod tests {
             ..drive
         };
         assert_eq!(bin_room_from(small), Some(1_600 * MB));
-        // Settings that couldn't be read: the shell decides, and the result is checked after.
+        // A drive size that couldn't be read: the shell decides, and the result is checked
+        // after. (A drive letter with no volume, `subst`, has no bin: `win32::bin_room`.)
         assert_eq!(bin_room_from(BinSettings::default()), Some(u64::MAX));
     }
 }

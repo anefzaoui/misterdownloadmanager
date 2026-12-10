@@ -5993,7 +5993,15 @@ pub fn bin_room(file: &std::path::Path) -> Option<u64> {
     let Some(Component::Prefix(p)) = path.components().next() else {
         return None;
     };
-    if !matches!(p.kind(), Prefix::Disk(_) | Prefix::VerbatimDisk(_)) {
+    let (Prefix::Disk(letter) | Prefix::VerbatimDisk(letter)) = p.kind() else {
+        return None;
+    };
+    // The drive letter's own kind first, from Windows' table of drives: a mapped network drive
+    // (`Z:\`) is told here, before anything below looks along the path, which on such a drive
+    // asks its server (and waits for one that is down, on the window's thread).
+    let root = [u16::from(letter), u16::from(b':'), u16::from(b'\\'), 0];
+    // SAFETY: a NUL-terminated root, `C:\`.
+    if unsafe { GetDriveTypeW(root.as_ptr()) } != DRIVE_FIXED {
         return None;
     }
     let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
@@ -6005,7 +6013,8 @@ pub fn bin_room(file: &std::path::Path) -> Option<u64> {
     if unsafe { GetVolumePathNameW(wide.as_ptr(), mount.as_mut_ptr(), mount.len() as u32) } == 0 {
         return None;
     }
-    // A fixed drive's: a USB stick, a CD and a network drive have no bin.
+    // The volume's own kind too: a USB stick or a CD mounted into a folder of a fixed drive
+    // has no bin.
     // SAFETY: `mount` is NUL-terminated (filled above).
     if unsafe { GetDriveTypeW(mount.as_ptr()) } != DRIVE_FIXED {
         return None;
@@ -6027,18 +6036,15 @@ pub fn bin_room(file: &std::path::Path) -> Option<u64> {
     } != 0;
     let end = volume.iter().position(|&c| c == 0).unwrap_or(volume.len());
     let name = String::from_utf16_lossy(&volume[..end]);
+    // A drive letter with no volume of its own (`subst`, which has no Recycle Bin): the
+    // shell would delete for good.
     let guid = match (named, name.find('{'), name.find('}')) {
-        (true, Some(start), Some(stop)) if start < stop => Some(&name[start..=stop]),
-        _ => None,
+        (true, Some(start), Some(stop)) if start < stop => &name[start..=stop],
+        _ => return None,
     };
-    let settings = guid.map(|g| {
-        format!(r"Software\Microsoft\Windows\CurrentVersion\Explorer\BitBucket\Volume\{g}")
-    });
-    let setting = |name: &str| {
-        settings
-            .as_deref()
-            .and_then(|key| reg_dword_in(HKEY_CURRENT_USER, key, name))
-    };
+    let settings =
+        format!(r"Software\Microsoft\Windows\CurrentVersion\Explorer\BitBucket\Volume\{guid}");
+    let setting = |name: &str| reg_dword_in(HKEY_CURRENT_USER, &settings, name);
     let policy = |name: &str| {
         reg_dword_in(HKEY_CURRENT_USER, POLICY, name)
             .or_else(|| reg_dword_in(HKEY_LOCAL_MACHINE, POLICY, name))
@@ -6049,7 +6055,6 @@ pub fn bin_room(file: &std::path::Path) -> Option<u64> {
         nuke: setting("NukeOnDelete") == Some(1),
         max_mb: setting("MaxCapacity"),
         drive_bytes: sized.then_some(drive_bytes),
-        known: settings.is_some(),
     })
 }
 
@@ -6066,15 +6071,13 @@ pub struct BinSettings {
     pub max_mb: Option<u32>,
     /// The drive's size.
     pub drive_bytes: Option<u64>,
-    /// Whether the drive's settings could be looked for at all (its volume name was read).
-    pub known: bool,
 }
 
 /// The largest file a Recycle Bin with `s` is trusted to take, in bytes (None: none, it deletes
 /// for good). The policy comes first, then the drive's own settings; a drive whose size isn't
 /// set yet has Windows' starting size: a tenth of the drive's first 40 GB and a twentieth of the
-/// rest (a 40 GB drive in Windows 10 22H2 starts at 4042 MB). What can't be read leaves it to
-/// the shell (no limit here).
+/// rest (a 40 GB drive in Windows 10 22H2 starts at 4042 MB). A drive size that can't be read
+/// leaves it to the shell (no limit here), whose result [`recycle`] checks after.
 ///
 /// With a margin, because this size is the only guard (the shell announces a too-big file as a
 /// recycle): a file over nine tenths of a size that is set (the policy's, `MaxCapacity`) counts
@@ -6096,9 +6099,6 @@ pub fn bin_room_from(s: BinSettings) -> Option<u64> {
     }
     if let Some(mb) = s.max_mb {
         return Some(set(u64::from(mb) * MB));
-    }
-    if !s.known {
-        return Some(u64::MAX);
     }
     Some(s.drive_bytes.map_or(u64::MAX, |d| {
         (d.min(FIRST) / 10 + d.saturating_sub(FIRST) / 20) / 5 * 4

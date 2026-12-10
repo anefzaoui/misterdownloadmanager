@@ -5949,6 +5949,8 @@ pub struct ConfirmDelete {
     /// The downloads whose finished files the question promises to the bin: the delete sends
     /// exactly these there, and deletes no other for good instead (#2946).
     pub to_bin: std::collections::HashSet<u64>,
+    /// The finished downloads it weighed for that (one that finishes while it is open isn't).
+    pub weighed: std::collections::HashSet<u64>,
     dont_show: bool,
 }
 
@@ -5969,6 +5971,7 @@ impl ConfirmDelete {
             finished,
             binned: 0,
             to_bin: Default::default(),
+            weighed: Default::default(),
             dont_show: false,
         }
     }

@@ -5890,29 +5890,46 @@ pub(crate) fn fallback_rename_no_replace(from: &Path, to: &Path) -> std::io::Res
 #[cfg(target_os = "macos")]
 pub use macos_hotkey::GlobalHotKeyOs;
 
-#[cfg(target_os = "macos")]
 /// Whether `path` is on a local volume (`MNT_LOCAL`), whose Trash takes its files; a network
-/// one (SMB, NFS, AFP) deletes them for good (`crate::trash::Bins`, #2946). Its folder is asked
-/// when the file is gone; true when the system can't tell (the Trash is then tried, and a file
-/// it turns down stays).
+/// one (SMB, NFS, AFP) deletes them for good (`crate::trash::Bins`, #2946). From the kernel's
+/// table of mounted volumes (`getfsstat` with `MNT_NOWAIT`: what it already knows, asking no
+/// drive) and the path alone: the longest mount point above it, as Linux reads its mount table.
+/// Nothing on the drive is looked at, so a dead network mount can't hold the window. True when
+/// the system can't tell (the Trash is then tried, and a file it turns down stays).
+#[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
 pub fn local_volume(path: &std::path::Path) -> bool {
     use std::os::unix::ffi::OsStrExt;
-    let there = if path.exists() {
-        path
-    } else {
-        path.parent().unwrap_or(path)
-    };
-    let Ok(c) = std::ffi::CString::new(there.as_os_str().as_bytes()) else {
+    let Ok(path) = std::path::absolute(path) else {
         return true;
     };
-    // SAFETY: a plain C struct, all zeros a valid value; statfs fills it for the NUL-terminated
-    // path and reads nothing else.
-    let mut st: libc::statfs = unsafe { std::mem::zeroed() };
-    if unsafe { libc::statfs(c.as_ptr(), &mut st) } != 0 {
+    // SAFETY: a null buffer asks only how many volumes there are.
+    let count = unsafe { libc::getfsstat(std::ptr::null_mut(), 0, libc::MNT_NOWAIT) };
+    if count <= 0 {
         return true;
     }
-    st.f_flags & libc::MNT_LOCAL as u32 != 0
+    // Room for a few mounted meanwhile.
+    let room = count as usize + 8;
+    // SAFETY: plain C structs, all zeros valid values.
+    let mut table: Vec<libc::statfs> = vec![unsafe { std::mem::zeroed() }; room];
+    let bytes = (room * std::mem::size_of::<libc::statfs>()) as libc::c_int;
+    // SAFETY: `table` holds `room` structs, `bytes` long; getfsstat fills at most that many.
+    let filled = unsafe { libc::getfsstat(table.as_mut_ptr(), bytes, libc::MNT_NOWAIT) };
+    if filled <= 0 {
+        return true;
+    }
+    table
+        .iter()
+        .take(filled as usize)
+        .filter_map(|st| {
+            // SAFETY: the kernel's NUL-terminated mount point, inside the struct.
+            let on = unsafe { std::ffi::CStr::from_ptr(st.f_mntonname.as_ptr()) };
+            let on = std::path::Path::new(std::ffi::OsStr::from_bytes(on.to_bytes()));
+            path.starts_with(on)
+                .then_some((on.components().count(), st.f_flags))
+        })
+        .max_by_key(|(depth, _)| *depth)
+        .is_none_or(|(_, flags)| flags & libc::MNT_LOCAL as u32 != 0)
 }
 
 /// Foundation's own Trash for a deleted download's file (#2661, `crate::trash`): the file
