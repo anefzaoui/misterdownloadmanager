@@ -796,10 +796,10 @@ impl Chrome {
         state: State,
         part: Part,
     ) -> Option<Color32> {
-        let faces = &self.buttons.faces;
-        own.and_then(|o| faces.own(o, inactive, state, part))
-            .unwrap_or_else(|| faces.get(close, inactive, state, part))
-            .resolve(pal)
+        match own.and_then(|o| self.buttons.faces.own(o, inactive, state, part)) {
+            Some(c) => c.resolve(pal),
+            None => self.colour(pal, close, inactive, state, part),
+        }
     }
 
     /// The bar's shading on the active window or an inactive one, resolved against `pal`;
