@@ -2368,6 +2368,12 @@ msgstr "ກຳລັງກວດສອບທຸກສ່ວນອີກຄັ້
 msgid "Checking for updates..."
 msgstr "ກຳລັງກວດສອບການອັບເດດ..."
 
+#. text in gallerydlg.rs; text in galleryphone.rs; text in the Download video window
+#. Download video: MDM is still looking for its helper programs (yt-dlp, ffmpeg) on this computer; shown for a moment where a missing helper would be offered
+#. the trailing ... means it is still going on: keep it
+msgid "Checking helpers..."
+msgstr ""
+
 #. text in gallerydlg.rs; text in galleryphone.rs
 #. in Download a gallery, while gallery-dl checks the address (offline)
 #. the trailing ... means it is still going on: keep it
@@ -6166,6 +6172,11 @@ msgstr "MDM ບໍ່ສາມາດເພີ່ມມັນໄດ້."
 #. remote control page (on a phone): an action failed
 msgid "MDM could not do it."
 msgstr "MDM ບໍ່ສາມາດເຮັດໄດ້."
+
+#. text in videolookup.rs
+#. the browser's video menu, when MDM had just started and couldn't find out in time whether yt-dlp is installed
+msgid "MDM couldn't check its helpers in time. Try again in a moment."
+msgstr ""
 
 #. text in torrent downloads
 #. question before starting/resuming a torrent that would modify files MDM did not create; Yes authorizes writes, No leaves files unchanged
@@ -14440,6 +14451,12 @@ msgid "Added"
 msgstr "ເພີ່ມແລ້ວ"
 
 #. column title in the download list in the download list
+#. column title: the download's average speed over the time it was active (what came in, divided by its Download duration)
+msgctxt "column"
+msgid "Average speed"
+msgstr ""
+
+#. column title in the download list in the download list
 #. noun: the download's description
 msgctxt "column"
 msgid "Description"
@@ -16632,6 +16649,13 @@ msgid "Force recheck"
 msgstr "ບັງຄັບກວດສອບຄືນໃໝ່"
 
 #. menu command in the main window
+#. Tasks → Import submenu: read download links from the clipboard into Link grabber
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+msgctxt "menu"
+msgid "From &clipboard"
+msgstr "ຈາກ&ຄລິບບອດ"
+
+#. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #. the trailing ... means it opens a window: keep it
 msgctxt "menu"
@@ -17060,6 +17084,13 @@ msgstr "ໜ້າຕ່າງຄ້າງພາຍໃນໄດຣເວີກຣ
 msgctxt "menu"
 msgid "Theme"
 msgstr "ຮູບແບບສີສັນ"
+
+#. menu command in the main window
+#. Tasks → Export submenu: copy every download address to the clipboard
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+msgctxt "menu"
+msgid "To &clipboard"
+msgstr "ໄປຍັງ&ຄລິບບອດ"
 
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
