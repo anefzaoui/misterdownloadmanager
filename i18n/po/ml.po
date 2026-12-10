@@ -2455,6 +2455,12 @@ msgstr "എല്ലാ ഭാഗങ്ങളും വീണ്ടും പര
 msgid "Checking for updates..."
 msgstr "അപ്‌ഡേറ്റുകൾക്കായി പരിശോധിക്കുന്നു..."
 
+#. text in gallerydlg.rs; text in galleryphone.rs; text in the Download video window
+#. Download video: MDM is still looking for its helper programs (yt-dlp, ffmpeg) on this computer; shown for a moment where a missing helper would be offered
+#. the trailing ... means it is still going on: keep it
+msgid "Checking helpers..."
+msgstr ""
+
 #. text in gallerydlg.rs; text in galleryphone.rs
 #. in Download a gallery, while gallery-dl checks the address (offline)
 #. the trailing ... means it is still going on: keep it
@@ -4050,6 +4056,11 @@ msgstr "ഒഴിവാക്കലുകൾ:"
 #. verb: quit the app
 msgid "Exit"
 msgstr "പുറത്തുകടക്കുക"
+
+#. text in the Options window; text in settingsnames.rs
+#. checkbox, Options → Downloads (#2487): MDM exits once every download is finished
+msgid "Exit MDM when all downloads finish"
+msgstr ""
 
 #. checkbox in a download's progress window; checkbox in the Scheduler window
 msgid "Exit Mister Download Manager when done"
@@ -6248,6 +6259,11 @@ msgstr "MDM-ന് ഇത് ചേർക്കാൻ കഴിഞ്ഞില�
 #. remote control page (on a phone): an action failed
 msgid "MDM could not do it."
 msgstr "MDM-ന് അത് ചെയ്യാൻ കഴിഞ്ഞില്ല."
+
+#. text in videolookup.rs
+#. the browser's video menu, when MDM had just started and couldn't find out in time whether yt-dlp is installed
+msgid "MDM couldn't check its helpers in time. Try again in a moment."
+msgstr ""
 
 #. text in torrent downloads
 #. question before starting/resuming a torrent that would modify files MDM did not create; Yes authorizes writes, No leaves files unchanged
@@ -13336,6 +13352,11 @@ msgstr "എപ്പോൾ"
 #. the phone's Settings → General: why "Add new downloads without starting them" can't be changed now
 msgid "When \"Ask before each download\" is off"
 msgstr "\"ഓരോ ഡൗൺലോഡിനും മുമ്പ് ചോദിക്കുക\" ഓഫ് ആയിരിക്കുമ്പോൾ"
+
+#. text in the Options window
+#. tooltip of "Exit MDM when all downloads finish"
+msgid "When a download finishes and nothing else is downloading, waiting in a running queue or waiting for a queue's start time, MDM exits. Torrents that are only sharing don't keep it open, and exiting stops their sharing"
+msgstr ""
 
 #. text in sharelimits.rs
 #. Share limits: before the list of what happens once a limit is reached
