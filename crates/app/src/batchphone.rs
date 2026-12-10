@@ -295,8 +295,15 @@ impl Batch {
             DialogOut::Text(text) => {
                 let text = text.trim().to_owned();
                 match edit {
-                    Edit::From => self.from = text,
-                    Edit::To => self.to = text,
+                    // #2977: a number typed with its zeros sets Wildcard size, as the desktop's.
+                    Edit::From => {
+                        self.keep_zeros(&text);
+                        self.from = text;
+                    }
+                    Edit::To => {
+                        self.keep_zeros(&text);
+                        self.to = text;
+                    }
                     Edit::Size => self.size = text,
                     Edit::Folder => self.folder = text,
                     Edit::Kind => {}

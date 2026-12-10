@@ -556,6 +556,17 @@ impl Batch {
         self.spin_at(ui, o, x, spin_x, 154.0, which)
     }
 
+    /// #2977: a number typed with its zeros (`01`) gives Wildcard size its width when that is
+    /// larger, so the window shows the width the addresses use (`pattern`): the desktop's box
+    /// once it writes the number without them, the phone's dialog as it keeps it. Never lowered.
+    fn keep_zeros(&mut self, typed: &str) {
+        if let Some(w) = zero_padded(typed)
+            && self.size.parse::<usize>().unwrap_or(1) < w
+        {
+            self.size = w.min(10).to_string();
+        }
+    }
+
     /// [`Self::spin`] with its top at `top` (a phone's Wildcard size has a row of its own).
     fn spin_at(
         &mut self,
@@ -584,14 +595,10 @@ impl Batch {
         if !letters {
             let typed = value.clone();
             let resp = winui::spin_box(ui, rc, value, min, max, true, &id);
-            // #2977: left, the box writes `01` as `1`; the zeros it had go to Wildcard size, so
-            // the addresses keep them (and the size shows why).
-            if which != "size"
-                && resp.lost_focus()
-                && let Some(w) = zero_padded(&typed)
-                && self.size.parse::<usize>().unwrap_or(1) < w
-            {
-                self.size = w.min(10).to_string();
+            // #2977: this frame took the zeros away (left, the box writes `01` as `1`; Up/Down,
+            // Page Up/Down and the arrows step it): they go to Wildcard size.
+            if which != "size" && zero_padded(value).is_none() {
+                self.keep_zeros(&typed);
             }
             return resp;
         }
@@ -645,6 +652,15 @@ mod tests {
         b.from = "0".into();
         b.to = "2".into();
         assert_eq!(b.expand()[0].as_str(), "http://x/ep0.mp4");
+        // Wildcard size takes a typed number's width (the desktop box once it drops the zeros,
+        // the phone's dialog as typed), never lowered.
+        b.keep_zeros("01");
+        assert_eq!(b.size, "2");
+        b.size = "3".into();
+        b.keep_zeros("01");
+        assert_eq!(b.size, "3");
+        b.keep_zeros("12");
+        assert_eq!(b.size, "3");
         assert_eq!(zero_padded("007"), Some(3));
         assert_eq!(zero_padded("10"), None);
         assert_eq!(zero_padded("0"), None);
