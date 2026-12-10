@@ -72,6 +72,7 @@ face = "shade(caption.button, -0.1)"
 [buttons.disabled]
 face = "mix(caption.button, caption, 0.55)"
 glyph = "fade(caption.close.text, 0.7)"
+edge = "gloss"
 # While the window isn't the active one, XP shows the tiles half-faded into the paler bar, their
 # edge pale and their glyphs still solid: the theme's own colours for it, where it has them
 # (`caption.button.inactive` and the others), else the tile's own faded into the bar.
