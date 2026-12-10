@@ -168,20 +168,20 @@ fn seconds(v: &Value) -> Option<f64> {
         .filter(|d| d.is_finite() && *d > 0.0)
 }
 
-/// A stream's size from its bitrate (yt-dlp's `tbr`, else `abr` for sound alone, in kbit/s)
-/// and the page's length, when yt-dlp gives no size: an HLS stream's BANDWIDTH is often all a
-/// site says (#2980). As the Download video window's estimate (`resolve::estimate`), so the
-/// progress has a total from the start instead of only once every stream has begun.
+/// A stream's size from its bitrate (yt-dlp's `tbr`; `abr` only for a stream that is sound
+/// alone, whose `vcodec` is `none`: a picture's stream saying only its sound's rate would be
+/// reckoned a tenth of its size) and the page's length, when yt-dlp gives no size: an HLS
+/// stream's BANDWIDTH is often all a site says (#2980). As the Download video window's estimate
+/// (`resolve::estimate`), so the progress has a total from the start instead of only once every
+/// stream has begun.
 fn by_bitrate(f: &Value, duration: Option<f64>) -> Option<u64> {
-    let rate = ["tbr", "abr"]
-        .iter()
-        .find_map(|k| f.get(*k).and_then(Value::as_f64))
+    let sound_only = text(f, "vcodec") == Some("none");
+    let rate = f
+        .get("tbr")
+        .and_then(Value::as_f64)
+        .or_else(|| f.get("abr").and_then(Value::as_f64).filter(|_| sound_only))
         .filter(|r| r.is_finite() && *r > 0.0)?;
-    Some(crate::resolve::estimate(
-        duration.or_else(|| seconds(f))?,
-        rate,
-    ))
-    .filter(|n| *n > 0)
+    Some(crate::resolve::estimate(duration?, rate)).filter(|n| *n > 0)
 }
 
 fn number(v: &Value, key: &str) -> Option<u64> {
@@ -430,7 +430,9 @@ pub fn format_of<'a>(selected: &'a Value, id: &str) -> Option<&'a Value> {
 
 /// A format as yt-dlp gives it (a look-up's, again): its stream (no file of its own).
 pub fn stream_of(format: &Value) -> Option<Stream> {
-    stream(format, PathBuf::new(), seconds(format)).ok()
+    // Its callers take its address and headers; a size estimated here would only change the
+    // part server's read-ahead hint (#2980's review), so none.
+    stream(format, PathBuf::new(), None).ok()
 }
 
 fn header_map(headers: &[(String, String)]) -> HeaderMap {
@@ -1133,7 +1135,7 @@ mod tests {
                 {"format_id": "1", "ext": "mp4", "protocol": "https", "tbr": 800.0,
                  "url": "https://x.test/1"},
                 {"format_id": "2", "ext": "m4a", "protocol": "https", "abr": 128.0,
-                 "url": "https://x.test/2"}
+                 "vcodec": "none", "url": "https://x.test/2"}
             ]
         });
         let p = plan(&v).unwrap();
@@ -1141,6 +1143,14 @@ mod tests {
         assert_eq!(p.streams[1].size, Some(1_600_000));
         assert!(!p.streams[0].exact);
         assert_eq!(p.total(), Some(11_600_000));
+        // A stream with a picture that says only its sound's rate: no size from that.
+        let mut muxed = v.clone();
+        muxed["requested_formats"][1]["vcodec"] = json!("avc1");
+        assert_eq!(
+            plan(&muxed).unwrap().streams[1].size,
+            None,
+            "abr of a picture's stream"
+        );
         let mut none = v.clone();
         none["duration"] = Value::Null;
         assert_eq!(plan(&none).unwrap().total(), None, "no length");
