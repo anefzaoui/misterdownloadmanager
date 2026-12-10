@@ -23,8 +23,9 @@ close-width = 23
 end = 8
 face-width = 15
 face-height = 15
-glyph-width = 1.4
-glyph-size = 0.55
+# The glyphs drawn crisp, covering the pixels the earlier painter's feathered ones did.
+glyph-width = 1.8
+glyph-size = 0.6
 
 # Every button: the theme's button colour (graphite), lighter toward the gloss under the pointer,
 # darker pressed; the glyph only under the pointer and pressed; greyed, faded into the bar.
