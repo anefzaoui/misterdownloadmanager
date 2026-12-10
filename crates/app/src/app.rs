@@ -25099,6 +25099,7 @@ mod fresh_address_tests {
                 app.refresh_addrs.first().and_then(|d| d.error())
             );
             app.poll(&ctx);
+            // sleep-ok: a pause between polls, bounded by the deadline above.
             std::thread::sleep(Duration::from_millis(15));
         }
         let row = get(&app, 1);
