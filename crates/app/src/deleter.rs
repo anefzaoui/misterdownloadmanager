@@ -24,9 +24,9 @@ pub type Later = Box<dyn FnOnce() -> Vec<PathBuf> + Send>;
 /// How a file is deleted (`std::fs::remove_file`; the tests' own).
 type Remove = dyn Fn(&Path) -> io::Result<()> + Send + Sync;
 
-/// How a finished file goes to the system's bin ([`crate::trash`]; the tests' own): None when
-/// its drive has none (the file untouched, then deleted for good, as the delete question said).
-type Bin = dyn Fn(&Path) -> Option<io::Result<()>> + Send + Sync;
+/// How a finished file goes to the system's bin ([`crate::trash::to_bin`]; the tests' own). Only
+/// for a file promised to the bin: one it refuses stays.
+type Bin = dyn Fn(&Path) -> io::Result<()> + Send + Sync;
 
 /// What goes from the disk with one download taken off the list.
 pub struct Doomed {
@@ -47,9 +47,9 @@ pub struct Doomed {
     clearing: Option<naming::Clearing>,
     /// Files never deleted with it: other downloads' places (letter case aside).
     spare: Vec<PathBuf>,
-    /// Its finished file goes to the system's bin where its drive has one (#2661,
-    /// [`crate::trash`]): a download deleted from the list with its file. One the bin can't
-    /// take stays, and is said.
+    /// Its finished file goes to the system's bin (#2661, [`crate::trash`]), as the delete
+    /// question promised: decided there, once, never again here. One the bin refuses stays,
+    /// and is said: never deleted for good instead.
     to_bin: bool,
 }
 
@@ -88,9 +88,10 @@ impl Doomed {
         }
     }
 
-    /// Its finished file goes to the bin where its drive has one, else for good (#2661).
-    pub fn binned(mut self) -> Doomed {
-        self.to_bin = true;
+    /// Whether its finished file goes to the bin (#2661): true, only there; false, for good.
+    /// As the delete question said (`crate::trash::Bins`).
+    pub fn binned(mut self, to_bin: bool) -> Doomed {
+        self.to_bin = to_bin;
         self
     }
 
@@ -172,13 +173,10 @@ fn delete_one(mut d: Doomed, remove: &Remove, bin: &Bin) -> Option<Failure> {
     for f in working {
         let _ = remove(&f);
     }
-    // The finished file to the bin, where it can be had back (#2661); for good where its
-    // drive has none (the delete question said which). One the bin refuses stays: never
-    // deleted for good instead.
-    let gone = |f: &Path| match d.to_bin.then(|| bin(f)).flatten() {
-        Some(binned) => binned,
-        None => remove(f),
-    };
+    // The finished file to the bin, where it can be had back (#2661); for good where the
+    // delete question said so. Nothing is decided again here: one the bin refuses stays,
+    // never deleted for good instead.
+    let gone = |f: &Path| if d.to_bin { bin(f) } else { remove(f) };
     let failed = finished.and_then(|f| match gone(&f) {
         Err(e) if e.kind() != io::ErrorKind::NotFound => Some(Failure {
             name: std::mem::take(&mut d.name),
@@ -249,11 +247,7 @@ impl Deleter {
     pub fn new(wake: impl Fn() + Send + Sync + 'static) -> Deleter {
         Deleter::with_bin(
             |p| std::fs::remove_file(p),
-            |p| {
-                // A file that can't be read is sent (and found missing there, as a delete would).
-                let size = std::fs::metadata(p).map_or(0, |m| m.len());
-                crate::trash::has_bin(p, size).then(|| crate::trash::to_bin(p))
-            },
+            crate::trash::to_bin,
             move |failures| {
                 if let Some(text) = failures_text(&failures) {
                     crate::dialogs::tell(crate::i18n::mark("Delete"), text);
@@ -263,21 +257,23 @@ impl Deleter {
         )
     }
 
-    /// [`Deleter::new`] with its own way to delete a file and to say what failed, and no bin:
-    /// every file deleted with `remove` (tests).
+    /// [`Deleter::new`] with its own way to delete a file and to say what failed; a file sent
+    /// to the bin is deleted the same way, as a test build's bin does (`trash::to_bin`) (tests).
     #[cfg(test)]
     pub(crate) fn with(
         remove: impl Fn(&Path) -> io::Result<()> + Send + Sync + 'static,
         report: impl Fn(Vec<Failure>) + Send + Sync + 'static,
     ) -> Deleter {
-        Deleter::with_bin(remove, |_| None, report)
+        let remove = Arc::new(remove);
+        let bin = remove.clone();
+        Deleter::with_bin(move |p| (*remove)(p), move |p| (*bin)(p), report)
     }
 
     /// [`Deleter::new`] with its own way to delete a file, to send a finished one to the bin,
     /// and to say what failed.
     pub(crate) fn with_bin(
         remove: impl Fn(&Path) -> io::Result<()> + Send + Sync + 'static,
-        bin: impl Fn(&Path) -> Option<io::Result<()>> + Send + Sync + 'static,
+        bin: impl Fn(&Path) -> io::Result<()> + Send + Sync + 'static,
         report: impl Fn(Vec<Failure>) + Send + Sync + 'static,
     ) -> Deleter {
         let remove: Arc<Remove> = Arc::new(remove);
@@ -538,9 +534,10 @@ mod tests {
     }
 
     /// #2661: a binned download's finished file goes to the bin, its state and part file for
-    /// good; one the bin refuses stays on the disk and is said, never deleted for good instead;
-    /// one on a drive with no bin goes for good (the delete question said so); a download not
-    /// binned never reaches the bin.
+    /// good; one the bin refuses stays on the disk and is said, never deleted for good instead
+    /// (#2946: the question promised the bin from the list's size, and the file on the disk
+    /// turned out too big for it); one the question said goes for good (a drive with no bin)
+    /// never reaches the bin.
     #[test]
     fn a_finished_file_goes_to_the_bin_or_stays() {
         let dir = tempfile::tempdir().unwrap();
@@ -581,11 +578,9 @@ mod tests {
                     binned.lock().unwrap().push(p.to_owned());
                     let name = p.file_name().unwrap().to_string_lossy().into_owned();
                     match name.as_str() {
-                        // A drive with no bin.
-                        "share.zip" => None,
-                        // The bin would have deleted it for good: stopped.
-                        "refused.iso" => Some(Err(io::Error::other("the bin can't take it"))),
-                        _ => Some(std::fs::rename(p, bin_dir.join(&name))),
+                        // Bigger on the disk than the list said, too big for the bin: stopped.
+                        "refused.iso" => Err(io::Error::other("the bin can't take it")),
+                        _ => std::fs::rename(p, bin_dir.join(&name)),
                     }
                 }
             },
@@ -594,9 +589,9 @@ mod tests {
             },
         );
         deleter.delete(vec![
-            doomed(&film, true).binned(),
-            doomed(&refused, true).binned(),
-            doomed(&share, true).binned(),
+            doomed(&film, true).binned(true),
+            doomed(&refused, true).binned(true),
+            doomed(&share, true).binned(false),
             doomed(&plain, true),
         ]);
         let told = failures.recv_timeout(Duration::from_secs(10)).unwrap();
@@ -618,10 +613,10 @@ mod tests {
         let removed = removed.lock().unwrap().clone();
         assert!(!removed.contains(&refused), "{removed:?}");
         assert!(!removed.contains(&film), "{removed:?}");
-        // No bin on its drive: for good. Not binned: for good, the bin never asked.
+        // Said to go for good (no bin on its drive): the bin never asked.
         assert!(!share.exists() && removed.contains(&share));
         assert!(!plain.exists() && removed.contains(&plain));
-        assert_eq!(*binned.lock().unwrap(), vec![film, refused, share]);
+        assert_eq!(*binned.lock().unwrap(), vec![film, refused]);
     }
 
     /// The window hands a batch over and goes on: a delete the disk holds for seconds holds the

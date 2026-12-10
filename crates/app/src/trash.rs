@@ -6,9 +6,11 @@
 //! that; `crate::win32::recycle` says how it no longer can).
 //!
 //! A drive with no bin at all (a network share or a USB stick on Windows, a Linux drive other
-//! than the home folder's), and on Windows a bin turned off or too small for the file, is told
-//! beforehand by [`has_bin`], without opening the file, so the delete question says which
-//! files go for good (`dialogs::ConfirmDelete`); the deleter deletes those as before.
+//! than the home folder's, a network volume on macOS), and on Windows a bin turned off or too
+//! small for the file, is told beforehand by [`Bins`], without opening the file, so the delete
+//! question says which files go for good (`dialogs::ConfirmDelete`). That answer is the only
+//! one: the deleter sends to the bin exactly the files the question promised to it, and
+//! deletes for good only the others (#2946).
 //!
 //! Tests never reach the real bin: `MDM_TEST_TRASH_DIR` (README) names a folder that takes its
 //! place, and a unit test build without it deletes its own temporary files instead.
@@ -27,44 +29,61 @@ fn test_trash() -> Option<PathBuf> {
         .map(PathBuf::from)
 }
 
-/// Whether `file`, of `size` bytes, has a bin to go to, from its path and size alone (asked on
-/// the window's thread, before the delete question): Windows keeps one on its fixed drives only
-/// (a network share, a USB stick and a CD have none, and a file sent there would go for good),
-/// and only if it is on for that drive and the file fits in it (its settings, in the
-/// registry); Linux's Trash is the home folder's, for the files on its file system (others go
-/// for good); macOS has one on every drive. None on Android.
-pub fn has_bin(file: &Path, size: u64) -> bool {
-    test_trash().is_some() || bin_on(file, size)
+/// Which files have a bin to go to, for one delete question (asked on the window's thread,
+/// before it opens): Windows keeps one on its fixed drives only (a network share, a USB stick
+/// and a CD have none, and a file sent there would go for good), and only if it is on for that
+/// drive and the file fits in it, with a margin (its settings, in the registry:
+/// `crate::win32::bin_room`); Linux's Trash is the home folder's, for the files on its file
+/// system (others go for good); macOS has one on every local volume. None on Android.
+///
+/// Each folder is looked up once per question, however many of its files are deleted (a
+/// selection of thousands of rows); a look asks for the drive's kind, name and size and a few
+/// registry values on Windows, reads the mount table on Linux, the volume's flags on macOS.
+#[derive(Default)]
+pub struct Bins(std::collections::HashMap<PathBuf, Option<u64>>);
+
+impl Bins {
+    /// Whether `file`, of `size` bytes (the list's: no file is looked at), goes to the bin.
+    pub fn take(&mut self, file: &Path, size: u64) -> bool {
+        if test_trash().is_some() {
+            return true;
+        }
+        let folder = file.parent().unwrap_or(file).to_path_buf();
+        let room = *self.0.entry(folder).or_insert_with(|| room_on(file));
+        room.is_some_and(|room| size <= room)
+    }
 }
 
+/// The largest file the bin of `file`'s drive takes, in bytes; None when it has none.
 #[cfg(windows)]
-fn bin_on(file: &Path, size: u64) -> bool {
-    crate::win32::fixed_drive(file) && crate::win32::bin_takes(file, size)
+fn room_on(file: &Path) -> Option<u64> {
+    crate::win32::bin_room(file)
 }
 
+/// Every local volume has a Trash; a network one (SMB, NFS, AFP) deletes for good.
 #[cfg(target_os = "macos")]
-fn bin_on(_file: &Path, _size: u64) -> bool {
-    true
+fn room_on(file: &Path) -> Option<u64> {
+    crate::unix::local_volume(file).then_some(u64::MAX)
 }
 
 /// The mount table is the kernel's (`/proc`), never a drive's: a dead network mount can't hold
 /// the window here, as a look at the file's folder could.
 #[cfg(all(unix, not(target_os = "macos"), not(target_os = "android")))]
-fn bin_on(file: &Path, _size: u64) -> bool {
+fn room_on(file: &Path) -> Option<u64> {
     let (Some(trash), Ok(file)) = (freedesktop::home_trash(), std::path::absolute(file)) else {
-        return false;
+        return None;
     };
     let Ok(table) = std::fs::read_to_string("/proc/self/mountinfo") else {
-        return false;
+        return None;
     };
     let mounts = freedesktop::mount_points(&table);
     let on = freedesktop::mount_of(&mounts, &file);
-    on.is_some() && on == freedesktop::mount_of(&mounts, &trash)
+    (on.is_some() && on == freedesktop::mount_of(&mounts, &trash)).then_some(u64::MAX)
 }
 
 #[cfg(any(not(any(windows, unix)), target_os = "android"))]
-fn bin_on(_file: &Path, _size: u64) -> bool {
-    false
+fn room_on(_file: &Path) -> Option<u64> {
+    None
 }
 
 /// Send `file` to the bin (off the window's thread: the bin may be slow). A file already gone
@@ -234,23 +253,25 @@ mod freedesktop {
     /// rename): the file stays.
     pub fn trash_in(trash: &Path, file: &Path, when: chrono::NaiveDateTime) -> io::Result<()> {
         let path = std::path::absolute(file)?;
+        // The name as the disk has it, bytes that aren't UTF-8 too (a name made elsewhere):
+        // never a lossy copy, which would name another file.
         let name = path
             .file_name()
             .ok_or_else(|| io::Error::other("no file name"))?
-            .to_string_lossy()
-            .into_owned();
+            .to_os_string();
         let record = format!(
             "[Trash Info]\nPath={}\nDeletionDate={}\n",
-            encode(&path.to_string_lossy()),
+            encode(path.as_os_str().as_encoded_bytes()),
             when.format("%Y-%m-%dT%H:%M:%S")
         );
         for n in 1..10_000 {
-            let held = if n == 1 {
-                name.clone()
-            } else {
-                format!("{name}.{n}")
-            };
-            let info = trash.join("info").join(format!("{held}.trashinfo"));
+            let mut held = name.clone();
+            if n > 1 {
+                held.push(format!(".{n}"));
+            }
+            let mut record_name = held.clone();
+            record_name.push(".trashinfo");
+            let info = trash.join("info").join(record_name);
             let mut f = match std::fs::OpenOptions::new()
                 .write(true)
                 .create_new(true)
@@ -279,10 +300,11 @@ mod freedesktop {
         ))
     }
 
-    /// A path as a `.trashinfo` writes it: percent-encoded, its slashes kept.
-    fn encode(path: &str) -> String {
+    /// A path as a `.trashinfo` writes it: its bytes percent-encoded (UTF-8 or not, as the
+    /// disk has them), its slashes kept.
+    fn encode(path: &[u8]) -> String {
         let mut out = String::new();
-        for b in path.bytes() {
+        for &b in path {
             if b.is_ascii_alphanumeric() || b"/-._~".contains(&b) {
                 out.push(b as char);
             } else {
@@ -331,9 +353,40 @@ mod freedesktop {
         #[test]
         fn paths_are_percent_encoded_slashes_kept() {
             assert_eq!(
-                encode("/home/someone/a b/ü.zip"),
+                encode("/home/someone/a b/ü.zip".as_bytes()),
                 "/home/someone/a%20b/%C3%BC.zip"
             );
+        }
+
+        /// #2946: a name that isn't UTF-8 (made by another system) goes to the Trash as it is,
+        /// and its record keeps its bytes: never a lossy copy that names another file.
+        #[cfg(target_os = "linux")]
+        #[test]
+        fn a_name_that_is_not_utf8_keeps_its_bytes() {
+            use std::os::unix::ffi::OsStrExt;
+            let dir = tempfile::tempdir().unwrap();
+            let trash = dir.path().join("Trash");
+            std::fs::create_dir_all(trash.join("files")).unwrap();
+            std::fs::create_dir_all(trash.join("info")).unwrap();
+            let name = std::ffi::OsStr::from_bytes(b"caf\xe9.zip");
+            let when = chrono::NaiveDate::from_ymd_opt(2026, 12, 10)
+                .unwrap()
+                .and_hms_opt(9, 0, 0)
+                .unwrap();
+            for _ in 0..2 {
+                let file = dir.path().join(name);
+                std::fs::write(&file, b"zip").unwrap();
+                trash_in(&trash, &file, when).unwrap();
+                assert!(!file.exists());
+            }
+            assert!(trash.join("files").join(name).exists());
+            let mut second = name.to_os_string();
+            second.push(".2");
+            assert!(trash.join("files").join(&second).exists());
+            let mut record = name.to_os_string();
+            record.push(".trashinfo");
+            let info = std::fs::read_to_string(trash.join("info").join(record)).unwrap();
+            assert!(info.contains("/caf%E9.zip\n"), "{info}");
         }
 
         /// #2661: which mount a file is on comes from the kernel's table and its path alone
@@ -411,7 +464,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn a_network_share_has_no_recycle_bin() {
-        assert!(!bin_on(Path::new(r"\\server\share\a.zip"), 1));
+        assert_eq!(room_on(Path::new(r"\\server\share\a.zip")), None);
     }
 
     /// Only a delete the shell says is a recycle goes on (#2661): any other is stopped before
@@ -431,7 +484,9 @@ mod tests {
     }
 
     /// A Recycle Bin turned off, or too small for the file, deletes it for good while its
-    /// shell still announces a recycle (#2661, Windows 10 22H2): its settings decide first.
+    /// shell still announces a recycle (#2661, Windows 10 22H2): its settings decide first,
+    /// with a margin (#2946: nine tenths of a size that is set, four fifths of the starting
+    /// size worked out here).
     #[cfg(windows)]
     #[test]
     fn the_bin_settings_say_which_files_fit() {
@@ -442,12 +497,12 @@ mod tests {
             drive_bytes: Some(100_000 * MB),
             ..BinSettings::default()
         };
-        // Its own size, in MB.
+        // Its own size, in MB: nine tenths of it.
         let sized = BinSettings {
-            max_mb: Some(1),
+            max_mb: Some(100),
             ..drive
         };
-        assert_eq!(bin_room_from(sized), Some(MB));
+        assert_eq!(bin_room_from(sized), Some(90 * MB));
         // Turned off for the drive, or by policy: nothing fits.
         assert_eq!(
             bin_room_from(BinSettings {
@@ -469,19 +524,19 @@ mod tests {
                 policy_percent: Some(10),
                 ..sized
             }),
-            Some(10_000 * MB)
+            Some(9_000 * MB)
         );
         // No size set yet: Windows starts it at a tenth of the first 40 GB, a twentieth of the
-        // rest.
+        // rest; four fifths of that.
         assert_eq!(
             bin_room_from(drive),
-            Some(40 * 1024 * MB / 10 + (100_000 - 40 * 1024) * MB / 20)
+            Some((40 * 1024 * MB / 10 + (100_000 - 40 * 1024) * MB / 20) / 5 * 4)
         );
         let small = BinSettings {
             drive_bytes: Some(20_000 * MB),
             ..drive
         };
-        assert_eq!(bin_room_from(small), Some(2_000 * MB));
+        assert_eq!(bin_room_from(small), Some(1_600 * MB));
         // Settings that couldn't be read: the shell decides, and the result is checked after.
         assert_eq!(bin_room_from(BinSettings::default()), Some(u64::MAX));
     }

@@ -214,6 +214,19 @@ msgstr[4] "Mae {n} lawrlwythiadau eraill yn aros. Diddymu'r rheini hefyd?"
 msgstr[5] "Mae {n} lawrlwythiadau eraill yn aros. Diddymu'r rheini hefyd?"
 
 #. count in a dialog box
+#. under "Also delete the files from disk", after the line saying how many files go to the Recycle Bin or Trash: how many other finished files are deleted for good, with no way to restore them (their drive has no bin, or the bin is off or too small)
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "This also deletes {n} finished file for good."
+msgid_plural "This also deletes {n} finished files for good."
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+msgstr[3] ""
+msgstr[4] ""
+msgstr[5] ""
+
+#. count in a dialog box
 #. under "Also delete the files from disk", while it is ticked: how many of the downloads being deleted are finished, whose complete files are deleted from the disk too (for good: their drive has no Recycle Bin or Trash)
 #. {n} = a number (keep the braces as they are)
 msgctxt "@plural"

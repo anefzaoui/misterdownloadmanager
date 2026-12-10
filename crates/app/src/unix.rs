@@ -4756,6 +4756,8 @@ pub fn trim_heap() {
 /// Move `file` to the Trash with the system's own tool (`crate::trash`, when the home folder's
 /// Trash can't take it: a file on another drive): `gio trash` (GLib's, on most Linux desktops)
 /// or `trash-put`. Neither deletes for good: false when neither could, and the file is kept.
+/// A tool's success counts only with the file gone from its place (as Windows' is checked:
+/// `win32::recycle`): one that answers 0 and leaves it there didn't take it.
 #[cfg(not(any(target_os = "macos", target_os = "android")))]
 pub fn to_trash(file: &Path) -> bool {
     let run = |cmd: &mut Command| {
@@ -4764,6 +4766,7 @@ pub fn to_trash(file: &Path) -> bool {
             .stderr(Stdio::null())
             .status()
             .is_ok_and(|s| s.success())
+            && !file.exists()
     };
     run(Command::new("gio").arg("trash").arg("--").arg(file))
         || run(Command::new("trash-put").arg("--").arg(file))
@@ -5888,8 +5891,33 @@ pub(crate) fn fallback_rename_no_replace(from: &Path, to: &Path) -> std::io::Res
 pub use macos_hotkey::GlobalHotKeyOs;
 
 #[cfg(target_os = "macos")]
+/// Whether `path` is on a local volume (`MNT_LOCAL`), whose Trash takes its files; a network
+/// one (SMB, NFS, AFP) deletes them for good (`crate::trash::Bins`, #2946). Its folder is asked
+/// when the file is gone; true when the system can't tell (the Trash is then tried, and a file
+/// it turns down stays).
+#[allow(unsafe_code)]
+pub fn local_volume(path: &std::path::Path) -> bool {
+    use std::os::unix::ffi::OsStrExt;
+    let there = if path.exists() {
+        path
+    } else {
+        path.parent().unwrap_or(path)
+    };
+    let Ok(c) = std::ffi::CString::new(there.as_os_str().as_bytes()) else {
+        return true;
+    };
+    // SAFETY: a plain C struct, all zeros a valid value; statfs fills it for the NUL-terminated
+    // path and reads nothing else.
+    let mut st: libc::statfs = unsafe { std::mem::zeroed() };
+    if unsafe { libc::statfs(c.as_ptr(), &mut st) } != 0 {
+        return true;
+    }
+    st.f_flags & libc::MNT_LOCAL as u32 != 0
+}
+
 /// Foundation's own Trash for a deleted download's file (#2661, `crate::trash`): the file
 /// goes to the Trash of its volume.
+#[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
 pub fn trash_item(file: &std::path::Path) -> std::io::Result<()> {
     use objc2_foundation::{NSFileManager, NSString, NSURL};

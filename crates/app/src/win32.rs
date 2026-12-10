@@ -5963,84 +5963,68 @@ impl Drop for LookKeys {
     }
 }
 
-/// Whether `file` is on a fixed drive (`C:\`), the drives Windows keeps a Recycle Bin on.
-pub fn fixed_drive(file: &std::path::Path) -> bool {
-    use std::os::windows::ffi::OsStrExt;
-    use std::path::Component;
-    use windows_sys::Win32::Storage::FileSystem::GetDriveTypeW;
-    const DRIVE_FIXED: u32 = 3;
-    // Its drive's root, `C:\`; a network path (`\\server\share`) or none: no bin.
-    let Some(Component::Prefix(p)) = file.components().next() else {
-        return false;
-    };
-    if !matches!(
-        p.kind(),
-        std::path::Prefix::Disk(_) | std::path::Prefix::VerbatimDisk(_)
-    ) {
-        return false;
-    }
-    let root: Vec<u16> = p
-        .as_os_str()
-        .encode_wide()
-        .chain("\\".encode_utf16())
-        .chain(Some(0))
-        .collect();
-    // SAFETY: a NUL-terminated wide string that lives through the call.
-    unsafe { GetDriveTypeW(root.as_ptr()) == DRIVE_FIXED }
-}
-
-/// Whether the Recycle Bin of `file`'s drive takes a file of `size` bytes, from its settings
-/// (the bin's Properties, per drive, and Group Policy): turned off for the drive
-/// (`NukeOnDelete`, "Don't move files to the Recycle Bin") or a file bigger than the bin may
-/// hold (`MaxCapacity`), and the shell deletes it for good, still telling its progress sink a
-/// recycle (#2661, seen in Windows 10 22H2). Asked before every recycle, and by the delete
-/// question (`crate::trash::has_bin`). It reads the registry and the drive's name and size, never
-/// the file; a setting it can't read leaves the decision to the shell, whose result [`recycle`]
-/// checks after.
+/// Whether the Recycle Bin of `file`'s drive takes a file of `size` bytes ([`bin_room`]).
 pub fn bin_takes(file: &std::path::Path, size: u64) -> bool {
     bin_room(file).is_some_and(|room| size <= room)
 }
 
-/// The largest file `file`'s drive's Recycle Bin takes, in bytes; None when it takes none.
-fn bin_room(file: &std::path::Path) -> Option<u64> {
+/// The largest file the Recycle Bin of `file`'s drive takes, in bytes, with a margin; None when
+/// it takes none. From the drive and its settings (the bin's Properties, per drive, and Group
+/// Policy), because the shell can't be asked: a file bigger than the bin may hold is announced
+/// to `IFileOperation`'s progress sink as a recycle, then deleted for good (#2661, seen in
+/// Windows 10 22H2), and so is any file on a drive whose bin is turned off. Asked before every
+/// recycle ([`recycle`], the file's size on the disk) and by the delete question
+/// (`crate::trash::Bins`, the list's). It reads the drive's kind, name and size and the
+/// registry, never the file; a setting it can't read leaves the decision to the shell, whose
+/// result [`recycle`] checks after.
+pub fn bin_room(file: &std::path::Path) -> Option<u64> {
     use std::os::windows::ffi::OsStrExt;
+    use std::path::{Component, Prefix};
     use windows_sys::Win32::Storage::FileSystem::{
-        GetDiskFreeSpaceExW, GetVolumeNameForVolumeMountPointW, GetVolumePathNameW,
+        GetDiskFreeSpaceExW, GetDriveTypeW, GetVolumeNameForVolumeMountPointW, GetVolumePathNameW,
     };
     use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
+    const DRIVE_FIXED: u32 = 3;
     const POLICY: &str = r"Software\Microsoft\Windows\CurrentVersion\Policies\Explorer";
-    let policy = |name: &str| {
-        reg_dword_in(HKEY_CURRENT_USER, POLICY, name)
-            .or_else(|| reg_dword_in(HKEY_LOCAL_MACHINE, POLICY, name))
+    let path = std::path::absolute(file).ok()?;
+    // A drive letter's path (`C:\`, `\\?\C:\`) only: a network path (`\\server\share`,
+    // `\\?\UNC\`) has no bin, and isn't asked (a server that doesn't answer would hold the
+    // window).
+    let Some(Component::Prefix(p)) = path.components().next() else {
+        return None;
     };
-    let Ok(path) = std::path::absolute(file) else {
-        return Some(u64::MAX);
-    };
+    if !matches!(p.kind(), Prefix::Disk(_) | Prefix::VerbatimDisk(_)) {
+        return None;
+    }
     let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
-    // The volume the file is on (`C:\`, or the folder another drive is mounted in), and its
-    // name, `\\?\Volume{guid}\`, under whose `{guid}` the bin's settings are kept.
+    // The volume the file is on: its mount path (`C:\`, or the folder another drive is mounted
+    // in, whose kind is that drive's), and its name, `\\?\Volume{guid}\`, under whose `{guid}`
+    // the bin's settings are kept.
     let mut mount = [0u16; 1024];
+    // SAFETY: NUL-terminated input; the output buffer's length passed in characters.
+    if unsafe { GetVolumePathNameW(wide.as_ptr(), mount.as_mut_ptr(), mount.len() as u32) } == 0 {
+        return None;
+    }
+    // A fixed drive's: a USB stick, a CD and a network drive have no bin.
+    // SAFETY: `mount` is NUL-terminated (filled above).
+    if unsafe { GetDriveTypeW(mount.as_ptr()) } != DRIVE_FIXED {
+        return None;
+    }
     let mut volume = [0u16; 64];
-    // SAFETY: NUL-terminated input; each output buffer's length passed in characters.
+    // SAFETY: as above.
     let named = unsafe {
-        GetVolumePathNameW(wide.as_ptr(), mount.as_mut_ptr(), mount.len() as u32) != 0
-            && GetVolumeNameForVolumeMountPointW(
-                mount.as_ptr(),
-                volume.as_mut_ptr(),
-                volume.len() as u32,
-            ) != 0
-    };
+        GetVolumeNameForVolumeMountPointW(mount.as_ptr(), volume.as_mut_ptr(), volume.len() as u32)
+    } != 0;
     let mut drive_bytes = 0u64;
-    // SAFETY: `mount` is NUL-terminated (filled above); one u64 out, the others not asked.
-    let sized = named
-        && unsafe {
-            GetDiskFreeSpaceExW(
-                mount.as_ptr(),
-                std::ptr::null_mut(),
-                &mut drive_bytes,
-                std::ptr::null_mut(),
-            ) != 0
-        };
+    // SAFETY: `mount` is NUL-terminated; one u64 out, the others not asked.
+    let sized = unsafe {
+        GetDiskFreeSpaceExW(
+            mount.as_ptr(),
+            std::ptr::null_mut(),
+            &mut drive_bytes,
+            std::ptr::null_mut(),
+        )
+    } != 0;
     let end = volume.iter().position(|&c| c == 0).unwrap_or(volume.len());
     let name = String::from_utf16_lossy(&volume[..end]);
     let guid = match (named, name.find('{'), name.find('}')) {
@@ -6054,6 +6038,10 @@ fn bin_room(file: &std::path::Path) -> Option<u64> {
         settings
             .as_deref()
             .and_then(|key| reg_dword_in(HKEY_CURRENT_USER, key, name))
+    };
+    let policy = |name: &str| {
+        reg_dword_in(HKEY_CURRENT_USER, POLICY, name)
+            .or_else(|| reg_dword_in(HKEY_LOCAL_MACHINE, POLICY, name))
     };
     bin_room_from(BinSettings {
         policy_off: policy("NoRecycleFiles") == Some(1),
@@ -6082,29 +6070,38 @@ pub struct BinSettings {
     pub known: bool,
 }
 
-/// The largest file a Recycle Bin with `s` takes, in bytes (None: none, it deletes for good).
-/// The policy comes first, then the drive's own settings; a drive whose size isn't set yet has
-/// Windows' starting size: a tenth of the drive's first 40 GB and a twentieth of the rest (a
-/// 40 GB drive in Windows 10 22H2 starts at 4042 MB). What can't be read leaves it to the
-/// shell (no limit here).
+/// The largest file a Recycle Bin with `s` is trusted to take, in bytes (None: none, it deletes
+/// for good). The policy comes first, then the drive's own settings; a drive whose size isn't
+/// set yet has Windows' starting size: a tenth of the drive's first 40 GB and a twentieth of the
+/// rest (a 40 GB drive in Windows 10 22H2 starts at 4042 MB). What can't be read leaves it to
+/// the shell (no limit here).
+///
+/// With a margin, because this size is the only guard (the shell announces a too-big file as a
+/// recycle): a file over nine tenths of a size that is set (the policy's, `MaxCapacity`) counts
+/// as going for good, and over four fifths of Windows' starting size, which is worked out here
+/// rather than read. A file near the limit is the one a rounding or a wrong guess would lose;
+/// told "for good" beforehand, the user can still say No.
 pub fn bin_room_from(s: BinSettings) -> Option<u64> {
     const MB: u64 = 1024 * 1024;
+    const FIRST: u64 = 40 * 1024 * MB;
     if s.policy_off || s.nuke {
         return None;
     }
-    let share = |percent: u64| s.drive_bytes.map_or(u64::MAX, |d| d / 100 * percent);
+    let set = |room: u64| room / 10 * 9;
     if let Some(p) = s.policy_percent {
-        return Some(share(u64::from(p.min(100))));
+        return Some(
+            s.drive_bytes
+                .map_or(u64::MAX, |d| set(d / 100 * u64::from(p.min(100)))),
+        );
     }
     if let Some(mb) = s.max_mb {
-        return Some(u64::from(mb) * MB);
+        return Some(set(u64::from(mb) * MB));
     }
     if !s.known {
         return Some(u64::MAX);
     }
-    const FIRST: u64 = 40 * 1024 * MB;
     Some(s.drive_bytes.map_or(u64::MAX, |d| {
-        d.min(FIRST) / 10 + d.saturating_sub(FIRST) / 20
+        (d.min(FIRST) / 10 + d.saturating_sub(FIRST) / 20) / 5 * 4
     }))
 }
 
