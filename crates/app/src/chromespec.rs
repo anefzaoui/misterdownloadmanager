@@ -471,6 +471,9 @@ pub struct Buttons {
     pub face_height: f32,
     /// The glyph's line width, where the glyph is drawn as lines.
     pub glyph_width: f32,
+    /// The glyph's size, a share of its 16 points (Mac OS X's gels read it so far; the other
+    /// looks keep their own).
+    pub glyph_size: f32,
     pub faces: Faces,
 }
 
@@ -600,6 +603,7 @@ impl Chrome {
                 face_width: 0.0,
                 face_height: 0.0,
                 glyph_width: 1.0,
+                glyph_size: 1.0,
                 faces: Faces::default(),
             },
             frame: Frame {
@@ -787,7 +791,7 @@ impl Chrome {
         warnings: &mut Vec<String>,
         seen: &mut Vec<String>,
     ) {
-        const KEYS: [&str; 17] = [
+        const KEYS: [&str; 18] = [
             "place",
             "shape",
             "width",
@@ -796,6 +800,7 @@ impl Chrome {
             "face-width",
             "face-height",
             "glyph-width",
+            "glyph-size",
             "rest",
             "hover",
             "pressed",
@@ -836,6 +841,7 @@ impl Chrome {
             "face-width" => size(v, w, 0.0, 96.0, &mut b.face_width),
             "face-height" => size(v, w, 0.0, 64.0, &mut b.face_height),
             "glyph-width" => size(v, w, 0.5, 4.0, &mut b.glyph_width),
+            "glyph-size" => size(v, w, 0.25, 2.0, &mut b.glyph_size),
             "inactive" => Err(states(v, w, &mut b.faces, Whose::Every)),
             "close" => Err(own(v, w, &mut b.faces, Whose::Close)),
             "minimize" => Err(own(v, w, &mut b.faces, Whose::Own(Own::Minimize))),

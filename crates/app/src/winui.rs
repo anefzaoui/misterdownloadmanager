@@ -9299,7 +9299,7 @@ pub mod caption {
         };
         let (ch, pal) = (crate::chromespec::current(), crate::theme::colors());
         let close = b == CaptionButton::Close;
-        let colour = |part| ch.colour(pal, close, !active, state, part);
+        let colour = |part| ch.colour_of(pal, b.own(), close, !active, state, part);
         let at = cv.to_px(tile);
         let r = (3.0 * ppp).round();
         let radii = [r; 4];
@@ -9374,7 +9374,7 @@ pub mod caption {
         };
         let (ch, pal) = (crate::chromespec::current(), crate::theme::colors());
         let close = b == CaptionButton::Close;
-        let colour = |part| ch.colour(pal, close, !active, state, part);
+        let colour = |part| ch.colour_of(pal, b.own(), close, !active, state, part);
         // The bar shows through a translucent face, worked out here: the shading starts from
         // the colour seen.
         let bar = bar_colour(active);
@@ -9530,8 +9530,8 @@ pub mod caption {
             cv.ring(at, radii, ppp.round().max(1.0) as i32, edge);
         }
         if let Some(ink) = colour(Part::Glyph) {
-            let width = ch.buttons.glyph_width;
-            b.glyph_px(ui, cv, glyph_at, ink, maximized, 0.55, width);
+            let (size, width) = (ch.buttons.glyph_size, ch.buttons.glyph_width);
+            b.glyph_px(ui, cv, glyph_at, ink, maximized, size, width);
         }
         show_focus(ui, resp, tile);
     }
