@@ -3184,6 +3184,10 @@ Everything below ships together, in version 0.6.0, the next release.
   machine headless with its CPU cap, runs a program in it and returns its exit code and output,
   copies files in and out, and shuts it down; the machine's account stays in a private file that
   only the helper reads, never on a command line or on screen
+- ✅ Scheduler: the columns of a queue's file list resize by dragging the line between their
+  titles, a double-click fits a column to its longest entry, and the widths are kept for the next
+  start, as in the main download list
+  ([#3000](https://github.com/anefzaoui/misterdownloadmanager/issues/3000))
 
 ## Being worked on
 

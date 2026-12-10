@@ -5022,6 +5022,13 @@ impl App {
                 winui::select_text_for_shot(tab);
                 ctx.request_repaint();
             }
+            // Off-screen test copies: a list's column border dragged by <dx> pixels
+            // (`column-drag:<list>:<column>:<dx>`) or double-clicked (`column-fit:<list>:<column>`)
+            // in its next draw (#3000's checks; lists in columns.rs's `for_shot`).
+            "column-drag" | "column-fit" if crate::offscreen() => {
+                crate::columns::for_shot(tab, window == "column-drag");
+                ctx.request_repaint();
+            }
             // Add torrent with its magnet box empty, as the toolbar's Add magnet link opens it.
             "add-magnet" => self.run(Cmd::AddMagnet, None, ctx),
             // Off-screen test copies: Download later's queue selection panel for the first
@@ -18779,6 +18786,12 @@ impl App {
             let size = s.size.map(|v| v.map(|x| x.round() as u32));
             if size.is_some() && self.settings.scheduler_size != size {
                 self.settings.scheduler_size = size;
+                self.dirty = true;
+            }
+            // Its files' column widths (#3000), as they change.
+            let widths = crate::columns::to_saved(&s.file_widths, &crate::scheduler::FILE_WIDTHS);
+            if self.settings.scheduler_columns != widths {
+                self.settings.scheduler_columns = widths;
                 self.dirty = true;
             }
             if open {
