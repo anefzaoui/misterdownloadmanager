@@ -22,9 +22,11 @@
 //! the base's value kept: a theme never gets half a title bar.
 //!
 //! Read from data so far: every look's layout, the faces of Windows 11's and Windows 8's flat
-//! buttons and of GNOME's and KDE's round ones, and Mac OS X's gels (their faces, edges and
-//! glyphs, Minimize's and Maximize's own) and its bar's shading. The other looks' faces are still
-//! painted by `winui::caption`'s code for their base until each moves here.
+//! buttons and of GNOME's and KDE's round ones, Windows 7's strip (its faces, edges and glyphs'
+//! outline), Windows XP's tiles (their faces, edges and glyphs), its bar's rows, its frame and
+//! its corners, and Mac OS X's gels (their faces, edges and glyphs, Minimize's and Maximize's
+//! own) and its bar's shading. The other looks' faces are still painted by `winui::caption`'s
+//! code for their base until each moves here.
 
 use egui::Color32;
 use serde_json::Value;
@@ -83,7 +85,7 @@ impl Colour {
             Colour::None => return None,
             Colour::Literal(c) => *c,
             // The inactive bar left transparent is the active one (as the role says), so a face
-            // mixed into it (Windows XP's) is mixed into the bar it is on.
+            // mixed into it (Windows 7's and Windows XP's) is mixed into the bar it is on.
             Colour::Role("caption.inactive") if pal.caption_inactive.a() == 0 => pal.caption,
             Colour::Role(key) => pal.role(key).unwrap_or(Color32::TRANSPARENT),
             Colour::Mix(a, b, t) => mix(of(a), of(b), *t),
@@ -305,8 +307,10 @@ const STATES: [(&str, State); 4] = [
 pub struct Face {
     pub face: Option<Colour>,
     pub glyph: Option<Colour>,
-    /// The face's one-pixel edge, where the shape draws one (Windows XP's tiles).
+    /// The face's one-pixel edge, where the shape draws one (Windows 7's strip, Windows XP's tiles).
     pub edge: Option<Colour>,
+    /// A one-pixel outline round the glyph (Windows 7's white glyphs, outlined in dark).
+    pub outline: Option<Colour>,
 }
 
 /// Which of a state's colours.
@@ -315,6 +319,7 @@ pub enum Part {
     Face,
     Glyph,
     Edge,
+    Outline,
 }
 
 impl Face {
@@ -324,6 +329,7 @@ impl Face {
             Part::Face => self.face.as_ref(),
             Part::Glyph => self.glyph.as_ref(),
             Part::Edge => self.edge.as_ref(),
+            Part::Outline => self.outline.as_ref(),
         }
     }
 }
@@ -404,7 +410,7 @@ impl Faces {
     /// on an inactive window (`close.inactive.<state>`), Close's (`close.<state>`), every
     /// button's on an inactive window (`inactive.<state>`), every button's (`<state>`); a greyed
     /// button's from `close.disabled` and `disabled` only. Then the same for the button at rest;
-    /// then nothing (a face, an edge) or the title's colour (a glyph).
+    /// then nothing (a face, an edge, an outline) or the title's colour (a glyph).
     pub fn get(&self, close: bool, inactive: bool, state: State, part: Part) -> Colour {
         let chain = |state: State| {
             let inactive = inactive && state != State::Disabled;
@@ -428,7 +434,7 @@ impl Faces {
             })
             .unwrap_or(match part {
                 Part::Glyph => Colour::Role("caption.text"),
-                Part::Face | Part::Edge => Colour::None,
+                Part::Face | Part::Edge | Part::Outline => Colour::None,
             })
     }
 
@@ -476,6 +482,15 @@ pub struct Frame {
     /// Close lost its top row under the border), wrong for outlined, hung ones, whose top edge
     /// then shows under the border as a second line.
     pub clear_system_border: bool,
+    /// How wide the frame is, in points, where MDM draws it round the window (where the system
+    /// doesn't: Windows 7 without composition, a Linux desktop, theme API steps 7 and 8); 0:
+    /// none of its own.
+    // Read by the platforms' frame (steps 7 and 8); the tests read it until then.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub width: f32,
+    /// Its rings from the outside in, one pixel each, the last one filling the rest of the
+    /// width: on the active window, and while it isn't the active one.
+    pub rings: [Vec<Colour>; 2],
 }
 
 /// The bar's shading on the active window and while it isn't the active one: each stop a place
@@ -484,6 +499,26 @@ pub struct Frame {
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Bar {
     pub stops: [Vec<(f32, Colour)>; 2],
+}
+
+/// What a window's corners become where the system can't round them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fallback {
+    /// Square: nothing painted outside the window.
+    Square,
+    /// Rounded by MDM, the outside of each corner painted in the frame's outer ring.
+    Paint,
+}
+
+/// The window's corners, in points: rounded by the system where it can (Windows 11), else as
+/// `fallback` says.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Corners {
+    pub top: f32,
+    // Read by the platforms' shapes (theme API steps 7 and 8); the tests read it until then.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub bottom: f32,
+    pub fallback: Fallback,
 }
 
 /// A theme's window chrome: a preset, and what the theme changed of it.
@@ -496,6 +531,7 @@ pub struct Chrome {
     pub buttons: Buttons,
     pub frame: Frame,
     pub bar: Bar,
+    pub corners: Corners,
 }
 
 /// The presets, by name, each with its look.
@@ -529,6 +565,8 @@ fn faces_are_data(look: CaptionLook) -> bool {
             | CaptionLook::Metro
             | CaptionLook::Adwaita
             | CaptionLook::Breeze
+            | CaptionLook::Aero
+            | CaptionLook::Luna
             | CaptionLook::Aqua
     )
 }
@@ -566,8 +604,15 @@ impl Chrome {
             },
             frame: Frame {
                 clear_system_border: false,
+                width: 0.0,
+                rings: Default::default(),
             },
             bar: Bar::default(),
+            corners: Corners {
+                top: 0.0,
+                bottom: 0.0,
+                fallback: Fallback::Square,
+            },
         }
     }
 
@@ -683,8 +728,14 @@ impl Chrome {
                         &path,
                         warnings,
                         seen,
-                        &["clear-system-border"],
-                        |_, v, w| boolean(v, w, &mut f.clear_system_border),
+                        &["clear-system-border", "width", "rings"],
+                        |k, v, w| match k {
+                            "clear-system-border" => boolean(v, w, &mut f.clear_system_border),
+                            "width" => size(v, w, 0.0, 16.0, &mut f.width),
+                            _ => Err(pair(v, w, &mut f.rings, |v, w, slot| {
+                                colours(v, w, 8, slot)
+                            })),
+                        },
                     )
                 }
                 "bar" => {
@@ -698,11 +749,31 @@ impl Chrome {
                         |k, v, w| Err(stops(v, w, &mut b.stops[usize::from(k == "inactive")])),
                     )
                 }
+                "corners" => {
+                    let c = &mut self.corners;
+                    table(
+                        v,
+                        &path,
+                        warnings,
+                        seen,
+                        &["top", "bottom", "fallback"],
+                        |k, v, w| match k {
+                            "top" => size(v, w, 0.0, 16.0, &mut c.top),
+                            "bottom" => size(v, w, 0.0, 16.0, &mut c.bottom),
+                            _ => one_of(
+                                v,
+                                w,
+                                &[("square", Fallback::Square), ("paint", Fallback::Paint)],
+                                &mut c.fallback,
+                            ),
+                        },
+                    )
+                }
                 _ => warnings.push(format!(
                     "{path}: not a key{}",
                     suggest(
                         k,
-                        ["base", "caption", "buttons", "frame", "bar"].into_iter()
+                        ["base", "caption", "buttons", "frame", "bar", "corners"].into_iter()
                     )
                 )),
             }
@@ -817,6 +888,15 @@ impl Chrome {
                 .collect()
         })
     }
+
+    /// The frame's rings from the outside in on the active window or an inactive one, resolved
+    /// against `pal`.
+    pub fn rings(&self, pal: &Palette, active: bool) -> Vec<Color32> {
+        self.frame.rings[usize::from(!active)]
+            .iter()
+            .map(|c| c.resolve(pal).unwrap_or(Color32::TRANSPARENT))
+            .collect()
+    }
 }
 
 /// The active theme's chrome.
@@ -908,6 +988,27 @@ fn solid(v: &Value, path: &str) -> Result<Colour, String> {
     }
 }
 
+/// A list of at most `most` colours (a frame's rings), kept only when every one reads; its
+/// warnings, one a line.
+fn colours(v: &Value, path: &str, most: usize, slot: &mut Vec<Colour>) -> String {
+    let Some(list) = v.as_array() else {
+        return format!("{path}: not a list of colours");
+    };
+    if list.len() > most {
+        return format!("{path}: more than {most} colours");
+    }
+    let (read, out): (Vec<_>, Vec<_>) = list
+        .iter()
+        .enumerate()
+        .map(|(i, c)| solid(c, &format!("{path}[{i}]")))
+        .partition(Result::is_ok);
+    if out.is_empty() {
+        *slot = read.into_iter().flatten().collect();
+    }
+    let out: Vec<String> = out.into_iter().filter_map(Result::err).collect();
+    out.join("\n")
+}
+
 /// A gradient (`bar.active`): at most 32 `[place, colour]` stops, each place from 0 (the top
 /// edge) to 1 (the bottom edge) and none before the one above it; kept only when every stop
 /// reads. Its warnings, one a line.
@@ -947,9 +1048,34 @@ fn stops(v: &Value, path: &str, slot: &mut Vec<(f32, Colour)>) -> String {
     out.join("\n")
 }
 
-/// A state's table (`face`, `glyph`, `edge`); its warnings, one a line.
+/// A table of two (`active`, `inactive`), each read by `each`; its warnings, one a line.
+fn pair<T>(
+    v: &Value,
+    path: &str,
+    slots: &mut [T; 2],
+    each: impl Fn(&Value, &str, &mut T) -> String,
+) -> String {
+    let Some(t) = v.as_object() else {
+        return format!("{path}: not a table (active, inactive)");
+    };
+    let mut out = Vec::new();
+    for (k, v) in t {
+        let at = format!("{path}.{k}");
+        match k.as_str() {
+            "active" => out.push(each(v, &at, &mut slots[0])),
+            "inactive" => out.push(each(v, &at, &mut slots[1])),
+            _ => out.push(format!(
+                "{at}: not a key{}",
+                suggest(k, ["active", "inactive"].into_iter())
+            )),
+        }
+    }
+    out.join("\n")
+}
+
+/// A state's table (`face`, `glyph`, `edge`, `outline`); its warnings, one a line.
 fn face(v: &Value, path: &str, slot: &mut Face) -> String {
-    const KEYS: [&str; 3] = ["face", "glyph", "edge"];
+    const KEYS: [&str; 4] = ["face", "glyph", "edge", "outline"];
     let Some(t) = v.as_object() else {
         return format!("{path}: not a table ({})", KEYS.join(", "));
     };
@@ -959,6 +1085,7 @@ fn face(v: &Value, path: &str, slot: &mut Face) -> String {
             "face" => &mut slot.face,
             "glyph" => &mut slot.glyph,
             "edge" => &mut slot.edge,
+            "outline" => &mut slot.outline,
             _ => {
                 out.push(format!(
                     "{path}.{k}: not a key{}",
@@ -1224,7 +1351,7 @@ mod tests {
         // Colours for a look whose faces are still code: said so.
         let mut w = Vec::new();
         let v: Value =
-            toml::from_str("base = \"luna\"\n[buttons.rest]\nface = \"#000000\"").unwrap();
+            toml::from_str("base = \"aqua\"\n[buttons.rest]\nface = \"#000000\"").unwrap();
         Chrome::from_table(&v, base, &mut w);
         assert!(w[0].contains("aren't read from themes yet"), "{w:?}");
         // Anything else in the table: named, nothing taken from it.
@@ -1292,6 +1419,320 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Windows XP's tiles, state by state, as their code painted them before their colours were
+    /// data (#45, #1612): the face (Close red-orange, the others the theme's button colour)
+    /// lighter toward the gloss under the pointer and darker pressed; greyed, faded into the bar;
+    /// while the window isn't the active one, the theme's own inactive face, edge and glyph
+    /// (Luna sets them), else the face faded into the bar, the edge as on the active window and
+    /// the glyph faded. The edge is the gloss, the glyph the close text's colour. Luna's own
+    /// palettes and the classic one (which sets no inactive colours), light and dark. A greyed
+    /// button is checked on the active window, and the classic palette's inactive hover and
+    /// pressed are left out: there the hover's tint now comes after the fade (the old code
+    /// faded the tinted face), the same colours a shade apart.
+    #[test]
+    fn luna_faces_match_the_painted_ones() {
+        use crate::derive::{mix, shade};
+        use State::*;
+        let theme = crate::themefile::builtin("luna", include_str!("../assets/themes/luna.toml"));
+        let c = Chrome::preset(CaptionLook::Luna);
+        let mut checked = 0;
+        for pal in [
+            &theme.light,
+            &theme.dark,
+            &crate::palette::CLASSIC.light,
+            &crate::palette::CLASSIC.dark,
+        ] {
+            for close in [false, true] {
+                for active in [true, false] {
+                    for state in [Rest, Hover, Pressed, Disabled] {
+                        let enabled = state != Disabled;
+                        if !enabled && !active {
+                            continue;
+                        }
+                        let bar = if !active && pal.caption_inactive.a() > 0 {
+                            pal.caption_inactive
+                        } else {
+                            pal.caption
+                        };
+                        let inactive = enabled && !active;
+                        let own = if close {
+                            pal.caption_close_inactive
+                        } else {
+                            pal.caption_button_inactive
+                        };
+                        let own = (inactive && own.a() > 0).then_some(own);
+                        if inactive && own.is_none() && state != Rest {
+                            continue;
+                        }
+                        let base = own.unwrap_or(if close {
+                            pal.caption_close
+                        } else {
+                            pal.caption_button
+                        });
+                        let base = match state {
+                            Pressed => shade(base, -0.1),
+                            Hover => mix(base, pal.gloss, 0.3),
+                            _ => base,
+                        };
+                        let want_face = if (enabled && active) || own.is_some() {
+                            base
+                        } else {
+                            mix(base, bar, 0.55)
+                        };
+                        let want_edge = if !active && pal.caption_edge_inactive.a() > 0 {
+                            pal.caption_edge_inactive
+                        } else {
+                            pal.gloss
+                        };
+                        let glyph = pal.caption_glyph_inactive;
+                        let want_glyph = if enabled && active {
+                            pal.caption_close_text
+                        } else if inactive && glyph.a() > 0 {
+                            glyph
+                        } else {
+                            pal.caption_close_text.gamma_multiply(0.7)
+                        };
+                        let at = format!("{} close {close} active {active} {state:?}", pal.dark);
+                        let get = |part| c.colour(pal, close, !active, state, part);
+                        assert_eq!(get(Part::Face), Some(want_face), "{at}");
+                        assert_eq!(get(Part::Edge), Some(want_edge), "{at}");
+                        assert_eq!(get(Part::Glyph), Some(want_glyph), "{at}");
+                        checked += 1;
+                    }
+                }
+            }
+        }
+        assert_eq!(checked, 2 * 2 * 7 + 2 * 2 * 5);
+    }
+
+    /// Windows XP's bar, row by row, as its code shaded it (#1612): the active bar's stops each
+    /// on a row's centre of the 32-point bar, from the bar's own colour; the inactive one's from
+    /// the inactive colour, or the active one where a theme leaves it transparent.
+    #[test]
+    fn luna_bar_is_its_painted_rows() {
+        use crate::derive::{shade, shade_chroma};
+        let theme = crate::themefile::builtin("luna", include_str!("../assets/themes/luna.toml"));
+        let c = Chrome::preset(CaptionLook::Luna);
+        for pal in [
+            &theme.light,
+            &theme.dark,
+            &crate::palette::CLASSIC.light,
+            &crate::palette::CLASSIC.dark,
+        ] {
+            let bar = pal.caption;
+            let top = |row: f32| (row + 0.5) / 32.0;
+            let end = |row: f32| 1.0 - (row + 0.5) / 32.0;
+            let v = |dl: f32, k: f32| shade_chroma(bar, dl, k);
+            let active = vec![
+                (top(1.0), v(0.204, 1.11)),
+                (top(2.0), v(0.204, 1.24)),
+                (top(3.0), v(0.12, 1.23)),
+                (top(4.0), v(0.031, 1.04)),
+                (top(5.0), v(0.014, 1.02)),
+                (top(7.0), bar),
+                (end(18.0), bar),
+                (end(12.0), v(0.017, 1.04)),
+                (end(8.0), v(0.041, 1.07)),
+                (end(6.0), v(0.084, 1.17)),
+                (end(4.0), v(0.084, 1.17)),
+                (end(3.0), v(0.069, 1.14)),
+                (end(2.0), v(0.043, 1.08)),
+                (end(1.0), v(-0.015, 1.04)),
+                (end(0.0), v(-0.057, 0.99)),
+            ];
+            assert_eq!(c.bar(pal, true), Some(active), "{}", pal.dark);
+            let bar = if pal.caption_inactive.a() > 0 {
+                pal.caption_inactive
+            } else {
+                pal.caption
+            };
+            let inactive = vec![
+                (0.0, shade(bar, 0.1)),
+                (0.06, shade(bar, 0.13)),
+                (0.12, shade(bar, 0.05)),
+                (0.2, bar),
+                (0.55, bar),
+                (0.88, shade(bar, 0.05)),
+                (0.94, shade(bar, 0.02)),
+                (1.0, shade(bar, -0.1)),
+            ];
+            assert_eq!(c.bar(pal, false), Some(inactive), "{}", pal.dark);
+        }
+    }
+
+    /// Only Windows XP's preset has a frame and corners of its own so far, and only it and Mac OS
+    /// X's a bar: the others are as their code paints them (a flat bar or their era's, no frame of
+    /// MDM's, square).
+    #[test]
+    fn luna_has_its_bar_frame_and_corners() {
+        for (name, look) in PRESETS {
+            let c = Chrome::preset(look);
+            let luna = look == CaptionLook::Luna;
+            // Mac OS X's preset has a bar of its own too.
+            let bar = luna || look == CaptionLook::Aqua;
+            assert_eq!(!c.bar.stops[0].is_empty(), bar, "{name}");
+            assert_eq!(!c.bar.stops[1].is_empty(), bar, "{name}");
+            assert_eq!(c.frame.width, if luna { 4.0 } else { 0.0 }, "{name}");
+            assert_eq!(c.frame.rings.iter().all(|r| r.len() == 2), luna, "{name}");
+            assert_eq!(c.corners.top, if luna { 8.0 } else { 0.0 }, "{name}");
+            assert_eq!(c.corners.bottom, 0.0, "{name}");
+            assert_eq!(c.corners.fallback, Fallback::Square, "{name}");
+        }
+        let pal = &crate::palette::CLASSIC.light;
+        let rings = Chrome::preset(CaptionLook::Luna).rings(pal, true);
+        assert_eq!(
+            rings,
+            [crate::derive::shade(pal.caption, -0.3), pal.caption]
+        );
+    }
+
+    /// `or(a, b)`: `a`, or `b` where `a` is transparent.
+    #[test]
+    fn or_takes_the_second_where_the_first_is_transparent() {
+        let pal = &crate::palette::CLASSIC.light;
+        assert_eq!(pal.caption_button_inactive.a(), 0);
+        let c = Colour::parse("or(caption.button.inactive, #102030)").unwrap();
+        assert_eq!(c.resolve(pal), Some(Color32::from_rgb(0x10, 0x20, 0x30)));
+        let c = Colour::parse("or(caption, #102030)").unwrap();
+        assert_eq!(c.resolve(pal), Some(pal.caption));
+        assert!(Colour::parse("or(caption)").is_err());
+        assert!(Colour::parse("or(none, caption)").is_err());
+    }
+
+    /// A theme's bar, frame and corners over its base: read when whole, else named and the
+    /// base's kept.
+    #[test]
+    fn a_theme_sets_its_bar_frame_and_corners() {
+        let base = Chrome::preset(CaptionLook::System);
+        let v: Value = toml::from_str(
+            r##"
+            [bar]
+            active = [[0.0, "#ffffff"], [1.0, "caption"]]
+            inactive = [[0.5, "#ffffff"], [0.2, "caption"]]
+            [frame]
+            width = 3
+            [frame.rings]
+            active = ["#000000", "caption"]
+            inactive = ["none"]
+            [corners]
+            top = 6
+            fallback = "paint"
+            "##,
+        )
+        .unwrap();
+        let mut w = Vec::new();
+        let c = Chrome::from_table(&v, base, &mut w);
+        let pal = &crate::palette::CLASSIC.light;
+        assert_eq!(
+            c.bar(pal, true),
+            Some(vec![(0.0, Color32::WHITE), (1.0, pal.caption)])
+        );
+        // Out of order: the base's (none) kept.
+        assert_eq!(c.bar(pal, false), None);
+        assert_eq!(c.frame.width, 3.0);
+        assert_eq!(c.rings(pal, true), [Color32::BLACK, pal.caption]);
+        assert!(c.rings(pal, false).is_empty());
+        assert_eq!((c.corners.top, c.corners.fallback), (6.0, Fallback::Paint));
+        assert_eq!(w.len(), 2, "{w:?}");
+        let has = |s: &str| w.iter().any(|w| w.contains(s));
+        assert!(
+            has("chrome.bar.inactive[1]: 0.2 is not a place from 0.5 to 1"),
+            "{w:?}"
+        );
+        assert!(
+            has("chrome.frame.rings.inactive[0]: none is not a colour here"),
+            "{w:?}"
+        );
+        for junk in [
+            "[chrome.bar]\nactive = 1",
+            "[chrome.bar]\nactive = [[0.5]]",
+            "[chrome.bar]\nactiv = []",
+            "[chrome.frame]\nrings = [\"#000000\"]",
+            "[chrome.corners]\nfallback = \"round\"",
+        ] {
+            let v: Value = toml::from_str(junk).unwrap();
+            let mut w = Vec::new();
+            let got = Chrome::from_table(&v["chrome"], base, &mut w);
+            assert_eq!(&got, base, "{junk}");
+            assert_eq!(w.len(), 1, "{junk}: {w:?}");
+        }
+    }
+
+    /// Windows 7's strip, state by state, as its code painted it before its colours were data
+    /// (#45): the face (Close red, the others the theme's button colour) lighter toward the
+    /// gloss under the pointer and darker pressed, faded into the bar while the window isn't the
+    /// active one; its edge darker than the bar; the glyph white, faded where the face is; the
+    /// glyph's dark outline in every state. A greyed button is checked on the active window: its
+    /// colours don't follow the window (`Faces::get`), so it fades into the active bar.
+    #[test]
+    fn aero_faces_match_the_painted_ones() {
+        use crate::derive::{mix, shade};
+        use State::*;
+        let theme = crate::themefile::builtin("aero", include_str!("../assets/themes/aero.toml"));
+        let c = Chrome::preset(CaptionLook::Aero);
+        let mut checked = 0;
+        for pal in [&theme.light, &theme.dark] {
+            for close in [false, true] {
+                for active in [true, false] {
+                    for state in [Rest, Hover, Pressed, Disabled] {
+                        let enabled = state != Disabled;
+                        if !enabled && !active {
+                            continue;
+                        }
+                        let bar = if !active && pal.caption_inactive.a() > 0 {
+                            pal.caption_inactive
+                        } else {
+                            pal.caption
+                        };
+                        let base = if close {
+                            pal.caption_close
+                        } else {
+                            pal.caption_button
+                        };
+                        let base = match state {
+                            Pressed => shade(base, -0.1),
+                            Hover => mix(base, pal.gloss, 0.3),
+                            _ => base,
+                        };
+                        let want_face = if enabled && active {
+                            base
+                        } else {
+                            mix(base, bar, 0.55)
+                        };
+                        let want_glyph = if enabled && active {
+                            pal.caption_close_text
+                        } else {
+                            pal.caption_close_text.gamma_multiply(0.7)
+                        };
+                        let at = format!("close {close} active {active} {state:?}");
+                        let get = |part| c.colour(pal, close, !active, state, part);
+                        assert_eq!(get(Part::Face), Some(want_face), "{at}");
+                        assert_eq!(get(Part::Glyph), Some(want_glyph), "{at}");
+                        assert_eq!(get(Part::Edge), Some(shade(bar, -0.35)), "{at}");
+                        assert_eq!(
+                            get(Part::Outline),
+                            Some(Color32::from_black_alpha(120)),
+                            "{at}"
+                        );
+                        checked += 1;
+                    }
+                }
+            }
+        }
+        assert_eq!(checked, 28);
+    }
+
+    /// The inactive bar a theme leaves transparent is the active one in an expression (as the
+    /// role says), not black.
+    #[test]
+    fn a_transparent_inactive_bar_is_the_active_one() {
+        let pal = &crate::palette::CLASSIC.light;
+        assert_eq!(pal.caption_inactive.a(), 0);
+        let c = Colour::parse("mix(caption.button, caption.inactive, 0.55)").unwrap();
+        let want = crate::derive::mix(pal.caption_button, pal.caption, 0.55);
+        assert_eq!(c.resolve(pal), Some(want));
     }
 
     /// Mac OS X's gels, state by state, as their code painted them before their colours were data
@@ -1449,15 +1890,13 @@ mod tests {
         }
     }
 
-    /// Only Mac OS X's preset has a bar and buttons with tables of their own so far: the others
-    /// are as their code paints them.
+    /// Only Mac OS X's preset has buttons with tables of their own so far (its bar:
+    /// `luna_has_its_bar_frame_and_corners`): the others are as their code paints them.
     #[test]
-    fn only_aqua_has_its_bar_and_own_buttons() {
+    fn only_aqua_has_buttons_of_their_own() {
         for (name, look) in PRESETS {
             let c = Chrome::preset(look);
             let aqua = look == CaptionLook::Aqua;
-            assert_eq!(!c.bar.stops[0].is_empty(), aqua, "{name}");
-            assert_eq!(!c.bar.stops[1].is_empty(), aqua, "{name}");
             let mut own = c.buttons.faces.own.iter().flatten();
             assert_eq!(own.any(|f| *f != Face::default()), aqua, "{name}");
             if aqua {
@@ -1544,59 +1983,6 @@ mod tests {
             base.colour_of(pal, None, true, false, Hover, Part::Face),
             base.colour(pal, true, false, Hover, Part::Face)
         );
-    }
-
-    /// `or(a, b)`: `a`, or `b` where `a` is transparent.
-    #[test]
-    fn or_takes_the_second_where_the_first_is_transparent() {
-        let pal = &crate::palette::CLASSIC.light;
-        assert_eq!(pal.caption_button_inactive.a(), 0);
-        let c = Colour::parse("or(caption.button.inactive, #102030)").unwrap();
-        assert_eq!(c.resolve(pal), Some(Color32::from_rgb(0x10, 0x20, 0x30)));
-        let c = Colour::parse("or(caption, #102030)").unwrap();
-        assert_eq!(c.resolve(pal), Some(pal.caption));
-        assert!(Colour::parse("or(caption)").is_err());
-        assert!(Colour::parse("or(none, caption)").is_err());
-    }
-
-    /// A theme's bar over its base: read when whole, else named and the base's kept.
-    #[test]
-    fn a_theme_sets_its_bar() {
-        let base = Chrome::preset(CaptionLook::System);
-        let v: Value = toml::from_str(
-            r##"
-            [bar]
-            active = [[0.0, "#ffffff"], [1.0, "caption"]]
-            inactive = [[0.5, "#ffffff"], [0.2, "caption"]]
-            "##,
-        )
-        .unwrap();
-        let mut w = Vec::new();
-        let c = Chrome::from_table(&v, base, &mut w);
-        let pal = &crate::palette::CLASSIC.light;
-        assert_eq!(
-            c.bar(pal, true),
-            Some(vec![(0.0, Color32::WHITE), (1.0, pal.caption)])
-        );
-        // Out of order: the base's (none) kept.
-        assert_eq!(c.bar(pal, false), None);
-        assert_eq!(w.len(), 1, "{w:?}");
-        assert!(
-            w[0].contains("chrome.bar.inactive[1]: 0.2 is not a place from 0.5 to 1"),
-            "{w:?}"
-        );
-        for junk in [
-            "[chrome.bar]\nactive = 1",
-            "[chrome.bar]\nactive = [[0.5]]",
-            "[chrome.bar]\nactive = [[0.5, \"none\"]]",
-            "[chrome.bar]\nactiv = []",
-        ] {
-            let v: Value = toml::from_str(junk).unwrap();
-            let mut w = Vec::new();
-            let got = Chrome::from_table(&v["chrome"], base, &mut w);
-            assert_eq!(&got, base, "{junk}");
-            assert_eq!(w.len(), 1, "{junk}: {w:?}");
-        }
     }
 
     /// #2729, step 5: GNOME's and KDE's round buttons, state by state, as their code painted

@@ -593,6 +593,7 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ macOS: **⌘W** closes dialogs, progress windows and the tray panel, and hides the main window to the menu bar (following **Keep running when closing the window** and **Hide the Dock icon when closing the main window**, and returning focus cleanly when no other window is open)
 - ✅ Prepare category folders at the installed desktop app's first start and when a category is
   added, respecting saved destinations and existing files
   ([#2739](https://github.com/anefzaoui/misterdownloadmanager/issues/2739), originally #1115)
@@ -774,6 +775,12 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ Themes: the Adwaita and Breeze title bars composed by MDM too, their round buttons' edges
   included, so every renderer draws them the same; their buttons' colours per state now in the
   theme file (`[chrome]`) (part of [#2729](https://github.com/anefzaoui/misterdownloadmanager/issues/2729))
+- ✅ Themes: Aero's title bar composed by MDM too, pixel for pixel (its glass, its button strip with
+  rounded corners, the title's glow), and its buttons' colours in the theme file, so Direct3D and
+  OpenGL draw it the same (part of [#2729](https://github.com/anefzaoui/misterdownloadmanager/issues/2729))
+- ✅ Themes: Luna's title bar composed by MDM too, pixel for pixel (its shaded bar, its rounded
+  buttons, Windows XP's glyphs, the title's shadow), and its bar's shading, buttons' colours, frame
+  and corners in the theme file, so Direct3D and OpenGL draw it the same (part of [#2729](https://github.com/anefzaoui/misterdownloadmanager/issues/2729))
 - ✅ Themes: Aqua's title bar composed by MDM too, pixel for pixel (its shaded bar, its round gel
   buttons, the title's light line), and its bar's shading and buttons' colours in the theme file,
   Minimize's and Maximize's own included, so Direct3D and OpenGL draw it the same (part of [#2729](https://github.com/anefzaoui/misterdownloadmanager/issues/2729))
@@ -1438,6 +1445,9 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ CI: each pull request's run keeps the app's programs it built (Windows, Linux, macOS when it
   builds there, and Windows 7) as downloads for three days, so a reviewer tries the change in a
   test machine without building it there
+- ✅ CI: the Linux checks run on Ubuntu 24.04, so the Linux programs a pull request's run keeps
+  start on Ubuntu 24.04 and newer, and those downloads leave out their debug information to stay
+  small
 - ✅ Torrents: trackers are checked more carefully.
 - ✅ Download video: **Split into chapters** saves a video with chapters as one file per chapter
   too (numbered, titled, without encoding again), the whole video kept; `--split-chapters` on the
@@ -3203,6 +3213,12 @@ Everything below ships together, in version 0.6.0, the next release.
   machine headless with its CPU cap, runs a program in it and returns its exit code and output,
   copies files in and out, and shuts it down; the machine's account stays in a private file that
   only the helper reads, never on a command line or on screen
+- ✅ Tables: every list with columns (the Scheduler's files, Options' lists, the progress window's
+  tables, Zip preview, Link grabber, Add torrent's files) is the main download list's table: its
+  columns resize by dragging the line between their titles, a double-click fits a column to its
+  longest entry, the widths are kept for the next start, and right to left mirrors; a check keeps
+  a new window from drawing a table of its own
+  ([#3000](https://github.com/anefzaoui/misterdownloadmanager/issues/3000))
 
 ## Being worked on
 
