@@ -1354,12 +1354,17 @@ mod tests {
         let v: Value = toml::from_str("base = \"luan\"").unwrap();
         assert_eq!(&Chrome::from_table(&v, base, &mut w), base);
         assert_eq!(w.len(), 1, "{w:?}");
-        // Colours for a look whose faces are still code: said so.
+        // Every look's colours are data now (Mac OS X's were the last still code): read, with
+        // no warning.
         let mut w = Vec::new();
         let v: Value =
             toml::from_str("base = \"aqua\"\n[buttons.rest]\nface = \"#000000\"").unwrap();
-        Chrome::from_table(&v, base, &mut w);
-        assert!(w[0].contains("aren't read from themes yet"), "{w:?}");
+        let c = Chrome::from_table(&v, base, &mut w);
+        assert!(w.is_empty(), "{w:?}");
+        assert_eq!(
+            c.colour(pal, false, false, State::Rest, Part::Face),
+            Some(Color32::BLACK)
+        );
         // Anything else in the table: named, nothing taken from it.
         for junk in [
             "chrome = 3",
