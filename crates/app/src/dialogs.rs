@@ -1226,17 +1226,12 @@ fn toggle_maximized(ctx: &egui::Context, hwnd: Option<isize>) {
 /// paints nothing leaves a black window on screen until the window is destroyed (#207: one to
 /// several seconds on Linux).
 pub(crate) fn close_requested(ui: &Ui) -> bool {
-    if ui.ctx().input(|i| i.viewport().close_requested()) {
-        return true;
-    }
-    #[cfg(target_os = "macos")]
-    if ui
-        .ctx()
-        .input_mut(|i| crate::app::consume_command_key(i, egui::Key::W))
-    {
-        return true;
-    }
-    false
+    // macOS: Cmd+W closes it too (taken only when nothing else asked).
+    ui.ctx().input(|i| i.viewport().close_requested())
+        || (cfg!(target_os = "macos")
+            && ui
+                .ctx()
+                .input_mut(|i| crate::app::consume_command_key(i, egui::Key::W)))
 }
 
 /// Bring dialog `id` to the front with the keyboard focus once it shows (a window that opens by
