@@ -8346,12 +8346,6 @@ pub mod caption {
     fn caption_ink_inactive() -> Color32 {
         crate::theme::colors().caption_text_inactive
     }
-    /// Close's hover red with a white glyph; pressed, the red at 0.9 and the glyph at 0.7
-    /// (WinUI's, both themes).
-    fn close_pressed() -> Color32 {
-        CLOSE_HOVER().gamma_multiply(0.9)
-    }
-
     /// A drawn title bar's height, in points (Windows 11's); its buttons' widths are the
     /// theme's chrome (`crate::chromespec`).
     pub const CAPTION_H: f32 = 32.0;
@@ -8366,16 +8360,14 @@ pub mod caption {
         button_w: f32,
         close_w: f32,
         end: f32,
-        /// GNOME's round buttons (a circle this wide, tinted at rest), else Windows' tiles the
-        /// bar's height.
+        /// GNOME's and KDE's round buttons (a circle this wide), else Windows' tiles the bar's
+        /// height.
         circle: Option<f32>,
         /// The window's icon at the start (the system menu's place).
         icon: bool,
         /// The title centred in the bar (else after the icon), and in bold.
         centred: bool,
         bold: bool,
-        /// A button under the pointer or pressed draws its glyph in the bar's colour (KDE).
-        invert: bool,
         /// The era themes (#45): the bar and its buttons shaded in the era's way, each button
         /// a tile of this size (a zero width: its place's) with a face of its own at rest, hung
         /// from the bar's top (`hang`, Windows 7) or centred in it.
@@ -8421,8 +8413,6 @@ pub mod caption {
             icon: c.caption.icon,
             centred: c.caption.align == Align::Centre,
             bold: c.caption.bold,
-            // KDE: a button under the pointer in the title's colour, its glyph the bar's.
-            invert: c.base == CaptionLook::Breeze,
             era,
             tile: vec2(b.face_width, b.face_height),
             hang: b.place == Place::Hung && era.is_some(),
@@ -8892,9 +8882,11 @@ pub mod caption {
         ui.ctx().accesskit_node_builder(resp.id, |n| n.set_hidden());
     }
 
-    /// One caption button: Windows 11's 46 × 32, a hover and a pressed tint (Close turns red, its
-    /// glyph white), greyed when `enabled` is false, its glyph grey while the window is inactive.
-    /// Exposed as a button with its name; a tooltip only for ours (the system's have none).
+    /// One caption button in its place `rc`: its face (a tile or, for GNOME and KDE, a circle)
+    /// and glyph in the theme's colours for its state (`crate::chromespec`: hover and pressed,
+    /// greyed when `enabled` is false, the window inactive), or the era looks' own
+    /// ([`era_button`]). Exposed as a button with its name; a tooltip only for ours (the
+    /// system's have none).
     #[allow(clippy::too_many_arguments)]
     fn caption_button(
         ui: &mut Ui,
@@ -8917,7 +8909,6 @@ pub mod caption {
         } else {
             unspoken(ui, &resp);
         }
-        let p = ui.painter();
         let (frame_hot, frame_pressed) = if b == CaptionButton::Maximize {
             FRAME_MAX.with(|c| c.get())
         } else {
@@ -8974,9 +8965,9 @@ pub mod caption {
             ),
             None => rc,
         };
-        // Flat buttons (Windows 8 to 11): each state's colours are the theme's chrome
-        // (`crate::chromespec`); GNOME's and KDE's round ones are still painted here.
-        let flat = circle.is_none().then(|| {
+        // Every look but the era ones (Windows 8 to 11's flat buttons, GNOME's and KDE's round
+        // ones): each state's colours are the theme's chrome (`crate::chromespec`).
+        let (fill, ink, width) = {
             use crate::chromespec::{Part, State};
             let state = if !enabled {
                 State::Disabled
@@ -8994,61 +8985,42 @@ pub mod caption {
                 ink.unwrap_or(Color32::TRANSPARENT),
                 ch.buttons.glyph_width,
             )
+        };
+        let centre = glyph_centre(face, ppp);
+        // A round face is centred on the glyph's whole pixel, an even number of pixels across,
+        // so it is as wide on each side of the glyph at every scale.
+        let disc = circle.map(|d| {
+            let px = 2.0 * (d * ppp / 2.0).round().max(1.0);
+            Rect::from_center_size(centre, vec2(px, px) / ppp)
         });
-        let fill = match (pressed, hover, close) {
-            _ if flat.is_some() => flat.as_ref().and_then(|f| f.0),
-            (true, _, true) => Some(close_pressed()),
-            (false, true, true) => Some(CLOSE_HOVER()),
-            (true, _, false) => Some(CAPTION_PRESSED()),
-            (false, true, false) => Some(CAPTION_HOVER()),
-            // GNOME's round buttons show at rest too.
-            _ if circle.is_some() && enabled => Some(CAPTION_BUTTON()),
-            _ => None,
-        };
-        // The flat looks' faces and glyphs are composed on the processor, into the bar's canvas
+        // The faces and glyphs are composed on the processor, into the bar's canvas
         // (`crate::pixels`): the same pixels from every renderer.
-        if let (Some((_, ink, width)), Some(cv)) = (flat, canvas) {
-            if let Some(f) = fill {
-                cv.fill(face, f);
-            }
-            b.glyph_px(ui, cv, glyph_centre(face, ppp), ink, maximized, 1.0, width);
-            show_focus(ui, &resp, face.shrink(3.0));
-            let clicked = resp.clicked();
-            if b == CaptionButton::ToTray {
-                resp.on_hover_text(name);
-            }
-            return clicked;
-        }
-        if let Some(f) = fill {
-            match circle {
-                Some(d) => {
-                    p.circle_filled(rc.center(), d / 2.0, f);
+        match canvas {
+            Some(cv) => {
+                if let Some(f) = fill {
+                    match disc {
+                        Some(d) => cv.disc(cv.to_px(d), f),
+                        None => cv.fill(face, f),
+                    }
                 }
-                None => {
-                    p.rect_filled(face, 0.0, f);
+                b.glyph_px(ui, cv, centre, ink, maximized, 1.0, width);
+            }
+            None => {
+                let p = ui.painter();
+                if let Some(f) = fill {
+                    match disc {
+                        Some(d) => {
+                            p.circle_filled(d.center(), d.width() / 2.0, f);
+                        }
+                        None => {
+                            p.rect_filled(face, 0.0, f);
+                        }
+                    }
                 }
+                b.glyph(ui, p, centre, ink, maximized, 1.0, width);
             }
         }
-        let ink = if let Some((_, ink, _)) = flat {
-            ink
-        } else if st.invert && (hover || pressed) {
-            CAPTION_BG()
-        } else if close && pressed {
-            CLOSE_INK().gamma_multiply(0.7)
-        } else if close && hover {
-            CLOSE_INK()
-        } else if !enabled || !active {
-            caption_ink_inactive()
-        } else {
-            CAPTION_INK()
-        };
-        let width = flat.map_or(1.0, |f| f.2);
-        b.glyph(ui, p, glyph_centre(face, ppp), ink, maximized, 1.0, width);
-        let ring = match circle {
-            Some(d) => Rect::from_center_size(rc.center(), vec2(d, d)),
-            None => face.shrink(3.0),
-        };
-        show_focus(ui, &resp, ring);
+        show_focus(ui, &resp, disc.unwrap_or(face.shrink(3.0)));
         let clicked = resp.clicked();
         if b == CaptionButton::ToTray {
             resp.on_hover_text(name);
@@ -9448,11 +9420,11 @@ pub mod caption {
         let st = style();
         let bar = bar_colour(active);
         let ppp = ui.ctx().pixels_per_point();
-        // The flat looks (Windows 8 to 11) and Mac OS X's: the bar, its buttons and the icon
-        // composed on the processor (`crate::pixels`), handed to egui as opaque whole-pixel quads
-        // in the bar's place below the title. The other looks are still painted by egui (their
-        // own steps).
-        let mut canvas = ((st.era.is_none() && st.circle.is_none()) || st.era == Some(Shine::Aqua))
+        // The flat looks (Windows 8 to 11), the round ones (GNOME, KDE) and Mac OS X's: the bar,
+        // its buttons and the icon composed on the processor (`crate::pixels`), handed to egui as
+        // opaque whole-pixel quads in the bar's place below the title. The other era looks are
+        // still painted by egui (their own steps).
+        let mut canvas = (st.era.is_none() || st.era == Some(Shine::Aqua))
             .then(|| crate::pixels::Canvas::new(rect, ppp));
         let slot = p.add(egui::Shape::Noop);
         let (ch, pal) = (crate::chromespec::current(), crate::theme::colors());
@@ -9579,7 +9551,7 @@ pub mod caption {
             }
             _ => {}
         }
-        // The flat looks' title too is composed into the bar's canvas, from egui's own font
+        // The flat and round looks' title too is composed into the bar's canvas, from egui's own font
         // atlas and placed as egui places it; then the canvas goes in the bar's place, worked
         // out into pixels only when it differs from this window's bar on the last frame.
         match canvas.as_mut() {
@@ -9799,7 +9771,7 @@ pub mod caption {
         #[test]
         fn presets_keep_every_looks_layout() {
             use crate::palette::CaptionLook::*;
-            // (look, button, close, end, circle, icon, centred, bold, invert, tile, hang, metro)
+            // (look, button, close, end, circle, icon, centred, bold, tile, hang, metro)
             #[allow(clippy::type_complexity)]
             let want: [(
                 _,
@@ -9807,7 +9779,6 @@ pub mod caption {
                 f32,
                 f32,
                 Option<f32>,
-                bool,
                 bool,
                 bool,
                 bool,
@@ -9824,7 +9795,6 @@ pub mod caption {
                     true,
                     false,
                     false,
-                    false,
                     (0.0, 0.0),
                     false,
                     None,
@@ -9837,7 +9807,6 @@ pub mod caption {
                     None,
                     true,
                     true,
-                    false,
                     false,
                     (0.0, 21.0),
                     false,
@@ -9852,7 +9821,6 @@ pub mod caption {
                     false,
                     true,
                     true,
-                    false,
                     (24.0, 24.0),
                     false,
                     None,
@@ -9866,7 +9834,6 @@ pub mod caption {
                     true,
                     true,
                     false,
-                    true,
                     (18.0, 18.0),
                     false,
                     None,
@@ -9880,7 +9847,6 @@ pub mod caption {
                     true,
                     false,
                     true,
-                    false,
                     (21.0, 21.0),
                     false,
                     None,
@@ -9892,7 +9858,6 @@ pub mod caption {
                     6.0,
                     None,
                     true,
-                    false,
                     false,
                     false,
                     (0.0, 20.0),
@@ -9908,14 +9873,12 @@ pub mod caption {
                     false,
                     true,
                     false,
-                    false,
                     (15.0, 15.0),
                     false,
                     None,
                 ),
             ];
-            for (look, bw, cw, end, circle, icon, centred, bold, invert, tile, hang, metro) in want
-            {
+            for (look, bw, cw, end, circle, icon, centred, bold, tile, hang, metro) in want {
                 let st = style_of(look);
                 assert_eq!(
                     (
@@ -9930,11 +9893,7 @@ pub mod caption {
                     (bw, cw, end, circle, icon, centred, bold),
                     "{look:?}"
                 );
-                assert_eq!(
-                    (st.invert, st.hang, st.metro),
-                    (invert, hang, metro),
-                    "{look:?}"
-                );
+                assert_eq!((st.hang, st.metro), (hang, metro), "{look:?}");
                 // Only the era looks read the tile's size.
                 if st.era.is_some() {
                     assert_eq!((st.tile.x, st.tile.y), tile, "{look:?}");

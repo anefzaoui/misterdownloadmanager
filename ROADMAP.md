@@ -766,6 +766,9 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ Themes: the Windows 11 and Metro title bars composed by MDM, pixel for pixel, so Direct3D and
   OpenGL draw them the same; the other looks' title bars follow, one by one
   (part of [#2729](https://github.com/anefzaoui/misterdownloadmanager/issues/2729))
+- ✅ Themes: the Adwaita and Breeze title bars composed by MDM too, their round buttons' edges
+  included, so every renderer draws them the same; their buttons' colours per state now in the
+  theme file (`[chrome]`) (part of [#2729](https://github.com/anefzaoui/misterdownloadmanager/issues/2729))
 - ✅ Themes: Aqua's title bar composed by MDM too, pixel for pixel (its shaded bar, its round gel
   buttons, the title's light line), and its bar's shading and buttons' colours in the theme file,
   Minimize's and Maximize's own included, so Direct3D and OpenGL draw it the same (part of [#2729](https://github.com/anefzaoui/misterdownloadmanager/issues/2729))
