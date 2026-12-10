@@ -578,6 +578,12 @@ pub const NAMES: &[(&str, &str, How)] = &[
         How::Plain,
     ),
     (
+        "progress_details",
+        // i18n: Import settings: a download's progress window opens with its details (connections, segments) shown, as Show details / Hide details last left it
+        crate::i18n::mark("Download progress: show details"),
+        How::Plain,
+    ),
+    (
         "only_add_to_queue",
         crate::i18n::mark("Do not start downloading, only add files to the queue"),
         How::Plain,
@@ -602,6 +608,11 @@ pub const NAMES: &[(&str, &str, How)] = &[
     (
         "ignore_mtime",
         crate::i18n::mark("Ignore file modification time changes when resuming a download"),
+        How::Plain,
+    ),
+    (
+        "exit_when_all_done",
+        crate::i18n::mark("Exit MDM when all downloads finish"),
         How::Plain,
     ),
     (
