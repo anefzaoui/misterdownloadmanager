@@ -329,7 +329,10 @@ mod freedesktop {
 
         #[test]
         fn paths_are_percent_encoded_slashes_kept() {
-            assert_eq!(encode("/home/a b/ü.zip"), "/home/a%20b/%C3%BC.zip");
+            assert_eq!(
+                encode("/home/someone/a b/ü.zip"),
+                "/home/someone/a%20b/%C3%BC.zip"
+            );
         }
 
         /// #2661: which mount a file is on comes from the kernel's table and its path alone
