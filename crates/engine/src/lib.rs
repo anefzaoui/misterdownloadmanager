@@ -1,4 +1,5 @@
 //! Mister Download Manager download engine. See notes/ENGINE.md.
+//! (CI timing probe for the Android workflow: not to be merged.)
 
 pub mod agent;
 pub mod browserlike;
