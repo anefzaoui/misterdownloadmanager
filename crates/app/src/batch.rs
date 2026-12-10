@@ -690,7 +690,8 @@ mod tests {
         resp.unwrap()
     }
 
-    /// A click at `p` (pressed in one frame, let go in the next), from frame time `t`.
+    /// A click at `p`, from frame time `t`: the pointer moved there in one frame (egui finds the
+    /// widget under it from the frame before), pressed in the next, let go in the one after.
     fn click_from_box(ctx: &egui::Context, b: &mut Batch, t: f64, p: Pos2) {
         let button = |pressed| egui::Event::PointerButton {
             pos: p,
@@ -698,7 +699,8 @@ mod tests {
             pressed,
             modifiers: egui::Modifiers::NONE,
         };
-        from_box_frame(ctx, b, t, vec![egui::Event::PointerMoved(p), button(true)]);
+        from_box_frame(ctx, b, t, vec![egui::Event::PointerMoved(p)]);
+        from_box_frame(ctx, b, t + 0.02, vec![button(true)]);
         from_box_frame(ctx, b, t + 0.05, vec![button(false)]);
     }
 
@@ -716,9 +718,14 @@ mod tests {
     fn focused_from(b: &mut Batch) -> egui::Context {
         let ctx = egui::Context::default();
         b.from = "01".into();
-        click_from_box(&ctx, b, 0.0, egui::pos2(30.0, 23.0));
+        from_box_frame(&ctx, b, 0.0, vec![]);
+        click_from_box(&ctx, b, 0.1, egui::pos2(30.0, 23.0));
         let focused = from_box_frame(&ctx, b, 0.2, vec![]);
-        assert!(focused.has_focus(), "the click focuses the box");
+        assert!(
+            focused.has_focus(),
+            "the click focuses the box (focused: {:?})",
+            ctx.memory(|m| m.focused())
+        );
         assert_eq!((b.from.as_str(), b.size.as_str()), ("01", "1"));
         ctx
     }
@@ -760,7 +767,8 @@ mod tests {
         b.size = "4".into();
         b.from = "01".into();
         let ctx = egui::Context::default();
-        click_from_box(&ctx, &mut b, 0.0, egui::pos2(30.0, 23.0));
+        from_box_frame(&ctx, &mut b, 0.0, vec![]);
+        click_from_box(&ctx, &mut b, 0.1, egui::pos2(30.0, 23.0));
         from_box_frame(&ctx, &mut b, 0.2, vec![]);
         from_box_frame(&ctx, &mut b, 0.3, vec![key(egui::Key::ArrowUp)]);
         assert_eq!(
