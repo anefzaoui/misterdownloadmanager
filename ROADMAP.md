@@ -88,6 +88,9 @@ Everything below ships together, in version 0.5.0.
   into every language, about 190 per language (machine translations, marked for review)
 - ✅ The translation tool moved to a current model after its old one was retired, so new texts keep
   reaching every language
+- ✅ Weblate counts machine translations as translated (waiting for review) and a person's checks
+  as approved, so each language's progress there matches the app; a person's translations stay
+  protected
 - ✅ Linux: browser integration reaches Brave Origin (and the Beta, Dev and Nightly versions of
   Brave, Chrome and Edge, and Vivaldi's snapshot); on macOS Brave is set up where it reads it,
   Chrome's folder. From the AppImage, the helper program the browsers start is copied out
@@ -591,6 +594,13 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 Everything below ships together, in version 0.6.0, the next release.
 
 - ✅ Right-to-left languages: an English error, an address or a name shown on its own reads in its own direction, a size or a speed in the interface's words keeps its number first, a path broken across lines keeps its order, and Download File Info's free space line shows whole ([#2734](https://github.com/anefzaoui/misterdownloadmanager/issues/2734), [#2731](https://github.com/anefzaoui/misterdownloadmanager/issues/2731))
+- ✅ Download video from a page, Download a gallery and Helpers open without looking for yt-dlp,
+  ffmpeg, gallery-dl and Node.js on the window's thread: one status of the helpers is kept up to
+  date beside the window, and they say "Checking helpers..." for the moment it takes; the browser's
+  quality menu answers at once right after MDM starts
+  ([#2728](https://github.com/anefzaoui/misterdownloadmanager/issues/2728))
+
+- ✅ The notification-area icon's library moves to tray-icon 0.27 on every system
 - ✅ Download video: a long error is shown whole (it scrolls, and copies from its right-click menu), and the window can be resized, the list taking the room, never larger than the screen allows ([#2848](https://github.com/anefzaoui/misterdownloadmanager/issues/2848))
 - ✅ MDM's own Windows calls move to windows-sys 0.101; Windows 7's build keeps its checks
 - ✅ Linux: the clipboard watch sets the clipboard up once, instead of every 2 seconds (each time a warning in a GNOME Wayland session) ([#2444](https://github.com/anefzaoui/misterdownloadmanager/issues/2444))
@@ -704,6 +714,8 @@ Everything below ships together, in version 0.6.0, the next release.
   ([#2649](https://github.com/anefzaoui/misterdownloadmanager/issues/2649))
 - ✅ Windows 7's build: a weekly run tries Rust's newest nightly for it (both processors, the
   import check and the tests) and proposes the new pin when all pass
+- ✅ Windows 7's build: Rust's nightly-2026-12-07 (was nightly-2026-11-12), checked on the 64-bit and
+  32-bit Windows 7 test machines ([#2818](https://github.com/anefzaoui/misterdownloadmanager/issues/2818))
 - ✅ Windows 7's build: windows-link's one Windows 7 change comes from a fork,
   [anefzaoui/windows-link](https://github.com/anefzaoui/windows-link), pinned by commit, instead
   of a copy in this repository; CI checks the pinned commit is the published crate with that one
@@ -924,6 +936,14 @@ Everything below ships together, in version 0.6.0, the next release.
   several rows, which Space or the right-click menu's **Check** / **Uncheck** tick or untick
   together ([#973](https://github.com/anefzaoui/misterdownloadmanager/discussions/973),
   [#972](https://github.com/anefzaoui/misterdownloadmanager/discussions/972))
+- ✅ The download progress window opens with its details shown or hidden as Show / Hide details
+  last left them ([discussion #2759](https://github.com/anefzaoui/misterdownloadmanager/discussions/2759), in [#2739](https://github.com/anefzaoui/misterdownloadmanager/issues/2739))
+- ✅ **Options → Downloads → Exit MDM when all downloads finish**: MDM exits once nothing is left
+  to download (torrents only sharing don't count) ([#2487](https://github.com/anefzaoui/misterdownloadmanager/issues/2487), from
+  [discussion #1687](https://github.com/anefzaoui/misterdownloadmanager/discussions/1687))
+- ✅ An expired link is renewed from the page the download was started from, for any site that
+  lists the file's link there: the same file (its size checked) takes over with no window
+  (in [#2739](https://github.com/anefzaoui/misterdownloadmanager/issues/2739))
 - ✅ The Scheduler's window can be resized and maximized: the queues' list and the queue's files
   take the room it gains, and it opens at the size it was left at
 - ✅ Download File Info can be made wider (its address, Save As and description boxes widen with
@@ -973,6 +993,8 @@ Everything below ships together, in version 0.6.0, the next release.
   sortable by clicking its header (unmeasured items always at the bottom)
   ([#2116](https://github.com/anefzaoui/misterdownloadmanager/issues/2116), from
   [discussion #2082](https://github.com/anefzaoui/misterdownloadmanager/discussions/2082))
+- ✅ An **Average speed** column beside it: what came in over that active time, hidden by
+  default and sortable the same way ([#2433](https://github.com/anefzaoui/misterdownloadmanager/issues/2433), from [discussion #2428](https://github.com/anefzaoui/misterdownloadmanager/discussions/2428))
 - ✅ Headless / Docker server: configure custom download categories via `MDM_CATEGORIES` or
   `--categories` (comma-separated names, optional file extensions and folders)
 - ✅ Magnet links clicked in the browser reach MDM's **Add torrent** window while Torrent settings take torrents, even without OS protocol association; right-click **Download with Mister Download Manager** sends a magnet link regardless of that setting ([#2025](https://github.com/anefzaoui/misterdownloadmanager/issues/2025))
@@ -3131,6 +3153,10 @@ Everything below ships together, in version 0.6.0, the next release.
   left-overs in the program's code, no local paths in public files or pull requests, a reminder
   to word security fixes in the changelog vaguely, and the docs and the website checked for
   spelling and for links that lead nowhere (links to other sites weekly, as a report)
+- ✅ Contributing: each change's changelog entry is a small file of its own in `changes/`, put
+  together into CHANGELOG.md by `tools/release/changelog.py` where it is read and moved into the
+  version's section at the release, so pull requests no longer collide on the changelog; CI
+  checks every entry
 - ✅ macOS: when macOS asks whether MDM may use the local network (the first torrent asks, as it
   looks for peers nearby), the question says why MDM wants it and that downloads from the
   internet work without it, instead of macOS's generic text
@@ -3143,6 +3169,7 @@ Everything below ships together, in version 0.6.0, the next release.
   edits come back into the catalogs by themselves, a machine row approved there loses its
   machine mark, and a person's reviewed rows stay protected; pull requests on the catalogs still
   work
+- ✅ Lab: the screenshot script (`tools/lab/docs-shots.ps1`) waits until the window reports a theme as drawn (and for the window to appear) instead of a fixed pause, and stops with an error naming the theme when the deadline passes, so a slow build no longer shoots the previous theme ([#2916](https://github.com/anefzaoui/misterdownloadmanager/issues/2916))
 
 ## Being worked on
 
@@ -3319,3 +3346,8 @@ These ship in a later version, when they're ready.
   ([#206](https://github.com/anefzaoui/misterdownloadmanager/issues/206))
 - 📋 Benchmarks against other download managers
   ([#71](https://github.com/anefzaoui/misterdownloadmanager/issues/71))
+
+### Translations
+
+- 📋 Approving a machine translation on Weblate without changing it reaches the app's catalogs
+  too, so the row counts as a person's

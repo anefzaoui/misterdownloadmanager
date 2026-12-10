@@ -1358,6 +1358,10 @@
 #. Helpers: MDM is asking whether a newer version of a helper exists
 #. the trailing ... means it is still going on: keep it
 	Checking for updates...	Checking for updates...
+#. text in gallerydlg.rs; text in galleryphone.rs; text in the Download video window
+#. Download video: MDM is still looking for its helper programs (yt-dlp, ffmpeg) on this computer; shown for a moment where a missing helper would be offered
+#. the trailing ... means it is still going on: keep it
+	Checking helpers...	Checking helpers...
 #. text in gallerydlg.rs; text in galleryphone.rs
 #. in Download a gallery, while gallery-dl checks the address (offline)
 #. the trailing ... means it is still going on: keep it
@@ -2016,6 +2020,9 @@
 #. window title: Options → Downloads → Edit... (the progress window's settings)
 	Download progress dialog	Download progress dialog
 #. text in settingsnames.rs
+#. Import settings: a download's progress window opens with its details (connections, segments) shown, as Show details / Hide details last left it
+	Download progress: show details	Download progress: show details
+#. text in settingsnames.rs
 #. Import settings: a download's progress window opens minimized, on the taskbar
 	Download progress: start minimized	Download progress: start minimized
 #. text in rssdlg.rs
@@ -2310,6 +2317,9 @@
 #. text in the tray icon's menu
 #. verb: quit the app
 	Exit	Exit
+#. text in the Options window; text in settingsnames.rs
+#. checkbox, Options → Downloads (#2487): MDM exits once every download is finished
+	Exit MDM when all downloads finish	Exit MDM when all downloads finish
 #. checkbox in a download's progress window; checkbox in the Scheduler window
 	Exit Mister Download Manager when done	Exit Mister Download Manager when done
 #. text in the Checksum window
@@ -3620,6 +3630,9 @@
 #. text in remote.rs
 #. remote control page (on a phone): an action failed
 	MDM could not do it.	MDM could not do it.
+#. text in videolookup.rs
+#. the browser's video menu, when MDM had just started and couldn't find out in time whether yt-dlp is installed
+	MDM couldn't check its helpers in time. Try again in a moment.	MDM couldn't check its helpers in time. Try again in a moment.
 #. text in torrent downloads
 #. question before starting/resuming a torrent that would modify files MDM did not create; Yes authorizes writes, No leaves files unchanged
 	MDM didn't create these files. Starting the torrent can resize them and replace their contents, including unticked files that share pieces. Use them for this torrent?	MDM didn't create these files. Starting the torrent can resize them and replace their contents, including unticked files that share pieces. Use them for this torrent?
@@ -7856,6 +7869,9 @@
 #. text in phonesettings.rs
 #. the phone's Settings → General: why "Add new downloads without starting them" can't be changed now
 	When "Ask before each download" is off	When "Ask before each download" is off
+#. text in the Options window
+#. tooltip of "Exit MDM when all downloads finish"
+	When a download finishes and nothing else is downloading, waiting in a running queue or waiting for a queue's start time, MDM exits. Torrents that are only sharing don't keep it open, and exiting stops their sharing	When a download finishes and nothing else is downloading, waiting in a running queue or waiting for a queue's start time, MDM exits. Torrents that are only sharing don't keep it open, and exiting stops their sharing
 #. text in sharelimits.rs
 #. Share limits: before the list of what happens once a limit is reached
 	When a limit is reached:	When a limit is reached:
@@ -8594,6 +8610,9 @@
 #. column title in the download list in the download list
 #. past participle: when the download was added
 column	Added	Added
+#. column title in the download list in the download list
+#. column title: the download's average speed over the time it was active (what came in, divided by its Download duration)
+column	Average speed	Average speed
 #. column title in the download list in the download list
 #. noun: the download's description
 column	Description	Description
@@ -9716,6 +9735,10 @@ menu	First and last pieces first	First and last pieces first
 #. menu command in phonetorrent.rs
 menu	Force recheck	Force recheck
 #. menu command in the main window
+#. Tasks → Import submenu: read download links from the clipboard into Link grabber
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+menu	From &clipboard	From &clipboard
+#. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #. the trailing ... means it opens a window: keep it
 menu	From &IDM export file...	From &IDM export file...
@@ -9932,6 +9955,10 @@ menu	The window froze inside the graphics driver with it	The window froze inside
 #. menu command in the main window
 #. View menu: submenu choosing MDM's look (colours, sizes, icons): Classic, Native…
 menu	Theme	Theme
+#. menu command in the main window
+#. Tasks → Export submenu: copy every download address to the clipboard
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+menu	To &clipboard	To &clipboard
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #. the trailing ... means it opens a window: keep it
