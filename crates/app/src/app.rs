@@ -8086,7 +8086,13 @@ impl App {
         };
         let ours = same_site(&at, &item.url);
         let login = item.login.as_ref().filter(|_| ours);
-        let (context, direct, old) = (item.context.clone(), item.direct, item.url.clone());
+        let (mut context, direct, old) = (item.context.clone(), item.direct, item.url.clone());
+        // As `start_refresh_check` asks another address: the stream's cookies were its site's.
+        context.final_url = None;
+        context.post = None;
+        if !ours {
+            context.cookies = None;
+        }
         let mut own = item.own.clone();
         if !ours {
             own.headers.clear();
@@ -16379,9 +16385,15 @@ impl App {
             .items
             .iter()
             .find(|i| {
+                // Another quality is another download (`same_video`), and a private window's
+                // row and a normal window's pick stay apart (`freshlink::matches`).
                 i.waits_for_address
                     && i.live.is_none()
-                    && i.video.as_ref().is_some_and(|v| v.part == part)
+                    && !i.is_private_window()
+                    && !add.context.private
+                    && i.video
+                        .as_ref()
+                        .is_some_and(|v| v.part == part && v.selector == selector)
                     && refreshed_video(i, &address, page.as_deref(), duration)
             })
             .map(|i| i.id);
@@ -23588,6 +23600,72 @@ mod start_disk_tests {
         }
     }
 
+    /// A video waiting for a new address (Refresh download address, #2968) takes the same video
+    /// picked again on its page in its own quality only, and only from a window of its kind: a
+    /// pick in another quality is another download, a private window's pick never fills a normal
+    /// window's row, nor a normal window's pick a private window's row.
+    #[test]
+    fn a_waiting_video_takes_only_its_own_quality_and_window() {
+        const PAGE: &str = "https://videos.test/video.abc/a-clip";
+        const HD: &str = "bv*[height=720]+ba";
+        let dir = tempfile::tempdir().unwrap();
+        let old = url::Url::parse("https://hls.cdn.test/one/v/ab/hls.m3u8").unwrap();
+        let waiting = |private: bool| {
+            let mut w = Item::new(1, old.clone(), dir.path().join("Clip.mp4"), Category::Video);
+            w.status = Status::Error;
+            w.page = Some(PAGE.into());
+            w.waits_for_address = true;
+            w.private_window = private;
+            w.video = Some(model::VideoSpec {
+                selector: HD.into(),
+                duration: Some(754),
+                ..Default::default()
+            });
+            w
+        };
+        let pick = |selector: &str, private: bool| {
+            let mut a = add(dir.path(), "Clip.mp4");
+            a.page = url::Url::parse("https://hls.cdn.test/two/v/ab/hls.m3u8").unwrap();
+            a.selector = selector.into();
+            a.context.page_url = Some(PAGE.into());
+            a.context.private = private;
+            a.duration = Some(754);
+            a
+        };
+        let done = |app: &mut App| {
+            let ids: Vec<u64> = app.items.iter().map(|i| i.id).collect();
+            for id in ids {
+                app.stop(id);
+            }
+        };
+        for (what, row_private, selector, pick_private) in [
+            ("another quality", false, "bv*[height=480]+ba", false),
+            ("a private window's pick", false, HD, true),
+            ("a private window's row", true, HD, false),
+        ] {
+            let mut app = app_with(vec![waiting(row_private)]);
+            let step = app.add_video_checked(pick(selector, pick_private), true);
+            assert_ne!(step, DupStep::Existing(1), "{what}: taken");
+            let w = get(&app, 1);
+            assert_eq!(w.url, old, "{what}: its address changed");
+            assert!(w.waits_for_address, "{what}: no longer waiting");
+            done(&mut app);
+        }
+        // Its own quality, from a window of its kind: it takes the new address, no new row.
+        let mut app = app_with(vec![waiting(false)]);
+        assert_eq!(
+            app.add_video_checked(pick(HD, false), true),
+            DupStep::Existing(1)
+        );
+        assert_eq!(app.items.len(), 1);
+        assert_eq!(
+            get(&app, 1).url.as_str(),
+            "https://hls.cdn.test/two/v/ab/hls.m3u8"
+        );
+        assert!(!get(&app, 1).waits_for_address);
+        done(&mut app);
+    }
+
     /// The quality menu's choice in two tabs of one page whose stream is signed in its path for
     /// each load: the second asks about the first (Options: ask), by the page the host sends
     /// (#607) and the video's length; nothing is added before the answer.
@@ -24979,6 +25057,74 @@ mod fresh_address_tests {
                 e.range
             );
         }
+    }
+
+    /// A video waiting for a new address (#2968): Refresh download address reads the page it
+    /// was picked on by itself, and takes its stream there under a new key, passing over another
+    /// video's stream listed first on the same path (another `id`); its quality is kept, the
+    /// browser isn't opened, and its log says where the address came from.
+    #[test]
+    fn refresh_finds_a_videos_new_stream_on_its_page() {
+        let rt = runtime();
+        let s = rt.block_on(LabServer::start(Config::default())).unwrap();
+        let port = s.addr().port();
+        let dir = tempfile::tempdir().unwrap();
+        let old = url::Url::parse(&format!(
+            "http://127.0.0.1:{port}/v/42/master.m3u8?id=7&hash=old"
+        ))
+        .unwrap();
+        // Another video's stream first (id=8), then this one's under a new key.
+        let page = format!(
+            "http://127.0.0.1:{port}/page?link=%2Fv%2F42%2Fmaster.m3u8%3Fid%3D8%26hash%3Dnew\
+             &link=%2Fv%2F42%2Fmaster.m3u8%3Fid%3D7%26hash%3Dnew"
+        );
+        let mut item = Item::new(1, old.clone(), dir.path().join("Clip.mp4"), Category::Video);
+        item.video = Some(model::VideoSpec {
+            selector: "bv*[height=480]+ba".into(),
+            duration: Some(120),
+            ..Default::default()
+        });
+        item.status = Status::Error;
+        item.page = Some(page);
+        let mut app = app_with(rt, vec![item]);
+        let ctx = egui::Context::default();
+        s.clear_log();
+        app.run(Cmd::RefreshAddress, Some(1), &ctx);
+        assert!(get(&app, 1).waits_for_address);
+        let end = Instant::now() + Duration::from_secs(10);
+        while get(&app, 1).url == old {
+            assert!(
+                Instant::now() < end,
+                "no new address taken: {:?}",
+                app.refresh_addrs.first().and_then(|d| d.error())
+            );
+            app.poll(&ctx);
+            std::thread::sleep(Duration::from_millis(15));
+        }
+        let row = get(&app, 1);
+        assert_eq!(
+            row.url.as_str(),
+            format!("http://127.0.0.1:{port}/v/42/master.m3u8?id=7&hash=new")
+        );
+        assert!(!row.waits_for_address);
+        assert!(app.refresh_addrs.is_empty(), "its window closes");
+        assert_eq!(
+            row.video.as_ref().map(|v| v.selector.as_str()),
+            Some("bv*[height=480]+ba")
+        );
+        assert!(
+            row.log
+                .iter()
+                .any(|(_, l)| l.starts_with("New address found on its page")),
+            "{:?}",
+            row.log
+        );
+        let log = s.log();
+        assert!(
+            log.iter().any(|e| e.path == "/page"),
+            "its page was read: {log:?}"
+        );
+        app.stop(1);
     }
 
     /// Only the browser's own hand-off is taken for a waiting row's address: the same download
