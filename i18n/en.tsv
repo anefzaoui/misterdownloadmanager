@@ -297,12 +297,24 @@
 #. noun: button that opens the help
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 	&Help	&Help
+#. text in filetreeview.rs
+#. a torrent's files, right-click menu: give the highlighted files (and folders) a high download priority
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+	&High	&High
 #. button in the Scheduler window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 	&New queue	&New queue
+#. text in filetreeview.rs
+#. a torrent's files, right-click menu: give the highlighted files (and folders) the usual download priority
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+	&Normal	&Normal
 #. text in phonesystem.rs
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 	&Scheduler and queues	&Scheduler and queues
+#. text in filetreeview.rs
+#. a torrent's files, right-click menu: don't download the highlighted files (untick them)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+	&Skip	&Skip
 #. text in the Scheduler window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 	&Start now	&Start now
@@ -1249,6 +1261,9 @@
 #. title of the folder picker of the category dialog
 #. Import settings: a category's folder (Options → Save to)
 	Category folder	Category folder
+#. message or event log entry in the main window
+#. title of an error preparing the download category folders
+	Category folders	Category folders
 #. text in categories.rs
 	Category properties	Category properties
 #. text in countries.rs
@@ -1674,6 +1689,10 @@
 #. text in errors.rs
 #. a helper (yt-dlp, ffmpeg) couldn't be downloaded: the proxy set in Options ({proxy}, its address) didn't let MDM connect
 	could not connect through the proxy {proxy}	could not connect through the proxy {proxy}
+#. text in categories.rs
+#. a category folder couldn't be created; {folder} is its path, {error} is the system's explanation
+#. {error} = an error message (keep the braces as they are)
+	Could not create {folder}: {error}	Could not create {folder}: {error}
 #. text in errors.rs
 #. a helper (yt-dlp, ffmpeg) couldn't be downloaded: its server ({host}) couldn't be reached
 #. {host} = a server name such as "example.com" (keep the braces as they are)
@@ -1682,6 +1701,10 @@
 #. a helper (yt-dlp, ffmpeg) couldn't be downloaded: its server ({host}) couldn't be reached, for the system's reason {cause}
 #. {host} = a server name such as "example.com" (keep the braces as they are)
 	could not reach {host} ({cause})	could not reach {host} ({cause})
+#. text in the Refresh download address window
+#. in the Refresh download address window, when MDM couldn't read the video's page to look for its new address; {error} = the reason
+#. {error} = an error message (keep the braces as they are)
+	Could not read its page: {error}	Could not read its page: {error}
 #. text in helpers.rs
 #. Helpers: the last update check failed (no network...); MDM checks again later by itself
 	Couldn't check for updates: MDM tries again later	Couldn't check for updates: MDM tries again later
@@ -2873,6 +2896,9 @@
 #. checkbox in the Link grabber window; text in the Link grabber window; text in grabberphone.rs; checkbox in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #. Link grabber check box (IDM's "Hide HTML files"): links to web pages are not shown
 	Hide web pages	Hide web pages
+#. text in phonefiletree.rs
+#. a torrent file's download priority: before the Normal ones
+	High	High
 #. text in phonebrowser.rs
 #. the phone's browser's menu: the pages seen
 	History	History
@@ -3209,6 +3235,9 @@
 #. text in sharelimits.rs
 #. Share limits: a choice: this torrent's own limits, set below
 	Its own limits:	Its own limits:
+#. text in the Refresh download address window
+#. in the Refresh download address window, after MDM looked on the video's page for its new address by itself and found none
+	Its page has no new link for it. Open the page and pick it again, or copy the new link.	Its page has no new link for it. Open the page and pick it again, or copy the new link.
 #. text in the download list (sizes, speeds, status)
 #. why a video download failed: ffmpeg couldn't join its picture and sound into one file; {error} = ffmpeg's reason, in English
 #. {error} = an error message (keep the braces as they are)
@@ -3509,6 +3538,10 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Luxembourg	Luxembourg
+#. text in filetreeview.rs
+#. a torrent's files, right-click menu: give the highlighted files (and folders) the highest download priority
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+	Ma&ximum	Ma&ximum
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Macau	Macau
@@ -3584,6 +3617,9 @@
 #. text in standard windows
 #. a window's title-bar button: makes the window fill the screen
 	Maximize	Maximize
+#. text in phonefiletree.rs
+#. a torrent file's download priority: its pieces are downloaded before all others
+	Maximum	Maximum
 #. text in a dialog box
 #. {kb} is an input box (kilobytes per second), drawn where it stands in the translation
 	Maximum download speed for one file {kb} KBytes/sec	Maximum download speed for one file {kb} KBytes/sec
@@ -3855,6 +3891,9 @@
 #. text in unix.rs
 #. Linux, at start, on the terminal: the libraries an X11 window needs aren't installed, so the window opens through Wayland instead, where menus can't be placed under what was clicked; {libraries} = their file names, left as they are
 	Mister Download Manager's X11 window needs {libraries}, which this system lacks: it opens on Wayland instead, where its menus may open away from their titles.	Mister Download Manager's X11 window needs {libraries}, which this system lacks: it opens on Wayland instead, where its menus may open away from their titles.
+#. text in phonefiletree.rs
+#. a torrent folder's download priority when its files have different ones
+	Mixed	Mixed
 #. text in the Scheduler window
 #. Monday, as short as a calendar's column head (two letters in English)
 	Mo	Mo
@@ -4050,6 +4089,10 @@
 #. column title: Import settings: the value the import gives it
 #. button: create a new item
 	New	New
+#. message or event log entry in the main window
+#. event log: MDM read the page a video was picked on and found its stream's new address there by itself; it goes on from it; {host} = the new address's server
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+	New address found on its page ({host}): going on from it	New address found on its page ({host}): going on from it
 #. message or event log entry in the main window
 #. event log: the browser's new download of the same file gave a download that waited for a new address (its link had expired) its address, and it goes on from there; {host} = the new address's server
 #. {host} = a server name such as "example.com" (keep the braces as they are)
@@ -4316,6 +4359,9 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Norfolk Island	Norfolk Island
+#. text in phonefiletree.rs
+#. a torrent file's download priority: the usual one
+	Normal	Normal
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	North Korea	North Korea
@@ -4961,6 +5007,12 @@
 #. text in phonebrowser.rs
 #. the phone's browser: a button, the match before
 	Previous	Previous
+#. text in filetreeview.rs
+#. column title in a torrent's files: each file's download priority (Maximum, High, Normal, Skip)
+	Priority	Priority
+#. text in phonefiletree.rs
+#. the phone's torrent files: what a screen reader says for the button that sets a file's (or folder's) download priority; {file} is the file's or folder's name, {priority} its priority now
+	Priority of {file}: {priority}	Priority of {file}: {priority}
 #. link (opens a web page) in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phoneoptions.rs
 	Privacy policy	Privacy policy
 #. text in phonebrowser.rs
@@ -5899,6 +5951,9 @@
 	size unknown	size unknown
 #. text in preview.rs; text in a download's Properties window
 	Size:	Size:
+#. text in phonefiletree.rs
+#. a torrent file's download priority: not downloaded at all (as its checkbox unticked)
+	Skip	Skip
 #. text in a download's progress window; text in torrentfiles.rs
 #. a torrent file the user chose not to download
 #. status of a torrent file the user chose not to download
@@ -6356,6 +6411,9 @@
 #. text in the Options window
 #. Options → Archives, in red: the program chosen with "Use another program..." isn't 7-Zip's command line program (an archiver's window was picked instead); 7z.exe is that program's file name
 	That isn't 7-Zip's command line program (7z.exe).	That isn't 7-Zip's command line program (7z.exe).
+#. message or event log entry in the main window
+#. error in the Refresh download address window when a video download gets a link that is neither its stream's new address nor its page
+	That link is not this video's stream or page.	That link is not this video's stream or page.
 #. text in the Refresh download address window
 #. error in the Refresh download address window when the new link leads to an HTML page
 	That link leads to a web page, not the file.	That link leads to a web page, not the file.

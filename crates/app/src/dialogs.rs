@@ -1226,7 +1226,12 @@ fn toggle_maximized(ctx: &egui::Context, hwnd: Option<isize>) {
 /// paints nothing leaves a black window on screen until the window is destroyed (#207: one to
 /// several seconds on Linux).
 pub(crate) fn close_requested(ui: &Ui) -> bool {
+    // macOS: Cmd+W closes it too (taken only when nothing else asked).
     ui.ctx().input(|i| i.viewport().close_requested())
+        || (cfg!(target_os = "macos")
+            && ui
+                .ctx()
+                .input_mut(|i| crate::app::consume_command_key(i, egui::Key::W)))
 }
 
 /// Bring dialog `id` to the front with the keyboard focus once it shows (a window that opens by
@@ -2945,13 +2950,17 @@ impl FileInfo {
         // Preview has 92 px for its label in this language (#192), from 8 px after the group box
         // (it ends at 462) to the window's edge (562): where it needs more, the window grows by it
         // and the right column (icon, size, Preview) widens, its centre moving by half of it.
-        let preview_w = winui::button_fit_width(
-            &ctx.layer_painter(egui::LayerId::background()),
-            "Preview",
-            73.0,
-            f32::INFINITY,
-        );
-        let wide = (preview_w - 92.0).max(0.0);
+        let measure = ctx.layer_painter(egui::LayerId::background());
+        let preview_w = winui::button_fit_width(&measure, "Preview", 73.0, f32::INFINITY);
+        // The free space line under the size needs its whole width too (#2734: Arabic's was cut
+        // at the window's edge), measured with a free space of thousands of gigabytes so the
+        // window doesn't change as the disk answers, or with the real one when it is longer.
+        let free_w = [Some(9_999u64 << 30), self.free_space(ctx)]
+            .into_iter()
+            .flatten()
+            .map(|free| winui::text_width(&measure, &free_line(free)).ceil())
+            .fold(0.0, f32::max);
+        let wide = (preview_w.max(free_w) - 92.0).max(0.0);
         let cx = (wide / 2.0).floor();
         // Its own names for what opens from it (drop lists, the Save dialog): several may be
         // open at once (#1741), each with its own.
@@ -3271,12 +3280,9 @@ impl FileInfo {
                     }
                     // The free space in Save As's folder, under the size, once the disk has
                     // answered: red when the download won't fit there.
+                    // The column is as wide as the line (above): it shows whole.
                     if let Some(free) = self.free_space(ui.ctx()) {
-                        let line = crate::i18n::fmt(
-                            // i18n: Download File Info, under the file's size: the free space in the folder it is saved to; {size} a size ("12.3 GB")
-                            crate::i18n::t("Free: {size}"),
-                            &[("size", &crate::i18n::ltr(&dialog_size(free)))],
-                        );
+                        let line = free_line(free);
                         let color = if self.wont_fit(ui.ctx()).is_some() {
                             winui::ERROR()
                         } else {
@@ -4058,6 +4064,15 @@ fn cancel_waiting(ctx: &egui::Context, n: usize, nth: Nth) -> Outcome<bool> {
                 Outcome::Open
             }
         },
+    )
+}
+
+/// Download File Info's line under the file's size: the free space where it is saved.
+fn free_line(free: u64) -> String {
+    crate::i18n::fmt(
+        // i18n: Download File Info, under the file's size: the free space in the folder it is saved to; {size} a size ("12.3 GB")
+        crate::i18n::t("Free: {size}"),
+        &[("size", &crate::i18n::ltr(&dialog_size(free)))],
     )
 }
 
@@ -10512,5 +10527,32 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let shown = format_remembered_folder(d.path(), std::path::MAIN_SEPARATOR);
         assert!(shown.ends_with(std::path::MAIN_SEPARATOR));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn cmd_w_triggers_dialog_close_on_macos() {
+        let ctx = egui::Context::default();
+        let modifiers = egui::Modifiers {
+            mac_cmd: true,
+            command: true,
+            ..egui::Modifiers::NONE
+        };
+        let raw = egui::RawInput {
+            events: vec![egui::Event::Key {
+                key: egui::Key::W,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers,
+            }],
+            ..Default::default()
+        };
+        let mut closed = false;
+        let mut out = ctx.run_ui(raw, |ui| {
+            closed = close_requested(ui);
+        });
+        out.textures_delta.clear();
+        assert!(closed, "Cmd+W should close a dialog on macOS");
     }
 }
