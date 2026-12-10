@@ -38,6 +38,24 @@ pub const KINDS: [&str; 6] = [
     crate::i18n::mark("Other files (pictures and more)"),
 ];
 
+/// `Settings::page_files_kinds` in words, for Import settings' review: the kinds ticked, by
+/// their names.
+pub fn kinds_named(v: &serde_json::Value) -> Option<String> {
+    let bits = u8::try_from(v.as_u64()?).ok()?;
+    let names: Vec<&str> = KINDS
+        .iter()
+        .enumerate()
+        .filter(|(k, _)| (bits & (1 << k)) != 0)
+        .map(|(_, name)| crate::i18n::t(name))
+        .collect();
+    Some(if names.is_empty() {
+        // i18n: Import settings: no kind of a web page's files is ticked
+        crate::i18n::t("None of them").to_owned()
+    } else {
+        names.join(", ")
+    })
+}
+
 /// A file's kind, as `KINDS` counts them.
 fn kind(category: Category) -> usize {
     match category {

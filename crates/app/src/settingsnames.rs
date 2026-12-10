@@ -1055,7 +1055,7 @@ pub const NAMES: &[(&str, &str, How)] = &[
         "page_files_kinds",
         // i18n: Import settings: Link grabber: which kinds of a web page's files Add URL adds by themselves (a number standing for the ticked kinds)
         crate::i18n::mark("A web page's kinds of files"),
-        How::Plain,
+        How::With(crate::pagefiles::kinds_named),
     ),
     (
         "cnl_sites",
