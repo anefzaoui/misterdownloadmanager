@@ -1,6 +1,7 @@
 //! Options (Downloads → Options, the toolbar's Options): IDM's configuration dialog, nine pages
 //! in a two-row tab control (notes/ui-spec/options-dialog.md). Light in both modes, as IDM's.
 //! It edits a copy of the settings: OK applies it, the close box and Escape discard it.
+//! (CI timing probe for the Android workflow: not to be merged.)
 
 use egui::{Pos2, Rect, Sense, Ui, pos2, vec2};
 
