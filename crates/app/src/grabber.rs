@@ -1104,11 +1104,16 @@ impl Grabber {
             .fold(0.0_f32, f32::max);
         let room = head.width() - NAME_LEDGE - NAME_FLOOR - 70.0 - 14.0;
         let state_w = (widest + 10.0).clamp(118.0, 260.0).min(room.max(118.0));
-        // The shared table's header (columns.rs, #3000): Name, Size (70 px, its numbers
-        // right-aligned) and Status as they first are; its borders resize, a double-click fits a
+        // The shared table's header (columns.rs, #3000): Name, Size (its numbers right-aligned)
+        // and Status as they first are; its borders resize, a double-click fits a
         // column, and the widths are kept.
         let size_border = head.right() - state_w - 11.0;
-        let name_w = size_border - 70.0 - head.left() + 1.0;
+        // Size: 70 px, or what a size in this language's units needs ("931.32 GB" is longer in
+        // Arabic or Russian).
+        let size_w = (winui::text_width(&p, &crate::dialogs::dialog_size(999_999_999_999)) + 16.0)
+            .max(70.0)
+            .ceil();
+        let name_w = size_border - size_w - head.left() + 1.0;
         let titles = [
             // Column title: file name.
             crate::i18n::t("Name"),
@@ -1121,7 +1126,7 @@ impl Grabber {
             key: "grabber",
             head,
             titles: &titles,
-            defaults: &[name_w, 70.0, head.right() - size_border - 1.0],
+            defaults: &[name_w, size_w, head.right() - size_border - 1.0],
         }
         .show(ui, |c| {
             let cells: Vec<String> = self
