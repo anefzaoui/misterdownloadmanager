@@ -348,8 +348,14 @@ mod freedesktop {
             let trash = on("/home/me/.local/share/Trash");
             assert_eq!(trash, Some(PathBuf::from("/home")));
             assert_eq!(on("/home/me/Downloads/a.zip"), trash);
-            assert_eq!(on("/home/me/nas/a.zip"), Some(PathBuf::from("/home/me/nas")));
-            assert_eq!(on("/mnt/My Disk/a.zip"), Some(PathBuf::from("/mnt/My Disk")));
+            assert_eq!(
+                on("/home/me/nas/a.zip"),
+                Some(PathBuf::from("/home/me/nas"))
+            );
+            assert_eq!(
+                on("/mnt/My Disk/a.zip"),
+                Some(PathBuf::from("/mnt/My Disk"))
+            );
             assert_eq!(on("/tmp/a.zip"), Some(PathBuf::from("/")));
             // A mount point is a whole folder, never a name's beginning.
             assert_eq!(on("/homework/a.zip"), Some(PathBuf::from("/")));
@@ -373,8 +379,14 @@ mod tests {
             into_folder(&bin, &file).unwrap();
             assert!(!file.exists());
         }
-        assert_eq!(std::fs::read_to_string(bin.join("film.mkv")).unwrap(), "film 0");
-        assert_eq!(std::fs::read_to_string(bin.join("film.mkv.2")).unwrap(), "film 1");
+        assert_eq!(
+            std::fs::read_to_string(bin.join("film.mkv")).unwrap(),
+            "film 0"
+        );
+        assert_eq!(
+            std::fs::read_to_string(bin.join("film.mkv.2")).unwrap(),
+            "film 1"
+        );
         let gone = dir.path().join("gone.zip");
         assert_eq!(
             into_folder(&bin, &gone).unwrap_err().kind(),
@@ -404,7 +416,9 @@ mod tests {
     #[test]
     fn only_a_recycling_delete_goes_on() {
         const TSF_DELETE_RECYCLE_IF_POSSIBLE: u32 = 0x80;
-        assert!(crate::win32::delete_recycles(TSF_DELETE_RECYCLE_IF_POSSIBLE));
+        assert!(crate::win32::delete_recycles(
+            TSF_DELETE_RECYCLE_IF_POSSIBLE
+        ));
         assert!(crate::win32::delete_recycles(
             TSF_DELETE_RECYCLE_IF_POSSIBLE | 0x10
         ));

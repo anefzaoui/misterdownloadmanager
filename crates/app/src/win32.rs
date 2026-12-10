@@ -6023,7 +6023,9 @@ pub fn recycle(file: &std::path::Path) -> std::io::Result<bool> {
             let cookie = op.Advise(&sink)?;
             let item: IShellItem =
                 SHCreateItemFromParsingName(windows::core::PCWSTR(wide.as_ptr()), None)?;
-            let done = op.DeleteItem(&item, None).and_then(|()| op.PerformOperations());
+            let done = op
+                .DeleteItem(&item, None)
+                .and_then(|()| op.PerformOperations());
             let _ = op.Unadvise(cookie);
             done
         }
