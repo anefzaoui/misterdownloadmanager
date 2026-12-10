@@ -721,7 +721,7 @@ mod tests {
         let face = Color32::from_rgba_premultiplied(5, 5, 5, 26);
         for d in [18, 22, 24, 30] {
             let mut c = Canvas::new(Rect::from_min_size(Pos2::ZERO, vec2(40.0, 40.0)), 1.0);
-            c.fill(whole(40, 40), bar);
+            c.fill_px(whole(40, 40), bar);
             c.disc(
                 Px {
                     x0: 3,
