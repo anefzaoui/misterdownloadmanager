@@ -17,13 +17,14 @@
 //!
 //! A colour is an expression over the theme's own colour roles, so a dark variant follows its
 //! seeds: `#rrggbb` / `#rrggbbaa`, a role's key (`caption.close`), `none` (nothing drawn), or
-//! `mix(a, b, t)`, `shade(a, dl)`, `chroma(a, dl, k)` and `fade(a, k)` over them
+//! `mix(a, b, t)`, `shade(a, dl)`, `chroma(a, dl, k)`, `fade(a, k)` and `or(a, b)` over them
 //! (`crate::derive`). A key MDM doesn't know or a value it can't read is named in a warning and
 //! the base's value kept: a theme never gets half a title bar.
 //!
-//! Read from data so far: every look's layout, and the faces of Windows 11's and Windows 8's
-//! flat buttons. The other looks' faces are still painted by `winui::caption`'s code for their
-//! base until each moves here.
+//! Read from data so far: every look's layout, the faces of Windows 11's and Windows 8's flat
+//! buttons, and Mac OS X's gels (their faces, edges and glyphs, Minimize's and Maximize's own)
+//! and its bar's shading. The other looks' faces are still painted by `winui::caption`'s code for
+//! their base until each moves here.
 
 use egui::Color32;
 use serde_json::Value;
@@ -50,6 +51,9 @@ pub enum Colour {
     Chroma(Box<Colour>, f32, f32),
     /// The colour at `k` of its strength, alpha included (`Color32::gamma_multiply`).
     Fade(Box<Colour>, f32),
+    /// The first colour, or the second where the first is transparent (a role the theme leaves
+    /// unset, such as `caption.button.inactive`).
+    Or(Box<Colour>, Box<Colour>),
 }
 
 impl Colour {
@@ -78,11 +82,18 @@ impl Colour {
         Some(match self {
             Colour::None => return None,
             Colour::Literal(c) => *c,
+            // The inactive bar left transparent is the active one (as the role says), so a face
+            // mixed into it (Windows XP's) is mixed into the bar it is on.
+            Colour::Role("caption.inactive") if pal.caption_inactive.a() == 0 => pal.caption,
             Colour::Role(key) => pal.role(key).unwrap_or(Color32::TRANSPARENT),
             Colour::Mix(a, b, t) => mix(of(a), of(b), *t),
             Colour::Shade(a, dl) => shade(of(a), *dl),
             Colour::Chroma(a, dl, k) => shade_chroma(of(a), *dl, *k),
             Colour::Fade(a, k) => of(a).gamma_multiply(*k),
+            Colour::Or(a, b) => match of(a) {
+                c if c.a() == 0 => of(b),
+                c => c,
+            },
         })
     }
 }
@@ -194,10 +205,14 @@ impl Parser<'_> {
                 self.eat(b',')?;
                 Colour::Fade(a, self.number("fade's amount", 0.0, 1.0)?)
             }
+            "or" => {
+                self.eat(b',')?;
+                Colour::Or(a, Box::new(self.colour(depth + 1)?))
+            }
             _ => {
                 return Err(format!(
-                    "{w}: not a function (mix, shade, chroma, fade){}",
-                    suggest(&w, ["mix", "shade", "chroma", "fade"].into_iter())
+                    "{w}: not a function (mix, shade, chroma, fade, or){}",
+                    suggest(&w, ["mix", "shade", "chroma", "fade", "or"].into_iter())
                 ));
             }
         };
@@ -290,6 +305,8 @@ const STATES: [(&str, State); 4] = [
 pub struct Face {
     pub face: Option<Colour>,
     pub glyph: Option<Colour>,
+    /// The face's one-pixel edge, where the shape draws one (Windows XP's tiles).
+    pub edge: Option<Colour>,
 }
 
 /// Which of a state's colours.
@@ -297,13 +314,45 @@ pub struct Face {
 pub enum Part {
     Face,
     Glyph,
+    Edge,
 }
 
-/// Every state's [`Face`], for the buttons and for Close, on the active window and on an
-/// inactive one.
+impl Face {
+    /// Its colour for `part`, where it sets one.
+    fn of(&self, part: Part) -> Option<&Colour> {
+        match part {
+            Part::Face => self.face.as_ref(),
+            Part::Glyph => self.glyph.as_ref(),
+            Part::Edge => self.edge.as_ref(),
+        }
+    }
+}
+
+/// A button with tables of its own beside Close's (`minimize.<state>`, `maximize.<state>`,
+/// `tray.<state>`): Mac OS X's amber Minimize and green Maximize, and MDM's own Hide button.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Own {
+    Minimize,
+    Maximize,
+    /// Hide the window in the notification area (MDM's own button).
+    Tray,
+}
+
+/// Whose colours a table holds: every button's, Close's, or one button's own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Whose {
+    Every,
+    Close,
+    Own(Own),
+}
+
+/// Every state's [`Face`], for the buttons, for Close and for each button with its own tables
+/// ([`Own`]), on the active window and on an inactive one.
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Faces {
     table: [Face; 16],
+    /// Each [`Own`] button's states, on the active window then an inactive one.
+    own: [[Face; 8]; 3],
 }
 
 impl Faces {
@@ -321,19 +370,41 @@ impl Faces {
         &mut self.table[Self::index(close, inactive, state)]
     }
 
-    fn part(&self, close: bool, inactive: bool, state: State, part: Part) -> Option<&Colour> {
-        let f = &self.table[Self::index(close, inactive, state)];
-        match part {
-            Part::Face => f.face.as_ref(),
-            Part::Glyph => f.glyph.as_ref(),
+    /// The table of `whose` for `state`, on an inactive window or the active one.
+    fn slot_of(&mut self, whose: Whose, inactive: bool, state: State) -> &mut Face {
+        match whose {
+            Whose::Every => self.slot(false, inactive, state),
+            Whose::Close => self.slot(true, inactive, state),
+            Whose::Own(own) => &mut self.own[own as usize][Self::index(false, inactive, state)],
         }
+    }
+
+    fn part(&self, close: bool, inactive: bool, state: State, part: Part) -> Option<&Colour> {
+        self.table[Self::index(close, inactive, state)].of(part)
+    }
+
+    /// The colour for `part` that the button `own`'s own tables set: on an inactive window
+    /// (`<own>.inactive.<state>`), then `<own>.<state>`; a greyed button's from `<own>.disabled`
+    /// only. None where they set none: then every button's ([`Self::get`]).
+    pub fn own(&self, own: Own, inactive: bool, state: State, part: Part) -> Option<Colour> {
+        let table = &self.own[own as usize];
+        let inactive = inactive && state != State::Disabled;
+        [
+            inactive.then(|| table[Self::index(false, true, state)].of(part)),
+            Some(table[Self::index(false, false, state)].of(part)),
+        ]
+        .into_iter()
+        .flatten()
+        .flatten()
+        .next()
+        .cloned()
     }
 
     /// A button's colour for `part`, from the most particular table that sets it: Close's own
     /// on an inactive window (`close.inactive.<state>`), Close's (`close.<state>`), every
     /// button's on an inactive window (`inactive.<state>`), every button's (`<state>`); a greyed
     /// button's from `close.disabled` and `disabled` only. Then the same for the button at rest;
-    /// then nothing (a face) or the title's colour (a glyph).
+    /// then nothing (a face, an edge) or the title's colour (a glyph).
     pub fn get(&self, close: bool, inactive: bool, state: State, part: Part) -> Colour {
         let chain = |state: State| {
             let inactive = inactive && state != State::Disabled;
@@ -356,8 +427,8 @@ impl Faces {
                     .flatten()
             })
             .unwrap_or(match part {
-                Part::Face => Colour::None,
                 Part::Glyph => Colour::Role("caption.text"),
+                Part::Face | Part::Edge => Colour::None,
             })
     }
 
@@ -366,7 +437,8 @@ impl Faces {
     fn any(&self) -> bool {
         self.table
             .iter()
-            .any(|f| f.face.is_some() || f.glyph.is_some())
+            .chain(self.own.iter().flatten())
+            .any(|f| f.face.is_some() || f.glyph.is_some() || f.edge.is_some())
     }
 }
 
@@ -406,6 +478,14 @@ pub struct Frame {
     pub clear_system_border: bool,
 }
 
+/// The bar's shading on the active window and while it isn't the active one: each stop a place
+/// in the bar's height (0 its top edge, 1 its bottom edge, in order) and its colour; none: the
+/// look's own (its flat colour, or its era's shading still painted by code).
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct Bar {
+    pub stops: [Vec<(f32, Colour)>; 2],
+}
+
 /// A theme's window chrome: a preset, and what the theme changed of it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Chrome {
@@ -415,6 +495,7 @@ pub struct Chrome {
     pub caption: Caption,
     pub buttons: Buttons,
     pub frame: Frame,
+    pub bar: Bar,
 }
 
 /// The presets, by name, each with its look.
@@ -442,7 +523,20 @@ fn preset_text(look: CaptionLook) -> &'static str {
 
 /// Whether `look`'s button faces are read from data (else painted by its code).
 fn faces_are_data(look: CaptionLook) -> bool {
-    matches!(look, CaptionLook::System | CaptionLook::Metro)
+    matches!(
+        look,
+        CaptionLook::System | CaptionLook::Metro | CaptionLook::Aqua
+    )
+}
+
+/// The presets whose button faces are read from data, by name, for a warning.
+fn data_presets() -> String {
+    let names: Vec<String> = PRESETS
+        .iter()
+        .filter(|(_, look)| faces_are_data(*look))
+        .map(|(name, _)| format!("{name}'s"))
+        .collect();
+    names.join(", ")
 }
 
 impl Chrome {
@@ -469,6 +563,7 @@ impl Chrome {
             frame: Frame {
                 clear_system_border: false,
             },
+            bar: Bar::default(),
         }
     }
 
@@ -528,8 +623,9 @@ impl Chrome {
         if c.buttons.faces != before && !faces_are_data(c.base) {
             warnings.push(format!(
                 "chrome.buttons: the {:?} look's button colours aren't read from themes yet; \
-                 only windows11's and metro's are",
-                c.base
+                 only {} are",
+                c.base,
+                data_presets()
             ));
         }
         c
@@ -587,9 +683,23 @@ impl Chrome {
                         |_, v, w| boolean(v, w, &mut f.clear_system_border),
                     )
                 }
+                "bar" => {
+                    let b = &mut self.bar;
+                    table(
+                        v,
+                        &path,
+                        warnings,
+                        seen,
+                        &["active", "inactive"],
+                        |k, v, w| Err(stops(v, w, &mut b.stops[usize::from(k == "inactive")])),
+                    )
+                }
                 _ => warnings.push(format!(
                     "{path}: not a key{}",
-                    suggest(k, ["base", "caption", "buttons", "frame"].into_iter())
+                    suggest(
+                        k,
+                        ["base", "caption", "buttons", "frame", "bar"].into_iter()
+                    )
                 )),
             }
         }
@@ -602,7 +712,7 @@ impl Chrome {
         warnings: &mut Vec<String>,
         seen: &mut Vec<String>,
     ) {
-        const KEYS: [&str; 14] = [
+        const KEYS: [&str; 17] = [
             "place",
             "shape",
             "width",
@@ -617,6 +727,9 @@ impl Chrome {
             "disabled",
             "inactive",
             "close",
+            "minimize",
+            "maximize",
+            "tray",
         ];
         let b = &mut self.buttons;
         table(v, path, warnings, seen, &KEYS, |k, v, w| match k {
@@ -648,8 +761,11 @@ impl Chrome {
             "face-width" => size(v, w, 0.0, 96.0, &mut b.face_width),
             "face-height" => size(v, w, 0.0, 64.0, &mut b.face_height),
             "glyph-width" => size(v, w, 0.5, 4.0, &mut b.glyph_width),
-            "inactive" => Err(states(v, w, &mut b.faces, false)),
-            "close" => Err(close(v, w, &mut b.faces)),
+            "inactive" => Err(states(v, w, &mut b.faces, Whose::Every)),
+            "close" => Err(own(v, w, &mut b.faces, Whose::Close)),
+            "minimize" => Err(own(v, w, &mut b.faces, Whose::Own(Own::Minimize))),
+            "maximize" => Err(own(v, w, &mut b.faces, Whose::Own(Own::Maximize))),
+            "tray" => Err(own(v, w, &mut b.faces, Whose::Own(Own::Tray))),
             state => Err(face(v, w, b.faces.slot(false, false, state_of(state)))),
         });
     }
@@ -667,6 +783,35 @@ impl Chrome {
             .faces
             .get(close, inactive, state, part)
             .resolve(pal)
+    }
+
+    /// [`Self::colour`] for a button with tables of its own (`own`: Minimize, Maximize, Hide):
+    /// their colour where they set one ([`Faces::own`]), else every button's (or Close's).
+    pub fn colour_of(
+        &self,
+        pal: &Palette,
+        own: Option<Own>,
+        close: bool,
+        inactive: bool,
+        state: State,
+        part: Part,
+    ) -> Option<Color32> {
+        let faces = &self.buttons.faces;
+        own.and_then(|o| faces.own(o, inactive, state, part))
+            .unwrap_or_else(|| faces.get(close, inactive, state, part))
+            .resolve(pal)
+    }
+
+    /// The bar's shading on the active window or an inactive one, resolved against `pal`;
+    /// None where the theme leaves it to its look ([`Bar`]).
+    pub fn bar(&self, pal: &Palette, active: bool) -> Option<Vec<(f32, Color32)>> {
+        let stops = &self.bar.stops[usize::from(!active)];
+        (!stops.is_empty()).then(|| {
+            stops
+                .iter()
+                .map(|(t, c)| (*t, c.resolve(pal).unwrap_or(Color32::TRANSPARENT)))
+                .collect()
+        })
     }
 }
 
@@ -749,20 +894,71 @@ fn one_of<T: Copy>(v: &Value, path: &str, names: &[(&str, T)], slot: &mut T) -> 
     }
 }
 
-/// A state's table (`face`, `glyph`); its warnings, one a line.
+/// One colour that can't be `none` (a stop's, a ring's): its warning, if any.
+fn solid(v: &Value, path: &str) -> Result<Colour, String> {
+    match v.as_str().map(Colour::parse) {
+        Some(Ok(Colour::None)) => Err(format!("{path}: none is not a colour here")),
+        Some(Ok(c)) => Ok(c),
+        Some(Err(e)) => Err(format!("{path}: {e}")),
+        None => Err(format!("{path}: {v} is not a colour")),
+    }
+}
+
+/// A gradient (`bar.active`): at most 32 `[place, colour]` stops, each place from 0 (the top
+/// edge) to 1 (the bottom edge) and none before the one above it; kept only when every stop
+/// reads. Its warnings, one a line.
+fn stops(v: &Value, path: &str, slot: &mut Vec<(f32, Colour)>) -> String {
+    const MOST: usize = 32;
+    let Some(list) = v.as_array() else {
+        return format!("{path}: not a list of [place, colour] stops");
+    };
+    if list.len() > MOST {
+        return format!("{path}: more than {MOST} stops");
+    }
+    let mut out = Vec::new();
+    let mut read = Vec::new();
+    let mut last = 0.0;
+    for (i, s) in list.iter().enumerate() {
+        let at = format!("{path}[{i}]");
+        let (Some(t), c) = (match s.as_array().map(Vec::as_slice) {
+            Some([t, c]) => (t.as_f64().map(|t| t as f32), c),
+            _ => (None, s),
+        }) else {
+            out.push(format!("{at}: {s} is not [place, colour]"));
+            continue;
+        };
+        if !(last..=1.0).contains(&t) {
+            out.push(format!("{at}: {t} is not a place from {last} to 1"));
+            continue;
+        }
+        last = t;
+        match solid(c, &at) {
+            Ok(c) => read.push((t, c)),
+            Err(e) => out.push(e),
+        }
+    }
+    if out.is_empty() {
+        *slot = read;
+    }
+    out.join("\n")
+}
+
+/// A state's table (`face`, `glyph`, `edge`); its warnings, one a line.
 fn face(v: &Value, path: &str, slot: &mut Face) -> String {
+    const KEYS: [&str; 3] = ["face", "glyph", "edge"];
     let Some(t) = v.as_object() else {
-        return format!("{path}: not a table (face, glyph)");
+        return format!("{path}: not a table ({})", KEYS.join(", "));
     };
     let mut out = Vec::new();
     for (k, v) in t {
         let target = match k.as_str() {
             "face" => &mut slot.face,
             "glyph" => &mut slot.glyph,
+            "edge" => &mut slot.edge,
             _ => {
                 out.push(format!(
                     "{path}.{k}: not a key{}",
-                    suggest(k, ["face", "glyph"].into_iter())
+                    suggest(k, KEYS.into_iter())
                 ));
                 continue;
             }
@@ -776,8 +972,8 @@ fn face(v: &Value, path: &str, slot: &mut Face) -> String {
     out.join("\n")
 }
 
-/// A table of states on an inactive window (`inactive`, `close.inactive`).
-fn states(v: &Value, path: &str, faces: &mut Faces, close: bool) -> String {
+/// A table of states on an inactive window (`inactive`, `close.inactive`, `minimize.inactive`, ...).
+fn states(v: &Value, path: &str, faces: &mut Faces, whose: Whose) -> String {
     let Some(t) = v.as_object() else {
         return format!("{path}: not a table of states");
     };
@@ -785,7 +981,7 @@ fn states(v: &Value, path: &str, faces: &mut Faces, close: bool) -> String {
     for (k, v) in t {
         let at = format!("{path}.{k}");
         if STATES.iter().any(|(s, _)| s == k) {
-            out.push(face(v, &at, faces.slot(close, true, state_of(k))));
+            out.push(face(v, &at, faces.slot_of(whose, true, state_of(k))));
         } else {
             out.push(format!(
                 "{at}: not a state{}",
@@ -796,8 +992,8 @@ fn states(v: &Value, path: &str, faces: &mut Faces, close: bool) -> String {
     out.join("\n")
 }
 
-/// Close's own table: its states, and `inactive`.
-fn close(v: &Value, path: &str, faces: &mut Faces) -> String {
+/// One button's own table (Close's, Minimize's, Maximize's, Hide's): its states, and `inactive`.
+fn own(v: &Value, path: &str, faces: &mut Faces, whose: Whose) -> String {
     let Some(t) = v.as_object() else {
         return format!("{path}: not a table of states");
     };
@@ -805,9 +1001,9 @@ fn close(v: &Value, path: &str, faces: &mut Faces) -> String {
     for (k, v) in t {
         let at = format!("{path}.{k}");
         if k == "inactive" {
-            out.push(states(v, &at, faces, true));
+            out.push(states(v, &at, faces, whose));
         } else if STATES.iter().any(|(s, _)| s == k) {
-            out.push(face(v, &at, faces.slot(true, false, state_of(k))));
+            out.push(face(v, &at, faces.slot_of(whose, false, state_of(k))));
         } else {
             out.push(format!(
                 "{at}: not a state{}",
@@ -1091,6 +1287,311 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    /// Mac OS X's gels, state by state, as their code painted them before their colours were data
+    /// (#45): on the active window Close red, Minimize amber and Maximize green, lighter toward
+    /// the gloss under the pointer and darker pressed; while the window isn't the active one, the
+    /// theme's own inactive face where it has one, else the button colour (graphite) faded into
+    /// the bar, Close red again under the pointer; greyed, graphite faded into the bar. The edge is
+    /// the face a little darker (the theme's inactive edge where it has one), and the glyph shows
+    /// only under the pointer and pressed. Aqua's own palettes and the classic one, light and dark.
+    /// A greyed button is checked on the active window, and an inactive window's hover and pressed
+    /// only where the theme sets its own inactive colours: without them the hover's tint now comes
+    /// after the fade (the old code faded the tinted face), as for Luna (#2997).
+    #[test]
+    fn aqua_faces_match_the_painted_ones() {
+        use crate::derive::{mix, shade};
+        use State::*;
+        let theme = crate::themefile::builtin("aqua", include_str!("../assets/themes/aqua.toml"));
+        let c = Chrome::preset(CaptionLook::Aqua);
+        let mut checked = 0;
+        for pal in [
+            &theme.light,
+            &theme.dark,
+            &crate::palette::CLASSIC.light,
+            &crate::palette::CLASSIC.dark,
+        ] {
+            // None: Close.
+            for own in [None, Some(Own::Minimize), Some(Own::Maximize)] {
+                let close = own.is_none();
+                for active in [true, false] {
+                    for state in [Rest, Hover, Pressed, Disabled] {
+                        let enabled = state != Disabled;
+                        if !enabled && !active {
+                            continue;
+                        }
+                        let (hover, pressed) = (state == Hover, state == Pressed);
+                        let bar = if !active && pal.caption_inactive.a() > 0 {
+                            pal.caption_inactive
+                        } else {
+                            pal.caption
+                        };
+                        let inactive = enabled && !active;
+                        let theirs = if close {
+                            pal.caption_close_inactive
+                        } else {
+                            pal.caption_button_inactive
+                        };
+                        let theirs = (inactive && theirs.a() > 0).then_some(theirs);
+                        if inactive && theirs.is_none() && state != Rest {
+                            continue;
+                        }
+                        let base = if let Some(theirs) = theirs {
+                            theirs
+                        } else if enabled && active {
+                            match own {
+                                Some(Own::Minimize) => Color32::from_rgb(0xf0, 0xa8, 0x30),
+                                Some(Own::Maximize) => Color32::from_rgb(0x74, 0xc0, 0x48),
+                                _ => pal.caption_close,
+                            }
+                        } else if close && (hover || pressed) {
+                            pal.caption_close
+                        } else {
+                            pal.caption_button
+                        };
+                        let base = if pressed {
+                            shade(base, -0.1)
+                        } else if hover {
+                            mix(base, pal.gloss, 0.3)
+                        } else {
+                            base
+                        };
+                        let want_face = if (enabled && active) || theirs.is_some() {
+                            base
+                        } else {
+                            mix(base, bar, 0.55)
+                        };
+                        let want_edge = if !active && pal.caption_edge_inactive.a() > 0 {
+                            pal.caption_edge_inactive
+                        } else {
+                            shade(want_face, -0.2)
+                        };
+                        let want_glyph = (hover || pressed).then_some(pal.caption_text);
+                        let at = format!("{} {own:?} active {active} {state:?}", pal.dark);
+                        let get = |part| c.colour_of(pal, own, close, !active, state, part);
+                        assert_eq!(get(Part::Face), Some(want_face), "{at}");
+                        assert_eq!(get(Part::Edge), Some(want_edge), "{at}");
+                        assert_eq!(get(Part::Glyph), want_glyph, "{at}");
+                        checked += 1;
+                    }
+                }
+            }
+        }
+        // Four palettes, three buttons: four states on the active window, rest on an inactive
+        // one (none of the four sets its own inactive colours).
+        assert_eq!(checked, 4 * 3 * 5);
+    }
+
+    /// Mac OS X's Hide button (MDM's own), as its code painted it: no face at rest, the bar's
+    /// hover and pressed tints under the pointer; its glyph the title's colour on the active
+    /// window, the inactive title's while the window isn't the active one or the button is greyed.
+    #[test]
+    fn aqua_tray_matches_the_painted_one() {
+        use State::*;
+        let theme = crate::themefile::builtin("aqua", include_str!("../assets/themes/aqua.toml"));
+        let c = Chrome::preset(CaptionLook::Aqua);
+        for pal in [
+            &theme.light,
+            &theme.dark,
+            &crate::palette::CLASSIC.light,
+            &crate::palette::CLASSIC.dark,
+        ] {
+            for active in [true, false] {
+                for state in [Rest, Hover, Pressed, Disabled] {
+                    let want_face = match state {
+                        Hover => Some(pal.caption_hot),
+                        Pressed => Some(pal.caption_pressed),
+                        _ => None,
+                    };
+                    let want_glyph = if state != Disabled && active {
+                        pal.caption_text
+                    } else {
+                        pal.caption_text_inactive
+                    };
+                    let at = format!("{} active {active} {state:?}", pal.dark);
+                    let get = |part| c.colour_of(pal, Some(Own::Tray), false, !active, state, part);
+                    assert_eq!(get(Part::Face), want_face, "{at}");
+                    assert_eq!(get(Part::Glyph), Some(want_glyph), "{at}");
+                }
+            }
+        }
+    }
+
+    /// Mac OS X's bar, as its code shaded it: a light grey at its top edge (the bar's colour
+    /// toward the gloss) falling evenly to the bar's colour; while the window isn't the active
+    /// one, from the inactive colour, or the active one where a theme leaves it transparent.
+    #[test]
+    fn aqua_bar_is_its_painted_shading() {
+        use crate::derive::mix;
+        let theme = crate::themefile::builtin("aqua", include_str!("../assets/themes/aqua.toml"));
+        let c = Chrome::preset(CaptionLook::Aqua);
+        for pal in [
+            &theme.light,
+            &theme.dark,
+            &crate::palette::CLASSIC.light,
+            &crate::palette::CLASSIC.dark,
+        ] {
+            for active in [true, false] {
+                let bar = if !active && pal.caption_inactive.a() > 0 {
+                    pal.caption_inactive
+                } else {
+                    pal.caption
+                };
+                let want = vec![(0.0, mix(bar, pal.gloss, 0.6)), (1.0, bar)];
+                assert_eq!(c.bar(pal, active), Some(want), "{} {active}", pal.dark);
+            }
+        }
+    }
+
+    /// Only Mac OS X's preset has a bar and buttons with tables of their own so far: the others
+    /// are as their code paints them.
+    #[test]
+    fn only_aqua_has_its_bar_and_own_buttons() {
+        for (name, look) in PRESETS {
+            let c = Chrome::preset(look);
+            let aqua = look == CaptionLook::Aqua;
+            assert_eq!(!c.bar.stops[0].is_empty(), aqua, "{name}");
+            assert_eq!(!c.bar.stops[1].is_empty(), aqua, "{name}");
+            let mut own = c.buttons.faces.own.iter().flatten();
+            assert_eq!(own.any(|f| *f != Face::default()), aqua, "{name}");
+            if aqua {
+                // Each of the three has its own.
+                assert!(
+                    c.buttons
+                        .faces
+                        .own
+                        .iter()
+                        .all(|t| t.iter().any(|f| f.face.is_some()))
+                );
+            }
+        }
+    }
+
+    /// A theme's own colours for one button (`minimize.<state>`, `tray.inactive.<state>`, ...):
+    /// read over every button's, each part it leaves out from every button's; a state that isn't
+    /// one is named and nothing taken from it.
+    #[test]
+    fn a_theme_sets_a_button_s_own_colours() {
+        use State::*;
+        let base = Chrome::preset(CaptionLook::System);
+        let v: Value = toml::from_str(
+            r##"
+            [buttons.minimize.hover]
+            face = "#00ff00"
+            [buttons.minimize.inactive.rest]
+            glyph = "#0000ff"
+            [buttons.tray.rest]
+            face = "#ff0000"
+            [buttons.maximize.hovr]
+            face = "#000000"
+            "##,
+        )
+        .unwrap();
+        let mut w = Vec::new();
+        let c = Chrome::from_table(&v, base, &mut w);
+        let pal = &crate::palette::CLASSIC.light;
+        let rgb = Color32::from_rgb;
+        let min = Some(Own::Minimize);
+        let every = |inactive, state, part| c.colour(pal, false, inactive, state, part);
+        assert_eq!(
+            c.colour_of(pal, min, false, false, Hover, Part::Face),
+            Some(rgb(0, 255, 0))
+        );
+        // What it leaves out: every button's.
+        assert_eq!(
+            c.colour_of(pal, min, false, false, Hover, Part::Glyph),
+            every(false, Hover, Part::Glyph)
+        );
+        assert_eq!(
+            c.colour_of(pal, min, false, false, Rest, Part::Face),
+            every(false, Rest, Part::Face)
+        );
+        assert_eq!(
+            c.colour_of(pal, min, false, true, Rest, Part::Glyph),
+            Some(rgb(0, 0, 255))
+        );
+        assert_eq!(
+            c.colour_of(pal, min, false, false, Rest, Part::Glyph),
+            every(false, Rest, Part::Glyph)
+        );
+        // Greyed: its own `disabled` only, then every button's.
+        assert_eq!(
+            c.colour_of(pal, min, false, true, Disabled, Part::Glyph),
+            every(true, Disabled, Part::Glyph)
+        );
+        assert_eq!(
+            c.colour_of(pal, Some(Own::Tray), false, false, Rest, Part::Face),
+            Some(rgb(255, 0, 0))
+        );
+        // Maximize's misspelt state: named, nothing taken.
+        assert_eq!(
+            c.colour_of(pal, Some(Own::Maximize), false, false, Hover, Part::Face),
+            every(false, Hover, Part::Face)
+        );
+        assert_eq!(w.len(), 1, "{w:?}");
+        assert!(
+            w[0].contains("chrome.buttons.maximize.hovr: not a state"),
+            "{w:?}"
+        );
+        // Without its own tables, a button is every button's, and Close is Close's.
+        assert_eq!(
+            base.colour_of(pal, None, true, false, Hover, Part::Face),
+            base.colour(pal, true, false, Hover, Part::Face)
+        );
+    }
+
+    /// `or(a, b)`: `a`, or `b` where `a` is transparent.
+    #[test]
+    fn or_takes_the_second_where_the_first_is_transparent() {
+        let pal = &crate::palette::CLASSIC.light;
+        assert_eq!(pal.caption_button_inactive.a(), 0);
+        let c = Colour::parse("or(caption.button.inactive, #102030)").unwrap();
+        assert_eq!(c.resolve(pal), Some(Color32::from_rgb(0x10, 0x20, 0x30)));
+        let c = Colour::parse("or(caption, #102030)").unwrap();
+        assert_eq!(c.resolve(pal), Some(pal.caption));
+        assert!(Colour::parse("or(caption)").is_err());
+        assert!(Colour::parse("or(none, caption)").is_err());
+    }
+
+    /// A theme's bar over its base: read when whole, else named and the base's kept.
+    #[test]
+    fn a_theme_sets_its_bar() {
+        let base = Chrome::preset(CaptionLook::System);
+        let v: Value = toml::from_str(
+            r##"
+            [bar]
+            active = [[0.0, "#ffffff"], [1.0, "caption"]]
+            inactive = [[0.5, "#ffffff"], [0.2, "caption"]]
+            "##,
+        )
+        .unwrap();
+        let mut w = Vec::new();
+        let c = Chrome::from_table(&v, base, &mut w);
+        let pal = &crate::palette::CLASSIC.light;
+        assert_eq!(
+            c.bar(pal, true),
+            Some(vec![(0.0, Color32::WHITE), (1.0, pal.caption)])
+        );
+        // Out of order: the base's (none) kept.
+        assert_eq!(c.bar(pal, false), None);
+        assert_eq!(w.len(), 1, "{w:?}");
+        assert!(
+            w[0].contains("chrome.bar.inactive[1]: 0.2 is not a place from 0.5 to 1"),
+            "{w:?}"
+        );
+        for junk in [
+            "[chrome.bar]\nactive = 1",
+            "[chrome.bar]\nactive = [[0.5]]",
+            "[chrome.bar]\nactive = [[0.5, \"none\"]]",
+            "[chrome.bar]\nactiv = []",
+        ] {
+            let v: Value = toml::from_str(junk).unwrap();
+            let mut w = Vec::new();
+            let got = Chrome::from_table(&v["chrome"], base, &mut w);
+            assert_eq!(&got, base, "{junk}");
+            assert_eq!(w.len(), 1, "{junk}: {w:?}");
         }
     }
 }

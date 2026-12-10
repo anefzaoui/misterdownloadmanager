@@ -183,24 +183,37 @@ face = "none"
 - **`[chrome.caption]`** — `align`, `icon`, `bold`.
 - **`[chrome.buttons]`** — `place` (`full`, `hung` from the bar's top, `centred`), `shape`, `width`,
   `close-width`, `end`, `face-width` and `face-height` (0: the place's), `glyph-width`; in points.
-- **Each state's colours** — `[chrome.buttons.<state>]` with `face` and `glyph`, where the state is
+- **Each state's colours** — `[chrome.buttons.<state>]` with `face` and `glyph` (and, for the
+  `aqua` gels, `edge`, the face's one-pixel edge), where the state is
   `rest`, `hover`, `pressed` or `disabled`; `inactive.<state>` while the window isn't the active
   one; `close.<state>` and `close.inactive.<state>` for Close alone. A colour left out comes from
   the next of these (Close's own first), then from the button at rest.
+- **One button's own colours** — `minimize.<state>`, `maximize.<state>` and `tray.<state>` (MDM's
+  Hide button), each with its `inactive.<state>`, as Close's: a colour they set comes first, one
+  they leave out from every button's (above). `aqua` gives Minimize amber and Maximize green.
 - **A colour** is `#rrggbb` or `#rrggbbaa`, a colour role (`caption`, `caption.close`, …), `none`
   (nothing drawn), or `mix(a, b, 0.5)`, `shade(a, 0.1)` (lighter; negative: darker),
-  `chroma(a, 0.1, 1.2)` (lighter and more vivid) and `fade(a, 0.9)` over them, so the dark side
+  `chroma(a, 0.1, 1.2)` (lighter and more vivid), `fade(a, 0.9)` and `or(a, b)` (`a`, or `b`
+  where `a` is transparent: a colour role the theme leaves unset) over them, so the dark side
   follows its own colours.
+- **`[chrome.bar]`** — the bar's shading, `active` and `inactive` (while the window isn't the
+  active one): a list of stops, each `[place, colour]`, the place from 0 (the bar's top edge) to 1
+  (its bottom edge), in order. Between two stops the colour changes evenly, one colour per row of
+  pixels; left out, the bar is its look's (`aqua` has Mac OS X's light grey falling to the bar's
+  colour).
 - **`[chrome.frame]`** — `clear-system-border`: keeps the buttons inside the one-pixel border
   Windows 11 draws over the window's edge (for flat buttons that show at rest).
 
-For now the colours are read for the `windows11` and `metro` buttons; the other looks' colours
-are still MDM's own, and the log says so if a theme sets them.
+For now the colours are read for the `windows11`, `metro` and `aqua` buttons; the other looks'
+colours are still MDM's own, and the log says so if a theme sets them. In `aqua`, a face is
+shaded toward the theme's `gloss` as Mac OS X's gel buttons are: a bright top, a darker middle,
+light coming back at the bottom.
 
-**The same pixels on every computer.** MDM composes the `windows11` and `metro` title bars itself
-before the graphics card sees them: every edge on a whole pixel, every glyph and the window's icon
-put in pixel for pixel, and every colour, a translucent one such as `#ffffff10` too, laid over the
-bar by MDM. Direct3D, OpenGL and Mesa's software renderer each blend and anti-alias in their own
+**The same pixels on every computer.** MDM composes the `windows11`, `metro` and `aqua` title
+bars itself before the graphics card sees them: every edge on a whole pixel, every gradient one
+colour per row of pixels, every rounded corner a fixed share of each pixel, every glyph and the
+window's icon put in pixel for pixel, and every colour, a translucent one such as `#ffffff10` too,
+laid over the bar by MDM. Direct3D, OpenGL and Mesa's software renderer each blend and anti-alias in their own
 way, so they could draw such a bar a shade apart; now they draw the same picture (the theme
 matrix checks it: `tools/shots/README.md`). The other looks follow.
 
