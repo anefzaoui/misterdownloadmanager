@@ -2591,12 +2591,14 @@ mod tests {
         let mut s = Scheduler::new(&[queue], &Settings::default());
         s.show_queue(0, true);
         let mut icons = ShellIcons;
-        let mut frame = |s: &mut Scheduler, events, modifiers| {
+        // The keys held through the frame come first, as the window sends them.
+        let mut frame = |s: &mut Scheduler, events: Vec<Event>, modifiers| {
             let mut output = ctx.run_ui(
                 RawInput {
                     screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(700.0, 550.0))),
-                    events,
-                    modifiers,
+                    events: std::iter::once(Event::ModifiersChanged(modifiers))
+                        .chain(events)
+                        .collect(),
                     ..Default::default()
                 },
                 |ui| s.files_page(ui, Pos2::ZERO, &mut icons, &items),
