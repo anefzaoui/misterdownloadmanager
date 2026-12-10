@@ -22,9 +22,9 @@
 //! the base's value kept: a theme never gets half a title bar.
 //!
 //! Read from data so far: every look's layout, the faces of Windows 11's and Windows 8's flat
-//! buttons, and Windows XP's tiles (their faces, edges and glyphs), its bar's rows, its frame and
-//! its corners. The other looks' faces are still painted by `winui::caption`'s code for their
-//! base until each moves here.
+//! buttons and of GNOME's and KDE's round ones, and Windows XP's tiles (their faces, edges and
+//! glyphs), its bar's rows, its frame and its corners. The other looks' faces are still painted
+//! by `winui::caption`'s code for their base until each moves here.
 
 use egui::Color32;
 use serde_json::Value;
@@ -502,8 +502,22 @@ fn preset_text(look: CaptionLook) -> &'static str {
 fn faces_are_data(look: CaptionLook) -> bool {
     matches!(
         look,
-        CaptionLook::System | CaptionLook::Metro | CaptionLook::Luna
+        CaptionLook::System
+            | CaptionLook::Metro
+            | CaptionLook::Adwaita
+            | CaptionLook::Breeze
+            | CaptionLook::Luna
     )
+}
+
+/// The presets whose button faces are read from data, by name, for a warning.
+fn data_presets() -> String {
+    let names: Vec<String> = PRESETS
+        .iter()
+        .filter(|(_, look)| faces_are_data(*look))
+        .map(|(name, _)| format!("{name}'s"))
+        .collect();
+    names.join(", ")
 }
 
 impl Chrome {
@@ -597,8 +611,9 @@ impl Chrome {
         if c.buttons.faces != before && !faces_are_data(c.base) {
             warnings.push(format!(
                 "chrome.buttons: the {:?} look's button colours aren't read from themes yet; \
-                 only windows11's, metro's and luna's are",
-                c.base
+                 only {} are",
+                c.base,
+                data_presets()
             ));
         }
         c
@@ -1554,6 +1569,63 @@ mod tests {
             let got = Chrome::from_table(&v["chrome"], base, &mut w);
             assert_eq!(&got, base, "{junk}");
             assert_eq!(w.len(), 1, "{junk}: {w:?}");
+        }
+    }
+
+    /// #2729, step 5: GNOME's and KDE's round buttons, state by state, as their code painted
+    /// them: GNOME's tinted at rest (none while greyed), KDE's shown only under the pointer with
+    /// the glyph in the bar's colour; Close's colours under the pointer and pressed, the inactive
+    /// and greyed glyphs. Each look's own theme and the classic one, light and dark.
+    #[test]
+    fn round_faces_match_the_painted_ones() {
+        use State::*;
+        let themes = crate::palette::builtins();
+        for look in [CaptionLook::Adwaita, CaptionLook::Breeze] {
+            let own = themes
+                .iter()
+                .find(|t| t.controls.caption == look)
+                .expect("a built-in theme of the look");
+            let c = Chrome::preset(look);
+            let invert = look == CaptionLook::Breeze;
+            for pal in [
+                &own.light,
+                &own.dark,
+                &crate::palette::CLASSIC.light,
+                &crate::palette::CLASSIC.dark,
+            ] {
+                for close in [false, true] {
+                    for active in [true, false] {
+                        for state in [Rest, Hover, Pressed, Disabled] {
+                            let enabled = state != Disabled;
+                            let (hover, pressed) = (state == Hover, state == Pressed);
+                            let want_face = match (pressed, hover, close) {
+                                (true, _, true) => Some(pal.caption_close.gamma_multiply(0.9)),
+                                (false, true, true) => Some(pal.caption_close),
+                                (true, _, false) => Some(pal.caption_pressed),
+                                (false, true, false) => Some(pal.caption_hot),
+                                _ if !invert && enabled => Some(pal.caption_button),
+                                _ => None,
+                            };
+                            let want_glyph = if invert && (hover || pressed) {
+                                pal.caption
+                            } else if close && pressed {
+                                pal.caption_close_text.gamma_multiply(0.7)
+                            } else if close && hover {
+                                pal.caption_close_text
+                            } else if !enabled || !active {
+                                pal.caption_text_inactive
+                            } else {
+                                pal.caption_text
+                            };
+                            let at = format!("{look:?} close {close} active {active} {state:?}");
+                            let face = c.colour(pal, close, !active, state, Part::Face);
+                            let glyph = c.colour(pal, close, !active, state, Part::Glyph);
+                            assert_eq!(face, want_face, "{at}");
+                            assert_eq!(glyph, Some(want_glyph), "{at}");
+                        }
+                    }
+                }
+            }
         }
     }
 }
