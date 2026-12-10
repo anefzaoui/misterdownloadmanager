@@ -1251,12 +1251,8 @@ impl Scheduler {
                         x1 - 3.0,
                         ("sched-cell", k, c as i32),
                     );
-                    look.grips.extend(file_grip(
-                        c,
-                        x0..=x1,
-                        winui::rect(drawn).x_range(),
-                        row,
-                    ));
+                    look.grips
+                        .extend(file_grip(c, x0..=x1, winui::rect(drawn).x_range(), row));
                 }
             },
         );
