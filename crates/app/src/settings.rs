@@ -314,6 +314,12 @@ pub struct Settings {
     pub language_asked: bool,
     /// The video helpers (yt-dlp, ffmpeg) have been offered once, at a start (helpers.rs).
     pub helpers_asked: bool,
+    /// The installed desktop app has prepared its category folders (or tried once: a folder
+    /// that can't be made is reported once, not at every start). Adding a category schedules
+    /// another round. A settings file saved before this existed reads true: an update creates
+    /// no folders; only a first start, with no settings yet, does.
+    #[serde(default = "already_prepared")]
+    pub category_folders_initialized: bool,
     /// The browser extension is offered at each start until a browser has it, unless "Don't ask
     /// again" was pressed (extension.rs).
     pub extension_never_ask: bool,
@@ -426,11 +432,19 @@ pub struct Settings {
     /// taskbar, and doesn't take the focus. Only when `show_progress` is on; a list from before
     /// has neither it nor the choice: it opens normally.
     pub show_progress_minimized: bool,
+    /// The progress window's details (connections, segments; a torrent's tabs) as Show / Hide
+    /// details last left them (#2759 in #2739): the next window opens so, after a restart too.
+    /// Shown.
+    pub progress_details: bool,
     pub only_add_to_queue: bool,
     pub start_immediately: bool,
     pub queue_panel_later: bool,
     pub queue_panel_batch: bool,
     pub ignore_mtime: bool,
+    /// Options → Downloads: "Exit MDM when all downloads finish" (#2487): once a download finishes
+    /// and nothing is left to download, MDM exits (torrents only sharing don't keep it open).
+    /// Off.
+    pub exit_when_all_done: bool,
     /// "If a duplicate download link is added": 0 ask, 1 numbered name, 2 overwrite,
     /// 3 complete → show the complete dialog, else resume.
     pub duplicate_action: u8,
@@ -759,6 +773,11 @@ impl Settings {
     }
 }
 
+/// `category_folders_initialized` of a settings file that doesn't have it: an earlier version's.
+pub(crate) fn already_prepared() -> bool {
+    true
+}
+
 impl Default for Settings {
     fn default() -> Self {
         Settings {
@@ -802,6 +821,7 @@ impl Default for Settings {
             language: None,
             language_asked: false,
             helpers_asked: false,
+            category_folders_initialized: false,
             extension_never_ask: false,
             software_renderer_asked: false,
             win7_switch_asked: false,
@@ -839,11 +859,13 @@ impl Default for Settings {
             show_start_dialog: true,
             show_progress: true,
             show_progress_minimized: false,
+            progress_details: true,
             only_add_to_queue: false,
             start_immediately: true,
             queue_panel_later: true,
             queue_panel_batch: true,
             ignore_mtime: false,
+            exit_when_all_done: false,
             duplicate_action: 0,
             user_agent: String::new(),
             conn_exceptions: Vec::new(),
@@ -1181,6 +1203,46 @@ impl Settings {
         downloads: &std::path::Path,
     ) -> std::path::PathBuf {
         crate::model::category_folder(cat, downloads, &self.category_dirs)
+    }
+
+    /// Every active category's own folder, including custom categories and saved overrides.
+    /// The one-folder download preference doesn't change a category's configured folder.
+    pub fn category_folders(&self, downloads: &std::path::Path) -> Vec<std::path::PathBuf> {
+        std::iter::once(crate::model::Category::General)
+            .chain(crate::model::Category::BUILT_IN)
+            .filter(|cat| {
+                !self
+                    .builtin_categories
+                    .iter()
+                    .any(|e| e.category == *cat && e.deleted)
+            })
+            .map(|cat| self.category_dir(cat, downloads))
+            .chain(self.custom_categories.iter().map(|c| {
+                c.folder
+                    .as_ref()
+                    .map(std::path::PathBuf::from)
+                    .unwrap_or_else(|| {
+                        crate::model::default_downloads(downloads, &self.category_dirs)
+                            .join(mdm_engine::naming::sanitize(&c.name))
+                    })
+            }))
+            .collect()
+    }
+
+    /// Only committed settings count: Options may publish a draft to preview its categories.
+    pub fn categories_added_since(&self, before: &Self) -> bool {
+        self.custom_categories.iter().any(|c| {
+            !before
+                .custom_categories
+                .iter()
+                .any(|old| old.id == c.id && old.name == c.name)
+        }) || before.builtin_categories.iter().any(|old| {
+            old.deleted
+                && !self
+                    .builtin_categories
+                    .iter()
+                    .any(|e| e.category == old.category && e.deleted)
+        })
     }
 
     /// The folder a new download of this category goes to: its category's, or General's for
