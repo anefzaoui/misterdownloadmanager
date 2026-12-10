@@ -1,13 +1,20 @@
-//! A list header's column borders, one piece for every list with columns (#3000): the resize
-//! cursor over a border, a drag that resizes the column on its left, a double-click that fits
-//! that column to its contents (as in Explorer), and the widths a list keeps in its settings.
-//! The download list (list.rs) and the Scheduler's files (scheduler.rs) use it.
+//! The shared table header, one piece for every list with columns in MDM (#3000): [`Table`]
+//! paints a header (its colours, shade, dividers and titles), and its borders ([`borders`])
+//! give the resize cursor, a drag that resizes the column on its left and a double-click that
+//! fits that column to its contents (as in Explorer). The widths each table is left at are kept
+//! under its name ([`load`], [`take_changed`]: the settings' `column_widths`) for the next start.
+//! The download list (list.rs) has a header of its own for what only it does (sorting, moving
+//! and filtering columns) on the same borders and painters; every other table is a [`Table`]
+//! (archtest.rs fails a file that paints a column header itself).
 //!
 //! Everything is in English pixels (the layout's): a right-to-left window mirrors the list, and
 //! the pointer is read back into English with [`winui::mx`], so a border is grabbed where it is
 //! drawn on either side.
 
-use egui::{CursorIcon, Response, Ui};
+use std::collections::BTreeMap;
+use std::sync::Mutex;
+
+use egui::{CursorIcon, Rect, Response, Ui, pos2};
 
 use crate::winui;
 
@@ -180,8 +187,8 @@ fn parse_shot(spec: &str, drag: bool) -> Option<Shot> {
 /// Off-screen test copies only (`/show column-drag:<list>:<column>:<dx>`, `/show
 /// column-fit:<list>:<column>`): the list's next draw moves that column's border by `dx`, or
 /// fits the column, exactly as a drag or a double-click on its border does (a posted click has
-/// no pointer position by the time it is seen). Lists: `downloads` (the download list),
-/// `sched-files` (the Scheduler's files).
+/// no pointer position by the time it is seen). Lists: `downloads` (the download list), and
+/// every [`Table`] by its key (`sched-files`: the Scheduler's files).
 pub fn for_shot(spec: &str, drag: bool) {
     if crate::offscreen() {
         *FOR_SHOT.lock().unwrap_or_else(|e| e.into_inner()) = parse_shot(spec, drag);
@@ -208,14 +215,171 @@ pub fn to_saved(widths: &[f32], defaults: &[f32]) -> Vec<u32> {
 
 /// Widths from a list's settings: each saved one that a column could have been dragged to, the
 /// default for the others (a column added since, an empty list, a value out of range).
-pub fn from_saved<const N: usize>(saved: &[u32], defaults: [f32; N]) -> [f32; N] {
-    let mut out = defaults;
+pub fn from_saved(saved: &[u32], defaults: &[f32]) -> Vec<f32> {
+    let mut out = defaults.to_vec();
     for (w, s) in out.iter_mut().zip(saved) {
         if (MIN_WIDTH as u32..=MAX_SAVED).contains(s) {
             *w = *s as f32;
         }
     }
     out
+}
+
+/// The widths every table was left at, by its name, as the settings keep them; `changed` once
+/// one moved since the app last took them ([`take_changed`]).
+#[derive(Default)]
+struct Kept {
+    saved: BTreeMap<String, Vec<u32>>,
+    changed: bool,
+}
+
+static KEPT: Mutex<Option<Kept>> = Mutex::new(None);
+
+fn kept<R>(f: impl FnOnce(&mut Kept) -> R) -> R {
+    let mut k = KEPT.lock().unwrap_or_else(|e| e.into_inner());
+    f(k.get_or_insert_with(Kept::default))
+}
+
+/// The tables' widths from the settings (`column_widths`), at the start and after the settings
+/// are read again.
+pub fn load(saved: &[(String, Vec<u32>)]) {
+    kept(|k| {
+        k.saved = saved.iter().cloned().collect();
+        k.changed = false;
+    });
+}
+
+/// The tables' widths for the settings, when one changed since the last call.
+pub fn take_changed() -> Option<Vec<(String, Vec<u32>)>> {
+    kept(|k| {
+        std::mem::take(&mut k.changed).then(|| {
+            k.saved
+                .iter()
+                .map(|(n, w)| (n.clone(), w.clone()))
+                .collect()
+        })
+    })
+}
+
+/// Table `key`'s widths: as it was left, or `defaults`.
+pub fn widths_of(key: &str, defaults: &[f32]) -> Vec<f32> {
+    kept(|k| from_saved(k.saved.get(key).map_or(&[][..], |v| v), defaults))
+}
+
+/// Keep table `key`'s widths (none at all while they are its defaults).
+pub fn keep(key: &str, widths: &[f32], defaults: &[f32]) {
+    let saved = to_saved(widths, defaults);
+    kept(|k| {
+        let now = k.saved.get(key).cloned().unwrap_or_default();
+        if now != saved {
+            if saved.is_empty() {
+                k.saved.remove(key);
+            } else {
+                k.saved.insert(key.to_owned(), saved);
+            }
+            k.changed = true;
+        }
+    });
+}
+
+/// The width that shows a column's `title` and each of its `cells` whole: a cell's text starts
+/// `lead` into its column (after an icon) and the title's 6 px in, each with 4 px to spare
+/// before the border.
+pub fn fit_texts<'s>(
+    p: &egui::Painter,
+    title: &str,
+    lead: f32,
+    cells: impl IntoIterator<Item = &'s str>,
+) -> f32 {
+    cells
+        .into_iter()
+        .map(|c| lead + winui::text_width(p, c) + 4.0)
+        .fold(6.0 + winui::text_width(p, title) + 4.0, f32::max)
+}
+
+/// A table's header, the one every list with columns draws (but the download list's own): its
+/// background and shade, a divider after each column, each title cut with "..." to its column
+/// (whole on hover), and the borders ([`borders`]) with its widths kept under `key`.
+pub struct Table<'a> {
+    /// The table's name: its widths are kept under it (one per kind of table, not per window).
+    pub key: &'a str,
+    /// The header strip, in English: from the first column's left edge to the list's right
+    /// edge (columns past it are cut there).
+    pub head: Rect,
+    /// The titles, translated.
+    pub titles: &'a [&'a str],
+    /// Each column's width as it first is.
+    pub defaults: &'a [f32],
+}
+
+impl Table<'_> {
+    /// Paint the header and run its borders; `fit` gives a column's width to show its title and
+    /// every cell whole ([`fit_texts`]), asked only on a double-click. Returns each column's
+    /// left edge and border (the pixel column its divider is on), in English: the cells' places.
+    pub fn show(&self, ui: &Ui, fit: impl FnOnce(usize) -> f32) -> Vec<(f32, f32)> {
+        let mut widths = widths_of(self.key, self.defaults);
+        let spans = |widths: &[f32]| -> Vec<Span> {
+            let mut x = self.head.left();
+            widths
+                .iter()
+                .enumerate()
+                .map(|(c, w)| {
+                    x += w;
+                    (c, x - w, x - 1.0)
+                })
+                .collect()
+        };
+        let id = egui::Id::unique(("table-head", self.key));
+        let hresp = ui.interact(winui::rect(self.head), id, winui::pointer_drag());
+        let resize_key = id.with("resize");
+        let mut resize = ui.data(|d| d.get_temp::<Resize>(resize_key));
+        let before = spans(&widths);
+        let b = borders(ui, self.key, &hresp, &before, &mut widths, &mut resize, fit);
+        ui.data_mut(|d| match resize {
+            Some(r) => {
+                d.insert_temp(resize_key, r);
+            }
+            None => d.remove::<Resize>(resize_key),
+        });
+        if b.changed().is_some() {
+            keep(self.key, &widths, self.defaults);
+        }
+        let cols = spans(&widths);
+        // The header: the main list's colours, shade and dividers.
+        let (l, t, r, bottom) = (
+            self.head.left(),
+            self.head.top(),
+            self.head.right() - 1.0,
+            self.head.bottom() - 1.0,
+        );
+        let p = ui
+            .painter()
+            .with_clip_rect(winui::rect(self.head).intersect(ui.clip_rect()));
+        winui::fill_l(&p, l, t, r, bottom, winui::LIST_HEADER());
+        winui::header_shade(&p, l, r, bottom, false);
+        let sep = crate::theme::colors().header_sep;
+        // The title's baseline: as a 23 px header has it, centred in a taller or shorter one.
+        let baseline = t + ((self.head.height() - 23.0) / 2.0).round() + 16.0;
+        for (&(c, x0, x1), title) in cols.iter().zip(self.titles) {
+            // Cut to its own column, as the cells are.
+            let col = p.with_clip_rect(
+                winui::rect(Rect::from_min_max(pos2(x0, t), pos2(x1, bottom + 1.0)))
+                    .intersect(p.clip_rect()),
+            );
+            winui::fit(
+                ui,
+                &col,
+                x0 + 6.0,
+                baseline,
+                title,
+                winui::TEXT(),
+                x1 - 3.0,
+                ("table-title", self.key, c),
+            );
+            winui::header_divider(&p, x1, t, bottom, sep);
+        }
+        cols.iter().map(|&(_, x0, x1)| (x0, x1)).collect()
+    }
 }
 
 #[cfg(test)]
@@ -446,22 +610,156 @@ mod tests {
     #[test]
     fn saved_widths_load_back_and_bad_ones_fall_back_to_the_default() {
         let d = [191.0, 67.0, 52.0, 67.0];
-        assert_eq!(from_saved(&[], d), d, "nothing saved");
-        assert_eq!(from_saved(&[300, 80, 60, 70], d), [300.0, 80.0, 60.0, 70.0]);
+        assert_eq!(from_saved(&[], &d), d, "nothing saved");
+        assert_eq!(
+            from_saved(&[300, 80, 60, 70], &d),
+            [300.0, 80.0, 60.0, 70.0]
+        );
         // A list saved with fewer columns keeps the new ones at their defaults; extra ones are
         // dropped.
-        assert_eq!(from_saved(&[300], d), [300.0, 67.0, 52.0, 67.0]);
+        assert_eq!(from_saved(&[300], &d), [300.0, 67.0, 52.0, 67.0]);
         assert_eq!(
-            from_saved(&[300, 80, 60, 70, 99], d),
+            from_saved(&[300, 80, 60, 70, 99], &d),
             [300.0, 80.0, 60.0, 70.0]
         );
         // Under the least a drag leaves, or absurdly wide: the default.
         assert_eq!(
-            from_saved(&[0, 5, 100_000, 70], d),
+            from_saved(&[0, 5, 100_000, 70], &d),
             [191.0, 67.0, 52.0, 70.0]
         );
         // What was saved loads back as it was.
         let w = [250.0, 40.0, 120.0, 16.0];
-        assert_eq!(from_saved(&to_saved(&w, &d), d), w);
+        assert_eq!(from_saved(&to_saved(&w, &d), &d), w);
+    }
+
+    /// A table's widths kept under its name go into the settings, come back from them at the next
+    /// start, and go away when the table is back at its defaults.
+    #[test]
+    fn a_tables_widths_are_kept_for_the_next_start() {
+        let d = [100.0, 50.0];
+        assert_eq!(widths_of("t-kept", &d), d, "never resized: its defaults");
+        keep("t-kept", &[180.0, 50.0], &d);
+        let saved = take_changed().expect("changed");
+        assert!(saved.contains(&("t-kept".to_owned(), vec![180, 50])));
+        // Through the settings file, as the next start reads them.
+        let settings = crate::settings::Settings {
+            column_widths: saved,
+            ..Default::default()
+        };
+        let text = serde_json::to_string(&settings).unwrap();
+        let read: crate::settings::Settings = serde_json::from_str(&text).unwrap();
+        load(&read.column_widths);
+        assert_eq!(widths_of("t-kept", &d), [180.0, 50.0]);
+        // The same widths again: nothing to write.
+        keep("t-kept", &[180.0, 50.0], &d);
+        assert!(!take_changed().is_some_and(|w| w.iter().any(|(n, _)| n == "t-kept")));
+        // Back at the defaults: no entry at all.
+        keep("t-kept", &d, &d);
+        let saved = take_changed().expect("changed");
+        assert!(!saved.iter().any(|(n, _)| n == "t-kept"));
+        // Settings from before (no such key): every table at its defaults.
+        let old: crate::settings::Settings = serde_json::from_str("{}").unwrap();
+        assert!(old.column_widths.is_empty());
+    }
+
+    /// The shared header, driven by real pointer events: a drag on its border resizes the column
+    /// and keeps the width under the table's name; the cells' places follow.
+    #[test]
+    fn a_table_header_resizes_and_keeps_its_widths() {
+        let ctx = egui::Context::default();
+        let mut t = 0.0;
+        let titles = ["Name", "Size"];
+        let defaults = [120.0, 60.0];
+        let mut pass = |events: Vec<Event>| {
+            t += 0.016;
+            let raw = egui::RawInput {
+                time: Some(t),
+                screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(400.0, 300.0))),
+                events,
+                ..Default::default()
+            };
+            let mut cols = Vec::new();
+            let mut out = ctx.run_ui(raw, |ui| {
+                cols = Table {
+                    key: "t-table",
+                    head: Rect::from_min_max(pos2(10.0, 20.0), pos2(300.0, 44.0)),
+                    titles: &titles,
+                    defaults: &defaults,
+                }
+                .show(ui, |_| 77.0);
+            });
+            out.textures_delta.clear();
+            cols
+        };
+        let button = |x: f32, pressed| Event::PointerButton {
+            pos: pos2(x, 30.0),
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        };
+        // Name's border on 129 (10 + 120 - 1).
+        assert_eq!(pass(Vec::new()), vec![(10.0, 129.0), (130.0, 189.0)]);
+        pass(vec![Event::PointerMoved(pos2(129.5, 30.0))]);
+        pass(vec![button(129.5, true)]);
+        for x in [140.0, 160.0, 179.5] {
+            pass(vec![Event::PointerMoved(pos2(x, 30.0))]);
+        }
+        pass(vec![button(179.5, false)]);
+        assert_eq!(pass(Vec::new()), vec![(10.0, 179.0), (180.0, 239.0)]);
+        assert_eq!(widths_of("t-table", &defaults), [170.0, 60.0]);
+    }
+
+    /// The guard (#3000): no list paints a column header of its own. Only the shared header
+    /// ([`Table`]), the download list's own header (list.rs: sorting, moving and filtering on
+    /// the same borders) and the painters' definitions (winui.rs) may use the header's painters
+    /// or its colour; any other file is a table drawn apart from the shared one, which then
+    /// drifts (its columns not resizing, widths not kept, no fit), as the Scheduler's did.
+    #[test]
+    fn no_list_paints_its_own_column_header() {
+        const ALLOWED: [&str; 3] = ["columns.rs", "list.rs", "winui.rs"];
+        const PAINTERS: [&str; 4] = [
+            "header_divider(",
+            "header_shade(",
+            "LIST_HEADER(",
+            "=> header;",
+        ];
+        fn walk(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+            for e in std::fs::read_dir(dir).unwrap().flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    walk(&p, out);
+                } else if p.extension().is_some_and(|x| x == "rs") {
+                    out.push(p);
+                }
+            }
+        }
+        let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut files = Vec::new();
+        walk(&src, &mut files);
+        assert!(files.len() > 50, "the app's sources: {}", src.display());
+        let mut found = Vec::new();
+        for f in &files {
+            let name = f
+                .strip_prefix(&src)
+                .unwrap()
+                .to_string_lossy()
+                .replace('\\', "/");
+            if ALLOWED.contains(&name.as_str()) {
+                continue;
+            }
+            let text = std::fs::read_to_string(f).unwrap();
+            for (n, line) in text.lines().enumerate() {
+                let code = line.split("//").next().unwrap_or("");
+                if PAINTERS.iter().any(|w| code.contains(w)) {
+                    found.push(format!("{name}:{}: {}", n + 1, line.trim()));
+                }
+            }
+        }
+        assert!(
+            found.is_empty(),
+            "a list paints its own column header; use columns::Table (the shared table) \
+             instead:\n{}",
+            found.join("\n")
+        );
     }
 }

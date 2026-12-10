@@ -2720,6 +2720,7 @@ impl App {
         crate::i18n::set_lang(settings.language.as_deref());
         crate::theme::language_fonts(ctx);
         crate::regional::set(&settings.regional);
+        crate::columns::load(&settings.column_widths);
         crate::webmark::set(settings.mark_downloads);
         if settings.proxy_mode == 2 {
             crate::pacfetch::refresh(&settings.proxy_script, &rt);
@@ -18788,15 +18789,14 @@ impl App {
                 self.settings.scheduler_size = size;
                 self.dirty = true;
             }
-            // Its files' column widths (#3000), as they change.
-            let widths = crate::columns::to_saved(&s.file_widths, &crate::scheduler::FILE_WIDTHS);
-            if self.settings.scheduler_columns != widths {
-                self.settings.scheduler_columns = widths;
-                self.dirty = true;
-            }
             if open {
                 self.scheduler = Some(s);
             }
+        }
+        // The tables' column widths (columns.rs, #3000), kept for the next start as they change.
+        if let Some(widths) = crate::columns::take_changed() {
+            self.settings.column_widths = widths;
+            self.dirty = true;
         }
         if let Some(d) = &mut self.speed_settings {
             match d.show(ctx) {

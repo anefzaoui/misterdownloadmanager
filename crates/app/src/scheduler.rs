@@ -168,10 +168,6 @@ pub struct Scheduler {
     files_anchor: Option<usize>,
     /// The file where a drag started, so a row removed during a drag cannot move another file.
     files_dragged: Option<u64>,
-    /// The files list's column widths (File Name, Size, Status, Time left), kept in
-    /// `settings.scheduler_columns` (#3000), and the border being dragged.
-    pub file_widths: [f32; 4],
-    files_resize: Option<columns::Resize>,
     /// Each queue's downloads as the app last had them ([`Scheduler::sync_items`]).
     base: std::collections::HashMap<String, Vec<u64>>,
     focus: Focus,
@@ -188,7 +184,7 @@ pub struct Scheduler {
 }
 
 /// The files list's columns as they first are: File Name, Size, Status, Time left.
-pub const FILE_WIDTHS: [f32; 4] = [191.0, 67.0, 52.0, 67.0];
+const FILE_WIDTHS: [f32; 4] = [191.0, 67.0, 52.0, 67.0];
 
 /// On a phone (phone.rs), how far the queue's page moves from its desktop place: left to the
 /// page's edge, and down under the queues' box.
@@ -264,8 +260,6 @@ impl Scheduler {
             files_marked: Default::default(),
             files_anchor: None,
             files_dragged: None,
-            file_widths: columns::from_saved(&settings.scheduler_columns, FILE_WIDTHS),
-            files_resize: None,
             focus: Focus::default(),
             naming: None,
             deleting: None,
@@ -1111,22 +1105,13 @@ impl Scheduler {
         // The queue's files: File Name, Size, Status, Time left.
         let list = r(o, 229.0, 82.0, 396.0 + g.x, 294.0 + DY + g.y);
         crate::options::list_frame(&p, list);
-        fill(
-            &p,
-            o.x + 230.0,
-            o.y + 83.0,
-            o.x + 624.0 + g.x,
-            o.y + 106.0,
-            winui::LIST_HEADER(),
-        );
-        winui::header_shade(&p, o.x + 230.0, o.x + 624.0 + g.x, o.y + 106.0, false);
         let titles = [
-            crate::i18n::mark("File Name"),
+            crate::i18n::t("File Name"),
             // i18n: column title: the file's size
-            crate::i18n::mark("Size"),
+            crate::i18n::t("Size"),
             // i18n: column title: the download's state
-            crate::i18n::mark("Status"),
-            crate::i18n::mark("Time left"),
+            crate::i18n::t("Status"),
+            crate::i18n::t("Time left"),
         ];
         let ids = self.queues[self.selected].items.clone();
         // Looked up once a frame (a long queue in a long list was slow to draw).
@@ -1142,84 +1127,25 @@ impl Scheduler {
                 item.time_left(),
             ]
         };
-        // The columns' borders, the download list's own (columns.rs): a drag resizes the column
-        // on its left, a double-click fits it to its title and cells (#3000). The widths are kept
-        // in the settings (`scheduler_columns`) for the next start.
-        let header = r(o, 230.0, 83.0, 394.0 + g.x, 23.0);
-        let hresp = ui.interact(
-            header,
-            egui::Id::unique("sched-files-header"),
-            winui::pointer_drag(),
-        );
-        let spans = |widths: &[f32; 4]| {
-            let mut x = 230.0;
-            widths
-                .iter()
-                .enumerate()
-                .map(|(c, w)| {
-                    x += w;
-                    (c, x - w, x)
-                })
-                .collect::<Vec<_>>()
-        };
-        let screen_spans: Vec<columns::Span> = spans(&self.file_widths)
-            .into_iter()
-            .map(|(c, x0, x1)| (c, o.x + x0, o.x + x1))
-            .collect();
-        columns::borders(
-            ui,
-            "sched-files",
-            &hresp,
-            &screen_spans,
-            &mut self.file_widths,
-            &mut self.files_resize,
-            |c| {
-                // Each cell as it is drawn: from its pen (the name after its icon) to 3 px short
-                // of the border.
-                let lead = if c == 0 {
-                    4.0 + crate::fileicons::INDENT
-                } else {
-                    6.0
-                };
-                let title = winui::text_width(&p, crate::i18n::t(titles[c])) + 6.0 + 4.0;
-                rows.iter()
-                    .map(|item| lead + winui::text_width(&p, &cells_of(item)[c]) + 4.0)
-                    .fold(title, f32::max)
-            },
-        );
-        let cols: Vec<(&str, f32, f32)> = titles
-            .iter()
-            .zip(spans(&self.file_widths))
-            .map(|(t, (_, x0, x1))| (*t, x0, x1))
-            .collect();
-        let grid = winui::GRID();
-        // Columns past the list's right edge are cut there.
-        let hp = p.with_clip_rect(winui::rect(Rect::from_min_max(
-            o + vec2(230.0, 83.0),
-            o + vec2(623.0 + g.x, 106.0),
-        )));
-        for &(title, x0, x1) in &cols {
-            // Cut to its own column, as the cells ("File NaSize" on narrow columns).
-            let col = hp.with_clip_rect(
-                winui::rect(Rect::from_min_max(
-                    pos2(o.x + x0, o.y + 83.0),
-                    pos2(o.x + x1 - 1.0, o.y + 106.0),
-                ))
-                .intersect(hp.clip_rect()),
-            );
-            let title = crate::i18n::t(title);
-            winui::fit(
-                ui,
-                &col,
-                o.x + x0 + 6.0,
-                o.y + 99.0,
-                title,
-                LIGHT_TEXT(),
-                o.x + x1 - 3.0,
-                ("sched-title", x0 as i32),
-            );
-            winui::header_divider(&hp, o.x + x1, o.y + 83.0, o.y + 106.0, winui::HEADER_LINE());
+        // The shared table's header (columns.rs, #3000): its borders resize, a double-click fits
+        // a column to its title and cells, and the widths are kept for the next start.
+        let cols = columns::Table {
+            key: "sched-files",
+            head: Rect::from_min_max(o + vec2(230.0, 83.0), o + vec2(625.0 + g.x, 107.0)),
+            titles: &titles,
+            defaults: &FILE_WIDTHS,
         }
+        .show(ui, |c| {
+            // The name after its icon.
+            let lead = if c == 0 {
+                4.0 + crate::fileicons::INDENT
+            } else {
+                6.0
+            };
+            let cells: Vec<String> = rows.iter().map(|i| cells_of(i)[c].clone()).collect();
+            columns::fit_texts(&p, titles[c], lead, cells.iter().map(String::as_str))
+        });
+        let grid = winui::GRID();
         // The rows: the shared row list under the header (its frame on the list's).
         let body = Rect::from_min_max(
             o + vec2(230.0, 108.0),
@@ -1273,26 +1199,23 @@ impl Scheduler {
                 .collect::<Vec<_>>()
                 .join(", ");
                 let cells = cells_of(item);
-                for (c, (&(_, x0, x1), cell)) in cols.iter().zip(&cells).enumerate() {
-                    fill(clip, o.x + x1, top, o.x + x1, top + 16.0, grid);
+                for (c, (&(x0, x1), cell)) in cols.iter().zip(&cells).enumerate() {
+                    fill(clip, x1, top, x1, top + 16.0, grid);
                     let cell_clip = clip.with_clip_rect(
-                        winui::rect(Rect::from_min_max(
-                            pos2(o.x + x0, top),
-                            pos2(o.x + x1 - 1.0, top + 16.0),
-                        ))
-                        .intersect(clip.clip_rect()),
+                        winui::rect(Rect::from_min_max(pos2(x0, top), pos2(x1, top + 16.0)))
+                            .intersect(clip.clip_rect()),
                     );
                     // The name column: the file's type icon, then its name.
-                    let mut tx = o.x + x0 + 6.0;
+                    let mut tx = x0 + 6.0;
                     if c == 0 {
                         crate::fileicons::paint_at(
                             ui,
                             &cell_clip,
                             crate::fileicons::Kind::File(&item.file_name),
-                            pos2(o.x + x0 + 4.0, top),
+                            pos2(x0 + 4.0, top),
                             16.0,
                         );
-                        tx = o.x + x0 + 4.0 + crate::fileicons::INDENT;
+                        tx = x0 + 4.0 + crate::fileicons::INDENT;
                     }
                     winui::fit(
                         ui,
@@ -1301,7 +1224,7 @@ impl Scheduler {
                         top + 12.0,
                         cell,
                         look.ink,
-                        o.x + x1 - 3.0,
+                        x1 - 3.0,
                         ("sched-cell", k, c as i32),
                     );
                 }
@@ -2617,33 +2540,6 @@ mod tests {
             ..Settings::default()
         };
         assert_eq!(Scheduler::new(&[], &settings).size, Some([800.0, 620.0]));
-    }
-
-    /// The files list's columns open at the widths the user left them at (#3000), saved through
-    /// the settings and read back as a later start reads them; none kept, at their defaults.
-    #[test]
-    fn the_files_columns_open_at_the_widths_they_were_left_at() {
-        assert_eq!(
-            Scheduler::new(&[], &Settings::default()).file_widths,
-            FILE_WIDTHS
-        );
-        // Dragged in one Scheduler, kept as the app keeps them, written and read back.
-        let mut s = Scheduler::new(&[], &Settings::default());
-        s.file_widths = [320.0, 67.0, 140.0, 40.0];
-        let settings = Settings {
-            scheduler_columns: columns::to_saved(&s.file_widths, &FILE_WIDTHS),
-            ..Settings::default()
-        };
-        let text = serde_json::to_string(&settings).unwrap();
-        let read: Settings = serde_json::from_str(&text).unwrap();
-        assert_eq!(read.scheduler_columns, vec![320, 67, 140, 40]);
-        assert_eq!(
-            Scheduler::new(&[], &read).file_widths,
-            [320.0, 67.0, 140.0, 40.0]
-        );
-        // Settings from before #3000 (no such key) open at the defaults.
-        let old: Settings = serde_json::from_str("{}").unwrap();
-        assert_eq!(Scheduler::new(&[], &old).file_widths, FILE_WIDTHS);
     }
 
     #[test]
