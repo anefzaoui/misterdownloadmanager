@@ -669,14 +669,32 @@ msgstr ""
 msgid "&Help"
 msgstr ""
 
+#. text in filetreeview.rs
+#. a torrent's files, right-click menu: give the highlighted files (and folders) a high download priority
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+msgid "&High"
+msgstr ""
+
 #. button in the Scheduler window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 msgid "&New queue"
 msgstr ""
 
+#. text in filetreeview.rs
+#. a torrent's files, right-click menu: give the highlighted files (and folders) the usual download priority
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+msgid "&Normal"
+msgstr ""
+
 #. text in phonesystem.rs
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 msgid "&Scheduler and queues"
+msgstr ""
+
+#. text in filetreeview.rs
+#. a torrent's files, right-click menu: don't download the highlighted files (untick them)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+msgid "&Skip"
 msgstr ""
 
 #. text in the Scheduler window
@@ -2257,6 +2275,11 @@ msgstr ""
 msgid "Category folder"
 msgstr ""
 
+#. message or event log entry in the main window
+#. title of an error preparing the download category folders
+msgid "Category folders"
+msgstr ""
+
 #. text in categories.rs
 msgid "Category properties"
 msgstr ""
@@ -2956,6 +2979,12 @@ msgstr ""
 msgid "could not connect through the proxy {proxy}"
 msgstr ""
 
+#. text in categories.rs
+#. a category folder couldn't be created; {folder} is its path, {error} is the system's explanation
+#. {error} = an error message (keep the braces as they are)
+msgid "Could not create {folder}: {error}"
+msgstr ""
+
 #. text in errors.rs
 #. a helper (yt-dlp, ffmpeg) couldn't be downloaded: its server ({host}) couldn't be reached
 #. {host} = a server name such as "example.com" (keep the braces as they are)
@@ -2966,6 +2995,12 @@ msgstr ""
 #. a helper (yt-dlp, ffmpeg) couldn't be downloaded: its server ({host}) couldn't be reached, for the system's reason {cause}
 #. {host} = a server name such as "example.com" (keep the braces as they are)
 msgid "could not reach {host} ({cause})"
+msgstr ""
+
+#. text in the Refresh download address window
+#. in the Refresh download address window, when MDM couldn't read the video's page to look for its new address; {error} = the reason
+#. {error} = an error message (keep the braces as they are)
+msgid "Could not read its page: {error}"
 msgstr ""
 
 #. text in helpers.rs
@@ -3545,6 +3580,11 @@ msgstr ""
 #. window title in the Options window
 #. window title: Options → Downloads → Edit... (the progress window's settings)
 msgid "Download progress dialog"
+msgstr ""
+
+#. text in settingsnames.rs
+#. Import settings: a download's progress window opens with its details (connections, segments) shown, as Show details / Hide details last left it
+msgid "Download progress: show details"
 msgstr ""
 
 #. text in settingsnames.rs
@@ -4972,6 +5012,11 @@ msgstr ""
 msgid "Hide web pages"
 msgstr ""
 
+#. text in phonefiletree.rs
+#. a torrent file's download priority: before the Normal ones
+msgid "High"
+msgstr ""
+
 #. text in phonebrowser.rs
 #. the phone's browser's menu: the pages seen
 msgid "History"
@@ -5536,6 +5581,11 @@ msgstr ""
 msgid "Its own limits:"
 msgstr ""
 
+#. text in the Refresh download address window
+#. in the Refresh download address window, after MDM looked on the video's page for its new address by itself and found none
+msgid "Its page has no new link for it. Open the page and pick it again, or copy the new link."
+msgstr ""
+
 #. text in the download list (sizes, speeds, status)
 #. why a video download failed: ffmpeg couldn't join its picture and sound into one file; {error} = ffmpeg's reason, in English
 #. {error} = an error message (keep the braces as they are)
@@ -6034,6 +6084,12 @@ msgstr ""
 msgid "Luxembourg"
 msgstr ""
 
+#. text in filetreeview.rs
+#. a torrent's files, right-click menu: give the highlighted files (and folders) the highest download priority
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+msgid "Ma&ximum"
+msgstr ""
+
 #. text in countries.rs
 #. a country's name (where a download's server is)
 msgid "Macau"
@@ -6163,6 +6219,11 @@ msgstr ""
 #. text in standard windows
 #. a window's title-bar button: makes the window fill the screen
 msgid "Maximize"
+msgstr ""
+
+#. text in phonefiletree.rs
+#. a torrent file's download priority: its pieces are downloaded before all others
+msgid "Maximum"
 msgstr ""
 
 #. text in a dialog box
@@ -6610,6 +6671,11 @@ msgstr ""
 msgid "Mister Download Manager's X11 window needs {libraries}, which this system lacks: it opens on Wayland instead, where its menus may open away from their titles."
 msgstr ""
 
+#. text in phonefiletree.rs
+#. a torrent folder's download priority when its files have different ones
+msgid "Mixed"
+msgstr ""
+
 #. text in the Scheduler window
 #. Monday, as short as a calendar's column head (two letters in English)
 msgid "Mo"
@@ -6939,6 +7005,12 @@ msgstr ""
 #. column title: Import settings: the value the import gives it
 #. button: create a new item
 msgid "New"
+msgstr ""
+
+#. message or event log entry in the main window
+#. event log: MDM read the page a video was picked on and found its stream's new address there by itself; it goes on from it; {host} = the new address's server
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+msgid "New address found on its page ({host}): going on from it"
 msgstr ""
 
 #. message or event log entry in the main window
@@ -7387,6 +7459,11 @@ msgstr ""
 #. text in countries.rs
 #. a country's name (where a download's server is)
 msgid "Norfolk Island"
+msgstr ""
+
+#. text in phonefiletree.rs
+#. a torrent file's download priority: the usual one
+msgid "Normal"
 msgstr ""
 
 #. text in countries.rs
@@ -8468,6 +8545,16 @@ msgstr ""
 #. text in phonebrowser.rs
 #. the phone's browser: a button, the match before
 msgid "Previous"
+msgstr ""
+
+#. text in filetreeview.rs
+#. column title in a torrent's files: each file's download priority (Maximum, High, Normal, Skip)
+msgid "Priority"
+msgstr ""
+
+#. text in phonefiletree.rs
+#. the phone's torrent files: what a screen reader says for the button that sets a file's (or folder's) download priority; {file} is the file's or folder's name, {priority} its priority now
+msgid "Priority of {file}: {priority}"
 msgstr ""
 
 #. link (opens a web page) in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phoneoptions.rs
@@ -10026,6 +10113,11 @@ msgstr ""
 msgid "Size:"
 msgstr ""
 
+#. text in phonefiletree.rs
+#. a torrent file's download priority: not downloaded at all (as its checkbox unticked)
+msgid "Skip"
+msgstr ""
+
 #. text in a download's progress window; text in torrentfiles.rs
 #. a torrent file the user chose not to download
 #. status of a torrent file the user chose not to download
@@ -10787,6 +10879,11 @@ msgstr ""
 #. text in the Options window
 #. Options → Archives, in red: the program chosen with "Use another program..." isn't 7-Zip's command line program (an archiver's window was picked instead); 7z.exe is that program's file name
 msgid "That isn't 7-Zip's command line program (7z.exe)."
+msgstr ""
+
+#. message or event log entry in the main window
+#. error in the Refresh download address window when a video download gets a link that is neither its stream's new address nor its page
+msgid "That link is not this video's stream or page."
 msgstr ""
 
 #. text in the Refresh download address window
