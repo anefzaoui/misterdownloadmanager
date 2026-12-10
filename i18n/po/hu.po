@@ -2437,6 +2437,12 @@ msgstr "Minden darab újraellenőrzése"
 msgid "Checking for updates..."
 msgstr "Frissítések keresése..."
 
+#. text in gallerydlg.rs; text in galleryphone.rs; text in the Download video window
+#. Download video: MDM is still looking for its helper programs (yt-dlp, ffmpeg) on this computer; shown for a moment where a missing helper would be offered
+#. the trailing ... means it is still going on: keep it
+msgid "Checking helpers..."
+msgstr ""
+
 #. text in gallerydlg.rs; text in galleryphone.rs
 #. in Download a gallery, while gallery-dl checks the address (offline)
 #. the trailing ... means it is still going on: keep it
@@ -3543,6 +3549,11 @@ msgid "Download progress dialog"
 msgstr "Letöltési folyamat párbeszédpanel"
 
 #. text in settingsnames.rs
+#. Import settings: a download's progress window opens with its details (connections, segments) shown, as Show details / Hide details last left it
+msgid "Download progress: show details"
+msgstr ""
+
+#. text in settingsnames.rs
 #. Import settings: a download's progress window opens minimized, on the taskbar
 msgid "Download progress: start minimized"
 msgstr "Letöltés előrehaladása: indítás kis méretben"
@@ -4032,6 +4043,11 @@ msgstr "Kivételek:"
 #. verb: quit the app
 msgid "Exit"
 msgstr "Kilépés"
+
+#. text in the Options window; text in settingsnames.rs
+#. checkbox, Options → Downloads (#2487): MDM exits once every download is finished
+msgid "Exit MDM when all downloads finish"
+msgstr ""
 
 #. checkbox in a download's progress window; checkbox in the Scheduler window
 msgid "Exit Mister Download Manager when done"
@@ -6230,6 +6246,11 @@ msgstr "Az MDM nem tudta hozzáadni."
 #. remote control page (on a phone): an action failed
 msgid "MDM could not do it."
 msgstr "Az MDM nem tudta megtenni."
+
+#. text in videolookup.rs
+#. the browser's video menu, when MDM had just started and couldn't find out in time whether yt-dlp is installed
+msgid "MDM couldn't check its helpers in time. Try again in a moment."
+msgstr ""
 
 #. text in torrent downloads
 #. question before starting/resuming a torrent that would modify files MDM did not create; Yes authorizes writes, No leaves files unchanged
@@ -13308,6 +13329,11 @@ msgstr "Mikor"
 #. the phone's Settings → General: why "Add new downloads without starting them" can't be changed now
 msgid "When \"Ask before each download\" is off"
 msgstr "Ha a „Kérdezzen rá minden letöltés előtt” ki van kapcsolva"
+
+#. text in the Options window
+#. tooltip of "Exit MDM when all downloads finish"
+msgid "When a download finishes and nothing else is downloading, waiting in a running queue or waiting for a queue's start time, MDM exits. Torrents that are only sharing don't keep it open, and exiting stops their sharing"
+msgstr ""
 
 #. text in sharelimits.rs
 #. Share limits: before the list of what happens once a limit is reached
