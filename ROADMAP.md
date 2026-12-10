@@ -602,6 +602,9 @@ Everything below ships together, in version 0.6.0, the next release.
   date beside the window, and they say "Checking helpers..." for the moment it takes; the browser's
   quality menu answers at once right after MDM starts
   ([#2728](https://github.com/anefzaoui/misterdownloadmanager/issues/2728))
+- ✅ A video or gallery starts without waiting on its helpers' files on the window's thread, and
+  the browser's quality menu gets its answer while MDM is still opening its window, instead of
+  "MDM is busy" ([#2728](https://github.com/anefzaoui/misterdownloadmanager/issues/2728))
 
 - ✅ The notification-area icon's library moves to tray-icon 0.27 on every system
 - ✅ Download video: a long error is shown whole (it scrolls, and copies from its right-click menu), and the window can be resized, the list taking the room, never larger than the screen allows ([#2848](https://github.com/anefzaoui/misterdownloadmanager/issues/2848))
@@ -654,10 +657,12 @@ Everything below ships together, in version 0.6.0, the next release.
   out of Complete, paused, and Resume downloads them
   ([#2800](https://github.com/anefzaoui/misterdownloadmanager/issues/2800))
 - ✅ Torrents: **Save .torrent file as...** in the right-click menu's **Torrent** submenu saves the `.torrent` MDM keeps for a torrent (a magnet link's too, once its files are known) ([#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
+- ✅ Torrents: file priorities per file and folder (Maximum, High, Normal, Skip) in **Add torrent**, **Torrent → Files...** (several rows picked at once) and the phone's file list; the highest-priority files' pieces come first, kept across restarts ([#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
 - ✅ Scheduler: the Schedule tab's check boxes, lines and time boxes in one column
 - ✅ Windows: i, l and ı keep their width in the classic text at 125 %, where they ran together (Turkish showed it most) ([#2594](https://github.com/anefzaoui/misterdownloadmanager/issues/2594))
 - ✅ The progress window's share downloaded in plain brackets outside English, `(%4,66)` ([#2594](https://github.com/anefzaoui/misterdownloadmanager/issues/2594))
 - ✅ A CDN that keeps a copy of a file on each of its servers (each its own date, no ETag) no longer stops a download as a changed file: the other copy's bytes are compared with the download's at three places, and the download goes on with both when they are the same ([#2730](https://github.com/anefzaoui/misterdownloadmanager/issues/2730))
+- ✅ Chromium browsers: a download another extension starts under a name of its own keeps that name when MDM's add-on takes it, as it already did when the add-on left it to the browser ([#2896](https://github.com/anefzaoui/misterdownloadmanager/issues/2896), [#2730](https://github.com/anefzaoui/misterdownloadmanager/issues/2730))
 - ✅ A download whose server never says the size is no longer listed as complete when it was cut short: MDM asks the server once more when it ends, and fails it when the file goes on; where nothing can tell, its log says the size couldn't be checked ([#2222](https://github.com/anefzaoui/misterdownloadmanager/issues/2222))
 - ✅ Mesa's software renderer (llvmpipe) downloads from MDM's own build of Mesa, made from
   pal1000's mesa-dist-win: about 15 MB on 64-bit Windows and 13 MB on 32-bit instead of 66 MB,
@@ -953,6 +958,10 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ An expired link is renewed from the page the download was started from, for any site that
   lists the file's link there: the same file (its size checked) takes over with no window
   (in [#2739](https://github.com/anefzaoui/misterdownloadmanager/issues/2739))
+- ✅ **Refresh download address** for video downloads: MDM reads the page the video was picked on
+  for its stream's new address by itself; else picking the same video again there, in the same
+  quality, or pasting its page's link, gives the waiting download its new address, and it goes on
+  from what it has instead of starting over in a new row
 - ✅ The Scheduler's window can be resized and maximized: the queues' list and the queue's files
   take the room it gains, and it opens at the size it was left at
 - ✅ Download File Info can be made wider (its address, Save As and description boxes widen with
@@ -1426,6 +1435,9 @@ Everything below ships together, in version 0.6.0, the next release.
   Windows 7, Android), written by main and read by pull requests, so a pull request doesn't
   compile again what main already compiled where GitHub's own cache doesn't keep it (Windows 7,
   the Android jobs). Release builds never use it
+- ✅ CI: each pull request's run keeps the app's programs it built (Windows, Linux, macOS when it
+  builds there, and Windows 7) as downloads for three days, so a reviewer tries the change in a
+  test machine without building it there
 - ✅ Torrents: trackers are checked more carefully.
 - ✅ Download video: **Split into chapters** saves a video with chapters as one file per chapter
   too (numbered, titled, without encoding again), the whole video kept; `--split-chapters` on the
@@ -3185,6 +3197,7 @@ Everything below ships together, in version 0.6.0, the next release.
   edits come back into the catalogs by themselves, a machine row approved there loses its
   machine mark, and a person's reviewed rows stay protected; pull requests on the catalogs still
   work
+- ✅ Scheduler: select several files in **Files in the queue** with a box, as in File Explorer's details view: a drag from the empty part of a column other than the name, or from blank space, draws it (Ctrl adds); a drag on a file's name still moves the file
 - ✅ Lab: the screenshot script (`tools/lab/docs-shots.ps1`) waits until the window reports a theme as drawn (and for the window to appear) instead of a fixed pause, and stops with an error naming the theme when the deadline passes, so a slow build no longer shoots the previous theme ([#2916](https://github.com/anefzaoui/misterdownloadmanager/issues/2916))
 - ✅ Lab: one helper for the Windows test machines (`tools/lab/windows-vm/guest.ps1`): starts a
   machine headless with its CPU cap, runs a program in it and returns its exit code and output,
