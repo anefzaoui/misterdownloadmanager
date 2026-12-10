@@ -1853,6 +1853,9 @@ pub struct App {
     state_reads: crate::resumeread::StateReads,
     /// Videos' places, looked at beside the window; their starts waiting for them.
     video_places: crate::videoplace::VideoPlaces,
+    /// Galleries whose start waits for the helpers to be read again beside the window
+    /// (helperstatus.rs): each with whether its progress window shows, and the read's ticket.
+    gallery_waits: Vec<(u64, bool, u64)>,
     /// Add category / Properties from the Categories tree.
     category_dlg: Option<crate::categories::CategoryDialog>,
     /// The category dialog was opened by a Download File Info's "+": that window's number (its
@@ -2976,7 +2979,17 @@ impl App {
             }),
             gone_known: None,
             state_reads: Default::default(),
-            video_places: crate::videoplace::VideoPlaces::new(std::sync::Arc::new(video_place)),
+            // With a video's place, beside the window, the helpers are read again when the
+            // shared copy is older than FRESH or they changed since (an install): a start that
+            // follows takes the yt-dlp and ffmpeg there now; a playlist's 200 starts read them
+            // once (helperstatus.rs).
+            video_places: crate::videoplace::VideoPlaces::new(std::sync::Arc::new(
+                |item: &Item, items: &[Item]| {
+                    crate::helperstatus::current();
+                    video_place(item, items)
+                },
+            )),
+            gallery_waits: Vec::new(),
             queue_pick: None,
             queue_pick_stops: Vec::new(),
             drop_target: None,
@@ -3806,8 +3819,10 @@ impl App {
             } else if !live {
                 self.start(id, true);
             } else if self.settings.show_progress && !self.progress.iter().any(|p| p.id == id) {
-                self.progress
-                    .push(Progress::new(id, self.settings.show_complete));
+                self.progress.push(
+                    Progress::new(id, self.settings.show_complete)
+                        .details_from(self.settings.progress_details),
+                );
             }
         } else if self.settings.queue_panel_later && self.queue_pick.is_none() {
             // Later, with the queue selection panel: it stops once a queue is picked; Cancel
@@ -5142,6 +5157,15 @@ impl App {
                     }
                 }
             }
+            // `video-page:<address>`: opened for that page and looked up at once, as from the
+            // browser's button (a look-up's error in a test's language, #2731).
+            "video-page" if !tab.is_empty() => {
+                let cmd = mdm_ipc::Command {
+                    video_page: Some(tab.to_owned()),
+                    ..Default::default()
+                };
+                self.video_dlg = Some(self.video_dialog(Some((tab, cmd))));
+            }
             "video-page" => self.run(Cmd::VideoPage, None, ctx),
             // Download video from a page → Helpers... (#51).
             "video-helpers" => {
@@ -5351,8 +5375,10 @@ impl App {
                 if let Some(id) = last
                     && !self.progress.iter().any(|p| p.id == id)
                 {
-                    self.progress
-                        .push(Progress::new(id, self.settings.show_complete));
+                    self.progress.push(
+                        Progress::new(id, self.settings.show_complete)
+                            .details_from(self.settings.progress_details),
+                    );
                 }
                 // progress:peers and so on: a torrent's details tab (the docs' screenshots).
                 if let Some(id) = last
@@ -6109,7 +6135,8 @@ impl App {
         if self.progress.iter().any(|p| p.id == id) {
             return;
         }
-        let mut p = Progress::new(id, self.settings.show_complete);
+        let mut p = Progress::new(id, self.settings.show_complete)
+            .details_from(self.settings.progress_details);
         if self.settings.show_progress_minimized {
             p.start_minimized();
         }
@@ -6501,8 +6528,9 @@ impl App {
     }
 
     fn stop(&mut self, id: u64) {
-        // A video waiting for its place doesn't start.
+        // A video waiting for its place doesn't start, nor a gallery waiting for its helpers.
         self.video_places.unwait(id);
+        self.gallery_waits.retain(|w| w.0 != id);
         self.stop_healing(id);
         if let Some(l) = self.item(id).and_then(|i| i.live.as_ref()) {
             l.dl.cancel();
@@ -6540,8 +6568,9 @@ impl App {
     /// kill it as before (a later start sets its recording aside, never over it). With `keep`
     /// (`keep_by_hand`), an endless stream is kept instead (`Job::keep`).
     fn halt(&mut self, id: u64, keep: bool) {
-        // A video waiting for its place doesn't start.
+        // A video waiting for its place doesn't start, nor a gallery waiting for its helpers.
         self.video_places.unwait(id);
+        self.gallery_waits.retain(|w| w.0 != id);
         self.stop_healing(id);
         // Every other download stops here as `stop` stops it.
         if let Some(l) = self.item(id).and_then(|i| i.live.as_ref()) {
@@ -6580,6 +6609,7 @@ impl App {
         ids.extend(&self.limit_restarts);
         ids.extend(&self.quota.held);
         ids.extend(self.video_places.waiting_ids());
+        ids.extend(self.gallery_waits.iter().map(|w| w.0));
         ids
     }
 
@@ -9117,10 +9147,9 @@ impl App {
         let dir = self.settings.save_dir(Category::Video, &self.downloads);
         let music = (!Category::Music.deleted())
             .then(|| self.settings.save_dir(Category::Music, &self.downloads));
-        let merge = mdm_tools::tools_dir()
-            .as_deref()
-            .and_then(mdm_tools::ffmpeg::installed)
-            .is_some();
+        // ffmpeg, as the shared status has it (read beside the window, helperstatus.rs; none yet
+        // while it is first read: a browser's look-up is then not shared, the window looks up).
+        let merge = crate::helperstatus::latest().is_some_and(|s| s.found.ffmpeg.is_some());
         let (dialog, shared) = match page {
             Some((page, cmd)) => (
                 crate::videodlg::VideoDialog::for_page(dir, page, cmd.clone()),
@@ -9251,13 +9280,19 @@ impl App {
         self.lookups.set_sub_pref(self.settings.video_subs.clone());
         let now = Instant::now();
         if let Some(ask) = &cmd.video_lookup {
-            let Some(tool) = mdm_tools::tools_dir()
-                .as_deref()
-                .and_then(mdm_tools::installed)
-            else {
-                return VideoLookupAnswer::failed(lookup::NO_YTDLP, None);
+            // yt-dlp and ffmpeg as the shared status has them (read beside the window,
+            // helperstatus.rs). A look-up that came as MDM started, before the first read was
+            // in (the browser started MDM for it), is answered `pending` all the same: its own
+            // thread waits for them, never this one.
+            let helpers = crate::videolookup::helpers_for(
+                crate::helperstatus::latest(),
+                crate::helperstatus::shared(),
+                crate::videolookup::HELPERS_WAIT,
+            );
+            return match helpers {
+                Ok(helpers) => self.lookups.start(ask, cmd, helpers, self.rt.clone(), now),
+                Err(missing) => missing.answer(),
             };
-            return self.lookups.start(ask, cmd, tool.exe, self.rt.clone(), now);
         }
         if let Some(token) = &cmd.video_poll {
             return self.lookups.poll(token, now);
@@ -9412,17 +9447,20 @@ impl App {
             self.video_places.wait(id, show);
             return;
         }
-        let tools = mdm_tools::tools_dir();
+        // yt-dlp and ffmpeg as the shared status has them: read again beside the window as its
+        // place was looked at, just now (helperstatus.rs, `video_places`).
+        let status = crate::helperstatus::latest();
+        let found = status.as_ref().map(|s| &s.found);
         // Tried again for a newer yt-dlp (#1544): that one, even while other downloads keep the
         // switch to it waiting.
         let retry = self.heal_retry.contains(&id);
-        let tool = tools.as_deref().and_then(|d| {
+        let tool = found.and_then(|f| {
             retry
-                .then(|| mdm_tools::autoupdate::ready(d, mdm_tools::autoupdate::Tool::YtDlp))
+                .then(|| f.ytdlp_ready.clone())
                 .flatten()
-                .or_else(|| mdm_tools::installed(d))
+                .or_else(|| f.ytdlp.clone())
         });
-        let ffmpeg = tools.as_deref().and_then(mdm_tools::ffmpeg::installed);
+        let ffmpeg = found.and_then(|f| f.ffmpeg.clone());
         let rate = self.helper_starts(id);
         // The engine downloads the streams with what a file from the page gets (#769): Options'
         // connections, proxy, network adapter and DNS, the limit for all downloads (shared with
@@ -9549,16 +9587,55 @@ impl App {
         self.dirty = true;
     }
 
+    /// The helpers for gallery `id`'s start (`show`: with its progress window): the shared
+    /// status when it was read lately ([`crate::helperstatus::FRESH`]); else read again beside
+    /// the window, the start waiting for it (None: `apply_gallery_waits` starts it then).
+    fn gallery_helpers(
+        &mut self,
+        id: u64,
+        show: bool,
+    ) -> Option<std::sync::Arc<crate::helperstatus::Status>> {
+        let fresh =
+            crate::helperstatus::latest().filter(|s| s.at.elapsed() < crate::helperstatus::FRESH);
+        if fresh.is_some() {
+            self.gallery_waits.retain(|w| w.0 != id);
+        } else if let Some(w) = self.gallery_waits.iter_mut().find(|w| w.0 == id) {
+            w.1 |= show;
+        } else {
+            let ticket = crate::helperstatus::refresh();
+            self.gallery_waits.push((id, show, ticket));
+        }
+        fresh
+    }
+
+    /// Each frame: the galleries whose helpers were read again since their start asked, started.
+    fn apply_gallery_waits(&mut self) {
+        let mut ready = Vec::new();
+        self.gallery_waits.retain(|&(id, show, ticket)| {
+            let read = crate::helperstatus::latest_after(ticket).is_some();
+            if read {
+                ready.push((id, show));
+            }
+            !read
+        });
+        for (id, show) in ready {
+            self.start(id, show);
+        }
+    }
+
     /// Start (or start again) a gallery: gallery-dl, installed and verified, or the person's.
     fn start_gallery(&mut self, id: u64, show: bool) {
         // Tried again for a newer gallery-dl (#1544): that one.
         let retry = self.heal_retry.contains(&id);
-        let tool = mdm_tools::tools_dir().as_deref().and_then(|d| {
-            retry
-                .then(|| mdm_tools::autoupdate::ready(d, mdm_tools::autoupdate::Tool::GalleryDl))
-                .flatten()
-                .or_else(|| mdm_tools::gallery::installed(d))
-        });
+        // gallery-dl as the shared status has it, read beside the window lately (or again now:
+        // the start goes on when it is in, `apply_gallery_waits`).
+        let Some(status) = self.gallery_helpers(id, show) else {
+            return;
+        };
+        let tool = retry
+            .then(|| status.found.gallery_ready.clone())
+            .flatten()
+            .or_else(|| status.found.gallery.clone());
         let rate = self.helper_starts(id);
         // The engine downloads the files gallery-dl lists (#769), as a file from the page would
         // be (Options' connections, proxy, network adapter, DNS, the limit for all downloads),
@@ -12125,6 +12202,28 @@ impl App {
         }
     }
 
+    /// Nothing left to download (#2487): no queue running (it would start more) or waiting for
+    /// its start time with something to download, no download downloading (a torrent only
+    /// sharing is Complete, and doesn't count), and nothing MDM still does with a finished one
+    /// (extracting or testing an archive, moving or renaming a file).
+    fn all_done(&self) -> bool {
+        use chrono::{Datelike, Timelike};
+        let now = crate::clock::now_known().map(|t| {
+            let d = t.date_naive();
+            (
+                (d.year(), d.month(), d.day()),
+                t.num_seconds_from_midnight(),
+            )
+        });
+        nothing_left(&self.items, &self.queues, now)
+            && !self
+                .items
+                .iter()
+                .any(|i| i.testing || self.extracts.extracting(i.id))
+            && !self.mover.has_moves()
+            && self.renaming.is_empty()
+    }
+
     /// A queue ran out of work: its "when done" actions (Scheduler).
     fn queue_done(&mut self, q: usize) {
         self.sound(3);
@@ -12290,8 +12389,10 @@ impl App {
     /// sharing): double click and right-click → Torrent → Details... open it once finished too.
     fn open_window(&mut self, id: u64) {
         if !self.progress.iter().any(|p| p.id == id) {
-            self.progress
-                .push(Progress::new(id, self.settings.show_complete));
+            self.progress.push(
+                Progress::new(id, self.settings.show_complete)
+                    .details_from(self.settings.progress_details),
+            );
         } else if let Some(p) = self.progress.iter_mut().find(|p| p.id == id && p.hidden) {
             // Hidden in the tray (#63): back, as it was.
             p.hidden = false;
@@ -13229,6 +13330,7 @@ impl App {
         // A download started early behind a Download File Info stays quiet until the dialog's
         // answer (Start shows its box then; Cancel drops it).
         let early: Vec<u64> = self.file_infos.iter().filter_map(|f| f.early).collect();
+        let one_finished = !finished.is_empty();
         let close = finished_windows(
             finished,
             |id| self.progress.iter().any(|p| p.id == id && !p.hidden),
@@ -13242,6 +13344,15 @@ impl App {
         );
         for id in close {
             self.close_finished(id, &early);
+        }
+        // Options → Downloads: "Exit MDM when all downloads finish" (#2487): one has just
+        // finished and nothing is left, so MDM ends as a queue's "Exit when done" ends it.
+        if one_finished && self.settings.exit_when_all_done && self.all_done() {
+            tracing::info!("exit when all downloads finish: nothing is left");
+            self.when_done(crate::queue::WhenDone {
+                exit: true,
+                ..Default::default()
+            });
         }
         self.settle_groups();
         // A snooze over (#741): Download complete shows again.
@@ -16323,8 +16434,10 @@ impl App {
         } else if i.live.is_none() {
             self.start(id, true);
         } else if self.settings.show_progress && !self.progress.iter().any(|p| p.id == id) {
-            self.progress
-                .push(Progress::new(id, self.settings.show_complete));
+            self.progress.push(
+                Progress::new(id, self.settings.show_complete)
+                    .details_from(self.settings.progress_details),
+            );
         }
     }
 
@@ -17495,11 +17608,25 @@ impl App {
             if self.hidden || ctx.input(|i| i.viewport().minimized == Some(true)) {
                 return;
             }
+            let due = crate::setup::due(self.settings.language_asked, self.settings.helpers_asked);
+            // Which helpers are there is looked for beside the window (helperstatus.rs): the
+            // setup waits for it, a moment at most, when it may offer them.
+            let helpers = if due && !self.settings.helpers_asked {
+                match crate::helperstatus::latest() {
+                    Some(status) => crate::helpers::worth_asking(&status),
+                    None => {
+                        ctx.request_repaint_after(std::time::Duration::from_millis(50));
+                        return;
+                    }
+                }
+            } else {
+                false
+            };
             self.setup_weighed = true;
-            if crate::setup::due(self.settings.language_asked, self.settings.helpers_asked) {
+            if due {
                 let need = crate::setup::Need {
                     language: !self.settings.language_asked,
-                    helpers: !self.settings.helpers_asked && crate::helpers::worth_asking(),
+                    helpers,
                     extension: !self.extension_weighed
                         && crate::extension::worth_asking(&self.settings),
                 };
@@ -17630,6 +17757,8 @@ impl App {
                 }
             }
         }
+        // A helper installed, updated, removed or chosen since: read again beside the window.
+        crate::helperstatus::tick();
         self.first_start_setup(ctx);
         if self
             .options
@@ -18864,6 +18993,8 @@ impl App {
         } else {
             Vec::new()
         };
+        // Show / Hide details pressed in a window: the next one opens so (#2759).
+        let mut details_toggled = None;
         for p in &mut self.progress {
             p.phone_covered = covered.contains(&p.id);
             p.limit = limits.get(&p.id).copied();
@@ -18934,7 +19065,14 @@ impl App {
                     }
                 }
                 actions.push((p.id, p.show(ctx, item, item.snap.as_ref())));
+                details_toggled = p.take_details_toggled().or(details_toggled);
             }
+        }
+        if let Some(shown) = details_toggled
+            && self.settings.progress_details != shown
+        {
+            self.settings.progress_details = shown;
+            self.dirty = true;
         }
         for (id, a) in actions {
             match a {
@@ -19382,6 +19520,7 @@ impl App {
         // What was read and looked at beside the window: resume states, videos' places.
         self.apply_state_reads();
         self.apply_video_places();
+        self.apply_gallery_waits();
         self.apply_gone_looks(ctx);
         self.track_window_focus(ctx);
         self.poll_missing_scan();
@@ -20259,6 +20398,103 @@ mod move_many_tests {
             })
             .collect();
         assert_eq!(names, ["a (1).zip", "a (2).zip", "b.bin", "b (1).bin"]);
+    }
+}
+
+/// [`App::all_done`]'s part from the list and the queues alone (#2487), `now` the date and the
+/// seconds past midnight (`None`: the clock isn't known, so a scheduled start may still come).
+/// A queue whose start time is still to come keeps MDM open while it has something to download:
+/// exiting would skip the start the user scheduled.
+fn nothing_left(
+    items: &[Item],
+    queues: &[crate::queue::Queue],
+    now: Option<((i32, u32, u32), u32)>,
+) -> bool {
+    let has_work = |q: &crate::queue::Queue| {
+        (q.sync && !q.items.is_empty())
+            || q.items.iter().any(|id| {
+                items
+                    .iter()
+                    .any(|i| i.id == *id && i.status != Status::Complete)
+            })
+    };
+    let scheduled = |q: &crate::queue::Queue| {
+        q.schedule.start_at.is_some()
+            && has_work(q)
+            && now.is_none_or(|(date, s)| q.schedule.start_to_come(date, s))
+    };
+    !queues.iter().any(|q| q.running || scheduled(q))
+        && !items.iter().any(|i| i.status == Status::Downloading)
+}
+
+#[cfg(test)]
+mod exit_when_all_done_tests {
+    use super::*;
+    use crate::model::{Category, Status};
+
+    fn item(id: u64, status: Status) -> Item {
+        let url = format!("http://files.test/{id}.zip").parse().unwrap();
+        let mut i = Item::new(
+            id,
+            url,
+            std::path::PathBuf::from("a.zip"),
+            Category::General,
+        );
+        i.status = status;
+        i
+    }
+
+    /// #2487: a download still downloading, or a queue running, keeps MDM open; finished,
+    /// stopped, failed and waiting ones (and a finished torrent only sharing, Complete) don't.
+    #[test]
+    fn mdm_exits_only_once_nothing_is_left() {
+        let done = [
+            item(1, Status::Complete),
+            item(2, Status::Stopped),
+            item(3, Status::Error),
+            item(4, Status::Queued),
+        ];
+        let now = Some(((2026, 12, 8), 12 * 3600));
+        assert!(nothing_left(&done, &[], now));
+        let busy = [item(1, Status::Complete), item(5, Status::Downloading)];
+        assert!(!nothing_left(&busy, &[], now));
+        let mut queue = crate::queue::Queue::new("Main download queue", false);
+        queue.running = true;
+        assert!(!nothing_left(&done, &[queue], now));
+    }
+
+    /// #2487: a queue waiting for its start time keeps MDM open while it has something to
+    /// download; a start already past, or a queue with nothing left, doesn't.
+    #[test]
+    fn a_scheduled_start_still_to_come_keeps_mdm_open() {
+        let items = [item(1, Status::Complete), item(2, Status::Queued)];
+        let noon = ((2026, 12, 8), 12 * 3600);
+        let mut q = crate::queue::Queue::new("Tonight", false);
+        q.items = vec![2];
+        q.schedule.start_at = Some((23, 0, 0));
+        // Daily, any day ticked: a start always comes again.
+        assert!(!nothing_left(&items, &[q.clone()], Some(noon)));
+        // Once at today 23:00: still to come at noon, past at 23:30.
+        q.schedule.once = Some((2026, 12, 8));
+        assert!(!nothing_left(&items, &[q.clone()], Some(noon)));
+        assert!(nothing_left(
+            &items,
+            &[q.clone()],
+            Some(((2026, 12, 8), 23 * 3600 + 1800))
+        ));
+        // Once at yesterday: past.
+        q.schedule.once = Some((2026, 12, 7));
+        assert!(nothing_left(&items, &[q.clone()], Some(noon)));
+        // The clock unknown: the start may still come.
+        assert!(!nothing_left(&items, &[q.clone()], None));
+        // Nothing of its own left to download: no reason to stay.
+        q.schedule.once = None;
+        q.items = vec![1];
+        assert!(nothing_left(&items, &[q.clone()], Some(noon)));
+        // No start time at all: as before.
+        q.items = vec![2];
+        q.schedule.start_at = None;
+        assert!(nothing_left(&items, &[q], Some(noon)));
     }
 }
 

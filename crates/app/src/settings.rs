@@ -432,11 +432,19 @@ pub struct Settings {
     /// taskbar, and doesn't take the focus. Only when `show_progress` is on; a list from before
     /// has neither it nor the choice: it opens normally.
     pub show_progress_minimized: bool,
+    /// The progress window's details (connections, segments; a torrent's tabs) as Show / Hide
+    /// details last left them (#2759 in #2739): the next window opens so, after a restart too.
+    /// Shown.
+    pub progress_details: bool,
     pub only_add_to_queue: bool,
     pub start_immediately: bool,
     pub queue_panel_later: bool,
     pub queue_panel_batch: bool,
     pub ignore_mtime: bool,
+    /// Options → Downloads: "Exit MDM when all downloads finish" (#2487): once a download finishes
+    /// and nothing is left to download, MDM exits (torrents only sharing don't keep it open).
+    /// Off.
+    pub exit_when_all_done: bool,
     /// "If a duplicate download link is added": 0 ask, 1 numbered name, 2 overwrite,
     /// 3 complete → show the complete dialog, else resume.
     pub duplicate_action: u8,
@@ -851,11 +859,13 @@ impl Default for Settings {
             show_start_dialog: true,
             show_progress: true,
             show_progress_minimized: false,
+            progress_details: true,
             only_add_to_queue: false,
             start_immediately: true,
             queue_panel_later: true,
             queue_panel_batch: true,
             ignore_mtime: false,
+            exit_when_all_done: false,
             duplicate_action: 0,
             user_agent: String::new(),
             conn_exceptions: Vec::new(),
