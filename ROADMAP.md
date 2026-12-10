@@ -593,6 +593,7 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ macOS: **⌘W** closes dialogs, progress windows and the tray panel, and hides the main window to the menu bar (following **Keep running when closing the window** and **Hide the Dock icon when closing the main window**, and returning focus cleanly when no other window is open)
 - ✅ Prepare category folders at the installed desktop app's first start and when a category is
   added, respecting saved destinations and existing files
   ([#2739](https://github.com/anefzaoui/misterdownloadmanager/issues/2739), originally #1115)
@@ -774,6 +775,9 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ Themes: the Adwaita and Breeze title bars composed by MDM too, their round buttons' edges
   included, so every renderer draws them the same; their buttons' colours per state now in the
   theme file (`[chrome]`) (part of [#2729](https://github.com/anefzaoui/misterdownloadmanager/issues/2729))
+- ✅ Themes: Aero's title bar composed by MDM too, pixel for pixel (its glass, its button strip with
+  rounded corners, the title's glow), and its buttons' colours in the theme file, so Direct3D and
+  OpenGL draw it the same (part of [#2729](https://github.com/anefzaoui/misterdownloadmanager/issues/2729))
 - ✅ Themes: Luna's title bar composed by MDM too, pixel for pixel (its shaded bar, its rounded
   buttons, Windows XP's glyphs, the title's shadow), and its bar's shading, buttons' colours, frame
   and corners in the theme file, so Direct3D and OpenGL draw it the same (part of [#2729](https://github.com/anefzaoui/misterdownloadmanager/issues/2729))

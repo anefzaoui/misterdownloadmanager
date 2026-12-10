@@ -184,7 +184,8 @@ face = "none"
 - **`[chrome.buttons]`** — `place` (`full`, `hung` from the bar's top, `centred`), `shape`, `width`,
   `close-width`, `end`, `face-width` and `face-height` (0: the place's), `glyph-width`; in points.
 - **Each state's colours** — `[chrome.buttons.<state>]` with `face` and `glyph` (and, for the
-  `luna` tiles, `edge`, the face's one-pixel edge), where the state is
+  `aero` strip and the `luna` tiles, `edge`, the face's one-pixel edge; for the `aero` strip,
+  `outline`, round the glyph), where the state is
   `rest`, `hover`, `pressed` or `disabled`; `inactive.<state>` while the window isn't the active
   one; `close.<state>` and `close.inactive.<state>` for Close alone. A colour left out comes from
   the next of these (Close's own first), then from the button at rest.
@@ -208,17 +209,19 @@ face = "none"
   outside the window) or `paint` (rounded by MDM, the outside of each top corner in the frame's
   outer ring). Windows 11 rounds every window MDM draws a title bar for by itself.
 
-For now the colours are read for the `windows11`, `metro`, `adwaita`, `breeze` and `luna`
+For now the colours are read for the `windows11`, `metro`, `adwaita`, `breeze`, `aero` and `luna`
 buttons; the other looks' colours are still MDM's own, and the log says so if a theme sets them.
 On a round button (`shape = "circle"`, `adwaita` and `breeze`) the face is the circle: `face =
-"none"` at rest shows only the glyph until the pointer is over it, as KDE's. In `luna`, a face
-is shaded toward the theme's `gloss` from its top, as Windows XP's buttons are.
+"none"` at rest shows only the glyph until the pointer is over it, as KDE's. In `aero`, a face
+is shaded toward the theme's `gloss` in two halves, as Windows 7's buttons are; in `luna`, from
+its top, as Windows XP's are.
 
 **The same pixels on every computer.** MDM composes the `windows11`, `metro`, `adwaita`,
-`breeze` and `luna` title bars itself before the graphics card sees them: every edge on a whole
-pixel, every gradient one colour per row of pixels, every rounded corner a fixed share of each
-pixel, every glyph and the window's icon put in pixel for pixel, the round buttons' edges shaded
-by MDM, and every colour, a translucent one such as `#ffffff10` too, laid over the bar by MDM. Direct3D, OpenGL and Mesa's software renderer each blend and anti-alias in their own
+`breeze`, `aero` and `luna` title bars itself before the graphics card sees them: every edge on a
+whole pixel, every gradient one colour per row of pixels, every rounded corner and the title's glow
+a fixed share of each pixel, every glyph and the window's icon put in pixel for pixel, the round
+buttons' edges shaded by MDM, and every colour, a translucent one such as `#ffffff10` too, laid
+over the bar by MDM. Direct3D, OpenGL and Mesa's software renderer each blend and anti-alias in their own
 way, so they could draw such a bar a shade apart; now they draw the same picture (the theme
 matrix checks it: `tools/shots/README.md`). The other looks follow.
 

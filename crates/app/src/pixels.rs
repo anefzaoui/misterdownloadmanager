@@ -14,8 +14,9 @@
 //! - a circle's edge is covered in part by a fixed share worked out here ([`Canvas::disc`]), not
 //!   feathered by each renderer's anti-aliasing;
 //! - every colour is laid over what is under it here ([`over`]), so each pixel ends opaque;
-//! - a rounded corner is a fixed coverage per pixel worked out here ([`Canvas::rounded_rows`],
-//!   [`Canvas::ring`]), never a renderer's feathering.
+//! - a rounded corner, a soft glow, is a fixed coverage per pixel worked out here
+//!   ([`Canvas::rounded_rows`], [`Canvas::ring`], [`Canvas::glow`]), never a renderer's
+//!   feathering.
 //!
 //! [`Canvas::shape`] then hands egui runs of equal pixels, each one quad of one colour, which
 //! every renderer copies as is (egui's untextured quads sample its font atlas's white pixel).
@@ -26,8 +27,8 @@
 //! and only when something differs from the last frame's canvas of the same window
 //! ([`Canvas::shape`]): an unchanged title bar costs a comparison of a few notes per frame.
 //!
-//! The flat looks' and Windows XP's title bars are painted with it (winui::caption); the others'
-//! painters move to it one by one (docs/themes.md).
+//! The flat looks', Windows 7's and Windows XP's title bars are painted with it
+//! (winui::caption); the others' painters move to it one by one (docs/themes.md).
 
 use std::sync::Arc;
 
@@ -67,6 +68,9 @@ enum Op {
     Rounded(Px, [f32; 4], Vec<Color32>),
     /// The ring this wide (whole pixels) inside a box with rounded corners.
     Ring(Px, [f32; 4], i32, Color32),
+    /// A soft rounded box: a box (left, top, right, bottom, in pixels), its corner radius, how
+    /// wide its fall to nothing is, and its colour.
+    Glow([f32; 4], f32, f32, Color32),
     /// A disc filling the box ([`Canvas::disc`]).
     Disc(Px, Color32),
 }
@@ -84,6 +88,7 @@ impl PartialEq for Op {
             (Op::Text(x, y, p), Op::Text(u, v, q)) => x == u && y == v && Arc::ptr_eq(p, q),
             (Op::Rounded(a, r, c), Op::Rounded(b, s, d)) => a == b && r == s && c == d,
             (Op::Ring(a, r, w, c), Op::Ring(b, s, v, d)) => a == b && r == s && w == v && c == d,
+            (Op::Glow(a, r, f, c), Op::Glow(b, s, g, d)) => a == b && r == s && f == g && c == d,
             (Op::Disc(a, c), Op::Disc(b, d)) => a == b && c == d,
             _ => false,
         }
@@ -223,6 +228,26 @@ impl Canvas {
         if width > 0 {
             self.ops.push(Op::Ring(b, radii, width, c));
         }
+    }
+
+    /// A soft glow as egui draws a shadow's rounded box (`epaint::Shadow`): `rc` (points) with
+    /// its corners rounded by `radius`, `c` fading to nothing across `blur` points centred on
+    /// its edge (no wider than the box's shorter side, the radius grown by half of it, as
+    /// egui's tessellator makes it), each pixel's share worked out at its centre here.
+    pub fn glow(&mut self, rc: Rect, radius: f32, blur: f32, c: Color32) {
+        let ppp = self.ppp;
+        let (ox, oy) = ((self.origin.x * ppp).round(), (self.origin.y * ppp).round());
+        // On whole pixels, as egui's tessellator rounds a rectangle before it feathers it.
+        let b = [
+            (rc.min.x * ppp).round() - ox,
+            (rc.min.y * ppp).round() - oy,
+            (rc.max.x * ppp).round() - ox,
+            (rc.max.y * ppp).round() - oy,
+        ];
+        let short = (rc.width().min(rc.height()) - 0.1).max(0.0);
+        let blur = blur.min(short).max(0.0);
+        let radius = (radius + blur / 2.0).min(rc.width().min(rc.height()) / 2.0);
+        self.ops.push(Op::Glow(b, radius * ppp, blur * ppp, c));
     }
 
     /// The text `galley` at `pos` (points), as egui's tessellator would draw it: placed on a
@@ -389,6 +414,28 @@ impl Canvas {
                         }
                     }
                 }
+                Op::Glow(b, radius, blur, colour) => {
+                    let reach = blur / 2.0 + 1.0;
+                    let y0 = (b[1] - reach).floor() as i32;
+                    let y1 = (b[3] + reach).ceil() as i32;
+                    let x0 = (b[0] - reach).floor() as i32;
+                    let x1 = (b[2] + reach).ceil() as i32;
+                    for y in y0.max(0)..y1.min(h) {
+                        for x in x0.max(0)..x1.min(w) {
+                            let d = rounded_distance(*b, *radius, x as f32 + 0.5, y as f32 + 0.5);
+                            let k = if *blur > 0.0 {
+                                (0.5 - d / blur).clamp(0.0, 1.0)
+                            } else if d <= 0.0 {
+                                1.0
+                            } else {
+                                0.0
+                            };
+                            if k > 0.0 {
+                                lay(x, y, colour.gamma_multiply(k));
+                            }
+                        }
+                    }
+                }
                 Op::Disc(b, c) => {
                     let (bw, bh) = (b.width(), b.height());
                     for y in 0..bh {
@@ -449,6 +496,18 @@ fn coverage(b: Px, radii: [f32; 4], x: i32, y: i32) -> f32 {
         }
     }
     inside as f32 / (N * N) as f32
+}
+
+/// The distance from the point `x`, `y` to the edge of the box `b` (left, top, right, bottom)
+/// with every corner rounded by `radius`: negative inside.
+fn rounded_distance(b: [f32; 4], radius: f32, x: f32, y: f32) -> f32 {
+    let (cx, cy) = ((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0);
+    let (hw, hh) = ((b[2] - b[0]) / 2.0, (b[3] - b[1]) / 2.0);
+    let r = radius.clamp(0.0, hw.min(hh).max(0.0));
+    let qx = (x - cx).abs() - (hw - r);
+    let qy = (y - cy).abs() - (hh - r);
+    let outside = (qx.max(0.0).powi(2) + qy.max(0.0).powi(2)).sqrt();
+    outside + qx.max(qy).min(0.0) - r
 }
 
 /// The samples a pixel takes across and down for [`disc_coverage`].
@@ -828,6 +887,27 @@ mod tests {
         assert_ne!(at_corner, rgb(0, 0, 200));
         assert_eq!(at_corner, c.get(21, 10));
         assert_eq!(c.get(2, 11), rgb(0, 0, 200), "past the curve");
+    }
+
+    /// The title's glow, as egui's shadow: full inside, nothing beyond half its blur outside the
+    /// box, and halfway at the box's edge.
+    #[test]
+    fn a_glow_falls_off_across_its_edge() {
+        let white = Color32::WHITE;
+        let mut c = Canvas::new(Rect::from_min_size(Pos2::ZERO, vec2(80.0, 32.0)), 1.0);
+        c.glow(
+            Rect::from_min_max(pos2(20.0, 8.0), pos2(60.0, 24.0)),
+            2.0,
+            8.0,
+            white,
+        );
+        assert_eq!(c.get(40, 16).a(), 255);
+        assert_eq!(c.get(40, 1).a(), 0);
+        assert_eq!(c.get(5, 16).a(), 0);
+        // Half a pixel outside: 0.5 - 0.5 / 8 of it.
+        assert_eq!(c.get(19, 16).a(), 112);
+        // Mirrored.
+        assert_eq!(c.get(60, 16), c.get(19, 16));
     }
 
     /// The shape: a run per colour per row, equal rows one quad, transparent pixels none; every
