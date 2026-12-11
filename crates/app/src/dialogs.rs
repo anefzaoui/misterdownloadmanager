@@ -1303,22 +1303,29 @@ pub fn csd_input(
         (D::SouthWest, C::ResizeSouthWest, rect(fl, b - c, l + c, fb)),
         (D::SouthEast, C::ResizeSouthEast, rect(r - c, b - c, fr, fb)),
     ];
-    for (dir, cursor, area) in areas {
-        if area.width() <= 0.0 || area.height() <= 0.0 {
-            continue;
-        }
-        let resp = ui.interact(
-            area,
-            ui.scope_id().with(("csd-edge", dir as u8)),
-            Sense::drag(),
-        );
-        if resp.hovered() || resp.dragged() {
-            ctx.set_cursor_icon(cursor);
-        }
-        if resp.drag_started_by(PointerButton::Primary) {
-            ctx.send_viewport_cmd(ViewportCommand::BeginResize(dir));
-        }
-    }
+    // On a layer of their own over the window's content (its panels, lists and the status bar's
+    // grip reach the edges and are laid out later, so they would take the drags), under its
+    // menus and popups.
+    let id = ui.scope_id().with("csd-edges");
+    egui::Area::new(id)
+        .order(egui::Order::Middle)
+        .fixed_pos(full.min)
+        .movable(false)
+        .sense(Sense::hover())
+        .show(&ctx, |ui| {
+            for (dir, cursor, area) in areas {
+                if area.width() <= 0.0 || area.height() <= 0.0 {
+                    continue;
+                }
+                let resp = ui.interact(area, id.with(dir as u8), Sense::drag());
+                if resp.hovered() || resp.dragged() {
+                    ctx.set_cursor_icon(cursor);
+                }
+                if resp.drag_started_by(PointerButton::Primary) {
+                    ctx.send_viewport_cmd(ViewportCommand::BeginResize(dir));
+                }
+            }
+        });
     out
 }
 
