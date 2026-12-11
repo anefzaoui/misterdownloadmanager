@@ -127,6 +127,22 @@ done
 
 # The open menus of ours (MDM's own, windows drawn above the others): how many.
 menu_windows() { mt windows "$PID" | awk -F'\t' '$3 > 0 && $3 < 20' | wc -l | tr -d ' '; }
+# MDM in front (activated, not clicked: a click would hand the keys back), then F10 (no
+# modifier, so no menu key equivalent) must open MDM's first menu, a window of its own, and
+# Escape close it. <when, for the line>
+keys_check() {
+  local opened closed
+  mt activate "$PID" >/dev/null; sleep 1; park
+  mt key 109; sleep 1.5
+  opened=$(menu_windows)
+  mt key 53; sleep 1
+  closed=$(menu_windows)
+  if [ "$opened" -gt 0 ] && [ "$closed" -eq 0 ]; then
+    echo "PASS keys: $1, F10 opened MDM's menu and Escape closed it" >>"$OUT/runner.txt"
+  else
+    echo "FAIL keys: $1, F10 and Escape left $opened and $closed menu windows (want 1 or more, then 0)" >>"$OUT/runner.txt"
+  fi
+}
 
 # ---- The title bars MDM draws (the style themes) in a long language (German) and a right-to-left
 # one (Arabic: the buttons at the bar's left), light. Then, in Emerald (Windows 11's buttons, 46
@@ -140,27 +156,19 @@ for lang in de ar; do
   mdm_settings "$DATA" "$WORK/Downloads" light "$extra,\"language\":\"$lang\"" "$columns"
   mdm_start "$dir/mdm.log" || { log "$lang: no window"; continue; }
   sleep 8; park
+  # The keys' probe (below) before any switch: F10 must open MDM's menu here already.
+  [ "$lang" = de ] && keys_check "before any switch (Classic)"
   for t in luna aero aqua adwaita metro emerald classic; do
     mdm /show "theme:$t"; sleep 2.5; park
     shoot "$MAIN" "$dir/main-$t.png"
   done
   if [ "$lang" = de ]; then
     # The keys right after a switch, with no click in between: AppKit can leave a window with a
-    # new style mask without a first responder, and the keys then go nowhere. F10 (no modifier,
-    # so no menu key equivalent) opens MDM's first menu, a window of its own; Escape closes it.
-    # In Luna, switched to from Classic (where the loop ended), then in Classic again.
-    mt activate "$PID" >/dev/null; sleep 1; park
+    # new style mask without a first responder, and the keys then go nowhere. In Luna, switched
+    # to from Classic (where the loop ended), then in Classic again.
     for t in luna classic; do
       mdm /show "theme:$t"; sleep 2.5
-      mt key 109; sleep 1.5
-      opened=$(menu_windows)
-      mt key 53; sleep 1
-      closed=$(menu_windows)
-      if [ "$opened" -gt 0 ] && [ "$closed" -eq 0 ]; then
-        echo "PASS keys: right after the switch to $t, F10 opened MDM's menu and Escape closed it" >>"$OUT/runner.txt"
-      else
-        echo "FAIL keys: right after the switch to $t, F10 and Escape left $opened and $closed menu windows (want 1 or more, then 0)" >>"$OUT/runner.txt"
-      fi
+      keys_check "right after the switch to $t"
     done
     # Emerald, MDM in front.
     mdm /show "theme:emerald"; sleep 2.5; mt activate "$PID" >/dev/null; sleep 1; park
@@ -203,7 +211,7 @@ for n in 1 2 3; do
   shoot "$MAIN" "$dir/main-$n.png"
   read -r x y w h < <(bounds "$MAIN")
   echo "${w:-?} x ${h:-?} at ${x:-?},${y:-?}" >>"$dir/sizes.txt"
-  if grep -q "macOS: the title bar is MDM's" "$dir/mdm-$n.log"; then
+  if [ "$(grep -c "macOS: the title bar is MDM's" "$DATA/logs/mdm.log" 2>/dev/null)" -ge "$n" ]; then
     echo "PASS restart $n in Luna: the bar is MDM's from the start (${w:-?} x ${h:-?})" >>"$OUT/runner.txt"
   else
     echo "FAIL restart $n in Luna: the log doesn't say the bar is MDM's" >>"$OUT/runner.txt"
