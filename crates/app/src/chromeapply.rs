@@ -70,6 +70,20 @@ pub struct Capabilities {
     pub border_over_client: [bool; 4],
     pub shape: Shape,
     pub shadow: Shadow,
+    /// The system sizes the window at its edges itself (Windows' frame, AppKit's titled
+    /// window); false where MDM's frame asks for it (client-side decorations: winit's
+    /// `drag_resize_window`).
+    pub system_resizes: bool,
+    /// What a double-click on the bar does.
+    pub double_click: DoubleClick,
+}
+
+/// What a double-click on a drawn title bar does, as the system's own title bars do it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DoubleClick {
+    Maximize,
+    Minimize,
+    Nothing,
 }
 
 impl Capabilities {
@@ -81,6 +95,8 @@ impl Capabilities {
         border_over_client: [false; 4],
         shape: Shape::None,
         shadow: Shadow::System,
+        system_resizes: true,
+        double_click: DoubleClick::Maximize,
     };
 }
 
@@ -176,6 +192,61 @@ impl FrameApply {
             .map(|r| (r * self.ppp).round().clamp(0.0, 255.0) as u16)
     }
 
+    /// The same frame on a maximized or full-screen window: no frame, corners or painted
+    /// shadow (the window fills the screen's work area).
+    pub fn maximized(self) -> FrameApply {
+        FrameApply {
+            widths: [0; 4],
+            corners: [0.0; 2],
+            shadow_margin: 0,
+            ..self
+        }
+    }
+
+    /// The frame's pixels in a window `w` × `h` pixels big, as boxes (left, top, right, bottom;
+    /// right and bottom excluded) each filled with its colour, in order: the whole frame in the
+    /// last ring, then each one-pixel ring outside it, outermost first, along the edges wide
+    /// enough to hold it. Every system paints its frame from these (GDI on Windows 7 without
+    /// composition, a canvas under client-side decorations), so they all draw the same pixels.
+    pub fn strips(&self, w: i32, h: i32, active: bool) -> Vec<([i32; 4], Color32)> {
+        let [l, t, r, b] = self.widths.map(i32::from);
+        let rings = self.rings(active);
+        let Some(last) = rings.last() else {
+            return Vec::new();
+        };
+        if w <= 0 || h <= 0 || l + t + r + b == 0 {
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        let mut put = |bx: [i32; 4], c: Color32| {
+            if bx[2] > bx[0] && bx[3] > bx[1] {
+                out.push((bx, c));
+            }
+        };
+        put([0, 0, w, t], *last);
+        put([0, h - b, w, h], *last);
+        put([0, t, l, h - b], *last);
+        put([w - r, t, w, h - b], *last);
+        for (k, c) in rings.iter().enumerate().take(rings.len() - 1) {
+            let k = k as i32;
+            let (x0, y0) = (k.min(l), k.min(t));
+            let (x1, y1) = (w - k.min(r), h - k.min(b));
+            if k < t {
+                put([x0, y0, x1, y0 + 1], *c);
+            }
+            if k < b {
+                put([x0, y1 - 1, x1, y1], *c);
+            }
+            if k < l {
+                put([x0, y0, x0 + 1, y1], *c);
+            }
+            if k < r {
+                put([x1 - 1, y0, x1, y1], *c);
+            }
+        }
+        out
+    }
+
     /// The rings on the active window or an inactive one.
     pub fn rings(&self, active: bool) -> &[Color32] {
         &self.rings[usize::from(!active)]
@@ -263,6 +334,8 @@ mod tests {
             border_over_client: [false; 4],
             shape,
             shadow,
+            system_resizes: true,
+            double_click: DoubleClick::Maximize,
         }
     }
 
@@ -350,6 +423,48 @@ mod tests {
             &caps(false, Shape::None, Shadow::None),
             &paint
         ));
+    }
+
+    /// The strips fill exactly the frame, each pixel in its ring: Windows XP's frame (4 px: a
+    /// dark line, then the bar's blue) on a window 20 × 12 px, every pixel checked.
+    #[test]
+    fn strips_paint_each_ring_where_it_lies() {
+        let (o, i) = (Color32::from_rgb(1, 2, 3), Color32::from_rgb(40, 50, 60));
+        let f = FrameApply {
+            drawn: true,
+            resizable: true,
+            widths: [4, 1, 4, 4],
+            rings: [vec![o, i], vec![o]],
+            corners: [0.0; 2],
+            ppp: 1.0,
+            shadow_margin: 0,
+        };
+        let (w, h) = (20, 12);
+        let mut px = vec![None; (w * h) as usize];
+        for ([x0, y0, x1, y1], c) in f.strips(w, h, true) {
+            for y in y0..y1 {
+                for x in x0..x1 {
+                    px[(y * w + x) as usize] = Some(c);
+                }
+            }
+        }
+        for y in 0..h {
+            for x in 0..w {
+                let edge = x.min(w - 1 - x).min(y.min(h - 1 - y));
+                let in_frame = x < 4 || x >= w - 4 || y < 1 || y >= h - 4;
+                let want = match (in_frame, edge) {
+                    (false, _) => None,
+                    (true, 0) => Some(o),
+                    (true, _) => Some(i),
+                };
+                assert_eq!(px[(y * w + x) as usize], want, "({x}, {y})");
+            }
+        }
+        // One ring alone fills the frame; no frame, no strips.
+        assert!(f.strips(w, h, false).iter().all(|(_, c)| *c == o));
+        let none = f.clone().maximized();
+        assert!(none.strips(w, h, true).is_empty());
+        assert_eq!((none.corners, none.shadow_margin), ([0.0; 2], 0));
     }
 
     /// The painted shadow's margin only where MDM paints the shadow.
