@@ -8906,7 +8906,10 @@ fn macos_drawn_chrome(id: isize, drawn: bool) -> bool {
         }
         let _: () = msg_send![win, invalidateShadow];
     }
-    tracing::info!("macOS: the title bar is {}", if drawn { "MDM's" } else { "AppKit's" });
+    tracing::info!(
+        "macOS: the title bar is {}",
+        if drawn { "MDM's" } else { "AppKit's" }
+    );
     true
 }
 
