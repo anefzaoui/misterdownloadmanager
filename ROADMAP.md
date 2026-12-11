@@ -1430,6 +1430,8 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ CI: the Android app's debug APKs are built once, then its smoke tests (Android 14 and 16) and
   the phone's screenshots run side by side, each in its own emulator; a pull request takes the
   screenshots only when what they show can change
+- ✅ CI: the Android builds wait out Maven Central's "too many requests" (up to 8 tries, waits doubling
+  from 1 s) instead of failing the job
 - ✅ CI: a pull request compiles the Android app's Rust once: its unsigned release build packs the
   library the debug APKs were built with; main still builds the release for every processor
 - ✅ CI: the Android app's two editions are built side by side, each on a machine of its own, and
@@ -3215,6 +3217,8 @@ Everything below ships together, in version 0.6.0, the next release.
   work
 - ✅ Scheduler: select several files in **Files in the queue** with a box, as in File Explorer's details view: a drag from the empty part of a column other than the name, or from blank space, draws it (Ctrl adds); a drag on a file's name still moves the file
 - ✅ Lab: the screenshot script (`tools/lab/docs-shots.ps1`) waits until the window reports a theme as drawn (and for the window to appear) instead of a fixed pause, and stops with an error naming the theme when the deadline passes, so a slow build no longer shoots the previous theme ([#2916](https://github.com/anefzaoui/misterdownloadmanager/issues/2916))
+- ✅ Video: a video whose site gives only its streams' bitrate (many HLS sites) shows an estimated size from the start of its download instead of none until about halfway; the size the site or the server gives still replaces it ([#2980](https://github.com/anefzaoui/misterdownloadmanager/issues/2980))
+- ✅ Batch download keeps the zeros typed in From and To (`01` to `12` gives `ep01` ... `ep12`), also when the number is stepped with the keys or the box's arrows before the box is left, and Wildcard size shows the width taken, on the phone page too ([#2977](https://github.com/anefzaoui/misterdownloadmanager/issues/2977))
 - ✅ Lab: one helper for the Windows test machines (`tools/lab/windows-vm/guest.ps1`): starts a
   machine headless with its CPU cap, runs a program in it and returns its exit code and output,
   copies files in and out, and shuts it down; the machine's account stays in a private file that
