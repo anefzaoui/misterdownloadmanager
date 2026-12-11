@@ -680,6 +680,8 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ The daily User-Agent test also looks each video up from a home connection's address, and a
   site's "too many requests" on GitHub's shared addresses no longer drops a User-Agent that
   passed elsewhere ([#2656](https://github.com/anefzaoui/misterdownloadmanager/issues/2656))
+- ✅ The daily User-Agent test runs on Windows again: it unpacks yt-dlp with Python, since the
+  Windows runners stopped shipping unzip
 - ✅ Windows: MDM waiting in the notification area no longer stops answering for good when
   Explorer announces a new taskbar twice in quick succession (restarts, display or session
   changes); the tray icon and the window keep answering
@@ -734,6 +736,9 @@ Everything below ships together, in version 0.6.0, the next release.
   import check and the tests) and proposes the new pin when all pass
 - ✅ Windows 7's build: Rust's nightly-2026-12-07 (was nightly-2026-11-12), checked on the 64-bit and
   32-bit Windows 7 test machines ([#2818](https://github.com/anefzaoui/misterdownloadmanager/issues/2818))
+- ✅ The Windows test machines' guide says how to recover one whose guest sessions fail or hang:
+  what each error means, repairing Windows 7's Guest Additions, the power button fix, and why the
+  Windows 7 machine keeps 3D acceleration off (stale window contents after a resize)
 - ✅ Windows 7's build: windows-link's one Windows 7 change comes from a fork,
   [anefzaoui/windows-link](https://github.com/anefzaoui/windows-link), pinned by commit, instead
   of a copy in this repository; CI checks the pinned commit is the published crate with that one
@@ -1441,6 +1446,8 @@ Everything below ships together, in version 0.6.0, the next release.
   screenshots only when what they show can change
 - ✅ CI: the Android builds wait out Maven Central's "too many requests" (up to 8 tries, waits doubling
   from 1 s) instead of failing the job
+- ✅ CI: the Android builds fetch Maven Central's files from Google's copy of it first, with Central
+  itself as the fallback; the files are checked against the same checksums
 - ✅ CI: a pull request compiles the Android app's Rust once: its unsigned release build packs the
   library the debug APKs were built with; main still builds the release for every processor
 - ✅ CI: the Android app's two editions are built side by side, each on a machine of its own, and
