@@ -15735,12 +15735,10 @@ impl App {
             !caps.system_resizes,
             caps.double_click,
         );
-        // The bar's own corners stay square: on a transparent window the window's outline cuts
-        // them with the frame (caption::frame_clip), as a window region does on Windows 7.
-        caption::frame_capabilities(chromeapply::Capabilities {
-            shape: if alpha { Shape::None } else { caps.shape },
-            ..caps
-        });
+        // On a transparent window (Alpha) the bar leaves its corners to the window's outline,
+        // which cuts them with the frame (caption::frame_clip), as a window region does on
+        // Windows 7 (chromeapply::bar_paints_corners).
+        caption::frame_capabilities(caps);
         if alpha && f.corners != [0.0; 2] {
             caption::frame_clip(win, f.corners);
         }
