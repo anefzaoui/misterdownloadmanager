@@ -26,7 +26,12 @@ const MAIN_RECT_PX: &str = "mdm-main-rect-px";
 /// measured at the old one then, scale::settled); and in screen pixels, which mean the same on
 /// every screen whatever its scale (#1311).
 pub fn publish_main_rect(ctx: &egui::Context) {
-    if let Some(rc) = ctx.input(|i| i.viewport().outer_rect) {
+    let outer = ctx.input(|i| i.viewport().outer_rect);
+    // Linux, X11: the outline the window shows, as MDM knows it (winit's frame around the
+    // window can lag a change of decorations, and a drawn frame's shadow isn't the window).
+    #[cfg(target_os = "linux")]
+    let outer = crate::unix::csd::main_outline(ctx).or(outer);
+    if let Some(rc) = outer {
         let zoom = ctx.zoom_factor();
         let px = rc * ctx.pixels_per_point();
         ctx.data_mut(|d| {
