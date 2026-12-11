@@ -23,10 +23,16 @@ take it to another computer.
 
 **Tasks → Import → Download list backup...** shows what the file holds before anything changes:
 how many downloads it adds, and how many are in your list already. Those are never added twice.
-The others come in at the end of the list and join their queues and categories; unfinished ones
-wait until you, or their queue, start them. Nothing already in your list is changed or removed, a
-running download least of all. Your settings come in only if you tick **Also import the settings**, and then you
+The others come in at the end of the list and join their queues and categories. Nothing already in
+your list is changed or removed, a running download least of all. Your settings come in only if you tick **Also import the settings**, and then you
 see each change before it is made.
+
+## Nothing starts by itself
+
+A backup may come from someone else, so nothing in it runs on its own: unfinished downloads come in
+stopped and new queues with their schedule off, until you start them. A download whose folder isn't
+on this computer, or is aimed at a system folder, a startup folder or a network share, saves to
+its category's folder here instead.
 
 ## No passwords in it
 

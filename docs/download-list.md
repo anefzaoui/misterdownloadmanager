@@ -258,14 +258,22 @@ as a backup, or take it to another computer.
 **Tasks → Import → Download list backup...** reads such a file. Before anything changes, the
 **Import download list** window says how many downloads the file holds, how many it adds, and how
 many are in your list already (the same address saved to the same file): those are never added
-twice. **Import** adds the others at the end of the list. Unfinished ones wait until you, or
-their queue, start them; a download that was running when the file was saved comes in stopped. Queues and
-categories your list doesn't have yet are added by name, and the downloads join their queues.
-Nothing already in your list is changed or removed, a running download least of all.
+twice. **Import** adds the others at the end of the list. Queues and categories your list
+doesn't have yet are added by name, and the downloads join their queues. Nothing already in your
+list is changed or removed, a running download least of all.
 
-Each download keeps its folder and file name: finished downloads point at their files, and open as
-before where those files are (copy them along to the same folders). The backup holds the list,
-not the downloaded data.
+Nothing imported starts by itself, since a backup may come from someone else: unfinished
+downloads come in stopped, and new queues come with their schedule off (and nothing set to happen
+when they finish). Start a download or a queue yourself, or turn its schedule on again in
+**Scheduler**. Imported downloads don't join a queue of yours that starts on a schedule.
+
+Each download keeps its file name, and its folder when that folder is on this computer: finished
+downloads point at their files there. A download whose folder isn't on this computer saves to its
+category's folder here instead (put finished files there to find them again). So does one whose
+folder in the file isn't one downloads may go to: a system folder, a startup folder, a network
+share, a name Windows keeps for devices such as `CON`, or a path with `..` in it. The import
+window says how many go to their category's folder. The backup holds the list, not the downloaded
+data.
 
 Settings come in only if you tick **Also import the settings**. Then **Options → Export /
 Import** opens with the [import review](options.md#export-and-import-settings): you see each

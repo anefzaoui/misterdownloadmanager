@@ -17177,12 +17177,14 @@ impl App {
                         &self.queues,
                         &self.settings.custom_categories,
                         self.next_id,
+                        &|cat| self.settings.save_dir(cat, &self.downloads),
                     );
                     tracing::info!(
-                        "list backup: {} read: {} downloads, {} new, {} unread",
+                        "list backup: {} read: {} downloads, {} new, {} to the Downloads folder, {} unread",
                         path.display(),
                         incoming.items.len(),
                         plan.add.len(),
+                        plan.moved,
                         incoming.unread
                     );
                     self.list_import =
@@ -17211,6 +17213,7 @@ impl App {
                     &self.queues,
                     &self.settings.custom_categories,
                     self.next_id,
+                    &|cat| self.settings.save_dir(cat, &self.downloads),
                 );
                 let (added, same) = (plan.add.len(), plan.same);
                 self.take_list_backup(plan);
@@ -17232,6 +17235,13 @@ impl App {
     /// An import's downloads, queues and categories into the list ([`crate::listbackup::plan`]):
     /// only additions.
     fn take_list_backup(&mut self, plan: crate::listbackup::Plan) {
+        // Stopped as by the user: a running queue they join doesn't start them; Start does.
+        self.stopped_by_hand.extend(
+            plan.add
+                .iter()
+                .filter(|i| i.status == Status::Stopped)
+                .map(|i| i.id),
+        );
         self.items.extend(plan.add);
         self.next_id = self.next_id.max(plan.next_id);
         self.queues = plan.queues;

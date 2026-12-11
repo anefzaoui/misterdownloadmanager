@@ -49,9 +49,9 @@
 #. the trailing ... means it is still going on: keep it
 @plural	Found {n} peer, connecting...|Found {n} peers, connecting...	Found {n} peer, connecting...|Found {n} peers, connecting...
 #. count in listbackup.rs
-#. Import download list: how many downloads Import adds to the list; the unfinished ones wait until the user or their queue starts them
+#. Import download list: how many downloads Import adds to the list
 #. {n} = a number (keep the braces as they are)
-@plural	Import adds {n} download to the list. If it is unfinished it waits until you or its queue start it.|Import adds {n} downloads to the list. The unfinished ones wait until you or their queue start them.	Import adds {n} download to the list. If it is unfinished it waits until you or its queue start it.|Import adds {n} downloads to the list. The unfinished ones wait until you or their queue start them.
+@plural	Import adds {n} download to the list.|Import adds {n} downloads to the list.	Import adds {n} download to the list.|Import adds {n} downloads to the list.
 #. count in rssdlg.rs
 #. RSS feeds window, Download rules: how many articles the feeds hold now that the rule matches (it adds only new ones)
 #. {n} = a number (keep the braces as they are)
@@ -168,6 +168,10 @@
 #. Import download list: rows of a newer MDM's list this version can't read: left out
 #. {n} = a number (keep the braces as they are)
 @plural	{n} download was saved by a newer MDM in a way this version can't read: it is left out.|{n} downloads were saved by a newer MDM in a way this version can't read: they are left out.	{n} download was saved by a newer MDM in a way this version can't read: it is left out.|{n} downloads were saved by a newer MDM in a way this version can't read: they are left out.
+#. count in listbackup.rs
+#. Import download list: downloads whose folder in the file isn't on this computer or is a system folder or a startup folder: they save to their category's folder on this computer instead
+#. {n} = a number (keep the braces as they are)
+@plural	{n} download will save to its category's folder on this computer instead: its folder in the file isn't here or isn't one downloads may go to.|{n} downloads will save to their category's folder on this computer instead: their folders in the file aren't here or aren't ones downloads may go to.	{n} download will save to its category's folder on this computer instead: its folder in the file isn't here or isn't one downloads may go to.|{n} downloads will save to their category's folder on this computer instead: their folders in the file aren't here or aren't ones downloads may go to.
 #. count in android/notices.rs; count in the main window; count in phone.rs; count in phonesystem.rs
 #. {n} = a number (keep the braces as they are)
 @plural	{n} downloading|{n} downloading	{n} downloading|{n} downloading
@@ -4537,6 +4541,9 @@
 #. message or event log entry in the main window
 #. the phone's empty Finished filter: its title
 	Nothing finished yet	Nothing finished yet
+#. text in listbackup.rs
+#. Import download list: imported downloads come in stopped and imported queues with their schedule off; the user turns a schedule on in Scheduler (the queue's settings)
+	Nothing imported starts by itself: unfinished downloads come in stopped and new queues with their schedule off (turn it on in the queue's settings).	Nothing imported starts by itself: unfinished downloads come in stopped and new queues with their schedule off (turn it on in the queue's settings).
 #. text in listbackup.rs
 #. Import download list: what an import never does
 	Nothing in your list is changed or removed. Passwords and sign-ins are never in the file.	Nothing in your list is changed or removed. Passwords and sign-ins are never in the file.

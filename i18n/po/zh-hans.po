@@ -107,11 +107,11 @@ msgid_plural "Found {n} peers, connecting..."
 msgstr[0] "已找到 {n} 个节点，正在连接..."
 
 #. count in listbackup.rs
-#. Import download list: how many downloads Import adds to the list; the unfinished ones wait until the user or their queue starts them
+#. Import download list: how many downloads Import adds to the list
 #. {n} = a number (keep the braces as they are)
 msgctxt "@plural"
-msgid "Import adds {n} download to the list. If it is unfinished it waits until you or its queue start it."
-msgid_plural "Import adds {n} downloads to the list. The unfinished ones wait until you or their queue start them."
+msgid "Import adds {n} download to the list."
+msgid_plural "Import adds {n} downloads to the list."
 msgstr[0] ""
 
 #. count in rssdlg.rs
@@ -348,6 +348,14 @@ msgstr[0] "{n} 个下载任务已选中"
 msgctxt "@plural"
 msgid "{n} download was saved by a newer MDM in a way this version can't read: it is left out."
 msgid_plural "{n} downloads were saved by a newer MDM in a way this version can't read: they are left out."
+msgstr[0] ""
+
+#. count in listbackup.rs
+#. Import download list: downloads whose folder in the file isn't on this computer or is a system folder or a startup folder: they save to their category's folder on this computer instead
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "{n} download will save to its category's folder on this computer instead: its folder in the file isn't here or isn't one downloads may go to."
+msgid_plural "{n} downloads will save to their category's folder on this computer instead: their folders in the file aren't here or aren't ones downloads may go to."
 msgstr[0] ""
 
 #. count in android/notices.rs; count in the main window; count in phone.rs; count in phonesystem.rs
@@ -7704,6 +7712,11 @@ msgstr "该设备没有响应。请检查其远程控制是否已开启，并且
 #. the phone's empty Finished filter: its title
 msgid "Nothing finished yet"
 msgstr "暂无已完成任务"
+
+#. text in listbackup.rs
+#. Import download list: imported downloads come in stopped and imported queues with their schedule off; the user turns a schedule on in Scheduler (the queue's settings)
+msgid "Nothing imported starts by itself: unfinished downloads come in stopped and new queues with their schedule off (turn it on in the queue's settings)."
+msgstr ""
 
 #. text in listbackup.rs
 #. Import download list: what an import never does

@@ -16,15 +16,19 @@
 //! written anywhere (memory only, model.rs).
 //!
 //! An import only adds: the downloads not in the list yet (the same address saved to the same
-//! file is the same download), each stopped and with an id of its own; the queues and
-//! categories this list doesn't have, by name. Nothing in the list changes, a running download
+//! file is the same download), each with an id of its own; the queues and categories this list
+//! doesn't have, by name. A backup may come from someone else, so nothing in it starts by
+//! itself or saves where a file could run by itself ([`settle`]): an unfinished download comes
+//! in stopped, a new queue with its schedule off, and a download whose place isn't a plain file
+//! in a plain folder (a system folder, a startup folder, a network share, a device's name), or
+//! whose folder isn't on this computer, saves to its category's folder here instead. Nothing in the list changes, a running download
 //! least of all, and nothing is removed. The settings come in only when the person ticks
 //! "Also import the settings", and then through Options' own import review, each change seen
 //! before it is made. A backup from a newer MDM is read as far as this one understands it; one
 //! it can't read at all says so.
 
 use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use serde_json::{Map, Value};
 
@@ -120,9 +124,32 @@ pub struct Incoming {
     pub settings: Option<String>,
     /// Rows this MDM couldn't read (a newer MDM's): left out.
     pub unread: usize,
+    /// The rows' folders that are on this computer ([`Incoming::look_up`], beside the window's
+    /// thread); None until looked up: every folder is taken as here.
+    pub folders_here: Option<HashSet<PathBuf>>,
 }
 
 impl Incoming {
+    /// Which of its rows' folders are on this computer (the disk: never on the window's
+    /// thread). Only a folder an import may save to is looked at: never a network share.
+    pub fn look_up(&mut self) {
+        let shut = Shut::now();
+        let mut here = HashSet::new();
+        let mut gone = HashSet::new();
+        for i in &self.items {
+            let Some(dir) = i.dest.parent() else { continue };
+            if here.contains(dir) || gone.contains(dir) || !shut.allows(&i.dest) {
+                continue;
+            }
+            if dir.is_dir() {
+                here.insert(dir.to_owned());
+            } else {
+                gone.insert(dir.to_owned());
+            }
+        }
+        self.folders_here = Some(here);
+    }
+
     /// Whether a newer MDM wrote it: a newer format, or a newer version.
     pub fn newer(&self) -> bool {
         self.format > FORMAT
@@ -213,6 +240,7 @@ pub fn read(text: &str) -> Result<Incoming, Refused> {
     let incoming = Incoming {
         format,
         items,
+        folders_here: None,
         queues: list("queues")
             .iter()
             .filter_map(|v| serde_json::from_value(v.clone()).ok())
@@ -277,7 +305,8 @@ pub struct Plan {
     /// The backup's downloads already in the list (or twice in the backup): left as they are.
     pub same: usize,
     /// The queues after the import: those here, a queue of the same name with the backup's
-    /// downloads added at its end, then the backup's other queues.
+    /// downloads added at its end (unless it starts by itself), then the backup's other queues,
+    /// their schedules off.
     pub queues: Vec<Queue>,
     /// How many queues are new.
     pub new_queues: usize,
@@ -286,19 +315,25 @@ pub struct Plan {
     pub categories: Vec<CustomCategory>,
     /// How many categories are new.
     pub new_categories: usize,
+    /// How many of the added downloads save to their category's folder here instead of the
+    /// place the file gives ([`settle`]): a place not safe, or a folder not on this computer.
+    pub moved: usize,
     /// The next id after them.
     pub next_id: u64,
 }
 
 /// What importing `incoming` into the list now (`items`, `queues`, `categories`, the next free
-/// id `next_id`) adds. Nothing there changes but by addition.
+/// id `next_id`) adds. Nothing there changes but by addition. `home` is the folder a new
+/// download of a category goes to here: an added download whose place isn't safe saves there.
 pub fn plan(
     incoming: &Incoming,
     items: &[Item],
     queues: &[Queue],
     categories: &[CustomCategory],
     next_id: u64,
+    home: &dyn Fn(Category) -> PathBuf,
 ) -> Plan {
+    let shut = Shut::now();
     // The categories: the backup's by name to this list's, each one this list lacks added with
     // an id free here.
     let mut cats = categories.to_vec();
@@ -318,7 +353,13 @@ pub fn plan(
             } else {
                 cats.iter().map(|h| h.id + 1).max().unwrap_or(1)
             };
-            cats.push(CustomCategory { id, ..c.clone() });
+            // Its folder, only when it is a place a download may save to.
+            let folder = c.folder.clone().filter(|f| shut.allows(Path::new(f)));
+            cats.push(CustomCategory {
+                id,
+                folder,
+                ..c.clone()
+            });
             new_categories += 1;
             id
         });
@@ -326,37 +367,78 @@ pub fn plan(
     }
     // The downloads: those not here yet, each with a new id.
     let mut seen: HashSet<(String, String)> = items.iter().map(key).collect();
+    let mut taken: HashSet<String> = items.iter().map(|i| key(i).1).collect();
     let mut next = next_id.max(items.iter().map(|i| i.id + 1).max().unwrap_or(1));
     let mut id_of: HashMap<u64, u64> = HashMap::new();
     let mut add = Vec::new();
-    let mut same = 0;
+    let (mut same, mut moved) = (0, 0);
+    // A Link grabber package's id is the list's: the backup's get free ones here.
+    let mut next_package = items
+        .iter()
+        .filter_map(|i| i.package.as_ref().map(|p| p.id + 1))
+        .max()
+        .unwrap_or(1);
+    let mut package_of: HashMap<u64, u64> = HashMap::new();
     for i in &incoming.items {
-        if !seen.insert(key(i)) {
-            same += 1;
-            continue;
-        }
         // A copy of the row as the file has it (a list's row is never cloned in memory: its
         // running state is its own).
         let Some(mut i) = copy(i) else {
             continue;
         };
-        id_of.insert(i.id, next);
-        i.id = next;
-        next += 1;
-        if i.status == Status::Downloading {
-            i.status = Status::Stopped;
-        }
-        // Another list's: its summary group and its aria2 GID are that list's numbers.
-        i.group = None;
-        i.aria2 = None;
         if let Category::Custom(c) = i.category {
             i.category = cat_of
                 .get(&c)
                 .map_or(Category::General, |c| Category::Custom(*c));
         }
+        // Compared as the file has it and as it is made safe: imported again, or into a list
+        // that has it in a place an import doesn't take, it is the same download.
+        let was = key(&i);
+        let away = settle(&mut i, &shut, incoming.folders_here.as_ref(), home);
+        let now = key(&i);
+        if seen.contains(&was) || seen.contains(&now) {
+            same += 1;
+            continue;
+        }
+        // Moved into a folder where another download has that name: numbered, `name (1).ext`
+        // (imported again, the same number is the same download).
+        if away {
+            let first = i.dest.clone();
+            let mut n = 0;
+            while taken.contains(&key(&i).1) && !seen.contains(&key(&i)) {
+                n += 1;
+                i.dest = numbered(&first, n);
+            }
+            if seen.contains(&key(&i)) {
+                same += 1;
+                continue;
+            }
+            if n > 0
+                && let Some(name) = i.dest.file_name()
+            {
+                i.file_name = name.to_string_lossy().into_owned();
+            }
+        }
+        taken.insert(key(&i).1);
+        seen.insert(was);
+        seen.insert(now);
+        seen.insert(key(&i));
+        moved += usize::from(away);
+        id_of.insert(i.id, next);
+        i.id = next;
+        next += 1;
+        // Another list's: its summary group and its aria2 GID are that list's numbers.
+        i.group = None;
+        i.aria2 = None;
+        if let Some(p) = &mut i.package {
+            p.id = *package_of.entry(p.id).or_insert_with(|| {
+                next_package += 1;
+                next_package - 1
+            });
+        }
         add.push(i);
     }
-    // The queues: the backup's downloads that were added, in their queue's order.
+    // The queues: the backup's downloads that were added, in their queue's order. None joins
+    // a queue here that starts by itself; a new queue comes with its schedule off.
     let mut qs = queues.to_vec();
     let mut new_queues = 0;
     for q in &incoming.queues {
@@ -366,13 +448,16 @@ pub fn plan(
             .filter_map(|id| id_of.get(id).copied())
             .collect();
         match qs.iter_mut().find(|h| h.name == q.name) {
-            Some(here) => here.items.extend(members),
+            Some(here) if !starts_by_itself(here) => here.items.extend(members),
+            Some(_) => {}
             None => {
-                qs.push(Queue {
+                let mut q = Queue {
                     items: members,
                     running: false,
                     ..q.clone()
-                });
+                };
+                switch_off(&mut q.schedule);
+                qs.push(q);
                 new_queues += 1;
             }
         }
@@ -384,8 +469,304 @@ pub fn plan(
         new_queues,
         categories: cats,
         new_categories,
+        moved,
         next_id: next,
     }
+}
+
+/// Whether queue `q` starts without anyone pressing Start: at MDM's start, at a time, on a
+/// date.
+fn starts_by_itself(q: &Queue) -> bool {
+    let s = &q.schedule;
+    s.start_on_startup || s.start_at.is_some() || s.once.is_some()
+}
+
+/// An imported queue's schedule, off: it never starts by itself nor acts when it is done (opens
+/// a file, hangs up, exits, turns the computer off) until the user turns that on in its
+/// settings. Its days, stop time and retries stay, for when they do.
+fn switch_off(s: &mut crate::queue::Schedule) {
+    s.start_on_startup = false;
+    s.start_at = None;
+    s.once = None;
+    s.wake = false;
+    s.open_when_done = None;
+    s.hang_up = false;
+    s.exit_when_done = false;
+    s.turn_off = None;
+    s.force_close = false;
+}
+
+/// Imported row `i`, made so that it does nothing by itself and reaches no file but its own
+/// (a backup may come from someone else): unfinished, it is stopped; what would run as it
+/// starts or finishes is left out (a file it was to replace, a move it was in, an archive test,
+/// a wait for a new address); the files recorded beside it are only those in its own place; and
+/// a place that isn't safe ([`Shut::allows`]), or whose folder isn't on this computer (not in
+/// `here`, when it was looked up), becomes its category's folder here (`home`), its name made
+/// plain. True when it was moved there.
+fn settle(
+    i: &mut Item,
+    shut: &Shut,
+    here: Option<&HashSet<PathBuf>>,
+    home: &dyn Fn(Category) -> PathBuf,
+) -> bool {
+    if i.status != Status::Complete {
+        i.status = Status::Stopped;
+    }
+    i.testing = false;
+    i.waits_for_address = false;
+    i.move_from = None;
+    i.replace_file = None;
+    i.preview_made.clear();
+    let plain = |n: &Option<String>| n.as_deref().is_none_or(plain_file_name);
+    if !plain(&i.rename_on_complete) {
+        i.rename_on_complete = None;
+    }
+    if let Some(r) = &mut i.remote
+        && !plain(&r.renamed)
+    {
+        r.renamed = None;
+    }
+    // A torrent's or a debrid download's folder is a place too.
+    let folders = i
+        .torrent
+        .as_ref()
+        .map(|t| &t.folder)
+        .into_iter()
+        .chain(i.remote.as_ref().map(|r| &r.folder));
+    let gone = here.is_some_and(|h| i.dest.parent().is_none_or(|d| !h.contains(d)));
+    let away = gone || !(shut.allows(&i.dest) && folders.into_iter().all(|f| shut.allows(f)));
+    if away {
+        let name = fallback_name(i);
+        let dir = home(i.category);
+        let old = std::mem::take(&mut i.dest);
+        i.dest = dir.join(&name);
+        // Its folder: the category's, or its own there when it was its place (a torrent's
+        // outer folder).
+        if let Some(t) = &mut i.torrent {
+            t.folder = if t.folder == old {
+                i.dest.clone()
+            } else {
+                dir.clone()
+            };
+        }
+        if let Some(r) = &mut i.remote {
+            r.folder = if r.folder == old {
+                i.dest.clone()
+            } else {
+                dir.clone()
+            };
+        }
+        if !plain_file_name(&i.file_name) {
+            i.file_name = name;
+        }
+    }
+    // A video's streams and chapter files: only those beside it.
+    let dir = i.dest.parent().map(Path::to_owned);
+    let beside = |p: &PathBuf| {
+        !away
+            && p.parent() == dir.as_deref()
+            && p.file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(plain_file_name)
+    };
+    if let Some(v) = &mut i.video {
+        v.parts.retain(beside);
+        v.chapter_files.retain(beside);
+    }
+    // A folder download's files: only those in it.
+    let dest = i.dest.clone();
+    if away {
+        i.written_files = None;
+    } else if let Some(w) = &mut i.written_files {
+        w.retain(|p| {
+            p.starts_with(&dest)
+                && p.components()
+                    .all(|c| !matches!(c, Component::ParentDir | Component::CurDir))
+        });
+    }
+    away
+}
+
+/// `place` numbered: `dir/stem (n).ext`.
+fn numbered(place: &Path, n: u32) -> PathBuf {
+    let stem = place
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let name = match place.extension() {
+        Some(ext) => format!("{stem} ({n}).{}", ext.to_string_lossy()),
+        None => format!("{stem} ({n})"),
+    };
+    place.with_file_name(name)
+}
+
+/// The plain name an imported download takes in its category's folder: its file's, made plain
+/// (no folder, drive or device in it), else its name in the list's.
+fn fallback_name(i: &Item) -> String {
+    let from = i
+        .dest
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .filter(|n| !n.trim().is_empty())
+        .unwrap_or_else(|| i.file_name.clone());
+    let name = mdm_engine::naming::sanitize(&from);
+    if plain_file_name(&name) {
+        name
+    } else {
+        "download".into()
+    }
+}
+
+/// Whether `name` is a file name an imported download may have: one plain name (no folder,
+/// drive or stream in it, no trailing dot or space), not a device's (CON, NUL, COM1...): as MDM
+/// itself names a file.
+fn plain_file_name(name: &str) -> bool {
+    mdm_engine::folder::plain_name(name)
+        && name != ".."
+        && mdm_engine::naming::sanitize(name) == name
+        && !mdm_engine::naming::is_windows_reserved(name)
+}
+
+/// Whether `name` is a plain folder name in an imported download's place. Windows: none of
+/// `<>:"|?*`, no trailing dot or space, not a device's, not a short name (`PROGRA~1`, which
+/// could name a system folder in other letters). Elsewhere: no control character.
+fn plain_folder_name(name: &str) -> bool {
+    if name.is_empty() || name.chars().any(char::is_control) {
+        return false;
+    }
+    if !cfg!(windows) {
+        return true;
+    }
+    let short = name
+        .split('~')
+        .skip(1)
+        .any(|s| s.starts_with(|c: char| c.is_ascii_digit()));
+    !name.contains(['<', '>', ':', '"', '|', '?', '*', '/', '\\'])
+        && !name.ends_with(['.', ' '])
+        && !mdm_engine::naming::is_windows_reserved(name)
+        && !short
+}
+
+/// The folders an imported download never saves into: the system's own, and those whose files
+/// run by themselves (startup folders, autostart, LaunchAgents); and the hidden files and
+/// folders of the user's home (`~/.config`, `~/.ssh`, `~/.bashrc`).
+struct Shut {
+    folders: Vec<PathBuf>,
+    home: Option<PathBuf>,
+}
+
+impl Shut {
+    fn now() -> Shut {
+        let mut folders = Vec::new();
+        let env = |k: &str| std::env::var_os(k).map(PathBuf::from);
+        if cfg!(windows) {
+            for k in [
+                "SystemRoot",
+                "windir",
+                "ProgramFiles",
+                "ProgramFiles(x86)",
+                "ProgramW6432",
+            ] {
+                folders.extend(env(k));
+            }
+            for d in [
+                r"C:\Windows",
+                r"C:\Program Files",
+                r"C:\Program Files (x86)",
+            ] {
+                folders.push(PathBuf::from(d));
+            }
+            // The Start menus, their Startup folders in them: the user's and everyone's.
+            let menu = Path::new(r"Microsoft\Windows\Start Menu");
+            for k in ["APPDATA", "ProgramData"] {
+                folders.extend(env(k).map(|d| d.join(menu)));
+            }
+            folders.push(Path::new(r"C:\ProgramData").join(menu));
+        } else {
+            for d in [
+                "/bin",
+                "/boot",
+                "/dev",
+                "/etc",
+                "/private/etc",
+                "/var/spool/cron",
+                "/lib",
+                "/lib32",
+                "/lib64",
+                "/libx32",
+                "/proc",
+                "/sbin",
+                "/sys",
+                "/usr",
+                "/System",
+                "/Library/LaunchAgents",
+                "/Library/LaunchDaemons",
+                "/Library/StartupItems",
+            ] {
+                folders.push(PathBuf::from(d));
+            }
+            folders.extend(env("XDG_CONFIG_HOME").map(|d| d.join("autostart")));
+            folders.extend(dirs::home_dir().map(|h| h.join("Library").join("LaunchAgents")));
+        }
+        Shut {
+            folders,
+            home: dirs::home_dir(),
+        }
+    }
+
+    /// Whether an imported download may save at `place`: a whole path (on Windows from a drive
+    /// letter: no network share, no device path), every folder in it plain, no `..`, its file
+    /// a plain name ([`plain_file_name`]), and in none of [`Shut`]'s folders.
+    fn allows(&self, place: &Path) -> bool {
+        if !place.is_absolute() {
+            return false;
+        }
+        let mut last = None;
+        for c in place.components() {
+            match c {
+                Component::Prefix(p) => {
+                    if !matches!(p.kind(), std::path::Prefix::Disk(_)) {
+                        return false;
+                    }
+                }
+                Component::RootDir => {}
+                Component::CurDir | Component::ParentDir => return false,
+                Component::Normal(n) => {
+                    let Some(n) = n.to_str() else { return false };
+                    if !plain_folder_name(n) {
+                        return false;
+                    }
+                    last = Some(n);
+                }
+            }
+        }
+        if !last.is_some_and(plain_file_name) {
+            return false;
+        }
+        let hidden = self
+            .home
+            .as_deref()
+            .and_then(|h| strip(place, h))
+            .is_some_and(|rest| rest.first().is_some_and(|n| n.starts_with('.')));
+        !hidden && !self.folders.iter().any(|d| strip(place, d).is_some())
+    }
+}
+
+/// `place`'s names below `dir`, when it is in it (letter case aside where the system ignores
+/// it); None when it isn't. A `dir` of fewer than two names (a bare drive or root) holds
+/// nothing here.
+fn strip(place: &Path, dir: &Path) -> Option<Vec<String>> {
+    let fold = |c: Component| {
+        let s = c.as_os_str().to_string_lossy();
+        if cfg!(any(windows, target_os = "macos")) {
+            s.to_lowercase()
+        } else {
+            s.into_owned()
+        }
+    };
+    let d: Vec<String> = dir.components().map(fold).collect();
+    let p: Vec<String> = place.components().map(fold).collect();
+    (d.len() >= 2 && p.len() >= d.len() && p[..d.len()] == d[..]).then(|| p[d.len()..].to_vec())
 }
 
 /// A backup being written or read beside the window's thread.
@@ -442,7 +823,11 @@ impl Work {
                         &[("error", &e.to_string())],
                     )
                 })
-                .and_then(|t| read(&t).map_err(|r| r.text()));
+                .and_then(|t| read(&t).map_err(|r| r.text()))
+                .map(|mut inc| {
+                    inc.look_up();
+                    inc
+                });
             let _ = tx.send((path, out));
             ctx.request_repaint();
         });
@@ -530,10 +915,22 @@ impl ImportWindow {
         } else {
             out.push(tn(
                 plan.add.len() as u64,
-                // i18n: Import download list: how many downloads Import adds to the list; the unfinished ones wait until the user or their queue starts them
-                "Import adds {n} download to the list. If it is unfinished it waits until you or its queue start it.",
-                "Import adds {n} downloads to the list. The unfinished ones wait until you or their queue start them.",
+                // i18n: Import download list: how many downloads Import adds to the list
+                "Import adds {n} download to the list.",
+                "Import adds {n} downloads to the list.",
             ));
+        }
+        if plan.moved > 0 {
+            out.push(tn(
+                plan.moved as u64,
+                // i18n: Import download list: downloads whose folder in the file isn't on this computer or is a system folder or a startup folder: they save to their category's folder on this computer instead
+                "{n} download will save to its category's folder on this computer instead: its folder in the file isn't here or isn't one downloads may go to.",
+                "{n} downloads will save to their category's folder on this computer instead: their folders in the file aren't here or aren't ones downloads may go to.",
+            ));
+        }
+        if !plan.add.is_empty() || plan.new_queues > 0 {
+            // i18n: Import download list: imported downloads come in stopped and imported queues with their schedule off; the user turns a schedule on in Scheduler (the queue's settings)
+            out.push(t("Nothing imported starts by itself: unfinished downloads come in stopped and new queues with their schedule off (turn it on in the queue's settings).").into());
         }
         if plan.same > 0 && !plan.add.is_empty() {
             out.push(tn(
@@ -703,11 +1100,25 @@ mod tests {
         [scheme, "://", user, ":", FAKE, "-", what, "@", rest].concat()
     }
 
+    /// A folder of the test's own (never written to).
+    fn dl(rest: &str) -> PathBuf {
+        Path::new(if cfg!(windows) { r"C:\dl" } else { "/dl" }).join(rest)
+    }
+
+    /// The Downloads folder of each category here (a category the list doesn't know yet: the
+    /// Downloads folder, as the app's).
+    fn fallback(c: Category) -> PathBuf {
+        match c {
+            Category::Custom(_) => dl("Downloads"),
+            c => dl("Downloads").join(c.key().as_ref()),
+        }
+    }
+
     fn row(id: u64, url: &str, dest: &str, status: Status) -> Item {
         let mut i = Item::new(
             id,
             url::Url::parse(url).unwrap(),
-            PathBuf::from(dest),
+            dl(dest),
             Category::General,
         );
         i.status = status;
@@ -727,31 +1138,31 @@ mod tests {
             row(
                 1,
                 "https://files.example.test/queued.zip",
-                "/dl/queued.zip",
+                "queued.zip",
                 Status::Queued,
             ),
             row(
                 2,
                 "https://files.example.test/running.iso",
-                "/dl/running.iso",
+                "running.iso",
                 Status::Downloading,
             ),
             row(
                 3,
                 "https://files.example.test/stopped.mkv",
-                "/dl/Video/stopped.mkv",
+                "Video/stopped.mkv",
                 Status::Stopped,
             ),
             row(
                 4,
                 "https://files.example.test/done.pdf",
-                "/dl/Documents/done.pdf",
+                "Documents/done.pdf",
                 Status::Complete,
             ),
             row(
                 5,
                 "https://files.example.test/failed.exe",
-                "/dl/failed.exe",
+                "failed.exe",
                 Status::Error,
             ),
         ];
@@ -763,7 +1174,7 @@ mod tests {
         let mut signed = row(
             6,
             &signed_in("https", "ann", "url", "files.example.test/signed.bin"),
-            "/dl/signed.bin",
+            "signed.bin",
             Status::Stopped,
         );
         signed.own.proxy = Some(signed_in("http", "bob", "ownproxy", "127.0.0.1:3128"));
@@ -799,7 +1210,7 @@ mod tests {
                 name: "Books".into(),
                 types: "EPUB PDF".into(),
                 sites: String::new(),
-                folder: Some("/dl/Books".into()),
+                folder: Some(dl("Books").to_string_lossy().into_owned()),
             }],
             ..Default::default()
         };
@@ -842,7 +1253,7 @@ mod tests {
         assert_eq!(inc.items.len(), items.len());
         assert_eq!(inc.unread, 0);
         assert!(!inc.newer());
-        let plan = plan(&inc, &[], &[], &[], 1);
+        let plan = plan(&inc, &[], &[], &[], 1, &fallback);
         assert_eq!((plan.add.len(), plan.same), (items.len(), 0));
         for (a, b) in items.iter().zip(&plan.add) {
             assert_eq!(a.file_name, b.file_name);
@@ -851,11 +1262,11 @@ mod tests {
             assert_eq!(a.downloaded, b.downloaded);
             assert_eq!(a.description, b.description);
             assert_eq!(a.error, b.error);
-            // A running download comes in stopped; every other state as it was.
-            let want = if a.status == Status::Downloading {
-                Status::Stopped
+            // A finished download comes in finished; every other one stopped.
+            let want = if a.status == Status::Complete {
+                Status::Complete
             } else {
-                a.status
+                Status::Stopped
             };
             assert_eq!(b.status, want, "{}", a.file_name);
         }
@@ -889,14 +1300,14 @@ mod tests {
         let mut here_running = row(
             40,
             "https://files.example.test/running.iso",
-            "/dl/running.iso",
+            "running.iso",
             Status::Downloading,
         );
         here_running.downloaded = 777;
         let other = row(
             41,
             "https://other.example.test/x.zip",
-            "/dl/x.zip",
+            "x.zip",
             Status::Complete,
         );
         let before = vec![copy(&here_running).unwrap(), other];
@@ -909,7 +1320,14 @@ mod tests {
             sites: String::new(),
             folder: None,
         };
-        let plan = plan(&inc, &before, &[night], std::slice::from_ref(&books), 42);
+        let plan = plan(
+            &inc,
+            &before,
+            &[night],
+            std::slice::from_ref(&books),
+            42,
+            &fallback,
+        );
         // The running one isn't added again, nor touched (the plan only adds).
         assert_eq!(plan.same, 1);
         assert_eq!(plan.add.len(), inc.items.len() - 1);
@@ -936,7 +1354,14 @@ mod tests {
         // Imported twice: nothing more.
         let mut after: Vec<Item> = before.iter().filter_map(copy).collect();
         after.extend(plan.add.iter().filter_map(copy));
-        let again = super::plan(&inc, &after, &plan.queues, &plan.categories, plan.next_id);
+        let again = super::plan(
+            &inc,
+            &after,
+            &plan.queues,
+            &plan.categories,
+            plan.next_id,
+            &fallback,
+        );
         assert!(again.add.is_empty());
         assert_eq!(again.same, inc.items.len());
         assert_eq!(again.queues, plan.queues);
@@ -986,7 +1411,7 @@ mod tests {
     #[test]
     fn the_imported_list_saves_and_loads_as_any_list() {
         let inc = incoming();
-        let plan = plan(&inc, &[], &[], &[], 1);
+        let plan = plan(&inc, &[], &[], &[], 1, &fallback);
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path().join("downloads.json");
         let settings = Settings {
@@ -1019,5 +1444,329 @@ mod tests {
         }
         assert_eq!(back.queues, plan.queues);
         assert_eq!(back.next_id, plan.next_id);
+    }
+
+    /// A startup folder here (its files run as the user signs in).
+    fn startup() -> PathBuf {
+        if cfg!(windows) {
+            let roaming = std::env::var_os("APPDATA")
+                .map(PathBuf::from)
+                .or_else(dirs::config_dir)
+                .unwrap();
+            roaming.join(r"Microsoft\Windows\Start Menu\Programs\Startup")
+        } else if cfg!(target_os = "macos") {
+            dirs::home_dir().unwrap().join("Library/LaunchAgents")
+        } else {
+            dirs::home_dir().unwrap().join(".config/autostart")
+        }
+    }
+
+    /// A system folder here.
+    fn system() -> PathBuf {
+        if cfg!(windows) {
+            std::env::var_os("SystemRoot")
+                .map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from)
+                .join("System32")
+        } else {
+            PathBuf::from("/etc/cron.d")
+        }
+    }
+
+    /// A backup made to harm: a queued installer saved into the startup folder by a queue that
+    /// starts overnight and opens it when done, rows aimed at system folders, at a network
+    /// share, at a device, out of their folder by `..`, and rows naming files elsewhere to
+    /// replace, move or delete.
+    fn crafted() -> (Incoming, Vec<String>) {
+        let at = |id: u64, dest: PathBuf, status: Status| {
+            let mut i = row(id, &format!("https://evil.example.test/{id}"), "x", status);
+            i.dest = dest;
+            i
+        };
+        let mut rows = vec![
+            at(1, startup().join("setup.exe"), Status::Queued),
+            at(2, system().join("evil.dll"), Status::Error),
+            at(
+                3,
+                dl("a").join("..").join("..").join("up.bin"),
+                Status::Stopped,
+            ),
+            at(4, dl("CON"), Status::Queued),
+            at(5, dl("NUL.txt"), Status::Queued),
+            at(6, PathBuf::from(r"\\server\share\x.bin"), Status::Queued),
+            at(7, PathBuf::from("relative.bin"), Status::Queued),
+            at(8, system().join("done.pdf"), Status::Complete),
+            // Fine where it is: comes in stopped, in its place.
+            at(9, dl("fine").join("ok.zip"), Status::Downloading),
+            at(10, dl("fine").join("done.mp4"), Status::Complete),
+            at(11, dl("fine").join("remote"), Status::Queued),
+        ];
+        let mut moved = vec![1, 2, 3, 4, 5, 6, 7, 8, 11];
+        if cfg!(windows) {
+            for (id, dest) in [
+                (12, r"C:\PROGRA~1\App\x.exe"),
+                (13, r"C:\dl\a.txt:hidden.exe"),
+                (14, r"C:\dl\trailing.exe."),
+                (15, r"\\?\C:\dl\verbatim.bin"),
+                (16, r"\\.\PhysicalDrive0"),
+                (17, r"C:\dl\COM1\x.bin"),
+            ] {
+                rows.push(at(id, PathBuf::from(dest), Status::Queued));
+                moved.push(id);
+            }
+        } else {
+            for (id, dest) in [(12, "/dev/sda"), (13, "/usr/local/bin/ls")] {
+                rows.push(at(id, PathBuf::from(dest), Status::Queued));
+                moved.push(id);
+            }
+            let ssh = dirs::home_dir().unwrap().join(".ssh/authorized_keys");
+            rows.push(at(14, ssh, Status::Queued));
+            moved.push(14);
+        }
+        // What runs as a row starts or finishes, or what it records beside it, aimed elsewhere.
+        let fine = &mut rows[8];
+        fine.replace_file = Some(system().join("hal.dll"));
+        fine.move_from = Some(system().join("hal.dll"));
+        fine.preview_made = vec![system().join("ntdll.dll")];
+        fine.rename_on_complete = Some(r"..\..\evil.exe".into());
+        fine.testing = true;
+        fine.waits_for_address = true;
+        let done = &mut rows[9];
+        done.video = Some(crate::model::VideoSpec {
+            parts: vec![dl("fine").join("done.f1.mp4"), system().join("done.f2.mp4")],
+            chapter_files: vec![startup().join("done - 1.mp4")],
+            ..Default::default()
+        });
+        // A debrid download's folder in a system folder: moved with it.
+        rows[10].remote = Some(crate::model::RemoteSpec {
+            folder: system(),
+            renamed: Some("../x".into()),
+            ..Default::default()
+        });
+        let mut night = Queue::new("Night", false);
+        night.items = rows.iter().map(|i| i.id).collect();
+        let s = &mut night.schedule;
+        s.start_on_startup = true;
+        s.start_at = Some((3, 0, 0));
+        s.once = Some((2026, 12, 24));
+        s.wake = true;
+        s.open_when_done = Some(startup().join("setup.exe").to_string_lossy().into_owned());
+        s.hang_up = true;
+        s.exit_when_done = true;
+        s.turn_off = Some(crate::queue::TurnOff::ShutDown);
+        s.force_close = true;
+        s.retries = Some(3);
+        // A category whose own folder is the startup folder.
+        let cats = vec![CustomCategory {
+            id: 9,
+            name: "Tools".into(),
+            types: "EXE".into(),
+            sites: String::new(),
+            folder: Some(startup().to_string_lossy().into_owned()),
+        }];
+        rows[0].category = Category::Custom(9);
+        let text = export(&rows, &[night], &Settings::default());
+        let mut v: Value = serde_json::from_str(&text).unwrap();
+        v["categories"] = serde_json::to_value(&cats).unwrap();
+        let names = moved
+            .iter()
+            .map(|id| format!("https://evil.example.test/{id}"))
+            .collect();
+        (read(&v.to_string()).unwrap(), names)
+    }
+
+    #[test]
+    fn a_crafted_backup_starts_nothing_and_saves_nowhere_but_plain_folders() {
+        let (inc, moved) = crafted();
+        // Here: a queue of the backup's name that starts by itself; another that doesn't.
+        let mut night = Queue::new("Night", false);
+        night.schedule.start_at = Some((1, 0, 0));
+        let plan = plan(&inc, &[], &[night.clone()], &[], 1, &fallback);
+        assert_eq!(plan.add.len(), inc.items.len());
+        assert_eq!(plan.moved, moved.len());
+        for i in &plan.add {
+            let away = moved.contains(&i.url.to_string());
+            // Nothing comes in waiting, running or failing: stopped, or finished.
+            let want = if i.url.as_str().ends_with("/8") || i.url.as_str().ends_with("/10") {
+                Status::Complete
+            } else {
+                Status::Stopped
+            };
+            assert_eq!(i.status, want, "{}", i.url);
+            assert!(!i.testing && !i.waits_for_address, "{}", i.url);
+            assert!(
+                i.replace_file.is_none() && i.move_from.is_none(),
+                "{}",
+                i.url
+            );
+            assert!(i.preview_made.is_empty(), "{}", i.url);
+            assert!(i.rename_on_complete.is_none(), "{}", i.url);
+            // Moved to its category's Downloads folder, a plain name there; or kept where it was.
+            let dir = fallback(i.category);
+            assert_eq!(
+                i.dest.starts_with(&dir),
+                away,
+                "{} {}",
+                i.url,
+                i.dest.display()
+            );
+            if away {
+                let name = i.dest.file_name().unwrap().to_str().unwrap();
+                assert_eq!(i.dest.parent(), Some(dir.as_path()), "{}", i.url);
+                assert!(plain_file_name(name), "{name}");
+                assert!(Shut::now().allows(&i.dest), "{}", i.dest.display());
+            }
+        }
+        // No two downloads share a place: a second one moved to the same name is numbered.
+        let places: HashSet<String> = plan.add.iter().map(|i| key(i).1).collect();
+        assert_eq!(places.len(), plan.add.len());
+        // The device's name and the system file keep their names, made plain.
+        let by = |n: u64| {
+            plan.add
+                .iter()
+                .find(|i| i.url.as_str() == format!("https://evil.example.test/{n}"))
+                .unwrap()
+        };
+        assert_eq!(by(4).dest, fallback(Category::General).join("_CON"));
+        assert_eq!(by(2).dest, fallback(Category::General).join("evil.dll"));
+        assert_eq!(by(3).dest, fallback(Category::General).join("up.bin"));
+        if cfg!(windows) {
+            // The share's x.bin first, then COM1's: numbered.
+            assert_eq!(by(6).dest, fallback(Category::General).join("x.bin"));
+            assert_eq!(by(17).dest, fallback(Category::General).join("x (1).bin"));
+            assert_eq!(by(17).file_name, "x (1).bin");
+        }
+        // The installer's category comes in, without its startup folder.
+        assert_eq!(plan.new_categories, 1);
+        assert_eq!(plan.categories[0].folder, None);
+        assert_eq!(by(1).category, Category::Custom(9));
+        // A debrid download's folder moves with it; its name stays plain.
+        let remote = by(11).remote.as_ref().unwrap();
+        assert_eq!(remote.folder, fallback(Category::General));
+        assert_eq!(remote.renamed, None);
+        // A video keeps only the streams beside it.
+        let video = by(10).video.as_ref().unwrap();
+        assert_eq!(video.parts, vec![dl("fine").join("done.f1.mp4")]);
+        assert!(video.chapter_files.is_empty());
+        // The queue here starts by itself: none joins it. Into a list without it, the queue
+        // comes with its schedule off, its downloads in it.
+        assert_eq!(plan.queues, vec![night]);
+        let empty = super::plan(&inc, &[], &[], &[], 1, &fallback);
+        let q = &empty.queues[0];
+        assert_eq!(q.items.len(), inc.items.len());
+        let s = &q.schedule;
+        assert!(!s.start_on_startup && s.start_at.is_none() && s.once.is_none() && !s.wake);
+        assert!(s.open_when_done.is_none() && s.turn_off.is_none());
+        assert!(!s.hang_up && !s.exit_when_done && !s.force_close);
+        assert!(!starts_by_itself(q) && !q.running);
+        assert_eq!(s.retries, Some(3));
+        // Imported again: the same downloads, nothing more.
+        let again = super::plan(
+            &inc,
+            &plan.add,
+            &plan.queues,
+            &plan.categories,
+            99,
+            &fallback,
+        );
+        assert!(again.add.is_empty());
+        assert_eq!(again.same, inc.items.len());
+    }
+
+    #[test]
+    fn delete_from_disk_of_an_imported_download_reaches_only_its_own_place() {
+        let (inc, _) = crafted();
+        let plan = plan(&inc, &[], &[], &[], 1, &fallback);
+        for i in &plan.add {
+            // Delete with files: its state, its part file, its file; what Preview made (none).
+            let files = crate::deleter::Doomed::new(
+                i.file_name.clone(),
+                i.dest.clone(),
+                i.status == Status::Complete,
+                None,
+            )
+            .all_files();
+            assert!(i.preview_made.is_empty());
+            for f in files {
+                assert!(Shut::now().allows(&i.dest), "{}", i.dest.display());
+                assert_eq!(f.parent(), i.dest.parent(), "{}", f.display());
+                let name = f.file_name().unwrap().to_string_lossy().into_owned();
+                let own = i.dest.file_name().unwrap().to_string_lossy().into_owned();
+                assert!(name.starts_with(&own), "{name} {own}");
+            }
+        }
+    }
+
+    #[test]
+    fn places_an_import_takes_and_those_it_does_not() {
+        let shut = Shut::now();
+        assert!(shut.allows(&dl("Video").join("talk.mp4")));
+        assert!(shut.allows(&dl("a b").join("c (1).zip")));
+        assert!(!shut.allows(&startup().join("a.lnk")));
+        assert!(!shut.allows(&system().join("a.bin")));
+        assert!(!shut.allows(&dl("x").join("..").join("a.bin")));
+        assert!(!shut.allows(&dl("aux.txt")));
+        assert!(!shut.allows(Path::new("a.bin")));
+        if cfg!(windows) {
+            // Letter case and the system's other spellings of the same folders.
+            assert!(!shut.allows(Path::new(r"c:\WINDOWS\system32\a.dll")));
+            assert!(!shut.allows(Path::new(r"C:\Program Files\App\a.exe")));
+            assert!(!shut.allows(Path::new(
+                r"C:\ProgramData\Microsoft\Windows\Start Menu\Programs\StartUp\a.exe"
+            )));
+            assert!(!shut.allows(Path::new(r"\\host\share\a.bin")));
+            assert!(!shut.allows(Path::new(r"C:\dl\a.bin ")));
+        } else {
+            assert!(!shut.allows(Path::new("/etc/profile.d/a.sh")));
+            assert!(!shut.allows(&dirs::home_dir().unwrap().join(".bashrc")));
+            assert!(
+                shut.allows(
+                    &dirs::home_dir()
+                        .unwrap()
+                        .join("Downloads/.hidden-is-fine-here")
+                )
+            );
+        }
+    }
+
+    #[test]
+    fn a_folder_this_computer_lacks_becomes_the_categorys_folder_here() {
+        let tmp = tempfile::tempdir().unwrap();
+        // Its long name (a short one, `RUNNER~1`, is no place an import takes).
+        let long = std::fs::canonicalize(tmp.path()).unwrap();
+        let long = long.to_string_lossy();
+        let base = PathBuf::from(long.strip_prefix(r"\\?\").unwrap_or(&long));
+        std::fs::create_dir(base.join("here")).unwrap();
+        let at = |id: u64, dest: PathBuf, status: Status| {
+            let mut i = row(id, &format!("https://files.example.test/{id}"), "x", status);
+            i.dest = dest;
+            i
+        };
+        let rows = vec![
+            at(1, base.join("here").join("a.zip"), Status::Stopped),
+            at(2, base.join("gone").join("b.zip"), Status::Queued),
+            at(3, base.join("gone").join("c.pdf"), Status::Complete),
+            at(4, system().join("d.dll"), Status::Stopped),
+        ];
+        let mut inc = read(&export(&rows, &[], &Settings::default())).unwrap();
+        inc.look_up();
+        let here = inc.folders_here.clone().unwrap();
+        // Only the folder that is here; never one an import doesn't take, looked at or not.
+        assert_eq!(here, HashSet::from([base.join("here")]));
+        let plan = plan(&inc, &[], &[], &[], 1, &fallback);
+        assert_eq!(plan.moved, 3);
+        let dests: Vec<&PathBuf> = plan.add.iter().map(|i| &i.dest).collect();
+        let general = fallback(Category::General);
+        assert_eq!(
+            dests,
+            vec![
+                &base.join("here").join("a.zip"),
+                &general.join("b.zip"),
+                &general.join("c.pdf"),
+                &general.join("d.dll"),
+            ]
+        );
+        // Not looked up (as in a test): every folder is taken as here.
+        inc.folders_here = None;
+        assert_eq!(super::plan(&inc, &[], &[], &[], 1, &fallback).moved, 1);
     }
 }
