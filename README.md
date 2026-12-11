@@ -25,7 +25,14 @@
 </p>
 
 <p align="center">
-  <a href="https://youtu.be/TATDxWuu4Q8"><img src="docs/images/film-thumb.webp" alt="Mister Download Manager film, 1:09, plays on YouTube" width="880"></a>
+  <a href="https://github.com/anefzaoui/misterdownloadmanager/releases/latest"><img src="docs/images/mac-luna.webp" alt="Mister Download Manager on macOS in its Luna look: the categories, the toolbar and the download list" width="920"></a>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/platforms-dark.svg">
+    <img src="docs/images/platforms-light.svg" alt="Runs on Windows 10 and 11, macOS (experimental), Linux (Ubuntu, Debian, Fedora, Mint, Arch, openSUSE) and Android; Windows 7 and Google Play coming" width="880">
+  </picture>
 </p>
 
 <p align="center">
@@ -42,19 +49,10 @@
   87 languages · no ads, no trial, no sign-up
 </p>
 
-<table align="center">
-  <tr>
-    <td align="center" width="210"><img src="docs/images/icons/faster.png" width="76" alt=""><h1>5×</h1><b>Faster</b><br><sub>a 1 GB file: 1 s instead of 5.5 s, on a local test server</sub></td>
-    <td align="center" width="210"><img src="docs/images/icons/languages.png" width="76" alt=""><h1>+47</h1><b>More languages</b><br><sub>87 instead of IDM's 40</sub></td>
-    <td align="center" width="210"><img src="docs/images/icons/free.png" width="76" alt=""><h1>100%</h1><b>Cheaper (free!)</b><br><sub>no licence, no trial, ever</sub></td>
-    <td align="center" width="210"><img src="docs/images/icons/torrent.png" width="76" alt=""><h1>Torrent</h1><b>Supported fully</b><br><sub>magnet links, .torrent files, seeding</sub></td>
-  </tr>
-</table>
-
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/main-dark.webp">
-    <img src="docs/images/main-light.webp" alt="Mister Download Manager's main window: categories, toolbar and a list of downloads" width="920">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/stats-dark.svg">
+    <img src="docs/images/stats-light.svg" alt="5 times faster: a 1 GB file in 1 s instead of 5.5 s, on a local test server. 47 more languages: 87 instead of IDM's 40. 100% cheaper: free, no licence, no trial, ever. Torrents supported fully: magnet links, .torrent files, seeding." width="880">
   </picture>
 </p>
 
@@ -66,6 +64,10 @@
   <a href="https://addons.mozilla.org/firefox/addon/mister-download-manager/"><img src="https://img.shields.io/amo/v/mister-download-manager?logo=firefoxbrowser&label=Firefox%20add-on" alt="Firefox add-on"></a>
   <a href="https://chromewebstore.google.com/detail/mister-download-manager/ejoleppdfgjdndddcjoehopknmlglojp"><img src="https://img.shields.io/chrome-web-store/v/ejoleppdfgjdndddcjoehopknmlglojp?logo=googlechrome&label=Chrome%20Web%20Store" alt="Chrome Web Store"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/anefzaoui/misterdownloadmanager" alt="GPL-3.0 license"></a>
+</p>
+
+<p align="center">
+  <a href="https://youtu.be/TATDxWuu4Q8"><img src="docs/images/film-thumb.webp" alt="Mister Download Manager film, 1:09, plays on YouTube" width="880"></a>
 </p>
 
 | 🚀 [Download](#download) | ⚡ [Why switch](#why-switch-from-idm) | 🖼️ [Screenshots](#screenshots) | ✨ [Getting started](docs/getting-started.md) | 📜 [Help and tutorials](docs/README.md) |
