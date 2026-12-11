@@ -861,6 +861,16 @@ fn app() -> eframe::Result {
     if unix::csd::transparent_main() {
         viewport = viewport.with_transparent(true);
     }
+    // Linux: built without the window manager's decorations when it starts in a drawn look, so
+    // the window manager places the window itself where it was saved, not its frame there
+    // (stripped at the first frame instead, xfwm4 kept the window where its frame had put it:
+    // a few pixels further at each start).
+    #[cfg(target_os = "linux")]
+    if unix::csd::undecorated_main(theme::draws_caption(&theme::startup_id(
+        &loaded.settings.theme,
+    ))) {
+        viewport = viewport.with_decorations(false);
+    }
     // macOS: a window that can be transparent, for a drawn look's title bar (theme API step 9,
     // unix::frame_apply): the outside of its rounded corners is left so. Only a window made so
     // gets a surface with an alpha channel; the System look paints the whole window, and
