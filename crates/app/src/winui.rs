@@ -9712,7 +9712,7 @@ pub mod caption {
     /// outside the window) where the system shapes them itself (Windows 11's preference, Windows
     /// 7's region), where the theme's are square, or where its `corners.fallback` says `square`;
     /// with `paint`, their radius and the frame's outer ring, painted outside them (none without
-    /// a ring); on a transparent window, their radius and a transparent outside.
+    /// a ring).
     fn bar_corners(
         ch: &crate::chromespec::Chrome,
         pal: &crate::palette::Palette,
@@ -9722,11 +9722,9 @@ pub mod caption {
         if !crate::chromeapply::bar_paints_corners(&caps, ch) {
             return None;
         }
-        let top = ch.corners.top;
-        if caps.shape == crate::chromeapply::Shape::Alpha {
-            return Some((top, Color32::TRANSPARENT));
-        }
-        ch.rings(pal, active).first().map(|ring| (top, *ring))
+        ch.rings(pal, active)
+            .first()
+            .map(|ring| (ch.corners.top, *ring))
     }
 
     thread_local! {
