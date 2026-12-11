@@ -18,3 +18,9 @@ glyph-width = 1.4
 
 [frame]
 clear-system-border = false
+
+# Mac OS X: small rounded top corners, square bottom ones.
+[corners]
+top = 5
+bottom = 0
+fallback = "square"
