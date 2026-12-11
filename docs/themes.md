@@ -216,7 +216,7 @@ does depends on what the session offers, never on the desktop's or the distribut
 - The desktop still moves and sizes the window: drag the bar to move it (its snapping and tiling
   work as for its own windows), drag an edge or a corner to size it, double-click the bar to
   maximize or restore it. A right-click on the bar opens the desktop's own window menu where it
-  has one for such windows (GNOME, KDE, XFCE, Cinnamon, MATE on X11), else MDM's (Restore,
+  has one for such windows (on X11: GNOME, KDE and XFCE, for example), else MDM's (Restore,
   Minimize, Maximize, Close).
 - The frame is MDM's: `width` and `[chrome.frame.rings]` round the window's sides and bottom, the
   outer ring above the bar (a theme without rings gets its bar's colour a shade darker).
@@ -232,9 +232,10 @@ does depends on what the session offers, never on the desktop's or the distribut
 - The System look keeps the desktop's own title bar and frame. So does a session without a window
   manager, and a run with `MDM_TEST_NATIVE_FRAME=1`.
 - Dialogs keep the desktop's title bar for now.
-- Known for now: switching from the System look to a drawn one while MDM runs makes the window
-  look smaller by its shadow's margin on X11 with KDE's and XFCE's window managers (they keep the
-  window's own size, shadow included), and on KDE's it stays smaller when switching back.
+- Switching between the System look and a drawn one, or compositing starting or stopping, leaves
+  the window where it was and as big as it looked: on X11 MDM measures its outline before the
+  change and puts it back once the window manager has settled it, since window managers differ in
+  what they keep when a frame or a shadow's margin comes or goes.
 
 For now the colours are read for the `windows11`, `metro`, `adwaita`, `breeze`, `aero` and `luna`
 buttons; the other looks' colours are still MDM's own, and the log says so if a theme sets them.
