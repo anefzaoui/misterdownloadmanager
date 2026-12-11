@@ -2734,9 +2734,9 @@ pub mod csd {
     }
 
     /// What [`apply`] last sent the window manager for the main window: whether MDM draws its
-    /// decorations, the shadow's margin (left, right, top, bottom) and the window's size, in
-    /// pixels.
-    type Applied = (bool, [u32; 4], [u32; 2]);
+    /// decorations, the shadow's margin (left, right, top, bottom), the band of it that takes
+    /// the pointer, and the window's size, in pixels.
+    type Applied = (bool, [u32; 4], u32, [u32; 2]);
 
     /// The last frame [`apply`] gave the main window.
     static APPLIED: Mutex<Option<Applied>> = Mutex::new(None);
@@ -2754,7 +2754,20 @@ pub mod csd {
             size.y.round().max(0.0) as u32,
         ];
         let m = u32::from(f.shadow_margin);
-        let now = (f.drawn, [m; 4], size);
+        // The band of the margin that still takes the pointer: as wide as MDM's resize areas
+        // reach out of the window (dialogs::csd_input: the frame's width, at least 6 pixels).
+        let grab = if f.resizable {
+            f.widths
+                .iter()
+                .copied()
+                .max()
+                .map_or(0, u32::from)
+                .max(6)
+                .min(m)
+        } else {
+            0
+        };
+        let now = (f.drawn, [m; 4], grab, size);
         let mut last = APPLIED.lock().unwrap_or_else(|e| e.into_inner());
         let was = *last;
         if was == Some(now) {
@@ -2767,7 +2780,7 @@ pub mod csd {
         }
         // The margin follows the window's size (its input shape is a rectangle in pixels).
         if was.is_some_and(|w| w.1 != [0; 4]) || m > 0 {
-            set_margin([m; 4], size);
+            set_margin([m; 4], grab, size);
         }
     }
 
@@ -2992,10 +3005,11 @@ pub mod csd {
     }
 
     /// The main window's painted margin (a shadow) in physical pixels, left, right, top, bottom:
-    /// left out of its input (SHAPE) and of its edges as the window manager sees them
-    /// (`_GTK_FRAME_EXTENTS`); all 0 gives the whole window back. `size` is the window's in
-    /// pixels. X11 only ([`input_shape`]).
-    pub fn set_margin(margin: [u32; 4], size: [u32; 2]) {
+    /// left out of its edges as the window manager sees them (`_GTK_FRAME_EXTENTS`) and, but for
+    /// a band `grab` pixels wide along the window's edges where a drag resizes it (as GTK's own
+    /// windows keep), out of its input (SHAPE); all 0 gives the whole window back. `size` is the
+    /// window's in pixels. X11 only ([`input_shape`]).
+    pub fn set_margin(margin: [u32; 4], grab: u32, size: [u32; 2]) {
         let window = super::MAIN_X11_WINDOW.load(Ordering::Relaxed);
         if window == 0 || !input_shape() {
             return;
@@ -3008,7 +3022,7 @@ pub mod csd {
             use x11rb::protocol::shape::{self, ConnectionExt as _};
             use x11rb::protocol::xproto::{ClipOrdering, PropMode, Rectangle};
             use x11rb::wrapper::ConnectionExt as _;
-            let [l, rt, t, b] = margin;
+            let [l, rt, t, b] = margin.map(|m| m.saturating_sub(grab));
             let rect = Rectangle {
                 x: l.min(i16::MAX as u32) as i16,
                 y: t.min(i16::MAX as u32) as i16,
