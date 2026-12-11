@@ -29,6 +29,12 @@ const RENAME_DROP: f32 = 28.0;
 /// and its system menu's "Hide to the notification area" (translated, when there is one).
 type Framed = ([f32; 2], u32, Option<String>);
 
+/// Where download `id`'s progress window keeps its place (`dialogs::place`): its Download complete
+/// takes that place in the stack of download windows (#3020).
+pub fn place_key(id: u64) -> egui::Id {
+    egui::Id::unique(("progress-pos", id))
+}
+
 /// The window's title: IDM truncates the percentage in it (44.51 % → "44%"); without a size to
 /// take a share of, only the name. The name keeps its own direction (an Arabic one doesn't pull
 /// the percentage after it).
@@ -618,7 +624,7 @@ impl Progress {
         let shown = crate::dialogs::shown_size(ctx, client);
         let vid = ViewportId::from_hash_of(("progress", self.id));
         let buttons = caption_buttons(self.tray);
-        let key = egui::Id::unique(("progress-pos", self.id));
+        let key = place_key(self.id);
         #[cfg(windows)]
         if crate::dialogs::window_was_gone(ctx, key.with("binding-pass")) {
             // The same lifecycle as keep_theme: a viewport can disappear without a close
@@ -653,7 +659,11 @@ impl Progress {
             .with_icon(crate::app_icon())
             .with_maximize_button(false);
         let phone = crate::app::phone::active(ctx);
-        if let Some(p) = crate::dialogs::place(ctx, key, [548.0, 412.0 + drop]) {
+        // In the stack of download windows (#3020), at the size it opens with, with room kept
+        // below for its details (Show details never takes it past the screen's edge or over the
+        // window under it).
+        let grow = (412.0 + drop + torrent_drop(item) - body[1]).max(0.0);
+        if let Some(p) = crate::dialogs::place(ctx, key, shown, Some(grow)) {
             builder = builder.with_position(p);
         }
         // Minimize hides it in the notification area when asked (and a tray can bring it back).
@@ -2738,10 +2748,12 @@ fn rows_bar(
 
 /// How much wider than IDM's the connections table's number column is drawn (#1101): its
 /// numbers (`widest`, the widest one's width) have 13 px before the column's line, its title
-/// (`title`'s width) 25 px; the columns after it move over by the rest. 0 when both fit (one
-/// and two digits in the classic look).
+/// (`title`'s width) 20 px: the shared header (columns.rs) starts a title 6 px into its column
+/// and cuts it 4 px before the column's line, so a long one ("ลำดับที่" in Thai) widens the column
+/// instead of ending in "..." (#3005 started it at the list's edge to the same end). The columns
+/// after it move over by the rest. 0 when both fit (one and two digits in the classic look).
 fn number_column_extra(widest: f32, title: f32) -> f32 {
-    (widest - 13.0).max(title - 25.0).max(0.0).ceil().min(60.0)
+    (widest - 13.0).max(title - 20.0).max(0.0).ceil().min(60.0)
 }
 
 /// How far the check or the merge after the last byte has come (#736), when it is under way
@@ -3306,12 +3318,52 @@ mod tests {
         assert_eq!(number_column_extra(12.0, 11.0), 0.0, "10 to 99");
         assert_eq!(number_column_extra(18.0, 11.0), 5.0, "100 to 128");
         assert_eq!(number_column_extra(14.5, 11.0), 2.0, "wider digits");
-        assert_eq!(number_column_extra(6.0, 31.0), 6.0, "a longer title");
+        assert_eq!(number_column_extra(6.0, 31.0), 11.0, "a longer title");
         assert_eq!(
             number_column_extra(500.0, 11.0),
             60.0,
             "never past the Info column"
         );
+    }
+
+    /// The number column's title is whole in the shared header, however long it is in the
+    /// language ("N." is "ลำดับที่" in Thai): the column is widened for it (#1101), as it was
+    /// before the tables shared one header, which starts each title 6 px into its column
+    /// (#3005, which kept that title at the list's edge instead, showed it was cut).
+    #[test]
+    fn the_number_columns_title_is_whole() {
+        // Up to the 60 px the column grows by at most (it never pushes Info away).
+        for title in ["N.", "Nr.", "Rhif", "Uimh.", "Number"] {
+            let ctx = egui::Context::default();
+            let raw = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(600.0, 400.0))),
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(raw, |ui| {
+                let dx = number_column_extra(6.0, winui::text_width(ui.painter(), title));
+                crate::columns::Table {
+                    key: "t-number-title",
+                    head: Rect::from_min_max(pos2(19.0, 275.0), pos2(511.0, 299.0)),
+                    titles: &[title, "Downloaded", "Info"],
+                    defaults: &[30.0 + dx, 100.0, 362.0 - dx],
+                }
+                .show(ui, |_| 0.0);
+            });
+            let shown: Vec<String> = out
+                .shapes
+                .iter()
+                .filter_map(|c| match &c.shape {
+                    egui::Shape::Text(t) => Some(t.galley.text().to_owned()),
+                    _ => None,
+                })
+                .collect();
+            // Nothing is painted here.
+            out.textures_delta.clear();
+            assert!(
+                shown.iter().any(|t| t == title),
+                "{title:?} is cut: {shown:?}"
+            );
+        }
     }
 
     /// Other languages put their share in plain brackets, without English's inner spaces
