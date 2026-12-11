@@ -192,7 +192,7 @@ The Speed Limiter keeps MDM from using all of your connection.
 ### For every download
 
 1. Choose **Downloads → Speed Limiter → Settings...**.
-2. Set **Maximum download speed for one file** in KBytes/sec. It starts at 10, so set it before you turn the limiter on.
+2. Set **Maximum download speed for one file** in KBytes/sec (in Kbit/s when **Options → Regional → Show download speeds in bits per second** is on). It starts at 10 KBytes/sec, so set it before you turn the limiter on.
 3. Click **OK**.
 4. Choose **Downloads → Speed Limiter → Turn on**. **Turn off** gives full speed again.
 

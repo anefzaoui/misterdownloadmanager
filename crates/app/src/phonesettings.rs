@@ -597,6 +597,8 @@ impl App {
                 let number = |title: &str, v: String, unit: Option<&str>, takes: String| {
                     Dialog::text(title, &takes, &v, true, unit)
                 };
+                // The speed boxes' unit (#2674).
+                let unit = crate::model::LimitUnit::now();
                 let d = match edit {
                     Edit::Connections => number(
                         crate::i18n::t("Connections per download"),
@@ -606,12 +608,9 @@ impl App {
                     ),
                     Edit::SpeedKb => number(
                         crate::i18n::t("Top speed for each download"),
-                        s.speed_limit_kb.to_string(),
-                        Some(
-                            // i18n: the phone's unit of a speed, kilobytes a second (the app writes speeds so everywhere)
-                            crate::i18n::t("KB/s"),
-                        ),
-                        range_text(1, 10_000_000),
+                        unit.shown_kb(s.speed_limit_kb).to_string(),
+                        Some(unit.short_word()),
+                        range_text(1, unit.shown_kb(10_000_000)),
                     ),
                     Edit::TorrentPort => number(
                         no_colon(crate::i18n::t("Port:")),
@@ -626,12 +625,9 @@ impl App {
                     ),
                     Edit::UploadKb => number(
                         crate::i18n::t("Upload limit"),
-                        s.torrent_upload_kb.max(1).to_string(),
-                        Some(
-                            // i18n: the phone's unit of a speed, kilobytes a second (the app writes speeds so everywhere)
-                            crate::i18n::t("KB/s"),
-                        ),
-                        range_text(1, 10_000_000),
+                        unit.shown_kb(s.torrent_upload_kb.max(1)).to_string(),
+                        Some(unit.short_word()),
+                        range_text(1, unit.shown_kb(10_000_000)),
                     ),
                     Edit::Ratio => number(
                         crate::i18n::t("Share ratio"),
@@ -727,14 +723,18 @@ impl App {
                     }
                     Edit::SpeedKb | Edit::UploadKb => match int.filter(|n| *n >= 1) {
                         Some(n) => {
+                            let kb = crate::model::LimitUnit::now().kept_kb(n);
                             if edit == Edit::SpeedKb {
-                                new.speed_limit_kb = n;
+                                new.speed_limit_kb = kb;
                             } else {
-                                new.torrent_upload_kb = n;
+                                new.torrent_upload_kb = kb;
                             }
                             Ok(())
                         }
-                        None => Err(range(1, 10_000_000)),
+                        None => Err(range(
+                            1,
+                            crate::model::LimitUnit::now().shown_kb(10_000_000),
+                        )),
                     },
                     Edit::TorrentPort => {
                         if text.is_empty() {
@@ -967,8 +967,8 @@ impl App {
                 // The limit by its name, its value under it (not in one desktop sentence).
                 let kb = format!(
                     "{} {}",
-                    crate::i18n::integer(s.speed_limit_kb),
-                    crate::i18n::t("KB/s")
+                    crate::i18n::integer(crate::model::LimitUnit::now().shown_kb(s.speed_limit_kb)),
+                    crate::model::LimitUnit::now().short_word()
                 );
                 let r = Row::new(
                     // i18n: the phone's Settings → Connection → Speed limiter: the most each download may take (its value in KB/s under it)
@@ -1108,8 +1108,10 @@ impl App {
                 kit::section_header(ui, crate::i18n::t("Speed limiter"));
                 let kb = format!(
                     "{} {}",
-                    crate::i18n::integer(s.torrent_upload_kb.max(1)),
-                    crate::i18n::t("KB/s")
+                    crate::i18n::integer(
+                        crate::model::LimitUnit::now().shown_kb(s.torrent_upload_kb.max(1))
+                    ),
+                    crate::model::LimitUnit::now().short_word()
                 );
                 // One setting, as the sharing limits: its switch, then the limit by its noun
                 // with its value.

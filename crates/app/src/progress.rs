@@ -1349,19 +1349,24 @@ impl Progress {
     /// The Speed Limiter tab, live for this download. Returns true when "Hide tab" is pressed.
     fn limiter_page(&mut self, ui: &mut Ui, o: Pos2, item: &Item) -> bool {
         let p = ui.painter().clone();
+        // The boxes' unit: KBytes/sec, or Kbit/s while speeds show in bits (#2674).
+        let unit = crate::model::LimitUnit::now();
         if !self.limit_init {
+            // The suggested limits (10 and 50 KBytes/sec) in the boxes' unit.
+            self.limit_kb = unit.shown_kb(10).to_string();
+            self.up_kb = unit.shown_kb(50).to_string();
             if let Some(rate) = item.torrent.as_ref().and_then(|t| t.upload_limit) {
                 self.up_on = true;
-                self.up_kb = (rate / 1024).max(1).to_string();
+                self.up_kb = unit.shown_bps(rate).max(1).to_string();
             }
             if let Some(rate) = item.live.as_ref().and_then(|l| l.dl.speed_limit()) {
                 self.limiter = true;
-                self.limit_kb = (rate / 1024).max(1).to_string();
+                self.limit_kb = unit.shown_bps(rate).max(1).to_string();
             }
             // A remembered limit: the box is ticked (and the limit shows even while stopped).
             if let Some(rate) = item.own_limit {
                 self.limiter = true;
-                self.limit_kb = (rate / 1024).max(1).to_string();
+                self.limit_kb = unit.shown_bps(rate).max(1).to_string();
                 self.remember = true;
             }
             self.limit_init = true;
@@ -1420,14 +1425,7 @@ impl Progress {
         let typed = rate_box.lost_focus()
             || (rate_box.has_focus() && winui::enter_pressed(ui))
             || winui::value_set_by_assistive(&rate_box);
-        // i18n: unit after an input box: kilobytes per second
-        text(
-            &p,
-            o.x + 118.0,
-            o.y + 114.0,
-            crate::i18n::t("KBytes/sec"),
-            label,
-        );
+        text(&p, o.x + 118.0, o.y + 114.0, unit.word(), label);
         let remembered = self.remember;
         let remember_box = winui::checkbox(ui, o + vec2(33.0, 134.0), &mut self.remember, "", true);
         // Its caption is drawn apart (two lines, below): screen readers get it as its name.
@@ -1457,7 +1455,7 @@ impl Progress {
         if (was_on != self.limiter || (self.limiter && typed) || remembered != self.remember)
             && !(self.limiter && kb == 0)
         {
-            let limit = self.limiter.then_some(kb * 1024);
+            let limit = self.limiter.then_some(unit.kept_bps(kb));
             self.pending_limit = Some((limit, self.remember));
         }
         text(
@@ -1519,16 +1517,11 @@ impl Progress {
         let typed = rate_box.lost_focus()
             || (rate_box.has_focus() && winui::enter_pressed(ui))
             || winui::value_set_by_assistive(&rate_box);
-        text(
-            p,
-            o.x + 375.0,
-            o.y + 114.0,
-            crate::i18n::t("KBytes/sec"),
-            label,
-        );
+        let unit = crate::model::LimitUnit::now();
+        text(p, o.x + 375.0, o.y + 114.0, unit.word(), label);
         let kb: u64 = self.up_kb.parse().unwrap_or(0);
         if (was_on != self.up_on || (self.up_on && typed)) && !(self.up_on && kb == 0) {
-            self.pending_upload = Some(self.up_on.then_some(kb * 1024));
+            self.pending_upload = Some(self.up_on.then_some(unit.kept_bps(kb)));
         }
     }
 

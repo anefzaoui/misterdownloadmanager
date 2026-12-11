@@ -535,6 +535,11 @@ pub const NAMES: &[(&str, &str, How)] = &[
         How::Fields(REGIONAL),
     ),
     (
+        "speed_bits",
+        crate::i18n::mark("Show download speeds in bits per second (Mbit/s)"),
+        How::Plain,
+    ),
+    (
         "category_dirs",
         // i18n: Import settings: a category's folder (Options → Save to)
         crate::i18n::mark("Category folder"),
@@ -1201,7 +1206,8 @@ fn in_unit(unit: Unit, n: u64) -> String {
         |template: &str| crate::i18n::i18n().measure(crate::i18n::lang(), n as f64, 0, template);
     let count = crate::i18n::integer(n);
     match unit {
-        Unit::KbPerSec => measure("{n} KB/sec"),
+        // As the Speed Limiter's boxes show it: KB/sec, or Kbit/s with speeds in bits (#2674).
+        Unit::KbPerSec => crate::model::limit_rate(n.saturating_mul(1024)),
         Unit::Kb => measure("{n} KB"),
         Unit::Mb => measure("{n} MB"),
         Unit::Gb => measure("{n} GB"),

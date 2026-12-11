@@ -401,6 +401,8 @@ right-to-left window.
 - **Speaks aria2's RPC**: AriaNg, browser add-ons made for aria2, NAS tools and scripts send their downloads to MDM, unchanged; off by default, with a secret ([how](docs/aria2-rpc.md)).
 - **Works with your AI assistant**: an MCP server lets Claude, Cursor or VS Code list, add, pause and remove your downloads ([set it up](docs/ai-assistants.md)).
 - **Leaves you some speed**: limit one download or all of them, only while you're at the computer.
+- **Speeds the way your provider sells them**, if you like: Kbit/s, Mbit/s and Gbit/s instead of
+  KB/sec and MB/sec, everywhere a speed shows ([how](docs/options.md#regional)).
 - **Tells you why it can't connect**: when MDM can't reach servers while your browser can, it
   works out why on your computer (an antivirus or firewall blocking it, a Windows Firewall rule,
   a proxy or DNS that doesn't answer, a VPN) and shows the steps for that very program, once

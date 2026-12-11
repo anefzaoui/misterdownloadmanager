@@ -9,7 +9,7 @@ use egui::{Pos2, Ui, ViewportId, vec2};
 use mdm_engine::ProbeInfo;
 use url::Url;
 
-use crate::model::{self, Category};
+use crate::model::{self, Category, LimitUnit};
 use crate::winui::{self, ButtonKind, r};
 
 pub enum Outcome<T> {
@@ -5499,6 +5499,8 @@ pub struct SpeedSettings {
     pub global_on: bool,
     pub global_kb: String,
     pub only_active: bool,
+    /// The boxes' unit: KBytes/sec, or Kbit/s while speeds show in bits (#2674).
+    unit: crate::model::LimitUnit,
     /// How much taller the note is than IDM's three lines (a longer translation): the rows
     /// below it and the window move down by this much (from the frame before).
     note_extra: f32,
@@ -5515,12 +5517,14 @@ pub struct SpeedChoice {
 
 impl SpeedSettings {
     pub fn new(s: &crate::settings::Settings) -> Self {
+        let unit = crate::model::LimitUnit::now();
         SpeedSettings {
-            kb: s.speed_limit_kb.to_string(),
+            kb: unit.shown_kb(s.speed_limit_kb).to_string(),
             on_startup: s.limiter_on_startup,
             global_on: s.global_limit_on,
-            global_kb: s.global_limit_kb.to_string(),
+            global_kb: unit.shown_kb(s.global_limit_kb).to_string(),
             only_active: s.global_only_active,
+            unit,
             note_extra: 0.0,
         }
     }
@@ -5537,12 +5541,23 @@ impl SpeedSettings {
             |ui, o| {
                 let p = ui.painter().clone();
                 let black = winui::LIGHT_TEXT();
+                let unit = self.unit;
+                let most = unit.shown_kb(9_999_999);
+                let sentence = match unit {
+                    LimitUnit::KBytes => {
+                        // i18n: {kb} is an input box (kilobytes per second), drawn where it stands in the translation
+                        crate::i18n::t("Maximum download speed for one file {kb} KBytes/sec")
+                    }
+                    LimitUnit::Bits => {
+                        // i18n: {kb} is an input box (kilobits per second, 1 Kbit/s = 1000 bits a second), drawn where it stands in the translation; shown when Options → Regional → "Show download speeds in bits per second" is on
+                        crate::i18n::t("Maximum download speed for one file {kb} Kbit/s")
+                    }
+                };
                 // The label ends where `text_right(265)` ended it: at 266.
                 let kb_box = winui::sentence(
                     ui,
                     &p,
-                    // i18n: {kb} is an input box (kilobytes per second), drawn where it stands in the translation
-                    crate::i18n::t("Maximum download speed for one file {kb} KBytes/sec"),
+                    sentence,
                     &[winui::SentenceLine {
                         lead: winui::Lead::Right(o.x + 266.0),
                         lead_baseline: o.y + 21.0,
@@ -5557,16 +5572,13 @@ impl SpeedSettings {
                 );
                 // The sentence's words are painted, not exposed: the box is named as its part
                 // of it reads (#1407).
-                let names = winui::sentence_names(
-                    crate::i18n::t("Maximum download speed for one file {kb} KBytes/sec"),
-                    &["kb"],
-                );
+                let names = winui::sentence_names(sentence, &["kb"]);
                 let kb = winui::number_field(
                     ui,
                     kb_box[0],
                     &mut self.kb,
                     1,
-                    9_999_999,
+                    most,
                     true,
                     winui::LIGHT_BG(),
                 );
@@ -5603,19 +5615,12 @@ impl SpeedSettings {
                     r(o, 196.0, 116.0, 60.0, 23.0),
                     &mut self.global_kb,
                     1,
-                    9_999_999,
+                    most,
                     on,
                     winui::LIGHT_BG(),
                 );
                 let c = if on { black } else { winui::LIGHT_DISABLED() };
-                // i18n: unit after an input box: kilobytes per second
-                winui::text(
-                    &p,
-                    o.x + 264.0,
-                    o.y + 130.0,
-                    crate::i18n::t("KBytes/sec"),
-                    c,
-                );
+                winui::text(&p, o.x + 264.0, o.y + 130.0, unit.word(), c);
                 winui::checkbox_light(
                     ui,
                     o + vec2(29.0, 143.0),
@@ -5643,10 +5648,10 @@ impl SpeedSettings {
                     Outcome::Closed
                 } else if ok || winui::enter_pressed(ui) {
                     Outcome::Done(SpeedChoice {
-                        kb: winui::number_in(&self.kb, 1, 9_999_999),
+                        kb: unit.kept_kb(winui::number_in(&self.kb, 1, most)),
                         on_startup: self.on_startup,
                         global_on: self.global_on,
-                        global_kb: winui::number_in(&self.global_kb, 1, 9_999_999),
+                        global_kb: unit.kept_kb(winui::number_in(&self.global_kb, 1, most)),
                         only_active: self.only_active,
                     })
                 } else {

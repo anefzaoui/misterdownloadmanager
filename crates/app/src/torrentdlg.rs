@@ -1240,6 +1240,8 @@ pub struct TorrentSettings {
     /// "Limit uploading to": on, and the KBytes/sec box's text.
     upload_on: bool,
     upload_kb: String,
+    /// The upload box's unit: KBytes/sec, or Kbit/s while speeds show in bits (#2674).
+    upload_unit: crate::model::LimitUnit,
     /// #2577: "Use at most half of my upload speed", the last measure (for the line under it),
     /// and "Pause sharing on metered connections".
     upload_auto: bool,
@@ -1382,7 +1384,10 @@ impl TorrentSettings {
             net,
             socks: s.socks5_proxy().is_some(),
             upload_on: s.torrent_upload_on,
-            upload_kb: s.torrent_upload_kb.max(1).to_string(),
+            upload_kb: crate::model::LimitUnit::now()
+                .shown_kb(s.torrent_upload_kb.max(1))
+                .to_string(),
+            upload_unit: crate::model::LimitUnit::now(),
             upload_auto: s.torrent_upload_auto,
             measured: s
                 .torrent_upload_measured
@@ -1412,7 +1417,12 @@ impl TorrentSettings {
             assoc: self.assoc,
             save_torrent_file: self.save_torrent_file,
             net,
-            upload: (self.upload_on, self.upload_kb.parse().unwrap_or(0).max(1)),
+            upload: (
+                self.upload_on,
+                self.upload_unit
+                    .kept_kb(self.upload_kb.parse().unwrap_or(0))
+                    .max(1),
+            ),
             seeding: Seeding {
                 ratio_on: self.stop_ratio_on,
                 // Not a number: the default, 1.00.
@@ -1755,13 +1765,13 @@ impl TorrentSettings {
                     self.upload_on,
                 );
                 self.upload_kb.retain(|c| c.is_ascii_digit());
-                self.upload_kb.truncate(7);
+                self.upload_kb.truncate(8);
                 winui::fit(
                     ui,
                     &p,
                     o.x + 396.0,
                     o.y + 404.0,
-                    crate::i18n::t("KBytes/sec"),
+                    self.upload_unit.word(),
                     if self.upload_on {
                         winui::TEXT()
                     } else {
