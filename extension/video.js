@@ -37,6 +37,9 @@
   const IDLE_MS = 1500;
   const LEAVE_MS = 400;
   const FAINT_MS = 3000;
+  // Grace window after a pointer move before honouring a player's own hidden-controls state in
+  // full screen (#3015), so waking the pointer never races the player removing its hidden class.
+  const AUTOHIDE_GRACE_MS = 250;
   const INSET = 8;
   // Outside the player (#1735): this far from its edge.
   const GAP = 6;
@@ -1099,6 +1102,29 @@
     return since < faintMs ? "faint" : "gone";
   }
 
+  // Whether the player wrapping `v` in full screen has hidden its own controls and cursor
+  // (#3015): YouTube marks its player `.ytp-autohide`, and players in general hide the cursor
+  // with `cursor: none`. Pure enough for tools/extension/test.mjs to run directly.
+  function playerControlsHidden(v, fs, styleOf) {
+    if (!v) return false;
+    const style = styleOf || (typeof getComputedStyle === "function" ? getComputedStyle : null);
+    if (style) {
+      try {
+        if (style(v)?.cursor === "none") return true;
+      } catch {
+        // Detached or cross-realm element.
+      }
+    }
+    for (let n = v, i = 0; n && i < 12; i += 1) {
+      if (n.classList?.contains("ytp-autohide")) return true;
+      if (n === fs) break;
+      const next = n.parentElement || (n.parentNode && n.parentNode.host) || null;
+      if (!next || next === n.ownerDocument?.body || next === n.ownerDocument?.documentElement) break;
+      n = next;
+    }
+    return false;
+  }
+
   // Where the open menu goes (a plain function, run as it is by tools/extension/test.mjs): `top`
   // is the button's top in the window (`viewH` high), `h` the menu's height now, `listH` its list
   // of qualities' height now and `listFull` that list's height when nothing shortens it (its
@@ -1304,8 +1330,9 @@
   let scan = 0;
   // Kept on screen while the keyboard is on it (not after a mouse click: that leaves focus too),
   // or on the video's player (its own controls).
-  const keyboardOn = () =>
-    Boolean(shadow.activeElement && shadow.activeElement.matches(":focus-visible")) || playerFocused();
+  const buttonFocused = () =>
+    Boolean(shadow.activeElement && shadow.activeElement.matches(":focus-visible"));
+  const keyboardOn = () => buttonFocused() || (!inFullscreen() && playerFocused());
   let focusedPlayer = null;
   const playerFocused = () =>
     Boolean(video && focusedPlayer && document.activeElement === focusedPlayer &&
@@ -2893,6 +2920,14 @@ button:focus-visible { outline: none; }
       lookingFor = null;
       render();
     }
+    if (
+      !wanted &&
+      inFullscreen() &&
+      now - lastMove >= AUTOHIDE_GRACE_MS &&
+      playerControlsHidden(video, document.fullscreenElement)
+    ) {
+      return hide();
+    }
     const fade = fadeState(wanted, over, now - lastMove, now - lastOver, IDLE_MS, LEAVE_MS, FAINT_MS);
     if (fade === "gone") return hide();
     pill.classList.toggle("faint", fade === "faint");
@@ -3699,6 +3734,7 @@ button:focus-visible { outline: none; }
         on: Boolean(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement),
       });
     }
+    if (inFullscreen()) focusedPlayer = null;
     if (!video) return;
     // Entering full screen: out of the way at once, as the player's own controls are; the
     // pointer's next move brings it back. Leaving it: shown again, as before.
@@ -3708,6 +3744,7 @@ button:focus-visible { outline: none; }
   function onTopFullscreen(m) {
     if (m && m.type === "top-fullscreen") {
       parentFullscreen = Boolean(m.on);
+      if (inFullscreen()) focusedPlayer = null;
       if (!video) return;
       if (inFullscreen()) hide(true);
       else show(video);
@@ -3758,6 +3795,8 @@ button:focus-visible { outline: none; }
     if (!(e.target instanceof Element) || e.composedPath().includes(root)) return;
     const t = e.target;
     if (!t.matches(":focus-visible")) return;
+    const viaTab = Date.now() - tabFocusAt <= 200;
+    if (inFullscreen() && !viaTab) return;
     const v =
       t instanceof HTMLMediaElement
         ? t
@@ -3765,7 +3804,7 @@ button:focus-visible { outline: none; }
     if (!v || !eligible(v)) return;
     focusedPlayer = t;
     ask().then(() => {
-      if (!allowed) return;
+      if (!allowed || (inFullscreen() && !viaTab)) return;
       lastMove = Date.now();
       show(v);
     });
@@ -3773,8 +3812,14 @@ button:focus-visible { outline: none; }
   // Tab on the focused player moves into the button first; Tab from the button goes back to
   // the player and on from there (its own controls next), as if the button sat at its start.
   let tabOn = 0;
+  let tabFocusAt = 0;
   function onTab(e) {
-    if (e.key !== "Tab" || e.shiftKey) return;
+    if (e.key !== "Tab") {
+      tabFocusAt = 0;
+      return;
+    }
+    tabFocusAt = Date.now();
+    if (e.shiftKey) return;
     // The Tab that just left the button: on from the player, as the browser goes.
     if (Date.now() - tabOn < 100) {
       tabOn = 0;

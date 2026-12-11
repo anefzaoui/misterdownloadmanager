@@ -3311,7 +3311,7 @@ function samplePage(html) {
 
 // #670: video.js's button against a fake DOM — whether it shows over a video while the page is
 // in full screen, with the popup's option off (as installed) or on.
-function videoButton({ stored = {}, location, iframes, videos, audios = [], answer = null, subframe = false, fullscreenMedia = false, topFullscreen = false, fullScreenWindow = false, panelScale, systemDark = false, pageStyle = null } = {}) {
+function videoButton({ stored = {}, location, iframes, videos, audios = [], answer = null, subframe = false, fullscreenMedia = false, topFullscreen = false, fullScreenWindow = false, panelScale, systemDark = false, pageStyle = null, videoStyle = null, wrapFs = false, clock = false } = {}) {
   const source = readText("../../extension/video.js");
   const handlers = {};
   // #2168: the shadow tree's parts by selector (the first asked for each: the script's own),
@@ -3323,6 +3323,13 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
   const frames = new Map();
   let frameId = 0;
   let root = null;
+  let shadow = null;
+  let now = 1_000_000;
+  let timerId = 0;
+  let timers = [];
+  class Element {}
+  class HTMLMediaElement extends Element {}
+  class HTMLAudioElement extends HTMLMediaElement {}
   const node = (name = "") => {
     const style = new Map();
     const classes = new Set();
@@ -3375,15 +3382,15 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
         el.children.length = 0;
         for (const k of kids) if (k && typeof k === "object") el.appendChild(k);
       },
-      attachShadow: () => node("#shadow-root"),
+      attachShadow: () => (shadow = node("#shadow-root")),
       querySelector: (sel) => {
         const n = node();
         if (name === "#shadow-root" && !parts[sel]) parts[sel] = n;
         return n;
       },
-      querySelectorAll: () => [],
+      querySelectorAll: (sel) => (wrapFs && el === fs && sel.includes("video") ? [video] : []),
       closest: () => null,
-      matches: () => false,
+      matches: (sel) => (sel === ":focus-visible" ? Boolean(el.focusVisible) : sel === ":hover" ? Boolean(el.hovered) : false),
       contains: () => true,
       remove() {
         el.parentNode = null;
@@ -3394,6 +3401,7 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
       getAttribute: () => null,
       getBoundingClientRect: () => ({ left: 0, top: 0, right: 640, bottom: 360, width: 640, height: 360 }),
     };
+    Object.setPrototypeOf(el, Element.prototype);
     el.handlers = {};
     if (name === "mdm-video-button") root = el;
     return el;
@@ -3412,7 +3420,9 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
   const documentElement = node("html");
   // #2168: a page with a look of its own: the video right in its root.
   if (pageStyle) video.parentElement = documentElement;
+  else if (wrapFs) video.parentElement = fs;
   pageStyle = pageStyle || {};
+  videoStyle = videoStyle || {};
   const doc = {
     title: "A video",
     createElement: (tag) => node(tag),
@@ -3477,7 +3487,15 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
     fullScreen: fullScreenWindow,
   };
   win.top = subframe ? {} : win;
-  class HTMLAudioElement {}
+  const vmSetTimeout = clock
+    ? (f, ms = 0) => {
+        const id = ++timerId;
+        timers.push({ id, at: now + Math.max(0, Number(ms) || 0), f });
+        return id;
+      }
+    : setTimeout;
+  const vmClearTimeout = clock ? (id) => { timers = timers.filter((t) => t.id !== id); } : clearTimeout;
+  const ClockDate = clock ? class extends Date { static now() { return now; } } : Date;
   vm.runInNewContext(source, {
     browser: api,
     location: loc,
@@ -3487,7 +3505,7 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
       String(q).includes("prefers-color-scheme")
         ? { get matches() { return systemDark; }, addEventListener: (n, f) => schemeListeners.push(f), removeEventListener() {} }
         : { matches: Boolean(fullscreenMedia && String(q).includes("fullscreen")), addEventListener() {} },
-    getComputedStyle: (e) => ({ visibility: "visible", display: "block", opacity: "1", ...(e === documentElement ? pageStyle : {}) }),
+    getComputedStyle: (e) => ({ visibility: "visible", display: "block", opacity: "1", ...(e === documentElement ? pageStyle : e === video ? videoStyle : {}) }),
     MutationObserver: class {
       constructor(f) {
         this.f = f;
@@ -3505,13 +3523,15 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
     cancelAnimationFrame: (id) => frames.delete(id),
     addEventListener: (n, f) => ((handlers[n] = handlers[n] || []).push(f)),
     removeEventListener: () => {},
-    setTimeout,
-    clearTimeout,
+    setTimeout: vmSetTimeout,
+    clearTimeout: vmClearTimeout,
     Promise,
-    Date,
+    Date: ClockDate,
     innerHeight: 800,
     innerWidth: 1280,
     NodeFilter: { SHOW_ELEMENT: 1 },
+    Element,
+    HTMLMediaElement,
     HTMLAudioElement,
     console: quietConsole,
   });
@@ -3575,6 +3595,38 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
       systemDark = on;
       for (const f of schemeListeners) f({ matches: on });
     },
+    fs,
+    setHover: (on) => {
+      root.hovered = Boolean(on);
+    },
+    setVideoCursor: (cursor) => {
+      videoStyle.cursor = cursor;
+    },
+    focusButton: (on) => {
+      parts[".go"].focusVisible = Boolean(on);
+      if (shadow) shadow.activeElement = on ? parts[".go"] : null;
+    },
+    keydown: (key, opts = {}) => {
+      for (const f of handlers.keydown || []) f({ key, shiftKey: Boolean(opts.shiftKey), preventDefault() {} });
+    },
+    focusin: async (target, focusVisible = true) => {
+      doc.activeElement = target;
+      if (target) target.focusVisible = Boolean(focusVisible);
+      for (const f of handlers.focusin || []) f({ target, composedPath: () => [target] });
+      await settle();
+    },
+    advance: async (ms) => {
+      const end = now + ms;
+      for (;;) {
+        const due = timers.filter((t) => t.at <= end).sort((a, b) => a.at - b.at)[0];
+        if (!due) break;
+        timers = timers.filter((t) => t.id !== due.id);
+        now = due.at;
+        due.f();
+      }
+      now = end;
+      await settle();
+    },
   };
 }
 {
@@ -3594,6 +3646,105 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
   await b.move();
   assert.equal(b.display(), "block", "off: the pointer's next move brings it back");
   ok("#670: with the option off, the button shows in full screen once the pointer moves");
+}
+{
+  // #3015: in full screen, the button auto-hides when the player hides its controls (.ytp-autohide
+  // or cursor: none) after the grace window, ignoring non-Tab player focus (like pressing F) while
+  // still allowing Tab focus and pointer hover on the button itself.
+  {
+    const b = videoButton({ wrapFs: true, clock: true });
+    b.setFullscreen(true);
+    await b.move();
+    await b.frames();
+    assert.equal(b.shown(), true, "shown in full screen after pointer move");
+
+    // Within AUTOHIDE_GRACE_MS (250 ms), ytp-autohide does not immediately hide the button.
+    b.fs.classList.add("ytp-autohide");
+    await b.advance(100);
+    await b.frames();
+    assert.equal(b.shown(), true, "ytp-autohide inside grace window keeps button shown");
+
+    // Past AUTOHIDE_GRACE_MS, ytp-autohide hides the button and its delayed display: none runs.
+    await b.advance(200);
+    await b.frames();
+    assert.equal(b.shown(), false, "ytp-autohide past grace window fades button out");
+    await b.advance(150);
+    assert.equal(b.display(), "none", "hidden button leaves layout");
+
+    // Moving the pointer while ytp-autohide is stale still shows it during the grace window.
+    await b.move();
+    await b.frames();
+    assert.equal(b.shown(), true, "new pointer move shows button during grace window");
+
+    // Hovering the button itself keeps it visible even with ytp-autohide past the grace window.
+    b.setHover(true);
+    await b.advance(300);
+    await b.frames();
+    assert.equal(b.shown(), true, "hovering button keeps it visible in full screen");
+    b.setHover(false);
+
+    // cursor: none on the video also hides the button in full screen past the grace window.
+    b.fs.classList.remove("ytp-autohide");
+    b.setVideoCursor("none");
+    await b.frames();
+    assert.equal(b.shown(), false, "cursor: none fades button out in full screen");
+    await b.advance(150);
+    assert.equal(b.display(), "none");
+  }
+  {
+    // Outside full screen, ytp-autohide on the player does not prematurely hide the button.
+    const b = videoButton({ wrapFs: true, clock: true });
+    await b.move();
+    await b.frames();
+    b.fs.classList.add("ytp-autohide");
+    await b.advance(300);
+    await b.frames();
+    assert.equal(b.shown(), true, "outside full screen, ytp-autohide does not prematurely hide");
+  }
+  {
+    // Pressing F (non-Tab keydown) then focusin in full screen must not show or pin the button,
+    // and pre-existing player focus is cleared when entering full screen.
+    const b = videoButton({ wrapFs: true, clock: true });
+    b.keydown("Tab");
+    await b.focusin(b.fs, true);
+    await b.frames();
+    assert.equal(b.shown(), true, "Tab focus outside full screen shows button");
+
+    b.setFullscreen(true);
+    await b.fullscreenchange();
+    await b.advance(0);
+    assert.equal(b.display(), "none", "entering full screen hides button and clears player focus");
+
+    b.keydown("f");
+    await b.focusin(b.fs, true);
+    assert.equal(b.display(), "none", "non-Tab focusin in full screen does not show button");
+
+    // Pointer move shows it; because player focus is ignored in full screen, idle still hides it.
+    await b.move();
+    await b.frames();
+    assert.equal(b.shown(), true);
+    await b.advance(4600);
+    await b.frames();
+    assert.equal(b.shown(), false, "focused player does not pin button across idle in full screen");
+
+    // Tab into the player in full screen DOES show the button; button-interior focus pins it,
+    // while player-only focus still lets it fade when idle/autohide.
+    b.keydown("Tab");
+    await b.focusin(b.fs, true);
+    await b.frames();
+    assert.equal(b.shown(), true, "Tab focusin in full screen shows button");
+
+    b.focusButton(true);
+    b.fs.classList.add("ytp-autohide");
+    await b.advance(300);
+    await b.frames();
+    assert.equal(b.shown(), true, "focus inside button shadow DOM pins it in full screen");
+
+    b.focusButton(false);
+    await b.frames();
+    assert.equal(b.shown(), false, "leaving button focus allows fullscreen autohide");
+  }
+  ok("#3015: fullscreen button auto-hides with player controls and ignores non-Tab player focus");
 }
 {
   // #2635: its grip is the one part that moves it; its main part only downloads, by a click, a
@@ -4600,6 +4751,35 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
     assert.ok(/\.pill\.shown\.faint \{ opacity: \.3;/.test(source) && /\.pill\.shown\.faint:hover, \.pill\.shown\.faint:focus-within \{ opacity: 1;/.test(source), "faint: whole again under the pointer and the keyboard at once");
     assert.ok(/@media \(prefers-reduced-motion: reduce\) \{\s*\.pill \{ transition: none;/.test(source), "reduced motion: no fade's motion");
     ok("video.js: the button fades to faint, then goes; whole while wanted (#1735's feedback)");
+  }
+  {
+    const playerControlsHidden = make(["playerControlsHidden"], "playerControlsHidden");
+    const doc = { body: {}, documentElement: {} };
+    const mk = (classes = [], parentElement = null) => ({
+      ownerDocument: doc,
+      parentElement,
+      classList: { contains: (c) => classes.includes(c) },
+    });
+    const visibleStyle = () => ({ cursor: "auto" });
+    const hiddenStyle = () => ({ cursor: "none" });
+
+    const player = mk(["html5-video-player", "ytp-autohide-active"], doc.body);
+    const vid = mk([], player);
+    assert.equal(playerControlsHidden(vid, player, visibleStyle), false, "ytp-autohide-active alone is not hidden");
+
+    const hiddenPlayer = mk(["html5-video-player", "ytp-autohide"], doc.body);
+    const hiddenVid = mk([], hiddenPlayer);
+    assert.equal(playerControlsHidden(hiddenVid, hiddenPlayer, visibleStyle), true, "ytp-autohide on fs player is hidden");
+    assert.equal(playerControlsHidden(hiddenVid, null, visibleStyle), true, "ytp-autohide with fs=null (embedded frame) is hidden");
+
+    assert.equal(playerControlsHidden(vid, player, hiddenStyle), true, "cursor: none on video is hidden");
+
+    const outer = mk(["ytp-autohide"], doc.body);
+    const innerFs = mk(["player"], outer);
+    const innerVid = mk([], innerFs);
+    assert.equal(playerControlsHidden(innerVid, innerFs, visibleStyle), false, "stops at fs boundary");
+    assert.equal(playerControlsHidden(null, player, visibleStyle), false, "null video is safe");
+    ok("video.js: playerControlsHidden detects .ytp-autohide and cursor: none (#3015)");
   }
   // Where it sits (#1735): a spot on the video's edge, or outside the player next to it; snapped to
   // the edge's corners and middle; remembered per site; mirrored for right to left.
