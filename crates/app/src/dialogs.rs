@@ -1291,8 +1291,13 @@ pub fn csd_input(
     let ppp = ctx.pixels_per_point().max(0.1);
     let e = edge.max(6.0 / ppp);
     let c = 2.0 * e;
-    // Into the shadow's margin as far as the window's own edge reaches in.
-    let full = ui.max_rect().intersect(window.expand(e));
+    // Where a shadow's margin is round the window (the area beyond `window`), the band in it
+    // sizes the window and inside only the frame does, as GTK's windows have it: the list,
+    // the panels and the status bar keep their presses up to the frame. Without one, the band
+    // lies inside the window.
+    let margin = (window.left() - ui.max_rect().left()).max(0.0);
+    let inside = if margin > 0.0 { edge.max(1.0 / ppp) } else { e };
+    let full = ui.max_rect().intersect(window.expand(e.min(margin)));
     // Read from the pointer itself, before any widget: the window's panels, lists and the status
     // bar's grip reach its edges, and egui's hit test gave them the press at some edges and not
     // at others (a widget under the pointer that takes clicks wins over a thin drag area). A
@@ -1313,7 +1318,7 @@ pub fn csd_input(
     {
         return out;
     }
-    if let Some((dir, cursor)) = edge_at(window, at, e, c) {
+    if let Some((dir, cursor)) = edge_at(window, at, inside, c) {
         ctx.set_cursor_icon(cursor);
         if pressed {
             ctx.send_viewport_cmd(ViewportCommand::BeginResize(dir));
@@ -9068,6 +9073,12 @@ mod tests {
         assert_eq!(at(300.0, 250.0), None);
         assert_eq!(at(120.0, 120.0), None);
         assert_eq!(at(300.0, 110.0), None);
+        // With a shadow's margin round the window, inside only its frame (1 px here) sizes it.
+        let framed = |x: f32, y: f32| edge_at(w, pos2(x, y), 1.0, 12.0).map(|(d, _)| d);
+        assert_eq!(framed(300.0, 100.5), Some(D::North));
+        assert_eq!(framed(300.0, 98.0), Some(D::North));
+        assert_eq!(framed(300.0, 103.0), None);
+        assert_eq!(framed(497.0, 250.0), None);
     }
 
     /// #2848: a window the user resized follows its least size both ways, what the user added
