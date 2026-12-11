@@ -248,6 +248,38 @@ pressing Enter keeps everything. On **Yes**, MDM looks at the files once more an
 the entries whose file is still gone. Only the list entries go: Delete Missing never deletes a
 file.
 
+## Backing up the list
+
+**Tasks → Export → Download list backup...** saves the whole list in one file
+(`mdm-download-list.json`): every download with its address, folder, file name, category, queue,
+state and sizes, your queues and their schedules, your own categories, and your settings. Keep it
+as a backup, or take it to another computer.
+
+**Tasks → Import → Download list backup...** reads such a file. Before anything changes, the
+**Import download list** window says how many downloads the file holds, how many it adds, and how
+many are in your list already (the same address saved to the same file): those are never added
+twice. **Import** adds the others at the end of the list. Unfinished ones wait until you, or
+their queue, start them; a download that was running when the file was saved comes in stopped. Queues and
+categories your list doesn't have yet are added by name, and the downloads join their queues.
+Nothing already in your list is changed or removed, a running download least of all.
+
+Each download keeps its folder and file name: finished downloads point at their files, and open as
+before where those files are (copy them along to the same folders). The backup holds the list,
+not the downloaded data.
+
+Settings come in only if you tick **Also import the settings**. Then **Options → Export /
+Import** opens with the [import review](options.md#export-and-import-settings): you see each
+change and choose what to apply.
+
+Passwords and sign-ins are never in the file: the proxy's, the sites' logins and the debrid
+accounts stay in the system's keychain, and a sign-in written in an address
+(`user:password@host`) or a download's own Cookie or Authorization header is left out. A file
+saved by a newer MDM is read as far as this version understands it; if it can't read the
+downloads at all, it says so and names the version to update to.
+
+To save only the addresses, use **Tasks → Export → To text file** or **To IDM export file**
+([A list of links](adding-downloads.md#a-list-of-links)).
+
 ## Next steps
 
 - [Watch a download's connections →](connections-and-speed.md)
