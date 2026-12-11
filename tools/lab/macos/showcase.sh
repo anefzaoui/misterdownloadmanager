@@ -125,6 +125,37 @@ for mode in light dark; do
   mdm_exit; echo "exit after /exit: $EXIT_SECONDS s ($mode, progress window open)" >>"$OUT/runner.txt"
 done
 
+# ---- The title bars MDM draws (the style themes) in a long language (German) and a right-to-left
+# one (Arabic: the buttons at the bar's left), light. Then MDM's own Minimize, clicked in Emerald
+# (Windows 11's buttons, 46 points each from the window's end: Close, Maximize, Minimize), must
+# take the main window off the screen: the bar MDM draws gets the clicks, not AppKit's.
+for lang in de ar; do
+  dir="$OUT/lang-$lang"; mkdir -p "$dir"
+  appearance light
+  DATA="$WORK/data-$lang"; rm -rf "$DATA" "$WORK/Downloads"
+  mdm_settings "$DATA" "$WORK/Downloads" light "$extra,\"language\":\"$lang\"" "$columns"
+  mdm_start "$dir/mdm.log" || { log "$lang: no window"; continue; }
+  sleep 8; park
+  for t in luna aero aqua adwaita metro emerald classic; do
+    mdm /show "theme:$t"; sleep 2.5; park
+    shoot "$MAIN" "$dir/main-$t.png"
+  done
+  if [ "$lang" = de ]; then
+    read -r x y w h < <(mt windows "$PID" | awk -F'\t' -v id="$MAIN" '$1 == id {print $4, $5, $6, $7}')
+    if [ -n "${h:-}" ]; then
+      mt click "$((x + w - 115))" "$((y + 16))"; sleep 2
+      if mt windows "$PID" | awk -F'\t' -v id="$MAIN" '$1 == id' | grep -q .; then
+        echo "FAIL title bar: MDM's Minimize left the main window on the screen" >>"$OUT/runner.txt"
+      else
+        echo "PASS title bar: MDM's Minimize took the main window off the screen" >>"$OUT/runner.txt"
+      fi
+    else
+      echo "FAIL title bar: no main window to click" >>"$OUT/runner.txt"
+    fi
+  fi
+  mdm_exit
+done
+
 # ---- The recording (screencapture -v, macOS's own, frames as the screen changes, up to 60 a
 # second): the list as it is, the style themes switched, the progress window opening on the
 # running download, then Options.

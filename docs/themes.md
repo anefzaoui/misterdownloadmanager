@@ -209,6 +209,13 @@ face = "none"
   outside the window) or `paint` (rounded by MDM, the outside of each top corner in the frame's
   outer ring). Windows 11 rounds every window MDM draws a title bar for by itself.
 
+**On macOS** (experimental, as the macOS build is), a style theme's title bar takes the place of
+macOS's own in the main window: macOS's title and its three coloured buttons are hidden, and the
+theme's bar and buttons are drawn instead. The window still moves by its bar, resizes from its
+edges, and keeps macOS's shadow; a double-click on the bar does what System Settings → Desktop &
+Dock says for title bars (zoom, minimize or nothing). The dialogs keep macOS's title bar for now,
+and Classic, Native and High contrast keep it everywhere.
+
 For now the colours are read for the `windows11`, `metro`, `adwaita`, `breeze`, `aero` and `luna`
 buttons; the other looks' colours are still MDM's own, and the log says so if a theme sets them.
 On a round button (`shape = "circle"`, `adwaita` and `breeze`) the face is the circle: `face =
