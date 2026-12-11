@@ -855,6 +855,12 @@ fn app() -> eframe::Result {
     if offscreen() {
         viewport = viewport.with_position(offscreen_at());
     }
+    // Linux: transparent where a compositor composes it, for a drawn look's corners and shadow
+    // (unix::csd, theme API step 8); its visual can't change once it exists.
+    #[cfg(target_os = "linux")]
+    if unix::csd::transparent_main() {
+        viewport = viewport.with_transparent(true);
+    }
     // Hidden from its first frame on (eframe keeps a root window built hidden so), until the
     // app knows whether its tray icon is shown (app.rs at_login).
     if matches!(start, Start::Session | Start::Hidden) {
@@ -1023,6 +1029,18 @@ impl eframe::App for Shared {
 
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         eframe::App::ui(&mut *self.0.borrow_mut(), ui, frame);
+    }
+
+    /// Linux, a transparent main window (a theme's drawn chrome where a compositor runs, theme
+    /// API step 8): cleared to nothing, so its corners' outside and its shadow's margin show what
+    /// is under the window; MDM paints the rest. Elsewhere eframe's own.
+    fn clear_color(&self, visuals: &egui::Visuals) -> [f32; 4] {
+        #[cfg(target_os = "linux")]
+        if unix::csd::transparent() {
+            return [0.0; 4];
+        }
+        let _ = visuals;
+        egui::Color32::from_rgba_unmultiplied(12, 12, 12, 180).to_normalized_gamma_f32()
     }
 }
 
