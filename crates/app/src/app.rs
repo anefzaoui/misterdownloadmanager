@@ -16080,12 +16080,71 @@ impl App {
             }
         }
 
+        // DEBUG, do not merge: egui's view of the pointer around a caption click.
+        #[cfg(windows)]
+        let tracing_input = crate::win32::trace_input_on();
+        #[cfg(not(windows))]
+        let tracing_input = false;
+        let open_before = self.open_menu;
+        if tracing_input {
+            let (evs, st) = ctx.input(|i| {
+                let evs: Vec<String> = i
+                    .events
+                    .iter()
+                    .filter(|e| {
+                        matches!(
+                            e,
+                            egui::Event::PointerMoved(_)
+                                | egui::Event::PointerButton { .. }
+                                | egui::Event::PointerGone
+                                | egui::Event::WindowFocused(_)
+                                | egui::Event::Key { .. }
+                        )
+                    })
+                    .map(|e| format!("{e:?}"))
+                    .collect();
+                let st = format!(
+                    "latest={:?} interact={:?} down={} pressed={} released={} press_origin={:?} focused={}",
+                    i.pointer.latest_pos(),
+                    i.pointer.interact_pos(),
+                    i.pointer.any_down(),
+                    i.pointer.any_pressed(),
+                    i.pointer.any_released(),
+                    i.pointer.press_origin(),
+                    i.focused,
+                );
+                (evs, st)
+            });
+            let mem = ctx.memory(|m| format!("focused={:?}", m.focused()));
+            let dragged = ctx.dragged_id();
+            if !evs.is_empty() {
+                tracing::info!(
+                    "inputtrace frame {} events={evs:?} {st} {mem} dragged={dragged:?} open={:?} bar_keys={} popup={}",
+                    ctx.cumulative_pass_nr(),
+                    self.open_menu,
+                    self.bar_keys,
+                    self.popup.is_some(),
+                );
+            }
+        }
         // Menu bar and its popups: which menu is open is chrome::menubar_next's to say.
         if let Some(event) = chrome::menu_bar(ui, o, w, self.open_menu) {
+            if tracing_input {
+                tracing::info!(
+                    "inputtrace menu_bar event {event:?} open={:?}",
+                    self.open_menu
+                );
+            }
             if event == chrome::MenuBarEvent::Keys {
                 self.give_keys(Pane::Bar);
             }
             self.open_menu = chrome::menubar_next(self.open_menu, event);
+        }
+        if tracing_input && open_before != self.open_menu {
+            tracing::info!(
+                "inputtrace open_menu {open_before:?} -> {:?}",
+                self.open_menu
+            );
         }
         // A menu opened by Left or Right is drawn in the same pass as the one it replaces (a
         // second turn): on X11 the bar's menus share one window (chrome::popup), and a pass
@@ -16131,6 +16190,9 @@ impl App {
                     Some(MenuBarEvent::Dismissed { press_on_title })
                 }
             };
+            if tracing_input {
+                tracing::info!("inputtrace popup menu-{i} event {event:?}");
+            }
             let neighbor = matches!(event, Some(MenuBarEvent::Open(_)));
             if let Some(event) = event {
                 self.open_menu = chrome::menubar_next(self.open_menu, event);

@@ -2767,7 +2767,79 @@ unsafe fn paint_plain_border(hwnd: HWND) {
 /// buttons are the client's (egui), the icon the system menu's, the rest the caption (moved,
 /// snapped, shaken, double-clicked by the system). A resizable one's Maximize answers as the
 /// system's (Snap Layouts) and it maximizes to the work area, as a window with a caption does.
+/// DEBUG, do not merge: logs the window messages around a caption click (MDM_TRACE_INPUT=1).
+pub fn trace_input_on() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("MDM_TRACE_INPUT").is_some())
+}
+
+fn trace_input_message(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM, res: Option<LRESULT>) {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, GetCapture};
+    let name = match msg {
+        0x0006 => "WM_ACTIVATE",
+        0x0007 => "WM_SETFOCUS",
+        0x0008 => "WM_KILLFOCUS",
+        0x001C => "WM_ACTIVATEAPP",
+        0x001F => "WM_CANCELMODE",
+        0x0021 => "WM_MOUSEACTIVATE",
+        0x0086 => "WM_NCACTIVATE",
+        0x00A0 => "WM_NCMOUSEMOVE",
+        0x00A1 => "WM_NCLBUTTONDOWN",
+        0x00A2 => "WM_NCLBUTTONUP",
+        0x00A3 => "WM_NCLBUTTONDBLCLK",
+        0x0100 => "WM_KEYDOWN",
+        0x0101 => "WM_KEYUP",
+        0x0104 => "WM_SYSKEYDOWN",
+        0x0105 => "WM_SYSKEYUP",
+        0x0112 => "WM_SYSCOMMAND",
+        0x0200 => "WM_MOUSEMOVE",
+        0x0201 => "WM_LBUTTONDOWN",
+        0x0202 => "WM_LBUTTONUP",
+        0x0203 => "WM_LBUTTONDBLCLK",
+        0x0211 => "WM_ENTERMENULOOP",
+        0x0212 => "WM_EXITMENULOOP",
+        0x0215 => "WM_CAPTURECHANGED",
+        0x0231 => "WM_ENTERSIZEMOVE",
+        0x0232 => "WM_EXITSIZEMOVE",
+        0x02A2 => "WM_NCMOUSELEAVE",
+        0x02A3 => "WM_MOUSELEAVE",
+        _ => return,
+    };
+    // SAFETY: plain state queries without pointers.
+    let (cap, down) = unsafe { (GetCapture() as usize, GetAsyncKeyState(0x01) as u16 >> 15) };
+    let when = match res {
+        None => "in ".to_string(),
+        Some(r) => format!("out={r:x}"),
+    };
+    tracing::info!(
+        "inputtrace {when} {name} hwnd={:x} wp={:x} lp={:x} capture={cap:x} lbutton={down}",
+        hwnd as usize,
+        wparam,
+        lparam,
+    );
+}
+
 unsafe extern "system" fn caption_less_proc(
+    hwnd: HWND,
+    msg: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+    id: usize,
+    data: usize,
+) -> LRESULT {
+    let on = trace_input_on();
+    if on {
+        trace_input_message(hwnd, msg, wparam, lparam, None);
+    }
+    // SAFETY: the same arguments the system passed.
+    let res = unsafe { caption_less_proc_inner(hwnd, msg, wparam, lparam, id, data) };
+    if on && matches!(msg, 0x00A1 | 0x0112 | 0x0201 | 0x0202 | 0x0021) {
+        trace_input_message(hwnd, msg, wparam, lparam, Some(res));
+    }
+    res
+}
+
+unsafe extern "system" fn caption_less_proc_inner(
     hwnd: HWND,
     msg: u32,
     wparam: WPARAM,
