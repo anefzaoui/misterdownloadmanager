@@ -125,22 +125,21 @@ for mode in light dark; do
   mdm_exit; echo "exit after /exit: $EXIT_SECONDS s ($mode, progress window open)" >>"$OUT/runner.txt"
 done
 
-# The open menus of ours (MDM's own, windows drawn above the others): how many.
-menu_windows() { mt windows "$PID" | awk -F'\t' '$3 > 0 && $3 < 20' | wc -l | tr -d ' '; }
-# MDM in front (activated, not clicked: a click would hand the keys back), then F10 (no
-# modifier, so no menu key equivalent) must open MDM's first menu, a window of its own, and
-# Escape close it. <when, for the line>
+# MDM in front (activated, not clicked: a click would hand the keys back), then Cmd+N must open
+# a window of MDM's own (Add URL) and Escape close it: both go to the window's first responder
+# (Cmd+N is no key equivalent of MDM's menu bar). <when, for the line>
 keys_check() {
-  local opened closed
+  local before opened closed
   mt activate "$PID" >/dev/null; sleep 1; park
-  mt key 109; sleep 1.5
-  opened=$(menu_windows)
-  mt key 53; sleep 1
-  closed=$(menu_windows)
-  if [ "$opened" -gt 0 ] && [ "$closed" -eq 0 ]; then
-    echo "PASS keys: $1, F10 opened MDM's menu and Escape closed it" >>"$OUT/runner.txt"
+  before=$(mine | wc -l | tr -d ' ')
+  mt key 45 cmd; sleep 2
+  opened=$(mine | wc -l | tr -d ' ')
+  escape; sleep 1
+  closed=$(mine | wc -l | tr -d ' ')
+  if [ "$opened" -gt "$before" ] && [ "$closed" -eq "$before" ]; then
+    echo "PASS keys: $1, Cmd+N opened a window and Escape closed it ($before, $opened, $closed windows)" >>"$OUT/runner.txt"
   else
-    echo "FAIL keys: $1, F10 and Escape left $opened and $closed menu windows (want 1 or more, then 0)" >>"$OUT/runner.txt"
+    echo "FAIL keys: $1, Cmd+N and Escape left $before, $opened, $closed windows (want one more, then as before)" >>"$OUT/runner.txt"
   fi
 }
 
@@ -156,7 +155,7 @@ for lang in de ar; do
   mdm_settings "$DATA" "$WORK/Downloads" light "$extra,\"language\":\"$lang\"" "$columns"
   mdm_start "$dir/mdm.log" || { log "$lang: no window"; continue; }
   sleep 8; park
-  # The keys' probe (below) before any switch: F10 must open MDM's menu here already.
+  # The keys' probe (below) before any switch: Cmd+N must open MDM's Add URL window here already.
   [ "$lang" = de ] && keys_check "before any switch (Classic)"
   for t in luna aero aqua adwaita metro emerald classic; do
     mdm /show "theme:$t"; sleep 2.5; park
