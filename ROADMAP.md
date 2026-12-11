@@ -3263,6 +3263,10 @@ Everything below ships together, in version 0.6.0, the next release.
   that is receiving; a server's own "try again in" time is followed up to a minute; and only a
   server busy for 5 minutes with nothing of MDM's open to it stops a download, which keeps what
   it has so it resumes ([#2730](https://github.com/anefzaoui/misterdownloadmanager/issues/2730))
+- ✅ Comments in the project's issues and discussions that try to make people run a program from
+  the internet (a "paste this into PowerShell" fix, an encoded command, a password-protected
+  archive) are hidden as soon as they are posted, with a note telling readers not to run it and
+  what to do if they did (`tools/comment-guard/`)
 
 ## Being worked on
 
