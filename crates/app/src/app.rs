@@ -15670,7 +15670,8 @@ impl App {
     /// ([`Self::csd_caption`]): its panel then leaves the window's background to it (the corners'
     /// outside and the shadow's margin stay transparent).
     fn csd_drawn(ctx: &egui::Context) -> bool {
-        !cfg!(windows) && ctx.data(|d| d.get_temp::<bool>(egui::Id::unique("csd-drawn"))) == Some(true)
+        !cfg!(windows)
+            && ctx.data(|d| d.get_temp::<bool>(egui::Id::unique("csd-drawn"))) == Some(true)
     }
 
     /// The main window's title bar and frame where no system frame is (client-side decorations:

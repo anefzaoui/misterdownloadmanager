@@ -1307,7 +1307,11 @@ pub fn csd_input(
         if area.width() <= 0.0 || area.height() <= 0.0 {
             continue;
         }
-        let resp = ui.interact(area, ui.scope_id().with(("csd-edge", dir as u8)), Sense::drag());
+        let resp = ui.interact(
+            area,
+            ui.scope_id().with(("csd-edge", dir as u8)),
+            Sense::drag(),
+        );
         if resp.hovered() || resp.dragged() {
             ctx.set_cursor_icon(cursor);
         }
