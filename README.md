@@ -18,7 +18,7 @@
   🧩 <b>Browser extension:</b><br>
   <a href="https://addons.mozilla.org/firefox/addon/mister-download-manager/"><img src="https://img.shields.io/badge/Add%20to-Firefox-2a78d6?style=flat-square&logo=firefoxbrowser&logoColor=white" alt="Add to Firefox" height="34"></a>
   <a href="https://chromewebstore.google.com/detail/mister-download-manager/ejoleppdfgjdndddcjoehopknmlglojp"><img src="https://img.shields.io/badge/Add%20to-Chrome-2a78d6?style=flat-square&logo=googlechrome&logoColor=white" alt="Add to Chrome" height="34"></a><br>
-  <sub>The Chrome Web Store's is for
+  <sub>The Chrome Web Store version works in
   <img src="docs/images/browsers/edge.png" width="16" height="16" alt=""> Edge,
   <img src="docs/images/browsers/brave.png" width="16" height="16" alt=""> Brave,
   <img src="docs/images/browsers/opera.png" width="16" height="16" alt=""> Opera, Vivaldi and Helium too (<a href="docs/browser-integration.md">how</a>).</sub>
@@ -97,9 +97,9 @@
 <!-- compare:end -->
 
 Nothing new to learn: the toolbar, the categories, the list of downloads, the progress window and
-the browser button are where you expect them. Measured on the same computer, downloading from a
-test server on that computer (a loopback test: it times the programs, not an internet connection),
-same files, both programs at their default settings ([how we measured](#the-benchmark-in-detail)).
+the browser button are where you expect them. Both programs ran on the same computer, with the same
+files, at their default settings, downloading from a test server on that computer. It is a loopback
+test: it times the programs, not an internet connection ([how it was measured](#the-benchmark-in-detail)).
 
 ## Download
 
@@ -119,7 +119,7 @@ one:
 | `...-x64.zip` | You want the plain programs without an installer. |
 | `...-setup-arm64.exe`, `...-portable-arm64.zip`, `...-arm64.zip` | The same three for **Windows on ARM** (Snapdragon and other ARM PCs). |
 | `...-setup-x86.exe`, `...-portable-x86.zip`, `...-x86.zip` | The same three for **32-bit Windows 10**, MDM's own ffmpeg included. |
-| `...-setup-win7-x64.exe`, `...-setup-win7-x86.exe` and their zips | From a later release (none in 0.5.2): **Windows 7 SP1** (experimental, not yet tried on a real Windows 7 PC): OpenGL only, no browser extension there, a yt-dlp built for Windows 7. See [Windows 7](docs/windows-7.md). |
+| `...-setup-win7-x64.exe`, `...-setup-win7-x86.exe` and their zips | For **Windows 7 SP1**, from a later release (none in 0.5.2). Experimental, not yet tried on a real Windows 7 PC: OpenGL only, no browser extension there, a yt-dlp built for Windows 7. See [Windows 7](docs/windows-7.md). |
 | `...-extension-chromium.zip` | You want to add the browser extension by hand (Chrome, Edge, Brave, Opera, Vivaldi). From the stores is easier: [Add to Chrome](https://chromewebstore.google.com/detail/mister-download-manager/ejoleppdfgjdndddcjoehopknmlglojp), [Add to Firefox](https://addons.mozilla.org/firefox/addon/mister-download-manager/). |
 
 The ARM64 and 32-bit files come with every release from 0.6.0; **Check for updates** keeps each
@@ -129,12 +129,12 @@ copy on its own processor's files.
 > Windows may say *"Windows protected your PC"* the first time, because this early version isn't
 > code-signed yet. Click **More info**, then **Run anyway**.
 >
-> Your antivirus flags it? See [My antivirus flags MDM](https://misterdownloadmanager.com/help/troubleshooting.html#antivirus): how to check that your copy is ours, and report the false alarm.
+> Your antivirus flags it? See [My antivirus flags MDM](https://misterdownloadmanager.com/help/troubleshooting.html#antivirus): how to check that your copy is genuine, and report the false alarm.
 
 Or with [WinGet](https://learn.microsoft.com/windows/package-manager/winget/), Windows' package
 manager: in a terminal, the first line installs MDM and the second updates it.
 
-```
+```powershell
 winget install AhmedNefzaoui.MisterDownloadManager
 winget upgrade AhmedNefzaoui.MisterDownloadManager
 ```
@@ -188,8 +188,8 @@ Up to version 0.2.4, the files' names end in `-experimental`.
 ### On a Mac? Be the first to try it
 
 Fresh builds for **macOS** (Apple Silicon and Intel) are on the same download page, marked
-`-experimental`: we haven't tried them on a Mac ourselves yet. Give them a go and
-[tell us how it went](https://github.com/anefzaoui/misterdownloadmanager/issues/new/choose); you'll
+`-experimental`: I haven't tried them on a Mac myself yet. Give them a go and
+[tell me how it went](https://github.com/anefzaoui/misterdownloadmanager/issues/new/choose); you'll
 help make them as solid as the Windows and Linux versions.
 
 | File | For |
@@ -203,11 +203,11 @@ MDM runs on Android phones too, with its own interface laid out for a finger, do
 on in the background with their notifications, and links shared to it from other apps. It has
 its own web browser, with tabs, private tabs and an ad and tracker blocker that is on to begin
 with (Brave's adblock-rust over EasyList and EasyPrivacy, a shield per site to turn it off),
-whose downloads and videos go straight to MDM ([docs/android-browser.md](docs/android-browser.md)). It isn't
-in the releases yet, and it's coming soon to Google Play: to try it now, build it from source
-([android/README.md](android/README.md)).
+whose downloads and videos go straight to MDM ([docs/android-browser.md](docs/android-browser.md)).
+It isn't in the releases yet, and it's coming soon to Google Play: to try it now, build it from
+source ([android/README.md](android/README.md)).
 
-## 🌍 In your language
+## In your language
 
 Every language Windows 11 offers, **87 in all**. MDM asks on its first start, and you can change
 it any time in **View → Language**. Arabic, Hebrew, Persian, Urdu and Uyghur get a fully mirrored,
@@ -313,24 +313,24 @@ right-to-left window.
     <td width="50%"><img src="docs/images/video-button-page.webp" alt="The Download video button over a video file playing in Chrome"><br><sub><b>Any video on any page</b>: drag the button where you like, it stays there.</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/images/progress.webp" alt="Progress window"><br><sub><b>Watch it fly</b>: every connection's share of the file, live speed and time left.</sub></td>
-    <td width="50%"><img src="docs/images/main-dark.webp" alt="Dark mode"><br><sub><b>Dark mode</b> that follows Windows.</sub></td>
+    <td width="50%"><img src="docs/images/progress.webp" alt="The progress window of a download: every connection's share of the file, the live speed and the time left"><br><sub><b>Watch it fly</b>: every connection's share of the file, live speed and time left.</sub></td>
+    <td width="50%"><img src="docs/images/main-dark.webp" alt="The main window in dark mode"><br><sub><b>Dark mode</b> that follows Windows.</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/images/add-url.webp" alt="Add URL"><br><sub><b>Add a download</b>: paste a link, or let MDM catch it from your browser.</sub></td>
-    <td><img src="docs/images/add-torrent.webp" alt="Add torrent"><br><sub><b>Torrents and magnet links</b>: pick the files you want and which come first, skip the rest; find them by name, <code>*.srt</code> or a regular expression.</sub></td>
+    <td><img src="docs/images/add-url.webp" alt="The Add URL window"><br><sub><b>Add a download</b>: paste a link, or let MDM catch it from your browser.</sub></td>
+    <td><img src="docs/images/add-torrent.webp" alt="The Add torrent window, with the torrent's files to pick from"><br><sub><b>Torrents and magnet links</b>: pick the files you want and which come first, skip the rest; find them by name, <code>*.srt</code> or a regular expression.</sub></td>
   </tr>
   <tr>
     <td><img src="docs/images/progress-torrent.webp" alt="A torrent's progress window"><br><sub><b>A torrent's progress</b>: its files, peers, trackers and pieces, in tabs.</sub></td>
     <td><img src="docs/images/progress-video.webp" alt="A video's progress window"><br><sub><b>A video's progress</b>: speed and time left while yt-dlp brings it in.</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/images/language-picker.webp" alt="Language picker"><br><sub><b>87 languages</b>, chosen by flag on the first start.</sub></td>
-    <td><img src="docs/images/arabic-main.webp" alt="Arabic interface"><br><sub><b>Right to left</b> for Arabic, Hebrew, Persian, Urdu and Uyghur.</sub></td>
+    <td><img src="docs/images/language-picker.webp" alt="The language picker, one flag for each of the 87 languages"><br><sub><b>87 languages</b>, chosen by flag on the first start.</sub></td>
+    <td><img src="docs/images/arabic-main.webp" alt="The main window in Arabic, mirrored to read right to left"><br><sub><b>Right to left</b> for Arabic, Hebrew, Persian, Urdu and Uyghur.</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/images/scheduler.webp" alt="Scheduler"><br><sub><b>Download overnight</b>: queues that start and stop on their own.</sub></td>
-    <td><img src="docs/images/options-connection.webp" alt="Options"><br><sub><b>Options</b> where you expect them, every control working.</sub></td>
+    <td><img src="docs/images/scheduler.webp" alt="The Scheduler window with its queues"><br><sub><b>Download overnight</b>: queues that start and stop on their own.</sub></td>
+    <td><img src="docs/images/options-connection.webp" alt="The Options window, on its Connection page"><br><sub><b>Options</b> where you expect them, every control working.</sub></td>
   </tr>
 </table>
 
@@ -386,7 +386,7 @@ right-to-left window.
   and **Delete Missing** clears them from the list after asking
   ([how](docs/download-list.md#downloads-whose-file-is-gone)).
 - **Downloads overnight** with queues and a scheduler that can wake the computer, then shuts it
-  down if you like. Drag files into the order you want on the Scheduler’s **Files in the queue** tab, or select several with a box.
+  down if you like. Drag files into the order you want on the Scheduler's **Files in the queue** tab, or select several with a box.
 - **Through your VPN only**, if you want: hold every download to one network adapter, with a kill
   switch, and choose an encrypted DNS. Each download shows its server's country.
 - **From your phone, or on a server**: control MDM from a phone on your home network, or run it
@@ -460,7 +460,7 @@ working, not a copy of anyone's software.
   touched or bypassed.
 - **Learned as a user learns.** What MDM does was learned from IDM's public documentation and
   help pages, its public screenshots, and by using a licensed copy as a black box: downloading
-  test files from our own test server ([labserver](crates/labserver)) and watching what reached
+  test files from MDM's own test server ([labserver](crates/labserver)) and watching what reached
   the network and the screen.
 - **Built on public standards.** The download engine follows the HTTP specifications (RFC 9110,
   RFC 9112) and was designed, tested and measured independently. Its speed comes from its own
@@ -481,7 +481,7 @@ NASM (`winget install Kitware.CMake LLVM.LLVM NASM.NASM`; on Linux `cmake` and
 `cargo build -p mdm-app --no-default-features` builds the app without it (a site that refuses MDM's
 own connection then stays refused).
 
-```
+```sh
 cargo build --release
 cargo test
 ```
@@ -511,7 +511,7 @@ A Cargo workspace (edition 2024); [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) e
 pieces fit.
 
 | Crate | What it is |
-|---|---|
+| --- | --- |
 | [`mdm-engine`](crates/engine) | The download engine: segmentation, connections, resume, limits |
 | [`mdm-app`](crates/app) | The desktop app (egui), and `--headless` for servers |
 | [`mdm-cli`](crates/cli) | Headless downloads from the command line |
@@ -612,7 +612,7 @@ shows what each one did.
 </p>
 <!-- contributors:end -->
 
-## ⭐ Star history
+## Star history
 
 If MDM saves you time, a star is the quickest way to say so, and it helps the next person find
 a free download manager. [Star it on GitHub](https://github.com/anefzaoui/misterdownloadmanager/stargazers).
