@@ -134,8 +134,13 @@ keys_check() {
   mt activate "$PID" >/dev/null; sleep 1; park
   before=$(mine | sort)
   count=$(echo "$before" | grep -c .)
-  mt key 45 cmd; sleep 2
-  opened=$(mine | wc -l | tr -d ' ')
+  mt key 45 cmd
+  # Up to 15 s for the new window (the Intel runner can take several seconds to open one).
+  for _ in $(seq 30); do
+    opened=$(mine | wc -l | tr -d ' ')
+    [ "$opened" -gt "$count" ] && break
+    sleep 0.5
+  done
   if [ "$opened" -gt "$count" ]; then
     echo "PASS keys: $1, Cmd+N opened a window ($count, then $opened windows)" >>"$OUT/runner.txt"
   else
@@ -147,9 +152,11 @@ keys_check() {
   if [ -n "$new" ]; then
     read -r nx ny nw nh < <(bounds "$new")
     mt click "$((nx + nw / 2))" "$((ny + 12))"; sleep 0.5
-    mt key 53; sleep 1.5
+    mt key 53
+    for _ in $(seq 10); do [ -z "$(bounds "$new")" ] && break; sleep 0.5; done
     if [ -n "$(bounds "$new")" ]; then
-      mt click "$((nx + 14))" "$((ny + 14))"; sleep 1.5
+      mt click "$((nx + 14))" "$((ny + 14))"
+      for _ in $(seq 10); do [ -z "$(bounds "$new")" ] && break; sleep 0.5; done
     fi
     [ -n "$(bounds "$new")" ] && echo "FAIL keys: $1, the window Cmd+N opened didn't close" >>"$OUT/runner.txt"
   fi
