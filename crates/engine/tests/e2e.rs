@@ -1191,7 +1191,11 @@ async fn a_server_busy_with_our_own_downloads_is_waited_for() {
                 .collect::<Vec<_>>()
         ),
     };
-    assert_eq!(content_len(&out.path, 64), Some(1 << 20), "content mismatch");
+    assert_eq!(
+        content_len(&out.path, 64),
+        Some(1 << 20),
+        "content mismatch"
+    );
     for h in holders {
         h.wait().await.expect("the four holders finish");
     }
@@ -1228,7 +1232,10 @@ async fn a_refused_extra_part_joins_when_our_other_download_ends() {
             ..base.clone()
         },
     );
-    until("the other download holds three slots", || receiving(&y) == 3).await;
+    until("the other download holds three slots", || {
+        receiving(&y) == 3
+    })
+    .await;
     // X: 8 MiB, two connections wanted; alone, its one connection takes about 8 s.
     let x = start_in(
         &s,
@@ -1241,7 +1248,11 @@ async fn a_refused_extra_part_joins_when_our_other_download_ends() {
     );
     y.wait().await.expect("the other download finishes");
     let out = x.wait().await.expect("the long download finishes");
-    assert_eq!(content_len(&out.path, 71), Some(8 << 20), "content mismatch");
+    assert_eq!(
+        content_len(&out.path, 71),
+        Some(8 << 20),
+        "content mismatch"
+    );
     tokio::time::timeout(SETTLE, s.settled())
         .await
         .expect("every request ends");

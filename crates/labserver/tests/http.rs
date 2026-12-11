@@ -215,7 +215,7 @@ async fn busy_answers_say_when_to_ask_again() {
     let c = reqwest::Client::new();
     let first = c.get(s.url("/gen/1M")).send().await.unwrap();
     let second = c.get(s.url("/gen/1M")).send().await.unwrap();
-    assert_eq!((first.status(), second.status().as_u16()), (200, 503));
+    assert_eq!((first.status().as_u16(), second.status().as_u16()), (200, 503));
     assert_eq!(second.headers()["retry-after"], "7");
     assert!(first.headers().get("retry-after").is_none());
     drop(first);
