@@ -2668,6 +2668,9 @@ pub mod csd {
         frame_extents: u32,
         move_resize: u32,
         net_frame_extents: u32,
+        wm_state: u32,
+        max_vert: u32,
+        max_horz: u32,
     }
 
     /// The tests and the matrix's runs: `MDM_TEST_NATIVE_FRAME=1` keeps the window manager's
@@ -2679,29 +2682,67 @@ pub mod csd {
     /// The main window was made transparent ([`transparent_main`]): its corners and a shadow
     /// can show what is under it.
     static TRANSPARENT: AtomicBool = AtomicBool::new(false);
+    /// A window manager ran when [`transparent_main`] looked, before the main window existed
+    /// (X11: the same test as [`probe`]'s).
+    static WM_BEFORE: AtomicBool = AtomicBool::new(false);
 
     /// Whether the main window is made transparent (asked of its builder, before it exists:
     /// an X11 window's visual can't change later). Where something composes it: always on
     /// Wayland; on X11 when a compositor runs at the start. One that starts later finds the
     /// window opaque (the corners' fallback); one that stops leaves it transparent, painted
-    /// opaque all over by then.
+    /// opaque all over by then. The same look at the X server says whether a compositor and a
+    /// window manager run, before the window's first frame (the compositor's watch only reads
+    /// it later, on a thread of its own).
     pub fn transparent_main() -> bool {
         if native_asked() {
             return false;
         }
         let on = super::on_wayland() || {
-            let owned = || -> Result<bool, Box<dyn std::error::Error>> {
+            let looked = || -> Result<(bool, bool), Box<dyn std::error::Error>> {
                 let (conn, screen) = x11rb::rust_connection::RustConnection::connect(None)?;
-                let selection = conn
-                    .intern_atom(false, format!("_NET_WM_CM_S{screen}").as_bytes())?
-                    .reply()?
-                    .atom;
-                Ok(conn.get_selection_owner(selection)?.reply()?.owner != x11rb::NONE)
+                let root = conn.setup().roots.get(screen).ok_or("no such screen")?.root;
+                let atom = |name: &str| -> Result<u32, Box<dyn std::error::Error>> {
+                    Ok(conn.intern_atom(false, name.as_bytes())?.reply()?.atom)
+                };
+                let selection = atom(&format!("_NET_WM_CM_S{screen}"))?;
+                let owned = conn.get_selection_owner(selection)?.reply()?.owner != x11rb::NONE;
+                let check = atom("_NET_SUPPORTING_WM_CHECK")?;
+                let window = |of: u32| -> Option<u32> {
+                    let r = conn
+                        .get_property(false, of, check, AtomEnum::WINDOW, 0, 1)
+                        .ok()?
+                        .reply()
+                        .ok()?;
+                    r.value32()?.next()
+                };
+                let wm = window(root).is_some_and(|w| window(w) == Some(w));
+                Ok((owned, wm))
             };
-            owned().unwrap_or(false)
+            let (owned, wm) = looked().unwrap_or((false, false));
+            COMPOSITED.store(if owned { 2 } else { 1 }, Ordering::Relaxed);
+            WM_BEFORE.store(wm, Ordering::Relaxed);
+            owned
         };
         TRANSPARENT.store(on, Ordering::Relaxed);
         on
+    }
+
+    /// Whether the main window is built without the window manager's decorations: when the
+    /// look it starts in draws its own title bar (`drawn_look`) and the session lets MDM draw
+    /// it (Wayland; X11 with a window manager, as [`transparent_main`] found). Built with them
+    /// and stripped at the first frame, the window was placed by its decorated frame and kept
+    /// where that frame had put it (xfwm4: moved right by its border at each start). Call
+    /// after [`transparent_main`].
+    pub fn undecorated_main(drawn_look: bool) -> bool {
+        drawn_look && !native_asked() && (super::on_wayland() || WM_BEFORE.load(Ordering::Relaxed))
+    }
+
+    /// Whether the main window has MDM's drawn decorations now (what [`apply`] last gave it).
+    pub fn drawn() -> bool {
+        APPLIED
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .is_some_and(|a| a.drawn)
     }
 
     /// The main window is transparent ([`transparent_main`]).
@@ -2752,11 +2793,85 @@ pub mod csd {
         /// Maximized or full screen: the window manager sizes the window.
         filled: bool,
         /// Until when (egui's input time) a change of decorations or margin is left to the
-        /// window manager before [`Applied::outline`] is checked.
+        /// window manager before [`Applied::kept`] is checked.
         settle: f64,
-        /// The outline the window showed before that change (x, y, width, height, pixels on
-        /// the screen), to put back once it settled ([`keep_outline`]).
-        outline: Option<[i32; 4]>,
+        /// The outline the window showed before that change, to put back once it settled
+        /// ([`keep_outline`]).
+        kept: Option<Kept>,
+    }
+
+    /// The main window before a change of its decorations or margin (pixels on the screen).
+    #[derive(Clone, Copy, PartialEq, Debug)]
+    struct Kept {
+        /// The outline it showed: x, y, width, height.
+        outline: [i32; 4],
+        /// Its own box: x, y, width, height.
+        window: [i32; 4],
+        /// The window manager's frame round it then (left, right, top, bottom; 0 undecorated).
+        frame: [i32; 4],
+        /// Its margin then.
+        margin: u32,
+    }
+
+    /// What the main window is given this frame ([`apply`]).
+    #[derive(Clone, Copy, PartialEq, Debug)]
+    struct Now {
+        drawn: bool,
+        margin: u32,
+        grab: u32,
+        size: [u32; 2],
+        filled: bool,
+        time: f64,
+    }
+
+    /// What [`apply`] sends for `now` after `last` ([`plan`]), in this order.
+    #[derive(Clone, Copy, PartialEq, Debug, Default)]
+    struct Plan {
+        /// Seconds left before the last change settled: nothing else this frame.
+        wait: Option<f64>,
+        /// The outline kept from before the last change is checked (and put back).
+        restore: bool,
+        /// Decorations on or off (`!drawn`).
+        decorations: bool,
+        /// The outline measured before this change, to keep.
+        measure: bool,
+        /// The margin's input shape and `_GTK_FRAME_EXTENTS` (removed at margin 0).
+        margin: bool,
+    }
+
+    /// What [`apply`] sends for `now`, after `last` (None: the first frame). Pure, tested.
+    /// The input shape exists only while the margin isn't 0 ([`input_rect`]), and then follows
+    /// every change of the window's size: a shape left at an old size passes the presses on
+    /// the window's new parts to the window below.
+    fn plan(last: Option<Applied>, now: Now) -> Plan {
+        let Some(a) = last else {
+            return Plan {
+                decorations: true,
+                margin: now.margin > 0,
+                ..Plan::default()
+            };
+        };
+        if now.time < a.settle {
+            return Plan {
+                wait: Some(a.settle - now.time),
+                ..Plan::default()
+            };
+        }
+        let restore = a.kept.is_some();
+        if now.drawn != a.drawn || now.margin != a.margin {
+            return Plan {
+                restore,
+                decorations: now.drawn != a.drawn,
+                measure: !now.filled && !a.filled,
+                margin: true,
+                ..Plan::default()
+            };
+        }
+        Plan {
+            restore,
+            margin: now.margin > 0 && (now.grab, now.size) != (a.grab, a.size),
+            ..Plan::default()
+        }
     }
 
     /// How long the window manager is given to settle a change of decorations, in seconds.
@@ -2768,7 +2883,7 @@ pub mod csd {
     /// Gives the window `f`'s frame: the window manager's decorations off while MDM draws the
     /// title bar (winit's `set_decorations`, which sets `_MOTIF_WM_HINTS` on X11 and asks
     /// Wayland's compositor for client-side decorations), and the painted shadow's margin out
-    /// of its input and its edges (X11). Each only when it changed.
+    /// of its input and its edges (X11). Each only when it changed ([`plan`]).
     ///
     /// The outline the user sees stays where it was when the look or the compositor changes
     /// while MDM runs (X11): it is measured before the change ([`outline`]: the window with the
@@ -2777,16 +2892,17 @@ pub mod csd {
     /// managers differ in what they keep when a frame or a margin comes or goes (the window's
     /// own box, or its outline), and one that kept a different one each way made the window
     /// smaller at each switch. At the start (the window not shown yet) and while it is
-    /// maximized or full screen, nothing is measured.
+    /// maximized, tiled or full screen, nothing is measured.
     pub fn apply(window: crate::chromeapply::Window, f: &crate::chromeapply::FrameApply) {
         let ctx = window.ctx;
         let ppp = f.ppp.max(0.1);
-        let (size, filled, time) = ctx.input(|i| {
+        let (size, filled, time, held) = ctx.input(|i| {
             let v = i.viewport();
             (
                 i.viewport_rect().size() * ppp,
                 v.maximized == Some(true) || v.fullscreen == Some(true),
                 i.time,
+                i.pointer.any_down(),
             )
         });
         let size = [
@@ -2795,7 +2911,7 @@ pub mod csd {
         ];
         let m = u32::from(f.shadow_margin);
         // The band of the margin that still takes the pointer: as wide as MDM's resize areas
-        // reach out of the window (dialogs::csd_input: the frame's width, at least 6 pixels).
+        // reach out of the window (dialogs::csd_input: at least 6 pixels).
         let grab = if f.resizable {
             f.widths
                 .iter()
@@ -2807,68 +2923,66 @@ pub mod csd {
         } else {
             0
         };
-        let mut last = APPLIED.lock().unwrap_or_else(|e| e.into_inner());
-        let Some(mut a) = *last else {
-            // The first frame: all at once, before the window manager shows the window.
-            *last = Some(Applied {
-                drawn: f.drawn,
-                margin: m,
-                grab,
-                size,
-                filled,
-                settle: 0.0,
-                outline: None,
-            });
-            drop(last);
-            ctx.send_viewport_cmd(egui::ViewportCommand::Decorations(!f.drawn));
-            if m > 0 {
-                set_margin(m, grab, size);
-            }
-            return;
+        let now = Now {
+            drawn: f.drawn,
+            margin: m,
+            grab,
+            size,
+            filled,
+            time,
         };
-        if time < a.settle {
-            ctx.request_repaint_after(std::time::Duration::from_secs_f64(a.settle - time));
+        let mut last = APPLIED.lock().unwrap_or_else(|e| e.into_inner());
+        let p = plan(*last, now);
+        if let Some(wait) = p.wait {
+            ctx.request_repaint_after(std::time::Duration::from_secs_f64(wait));
             return;
         }
-        if let Some(outline) = a.outline.take() {
-            if !filled && !a.filled {
-                keep_outline(outline, a.drawn, a.margin);
-            }
-            *last = Some(a);
+        let mut a = last.unwrap_or(Applied {
+            drawn: now.drawn,
+            margin: now.margin,
+            grab,
+            size,
+            filled,
+            settle: 0.0,
+            kept: None,
+        });
+        if p.restore
+            && let Some(kept) = a.kept.take()
+            && !filled
+            && !a.filled
+            && !held
+        {
+            keep_outline(kept, a.drawn, a.margin);
         }
-        if f.drawn != a.drawn || m != a.margin {
-            let outline = if filled || a.filled {
-                None
-            } else {
-                self::outline(a.drawn, a.margin)
-            };
-            if f.drawn != a.drawn {
-                ctx.send_viewport_cmd(egui::ViewportCommand::Decorations(!f.drawn));
-            }
+        let changed = last.is_some() && (now.drawn != a.drawn || now.margin != a.margin);
+        let kept = if p.measure && !tiled() {
+            measure(!a.drawn).map(|(window, frame)| Kept {
+                outline: outline_of(window, frame, a.drawn, a.margin),
+                window,
+                frame,
+                margin: a.margin,
+            })
+        } else {
+            None
+        };
+        if p.decorations {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Decorations(!now.drawn));
+        }
+        if p.margin {
             set_margin(m, grab, size);
-            *last = Some(Applied {
-                drawn: f.drawn,
-                margin: m,
-                grab,
-                size,
-                filled,
-                settle: time + SETTLE,
-                outline,
-            });
+        }
+        *last = Some(Applied {
+            drawn: now.drawn,
+            margin: m,
+            grab,
+            size,
+            filled,
+            settle: if changed { time + SETTLE } else { a.settle },
+            kept: if changed { kept } else { None },
+        });
+        if changed {
             ctx.request_repaint_after(std::time::Duration::from_secs_f64(SETTLE));
-            return;
         }
-        if (grab, size, filled) == (a.grab, a.size, a.filled) {
-            return;
-        }
-        // The margin follows the window's size (its input shape is a rectangle in pixels).
-        if m > 0 {
-            set_margin(m, grab, size);
-        }
-        a.grab = grab;
-        a.size = size;
-        a.filled = filled;
-        *last = Some(a);
     }
 
     /// The main window's box on the screen (x, y, width, height in pixels: its own window,
@@ -2914,45 +3028,91 @@ pub mod csd {
         ))
     }
 
-    /// The outline the main window shows (x, y, width, height, pixels on the screen): its box
-    /// with the window manager's frame round it (`drawn` false), or less its painted `margin`.
-    fn outline(drawn: bool, margin: u32) -> Option<[i32; 4]> {
-        let ([x, y, w, h], [l, r, t, b]) = measure(!drawn)?;
+    /// The outline a window shows (x, y, width, height): its box `window` with the window
+    /// manager's `frame` round it (`drawn` false), or less its painted `margin`.
+    fn outline_of(window: [i32; 4], frame: [i32; 4], drawn: bool, margin: u32) -> [i32; 4] {
+        let ([x, y, w, h], [l, r, t, b]) = (window, frame);
         let m = if drawn { margin as i32 } else { 0 };
-        Some([x - l + m, y - t + m, w + l + r - 2 * m, h + t + b - 2 * m])
+        [x - l + m, y - t + m, w + l + r - 2 * m, h + t + b - 2 * m]
     }
 
-    /// Puts the main window back round `outline` (from [`outline`] before a change of its
+    /// Whether the window's box moved from `before` to `now` by no more than a change of its
+    /// frame (`frames`, before and after: left, right, top, bottom) and its margin (`margins`)
+    /// can explain: else the user moved or sized it meanwhile, and their place stays.
+    fn moved_by_change(
+        before: [i32; 4],
+        now: [i32; 4],
+        frames: [[i32; 4]; 2],
+        margins: [u32; 2],
+    ) -> bool {
+        let margin = 2 * margins.iter().copied().max().unwrap_or(0) as i32;
+        // Across: the frame's left and right; down: its top and bottom; the margin on both
+        // sides; a pixel of rounding.
+        let across = frames
+            .iter()
+            .map(|f| f[0].abs() + f[1].abs())
+            .max()
+            .unwrap_or(0);
+        let down = frames
+            .iter()
+            .map(|f| f[2].abs() + f[3].abs())
+            .max()
+            .unwrap_or(0);
+        let slack = [across, down, across, down].map(|s| s + margin + 1);
+        (0..4).all(|i| (before[i] - now[i]).abs() <= slack[i])
+    }
+
+    /// Puts the main window back round `kept`'s outline (measured before a change of its
     /// decorations or margin), now that it has `drawn` decorations and `margin`: placed and
     /// sized through `_NET_MOVERESIZE_WINDOW` (EWMH; its own box, static gravity) where the
-    /// window manager left it elsewhere, nothing where it kept the outline itself.
-    fn keep_outline(outline: [i32; 4], drawn: bool, margin: u32) {
-        let Some(now) = self::outline(drawn, margin) else {
+    /// window manager left it elsewhere, nothing where it kept the outline itself, nor where
+    /// the user moved or sized it meanwhile, nor while it is tiled.
+    fn keep_outline(kept: Kept, drawn: bool, margin: u32) {
+        let Some((window, frame)) = measure(!drawn) else {
             return;
         };
-        if now.iter().zip(outline).all(|(a, b)| (a - b).abs() <= 1) {
-            return;
-        }
-        let window = super::MAIN_X11_WINDOW.load(Ordering::Relaxed);
-        if !WM
-            .get()
-            .and_then(Option::as_ref)
-            .is_some_and(|w| w.move_resize)
+        let now = outline_of(window, frame, drawn, margin);
+        if now
+            .iter()
+            .zip(kept.outline)
+            .all(|(a, b)| (a - b).abs() <= 1)
         {
             return;
         }
-        let Some((_, [l, r, t, b])) = measure(!drawn) else {
+        if !moved_by_change(
+            kept.window,
+            window,
+            [kept.frame, frame],
+            [kept.margin, margin],
+        ) {
+            tracing::debug!(
+                "drawn chrome: moved meanwhile ({:?} to {window:?}), left",
+                kept.window
+            );
             return;
-        };
+        }
+        if tiled()
+            || !WM
+                .get()
+                .and_then(Option::as_ref)
+                .is_some_and(|w| w.move_resize)
+        {
+            return;
+        }
+        let id = super::MAIN_X11_WINDOW.load(Ordering::Relaxed);
+        let [l, r, t, b] = frame;
         let m = if drawn { margin as i32 } else { 0 };
-        let [x, y, w, h] = outline;
+        let [x, y, w, h] = kept.outline;
         let target = [
             x + l - m,
             y + t - m,
             (w - l - r + 2 * m).max(1),
             (h - t - b + 2 * m).max(1),
         ];
-        tracing::debug!("drawn chrome: the outline {outline:?} kept (it was {now:?})");
+        tracing::debug!(
+            "drawn chrome: the outline {:?} kept (it was {now:?})",
+            kept.outline
+        );
         let guard = CONN.lock().unwrap_or_else(|e| e.into_inner());
         let Some(c) = guard.as_ref() else {
             return;
@@ -2963,19 +3123,42 @@ pub mod csd {
             // application (1 in bits 12 to 15).
             let flags = 10 | (0b1111 << 8) | (1 << 12);
             let [x, y, w, h] = target.map(|v| v as u32);
-            let ev = ClientMessageEvent::new(32, window, c.move_resize, [flags, x, y, w, h]);
-            c.conn.send_event(
-                false,
-                c.root,
-                EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY,
-                ev,
-            )?;
-            c.conn.flush()?;
+            let ev = ClientMessageEvent::new(32, id, c.move_resize, [flags, x, y, w, h]);
+            c.conn
+                .send_event(
+                    false,
+                    c.root,
+                    EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY,
+                    ev,
+                )?
+                .check()?;
             Ok(())
         })();
         if let Err(e) = sent {
-            tracing::debug!("drawn chrome: the window couldn't be put back ({e})");
+            tracing::info!("drawn chrome: the window couldn't be put back ({e})");
         }
+    }
+
+    /// Whether the window manager has the main window maximized one way only (EWMH's
+    /// `_NET_WM_STATE_MAXIMIZED_VERT` or `_HORZ`: tiled to half the screen, as GNOME's and
+    /// KDE's snapping do on X11): it sizes the window, and a look switch leaves it so.
+    fn tiled() -> bool {
+        let window = super::MAIN_X11_WINDOW.load(Ordering::Relaxed);
+        if window == 0 || super::on_wayland() {
+            return false;
+        }
+        let guard = CONN.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(r) = guard.as_ref() else {
+            return false;
+        };
+        let states: Vec<u32> = r
+            .conn
+            .get_property(false, window, r.wm_state, AtomEnum::ATOM, 0, 64)
+            .ok()
+            .and_then(|c| c.reply().ok())
+            .and_then(|p| p.value32().map(|v| v.collect()))
+            .unwrap_or_default();
+        states.contains(&r.max_vert) != states.contains(&r.max_horz)
     }
 
     /// The window manager's frame round the main window as last read (`_NET_FRAME_EXTENTS`:
@@ -3075,6 +3258,11 @@ pub mod csd {
             (atom("_GTK_SHOW_WINDOW_MENU")?, atom("_GTK_FRAME_EXTENTS")?);
         let (move_resize, net_frame_extents) =
             (atom("_NET_MOVERESIZE_WINDOW")?, atom("_NET_FRAME_EXTENTS")?);
+        let (wm_state, max_vert, max_horz) = (
+            atom("_NET_WM_STATE")?,
+            atom("_NET_WM_STATE_MAXIMIZED_VERT")?,
+            atom("_NET_WM_STATE_MAXIMIZED_HORZ")?,
+        );
         let window = |of: u32| -> Option<u32> {
             let r = conn
                 .get_property(false, of, check, AtomEnum::WINDOW, 0, 1)
@@ -3121,6 +3309,9 @@ pub mod csd {
             frame_extents,
             move_resize,
             net_frame_extents,
+            wm_state,
+            max_vert,
+            max_horz,
         });
         Ok((wm, shape))
     }
@@ -3222,10 +3413,8 @@ pub mod csd {
         };
         let sent = (|| -> Result<(), Box<dyn std::error::Error>> {
             use x11rb::protocol::xproto::{ClientMessageEvent, EventMask};
+            // Asked on the button's release (dialogs::csd_input): no press holds the pointer.
             let p = r.conn.query_pointer(r.root)?.reply()?;
-            // The pointer's implicit grab (a press still held) would keep the menu from
-            // taking it.
-            r.conn.ungrab_pointer(x11rb::CURRENT_TIME)?;
             // data: the pointer device (unused by the window managers), x, y on the root.
             let ev = ClientMessageEvent::new(
                 32,
@@ -3233,29 +3422,48 @@ pub mod csd {
                 r.show_menu,
                 [2, p.root_x as u32, p.root_y as u32, 0, 0],
             );
-            r.conn.send_event(
-                false,
-                r.root,
-                EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY,
-                ev,
-            )?;
-            r.conn.flush()?;
+            r.conn
+                .send_event(
+                    false,
+                    r.root,
+                    EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY,
+                    ev,
+                )?
+                .check()?;
             Ok(())
         })();
         match sent {
             Ok(()) => true,
             Err(e) => {
-                tracing::debug!("drawn chrome: the window menu wasn't asked for ({e})");
+                tracing::info!("drawn chrome: the window menu wasn't asked for ({e})");
                 false
             }
         }
     }
 
+    /// The main window's input region for a painted margin (a shadow) `margin` pixels on each
+    /// side, of which a band `grab` pixels wide along the window's edges takes the pointer: x,
+    /// y, width, height inside the window of `size` pixels. None at margin 0: no input shape,
+    /// the X server's own (the whole window, whatever size it takes later). Pure, tested.
+    fn input_rect(margin: u32, grab: u32, size: [u32; 2]) -> Option<[u32; 4]> {
+        if margin == 0 {
+            return None;
+        }
+        let inset = margin.saturating_sub(grab);
+        Some([
+            inset,
+            inset,
+            size[0].saturating_sub(2 * inset),
+            size[1].saturating_sub(2 * inset),
+        ])
+    }
+
     /// The main window's painted margin (a shadow), `margin` physical pixels on each side: left
     /// out of its edges as the window manager sees them (`_GTK_FRAME_EXTENTS`) and, but for a
     /// band `grab` pixels wide along the window's edges where a drag resizes it (as GTK's own
-    /// windows keep), out of its input (SHAPE); 0 gives the whole window back. `size` is the
-    /// window's in pixels. X11 only ([`input_shape`]).
+    /// windows keep), out of its input (SHAPE, [`input_rect`]); 0 takes both away, which gives
+    /// the whole window its input back at any size. `size` is the window's in pixels. X11 only
+    /// ([`input_shape`]). Each request is checked: an error is logged, not left queued.
     pub fn set_margin(margin: u32, grab: u32, size: [u32; 2]) {
         let window = super::MAIN_X11_WINDOW.load(Ordering::Relaxed);
         if window == 0 || !input_shape() {
@@ -3269,38 +3477,148 @@ pub mod csd {
             use x11rb::protocol::shape::{self, ConnectionExt as _};
             use x11rb::protocol::xproto::{ClipOrdering, PropMode, Rectangle};
             use x11rb::wrapper::ConnectionExt as _;
-            let inset = margin.saturating_sub(grab);
-            let rect = Rectangle {
-                x: inset.min(i16::MAX as u32) as i16,
-                y: inset.min(i16::MAX as u32) as i16,
-                width: size[0].saturating_sub(2 * inset).min(u16::MAX as u32) as u16,
-                height: size[1].saturating_sub(2 * inset).min(u16::MAX as u32) as u16,
-            };
-            r.conn.shape_rectangles(
-                shape::SO::SET,
-                shape::SK::INPUT,
-                ClipOrdering::UNSORTED,
-                window,
-                0,
-                0,
-                &[rect],
-            )?;
-            if margin == 0 {
-                r.conn.delete_property(window, r.frame_extents)?;
-            } else {
-                r.conn.change_property32(
-                    PropMode::REPLACE,
-                    window,
-                    r.frame_extents,
-                    AtomEnum::CARDINAL,
-                    &[margin; 4],
-                )?;
+            match input_rect(margin, grab, size) {
+                Some([x, y, w, h]) => {
+                    let rect = Rectangle {
+                        x: x.min(i16::MAX as u32) as i16,
+                        y: y.min(i16::MAX as u32) as i16,
+                        width: w.min(u16::MAX as u32) as u16,
+                        height: h.min(u16::MAX as u32) as u16,
+                    };
+                    r.conn
+                        .shape_rectangles(
+                            shape::SO::SET,
+                            shape::SK::INPUT,
+                            ClipOrdering::UNSORTED,
+                            window,
+                            0,
+                            0,
+                            &[rect],
+                        )?
+                        .check()?;
+                    r.conn
+                        .change_property32(
+                            PropMode::REPLACE,
+                            window,
+                            r.frame_extents,
+                            AtomEnum::CARDINAL,
+                            &[margin; 4],
+                        )?
+                        .check()?;
+                }
+                None => {
+                    // SHAPE: a mask of None gives the window back its default region.
+                    r.conn
+                        .shape_mask(shape::SO::SET, shape::SK::INPUT, window, 0, 0, x11rb::NONE)?
+                        .check()?;
+                    r.conn.delete_property(window, r.frame_extents)?.check()?;
+                }
             }
-            r.conn.flush()?;
             Ok(())
         })();
         if let Err(e) = done {
-            tracing::debug!("drawn chrome: the shadow's margin wasn't set ({e})");
+            tracing::info!("drawn chrome: the shadow's margin wasn't set ({e})");
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        fn now(drawn: bool, margin: u32, size: [u32; 2], time: f64) -> Now {
+            Now {
+                drawn,
+                margin,
+                grab: margin.min(6),
+                size,
+                filled: false,
+                time,
+            }
+        }
+
+        fn after(n: Now, settle: f64) -> Applied {
+            Applied {
+                drawn: n.drawn,
+                margin: n.margin,
+                grab: n.grab,
+                size: n.size,
+                filled: n.filled,
+                settle,
+                kept: None,
+            }
+        }
+
+        /// #3017's review: a margin back to 0 must take the input shape away (no rectangle
+        /// frozen at the size of then), and a shape follows every size while there is one.
+        #[test]
+        fn the_input_shape_goes_with_the_margin_and_follows_the_size() {
+            assert_eq!(input_rect(0, 0, [900, 500]), None);
+            assert_eq!(input_rect(12, 6, [900, 500]), Some([6, 6, 888, 488]));
+            assert_eq!(input_rect(4, 6, [900, 500]), Some([0, 0, 900, 500]));
+            // The first frame: decorations, and the margin only when there is one.
+            let first = plan(None, now(true, 12, [900, 500], 0.0));
+            assert!(first.decorations && first.margin && !first.measure);
+            assert!(!plan(None, now(false, 0, [900, 500], 0.0)).margin);
+            // Drawn to the System look: the margin is set (to 0: the shape removed).
+            let drawn = after(now(true, 12, [900, 500], 0.0), 0.0);
+            let back = plan(Some(drawn), now(false, 0, [900, 500], 1.0));
+            assert!(back.decorations && back.margin && back.measure);
+            // Then the window grows: no shape to follow.
+            let system = after(now(false, 0, [900, 500], 1.0), 1.5);
+            assert_eq!(
+                plan(Some(system), now(false, 0, [1150, 700], 2.0)),
+                Plan::default()
+            );
+            // A margin's shape follows each new size, and a same size sends nothing.
+            assert!(plan(Some(drawn), now(true, 12, [1150, 700], 2.0)).margin);
+            assert_eq!(
+                plan(Some(drawn), now(true, 12, [900, 500], 2.0)),
+                Plan::default()
+            );
+            // Before the last change settled: wait, nothing sent.
+            let p = plan(
+                Some(after(now(true, 12, [900, 500], 0.0), 0.5)),
+                now(true, 12, [950, 500], 0.2),
+            );
+            assert_eq!(p.wait.map(|w| (w * 10.0).round()), Some(3.0));
+            assert!(!p.margin);
+            // Maximized: nothing measured.
+            let mut full = now(true, 0, [1280, 800], 3.0);
+            full.filled = true;
+            assert!(!plan(Some(drawn), full).measure);
+        }
+
+        /// #3017's review: the outline is put back only where the change itself moved the
+        /// window, never over a move or a resize of the user's in the half second after it.
+        #[test]
+        fn the_outline_is_kept_only_over_the_changes_own_move() {
+            let frames = [[5, 5, 27, 5], [0; 4]];
+            // xfwm4: the client kept, moved by its border; KWin: smaller by twice the margin.
+            assert!(moved_by_change(
+                [220, 160, 900, 500],
+                [225, 187, 900, 500],
+                frames,
+                [0, 12]
+            ));
+            assert!(moved_by_change(
+                [220, 160, 924, 524],
+                [232, 172, 900, 500],
+                [[0; 4]; 2],
+                [12, 0]
+            ));
+            // The user dragged it 80 px, or made it 120 px wider.
+            assert!(!moved_by_change(
+                [220, 160, 900, 500],
+                [300, 160, 900, 500],
+                frames,
+                [0, 12]
+            ));
+            assert!(!moved_by_change(
+                [220, 160, 900, 500],
+                [220, 160, 1020, 500],
+                frames,
+                [0, 12]
+            ));
         }
     }
 }

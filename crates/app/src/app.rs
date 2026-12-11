@@ -17033,14 +17033,21 @@ impl App {
             && let (Some(outer), Some(inner)) = (outer, inner)
         {
             // Linux, X11: the frame as the window manager says it, not winit's copy (#2418).
+            // None while MDM draws it: the window is its own outer box, built undecorated at
+            // the next start in that look (lib.rs), whatever frame the window manager left
+            // in `_NET_FRAME_EXTENTS` from before (Mutter keeps its title bar's there).
             #[cfg(target_os = "linux")]
-            let frame = main_frame(
-                &mut self.frame_read,
-                inner,
-                outer,
-                ctx.pixels_per_point(),
-                crate::unix::main_window_frame,
-            );
+            let frame = if crate::unix::csd::drawn() {
+                Some(egui::Vec2::ZERO)
+            } else {
+                main_frame(
+                    &mut self.frame_read,
+                    inner,
+                    outer,
+                    ctx.pixels_per_point(),
+                    crate::unix::main_window_frame,
+                )
+            };
             #[cfg(not(target_os = "linux"))]
             let frame = None;
             let origin = frame_origin(outer.min, inner.min, frame);
