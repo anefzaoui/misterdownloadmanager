@@ -9631,6 +9631,7 @@ mod tests {
             if t == 1 {
                 assert_eq!(w.most, s(1));
             }
+            // sleep-ok: the point: more than `busy_give_up` passes while ours are open.
             std::thread::sleep(Duration::from_millis(40));
         }
         // Its Retry-After counts, within a minute and no less than a retry's delay.
@@ -9645,6 +9646,7 @@ mod tests {
             .next(&opts, server, None)
             .expect("not given up at once");
         assert!(!w.wakes);
+        // sleep-ok: the point: `busy_give_up` passes with none of ours open.
         std::thread::sleep(Duration::from_millis(250));
         assert!(busy.next(&opts, server, None).is_none(), "given up");
         // The server answered: a new busy spell starts from the first wait.

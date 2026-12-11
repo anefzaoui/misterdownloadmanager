@@ -1151,6 +1151,7 @@ async fn until(what: &str, mut done: impl FnMut() -> bool) {
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
     while !done() {
         assert!(std::time::Instant::now() < deadline, "{what}");
+        // sleep-ok: the pause between polls of the condition, under a deadline.
         tokio::time::sleep(std::time::Duration::from_millis(20)).await;
     }
 }
