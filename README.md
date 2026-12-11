@@ -407,7 +407,7 @@ right-to-left window.
   is locked, **Download complete** and MDM's other pop-ups wait, and show when you're back
   ([how](docs/options.md#downloads)).
 - **Day and dark mode, and themes**: Classic, Native, High contrast, Metro, Adwaita, Breeze,
-  Luna, Aero and Aqua, or your own in a text file ([how](docs/themes.md)). Everything larger, up
+  Luna, Aero, Aqua and Emerald, or your own in a text file ([how](docs/themes.md)). Everything larger, up
   to 200 %, with **View → Interface size**. 87 languages, and a portable version for USB sticks.
 - **Works from the keyboard and with screen readers** (Narrator, NVDA): every window, dialog and
   menu ([the keys](docs/keyboard-shortcuts.md)).
