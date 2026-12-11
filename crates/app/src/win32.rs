@@ -2178,6 +2178,8 @@ pub fn frame_capabilities(window: crate::chromeapply::Window) -> crate::chromeap
         } else {
             Shadow::None
         },
+        system_resizes: true,
+        double_click: crate::chromeapply::DoubleClick::Maximize,
     }
 }
 
