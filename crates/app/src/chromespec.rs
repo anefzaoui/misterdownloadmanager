@@ -474,7 +474,25 @@ pub struct Buttons {
     /// The glyph's size, a share of its 16 points (Mac OS X's gels read it so far; the other
     /// looks keep their own).
     pub glyph_size: f32,
+    /// One button's own glyph size, where the theme sets one (0: `glyph_size`).
+    pub close_glyph_size: f32,
+    pub minimize_glyph_size: f32,
+    pub maximize_glyph_size: f32,
     pub faces: Faces,
+}
+
+impl Buttons {
+    /// The glyph's size on one button (Close, or the one with `own` tables): its own where the
+    /// theme sets one, else every button's.
+    pub fn glyph_size_of(&self, close: bool, own: Option<Own>) -> f32 {
+        let size = match own {
+            _ if close => self.close_glyph_size,
+            Some(Own::Minimize) => self.minimize_glyph_size,
+            Some(Own::Maximize) => self.maximize_glyph_size,
+            _ => 0.0,
+        };
+        if size > 0.0 { size } else { self.glyph_size }
+    }
 }
 
 /// The window's frame.
@@ -604,6 +622,9 @@ impl Chrome {
                 face_height: 0.0,
                 glyph_width: 1.0,
                 glyph_size: 1.0,
+                close_glyph_size: 0.0,
+                minimize_glyph_size: 0.0,
+                maximize_glyph_size: 0.0,
                 faces: Faces::default(),
             },
             frame: Frame {
@@ -791,7 +812,7 @@ impl Chrome {
         warnings: &mut Vec<String>,
         seen: &mut Vec<String>,
     ) {
-        const KEYS: [&str; 18] = [
+        const KEYS: [&str; 21] = [
             "place",
             "shape",
             "width",
@@ -801,6 +822,9 @@ impl Chrome {
             "face-height",
             "glyph-width",
             "glyph-size",
+            "close-glyph-size",
+            "minimize-glyph-size",
+            "maximize-glyph-size",
             "rest",
             "hover",
             "pressed",
@@ -842,6 +866,9 @@ impl Chrome {
             "face-height" => size(v, w, 0.0, 64.0, &mut b.face_height),
             "glyph-width" => size(v, w, 0.5, 4.0, &mut b.glyph_width),
             "glyph-size" => size(v, w, 0.25, 2.0, &mut b.glyph_size),
+            "close-glyph-size" => size(v, w, 0.25, 2.0, &mut b.close_glyph_size),
+            "minimize-glyph-size" => size(v, w, 0.25, 2.0, &mut b.minimize_glyph_size),
+            "maximize-glyph-size" => size(v, w, 0.25, 2.0, &mut b.maximize_glyph_size),
             "inactive" => Err(states(v, w, &mut b.faces, Whose::Every)),
             "close" => Err(own(v, w, &mut b.faces, Whose::Close)),
             "minimize" => Err(own(v, w, &mut b.faces, Whose::Own(Own::Minimize))),
@@ -1921,6 +1948,36 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// One button's glyph size is read over every button's; the others keep every button's,
+    /// Hide included (it has no key of its own). Aqua's Maximize has its own.
+    #[test]
+    fn a_theme_sets_a_button_s_own_glyph_size() {
+        let base = Chrome::preset(CaptionLook::System);
+        let v: Value = toml::from_str(
+            r##"
+            [buttons]
+            glyph-size = 0.7
+            maximize-glyph-size = 0.5
+            close-glyph-size = 3
+            "##,
+        )
+        .unwrap();
+        let mut w = Vec::new();
+        let c = Chrome::from_table(&v, base, &mut w);
+        // Too large: named, and nothing taken.
+        assert_eq!(w.len(), 1, "{w:?}");
+        assert!(w[0].contains("close-glyph-size"), "{w:?}");
+        let b = &c.buttons;
+        assert_eq!(b.glyph_size_of(false, Some(Own::Maximize)), 0.5);
+        assert_eq!(b.glyph_size_of(false, Some(Own::Minimize)), 0.7);
+        assert_eq!(b.glyph_size_of(true, None), 0.7);
+        assert_eq!(b.glyph_size_of(false, Some(Own::Tray)), 0.7);
+        let aqua = &Chrome::preset(CaptionLook::Aqua).buttons;
+        assert_eq!(aqua.glyph_size_of(true, None), 0.6);
+        assert_eq!(aqua.glyph_size_of(false, Some(Own::Minimize)), 0.6);
+        assert_eq!(aqua.glyph_size_of(false, Some(Own::Maximize)), 0.48);
     }
 
     /// A theme's own colours for one button (`minimize.<state>`, `tray.inactive.<state>`, ...):

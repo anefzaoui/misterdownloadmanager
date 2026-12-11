@@ -9530,8 +9530,16 @@ pub mod caption {
             cv.ring(at, radii, ppp.round().max(1.0) as i32, edge);
         }
         if let Some(ink) = colour(Part::Glyph) {
-            let (size, width) = (ch.buttons.glyph_size, ch.buttons.glyph_width);
-            b.glyph_px(ui, cv, glyph_at, ink, maximized, size, width);
+            let size = ch.buttons.glyph_size_of(close, b.own());
+            b.glyph_px(
+                ui,
+                cv,
+                glyph_at,
+                ink,
+                maximized,
+                size,
+                ch.buttons.glyph_width,
+            );
         }
         show_focus(ui, resp, tile);
     }
@@ -10369,6 +10377,69 @@ pub mod caption {
                         assert!((v - v.round()).abs() < 1e-3, "{ppp} {v}");
                     }
                 }
+            }
+        }
+
+        /// Mac OS X's gels draw their glyphs crisp (`glyph_px`) on the earlier painter's
+        /// footprint (#3002): the cross and the bar as large as its feathered ones, Maximize's
+        /// box smaller than both (its own `maximize-glyph-size`). Each glyph's box at 100 % and
+        /// 125 %, in pixels across and down: the pixels it covers by two fifths or more (on the
+        /// screenshots, the ones more than 80 levels from the gel without its glyph).
+        #[test]
+        fn aqua_glyphs_keep_their_earlier_footprint() {
+            let ctx = egui::Context::default();
+            egui_extras::install_image_loaders(&ctx);
+            let buttons =
+                &crate::chromespec::Chrome::preset(crate::palette::CaptionLook::Aqua).buttons;
+            let want = [
+                (CaptionButton::Close, 1.0, [8, 8]),
+                (CaptionButton::Minimize, 1.0, [6, 2]),
+                (CaptionButton::Maximize, 1.0, [4, 4]),
+                (CaptionButton::Close, 1.25, [8, 8]),
+                (CaptionButton::Minimize, 1.25, [8, 3]),
+                (CaptionButton::Maximize, 1.25, [6, 6]),
+            ];
+            for (b, ppp, size) in want {
+                let close = b == CaptionButton::Close;
+                let s = buttons.glyph_size_of(close, b.own());
+                // As `glyph_px` places it, around a whole pixel (`glyph_centre`).
+                let c = pos2(96.0, 12.0);
+                let at = super::super::snap(ppp, Rect::from_center_size(c, vec2(16.0, 16.0) * s));
+                let px = [
+                    (at.width() * ppp).round() as u32,
+                    (at.height() * ppp).round() as u32,
+                ];
+                let src = b.shapes_svg(false, s, buttons.glyph_width, false);
+                let egui::ImageSource::Bytes { uri, bytes } = src else {
+                    panic!("not bytes")
+                };
+                ctx.include_bytes(uri.clone(), bytes);
+                let hint = egui::load::SizeHint::Size {
+                    width: px[0],
+                    height: px[1],
+                    maintain_aspect_ratio: true,
+                };
+                let Ok(egui::load::ImagePoll::Ready { image }) = ctx.try_load_image(&uri, hint)
+                else {
+                    panic!("{b:?} at {ppp}: not drawn");
+                };
+                let [w, _] = image.size;
+                let inked: Vec<(usize, usize)> = image
+                    .pixels
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, p)| p.a() >= 102)
+                    .map(|(i, _)| (i % w, i / w))
+                    .collect();
+                let span = |f: fn(&(usize, usize)) -> usize| {
+                    let v = inked.iter().map(f);
+                    v.clone().max().unwrap() - v.min().unwrap() + 1
+                };
+                assert_eq!(
+                    [span(|p| p.0), span(|p| p.1)],
+                    size,
+                    "{b:?} at {ppp}: size {s}, drawn {px:?}"
+                );
             }
         }
 

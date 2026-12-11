@@ -183,7 +183,8 @@ face = "none"
 - **`[chrome.caption]`** — `align`, `icon`, `bold`.
 - **`[chrome.buttons]`** — `place` (`full`, `hung` from the bar's top, `centred`), `shape`, `width`,
   `close-width`, `end`, `face-width` and `face-height` (0: the place's), `glyph-width`; in points.
-  `glyph-size`: the glyph's size, a share of its 16 points (read by the `aqua` gels so far).
+  `glyph-size`: the glyph's size, a share of its 16 points (read by the `aqua` gels so far);
+  `close-glyph-size`, `minimize-glyph-size` and `maximize-glyph-size` set one button's own.
 - **Each state's colours** — `[chrome.buttons.<state>]` with `face` and `glyph` (and, for the
   `aero` strip, the `luna` tiles and the `aqua` gels, `edge`, the face's one-pixel edge; for the
   `aero` strip, `outline`, round the glyph), where the state is
