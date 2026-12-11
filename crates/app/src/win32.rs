@@ -2151,6 +2151,58 @@ fn border_edges(v: &RECT, c: &RECT) -> [bool; 4] {
     ]
 }
 
+/// What `window`'s system can do with a drawn look's frame (`crate::chromeapply`): Windows 11
+/// rounds it by a preference, Windows 10 and Windows 7 with composition leave it square, and
+/// Windows 7 without composition (Basic, Classic) leaves the whole frame to MDM, its corners cut
+/// by a window region; DWM gives the shadow wherever it composes.
+pub fn frame_capabilities(window: crate::chromeapply::Window) -> crate::chromeapply::Capabilities {
+    use crate::chromeapply::{Capabilities, Shadow, Shape};
+    let composed = composed();
+    Capabilities {
+        csd: true,
+        draws_frame: composed,
+        border_over_client: if window.handle != 0 && composed {
+            border_over_client(window.handle)
+        } else {
+            [false; 4]
+        },
+        shape: if !composed {
+            Shape::Region
+        } else if windows_11() {
+            Shape::Preference
+        } else {
+            Shape::None
+        },
+        shadow: if composed {
+            Shadow::System
+        } else {
+            Shadow::None
+        },
+    }
+}
+
+/// Give `window` the frame `f` asks for (`crate::chromeapply`).
+pub fn frame_apply(window: crate::chromeapply::Window, f: &crate::chromeapply::FrameApply) {
+    if window.handle != 0 {
+        apply_frame(window.handle as HWND, f);
+    }
+}
+
+thread_local! {
+    /// The frame last asked for each window whose title bar is ours ([`frame_apply`]).
+    static FRAMES: std::cell::RefCell<std::collections::HashMap<isize, crate::chromeapply::FrameApply>> =
+        Default::default();
+}
+
+/// [`frame_apply`] on our window `hwnd`: kept for its frame's painting and measuring.
+fn apply_frame(hwnd: HWND, f: &crate::chromeapply::FrameApply) {
+    FRAMES.with(|m| {
+        if let Ok(mut m) = m.try_borrow_mut() {
+            m.insert(hwnd as isize, f.clone());
+        }
+    });
+}
+
 thread_local! {
     /// The caption colour last given to each resizable window whose title bar is ours.
     static CAPTION_COLOUR: std::cell::RefCell<std::collections::HashMap<isize, u32>> =
