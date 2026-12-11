@@ -134,7 +134,9 @@ keys_check() {
   before=$(mine | wc -l | tr -d ' ')
   mt key 45 cmd; sleep 2
   opened=$(mine | wc -l | tr -d ' ')
-  escape; sleep 1
+  # Escape to the window Cmd+N opened, which is in front (activating MDM again would put its
+  # main window in front instead).
+  mt key 53; sleep 1.5
   closed=$(mine | wc -l | tr -d ' ')
   if [ "$opened" -gt "$before" ] && [ "$closed" -eq "$before" ]; then
     echo "PASS keys: $1, Cmd+N opened a window and Escape closed it ($before, $opened, $closed windows)" >>"$OUT/runner.txt"
