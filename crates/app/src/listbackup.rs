@@ -695,6 +695,14 @@ mod tests {
     use super::*;
     use crate::queue::Queue;
 
+    /// What every made-up sign-in here holds: none may be found in a backup.
+    const FAKE: &str = "S3CRET";
+
+    /// `scheme://user:<made-up password>@rest`.
+    fn signed_in(scheme: &str, user: &str, what: &str, rest: &str) -> String {
+        [scheme, "://", user, ":", FAKE, "-", what, "@", rest].concat()
+    }
+
     fn row(id: u64, url: &str, dest: &str, status: Status) -> Item {
         let mut i = Item::new(
             id,
@@ -754,11 +762,11 @@ mod tests {
         // kept in memory only (Use authorization, the browser's cookies).
         let mut signed = row(
             6,
-            "https://ann:S3CRET-url@files.example.test/signed.bin",
+            &signed_in("https", "ann", "url", "files.example.test/signed.bin"),
             "/dl/signed.bin",
             Status::Stopped,
         );
-        signed.own.proxy = Some("http://bob:S3CRET-ownproxy@127.0.0.1:3128".into());
+        signed.own.proxy = Some(signed_in("http", "bob", "ownproxy", "127.0.0.1:3128"));
         signed.own.headers = vec![
             ("Authorization".into(), "Bearer S3CRET-header".into()),
             ("Cookie".into(), "sid=S3CRET-cookie".into()),
@@ -766,7 +774,7 @@ mod tests {
         ];
         signed.login = Some(("ann".into(), "S3CRET-login".into()));
         signed.context.cookies = Some("sid=S3CRET-browser".into());
-        signed.referer = Some("https://ann:S3CRET-referer@pages.example.test/".into());
+        signed.referer = Some(signed_in("https", "ann", "referer", "pages.example.test/"));
         items.push(signed);
         let mut main = Queue::new("Main download queue", false);
         main.items = vec![1, 3];
@@ -782,7 +790,8 @@ mod tests {
             debrid_accounts: vec![crate::settings::DebridAccount {
                 id: 1,
                 user: "me".into(),
-                secret: r#"{"kind":"token","token":"S3CRET-debrid"}"#.into(),
+                secret: serde_json::json!({"kind": "token", "token": format!("{FAKE}-debrid")})
+                    .to_string(),
                 ..Default::default()
             }],
             custom_categories: vec![CustomCategory {
@@ -818,7 +827,7 @@ mod tests {
         // A file written by hand with sign-ins brings none in.
         let hand = text.replace(
             "https://files.example.test/signed.bin",
-            "https://eve:S3CRET-hand@files.example.test/signed.bin",
+            &signed_in("https", "eve", "hand", "files.example.test/signed.bin"),
         );
         let back = read(&hand).unwrap();
         let signed = back.items.iter().find(|i| i.id == 6).unwrap();
