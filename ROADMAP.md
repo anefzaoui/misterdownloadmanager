@@ -442,7 +442,7 @@ Everything below ships together, in version 0.5.0.
 - ✅ The README's, the docs' and the website's screenshots are taken on a stock Windows (GitHub's
   runner), so the file icons in them are Windows' own
 - ✅ The README opens with MDM in its Luna look, the systems it runs on as logos, and its four
-  numbers (faster, languages, free, torrents) as cards that follow GitHub's light or dark theme
+  numbers (faster, languages, free, torrents) as cards that read in GitHub's light and dark themes, each picture's facts also written out as text for readers and tools that read only text
 - ✅ The help shows what it describes: pictures of each window, numbered where a step points at
   one control, step strips for the usual flows, in light and dark, made from one shot list
   ([#228](https://github.com/anefzaoui/misterdownloadmanager/issues/228))

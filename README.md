@@ -29,10 +29,7 @@
 </p>
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/platforms-dark.svg">
-    <img src="docs/images/platforms-light.svg" alt="Runs on Windows 10 and 11, macOS (experimental), Linux (Ubuntu, Debian, Fedora, Mint, Arch, openSUSE) and Android; Windows 7 and Google Play coming" width="880">
-  </picture>
+  <img src="docs/images/platforms.svg" alt="Runs on Windows 10 and 11, macOS (experimental), Linux (Ubuntu, Debian, Fedora, Mint, Arch, openSUSE) and Android; Windows 7 and Google Play coming" width="880">
 </p>
 
 <p align="center">
@@ -45,15 +42,13 @@
 </p>
 
 <p align="center">
-  Windows 10 and 11 (x64, ARM64, 32-bit) · Linux (Ubuntu, Debian, Mint, Fedora, openSUSE, Arch and more; x86-64 and ARM64) · macOS (Apple Silicon and Intel, experimental)<br>
+  Windows 10 and 11 (x64, ARM64, 32-bit) · Linux (Ubuntu, Debian, Mint, Fedora, openSUSE, Arch and more; x86-64 and ARM64) · macOS (Apple Silicon and Intel, experimental) · Android (Google Play soon) · Windows 7 (coming)<br>
   87 languages · no ads, no trial, no sign-up
 </p>
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/stats-dark.svg">
-    <img src="docs/images/stats-light.svg" alt="5 times faster: a 1 GB file in 1 s instead of 5.5 s, on a local test server. 47 more languages: 87 instead of IDM's 40. 100% cheaper: free, no licence, no trial, ever. Torrents supported fully: magnet links, .torrent files, seeding." width="880">
-  </picture>
+  <img src="docs/images/stats.svg" alt="5 times faster: a 1 GB file in 1 s instead of 5.5 s, on a local test server. 47 more languages: 87 instead of IDM's 40. 100% cheaper: free, no licence, no trial, ever. Torrents supported fully: magnet links, .torrent files, seeding." width="880"><br>
+  <sub><b>5× faster:</b> a 1 GB file in 1 s instead of 5.5 s, on a local test server · <b>+47 languages:</b> 87 instead of IDM's 40 · <b>100% cheaper:</b> free, no licence, no trial, ever · <b>Torrents, fully:</b> magnet links, .torrent files, seeding</sub>
 </p>
 
 <p align="center">
