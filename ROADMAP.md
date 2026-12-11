@@ -792,6 +792,11 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ Themes: Luna's title bar composed by MDM too, pixel for pixel (its shaded bar, its rounded
   buttons, Windows XP's glyphs, the title's shadow), and its bar's shading, buttons' colours, frame
   and corners in the theme file, so Direct3D and OpenGL draw it the same (part of [#2729](https://github.com/anefzaoui/misterdownloadmanager/issues/2729))
+- ✅ Themes on Linux: a theme's title bar and frame on the main window, drawn by MDM on X11 and
+  Wayland (GNOME, KDE, XFCE, Cinnamon and the others), moved, sized, snapped and maximized by the
+  desktop as its own windows are, with the desktop's window menu on a right-click; rounded corners
+  and a soft shadow where the desktop composites windows, the theme's square corners where it
+  doesn't. The System look keeps the desktop's own title bar (part of [#2729](https://github.com/anefzaoui/misterdownloadmanager/issues/2729))
 - ✅ Options → General: the menu items' Edit... button as wide as its label, its caption ending before it;
   a scroll bar too short for a thumb shows its arrows only, a list row that fits counts as shown
   ([#2729](https://github.com/anefzaoui/misterdownloadmanager/issues/2729))

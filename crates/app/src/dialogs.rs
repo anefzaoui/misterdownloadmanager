@@ -1220,6 +1220,104 @@ fn toggle_maximized(ctx: &egui::Context, hwnd: Option<isize>) {
     ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(!max));
 }
 
+/// What a press on a drawn window's frame (client-side decorations) leaves to its window:
+/// [`csd_input`]'s answer.
+#[cfg_attr(windows, allow(dead_code))]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum FrameInput {
+    /// A right-click on the title bar: the window menu, at the pointer (`unix::csd` asks the
+    /// window manager for its own; else MDM shows one).
+    Menu(Pos2),
+}
+
+/// Whether the window is maximized or full screen: no frame, corners or shadow then.
+#[cfg_attr(windows, allow(dead_code))]
+pub fn window_filled(ctx: &egui::Context) -> bool {
+    ctx.input(|i| i.viewport().maximized == Some(true) || i.viewport().fullscreen == Some(true))
+}
+
+/// A window whose title bar and frame MDM draws where the window manager doesn't frame it
+/// (client-side decorations: Linux; theme API step 8). On Windows the frame's hit test does all
+/// of this (win32::set_caption_hits). Through egui's portable viewport commands, so the window
+/// manager moves and sizes the window (its snapping and tiling keep working):
+/// - a drag on the bar `bar` moves the window (`StartDrag`: `_NET_WM_MOVERESIZE` on X11,
+///   `xdg_toplevel.move` on Wayland);
+/// - a double-click does what the platform says (`double_click`, `chromeapply::Capabilities`:
+///   maximize or restore it on Linux, as GTK does; Wayland's setting for it can't be read);
+/// - a drag on an edge or a corner of `window` (the window inside its shadow's margin, which the
+///   hit areas reach into) resizes it (`BeginResize`), each area `edge` points wide but at least
+///   6 pixels, the corners' twice that, the pointer's shape saying which; none while it is
+///   maximized, or when it isn't `resizable`;
+/// - a right-click on the bar asks for the window menu.
+///
+/// Call it before the bar's buttons are made: they lie over the bar and keep their clicks.
+#[cfg_attr(windows, allow(dead_code))]
+pub fn csd_input(
+    ui: &mut Ui,
+    window: egui::Rect,
+    bar: egui::Rect,
+    edge: f32,
+    resizable: bool,
+    double_click: crate::chromeapply::DoubleClick,
+) -> Option<FrameInput> {
+    use egui::{CursorIcon as C, PointerButton, ResizeDirection as D, Sense, ViewportCommand};
+    let ctx = ui.ctx().clone();
+    let filled = window_filled(&ctx);
+    let mut out = None;
+    let moved = ui.interact(bar, ui.scope_id().with("csd-bar"), Sense::click_and_drag());
+    if moved.drag_started_by(PointerButton::Primary) {
+        ctx.send_viewport_cmd(ViewportCommand::StartDrag);
+    }
+    if moved.double_clicked() {
+        use crate::chromeapply::DoubleClick;
+        match double_click {
+            DoubleClick::Maximize => ctx.send_viewport_cmd(ViewportCommand::Maximized(!filled)),
+            DoubleClick::Minimize => ctx.send_viewport_cmd(ViewportCommand::Minimized(true)),
+            DoubleClick::Nothing => {}
+        }
+    }
+    if moved.secondary_clicked() {
+        let at = moved.interact_pointer_pos().unwrap_or(bar.left_center());
+        out = Some(FrameInput::Menu(at));
+    }
+    if !resizable || filled {
+        return out;
+    }
+    let ppp = ctx.pixels_per_point().max(0.1);
+    let e = edge.max(6.0 / ppp);
+    let c = 2.0 * e;
+    // Into the shadow's margin as far as the window's own edge reaches in.
+    let full = ui.max_rect().intersect(window.expand(e));
+    let (l, t, r, b) = (window.left(), window.top(), window.right(), window.bottom());
+    let (fl, ft, fr, fb) = (full.left(), full.top(), full.right(), full.bottom());
+    let rect = |x0: f32, y0: f32, x1: f32, y1: f32| {
+        egui::Rect::from_min_max(egui::pos2(x0, y0), egui::pos2(x1, y1))
+    };
+    let areas = [
+        (D::North, C::ResizeNorth, rect(l + c, ft, r - c, t + e)),
+        (D::South, C::ResizeSouth, rect(l + c, b - e, r - c, fb)),
+        (D::West, C::ResizeWest, rect(fl, t + c, l + e, b - c)),
+        (D::East, C::ResizeEast, rect(r - e, t + c, fr, b - c)),
+        (D::NorthWest, C::ResizeNorthWest, rect(fl, ft, l + c, t + c)),
+        (D::NorthEast, C::ResizeNorthEast, rect(r - c, ft, fr, t + c)),
+        (D::SouthWest, C::ResizeSouthWest, rect(fl, b - c, l + c, fb)),
+        (D::SouthEast, C::ResizeSouthEast, rect(r - c, b - c, fr, fb)),
+    ];
+    for (dir, cursor, area) in areas {
+        if area.width() <= 0.0 || area.height() <= 0.0 {
+            continue;
+        }
+        let resp = ui.interact(area, ui.scope_id().with(("csd-edge", dir as u8)), Sense::drag());
+        if resp.hovered() || resp.dragged() {
+            ctx.set_cursor_icon(cursor);
+        }
+        if resp.drag_started_by(PointerButton::Primary) {
+            ctx.send_viewport_cmd(ViewportCommand::BeginResize(dir));
+        }
+    }
+    out
+}
+
 /// Whether the window manager asked this window to close (its title bar's ×, Alt+F4, a
 /// `WM_DELETE_WINDOW`). The window must still be painted in that pass, and the request honoured
 /// after it: egui clears a dialog's window to transparent black before each pass, so a pass that
