@@ -372,6 +372,18 @@ pub fn stacked(area: Rect, size: Vec2, taken: &[Rect], gap: f32, step: f32, rtl:
     keep_inside(over.unwrap_or(first), size, area).round()
 }
 
+/// Where a window of `size` opens in the place `r` of the one it follows (a download's Download
+/// complete in its progress window's, #3020): its bottom edge and its trailing edge on that one's,
+/// so the corner of the stack stays where it was. None when it doesn't fit inside (it is then
+/// placed as any other, [`stacked`]).
+pub fn in_place_of(r: Rect, size: Vec2, rtl: bool) -> Option<Pos2> {
+    if size.x > r.width() + 0.5 || size.y > r.height() + 0.5 {
+        return None;
+    }
+    let x = if rtl { r.min.x } else { r.max.x - size.x };
+    Some(pos2(x, r.max.y - size.y).round())
+}
+
 /// Where a download window opens when the screen's work area isn't known ([`stacked`] needs it:
 /// macOS, Wayland, an off-screen test run): `first` (centred on the main window), or `step`
 /// further down and towards the trailing side for each window already in the way, the first
@@ -1081,6 +1093,25 @@ mod tests {
             stacked(area, s, &[away], 8.0, 28.0, false),
             pos2(1362.0, 580.0)
         );
+    }
+
+    /// A finished download's Download complete opens in its progress window's place: the same
+    /// bottom and trailing edges (the stack's corner stays put); one larger doesn't (None).
+    #[test]
+    fn download_complete_takes_its_progress_windows_place() {
+        let area = work(0.0, 0.0, 1920.0, 1032.0);
+        let w = open_stack(area, &[progress_px(1.0); 3], 1.0, false);
+        let done = complete_px(1.0);
+        let p = in_place_of(w[1], done, false).expect("fits");
+        assert_eq!(p + done, w[1].max, "bottom right on the progress window's");
+        let p = in_place_of(w[1], done, true).expect("fits");
+        assert_eq!(
+            pos2(p.x, p.y + done.y),
+            pos2(w[1].min.x, w[1].max.y),
+            "right to left"
+        );
+        let small = Rect::from_min_size(w[0].min, done);
+        assert_eq!(in_place_of(small, progress_px(1.0), false), None);
     }
 
     /// A window taller than the screen keeps its title bar on it.

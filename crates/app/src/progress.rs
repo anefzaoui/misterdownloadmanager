@@ -29,6 +29,12 @@ const RENAME_DROP: f32 = 28.0;
 /// and its system menu's "Hide to the notification area" (translated, when there is one).
 type Framed = ([f32; 2], u32, Option<String>);
 
+/// Where download `id`'s progress window keeps its place (`dialogs::place`): its Download complete
+/// takes that place in the stack of download windows (#3020).
+pub fn place_key(id: u64) -> egui::Id {
+    egui::Id::unique(("progress-pos", id))
+}
+
 /// The window's title: IDM truncates the percentage in it (44.51 % → "44%"); without a size to
 /// take a share of, only the name. The name keeps its own direction (an Arabic one doesn't pull
 /// the percentage after it).
@@ -618,7 +624,7 @@ impl Progress {
         let shown = crate::dialogs::shown_size(ctx, client);
         let vid = ViewportId::from_hash_of(("progress", self.id));
         let buttons = caption_buttons(self.tray);
-        let key = egui::Id::unique(("progress-pos", self.id));
+        let key = place_key(self.id);
         #[cfg(windows)]
         if crate::dialogs::window_was_gone(ctx, key.with("binding-pass")) {
             // The same lifecycle as keep_theme: a viewport can disappear without a close

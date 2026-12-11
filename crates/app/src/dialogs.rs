@@ -110,6 +110,15 @@ pub fn forget_place(ctx: &egui::Context, key: egui::Id) {
     Stack::close(ctx, key);
 }
 
+/// Download window `id` (a dialog's id, as `notice` is given it) follows the window placed at
+/// `before` (a progress window's `place` key): it opens in that one's place in the stack when it
+/// is still held there (#3020). Said in every pass the window is drawn, before it (what a dialog
+/// keeps is forgotten as it opens); read only as it opens.
+pub(crate) fn stack_after(ctx: &egui::Context, id: &str, before: egui::Id) {
+    let key = egui::Id::unique(("dialog-pos", id));
+    ctx.data_mut(|d| d.insert_temp(key.with("stack-after"), before));
+}
+
 /// The download windows open, as one stack (#3020): several downloads started together each
 /// open their progress window (and later their Download complete), and these opened all at the
 /// same place over the main window, the last one hiding the others. Each now opens in the bottom
@@ -204,6 +213,25 @@ impl Stack {
         let rtl = crate::i18n::rtl();
         let taken = Self::others(ctx, key);
         let size = whole * ppp;
+        // A download's Download complete in the place of its progress window, which closes as it
+        // opens ([`stack_after`]): not in a place of its own beside it, left empty a moment later.
+        let before = ctx
+            .data(|d| d.get_temp::<egui::Id>(key.with("stack-after")))
+            .and_then(|before| {
+                let r = Self::get(ctx)
+                    .0
+                    .into_iter()
+                    .find(|(k, _, _)| *k == before)?
+                    .1;
+                Some((before, r))
+            });
+        if let Some((before, r)) = before
+            && let Some(at) = crate::scale::in_place_of(r, size, rtl)
+        {
+            Self::close(ctx, before);
+            Self::hold(ctx, key, egui::Rect::from_min_size(at, size));
+            return at / ppp;
+        }
         let at = match area {
             Some(area) => crate::scale::stacked(
                 egui::Rect::from_min_max(area.min * ppp, area.max * ppp),
@@ -4717,6 +4745,8 @@ impl Complete {
         }
         let id = format!("complete-{}", self.id);
         self.seen |= notice_seen(ctx, &id);
+        // In its progress window's place in the stack, when that one is still there (#3020).
+        stack_after(ctx, &id, crate::progress::place_key(self.id));
         // A phone (phone.rs): the page's width, the buttons two by two and finger-sized.
         let phone = crate::app::phone::active(ctx);
         let wide = if phone {
