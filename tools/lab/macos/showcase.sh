@@ -125,6 +125,9 @@ for mode in light dark; do
   mdm_exit; echo "exit after /exit: $EXIT_SECONDS s ($mode, progress window open)" >>"$OUT/runner.txt"
 done
 
+# The open menus of ours (MDM's own, windows drawn above the others): how many.
+menu_windows() { mt windows "$PID" | awk -F'\t' '$3 > 0 && $3 < 20' | wc -l | tr -d ' '; }
+
 # ---- The title bars MDM draws (the style themes) in a long language (German) and a right-to-left
 # one (Arabic: the buttons at the bar's left), light. Then, in Emerald (Windows 11's buttons, 46
 # points each from the window's end: Close, Maximize, Minimize), MDM's own Maximize must zoom the
@@ -142,24 +145,40 @@ for lang in de ar; do
     shoot "$MAIN" "$dir/main-$t.png"
   done
   if [ "$lang" = de ]; then
-    # Emerald again (the loop ended in Classic, macOS's own bar), MDM in front.
+    # The keys right after a switch, with no click in between: AppKit can leave a window with a
+    # new style mask without a first responder, and the keys then go nowhere. F10 (no modifier,
+    # so no menu key equivalent) opens MDM's first menu, a window of its own; Escape closes it.
+    # In Luna, switched to from Classic (where the loop ended), then in Classic again.
+    mt activate "$PID" >/dev/null; sleep 1; park
+    for t in luna classic; do
+      mdm /show "theme:$t"; sleep 2.5
+      mt key 109; sleep 1.5
+      opened=$(menu_windows)
+      mt key 53; sleep 1
+      closed=$(menu_windows)
+      if [ "$opened" -gt 0 ] && [ "$closed" -eq 0 ]; then
+        echo "PASS keys: right after the switch to $t, F10 opened MDM's menu and Escape closed it" >>"$OUT/runner.txt"
+      else
+        echo "FAIL keys: right after the switch to $t, F10 and Escape left $opened and $closed menu windows (want 1 or more, then 0)" >>"$OUT/runner.txt"
+      fi
+    done
+    # Emerald, MDM in front.
     mdm /show "theme:emerald"; sleep 2.5; mt activate "$PID" >/dev/null; sleep 1; park
-    bounds() { mt windows "$PID" | awk -F'\t' -v id="$MAIN" '$1 == id {print $4, $5, $6, $7}'; }
-    read -r x y w h < <(bounds)
+    read -r x y w h < <(bounds "$MAIN")
     if [ -n "${h:-}" ]; then
       # Maximize (zoom): the window grows; again: back to its size.
       mt click "$((x + w - 69))" "$((y + 16))"; sleep 2.5
-      read -r x2 y2 w2 h2 < <(bounds)
+      read -r x2 y2 w2 h2 < <(bounds "$MAIN")
       shoot "$MAIN" "$dir/main-emerald-zoomed.png"
       if [ "${w2:-0}" -gt "$w" ]; then
         echo "PASS title bar: MDM's Maximize zoomed the main window ($w x $h -> $w2 x $h2)" >>"$OUT/runner.txt"
         mt click "$((x2 + w2 - 69))" "$((y2 + 16))"; sleep 2.5
-        read -r x y w h < <(bounds)
+        read -r x y w h < <(bounds "$MAIN")
       else
         echo "FAIL title bar: MDM's Maximize left the main window at $w x $h (now ${w2:-?} x ${h2:-?})" >>"$OUT/runner.txt"
       fi
       mt click "$((x + w - 115))" "$((y + 16))"; sleep 2
-      if [ -n "$(bounds)" ]; then
+      if [ -n "$(bounds "$MAIN")" ]; then
         echo "FAIL title bar: MDM's Minimize left the main window on the screen" >>"$OUT/runner.txt"
       else
         echo "PASS title bar: MDM's Minimize took the main window off the screen" >>"$OUT/runner.txt"
@@ -170,6 +189,33 @@ for lang in de ar; do
   fi
   mdm_exit
 done
+
+# ---- Starting in a drawn look: Luna saved, MDM started three times. Each start's main window
+# is pictured as soon as it shows, its log says the bar is MDM's, and its size and place stay
+# what the last run saved (a drawn bar must not grow or shrink the window at each start).
+dir="$OUT/restart"; mkdir -p "$dir"
+appearance light
+DATA="$WORK/data-restart"; rm -rf "$DATA" "$WORK/Downloads"
+mdm_settings "$DATA" "$WORK/Downloads" light "$extra,\"theme\":\"luna\"" "$columns"
+: >"$dir/sizes.txt"
+for n in 1 2 3; do
+  mdm_start "$dir/mdm-$n.log" || { echo "FAIL restart $n in Luna: no main window" >>"$OUT/runner.txt"; continue; }
+  shoot "$MAIN" "$dir/main-$n.png"
+  read -r x y w h < <(bounds "$MAIN")
+  echo "${w:-?} x ${h:-?} at ${x:-?},${y:-?}" >>"$dir/sizes.txt"
+  if grep -q "macOS: the title bar is MDM's" "$dir/mdm-$n.log"; then
+    echo "PASS restart $n in Luna: the bar is MDM's from the start (${w:-?} x ${h:-?})" >>"$OUT/runner.txt"
+  else
+    echo "FAIL restart $n in Luna: the log doesn't say the bar is MDM's" >>"$OUT/runner.txt"
+  fi
+  mdm_exit
+done
+sizes=$(paste -sd ';' "$dir/sizes.txt")
+if [ "$(wc -l <"$dir/sizes.txt")" -eq 3 ] && [ "$(sort -u "$dir/sizes.txt" | wc -l)" -eq 1 ]; then
+  echo "PASS restart in Luna: the main window kept its size and place over three starts ($sizes)" >>"$OUT/runner.txt"
+else
+  echo "FAIL restart in Luna: the main window moved or changed size over three starts ($sizes)" >>"$OUT/runner.txt"
+fi
 
 # ---- The recording (screencapture -v, macOS's own, frames as the screen changes, up to 60 a
 # second): the list as it is, the style themes switched, the progress window opening on the
@@ -200,3 +246,10 @@ appearance light
 display_restore
 rm -rf "$WORK/Downloads"
 log "pictures in $OUT"
+
+# A FAIL line above turns the run red; the pictures are still uploaded (the workflow uploads them
+# whatever the result).
+if grep -q '^FAIL' "$OUT/runner.txt"; then
+  log "FAIL lines in runner.txt:"; grep '^FAIL' "$OUT/runner.txt"
+  exit 1
+fi
