@@ -855,6 +855,14 @@ fn app() -> eframe::Result {
     if offscreen() {
         viewport = viewport.with_position(offscreen_at());
     }
+    // macOS: a window that can be transparent, for a drawn look's title bar (theme API step 9,
+    // unix::frame_apply): the outside of its rounded corners is left so. Only a window made so
+    // gets a surface with an alpha channel; the System look paints the whole window, and
+    // frame_apply makes it opaque again.
+    #[cfg(target_os = "macos")]
+    {
+        viewport = viewport.with_transparent(true);
+    }
     // Hidden from its first frame on (eframe keeps a root window built hidden so), until the
     // app knows whether its tray icon is shown (app.rs at_login).
     if matches!(start, Start::Session | Start::Hidden) {
