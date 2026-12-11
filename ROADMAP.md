@@ -790,6 +790,9 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ Themes: Luna's title bar composed by MDM too, pixel for pixel (its shaded bar, its rounded
   buttons, Windows XP's glyphs, the title's shadow), and its bar's shading, buttons' colours, frame
   and corners in the theme file, so Direct3D and OpenGL draw it the same (part of [#2729](https://github.com/anefzaoui/misterdownloadmanager/issues/2729))
+- ✅ Themes: Aqua's title bar composed by MDM too, pixel for pixel (its shaded bar, its round gel
+  buttons, the title's light line), and its bar's shading and buttons' colours in the theme file,
+  Minimize's and Maximize's own included, so Direct3D and OpenGL draw it the same (part of [#2729](https://github.com/anefzaoui/misterdownloadmanager/issues/2729))
 - ✅ Options → General: the menu items' Edit... button as wide as its label, its caption ending before it;
   a scroll bar too short for a thumb shows its arrows only, a list row that fits counts as shown
   ([#2729](https://github.com/anefzaoui/misterdownloadmanager/issues/2729))
@@ -3235,6 +3238,10 @@ Everything below ships together, in version 0.6.0, the next release.
   longest entry, the widths are kept for the next start, and right to left mirrors; a check keeps
   a new window from drawing a table of its own
   ([#3000](https://github.com/anefzaoui/misterdownloadmanager/issues/3000))
+- ✅ Tables: their column titles on the download list's line, a long connection number title
+  whole in the progress window, and a column dragged or fitted very wide kept after a restart
+  (from [#3005](https://github.com/anefzaoui/misterdownloadmanager/pull/3005), thanks @zahef;
+  [#3000](https://github.com/anefzaoui/misterdownloadmanager/issues/3000))
 - ✅ A server busy with MDM's own other downloads no longer makes a download give up: it waits
   and tries again (1, 2, 4, 8 and 15 seconds apart, then every 15 to 30, and right away when one
   of MDM's own connections to that server ends); a refused extra part no longer stops a download
