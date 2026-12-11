@@ -275,16 +275,15 @@ fn rings(chrome: &Chrome, pal: &Palette, active: bool) -> Vec<Color32> {
     }
 }
 
-/// Whether the bar paints the window's top corners itself: where the system can't shape them
-/// and the theme's fallback says `paint` (its outside in the frame's outer ring), or on a
-/// transparent window (its outside left transparent). Elsewhere the system rounds them (a
-/// preference, a region) or they stay square.
+/// Whether the bar paints the window's top corners itself: only where the system can't shape
+/// them and the theme's fallback says `paint` (their outside in the frame's outer ring).
+/// Elsewhere the window's outline is cut (a region, or a transparent window's outline clipped
+/// round its frame and bar alike), the system rounds it (a preference), or it stays square.
 pub fn bar_paints_corners(caps: &Capabilities, chrome: &Chrome) -> bool {
     chrome.corners.top > 0.0
         && match caps.shape {
-            Shape::Alpha => true,
             Shape::None => chrome.corners.fallback == Fallback::Paint,
-            Shape::Region | Shape::Preference => false,
+            Shape::Region | Shape::Preference | Shape::Alpha => false,
         }
 }
 
@@ -391,8 +390,9 @@ mod tests {
         }
     }
 
-    /// Corners go to the system only where it shapes them; the bar paints them only where it
-    /// can't and the theme says `paint`, or on a transparent window.
+    /// Corners go to the system only where it shapes them (a transparent window's outline is
+    /// cut by MDM round the frame and bar alike); the bar paints them only where they can't be
+    /// shaped and the theme says `paint`.
     #[test]
     fn corners_go_where_the_system_can_shape_them() {
         let pal = &crate::palette::CLASSIC.light;
@@ -400,7 +400,7 @@ mod tests {
         for (shape, sent, painted) in [
             (Shape::Preference, true, false),
             (Shape::Region, true, false),
-            (Shape::Alpha, true, true),
+            (Shape::Alpha, true, false),
             (Shape::None, false, false),
         ] {
             let c = caps(false, shape, Shadow::None);
