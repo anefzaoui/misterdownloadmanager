@@ -3367,7 +3367,8 @@ These ship in a later version, when they're ready.
   made them ([#2648](https://github.com/anefzaoui/misterdownloadmanager/issues/2648))
 - ✅ Several downloads at once: their progress and Download complete windows stack neatly in the
   bottom corner of the main window's screen, above the taskbar, each one whole, instead of opening
-  on top of each other; windows you move stay put, and the next one takes a closed one's place
+  on top of each other; windows you move stay put, and the next one takes a closed one's place;
+  a box in Options turns it off
   ([#2741](https://github.com/anefzaoui/misterdownloadmanager/issues/2741), [idea](https://github.com/anefzaoui/misterdownloadmanager/discussions/3020))
 
 ### Bugs being looked into

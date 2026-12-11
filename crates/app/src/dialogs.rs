@@ -36,6 +36,20 @@ pub fn publish_main_rect(ctx: &egui::Context) {
     }
 }
 
+const STACKING: &str = "mdm-stack-download-windows";
+
+/// Options → Downloads → Customize "Download progress" dialog → "Stack download windows in a
+/// corner of the screen" (#3020), said each frame by the main window: off, download windows open
+/// as every other dialog does, over the main window. On until said otherwise.
+pub fn publish_stacking(ctx: &egui::Context, on: bool) {
+    ctx.data_mut(|d| d.insert_temp(egui::Id::unique(STACKING), on));
+}
+
+fn stacking(ctx: &egui::Context) -> bool {
+    ctx.data(|d| d.get_temp::<bool>(egui::Id::unique(STACKING)))
+        .unwrap_or(true)
+}
+
 /// The main window's outer rect as last published, in screen pixels.
 fn main_rect_px(ctx: &egui::Context) -> Option<egui::Rect> {
     ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::unique(MAIN_RECT_PX)))
@@ -64,13 +78,15 @@ fn main_rect(ctx: &egui::Context) -> Option<egui::Rect> {
 ///
 /// A download window (`stack`: a progress window, Download complete) opens instead in the stack
 /// of those open, in a corner of the main window's screen ([`Stack`]); `stack` is how much
-/// taller it may grow while open (a progress window's details), room kept for it.
+/// taller it may grow while open (a progress window's details), room kept for it. Unless the
+/// stack is turned off in Options ([`publish_stacking`]): then it opens as the others do.
 pub fn place(
     ctx: &egui::Context,
     key: egui::Id,
     client: [f32; 2],
     stack: Option<f32>,
 ) -> Option<Pos2> {
+    let stack = stack.filter(|_| stacking(ctx));
     let zoom = ctx.zoom_factor();
     if let Some((p, z)) = ctx.data(|d| d.get_temp::<(Pos2, f32)>(key))
         && z == zoom
@@ -250,9 +266,10 @@ impl Stack {
     }
 
     /// Windows: download window `key` measured at `at` (screen pixels) once the system framed it
-    /// at its real size, on the screen with the work area `work`: where it belongs, as `place`
-    /// put it when it still fits there at that size (with the room it may grow into), else its
-    /// place in the stack again at that size. None when it isn't a download window.
+    /// at its real size, on the screen with the work area `work`: where it belongs, in the corner
+    /// of the place `place` gave it when it still fits there at that size (with the room it may
+    /// grow into), else its place in the stack again at that size. None when it isn't a download
+    /// window.
     #[cfg(windows)]
     fn settle(
         ctx: &egui::Context,
@@ -267,20 +284,20 @@ impl Stack {
             * ctx.pixels_per_point();
         let size = at.size() + vec2(0.0, grow);
         let taken = Self::others(ctx, key);
-        let there = egui::Rect::from_min_size(held.min, size);
+        let rtl = crate::i18n::rtl();
+        // In the bottom trailing corner of the place it was given: `place` gave it room for the
+        // size it would have with a frame as large as any, and Windows 10's is smaller. Kept at
+        // that place's top leading corner, it left larger gaps than meant to the windows beside
+        // and below it (22 px across instead of 8, measured), and a column of two didn't fit a
+        // 1080 px screen.
+        let corner = crate::scale::in_place_of(held, size, rtl).unwrap_or(held.min);
+        let there = egui::Rect::from_min_size(corner, size);
         let ppp = ctx.pixels_per_point();
         let gap = (STACK_GAP * ppp).round();
         let p = if work.contains_rect(there) && crate::scale::apart(there, &taken, gap) {
-            held.min
+            corner
         } else {
-            crate::scale::stacked(
-                work,
-                size,
-                &taken,
-                gap,
-                (CASCADE_STEP * ppp).round(),
-                crate::i18n::rtl(),
-            )
+            crate::scale::stacked(work, size, &taken, gap, (CASCADE_STEP * ppp).round(), rtl)
         };
         Self::hold(ctx, key, egui::Rect::from_min_size(p, size));
         Some(p)
@@ -9126,6 +9143,45 @@ impl GroupDone {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// #3020: two download windows opened together each get a place of their own (the stack, or
+    /// where the screen isn't known a cascade step apart); with the stack turned off in Options,
+    /// both open as before, at the same place centred over the main window.
+    #[test]
+    fn download_windows_stack_unless_turned_off() {
+        let main = egui::Rect::from_min_size(egui::pos2(100.0, 100.0), vec2(800.0, 600.0));
+        let open_two = |on: Option<bool>| {
+            let ctx = egui::Context::default();
+            ctx.data_mut(|d| d.insert_temp(egui::Id::unique(MAIN_RECT), (main, 1.0_f32)));
+            if let Some(on) = on {
+                publish_stacking(&ctx, on);
+            }
+            let a = place(
+                &ctx,
+                egui::Id::unique("stack-test-a"),
+                [548.0, 412.0],
+                Some(0.0),
+            );
+            let b = place(
+                &ctx,
+                egui::Id::unique("stack-test-b"),
+                [548.0, 412.0],
+                Some(0.0),
+            );
+            (a.unwrap(), b.unwrap())
+        };
+        let (a, b) = open_two(None);
+        assert_ne!(a, b, "on until said otherwise");
+        let (a, b) = open_two(Some(true));
+        assert_ne!(a, b, "on");
+        let (a, b) = open_two(Some(false));
+        let centred = (main.center() - vec2(548.0 + 6.0, 412.0 + 29.0) / 2.0).round();
+        assert_eq!(
+            (a, b),
+            (centred, centred),
+            "off: over the main window, as before"
+        );
+    }
 
     /// #2848: a window the user resized follows its least size both ways, what the user added
     /// kept, and is never made smaller than it.
