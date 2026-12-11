@@ -675,6 +675,8 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ A download address that answers 401 without any login asked for (an iCloud Drive share's) is asked once over the other IP family, as a signed link's 403 is ([#2591](https://github.com/anefzaoui/misterdownloadmanager/issues/2591))
 - ✅ macOS: switching the system to Dark Mode or back (Appearance: Auto included) changes MDM's open window, with no restart ([#2529](https://github.com/anefzaoui/misterdownloadmanager/issues/2529))
 - ✅ Android browser: a link shared to MDM or opened from another app while the browser shows a page loads in its new tab instead of a blank one ([#2613](https://github.com/anefzaoui/misterdownloadmanager/issues/2613))
+- ✅ Traditional Chinese: the progress window's connection number column is titled 序號 (number),
+  not 否 ("no")
 - ✅ The daily User-Agent test also looks each video up from a home connection's address, and a
   site's "too many requests" on GitHub's shared addresses no longer drops a User-Agent that
   passed elsewhere ([#2656](https://github.com/anefzaoui/misterdownloadmanager/issues/2656))
@@ -716,6 +718,13 @@ Everything below ships together, in version 0.6.0, the next release.
   browsers on Chromium 123 to 127 (Chrome of those versions and the browsers built on them):
   the rule that makes PDFs and songs downloads is set from Chromium 128 on only
   ([#2619](https://github.com/anefzaoui/misterdownloadmanager/issues/2619))
+- ✅ Browser add-on: works from Chrome and Edge 109 and Firefox ESR 115, the last versions for
+  Windows 7 and 8.1, and the browsers built on them there (Supermium, r3dfox, Thorium): its
+  popup's colours and the video button's look without the newer CSS those versions lack, the
+  background part kept running while a download is handed over (Chrome 109 stops it after 30
+  seconds otherwise), the popup's **Allow on all sites** where Firefox before 127 didn't give the
+  add-on access to web sites, and a test that fails when the add-on uses a newer browser feature
+  without a fallback
 - ✅ The screenshots' demo ZIP is a real archive, so the list in the pictures no longer shows it
   as Damaged after the archive test ([#1661](https://github.com/anefzaoui/misterdownloadmanager/issues/1661))
 - ✅ Windows 7: crash reports work there, the crash monitor and MDM meeting on 127.0.0.1 where
@@ -1426,6 +1435,8 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ CI: the Android app's debug APKs are built once, then its smoke tests (Android 14 and 16) and
   the phone's screenshots run side by side, each in its own emulator; a pull request takes the
   screenshots only when what they show can change
+- ✅ CI: the Android builds wait out Maven Central's "too many requests" (up to 8 tries, waits doubling
+  from 1 s) instead of failing the job
 - ✅ CI: a pull request compiles the Android app's Rust once: its unsigned release build packs the
   library the debug APKs were built with; main still builds the release for every processor
 - ✅ CI: the Android app's two editions are built side by side, each on a machine of its own, and
@@ -1906,6 +1917,8 @@ Everything below ships together, in version 0.6.0, the next release.
   repository an OpenSSF Scorecard (thanks to [@joyahmed](https://github.com/joyahmed))
 - ✅ The Linux AppImage is packaged by the same appimagetool and runtime on every rebuild: each
   at a fixed release, checked by its sha256 (thanks to [@joyahmed](https://github.com/joyahmed))
+- ✅ The release build's helper downloads (dump_syms, appimagetool) wait out GitHub's rate limits,
+  answered as 403 too, and try the public address, instead of failing the release
 - ✅ macOS: dialogs and download progress windows activate MDM and open in front of browsers and
   other applications (including when raised or opened while MDM is behind another program or hidden
   in the menu bar), without pulling up minimized or tray-hidden windows or stealing focus for
@@ -3209,6 +3222,8 @@ Everything below ships together, in version 0.6.0, the next release.
   work
 - ✅ Scheduler: select several files in **Files in the queue** with a box, as in File Explorer's details view: a drag from the empty part of a column other than the name, or from blank space, draws it (Ctrl adds); a drag on a file's name still moves the file
 - ✅ Lab: the screenshot script (`tools/lab/docs-shots.ps1`) waits until the window reports a theme as drawn (and for the window to appear) instead of a fixed pause, and stops with an error naming the theme when the deadline passes, so a slow build no longer shoots the previous theme ([#2916](https://github.com/anefzaoui/misterdownloadmanager/issues/2916))
+- ✅ Video: a video whose site gives only its streams' bitrate (many HLS sites) shows an estimated size from the start of its download instead of none until about halfway; the size the site or the server gives still replaces it ([#2980](https://github.com/anefzaoui/misterdownloadmanager/issues/2980))
+- ✅ Batch download keeps the zeros typed in From and To (`01` to `12` gives `ep01` ... `ep12`), also when the number is stepped with the keys or the box's arrows before the box is left, and Wildcard size shows the width taken, on the phone page too ([#2977](https://github.com/anefzaoui/misterdownloadmanager/issues/2977))
 - ✅ Lab: one helper for the Windows test machines (`tools/lab/windows-vm/guest.ps1`): starts a
   machine headless with its CPU cap, runs a program in it and returns its exit code and output,
   copies files in and out, and shuts it down; the machine's account stays in a private file that
