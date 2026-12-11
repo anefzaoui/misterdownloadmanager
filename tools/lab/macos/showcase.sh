@@ -126,9 +126,10 @@ for mode in light dark; do
 done
 
 # ---- The title bars MDM draws (the style themes) in a long language (German) and a right-to-left
-# one (Arabic: the buttons at the bar's left), light. Then MDM's own Minimize, clicked in Emerald
-# (Windows 11's buttons, 46 points each from the window's end: Close, Maximize, Minimize), must
-# take the main window off the screen: the bar MDM draws gets the clicks, not AppKit's.
+# one (Arabic: the buttons at the bar's left), light. Then, in Emerald (Windows 11's buttons, 46
+# points each from the window's end: Close, Maximize, Minimize), MDM's own Maximize must zoom the
+# main window and restore it, and its Minimize take it off the screen: the bar MDM draws gets the
+# clicks, not AppKit's.
 for lang in de ar; do
   dir="$OUT/lang-$lang"; mkdir -p "$dir"
   appearance light
@@ -141,10 +142,24 @@ for lang in de ar; do
     shoot "$MAIN" "$dir/main-$t.png"
   done
   if [ "$lang" = de ]; then
-    read -r x y w h < <(mt windows "$PID" | awk -F'\t' -v id="$MAIN" '$1 == id {print $4, $5, $6, $7}')
+    # Emerald again (the loop ended in Classic, macOS's own bar), MDM in front.
+    mdm /show "theme:emerald"; sleep 2.5; mt activate "$PID" >/dev/null; sleep 1; park
+    bounds() { mt windows "$PID" | awk -F'\t' -v id="$MAIN" '$1 == id {print $4, $5, $6, $7}'; }
+    read -r x y w h < <(bounds)
     if [ -n "${h:-}" ]; then
+      # Maximize (zoom): the window grows; again: back to its size.
+      mt click "$((x + w - 69))" "$((y + 16))"; sleep 2.5
+      read -r x2 y2 w2 h2 < <(bounds)
+      shoot "$MAIN" "$dir/main-emerald-zoomed.png"
+      if [ "${w2:-0}" -gt "$w" ]; then
+        echo "PASS title bar: MDM's Maximize zoomed the main window ($w x $h -> $w2 x $h2)" >>"$OUT/runner.txt"
+        mt click "$((x2 + w2 - 69))" "$((y2 + 16))"; sleep 2.5
+        read -r x y w h < <(bounds)
+      else
+        echo "FAIL title bar: MDM's Maximize left the main window at $w x $h (now ${w2:-?} x ${h2:-?})" >>"$OUT/runner.txt"
+      fi
       mt click "$((x + w - 115))" "$((y + 16))"; sleep 2
-      if mt windows "$PID" | awk -F'\t' -v id="$MAIN" '$1 == id' | grep -q .; then
+      if [ -n "$(bounds)" ]; then
         echo "FAIL title bar: MDM's Minimize left the main window on the screen" >>"$OUT/runner.txt"
       else
         echo "PASS title bar: MDM's Minimize took the main window off the screen" >>"$OUT/runner.txt"
