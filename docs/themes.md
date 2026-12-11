@@ -222,8 +222,9 @@ does depends on what the session offers, never on the desktop's or the distribut
   outer ring above the bar (a theme without rings gets its bar's colour a shade darker).
 - Where a compositor runs (always on Wayland; on X11 the one most desktops start), the window is
   transparent around its corners: the top `corners` are rounded as the theme says, and on X11 the
-  window casts a soft shadow that takes no clicks (MDM's own Wayland windows have none: winit
-  doesn't let MDM leave a margin out of the window's input there). Without one (some X11 window
+  window casts a soft shadow that takes no clicks but along the window's edges, where a drag just
+  outside the frame sizes the window, as GTK's windows do (MDM's own Wayland windows have none:
+  winit doesn't let MDM leave a margin out of the window's input there). Without one (some X11 window
   managers, or with compositing turned off) the corners follow `corners.fallback`, and nothing is
   painted outside the window. Compositing can start or stop while MDM runs. The bottom corners
   stay square: the list and the status bar reach them.
@@ -231,6 +232,9 @@ does depends on what the session offers, never on the desktop's or the distribut
 - The System look keeps the desktop's own title bar and frame. So does a session without a window
   manager, and a run with `MDM_TEST_NATIVE_FRAME=1`.
 - Dialogs keep the desktop's title bar for now.
+- Known for now: switching from the System look to a drawn one while MDM runs makes the window
+  look smaller by its shadow's margin on X11 with KDE's and XFCE's window managers (they keep the
+  window's own size, shadow included), and on KDE's it stays smaller when switching back.
 
 **On macOS** (experimental, as the macOS build is), the main window gets the theme's title bar and
 frame the same way, in place of macOS's own: macOS's title and its three coloured buttons are
