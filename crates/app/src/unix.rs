@@ -9125,6 +9125,7 @@ fn macos_window_by_id(id: isize) -> Option<*mut objc2::runtime::AnyObject> {
 fn macos_drawn_chrome(id: isize, drawn: bool) -> bool {
     use objc2::msg_send;
     use objc2::runtime::{AnyClass, AnyObject, Bool};
+    use objc2_foundation::{NSPoint, NSRect};
     /// NSWindowStyleMaskFullSizeContentView.
     const FULL_SIZE_CONTENT_VIEW: usize = 1 << 15;
     let Some(win) = macos_window_by_id(id) else {
@@ -9133,7 +9134,8 @@ fn macos_drawn_chrome(id: isize, drawn: bool) -> bool {
     // SAFETY: on the main thread (`macos_window_by_id` gives a window only there), one of NSApp's
     // windows; NSWindow's documented setters with their own types (the style mask an
     // NSUInteger, the title's visibility an NSInteger, a standard button's kind an NSUInteger,
-    // BOOLs), and NSColor's class colours.
+    // BOOLs, the frame an NSRect, its corner an NSPoint, the content view an NSView the window
+    // keeps), and NSColor's class colours.
     unsafe {
         let style: usize = msg_send![win, styleMask];
         let want = if drawn {
@@ -9142,7 +9144,21 @@ fn macos_drawn_chrome(id: isize, drawn: bool) -> bool {
             style & !FULL_SIZE_CONTENT_VIEW
         };
         if want != style {
+            // AppKit keeps the content's rect, so the frame's top moves by the title bar's
+            // height: the window's top-left corner is put back where it was. Else a start in a
+            // drawn look (made with AppKit's bar, then switched) saved its place that much lower,
+            // and the window crept down the screen at every start.
+            let before: NSRect = msg_send![win, frame];
             let _: () = msg_send![win, setStyleMask: want];
+            let top_left = NSPoint::new(before.origin.x, before.origin.y + before.size.height);
+            let _: () = msg_send![win, setFrameTopLeftPoint: top_left];
+            // A new style mask can leave the window without a first responder, and the keys
+            // then go nowhere until a click (winit's own setter does the same, for that reason).
+            // The content view is the one egui draws in and takes the keys.
+            let view: *mut AnyObject = msg_send![win, contentView];
+            if !view.is_null() {
+                let _: Bool = msg_send![win, makeFirstResponder: view];
+            }
         }
         let _: () = msg_send![win, setTitlebarAppearsTransparent: Bool::new(drawn)];
         // NSWindowTitleHidden = 1, NSWindowTitleVisible = 0.
