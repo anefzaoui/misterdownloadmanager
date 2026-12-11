@@ -356,8 +356,9 @@ right-to-left window.
   other addresses of the same file, and parts come from all of them at once, each checked to be
   the same file first ([how](docs/connections-and-speed.md#mirrors)).
 - **Catches downloads from Firefox, Chrome, Edge, Brave, Opera, Vivaldi and Helium** (the
-  extension is on Firefox Add-ons and the Chrome Web Store), and gives them back to the browser
-  when MDM isn't running. Its toolbar button finds **all the images on a page**, at the largest
+  extension is on Firefox Add-ons and the Chrome Web Store; from Chrome and Edge 109 and Firefox
+  ESR 115, Windows 7's last browsers, on), and gives them back to the browser when MDM isn't
+  running. Its toolbar button finds **all the images on a page**, at the largest
   size the page lists, filtered by size and type, and sends them to the Link grabber; the
   right-click menu's **Download all links** brings the page's pictures too, hidden until you ask.
 - **Downloads videos** from web pages (a button appears just above the video, never over the picture, on many pages before it plays, dark or light as the site is; playlists,
@@ -379,7 +380,8 @@ right-to-left window.
   ([how](docs/options.md#save-to)).
   The installed desktop app prepares missing category folders on its first start and when
   you add a category, following your saved folder choices and keeping existing files.
-- **A list laid out your way**: show, move, resize and sort its columns, **Save To** (the folder
+- **A list laid out your way**: show, move, resize and sort its columns (every table in MDM
+  resizes its columns and remembers their widths), **Save To** (the folder
   each download is in) and optional **Download duration** (active time per download) and
   **Average speed** among them,
   choose them and their order in the **Columns** window (from the keyboard too), and filter any

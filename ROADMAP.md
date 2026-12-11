@@ -716,6 +716,13 @@ Everything below ships together, in version 0.6.0, the next release.
   browsers on Chromium 123 to 127 (Chrome of those versions and the browsers built on them):
   the rule that makes PDFs and songs downloads is set from Chromium 128 on only
   ([#2619](https://github.com/anefzaoui/misterdownloadmanager/issues/2619))
+- ✅ Browser add-on: works from Chrome and Edge 109 and Firefox ESR 115, the last versions for
+  Windows 7 and 8.1, and the browsers built on them there (Supermium, r3dfox, Thorium): its
+  popup's colours and the video button's look without the newer CSS those versions lack, the
+  background part kept running while a download is handed over (Chrome 109 stops it after 30
+  seconds otherwise), the popup's **Allow on all sites** where Firefox before 127 didn't give the
+  add-on access to web sites, and a test that fails when the add-on uses a newer browser feature
+  without a fallback
 - ✅ The screenshots' demo ZIP is a real archive, so the list in the pictures no longer shows it
   as Damaged after the archive test ([#1661](https://github.com/anefzaoui/misterdownloadmanager/issues/1661))
 - ✅ Windows 7: crash reports work there, the crash monitor and MDM meeting on 127.0.0.1 where
@@ -778,6 +785,9 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ Themes: Aero's title bar composed by MDM too, pixel for pixel (its glass, its button strip with
   rounded corners, the title's glow), and its buttons' colours in the theme file, so Direct3D and
   OpenGL draw it the same (part of [#2729](https://github.com/anefzaoui/misterdownloadmanager/issues/2729))
+- ✅ Themes: Luna's title bar composed by MDM too, pixel for pixel (its shaded bar, its rounded
+  buttons, Windows XP's glyphs, the title's shadow), and its bar's shading, buttons' colours, frame
+  and corners in the theme file, so Direct3D and OpenGL draw it the same (part of [#2729](https://github.com/anefzaoui/misterdownloadmanager/issues/2729))
 - ✅ Options → General: the menu items' Edit... button as wide as its label, its caption ending before it;
   a scroll bar too short for a thumb shows its arrows only, a list row that fits counts as shown
   ([#2729](https://github.com/anefzaoui/misterdownloadmanager/issues/2729))
@@ -1420,6 +1430,8 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ CI: the Android app's debug APKs are built once, then its smoke tests (Android 14 and 16) and
   the phone's screenshots run side by side, each in its own emulator; a pull request takes the
   screenshots only when what they show can change
+- ✅ CI: the Android builds wait out Maven Central's "too many requests" (up to 8 tries, waits doubling
+  from 1 s) instead of failing the job
 - ✅ CI: a pull request compiles the Android app's Rust once: its unsigned release build packs the
   library the debug APKs were built with; main still builds the release for every processor
 - ✅ CI: the Android app's two editions are built side by side, each on a machine of its own, and
@@ -3204,10 +3216,17 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ Scheduler: select several files in **Files in the queue** with a box, as in File Explorer's details view: a drag from the empty part of a column other than the name, or from blank space, draws it (Ctrl adds); a drag on a file's name still moves the file
 - ✅ Lab: the screenshot script (`tools/lab/docs-shots.ps1`) waits until the window reports a theme as drawn (and for the window to appear) instead of a fixed pause, and stops with an error naming the theme when the deadline passes, so a slow build no longer shoots the previous theme ([#2916](https://github.com/anefzaoui/misterdownloadmanager/issues/2916))
 - ✅ Video: a video whose site gives only its streams' bitrate (many HLS sites) shows an estimated size from the start of its download instead of none until about halfway; the size the site or the server gives still replaces it ([#2980](https://github.com/anefzaoui/misterdownloadmanager/issues/2980))
+- ✅ Batch download keeps the zeros typed in From and To (`01` to `12` gives `ep01` ... `ep12`), also when the number is stepped with the keys or the box's arrows before the box is left, and Wildcard size shows the width taken, on the phone page too ([#2977](https://github.com/anefzaoui/misterdownloadmanager/issues/2977))
 - ✅ Lab: one helper for the Windows test machines (`tools/lab/windows-vm/guest.ps1`): starts a
   machine headless with its CPU cap, runs a program in it and returns its exit code and output,
   copies files in and out, and shuts it down; the machine's account stays in a private file that
   only the helper reads, never on a command line or on screen
+- ✅ Tables: every list with columns (the Scheduler's files, Options' lists, the progress window's
+  tables, Zip preview, Link grabber, Add torrent's files) is the main download list's table: its
+  columns resize by dragging the line between their titles, a double-click fits a column to its
+  longest entry, the widths are kept for the next start, and right to left mirrors; a check keeps
+  a new window from drawing a table of its own
+  ([#3000](https://github.com/anefzaoui/misterdownloadmanager/issues/3000))
 
 ## Being worked on
 
