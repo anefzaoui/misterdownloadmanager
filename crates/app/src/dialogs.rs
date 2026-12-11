@@ -122,6 +122,7 @@ pub fn forget_place(ctx: &egui::Context, key: egui::Id) {
         d.remove::<(Pos2, f32)>(key);
         d.remove::<egui::Rect>(key.with("main-px"));
         d.remove::<f32>(key.with("stack-grow"));
+        d.remove::<egui::Vec2>(key.with("stack-estimate"));
     });
     Stack::close(ctx, key);
 }
@@ -158,10 +159,22 @@ impl Stack {
         egui::Id::unique("mdm-download-stack")
     }
 
-    /// How much smaller (screen pixels) the last download window settled was than the place it
-    /// was given: its frame's estimate less its real frame (Windows 10's is smaller).
+    /// How much smaller (screen pixels) download windows were found than the room their size
+    /// estimate gave them (its frame's estimate less the real frame, `settle`: Windows 10's is
+    /// smaller), by the estimate's width: each kind of window (progress, Download complete) has
+    /// its own frame.
     fn excess_id() -> egui::Id {
         egui::Id::unique("mdm-download-stack-excess")
+    }
+
+    fn excess(ctx: &egui::Context, estimate: egui::Vec2) -> egui::Vec2 {
+        ctx.data(|d| d.get_temp::<Vec<(i32, egui::Vec2)>>(Self::excess_id()))
+            .and_then(|found| {
+                found
+                    .into_iter()
+                    .find(|(w, _)| *w == estimate.x.round() as i32)
+            })
+            .map_or(egui::Vec2::ZERO, |(_, e)| e)
     }
 
     fn get(ctx: &egui::Context) -> Stack {
@@ -234,12 +247,12 @@ impl Stack {
         let ppp = ctx.pixels_per_point();
         let rtl = crate::i18n::rtl();
         let taken = Self::others(ctx, key);
-        // Less what a window's frame was found smaller than its estimate (Windows, `settle`): the
-        // columns and rows then line up with the windows already settled, the gaps as meant.
-        let excess = ctx
-            .data(|d| d.get_temp::<egui::Vec2>(Self::excess_id()))
-            .unwrap_or(egui::Vec2::ZERO);
-        let size = (whole * ppp - excess).max(whole * ppp / 2.0);
+        // Less what a window of its kind was found smaller than its estimate (Windows,
+        // `settle`): the columns and rows then line up with the windows already settled, the
+        // gaps as meant.
+        let estimate = whole * ppp;
+        ctx.data_mut(|d| d.insert_temp(key.with("stack-estimate"), estimate));
+        let size = (estimate - Self::excess(ctx, estimate)).max(estimate / 2.0);
         // A download's Download complete in the place of its progress window, which closes as it
         // opens ([`stack_after`]): not in a place of its own beside it, left empty a moment later.
         let before = ctx
@@ -302,11 +315,17 @@ impl Stack {
         // and below it (22 px across instead of 8, measured), and a column of two didn't fit a
         // 1080 px screen.
         let corner = crate::scale::in_place_of(held, size, rtl).unwrap_or(held.min);
-        // Measured against the size it was placed at: a frame, not a window already settled
-        // (its place is then its real size) or one of another size.
-        let excess = (held.size() - size).max(egui::Vec2::ZERO);
-        if excess != egui::Vec2::ZERO && excess.x < 64.0 && excess.y < 64.0 {
-            ctx.data_mut(|d| d.insert_temp(Self::excess_id(), excess));
+        // How much smaller than its estimate it is, for the next ones of its kind.
+        if let Some(estimate) = ctx.data(|d| d.get_temp::<egui::Vec2>(key.with("stack-estimate"))) {
+            let excess = (estimate - size).max(egui::Vec2::ZERO);
+            if excess.x < 64.0 && excess.y < 64.0 {
+                ctx.data_mut(|d| {
+                    let found =
+                        d.get_temp_mut_or_default::<Vec<(i32, egui::Vec2)>>(Self::excess_id());
+                    found.retain(|(w, _)| *w != estimate.x.round() as i32);
+                    found.push((estimate.x.round() as i32, excess));
+                });
+            }
         }
         let there = egui::Rect::from_min_size(corner, size);
         let ppp = ctx.pixels_per_point();
