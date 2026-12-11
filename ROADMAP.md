@@ -599,6 +599,10 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ **Downloads → Statistics...**: how much, how fast, from where and how reliably MDM downloaded,
+  for today, the last 7 or 30 days, this year or all time, from MDM's own record of finished,
+  failed and removed downloads, kept on the computer only; the phone's page comes later
+  ([#2434](https://github.com/anefzaoui/misterdownloadmanager/issues/2434))
 - ✅ Browser integration docs: what to do when a VPN extension switches off MDM's extension in
   Chrome, Edge or Brave ([#2730](https://github.com/anefzaoui/misterdownloadmanager/issues/2730))
 - ✅ macOS: **⌘W** closes dialogs, progress windows and the tray panel, and hides the main window to the menu bar (following **Keep running when closing the window** and **Hide the Dock icon when closing the main window**, and returning focus cleanly when no other window is open)
