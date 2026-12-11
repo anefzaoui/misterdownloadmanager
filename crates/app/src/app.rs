@@ -15613,6 +15613,22 @@ impl App {
                 let m = crate::win32::max_button_state(h);
                 caption::frame_maximize(m.hot, m.pressed);
                 caption::frame_border(crate::win32::border_over_client(h));
+                // The theme's frame and corners, as far as the system can (crate::chromeapply).
+                let window = crate::chromeapply::Window {
+                    handle: h,
+                    ctx: ui.ctx(),
+                };
+                let caps = crate::chromeapply::capabilities(window);
+                let frame = crate::chromeapply::FrameApply::new(
+                    crate::chromespec::current(),
+                    crate::theme::colors(),
+                    &caps,
+                    ui.ctx().pixels_per_point(),
+                    true,
+                    true,
+                );
+                crate::chromeapply::apply(window, &frame);
+                caption::frame_capabilities(caps);
             }
             let buttons = [
                 (CaptionButton::Close, true),
@@ -20014,6 +20030,7 @@ impl App {
         if self.follow_zoom(&ctx) {
             dialogs::publish_main_rect(&ctx);
         }
+        dialogs::publish_stacking(&ctx, self.settings.stack_download_windows);
         // Incoming commands and the clock (downloads, queues, Scheduler, saving…): `logic`, just
         // before, which runs minimized too.
         self.poll_picks(&ctx);

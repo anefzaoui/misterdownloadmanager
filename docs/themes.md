@@ -183,12 +183,17 @@ face = "none"
 - **`[chrome.caption]`** — `align`, `icon`, `bold`.
 - **`[chrome.buttons]`** — `place` (`full`, `hung` from the bar's top, `centred`), `shape`, `width`,
   `close-width`, `end`, `face-width` and `face-height` (0: the place's), `glyph-width`; in points.
+  `glyph-size`: the glyph's size, a share of its 16 points (read by the `aqua` gels so far);
+  `close-glyph-size`, `minimize-glyph-size` and `maximize-glyph-size` set one button's own.
 - **Each state's colours** — `[chrome.buttons.<state>]` with `face` and `glyph` (and, for the
-  `aero` strip and the `luna` tiles, `edge`, the face's one-pixel edge; for the `aero` strip,
-  `outline`, round the glyph), where the state is
+  `aero` strip, the `luna` tiles and the `aqua` gels, `edge`, the face's one-pixel edge; for the
+  `aero` strip, `outline`, round the glyph), where the state is
   `rest`, `hover`, `pressed` or `disabled`; `inactive.<state>` while the window isn't the active
   one; `close.<state>` and `close.inactive.<state>` for Close alone. A colour left out comes from
   the next of these (Close's own first), then from the button at rest.
+- **One button's own colours** — `minimize.<state>`, `maximize.<state>` and `tray.<state>` (MDM's
+  Hide button), each with its `inactive.<state>`, as Close's: a colour they set comes first, one
+  they leave out from every button's (above). `aqua` gives Minimize amber and Maximize green.
 - **A colour** is `#rrggbb` or `#rrggbbaa`, a colour role (`caption`, `caption.close`, …), `none`
   (nothing drawn), or `mix(a, b, 0.5)`, `shade(a, 0.1)` (lighter; negative: darker),
   `chroma(a, 0.1, 1.2)` (lighter and more vivid), `fade(a, 0.9)` and `or(a, b)` (`a`, or `b`
@@ -197,17 +202,35 @@ face = "none"
 - **`[chrome.bar]`** — the bar's shading, `active` and `inactive` (while the window isn't the
   active one): a list of stops, each `[place, colour]`, the place from 0 (the bar's top edge) to 1
   (its bottom edge), in order. Between two stops the colour changes evenly, one colour per row of
-  pixels; left out, the bar is its look's (`luna` has Windows XP's rows).
+  pixels; left out, the bar is its look's (`luna` has Windows XP's rows, `aqua` Mac OS X's light
+  grey falling to the bar's colour).
 - **`[chrome.frame]`** — `clear-system-border`: keeps the buttons inside the one-pixel border
   Windows 11 draws over the window's edge (for flat buttons that show at rest). `width`, in
   points, and `[chrome.frame.rings]`, `active` and `inactive`: the frame MDM draws round the window
-  where the system leaves it a frame of its own to draw, its rings from the outside in (one pixel
-  each, the last one filling the rest). Windows 10 and 11 draw their own frame, so there only the
-  outer ring is used, by `corners.fallback = "paint"`.
-- **`[chrome.corners]`** — `top` and `bottom`, in points: the window's corners. Where the system
-  can't round them (Windows 10 and 7), `fallback` says what they become: `square` (nothing painted
-  outside the window) or `paint` (rounded by MDM, the outside of each top corner in the frame's
-  outer ring). Windows 11 rounds every window MDM draws a title bar for by itself.
+  where the system leaves it a frame of its own to draw (Windows 7 with its Basic or Classic
+  theme), its rings from the outside in (one pixel each, the last one filling the rest). The main
+  window gets the whole width on its sides and bottom, and the outer ring alone above its title
+  bar; a dialog gets the outer ring alone, all round. A theme without rings gets one pixel of its
+  bar's colour a shade darker (never Windows' own window frame colour, black in Classic). Windows
+  10 and 11 draw their own frame, so there only the outer ring is used, by `corners.fallback =
+  "paint"`.
+- **`[chrome.corners]`** — `top` and `bottom`, in points: the window's corners. Windows 11 rounds
+  the window as `top` says: 0 square, up to 4 slightly, 5 and more fully (its own two sizes). On
+  Windows 7 with its Basic or Classic theme, MDM cuts the corners out of the window along the
+  curve its title bar is painted with. Where the system can't round them (Windows 10, Windows 7
+  with Aero), `fallback` says what they become: `square` (nothing painted outside the window) or
+  `paint` (rounded by MDM, the outside of each top corner in the frame's outer ring).
+
+What each system can do with a theme's frame (the same description everywhere, each system doing
+what it can with it):
+
+| System | Frame | Corners | Shadow |
+|---|---|---|---|
+| Windows 11 | the system's one-pixel border | rounded by Windows, as `top` says | Windows' |
+| Windows 10, Windows 7 with Aero | the system's | `fallback` | Windows' |
+| Windows 7 Basic and Classic | the theme's rings, drawn by MDM | cut by MDM | none |
+| Linux (the main window) | the theme's rings, drawn by MDM | the top ones rounded by MDM where a compositor runs, else `fallback` | MDM's, on X11 with a compositor |
+| macOS (the main window) | the theme's, drawn by MDM | rounded by macOS (about 10 points): a theme's can be rounder, not squarer | macOS's |
 
 **On Linux** the main window gets the theme's title bar and frame too, drawn by MDM inside an
 undecorated window (client-side decorations, on X11 and on Wayland), with any desktop: what MDM
@@ -247,15 +270,16 @@ corners itself (about 10 points), so a theme's corners can be rounder there but 
 square corner, such as Metro's red Close tile, shows macOS's rounding. The dialogs keep macOS's
 title bar for now, and Classic, Native and High contrast keep it everywhere.
 
-For now the colours are read for the `windows11`, `metro`, `adwaita`, `breeze`, `aero` and `luna`
-buttons; the other looks' colours are still MDM's own, and the log says so if a theme sets them.
+For now the colours are read for the `windows11`, `metro`, `adwaita`, `breeze`, `aero`, `luna` and
+`aqua` buttons; the other looks' colours are still MDM's own, and the log says so if a theme sets them.
 On a round button (`shape = "circle"`, `adwaita` and `breeze`) the face is the circle: `face =
 "none"` at rest shows only the glyph until the pointer is over it, as KDE's. In `aero`, a face
 is shaded toward the theme's `gloss` in two halves, as Windows 7's buttons are; in `luna`, from
-its top, as Windows XP's are.
+its top, as Windows XP's are; in `aqua`, as Mac OS X's gel buttons are: a bright top, a darker
+middle, light coming back at the bottom.
 
 **The same pixels on every computer.** MDM composes the `windows11`, `metro`, `adwaita`,
-`breeze`, `aero` and `luna` title bars itself before the graphics card sees them: every edge on a
+`breeze`, `aero`, `luna` and `aqua` title bars itself before the graphics card sees them: every edge on a
 whole pixel, every gradient one colour per row of pixels, every rounded corner and the title's glow
 a fixed share of each pixel, every glyph and the window's icon put in pixel for pixel, the round
 buttons' edges shaded by MDM, and every colour, a translucent one such as `#ffffff10` too, laid
