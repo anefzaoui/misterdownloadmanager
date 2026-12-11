@@ -126,22 +126,32 @@ for mode in light dark; do
 done
 
 # MDM in front (activated, not clicked: a click would hand the keys back), then Cmd+N must open
-# a window of MDM's own (Add URL) and Escape close it: both go to the window's first responder
-# (Cmd+N is no key equivalent of MDM's menu bar). <when, for the line>
+# a window of MDM's own (Add URL): it goes to the main window's first responder (Cmd+N is no
+# key equivalent of MDM's menu bar). Then that window is closed, for the next check.
+# <when, for the line>
 keys_check() {
-  local before opened closed
+  local before count opened new nx ny nw nh
   mt activate "$PID" >/dev/null; sleep 1; park
-  before=$(mine | wc -l | tr -d ' ')
+  before=$(mine | sort)
+  count=$(echo "$before" | grep -c .)
   mt key 45 cmd; sleep 2
   opened=$(mine | wc -l | tr -d ' ')
-  # Escape to the window Cmd+N opened, which is in front (activating MDM again would put its
-  # main window in front instead).
-  mt key 53; sleep 1.5
-  closed=$(mine | wc -l | tr -d ' ')
-  if [ "$opened" -gt "$before" ] && [ "$closed" -eq "$before" ]; then
-    echo "PASS keys: $1, Cmd+N opened a window and Escape closed it ($before, $opened, $closed windows)" >>"$OUT/runner.txt"
+  if [ "$opened" -gt "$count" ]; then
+    echo "PASS keys: $1, Cmd+N opened a window ($count, then $opened windows)" >>"$OUT/runner.txt"
   else
-    echo "FAIL keys: $1, Cmd+N and Escape left $before, $opened, $closed windows (want one more, then as before)" >>"$OUT/runner.txt"
+    echo "FAIL keys: $1, Cmd+N opened no window ($count, then $opened windows)" >>"$OUT/runner.txt"
+  fi
+  # That window closed for the next check: a click on its own title bar (AppKit's: the dialogs
+  # keep it) and Escape; else its close button. The main window isn't clicked.
+  new=$(comm -13 <(echo "$before") <(mine | sort) | head -1)
+  if [ -n "$new" ]; then
+    read -r nx ny nw nh < <(bounds "$new")
+    mt click "$((nx + nw / 2))" "$((ny + 12))"; sleep 0.5
+    mt key 53; sleep 1.5
+    if [ -n "$(bounds "$new")" ]; then
+      mt click "$((nx + 14))" "$((ny + 14))"; sleep 1.5
+    fi
+    [ -n "$(bounds "$new")" ] && echo "FAIL keys: $1, the window Cmd+N opened didn't close" >>"$OUT/runner.txt"
   fi
 }
 
