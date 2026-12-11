@@ -158,6 +158,12 @@ impl Stack {
         egui::Id::unique("mdm-download-stack")
     }
 
+    /// How much smaller (screen pixels) the last download window settled was than the place it
+    /// was given: its frame's estimate less its real frame (Windows 10's is smaller).
+    fn excess_id() -> egui::Id {
+        egui::Id::unique("mdm-download-stack-excess")
+    }
+
     fn get(ctx: &egui::Context) -> Stack {
         ctx.data(|d| d.get_temp::<Stack>(Self::id()).unwrap_or_default())
     }
@@ -228,7 +234,12 @@ impl Stack {
         let ppp = ctx.pixels_per_point();
         let rtl = crate::i18n::rtl();
         let taken = Self::others(ctx, key);
-        let size = whole * ppp;
+        // Less what a window's frame was found smaller than its estimate (Windows, `settle`): the
+        // columns and rows then line up with the windows already settled, the gaps as meant.
+        let excess = ctx
+            .data(|d| d.get_temp::<egui::Vec2>(Self::excess_id()))
+            .unwrap_or(egui::Vec2::ZERO);
+        let size = (whole * ppp - excess).max(whole * ppp / 2.0);
         // A download's Download complete in the place of its progress window, which closes as it
         // opens ([`stack_after`]): not in a place of its own beside it, left empty a moment later.
         let before = ctx
@@ -291,6 +302,12 @@ impl Stack {
         // and below it (22 px across instead of 8, measured), and a column of two didn't fit a
         // 1080 px screen.
         let corner = crate::scale::in_place_of(held, size, rtl).unwrap_or(held.min);
+        // Measured against the size it was placed at: a frame, not a window already settled
+        // (its place is then its real size) or one of another size.
+        let excess = (held.size() - size).max(egui::Vec2::ZERO);
+        if excess != egui::Vec2::ZERO && excess.x < 64.0 && excess.y < 64.0 {
+            ctx.data_mut(|d| d.insert_temp(Self::excess_id(), excess));
+        }
         let there = egui::Rect::from_min_size(corner, size);
         let ppp = ctx.pixels_per_point();
         let gap = (STACK_GAP * ppp).round();
