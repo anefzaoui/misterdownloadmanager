@@ -200,7 +200,8 @@ impl Mini {
             let p = ui.painter().clone();
             crate::chrome::floating_frame(&p, Rect::from_min_size(o, size), false);
             // Its head: moved by a drag on it; a right-click anywhere opens its menu.
-            let head = Rect::from_min_size(o, vec2(w - 8.0 - 2.0 * 26.0, HEAD));
+            // Up to its two buttons, on the reading side (mirrored right to left, as they are).
+            let head = r(o, 0.0, 0.0, w - 8.0 - 2.0 * 26.0, HEAD);
             let resp = ui.interact(head, ui.scope_id().with("mini-head"), winui::pointer_drag());
             if resp.drag_started() {
                 ui.ctx().send_viewport_cmd(ViewportCommand::StartDrag);
