@@ -996,7 +996,7 @@ fn place_in(
 /// finished has no file to give yet and stays out (a drag of only those carries nothing, so none
 /// starts), and so does a file a drop took where MDM couldn't follow (#869: it isn't at its
 /// path). Whether each file is still there is the drag's to see, off the window's thread (#743).
-#[cfg_attr(not(windows), allow(dead_code))]
+#[cfg_attr(target_os = "android", allow(dead_code))]
 fn drag_carries(
     items: &[Item],
     rows: &[u64],
@@ -2845,6 +2845,7 @@ impl App {
         crate::i18n::set_lang(settings.language.as_deref());
         crate::theme::language_fonts(ctx);
         crate::regional::set(&settings.regional);
+        crate::model::set_speed_bits(settings.speed_bits);
         crate::columns::load(&settings.column_widths);
         crate::webmark::set(settings.mark_downloads);
         if settings.proxy_mode == 2 {
@@ -9502,6 +9503,7 @@ impl App {
             .with_chapters(self.settings.video_chapters)
             .with_split_chapters(self.settings.video_split_chapters)
             .with_cover(self.settings.video_cover)
+            .with_playlist_template(&self.settings.playlist_name_template)
             .with_music_folder(music)
             .with_shared_lookup(shared)
     }
@@ -9716,8 +9718,9 @@ impl App {
         let mut stems = mdm_engine::naming::Stems::listed(&folder, in_use);
         self.items.reserve(add.entries.len());
         let mut ids = Vec::with_capacity(add.entries.len());
-        for (page, title) in add.entries {
-            let stem = mdm_engine::naming::sanitize(&title);
+        for (page, name) in add.entries {
+            // The template filled for it (#2653), cleaned as every name a site gave is.
+            let stem = mdm_engine::naming::sanitize(&name);
             let dest = stems.pick(&format!("{stem}.{}", add.ext));
             let id = self.push_item(
                 page,
@@ -12237,6 +12240,7 @@ impl App {
         }
         self.settings = new;
         crate::regional::set(&self.settings.regional);
+        crate::model::set_speed_bits(self.settings.speed_bits);
         crate::webmark::set(self.settings.mark_downloads);
         // Options → Remote: listening started, stopped or moved.
         if let Some(r) = &self.remote {
@@ -16487,17 +16491,34 @@ impl App {
         // Enter while files are dragged out is the drag's (#561), not the list's.
         #[cfg(windows)]
         let dragging_out = crate::win32::dragging_out();
-        #[cfg(not(windows))]
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        let dragging_out = crate::unix::dragging_out();
+        #[cfg(target_os = "android")]
         let dragging_out = false; // no drag out there (dialogs::drag_downloads_out)
         if let Some(i) = r.enter
             && !dragging_out
         {
             self.open_item(ids[i]);
         }
-        // Rows dragged (#1210): the finished ones' files go out, as Explorer's do. Windows only:
-        // Linux and macOS have no drag of files out of a window yet (dialogs::drag_downloads_out),
-        // so a drag from a row there does nothing.
-        #[cfg(windows)]
+        // Linux (X11): the drag runs beside the window, which keeps the keys: Escape cancels it,
+        // and the pointer says whether the window under it takes the files (unix.rs xdnd).
+        #[cfg(target_os = "linux")]
+        if dragging_out {
+            if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+                crate::unix::cancel_drag_out();
+            }
+            if let Some(taken) = crate::unix::drag_out_taken() {
+                ctx.set_cursor_icon(if taken {
+                    egui::CursorIcon::Copy
+                } else {
+                    egui::CursorIcon::NoDrop
+                });
+            }
+        }
+        // Rows dragged (#1210): the finished ones' files go out, as Explorer's do: Windows,
+        // Linux on X11 and XWayland, macOS (dialogs::drag_downloads_out says how, and why not on
+        // MDM's own Wayland windows). Android has no such drag: a drag from a row does nothing.
+        #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
         if r.drag_out.is_some() {
             let files = drag_carries(&self.items, &ids, |id| self.selection.contains(id));
             if !files.is_empty() {
@@ -19408,6 +19429,13 @@ impl App {
                         crate::settings::share_video_settings(&self.settings);
                         self.dirty = true;
                     }
+                    // And a playlist's file name template (#2653), the last one used.
+                    if let Some(t) = v.playlist_template()
+                        && self.settings.playlist_name_template != t
+                    {
+                        self.settings.playlist_name_template = t.to_owned();
+                        self.dirty = true;
+                    }
                     self.video_dlg = None;
                     match out {
                         crate::videodlg::VideoOut::One(add) => {
@@ -21112,6 +21140,75 @@ mod drag_carries_tests {
         assert!(drag_carries(&items, &rows, unfinished).is_empty());
         // Rows of another view (not in `rows`) aren't carried, even selected.
         assert_eq!(drag_carries(&items, &[3], all).len(), 1);
+    }
+
+    /// What a drag out gives the drop target on Linux (`text/uri-list`) and macOS (the
+    /// pasteboard's file URLs): one address for one finished row, one for each of several in the
+    /// list's order (two downloads of the same file: once), nothing for unfinished rows, and
+    /// names that need it escaped.
+    #[test]
+    fn a_drag_gives_file_addresses_for_the_finished_rows_only() {
+        use crate::dialogs::{file_urls, uri_list};
+        // An absolute folder on the system the test runs on.
+        let (folder, root) = if cfg!(windows) {
+            (
+                PathBuf::from(r"C:\Users\me\Downloads"),
+                "file:///C:/Users/me/Downloads",
+            )
+        } else {
+            (
+                PathBuf::from("/home/me/Downloads"),
+                "file:///home/me/Downloads",
+            )
+        };
+        let named = |id: u64, name: &str, status: Status| {
+            let mut i = item(id, status, false);
+            i.dest = folder.join(name);
+            i
+        };
+        let items = [
+            named(1, "report 2026.pdf", Status::Complete),
+            named(2, "song #1 (live).mp3", Status::Complete),
+            named(3, "half.iso", Status::Downloading),
+            named(4, "waiting.zip", Status::Queued),
+            named(5, "report 2026.pdf", Status::Complete),
+        ];
+        let rows = [1, 2, 3, 4, 5];
+        let payload = |selected: &[u64]| {
+            let carried = drag_carries(&items, &rows, |id| selected.contains(&id));
+            // As dialogs::drag_downloads_out does: one file for downloads that share it.
+            let mut paths: Vec<PathBuf> = Vec::new();
+            for (_, f) in carried {
+                if !paths.contains(&f) {
+                    paths.push(f);
+                }
+            }
+            file_urls(&paths)
+        };
+        let one = payload(&[1]);
+        assert_eq!(one, vec![format!("{root}/report%202026.pdf")]);
+        assert_eq!(
+            uri_list(&one),
+            format!("{root}/report%202026.pdf\r\n"),
+            "text/uri-list: CR LF after each"
+        );
+        let several = payload(&[1, 2, 3, 4, 5]);
+        assert_eq!(
+            several,
+            vec![
+                format!("{root}/report%202026.pdf"),
+                format!("{root}/song%20%231%20(live).mp3"),
+            ]
+        );
+        assert_eq!(
+            uri_list(&several).matches("\r\n").count(),
+            2,
+            "one line for each file"
+        );
+        assert!(payload(&[3, 4]).is_empty(), "unfinished rows carry nothing");
+        assert!(uri_list(&payload(&[3, 4])).is_empty());
+        // A path that isn't absolute is no address.
+        assert!(file_urls(&[PathBuf::from("relative/a.zip")]).is_empty());
     }
 }
 
@@ -24938,6 +25035,92 @@ mod start_disk_tests {
             Some(dir.path().join("Talk (1).mp4")),
             "numbered past the folder's file as it starts"
         );
+    }
+
+    /// #2653: a playlist named from a template, from the window's list to the rows: each name
+    /// filled (its number with leading zeros to the list's size), cleaned as any name a site gave
+    /// (no `/`, `\`, `..` or device name gets through), fitted to the path limits, and numbered
+    /// when another video takes it.
+    #[test]
+    fn a_playlists_template_names_are_cleaned_fitted_and_numbered() {
+        let dir = tempfile::tempdir().unwrap();
+        let entry = |i: u64, title: &str| mdm_tools::playlist::Entry {
+            index: i,
+            url: format!("https://video.example/watch/{i}"),
+            title: title.into(),
+            channel: Some("Lab/Channel".into()),
+            ..Default::default()
+        };
+        let entries = vec![
+            entry(1, "..\\..\\escape: here?"),
+            entry(2, "Same"),
+            entry(3, "Same"),
+            entry(4, &"long title ".repeat(40)),
+            entry(5, ".."),
+            entry(12, "CON"),
+        ];
+        let mut app = app_with(Vec::new());
+        for template in ["{number} - {channel} - {title}", "{title}"] {
+            let list = crate::playlistdlg::PlaylistView::sample("")
+                .with_template(template)
+                .with_entries(entries.clone());
+            app.add_playlist(list.add(
+                dir.path(),
+                true,
+                false,
+                &Default::default(),
+                Category::Video,
+            ));
+        }
+        let folder = dir.path().join("Download managers, a course");
+        let names: Vec<&str> = app.items.iter().map(|i| i.file_name.as_str()).collect();
+        assert_eq!(names[0], "01 - Lab_Channel - .._.._escape_ here_.mp4");
+        assert_eq!(names[1], "02 - Lab_Channel - Same.mp4");
+        assert_eq!(names[2], "03 - Lab_Channel - Same.mp4");
+        assert_eq!(names[4], "05 - Lab_Channel -.mp4", "no trailing dots");
+        assert_eq!(names[5], "12 - Lab_Channel - CON.mp4");
+        assert_eq!(
+            &names[6..],
+            [
+                ".._.._escape_ here_.mp4",
+                "Same.mp4",
+                "Same (1).mp4",
+                names[9],
+                "download.mp4",
+                "_CON.mp4",
+            ],
+            "the titles alone: a name taken is numbered, `..` and a device name aren't names"
+        );
+        for item in &app.items {
+            assert_eq!(
+                item.dest.parent(),
+                Some(folder.as_path()),
+                "{:?}",
+                item.dest
+            );
+            assert_eq!(
+                item.dest.file_name().unwrap().to_string_lossy(),
+                item.file_name
+            );
+            assert!(
+                !item.file_name.contains(['/', '\\'])
+                    && !matches!(item.file_name.as_str(), "." | ".."),
+                "{}",
+                item.file_name
+            );
+            assert!(mdm_engine::naming::fits(&item.dest), "{}", item.file_name);
+        }
+        for long in [names[3], names[9]] {
+            assert!(
+                long.starts_with("04 - Lab_Channel - long title") || long.starts_with("long title")
+            );
+            assert!(
+                long.len() < 40 * 11,
+                "shortened to fit: {} bytes",
+                long.len()
+            );
+            assert!(long.ends_with(".mp4"), "{long}");
+        }
     }
 
     /// File Properties' new address rewrites the resume state beside the window, after the

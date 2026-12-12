@@ -1134,6 +1134,11 @@ msgstr ""
 msgid "Add a download (Add URL)"
 msgstr ""
 
+#. text in playlistdlg.rs
+#. a menu button beside the file name template of a playlist's videos: it adds a field (the number, the title...) to the template
+msgid "Add a field"
+msgstr ""
+
 #. text in a download's Properties window
 #. a download's Connection settings on a phone: the row that adds a request header
 msgid "Add a header"
@@ -2439,6 +2444,11 @@ msgstr ""
 #. text in the Options window
 #. Import settings: what a screen reader calls the list of the changes to check first (programs, folders, connections)
 msgid "Changes to check first"
+msgstr ""
+
+#. text in playlistdlg.rs
+#. a field of a playlist's file name template: the video's channel or uploader
+msgid "Channel"
 msgstr ""
 
 #. text in startcheck.rs
@@ -4381,6 +4391,11 @@ msgstr ""
 msgid "ffmpeg: joins picture and sound"
 msgstr ""
 
+#. text in playlistdlg.rs
+#. hover text over the file name template of a playlist's videos; keep the fields in braces as they are
+msgid "Fields: {number} {title} {channel} {date} {id}, with any text between them"
+msgstr ""
+
 #. text in countries.rs
 #. a country's name (where a download's server is)
 msgid "Fiji"
@@ -4418,6 +4433,11 @@ msgstr ""
 
 #. checkbox in the Find window
 msgid "File name or part of the name"
+msgstr ""
+
+#. text in the Download video window
+#. label in Download video before the template a playlist's files are named with ({number} - {title}...)
+msgid "File names"
 msgstr ""
 
 #. window title in a download's Properties window
@@ -4585,6 +4605,12 @@ msgstr ""
 
 #. text in the Batch download window; text in batchphone.rs
 msgid "First file:"
+msgstr ""
+
+#. text in playlistdlg.rs
+#. under a playlist's file name template: the name the first video will be saved under; {name} is a file name
+#. {name} = a file name (keep the braces as they are)
+msgid "First file: {name}"
 msgstr ""
 
 #. text in the Download video window; text in videophone.rs
@@ -7896,6 +7922,11 @@ msgstr ""
 msgid "Number"
 msgstr ""
 
+#. text in playlistdlg.rs
+#. a field of a playlist's file name template: the video's number in the list (01, 02...)
+msgid "Number in the list"
+msgstr ""
+
 #. text in requestedit.rs
 #. Site rule / a download's Connection settings: check box before the number box; unticked, the number set in Options → Connection applies
 msgid "Number of connections:"
@@ -8672,6 +8703,11 @@ msgstr ""
 #. button in the Options window
 #. verb: plays the sound
 msgid "Play"
+msgstr ""
+
+#. text in settingsnames.rs
+#. Import settings: the template a playlist's videos are named with (Download video, File names)
+msgid "Playlist file names"
 msgstr ""
 
 #. text in regional.rs; text in the Scheduler window
@@ -10045,6 +10081,11 @@ msgstr ""
 
 #. text in the Options window
 msgid "Show download progress dialog when a download starts"
+msgstr ""
+
+#. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
+#. checkbox, Options → Regional: every download speed shown (the list, the progress window, the tray) in Kbit/s, Mbit/s or Gbit/s instead of KB/sec and MB/sec; sizes and speed limits stay in bytes
+msgid "Show download speeds in bits per second (Mbit/s)"
 msgstr ""
 
 #. text in the Options window; text in settingsnames.rs
@@ -12591,6 +12632,11 @@ msgstr ""
 msgid "Timor-Leste"
 msgstr ""
 
+#. text in playlistdlg.rs
+#. a field of a playlist's file name template: the video's title
+msgid "Title"
+msgstr ""
+
 #. text in videophone.rs
 #. the phone's Download video page, Only a part: where the part ends
 msgid "To"
@@ -13168,6 +13214,11 @@ msgstr ""
 msgid "Upload"
 msgstr ""
 
+#. text in playlistdlg.rs
+#. a field of a playlist's file name template: the day the video was uploaded
+msgid "Upload date"
+msgstr ""
+
 #. text in phonesettings.rs; text in settingsnames.rs
 #. the phone's Settings → Torrents: the speed all torrents upload at, at most
 msgid "Upload limit"
@@ -13484,6 +13535,11 @@ msgstr ""
 #. text in setup.rs
 #. a step of the first start's setup window: yt-dlp, ffmpeg and Node.js, the programs that download videos
 msgid "Video helpers"
+msgstr ""
+
+#. text in playlistdlg.rs
+#. a field of a playlist's file name template: the video's id on its site
+msgid "Video id"
 msgstr ""
 
 #. text in the Download video window
@@ -17834,6 +17890,12 @@ msgstr ""
 #. unit after a number in the download list (sizes, speeds, status)
 #. {n} = a number (keep the braces as they are)
 msgctxt "unit"
+msgid "{n} Gbit/s"
+msgstr ""
+
+#. unit after a number in the download list (sizes, speeds, status)
+#. {n} = a number (keep the braces as they are)
+msgctxt "unit"
 msgid "{n} KB"
 msgstr ""
 
@@ -17846,6 +17908,12 @@ msgstr ""
 #. unit after a number in the download list (sizes, speeds, status)
 #. {n} = a number (keep the braces as they are)
 msgctxt "unit"
+msgid "{n} Kbit/s"
+msgstr ""
+
+#. unit after a number in the download list (sizes, speeds, status)
+#. {n} = a number (keep the braces as they are)
+msgctxt "unit"
 msgid "{n} MB"
 msgstr ""
 
@@ -17853,4 +17921,10 @@ msgstr ""
 #. {n} = a number (keep the braces as they are)
 msgctxt "unit"
 msgid "{n} MB/sec"
+msgstr ""
+
+#. unit after a number in the download list (sizes, speeds, status)
+#. {n} = a number (keep the braces as they are)
+msgctxt "unit"
+msgid "{n} Mbit/s"
 msgstr ""
