@@ -896,6 +896,12 @@ pub const NAMES: &[(&str, &str, How)] = &[
         How::Plain,
     ),
     (
+        "torrent_banned",
+        // i18n: Import settings: Torrent settings: the peers' addresses torrents never connect to
+        crate::i18n::mark("Banned peers"),
+        How::Plain,
+    ),
+    (
         "torrent_stop_idle",
         crate::i18n::mark("Stop the torrent engine when no torrent is running"),
         How::Plain,

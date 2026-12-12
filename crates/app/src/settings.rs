@@ -633,6 +633,9 @@ pub struct Settings {
     /// Torrent settings → user's own trackers (#1959): empty by default, added to every new
     /// public torrent (never to private torrents).
     pub torrent_extra_trackers: Vec<String>,
+    /// Torrent settings → Banned peers (#2738): addresses torrents never connect to (a peer
+    /// banned from a torrent's Peers tab lands here); empty by default.
+    pub torrent_banned: Vec<String>,
     /// Stop the torrent engine when no torrent runs (it stops listening; new settings apply).
     pub torrent_stop_idle: bool,
     /// Torrent settings → "Limit uploading to [n] KBytes/sec" for all torrents together (#39;
@@ -969,6 +972,7 @@ impl Default for Settings {
             torrent_public_trackers: false,
             torrent_public_trackers_url: String::new(),
             torrent_extra_trackers: Vec::new(),
+            torrent_banned: Vec::new(),
             torrent_stop_idle: true,
             torrent_upload_on: false,
             torrent_upload_kb: 100,
@@ -1369,6 +1373,15 @@ impl Settings {
         Some(url.as_str().trim_end_matches('/').to_owned())
     }
 
+    /// The peers banned by hand (Torrent settings → Banned peers), as addresses; a line that
+    /// isn't one is left out.
+    pub fn banned_peers(&self) -> Vec<std::net::IpAddr> {
+        self.torrent_banned
+            .iter()
+            .filter_map(|a| a.trim().parse().ok())
+            .collect()
+    }
+
     /// The public tracker list's address (#1776): the one given, else the default list.
     pub fn public_trackers_list(&self) -> &str {
         match self.torrent_public_trackers_url.trim() {
@@ -1397,6 +1410,7 @@ impl Settings {
             lsd: self.torrent_lsd,
             proxy,
             blocklist,
+            banned: self.banned_peers(),
             // The chosen network adapter (#35, #143); the session takes it again when it starts.
             bind: crate::torrents::route_bind(&own_route()).ok().flatten(),
             // An off-screen test copy listens on loopback only (its test peers are there): a

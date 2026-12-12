@@ -2049,6 +2049,8 @@ pub struct App {
     phone_new_queue: Option<(crate::phonekit::Dialog, Vec<u64>)>,
     /// Right-click → Torrent → Add trackers… (#39).
     add_trackers: Option<crate::torrentdlg::AddTrackers>,
+    /// A torrent's Peers tab → Add peers... (#2738).
+    add_peers: Option<crate::torrentdlg::AddPeers>,
     /// Right-click → Torrent → Share limits... (#2738).
     share_limits: Option<crate::sharelimits::ShareLimits>,
     torrent_files: Option<crate::torrentfiles::TorrentFiles>,
@@ -3170,6 +3172,7 @@ impl App {
             phone_folder_ask: None,
             phone_new_queue: None,
             add_trackers: None,
+            add_peers: None,
             share_limits: None,
             torrent_files: None,
             rss: Default::default(),
@@ -5264,13 +5267,47 @@ impl App {
                 {
                     t.open_own_trackers();
                 }
+                // torrent-settings:banned: its Banned peers window (#2738, the docs' screenshots).
+                if tab == "banned"
+                    && let Some(t) = &mut self.torrent_settings
+                {
+                    t.open_banned();
+                }
+            }
+            // The first download's Peers tab → Add peers... (a torrent, #2738); `add-peers:<a>,<b>`
+            // with addresses typed (the docs' screenshots).
+            "add-peers" if first.is_some() => {
+                if tab == "ok" && crate::offscreen() {
+                    if let Some(d) = &mut self.add_peers {
+                        d.press_ok();
+                    }
+                } else {
+                    self.open_add_peers(first.unwrap_or_default());
+                    if let Some(d) = self.add_peers.take() {
+                        self.add_peers = Some(d.typed(tab));
+                    }
+                }
+            }
+            // `ban-peer:<ip:port>`: the first download's Peers tab → Ban this peer (off-screen
+            // test copies).
+            "ban-peer" if first.is_some() && !tab.is_empty() && crate::offscreen() => {
+                self.ban_peer(first.unwrap_or_default(), tab);
             }
             // The first download's: Add trackers (a torrent), its right-click menu.
             "add-trackers" if first.is_some() => self.run(Cmd::TorrentAddTrackers, first, ctx),
             // The first download's Torrent → Share limits... (a torrent).
             "share-limits" if first.is_some() => self.run(Cmd::TorrentShareLimits, first, ctx),
             // The first download's Torrent → Files... (a torrent).
-            "torrent-files" if first.is_some() => self.run(Cmd::TorrentFiles, first, ctx),
+            "torrent-files" if first.is_some() => {
+                self.run(Cmd::TorrentFiles, first, ctx);
+                // `torrent-files:rename[:<new name>]`: Rename's box on its first row (#2738).
+                if let Some(rest) = tab.strip_prefix("rename")
+                    && let Some(w) = &mut self.torrent_files
+                {
+                    let name = rest.strip_prefix(':').filter(|n| !n.is_empty());
+                    w.ask_rename(name.map(str::to_owned));
+                }
+            }
             // The first download's Torrent → Save .torrent file as... (MDM_TEST_SAVE_AS answers).
             "save-torrent" if first.is_some() => self.run(Cmd::TorrentSaveFile, first, ctx),
             // rss:rules opens it on its Download rules tab.
@@ -11049,6 +11086,39 @@ impl App {
             .act(&self.rt, known, &spec, dest, protected, act);
     }
 
+    /// A torrent's Peers tab → Add peers... (#2738): its window, for download `id`.
+    fn open_add_peers(&mut self, id: u64) {
+        if let Some(i) = self
+            .items
+            .iter()
+            .find(|i| i.id == id && i.torrent.is_some())
+        {
+            self.add_peers = Some(crate::torrentdlg::AddPeers::new(i.id, &i.file_name));
+        }
+    }
+
+    /// A torrent's Peers tab → Ban this peer (#2738): its address (`addr`, `ip:port`) joins
+    /// Torrent settings → Banned peers, which the running session follows at once; the torrents
+    /// talking to it now let it go (`torrents::Act::Ban`).
+    fn ban_peer(&mut self, id: u64, addr: &str) {
+        let Some(ip) = addr
+            .parse::<std::net::SocketAddr>()
+            .map(|a| a.ip())
+            .or_else(|_| addr.parse::<std::net::IpAddr>())
+            .ok()
+        else {
+            return;
+        };
+        let text = ip.to_string();
+        if !self.settings.torrent_banned.contains(&text) {
+            self.settings.torrent_banned.push(text);
+            self.dirty = true;
+        }
+        tracing::info!("torrent peer banned by hand");
+        let all = self.settings.banned_peers();
+        self.torrent_act(id, crate::torrents::Act::Ban { ip, all });
+    }
+
     /// Priorities set in a torrent's Files tab (#2738): each file's level by its index
     /// (`TorrentSpec::priorities`), kept with it; the session follows now if it runs (the next
     /// piece each peer is asked for), else when it starts.
@@ -11133,6 +11203,11 @@ impl App {
             else {
                 continue;
             };
+            // A rename refused was asked for in a window: said there and then, not only in
+            // the log.
+            if let (Act::Rename { .. }, Err(e)) = (&o.act, &o.res) {
+                self.notice = Some((crate::i18n::mark("Rename"), e.clone()));
+            }
             let note = match (&o.act, o.res) {
                 (_, Ok(Done::Rechecking)) => {
                     self.torrent_resync.insert(o.hash.clone(), true);
@@ -11159,6 +11234,38 @@ impl App {
                     self.torrent_resync.insert(o.hash.clone(), false);
                     continue;
                 }
+                (_, Ok(Done::PeersAdded(n))) => {
+                    // i18n: event log entry: Add peers: the torrent connects to the peers typed
+                    crate::i18n::tn(n as u64, "{n} peer added", "{n} peers added")
+                }
+                (Act::Ban { ip, .. }, Ok(Done::Banned)) => crate::i18n::fmt(
+                    // i18n: event log entry: Ban this peer; {address} is the peer's IP address
+                    crate::i18n::t("Banned {address}: torrents never connect to it again"),
+                    &[("address", &crate::i18n::ltr(&ip.to_string()))],
+                ),
+                (_, Ok(Done::Banned)) => continue,
+                (act, Ok(Done::Renamed(owner, sharing))) => {
+                    let name = match act {
+                        Act::Rename { name, .. } => name.as_str(),
+                        _ => "",
+                    };
+                    // Its record follows the files to their new paths (#2738).
+                    if let (Some(spec), Some(owner)) = (item.torrent.as_mut(), owner) {
+                        spec.ownership = Some(owner);
+                    }
+                    // Torrent → Files... lists it again, at the new names.
+                    if let Some(w) = self.torrent_files.as_mut().filter(|w| w.id == item.id) {
+                        w.reload = true;
+                    }
+                    if let Some(why) = sharing {
+                        self.notice = Some((crate::i18n::mark("Rename"), why));
+                    }
+                    crate::i18n::fmt(
+                        // i18n: event log entry: a file or folder inside a torrent was renamed (Torrent → Files..., Rename); {name} its new name
+                        crate::i18n::t("Renamed to {name}"),
+                        &[("name", &crate::i18n::isolate(name.trim()))],
+                    )
+                }
                 (act, Err(e)) => crate::i18n::fmt(
                     match act {
                         // i18n: event log entry: Recheck failed, with the reason
@@ -11173,6 +11280,14 @@ impl App {
                         Act::Choose { .. } => {
                             crate::i18n::t("The files could not be chosen: {error}")
                         }
+                        // i18n: event log entry: Add peers failed, with the reason
+                        Act::AddPeers(_) => crate::i18n::t("The peers could not be added: {error}"),
+                        // i18n: event log entry: Ban this peer: the address is banned, but a torrent talking to it couldn't let it go, with the reason
+                        Act::Ban { .. } => crate::i18n::t(
+                            "Banned, but a torrent couldn't let the peer go: {error}",
+                        ),
+                        // i18n: event log entry: a file or folder inside a torrent couldn't be renamed, with the reason
+                        Act::Rename { .. } => crate::i18n::t("It couldn't be renamed: {error}"),
                     },
                     &[("error", &e)],
                 ),
@@ -19592,6 +19707,18 @@ impl App {
                 }
             }
         }
+        if let Some(d) = &mut self.add_peers {
+            match d.show(ctx) {
+                Outcome::Open => {}
+                Outcome::Closed => self.add_peers = None,
+                Outcome::Done(list) => {
+                    let id = d.id;
+                    self.add_peers = None;
+                    let peers = list.iter().filter_map(|a| a.parse().ok()).collect();
+                    self.torrent_act(id, crate::torrents::Act::AddPeers(peers));
+                }
+            }
+        }
         if let Some(d) = &mut self.add_trackers {
             match d.show(ctx) {
                 Outcome::Open => {}
@@ -19614,6 +19741,11 @@ impl App {
             }
         }
         if let Some((id, change)) = torrent_files_selection {
+            // Rename inside the torrent (#2738): on the disk and in the session, off this thread.
+            if let Some((index, depth, name)) = change.rename {
+                tracing::info!("torrent files: rename part {depth} of file {index}");
+                self.torrent_act(id, crate::torrents::Act::Rename { index, depth, name });
+            }
             // The priorities first: a file chosen now goes to the session with its own.
             if let Some(levels) = change.priorities {
                 self.set_file_priorities(id, levels);
@@ -20223,6 +20355,8 @@ impl App {
                 progress::Action::Choose { files, all, size } => {
                     self.choose_files(id, files, all, size)
                 }
+                progress::Action::AddPeers => self.open_add_peers(id),
+                progress::Action::Ban(addr) => self.ban_peer(id, &addr),
             }
         }
         // Download complete and Downloads complete wait during a full-screen app (#1773), and

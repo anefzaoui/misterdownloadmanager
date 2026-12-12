@@ -1759,6 +1759,7 @@ mod tests {
                 ..Default::default()
             }],
             torrent_extra_trackers: vec!["https://t.test/announce?passkey=S3CRET-pk".into()],
+            torrent_banned: vec!["203.0.113.9".into()],
             cnl_sites: vec![("a.test".into(), true)],
             torrent_upload_measured: vec![crate::sharecap::Measured {
                 network: "0123456789abcdef".into(),

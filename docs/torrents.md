@@ -69,6 +69,14 @@ Change a priority any time: while the torrent downloads (the next pieces asked f
 
 On a phone, each row of a torrent's files (in **Add torrent**'s **Choose files** and on **Torrent files**) has a **⋮** button that opens its priorities; a folder's sets every file in it. A file's or folder's line says its priority when it isn't **Normal**.
 
+### Renaming a file or folder inside a torrent
+
+In **Torrent → Files...**, right-click a file or a folder and choose **Rename...** (or pick it and press **F2**), type its new name and press **OK**. MDM renames it on the disk too, at once, and the torrent goes on under the new name: a torrent that is downloading keeps every piece it has and carries on, a finished one goes on sharing the file (other people still get it under the torrent's own name; only your copy is renamed). A folder's new name applies to every file in it. MDM remembers the new names through restarts, a **Recheck** checks the files there, and **Delete with files** removes them there.
+
+The new name is one plain name: no `/`, `\`, `:`, `*`, `?`, `"`, `<`, `>` or `|`, not ending with a dot or a space, and not the name of another file or folder of the torrent (or of something already on the disk beside it). A torrent of one file keeps its name, as it does in **Move/Rename**.
+
+On a phone, a row's **⋮** button has **Rename** under the priorities.
+
 ### Choosing files on a phone
 
 On a phone, **Add torrent** shows what the torrent holds; for a torrent of several files, **Choose files** says how many are chosen and opens them on a page of their own. A torrent's **Torrent files** page (in its **Properties**, or in the menu of a download you picked with a long press) shows the same list, with **Open folder** above it.
@@ -87,10 +95,18 @@ Only the rows on the screen are drawn, so a torrent of thousands of files scroll
 Double-click the torrent in the list to open its progress window. Besides the usual status, a torrent's window has five tabs:
 
 - **Files** — each file, its size and how much of it is done. Files you unticked show **Skipped**. Tick or untick a file's box to change what is downloaded, even while the torrent runs. At least one file stays ticked. If you untick everything still missing, the torrent finishes. If a finished torrent that isn't running gets a file back, it is no longer complete: it waits as stopped until you resume it, so nothing downloads unseen, and **Resume** downloads the new files. Unticking a file never deletes it.
-- **Peers** — the computers you are downloading from, with how much you received from and sent to each.
+- **Peers** — the computers you are downloading from, with how much you received from and sent to each. Right-click it for **Add peers...** and **Ban this peer** (below).
 - **Trackers** — the torrent's trackers. With none, peers come from the DHT and other peers.
 - **Pieces** — a map of the torrent's pieces: there, partly there, or missing.
 - **General** — the info hash, pieces, peers, how much was sent, the share ratio, how long it has been shared and the folder. What was sent and the time shared add up over all of the torrent's runs: they don't start again at 0 after a pause or a restart of MDM.
+
+### Adding and banning peers
+
+In the **Peers** tab, right-click → **Add peers...** asks for peers' addresses with their port, one a line (`203.0.113.5:6881`, or `[2001:db8::5]:6881` for IPv6). The torrent connects to them at once, keeping its pieces, and asks them again each time it starts until the torrent engine stops. It helps when a friend shares a torrent with you directly, or a swarm's trackers are down. A magnet link can name peers the same way (`x.pe=address:port`): MDM asks them first, as long as they are on the internet.
+
+Right-click a peer → **Ban this peer** to stop talking to it: every torrent lets it go, and none connects to that address again, whoever names it. Bans are kept in **Torrent settings** → **Banned peers...**, one address a line; take a line away there to lift a ban. A peer that connects to you is refused once the torrent engine has started again (when no torrent is running), and so is a ban lifted.
+
+On a phone, the torrent's **Peers** tab has **Add peers** at the end of its list, and **Settings** → **Torrents** has **Banned peers**, where you can type an address to ban.
 
 A finished torrent keeps its window. Double-click it (with **On Double click** on **Properties**, the default), or right-click it → **Torrent** → **Details...**, to open it again: its files, to tick more of them, and its sharing. Its **Status** says **Sharing** while it is shared, and **General** shows its upload speed, the share ratio and its peers. Once it isn't shared, the tabs show what its files and pieces hold. On a phone, tap the torrent: its page's **Files** tab has **Choose files**.
 
