@@ -318,6 +318,7 @@ async fn a_silent_server_fails_the_download_after_two_silences() {
             counter.fetch_add(1, Ordering::SeqCst);
             tokio::spawn(async move {
                 let _ = s.read(&mut [0u8; 4096]).await;
+                // sleep-ok: the server's silence is what the test is about; nothing waits on it.
                 tokio::time::sleep(Duration::from_secs(60)).await;
             });
         }

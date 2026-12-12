@@ -333,7 +333,15 @@ async fn a_close_delimited_answer_ended_by_a_reset_is_never_finished() {
         ..Options::default()
     };
     let (r, events) = to_the_end(Download::start(req, opts)).await;
-    assert!(r.is_err(), "a reset is a cut: {r:?} {events:?}");
+    let words = match r {
+        Err(e) => e.to_string(),
+        Ok(o) => panic!("a reset is a cut, not a file: {o:?} {events:?}"),
+    };
+    // Its words name the server (#2730), as a body's error carries no address of its own.
+    assert!(
+        words.starts_with(&format!("the connection to 127.0.0.1:{port} ")),
+        "{words}"
+    );
     assert!(
         !dir.path().join("setup.exe").exists(),
         "no finished file: {:?}",
