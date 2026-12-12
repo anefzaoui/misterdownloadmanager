@@ -443,12 +443,14 @@ pub fn fit_window(ctx: &egui::Context, min: Vec2, layout: Option<Vec2>) {
 /// no window on such a change, so without this a window centred on a 1440p screen opens
 /// its dialogs in the top-left area of the 4K screen it is now on, and a window saved
 /// there stays there. None when the size did not change (the same screen, or another
-/// monitor of the same size the user moved it to).
+/// monitor of the same size the user moved it to), and when the window's centre has left
+/// the old area: the user moved it to another monitor, of any size, and it stays where it
+/// was put (a screen that changes size leaves a window where it was).
 pub fn remapped(old: Rect, now: Rect, outer: Rect) -> Option<Pos2> {
     if (old.width() - now.width()).abs() <= 1.0 && (old.height() - now.height()).abs() <= 1.0 {
         return None;
     }
-    if old.width() <= 0.0 || old.height() <= 0.0 {
+    if old.width() <= 0.0 || old.height() <= 0.0 || !old.contains(outer.center()) {
         return None;
     }
     let share = |v: f32| v.clamp(0.0, 1.0);
@@ -877,6 +879,11 @@ mod tests {
         assert_eq!(remapped(small, big, tall), Some(pos2(1420.0, 0.0)));
         let other = work(2560.0, 0.0, 5120.0, 1440.0);
         assert_eq!(remapped(small, other, centred), None);
+        // Dragged onto a bigger monitor beside it: left where the user put it, never thrown
+        // to an edge of the new one.
+        let beside = work(2560.0, 0.0, 6400.0, 2160.0);
+        let moved = Rect::from_center_size(pos2(4480.0, 1080.0), vec2(1000.0, 600.0));
+        assert_eq!(remapped(small, beside, moved), None);
     }
 
     /// A bar only where the content is larger; one bar's room can make the other needed.
