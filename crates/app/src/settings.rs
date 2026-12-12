@@ -636,6 +636,10 @@ pub struct Settings {
     /// Torrent settings → Banned peers (#2738): addresses torrents never connect to (a peer
     /// banned from a torrent's Peers tab lands here); empty by default.
     pub torrent_banned: Vec<String>,
+    /// Add torrent → Excluded names (#2696, #2738): file names a torrent's files are matched
+    /// against (`*.lnk`, `*.exe`), one a line; those start unticked, and RSS rules leave them
+    /// out. Empty by default.
+    pub torrent_excluded: Vec<String>,
     /// Stop the torrent engine when no torrent runs (it stops listening; new settings apply).
     pub torrent_stop_idle: bool,
     /// Torrent settings → "Limit uploading to [n] KBytes/sec" for all torrents together (#39;
@@ -965,6 +969,7 @@ impl Default for Settings {
             torrent_public_trackers_url: String::new(),
             torrent_extra_trackers: Vec::new(),
             torrent_banned: Vec::new(),
+            torrent_excluded: Vec::new(),
             torrent_stop_idle: true,
             torrent_upload_on: false,
             torrent_upload_kb: 100,

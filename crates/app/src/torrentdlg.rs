@@ -110,6 +110,13 @@ pub struct TorrentDialog {
     clip: crate::clipboard::Prefill,
     /// On a phone: the page built from phonekit's parts (torrentphone.rs), its dialog.
     phone: phonepage::PhoneUi,
+    /// Excluded names (#2696, #2738): the file names that start unticked (settings'
+    /// `torrent_excluded`), their window while open, and a changed list for the settings, once.
+    excluded: Vec<String>,
+    excluded_box: Option<TrackerBox>,
+    give_excluded: Option<Vec<String>>,
+    /// Download Now pressed from outside the window (`/show add-torrent:ok`, off-screen copies).
+    press_now: bool,
 }
 
 // The phone's Add torrent page, built from phonekit's parts.
@@ -362,6 +369,10 @@ impl TorrentDialog {
             rename: Default::default(),
             clip,
             phone: Default::default(),
+            excluded: Vec::new(),
+            excluded_box: None,
+            give_excluded: None,
+            press_now: false,
         };
         if !d.source.is_empty() {
             d.look_up(rt, ctx);
@@ -383,6 +394,71 @@ impl TorrentDialog {
     /// add to it, once.
     pub fn take_trackers(&mut self) -> Option<(String, Vec<String>)> {
         self.give_trackers.take()
+    }
+
+    /// The excluded file names (settings' `torrent_excluded`, #2696): a torrent's files they
+    /// name start unticked.
+    pub fn with_excluded(mut self, names: Vec<String>) -> Self {
+        self.excluded = names;
+        self
+    }
+
+    /// Excluded names... answered OK: the list for the settings, once.
+    pub fn take_excluded(&mut self) -> Option<Vec<String>> {
+        self.give_excluded.take()
+    }
+
+    /// Excluded names... (`/show add-torrent:excluded`, the docs' screenshots, too).
+    pub fn open_excluded(&mut self) {
+        if self.excluded_box.is_none() {
+            self.excluded_box = Some(TrackerBox::excluded(self.excluded.join("\n")));
+        }
+    }
+
+    /// Download Now, pressed on the next frame if it can be (`/show add-torrent:ok`).
+    pub fn press_download(&mut self) {
+        self.press_now = true;
+    }
+
+    /// A new excluded list: kept for the settings, and this torrent's files it names unticked
+    /// (the others as they were).
+    fn apply_excluded(&mut self, names: Vec<String>) {
+        let ex = crate::filematch::Excluded::new(&names);
+        if let Some(meta) = &self.meta {
+            for (c, f) in self.chosen.iter_mut().zip(&meta.files) {
+                *c = *c && !ex.excludes(&f.path);
+            }
+        }
+        self.excluded = names.clone();
+        self.give_excluded = Some(names);
+        self.phone.tree = None;
+        self.rebuild_files();
+    }
+
+    /// The Excluded names window, while open (desktop and phone).
+    fn excluded_window(&mut self, ctx: &egui::Context) {
+        let Some(box_) = &mut self.excluded_box else {
+            return;
+        };
+        match box_.show(
+            ctx,
+            "excluded-names",
+            // i18n: Excluded names window title (Add torrent → Excluded names...)
+            crate::i18n::t("Excluded file names"),
+            // i18n: Excluded names: above the multi-line box; keep *.lnk and *.exe as they are
+            crate::i18n::t("Files named like these start unticked (*.lnk, *.exe), one a line:"),
+            // i18n: Excluded names: under the box; they apply to every torrent added from now on, RSS rules included
+            crate::i18n::t("For every torrent added from now on; RSS rules leave these files out."),
+            "torrent-excluded-names",
+            true,
+        ) {
+            Outcome::Open => {}
+            Outcome::Closed => self.excluded_box = None,
+            Outcome::Done(list) => {
+                self.excluded_box = None;
+                self.apply_excluded(list);
+            }
+        }
     }
 
     fn look_up(&mut self, rt: &tokio::runtime::Handle, ctx: &egui::Context) {
@@ -505,7 +581,8 @@ impl TorrentDialog {
                     self.duplicate = Some(d);
                 }
                 Ok(Found::Meta(meta)) => {
-                    self.chosen = meta.files.iter().map(|f| !f.padding).collect();
+                    self.chosen =
+                        crate::filematch::Excluded::new(&self.excluded).chosen(&meta.files);
                     self.levels = Vec::new();
                     // The phone's tree is made again from this torrent when next shown.
                     self.phone.tree = None;
@@ -567,6 +644,7 @@ impl TorrentDialog {
                 |ui, o| self.body(ui, o, rt, allow_subfolder_choice),
             )
         };
+        self.excluded_window(ctx);
         let folder = crate::dialogs::resolve_path(&self.folder);
         let out = crate::dialogs::ensure_folder(ctx, &mut self.asking, out, &folder);
         // Then: files of the torrent's names already there would be written into (#40).
@@ -888,14 +966,41 @@ impl TorrentDialog {
 
         // Select all / none (or, while searching, Select these / Leave these out), each as
         // wide as its label in this language (#192), and what is chosen.
-        if let Some(view) = &mut self.files {
-            view.buttons(ui, o, 11.0, 328.0, has && !busy);
+        let end = if let Some(view) = &mut self.files {
+            view.buttons(ui, o, 11.0, 328.0, has && !busy)
         } else {
             let mut nothing = crate::filetreeview::FileTreeView::new(
                 crate::phonefiletree::FileTree::new(std::iter::empty(), false),
                 "torrent-tree-none",
             );
-            nothing.buttons(ui, o, 11.0, 328.0, false);
+            nothing.buttons(ui, o, 11.0, 328.0, false)
+        };
+        // Excluded names... (#2696): the file names that start unticked, for every torrent.
+        let [ex] = winui::buttons_from_left(
+            &p,
+            end + 6.0,
+            6.0,
+            // i18n: Add torrent, a button beside Select all / Select none: the file names that start unticked (*.lnk, *.exe)
+            &[("Excluded names...", 90.0)],
+            200.0,
+        )[..] else {
+            unreachable!("one button")
+        };
+        if winui::button(
+            ui,
+            r(o, ex.0, 328.0, ex.1, 21.0),
+            "Excluded names...",
+            if busy {
+                ButtonKind::Disabled
+            } else {
+                ButtonKind::Normal
+            },
+            false,
+            None,
+        )
+        .clicked()
+        {
+            self.open_excluded();
         }
         self.take_ticks();
         let (count, bytes) = self.selection();
@@ -1049,7 +1154,8 @@ impl TorrentDialog {
         let offers = self.offers_trackers();
         let now = !offers
             && (winui::button(ui, now_r, "Download Now", kind(ready, true), false, None).clicked()
-                || (ready && winui::enter_pressed(ui)));
+                || (ready && winui::enter_pressed(ui))
+                || (ready && std::mem::take(&mut self.press_now)));
         let later = winui::button(
             ui,
             later_r,
@@ -2358,6 +2464,21 @@ fn parse_banned_lines(text: &str) -> Result<Vec<String>, String> {
     Ok(out)
 }
 
+/// Excluded names (#2696): each line a search as the box over a torrent's files reads it,
+/// trimmed and once; one that only leaves out, or isn't valid, is refused with why.
+fn parse_excluded_lines(text: &str) -> Result<Vec<String>, String> {
+    let mut out: Vec<String> = Vec::new();
+    for line in text.lines().map(str::trim).filter(|l| !l.is_empty()) {
+        if let Some(why) = crate::filematch::excluded_line_error(line) {
+            return Err(why);
+        }
+        if !out.iter().any(|o| o == line) {
+            out.push(line.to_owned());
+        }
+    }
+    Ok(out)
+}
+
 /// Multi-line list editor shared by **Add trackers…** (#39), **Own trackers…** (#1959), **Add
 /// peers…** and **Banned peers…** (#2738): each its own reading of the lines.
 struct TrackerBox {
@@ -2397,6 +2518,14 @@ impl TrackerBox {
     fn banned(text: String) -> Self {
         TrackerBox {
             parse: parse_banned_lines,
+            ..TrackerBox::new(text)
+        }
+    }
+
+    /// A box of file names (Excluded names, #2696).
+    fn excluded(text: String) -> Self {
+        TrackerBox {
+            parse: parse_excluded_lines,
             ..TrackerBox::new(text)
         }
     }
@@ -2931,6 +3060,51 @@ mod tests {
         let not_a_folder = tmp.path().join("file.bin");
         std::fs::write(&not_a_folder, b"x").unwrap();
         assert!(write_refused(&not_a_folder.join("Set"), &not_a_folder).is_some());
+    }
+
+    #[test]
+    fn excluded_names_untick_files_and_go_to_the_settings_once() {
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let ctx = egui::Context::default();
+        let mut dialog = TorrentDialog::new(
+            Some(String::new()),
+            None,
+            Host::new(crate::torrents::state_dir().map(mdm_torrent::Config::new)),
+            HashSet::new(),
+            HashSet::new(),
+            std::env::temp_dir(),
+            Vec::new(),
+            rt.handle(),
+            &ctx,
+        )
+        .with_excluded(vec!["*.lnk".into()]);
+        let m = meta(&[
+            ("Movie.mkv", 1),
+            ("Movie.mkv.lnk", 1),
+            ("x/setup.exe", 1),
+            ("x/a.srt", 1),
+        ]);
+        dialog.chosen = crate::filematch::Excluded::new(&dialog.excluded).chosen(&m.files);
+        assert_eq!(dialog.chosen, [true, false, true, true]);
+        dialog.chosen[3] = false;
+        dialog.meta = Some(m);
+        dialog.rebuild_files();
+        // Excluded names..., a line added: its file unticked too, the others as they were.
+        dialog.open_excluded();
+        assert_eq!(dialog.excluded_box.as_ref().unwrap().text, "*.lnk");
+        let typed = parse_excluded_lines("*.lnk\n *.exe \n*.lnk").unwrap();
+        assert_eq!(typed, ["*.lnk", "*.exe"]);
+        dialog.apply_excluded(typed.clone());
+        assert_eq!(dialog.chosen, [true, false, false, false]);
+        assert_eq!(dialog.take_excluded(), Some(typed));
+        assert_eq!(dialog.take_excluded(), None);
+        // A line that only leaves out, or a bad regular expression, is refused.
+        assert!(parse_excluded_lines("!*.mkv").is_err());
+        assert!(parse_excluded_lines("/(/").is_err());
+        assert_eq!(parse_excluded_lines("\n \n").unwrap(), Vec::<String>::new());
     }
 
     #[test]

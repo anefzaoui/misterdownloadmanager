@@ -4451,6 +4451,17 @@ msgstr "Exemplu:"
 msgid "Exceptions:"
 msgstr "Excepții:"
 
+#. text in settingsnames.rs; text in the Add torrent window; text in torrentphone.rs
+#. Import settings: Add torrent: the file names whose files start unticked (*.lnk, *.exe)
+#. Excluded names window title (Add torrent → Excluded names...)
+msgid "Excluded file names"
+msgstr ""
+
+#. button in the Add torrent window
+#. the trailing ... means it opens a window: keep it
+msgid "Excluded names..."
+msgstr ""
+
 #. text in the tray icon's menu
 #. verb: quit the app
 msgid "Exit"
@@ -4751,6 +4762,11 @@ msgstr "Fișierele sunt salvate în: {folder}"
 msgid "Files in the queue"
 msgstr "Fișiere în coadă"
 
+#. text in the Add torrent window
+#. Excluded names: above the multi-line box; keep *.lnk and *.exe as they are
+msgid "Files named like these start unticked (*.lnk, *.exe), one a line:"
+msgstr ""
+
 #. text in the download list (sizes, speeds, status)
 #. why files being taken out of a ZIP on its server (#1775) can't be moved or renamed yet: those already out are in its folder, the others still to come there
 msgid "Files taken out of a ZIP can be moved once they're all out"
@@ -4930,6 +4946,11 @@ msgstr "Pentru 30 de minute"
 #. Snooze menu of the Download complete window: show no Download complete window for this long
 msgid "For 8 hours"
 msgstr "Pentru 8 ore"
+
+#. text in the Add torrent window
+#. Excluded names: under the box; they apply to every torrent added from now on, RSS rules included
+msgid "For every torrent added from now on; RSS rules leave these files out."
+msgstr ""
 
 #. text in the Batch download window
 #. {address} = an example web address with a * in the file name
@@ -7382,6 +7403,11 @@ msgid "Name (Z to A)"
 msgstr "Nume (Z la A)"
 
 #. text in filematch.rs
+#. Excluded file names: a line starting with ! or - (which would name every other file); {line} is the line
+msgid "Name the files to leave out, without ! or -: {line}"
+msgstr ""
+
+#. text in filematch.rs
 #. the hint in the search box over a torrent's files: type part of a name, a pattern such as *.srt, or a regular expression between slashes; keep "*.srt" and "/regex/" as they are
 msgid "Name, *.srt or /regex/"
 msgstr "Nume, *.srt sau /regex/"
@@ -7922,7 +7948,7 @@ msgstr "Nu, nu partajați"
 msgid "Node.js: unlocks YouTube's qualities"
 msgstr "Node.js: deblochează opțiunile de calitate video de pe YouTube"
 
-#. text in the Options window; text in phone.rs; text in the Add torrent window; text in the Download video window
+#. text in the Options window; text in phone.rs; text in the Add torrent window; text in torrentphone.rs; text in the Download video window
 #. the phone's Home page: no queue has a start time set
 #. the phone's Home page: nothing is uploading (a speed's place)
 #. Torrent settings on a phone: no block list's address given
@@ -8003,6 +8029,11 @@ msgstr "Nu este o adresă de tracker: {line}"
 #. under the search box over a torrent's files: what was typed between slashes is not a valid regular expression, so the list shows every file
 msgid "Not a valid regular expression: every file is shown"
 msgstr "Expresia regulată nu este validă: se afișează toate fișierele"
+
+#. text in filematch.rs
+#. Excluded file names: a line between slashes that isn't a valid regular expression; {line} is the line
+msgid "Not a valid regular expression: {line}"
+msgstr ""
 
 #. text in requestedit.rs
 #. a download's Connection settings: a line of the Mirrors box isn't a web address; {address} is what was typed; keep https:// as it is
@@ -15346,6 +15377,11 @@ msgstr "{title}: adăugat de {rule}"
 #. RSS feeds window, under the rules: a rule's article is a torrent the list already has
 msgid "{title}: already in the list"
 msgstr "{title}: deja în listă"
+
+#. message or event log entry in the main window
+#. RSS feeds window, under the rules: not added, because every file of it is named in Add torrent → Excluded names
+msgid "{title}: not added: every file of it is an excluded name"
+msgstr ""
 
 #. message or event log entry in the main window
 #. RSS feeds window, under the rules: not added, because files of its names are already in the folder (MDM never writes into them unasked)
