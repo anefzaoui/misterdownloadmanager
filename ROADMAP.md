@@ -3301,6 +3301,10 @@ Everything below ships together, in version 0.6.0, the next release.
   together into CHANGELOG.md by `tools/release/changelog.py` where it is read and moved into the
   version's section at the release, so pull requests no longer collide on the changelog; CI
   checks every entry
+- ✅ Contributing: a pull request that changes what people see (a window, the interface text, the add-on's popup,
+  the website, the Android screens) must show it in a screenshot in its description, or say why there is
+  nothing to see, and a new feature from a contributor links the issue where its design was
+  agreed first; CI checks both and the messages say how to put them right
 - ✅ macOS: when macOS asks whether MDM may use the local network (the first torrent asks, as it
   looks for peers nearby), the question says why MDM wants it and that downloads from the
   internet work without it, instead of macOS's generic text
@@ -3345,6 +3349,10 @@ Everything below ships together, in version 0.6.0, the next release.
   on the player (F on YouTube), as it does after the mouse: a key on the player shows it for a
   moment, the next key brings it back, and Tab still reaches it and keeps it while it has the
   focus ([#3015](https://github.com/anefzaoui/misterdownloadmanager/issues/3015))
+- ✅ Browser add-on: **Pause on** a site, a switch at the top of the toolbar button's popup, leaves
+  that site's downloads to the browser's own download manager at once, without a reload, until it
+  is switched off or the browser closes; the button shows **II** on that site's tabs (idea in
+  [#2741](https://github.com/anefzaoui/misterdownloadmanager/issues/2741))
 
 ## Being worked on
 
