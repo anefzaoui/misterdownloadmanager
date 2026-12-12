@@ -1394,6 +1394,10 @@
 	cancelled	cancelled
 #. text in errors.rs
 	cannot connect to the server	cannot connect to the server
+#. text in errors.rs
+#. a download failed: MDM couldn't open a connection to its server ({host})
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+	cannot connect to {host}	cannot connect to {host}
 #. message or event log entry in the main window
 #. {text} = text the user searched for (keep the braces as they are)
 	Cannot find "{text}"	Cannot find "{text}"
@@ -2545,6 +2549,13 @@
 	Example:	Example:
 #. text in the Options window; text in phoneoptions.rs
 	Exceptions:	Exceptions:
+#. text in settingsnames.rs; text in the Add torrent window; text in torrentphone.rs
+#. Import settings: Add torrent: the file names whose files start unticked (*.lnk, *.exe)
+#. Excluded names window title (Add torrent → Excluded names...)
+	Excluded file names	Excluded file names
+#. button in the Add torrent window
+#. the trailing ... means it opens a window: keep it
+	Excluded names...	Excluded names...
 #. text in the tray icon's menu
 #. verb: quit the app
 	Exit	Exit
@@ -2726,6 +2737,9 @@
 	Files go to: {folder}	Files go to: {folder}
 #. text in the Scheduler window; tab in the Scheduler window
 	Files in the queue	Files in the queue
+#. text in the Add torrent window
+#. Excluded names: above the multi-line box; keep *.lnk and *.exe as they are
+	Files named like these start unticked (*.lnk, *.exe), one a line:	Files named like these start unticked (*.lnk, *.exe), one a line:
 #. message or event log entry in the main window
 #. why a .torrent from the watched folder wasn't added: files of its names are already in the folder (MDM never writes into them unasked)
 	files of its names are already in {folder}	files of its names are already in {folder}
@@ -2837,6 +2851,9 @@
 #. text in finish.rs
 #. Snooze menu of the Download complete window: show no Download complete window for this long
 	For 8 hours	For 8 hours
+#. text in the Add torrent window
+#. Excluded names: under the box; they apply to every torrent added from now on, RSS rules included
+	For every torrent added from now on; RSS rules leave these files out.	For every torrent added from now on; RSS rules leave these files out.
 #. text in the Batch download window
 #. {address} = an example web address with a * in the file name
 	For example:  {address}	For example:  {address}
@@ -4318,6 +4335,9 @@
 #. the phone's sort dialog: by file name, Z to A
 	Name (Z to A)	Name (Z to A)
 #. text in filematch.rs
+#. Excluded file names: a line starting with ! or - (which would name every other file); {line} is the line
+	Name the files to leave out, without ! or -: {line}	Name the files to leave out, without ! or -: {line}
+#. text in filematch.rs
 #. the hint in the search box over a torrent's files: type part of a name, a pattern such as *.srt, or a regular expression between slashes; keep "*.srt" and "/regex/" as they are
 	Name, *.srt or /regex/	Name, *.srt or /regex/
 #. text in categories.rs; text in the Link grabber window; text in rssdlg.rs
@@ -4645,7 +4665,7 @@
 #. text in helpers.rs
 #. helper name and what it does (Node.js and YouTube are names)
 	Node.js: unlocks YouTube's qualities	Node.js: unlocks YouTube's qualities
-#. text in the Options window; text in phone.rs; text in settingsnames.rs; text in the Add torrent window; text in the Download video window
+#. text in the Options window; text in phone.rs; text in settingsnames.rs; text in the Add torrent window; text in torrentphone.rs; text in the Download video window
 #. the phone's Home page: no queue has a start time set
 #. the phone's Home page: nothing is uploading (a speed's place)
 #. Import settings: no watched folder
@@ -4697,6 +4717,9 @@
 #. text in filematch.rs
 #. under the search box over a torrent's files: what was typed between slashes is not a valid regular expression, so the list shows every file
 	Not a valid regular expression: every file is shown	Not a valid regular expression: every file is shown
+#. text in filematch.rs
+#. Excluded file names: a line between slashes that isn't a valid regular expression; {line} is the line
+	Not a valid regular expression: {line}	Not a valid regular expression: {line}
 #. text in requestedit.rs
 #. a download's Connection settings: a line of the Mirrors box isn't a web address; {address} is what was typed; keep https:// as it is
 	Not a web address: {address} (type each mirror whole, from https://)	Not a web address: {address} (type each mirror whole, from https://)
@@ -6962,9 +6985,21 @@
 #. the phone's Download video page: the connection to the site broke off while the page was read (a network filter, a weak connection)
 	The connection to the site broke off. Check the phone's internet connection, then look it up again.	The connection to the site broke off. Check the phone's internet connection, then look it up again.
 #. text in errors.rs
+#. a download failed: the connection to its server ({host}) failed, for the reason in brackets after it
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+	the connection to {host} failed	the connection to {host} failed
+#. text in errors.rs
 #. a helper (yt-dlp, ffmpeg) couldn't be downloaded: the connection to its server ({host}) was cut as it opened
 #. {host} = a server name such as "example.com" (keep the braces as they are)
 	the connection to {host} was cut: a firewall, or a network that blocks it	the connection to {host} was cut: a firewall, or a network that blocks it
+#. text in errors.rs
+#. a download failed: the connection to its server ({host}) broke while the file was arriving
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+	the connection to {host} was lost while receiving data	the connection to {host} was lost while receiving data
+#. text in errors.rs
+#. a download failed: the connection to its server ({host}) was reset (cut by the server or something on the way) before the answer came
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+	the connection to {host} was reset	the connection to {host} was reset
 #. text in phonesystem.rs
 #. why a download failed (phone): the connection broke during the download
 	The connection was cut. Try again.	The connection was cut. Try again.
@@ -7206,6 +7241,10 @@
 #. text in errors.rs
 #. an FTPS (or other TLS) connection could not be secured
 	the secure connection failed	the secure connection failed
+#. text in errors.rs
+#. a download failed: the secure (HTTPS) connection to its server ({host}) failed
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+	the secure connection to {host} failed	the secure connection to {host} failed
 #. text in errors.rs
 #. a helper (yt-dlp, ffmpeg) couldn't be downloaded: the secure connection to its server ({host}) failed, usually because an antivirus or a proxy reads secure (HTTPS) connections with a certificate of its own
 #. {host} = a server name such as "example.com" (keep the braces as they are)
@@ -8838,17 +8877,30 @@
 #. {host} = a server name such as "example.com" (keep the braces as they are)
 	{host} answered {status}	{host} answered {status}
 #. text in errors.rs
+#. a download failed: its server's name ({host}, such as cdn.example.com) has no address (not found by the DNS)
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+	{host} could not be found	{host} could not be found
+#. text in errors.rs
 #. a helper (yt-dlp, ffmpeg) couldn't be downloaded: its server's name ({host}, such as api.github.com) wasn't found
 #. {host} = a server name such as "example.com" (keep the braces as they are)
 	{host} could not be found: no connection, or a network that blocks it	{host} could not be found: no connection, or a network that blocks it
+#. text in errors.rs
+#. a download failed: there is no way to its server ({host}); the network may be down
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+	{host} could not be reached	{host} could not be reached
 #. text in errors.rs
 #. a helper (yt-dlp, ffmpeg) couldn't be downloaded: there is no way to its server ({host}); the network may be down
 #. {host} = a server name such as "example.com" (keep the braces as they are)
 	{host} could not be reached: check the connection	{host} could not be reached: check the connection
 #. text in errors.rs
 #. a helper (yt-dlp, ffmpeg) couldn't be downloaded: its server ({host}) didn't answer in time
+#. a download failed: its server ({host}, such as cdn.example.com or 192.168.1.5:8080) didn't answer in time
 #. {host} = a server name such as "example.com" (keep the braces as they are)
 	{host} did not answer in time	{host} did not answer in time
+#. text in errors.rs
+#. a download failed: its server ({host}) or something on the way refused the connection
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+	{host} refused the connection	{host} refused the connection
 #. text in errors.rs
 #. a helper (yt-dlp, ffmpeg) couldn't be downloaded: its server ({host}) or something on the way refused the connection
 #. {host} = a server name such as "example.com" (keep the braces as they are)
@@ -9181,6 +9233,9 @@
 #. message or event log entry in the main window
 #. RSS feeds window, under the rules: a rule's article is a torrent the list already has
 	{title}: already in the list	{title}: already in the list
+#. message or event log entry in the main window
+#. RSS feeds window, under the rules: not added, because every file of it is named in Add torrent → Excluded names
+	{title}: not added: every file of it is an excluded name	{title}: not added: every file of it is an excluded name
 #. message or event log entry in the main window
 #. RSS feeds window, under the rules: not added, because files of its names are already in the folder (MDM never writes into them unasked)
 	{title}: not added: files of its names are already in {folder}	{title}: not added: files of its names are already in {folder}
