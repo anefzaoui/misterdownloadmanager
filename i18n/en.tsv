@@ -680,6 +680,9 @@
 #. text in the Options window; text in phoneoptions.rs
 #. Options → Accounts: in the empty list of accounts, under its title
 	Add one to download file-host links through it.	Add one to download file-host links through it.
+#. text in the Add torrent window
+#. Torrent settings: a folder MDM watches; each .torrent file saved in it is added (empty: none)
+	Add the .torrent files saved in this folder:	Add the .torrent files saved in this folder:
 #. text in the Options window
 	Add the duplicate and overwrite the existing file	Add the duplicate and overwrite the existing file
 #. text in the Options window
@@ -702,6 +705,11 @@
 #. text in videophone.rs
 #. button of the question before a playlist adds many downloads: add them
 	Add them	Add them
+#. text in settingsnames.rs
+	Add them without asking	Add them without asking
+#. text in the Add torrent window
+#. Torrent settings, under the watched folder: add its .torrent files straight away (every file, to the Torrents folder, started) instead of opening Add torrent for each
+	Add them without asking (every file, to the Torrents folder)	Add them without asking (every file, to the Torrents folder)
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: add the torrents to the list without starting them
 	Add them without starting them	Add them without starting them
@@ -737,6 +745,9 @@
 #. message or event log entry in the main window
 #. event log entry: an RSS download rule added this torrent; {rule} is the rule's name, {feed} the feed's
 	Added by the RSS rule {rule} from {feed}	Added by the RSS rule {rule} from {feed}
+#. message or event log entry in the main window
+#. event log entry: added from Torrent settings' watched folder; {file} is the .torrent's name
+	Added from the watched folder ({file})	Added from the watched folder ({file})
 #. text in phonedl.rs
 #. the phone's message after downloads were put in a new queue; {queue} = its name
 #. {queue} = a queue name such as "Main queue" (keep the braces as they are)
@@ -2636,6 +2647,9 @@
 	Files go to: {folder}	Files go to: {folder}
 #. text in the Scheduler window; tab in the Scheduler window
 	Files in the queue	Files in the queue
+#. message or event log entry in the main window
+#. why a .torrent from the watched folder wasn't added: files of its names are already in the folder (MDM never writes into them unasked)
+	files of its names are already in {folder}	files of its names are already in {folder}
 #. text in the download list (sizes, speeds, status)
 #. why files being taken out of a ZIP on its server (#1775) can't be moved or renamed yet: those already out are in its folder, the others still to come there
 	Files taken out of a ZIP can be moved once they're all out	Files taken out of a ZIP can be moved once they're all out
@@ -4531,9 +4545,11 @@
 #. text in helpers.rs
 #. helper name and what it does (Node.js and YouTube are names)
 	Node.js: unlocks YouTube's qualities	Node.js: unlocks YouTube's qualities
-#. text in the Options window; text in phone.rs; text in the Add torrent window; text in the Download video window
+#. text in the Options window; text in phone.rs; text in settingsnames.rs; text in the Add torrent window; text in the Download video window
 #. the phone's Home page: no queue has a start time set
 #. the phone's Home page: nothing is uploading (a speed's place)
+#. Import settings: no watched folder
+#. Torrent settings: the watched folder's box when it is empty
 #. Torrent settings on a phone: no block list's address given
 #. in the Subtitles list of Download video: download no subtitles
 	None	None
@@ -8205,6 +8221,12 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Wallis and Futuna	Wallis and Futuna
+#. message or event log entry in the main window
+#. the title of the message saying a .torrent from the watched folder (Torrent settings) wasn't added
+	Watched folder	Watched folder
+#. text in settingsnames.rs
+#. Import settings: Torrent settings: the folder MDM watches for .torrent files
+	Watched folder for .torrent files	Watched folder for .torrent files
 #. text in the Scheduler window
 #. Wednesday, as short as a calendar's column head (two letters in English)
 	We	We
@@ -8612,6 +8634,10 @@
 	{file} leaves this queue. It stays in Downloads, where you can start it yourself.	{file} leaves this queue. It stays in Downloads, where you can start it yourself.
 #. text in a dialog box
 	{file} was moved elsewhere by dragging it out of MDM, and MDM couldn't learn where. Look for it where you dropped it.	{file} was moved elsewhere by dragging it out of MDM, and MDM couldn't learn where. Look for it where you dropped it.
+#. message or event log entry in the main window
+#. a .torrent from the watched folder wasn't added; {file} its name, {error} why
+#. {error} = an error message (keep the braces as they are)
+	{file} was not added: {error}	{file} was not added: {error}
 #. text in the Checksum window
 #. {algorithm} = a checksum algorithm such as "SHA-256" (keep the braces as they are)
 	{file}: the file does NOT match its checksum ({algorithm})	{file}: the file does NOT match its checksum ({algorithm})

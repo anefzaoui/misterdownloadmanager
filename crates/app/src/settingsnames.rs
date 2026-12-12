@@ -896,6 +896,18 @@ pub const NAMES: &[(&str, &str, How)] = &[
         How::Plain,
     ),
     (
+        "torrent_watch_dir",
+        // i18n: Import settings: Torrent settings: the folder MDM watches for .torrent files
+        crate::i18n::mark("Watched folder for .torrent files"),
+        // i18n: Import settings: no watched folder
+        How::Text(crate::i18n::mark("None")),
+    ),
+    (
+        "torrent_watch_quiet",
+        crate::i18n::mark("Add them without asking"),
+        How::Plain,
+    ),
+    (
         "torrent_stop_idle",
         crate::i18n::mark("Stop the torrent engine when no torrent is running"),
         How::Plain,

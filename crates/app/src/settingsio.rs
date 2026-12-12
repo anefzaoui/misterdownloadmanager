@@ -818,6 +818,8 @@ const RISKY: &[(&str, Risk)] = &[
     ("site_rules", Risk::Connections),
     ("net_adapter", Risk::Connections),
     ("torrent_blocklist", Risk::Connections),
+    ("torrent_watch_dir", Risk::Folders),
+    ("torrent_watch_quiet", Risk::Asks),
     ("torrent_public_trackers_url", Risk::Connections),
     ("video_cookies", Risk::Cookies),
     ("video_cookies_profile", Risk::Cookies),
