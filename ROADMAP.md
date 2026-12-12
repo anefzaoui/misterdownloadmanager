@@ -346,6 +346,10 @@ Everything below ships together, in version 0.5.0.
   become downloads (all, none, Shift and Ctrl to pick); a first version that added them unseen was
   taken back ([#3079](https://github.com/anefzaoui/misterdownloadmanager/issues/3079),
   [#3044](https://github.com/anefzaoui/misterdownloadmanager/pull/3044))
+- ✅ Add URL's page files: the window stays open while the page is read, a page without files
+  adds nothing and says so there, a sign-in typed in Add URL goes with the files, and a file
+  linked with different `#fragment`s is listed once
+  ([#3091](https://github.com/anefzaoui/misterdownloadmanager/pull/3091))
 - ✅ Archives: saved archive passwords, tried before the password is asked, the one that fits
   first ([#37](https://github.com/anefzaoui/misterdownloadmanager/issues/37))
 - ✅ Image galleries with gallery-dl: Wikimedia Commons, Flickr, DeviantArt and many more,
