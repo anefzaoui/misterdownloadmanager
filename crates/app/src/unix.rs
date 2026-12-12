@@ -7827,8 +7827,10 @@ ID_LIKE=arch
             );
             let until = Instant::now() + Duration::from_secs(15);
             while !opened.exists() && !asked.exists() && Instant::now() < until {
+                // sleep-ok: the poll interval while waiting for either program to run.
                 std::thread::sleep(Duration::from_millis(50));
             }
+            // sleep-ok: the point: a second program (ShowItems after it) runs in this time.
             std::thread::sleep(Duration::from_millis(300));
             return;
         }
