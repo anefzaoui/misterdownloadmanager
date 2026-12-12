@@ -406,6 +406,21 @@ release_edition() {
   adb shell rm -f "$path"
 }
 
+# TEMPORARY, this pull request's proof run only (removed before it is merged): Pixel Launcher made
+# to stop responding before the test, as the emulator's boot left it in CI runs 48938658326 and
+# 48999091729, so that settle_home has to deal with it here. Root (google_apis) stops the
+# launcher's process, a key it can't take raises Android's ANR, then the process goes on.
+proof_pid=$(adb shell pidof com.google.android.apps.nexuslauncher | tr -d '\r')
+echo "proof: stopping Pixel Launcher (pid $proof_pid) for an ANR"
+adb shell su 0 kill -STOP "$proof_pid"
+adb shell input keyevent 82 &
+proof_key=$!
+proof_anr() { adb logcat -d -b events | grep -F "am_anr" | grep -qF "[0,$proof_pid,"; }
+wait_for 60 proof_anr || echo "proof: no ANR for the stopped launcher in 60 s"
+adb shell su 0 kill -CONT "$proof_pid"
+wait "$proof_key" || true
+adb logcat -d -b events | grep -F "am_anr" || true
+
 # The home screen in front, and no other app's "isn't responding" dialog left from the emulator's
 # boot (`settle_home`, device.sh): what Home does in the test is then Home's alone.
 settle_home || exit 1
