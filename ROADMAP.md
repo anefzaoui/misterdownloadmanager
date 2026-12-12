@@ -599,6 +599,34 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ Mini mode: a small window of the running downloads (progress, share, speed, time left,
+  Pause, Resume and Cancel) from **View → Mini mode** or the tray icon's menu, that stays open
+  while the main window is hidden, opens again where it was left at its size, and stays on top
+  unless its menu says otherwise; the tray icon's panel shows each download's share too
+  ([#2741](https://github.com/anefzaoui/misterdownloadmanager/issues/2741))
+- ✅ After an update, only the files that update set aside are removed from the program's folder: a
+  `notes.old` or a `backup.old` folder kept beside MDM stays
+  ([#3037](https://github.com/anefzaoui/misterdownloadmanager/issues/3037))
+- ✅ A download list that can't be read no longer costs the saved sign-ins: they stay in the system's
+  keychain while a copy of it put aside is there, and no copy that doesn't read is written over
+  ([#3036](https://github.com/anefzaoui/misterdownloadmanager/issues/3036))
+- ✅ **Options → Regional → Show download speeds in bits per second (Mbit/s)**: every speed in
+  Kbit/s, Mbit/s or Gbit/s, as internet lines are sold, instead of bytes; off by default
+  ([#2674](https://github.com/anefzaoui/misterdownloadmanager/issues/2674))
+- ✅ **Downloads → Statistics...**: how much, how fast, from where and how reliably MDM downloaded,
+  for today, the last 7 or 30 days, this year or all time, from MDM's own record of finished,
+  failed and removed downloads, kept on the computer only; the phone's page comes later
+  ([#2434](https://github.com/anefzaoui/misterdownloadmanager/issues/2434))
+- ✅ Statistics: **Reset statistics...** empties MDM's statistics record (after a question), and
+  **Options → General → Keep download statistics** turns it off: nothing is recorded while it is
+  off, and turning it off asks whether to delete what is kept
+  ([#2434](https://github.com/anefzaoui/misterdownloadmanager/issues/2434))
+- ✅ Bilibili videos download again: its video servers send a file only in pieces of limited size and
+  turned away MDM's whole-file request as a bot check; MDM now asks such a server for its file in
+  pieces, on several connections, and goes on so after a pause
+  ([#2996](https://github.com/anefzaoui/misterdownloadmanager/issues/2996))
+- ✅ Browser integration docs: what to do when a VPN extension switches off MDM's extension in
+  Chrome, Edge or Brave ([#2730](https://github.com/anefzaoui/misterdownloadmanager/issues/2730))
 - ✅ macOS: **⌘W** closes dialogs, progress windows and the tray panel, and hides the main window to the menu bar (following **Keep running when closing the window** and **Hide the Dock icon when closing the main window**, and returning focus cleanly when no other window is open)
 - ✅ Prepare category folders at the installed desktop app's first start and when a category is
   added, respecting saved destinations and existing files
@@ -996,8 +1024,34 @@ Everything below ships together, in version 0.6.0, the next release.
   several rows, which Space or the right-click menu's **Check** / **Uncheck** tick or untick
   together ([#973](https://github.com/anefzaoui/misterdownloadmanager/discussions/973),
   [#972](https://github.com/anefzaoui/misterdownloadmanager/discussions/972))
+- ✅ A finished file deleted with its download goes to the Recycle Bin (the Trash on macOS and
+  Linux), and the delete question says which go for good, on a drive with no bin or a Recycle Bin
+  turned off or too small for the file; a file the bin turns down stays where it is and is
+  reported, archives after extracting too
+  ([#2661](https://github.com/anefzaoui/misterdownloadmanager/issues/2661), in [#2739](https://github.com/anefzaoui/misterdownloadmanager/issues/2739))
+- ✅ macOS before 14: the **Add MDM to your browser** window no longer offers Safari, whose
+  extension needs macOS 14 or later; the other browsers' rows stay
+  ([discussion #2948](https://github.com/anefzaoui/misterdownloadmanager/discussions/2948), in [#2735](https://github.com/anefzaoui/misterdownloadmanager/issues/2735))
 - ✅ The download progress window opens with its details shown or hidden as Show / Hide details
   last left them ([discussion #2759](https://github.com/anefzaoui/misterdownloadmanager/discussions/2759), in [#2739](https://github.com/anefzaoui/misterdownloadmanager/issues/2739))
+- ✅ macOS: yt-dlp, gallery-dl and the other helpers installed with `pip install --user`, in
+  `~/Library/Python/<version>/bin`, are found without picking them by hand
+  ([discussion #2951](https://github.com/anefzaoui/misterdownloadmanager/discussions/2951), in [#2735](https://github.com/anefzaoui/misterdownloadmanager/issues/2735))
+- ✅ **Options → Sites Logins → Cookies for video sites → From a file**: yt-dlp signs in with a
+  `cookies.txt` (or a JSON export) you saved from your browser, each video's site given only its
+  own cookies; MDM only reads the file, again for each look-up, and the copy yt-dlp gets is
+  deleted when it ends ([#2691](https://github.com/anefzaoui/misterdownloadmanager/issues/2691),
+  in [#2737](https://github.com/anefzaoui/misterdownloadmanager/issues/2737))
+- ✅ **Subtitles only** in Download video: a video's subtitles saved as files (the uploader's own
+  or the site's automatic captions), without the video
+  ([#2542](https://github.com/anefzaoui/misterdownloadmanager/issues/2542), from
+  [discussion #2521](https://github.com/anefzaoui/misterdownloadmanager/discussions/2521), in
+- ✅ A playlist's file names from a template: **File names** in the playlist window takes the
+  video's number in the list (with leading zeros, so the files sort in order), its title, channel,
+  upload date and id, with any text between them, and shows the first file's name under it; the
+  last template is remembered, and the title alone stays the default
+  ([#2653](https://github.com/anefzaoui/misterdownloadmanager/issues/2653), in
+  [#2737](https://github.com/anefzaoui/misterdownloadmanager/issues/2737))
 - ✅ **Options → Downloads → Exit MDM when all downloads finish**: MDM exits once nothing is left
   to download (torrents only sharing don't count) ([#2487](https://github.com/anefzaoui/misterdownloadmanager/issues/2487), from
   [discussion #1687](https://github.com/anefzaoui/misterdownloadmanager/discussions/1687))
@@ -1995,6 +2049,9 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ Windows: finished downloads drag out of the list onto a folder or a program, one or several,
   moved or copied as from Explorer; a moved file is followed, as from Download complete
   ([#1210](https://github.com/anefzaoui/misterdownloadmanager/issues/1210))
+- ✅ Linux and macOS: finished downloads drag out of the list onto the desktop, a folder or
+  another app, one or several, as copies (Linux: X11 and MDM's default XWayland windows; not yet
+  on MDM's own Wayland windows) ([#2742](https://github.com/anefzaoui/misterdownloadmanager/issues/2742))
 - ✅ French: a torrent's **tracker** is a "tracker", as French download managers call it, not a
   "traqueur" (thanks to [@Seyamalam](https://github.com/Seyamalam))
 - ✅ A way of drawing that failed once is tried again: after a graphics driver update, or a
@@ -3291,6 +3348,9 @@ These ship in a later version, when they're ready.
 
 ### Being built
 
+- 🔄 Linux: MDM as a Flatpak. Its description for software centres and its desktop entry are
+  ready, and a copy running as a Flatpak leaves its updates to Flatpak; the Flathub listing comes
+  next ([#2742](https://github.com/anefzaoui/misterdownloadmanager/issues/2742))
 - 🔄 Automatic crash, freeze and error reports, for those who agree: a relay files each problem
   as one GitHub issue, kept up to date, with nothing personal in it; the relay and the report MDM
   would send, with its checks, are done; the crash report window's **Send automatically** and
@@ -3419,6 +3479,12 @@ These ship in a later version, when they're ready.
   on top of each other; windows you move stay put, and the next one takes a closed one's place;
   a box in Options turns it off
   ([#2741](https://github.com/anefzaoui/misterdownloadmanager/issues/2741), [idea](https://github.com/anefzaoui/misterdownloadmanager/discussions/3020))
+- ✅ Download list backup: **Tasks → Export → Download list backup...** saves every download, the
+  queues, categories and settings in one file, and **Tasks → Import → Download list backup...**
+  adds what the list doesn't have yet, here or on another computer, never twice and without
+  passwords or sign-ins; nothing imported starts by itself or saves into a system or startup
+  folder
+  ([#2723](https://github.com/anefzaoui/misterdownloadmanager/issues/2723))
 
 ### Bugs being looked into
 

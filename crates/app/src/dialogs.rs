@@ -6376,6 +6376,13 @@ pub struct ConfirmDelete {
     pub files: bool,
     /// How many of the downloads are finished: their files go too when `files` is ticked.
     pub finished: u64,
+    /// Of those, how many go to the system's bin (#2661, `crate::trash`); the rest for good.
+    pub binned: u64,
+    /// The downloads whose finished files the question promises to the bin: the delete sends
+    /// exactly these there, and deletes no other for good instead (#2946).
+    pub to_bin: std::collections::HashSet<u64>,
+    /// The finished downloads it weighed for that (one that finishes while it is open isn't).
+    pub weighed: std::collections::HashSet<u64>,
     dont_show: bool,
 }
 
@@ -6394,6 +6401,9 @@ impl ConfirmDelete {
             remember_unfinished: unfinished_choice.is_some() && !with_files,
             files: with_files || unfinished_choice.unwrap_or(false),
             finished,
+            binned: 0,
+            to_bin: Default::default(),
+            weighed: Default::default(),
             dont_show: false,
         }
     }
@@ -6475,15 +6485,7 @@ it from Mister Download Manager list of downloads?",
                 // Ticked, the finished downloads' files go too: said, so none is lost by
                 // surprise (#1563); under the box, beside its caption.
                 let warn = if self.files && self.finished > 0 {
-                    let text = crate::i18n::fmt(
-                        // i18n: under "Also delete the files from disk", while it is ticked: how many of the downloads being deleted are finished, whose complete files are deleted from the disk too
-                        &crate::i18n::tn(
-                            self.finished,
-                            "This also deletes {n} finished file.",
-                            "This also deletes {n} finished files.",
-                        ),
-                        &[("n", &crate::i18n::integer(self.finished))],
-                    );
+                    let text = delete_warning(self.finished, self.binned);
                     let lines = winui::paragraph(
                         &p,
                         o.x + 40.0,
@@ -6534,6 +6536,59 @@ it from Mister Download Manager list of downloads?",
             },
         )
     }
+}
+
+/// What the delete question says of the finished files going with their downloads (#1563): how
+/// many go to the system's bin (#2661: the Recycle Bin, the Trash), and how many for good (a
+/// drive with no bin, a Recycle Bin turned off or too small for the file).
+fn delete_warning(finished: u64, binned: u64) -> String {
+    let binned = binned.min(finished);
+    let good = finished - binned;
+    let mut lines = Vec::new();
+    if binned > 0 {
+        let text = if cfg!(windows) {
+            // i18n: under "Also delete the files from disk", while it is ticked (Windows): how many finished files go to the Recycle Bin, where they can be restored from
+            crate::i18n::tn(
+                binned,
+                "This also moves {n} finished file to the Recycle Bin.",
+                "This also moves {n} finished files to the Recycle Bin.",
+            )
+        } else {
+            // i18n: under "Also delete the files from disk", while it is ticked (macOS, Linux): how many finished files go to the Trash, where they can be restored from
+            crate::i18n::tn(
+                binned,
+                "This also moves {n} finished file to the Trash.",
+                "This also moves {n} finished files to the Trash.",
+            )
+        };
+        lines.push(crate::i18n::fmt(
+            &text,
+            &[("n", &crate::i18n::integer(binned))],
+        ));
+    }
+    if good > 0 {
+        // Beside a line about the bin, this one says the difference: these can't be restored.
+        let text = if binned > 0 {
+            // i18n: under "Also delete the files from disk", after the line saying how many files go to the Recycle Bin or Trash: how many other finished files are deleted for good, with no way to restore them (their drive has no bin, or the bin is off or too small)
+            crate::i18n::tn(
+                good,
+                "This also deletes {n} finished file for good.",
+                "This also deletes {n} finished files for good.",
+            )
+        } else {
+            // i18n: under "Also delete the files from disk", while it is ticked: how many of the downloads being deleted are finished, whose complete files are deleted from the disk too (for good: their drive has no Recycle Bin or Trash)
+            crate::i18n::tn(
+                good,
+                "This also deletes {n} finished file.",
+                "This also deletes {n} finished files.",
+            )
+        };
+        lines.push(crate::i18n::fmt(
+            &text,
+            &[("n", &crate::i18n::integer(good))],
+        ));
+    }
+    lines.join(" ")
 }
 
 // ---- Confirm deletion of missing downloads (light) ---------------------------------------------
@@ -7114,9 +7169,14 @@ pub fn dragged_out() -> Vec<Followed> {
 /// interface language), as Explorer drags files: Download complete's grip and the list's rows
 /// share it. The files are looked for beside the window, with the drag (#743): those not there
 /// are left out. Where a move took each one comes back to the app (`dragged_out`), however late.
-/// Windows only: dragging files out to another program goes through OLE there; Linux and macOS
-/// have no such drag yet (their window library has no drag source), so nothing starts one there.
-#[cfg(windows)]
+///
+/// Windows: OLE's drag, which offers a move too ([`crate::win32::drag_files_out`]). Linux (X11
+/// and XWayland: XDND) and macOS (AppKit's dragging session): the files' addresses
+/// ([`file_urls`]) as a copy, so the download keeps its file and nothing is followed
+/// ([`crate::unix::drag_files_out`]); MDM's own Wayland windows have none (winit gives no drag
+/// source there, the function says why). Android has no drag of files between apps from a list:
+/// Share is the way there.
+#[cfg(any(windows, target_os = "linux", target_os = "macos"))]
 pub fn drag_downloads_out(
     ctx: &egui::Context,
     title: &str,
@@ -7130,6 +7190,25 @@ pub fn drag_downloads_out(
             paths.push(f.clone());
         }
     }
+    #[cfg(not(windows))]
+    {
+        // A copy only: the window isn't looked for by its title, and nothing comes back.
+        let _ = (title, dragged_from);
+        crate::unix::drag_files_out(ctx, paths);
+    }
+    #[cfg(windows)]
+    drag_downloads_out_ole(ctx, title, files, paths, dragged_from);
+}
+
+/// Windows' side of [`drag_downloads_out`]: OLE's drag, and the moves it tells followed.
+#[cfg(windows)]
+fn drag_downloads_out_ole(
+    ctx: &egui::Context,
+    title: &str,
+    files: Vec<(u64, PathBuf)>,
+    paths: Vec<PathBuf>,
+    dragged_from: DraggedFrom,
+) {
     let wake = ctx.clone();
     let followed = move |from: PathBuf, out: DraggedOut| {
         let mut told = DRAGGED_OUT.lock().unwrap_or_else(|e| e.into_inner());
@@ -7146,6 +7225,25 @@ pub fn drag_downloads_out(
     if let Err(e) = crate::win32::drag_files_out(title, paths, followed) {
         tracing::warn!("drag out: {e}");
     }
+}
+
+/// The files of a drag out of MDM as file addresses (`file:///home/me/Downloads/a%20b.zip`), one
+/// for each file, in the order given: what XDND's `text/uri-list` and AppKit's pasteboard carry
+/// (Windows' drag carries the paths themselves). A path that can't be one (not absolute) is left
+/// out.
+#[cfg_attr(windows, allow(dead_code))]
+pub fn file_urls(paths: &[PathBuf]) -> Vec<String> {
+    paths
+        .iter()
+        .filter_map(|p| url::Url::from_file_path(p).ok())
+        .map(String::from)
+        .collect()
+}
+
+/// `text/uri-list` (RFC 2483) for [`file_urls`]: each address on its own line, ended by CR LF.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub fn uri_list(urls: &[String]) -> String {
+    urls.iter().map(|u| format!("{u}\r\n")).collect()
 }
 
 /// Something that failed, to tell the user (the app shows it in its notice): from any window,
@@ -9502,6 +9600,28 @@ mod tests {
         assert_eq!(wider.right, at.right + 120.0);
         assert_eq!(wider.category, at.category);
         assert_eq!(wider.client, at.client, "its least size stays IDM's");
+    }
+
+    /// #2661: the delete question says how many finished files go to the system's bin and how many
+    /// go for good (a drive with none).
+    #[test]
+    fn the_delete_question_says_where_finished_files_go() {
+        let bin = if cfg!(windows) {
+            "Recycle Bin"
+        } else {
+            "Trash"
+        };
+        assert_eq!(
+            delete_warning(2, 2),
+            format!("This also moves 2 finished files to the {bin}.")
+        );
+        assert_eq!(delete_warning(1, 0), "This also deletes 1 finished file.");
+        assert_eq!(
+            delete_warning(3, 1),
+            format!(
+                "This also moves 1 finished file to the {bin}. This also deletes 2 finished files for good."
+            )
+        );
     }
 
     /// Download File Info's labels sit on their boxes' text baselines (the owner saw Category
