@@ -374,6 +374,12 @@ pub struct Settings {
     /// The first private-window download has come (#1581): the notice that says they are kept,
     /// and where to turn that off, was shown, once (`App::private_added`).
     pub private_notice_shown: bool,
+    /// General (#2434): "Keep statistics of downloads": each download that finishes, fails or is
+    /// removed before finishing adds a line to the statistics record (stats.rs), which the
+    /// Statistics window reads. On by default, and for a list saved before the option (the
+    /// record was always kept then); off, nothing is written, and what is kept stays until it is
+    /// deleted (the question that comes when it's turned off, or Reset statistics...).
+    pub stats_record: bool,
     /// General (#558): global keyboard shortcut to show or hide the main window (e.g. `Cmd+U`,
     /// `Shift+Cmd+M`, `Ctrl+Alt+D`); empty when none is set.
     #[serde(default)]
@@ -671,6 +677,10 @@ pub struct Settings {
     /// Download video from a page → the video's thumbnail as an audio file's cover (#1962, with
     /// ffmpeg). On; a settings file from before has none: on.
     pub video_cover: bool,
+    /// Download video from a page → the file a video is saved in (#2667): the last one chosen,
+    /// MP4 or MKV, offered again for the next video and a playlist, and used by the browser's
+    /// quality menu. MP4; a settings file from before has none: MP4.
+    pub video_container: mdm_tools::video::Container,
     /// Download video from a page → a playlist's File names (#2653): the template its videos
     /// were last named with. `{title}`, the title alone as before templates; a settings file
     /// from before has none: that.
@@ -722,6 +732,10 @@ pub struct Settings {
     pub grabber_check: bool,
     /// Link grabber: web pages hidden (IDM's "Hide HTML files"). On.
     pub grabber_hide_pages: bool,
+    /// Add URL's "Add the page's files instead of the page" (`crate::pagefiles`), as it was
+    /// last left: a web page's address is read and its files listed in Link grabber to pick
+    /// from. Off.
+    pub add_url_page_files: bool,
     /// Link grabber's window as the user last sized it (#714): its client, width and height in
     /// the layout's points (the same at any interface size). None: its least size.
     pub grabber_size: Option<[u32; 2]>,
@@ -859,6 +873,7 @@ impl Default for Settings {
             hide_dock_on_close: false,
             keep_private_downloads: true,
             private_notice_shown: false,
+            stats_record: true,
             show_hide_hotkey: String::new(),
             mv2_extensions: true,
             advanced_integration: true,
@@ -974,6 +989,7 @@ impl Default for Settings {
             video_chapters: true,
             video_split_chapters: false,
             video_cover: true,
+            video_container: Default::default(),
             playlist_name_template: mdm_tools::playlist::TEMPLATE.into(),
             video_sound_language: String::new(),
             video_cookies: String::new(),
@@ -990,6 +1006,7 @@ impl Default for Settings {
             test_archives_gb: 4,
             grabber_check: true,
             grabber_hide_pages: true,
+            add_url_page_files: false,
             grabber_size: None,
             scheduler_size: None,
             column_widths: Vec::new(),
@@ -2243,6 +2260,25 @@ mod tests {
             let again: Settings =
                 serde_json::from_value(serde_json::to_value(&s).unwrap()).unwrap();
             assert_eq!(again.tray_panel, on);
+        }
+    }
+
+    /// #2434: the statistics record is on in a new list and in one saved before the option;
+    /// turned off, it stays off after a restart (a save and a read).
+    #[test]
+    fn the_statistics_record_option_survives_a_restart() {
+        use super::Settings;
+        assert!(Settings::default().stats_record, "a new list: on");
+        let old: Settings = serde_json::from_value(serde_json::json!({})).unwrap();
+        assert!(old.stats_record, "a list saved before it: on, as it was");
+        for on in [true, false] {
+            let s = Settings {
+                stats_record: on,
+                ..Settings::default()
+            };
+            let again: Settings =
+                serde_json::from_value(serde_json::to_value(&s).unwrap()).unwrap();
+            assert_eq!(again.stats_record, on);
         }
     }
 

@@ -108,6 +108,10 @@ fn duplicate_step(action: u8, found: Option<(u64, bool)>) -> DupStep {
     }
 }
 
+/// Where a web page Add URL gave comes back read (`crate::pagefiles`): the address it came
+/// from and its links, or `None` when it couldn't be read.
+type PageFilesSlot = std::sync::Arc<std::sync::Mutex<Option<Option<(url::Url, Vec<url::Url>)>>>>;
+
 /// How a listed video is the one a choice would download ([`same_video`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SameVideo {
@@ -1959,6 +1963,9 @@ pub struct App {
     /// Link grabber (#37): links from the browser, Tasks → Import, drops and pastes, in
     /// packages to tick before adding.
     grabber: Option<crate::grabber::Grabber>,
+    /// Add URL's web pages being read for their files (`crate::pagefiles`), each with what
+    /// Add URL gave.
+    page_files: Vec<(dialogs::NewUrl, PageFilesSlot)>,
     /// A page's links from the browser that came in parts, until the last one is in.
     link_parts: crate::linkparts::LinkParts,
     /// When `follow_assistive_technology` last asked (#131).
@@ -3100,6 +3107,7 @@ impl App {
             category_dlg: None,
             category_for_file_info: None,
             grabber: None,
+            page_files: Vec::new(),
             link_parts: Default::default(),
             assistive_checked: None,
             extracts,
@@ -5063,11 +5071,16 @@ impl App {
                 }
             }
             "about" => self.run(Cmd::About, None, ctx),
-            // statistics:<tab> opens it on that tab (0 Summary, 1 Where from, 2 Reliability).
+            // statistics:<tab> opens it on that tab (0 Summary, 1 Where from, 2 Reliability);
+            // statistics:reset with Reset statistics...'s question.
             "statistics" => {
                 self.run(Cmd::Statistics, None, ctx);
-                if let (Some(w), Ok(k)) = (&mut self.stats_window, tab.parse()) {
-                    w.show_tab(k);
+                if let Some(w) = &mut self.stats_window {
+                    if tab == "reset" {
+                        w.ask_reset();
+                    } else if let Ok(k) = tab.parse() {
+                        w.show_tab(k);
+                    }
                 }
             }
             // Mesa's software renderer's window (#476), as View → Draw with opens it.
@@ -6842,6 +6855,20 @@ impl App {
         self.remove_downloads_to(ids, files, BinChoice::now());
     }
 
+    /// Empties the statistics record (#2434), off the window's thread; an open Statistics
+    /// window shows it empty, and says so.
+    fn reset_stats(&mut self) {
+        if let Some(w) = &mut self.stats_window {
+            w.reset(&self.rt);
+        } else {
+            self.rt.spawn_blocking(|| {
+                if let Err(e) = crate::stats::reset() {
+                    tracing::warn!("statistics: the record couldn't be deleted: {e}");
+                }
+            });
+        }
+    }
+
     /// The statistics record's lines (#2434) for the downloads that just finished or failed.
     fn record_stats(&self, finished: &[u64], failed: &[u64]) {
         use crate::stats::{Entry, Outcome};
@@ -6855,7 +6882,7 @@ impl App {
                 Some(Entry::of(item, o, now))
             })
             .collect();
-        crate::stats::record(&self.rt, lines);
+        crate::stats::record(&self.rt, self.settings.stats_record, lines);
     }
 
     /// [`Self::remove_downloads`], their finished files sent to the bin as `bin` says: as the
@@ -6953,7 +6980,7 @@ impl App {
             && i.downloaded > 0
         {
             let line = crate::stats::Entry::of(i, crate::stats::Outcome::Cancelled, unix_now());
-            crate::stats::record(&self.rt, vec![line]);
+            crate::stats::record(&self.rt, self.settings.stats_record, vec![line]);
         }
         let protected = self.claimed_paths(Some(id));
         self.release_link(id);
@@ -9534,6 +9561,7 @@ impl App {
             .with_chapters(self.settings.video_chapters)
             .with_split_chapters(self.settings.video_split_chapters)
             .with_cover(self.settings.video_cover)
+            .with_container(self.settings.video_container)
             .with_playlist_template(&self.settings.playlist_name_template)
             .with_music_folder(music)
             .with_shared_lookup(shared)
@@ -9581,6 +9609,7 @@ impl App {
                 chapter_files: Vec::new(),
                 duration: add.duration,
                 part: add.part,
+                container: add.container,
             });
             // The quality menu's look-up goes with this new download only, started now and while
             // fresh: one queued for later, or added on a duplicate question answered late,
@@ -9699,6 +9728,7 @@ impl App {
                 music.as_deref(),
                 start_now,
                 &self.settings.video_subs,
+                self.settings.video_container,
             )
             .map(|add| (add, video))
         });
@@ -9775,6 +9805,7 @@ impl App {
                     chapter_files: Vec::new(),
                     duration: None,
                     part: None,
+                    container: add.container,
                 });
                 item.number_at_start = true;
             }
@@ -9898,6 +9929,7 @@ impl App {
             engine,
             Some(mark_hook(&item.url, item.context.referer.as_deref())),
             spec.part,
+            spec.container,
         );
         match started {
             Ok(job) => {
@@ -12851,7 +12883,12 @@ impl App {
             .and_then(|id| self.items.iter().find(|i| i.id == id))
             .is_some_and(|i| i.moved_away);
         match cmd {
-            Cmd::AddUrl => self.add_url = Some(AddUrl::from_clipboard(&self.settings.url_history)),
+            Cmd::AddUrl => {
+                self.add_url = Some(AddUrl::from_clipboard(
+                    &self.settings.url_history,
+                    self.settings.add_url_page_files,
+                ))
+            }
             Cmd::Exit => self.quit(ctx),
             Cmd::Stop => {
                 // A finished torrent being shared: its sharing stops (#2577).
@@ -18010,11 +18047,86 @@ impl App {
     /// folder's (#2032, with the browser's sign-in when it sent it), into Link grabber, which
     /// lists its files through the site's API or pages, and the window to the front.
     fn grab_package(&mut self, found: crate::transfer::Imported, ctx: &egui::Context) {
-        let found = vec![found];
+        self.grab_typed(vec![found], ctx);
+    }
+
+    /// Links that came from an address given on its own (a package's, a web page's files from
+    /// Add URL) into Link grabber, and the window to the front.
+    fn grab_typed(&mut self, found: Vec<crate::transfer::Imported>, ctx: &egui::Context) {
         // i18n: Link grabber: where the links came from: an address given on its own (typed or pasted in Add URL, given on the command line)
         let source = crate::i18n::t("Address typed").to_owned();
         self.show_import(found, source);
         dialogs::raise(ctx, dialogs::dialog_viewport("grabber"));
+    }
+
+    /// An address Add URL gave, as any download: the duplicate check, then Download File Info.
+    fn open_added_url(&mut self, new: dialogs::NewUrl, ctx: &egui::Context) {
+        let url = new.url.clone();
+        if self.duplicate_gate(&url, None, || {
+            Pending::Url(dialogs::NewUrl {
+                url: new.url.clone(),
+                login: new.login.clone(),
+            })
+        }) {
+            self.open_file_info(new, Default::default(), ctx);
+        }
+    }
+
+    /// Add URL's address read as a web page for its files ("Add the page's files instead of the
+    /// page"), off the window's thread; [`Self::poll_page_files`] takes the answer.
+    fn read_page_files(&mut self, new: dialogs::NewUrl, ctx: &egui::Context) {
+        let RequestParts { headers, opts } =
+            self.request_parts(&new.url, new.login.as_ref(), &Default::default(), false);
+        let slot: PageFilesSlot = Default::default();
+        let (out, wake, url) = (slot.clone(), ctx.clone(), new.url.clone());
+        self.rt.spawn(async move {
+            let read = match mdm_engine::page_links(url, headers, &opts).await {
+                Ok(read) => Some(read),
+                Err(e) => {
+                    tracing::info!("add url: the web page couldn't be read for its files: {e}");
+                    None
+                }
+            };
+            *out.lock().unwrap_or_else(|e| e.into_inner()) = Some(read);
+            wake.request_repaint();
+        });
+        self.page_files.push((new, slot));
+    }
+
+    /// The web pages Add URL gave that were read: their files in Link grabber's list, ticked,
+    /// to pick from before any becomes a download. A page without files, or an address that
+    /// isn't a page, says so and is added as any address is.
+    fn poll_page_files(&mut self, ctx: &egui::Context) {
+        if self.page_files.is_empty() {
+            return;
+        }
+        for (new, slot) in std::mem::take(&mut self.page_files) {
+            let read = slot.lock().unwrap_or_else(|e| e.into_inner()).take();
+            let Some(read) = read else {
+                self.page_files.push((new, slot));
+                continue;
+            };
+            let files = read
+                .map(|(at, links)| crate::pagefiles::files(&links, &at, &new.url))
+                .unwrap_or_default();
+            tracing::info!(
+                "add url: a web page read for its files: {} found",
+                files.len()
+            );
+            if files.is_empty() {
+                self.notice = Some((
+                    crate::pagefiles::TICK_LABEL,
+                    // i18n: message after Add URL was given a web page's address with "Add the page's files instead of the page" ticked, when no file was found (or the address wasn't a web page): the address is then added as a download as usual
+                    crate::i18n::t(
+                        "No files were found on this page, or the address isn't a web page. The address itself is added instead.",
+                    )
+                    .to_owned(),
+                ));
+                self.open_added_url(new, ctx);
+                continue;
+            }
+            self.grab_typed(files, ctx);
+        }
     }
 
     /// Link grabber's ticked links: each package's to its folder, tagged with the package (its
@@ -19100,9 +19212,16 @@ impl App {
         }
         if let Some(d) = &mut self.add_url {
             let out = d.show(ctx, |url| self.settings.site_login(url));
-            // Every address that goes on is remembered for the Address drop list.
+            // "Add the page's files instead of the page" (`crate::pagefiles`). Not on a phone:
+            // its sheet has no such box (a pasted link goes on at once, with no OK to press).
+            let page_files = d.page_files && !phone::active(ctx);
+            // Every address that goes on is remembered for the Address drop list, and the box
+            // as it was left.
             if let Outcome::Done(new) = &out {
                 crate::settings::remember(&mut self.settings.url_history, new.url.as_str());
+                if !phone::active(ctx) {
+                    self.settings.add_url_page_files = d.page_files;
+                }
                 self.dirty = true;
             }
             match out {
@@ -19156,17 +19275,15 @@ impl App {
                     self.gallery_dlg =
                         Some(crate::gallerydlg::GalleryDialog::new(dir, new.url.as_str()));
                 }
+                // A web page's files to pick from, instead of the page (`crate::pagefiles`):
+                // the page is read first, beside the window.
+                Outcome::Done(new) if page_files && crate::pagefiles::worth_reading(&new.url) => {
+                    self.add_url = None;
+                    self.read_page_files(new, ctx);
+                }
                 Outcome::Done(new) => {
                     self.add_url = None;
-                    let url = new.url.clone();
-                    if self.duplicate_gate(&url, None, || {
-                        Pending::Url(dialogs::NewUrl {
-                            url: new.url.clone(),
-                            login: new.login.clone(),
-                        })
-                    }) {
-                        self.open_file_info(new, Default::default(), ctx);
-                    }
+                    self.open_added_url(new, ctx);
                 }
             }
         }
@@ -19642,6 +19759,11 @@ impl App {
                         crate::settings::share_video_settings(&self.settings);
                         self.dirty = true;
                     }
+                    // So is the video's file type (#2667).
+                    if self.settings.video_container != v.container() {
+                        self.settings.video_container = v.container();
+                        self.dirty = true;
+                    }
                     // So is the cover box (#1962).
                     if self.settings.video_cover != v.cover() {
                         self.settings.video_cover = v.cover();
@@ -19714,9 +19836,18 @@ impl App {
                 }
                 Outcome::Done(new) => {
                     let new = Settings::merge_changes(&self.settings, &d.from, &new);
+                    let delete_stats = d.take_delete_stats();
                     self.options = None;
                     let before = self.settings.clone();
                     self.apply_options(new);
+                    // Keep download statistics unticked, and the statistics kept asked deleted.
+                    if crate::stats::delete_after_options(
+                        before.stats_record,
+                        self.settings.stats_record,
+                        delete_stats,
+                    ) {
+                        self.reset_stats();
+                    }
                     // Imported settings (#1891) may change the look, which View sets elsewhere,
                     // and the speed limiter's or the torrents' sharing, which their own dialogs
                     // set: what runs follows, as after the phone's pages.
@@ -19753,10 +19884,19 @@ impl App {
             self.settings.column_widths = widths;
             self.dirty = true;
         }
-        if let Some(w) = &mut self.stats_window
-            && !matches!(w.show(ctx), Outcome::Open)
-        {
-            self.stats_window = None;
+        if let Some(w) = &mut self.stats_window {
+            // Its Turn on: Options → General → Keep download statistics, saved.
+            let was_on = self.settings.stats_record;
+            let open = matches!(
+                w.show(ctx, &self.rt, &mut self.settings.stats_record),
+                Outcome::Open
+            );
+            if self.settings.stats_record != was_on {
+                self.dirty = true;
+            }
+            if !open {
+                self.stats_window = None;
+            }
         }
         if let Some(d) = &mut self.speed_settings {
             match d.show(ctx) {
@@ -20305,6 +20445,8 @@ impl eframe::App for App {
         // MDM's own work: not counted as the graphics API's time to its first frame (#280).
         crate::renderer::own_work_begin();
         self.tick(ctx);
+        // Add URL's web pages read for their files (`crate::pagefiles`).
+        self.poll_page_files(ctx);
         // The windows asked to the front that show now (dialogs::focus).
         #[cfg(windows)]
         crate::dialogs::focus_pending(ctx);
@@ -21638,6 +21780,7 @@ mod same_name_tests {
             chapter_files: Vec::new(),
             duration: None,
             part: None,
+            container: Default::default(),
         });
         let items = [row(1, &d.join("Master.webm"), Status::Stopped, 9), video];
         assert_eq!(
@@ -21929,6 +22072,7 @@ mod duplicate_tests {
             named: false,
             duration: None,
             part: None,
+            container: Default::default(),
         }
     }
 
@@ -21980,6 +22124,7 @@ mod duplicate_tests {
             chapter_files: Vec::new(),
             duration: None,
             part: None,
+            container: Default::default(),
         });
         assert!(is_same(&item, &page(), None, None, SELECTOR));
         assert!(!is_same(
@@ -22011,6 +22156,7 @@ mod duplicate_tests {
             chapter_files: Vec::new(),
             duration: None,
             part: None,
+            container: Default::default(),
         });
         item.page = Some(TAB.into());
         let again = stream("https://cdn-7.videos.test/hls/123/master.m3u8?hash=b&expires=2");
@@ -22131,6 +22277,7 @@ mod duplicate_tests {
             chapter_files: Vec::new(),
             duration: Some(754),
             part: None,
+            container: Default::default(),
         });
         item.page = Some(TAB.into());
         let again = stream("z9y8x7");
@@ -22304,6 +22451,7 @@ mod duplicate_tests {
             chapter_files: Vec::new(),
             duration: Some(30),
             part: None,
+            container: Default::default(),
         });
         item.page = Some(FEED.into());
         let likely =
@@ -22476,6 +22624,7 @@ mod duplicate_tests {
             chapter_files: Vec::new(),
             duration: None,
             part: None,
+            container: Default::default(),
         });
         i
     }
@@ -24643,6 +24792,7 @@ mod start_disk_tests {
             chapter_files: Vec::new(),
             duration: None,
             part: None,
+            container: Default::default(),
         });
         let mut app = app_with(vec![
             row(1, dir.path().join("a.bin"), Status::Queued),
@@ -24732,6 +24882,7 @@ mod start_disk_tests {
             named: false,
             duration: None,
             part: None,
+            container: Default::default(),
         }
     }
 
@@ -24760,6 +24911,7 @@ mod start_disk_tests {
             chapter_files: Vec::new(),
             duration: Some(754),
             part: None,
+            container: Default::default(),
         });
         let mut app = app_with(vec![gone]);
         app.settings.duplicate_action = 0;
@@ -25244,6 +25396,7 @@ mod start_disk_tests {
             category: Category::Video,
             start_now: false,
             context: Default::default(),
+            container: Default::default(),
         });
         let names: Vec<&str> = app.items.iter().map(|i| i.file_name.as_str()).collect();
         assert_eq!(names, ["Talk.mp4", "Talk (1).mp4"]);
@@ -25289,6 +25442,7 @@ mod start_disk_tests {
                 false,
                 &Default::default(),
                 Category::Video,
+                Default::default(),
             ));
         }
         let folder = dir.path().join("Download managers, a course");
@@ -27046,6 +27200,7 @@ mod delete_tests {
             chapter_files: vec![chapter_1.clone()],
             duration: None,
             part: None,
+            container: Default::default(),
         });
 
         let mut app = app_from_052(vec![item], false);
@@ -27715,6 +27870,7 @@ mod move_unfinished_tests {
             chapter_files: Vec::new(),
             duration: None,
             part: None,
+            container: Default::default(),
         });
         assert!(
             video

@@ -1367,6 +1367,11 @@ msgstr "{name} માં એક્સ્ટેંશન ઉમેરો"
 msgid "Add the free extension: files you download in your browser come here, and videos get a Download button."
 msgstr "મફત એક્સ્ટેંશન ઉમેરો: તમારા બ્રાઉઝરમાં ડાઉનલોડ કરેલી ફાઇલો અહીં આવે છે અને વીડિયોને ડાઉનલોડ બટન મળે છે."
 
+#. text in pagefiles.rs
+#. Add URL window: the check box under the address; when ticked, OK reads the web page at the address and lists the files linked from it to pick from, instead of downloading the page itself
+msgid "Add the page's files instead of the page"
+msgstr ""
+
 #. text in settingsnames.rs; text in the Add torrent window
 #. Torrent settings: add the trackers of a public tracker list (its address in the box below) to torrents that aren't private, so they find more peers
 msgid "Add the trackers of this public list to public torrents:"
@@ -2612,6 +2617,11 @@ msgstr "ચેક કરેલું હોય ત્યારે વિન્�
 msgid "Checked, downloads from a browser's private window are saved in the list and are still there when MDM restarts; unchecked, they are kept in memory only and are gone when MDM closes. Their cookies are never saved"
 msgstr "ચેક કરેલ, બ્રાઉઝરની ખાનગી વિન્ડોમાંથી ડાઉનલોડ્સ સૂચિમાં સાચવવામાં આવે છે અને જ્યારે MDM ફરી શરૂ થાય ત્યારે પણ ત્યાં જ રહે છે; અનચેક કરેલ, તેઓ ફક્ત મેમરીમાં રાખવામાં આવે છે અને જ્યારે MDM બંધ થાય ત્યારે તે જતા રહે છે. તેમની કૂકીઝ ક્યારેય સાચવવામાં આવતી નથી"
 
+#. text in the Options window
+#. tooltip of "Keep download statistics": what the statistics record keeps and what happens when it is unticked
+msgid "Checked, each download that finishes, fails or is removed before finishing is counted in Downloads → Statistics: its size, time, site name and outcome, kept on this computer only. Unchecked, nothing is counted"
+msgstr ""
+
 #. message or event log entry in the main window
 #. event log entry after Recheck: {have} and {total} are sizes ("1.2 GB of 4 GB there")
 msgid "Checked: {have} of {total} there"
@@ -3409,6 +3419,11 @@ msgstr "એક્સટ્રેક્ટ કર્યા પછી આર્ક
 msgid "Delete category"
 msgstr "શ્રેણી કાઢી નાંખો"
 
+#. text in statswin.rs
+#. Statistics → Reset statistics...: the question before the statistics record is deleted
+msgid "Delete every download counted in the statistics, for all periods? This can't be undone. The downloads in the list and their files stay as they are."
+msgstr ""
+
 #. message or event log entry in the main window
 #. title of the notice when Delete Missing finds no finished download whose file is gone
 msgid "Delete Missing"
@@ -3816,6 +3831,11 @@ msgstr "ડાઉનલોડ પ્રગતિ: મિનિમાઇઝ ક�
 #. RSS feeds window: the tab of the rules that add articles by themselves
 msgid "Download rules"
 msgstr "ડાઉનલોડ નિયમો"
+
+#. text in the Options window
+#. the title of the question that comes when "Keep download statistics" is unticked in Options → General
+msgid "Download statistics"
+msgstr ""
 
 #. text in a download's progress window
 #. tab title: how the download is going
@@ -4553,6 +4573,11 @@ msgstr "ફાઇલ ગુણધર્મો"
 #. text in a download's progress window
 msgid "File size"
 msgstr "ફાઇલનું કદ"
+
+#. text in the Download video window
+#. the name screen readers give the drop-down after File name in Download video: the file type the video is saved in (MP4 or MKV)
+msgid "File type"
+msgstr ""
 
 #. text in the Options window; text in settingsnames.rs
 #. tab title
@@ -5959,6 +5984,11 @@ msgstr "KB/s"
 msgid "KBytes/sec"
 msgstr "KBytes/સેકન્ડ"
 
+#. text in the Options window; text in settingsnames.rs
+#. checkbox, Options → General: MDM keeps its statistics record (one line for each download that finishes, fails or is removed before finishing, read by Downloads → Statistics...); unticked, nothing is recorded
+msgid "Keep download statistics"
+msgstr ""
+
 #. text in helpers.rs
 #. Helpers: checkbox: MDM checks for and installs newer versions of its own yt-dlp, ffmpeg, gallery-dl and Node.js by itself
 msgid "Keep MDM's helpers up to date automatically"
@@ -6998,6 +7028,11 @@ msgstr "Mister Download Manager ની X11 વિન્ડોને {libraries} 
 msgid "Mixed"
 msgstr ""
 
+#. text in the Download video window
+#. tooltip of the file type drop-down in Download video (MP4 or MKV); keep MKV and MP4 as they are
+msgid "MKV keeps every sound and subtitle track as it comes, without converting; MP4 plays on more devices"
+msgstr ""
+
 #. text in the Scheduler window
 #. Monday, as short as a calendar's column head (two letters in English)
 msgid "Mo"
@@ -7373,6 +7408,11 @@ msgid "New downloads of every category go to this one folder; their categories s
 msgstr "દરેક કેટેગરીના નવા ડાઉનલોડ્સ આ એક ફોલ્ડરમાં જાય છે; તેમની કેટેગરી પ્રમાણે સૂચિ ગોઠવાય છે. ડાઉનલોડ શરૂ કરતી વિન્ડોમાં તેનું ફોલ્ડર હજી પણ બદલી શકાય છે, અને સૂચિમાં પહેલેથી જ રહેલા ડાઉનલોડ્સ તેમના હાલના ફોલ્ડરમાં જ રહે છે."
 
 #. text in the Options window
+#. the question when "Keep download statistics" is unticked: Yes deletes the statistics record now kept (when OK closes Options), No keeps it
+msgid "New downloads won't be counted any more. Delete the statistics kept so far as well? Yes deletes them when you press OK; No keeps them."
+msgstr ""
+
+#. text in the Options window
 msgid "New exception"
 msgstr "નવો અપવાદ"
 
@@ -7608,6 +7648,11 @@ msgstr "આ કતારમાં કોઈ ફાઇલો નથી"
 #. the phone's torrent files: the search and the kind filter show no file
 msgid "No files match"
 msgstr "કોઈ ફાઇલ મેળ ખાતી નથી"
+
+#. message or event log entry in the main window
+#. message after Add URL was given a web page's address with "Add the page's files instead of the page" ticked, when no file was found (or the address wasn't a web page): the address is then added as a download as usual
+msgid "No files were found on this page, or the address isn't a web page. The address itself is added instead."
+msgstr ""
 
 #. text in a dialog box
 msgid "No folders yet"
@@ -8265,6 +8310,11 @@ msgstr "ફાઇલ પ્રકારો પૃષ્ઠ પર લખ્ય�
 #. checkbox in Download video: download only a part of the video or sound; the From and To boxes follow it
 msgid "Only a part"
 msgstr "ફક્ત એક ભાગ"
+
+#. text in the Download video window
+#. why the file type (MP4 or MKV) is greyed in Download video: the choice is a sound alone or the subtitles alone, which keep their own file types
+msgid "Only a video can be saved as MKV: a sound alone and subtitles keep their own files"
+msgstr ""
 
 #. text in the Scheduler window
 #. the Scheduler, under "Wake the computer to run this queue" (Linux): the computer's wake alarm can be set by an administrator only
@@ -9476,6 +9526,17 @@ msgstr "આ પૃષ્ઠ પરની વિનંતીઓ: {n}"
 #. button in the Columns dialog: put the columns back as they first were (order, widths, all shown)
 msgid "Reset"
 msgstr "રીસેટ કરો"
+
+#. text in statswin.rs
+#. the title of the question Statistics → Reset statistics... asks
+msgid "Reset statistics"
+msgstr ""
+
+#. text in statswin.rs; button in statswin.rs
+#. Statistics window: a button: deletes the statistics record, after a question
+#. the trailing ... means it opens a window: keep it
+msgid "Reset statistics..."
+msgstr ""
 
 #. text in crashui.rs
 #. crash report window button: start MDM again
@@ -10908,6 +10969,11 @@ msgstr "સ્થિતિ"
 msgid "Statistics"
 msgstr ""
 
+#. text in statswin.rs
+#. Statistics window, at the right of the period: the statistics record is turned off (Options → General → Keep download statistics), so downloads that end now aren't counted
+msgid "Statistics are off: new downloads aren't counted."
+msgstr ""
+
 #. text in the Link grabber window; group box title in the Options window; text in phonedl.rs; text in a download's progress window; text in the Scheduler window; text in torrentfiles.rs
 #. the phone's sort dialog: grouped by status (downloading, paused, finished...)
 #. noun: label before the download's state
@@ -12199,6 +12265,17 @@ msgstr "સાઇટનું સુરક્ષા પ્રમાણપત્�
 msgid "The statistics couldn't be read: {error}"
 msgstr ""
 
+#. text in statswin.rs
+#. Statistics window: a note at its foot: Reset statistics... failed; {error} is the system's reason
+#. {error} = an error message (keep the braces as they are)
+msgid "The statistics couldn't be reset: {error}"
+msgstr ""
+
+#. text in statswin.rs
+#. Statistics window: a note at its foot after Reset statistics...: the record was emptied
+msgid "The statistics were reset."
+msgstr ""
+
 #. text in crashui.rs
 #. crash report window: the symbols couldn't be downloaded; the report still works
 msgid "The symbols couldn't be fetched: some lines of the report show addresses instead of names (the developers can still read them)."
@@ -12613,6 +12690,7 @@ msgstr "આ નામ Windows દ્વારા અનામત રાખવા
 #. why "Split into chapters" is greyed: ffmpeg (a helper program) is not installed
 #. why Part is greyed in Download video: ffmpeg (a helper program) is not installed
 #. why the thumbnail-as-cover checkbox is greyed: ffmpeg (a helper program) is not installed
+#. why the file type (MP4 or MKV) is greyed in Download video: ffmpeg (a helper program) is not installed
 #. why "Put them into the video" is greyed: ffmpeg (a helper program) is not installed
 msgid "This needs ffmpeg"
 msgstr "આ માટે ffmpeg જરૂરી છે"
@@ -13105,7 +13183,8 @@ msgstr "પૂર્ણ થયા પછી કમ્પ્યુટર બં�
 msgid "Turn off now"
 msgstr "હવે બંધ કરો"
 
-#. text in the tray icon's menu
+#. text in statswin.rs; button in statswin.rs; text in the tray icon's menu
+#. Statistics window: a button: turns the statistics record back on (Options → General → Keep download statistics)
 #. verb: turn the Speed Limiter on
 msgid "Turn on"
 msgstr "ચાલુ કરો"
@@ -13735,6 +13814,11 @@ msgstr "વર્ઝન {version} તૈયાર છે: તેના ડાઉ
 #. the phone's torrent files: a filter chip that shows only video files
 msgid "Video"
 msgstr "વિડિઓ"
+
+#. text in settingsnames.rs
+#. Import settings: the file type videos are saved in (Download video: MP4 or MKV)
+msgid "Video file type"
+msgstr ""
 
 #. text in phonebrowser.rs
 #. the phone's browser: a chip over the page: a video was found
@@ -15769,6 +15853,12 @@ msgid "Its address is in Options → File types, addresses left to the browser."
 msgstr "તેનું સરનામું વિકલ્પો → ફાઇલ પ્રકારો, બ્રાઉઝર પર છોડેલા સરનામાંઓમાં છે."
 
 #. text in the browser extension
+#. under the switch Pause on (site) at the top of the toolbar button's popup: what the switch does and how long it lasts
+msgctxt "extension"
+msgid "Its downloads go to the browser until you turn this off or close the browser"
+msgstr "તમે આ બંધ ન કરો અથવા બ્રાઉઝર બંધ ન કરો ત્યાં સુધી તેના ડાઉનલોડ્સ બ્રાઉઝર પર જાય છે"
+
+#. text in the browser extension
 #. said briefly in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) when a download's file can't be opened, copied or shared
 msgctxt "extension"
 msgid "Its file is no longer where it was saved (moved or deleted)."
@@ -16161,6 +16251,13 @@ msgid "Pause it first."
 msgstr "પહેલા તેને વિરામ આપો."
 
 #. text in the browser extension
+#. switch at the top of the toolbar button's popup: on, this web site's downloads go to the browser's own download manager for now (until the switch is turned off or the browser is closed); the site name follows
+#. {site} = a web site's name such as "example.com" (keep the braces as they are)
+msgctxt "extension"
+msgid "Pause on {site}"
+msgstr "{site} પર થોભાવો"
+
+#. text in the browser extension
 #. screen readers' name of a running download's Pause button in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads)
 msgctxt "extension"
 msgid "Pause {file}"
@@ -16172,6 +16269,12 @@ msgstr "{file} ને વિરામ આપો"
 msgctxt "extension"
 msgid "Paused"
 msgstr "વિરામ આપેલ"
+
+#. text in the browser extension
+#. tooltip of the extension's toolbar button on a tab whose site the user paused with the popup's Pause on (site) switch
+msgctxt "extension"
+msgid "Paused on this site: its downloads stay with the browser"
+msgstr "આ સાઇટ પર થોભાવેલ: તેના ડાઉનલોડ્સ બ્રાઉઝર સાથે રહે છે"
 
 #. text in the browser extension
 #. status when the user switched off taking downloads in the toolbar button's popup

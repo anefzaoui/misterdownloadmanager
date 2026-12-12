@@ -355,17 +355,21 @@ right-to-left window.
 - **Catches downloads from Firefox, Chrome, Edge, Brave, Opera, Vivaldi and Helium** (the
   extension is on Firefox Add-ons and the Chrome Web Store; from Chrome and Edge 109 and Firefox
   ESR 115, Windows 7's last browsers, on), and gives them back to the browser when MDM isn't
-  running. Its toolbar button finds **all the images on a page**, at the largest
+  running. **Pause on** a site, at the top of its popup, leaves that site's downloads to the
+  browser until you switch it off or close the browser (the button says **II** there). Its
+  toolbar button finds **all the images on a page**, at the largest
   size the page lists, filtered by size and type, and sends them to the Link grabber; the
   right-click menu's **Download all links** brings the page's pictures too, hidden until you ask.
 - **Downloads videos** from web pages (a button appears just above the video, never over the picture, on many pages before it plays, dark or light as the site is; playlists,
-  named from a template such as `01 - Title`; subtitles, also those a page's own player shows, the sound alone or the subtitles alone; videos that need you signed in, with your browser's cookies or a
+  named from a template such as `01 - Title`; subtitles, also those a page's own player shows, the sound alone or the subtitles alone; MP4 or MKV, which keeps every track as it comes; videos that need you signed in, with your browser's cookies or a
   `cookies.txt` you exported, which never leave your computer), **image galleries** with gallery-dl, and **torrents and magnet links**
   (files picked by search, `*.srt` or a regular expression, each with a priority, renamed inside the torrent while it runs; sequential order, RSS feeds, your own trackers and an optional public tracker list for more peers; finished torrents share
   only once you say yes, stop at a share ratio of 1.00, use at most half your upload speed and pause on metered connections).
 - **Many links at once**: the Link grabber sorts them into packages and extracts the archives
   (zip, 7z, rar) when they're in. Give it an **FTP folder or a web server's "Index of" page** and it
-  lists every file in it and its subfolders, keeping the folder tree when they download; paste a
+  lists every file in it and its subfolders, keeping the folder tree when they download; tick
+  **Add the page's files instead of the page** in Add URL and a web page's linked files are listed
+  to pick from, Shift and Ctrl included, before any becomes a download; paste a
   **Hugging Face model or dataset** or a **GitHub release** and it lists their files, each checked
   against the digest the site publishes. For a big
   `.zip` on a server, **Preview** lists the files inside and downloads only the ones you tick. It takes
