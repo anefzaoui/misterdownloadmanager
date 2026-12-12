@@ -6908,7 +6908,12 @@ impl App {
         ids.extend(&self.quota.held);
         ids.extend(self.video_places.waiting_ids());
         ids.extend(self.gallery_waits.iter().map(|w| w.0));
-        ids.extend(self.items.iter().filter(|i| i.retry.is_some()).map(|i| i.id));
+        ids.extend(
+            self.items
+                .iter()
+                .filter(|i| i.retry.is_some())
+                .map(|i| i.id),
+        );
         ids
     }
 
@@ -22129,7 +22134,11 @@ mod exit_when_all_done_tests {
             try_no: 1,
             of: 3,
         });
-        assert!(!nothing_left(&[item(1, Status::Complete), retrying], &[], now));
+        assert!(!nothing_left(
+            &[item(1, Status::Complete), retrying],
+            &[],
+            now
+        ));
     }
 
     /// #2694: a download that failed for a reason that may pass starts again by itself as many

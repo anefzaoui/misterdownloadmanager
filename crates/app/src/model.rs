@@ -2669,7 +2669,10 @@ impl Item {
     /// "Retrying in 16 s (1 of 3)": a failed download about to start again by itself (#2694),
     /// as its row and its progress window say it.
     pub fn retry_text(&self, now: Instant) -> Option<String> {
-        let r = self.retry.as_ref().filter(|_| self.status == Status::Error)?;
+        let r = self
+            .retry
+            .as_ref()
+            .filter(|_| self.status == Status::Error)?;
         let left = r.at.saturating_duration_since(now);
         let secs = left.as_secs() + u64::from(left.subsec_millis() > 0);
         Some(crate::i18n::fmt(

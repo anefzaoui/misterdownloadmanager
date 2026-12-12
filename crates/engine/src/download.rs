@@ -10074,10 +10074,7 @@ mod tests {
         assert_eq!(download_retry_wait(&lost, 1), Duration::from_secs(16));
         assert_eq!(download_retry_wait(&lost, 2), Duration::from_secs(30));
         assert_eq!(download_retry_wait(&lost, 9), Duration::from_secs(30));
-        let after = Error::Throttled(
-            StatusCode::TOO_MANY_REQUESTS,
-            Some(Duration::from_secs(5)),
-        );
+        let after = Error::Throttled(StatusCode::TOO_MANY_REQUESTS, Some(Duration::from_secs(5)));
         assert_eq!(download_retry_wait(&after, 1), Duration::from_secs(5));
     }
 
