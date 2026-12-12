@@ -2730,6 +2730,22 @@ fn file_icon(name: &str) -> IconKey {
 /// Sort key for list column col: numbers where IDM sorts numerically, else text.
 /// `queued`: the download is in a queue (the Q column's mark).
 /// `asc`: sort direction, so unmeasured durations (`None`) always stay at the bottom.
+/// What the list's Status filter sees of a download (`list::Row::status_group`).
+fn status_group(status: Status) -> &'static str {
+    match status {
+        // i18n: a download's status (state it is in, not a command): being downloaded now
+        Status::Downloading => "Downloading",
+        // i18n: a download's status (state it is in, not a command): stopped by the user
+        Status::Stopped => "Stopped",
+        // i18n: a download's status (state it is in, not a command): waiting in a queue for its turn
+        Status::Queued => "Waiting",
+        // i18n: a download's status (state it is in, not a command): finished, the whole file is there
+        Status::Complete => "Complete",
+        // i18n: a download's status (state it is in, not a command): it failed
+        Status::Error => "Error",
+    }
+}
+
 fn sort_key(it: &Item, col: usize, queued: bool, asc: bool) -> (f64, String) {
     let frac = it.list_fraction().unwrap_or(0.0);
     match col {
@@ -3568,24 +3584,54 @@ impl App {
     /// The list's rows as drawn: the view's downloads in the list's order that pass the column
     /// filters (Find, Select all and scrolling count these, so they match what is shown).
     fn shown_ids(&self) -> Vec<u64> {
-        if self.list.filters.iter().all(Option::is_none) {
-            return self.view_ids();
-        }
-        self.list_rows().0
+        self.list_order()
+            .iter()
+            .map(|k| self.items[*k].id)
+            .collect()
     }
 
-    /// The rows the list draws ([`Self::shown_ids`]) with their cells.
-    fn list_rows(&self) -> (Vec<u64>, Vec<list::Row>) {
-        let queued: std::collections::HashSet<u64> = self
-            .queues
+    /// [`Self::shown_ids`]'s downloads, as their places in `self.items`. A column filter works
+    /// out only its own column's text for each download, not the whole row (#2726).
+    fn list_order(&self) -> Vec<usize> {
+        let order = self.view_order();
+        if !list::filtering(&self.list) {
+            return order;
+        }
+        let queued = self.queued_ids();
+        order
+            .into_iter()
+            .filter(|k| {
+                let it = &self.items[*k];
+                list::matches_by(
+                    &self.list,
+                    queued.contains(&it.id),
+                    status_group(it.status),
+                    |c| self.cell(it, c).into(),
+                )
+            })
+            .collect()
+    }
+
+    /// The downloads in a queue (the Q column's icon, its filter and its sort), worked out once
+    /// for all the rows.
+    fn queued_ids(&self) -> std::collections::HashSet<u64> {
+        self.queues
             .iter()
             .flat_map(|q| q.items.iter().copied())
-            .collect();
+            .collect()
+    }
+
+    /// The rows the list draws ([`Self::shown_ids`]), every one made with its cells (the
+    /// phone's list; the desktop's makes only those it draws, [`ListRows`]).
+    fn list_rows(&self) -> (Vec<u64>, Vec<list::Row>) {
+        let queued = self.queued_ids();
         let running = self.running();
-        self.view_items()
+        self.list_order()
             .into_iter()
-            .map(|it| (it.id, self.row(it, &queued, running)))
-            .filter(|(_, r)| list::matches(&self.list, r))
+            .map(|k| {
+                let it = &self.items[k];
+                (it.id, self.row(it, &queued, running))
+            })
             .unzip()
     }
 
@@ -3594,81 +3640,26 @@ impl App {
     fn row(&self, it: &Item, queued: &std::collections::HashSet<u64>, running: usize) -> list::Row {
         // Every byte in (#736): no rate, as once it is complete.
         let receiving = it.live.is_some() && !it.past_last_byte();
+        let extracting = self.extracts.extracting(it.id);
         list::Row {
-            status_group: match it.status {
-                // i18n: a download's status (state it is in, not a command): being downloaded now
-                Status::Downloading => "Downloading",
-                // i18n: a download's status (state it is in, not a command): stopped by the user
-                Status::Stopped => "Stopped",
-                // i18n: a download's status (state it is in, not a command): waiting in a queue for its turn
-                Status::Queued => "Waiting",
-                // i18n: a download's status (state it is in, not a command): finished, the whole file is there
-                Status::Complete => "Complete",
-                // i18n: a download's status (state it is in, not a command): it failed
-                Status::Error => "Error",
-            },
+            status_group: status_group(it.status),
             // Extracting an archive is still under way, as checking it is.
-            status_icon: if self.extracts.extracting(it.id) {
+            status_icon: if extracting {
                 crate::icons::StatusIcon::Checking
             } else {
                 it.status_icon()
             },
             // Its server's checksum didn't match the file kept (#2064).
-            warned: !self.extracts.extracting(it.id) && it.checksum_warning_text(true).is_some(),
+            warned: !extracting && it.checksum_warning_text(true).is_some(),
             icon: file_icon(&it.file_name),
             queued: queued.contains(&it.id),
             // A progress bar only while the download is in flight: a finished file is whole, and
             // a bar at 100% on every row would only add words to it (#1190).
             progress: it.list_fraction().filter(|frac| *frac < 1.0),
-            cells: [
-                it.file_name.clone(),
-                String::new(),
-                it.size.map_or(String::new(), model::size_list),
-                if self.extracts.extracting(it.id) {
-                    // i18n: a download's status: its archive is being extracted (#37)
-                    crate::i18n::t("Extracting...").to_owned()
-                } else {
-                    it.status_text()
-                },
-                it.time_left(),
-                if receiving {
-                    model::rate(it.rate())
-                } else {
-                    String::new()
-                },
-                it.last_try
-                    .as_deref()
-                    .map_or(String::new(), model::date_text),
-                it.error.clone().unwrap_or_else(|| it.description.clone()),
-                it.added.as_deref().map_or(String::new(), model::date_text),
-                // A torrent through a debrid account is a torrent too (#44).
-                if it.torrent.is_some() || it.remote.is_some() {
-                    // i18n: where a download comes from: BitTorrent (shown on a small colored label)
-                    "Torrent".into()
-                } else {
-                    // i18n: where a download comes from: a web or FTP server (shown on a small colored label)
-                    "Web".into()
-                },
-                // A torrent's own numbers (#357), in their slots' order (list::PEERS, RATIO, then
-                // UPLOAD, added last so saved layouts keep their meaning): the peers it has, what
-                // it gave back against what it took (as the General tab works it out), what it sends.
-                it.torrent
-                    .as_ref()
-                    .map_or(String::new(), |t| crate::i18n::integer(t.peers as u64)),
-                it.torrent.as_ref().map_or(String::new(), |t| {
-                    crate::torrents::share_ratio_text(t.uploaded, it.downloaded)
-                }),
-                it.torrent
-                    .as_ref()
-                    .map_or(String::new(), |t| model::rate(t.up_speed)),
-                // A path reads left to right in any window, as Explorer's address bar shows it.
-                crate::i18n::ltr(&it.save_folder().display().to_string()),
-                it.duration_text(),
-                it.average_rate_text(),
-            ],
+            cells: std::array::from_fn(|c| self.cell(it, c)),
             // A short word and a percentage in the cell while checked or joined (#736): the
             // whole words in its tip and for a screen reader.
-            status_whole: (!self.extracts.extracting(it.id))
+            status_whole: (!extracting)
                 .then(|| {
                     it.finishing(false)
                         .or_else(|| it.damaged_text(false))
@@ -3685,6 +3676,60 @@ impl App {
                 .private_mark(self.settings.keep_private_downloads)
                 .map(|m| m.tip().to_owned()),
             missing: self.is_item_missing(it),
+        }
+    }
+
+    /// A download's text in the list's data slot `col` (a row's cell; a column filter reads
+    /// only its own).
+    fn cell(&self, it: &Item, col: usize) -> String {
+        match col {
+            0 => it.file_name.clone(),
+            // The queue icon (Row::queued).
+            1 => String::new(),
+            2 => it.size.map_or(String::new(), model::size_list),
+            list::STATUS => {
+                if self.extracts.extracting(it.id) {
+                    // i18n: a download's status: its archive is being extracted (#37)
+                    crate::i18n::t("Extracting...").to_owned()
+                } else {
+                    it.status_text()
+                }
+            }
+            4 => it.time_left(),
+            // Every byte in (#736): no rate, as once it is complete.
+            list::RATE if it.live.is_some() && !it.past_last_byte() => model::rate(it.rate()),
+            list::RATE => String::new(),
+            6 => it
+                .last_try
+                .as_deref()
+                .map_or(String::new(), model::date_text),
+            7 => it.error.clone().unwrap_or_else(|| it.description.clone()),
+            list::ADDED => it.added.as_deref().map_or(String::new(), model::date_text),
+            // A torrent through a debrid account is a torrent too (#44).
+            list::SOURCE if it.torrent.is_some() || it.remote.is_some() => {
+                // i18n: where a download comes from: BitTorrent (shown on a small colored label)
+                "Torrent".into()
+            }
+            // i18n: where a download comes from: a web or FTP server (shown on a small colored label)
+            list::SOURCE => "Web".into(),
+            // A torrent's own numbers (#357): the peers it has, what it gave back against what
+            // it took (as the General tab works it out), what it sends.
+            list::PEERS => it
+                .torrent
+                .as_ref()
+                .map_or(String::new(), |t| crate::i18n::integer(t.peers as u64)),
+            list::RATIO => it.torrent.as_ref().map_or(String::new(), |t| {
+                crate::torrents::share_ratio_text(t.uploaded, it.downloaded)
+            }),
+            list::UPLOAD => it
+                .torrent
+                .as_ref()
+                .map_or(String::new(), |t| model::rate(t.up_speed)),
+            // A path reads left to right in any window, as Explorer's address bar shows it.
+            list::SAVE_TO => crate::i18n::ltr(&it.save_folder().display().to_string()),
+            list::DURATION => it.duration_text(),
+            list::AVG_SPEED => it.average_rate_text(),
+            _ => String::new(),
         }
     }
 
@@ -3705,16 +3750,17 @@ impl App {
 
     /// Trigger lazy background checks for unseen visible completed rows, or refresh all visible
     /// completed rows once after an unfocused -> focused window transition (#2574).
+    /// `order`: the rows' downloads, as places in `self.items` ([`Self::list_order`]).
     fn check_visible_missing(
         &mut self,
-        ids: &[u64],
+        order: &[usize],
         visible: std::ops::Range<usize>,
         ctx: &egui::Context,
     ) {
         let recheck = std::mem::take(&mut self.recheck_visible_on_focus);
         let paths: Vec<PathBuf> = visible
-            .filter_map(|idx| ids.get(idx))
-            .filter_map(|id| self.items.iter().find(|it| it.id == *id))
+            .filter_map(|idx| order.get(idx))
+            .filter_map(|k| self.items.get(*k))
             .filter(|it| it.status == Status::Complete && !it.moved_away)
             .map(|it| it.dest.clone())
             .collect();
@@ -3756,29 +3802,43 @@ impl App {
 
     /// The view's downloads in the list's order, before the column filters.
     fn view_ids(&self) -> Vec<u64> {
-        self.view_items().iter().map(|i| i.id).collect()
+        self.view_order()
+            .iter()
+            .map(|k| self.items[*k].id)
+            .collect()
     }
 
-    /// [`Self::view_ids`]'s downloads themselves (each sort key worked out once, not at
-    /// every comparison).
-    fn view_items(&self) -> Vec<&Item> {
-        let shown = self.items.iter().filter(|i| self.in_view(self.view, i));
-        let Some((col, asc)) = self.list.sort else {
-            return shown.collect();
+    /// [`Self::view_ids`]'s downloads, as their places in `self.items` (each sort key worked out
+    /// once, not at every comparison). Places, not the downloads themselves, so the window can
+    /// go on changing its state while the list draws them (#2726).
+    fn view_order(&self) -> Vec<usize> {
+        // A queue's downloads looked up once, not through the whole queue for every download.
+        let queue: Option<std::collections::HashSet<u64>> = match self.view {
+            View::Queue(q) => self
+                .queues
+                .get(q)
+                .map(|q| q.items.iter().copied().collect()),
+            _ => None,
         };
-        let queued: std::collections::HashSet<u64> = self
-            .queues
-            .iter()
-            .flat_map(|q| q.items.iter().copied())
-            .collect();
-        let mut keyed: Vec<((f64, String), &Item)> = shown
-            .map(|i| (sort_key(i, col, queued.contains(&i.id), asc), i))
+        let shown = self.items.iter().enumerate().filter(|(_, i)| match &queue {
+            // As `in_view` decides a queue's: hidden while its phone Undo is offered.
+            Some(ids) => {
+                ids.contains(&i.id) && !(self.phone_trash.is_some() && self.in_trash(i.id))
+            }
+            None => self.in_view(self.view, i),
+        });
+        let Some((col, asc)) = self.list.sort else {
+            return shown.map(|(k, _)| k).collect();
+        };
+        let queued = self.queued_ids();
+        let mut keyed: Vec<((f64, String), usize)> = shown
+            .map(|(k, i)| (sort_key(i, col, queued.contains(&i.id), asc), k))
             .collect();
         keyed.sort_by(|(ka, _), (kb, _)| {
             let ord = ka.0.total_cmp(&kb.0).then_with(|| ka.1.cmp(&kb.1));
             if asc { ord } else { ord.reverse() }
         });
-        keyed.into_iter().map(|(_, i)| i).collect()
+        keyed.into_iter().map(|(_, k)| k).collect()
     }
 
     /// Does `view` (a node of the Categories tree) hold this download?
@@ -6313,8 +6373,20 @@ impl App {
     /// it is where it was read and not running: its size and bytes so far as on the disk. A state
     /// under its name for another address is another row's (#442).
     fn apply_state_reads(&mut self) {
-        for read in self.state_reads.take() {
-            let Some(item) = self.items.iter_mut().find(|i| i.id == read.id) else {
+        let reads = self.state_reads.take();
+        if reads.is_empty() {
+            return;
+        }
+        // Each read's download found by its id once, not through the whole list for each of
+        // them: a start reads every stopped download's state (#2726).
+        let at: std::collections::HashMap<u64, usize> = self
+            .items
+            .iter()
+            .enumerate()
+            .map(|(k, i)| (i.id, k))
+            .collect();
+        for read in reads {
+            let Some(item) = at.get(&read.id).and_then(|k| self.items.get_mut(*k)) else {
                 continue;
             };
             // Still as it was when the read began: not running, not finished, not moved, its
@@ -16792,8 +16864,9 @@ impl App {
             6.0
         };
 
-        // Download list.
-        let (ids, rows) = self.list_rows();
+        // Download list: its downloads' places in order; rows made only for those drawn (#2726).
+        let order = self.list_order();
+        let ids: Vec<u64> = order.iter().map(|k| self.items[*k].id).collect();
         self.selection.retain(&ids);
         let (selected, focus) = self.selection.rows(&ids);
         // The preview pane (#1368): at the list's trailing side (the left in RTL), as wide as
@@ -16815,23 +16888,43 @@ impl App {
         }
         // The Status cell's tip, the download's recent events: made for the row under the
         // pointer only (twelve dated lines for every row, every frame, before).
-        let items = &self.items;
         let tip = |i: usize| {
-            ids.get(i)
-                .and_then(|id| items.iter().find(|it| it.id == *id))
+            order
+                .get(i)
+                .and_then(|k| self.items.get(*k))
                 .map_or(String::new(), |it| it.log_lines(12))
+        };
+        // The list's state and icons out of `self` while it draws: its rows read the rest.
+        let mut list_state = std::mem::take(&mut self.list);
+        let mut icons = std::mem::take(&mut self.icons);
+        let rows = ListRows {
+            app: self,
+            order: &order,
+            queued: self.queued_ids(),
+            running: self.running(),
         };
         let r = list::show(
             ui,
             outer,
-            &mut self.list,
+            &mut list_state,
             &rows,
             &selected,
             focus,
-            &mut self.icons,
+            &mut icons,
             &tip,
         );
-        self.check_visible_missing(&ids, r.visible_rows.clone(), &ctx);
+        self.list = list_state;
+        self.icons = icons;
+        self.check_visible_missing(&order, r.visible_rows.clone(), &ctx);
+        // Off-screen performance checks only (MDM_TEST_LIST_BENCH, #2726).
+        let running = self.running();
+        crate::listbench::step(
+            &mut self.list,
+            ids.len(),
+            r.visible_rows.clone(),
+            running,
+            &ctx,
+        );
         if self.list.has_keys() {
             self.tree_keys = false;
             self.toolbar_keys = false;
@@ -20884,6 +20977,32 @@ fn main_minimized(ctx: &egui::Context) -> bool {
     ctx.input(|i| i.viewport().minimized == Some(true))
 }
 
+/// The desktop list's rows, made as the list draws them (`list::Rows`, #2726): the rows on
+/// screen, not one for every download at every frame.
+struct ListRows<'a> {
+    app: &'a App,
+    /// The rows' downloads, as places in `app.items` ([`App::list_order`]).
+    order: &'a [usize],
+    queued: std::collections::HashSet<u64>,
+    running: usize,
+}
+
+impl list::Rows for ListRows<'_> {
+    fn len(&self) -> usize {
+        self.order.len()
+    }
+    fn row(&self, i: usize) -> list::Row {
+        self.app
+            .row(&self.app.items[self.order[i]], &self.queued, self.running)
+    }
+    fn name(&self, i: usize) -> std::borrow::Cow<'_, str> {
+        std::borrow::Cow::Borrowed(&self.app.items[self.order[i]].file_name)
+    }
+    fn cell(&self, i: usize, col: usize) -> String {
+        self.app.cell(&self.app.items[self.order[i]], col)
+    }
+}
+
 impl eframe::App for App {
     /// What comes in from outside (a second launch, the browser's native host, the automation
     /// API) is handled here, which runs at every frame: `ui` doesn't run while the main window
@@ -20891,6 +21010,7 @@ impl eframe::App for App {
     /// (#162). A command that opens a window gets the UI pass that creates it, minimized or not
     /// (no window is raised or focused for it beyond what the command itself does).
     fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        crate::listbench::frame_begin();
         crate::renderer::present_unpaced(frame);
         // MDM's own work: not counted as the graphics API's time to its first frame (#280).
         crate::renderer::own_work_begin();
@@ -20911,6 +21031,7 @@ impl eframe::App for App {
 
     fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
         self.paint_frame(ui, frame);
+        crate::listbench::frame_end();
     }
 }
 
@@ -27823,8 +27944,8 @@ mod delete_missing_tests {
         ];
         let mut app = app_with_items(items, true);
         let ctx = egui::Context::default();
-        let (ids, _) = app.list_rows();
-        app.check_visible_missing(&ids, 0..ids.len(), &ctx);
+        let order = app.list_order();
+        app.check_visible_missing(&order, 0..order.len(), &ctx);
 
         wait_cached(&app, &present);
         wait_cached(&app, &missing);
@@ -27864,8 +27985,8 @@ mod delete_missing_tests {
             true,
         );
         let ctx = egui::Context::default();
-        let (ids, _) = app.list_rows();
-        app.check_visible_missing(&ids, 0..1, &ctx);
+        let order = app.list_order();
+        app.check_visible_missing(&order, 0..1, &ctx);
         wait_cached(&app, &path);
         assert!(!app.list_rows().1[0].missing);
 
@@ -27892,7 +28013,7 @@ mod delete_missing_tests {
         assert!(!app.recheck_visible_on_focus);
         run_focus(true, &mut app);
         assert!(app.recheck_visible_on_focus);
-        app.check_visible_missing(&ids, 0..1, &ctx);
+        app.check_visible_missing(&order, 0..1, &ctx);
         wait_cached(&app, &path);
         assert!(
             app.list_rows().1[0].missing,
@@ -30417,6 +30538,116 @@ mod clipboard_transfer_tests {
                 "No download links were found in the clipboard. Copy a text with http, https, ftp or magnet links in it, and try again.",
             )
         );
+    }
+}
+
+/// The list made as it draws (#2726): a column filter reads only its own column's text, and
+/// passes the same downloads as one over whole rows did; a row's cells are its downloads'.
+#[cfg(test)]
+mod list_rows_tests {
+    use super::*;
+
+    fn items() -> Vec<Item> {
+        (1..=40u64)
+            .map(|id| {
+                let name = if id % 3 == 0 {
+                    format!("Project-Report-{id}.pdf")
+                } else {
+                    format!("holiday-photos-{id}.zip")
+                };
+                let url = url::Url::parse(&format!("http://127.0.0.1:9/{name}")).unwrap();
+                let dir = std::env::temp_dir().join("mdm-list-rows-test");
+                let mut it = Item::new(id, url, dir.join(&name), Category::General);
+                it.status = match id % 4 {
+                    0 => Status::Complete,
+                    1 => Status::Stopped,
+                    2 => Status::Error,
+                    _ => Status::Queued,
+                };
+                it.size = Some(id * 1000);
+                if it.status == Status::Error {
+                    it.error = Some(format!("refused {id}"));
+                }
+                it
+            })
+            .collect()
+    }
+
+    /// What the list showed before: every row made, then filtered whole.
+    fn whole_rows(app: &App) -> Vec<u64> {
+        let queued = app.queued_ids();
+        app.view_order()
+            .into_iter()
+            .map(|k| &app.items[k])
+            .filter(|it| list::matches(&app.list, &app.row(it, &queued, 0)))
+            .map(|it| it.id)
+            .collect()
+    }
+
+    #[test]
+    fn a_filter_passes_what_whole_rows_passed() {
+        let mut app = crate::app::start_disk_tests::app_with(items());
+        if let Some(q) = app.queues.first_mut() {
+            q.items.extend([3, 4, 5, 6]);
+        }
+        let filters = [
+            (0, list::Filter::Text("report".into())),
+            (0, list::Filter::Text("PHOTOS-1".into())),
+            (1, list::Filter::Values(vec!["In a queue"])),
+            (3, list::Filter::Values(vec!["Complete", "Error"])),
+            (7, list::Filter::Text("refused".into())),
+            (list::SOURCE, list::Filter::Values(vec!["Web"])),
+        ];
+        for sort in [None, Some((0, true)), Some((2, false))] {
+            app.list.sort = sort;
+            for (col, f) in &filters {
+                app.list.filters = vec![None; list::COLS];
+                app.list.filters[*col] = Some(f.clone());
+                let want = whole_rows(&app);
+                assert!(
+                    !want.is_empty(),
+                    "{col} {f:?}: a filter that passes something"
+                );
+                assert_eq!(app.shown_ids(), want, "{col} {f:?} {sort:?}");
+                let (ids, rows) = app.list_rows();
+                assert_eq!(ids, want);
+                assert_eq!(rows.len(), want.len());
+            }
+            // Two at once.
+            app.list.filters = vec![None; list::COLS];
+            app.list.filters[0] = Some(list::Filter::Text("report".into()));
+            app.list.filters[3] = Some(list::Filter::Values(vec!["Complete"]));
+            assert_eq!(app.shown_ids(), whole_rows(&app));
+        }
+        // A hidden column's filter doesn't filter.
+        app.list.filters = vec![None; list::COLS];
+        app.list.filters[7] = Some(list::Filter::Text("refused".into()));
+        app.list.visible[7] = false;
+        assert_eq!(app.shown_ids().len(), 40);
+    }
+
+    #[test]
+    fn the_rows_made_for_the_list_are_their_downloads() {
+        let app = crate::app::start_disk_tests::app_with(items());
+        let order = app.list_order();
+        let rows = ListRows {
+            app: &app,
+            order: &order,
+            queued: app.queued_ids(),
+            running: 0,
+        };
+        use list::Rows as _;
+        assert_eq!(rows.len(), 40);
+        for i in [0, 17, 39] {
+            let it = &app.items[order[i]];
+            let row = rows.row(i);
+            assert_eq!(rows.name(i), it.file_name.as_str());
+            for c in 0..list::COLS {
+                assert_eq!(rows.cell(i, c), row.cells[c], "row {i} column {c}");
+            }
+            assert_eq!(row.cells[0], it.file_name);
+            assert_eq!(row.status_group, status_group(it.status));
+        }
     }
 }
 

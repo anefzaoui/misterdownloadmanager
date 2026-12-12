@@ -417,6 +417,8 @@ right-to-left window.
 - **Shows what it did for you**: **Statistics** sums up how much, how fast, from which sites and how
   reliably MDM downloaded, today, this month or all time, kept on your computer only
   ([how](docs/download-list.md#statistics)).
+- **Stays quick with a long list**: with 10,000 downloads in it, the list still draws and scrolls
+  smoothly, even with 20 of them running, as it makes only the rows on the screen.
 - **Tells you why it can't connect**: when MDM can't reach servers while your browser can, it
   works out why on your computer (an antivirus or firewall blocking it, a Windows Firewall rule,
   a proxy or DNS that doesn't answer, a VPN) and shows the steps for that very program, once

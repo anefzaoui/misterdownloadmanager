@@ -603,6 +603,9 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ A download list of thousands stays fast: only the rows on the screen are made at each frame, so
+  a list of 10,000 downloads scrolls, sorts and filters without a pause
+  ([#2726](https://github.com/anefzaoui/misterdownloadmanager/issues/2726))
 - ✅ Mini mode: a small window of the running downloads (progress, share, speed, time left,
   Pause, Resume and Cancel) from **View → Mini mode** or the tray icon's menu, that stays open
   while the main window is hidden, opens again where it was left at its size, and stays on top
