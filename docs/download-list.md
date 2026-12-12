@@ -25,7 +25,7 @@ branches and the category or queue you were looking at.
 | **Size** | The file's size, when the server told it. |
 | **Status** | How far it is, or **Complete**, **Error** and so on. |
 | **Time left** | While it downloads. |
-| **Download duration** | How long the download was active (`MM:SS` or `HH:MM:SS`, paused time and torrent seeding excluded). Hidden by default; enable it from the column header menu or **Columns...**. |
+| **Download duration** | How long the download was active (`MM:SS` or `HH:MM:SS`): only while it ran and wasn't waiting to retry, so paused, queued and stopped time, the time MDM was closed and torrent seeding don't count. Blank for a download that began before MDM kept this time. Hidden by default; enable it from the column header menu or **Columns...**. |
 | **Average speed** | What came in over that active time (its size so far divided by its **Download duration**), so a download that was paused or waited isn't counted slower. Blank until it has active time. Hidden by default, like **Download duration**. |
 | **Transfer rate** | The current speed. |
 | **Upload speed** | A torrent: what it sends to peers, while it runs. |
@@ -127,8 +127,10 @@ nothing changes.
 
 Drag a link from a browser (or a page's text with links in it) onto the list to add it: one
 link opens **Download File Info**, several open **Link grabber** to choose which to add. Drop a
-`.torrent` file to add the torrent, a Windows Internet Shortcut (`.url`) to add the address it
-holds, or a list of addresses (`.txt`, `.ef2`) to import it. The list is outlined while
+`.torrent` file to add the torrent, an internet shortcut to add the address it holds (a Windows
+`.url` file, or a Linux desktop's link, a `.desktop` file of the Link type), or a list of addresses
+(`.txt`, `.ef2`) to import it. A shortcut that points somewhere MDM doesn't download (a file on
+your computer, a script) is not added, and MDM says why. The list is outlined while
 something you can drop is over it. On macOS and Linux, files can be dropped (links from a
 browser only on Windows).
 
@@ -152,7 +154,9 @@ Right-click the list's blank space for **Add new download**, **Select all**, **A
 
 ## Dragging files out of the list
 
-Drag a finished download from the list onto a folder, the desktop, a program (a player, an
+To put downloads in a queue, drag them onto the queue in the categories pane
+([how](queues-and-scheduler.md#put-downloads-in-a-queue)). Drag them out of MDM's window to drop
+their files elsewhere: drag a finished download from the list onto a folder, the desktop, a program (a player, an
 archive tool) or a chat to drop its file there. Select several to drag them all; downloads that
 haven't finished stay behind.
 
@@ -171,7 +175,7 @@ The right-click menu has everything you can do with a download: **Open**, **Open
 
 ## Properties
 
-**File Properties** shows a download's type, status, size and folder, its address, your description, the page it came from (**Referer**), where its server is ([country and round trip](connections-and-speed.md#where-the-server-is), as its last run saw them) and a login for the site. **Last try** and **Result** tell you how its last attempt went.
+**File Properties** shows a download's type, status, size and folder, its address, your description, the page it came from (**Referer**), where its server is ([country and round trip](connections-and-speed.md#where-the-server-is), as its last run saw them) and a login for the site. **Last try** and **Result** tell you how its last attempt went. A finished download shows instead how long it took and its average speed ([Time taken](#time-taken-and-average-speed)).
 
 - **Move** — move a finished file to another folder, or choose another folder for a download that hasn't started.
 - **Address** — for an unfinished download, you can paste a new address here. See [Resume a broken download](guide-resume-broken-download.md).
@@ -295,6 +299,27 @@ downloads at all, it says so and names the version to update to.
 
 To save only the addresses, use **Tasks → Export → To text file** or **To IDM export file**
 ([A list of links](adding-downloads.md#a-list-of-links)).
+
+## Time taken and average speed
+
+Every download keeps how long it took: the time it was actually downloading, added up over every
+run. Paused, queued or stopped time doesn't count, nor the time MDM was closed, the time it
+waited to retry after a lost connection, or a torrent's seeding. Its average speed is what came
+in over that time, so a download paused overnight isn't counted slow. Both are saved with the
+download and stay after a restart.
+
+- **Download complete** says it under the size: *Time taken: 6 min 12 sec, average speed: 11.300
+  MB/sec*.
+- **Properties** of a finished download shows **Time taken** and **Average speed** where an
+  unfinished one shows **Last try** and **Result**.
+- The list's **Download duration** and **Average speed** columns show them for every download,
+  running ones too (both hidden by default; turn them on in **Columns...** or the column header's
+  menu).
+- **Statistics** adds them up over the period you choose (below).
+
+Speeds follow your choice of bytes or bits a second. A download that began before MDM kept this
+time (an older version) shows none rather than a wrong one, even when it is resumed and finished
+now.
 
 ## Statistics
 

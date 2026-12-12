@@ -630,8 +630,10 @@ impl Error {
 
     /// A failure of the first request that a later try may not have: a busy server (429, 503),
     /// a server that is down for now (`server_down`), a network that failed to connect or went
-    /// quiet.
-    fn transient(&self) -> bool {
+    /// quiet. Never a missing file (404), a refused sign-in (401, 403), a full disk or a file
+    /// that changed. The app tries a download that failed for one of these again a few times
+    /// (Options → Connection, #2694), with [`download_retry_wait`] between the tries.
+    pub fn transient(&self) -> bool {
         match self {
             Error::Throttled(..) => true,
             Error::Status(_) => self.server_down(),
@@ -715,6 +717,16 @@ fn retry_wait(opts: &Options, failures: u32, e: &Error) -> Option<Duration> {
         }
         _ => None,
     }
+}
+
+/// How long the app waits before it starts a download that failed with a passing reason
+/// (`Error::transient`) again, for the `retried`th time (from 1, #2694). The same policy as a
+/// connection's own tries (`retry_wait`), counted on from the last of them: the download's own
+/// `max_retries` quick tries are over, so the wait goes on doubling from there (16 s, then 30 s);
+/// a busy server's Retry-After wins.
+pub fn download_retry_wait(e: &Error, retried: u32) -> Duration {
+    let opts = Options::default();
+    retry_wait(&opts, opts.max_retries + retried.max(1), e).unwrap_or(opts.retry_delay)
 }
 
 /// The longest wait a server's Retry-After gets.
@@ -10023,6 +10035,47 @@ mod tests {
         let other = Error::Status(StatusCode::from_u16(501).unwrap());
         assert!(keep_trying(&o, o.max_retries, &other, Some(now)));
         assert!(!keep_trying(&o, o.max_retries + 1, &other, Some(now)));
+    }
+
+    /// #2694: what the app tries again after a download failed, and how long it waits. A
+    /// network or server that may come back, yes; a missing file, a refused sign-in or a full
+    /// disk, never.
+    #[test]
+    fn only_passing_failures_are_tried_again_and_the_wait_goes_on_doubling() {
+        let net = |kind| Error::Net {
+            kind,
+            cause: "lab".into(),
+        };
+        let status = |n| Error::Status(StatusCode::from_u16(n).unwrap());
+        for e in [
+            net(NetKind::Connect),
+            net(NetKind::Timeout),
+            net(NetKind::Lost),
+            status(502),
+            Error::ShortBody,
+            Error::Throttled(StatusCode::SERVICE_UNAVAILABLE, None),
+        ] {
+            assert!(e.transient(), "{e}");
+        }
+        for e in [
+            status(404),
+            status(401),
+            status(403),
+            status(410),
+            net(NetKind::Tls),
+            Error::DiskFull,
+            Error::NoSpace { needed: 2, free: 1 },
+            Error::FileChanged,
+            Error::Cancelled,
+        ] {
+            assert!(!e.transient(), "{e}");
+        }
+        let lost = net(NetKind::Lost);
+        assert_eq!(download_retry_wait(&lost, 1), Duration::from_secs(16));
+        assert_eq!(download_retry_wait(&lost, 2), Duration::from_secs(30));
+        assert_eq!(download_retry_wait(&lost, 9), Duration::from_secs(30));
+        let after = Error::Throttled(StatusCode::TOO_MANY_REQUESTS, Some(Duration::from_secs(5)));
+        assert_eq!(download_retry_wait(&after, 1), Duration::from_secs(5));
     }
 
     #[test]

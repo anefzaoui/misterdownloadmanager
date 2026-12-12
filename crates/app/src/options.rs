@@ -192,6 +192,9 @@ const TRANSFER: &str = crate::i18n::mark("Export / Import...");
 /// Options → Remote's page number (the tabs' numbers).
 const REMOTE_PAGE: usize = 11;
 
+/// The most tries Options → Connection's "Retries when a download fails" allows (#2694).
+const RETRIES_MAX: u32 = 20;
+
 /// Where General's checkboxes start, and how far apart they are (#2434: 15, were 16; on
 /// macOS, a row more, 14 from y 90, were 15 from y 94): Send crash reports automatically, the
 /// last, still ends before the shortcut's row.
@@ -409,6 +412,8 @@ pub struct OptionsDialog {
     cat_dir: String,
     /// Connection → "Default max. conn. number", as typed.
     conns: String,
+    /// Connection → "Retries when a download fails" (#2694), as typed.
+    retries: String,
     mb: String,
     /// File types → "Don't take files smaller than", as typed (KB).
     min_kb: String,
@@ -659,6 +664,7 @@ impl OptionsDialog {
             browser_rows: Default::default(),
             cat_dir: display_dir(&s.category_dir(Category::General, downloads)),
             conns: s.max_connections.clamp(1, s.connection_limit()).to_string(),
+            retries: s.retry_failed.min(RETRIES_MAX).to_string(),
             mb: s.limits_mb.to_string(),
             min_kb: s.capture_min_kb.to_string(),
             hours: s.limits_hours.to_string(),
@@ -951,6 +957,11 @@ impl OptionsDialog {
             .parse()
             .unwrap_or(8)
             .clamp(1, s.connection_limit());
+        s.retry_failed = self
+            .retries
+            .parse()
+            .unwrap_or(s.retry_failed)
+            .min(RETRIES_MAX);
         s.limits_mb = self.mb.parse().unwrap_or(s.limits_mb).max(1);
         s.capture_min_kb = self.min_kb.parse().unwrap_or(0);
         s.limits_hours = self.hours.parse().unwrap_or(s.limits_hours).max(1);
@@ -981,6 +992,7 @@ impl OptionsDialog {
         tick_manual_protocols(&mut self.s);
         let s = &self.s;
         self.conns = s.max_connections.clamp(1, s.connection_limit()).to_string();
+        self.retries = s.retry_failed.min(RETRIES_MAX).to_string();
         self.mb = s.limits_mb.to_string();
         self.min_kb = s.capture_min_kb.to_string();
         self.hours = s.limits_hours.to_string();
@@ -2679,7 +2691,8 @@ impl OptionsDialog {
             63.0,
             399.0,
         );
-        group(ui, o, 21.0, 102.0, 380.0, 195.0, "Max. connections number");
+        // 27 px shorter than it was (its list 28 px shorter), for Retries under it (#2694).
+        group(ui, o, 21.0, 102.0, 380.0, 168.0, "Max. connections number");
         let label = crate::i18n::t("Default max. conn. number");
         let (rect, cut) = winui::label_into(
             &p,
@@ -2776,7 +2789,7 @@ impl OptionsDialog {
         let (dbl, del_key) = report(
             ui,
             o,
-            r(o, 30.0, 184.0, col_x - 8.0 - 30.0, 100.0),
+            r(o, 30.0, 184.0, col_x - 8.0 - 30.0, 72.0),
             // i18n: column titles: the server, and the number of connections allowed to it
             &[
                 (crate::i18n::mark("Server"), 241.0),
@@ -2794,7 +2807,7 @@ impl OptionsDialog {
             .filter(|i| *i < self.s.conn_exceptions.len());
         let new = winui::button_light(
             ui,
-            r(o, col_x, 195.0, col_w, 21.0),
+            r(o, col_x, 186.0, col_w, 21.0),
             // i18n: button: create a new item
             "New",
             ButtonKind::Normal,
@@ -2807,12 +2820,12 @@ impl OptionsDialog {
             ButtonKind::Disabled
         };
         // i18n: verb: delete the item
-        let del = winui::button_light(ui, r(o, col_x, 224.0, col_w, 21.0), "Delete", kind, false)
+        let del = winui::button_light(ui, r(o, col_x, 212.0, col_w, 21.0), "Delete", kind, false)
             .clicked()
             || del_key;
         let edit =
             // i18n: verb: edit the item
-            winui::button_light(ui, r(o, col_x, 254.0, col_w, 21.0), "Edit", kind, false)
+            winui::button_light(ui, r(o, col_x, 238.0, col_w, 21.0), "Edit", kind, false)
                 .clicked();
         if new {
             self.sub = Some(Sub::Exception(None, String::new(), "1".into()));
@@ -2826,6 +2839,7 @@ impl OptionsDialog {
                 self.sub = Some(Sub::Exception(Some(i), server, n.to_string()));
             }
         }
+        self.retries_row(ui, o);
         // Download limits (shared with the Scheduler's page).
         let gp = r(o, 21.0, 315.0, 380.0, 82.0);
         let gap = winui::caption_gap(&p, o.x + 37.0, o.x + 132.0, "Download limits", true);
@@ -2955,6 +2969,41 @@ impl OptionsDialog {
                 editing: None,
             })));
         }
+    }
+
+    /// Connection → "Retries when a download fails" (#2694): how many times a download that
+    /// failed for a reason that may pass starts again by itself (0: never), its box where the
+    /// default number of connections has its own.
+    fn retries_row(&mut self, ui: &mut Ui, o: Pos2) {
+        let p = ui.painter().clone();
+        // i18n: Options → Connection (#2694): label before a number box: how many times a download that failed for a reason that may pass (the network, a busy server) starts again by itself; 0 = never
+        let label = crate::i18n::t("Retries when a download fails:");
+        let (rect, cut) = winui::label_into(
+            &p,
+            o.x + 21.0,
+            o.y + 291.0,
+            label,
+            LIGHT_TEXT(),
+            o.x + 260.0,
+            o.x + 21.0,
+        );
+        if cut {
+            winui::full_on_hover(ui, rect, "opt-retries-label", label);
+        }
+        let spin = winui::spin_box(
+            ui,
+            r(o, 268.0, 278.0, 101.0, 21.0),
+            &mut self.retries,
+            0,
+            u64::from(RETRIES_MAX),
+            true,
+            "opt-retries",
+        );
+        winui::name(&spin, label);
+        spin.on_hover_text(crate::i18n::t(
+            // i18n: tooltip of Options → Connection's "Retries when a download fails:" (#2694)
+            "A download that fails because of the network, a busy or unreachable server or a timeout starts again by itself this many times, a short wait apart, and goes on from where it stopped. It keeps its place in its queue meanwhile. Never for a missing file, a refused password or a full disk. 0: off",
+        ));
     }
 
     fn proxy(&mut self, ui: &mut Ui, o: Pos2) {

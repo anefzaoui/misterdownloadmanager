@@ -1026,6 +1026,38 @@ fn drag_carries(
         .collect()
 }
 
+/// Rows dragged from the list (#2692), followed while the pointer is in the main window.
+struct RowDrag {
+    /// The downloads dragged: the selection when the drag began.
+    ids: Vec<u64>,
+    /// The queue under the pointer that takes at least one of them (the Categories pane's row
+    /// shows it), as found at this frame's tree.
+    over: Option<usize>,
+    /// The shut Queues branch under the pointer, since when: it opens after a moment, as a
+    /// tree's branches do under a drag.
+    opening: Option<std::time::Instant>,
+}
+
+/// Downloads `ids` as they go to a queue (#2692), each with whether it is finished: in the list's
+/// order (`rows`), then those not shown as given, so a queue lists them as they were seen.
+/// Downloads no longer in the list are left out.
+fn queue_order(items: &[Item], rows: &[u64], ids: &[u64]) -> Vec<(u64, bool)> {
+    let wanted: std::collections::HashSet<u64> = ids.iter().copied().collect();
+    let shown: std::collections::HashSet<u64> = rows.iter().copied().collect();
+    let finished: HashMap<u64, bool> = items
+        .iter()
+        .filter(|i| wanted.contains(&i.id))
+        .map(|i| (i.id, i.status == Status::Complete))
+        .collect();
+    let mut seen = std::collections::HashSet::new();
+    rows.iter()
+        .filter(|id| wanted.contains(id))
+        .chain(ids.iter().filter(|id| !shown.contains(id)))
+        .filter(|id| seen.insert(**id))
+        .filter_map(|id| finished.get(id).map(|f| (*id, *f)))
+        .collect()
+}
+
 /// Download `item` goes on from `url` (Refresh download address, by hand in File Properties or
 /// from the browser's next download of the file): no longer waiting for one, its failure behind
 /// it. Its resume state follows (`App::rewrite_state`).
@@ -1792,6 +1824,8 @@ pub struct App {
     selection: crate::selection::Selection,
     view: View,
     show_categories: bool,
+    /// Rows dragged from the list, while the pointer is in the window (#2692).
+    row_drag: Option<RowDrag>,
     /// The node the list was last drawn for (a new one starts at the top).
     list_view: View,
     /// The download Move/Rename's dialog is for (winui::start_pick answers later).
@@ -2503,56 +2537,141 @@ fn torrent_file_path(s: &str) -> bool {
     }
 }
 
-/// The most of a .url file read: Explorer's own are a few lines, so a file grown past this is
-/// not one, and is not read on the window's thread.
+/// The most of a shortcut file read: Explorer's own .url files and a desktop's .desktop links are
+/// a few lines, so a file grown past this is not one, and is not read on the window's thread.
 const SHORTCUT_LIMIT: u64 = 64 * 1024;
 
-/// The address a Windows Internet Shortcut (.url) dropped on MDM names (#2684): read from its
-/// `[InternetShortcut]` section, to go the way a dropped link does. `None`: not a .url file,
-/// one that can't be read, or one with no address in it, so the file itself goes on as before.
-fn shortcut_address(s: &str) -> Option<String> {
-    use std::io::Read as _;
-    let path = std::path::Path::new(s.trim().trim_matches('"'));
-    if !path
-        .extension()
-        .is_some_and(|e| e.eq_ignore_ascii_case("url"))
-    {
-        return None;
-    }
-    let mut bytes = Vec::new();
-    std::fs::File::open(path)
-        .ok()?
-        .take(SHORTCUT_LIMIT + 1)
-        .read_to_end(&mut bytes)
-        .ok()?;
-    if bytes.len() as u64 > SHORTCUT_LIMIT {
-        return None;
-    }
-    let url = internet_shortcut_url(&crate::transfer::list_text(&bytes))?;
-    // Only an address MDM downloads (http, https, ftp, a magnet link). Anything else in a
-    // shortcut (a `file://` link, a path on this computer) is ignored, as before (#2684): a
-    // shortcut never stands in for a local list or .torrent file nobody dropped.
-    let downloadable = url::Url::parse(&url).is_ok_and(|u| mdm_engine::supported(&u))
-        || mdm_torrent::Source::magnet(&url).is_some();
-    downloadable.then_some(url)
+/// A file dropped on MDM read as an internet shortcut (#2684): a Windows Internet Shortcut
+/// (`.url`, from the desktop or Favorites) or a Linux desktop's link (`.desktop` with
+/// `Type=Link`, from GNOME's or KDE's desktop and file managers), on every system.
+#[derive(Debug, PartialEq, Eq)]
+enum Shortcut {
+    /// Not a shortcut (another file, one that can't be read, a `.desktop` that starts a
+    /// program): it goes on as any dropped file.
+    NotOne,
+    /// The address it points to, one MDM downloads: it goes the way a dropped link goes.
+    Address(String),
+    /// A shortcut MDM doesn't follow, and why, for the user.
+    Refused(String),
 }
 
-/// The `URL=` line of a Windows Internet Shortcut's text: the first one in its
-/// `[InternetShortcut]` section, as Explorer writes it, trimmed; `None` when the section or the
-/// line isn't there. Sections and keys are taken without case, as Windows reads them.
-fn internet_shortcut_url(text: &str) -> Option<String> {
-    let mut section = "";
+/// Reads `s`, a dropped path, as an internet shortcut ([`Shortcut`]). The file is untrusted: only
+/// its first `SHORTCUT_LIMIT` bytes are read, only its address line is looked at (`URL=` in
+/// `[InternetShortcut]`, or in a `.desktop` link's `[Desktop Entry]`), and only an address MDM
+/// downloads is taken (http, https, ftp, a magnet link); nothing in it is run or opened.
+fn read_shortcut(s: &str) -> Shortcut {
+    use std::io::Read as _;
+    let path = std::path::Path::new(s.trim().trim_matches('"'));
+    let ext = path
+        .extension()
+        .map(|e| e.to_string_lossy().to_ascii_lowercase());
+    let kind = match ext.as_deref() {
+        Some("url") => ShortcutKind::Windows,
+        Some("desktop") => ShortcutKind::Desktop,
+        _ => return Shortcut::NotOne,
+    };
+    let mut bytes = Vec::new();
+    let read =
+        std::fs::File::open(path).and_then(|f| f.take(SHORTCUT_LIMIT + 1).read_to_end(&mut bytes));
+    if read.is_err() {
+        return Shortcut::NotOne;
+    }
+    let name = path
+        .file_name()
+        .map_or_else(|| s.to_owned(), |n| n.to_string_lossy().into_owned());
+    let refused = |template: &str| {
+        Shortcut::Refused(crate::i18n::fmt(
+            template,
+            &[("item", &crate::i18n::isolate(&name))],
+        ))
+    };
+    if bytes.len() as u64 > SHORTCUT_LIMIT {
+        return refused(crate::i18n::t(
+            // i18n: a file dropped on MDM ends in .url or .desktop but is far bigger than a shortcut; {item} is its file name
+            "Not added: {item} is too large to be an internet shortcut.",
+        ));
+    }
+    let text = crate::transfer::list_text(&bytes);
+    let url = match kind {
+        ShortcutKind::Windows => shortcut_key(&text, "InternetShortcut"),
+        ShortcutKind::Desktop => {
+            // A .desktop file is a link only with Type=Link; others start a program.
+            if !shortcut_key_named(&text, "Desktop Entry", "Type")
+                .is_some_and(|t| t.eq_ignore_ascii_case("Link"))
+            {
+                return Shortcut::NotOne;
+            }
+            shortcut_key(&text, "Desktop Entry")
+        }
+    };
+    let Some(url) = url else {
+        return refused(crate::i18n::t(
+            // i18n: a dropped internet shortcut (.url or .desktop file) has no address in it; {item} is its file name
+            "Not added: the shortcut {item} has no address in it.",
+        ));
+    };
+    // Only an address MDM downloads (http, https, ftp, a magnet link). Anything else (a
+    // `file://` link, `javascript:`, a path on this computer) is refused, saying why: a shortcut
+    // never stands in for a local file nobody dropped, nor for a script.
+    let parsed = url::Url::parse(&url);
+    if parsed.as_ref().is_ok_and(mdm_engine::supported)
+        || mdm_torrent::Source::magnet(&url).is_some()
+    {
+        return Shortcut::Address(url);
+    }
+    match parsed {
+        // `C:\x` reads as an address whose scheme is the drive letter: a path, below.
+        Ok(u) if u.scheme().len() > 1 => Shortcut::Refused(crate::i18n::fmt(
+            crate::i18n::t(
+                // i18n: a dropped internet shortcut points to an address MDM won't download; {item} is its file name, {scheme} the address's kind as written ("file:", "javascript:")
+                "Not added: the shortcut {item} points to a {scheme} address. MDM downloads only http, https, ftp and magnet links.",
+            ),
+            &[
+                ("item", &crate::i18n::isolate(&name)),
+                ("scheme", &crate::i18n::isolate(&format!("{}:", u.scheme()))),
+            ],
+        )),
+        _ => refused(crate::i18n::t(
+            // i18n: a dropped internet shortcut's address isn't a web address at all; {item} is its file name
+            "Not added: the shortcut {item} doesn't point to a web address. MDM downloads only http, https, ftp and magnet links.",
+        )),
+    }
+}
+
+/// Which kind of shortcut a dropped file is, by its name.
+#[derive(Clone, Copy)]
+enum ShortcutKind {
+    /// `.url`: Windows' Internet Shortcut.
+    Windows,
+    /// `.desktop`: a Linux desktop entry, a link when its `Type` is `Link`.
+    Desktop,
+}
+
+/// The `URL` key of a shortcut's text in its section `section` (`InternetShortcut` for a .url,
+/// `Desktop Entry` for a .desktop link), trimmed; `None` when the section or the key isn't there
+/// or is empty. KDE writes a link's address as `URL[$e]` (`$e`: expand variables), read as the
+/// same key; nothing is expanded.
+fn shortcut_key(text: &str, section: &str) -> Option<String> {
+    shortcut_key_named(text, section, "URL")
+        .or_else(|| shortcut_key_named(text, section, "URL[$e]"))
+}
+
+/// The first non-empty value of `key` in section `section` of an INI-like text (a .url or a
+/// .desktop file), trimmed. Sections and keys are taken without case, as Windows reads them; no
+/// other key is looked at.
+fn shortcut_key_named(text: &str, section: &str, key: &str) -> Option<String> {
+    let mut current = "";
     for line in text.lines() {
         let line = line.trim();
         if let Some(name) = line.strip_prefix('[').and_then(|l| l.strip_suffix(']')) {
-            section = name.trim();
-        } else if section.eq_ignore_ascii_case("InternetShortcut")
-            && let Some((key, value)) = line.split_once('=')
-            && key.trim().eq_ignore_ascii_case("URL")
+            current = name.trim();
+        } else if current.eq_ignore_ascii_case(section)
+            && let Some((k, value)) = line.split_once('=')
+            && k.trim().eq_ignore_ascii_case(key)
         {
-            let url = value.trim();
-            if !url.is_empty() {
-                return Some(url.to_owned());
+            let value = value.trim();
+            if !value.is_empty() {
+                return Some(value.to_owned());
             }
         }
     }
@@ -3064,6 +3183,7 @@ impl App {
             selection: Default::default(),
             view,
             show_categories,
+            row_drag: None,
             all_open,
             unfinished_open,
             finished_open,
@@ -3386,6 +3506,31 @@ impl App {
             Some(t) if !self.selection.contains(t) => vec![t],
             _ => self.selection.ids().to_vec(),
         }
+    }
+
+    /// Add to queue / Move to queue, and downloads dragged onto a queue in the Categories pane
+    /// (#2692): `ids` go to the end of queue `q` in the list's order, out of any other queue,
+    /// finished ones only to a synchronization queue (`queue::move_into`). Saved with the
+    /// settings. Returns how many moved.
+    fn move_to_queue(&mut self, ids: &[u64], q: usize) -> usize {
+        let order = queue_order(&self.items, &self.view_ids(), ids);
+        let moved = crate::queue::move_into(&mut self.queues, &order, q);
+        self.dirty |= moved > 0;
+        moved
+    }
+
+    /// How many of downloads `ids` queue `q` would take ([`Self::move_to_queue`]): a drag shows
+    /// the queue as its target only when it takes one.
+    fn queue_takes(&self, ids: &[u64], q: usize) -> usize {
+        let Some(queue) = self.queues.get(q) else {
+            return 0;
+        };
+        let ids: std::collections::HashSet<u64> = ids.iter().copied().collect();
+        self.items
+            .iter()
+            .filter(|i| ids.contains(&i.id))
+            .filter(|i| crate::queue::can_join(queue, i.id, i.status == Status::Complete))
+            .count()
     }
 
     /// The downloads the selection-wide commands would act on.
@@ -5299,6 +5444,12 @@ impl App {
                 crate::columns::for_shot(tab, window == "column-drag");
                 ctx.request_repaint();
             }
+            // Off-screen test copies: pointer steps played into the main window
+            // (`pointer:d:x,y;m:x,y;w:ms;u:x,y`, testpointer.rs): rows dragged onto a queue
+            // (#2692's checks), where a posted mouse message loses its place.
+            "pointer" if crate::offscreen() => {
+                crate::testpointer::play(ctx, tab);
+            }
             // Add torrent with its magnet box empty, as the toolbar's Add magnet link opens it.
             "add-magnet" => self.run(Cmd::AddMagnet, None, ctx),
             // Off-screen test copies: Download later's queue selection panel for the first
@@ -6567,6 +6718,10 @@ impl App {
         self.stopped_by_hand.remove(&id);
         // Queues never start one whose saving failed (`member_of`): this is the user's start.
         self.saved_by_hand.remove(&id);
+        // Started now: no longer waiting to start again by itself (#2694).
+        if let Some(item) = self.item(id) {
+            item.retry = None;
+        }
         let rt = self.rt.clone();
         let moving = self.mover.is_moving(id);
         let Some(item) = self.item(id) else { return };
@@ -6969,6 +7124,15 @@ impl App {
     /// kill it as before (a later start sets its recording aside, never over it). With `keep`
     /// (`keep_by_hand`), an endless stream is kept instead (`Job::keep`).
     fn halt(&mut self, id: u64, keep: bool) {
+        // A failed download waiting to start again by itself (#2694) doesn't: stopped, as Stop
+        // leaves any other.
+        if let Some(item) = self.item(id) {
+            item.retried = 0;
+            if item.retry.take().is_some() {
+                item.status = Status::Stopped;
+                self.dirty = true;
+            }
+        }
         // A video waiting for its place doesn't start, nor a gallery waiting for its helpers.
         self.video_places.unwait(id);
         self.gallery_waits.retain(|w| w.0 != id);
@@ -7011,6 +7175,12 @@ impl App {
         ids.extend(&self.quota.held);
         ids.extend(self.video_places.waiting_ids());
         ids.extend(self.gallery_waits.iter().map(|w| w.0));
+        ids.extend(
+            self.items
+                .iter()
+                .filter(|i| i.retry.is_some())
+                .map(|i| i.id),
+        );
         ids
     }
 
@@ -12848,6 +13018,7 @@ impl App {
         // one waiting for a newer helper (#1544).
         // So does one whose files are being moved (#1739): it starts once they are there.
         if self.video_places.waiting(id)
+            || i.retry.is_some()
             || self.healing.contains_key(&id)
             || self.relocating.contains_key(&id)
             || i.move_from.is_some()
@@ -13010,6 +13181,63 @@ impl App {
         }
     }
 
+    /// A download that just failed: when Options → Connection's "Retries when a download fails"
+    /// allows another try and its reason may pass (`mdm_engine::Error::transient`: the network,
+    /// a busy or unreachable server, a timeout; never a missing file, a refused sign-in or a
+    /// full disk), it starts again by itself after the engine's own wait
+    /// (`download_retry_wait`), keeping its place in its queue and what it downloaded (#2694).
+    /// Whether it does: then it isn't counted as failed yet.
+    fn retry_later(&mut self, id: u64) -> bool {
+        let limit = self.settings.retry_failed;
+        let by_hand = self.stopped_by_hand.contains(&id) || self.saved_by_hand.contains(&id);
+        let Some(item) = self.item(id) else {
+            return false;
+        };
+        let failure = item.snap.as_ref().and_then(|s| s.failure.as_ref());
+        let Some(try_no) = retry_try(limit, item.retried, failure).filter(|_| !by_hand) else {
+            item.retried = 0;
+            return false;
+        };
+        let wait = failure.map_or(Duration::ZERO, |e| {
+            mdm_engine::download::download_retry_wait(e, try_no)
+        });
+        item.retried = try_no;
+        item.retry = Some(model::RetrySoon {
+            at: Instant::now() + wait,
+            try_no,
+            of: limit,
+        });
+        tracing::info!(
+            "download {id}: the failure may pass; trying again in {} s ({try_no} of {limit})",
+            wait.as_secs()
+        );
+        self.dirty = true;
+        true
+    }
+
+    /// The failed downloads whose wait to start again by themselves is over start (#2694); the
+    /// others' status counts their seconds down.
+    fn retry_due(&mut self, ctx: &egui::Context) {
+        let now = Instant::now();
+        let due: Vec<u64> = self
+            .items
+            .iter()
+            .filter(|i| i.retry.is_some_and(|r| r.at <= now))
+            .map(|i| i.id)
+            .collect();
+        for id in due {
+            if let Some(item) = self.item(id)
+                && let Some(r) = item.retry.take()
+            {
+                tracing::info!("download {id}: trying again ({} of {})", r.try_no, r.of);
+            }
+            self.start(id, false);
+        }
+        if self.items.iter().any(|i| i.retry.is_some()) {
+            ctx.request_repaint_after(Duration::from_millis(500));
+        }
+    }
+
     /// Nothing left to download (#2487): no queue running (it would start more) or waiting for
     /// its start time with something to download, no download downloading (a torrent only
     /// sharing is Complete, and doesn't count), and nothing MDM still does with a finished one
@@ -13098,7 +13326,11 @@ impl App {
             .filter(|i| {
                 // Started, its place being looked at first (videoplace.rs), or its part file
                 // moving before it goes on (#1739): running, as for its queue.
-                i.live.is_some() || self.video_places.waiting(i.id) || i.move_from.is_some()
+                // Failed, and about to start again by itself (#2694): still running.
+                i.live.is_some()
+                    || self.video_places.waiting(i.id)
+                    || i.move_from.is_some()
+                    || i.retry.is_some()
             })
             .map(|i| i.id)
             .collect();
@@ -13240,7 +13472,10 @@ impl App {
                 // A finished torrent being shared: its sharing stops (#2577).
                 self.stop_sharing(&many);
                 for id in many {
-                    if self.item(id).is_some_and(|i| i.live.is_some()) {
+                    if self
+                        .item(id)
+                        .is_some_and(|i| i.live.is_some() || i.retry.is_some())
+                    {
                         self.stop_by_hand(id);
                     }
                 }
@@ -13285,31 +13520,7 @@ impl App {
                 self.dirty = true;
             }
             Cmd::AddToQueue(q) => {
-                // "Move to queue" for a download already in one: it leaves that queue.
-                let done: Vec<u64> = many
-                    .iter()
-                    .copied()
-                    .filter(|id| {
-                        self.items
-                            .iter()
-                            .any(|i| i.id == *id && i.status == Status::Complete)
-                    })
-                    .collect();
-                for id in many {
-                    // Finished files go only to synchronization queues.
-                    if done.contains(&id) && !self.queues[q].sync {
-                        continue;
-                    }
-                    for (k, other) in self.queues.iter_mut().enumerate() {
-                        if k != q {
-                            other.items.retain(|x| *x != id);
-                        }
-                    }
-                    if !self.queues[q].items.contains(&id) {
-                        self.queues[q].items.push(id);
-                    }
-                }
-                self.dirty = true;
+                self.move_to_queue(&many, q);
             }
             Cmd::RemoveFromQueue => {
                 for id in many {
@@ -14058,12 +14269,18 @@ impl App {
         failed.retain(|id| !self.heal_if_outdated(*id, ctx));
         // A folder that can't be written: another that can, and on it goes (#2544).
         failed.retain(|id| !self.move_if_unwritable(*id, ctx));
+        // Failed for a reason that may pass: it starts again by itself, a few times (#2694).
+        failed.retain(|id| !self.retry_later(*id));
+        self.retry_due(ctx);
         failed.extend(self.healed(ctx));
         failed.extend(self.relocated(ctx));
         self.record_stats(&finished, &failed);
         for id in &finished {
             self.heal_retry.remove(id);
             self.interactive_starts.remove(id);
+            if let Some(item) = self.item(*id) {
+                item.retried = 0;
+            }
         }
         for id in &failed {
             if self.interactive_starts.remove(id)
@@ -14665,6 +14882,8 @@ impl App {
         use crate::finish::Standing;
         if i.live.is_some()
             || i.status == Status::Downloading
+            // Failed, and about to start again by itself (#2694).
+            || i.retry.is_some()
             || self.quota.held.contains(&i.id)
             || self.healing.contains_key(&i.id)
             || self.relocating.contains_key(&i.id)
@@ -14803,9 +15022,10 @@ impl App {
     fn toolbar_buttons(&self) -> [(Icon, &'static str, bool, Cmd); 12] {
         let picked = self.chosen(None);
         // A finished torrent being shared stops too (#2577).
+        // So does a failed one waiting to start again by itself (#2694).
         let running = picked
             .iter()
-            .any(|i| i.live.is_some() || i.sharing.stoppable());
+            .any(|i| i.live.is_some() || i.sharing.stoppable() || i.retry.is_some());
         let resumable = picked.iter().any(|i| i.can_start());
         let deletable = picked.iter().any(|i| i.live.is_none());
         let can_stop_all = self.can_stop_all();
@@ -14861,9 +15081,10 @@ impl App {
         let sel = self.selected_item();
         let picked = self.chosen(None);
         // A finished torrent being shared stops too (#2577).
+        // So does a failed one waiting to start again by itself (#2694).
         let running = picked
             .iter()
-            .any(|i| i.live.is_some() || i.sharing.stoppable());
+            .any(|i| i.live.is_some() || i.sharing.stoppable() || i.retry.is_some());
         let resumable = picked.iter().any(|i| i.can_start());
         let deletable = picked.iter().any(|i| i.live.is_none());
         let can_stop_all = self.can_stop_all();
@@ -16487,6 +16708,37 @@ impl App {
         }
     }
 
+    /// Rows dragged over the Categories pane (#2692): `over` is the tree row under the pointer and
+    /// whether it takes them. A queue that does is the drag's target; the shut Queues branch held
+    /// under the pointer for a moment opens, so its queues can be reached.
+    fn drag_over_tree(
+        &mut self,
+        rows: &[(TreeRow<'static>, Option<View>, Branch)],
+        over: Option<(usize, bool)>,
+    ) {
+        let Some(d) = &mut self.row_drag else {
+            return;
+        };
+        d.over = match over.map(|(k, takes)| (rows[k].1, takes)) {
+            Some((Some(View::Queue(q)), true)) => Some(q),
+            _ => None,
+        };
+        let on_shut_queues =
+            over.is_some_and(|(k, _)| rows[k].2 == Branch::Queues) && !self.queues_open;
+        if !on_shut_queues {
+            d.opening = None;
+            return;
+        }
+        let since = *d.opening.get_or_insert_with(std::time::Instant::now);
+        let wait = std::time::Duration::from_millis(700);
+        if since.elapsed() >= wait {
+            d.opening = None;
+            self.queues_open = true;
+        } else {
+            self.ui_ctx.request_repaint_after(wait - since.elapsed());
+        }
+    }
+
     fn toggle(&mut self, b: Branch) {
         match b {
             Branch::All => self.all_open = !self.all_open,
@@ -16803,7 +17055,10 @@ impl App {
             None => {}
         }
 
-        // Categories pane.
+        // Categories pane. A drag's target is found anew in it each frame (none while it's shut).
+        if let Some(d) = &mut self.row_drag {
+            d.over = None;
+        }
         let list_left = if self.show_categories {
             let rows = self.tree_rows();
             let tree: Vec<TreeRow<'_>> = rows.iter().map(|(r, ..)| r.clone()).collect();
@@ -16874,7 +17129,21 @@ impl App {
                     tree_event = Some(TreeEvent::Toggle(at));
                 }
             }
-            if let Some(ev) = chrome::categories(
+            // Downloads dragged from the list (#2692): a queue that takes one of them is a target.
+            let targets: Vec<bool> = rows
+                .iter()
+                .map(|(_, v, _)| match (v, &self.row_drag) {
+                    (Some(View::Queue(q)), Some(d)) => self.queue_takes(&d.ids, *q) > 0,
+                    _ => false,
+                })
+                .collect();
+            let takes = |k: usize| targets.get(k).copied().unwrap_or(false);
+            let mut drop = chrome::TreeDrop {
+                takes: &takes,
+                over: None,
+            };
+            let dragged = self.row_drag.is_some();
+            let ev = chrome::categories(
                 ui,
                 &mut self.icons,
                 o,
@@ -16882,9 +17151,11 @@ impl App {
                 right,
                 &tree,
                 self.tree_keys && free,
-            )
-            .or(tree_event)
-            {
+                dragged.then_some(&mut drop),
+            );
+            let over = drop.over.map(|k| (k, targets[k]));
+            self.drag_over_tree(&rows, over);
+            if let Some(ev) = ev.or(tree_event) {
                 // A click in the tree gives it the keys.
                 self.give_keys(Pane::Tree);
                 match ev {
@@ -17034,21 +17305,16 @@ impl App {
                 });
             }
         }
-        // Rows dragged (#1210): the finished ones' files go out, as Explorer's do: Windows,
-        // Linux on X11 and XWayland, macOS (dialogs::drag_downloads_out says how, and why not on
-        // MDM's own Wayland windows). Android has no such drag: a drag from a row does nothing.
-        #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
-        if r.drag_out.is_some() {
-            let files = drag_carries(&self.items, &ids, |id| self.selection.contains(id));
-            if !files.is_empty() {
-                dialogs::drag_downloads_out(
-                    &ctx,
-                    crate::MAIN_TITLE,
-                    files,
-                    dialogs::DraggedFrom::List,
-                );
-            }
+        // Rows dragged: MDM's own drag while in the window, onto a queue (#2692); out of it,
+        // their files (#1210). `follow_row_drag` says how.
+        if r.drag_rows.is_some() {
+            self.row_drag = Some(RowDrag {
+                ids: self.selection.ids().to_vec(),
+                over: None,
+                opening: None,
+            });
         }
+        self.follow_row_drag(&ctx, &ids);
         // Something droppable over the window: the list is where it goes.
         let dragging = self.drops.over() || ctx.input(|i| !i.raw.hovered_files.is_empty());
         if dragging {
@@ -18117,6 +18383,88 @@ impl App {
         false
     }
 
+    /// Rows dragged from the list (#2692), each frame until the button is let go. In the window
+    /// the drag is MDM's own: a queue in the Categories pane that takes at least one of them is
+    /// the target (the pane paints it, a tip under the pointer says what a drop does); let go
+    /// there, they move into it as Move to queue moves them; let go anywhere else, or Escape,
+    /// and nothing happens. A drop never stops, restarts or deletes a download. Once the pointer
+    /// leaves the window, the drag becomes the system's and the finished ones' files go out as
+    /// Explorer's do (#1210): Windows, Linux on X11 and XWayland, macOS
+    /// (`dialogs::drag_downloads_out` says how, and why not on MDM's own Wayland windows).
+    /// Android has no such drag out: there the pointer never leaves the window.
+    fn follow_row_drag(&mut self, ctx: &egui::Context, shown: &[u64]) {
+        let Some(drag) = &self.row_drag else {
+            return;
+        };
+        let (down, at, escape) = ctx.input(|i| {
+            (
+                i.pointer.primary_down(),
+                i.pointer.latest_pos(),
+                i.key_pressed(egui::Key::Escape),
+            )
+        });
+        let over = drag.over;
+        if escape {
+            self.row_drag = None;
+            return;
+        }
+        if !down {
+            let ids = self.row_drag.take().map(|d| d.ids).unwrap_or_default();
+            if let Some(q) = over {
+                let moved = self.move_to_queue(&ids, q);
+                tracing::info!("{moved} downloads dragged onto queue {q}");
+            }
+            return;
+        }
+        // Out of the window: the pointer's place outside it, as the window system goes on giving
+        // it while the button is held. A pointer that is only "gone" for a moment (Windows says
+        // so when the pointer leaves, before its next place) is not yet out.
+        if at.is_some_and(|p| !ctx.viewport_rect().contains(p)) {
+            self.row_drag = None;
+            // Never from an off-screen test copy: its pointer may be played (testpointer.rs), and
+            // the system's drag would follow the real one, button up, and drop where it is.
+            #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
+            if !crate::offscreen() {
+                let files = drag_carries(&self.items, shown, |id| self.selection.contains(id));
+                if !files.is_empty() {
+                    dialogs::drag_downloads_out(
+                        ctx,
+                        crate::MAIN_TITLE,
+                        files,
+                        dialogs::DraggedFrom::List,
+                    );
+                }
+            }
+            #[cfg(target_os = "android")]
+            let _ = shown;
+            return;
+        }
+        // Over a target, the pointer as it is and a tip; anywhere else, "no drop", as Windows'
+        // own drags show.
+        let Some(q) = over else {
+            ctx.set_cursor_icon(egui::CursorIcon::NoDrop);
+            return;
+        };
+        let n = self.queue_takes(&drag.ids, q);
+        let name = self.queues.get(q).map_or("", |q| crate::i18n::t(&q.name));
+        let tip = crate::i18n::fmt(
+            &crate::i18n::tn(
+                n as u64,
+                // i18n: tip beside the pointer while downloads are dragged onto a queue in the Categories pane: what letting go does; {queue} is the queue's name
+                "Move {n} download to {queue}",
+                "Move {n} downloads to {queue}",
+            ),
+            &[("queue", &crate::i18n::isolate(name))],
+        );
+        egui::Tooltip::always_open(
+            ctx.clone(),
+            egui::LayerId::background(),
+            egui::Id::unique("row-drag-tip"),
+            egui::PopupAnchor::Pointer,
+        )
+        .show(|ui| ui.label(tip));
+    }
+
     /// What was dropped on the main window (its OLE target on Windows; winit's dropped files on
     /// macOS and Linux, which hand over files only).
     fn main_drops(&mut self, ctx: &egui::Context) {
@@ -18137,16 +18485,41 @@ impl App {
     }
 
     /// Links or files dropped (on the main window, on the drop target): one address, a magnet
-    /// link, a .torrent file or a Windows Internet Shortcut (.url) naming one goes the usual
-    /// way (Download File Info, Add torrent); several addresses, or a list file (.txt, .ef2,
-    /// .htm, .csv), show in Import to tick first.
+    /// link, a .torrent file or an internet shortcut naming one (a Windows .url, a Linux
+    /// .desktop link) goes the usual way (Download File Info, Add torrent); several addresses,
+    /// or a list file (.txt, .ef2, .htm, .csv), show in Import to tick first.
     fn dropped(&mut self, items: Vec<String>, ctx: &egui::Context) {
-        // A .url dragged off the desktop or out of Favorites names its address inside (#2684):
-        // go on as if that address itself had been dropped.
+        // A shortcut dragged off the desktop or out of Favorites names its address inside
+        // (#2684): go on as if that address itself had been dropped. One pointing elsewhere (a
+        // file on this computer, a script) is refused, and the notice says why.
+        let mut refused = Vec::new();
         let items: Vec<String> = items
             .into_iter()
-            .map(|s| shortcut_address(&s).unwrap_or(s))
+            .filter_map(|s| match read_shortcut(&s) {
+                Shortcut::NotOne => Some(s),
+                Shortcut::Address(url) => Some(url),
+                Shortcut::Refused(why) => {
+                    refused.push(why);
+                    None
+                }
+            })
             .collect();
+        if !refused.is_empty() {
+            tracing::info!("{} dropped shortcuts refused", refused.len());
+            let title = crate::i18n::mark("Mister Download Manager");
+            // A blank line between reasons: a translation's lines are flowed again, its
+            // paragraphs kept (winui::paragraph).
+            let why = refused.join("\n\n");
+            match &mut self.notice {
+                // A notice of an earlier drop still open (the drop target hands several files
+                // over one by one): it says this one's reason too.
+                Some((t, text)) if *t == title => {
+                    text.push_str("\n\n");
+                    text.push_str(&why);
+                }
+                _ => self.notice = Some((title, why)),
+            }
+        }
         let list_file = |s: &str| {
             let p = std::path::Path::new(s);
             p.is_file()
@@ -22175,6 +22548,25 @@ mod drag_carries_tests {
         assert_eq!(drag_carries(&items, &[3], all).len(), 1);
     }
 
+    /// #2692: downloads dragged onto a queue (or sent by Move to queue) go in the list's order
+    /// as shown, whatever order they were selected in; those not shown follow as given, and one
+    /// no longer in the list is left out. Each says whether it is finished.
+    #[test]
+    fn downloads_go_to_a_queue_in_list_order() {
+        let items = [
+            item(1, Status::Complete, false),
+            item(2, Status::Stopped, false),
+            item(3, Status::Downloading, false),
+            item(4, Status::Queued, false),
+        ];
+        let rows = [3, 1, 2];
+        assert_eq!(
+            super::queue_order(&items, &rows, &[2, 4, 3, 1, 9, 2]),
+            vec![(3, false), (1, true), (2, false), (4, false)]
+        );
+        assert!(super::queue_order(&items, &rows, &[]).is_empty());
+    }
+
     /// What a drag out gives the drop target on Linux (`text/uri-list`) and macOS (the
     /// pasteboard's file URLs): one address for one finished row, one for each of several in the
     /// list's order (two downloads of the same file: once), nothing for unfinished rows, and
@@ -22293,8 +22685,19 @@ fn nothing_left(
             && has_work(q)
             && now.is_none_or(|(date, s)| q.schedule.start_to_come(date, s))
     };
+    // A failed download about to start again by itself (#2694) isn't done either.
     !queues.iter().any(|q| q.running || scheduled(q))
-        && !items.iter().any(|i| i.status == Status::Downloading)
+        && !items
+            .iter()
+            .any(|i| i.status == Status::Downloading || i.retry.is_some())
+}
+
+/// [`App::retry_later`]'s choice (#2694): the number of the try a download that just failed
+/// with `failure` makes by itself, after `retried` such tries, `limit` allowed (0: off). Only
+/// for a reason that may pass (`mdm_engine::Error::transient`); a failure the engine didn't
+/// name (a helper's) never.
+fn retry_try(limit: u32, retried: u32, failure: Option<&mdm_engine::Error>) -> Option<u32> {
+    (retried < limit && failure.is_some_and(mdm_engine::Error::transient)).then_some(retried + 1)
 }
 
 #[cfg(test)]
@@ -22331,6 +22734,73 @@ mod exit_when_all_done_tests {
         let mut queue = crate::queue::Queue::new("Main download queue", false);
         queue.running = true;
         assert!(!nothing_left(&done, &[queue], now));
+        // #2694: a failed one about to start again by itself isn't done.
+        let mut retrying = item(6, Status::Error);
+        retrying.retry = Some(crate::model::RetrySoon {
+            at: std::time::Instant::now(),
+            try_no: 1,
+            of: 3,
+        });
+        assert!(!nothing_left(
+            &[item(1, Status::Complete), retrying],
+            &[],
+            now
+        ));
+    }
+
+    /// #2694: a download that failed for a reason that may pass starts again by itself as many
+    /// times as Options allows, numbered; a missing file, a refused sign-in, a full disk or a
+    /// helper's failure never, and 0 is off.
+    #[test]
+    fn only_a_passing_failure_starts_again_by_itself_and_only_so_often() {
+        use mdm_engine::Error;
+        let lost = Error::Net {
+            kind: mdm_engine::download::NetKind::Lost,
+            cause: "lab".into(),
+        };
+        assert_eq!(retry_try(3, 0, Some(&lost)), Some(1));
+        assert_eq!(retry_try(3, 2, Some(&lost)), Some(3));
+        assert_eq!(retry_try(3, 3, Some(&lost)), None, "its tries are used up");
+        assert_eq!(retry_try(0, 0, Some(&lost)), None, "off");
+        let not_found = Error::Status(reqwest::StatusCode::NOT_FOUND);
+        let password = Error::Status(reqwest::StatusCode::UNAUTHORIZED);
+        for e in [not_found, password, Error::DiskFull] {
+            assert_eq!(retry_try(3, 0, Some(&e)), None, "{e}");
+        }
+        assert_eq!(retry_try(3, 0, None), None, "a helper's failure");
+    }
+
+    /// #2694: a download waiting to start again by itself holds its place in its queue (the
+    /// queue sees it running), Stop and Stop All can stop it (it is then Stopped, by hand, and
+    /// doesn't start again), and its status says when it starts and which try it is.
+    #[test]
+    fn a_download_waiting_to_retry_holds_its_place_and_stop_stops_it() {
+        let soon = |try_no| crate::model::RetrySoon {
+            at: Instant::now() + Duration::from_secs(16),
+            try_no,
+            of: 3,
+        };
+        let mut waiting = item(1, Status::Error);
+        waiting.retry = Some(soon(1));
+        assert_eq!(
+            waiting.status_text(),
+            "Retrying in 16 s (1 of 3)",
+            "the list's status"
+        );
+        let mut app = super::start_disk_tests::app_with(vec![waiting, item(2, Status::Error)]);
+        let now = Instant::now();
+        assert_eq!(app.member_of(&app.items[0], now), Member::Running);
+        assert!(app.restarts_pending().contains(&1) && !app.restarts_pending().contains(&2));
+        assert_eq!(app.busy_downloads(), 1);
+        app.stop_by_hand(1);
+        assert_eq!(app.items[0].status, Status::Stopped);
+        assert!(app.items[0].retry.is_none() && app.items[0].retried == 0);
+        assert_eq!(app.member_of(&app.items[0], now), Member::Held);
+        // Stop All too.
+        app.items[1].retry = Some(soon(2));
+        app.stop_all();
+        assert_eq!(app.items[1].status, Status::Stopped);
+        assert!(app.restarts_pending().is_empty());
     }
 
     /// #2487: a queue waiting for its start time keeps MDM open while it has something to
@@ -28879,33 +29349,60 @@ mod torrent_path_tests {
 
 #[cfg(test)]
 mod internet_shortcut_tests {
-    use super::{internet_shortcut_url, shortcut_address};
+    use super::{Shortcut, read_shortcut, shortcut_key};
+
+    fn read(path: &std::path::Path) -> Shortcut {
+        read_shortcut(&path.to_string_lossy())
+    }
+
+    fn refused(s: &Shortcut) -> bool {
+        matches!(s, Shortcut::Refused(why) if !why.is_empty())
+    }
 
     /// #2684: a .url names its address in its own section, as any INI is read.
     #[test]
     fn a_shortcut_names_its_address() {
         let text = "[InternetShortcut]\r\nIDList=\r\nURL=https://dl.example.org/pack.zip\r\nIconIndex=0\r\n";
         assert_eq!(
-            internet_shortcut_url(text).as_deref(),
+            shortcut_key(text, "InternetShortcut").as_deref(),
             Some("https://dl.example.org/pack.zip")
         );
         assert_eq!(
-            internet_shortcut_url("[INTERNETSHORTCUT]\nurl = https://dl.example.org/a\n")
-                .as_deref(),
+            shortcut_key(
+                "[INTERNETSHORTCUT]\nurl = https://dl.example.org/a\n",
+                "InternetShortcut"
+            )
+            .as_deref(),
             Some("https://dl.example.org/a")
         );
         // A URL= line of another section is that section's, not the shortcut's.
         assert_eq!(
-            internet_shortcut_url("[InternetShortcut]\nIDList=\n[Other]\nURL=https://x/\n"),
+            shortcut_key(
+                "[InternetShortcut]\nIDList=\n[Other]\nURL=https://x/\n",
+                "InternetShortcut"
+            ),
             None
         );
         // Nothing to download, and text that isn't a shortcut at all.
-        assert_eq!(internet_shortcut_url("[InternetShortcut]\nURL= \n"), None);
-        assert_eq!(internet_shortcut_url("https://dl.example.org/a.zip"), None);
+        assert_eq!(
+            shortcut_key("[InternetShortcut]\nURL= \n", "InternetShortcut"),
+            None
+        );
+        assert_eq!(
+            shortcut_key("https://dl.example.org/a.zip", "InternetShortcut"),
+            None
+        );
+        // A .desktop link's address, KDE's `URL[$e]` too.
+        let desktop =
+            "[Desktop Entry]\nType=Link\nName=Pack\nURL[$e]=https://dl.example.org/c.zip\n";
+        assert_eq!(
+            shortcut_key(desktop, "Desktop Entry").as_deref(),
+            Some("https://dl.example.org/c.zip")
+        );
     }
 
-    /// #2684: a dropped .url file is read, in the encodings Explorer writes; any other file, or
-    /// one with no address, is left as the file it is.
+    /// #2684: a dropped .url file is read, in the encodings Explorer writes; any other file is
+    /// left as the file it is.
     #[test]
     fn a_dropped_shortcut_file_is_read_from_its_address() {
         let dir = tempfile::tempdir().unwrap();
@@ -28916,8 +29413,8 @@ mod internet_shortcut_tests {
         )
         .unwrap();
         assert_eq!(
-            shortcut_address(&shortcut.to_string_lossy()).as_deref(),
-            Some("https://dl.example.org/pack.zip")
+            read(&shortcut),
+            Shortcut::Address("https://dl.example.org/pack.zip".into())
         );
         let mut utf16 = vec![0xff, 0xfe];
         utf16.extend(
@@ -28928,34 +29425,92 @@ mod internet_shortcut_tests {
         let unicode = dir.path().join("b.url");
         std::fs::write(&unicode, utf16).unwrap();
         assert_eq!(
-            shortcut_address(&unicode.to_string_lossy()).as_deref(),
-            Some("https://dl.example.org/b.zip")
+            read(&unicode),
+            Shortcut::Address("https://dl.example.org/b.zip".into())
         );
         let other = dir.path().join("pack.zip");
         std::fs::write(&other, "URL=https://dl.example.org/pack.zip\n").unwrap();
-        assert_eq!(shortcut_address(&other.to_string_lossy()), None);
-        let empty = dir.path().join("empty.url");
-        std::fs::write(&empty, "nothing here\n").unwrap();
-        assert_eq!(shortcut_address(&empty.to_string_lossy()), None);
-        assert_eq!(shortcut_address("https://example.org/a.url"), None);
-        // A magnet link is downloaded; a file:// link or a path on this computer is ignored,
-        // as other addresses MDM doesn't download are.
+        assert_eq!(read(&other), Shortcut::NotOne);
+        assert_eq!(read_shortcut("https://example.org/a.url"), Shortcut::NotOne);
+        assert_eq!(read(&dir.path().join("gone.url")), Shortcut::NotOne);
         let magnet = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567";
         let mag = dir.path().join("mag.url");
         std::fs::write(&mag, format!("[InternetShortcut]\nURL={magnet}\n")).unwrap();
-        assert_eq!(
-            shortcut_address(&mag.to_string_lossy()).as_deref(),
-            Some(magnet)
-        );
-        for local in [
+        assert_eq!(read(&mag), Shortcut::Address(magnet.into()));
+    }
+
+    /// #2684: a shortcut is untrusted. One pointing to a file on this computer, a script or
+    /// nothing, and one too big to be a shortcut, are refused with a reason, never followed.
+    #[test]
+    fn a_shortcut_pointing_elsewhere_is_refused_with_a_reason() {
+        let dir = tempfile::tempdir().unwrap();
+        let f = dir.path().join("local.url");
+        for bad in [
             "file:///C:/lists/links.txt",
             r"C:\lists\links.txt",
             "/tmp/a.torrent",
+            "javascript:alert(1)",
+            "ms-settings:privacy",
+            "data:text/html,hello",
         ] {
-            let f = dir.path().join("local.url");
-            std::fs::write(&f, format!("[InternetShortcut]\nURL={local}\n")).unwrap();
-            assert_eq!(shortcut_address(&f.to_string_lossy()), None, "{local}");
+            std::fs::write(&f, format!("[InternetShortcut]\nURL={bad}\n")).unwrap();
+            assert!(refused(&read(&f)), "{bad}");
         }
+        let Shortcut::Refused(why) = ({
+            std::fs::write(&f, "[InternetShortcut]\nURL=javascript:alert(1)\n").unwrap();
+            read(&f)
+        }) else {
+            panic!("javascript: followed");
+        };
+        assert!(
+            why.contains("javascript:") && why.contains("local.url"),
+            "{why}"
+        );
+        // No address in it.
+        std::fs::write(&f, "nothing here\n").unwrap();
+        assert!(refused(&read(&f)));
+        // Too big to be a shortcut: not read past the limit, refused.
+        let mut big = String::from("[InternetShortcut]\nURL=https://dl.example.org/a.zip\n");
+        big.push_str(&"x".repeat(super::SHORTCUT_LIMIT as usize));
+        std::fs::write(&f, big).unwrap();
+        assert!(refused(&read(&f)));
+        // Another key, in or out of the section, is never taken for the address.
+        std::fs::write(
+            &f,
+            "[InternetShortcut]\nIconFile=https://dl.example.org/i.zip\nWorkingDirectory=https://x/\n",
+        )
+        .unwrap();
+        assert!(refused(&read(&f)));
+    }
+
+    /// #2684: a Linux desktop's link (.desktop, Type=Link) goes as its address; a .desktop that
+    /// starts a program is no shortcut, and its Exec line is never looked at.
+    #[test]
+    fn a_dropped_desktop_link_is_read_from_its_address() {
+        let dir = tempfile::tempdir().unwrap();
+        let link = dir.path().join("Pack.desktop");
+        std::fs::write(
+            &link,
+            "[Desktop Entry]\nEncoding=UTF-8\nName=Pack\nType=Link\nURL=https://dl.example.org/pack.zip\nIcon=text-html\n",
+        )
+        .unwrap();
+        assert_eq!(
+            read(&link),
+            Shortcut::Address("https://dl.example.org/pack.zip".into())
+        );
+        let program = dir.path().join("tool.desktop");
+        std::fs::write(
+            &program,
+            "[Desktop Entry]\nType=Application\nExec=/usr/bin/tool\nURL=https://dl.example.org/x.zip\n",
+        )
+        .unwrap();
+        assert_eq!(read(&program), Shortcut::NotOne);
+        std::fs::write(
+            &link,
+            "[Desktop Entry]\nType=Link\nURL=file:///home/me/a.txt\n",
+        )
+        .unwrap();
+        assert!(refused(&read(&link)));
     }
 }
 
@@ -29849,7 +30404,32 @@ mod when_done_wait_tests {
             t.lines(waiting)[1],
             "After that, Mister Download Manager will exit."
         );
-        assert_eq!(t.step(0, t0), WhenDoneStep::Act);
+        // #2487: Exit counts down 10 s once nothing runs, and a Cancel in them keeps MDM open
+        // (`answer`); then it acts.
+        let left = |s| match s {
+            WhenDoneStep::Counting(d) => d,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(
+            left(t.step(0, t0)),
+            Duration::from_secs(WhenDoneCountdown::EXIT_SECONDS)
+        );
+        let four_in = t.step(0, t0 + Duration::from_secs(4));
+        assert_eq!(
+            t.lines(four_in),
+            [
+                "No download is running any more.",
+                "Mister Download Manager will exit in 6 seconds."
+            ]
+        );
+        assert!(matches!(
+            WhenDoneCountdown::answer(true, false),
+            crate::dialogs::Outcome::Closed
+        ));
+        assert_eq!(
+            t.step(0, t0 + Duration::from_secs(WhenDoneCountdown::EXIT_SECONDS)),
+            WhenDoneStep::Act
+        );
         let mut t = WhenDoneCountdown::new(WhenDone {
             hang_up: true,
             ..WhenDone::default()
