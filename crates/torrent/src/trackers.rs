@@ -435,6 +435,86 @@ pub fn add(bytes: &[u8], more: &[String]) -> Option<Vec<u8>> {
     Some(done)
 }
 
+/// A .torrent with its tracker `from` replaced by `to` (Edit tracker, #2738), or taken away
+/// when `to` is empty (Remove tracker): in its place in its tier, those it has already skipped;
+/// `announce` follows the list's first. With none left, it has no trackers at all (its peers
+/// come from the DHT and other peers). Everything else byte for byte, so its info hash is the
+/// same. None when it isn't a bencoded dictionary or doesn't list `from`.
+pub fn edit(bytes: &[u8], from: &str, to: &[String]) -> Option<Vec<u8>> {
+    let entries = tracker_entries(bytes)?;
+    let from = from.trim();
+    let have = listed(bytes);
+    if !have.iter().any(|h| h == from) {
+        return None;
+    }
+    let tiers: Vec<Vec<String>> = match entries
+        .iter()
+        .find(|(k, _)| *k == b"announce-list")
+        .map(|e| list_of_lists(e.1))
+    {
+        Some(None) => return None,
+        Some(Some(list)) if !list.is_empty() => list
+            .into_iter()
+            .map(|t| {
+                t.into_iter()
+                    .map(|u| String::from_utf8_lossy(u).trim().to_owned())
+                    .collect()
+            })
+            .collect(),
+        _ => have.iter().map(|u| vec![u.clone()]).collect(),
+    };
+    let mut seen: Vec<String> = Vec::new();
+    let mut out_tiers: Vec<Vec<String>> = Vec::new();
+    for tier in tiers {
+        let mut kept = Vec::new();
+        for u in tier {
+            let put: Vec<String> = if u == from {
+                to.iter().map(|t| t.trim().to_owned()).collect()
+            } else {
+                vec![u]
+            };
+            for u in put {
+                if !u.is_empty() && !seen.contains(&u) {
+                    seen.push(u.clone());
+                    kept.push(u);
+                }
+            }
+        }
+        if !kept.is_empty() {
+            out_tiers.push(kept);
+        }
+    }
+    let mut out: Vec<(&[u8], Vec<u8>)> = entries
+        .into_iter()
+        .filter(|(k, _)| *k != b"announce-list" && *k != b"announce")
+        .map(|(k, v)| (k, v.to_vec()))
+        .collect();
+    if let Some(first) = seen.first() {
+        let mut list = b"l".to_vec();
+        for tier in &out_tiers {
+            list.push(b'l');
+            for u in tier {
+                push_string(&mut list, u.as_bytes());
+            }
+            list.push(b'e');
+        }
+        list.push(b'e');
+        out.push((b"announce-list", list));
+        let mut one = Vec::new();
+        push_string(&mut one, first.as_bytes());
+        out.push((b"announce", one));
+    }
+    // A dictionary's keys are sorted (bencode); the info dictionary's bytes are untouched.
+    out.sort_by(|a, b| a.0.cmp(b.0));
+    let mut done = b"d".to_vec();
+    for (k, v) in out {
+        push_string(&mut done, k);
+        done.extend_from_slice(&v);
+    }
+    done.push(b'e');
+    Some(done)
+}
+
 /// Whether a .torrent is private (BEP 27: `private` is 1 in its info dictionary): its peers come
 /// from its own trackers only, so MDM never adds one to it (#1776). One whose info dictionary
 /// can't be read, or whose `private` is anything but a plain 0, counts as private; so does one
@@ -760,6 +840,74 @@ mod tests {
             "3977d9f5a146c25b7464a63fa1028ae33642951a"
         );
         assert_eq!(parsed.trackers, ["udp://tracker.example.org:1337/announce"]);
+    }
+
+    /// Edit and Remove tracker (#2738): the one in its place in its tier, `announce` the list's
+    /// first, none left: no trackers at all; the info dictionary byte for byte (the same hash).
+    #[test]
+    fn a_tracker_is_edited_or_removed_in_its_place() {
+        let info = b"d6:lengthi5e4:name1:a12:piece lengthi16384e6:pieces20:aaaaaaaaaaaaaaaaaaaae";
+        let s = |v: &str| format!("{}:{v}", v.len());
+        let with = |head: &str| {
+            let mut t = format!("d{head}4:info").into_bytes();
+            t.extend(info);
+            t.push(b'e');
+            t
+        };
+        let (a, b, c, d) = (
+            "http://a.example/announce",
+            "udp://b.example:1337/announce",
+            "https://c.example/announce",
+            "udp://d.example:6969/announce",
+        );
+        let to = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let t = with(&format!(
+            "8:announce{}13:announce-listll{}{}el{}ee7:comment2:hi",
+            s(a),
+            s(a),
+            s(b),
+            s(c)
+        ));
+        // Edited: in its place, its tier kept.
+        let out = edit(&t, b, &to(&[d])).unwrap();
+        assert_eq!(
+            out,
+            with(&format!(
+                "8:announce{}13:announce-listll{}{}el{}ee7:comment2:hi",
+                s(a),
+                s(a),
+                s(d),
+                s(c)
+            ))
+        );
+        // The first edited: `announce` follows it.
+        assert_eq!(listed(&edit(&t, a, &to(&[d])).unwrap()), [d, b, c]);
+        assert!(
+            edit(&t, a, &to(&[d]))
+                .unwrap()
+                .starts_with(format!("d8:announce{}", s(d)).as_bytes())
+        );
+        // Edited into one it has: once.
+        assert_eq!(listed(&edit(&t, c, &to(&[a])).unwrap()), [a, b]);
+        // Removed: a tier left empty goes.
+        let out = edit(&t, c, &[]).unwrap();
+        assert_eq!(
+            out,
+            with(&format!(
+                "8:announce{}13:announce-listll{}{}ee7:comment2:hi",
+                s(a),
+                s(a),
+                s(b)
+            ))
+        );
+        // The last removed: no trackers at all.
+        let one = with(&format!("8:announce{}", s(a)));
+        let none = edit(&one, a, &[]).unwrap();
+        assert_eq!(none, with(""));
+        assert!(listed(&none).is_empty());
+        // One it doesn't list, or not a torrent: None.
+        assert_eq!(edit(&t, d, &[]), None);
+        assert_eq!(edit(b"not bencode", a, &[]), None);
     }
 
     /// Add trackers (#39): new ones after the ones there, each once, keys still sorted, the info
