@@ -70,6 +70,15 @@ msgid_plural "Are you sure you want to delete these {n} downloads from Mister Do
 msgstr[0] "Tem a certeza de que pretende eliminar {n} transferência da lista de transferências do Mister Download Manager?"
 msgstr[1] "Tem a certeza de que pretende eliminar estas {n} transferências da lista de transferências do Mister Download Manager?"
 
+#. count in a download's progress window
+#. a connection closed because the user lowered the download's number of connections while it ran (what it received is kept)
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "Closed: {n} connection wanted"
+msgid_plural "Closed: {n} connections wanted"
+msgstr[0] ""
+msgstr[1] ""
+
 #. count in the Add torrent window
 #. while a magnet link's file list is fetched; {n} = peers that answered
 #. {n} = a number (keep the braces as they are)
@@ -8197,7 +8206,8 @@ msgstr "Número"
 msgid "Number in the list"
 msgstr ""
 
-#. text in requestedit.rs
+#. text in a download's progress window; text in requestedit.rs
+#. a download's progress window, Speed Limiter tab: label above the number box of the download's connections, which applies at once while it downloads
 #. Site rule / a download's Connection settings: check box before the number box; unticked, the number set in Options → Connection applies
 msgid "Number of connections:"
 msgstr "Número de ligações:"

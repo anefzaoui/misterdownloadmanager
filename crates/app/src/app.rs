@@ -2435,6 +2435,13 @@ fn sent_referrer(url: &url::Url, referrer: &str) -> Option<String> {
     Some(format!("{}/", from.origin().ascii_serialization()))
 }
 
+/// Whether `url` is already a download of the list (#2666), finished or not: its own address or
+/// its file's (a video's stream), the fragment (`#...`) left out of both, as no server sees it.
+fn listed_address(items: &[Item], url: &url::Url) -> bool {
+    let bare = |u: &url::Url| u[..url::Position::AfterQuery] == url[..url::Position::AfterQuery];
+    items.iter().any(|i| bare(&i.url) || bare(i.file_address()))
+}
+
 /// What a link found on a page takes along from that page.
 fn page_data_for(link: &str, page: Option<&str>, data: Option<&str>) -> Option<String> {
     let (link, page) = (url::Url::parse(link).ok()?, url::Url::parse(page?).ok()?);
@@ -6635,6 +6642,30 @@ impl App {
         }
     }
 
+    /// A download's number of connections for its progress window (#2687) and the most it may
+    /// have: what its connections keep now while it runs, else its own number (Properties →
+    /// Connection...), else what Options and the site rules give its address. None for one
+    /// without such a number to change: a torrent, a video's or a gallery's helper, a service's
+    /// transfer, a ZIP's files, a finished one.
+    fn connections_now(&self, item: &Item) -> Option<(u32, u32)> {
+        if !crate::properties::Properties::request_editable(item)
+            || item
+                .live
+                .as_ref()
+                .is_some_and(|l| !matches!(*l.dl, model::Job::File(_)))
+        {
+            return None;
+        }
+        let limit = self.settings.connection_limit();
+        let now = item
+            .live
+            .as_ref()
+            .and_then(|l| l.dl.connections())
+            .or(item.own.connections)
+            .unwrap_or_else(|| self.settings.connections_for(&item.url));
+        Some((now.clamp(1, limit), limit))
+    }
+
     /// Apply the Speed Limiter's "for one file" setting to every running download, file or
     /// torrent; one with a remembered limit of its own keeps it, as when it starts. Videos and
     /// galleries start again at their new limit (`reapply_helper_limits`).
@@ -8064,6 +8095,13 @@ impl App {
         }
         let name = mdm_engine::naming::file_name(None, &url);
         if mdm_engine::supported(&url) && self.settings.clipboard_type(&name) {
+            // Already in the list, finished or not: not offered again (#2666), quietly. A link
+            // copied again is more often shared or pasted somewhere than wanted twice; Add URL
+            // still takes it, and asks what to do with the duplicate as Options says.
+            if listed_address(&self.items, &url) {
+                tracing::info!("clipboard: a newly copied link already in the list, not offered");
+                return;
+            }
             // Where a Download File Info came from, without the address (#1157).
             tracing::info!("clipboard: a newly copied link, offered for download");
             // Its Download File Info waits during a full-screen app, as every window that comes
@@ -20189,6 +20227,15 @@ impl App {
                 Some((p.id, self.limit_of(it, running)?))
             })
             .collect();
+        // Each one's number of connections, changed in its Speed Limiter tab (#2687).
+        let conns: HashMap<u64, (u32, u32)> = self
+            .progress
+            .iter()
+            .filter_map(|p| {
+                let it = self.items.iter().find(|i| i.id == p.id)?;
+                Some((p.id, self.connections_now(it)?))
+            })
+            .collect();
         // A phone: a download's page with its Properties open over it gives way to them.
         let covered: Vec<u64> = if phone::active(ctx) {
             self.properties.iter().map(|p| p.id).collect()
@@ -20200,6 +20247,7 @@ impl App {
         for p in &mut self.progress {
             p.phone_covered = covered.contains(&p.id);
             p.limit = limits.get(&p.id).copied();
+            p.conns = conns.get(&p.id).copied();
             if let Some(it) = self
                 .items
                 .iter()
@@ -20315,6 +20363,20 @@ impl App {
                     {
                         item.rename_on_complete = name;
                         self.dirty = true;
+                    }
+                }
+                progress::Action::Connections(n) => {
+                    let n = n.clamp(1, self.settings.connection_limit());
+                    if let Some(item) = self.item(id) {
+                        if let Some(l) = item.live.as_ref() {
+                            l.dl.set_connections(n);
+                        }
+                        // Its own number from now on (Properties → Connection... shows it): a
+                        // stop and a resume go on with it.
+                        if item.own.connections != Some(n) {
+                            item.own.connections = Some(n);
+                            self.dirty = true;
+                        }
                     }
                 }
                 progress::Action::Limit(limit, remember) => {
@@ -21404,6 +21466,43 @@ mod refresh_link_tests {
             &item,
             &url("https://news.other.test/story.html")
         ));
+    }
+
+    /// #2666: a copied link already in the list, finished or not, isn't offered again; its
+    /// fragment doesn't make it another link, its query does.
+    #[test]
+    fn a_copied_link_already_in_the_list_is_not_offered_again() {
+        let mut done = Item::new(
+            1,
+            url("https://files.example/dl/pack.zip?v=2"),
+            PathBuf::from("pack.zip"),
+            Category::Compressed,
+        );
+        done.status = Status::Complete;
+        let running = Item::new(
+            2,
+            url("https://files.example/iso/disc.iso#part"),
+            PathBuf::from("disc.iso"),
+            Category::Programs,
+        );
+        let items = [done, running];
+        for listed in [
+            "https://files.example/dl/pack.zip?v=2",
+            "https://files.example/dl/pack.zip?v=2#top",
+            "https://files.example/iso/disc.iso",
+            "https://FILES.example/iso/disc.iso#other",
+        ] {
+            assert!(listed_address(&items, &url(listed)), "{listed}");
+        }
+        for new in [
+            "https://files.example/dl/pack.zip",
+            "https://files.example/dl/pack.zip?v=3",
+            "http://files.example/iso/disc.iso",
+            "https://files.example/iso/disc2.iso",
+        ] {
+            assert!(!listed_address(&items, &url(new)), "{new}");
+        }
+        assert!(!listed_address(&[], &url("https://files.example/a.zip")));
     }
 }
 
