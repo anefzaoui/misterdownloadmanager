@@ -359,7 +359,8 @@ right-to-left window.
   size the page lists, filtered by size and type, and sends them to the Link grabber; the
   right-click menu's **Download all links** brings the page's pictures too, hidden until you ask.
 - **Downloads videos** from web pages (a button appears just above the video, never over the picture, on many pages before it plays, dark or light as the site is; playlists,
-  subtitles, also those a page's own player shows, the sound alone), **image galleries** with gallery-dl, and **torrents and magnet links**
+  subtitles, also those a page's own player shows, the sound alone; videos that need you signed in, with your browser's cookies or a
+  `cookies.txt` you exported, which never leave your computer), **image galleries** with gallery-dl, and **torrents and magnet links**
   (files picked by search, `*.srt` or a regular expression, each with a priority; sequential order, RSS feeds, your own trackers and an optional public tracker list for more peers; finished torrents share
   only once you say yes, stop at a share ratio of 1.00, use at most half your upload speed and pause on metered connections).
 - **Many links at once**: the Link grabber sorts them into packages and extracts the archives
@@ -403,6 +404,9 @@ right-to-left window.
 - **Leaves you some speed**: limit one download or all of them, only while you're at the computer.
 - **Speeds the way your provider sells them**, if you like: Kbit/s, Mbit/s and Gbit/s instead of
   KB/sec and MB/sec, everywhere a speed shows ([how](docs/options.md#regional)).
+- **Shows what it did for you**: **Statistics** sums up how much, how fast, from which sites and how
+  reliably MDM downloaded, today, this month or all time, kept on your computer only
+  ([how](docs/download-list.md#statistics)).
 - **Tells you why it can't connect**: when MDM can't reach servers while your browser can, it
   works out why on your computer (an antivirus or firewall blocking it, a Windows Firewall rule,
   a proxy or DNS that doesn't answer, a VPN) and shows the steps for that very program, once

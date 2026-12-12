@@ -326,9 +326,10 @@ msgid "{n} failed"
 msgid_plural "{n} failed"
 msgstr[0] "{n} ລາຍການລົ້ມເຫຼວ"
 
-#. count in the main window; count in the Batch download window; count in batchphone.rs; count in a dialog box; count in the Link grabber window; count in the Add torrent window; count in torrentfiles.rs; count in torrentphone.rs; count in zipphone.rs; count in zippreview.rs
+#. count in the main window; count in the Batch download window; count in batchphone.rs; count in a dialog box; count in the Link grabber window; count in statswin.rs; count in the Add torrent window; count in torrentfiles.rs; count in torrentphone.rs; count in zipphone.rs; count in zippreview.rs
 #. how many files the pattern gives in all
 #. Link grabber: a package's row: {n} is its number of links
+#. Statistics window: how many downloads finished, in a list's row
 #. {n} = a number (keep the braces as they are)
 msgctxt "@plural"
 msgid "{n} file"
@@ -768,6 +769,11 @@ msgid "<< Hide details"
 msgstr "<< ເຊື່ອງລາຍລະອຽດ"
 
 #. text in the Options window
+#. Options → Sites Logins → Cookies for video sites → From a file: the tooltip of the choice and of its box
+msgid "A cookie file you exported from your browser (cookies.txt, or a JSON export). MDM only reads it, again each time, and gives each video's site only that site's cookies. Used when the browser's extension didn't pass the page's own."
+msgstr ""
+
+#. text in the Options window
 #. Options → Accounts: what these accounts are, and the services' rule against sharing
 msgid "A debrid service downloads a file host's link with your own paid account and gives MDM a direct link. Use only your own account: sharing an account or its links breaks the services' terms and can get it suspended. Downloads the browser already started stay as they are."
 msgstr "ບໍລິການ debrid ໃຊ້ບັນຊີແບບຈ່າຍເງິນຂອງທ່ານເພື່ອດາວໂຫຼດລິ້ງຈາກໂຮສໄຟລ໌ ແລະສົ່ງລິ້ງໂດຍກົງໃຫ້ MDM. ໃຊ້ສະເພາະບັນຊີຂອງທ່ານເອງ: ການແບ່ງປັນບັນຊີ ຫຼືລິ້ງຂອງບັນຊີຈະລະເມີດຂໍ້ກຳນົດຂອງບໍລິການ ແລະອາດເຮັດໃຫ້ບັນຊີຖືກລະງັບ. ການດາວໂຫຼດທີ່ບຣາວເຊີເລີ່ມໄວ້ແລ້ວຈະຍັງຄົງເປັນຄືເກົ່າ."
@@ -846,6 +852,11 @@ msgstr "ທໍເຣັນສ່ວນຕົວ: ບໍ່ໄດ້ເພີ່�
 #. message or event log entry in the main window
 msgid "A private torrent: your own trackers aren't added"
 msgstr "Torrent ສ່ວນຕົວ: ຕົວຕິດຕາມຂອງທ່ານບໍ່ໄດ້ຖືກເພີ່ມ"
+
+#. text in stats.rs
+#. Statistics window, Reliability: a failure reason: the disk (full, gone, a path too long, the file in use)
+msgid "A problem with the disk"
+msgstr ""
 
 #. text in the Options window
 #. Options → Sites Logins → Cookies for video sites: the tooltip of the profile box
@@ -1412,7 +1423,7 @@ msgstr "ການດາວໂຫຼດທັງໝົດ"
 msgid "All file types"
 msgstr "ທຸກປະເພດໄຟລ໌"
 
-#. message or event log entry in the main window; text in settingsio.rs; text in standard windows
+#. message or event log entry in the main window; text in the Options window; text in settingsio.rs; text in standard windows
 msgid "All files"
 msgstr "ທຸກໄຟລ໌"
 
@@ -1443,6 +1454,11 @@ msgstr "ທັງໝົດຂອງຜູ້ອັບໂຫຼດ"
 #. text in helpers.rs
 msgid "All three are open source. MDM gets them from their official releases with its own downloader and checks each file's signature before it runs. About 140 MB, once."
 msgstr "ທັງສາມເປັນໂອເພນຊອດ. MDM ດາວໂຫຼດພວກມັນຈາກລຸ້ນທາງການດ້ວຍໂຕດາວໂຫຼດຂອງຕົນເອງ ແລະກວດລາຍເຊັນຂອງແຕ່ລະໄຟລ໌ກ່ອນນຳໄປໃຊ້. ປະມານ 140 MB, ດາວໂຫຼດຄັ້ງດຽວ."
+
+#. text in stats.rs
+#. Statistics window: period picker: everything recorded
+msgid "All time"
+msgstr ""
 
 #. text in cnl.rs; text in phonesystem.rs
 #. button in the Click'n'Load window: let this site send links (remembered)
@@ -1892,6 +1908,16 @@ msgstr "ເລີ່ມດາວໂຫຼດປະເພດໄຟລ໌ຕໍ່
 msgid "Automation API"
 msgstr "API ລະບົບອັດຕະໂນມັດ"
 
+#. text in statswin.rs
+#. Statistics window, Where from: the column of a site's average speed
+msgid "Average speed"
+msgstr ""
+
+#. text in statswin.rs
+#. Statistics window, Summary: the data over the time spent downloading
+msgid "Average speed:"
+msgstr ""
+
 #. text in countries.rs
 #. a country's name (where a download's server is)
 msgid "Azerbaijan"
@@ -2119,6 +2145,11 @@ msgstr "ບູກິນາຟາໂຊ"
 msgid "Burundi"
 msgstr "ບູຣຸນດີ"
 
+#. text in statswin.rs
+#. Statistics window, Reliability → Records: the day with the most data finished
+msgid "Busiest day:"
+msgstr ""
+
 #. text in the Link grabber window
 #. Link grabber, a link's status: the server asked to try later (429, 503)
 msgid "Busy, try later"
@@ -2132,6 +2163,16 @@ msgstr "ຂະໜາດປຸ່ມ:"
 #. message or event log entry in the main window
 msgid "by batch download"
 msgstr "ໂດຍການດາວໂຫຼດເປັນຊຸດ"
+
+#. text in statswin.rs
+#. Statistics window, Where from: the list of categories (Video, Music...) with their data and files
+msgid "By category"
+msgstr ""
+
+#. text in statswin.rs
+#. Statistics window, Where from: the list of kinds of download (files, videos, torrents...) with their data and files
+msgid "By kind"
+msgstr ""
 
 #. message or event log entry in the main window
 msgid "by Link grabber"
@@ -2513,6 +2554,16 @@ msgstr "ເລືອກຄໍລຳທີ່ຈະສະແດງ"
 msgid "Choose files"
 msgstr "ເລືອກໄຟລ໌"
 
+#. text in the Options window
+#. Options → Sites Logins → Cookies for video sites → From a file: the title of the window, and the tooltip of the button, that pick the cookie file
+msgid "Choose the cookie file"
+msgstr ""
+
+#. text in the Options window
+#. Options → Sites Logins → Cookies for video sites: From a file chosen, no file named yet
+msgid "Choose the cookie file: until then, no cookies are used."
+msgstr ""
+
 #. text in langpick.rs
 msgid "Choose the language Mister Download Manager shows its windows in:"
 msgstr "ເລືອກພາສາທີ່ Mister Download Manager ຈະສະແດງໜ້າຕ່າງຂອງມັນ:"
@@ -2610,7 +2661,7 @@ msgstr "ຄລິບບອດ"
 msgid "Clock:"
 msgstr "ໂມງ:"
 
-#. text in archtest.rs; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); text in crashui.rs; button in a dialog box; text in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in helpers.rs; button in the download list; button in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; button in rssdlg.rs; button in setup.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
+#. text in archtest.rs; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); text in crashui.rs; button in a dialog box; text in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in helpers.rs; button in the download list; button in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; button in rssdlg.rs; button in setup.rs; button in statswin.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
 #. both verbs: Verify = check the file now; Close = close the window
 #. tooltip of the × that closes the Categories pane
 #. verb: closes this window
@@ -2846,6 +2897,16 @@ msgstr "ຜູ້ປະກອບສ່ວນ"
 #. a country's name (where a download's server is)
 msgid "Cook Islands"
 msgstr "ໝູ່ເກາະຄຸກ"
+
+#. text in settingsnames.rs
+#. Import settings: Options → Sites Logins → Cookies for video sites: the cookie file chosen
+msgid "Cookie file for video sites"
+msgstr ""
+
+#. text in the Options window
+#. Options → Sites Logins → Cookies for video sites → From a file: the file type in its window
+msgid "Cookie files"
+msgstr ""
 
 #. group box title in the Options window; text in settingsnames.rs
 #. Options → Sites Logins: group box title: yt-dlp signs in to video sites with a browser's cookies
@@ -3084,6 +3145,21 @@ msgstr "ມືດ"
 #. text in settingsnames.rs
 msgid "Dark Mode support"
 msgstr "ຮອງຮັບໂໝດມືດ"
+
+#. text in statswin.rs
+#. Statistics window, Summary: the data in the downloads finished in the period
+msgid "Data downloaded:"
+msgstr ""
+
+#. text in statswin.rs
+#. Statistics window, Summary: the chart's title: data finished each day
+msgid "Data per day"
+msgstr ""
+
+#. text in statswin.rs
+#. Statistics window, Summary: the chart's title: data finished each month
+msgid "Data per month"
+msgstr ""
 
 #. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 msgid "Date order:"
@@ -4153,8 +4229,9 @@ msgstr "ກຳລັງແຍກໄຟລ໌..."
 msgid "Failed"
 msgstr "ລົ້ມເຫຼວ"
 
-#. text in a dialog box
+#. text in a dialog box; text in statswin.rs
 #. label over the list of the downloads of the group that failed
+#. Statistics window, Reliability: downloads that failed in the period (each failure counts)
 msgid "Failed:"
 msgstr "ລົ້ມເຫຼວ:"
 
@@ -4182,6 +4259,11 @@ msgstr "ດາວໂຫຼດໄວທີ່ສືບຕໍ່ໄດ້, ຈາ�
 #. tooltip of "Quick cut, at keyframes" in Download video: what it does
 msgid "Fast: the streams are copied as they are, so the part may start a little before From"
 msgstr "ໄວ: ສະຕຣີມຖືກສຳເນົາຕາມທີ່ເປັນຢູ່, ດັ່ງນັ້ນພາກສ່ວນອາດຈະເລີ່ມຕົ້ນກ່ອນ From ເລັກນ້ອຍ"
+
+#. text in statswin.rs
+#. Statistics window, Reliability → Records: the highest average speed of one download
+msgid "Fastest download:"
+msgstr ""
 
 #. text in phonedl.rs
 #. the phone's sort dialog: the fastest downloads at the top
@@ -4283,9 +4365,10 @@ msgstr "ປະເພດໄຟລ໌:"
 msgid "File:"
 msgstr "ໄຟລ໌:"
 
-#. text in batchphone.rs; text in filetreeview.rs; text in phonefiletree.rs; text in phonetorrent.rs; text in a download's progress window; text in torrentphone.rs
+#. text in batchphone.rs; text in filetreeview.rs; text in phonefiletree.rs; text in phonetorrent.rs; text in a download's progress window; text in stats.rs; text in torrentphone.rs
 #. the phone's Batch download: the heading over the files the pattern makes
 #. tab title: the torrent's files
+#. Statistics window: a kind of download: an ordinary file from a web address
 msgid "Files"
 msgstr "ໄຟລ໌"
 
@@ -4297,6 +4380,11 @@ msgstr "ມີໄຟລ໌ຢູ່ແລ້ວ"
 #. label before the box for how many of a gallery's files to download at most
 msgid "Files at most"
 msgstr "ຈຳນວນໄຟລ໌ສູງສຸດ"
+
+#. text in statswin.rs
+#. Statistics window, Summary: how many downloads finished in the period
+msgid "Files finished:"
+msgstr ""
 
 #. text in the Add torrent window; text in torrentphone.rs
 #. {folder} = the folder the torrent's files are saved in
@@ -4386,8 +4474,9 @@ msgstr "ການດາວໂຫຼດທີ່ສຳເລັດແລ້ວຈ
 msgid "Finished files stay; unfinished parts are deleted"
 msgstr "ໄຟລ໌ທີ່ສຳເລັດແລ້ວຍັງຄົງຢູ່; ສ່ວນທີ່ບໍ່ສຳເລັດຈະຖືກລຶບ"
 
-#. text in preview.rs
+#. text in preview.rs; text in statswin.rs
 #. label in the preview pane: when the download finished
+#. Statistics window, Reliability: downloads that finished in the period
 msgid "Finished:"
 msgstr "ສຳເລັດເມື່ອ:"
 
@@ -4588,6 +4677,16 @@ msgstr "ຈາກ"
 msgid "From 1 to 65535; empty for any free port"
 msgstr "ຈາກ 1 ຫາ 65535; ຫວ່າງເປົ່າສຳລັບພອດໃດກໍໄດ້ທີ່ວ່າງ"
 
+#. text in settingsnames.rs
+#. Import settings: Cookies for video sites: the cookies come from a file the person chose
+msgid "From a file"
+msgstr ""
+
+#. option (radio button) in the Options window
+#. Options → Sites Logins → Cookies for video sites: read the cookies of the file named in the box after it
+msgid "From a file:"
+msgstr ""
+
 #. message or event log entry in the main window
 #. where a download came from, in its log: an image gallery, by gallery-dl
 msgid "from a gallery (gallery-dl)"
@@ -4673,6 +4772,11 @@ msgstr "ຈາກ {low} ຫາ {high}"
 msgid "From:"
 msgstr "ຈາກ:"
 
+#. text in stats.rs
+#. Statistics window: a kind of download: from an FTP server
+msgid "FTP"
+msgstr ""
+
 #. checkbox in the Options window
 msgid "ftp"
 msgstr "ftp"
@@ -4691,6 +4795,11 @@ msgstr "ເຕັມ"
 #. a country's name (where a download's server is)
 msgid "Gabon"
 msgstr "ກາບົງ"
+
+#. text in stats.rs
+#. Statistics window: a kind of download: image galleries (gallery-dl)
+msgid "Galleries"
+msgstr ""
 
 #. text in galleryphone.rs
 #. the phone's Download a gallery: gallery-dl has no copy for Android that MDM can install
@@ -5652,6 +5761,11 @@ msgstr "ເກັບອັນທີ່ມີຢູ່ໃນລາຍການ, �
 msgid "Kenya"
 msgstr "ເຄນຢາ"
 
+#. text in statswin.rs
+#. Statistics window: a note at its foot: the statistics are kept and shown on this computer only
+msgid "Kept on this computer only."
+msgstr ""
+
 #. text in the Add torrent window
 #. Add trackers: under the box
 msgid "Kept with the torrent, after the trackers it has."
@@ -5716,10 +5830,25 @@ msgstr "ລາວ"
 msgid "larger than a feed can be"
 msgstr "ໃຫຍ່ເກີນຂະໜາດຟີດ"
 
+#. text in statswin.rs
+#. Statistics window, Reliability → Records: the largest file finished
+msgid "Largest file:"
+msgstr ""
+
 #. text in phonedl.rs
 #. the phone's sort dialog: the biggest files at the top
 msgid "Largest first"
 msgstr "ໄຟລ໌ໃຫຍ່ສຸດກ່ອນ"
+
+#. text in stats.rs
+#. Statistics window: period picker: today and the 29 days before
+msgid "Last 30 days"
+msgstr ""
+
+#. text in stats.rs
+#. Statistics window: period picker: today and the 6 days before
+msgid "Last 7 days"
+msgstr ""
 
 #. text in the Batch download window; text in batchphone.rs
 msgid "Last file:"
@@ -6705,6 +6834,10 @@ msgstr "ຄຸນນະພາບ ແລະ ຮູບແບບເພີ່ມເ�
 msgid "Morocco"
 msgstr "ໂມຣັອກໂຄ"
 
+#. text in statswin.rs
+msgid "Most common failure reasons"
+msgstr ""
+
 #. text in playlistdlg.rs
 #. a quality in Download video for a whole playlist: each video's best H.264 video with AAC sound, an MP4 that every video editor, TV and phone plays; keep "(H.264 + AAC)" as it is
 msgid "Most compatible (H.264 + AAC)"
@@ -6714,6 +6847,12 @@ msgstr "ເຂົ້າກັນໄດ້ຫຼາຍທີ່ສຸດ (H.264 +
 #. a choice in the Download video window: the best H.264 video with AAC sound, an MP4 that every video editor, TV and phone plays; keep "(H.264 + AAC)" as it is; {height} is the resolution (1080p)
 msgid "Most compatible (H.264 + AAC) · {height}"
 msgstr "ເຂົ້າກັນໄດ້ຫຼາຍທີ່ສຸດ (H.264 + AAC) · {height}"
+
+#. text in statswin.rs
+#. Statistics window, Summary: beside the chart: its tallest bar's data; {size} is e.g. 1.2 GB
+#. {size} = a file size such as "4.2 MB" (keep the braces as they are)
+msgid "Most: {size}"
+msgstr ""
 
 #. text in phoneforms.rs; button in a download's Properties window
 #. verb: move the file to another folder
@@ -7413,6 +7552,11 @@ msgstr "ບໍ່ມີໃນໜ້ານີ້"
 msgid "None ticked: every feed."
 msgstr "ບໍ່ມີການໝາຍຕິກ: ທຸກໆຟີດ."
 
+#. text in statswin.rs
+#. Statistics window: no speed to show (nothing timed in the period)
+msgid "None yet"
+msgstr ""
+
 #. text in phonetorrent.rs; text in a download's progress window
 msgid "None: peers come from the DHT and other peers"
 msgstr "ບໍ່ມີ: ເພື່ອນຮ່ວມງານມາຈາກ DHT ແລະ ເພື່ອນຮ່ວມງານອື່ນໆ"
@@ -7628,6 +7772,11 @@ msgstr "ຍັງບໍ່ມີຫຍັງສຳເລັດເທື່ອ"
 msgid "Nothing is downloading"
 msgstr "ບໍ່ມີຫຍັງກຳລັງດາວໂຫຼດ"
 
+#. text in statswin.rs
+#. Statistics window: nothing recorded in the period
+msgid "Nothing recorded in this period yet. Downloads count here once they finish, fail or are removed before finishing."
+msgstr ""
+
 #. message or event log entry in the main window
 msgid "Nothing to download in {item}: drop links, a .torrent file, or a list of addresses (.txt, .ef2)."
 msgstr "ບໍ່ມີຫຍັງໃຫ້ດາວໂຫຼດໃນ {item}: ວາງລິ້ງ, ໄຟລ໌ .torrent, ຫຼືລາຍການທີ່ຢູ່ (.txt, .ef2)."
@@ -7684,6 +7833,7 @@ msgid "October"
 msgstr "ຕຸລາ"
 
 #. option (radio button) in the Options window; text in settingsnames.rs
+#. Options → Sites Logins → Cookies for video sites: don't read any browser's cookies (the default)
 #. Import settings: an on/off setting's value: off
 msgid "Off"
 msgstr "ປິດ"
@@ -8383,6 +8533,11 @@ msgstr "ເພຍຣ໌"
 msgid "Peers were found, but none answered yet. A firewall or a VPN may be blocking the connections."
 msgstr "ພົບເພຍແລ້ວ, ແຕ່ຍັງບໍ່ມີໃຜຕອບ. ໄຟວໍ ຫຼື VPN ອາດຈະບລັອກການເຊື່ອມຕໍ່."
 
+#. text in statswin.rs
+#. Statistics window: label before the period picker
+msgid "Period:"
+msgstr ""
+
 #. option (radio button) in the Scheduler window
 msgid "Periodic synchronization"
 msgstr "ການຊິງຄ໌ແບບເປັນໄລຍະ"
@@ -8759,6 +8914,12 @@ msgstr "ກຳລັງອ່ານຂໍ້ມູນການຂັດຂ້ອ
 msgid "Reading the file list..."
 msgstr "ກຳລັງອ່ານລາຍການໄຟລ໌..."
 
+#. text in statswin.rs
+#. Statistics window: while the record is being read
+#. the trailing ... means it is still going on: keep it
+msgid "Reading the statistics..."
+msgstr ""
+
 #. text in the Add torrent window; text in torrentphone.rs
 #. the trailing ... means it is still going on: keep it
 msgid "Reading the torrent..."
@@ -8831,6 +8992,11 @@ msgstr "ການກວດສອບຄືນໃໝ່ລົ້ມເຫຼວ: {
 msgid "Recording..."
 msgstr "ກຳລັງບັນທຶກ..."
 
+#. text in statswin.rs
+#. Statistics window, Reliability: the period's records (largest file, fastest download, busiest day)
+msgid "Records"
+msgstr ""
+
 #. message or event log entry in the main window; text in archtest.rs
 #. window title, verb: download the file again from the start
 msgid "Redownload"
@@ -8874,6 +9040,11 @@ msgstr "ພາກພື້ນ"
 #. RSS feeds window, Download rules: the two boxes above hold regular expressions
 msgid "Regular expressions"
 msgstr "ນິພົດປົກກະຕິ"
+
+#. text in statswin.rs
+#. Statistics window: the tab with finished, failed and cancelled downloads, failure reasons and records
+msgid "Reliability"
+msgstr ""
 
 #. text in phonebrowser.rs
 #. the phone's browser: a button, load the page again
@@ -8967,6 +9138,11 @@ msgstr "ລຶບ {name} ອອກຈາກລາຍການບໍ?"
 #. {name} = a file name (keep the braces as they are)
 msgid "Removed \"{name}\""
 msgstr "ລຶບ “{name}” ແລ້ວ"
+
+#. text in statswin.rs
+#. Statistics window, Reliability: downloads removed from the list before they finished, in the period
+msgid "Removed before finishing:"
+msgstr ""
 
 #. text in phonesystem.rs
 #. the phone's message after a download left a queue
@@ -10154,6 +10330,11 @@ msgstr "ບາງວໍລູມຂອງມັນຍັງກຳລັງດາ
 msgid "Some of the torrent's files are already in this folder:"
 msgstr "ບາງໄຟລ໌ຂອງທໍເຣັນທ໌ມີຢູ່ໃນໂຟນເດີນີ້ແລ້ວ:"
 
+#. text in stats.rs
+#. Statistics window, Reliability: a failure reason none of the others
+msgid "Something else"
+msgstr ""
+
 #. text in phonedl.rs
 msgid "Sort"
 msgstr "ຈັດຮຽງ"
@@ -10441,6 +10622,11 @@ msgstr "ເລີ່ມຕົ້ນພ້ອມແອັບ"
 msgid "State"
 msgstr "ສະຖານະ"
 
+#. text in statswin.rs
+#. the Statistics window's title (Downloads → Statistics...)
+msgid "Statistics"
+msgstr ""
+
 #. text in the Link grabber window; group box title in the Options window; text in phonedl.rs; text in a download's progress window; text in the Scheduler window; text in torrentfiles.rs
 #. the phone's sort dialog: grouped by status (downloading, paused, finished...)
 #. noun: label before the download's state
@@ -10641,6 +10827,11 @@ msgstr "ບໍ່ສາມາດດາວໂຫຼດຄຳບັນຍາຍພ
 #. a country's name (where a download's server is)
 msgid "Sudan"
 msgstr "ຊູດານ"
+
+#. text in statswin.rs
+#. Statistics window: the tab with the totals and the chart of data per day
+msgid "Summary"
+msgstr ""
 
 #. text in the Options window; text in phoneoptions.rs; text in the Scheduler window; text in settingsnames.rs
 msgid "Sunday"
@@ -11084,6 +11275,11 @@ msgstr "ຄອມພິວເຕີຈະປິດເຄື່ອງໃນ {n} �
 msgid "the connection closed before the part was complete"
 msgstr "ການເຊື່ອມຕໍ່ປິດກ່ອນທີ່ພາກສ່ວນຈະສຳເລັດ"
 
+#. text in stats.rs
+#. Statistics window, Reliability: a failure reason: the connection failed (no network, a timeout, a refused connection)
+msgid "The connection failed"
+msgstr ""
+
 #. text in the Download video window
 #. the phone's Download video page: the connection to the site broke off while the page was read (a network filter, a weak connection)
 msgid "The connection to the site broke off. Check the phone's internet connection, then look it up again."
@@ -11218,6 +11414,11 @@ msgstr "ໄຟລ໌ມາຮອດເສຍຫາຍ. ສົ່ງມັນອ�
 #. error in the Refresh download address window when the file on the server changed (different ETag, date, or digest)
 msgid "The file at that address has changed on the server."
 msgstr "ໄຟລ໌ຢູ່ທີ່ຢູ່ນັ້ນມີການປ່ຽນແປງໃນເຊີບເວີແລ້ວ."
+
+#. text in stats.rs
+#. Statistics window, Reliability: a failure reason: the file on the server changed, or the server couldn't resume it
+msgid "The file changed on the server"
+msgstr ""
 
 #. text in errors.rs
 msgid "the file changed on the server"
@@ -11540,6 +11741,11 @@ msgstr "ເຊີບເວີມີບັນຫາ. ລອງໃໝ່ອີກ�
 msgid "the server is busy ({status}); try again later"
 msgstr "ເຊີບເວີບໍ່ຫວ່າງ ({status}); ລອງໃໝ່ອີກຄັ້ງພາຍຫຼັງ"
 
+#. text in stats.rs
+#. Statistics window, Reliability: a failure reason: the server answered with an error code; {code} is its number (404, 503)
+msgid "The server refused (HTTP {code})"
+msgstr ""
+
 #. text in phonesystem.rs
 #. why a download failed (phone): the server refused access (403); the link may have expired
 msgid "The server refused access. The link may have expired: get a new one."
@@ -11591,6 +11797,11 @@ msgstr "ບໍ່ສາມາດເຂົ້າເຖິງເວັບໄຊທ
 msgid "The site doesn't say how long this video is"
 msgstr "ເວັບໄຊທ໌ບໍ່ໄດ້ບອກວ່າວິດີໂອນີ້ຍາວເທົ່າໃດ"
 
+#. text in stats.rs
+#. Statistics window, Reliability: a failure reason: the site sent a web page, a bot check or asked to wait
+msgid "The site held it back"
+msgstr ""
+
 #. text in errors.rs
 #. why a download failed (#701): a file host answered with its own web page (a countdown before the link, a captcha, a sign-in) where the file was expected. The browser gets past it; MDM's browser extension then hands the real file back to MDM
 msgid "the site sent a web page instead of the file (a waiting page, a captcha or a sign-in): open the link in your browser, finish there, and the download comes back to MDM"
@@ -11600,6 +11811,11 @@ msgstr "ເວັບໄຊທ໌ໄດ້ສົ່ງໜ້າເວັບແທ
 #. the Download video window: the site's page came cut short or the connection dropped while yt-dlp read it (asked twice already)
 msgid "The site stopped sending the page partway through. Check the connection and look the page up again in a moment."
 msgstr "ເວັບໄຊທ໌ຢຸດສົ່ງໜ້າເວັບກ່ອນຈະສົ່ງສຳເລັດ. ກວດສອບການເຊື່ອມຕໍ່ ແລະລອງຄົ້ນຫາໜ້າເວັບອີກຄັ້ງໃນອີກຄູ່ໜຶ່ງ."
+
+#. text in the Download video window
+#. the Download video window: the site asked for a sign-in; Options → Sites Logins → Cookies for video sites is From a file, and that file gave no working sign-in for the site
+msgid "The site wants you signed in, and your cookie file has no working sign-in for it. Sign in to the site in your browser, export its cookies to that file again, then try again."
+msgstr ""
 
 #. text in the Download video window
 #. the Download video window: the site asked for a sign-in although the browser's extension passed the page's cookies
@@ -11679,6 +11895,12 @@ msgstr "ໃບຢັ້ງຢືນຄວາມປອດໄພຂອງເວັ
 #. why a download failed: the issuer of the site's security certificate took it back
 msgid "the site's security certificate was revoked by its issuer, so MDM won't trust it"
 msgstr "ໃບຢັ້ງຢືນຄວາມປອດໄພຂອງເວັບໄຊຖືກຖອນຄືນໂດຍຜູ້ອອກ, ດັ່ງນັ້ນ MDM ຈະບໍ່ໄວ້ວາງໃຈມັນ"
+
+#. text in statswin.rs
+#. Statistics window: the record couldn't be read; {error} is the system's reason
+#. {error} = an error message (keep the braces as they are)
+msgid "The statistics couldn't be read: {error}"
+msgstr ""
 
 #. text in crashui.rs
 #. crash report window: the symbols couldn't be downloaded; the report still works
@@ -12202,6 +12424,11 @@ msgstr "ວິດີໂອນີ້ຖືກປົກປ້ອງ (DRM): ບໍ�
 msgid "This video needs you to be signed in. Use the Download video button over it in your browser, which passes your sign-in on, or choose your browser in Options → Sites Logins → Cookies for video sites."
 msgstr "ວິດີໂອນີ້ຕ້ອງການໃຫ້ທ່ານເຂົ້າສູ່ລະບົບ. ໃຊ້ປຸ່ມດາວໂຫຼດວິດີໂອຢູ່ເທິງມັນໃນບຣາວເຊີຂອງທ່ານ, ເຊິ່ງຈະສົ່ງການເຂົ້າສູ່ລະບົບຂອງທ່ານໄປ, ຫຼືເລືອກບຣາວເຊີຂອງທ່ານໃນຕົວເລືອກ → ການເຂົ້າສູ່ລະບົບເວັບໄຊ → ຄຸກກີ້ສຳລັບເວັບໄຊວິດີໂອ."
 
+#. text in stats.rs
+#. Statistics window: period picker: since January 1
+msgid "This year"
+msgstr ""
+
 #. text in errors.rs
 #. Zip preview (#1775): a ZIP split over several files (volumes): its files can't be fetched one by one
 msgid "this ZIP is split over several files, so its files can't be downloaded one by one: download every part"
@@ -12272,6 +12499,11 @@ msgstr "ໝາຍເລືອກ: {files}, {size}"
 msgid "Time left"
 msgstr "ເວລາທີ່ເຫຼືອ"
 
+#. text in statswin.rs
+#. Statistics window, Summary: the time downloads were receiving data (paused, queued or waiting doesn't count)
+msgid "Time spent downloading:"
+msgstr ""
+
 #. text in sharelimits.rs
 #. the phone's Share limits page: how long a finished torrent may share without sending anything to anyone
 msgid "Time without uploading"
@@ -12311,6 +12543,11 @@ msgstr "ເພື່ອເລີ່ມຄິວຕາມເວລາກຳນົ
 msgid "To:"
 msgstr "ເຖິງ:"
 
+#. text in stats.rs
+#. Statistics window: period picker: since midnight
+msgid "Today"
+msgstr ""
+
 #. text in phone.rs
 #. the phone's download row: when it finished, today; {time} = 10:42 or 10:42 AM
 #. {time} = a time of day (keep the braces as they are)
@@ -12346,6 +12583,11 @@ msgstr "ຕອງກາ"
 #. text in errors.rs
 msgid "too many redirects"
 msgstr "ການປ່ຽນເສັ້ນທາງຫຼາຍເກີນໄປ"
+
+#. text in statswin.rs
+#. Statistics window, Where from: the sites MDM downloaded the most data from (host names only)
+msgid "Top sites"
+msgstr ""
 
 #. text in settingsnames.rs
 #. Import settings: Speed Limiter: the top speed of all downloads together
@@ -12400,8 +12642,9 @@ msgstr "ການຕັ້ງຄ່າ Torrent"
 msgid "Torrent settings say to use the proxy, but Proxy / Socks has no SOCKS5 proxy"
 msgstr "ການຕັ້ງຄ່າ Torrent ບອກໃຫ້ໃຊ້ພຣັອກຊີ, ແຕ່ພຣັອກຊີ / Socks ບໍ່ມີພຣັອກຊີ SOCKS5"
 
-#. text in the download list (sizes, speeds, status); text in phonesettings.rs
+#. text in the download list (sizes, speeds, status); text in phonesettings.rs; text in stats.rs
 #. category name: torrent downloads (BitTorrent)
+#. Statistics window: a kind of download: torrents and magnet links
 msgid "Torrents"
 msgstr "ທໍເຣັນ"
 
@@ -13185,8 +13428,9 @@ msgstr "ເຄື່ອງມືວິດີໂອ"
 msgid "Video: {folder}"
 msgstr "ວິດີໂອ: {folder}"
 
-#. text in phonesettings.rs; text in playlistdlg.rs
+#. text in phonesettings.rs; text in playlistdlg.rs; text in stats.rs
 #. what a screen reader calls the list of a playlist's videos
+#. Statistics window: a kind of download: videos from a page (yt-dlp)
 msgid "Videos"
 msgstr "ວິດີໂອ"
 
@@ -13447,6 +13691,11 @@ msgstr "ເມື່ອ {name} ຢຸດແບ່ງປັນຫຼັງຈາ�
 #. Import settings: what a changed setting does (the categories' folders)
 msgid "Where downloads are saved"
 msgstr "ບ່ອນບັນທຶກການດາວໂຫຼດ"
+
+#. text in statswin.rs
+#. Statistics window: the tab with data by category, by kind of download and by site
+msgid "Where from"
+msgstr ""
 
 #. text in settingsio.rs
 #. Import settings: what a changed setting does (the proxy, DNS, site rules)
@@ -14293,6 +14542,12 @@ msgstr "ຢຸດການດາວໂຫຼດ {n} ລາຍການຊົ່�
 #. {n} = a number (keep the braces as they are)
 msgid "{n} download removed"
 msgstr "{n} ການດາວໂຫຼດຖືກລຶບອອກແລ້ວ"
+
+#. text in statswin.rs
+#. Statistics window: lines of the record that couldn't be read (cut short, edited); {n} is how many
+#. {n} = a number (keep the braces as they are)
+msgid "{n} lines of the record couldn't be read and are left out."
+msgstr ""
 
 #. text in zipphone.rs; text in zippreview.rs
 #. Zip preview, under the list: {n} files of the ZIP aren't listed because MDM can't take them out on their own: encrypted ones, ones packed in a way MDM can't unpack from the server, links, or names that would leave their folder; the whole archive still downloads
@@ -17227,6 +17482,14 @@ msgstr "ເລີ່ມ&ຄິວ"
 msgctxt "menu"
 msgid "Start now"
 msgstr "ເລີ່ມດຽວນີ້"
+
+#. menu command in the main window
+#. menu item: opens the Statistics window (how much, how fast and from where MDM downloaded)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#. the trailing ... means it opens a window: keep it
+msgctxt "menu"
+msgid "Stat&istics..."
+msgstr ""
 
 #. menu command in the main window
 #. verb: stops the queue
