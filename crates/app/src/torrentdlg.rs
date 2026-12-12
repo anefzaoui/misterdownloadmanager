@@ -299,6 +299,22 @@ impl TorrentDialog {
     /// `source`: a magnet link, a .torrent path or a .torrent's web address (`remote`: how to
     /// ask for it) to look up at once, or None (the clipboard's magnet, if any, is offered and
     /// looked up on the frame it comes: the clipboard is read off the window's thread).
+    /// "Create a folder for this torrent" as it was last left (settings' `torrent_create_folder`,
+    /// #2700): a torrent of several files starts with it.
+    pub fn with_create_folder(mut self, on: bool) -> Self {
+        self.create_subfolder = on;
+        self
+    }
+
+    /// The checkbox set from outside the window (`/show add-torrent:folder-off`, off-screen test
+    /// copies), as a click sets it.
+    pub fn set_create_folder(&mut self, on: bool) {
+        if self.create_subfolder != on {
+            self.create_subfolder = on;
+            self.layout_changed();
+        }
+    }
+
     /// Options → Save to → one folder for every download (#1973): the torrent's folder is
     /// General's, whatever its category.
     pub fn with_one_folder(mut self, on: bool) -> Self {
@@ -2758,6 +2774,60 @@ impl AddTrackers {
     }
 }
 
+/// A torrent's Trackers tab → Edit tracker… (#2738): the tracker's address, to change; more
+/// lines put more trackers in its place. OK gives them once each is one MDM may contact.
+pub struct EditTracker {
+    pub id: u64,
+    /// The tracker being changed.
+    pub from: String,
+    box_: TrackerBox,
+    /// OK pressed by a command (`/show edit-tracker:ok`, an off-screen test copy's run).
+    ok: bool,
+}
+
+impl EditTracker {
+    pub fn new(id: u64, from: &str) -> Self {
+        EditTracker {
+            id,
+            from: from.to_owned(),
+            box_: TrackerBox::new(from.to_owned()),
+            ok: false,
+        }
+    }
+
+    /// With `text` in the box in place of the address (`/show edit-tracker:<from>|<to>`).
+    pub fn typed(mut self, text: &str) -> Self {
+        self.box_.text = text.to_owned();
+        self
+    }
+
+    /// OK, as if pressed: the next frame takes the addresses typed, or says why not.
+    pub fn press_ok(&mut self) {
+        self.ok = true;
+    }
+
+    pub fn show(&mut self, ctx: &egui::Context) -> Outcome<Vec<String>> {
+        if std::mem::take(&mut self.ok) {
+            match self.box_.addresses(true) {
+                Ok(list) => return Outcome::Done(list),
+                Err(e) => self.box_.error = Some(e),
+            }
+        }
+        self.box_.show(
+            ctx,
+            "edit-tracker",
+            // i18n: Edit tracker window title
+            crate::i18n::t("Edit tracker"),
+            // i18n: Edit tracker: above the box with the tracker's address
+            crate::i18n::t("The tracker's address (more lines put more trackers in its place):"),
+            // i18n: Edit tracker: under the box
+            crate::i18n::t("Kept with the torrent, in the tracker's place. Empty, it is removed."),
+            "edit-tracker",
+            true,
+        )
+    }
+}
+
 /// A torrent's Peers tab → Add peers… (#2738): peers' addresses with their port, one a line,
 /// for download `id`; the torrent asks them at once (`torrents::Act::AddPeers`).
 pub struct AddPeers {
@@ -3179,6 +3249,46 @@ mod tests {
         assert!(parse_excluded_lines("!*.mkv").is_err());
         assert!(parse_excluded_lines("/(/").is_err());
         assert_eq!(parse_excluded_lines("\n \n").unwrap(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn the_folder_choice_left_last_is_where_the_next_torrent_starts() {
+        assert!(crate::settings::Settings::default().torrent_create_folder);
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let ctx = egui::Context::default();
+        let open = |on: bool| {
+            TorrentDialog::new(
+                Some(String::new()),
+                None,
+                Host::new(crate::torrents::state_dir().map(mdm_torrent::Config::new)),
+                HashSet::new(),
+                HashSet::new(),
+                std::env::temp_dir(),
+                Vec::new(),
+                rt.handle(),
+                &ctx,
+            )
+            .with_create_folder(on)
+        };
+        let m = meta(&[("a.bin", 1), ("sub/b.bin", 2)]);
+        for on in [false, true] {
+            let mut dialog = open(on);
+            dialog.rename.on_meta_loaded(&m);
+            dialog.chosen = vec![true; m.files.len()];
+            dialog.meta = Some(m.clone());
+            dialog.rebuild_files();
+            assert_eq!(dialog.create_subfolder, on);
+            // Where its files go follows it: straight into Save to, or a folder of its own.
+            let root =
+                m.folder_in_with_subfolder(std::path::Path::new("D"), dialog.create_subfolder);
+            assert_eq!(root == std::path::Path::new("D"), !on);
+            // Set from outside, as a click: the other way.
+            dialog.set_create_folder(!on);
+            assert_eq!(dialog.create_subfolder, !on);
+        }
     }
 
     #[test]
