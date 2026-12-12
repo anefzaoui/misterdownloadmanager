@@ -979,6 +979,11 @@ msgstr ""
 msgid "A debrid service downloads a file host's link with your own paid account and gives MDM a direct link. Use only your own account: sharing an account or its links breaks the services' terms and can get it suspended. Downloads the browser already started stay as they are."
 msgstr "டீப்ரிட் சேவை, உங்கள் சொந்தக் கட்டணக் கணக்கைப் பயன்படுத்தி கோப்பு ஹோஸ்டின் இணைப்பிலிருந்து கோப்பைப் பதிவிறக்கி, MDM-க்கு நேரடி இணைப்பை வழங்குகிறது. உங்கள் சொந்தக் கணக்கை மட்டுமே பயன்படுத்தவும்: கணக்கையோ அதன் இணைப்புகளையோ பகிர்வது சேவைகளின் விதிமுறைகளை மீறும், மேலும் உங்கள் கணக்கு இடைநிறுத்தப்படலாம். உலாவி ஏற்கனவே தொடங்கிய பதிவிறக்கங்கள் அப்படியே இருக்கும்."
 
+#. text in the Options window
+#. tooltip of Options → Connection's "Retries when a download fails:" (#2694)
+msgid "A download that fails because of the network, a busy or unreachable server or a timeout starts again by itself this many times, a short wait apart, and goes on from where it stopped. It keeps its place in its queue meanwhile. Never for a missing file, a refused password or a full disk. 0: off"
+msgstr ""
+
 #. message or event log entry in the main window
 #. the phone's empty Failed filter: under its title
 msgid "A download that fails shows here, with Retry."
@@ -4472,6 +4477,11 @@ msgstr ""
 msgid "Exit Mister Download Manager when done"
 msgstr "முடிந்ததும் Mister Download Manager-ஐ விட்டு வெளியேறு"
 
+#. text in a dialog box
+#. button, the Exit when done window's countdown (#2487): MDM exits at once
+msgid "Exit now"
+msgstr ""
+
 #. text in the Checksum window
 msgid "Expected checksum (MD5, SHA-1, SHA-256, SHA-512 or CRC32):"
 msgstr "எதிர்பார்க்கப்படும் செக்சம் (MD5, SHA-1, SHA-256, SHA-512 அல்லது CRC32):"
@@ -7162,6 +7172,12 @@ msgstr "Mister Download Manager பதிலளிப்பதை நிறு�
 msgid "Mister Download Manager stopped responding for a while"
 msgstr "Mister Download Manager சிறிது நேரம் பதிலளிப்பதை நிறுத்தியது"
 
+#. text in a dialog box
+#. the Exit when done window (#2487), once every download has finished: a countdown, Cancel keeps MDM open
+#. {n} = a number (keep the braces as they are)
+msgid "Mister Download Manager will exit in {n} seconds."
+msgstr ""
+
 #. text in the Options window
 #. \\n starts a new line: break lines where they fit the translation
 msgid "Mister Download Manager writes every connection straight into the final\nfile (a sparse part file next to it), so no temporary directory and no\nassembling step are needed."
@@ -9792,6 +9808,11 @@ msgstr "{name} ஐ மீண்டும் தொடங்கவும்"
 msgid "Resumed"
 msgstr "மீண்டும் தொடங்கப்பட்டது"
 
+#. text in the Options window; text in settingsnames.rs
+#. Options → Connection (#2694): label before a number box: how many times a download that failed for a reason that may pass (the network, a busy server) starts again by itself; 0 = never
+msgid "Retries when a download fails:"
+msgstr ""
+
 #. button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phonedl.rs; text in phonesystem.rs
 #. button: check for updates again
 msgid "Retry"
@@ -9802,6 +9823,12 @@ msgstr "மீண்டும் முயற்சிக்கவும்"
 #. {name} = a file name (keep the braces as they are)
 msgid "Retry {name}"
 msgstr "{name} ஐ மீண்டும் முயற்சி செய்"
+
+#. text in the download list (sizes, speeds, status)
+#. a download's status (#2694): it failed for a reason that may pass (the network, a busy server) and starts again by itself in {n} seconds; this is try {try} of the {of} set in Options → Connection
+#. {n} = a number (keep the braces as they are)
+msgid "Retrying in {n} s ({try} of {of})"
+msgstr ""
 
 #. text in a download's progress window
 #. a connection's state: it failed and tries again, with the reason
@@ -13438,7 +13465,7 @@ msgstr "கணினியை அணைக்கவும்"
 msgid "Turn off computer when done"
 msgstr "முடிந்ததும் கணினியை அணைக்கவும்"
 
-#. button in a dialog box
+#. text in a dialog box
 msgid "Turn off now"
 msgstr "இப்போது அணைக்கவும்"
 

@@ -2022,6 +2022,10 @@ impl Progress {
             Status::Stopped => crate::i18n::t("Paused").to_owned(),
             // i18n: a download's status (state it is in, not a command): waiting in a queue
             Status::Queued => crate::i18n::t("Waiting").to_owned(),
+            // Failed for a reason that may pass, and about to start again by itself (#2694).
+            Status::Error if let Some(retrying) = item.retry_text(std::time::Instant::now()) => {
+                retrying
+            }
             // The site's page instead of the file (#701): why, and what to do, under it.
             Status::Error if explained => crate::i18n::t("Error").to_owned(),
             Status::Error => crate::i18n::fmt(

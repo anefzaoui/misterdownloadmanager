@@ -979,6 +979,11 @@ msgstr ""
 msgid "A debrid service downloads a file host's link with your own paid account and gives MDM a direct link. Use only your own account: sharing an account or its links breaks the services' terms and can get it suspended. Downloads the browser already started stay as they are."
 msgstr "এটা ডিব্ৰিড সেৱাই আপোনাৰ নিজৰ পেইড একাউণ্টৰ সৈতে এটা ফাইল হোষ্টৰ লিংক ডাউনল'ড কৰে আৰু MDM-ক এটা পোনপটীয়া লিংক দিয়ে। কেৱল আপোনাৰ নিজৰ একাউণ্ট ব্যৱহাৰ কৰক: এটা একাউণ্ট বা ইয়াৰ লিংক শ্বেয়াৰ কৰিলে সেৱাসমূহৰ চৰ্তাৱলী উলংঘা হয় আৰু ইয়াক স্থগিত কৰিব পাৰে। ব্ৰাউজাৰে ইতিমধ্যে আৰম্ভ কৰা ডাউনল'ডসমূহ যেনেকৈ আছে তেনেকৈয়ে থাকিব।"
 
+#. text in the Options window
+#. tooltip of Options → Connection's "Retries when a download fails:" (#2694)
+msgid "A download that fails because of the network, a busy or unreachable server or a timeout starts again by itself this many times, a short wait apart, and goes on from where it stopped. It keeps its place in its queue meanwhile. Never for a missing file, a refused password or a full disk. 0: off"
+msgstr ""
+
 #. message or event log entry in the main window
 #. the phone's empty Failed filter: under its title
 msgid "A download that fails shows here, with Retry."
@@ -4472,6 +4477,11 @@ msgstr ""
 msgid "Exit Mister Download Manager when done"
 msgstr "সম্পূৰ্ণ হ’লে Mister Download Manager-ৰ পৰা প্ৰস্থান কৰক"
 
+#. text in a dialog box
+#. button, the Exit when done window's countdown (#2487): MDM exits at once
+msgid "Exit now"
+msgstr ""
+
 #. text in the Checksum window
 msgid "Expected checksum (MD5, SHA-1, SHA-256, SHA-512 or CRC32):"
 msgstr "প্ৰত্যাশিত চেকছাম (MD5, SHA-1, SHA-256, SHA-512 বা CRC32):"
@@ -7162,6 +7172,12 @@ msgstr "Mister Download Manager এ সঁহাৰি দিয়া বন্
 msgid "Mister Download Manager stopped responding for a while"
 msgstr "Mister Download Manager এ কিছু সময়ৰ বাবে সঁহাৰি দিয়া বন্ধ কৰিছিল"
 
+#. text in a dialog box
+#. the Exit when done window (#2487), once every download has finished: a countdown, Cancel keeps MDM open
+#. {n} = a number (keep the braces as they are)
+msgid "Mister Download Manager will exit in {n} seconds."
+msgstr ""
+
 #. text in the Options window
 #. \\n starts a new line: break lines where they fit the translation
 msgid "Mister Download Manager writes every connection straight into the final\nfile (a sparse part file next to it), so no temporary directory and no\nassembling step are needed."
@@ -9792,6 +9808,11 @@ msgstr "{name} পুনৰ আৰম্ভ কৰক"
 msgid "Resumed"
 msgstr "পুনৰ আৰম্ভ কৰা হ’ল"
 
+#. text in the Options window; text in settingsnames.rs
+#. Options → Connection (#2694): label before a number box: how many times a download that failed for a reason that may pass (the network, a busy server) starts again by itself; 0 = never
+msgid "Retries when a download fails:"
+msgstr ""
+
 #. button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phonedl.rs; text in phonesystem.rs
 #. button: check for updates again
 msgid "Retry"
@@ -9802,6 +9823,12 @@ msgstr "পুনৰ চেষ্টা কৰক"
 #. {name} = a file name (keep the braces as they are)
 msgid "Retry {name}"
 msgstr "{name} পুনৰ চেষ্টা কৰক"
+
+#. text in the download list (sizes, speeds, status)
+#. a download's status (#2694): it failed for a reason that may pass (the network, a busy server) and starts again by itself in {n} seconds; this is try {try} of the {of} set in Options → Connection
+#. {n} = a number (keep the braces as they are)
+msgid "Retrying in {n} s ({try} of {of})"
+msgstr ""
 
 #. text in a download's progress window
 #. a connection's state: it failed and tries again, with the reason
@@ -13438,7 +13465,7 @@ msgstr "কম্পিউটাৰ বন্ধ কৰক"
 msgid "Turn off computer when done"
 msgstr "সম্পূৰ্ণ হ’লে কম্পিউটাৰ বন্ধ কৰক"
 
-#. button in a dialog box
+#. text in a dialog box
 msgid "Turn off now"
 msgstr "এতিয়া বন্ধ কৰক"
 

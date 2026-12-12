@@ -772,6 +772,16 @@ pub struct Aria2Tag {
     pub hidden: bool,
 }
 
+/// A failed download's next try by itself (#2694, [`Item::retry`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RetrySoon {
+    /// When it starts again.
+    pub at: Instant,
+    /// This try's number, from 1, and how many Options allows.
+    pub try_no: u32,
+    pub of: u32,
+}
+
 /// One row of the download list. The persisted part is everything but `live`.
 #[derive(Serialize, Deserialize)]
 pub struct Item {
@@ -917,6 +927,15 @@ pub struct Item {
     /// whole site is given a rest (`crate::sitewait`), not only this file. Not kept with the list.
     #[serde(skip)]
     pub refused_by_site: bool,
+    /// It failed for a reason that may pass and starts again soon by itself (Options →
+    /// Connection → "Retries when a download fails", #2694): when, and which try. Its status
+    /// says so; its queue keeps its place for it. Not kept with the list.
+    #[serde(skip)]
+    pub retry: Option<RetrySoon>,
+    /// How many times it started again by itself since it last failed for good, finished or
+    /// was stopped (#2694). Not kept with the list.
+    #[serde(skip)]
+    pub retried: u32,
     /// It was made from a private (incognito) window's download. Saved (with Options → General →
     /// "Keep private-window downloads in the list"), unlike `context.private`, which is memory
     /// only: read back, the row stays apart from normal windows' downloads (it neither takes
@@ -1940,6 +1959,8 @@ impl Item {
             page: None,
             waits_for_address: false,
             refused_by_site: false,
+            retry: None,
+            retried: 0,
             private_window: false,
             file_url: None,
             own: OwnRequest::default(),
@@ -2645,6 +2666,26 @@ impl Item {
         }
     }
 
+    /// "Retrying in 16 s (1 of 3)": a failed download about to start again by itself (#2694),
+    /// as its row and its progress window say it.
+    pub fn retry_text(&self, now: Instant) -> Option<String> {
+        let r = self
+            .retry
+            .as_ref()
+            .filter(|_| self.status == Status::Error)?;
+        let left = r.at.saturating_duration_since(now);
+        let secs = left.as_secs() + u64::from(left.subsec_millis() > 0);
+        Some(crate::i18n::fmt(
+            // i18n: a download's status (#2694): it failed for a reason that may pass (the network, a busy server) and starts again by itself in {n} seconds; this is try {try} of the {of} set in Options → Connection
+            crate::i18n::t("Retrying in {n} s ({try} of {of})"),
+            &[
+                ("n", &crate::i18n::integer(secs)),
+                ("try", &crate::i18n::integer(u64::from(r.try_no))),
+                ("of", &crate::i18n::integer(u64::from(r.of))),
+            ],
+        ))
+    }
+
     pub fn status_text(&self) -> String {
         if self.move_from.is_some() {
             // i18n: a download's status: its unfinished file is being moved to another folder
@@ -2671,6 +2712,9 @@ impl Item {
             && let Some(sharing) = self.sharing.text()
         {
             return sharing;
+        }
+        if let Some(retrying) = self.retry_text(Instant::now()) {
+            return retrying;
         }
         match self.status {
             // i18n: a download's status (state it is in, not a command): finished
