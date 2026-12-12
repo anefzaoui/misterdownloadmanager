@@ -235,6 +235,10 @@
 #. a number of peers (computers sharing a torrent), after where they came from
 #. {n} = a number (keep the braces as they are)
 @plural	{n} peer|{n} peers	{n} peer|{n} peers
+#. count in the main window
+#. event log entry: Add peers: the torrent connects to the peers typed
+#. {n} = a number (keep the braces as they are)
+@plural	{n} peer added|{n} peers added	{n} peer added|{n} peers added
 #. count in phoneoptions.rs
 #. the phone's Settings → Connection: how many site rules there are
 #. {n} = a number (keep the braces as they are)
@@ -326,6 +330,10 @@
 #. verb: save the changes
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 	&Apply	&Apply
+#. text in a download's progress window
+#. a torrent's Peers tab, right-click menu: never connect to this peer's address again (any torrent)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+	&Ban this peer	&Ban this peer
 #. text in the Link grabber window
 #. Link grabber, right-click menu of the highlighted rows: tick them (their links will be downloaded)
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -602,6 +610,11 @@
 #. verb: a form's button that adds what it was filled with
 #. remote control page (on a phone): button: add the download
 	Add	Add
+#. text in phonetorrent.rs; text in a download's progress window
+#. a torrent's Peers tab, right-click menu: opens a window to type peers' addresses to connect to
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#. the trailing ... means it is still going on: keep it
+	Add &peers...	Add &peers...
 #. text in phonedl.rs
 #. the phone's ⋮ menu
 	Add a batch download	Add a batch download
@@ -680,6 +693,9 @@
 #. text in the Options window; text in phoneoptions.rs
 #. Options → Accounts: in the empty list of accounts, under its title
 	Add one to download file-host links through it.	Add one to download file-host links through it.
+#. text in the Add torrent window
+#. Add peers window title
+	Add peers	Add peers
 #. text in the Options window
 	Add the duplicate and overwrite the existing file	Add the duplicate and overwrite the existing file
 #. text in the Options window
@@ -783,6 +799,9 @@
 #. text in categories.rs
 #. hint under the category window's Sites box; keep a.com *.a.com as they are
 	Addresses separated by spaces, for example a.com *.a.com; empty takes files from every site	Addresses separated by spaces, for example a.com *.a.com; empty takes files from every site
+#. text in the Add torrent window
+#. Banned peers: above the multi-line box
+	Addresses torrents never connect to, one a line:	Addresses torrents never connect to, one a line:
 #. text in phonebrowser.rs
 #. the phone's browser: the shield's sheet: the counts; {ads} = ads and trackers blocked on this page
 	Ads and trackers blocked: {ads}	Ads and trackers blocked: {ads}
@@ -1071,6 +1090,9 @@
 	Ask each time	Ask each time
 #. text in the Options window
 	Ask it with:	Ask it with:
+#. text in the Add torrent window
+#. Add peers: under the box
+	Asked at once; forgotten once the torrent engine stops.	Asked at once; forgotten once the torrent engine stops.
 #. message or event log entry in the main window
 #. event log entry: the torrent's trackers were asked for peers again (Reannounce)
 	Asked the trackers for peers again	Asked the trackers for peers again
@@ -1143,9 +1165,27 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Bahrain	Bahrain
+#. text in the Add torrent window
+#. Banned peers: under the box; a peer banned from a torrent's Peers tab lands in this list
+	Ban this peer in a torrent's Peers tab adds one. A line taken away is lifted when no torrent is running.	Ban this peer in a torrent's Peers tab adds one. A line taken away is lifted when no torrent is running.
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Bangladesh	Bangladesh
+#. text in settingsnames.rs; text in the Add torrent window
+#. Import settings: Torrent settings: the peers' addresses torrents never connect to
+#. Banned peers window title
+	Banned peers	Banned peers
+#. button in the Add torrent window; text in the Add torrent window
+#. Torrent settings: button opening the Banned peers window (the addresses torrents never connect to)
+#. the trailing ... means it opens a window: keep it
+	Banned peers...	Banned peers...
+#. message or event log entry in the main window
+#. event log entry: Ban this peer; {address} is the peer's IP address
+	Banned {address}: torrents never connect to it again	Banned {address}: torrents never connect to it again
+#. message or event log entry in the main window
+#. event log entry: Ban this peer: the address is banned, but a torrent talking to it couldn't let it go, with the reason
+#. {error} = an error message (keep the braces as they are)
+	Banned, but a torrent couldn't let the peer go: {error}	Banned, but a torrent couldn't let the peer go: {error}
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Barbados	Barbados
@@ -2385,6 +2425,9 @@
 #. text in sharelimits.rs
 #. Share limits: a minutes box holds no whole number above 0
 	Enter a number of minutes above 0	Enter a number of minutes above 0
+#. text in the Add torrent window
+#. Add peers: OK with an empty box
+	Enter a peer's address and port, one a line	Enter a peer's address and port, one a line
 #. text in sharelimits.rs
 #. Share limits: the share ratio box holds no number above 0
 	Enter a share ratio above 0, such as 1.50	Enter a share ratio above 0, such as 1.50
@@ -4568,6 +4611,9 @@
 	Norway	Norway
 #. text in the Checksum window
 	Not a checksum this can read	Not a checksum this can read
+#. text in the Add torrent window
+#. Add peers: a line that isn't a peer's address with its port (203.0.113.5:6881)
+	Not a peer's address and port: {line}	Not a peer's address and port: {line}
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: a regular expression that can't be read, with why
 #. {error} = an error message (keep the braces as they are)
@@ -4584,6 +4630,9 @@
 #. text in android.rs
 #. why a web page couldn't be opened on the phone: the address isn't a web page
 	not a web page	not a web page
+#. text in the Add torrent window
+#. Banned peers: a line that isn't an IP address
+	Not an IP address: {line}	Not an IP address: {line}
 #. text in playlistphone.rs
 #. the phone's Download video page, a playlist's video that can't be downloaded (private, deleted)
 	Not available	Not available
@@ -5134,6 +5183,10 @@
 #. text in phonetorrent.rs; text in a download's progress window
 #. tab title: the other computers sharing the torrent
 	Peers	Peers
+#. text in the Add torrent window
+#. Add peers: above the box; {name} is the torrent's name
+#. {name} = a file name (keep the braces as they are)
+	Peers to connect to for {name}, one address and port a line:	Peers to connect to for {name}, one address and port a line:
 #. text in the Add torrent window
 #. a magnet link's lookup, after 30 seconds: peers are known but none answered
 	Peers were found, but none answered yet. A firewall or a VPN may be blocking the connections.	Peers were found, but none answered yet. A firewall or a VPN may be blocking the connections.
@@ -7000,6 +7053,10 @@
 #. text in errors.rs
 #. why a download failed (#1102): the folder and file name together are longer than Windows allows ({limit} characters, 259), counting the temporary files saved beside the file while it downloads (their names are longer). {path} = the path
 	the path is too long for Windows: at most {limit} characters with the files saved while it downloads. Choose a shorter file name or folder ({path})	the path is too long for Windows: at most {limit} characters with the files saved while it downloads. Choose a shorter file name or folder ({path})
+#. message or event log entry in the main window
+#. event log entry: Add peers failed, with the reason
+#. {error} = an error message (keep the braces as they are)
+	The peers could not be added: {error}	The peers could not be added: {error}
 #. text in netcheck.rs
 #. added to a download's error (#2545): {proxy} = the proxy's address (host:port)
 	the proxy {proxy} doesn't answer	the proxy {proxy} doesn't answer
@@ -7213,6 +7270,9 @@
 #. text in torrent downloads
 #. an error: the torrent is gone from the torrent session
 	the torrent is no longer there	the torrent is no longer there
+#. text in torrent downloads
+#. an error: Add peers on a torrent that isn't running
+	the torrent isn't running	the torrent isn't running
 #. text in torrent_ownership.rs
 #. unsafe path found in a saved torrent ownership record
 #. error when the saved record of a torrent's files holds a path that leaves its folder

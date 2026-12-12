@@ -325,6 +325,8 @@ pub struct Progress {
     pending_upload: Option<Option<u64>>,
     /// Files ticked or unticked in a torrent's Files tab, to report (`Action::Choose`).
     pending_choose: Option<Action>,
+    /// Add peers... or Ban this peer, chosen in a torrent's Peers tab, to report.
+    pending_peer: Option<Action>,
     show_complete: bool,
     /// What its sharing does, or will once it finishes (the General tab says so, #2577;
     /// `torrents::sharing_row`).
@@ -417,6 +419,10 @@ pub enum Action {
         all: bool,
         size: u64,
     },
+    /// A torrent's Peers tab → Add peers... (#2738): the window that asks for their addresses.
+    AddPeers,
+    /// A torrent's Peers tab → Ban this peer (#2738): its address (`ip:port`).
+    Ban(String),
     /// Set or clear the deferred rename (`Item::rename_on_complete`).
     Rename(Option<String>),
     /// Close the dialog, keep downloading.
@@ -460,6 +466,7 @@ impl Progress {
             up_kb: "50".into(),
             pending_upload: None,
             pending_choose: None,
+            pending_peer: None,
             show_complete,
             sharing: String::new(),
             host: None,
@@ -828,6 +835,10 @@ impl Progress {
         };
         let action = match action {
             Action::None => self.pending_choose.take().unwrap_or(Action::None),
+            a => a,
+        };
+        let action = match action {
+            Action::None => self.pending_peer.take().unwrap_or(Action::None),
             a => a,
         };
         let action = match action {
@@ -2227,7 +2238,7 @@ impl Progress {
                         ]
                     })
                     .collect();
-                table(
+                let (_, chosen) = table_menu(
                     ui,
                     p,
                     o,
@@ -2246,7 +2257,19 @@ impl Progress {
                     &rows,
                     false,
                     None,
+                    6,
+                    &[
+                        // i18n: a torrent's Peers tab, right-click menu: opens a window to type peers' addresses to connect to
+                        (crate::i18n::mark("Add &peers..."), false),
+                        // i18n: a torrent's Peers tab, right-click menu: never connect to this peer's address again (any torrent)
+                        (crate::i18n::mark("&Ban this peer"), true),
+                    ],
                 );
+                self.pending_peer = match chosen {
+                    Some((_, 0)) => Some(Action::AddPeers),
+                    Some((Some(row), 1)) => d.peers.get(row).map(|q| Action::Ban(q.addr.clone())),
+                    _ => self.pending_peer.take(),
+                };
             }
             TTab::Trackers => {
                 let rows: Vec<Vec<String>> = if d.trackers.is_empty() {
@@ -2593,7 +2616,28 @@ fn table_sized(
     checks: Option<&[bool]>,
     shown: usize,
 ) -> Option<usize> {
+    table_menu(ui, p, o, id, heads, seps, rows, icons, checks, shown, &[]).0
+}
+
+/// [`table_sized`] whose right-click menu has `more` after Copy: a label with its mnemonic
+/// marked, and whether it acts on a row (greyed under the rows, where the menu opens too). The
+/// row clicked (None: under the rows) and the one chosen, by its place in `more`.
+#[allow(clippy::too_many_arguments)]
+fn table_menu(
+    ui: &mut Ui,
+    p: &egui::Painter,
+    o: Pos2,
+    id: &str,
+    heads: &[(f32, &str)],
+    seps: &[f32],
+    rows: &[Vec<String>],
+    icons: bool,
+    checks: Option<&[bool]>,
+    shown: usize,
+    more: &[(&'static str, bool)],
+) -> (Option<usize>, Option<(Option<usize>, usize)>) {
     let mut clicked = None;
+    let mut chosen = None;
     let body_h = table_body_height(shown);
     let outer = r(o, 17.0, 273.0, 513.0, body_h + 28.0);
     winui::solid(p, outer, winui::FIELD_EDGE());
@@ -2644,6 +2688,18 @@ fn table_sized(
     let body = r(o, 19.0, 299.0, 508.0, body_h);
     let first = first_row(ui, key, body, rows.len(), visible);
     let clip = p.with_clip_rect(body);
+    // Under the rows (or none): the menu's entries that need no row (Add peers).
+    if !more.is_empty() {
+        let under: Vec<(&'static str, bool)> = more.iter().map(|(l, row)| (*l, !row)).collect();
+        let empty = ui.interact(
+            body,
+            ui.scope_id().with(("table-under", id)),
+            egui::Sense::click(),
+        );
+        if let Some(k) = winui::copy_menu_with(&empty, "", &under) {
+            chosen = Some((None, k));
+        }
+    }
     for (k, row) in rows.iter().skip(first).take(visible + 1).enumerate() {
         let top = o.y + 299.0 + 17.0 * k as f32;
         for (c, cell) in row.iter().enumerate() {
@@ -2684,12 +2740,17 @@ fn table_sized(
             let (rect, cut) =
                 winui::text_fit(&cell_clip, x, top + 12.0, &shown, winui::TEXT(), x1 - 4.0);
             // Cells hold info hashes, folders, trackers, peers: copyable (whole on hover).
-            winui::copyable(ui, rect.intersect(body), (id, first + k, c), cell, cut);
+            let on: Vec<(&'static str, bool)> = more.iter().map(|(l, _)| (*l, true)).collect();
+            let (_, picked) =
+                winui::copyable_with(ui, rect.intersect(body), (id, first + k, c), cell, cut, &on);
+            if let Some(m) = picked {
+                chosen = Some((Some(first + k), m));
+            }
         }
     }
     let track = r(o, 511.0, 275.0, 17.0, body_h + 24.0);
     rows_bar(ui, key, track, rows.len(), visible, first);
-    clicked
+    (clicked, chosen)
 }
 
 /// The first row a table of `rows` rows showing `visible` at once can start at: the last ones

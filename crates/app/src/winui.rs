@@ -2527,9 +2527,23 @@ pub fn copyable(
     text: &str,
     cut: bool,
 ) -> Response {
+    copyable_with(ui, rect, id, text, cut, &[]).0
+}
+
+/// [`copyable`] whose right-click menu has `more` after Copy (a label with its mnemonic marked,
+/// and whether it can be chosen; a Peers tab's Add peers and Ban): the one chosen, by its place
+/// in `more`.
+pub fn copyable_with(
+    ui: &Ui,
+    rect: Rect,
+    id: impl std::hash::Hash + std::fmt::Debug,
+    text: &str,
+    cut: bool,
+    more: &[(&'static str, bool)],
+) -> (Response, Option<usize>) {
     let resp = ui.interact(rect, ui.scope_id().with(("copyable", id)), pointer_only());
-    copy_menu(&resp, text);
-    if cut { resp.on_hover_text(text) } else { resp }
+    let chosen = copy_menu_with(&resp, text, more);
+    (if cut { resp.on_hover_text(text) } else { resp }, chosen)
 }
 
 /// Right-aligned label whose ink ends at `right`.
@@ -3336,6 +3350,12 @@ enum EditCmd {
 /// value, a version, an address): the whole text goes to the clipboard. Ctrl+C does the same
 /// while `resp` has the focus.
 pub fn copy_menu(resp: &Response, text: &str) {
+    copy_menu_with(resp, text, &[]);
+}
+
+/// [`copy_menu`] with `more` after Copy, past a separator ([`copyable_with`]): the one chosen,
+/// by its place in `more`.
+pub fn copy_menu_with(resp: &Response, text: &str, more: &[(&'static str, bool)]) -> Option<usize> {
     use crate::chrome::{MenuEntry, PopupResult};
     let ctx = resp.ctx.clone();
     let key = resp.id.with("copy-menu");
@@ -3351,10 +3371,15 @@ pub fn copy_menu(resp: &Response, text: &str) {
     {
         ctx.data_mut(|d| d.insert_temp(key, lead_bottom(resp.rect)));
     }
-    let Some(at) = ctx.data(|d| d.get_temp::<Pos2>(key)) else {
-        return;
-    };
-    let entries = [MenuEntry::Item("&Copy", (), !text.is_empty(), false)];
+    let at = ctx.data(|d| d.get_temp::<Pos2>(key))?;
+    // None: Copy; Some(k): `more`'s k-th.
+    let mut entries = vec![MenuEntry::Item("&Copy", None, !text.is_empty(), false)];
+    if !more.is_empty() {
+        entries.push(MenuEntry::Sep);
+    }
+    for (k, (label, on)) in more.iter().enumerate() {
+        entries.push(MenuEntry::Item(label, Some(k), *on, false));
+    }
     match crate::chrome::popup(
         &ctx,
         crate::chrome::MenuKind::Context,
@@ -3363,12 +3388,18 @@ pub fn copy_menu(resp: &Response, text: &str) {
         &entries,
         &|_| None,
     ) {
-        PopupResult::Open | PopupResult::Neighbor(_) => {}
-        PopupResult::Chosen(()) => {
-            crate::copy_text(&ctx, text.to_owned());
+        PopupResult::Open | PopupResult::Neighbor(_) => None,
+        PopupResult::Chosen(chosen) => {
+            if chosen.is_none() {
+                crate::copy_text(&ctx, text.to_owned());
+            }
             ctx.data_mut(|d| d.remove::<Pos2>(key));
+            chosen
         }
-        PopupResult::Dismissed => ctx.data_mut(|d| d.remove::<Pos2>(key)),
+        PopupResult::Dismissed => {
+            ctx.data_mut(|d| d.remove::<Pos2>(key));
+            None
+        }
     }
 }
 

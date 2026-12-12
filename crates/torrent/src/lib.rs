@@ -5,7 +5,7 @@
 
 use librqbit::storage::filesystem::open_files::OpenFiles;
 use std::collections::HashSet;
-use std::net::{Ipv4Addr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -636,6 +636,10 @@ pub struct Config {
     pub proxy: Option<String>,
     /// A blocklist MDM converted (`blocklist::convert`, P2P lines): peers in it are refused.
     pub blocklist: Option<PathBuf>,
+    /// Peers banned by hand (#2738, Peers tab → Ban): never connected to, whoever names them,
+    /// and refused when they connect (with the blocklist's ranges, from the session's start;
+    /// [`Torrents::set_banned`] changes the rest at once).
+    pub banned: Vec<IpAddr>,
     /// Tests: no trackers, local peers only, everything on loopback; no DHT unless
     /// `dht_bootstrap` names its nodes.
     pub offline: bool,
@@ -650,6 +654,38 @@ pub struct Config {
     /// local network, not through the adapter.
     pub bind: Option<Bind>,
 }
+
+/// The blocklist the session reads: `cfg.blocklist` with the peers banned by hand
+/// (`Config::banned`) after its ranges, written beside the session (`banned.p2p`), so they are
+/// refused when they connect too. None banned (or that file can't be written): the blocklist
+/// as it is.
+fn with_banned(cfg: &Config) -> Option<PathBuf> {
+    if cfg.banned.is_empty() {
+        return cfg.blocklist.clone();
+    }
+    let mut text = cfg
+        .blocklist
+        .as_deref()
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .unwrap_or_default();
+    if !text.is_empty() && !text.ends_with('\n') {
+        text.push('\n');
+    }
+    for ip in &cfg.banned {
+        text.push_str(&format!("banned:{ip}-{ip}\n"));
+    }
+    let out = cfg.state_dir.join(BANNED_FILE);
+    match std::fs::create_dir_all(&cfg.state_dir).and_then(|()| std::fs::write(&out, text)) {
+        Ok(()) => Some(out),
+        Err(_) => cfg.blocklist.clone(),
+    }
+}
+
+/// The blocklist with the peers banned by hand ([`with_banned`]), in the session's folder.
+pub const BANNED_FILE: &str = "banned.p2p";
+
+/// The most peers named for one torrent (Add peers, a magnet's `x.pe`) kept in a session.
+const MAX_NAMED_PEERS: usize = 200;
 
 /// How a session is held to the chosen network adapter (`Config::bind`).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -714,6 +750,7 @@ impl Config {
             lsd: true,
             proxy: None,
             blocklist: None,
+            banned: Vec::new(),
             offline: false,
             dht_bootstrap: None,
             local_udp_trackers: false,
@@ -779,6 +816,8 @@ pub struct Torrents {
     api: Api,
     /// Through a proxy: UDP trackers are dropped (`trackers::allowed`).
     proxied: bool,
+    /// A test's session, on loopback ([`Config::offline`]).
+    offline: bool,
     /// librqbit's saved state (`session.json`, and each torrent's .torrent and piece map).
     session_dir: PathBuf,
     /// Each checking torrent's bytes checked and when they last moved: librqbit leaves a check
@@ -803,6 +842,13 @@ pub struct Torrents {
     /// every add of it (a start, a re-add, an attach) hands them to the engine, so they hold
     /// from its first piece.
     priorities: std::sync::Mutex<std::collections::HashMap<String, Vec<u8>>>,
+    /// Peers banned by hand ([`Config::banned`]), asked by the session's peer filter: changed
+    /// while it runs ([`Torrents::set_banned`]).
+    banned: Arc<std::sync::RwLock<HashSet<IpAddr>>>,
+    /// Peers named for a torrent by hand (Add peers, [`Torrents::add_peers`]) or by its magnet
+    /// link (`x.pe`, [`trackers::magnet_peers`]), by info hash (lowercase): every add of it in
+    /// this session asks them first.
+    named: std::sync::Mutex<std::collections::HashMap<String, Vec<SocketAddr>>>,
 }
 
 pub(crate) type Handle = Arc<librqbit::ManagedTorrent>;
@@ -1168,12 +1214,14 @@ impl Torrents {
             None
         };
         // A list librqbit can't read would stop the session from starting: only a file there.
-        let blocklist_url = cfg
-            .blocklist
+        let blocklist_url = with_banned(&cfg)
             .as_deref()
             .filter(|p| p.is_file())
             .and_then(|p| url::Url::from_file_path(p).ok())
             .map(|u| u.to_string());
+        let banned = Arc::new(std::sync::RwLock::new(
+            cfg.banned.iter().copied().collect::<HashSet<IpAddr>>(),
+        ));
         let guard = tracker_http::Guard::new(cfg.proxy.as_deref());
         // `require_utp`: uTP's bind failing fails the start, so another port is tried (#1589).
         let opts = |port: u16, require_utp: bool| SessionOptions {
@@ -1241,8 +1289,13 @@ impl Torrents {
             // connect into the network it sits in, as a tracker there would (`trackers`). The
             // local network's peers come from local peer discovery, which isn't asked. A test's
             // session has its peers on loopback.
-            peer_filter: (!cfg.offline).then(|| {
-                Arc::new(|peer: SocketAddr| trackers::public(peer.ip())) as librqbit::PeerFilter
+            // Never a peer banned by hand (`banned`, changed while the session runs), offline too.
+            peer_filter: Some({
+                let (banned, offline) = (banned.clone(), cfg.offline);
+                Arc::new(move |peer: SocketAddr| {
+                    !banned.read().unwrap().contains(&peer.ip())
+                        && (offline || trackers::public(peer.ip()))
+                }) as librqbit::PeerFilter
             }),
             // librqbit notices the network coming back (a new address, a wake from sleep, the
             // DHT answering again) and dials the peers that died with it at once. A test's
@@ -1355,6 +1408,7 @@ impl Torrents {
             session,
             api,
             proxied,
+            offline: cfg.offline,
             session_dir: cfg.state_dir.join("session"),
             checks,
             watch,
@@ -1363,6 +1417,8 @@ impl Torrents {
             budget,
             ops: Default::default(),
             priorities: Default::default(),
+            banned,
+            named: Default::default(),
         })
     }
 
@@ -1388,6 +1444,11 @@ impl Torrents {
         wait: Duration,
         lookup: Option<&Lookup>,
     ) -> Result<Meta, TorrentError> {
+        // The peers a magnet names (`x.pe`, #2738), held to the rule of the peers others name.
+        let named: Vec<SocketAddr> = match src {
+            Source::Magnet(m) => trackers::magnet_peers(m, |a| self.may_ask(a)),
+            Source::File(_) => Vec::new(),
+        };
         let add = match src {
             // Only the trackers MDM may contact (#40, `trackers`).
             Source::Magnet(m) => {
@@ -1416,6 +1477,7 @@ impl Torrents {
         let opts = AddTorrentOptions {
             list_only: true,
             metadata_progress: lookup.map(|l| l.engine.clone()),
+            initial_peers: (!named.is_empty()).then(|| named.clone()),
             ..Default::default()
         };
         let res = tokio::time::timeout(wait, self.session.add_torrent(add, Some(opts)))
@@ -1434,6 +1496,14 @@ impl Torrents {
         };
         // Refused before anyone picks files from it (#40).
         safe_names(r.info.iter_file_details())?;
+        // Its start (and every add in this session) asks them too.
+        self.name_peers(&r.info_hash.as_string(), &named);
+        let mut peers = named;
+        for p in r.seen_peers {
+            if !peers.contains(&p) {
+                peers.push(p);
+            }
+        }
         let files = r
             .info
             .iter_file_details()
@@ -1453,7 +1523,7 @@ impl Torrents {
             files,
             piece_length: r.info.lengths().default_piece_length(),
             torrent: r.torrent_bytes.to_vec(),
-            peers: r.seen_peers,
+            peers,
         })
     }
 
@@ -1487,6 +1557,7 @@ impl Torrents {
         // One whose trackers can't be read to be checked isn't started.
         let torrent =
             trackers::filter_torrent(torrent, self.proxied).ok_or(TorrentError::NotATorrent)?;
+        let peers = self.first_peers(&wanted, peers);
         let opts = AddTorrentOptions {
             paused,
             only_files: files,
@@ -2029,6 +2100,75 @@ impl Torrents {
     }
 
     /// Where peers can reach us (None when not listening).
+    /// The peers banned by hand from now on ([`Config::banned`]): the session's peer filter
+    /// asks this, so no tracker, DHT node or peer leads to them again. A peer it is talking to
+    /// now stays until its torrent is added again ([`Torrents::readd`]: the app does, Ban).
+    pub fn set_banned(&self, ips: &[IpAddr]) {
+        let wanted: HashSet<IpAddr> = ips.iter().copied().collect();
+        let mut now = self.banned.write().unwrap();
+        if *now != wanted {
+            *now = wanted;
+        }
+    }
+
+    /// Whether a peer someone else named (a magnet link) may be asked: the session's peer filter
+    /// (not banned; on the internet, unless the session is a test's on loopback).
+    fn may_ask(&self, peer: SocketAddr) -> bool {
+        !self.is_banned(peer.ip()) && (self.offline || trackers::public(peer.ip()))
+    }
+
+    /// Whether `ip` is banned by hand ([`Torrents::set_banned`]).
+    pub fn is_banned(&self, ip: IpAddr) -> bool {
+        self.banned.read().unwrap().contains(&ip)
+    }
+
+    /// Ask `peers` for this torrent too, at once (Add peers, #2738): it is added again with its
+    /// pieces kept ([`Torrents::readd`]) and talks to them first, and to them again at every add
+    /// in this session. Banned ones are left out. How many of them were new.
+    pub async fn add_peers(
+        &self,
+        hash: &str,
+        torrent: &[u8],
+        peers: &[SocketAddr],
+    ) -> Result<usize, TorrentError> {
+        let added = self.name_peers(hash, peers);
+        self.readd(hash, torrent, false).await?;
+        Ok(added)
+    }
+
+    /// Remember `peers` for `hash` ([`Torrents::named`]); how many were new.
+    fn name_peers(&self, hash: &str, peers: &[SocketAddr]) -> usize {
+        let mut named = self.named.lock().unwrap();
+        let list = named.entry(hash.to_ascii_lowercase()).or_default();
+        let before = list.len();
+        for p in peers {
+            if !list.contains(p) && list.len() < MAX_NAMED_PEERS {
+                list.push(*p);
+            }
+        }
+        list.len() - before
+    }
+
+    /// The peers to ask first when `hash` is added: `given`, then those named for it, none
+    /// banned, each once.
+    fn first_peers(&self, hash: &str, given: Vec<SocketAddr>) -> Vec<SocketAddr> {
+        let named = self
+            .named
+            .lock()
+            .unwrap()
+            .get(&hash.to_ascii_lowercase())
+            .cloned()
+            .unwrap_or_default();
+        let banned = self.banned.read().unwrap();
+        let mut out: Vec<SocketAddr> = Vec::new();
+        for p in given.into_iter().chain(named) {
+            if !banned.contains(&p.ip()) && !out.contains(&p) {
+                out.push(p);
+            }
+        }
+        out
+    }
+
     pub fn listen_addr(&self) -> Option<SocketAddr> {
         self.session.listen_addr()
     }
@@ -2742,6 +2882,185 @@ mod tests {
         assert!(seen[0] > 0, "{seen:?}");
         let map = std::fs::read(piece_map_file(&state.join("session"), &hash)).unwrap();
         assert_eq!(file_done_from_map(&torrent, &map), Some(seen));
+    }
+
+    /// #2738: a peer added by hand is asked at once (the torrent had none: no trackers, no DHT),
+    /// and a banned one never, even when it is handed over; lifted, it is asked again.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_peer_added_by_hand_is_asked_at_once_and_a_banned_one_never() {
+        let tmp = tempfile::tempdir().unwrap();
+        let source = tmp.path().join("source");
+        std::fs::create_dir_all(&source).unwrap();
+        let data: Vec<u8> = (0..300_000).map(|n| (n % 251) as u8).collect();
+        std::fs::write(source.join("a.bin"), &data).unwrap();
+        std::fs::write(source.join("b.bin"), vec![5u8; 50_000]).unwrap();
+        let bytes = make_torrent(&source).await;
+        let seed = Torrents::start(offline(&tmp.path().join("seed")))
+            .await
+            .unwrap();
+        let hash = seed
+            .add(&bytes, &source, None, Vec::new(), false)
+            .await
+            .unwrap();
+        until("the seed has it all", 15, || {
+            seed.stats(&hash).is_ok_and(|s| s.phase == Phase::Finished)
+        })
+        .await;
+        let at = seed.listen_addr().unwrap();
+
+        // No peer: nothing comes.
+        let t = Torrents::start(offline(&tmp.path().join("one")))
+            .await
+            .unwrap();
+        let out = tmp.path().join("out-one");
+        t.add(&bytes, &out, None, Vec::new(), false).await.unwrap();
+        until("it runs", 15, || {
+            t.stats(&hash).is_ok_and(|s| s.phase == Phase::Downloading)
+        })
+        .await;
+        assert_eq!(t.stats(&hash).unwrap().done, 0);
+        // Added by hand: asked at once, and the torrent goes on to the end.
+        assert_eq!(t.add_peers(&hash, &bytes, &[at, at]).await.unwrap(), 1);
+        assert_eq!(t.add_peers(&hash, &bytes, &[at]).await.unwrap(), 0, "known");
+        until("it finishes from the peer added", 30, || {
+            t.stats(&hash).is_ok_and(|s| s.phase == Phase::Finished)
+        })
+        .await;
+        assert_eq!(std::fs::read(out.join("a.bin")).unwrap(), data);
+        t.stop().await;
+
+        // Banned while the session runs (by its address, whatever its port): not asked, even
+        // handed over directly.
+        let t = Torrents::start(offline(&tmp.path().join("two")))
+            .await
+            .unwrap();
+        t.set_banned(&[at.ip()]);
+        assert!(t.is_banned(at.ip()));
+        let out = tmp.path().join("out-two");
+        t.add(&bytes, &out, None, vec![at], false).await.unwrap();
+        t.add_peers(&hash, &bytes, &[at]).await.unwrap();
+        until("it runs", 15, || {
+            t.stats(&hash).is_ok_and(|s| s.phase == Phase::Downloading)
+        })
+        .await;
+        // sleep-ok: nothing may come in this time; there's no event for "never".
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        let s = t.stats(&hash).unwrap();
+        assert_eq!((s.done, s.peers_live), (0, 0), "a banned peer was asked");
+        // Lifted: the next add asks it (the peers named for the torrent are kept).
+        t.set_banned(&[]);
+        t.readd(&hash, &bytes, false).await.unwrap();
+        until("it finishes once the ban is lifted", 30, || {
+            t.stats(&hash).is_ok_and(|s| s.phase == Phase::Finished)
+        })
+        .await;
+        t.stop().await;
+
+        // A session started with the ban has it in its blocklist: not asked either.
+        let t = Torrents::start(Config {
+            banned: vec![at.ip()],
+            ..offline(&tmp.path().join("three"))
+        })
+        .await
+        .unwrap();
+        t.add(
+            &bytes,
+            &tmp.path().join("out-three"),
+            None,
+            Vec::new(),
+            false,
+        )
+        .await
+        .unwrap();
+        t.add_peers(&hash, &bytes, &[at]).await.unwrap();
+        // sleep-ok: nothing may come in this time; there's no event for "never".
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        assert_eq!(t.stats(&hash).unwrap().done, 0, "a banned peer was asked");
+        t.stop().await;
+        seed.stop().await;
+    }
+
+    /// #2738: the peers a magnet link names (`x.pe`) are asked for its list of files (the swarm
+    /// has no tracker, and no DHT here), and again when it starts: it downloads from them alone.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_magnets_named_peers_are_asked() {
+        let tmp = tempfile::tempdir().unwrap();
+        let source = tmp.path().join("source");
+        std::fs::create_dir_all(&source).unwrap();
+        std::fs::write(source.join("a.bin"), vec![3u8; 120_000]).unwrap();
+        std::fs::write(source.join("b.bin"), vec![4u8; 30_000]).unwrap();
+        let bytes = make_torrent(&source).await;
+        let seed = Torrents::start(offline(&tmp.path().join("seed")))
+            .await
+            .unwrap();
+        let hash = seed
+            .add(&bytes, &source, None, Vec::new(), false)
+            .await
+            .unwrap();
+        until("the seed has it all", 15, || {
+            seed.stats(&hash).is_ok_and(|s| s.phase == Phase::Finished)
+        })
+        .await;
+        let at = seed.listen_addr().unwrap();
+        let t = Torrents::start(offline(&tmp.path().join("leech")))
+            .await
+            .unwrap();
+        let link = format!("magnet:?xt=urn:btih:{hash}&dn=set&x.pe={at}");
+        let meta = t
+            .metadata(
+                &Source::magnet(&link).unwrap(),
+                Duration::from_secs(20),
+                None,
+            )
+            .await
+            .unwrap();
+        assert_eq!(meta.info_hash, hash);
+        assert!(meta.peers.contains(&at), "{:?}", meta.peers);
+        let out = tmp.path().join("out");
+        t.add(&meta.torrent, &out, None, Vec::new(), false)
+            .await
+            .unwrap();
+        until("it downloads from the link's peer", 30, || {
+            t.stats(&hash).is_ok_and(|s| s.phase == Phase::Finished)
+        })
+        .await;
+        assert_eq!(
+            std::fs::read(out.join("a.bin")).unwrap(),
+            vec![3u8; 120_000]
+        );
+        t.stop().await;
+        seed.stop().await;
+    }
+
+    /// The peers banned by hand join the blocklist the session reads (so they are refused when
+    /// they connect), after its own ranges; none banned, the blocklist is read as it is.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn banned_peers_are_added_to_the_blocklist_the_session_reads() {
+        let tmp = tempfile::tempdir().unwrap();
+        let list = tmp.path().join("list.p2p");
+        std::fs::write(&list, "mdm:203.0.113.0-203.0.113.255").unwrap();
+        let cfg = Config {
+            blocklist: Some(list.clone()),
+            ..offline(&tmp.path().join("state"))
+        };
+        assert_eq!(with_banned(&cfg), Some(list.clone()));
+        let cfg = Config {
+            banned: vec![
+                "198.51.100.7".parse().unwrap(),
+                "2001:db8::9".parse().unwrap(),
+            ],
+            ..cfg
+        };
+        let file = with_banned(&cfg).unwrap();
+        assert_eq!(file, cfg.state_dir.join(BANNED_FILE));
+        assert_eq!(
+            std::fs::read_to_string(&file).unwrap(),
+            "mdm:203.0.113.0-203.0.113.255\nbanned:198.51.100.7-198.51.100.7\n\
+             banned:2001:db8::9-2001:db8::9\n"
+        );
+        // librqbit reads it: the session starts.
+        let t = Torrents::start(cfg).await.unwrap();
+        t.stop().await;
     }
 
     /// A torrent of `dir`'s files, made by librqbit.

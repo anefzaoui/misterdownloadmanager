@@ -87,10 +87,18 @@ Only the rows on the screen are drawn, so a torrent of thousands of files scroll
 Double-click the torrent in the list to open its progress window. Besides the usual status, a torrent's window has five tabs:
 
 - **Files** — each file, its size and how much of it is done. Files you unticked show **Skipped**. Tick or untick a file's box to change what is downloaded, even while the torrent runs. At least one file stays ticked. If you untick everything still missing, the torrent finishes. If a finished torrent that isn't running gets a file back, it is no longer complete: it waits as stopped until you resume it, so nothing downloads unseen, and **Resume** downloads the new files. Unticking a file never deletes it.
-- **Peers** — the computers you are downloading from, with how much you received from and sent to each.
+- **Peers** — the computers you are downloading from, with how much you received from and sent to each. Right-click it for **Add peers...** and **Ban this peer** (below).
 - **Trackers** — the torrent's trackers. With none, peers come from the DHT and other peers.
 - **Pieces** — a map of the torrent's pieces: there, partly there, or missing.
 - **General** — the info hash, pieces, peers, how much was sent, the share ratio, how long it has been shared and the folder. What was sent and the time shared add up over all of the torrent's runs: they don't start again at 0 after a pause or a restart of MDM.
+
+### Adding and banning peers
+
+In the **Peers** tab, right-click → **Add peers...** asks for peers' addresses with their port, one a line (`203.0.113.5:6881`, or `[2001:db8::5]:6881` for IPv6). The torrent connects to them at once, keeping its pieces, and asks them again each time it starts until the torrent engine stops. It helps when a friend shares a torrent with you directly, or a swarm's trackers are down. A magnet link can name peers the same way (`x.pe=address:port`): MDM asks them first, as long as they are on the internet.
+
+Right-click a peer → **Ban this peer** to stop talking to it: every torrent lets it go, and none connects to that address again, whoever names it. Bans are kept in **Torrent settings** → **Banned peers...**, one address a line; take a line away there to lift a ban. A peer that connects to you is refused once the torrent engine has started again (when no torrent is running), and so is a ban lifted.
+
+On a phone, the torrent's **Peers** tab has **Add peers** at the end of its list, and **Settings** → **Torrents** has **Banned peers**, where you can type an address to ban.
 
 A finished torrent keeps its window. Double-click it (with **On Double click** on **Properties**, the default), or right-click it → **Torrent** → **Details...**, to open it again: its files, to tick more of them, and its sharing. Its **Status** says **Sharing** while it is shared, and **General** shows its upload speed, the share ratio and its peers. Once it isn't shared, the tabs show what its files and pieces hold. On a phone, tap the torrent: its page's **Files** tab has **Choose files**.
 

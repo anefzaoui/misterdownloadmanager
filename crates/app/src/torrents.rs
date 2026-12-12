@@ -911,6 +911,14 @@ pub enum Act {
     /// running in the list (stopped, or finished and shared), so it is held paused, not left to
     /// fetch the files out of sight.
     Choose { files: Vec<usize>, pause: bool },
+    /// Peers to ask now, by address (Add peers, #2738), for as long as the session runs.
+    AddPeers(Vec<std::net::SocketAddr>),
+    /// A peer banned by hand (Ban this peer, #2738): `all`, every banned address, holds in the
+    /// session at once, and every torrent talking to `ip` now lets it go.
+    Ban {
+        ip: std::net::IpAddr,
+        all: Vec<std::net::IpAddr>,
+    },
 }
 
 /// A finished action: on which torrent, what was asked, and what it did or why it couldn't.
@@ -932,6 +940,9 @@ pub enum Done {
     /// is.
     PublicListAdded(Option<usize>),
     Chosen,
+    /// How many of the peers were new to it.
+    PeersAdded(usize),
+    Banned,
 }
 
 impl Host {
@@ -994,6 +1005,34 @@ impl Host {
         let err = |e: mdm_torrent::TorrentError| crate::errors::torrent(&e);
         let hash = spec.hash.as_str();
         match act {
+            Act::AddPeers(peers) => {
+                // i18n: an error: Add peers on a torrent that isn't running
+                let not_running = || crate::i18n::t("the torrent isn't running").to_owned();
+                let t = self.get().filter(|t| t.has(hash)).ok_or_else(not_running)?;
+                let bytes = read_kept(hash).await?;
+                let added = t.add_peers(hash, &bytes, &peers).await.map_err(err)?;
+                Ok(Done::PeersAdded(added))
+            }
+            Act::Ban { ip, all } => {
+                let Some(t) = self.get() else {
+                    return Ok(Done::Banned);
+                };
+                t.set_banned(&all);
+                // Each torrent talking to it now is added again, its pieces kept: the
+                // connection goes, and the session's filter keeps it from coming back.
+                for h in t.hashes() {
+                    let talking = t.peers(&h).iter().any(|p| {
+                        p.addr
+                            .parse::<std::net::SocketAddr>()
+                            .is_ok_and(|a| a.ip() == ip)
+                    });
+                    if talking {
+                        let bytes = read_kept(&h).await?;
+                        t.readd(&h, &bytes, false).await.map_err(err)?;
+                    }
+                }
+                Ok(Done::Banned)
+            }
             Act::AddTrackers(more) => {
                 let bytes = read_kept(hash).await?;
                 let with = mdm_torrent::trackers::add(&bytes, &more)
@@ -1355,6 +1394,11 @@ impl Host {
     pub fn set_config(&self, mut cfg: Option<Config>) {
         if let Some(cfg) = &mut cfg {
             cfg.require_authorization = true;
+            // A ban (or one lifted) holds at once in the running session; its blocklist takes
+            // it when the session starts again (`settings_changed`).
+            if let Some(t) = self.get() {
+                t.set_banned(&cfg.banned);
+            }
         }
         *self.wanted.lock().unwrap() = cfg;
     }

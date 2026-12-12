@@ -596,6 +596,16 @@ msgstr[0] "{n} пир"
 msgstr[1] "{n} пира"
 msgstr[2] "{n} пиров"
 
+#. count in the main window
+#. event log entry: Add peers: the torrent connects to the peers typed
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "{n} peer added"
+msgid_plural "{n} peers added"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
 #. count in phoneoptions.rs
 #. the phone's Settings → Connection: how many site rules there are
 #. {n} = a number (keep the braces as they are)
@@ -818,6 +828,12 @@ msgstr "\"{what}\" не является IP-адресом."
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 msgid "&Apply"
 msgstr "&Применить"
+
+#. text in a download's progress window
+#. a torrent's Peers tab, right-click menu: never connect to this peer's address again (any torrent)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+msgid "&Ban this peer"
+msgstr ""
 
 #. text in the Link grabber window
 #. Link grabber, right-click menu of the highlighted rows: tick them (their links will be downloaded)
@@ -1271,6 +1287,13 @@ msgstr "Блокировка рекламы скоро начнётся"
 msgid "Add"
 msgstr "Добавить"
 
+#. text in phonetorrent.rs; text in a download's progress window
+#. a torrent's Peers tab, right-click menu: opens a window to type peers' addresses to connect to
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#. the trailing ... means it is still going on: keep it
+msgid "Add &peers..."
+msgstr ""
+
 #. text in phonedl.rs
 #. the phone's ⋮ menu
 msgid "Add a batch download"
@@ -1404,6 +1427,11 @@ msgstr "Добавлять новые загрузки без запуска"
 #. Options → Accounts: in the empty list of accounts, under its title
 msgid "Add one to download file-host links through it."
 msgstr "Добавьте учетную запись, чтобы загружать ссылки файлообменников через нее."
+
+#. text in the Add torrent window
+#. Add peers window title
+msgid "Add peers"
+msgstr ""
 
 #. text in the Options window
 msgid "Add the duplicate and overwrite the existing file"
@@ -1573,6 +1601,11 @@ msgstr "Никогда не перехватываемые адреса"
 #. hint under the category window's Sites box; keep a.com *.a.com as they are
 msgid "Addresses separated by spaces, for example a.com *.a.com; empty takes files from every site"
 msgstr "Адреса разделяются пробелами, например a.com *.a.com; пустое значение берёт файлы со всех сайтов"
+
+#. text in the Add torrent window
+#. Banned peers: above the multi-line box
+msgid "Addresses torrents never connect to, one a line:"
+msgstr ""
 
 #. text in phonebrowser.rs
 #. the phone's browser: the shield's sheet: the counts; {ads} = ads and trackers blocked on this page
@@ -2054,6 +2087,11 @@ msgstr "Спрашивать каждый раз"
 msgid "Ask it with:"
 msgstr "Запросить с помощью:"
 
+#. text in the Add torrent window
+#. Add peers: under the box
+msgid "Asked at once; forgotten once the torrent engine stops."
+msgstr ""
+
 #. message or event log entry in the main window
 #. event log entry: the torrent's trackers were asked for peers again (Reannounce)
 msgid "Asked the trackers for peers again"
@@ -2172,10 +2210,38 @@ msgstr "Багамские Острова"
 msgid "Bahrain"
 msgstr "Бахрейн"
 
+#. text in the Add torrent window
+#. Banned peers: under the box; a peer banned from a torrent's Peers tab lands in this list
+msgid "Ban this peer in a torrent's Peers tab adds one. A line taken away is lifted when no torrent is running."
+msgstr ""
+
 #. text in countries.rs
 #. a country's name (where a download's server is)
 msgid "Bangladesh"
 msgstr "Бангладеш"
+
+#. text in settingsnames.rs; text in the Add torrent window
+#. Import settings: Torrent settings: the peers' addresses torrents never connect to
+#. Banned peers window title
+msgid "Banned peers"
+msgstr ""
+
+#. button in the Add torrent window; text in the Add torrent window
+#. Torrent settings: button opening the Banned peers window (the addresses torrents never connect to)
+#. the trailing ... means it opens a window: keep it
+msgid "Banned peers..."
+msgstr ""
+
+#. message or event log entry in the main window
+#. event log entry: Ban this peer; {address} is the peer's IP address
+msgid "Banned {address}: torrents never connect to it again"
+msgstr ""
+
+#. message or event log entry in the main window
+#. event log entry: Ban this peer: the address is banned, but a torrent talking to it couldn't let it go, with the reason
+#. {error} = an error message (keep the braces as they are)
+msgid "Banned, but a torrent couldn't let the peer go: {error}"
+msgstr ""
 
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -4249,6 +4315,11 @@ msgstr "Введите имя новой очереди, которое буде
 #. Share limits: a minutes box holds no whole number above 0
 msgid "Enter a number of minutes above 0"
 msgstr "Введите количество минут больше 0"
+
+#. text in the Add torrent window
+#. Add peers: OK with an empty box
+msgid "Enter a peer's address and port, one a line"
+msgstr ""
 
 #. text in sharelimits.rs
 #. Share limits: the share ratio box holds no number above 0
@@ -7905,6 +7976,11 @@ msgstr "Норвегия"
 msgid "Not a checksum this can read"
 msgstr "Нечитаемая контрольная сумма"
 
+#. text in the Add torrent window
+#. Add peers: a line that isn't a peer's address with its port (203.0.113.5:6881)
+msgid "Not a peer's address and port: {line}"
+msgstr ""
+
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: a regular expression that can't be read, with why
 #. {error} = an error message (keep the braces as they are)
@@ -7930,6 +8006,11 @@ msgstr "Не является веб-адресом: {address} (укажите �
 #. why a web page couldn't be opened on the phone: the address isn't a web page
 msgid "not a web page"
 msgstr "не веб-страница"
+
+#. text in the Add torrent window
+#. Banned peers: a line that isn't an IP address
+msgid "Not an IP address: {line}"
+msgstr ""
 
 #. text in playlistphone.rs
 #. the phone's Download video page, a playlist's video that can't be downloaded (private, deleted)
@@ -8852,6 +8933,12 @@ msgstr "Здесь отображаются приостановленные, о
 #. tab title: the other computers sharing the torrent
 msgid "Peers"
 msgstr "Пиры"
+
+#. text in the Add torrent window
+#. Add peers: above the box; {name} is the torrent's name
+#. {name} = a file name (keep the braces as they are)
+msgid "Peers to connect to for {name}, one address and port a line:"
+msgstr ""
 
 #. text in the Add torrent window
 #. a magnet link's lookup, after 30 seconds: peers are known but none answered
@@ -11963,6 +12050,12 @@ msgstr "неверный пароль"
 msgid "the path is too long for Windows: at most {limit} characters with the files saved while it downloads. Choose a shorter file name or folder ({path})"
 msgstr "путь слишком длинный для Windows: не более {limit} символов с файлами, сохраняемыми во время загрузки. Выберите более короткое имя файла или папки ({path})"
 
+#. message or event log entry in the main window
+#. event log entry: Add peers failed, with the reason
+#. {error} = an error message (keep the braces as they are)
+msgid "The peers could not be added: {error}"
+msgstr ""
+
 #. text in netcheck.rs
 #. added to a download's error (#2545): {proxy} = the proxy's address (host:port)
 msgid "the proxy {proxy} doesn't answer"
@@ -12319,6 +12412,11 @@ msgstr "Не удалось сохранить торрент: {error}"
 #. an error: the torrent is gone from the torrent session
 msgid "the torrent is no longer there"
 msgstr "торрент больше не существует"
+
+#. text in torrent downloads
+#. an error: Add peers on a torrent that isn't running
+msgid "the torrent isn't running"
+msgstr ""
 
 #. text in torrent_ownership.rs
 #. unsafe path found in a saved torrent ownership record
