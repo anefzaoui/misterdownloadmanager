@@ -746,6 +746,11 @@ enum Cmd {
     None,
 }
 
+/// The watched folder's .torrent files looked up to add without asking (`App::watch_tick`):
+/// each file and what it holds, or why it can't be read.
+type WatchEvents =
+    std::sync::Arc<std::sync::Mutex<Vec<(std::path::PathBuf, Result<mdm_torrent::Meta, String>)>>>;
+
 /// What an RSS fetch or look-up sends back to the app (`App::rss_tick`).
 enum RssEvent {
     Fetched(u64, Result<crate::rss::Parsed, String>),
@@ -2060,6 +2065,10 @@ pub struct App {
     rss_dlg: Option<crate::rssdlg::RssWindow>,
     rss_busy: std::collections::HashSet<u64>,
     rss_events: std::sync::Arc<std::sync::Mutex<Vec<RssEvent>>>,
+    /// Torrent settings' watched folder (#2738): the .torrent files handled.
+    torrent_watch: crate::torrentwatch::Watch,
+    /// Its files added without asking, looked up off the window's thread (`watch_tick`).
+    watch_events: WatchEvents,
     /// Torrents whose list numbers wait for the session after an action (Recheck, files
     /// chosen; `torrent_resync`), by info hash: true when what the check found goes in the
     /// event log.
@@ -3186,6 +3195,8 @@ impl App {
             rss_dlg: None,
             rss_busy: Default::default(),
             rss_events: Default::default(),
+            torrent_watch: Default::default(),
+            watch_events: Default::default(),
             torrent_resync: HashMap::new(),
             torrent_idle_since: None,
             accountant: Default::default(),
@@ -9832,8 +9843,13 @@ impl App {
     /// applies). The folder isn't read here, on the window's thread (a sleeping drive or a
     /// network folder held it): each video is numbered on past its files as it starts, beside
     /// the window (`video_place`), as Download video's are.
-    fn add_playlist(&mut self, add: crate::playlistdlg::PlaylistAdd) {
+    fn add_playlist(&mut self, mut add: crate::playlistdlg::PlaylistAdd) {
         let started = Instant::now();
+        // The Subtitles choice is offered again for the next video or list (#2670).
+        if let Some(subs) = add.remember.take() {
+            self.settings.video_subs = subs;
+            self.dirty = true;
+        }
         let folder = add.folder;
         let in_use = self
             .items
@@ -9864,7 +9880,7 @@ impl App {
             if let Some(item) = self.items.last_mut() {
                 item.video = Some(model::VideoSpec {
                     selector: add.selector.clone(),
-                    subs: Default::default(),
+                    subs: add.subs.clone(),
                     external_subs: Vec::new(),
                     parts: Vec::new(),
                     named: false,
@@ -13545,10 +13561,12 @@ impl App {
             Cmd::OpenTorrentFile => {
                 let kind = crate::i18n::t("Torrent files").to_owned();
                 let title = crate::i18n::t("Open torrent file").to_owned();
-                winui::start_pick(ctx, "app-torrent-file", move || {
+                // Several at once (#2679): their Add torrent windows open one after the other,
+                // as for several dropped on the main window (#507).
+                winui::start_pick_many(ctx, "app-torrent-file", move || {
                     crate::winui::file_dialog(&title)
                         .add_filter(kind, &["torrent"])
-                        .pick_file()
+                        .pick_files()
                 });
             }
             Cmd::Batch => {
@@ -17937,8 +17955,115 @@ impl App {
 
     /// The system dialogs opened from the main window, answered (winui::start_pick): their
     /// work goes on.
+    /// Torrent settings' watched folder (#2738): each .torrent new there opens Add torrent, or,
+    /// with "Add them without asking", is looked up off the window's thread and added as RSS
+    /// rules add theirs (`watch_add`).
+    fn watch_tick(&mut self, ctx: &egui::Context) {
+        let events = std::mem::take(&mut *self.watch_events.lock().unwrap());
+        for (path, res) in events {
+            self.watch_add(&path, res);
+        }
+        let dir = self.settings.torrent_watch_dir.trim();
+        if dir.is_empty() {
+            return;
+        }
+        let state = crate::torrents::state_dir();
+        let found = self.torrent_watch.due(
+            std::path::Path::new(dir),
+            state.as_deref(),
+            std::time::Instant::now(),
+        );
+        for path in found {
+            tracing::info!("watched folder: a .torrent to add");
+            if !self.settings.torrent_watch_quiet {
+                self.open_torrent_dialog(Some(path.display().to_string()), ctx);
+                continue;
+            }
+            let (host, known, out) = (
+                self.torrent_host.clone(),
+                self.session_hashes(),
+                self.watch_events.clone(),
+            );
+            self.rt.spawn(async move {
+                let res = async {
+                    let bytes = mdm_torrent::read_file(&path).map_err(|e| e.to_string())?;
+                    let t = host.session(known).await?;
+                    let src = mdm_torrent::Source::File(bytes);
+                    t.metadata(&src, std::time::Duration::from_secs(60), None)
+                        .await
+                        .map_err(|e| crate::errors::torrent(&e))
+                }
+                .await;
+                out.lock().unwrap().push((path, res));
+            });
+        }
+    }
+
+    /// A watched folder's .torrent, looked up, added without asking: every file, to the
+    /// Torrents category's folder, started. Not when the list has it, or files of its names are
+    /// already in the folder (#40: nothing is written into them unasked); what stops it is said.
+    fn watch_add(&mut self, path: &std::path::Path, res: Result<mdm_torrent::Meta, String>) {
+        let file = crate::i18n::isolate(&path.file_name().unwrap_or_default().to_string_lossy());
+        let why = match res {
+            Err(e) => e,
+            Ok(meta) if self.torrent_hashes().contains(&meta.info_hash) => {
+                tracing::info!("watched folder: already in the list");
+                return;
+            }
+            Ok(meta) => {
+                let dir = self.settings.save_dir(Category::Torrents, &self.downloads);
+                if meta.existing_in(&dir).is_empty() {
+                    let hash = meta.info_hash.clone();
+                    self.add_torrent(crate::torrentdlg::TorrentAdd {
+                        existing: Vec::new(),
+                        meta,
+                        dir,
+                        files: None,
+                        category: Category::Torrents,
+                        start_now: true,
+                        from_magnet: false,
+                        create_subfolder: true,
+                        in_order: false,
+                        priorities: Vec::new(),
+                        queue: None,
+                        quiet: false,
+                    });
+                    if let Some(item) = self
+                        .items
+                        .iter_mut()
+                        .find(|i| i.torrent.as_ref().is_some_and(|t| t.hash == hash))
+                    {
+                        item.note(crate::i18n::fmt(
+                            // i18n: event log entry: added from Torrent settings' watched folder; {file} is the .torrent's name
+                            crate::i18n::t("Added from the watched folder ({file})"),
+                            &[("file", &file)],
+                        ));
+                    }
+                    return;
+                }
+                crate::i18n::fmt(
+                    // i18n: why a .torrent from the watched folder wasn't added: files of its names are already in the folder (MDM never writes into them unasked)
+                    crate::i18n::t("files of its names are already in {folder}"),
+                    &[("folder", &crate::i18n::ltr(&dir.display().to_string()))],
+                )
+            }
+        };
+        tracing::warn!("watched folder: a .torrent was not added: {why}");
+        if self.notice.is_none() {
+            self.notice = Some((
+                // i18n: the title of the message saying a .torrent from the watched folder (Torrent settings) wasn't added
+                crate::i18n::mark("Watched folder"),
+                crate::i18n::fmt(
+                    // i18n: a .torrent from the watched folder wasn't added; {file} its name, {error} why
+                    crate::i18n::t("{file} was not added: {error}"),
+                    &[("file", &file), ("error", &why)],
+                ),
+            ));
+        }
+    }
+
     fn poll_picks(&mut self, ctx: &egui::Context) {
-        if let Some(f) = winui::picked(ctx, "app-torrent-file") {
+        for f in winui::picked_many(ctx, "app-torrent-file") {
             self.open_torrent_dialog(Some(f.display().to_string()), ctx);
         }
         if let Some(path) = winui::picked(ctx, "app-export-ef2") {
@@ -20900,6 +21025,7 @@ impl App {
         // Incoming commands and the clock (downloads, queues, Scheduler, saving…): `logic`, just
         // before, which runs minimized too.
         self.poll_picks(&ctx);
+        self.watch_tick(&ctx);
         self.poll_cnl(&ctx);
         self.poll_imports();
         self.drop_target(&ctx);
@@ -25586,6 +25712,8 @@ mod start_disk_tests {
             category: Category::Video,
             start_now: false,
             context: Default::default(),
+            subs: Default::default(),
+            remember: None,
             container: Default::default(),
         });
         let names: Vec<&str> = app.items.iter().map(|i| i.file_name.as_str()).collect();
@@ -25597,6 +25725,40 @@ mod start_disk_tests {
             Some(dir.path().join("Talk (1).mp4")),
             "numbered past the folder's file as it starts"
         );
+    }
+
+    /// #2670: a playlist's Subtitles choice goes with every one of its videos, and is offered
+    /// again for the next video or list.
+    #[test]
+    fn a_playlists_subtitles_go_with_every_video() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = app_with(Vec::new());
+        let subs = mdm_tools::video::Subs {
+            langs: vec!["de".into()],
+            automatic: true,
+            embed: true,
+        };
+        app.add_playlist(crate::playlistdlg::PlaylistAdd {
+            entries: vec![
+                (address("watch?v=1"), "One".into()),
+                (address("watch?v=2"), "Two".into()),
+            ],
+            selector: "bv*+ba/b".into(),
+            ext: "mp4",
+            folder: dir.path().to_owned(),
+            category: Category::Video,
+            start_now: false,
+            context: Default::default(),
+            subs: subs.clone(),
+            remember: Some(subs.clone()),
+            container: Default::default(),
+        });
+        assert_eq!(app.items.len(), 2);
+        for item in &app.items {
+            assert_eq!(item.video.as_ref().map(|v| &v.subs), Some(&subs));
+        }
+        assert_eq!(app.settings.video_subs, subs, "offered again");
+        assert!(app.dirty);
     }
 
     /// #2653: a playlist named from a template, from the window's list to the rows: each name

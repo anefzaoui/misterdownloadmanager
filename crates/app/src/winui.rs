@@ -7390,8 +7390,9 @@ pub fn replaces_picked(picked: &std::path::Path, saved: &std::path::Path) -> boo
     picked == saved && picked.is_file()
 }
 
-/// A system file or folder dialog's answer, from its thread.
-type PickSlot = std::sync::Arc<std::sync::Mutex<Option<Option<std::path::PathBuf>>>>;
+/// A system file or folder dialog's answer, from its thread: the paths chosen (none: it was
+/// cancelled).
+type PickSlot = std::sync::Arc<std::sync::Mutex<Option<Vec<std::path::PathBuf>>>>;
 
 /// System dialogs asked for and not shown yet ([`start_pick`]), each its thread's work.
 type PendingPicks = std::sync::Arc<std::sync::Mutex<Vec<Box<dyn FnOnce() + Send>>>>;
@@ -7474,6 +7475,16 @@ pub fn start_pick(
     key: &str,
     ask: impl FnOnce() -> Option<std::path::PathBuf> + Send + 'static,
 ) {
+    start_pick_many(ctx, key, move || ask().map(|p| vec![p]));
+}
+
+/// [`start_pick`] for a dialog that takes several files (Open torrent file, #2679): its answer
+/// through [`picked_many`].
+pub fn start_pick_many(
+    ctx: &egui::Context,
+    key: &str,
+    ask: impl FnOnce() -> Option<Vec<std::path::PathBuf>> + Send + 'static,
+) {
     let id = egui::Id::unique(("pick", key));
     if ctx.data(|d| d.get_temp::<PickSlot>(id)).is_some() {
         return;
@@ -7484,7 +7495,7 @@ pub fn start_pick(
     let job = move || {
         // On macOS the window thread runs the dialog: its time there isn't a freeze (#1192).
         let answer = crate::crash::system_dialog(ask);
-        *slot.lock().unwrap() = Some(answer);
+        *slot.lock().unwrap() = Some(answer.unwrap_or_default());
         wake.request_repaint();
     };
     let pending = ctx.data_mut(|d| {
@@ -7501,9 +7512,19 @@ pub fn start_pick(
 /// The path chosen in [`start_pick`]'s dialog `key`, once (None while it is open, or when it
 /// was cancelled).
 pub fn picked(ctx: &egui::Context, key: &str) -> Option<std::path::PathBuf> {
+    picked_many(ctx, key).into_iter().next()
+}
+
+/// The paths chosen in [`start_pick_many`]'s dialog `key`, once (none while it is open, or when
+/// it was cancelled).
+pub fn picked_many(ctx: &egui::Context, key: &str) -> Vec<std::path::PathBuf> {
     let id = egui::Id::unique(("pick", key));
-    let slot = ctx.data(|d| d.get_temp::<PickSlot>(id))?;
-    let answer = slot.lock().unwrap().take()?;
+    let Some(slot) = ctx.data(|d| d.get_temp::<PickSlot>(id)) else {
+        return Vec::new();
+    };
+    let Some(answer) = slot.lock().unwrap().take() else {
+        return Vec::new();
+    };
     ctx.data_mut(|d| d.remove::<PickSlot>(id));
     answer
 }

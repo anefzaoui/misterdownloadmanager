@@ -633,6 +633,12 @@ pub struct Settings {
     /// Torrent settings → user's own trackers (#1959): empty by default, added to every new
     /// public torrent (never to private torrents).
     pub torrent_extra_trackers: Vec<String>,
+    /// Torrent settings → "Watch this folder for .torrent files" (#2738): empty (the default):
+    /// none. Each .torrent new there is added (`torrentwatch.rs`).
+    pub torrent_watch_dir: String,
+    /// … "Add them without asking": straight to the Torrents folder, started, instead of Add
+    /// torrent for each (off by default).
+    pub torrent_watch_quiet: bool,
     /// Torrent settings → Banned peers (#2738): addresses torrents never connect to (a peer
     /// banned from a torrent's Peers tab lands here); empty by default.
     pub torrent_banned: Vec<String>,
@@ -972,6 +978,8 @@ impl Default for Settings {
             torrent_public_trackers: false,
             torrent_public_trackers_url: String::new(),
             torrent_extra_trackers: Vec::new(),
+            torrent_watch_dir: String::new(),
+            torrent_watch_quiet: false,
             torrent_banned: Vec::new(),
             torrent_stop_idle: true,
             torrent_upload_on: false,

@@ -1266,6 +1266,8 @@ pub struct TorrentSettings {
 enum PhoneEdit {
     Blocklist,
     PublicList,
+    /// The watched folder for .torrent files (#2738).
+    WatchDir,
 }
 
 /// Torrent settings' guard rails for sharing (#2577) as OK gives them
@@ -1311,6 +1313,10 @@ pub struct Net {
     pub public_list: String,
     /// User's own trackers (#1959), added to every new public torrent.
     pub extra_trackers: Vec<String>,
+    /// The watched folder for .torrent files (#2738; empty: none), and whether its files are
+    /// added without asking.
+    pub watch_dir: String,
+    pub watch_quiet: bool,
     /// Peers banned by hand (#2738), by address.
     pub banned: Vec<String>,
 }
@@ -1330,6 +1336,8 @@ impl Net {
             public_trackers: s.torrent_public_trackers,
             public_list: s.public_trackers_list().to_owned(),
             extra_trackers: s.torrent_extra_trackers.clone(),
+            watch_dir: s.torrent_watch_dir.clone(),
+            watch_quiet: s.torrent_watch_quiet,
             banned: s.torrent_banned.clone(),
         }
     }
@@ -1353,6 +1361,8 @@ impl Net {
             list.to_owned()
         };
         s.torrent_extra_trackers = self.extra_trackers;
+        s.torrent_watch_dir = self.watch_dir.trim().to_owned();
+        s.torrent_watch_quiet = self.watch_quiet;
         s.torrent_banned = self.banned;
     }
 }
@@ -1525,7 +1535,7 @@ impl TorrentSettings {
             "Torrent settings",
             [
                 470.0,
-                668.0 + crate::app::phone::phone_buttons_extra(ctx, 2),
+                724.0 + crate::app::phone::phone_buttons_extra(ctx, 2),
             ],
             false,
             winui::BG(),
@@ -1906,11 +1916,39 @@ impl TorrentSettings {
                     o.x + 456.0,
                     ("torrent-settings", 10),
                 );
+                // A watched folder for .torrent files (#2738): empty, none.
+                winui::fit(
+                    ui,
+                    &p,
+                    o.x + 14.0,
+                    o.y + 630.0,
+                    // i18n: Torrent settings: a folder MDM watches; each .torrent file saved in it is added (empty: none)
+                    crate::i18n::t("Add the .torrent files saved in this folder:"),
+                    winui::TEXT(),
+                    o.x + 456.0,
+                    ("torrent-settings", 12),
+                );
+                winui::folder_box(
+                    ui,
+                    r(o, 14.0, 636.0, 442.0, 22.0),
+                    &mut n.watch_dir,
+                    "torrent-watch-dir",
+                    // i18n: Torrent settings: the watched folder's box when it is empty
+                    Some(crate::i18n::t("None")),
+                );
+                winui::checkbox(
+                    ui,
+                    pos2(o.x + 32.0, o.y + 664.0),
+                    &mut n.watch_quiet,
+                    // i18n: Torrent settings, under the watched folder: add its .torrent files straight away (every file, to the Torrents folder, started) instead of opening Add torrent for each
+                    "Add them without asking (every file, to the Torrents folder)",
+                    !n.watch_dir.trim().is_empty(),
+                );
                 // Leave at least an 8 px gap before OK at x = 298. A phone: the three big
                 // across the page, OK and Cancel first.
                 let phone = crate::app::phone::active(ui.ctx());
                 let (ok_at, cancel_at, own_at, banned_at) = if phone {
-                    let (b, _) = crate::app::phone::button_rects(o, 636.0, 470.0, 4, false);
+                    let (b, _) = crate::app::phone::button_rects(o, 692.0, 470.0, 4, false);
                     (b[0], b[1], b[2], b[3])
                 } else {
                     // The two side by side, the room before OK (an 8 px gap) shared out.
@@ -1918,10 +1956,10 @@ impl TorrentSettings {
                     let banned_w =
                         winui::button_fit_width(&p, "Banned peers...", 105.0, 276.0 - own_w - 6.0);
                     (
-                        r(o, 298.0, 636.0, 77.0, 21.0),
-                        r(o, 381.0, 636.0, 77.0, 21.0),
-                        r(o, 14.0, 636.0, own_w, 21.0),
-                        r(o, 20.0 + own_w, 636.0, banned_w, 21.0),
+                        r(o, 298.0, 692.0, 77.0, 21.0),
+                        r(o, 381.0, 692.0, 77.0, 21.0),
+                        r(o, 14.0, 692.0, own_w, 21.0),
+                        r(o, 20.0 + own_w, 692.0, banned_w, 21.0),
                     )
                 };
                 let own_btn = winui::button(
@@ -2020,6 +2058,7 @@ impl TorrentSettings {
             Edit(PhoneEdit),
             Public,
             Tracker(Option<usize>),
+            WatchQuiet,
             Banned,
         }
         let (tap, back) = kit::page_plain(
@@ -2094,6 +2133,29 @@ impl TorrentSettings {
                 if kit::row(ui, rid("tracker-add".into()), &r).clicked() {
                     tap = Tap::Tracker(None);
                 }
+                // The watched folder (#2738).
+                kit::divider(ui, 0.0);
+                let watched = if n.watch_dir.trim().is_empty() {
+                    crate::i18n::t("None").to_owned()
+                } else {
+                    crate::i18n::ltr(n.watch_dir.trim())
+                };
+                let r = Row::new(no_colon(crate::i18n::t(
+                    "Add the .torrent files saved in this folder:",
+                )))
+                .summary(&watched)
+                .icon(Ico::Folder);
+                if kit::row(ui, rid("watch-dir".into()), &r).clicked() {
+                    tap = Tap::Edit(PhoneEdit::WatchDir);
+                }
+                let r = Row::new(crate::i18n::t(
+                    "Add them without asking (every file, to the Torrents folder)",
+                ))
+                .trailing(Trailing::Switch(n.watch_quiet))
+                .enabled(!n.watch_dir.trim().is_empty());
+                if kit::row(ui, rid("watch-quiet".into()), &r).clicked() {
+                    tap = Tap::WatchQuiet;
+                }
                 kit::divider(ui, 0.0);
                 let banned = if n.banned.is_empty() {
                     crate::i18n::t("None").to_owned()
@@ -2128,8 +2190,19 @@ impl TorrentSettings {
                         crate::i18n::t("Public tracker list"),
                         self.net.public_list.clone(),
                     ),
+                    PhoneEdit::WatchDir => (
+                        no_colon(crate::i18n::t(
+                            "Add the .torrent files saved in this folder:",
+                        )),
+                        self.net.watch_dir.clone(),
+                    ),
                 };
                 self.phone_dialog = Some((e, Dialog::text(title, title, &text, false, None)));
+            }
+            Tap::WatchQuiet => {
+                kit::haptic();
+                self.net.watch_quiet = !self.net.watch_quiet;
+                self.applied = Some(self.choice());
             }
             Tap::Banned => self.open_banned(),
             Tap::Public => {
@@ -2171,6 +2244,7 @@ impl TorrentSettings {
                     match e {
                         PhoneEdit::Blocklist => self.net.blocklist = s.trim().to_owned(),
                         PhoneEdit::PublicList => self.net.public_list = s.trim().to_owned(),
+                        PhoneEdit::WatchDir => self.net.watch_dir = s.trim().to_owned(),
                     }
                     self.phone_dialog = None;
                     self.applied = Some(self.choice());
