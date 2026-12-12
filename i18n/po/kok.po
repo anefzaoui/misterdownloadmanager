@@ -126,6 +126,15 @@ msgid_plural "Matches {n} articles now (it adds new ones only):"
 msgstr[0] "आता {n} लेख जुळटा (तो फकत नवे जोडटा):"
 msgstr[1] "आता {n} लेख जुळटात (तो फकत नवे जोडटा):"
 
+#. count in the main window
+#. event log entry: a torrent got no data for {n} minutes (no peers, or none sending); it keeps looking, and its queue may start the next download meanwhile
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "No data for {n} minute: it keeps looking for peers, and its queue may start the next download meanwhile"
+msgid_plural "No data for {n} minutes: it keeps looking for peers, and its queue may start the next download meanwhile"
+msgstr[0] ""
+msgstr[1] ""
+
 #. count in a dialog box
 #. confirmation dialog for Delete Missing; {n} = number of missing completed list entries
 #. {n} = a number (keep the braces as they are)
@@ -197,6 +206,15 @@ msgid "This import changes {n} setting. Check it, then choose Apply."
 msgid_plural "This import changes {n} settings. Check them, then choose Apply."
 msgstr[0] "ह्या आयातान {n} सेटिंग बदलता. ती तपासात, मागीर 'लागू करात' निवडाात."
 msgstr[1] "ह्या आयातान {n} सेटिंग्स बदलतात. तीं तपासात, मागीर 'लागू करात' निवडाात."
+
+#. count in the Add torrent window
+#. Add torrent, a question: the torrent added is already in the download list, and the new .torrent or magnet link has {n} trackers the list's copy doesn't; answered with the Add trackers button
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "This torrent is already in the download list. Add its {n} new tracker to it?"
+msgid_plural "This torrent is already in the download list. Add its {n} new trackers to it?"
+msgstr[0] ""
+msgstr[1] ""
 
 #. count in a dialog box
 #. the Turn off computer / Exit when done window: it waits until no download is still running or finishing (writing its file, being extracted…); {n} = how many are left
@@ -304,6 +322,15 @@ msgid_plural "{n} downloads"
 msgstr[0] "{n} डाउनलोड"
 msgstr[1] "{n} डाउनलोड"
 
+#. count in phonedl.rs
+#. the phone's message after downloads and their files were deleted, with Undo
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "{n} download and its file deleted"
+msgid_plural "{n} downloads and their files deleted"
+msgstr[0] ""
+msgstr[1] ""
+
 #. count in android.rs
 #. a notification's title over several downloads that completed at once; {n} = how many
 #. {n} = a number (keep the braces as they are)
@@ -322,13 +349,23 @@ msgid_plural "{n} downloads finished"
 msgstr[0] "{n} डाउनलोड पुराय जालें"
 msgstr[1] "{n} डाउनलोड पुराय जालीं"
 
-#. count in phonekit.rs
+#. count in phonedl.rs; count in phonekit.rs
+#. the phone's message after Pause all, with Undo
 #. {n} = a number (keep the braces as they are)
 msgctxt "@plural"
 msgid "{n} download paused"
 msgid_plural "{n} downloads paused"
 msgstr[0] "{n} डाउनलोड थांबयलें"
 msgstr[1] "{n} डाउनलोड थांबयलीं"
+
+#. count in phonedl.rs
+#. the phone's message after downloads were removed from the list, with Undo
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "{n} download removed"
+msgid_plural "{n} downloads removed"
+msgstr[0] ""
+msgstr[1] ""
 
 #. count in preview.rs
 #. {n} = a number (keep the braces as they are)
@@ -623,6 +660,15 @@ msgid_plural "{package}: {n} items left out, Google Forms, shortcuts and Sites a
 msgstr[0] "{package}: {n} वस्तू वगळ्ळी, Google Form, शॉर्टकट वा साइट फायल न्हय"
 msgstr[1] "{package}: {n} वस्तू वगळ्ळ्यो, Google Forms, शॉर्टकट आनी साइट फायली न्हय"
 
+#. count in the Link grabber window
+#. Link grabber, a Hugging Face repository's or GitHub release's status (the cell's hover tip): the site ({site}: "Hugging Face", "GitHub") lets only so many requests through from a computer without an account; {n} minutes to wait
+#. {site} = a web site's name such as "example.com"; {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "{site} lets only so many requests through without an account: try again in {n} minute."
+msgid_plural "{site} lets only so many requests through without an account: try again in {n} minutes."
+msgstr[0] ""
+msgstr[1] ""
+
 #. count in cnl.rs
 #. Click'n'Load window: {site} is a web site's name such as "example.com"
 #. {site} = a web site's name such as "example.com"; {n} = a number (keep the braces as they are)
@@ -902,12 +948,12 @@ msgstr "जेन्ना MDM बंद जालें तेन्ना ह�
 msgid "A NextDNS configuration ID is six letters and digits (0-9, a-f)."
 msgstr "NextDNS कॉन्फिग्युरेशन ID स अक्षरां आनी अंकां (0-9, a-f) चो आसता."
 
-#. text in the Download video window; text in videophone.rs
+#. tooltip (why a control is greyed) in the Download video window; text in videophone.rs
 #. why "Embed chapters" (and the subtitles) are greyed in Download video: only a part of the video is downloaded, and its chapters and subtitles would be the whole video's
 msgid "A part is saved without the video's chapters and subtitles"
 msgstr "व्हिडियोचीं प्रकरणां आनी उपशीर्षकां नासतना एक भाग जतनाय केला"
 
-#. text in the Download video window
+#. tooltip (why a control is greyed) in the Download video window
 #. why Part is greyed in Download video: the page is a playlist, whose videos are downloaded whole
 msgid "A playlist's videos are downloaded whole"
 msgstr "एका प्लेलिस्टांतले व्हिडियो पूर्णपणान डाउनलोड जातात"
@@ -1036,7 +1082,7 @@ msgstr "ताचो एक व्हॉल्यूम ना"
 msgid "a volume of it isn't there yet"
 msgstr "ताचो एक व्हॉल्यूम अजून डाउनलोड जालो ना"
 
-#. text in the Download video window; text in videophone.rs
+#. tooltip (why a control is greyed) in the Download video window; text in videophone.rs
 #. why the thumbnail-as-cover checkbox is greyed in Download video: the choice is the site's sound in a WebM file, which can't hold a picture
 msgid "A WebM file can't hold a cover: choose M4A, MP3, Opus or FLAC"
 msgstr "WebM फायलींत कव्हर दवरपाक मेळना: M4A, MP3, Opus वा FLAC निवडात"
@@ -1078,7 +1124,7 @@ msgstr "सुमार {size}"
 msgid "about {time} left"
 msgstr "सुमार {time} उरलें"
 
-#. text in the Options window; text in settingsnames.rs
+#. checkbox in the Options window; text in settingsnames.rs
 #. Options → Archives → Link grabber check box: Click'n'Load, a link site's button that sends its links to a program on this computer (port 9666, as JDownloader)
 msgid "Accept Click'n'Load from web pages (port 9666)"
 msgstr "वेब पानांवयल्यान Click'n'Load स्वीकारात (पोर्ट 9666)"
@@ -1277,7 +1323,7 @@ msgstr "{name} कडेन एक्स्टेंशन जोडात"
 msgid "Add the free extension: files you download in your browser come here, and videos get a Download button."
 msgstr "फुकट एक्स्टॅन्शन जोडात: तुमच्या ब्राउजरांत डौनलोड केल्ल्यो फायली हांगा येतात, आनी व्हिडियोंक डौनलोड बटण मेळटा."
 
-#. text in settingsnames.rs; text in the Add torrent window
+#. text in settingsnames.rs; checkbox in the Add torrent window; text in the Add torrent window
 #. Torrent settings: add the trackers of a public tracker list (its address in the box below) to torrents that aren't private, so they find more peers
 msgid "Add the trackers of this public list to public torrents:"
 msgstr "ह्या सार्वजनिक वळेरींतले ट्रॅकर सार्वजनिक टॉरेंटांक जोडा:"
@@ -1287,7 +1333,7 @@ msgstr "ह्या सार्वजनिक वळेरींतले ट
 msgid "Add them"
 msgstr "तीं जोडात"
 
-#. text in rssdlg.rs
+#. checkbox in rssdlg.rs
 #. RSS feeds window, Download rules: add the torrents to the list without starting them
 msgid "Add them without starting them"
 msgstr "ते सुरू करिनासतना जोडात"
@@ -1311,9 +1357,9 @@ msgstr "रांगेंत जोडचें:"
 msgid "Add torrent"
 msgstr "टॉरेंट जोडचें"
 
-#. text in the Add torrent window; text in torrentphone.rs
-#. Add trackers window title
+#. button in the Add torrent window; text in the Add torrent window; text in torrentphone.rs
 #. Add torrent, a button: add the new trackers to the torrent already in the download list
+#. Add trackers window title
 msgid "Add trackers"
 msgstr "ट्रॅकर जोडात"
 
@@ -1612,7 +1658,7 @@ msgstr "क्रॅश डेटा (.dmp) जोडप: तातूंत प
 msgid "Also delete the file from disk"
 msgstr "फायल डिस्केंतल्यान काडून उडोवचें"
 
-#. text in the Options window; text in settingsnames.rs
+#. checkbox in the Options window; text in settingsnames.rs
 #. Options → Remote → aria2 RPC check box: also take calls from other devices, on the addresses chosen in Remote's "Listen on"
 msgid "Also from the local network (Remote's Listen on)"
 msgstr "स्थानिक नेटवर्क वयल्यान लेगीत (रिमोटाचें “आयकात”)"
@@ -1631,13 +1677,12 @@ msgstr "ब्रावझर उगडटा त्या फायली (PDF,
 msgid "Alt+click the link"
 msgstr "लिंकाचेर Alt+क्लिक करात"
 
-#. text in requestedit.rs
+#. checkbox in requestedit.rs
 #. Site rule: check box; on, MDM connects the way a browser does from the first request to these sites, instead of only after a site turned it away ("this site lets only browsers through")
 msgid "Always connect the way a browser does"
 msgstr "ब्राउझर जशें जोडटा तशें सदांच जोडणी करात"
 
-#. message or event log entry in the main window; text in settingsnames.rs
-#. View menu: a check item; dark mode on, whatever the system's setting
+#. text in settingsnames.rs
 msgid "Always dark"
 msgstr "सदैव गडद"
 
@@ -1951,8 +1996,8 @@ msgid "Austria"
 msgstr "ऑस्ट्रिया"
 
 #. checkbox in the Options window; text in the Options window; text in settingsnames.rs
-#. Options → Download panels → Button size: the round button in a feed and over a small video, the button with its words over a big one (the default)
 #. checkbox: the User-Agent is the default browser's, which MDM finds itself
+#. Options → Download panels → Button size: the round button in a feed and over a small video, the button with its words over a big one (the default)
 msgid "Automatic"
 msgstr "आपोआप"
 
@@ -2451,7 +2496,7 @@ msgstr "सगळे तपासचे"
 msgid "Check feeds every"
 msgstr "दर"
 
-#. window title in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in helpers.rs; text in helpersphone.rs; text in phoneoptions.rs; text in settingsnames.rs
+#. window title in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in helpers.rs; text in helpersphone.rs; text in phoneoptions.rs; text in settingsnames.rs
 #. Helpers: button: look for newer versions of MDM's own helpers now, and install them
 msgid "Check for updates"
 msgstr "अद्यतनां खातीर तपासणी करात"
@@ -2855,7 +2900,7 @@ msgstr "ब्राउझर करता तशें कनेक्ट क�
 msgid "Connect over uTP too"
 msgstr "uTP वर जोडणी करात"
 
-#. text in the Add torrent window
+#. checkbox in the Add torrent window
 #. Torrent settings: uTP, BitTorrent over UDP, which many peers use (more peers, often faster)
 msgid "Connect over uTP too (UDP)"
 msgstr "uTP (UDP) वरवीं जोडणी करात"
@@ -2899,7 +2944,7 @@ msgstr "जोडणी सुरक्षित ना"
 msgid "Connection is secure"
 msgstr "जोडणी सुरक्षित आसा"
 
-#. text in a download's Properties window
+#. window title in a download's Properties window; text in a download's Properties window
 #. window title: a download's own request settings (User-Agent, headers, connections, proxy), from File Properties → Connection...
 msgid "Connection settings"
 msgstr "जोडणी मांडावळ"
@@ -3503,7 +3548,7 @@ msgstr "धाडू नाकात"
 msgid "Don't show"
 msgstr "दाखोव नाकात"
 
-#. text in the Options window; text in settingsnames.rs
+#. checkbox in the Options window; text in settingsnames.rs
 #. checkbox, Options → Downloads: Download complete and MDM's other windows that open by themselves wait while a full-screen game, app or video, a presentation or the locked screen is on, and show when the user is back
 msgid "Don't show pop-ups while a full-screen app or presentation is running"
 msgstr "पुराय स्क्रीन ॲप वा प्रेझेंटेशन चालू आसतना पॉप-अप दाखोवंक नाकात"
@@ -3609,7 +3654,7 @@ msgstr "फायल डाउनलोड करात म्हायती"
 msgid "Download image"
 msgstr "इमेज डाउनलोड करात"
 
-#. text in the Add torrent window; text in torrentphone.rs
+#. checkbox in the Add torrent window; text in torrentphone.rs
 #. Add torrent, a checkbox: download the files from their start, to watch a video while it downloads
 msgid "Download in order"
 msgstr "क्रमानुक्रमानें डाउनलोड करा"
@@ -4025,7 +4070,7 @@ msgstr "एल साल्वाडोर"
 msgid "Email"
 msgstr "ईमेल"
 
-#. text in phonesettings.rs; text in settingsnames.rs; checkbox in the Download video window; text in the Download video window; text in videophone.rs
+#. text in phonesettings.rs; text in settingsnames.rs; checkbox in the Download video window; text in videophone.rs
 #. checkbox in Download video: the chapters a video's page lists (YouTube's, for one) go into the video file, where players show them and skip between them
 msgid "Embed chapters"
 msgstr "प्रकरणां एम्बेड करात"
@@ -4187,7 +4232,7 @@ msgstr "अपवाद:"
 msgid "Exit"
 msgstr "भायर सरात"
 
-#. text in the Options window; text in settingsnames.rs
+#. checkbox in the Options window; text in settingsnames.rs
 #. checkbox, Options → Downloads (#2487): MDM exits once every download is finished
 msgid "Exit MDM when all downloads finish"
 msgstr ""
@@ -4220,7 +4265,7 @@ msgstr "कालबाह्य जालें"
 msgid "Export"
 msgstr "निर्यात कर"
 
-#. text in the Options window
+#. window title in the Options window
 #. window title: Options → Export / Import...: the settings saved to a file or copied as text, and brought back
 msgid "Export / Import settings"
 msgstr "मांडणी निर्यात / आयात"
@@ -4512,7 +4557,7 @@ msgstr "माझो टोकन सोदचो"
 msgid "Find peers on the local network"
 msgstr "स्थानिक नेटवर्कार पियर सोदचे"
 
-#. text in phonesettings.rs; text in settingsnames.rs; text in the Add torrent window
+#. text in phonesettings.rs; text in settingsnames.rs; checkbox in the Add torrent window
 #. Torrent settings: the DHT, the network peers use to find each other
 msgid "Find peers through the DHT"
 msgstr "DHT वरवीं पियर सोदचे"
@@ -5130,7 +5175,7 @@ msgstr "&वर्ग लिपय"
 msgid "Hide &preview pane"
 msgstr "आनी &पळोवपाचो पट्टो लिपयात"
 
-#. text in the Link grabber window; text in grabberphone.rs
+#. checkbox in the Link grabber window; text in grabberphone.rs
 #. Link grabber check box, ticked when it opens: the pictures shown on the browser's page (its images, not links to pictures), which "Download all links" sends with the links, are not shown
 msgid "Hide images located on this web page"
 msgstr "ह्या वेब पानाचेर आशिल्लीं चित्रां लिपयात"
@@ -5267,7 +5312,7 @@ msgstr "जर डुप्लिकेट डाउनलोड लिंक �
 msgid "If existing file is complete, show download complete dialog; otherwise resume it."
 msgstr "जर सद्याची फायल पुराय जाल्यार, डाउनलोड पुराय जालां संवाद दाखय; ना जाल्यार ती परत सुरू कर."
 
-#. text in the Options window; text in settingsnames.rs
+#. checkbox in the Options window; text in settingsnames.rs
 #. Options → DNS settings: checkbox: when the chosen DNS can't be reached, use the system's instead
 msgid "If it can't be reached, use the system's DNS"
 msgstr "जर तो पावलो ना जाल्यार, सिस्टमाचो DNS वापर"
@@ -5297,7 +5342,7 @@ msgstr "आयात कर"
 msgid "Import from a file..."
 msgstr "फायलींतल्यान आयात करात..."
 
-#. text in the Options window; text in settingsio.rs
+#. window title in the Options window; text in settingsio.rs
 #. window title: the settings an import would change, shown before they are applied
 msgid "Import settings"
 msgstr "मांडणी आयात"
@@ -5718,7 +5763,7 @@ msgstr "ताचो फोल्डर आतां उपलब्ध ना"
 msgid "its folder {folder} can't be reached"
 msgstr "ताच्या फोल्डरांत {folder} पावपाक मेळना"
 
-#. text in sharelimits.rs
+#. option (radio button) in sharelimits.rs; text in sharelimits.rs
 #. Share limits: a choice: this torrent's own limits, set below
 msgid "Its own limits:"
 msgstr "ताच्यो स्वताच्यो मर्यादा:"
@@ -5804,7 +5849,7 @@ msgstr "KB/s"
 msgid "KBytes/sec"
 msgstr "केबी/सेकंद"
 
-#. text in helpers.rs
+#. checkbox in helpers.rs
 #. Helpers: checkbox: MDM checks for and installs newer versions of its own yt-dlp, ffmpeg, gallery-dl and Node.js by itself
 msgid "Keep MDM's helpers up to date automatically"
 msgstr "MDM चे मदतनीस आपोआप अपडेटेड दवरात"
@@ -5941,7 +5986,7 @@ msgstr "निमणें पळयलें"
 msgid "Last try  {last}"
 msgstr "निमणो यत्न {last}"
 
-#. button in gallerydlg.rs; text in galleryphone.rs; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in the Add torrent window; text in torrentphone.rs; text in the Download video window; text in videophone.rs
+#. button in gallerydlg.rs; text in galleryphone.rs; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Add torrent window; text in torrentphone.rs; text in the Download video window; text in videophone.rs
 #. button: not now (download the update later)
 #. button: add it now, start downloading later
 msgid "Later"
@@ -6045,13 +6090,13 @@ msgstr "कितलें डाउनलोड करचें हाचेर
 msgid "Limit the download speed"
 msgstr "डाउनलोड वेगाचेर मर्यादा घालात"
 
-#. text in phonesettings.rs; text in a download's progress window; text in settingsnames.rs
+#. text in phonesettings.rs; checkbox in a download's progress window; text in settingsnames.rs
 #. the phone's Settings → Torrents: a switch; the upload limit is under it
 #. a torrent's progress window, Speed Limiter tab: a limit for what this torrent sends to others
 msgid "Limit uploading"
 msgstr "अपलोड करपाची मर्यादा"
 
-#. text in the Add torrent window
+#. checkbox in the Add torrent window
 #. Torrent settings: an upload speed limit for all torrents together, followed by a box with the speed and "KBytes/sec"
 msgid "Limit uploading for all torrents to"
 msgstr "सगळ्या टॉरेंटांचें अपलोडिंग मर्यादीत करात:"
@@ -6186,7 +6231,7 @@ msgstr "जेन्ना दुवे येतात तेन्ना त�
 msgid "Look up"
 msgstr "सोद"
 
-#. text in the Options window; text in settingsnames.rs
+#. checkbox in the Options window; text in settingsnames.rs
 #. Options → Proxy / Socks → Manual, SOCKS: the proxy turns the sites' names into addresses (socks5h), so this computer's DNS never sees them
 msgid "Look up site names through the proxy"
 msgstr "प्रॉक्सी वरवीं साइट नांवां सोदात"
@@ -7011,7 +7056,7 @@ msgstr "हालयता..."
 msgid "Mozambique"
 msgstr "मोझांबिक"
 
-#. text in the Download video window; text in videophone.rs
+#. tooltip (why a control is greyed) in the Download video window; text in videophone.rs
 #. why "Embed chapters" is greyed in Download video: the choice is a sound converted to MP3, Opus or FLAC, which MDM saves without chapters
 msgid "MP3, Opus and FLAC files are saved without chapters"
 msgstr "MP3, Opus आनी FLAC फायली प्रकरणां बगर सांबाळ्ळ्यात"
@@ -7229,9 +7274,9 @@ msgstr "नवी खाजगी टॅब"
 msgid "New queue"
 msgstr "नवी रांक"
 
-#. text in rssdlg.rs
-#. RSS feeds window: the name a new download rule starts with
+#. button in rssdlg.rs; text in rssdlg.rs
 #. RSS feeds window, Download rules: make a new rule
+#. RSS feeds window: the name a new download rule starts with
 msgid "New rule"
 msgstr "नवो नियम"
 
@@ -7347,12 +7392,6 @@ msgstr "डेटा फोल्डर ना"
 #. an error: the app has no folder for its torrent data
 msgid "no data folder for torrents"
 msgstr "टॉरेंटां खातीर डेटा फोल्डर ना"
-
-#. message or event log entry in the main window
-#. event log entry: a torrent got no data for {n} minutes (no peers, or none sending); it keeps looking, and its queue may start the next download meanwhile
-#. {n} = a number (keep the braces as they are)
-msgid "No data for {n} minute: it keeps looking for peers, and its queue may start the next download meanwhile"
-msgstr "{n} मिनटां खातीर कांयच डेटा मेळूंक ना: तो पियर्स सोधत रावता, आनी दरम्यान ताची वळ फुडलें डाउनलोड सुरू करूंक शकता"
 
 #. text in phonesystem.rs
 #. the phone's queue: no day is chosen, so the schedule never starts it
@@ -8085,7 +8124,7 @@ msgstr "फकत एक भाग"
 msgid "Only an administrator can allow this"
 msgstr "फकत एक ॲडमिनिस्ट्रेटर हें मान्य करूंक शकता"
 
-#. text in the Download video window; text in videophone.rs
+#. tooltip (why a control is greyed) in the Download video window; text in videophone.rs
 #. why the thumbnail-as-cover checkbox is greyed in Download video: the choice is a video, which is saved as it is
 msgid "Only an audio file gets a cover: a video is saved as it is"
 msgstr "फक्त ऑडिओ फायलीक कव्हर मेळटा: व्हिडियो जसो आसा तसो सांबाळ्ळा"
@@ -8553,7 +8592,7 @@ msgstr "थंबय"
 msgid "Pause all"
 msgstr "सगळे डाउनलोड थांबयात"
 
-#. text in settingsnames.rs; text in the Add torrent window
+#. text in settingsnames.rs; checkbox in the Add torrent window
 #. Torrent settings, under "Keep sharing": sharing pauses while the internet connection is metered (mobile data, a phone's hotspot, a Wi-Fi marked as metered)
 msgid "Pause sharing on metered connections (mobile data, hotspots)"
 msgstr "मीटर लाविल्ल्या जोडण्यांचेर (मोबाईल डेटा, हॉटस्पॉट) शेअर करप तात्पुरतें थांबयात"
@@ -8716,6 +8755,7 @@ msgid "Press keys..."
 msgstr "की दाबात..."
 
 #. button in a dialog box; text in a dialog box
+#. verb: Download File Info's button; for a ZIP, it lists the files inside it to pick those to download (#1775)
 #. title of the message when an unfinished download can't be previewed
 msgid "Preview"
 msgstr "पळोव"
@@ -8911,7 +8951,7 @@ msgstr "अंक वा अक्षरांखातीरच्या पत
 msgid "Put into the video file"
 msgstr "व्हिडिओ फायलींत घालात"
 
-#. text in phonesettings.rs; text in settingsnames.rs; text in the Download video window; text in videophone.rs
+#. text in phonesettings.rs; text in settingsnames.rs; checkbox in the Download video window; text in videophone.rs
 #. checkbox in Download video: the picture the site shows for the video (its thumbnail) goes into an audio-only download (MP3, M4A, Opus, FLAC) as its cover, which music players show
 msgid "Put the video's thumbnail in the audio file as its cover"
 msgstr "व्हिडियोचें थंबनेल ऑडिओ फायलींत कव्हर म्हूण घालचें"
@@ -9108,7 +9148,7 @@ msgstr "पतो रिफ्रेश करात"
 msgid "Regional"
 msgstr "प्रादेशीक"
 
-#. text in rssdlg.rs
+#. checkbox in rssdlg.rs
 #. RSS feeds window, Download rules: the two boxes above hold regular expressions
 msgid "Regular expressions"
 msgstr "नेमीत अभिव्यक्ती"
@@ -9123,7 +9163,7 @@ msgstr ""
 msgid "Reload"
 msgstr "परत लोड करात"
 
-#. text in extracting archives (a download's log, the Archive password window)
+#. checkbox in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window)
 #. in Archive password: check box: keep the password typed in Options → Archives → Archive passwords, to try it on the next encrypted archives
 msgid "Remember it for other archives"
 msgstr "हेर आर्काइवां खातीर याद दवरात"
@@ -9737,7 +9777,7 @@ msgstr "डिव्हायसांक धाडप"
 msgid "Send to devices..."
 msgstr "डिव्हायसांक धाडात..."
 
-#. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
+#. checkbox in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #. Options → Accounts: checkbox: magnet links and .torrent files go to the first account's service, which downloads them; MDM then downloads the files from it (no connections to peers)
 msgid "Send torrents and magnet links to the first account instead of to peers"
 msgstr "पियर कडेन न्हय, पूण पयल्या खात्याचे सेवेक टॉरेंट आनी मॅग्नेट लिंक धाडात"
@@ -10037,7 +10077,7 @@ msgstr "डाउनलोड पुराय जाल्लो संवाद
 msgid "Show download progress dialog when a download starts"
 msgstr "डाउनलोड सुरू जातकच डाउनलोड प्रगती संवाद दाखोवचो"
 
-#. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
+#. checkbox in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #. checkbox, Options → Regional: every download speed shown (the list, the progress window, the tray) in Kbit/s, Mbit/s or Gbit/s instead of KB/sec and MB/sec; sizes and speed limits stay in bytes
 msgid "Show download speeds in bits per second (Mbit/s)"
 msgstr ""
@@ -10373,7 +10413,7 @@ msgstr "गुळगुळीत मजकूर"
 msgid "Snooze"
 msgstr "स्नूझ"
 
-#. text in softgl.rs
+#. window title in softgl.rs; text in softgl.rs
 #. the window's title: Mesa's software renderer, offered where no graphics card draws MDM's windows
 msgid "Software renderer"
 msgstr "सॉफ्टवेअर रेंडरर"
@@ -10792,12 +10832,12 @@ msgstr "मुखेल डाउनलोड रांग थांबयात
 msgid "Stop sharing"
 msgstr "शेअर करप बंद करात"
 
-#. text in the Add torrent window
+#. checkbox in the Add torrent window
 #. Torrent settings, under "Keep sharing": or stop sharing a finished torrent after sharing it for the number of minutes in the box after it
 msgid "Stop sharing after sharing for"
 msgstr "इतलो वेळ वांटणी केल्या उपरांत वांटणी थांबोवची"
 
-#. text in the Add torrent window
+#. checkbox in the Add torrent window
 #. Torrent settings, under "Keep sharing": stop sharing a finished torrent once its share ratio (sent ÷ received) reaches the number in the box after it
 msgid "Stop sharing at a share ratio of"
 msgstr "वांटणीचें प्रमाण इतलें आसल्यार वांटणी थांबोवची"
@@ -12446,12 +12486,6 @@ msgstr "ह्या टॉरेंटाक एक फाइल नांव �
 msgid "This torrent is already in the download list"
 msgstr "हो टॉरेंट पयलींच डावनलोड यादींत आसा"
 
-#. text in the Add torrent window
-#. Add torrent, a question: the torrent added is already in the download list, and the new .torrent or magnet link has {n} trackers the list's copy doesn't; answered with the Add trackers button
-#. {n} = a number (keep the braces as they are)
-msgid "This torrent is already in the download list. Add its {n} new tracker to it?"
-msgstr "हो टॉरेण्ट पयलींच डाउनलोड वळेरेंत आसा. ताचे नवे {n} ट्रॅकर तातूंत जोडचे?"
-
 #. message or event log entry in the main window
 #. said when a torrent is added again while an action on the same torrent is still running
 msgid "This torrent is busy. Wait for its current operation to finish before adding it again."
@@ -13219,7 +13253,7 @@ msgstr "दुसरो प्रोग्रॅम वापरात..."
 msgid "Use at most half of my upload speed"
 msgstr "मज्या अपलोड गतीची चडांत चड अर्दी गती वापरात"
 
-#. text in the Add torrent window
+#. checkbox in the Add torrent window
 #. Torrent settings: all torrents together upload at most half of the connection's upload speed, which MDM measures
 msgid "Use at most half of my upload speed (measured automatically)"
 msgstr "मज्या अपलोड गतीची चडांत चड अर्दी गती वापरात (आपशींच मेजिल्ली)"
@@ -13280,7 +13314,7 @@ msgstr "प्रणाली सेटींग वापर"
 msgid "Use the browser's proxy for the downloads it catches"
 msgstr "ब्राउझरान पकडिल्ल्या डाउनलोडां खातीर ब्राउझराचो प्रॉक्सी वापरात"
 
-#. text in sharelimits.rs
+#. option (radio button) in sharelimits.rs; text in sharelimits.rs
 #. Share limits: a choice: the limits of Torrent settings, for all torrents
 msgid "Use the limits in Torrent settings"
 msgstr "Torrent मांडणींतल्या मर्यादा वापरात"
@@ -13313,7 +13347,7 @@ msgstr "ह्या टॉरेंटा खातीर तांचो व�
 msgid "Use this folder from now on"
 msgstr "आतांपासून हो फोल्डर वापरात"
 
-#. text in rssdlg.rs
+#. checkbox in rssdlg.rs
 #. RSS feeds window, Download rules: the rule is on
 msgid "Use this rule"
 msgstr "हो नेम वापरचो"
@@ -13794,7 +13828,7 @@ msgstr "खंयच्यो सायटी MDM क दुवे धाडू�
 msgid "Why did a download stop?"
 msgstr "डाउनलोड कित्याक थांबलो?"
 
-#. message or event log entry in the main window; text in netcheck.rs
+#. message or event log entry in the main window; window title in netcheck.rs
 #. the window's title (#2545): why MDM can't connect to servers, and what to do
 msgid "Why MDM can't connect"
 msgstr "MDM कनेक्ट कित्याक जावंक शकना"
@@ -14147,7 +14181,7 @@ msgstr "झांबिया"
 msgid "Zimbabwe"
 msgstr "झिम्बाब्वे"
 
-#. text in zipphone.rs; text in zippreview.rs
+#. text in zipphone.rs; window title in zippreview.rs
 #. title of the window that lists the files inside a ZIP on its server, to tick those to download (#1775)
 msgid "Zip preview"
 msgstr "ZIP प्रीव्ह्यू"
@@ -14597,24 +14631,6 @@ msgstr "{n} ब्लॉक केलें"
 msgid "{n} connections per download"
 msgstr "दर डाउनलोडाक {n} कनेक्शन"
 
-#. text in phonedl.rs
-#. the phone's message after downloads and their files were deleted, with Undo
-#. {n} = a number (keep the braces as they are)
-msgid "{n} download and its file deleted"
-msgstr "{n} डाउनलोड आनी ताची फायल वगडावन उडयली"
-
-#. text in phonedl.rs
-#. the phone's message after Pause all, with Undo
-#. {n} = a number (keep the braces as they are)
-msgid "{n} download paused"
-msgstr "{n} डाउनलोड थांबयलें"
-
-#. text in phonedl.rs
-#. the phone's message after downloads were removed from the list, with Undo
-#. {n} = a number (keep the braces as they are)
-msgid "{n} download removed"
-msgstr "{n} डाउनलोड काडून उडयलें"
-
 #. text in statswin.rs
 #. Statistics window: lines of the record that couldn't be read (cut short, edited); {n} is how many
 #. {n} = a number (keep the braces as they are)
@@ -14825,12 +14841,6 @@ msgstr "{site} कडेन असली रेपोझिटरी, फोल�
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 msgid "{site} is getting too many requests from this computer: try again later."
 msgstr "ह्या संगणकावयल्यान {site} कडेन खूब विनंत्यो येतात: उपरांत परत प्रयत्न करात."
-
-#. text in the Link grabber window
-#. Link grabber, a Hugging Face repository's or GitHub release's status (the cell's hover tip): the site ({site}: "Hugging Face", "GitHub") lets only so many requests through from a computer without an account; {n} minutes to wait
-#. {site} = a web site's name such as "example.com"; {n} = a number (keep the braces as they are)
-msgid "{site} lets only so many requests through without an account: try again in {n} minute."
-msgstr "{site} खात्या बगर इतल्योच विनंत्यो दिवपाक दिता: {n} मिनटांनी परतून प्रयत्न करात."
 
 #. text in the Link grabber window
 #. Link grabber, a Hugging Face repository's or GitHub release's status (the cell's hover tip): the site ({site}) lets only so many requests through without an account, and didn't say for how long
@@ -16866,6 +16876,12 @@ msgstr "Adwaita"
 msgctxt "menu"
 msgid "Aero"
 msgstr "Aero"
+
+#. menu command in the main window
+#. View menu: a check item; dark mode on, whatever the system's setting
+msgctxt "menu"
+msgid "Always dark"
+msgstr ""
 
 #. menu command in the main window
 #. View → Draw with: a greyed note under the choices; the choice takes effect when MDM is started again

@@ -114,6 +114,14 @@ msgid "Matches {n} article now (it adds new ones only):"
 msgid_plural "Matches {n} articles now (it adds new ones only):"
 msgstr[0] "Padanan {n} artikel sekarang (ia hanya menambah yang baharu):"
 
+#. count in the main window
+#. event log entry: a torrent got no data for {n} minutes (no peers, or none sending); it keeps looking, and its queue may start the next download meanwhile
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "No data for {n} minute: it keeps looking for peers, and its queue may start the next download meanwhile"
+msgid_plural "No data for {n} minutes: it keeps looking for peers, and its queue may start the next download meanwhile"
+msgstr[0] ""
+
 #. count in a dialog box
 #. confirmation dialog for Delete Missing; {n} = number of missing completed list entries
 #. {n} = a number (keep the braces as they are)
@@ -177,6 +185,14 @@ msgctxt "@plural"
 msgid "This import changes {n} setting. Check it, then choose Apply."
 msgid_plural "This import changes {n} settings. Check them, then choose Apply."
 msgstr[0] "Import ini mengubah {n} tetapan. Semaknya, kemudian pilih Guna."
+
+#. count in the Add torrent window
+#. Add torrent, a question: the torrent added is already in the download list, and the new .torrent or magnet link has {n} trackers the list's copy doesn't; answered with the Add trackers button
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "This torrent is already in the download list. Add its {n} new tracker to it?"
+msgid_plural "This torrent is already in the download list. Add its {n} new trackers to it?"
+msgstr[0] ""
 
 #. count in a dialog box
 #. the Turn off computer / Exit when done window: it waits until no download is still running or finishing (writing its file, being extracted…); {n} = how many are left
@@ -272,6 +288,14 @@ msgid "{n} download"
 msgid_plural "{n} downloads"
 msgstr[0] "{n} muat turun"
 
+#. count in phonedl.rs
+#. the phone's message after downloads and their files were deleted, with Undo
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "{n} download and its file deleted"
+msgid_plural "{n} downloads and their files deleted"
+msgstr[0] ""
+
 #. count in android.rs
 #. a notification's title over several downloads that completed at once; {n} = how many
 #. {n} = a number (keep the braces as they are)
@@ -288,12 +312,21 @@ msgid "{n} download finished"
 msgid_plural "{n} downloads finished"
 msgstr[0] "{n} muat turun selesai"
 
-#. count in phonekit.rs
+#. count in phonedl.rs; count in phonekit.rs
+#. the phone's message after Pause all, with Undo
 #. {n} = a number (keep the braces as they are)
 msgctxt "@plural"
 msgid "{n} download paused"
 msgid_plural "{n} downloads paused"
 msgstr[0] "{n} muat turun dijeda"
+
+#. count in phonedl.rs
+#. the phone's message after downloads were removed from the list, with Undo
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "{n} download removed"
+msgid_plural "{n} downloads removed"
+msgstr[0] ""
 
 #. count in preview.rs
 #. {n} = a number (keep the braces as they are)
@@ -554,6 +587,14 @@ msgctxt "@plural"
 msgid "{package}: {n} item left out, a Google Form, shortcut or Site isn't a file"
 msgid_plural "{package}: {n} items left out, Google Forms, shortcuts and Sites aren't files"
 msgstr[0] "{package}: {n} item ditinggalkan, Google Form, pintasan atau Tapak bukan fail"
+
+#. count in the Link grabber window
+#. Link grabber, a Hugging Face repository's or GitHub release's status (the cell's hover tip): the site ({site}: "Hugging Face", "GitHub") lets only so many requests through from a computer without an account; {n} minutes to wait
+#. {site} = a web site's name such as "example.com"; {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "{site} lets only so many requests through without an account: try again in {n} minute."
+msgid_plural "{site} lets only so many requests through without an account: try again in {n} minutes."
+msgstr[0] ""
 
 #. count in cnl.rs
 #. Click'n'Load window: {site} is a web site's name such as "example.com"
@@ -830,12 +871,12 @@ msgstr "Pemindahan terhenti apabila MDM ditutup: muat turun berada dalam {folder
 msgid "A NextDNS configuration ID is six letters and digits (0-9, a-f)."
 msgstr "ID konfigurasi NextDNS ialah enam huruf dan digit (0-9, a-f)."
 
-#. text in the Download video window; text in videophone.rs
+#. tooltip (why a control is greyed) in the Download video window; text in videophone.rs
 #. why "Embed chapters" (and the subtitles) are greyed in Download video: only a part of the video is downloaded, and its chapters and subtitles would be the whole video's
 msgid "A part is saved without the video's chapters and subtitles"
 msgstr "Sebahagian video disimpan tanpa bab dan sari kata"
 
-#. text in the Download video window
+#. tooltip (why a control is greyed) in the Download video window
 #. why Part is greyed in Download video: the page is a playlist, whose videos are downloaded whole
 msgid "A playlist's videos are downloaded whole"
 msgstr "Video senarai main dimuat turun sepenuhnya"
@@ -964,7 +1005,7 @@ msgstr "satu jilidnya tiada"
 msgid "a volume of it isn't there yet"
 msgstr "salah satu bahagiannya belum dimuat turun"
 
-#. text in the Download video window; text in videophone.rs
+#. tooltip (why a control is greyed) in the Download video window; text in videophone.rs
 #. why the thumbnail-as-cover checkbox is greyed in Download video: the choice is the site's sound in a WebM file, which can't hold a picture
 msgid "A WebM file can't hold a cover: choose M4A, MP3, Opus or FLAC"
 msgstr "Fail WebM tidak boleh memuatkan kulit album: pilih M4A, MP3, Opus atau FLAC"
@@ -1006,7 +1047,7 @@ msgstr "kira-kira {size}"
 msgid "about {time} left"
 msgstr "tinggal kira-kira {time}"
 
-#. text in the Options window; text in settingsnames.rs
+#. checkbox in the Options window; text in settingsnames.rs
 #. Options → Archives → Link grabber check box: Click'n'Load, a link site's button that sends its links to a program on this computer (port 9666, as JDownloader)
 msgid "Accept Click'n'Load from web pages (port 9666)"
 msgstr "Terima Click'n'Load daripada halaman web (port 9666)"
@@ -1205,7 +1246,7 @@ msgstr "Tambah sambungan pada {name}"
 msgid "Add the free extension: files you download in your browser come here, and videos get a Download button."
 msgstr "Tambah sambungan percuma: fail yang anda muat turun dalam pelayar anda akan datang ke sini, dan video akan mendapat butang Muat turun."
 
-#. text in settingsnames.rs; text in the Add torrent window
+#. text in settingsnames.rs; checkbox in the Add torrent window; text in the Add torrent window
 #. Torrent settings: add the trackers of a public tracker list (its address in the box below) to torrents that aren't private, so they find more peers
 msgid "Add the trackers of this public list to public torrents:"
 msgstr "Tambahkan penjejak senarai awam ini pada torrent awam:"
@@ -1215,7 +1256,7 @@ msgstr "Tambahkan penjejak senarai awam ini pada torrent awam:"
 msgid "Add them"
 msgstr "Tambahkannya"
 
-#. text in rssdlg.rs
+#. checkbox in rssdlg.rs
 #. RSS feeds window, Download rules: add the torrents to the list without starting them
 msgid "Add them without starting them"
 msgstr "Tambah tanpa memulakan"
@@ -1239,9 +1280,9 @@ msgstr "Tambah pada baris gilir:"
 msgid "Add torrent"
 msgstr "Tambah torrent"
 
-#. text in the Add torrent window; text in torrentphone.rs
-#. Add trackers window title
+#. button in the Add torrent window; text in the Add torrent window; text in torrentphone.rs
 #. Add torrent, a button: add the new trackers to the torrent already in the download list
+#. Add trackers window title
 msgid "Add trackers"
 msgstr "Tambah penjejak"
 
@@ -1540,7 +1581,7 @@ msgstr "Lampirkan juga data ranap (.dmp): ia mungkin mengandungi alamat, kuki da
 msgid "Also delete the file from disk"
 msgstr "Padamkan juga fail daripada cakera"
 
-#. text in the Options window; text in settingsnames.rs
+#. checkbox in the Options window; text in settingsnames.rs
 #. Options → Remote → aria2 RPC check box: also take calls from other devices, on the addresses chosen in Remote's "Listen on"
 msgid "Also from the local network (Remote's Listen on)"
 msgstr "Juga daripada rangkaian tempatan (Dengar pada Jauh)"
@@ -1559,13 +1600,12 @@ msgstr "Ambil alih juga fail yang akan dibuka oleh penyemak imbas (PDF, muzik, v
 msgid "Alt+click the link"
 msgstr "Alt+klik pautan"
 
-#. text in requestedit.rs
+#. checkbox in requestedit.rs
 #. Site rule: check box; on, MDM connects the way a browser does from the first request to these sites, instead of only after a site turned it away ("this site lets only browsers through")
 msgid "Always connect the way a browser does"
 msgstr "Sentiasa sambung seperti pelayar"
 
-#. message or event log entry in the main window; text in settingsnames.rs
-#. View menu: a check item; dark mode on, whatever the system's setting
+#. text in settingsnames.rs
 msgid "Always dark"
 msgstr "Sentiasa gelap"
 
@@ -1879,8 +1919,8 @@ msgid "Austria"
 msgstr "Austria"
 
 #. checkbox in the Options window; text in the Options window; text in settingsnames.rs
-#. Options → Download panels → Button size: the round button in a feed and over a small video, the button with its words over a big one (the default)
 #. checkbox: the User-Agent is the default browser's, which MDM finds itself
+#. Options → Download panels → Button size: the round button in a feed and over a small video, the button with its words over a big one (the default)
 msgid "Automatic"
 msgstr "Automatik"
 
@@ -2379,7 +2419,7 @@ msgstr "Tanda semua"
 msgid "Check feeds every"
 msgstr "Semak suapan setiap"
 
-#. window title in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in helpers.rs; text in helpersphone.rs; text in phoneoptions.rs; text in settingsnames.rs
+#. window title in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in helpers.rs; text in helpersphone.rs; text in phoneoptions.rs; text in settingsnames.rs
 #. Helpers: button: look for newer versions of MDM's own helpers now, and install them
 msgid "Check for updates"
 msgstr "Semak kemas kini"
@@ -2783,7 +2823,7 @@ msgstr "Sambung seperti penyemak imbas"
 msgid "Connect over uTP too"
 msgstr "Sambung melalui uTP juga"
 
-#. text in the Add torrent window
+#. checkbox in the Add torrent window
 #. Torrent settings: uTP, BitTorrent over UDP, which many peers use (more peers, often faster)
 msgid "Connect over uTP too (UDP)"
 msgstr "Sambung melalui uTP juga (UDP)"
@@ -2827,7 +2867,7 @@ msgstr "Sambungan tidak selamat"
 msgid "Connection is secure"
 msgstr "Sambungan selamat"
 
-#. text in a download's Properties window
+#. window title in a download's Properties window; text in a download's Properties window
 #. window title: a download's own request settings (User-Agent, headers, connections, proxy), from File Properties → Connection...
 msgid "Connection settings"
 msgstr "Tetapan sambungan"
@@ -3431,7 +3471,7 @@ msgstr "Jangan hantar"
 msgid "Don't show"
 msgstr "Jangan tunjuk"
 
-#. text in the Options window; text in settingsnames.rs
+#. checkbox in the Options window; text in settingsnames.rs
 #. checkbox, Options → Downloads: Download complete and MDM's other windows that open by themselves wait while a full-screen game, app or video, a presentation or the locked screen is on, and show when the user is back
 msgid "Don't show pop-ups while a full-screen app or presentation is running"
 msgstr "Jangan paparkan tetingkap timbul semasa aplikasi skrin penuh atau pembentangan sedang berjalan"
@@ -3537,7 +3577,7 @@ msgstr "Maklumat Fail Muat Turun"
 msgid "Download image"
 msgstr "Muat turun imej"
 
-#. text in the Add torrent window; text in torrentphone.rs
+#. checkbox in the Add torrent window; text in torrentphone.rs
 #. Add torrent, a checkbox: download the files from their start, to watch a video while it downloads
 msgid "Download in order"
 msgstr "Muat turun mengikut tertib"
@@ -3953,7 +3993,7 @@ msgstr "El Salvador"
 msgid "Email"
 msgstr "E-mel"
 
-#. text in phonesettings.rs; text in settingsnames.rs; checkbox in the Download video window; text in the Download video window; text in videophone.rs
+#. text in phonesettings.rs; text in settingsnames.rs; checkbox in the Download video window; text in videophone.rs
 #. checkbox in Download video: the chapters a video's page lists (YouTube's, for one) go into the video file, where players show them and skip between them
 msgid "Embed chapters"
 msgstr "Benamkan bab"
@@ -4115,7 +4155,7 @@ msgstr "Pengecualian:"
 msgid "Exit"
 msgstr "Keluar"
 
-#. text in the Options window; text in settingsnames.rs
+#. checkbox in the Options window; text in settingsnames.rs
 #. checkbox, Options → Downloads (#2487): MDM exits once every download is finished
 msgid "Exit MDM when all downloads finish"
 msgstr ""
@@ -4148,7 +4188,7 @@ msgstr "Tamat tempoh"
 msgid "Export"
 msgstr "Eksport"
 
-#. text in the Options window
+#. window title in the Options window
 #. window title: Options → Export / Import...: the settings saved to a file or copied as text, and brought back
 msgid "Export / Import settings"
 msgstr "Eksport / Import tetapan"
@@ -4440,7 +4480,7 @@ msgstr "Cari token saya"
 msgid "Find peers on the local network"
 msgstr "Cari rakan kongsi pada rangkaian tempatan"
 
-#. text in phonesettings.rs; text in settingsnames.rs; text in the Add torrent window
+#. text in phonesettings.rs; text in settingsnames.rs; checkbox in the Add torrent window
 #. Torrent settings: the DHT, the network peers use to find each other
 msgid "Find peers through the DHT"
 msgstr "Cari rakan kongsi melalui DHT"
@@ -5058,7 +5098,7 @@ msgstr "Sembunyikan &kategori"
 msgid "Hide &preview pane"
 msgstr "Sembunyikan anak tetingkap &pratonton"
 
-#. text in the Link grabber window; text in grabberphone.rs
+#. checkbox in the Link grabber window; text in grabberphone.rs
 #. Link grabber check box, ticked when it opens: the pictures shown on the browser's page (its images, not links to pictures), which "Download all links" sends with the links, are not shown
 msgid "Hide images located on this web page"
 msgstr "Sembunyikan imej yang terletak pada halaman web ini"
@@ -5195,7 +5235,7 @@ msgstr "Jika pautan muat turun pendua ditambahkan:"
 msgid "If existing file is complete, show download complete dialog; otherwise resume it."
 msgstr "Jika fail sedia ada lengkap, paparkan dialog muat turun selesai; jika tidak, sambung semula muat turun."
 
-#. text in the Options window; text in settingsnames.rs
+#. checkbox in the Options window; text in settingsnames.rs
 #. Options → DNS settings: checkbox: when the chosen DNS can't be reached, use the system's instead
 msgid "If it can't be reached, use the system's DNS"
 msgstr "Jika DNS itu tidak dapat dicapai, gunakan DNS sistem"
@@ -5225,7 +5265,7 @@ msgstr "Import"
 msgid "Import from a file..."
 msgstr "Import daripada fail..."
 
-#. text in the Options window; text in settingsio.rs
+#. window title in the Options window; text in settingsio.rs
 #. window title: the settings an import would change, shown before they are applied
 msgid "Import settings"
 msgstr "Import tetapan"
@@ -5646,7 +5686,7 @@ msgstr "Foldernya tidak dapat dicapai sekarang"
 msgid "its folder {folder} can't be reached"
 msgstr "foldernya {folder} tidak dapat dicapai"
 
-#. text in sharelimits.rs
+#. option (radio button) in sharelimits.rs; text in sharelimits.rs
 #. Share limits: a choice: this torrent's own limits, set below
 msgid "Its own limits:"
 msgstr "Hadnya sendiri:"
@@ -5732,7 +5772,7 @@ msgstr "KB/s"
 msgid "KBytes/sec"
 msgstr "KBait/saat"
 
-#. text in helpers.rs
+#. checkbox in helpers.rs
 #. Helpers: checkbox: MDM checks for and installs newer versions of its own yt-dlp, ffmpeg, gallery-dl and Node.js by itself
 msgid "Keep MDM's helpers up to date automatically"
 msgstr "Kemas kini pembantu MDM secara automatik"
@@ -5869,7 +5909,7 @@ msgstr "Terakhir dilihat"
 msgid "Last try  {last}"
 msgstr "Percubaan terakhir {last}"
 
-#. button in gallerydlg.rs; text in galleryphone.rs; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in the Add torrent window; text in torrentphone.rs; text in the Download video window; text in videophone.rs
+#. button in gallerydlg.rs; text in galleryphone.rs; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Add torrent window; text in torrentphone.rs; text in the Download video window; text in videophone.rs
 #. button: not now (download the update later)
 #. button: add it now, start downloading later
 msgid "Later"
@@ -5973,13 +6013,13 @@ msgstr "Hadkan jumlah yang dimuat turun"
 msgid "Limit the download speed"
 msgstr "Hadkan kelajuan muat turun"
 
-#. text in phonesettings.rs; text in a download's progress window; text in settingsnames.rs
+#. text in phonesettings.rs; checkbox in a download's progress window; text in settingsnames.rs
 #. the phone's Settings → Torrents: a switch; the upload limit is under it
 #. a torrent's progress window, Speed Limiter tab: a limit for what this torrent sends to others
 msgid "Limit uploading"
 msgstr "Hadkan muat naik"
 
-#. text in the Add torrent window
+#. checkbox in the Add torrent window
 #. Torrent settings: an upload speed limit for all torrents together, followed by a box with the speed and "KBytes/sec"
 msgid "Limit uploading for all torrents to"
 msgstr "Hadkan muat naik untuk semua torrent kepada"
@@ -6114,7 +6154,7 @@ msgstr "Cari pautan apabila ia tiba (nama, saiz, dalam talian)"
 msgid "Look up"
 msgstr "Cari"
 
-#. text in the Options window; text in settingsnames.rs
+#. checkbox in the Options window; text in settingsnames.rs
 #. Options → Proxy / Socks → Manual, SOCKS: the proxy turns the sites' names into addresses (socks5h), so this computer's DNS never sees them
 msgid "Look up site names through the proxy"
 msgstr "Cari nama tapak melalui proksi"
@@ -6939,7 +6979,7 @@ msgstr "Sedang mengalihkan..."
 msgid "Mozambique"
 msgstr "Mozambique"
 
-#. text in the Download video window; text in videophone.rs
+#. tooltip (why a control is greyed) in the Download video window; text in videophone.rs
 #. why "Embed chapters" is greyed in Download video: the choice is a sound converted to MP3, Opus or FLAC, which MDM saves without chapters
 msgid "MP3, Opus and FLAC files are saved without chapters"
 msgstr "Fail MP3, Opus dan FLAC disimpan tanpa bab"
@@ -7157,9 +7197,9 @@ msgstr "Tab peribadi baharu"
 msgid "New queue"
 msgstr "Baris gilir baharu"
 
-#. text in rssdlg.rs
-#. RSS feeds window: the name a new download rule starts with
+#. button in rssdlg.rs; text in rssdlg.rs
 #. RSS feeds window, Download rules: make a new rule
+#. RSS feeds window: the name a new download rule starts with
 msgid "New rule"
 msgstr "Peraturan baharu"
 
@@ -7275,12 +7315,6 @@ msgstr "tiada folder data"
 #. an error: the app has no folder for its torrent data
 msgid "no data folder for torrents"
 msgstr "tiada folder data untuk torrent"
-
-#. message or event log entry in the main window
-#. event log entry: a torrent got no data for {n} minutes (no peers, or none sending); it keeps looking, and its queue may start the next download meanwhile
-#. {n} = a number (keep the braces as they are)
-msgid "No data for {n} minute: it keeps looking for peers, and its queue may start the next download meanwhile"
-msgstr "Tiada data selama {n} minit: MDM terus mencari rakan, dan baris gilirnya mungkin memulakan muat turun seterusnya sementara itu"
 
 #. text in phonesystem.rs
 #. the phone's queue: no day is chosen, so the schedule never starts it
@@ -8013,7 +8047,7 @@ msgstr "Hanya sebahagian"
 msgid "Only an administrator can allow this"
 msgstr "Hanya pentadbir boleh membenarkan ini"
 
-#. text in the Download video window; text in videophone.rs
+#. tooltip (why a control is greyed) in the Download video window; text in videophone.rs
 #. why the thumbnail-as-cover checkbox is greyed in Download video: the choice is a video, which is saved as it is
 msgid "Only an audio file gets a cover: a video is saved as it is"
 msgstr "Hanya fail audio mendapat kulit album: video disimpan seperti sedia ada"
@@ -8481,7 +8515,7 @@ msgstr "Jeda"
 msgid "Pause all"
 msgstr "Jeda semua"
 
-#. text in settingsnames.rs; text in the Add torrent window
+#. text in settingsnames.rs; checkbox in the Add torrent window
 #. Torrent settings, under "Keep sharing": sharing pauses while the internet connection is metered (mobile data, a phone's hotspot, a Wi-Fi marked as metered)
 msgid "Pause sharing on metered connections (mobile data, hotspots)"
 msgstr "Jeda perkongsian pada sambungan bermeter (data mudah alih, hotspot)"
@@ -8644,6 +8678,7 @@ msgid "Press keys..."
 msgstr "Tekan kekunci..."
 
 #. button in a dialog box; text in a dialog box
+#. verb: Download File Info's button; for a ZIP, it lists the files inside it to pick those to download (#1775)
 #. title of the message when an unfinished download can't be previewed
 msgid "Preview"
 msgstr "Pratonton"
@@ -8839,7 +8874,7 @@ msgstr "Letakkan * pada bahagian alamat yang mewakili nombor atau huruf"
 msgid "Put into the video file"
 msgstr "Masukkan ke dalam fail video"
 
-#. text in phonesettings.rs; text in settingsnames.rs; text in the Download video window; text in videophone.rs
+#. text in phonesettings.rs; text in settingsnames.rs; checkbox in the Download video window; text in videophone.rs
 #. checkbox in Download video: the picture the site shows for the video (its thumbnail) goes into an audio-only download (MP3, M4A, Opus, FLAC) as its cover, which music players show
 msgid "Put the video's thumbnail in the audio file as its cover"
 msgstr "Letakkan lakaran kecil video dalam fail audio sebagai kulit albumnya"
@@ -9036,7 +9071,7 @@ msgstr "Segarkan semula alamat"
 msgid "Regional"
 msgstr "Serantau"
 
-#. text in rssdlg.rs
+#. checkbox in rssdlg.rs
 #. RSS feeds window, Download rules: the two boxes above hold regular expressions
 msgid "Regular expressions"
 msgstr "Ungkapan nalar"
@@ -9051,7 +9086,7 @@ msgstr ""
 msgid "Reload"
 msgstr "Muat semula"
 
-#. text in extracting archives (a download's log, the Archive password window)
+#. checkbox in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window)
 #. in Archive password: check box: keep the password typed in Options → Archives → Archive passwords, to try it on the next encrypted archives
 msgid "Remember it for other archives"
 msgstr "Ingat kata laluan ini untuk arkib lain"
@@ -9665,7 +9700,7 @@ msgstr "Hantar ke peranti"
 msgid "Send to devices..."
 msgstr "Hantar ke peranti..."
 
-#. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
+#. checkbox in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #. Options → Accounts: checkbox: magnet links and .torrent files go to the first account's service, which downloads them; MDM then downloads the files from it (no connections to peers)
 msgid "Send torrents and magnet links to the first account instead of to peers"
 msgstr "Hantar torrent dan pautan magnet ke akaun pertama dan bukannya ke rakan sebaya"
@@ -9965,7 +10000,7 @@ msgstr "Tunjukkan dialog muat turun selesai"
 msgid "Show download progress dialog when a download starts"
 msgstr "Tunjukkan dialog kemajuan muat turun apabila muat turun bermula"
 
-#. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
+#. checkbox in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #. checkbox, Options → Regional: every download speed shown (the list, the progress window, the tray) in Kbit/s, Mbit/s or Gbit/s instead of KB/sec and MB/sec; sizes and speed limits stay in bytes
 msgid "Show download speeds in bits per second (Mbit/s)"
 msgstr ""
@@ -10301,7 +10336,7 @@ msgstr "Teks lancar"
 msgid "Snooze"
 msgstr "Tunda"
 
-#. text in softgl.rs
+#. window title in softgl.rs; text in softgl.rs
 #. the window's title: Mesa's software renderer, offered where no graphics card draws MDM's windows
 msgid "Software renderer"
 msgstr "Pemapar perisian"
@@ -10720,12 +10755,12 @@ msgstr "Hentikan baris gilir muat turun utama"
 msgid "Stop sharing"
 msgstr "Hentikan perkongsian"
 
-#. text in the Add torrent window
+#. checkbox in the Add torrent window
 #. Torrent settings, under "Keep sharing": or stop sharing a finished torrent after sharing it for the number of minutes in the box after it
 msgid "Stop sharing after sharing for"
 msgstr "Hentikan perkongsian selepas berkongsi selama"
 
-#. text in the Add torrent window
+#. checkbox in the Add torrent window
 #. Torrent settings, under "Keep sharing": stop sharing a finished torrent once its share ratio (sent ÷ received) reaches the number in the box after it
 msgid "Stop sharing at a share ratio of"
 msgstr "Hentikan perkongsian apabila nisbah perkongsian mencapai"
@@ -12374,12 +12409,6 @@ msgstr "torrent ini mempunyai nama fail yang tidak selamat untuk ditulis, jadi i
 msgid "This torrent is already in the download list"
 msgstr "Torrent ini sudah ada dalam senarai muat turun"
 
-#. text in the Add torrent window
-#. Add torrent, a question: the torrent added is already in the download list, and the new .torrent or magnet link has {n} trackers the list's copy doesn't; answered with the Add trackers button
-#. {n} = a number (keep the braces as they are)
-msgid "This torrent is already in the download list. Add its {n} new tracker to it?"
-msgstr "Torrent ini sudah ada dalam senarai muat turun. Adakah anda mahu menambah {n} penjejak baharu padanya?"
-
 #. message or event log entry in the main window
 #. said when a torrent is added again while an action on the same torrent is still running
 msgid "This torrent is busy. Wait for its current operation to finish before adding it again."
@@ -13147,7 +13176,7 @@ msgstr "Gunakan program lain..."
 msgid "Use at most half of my upload speed"
 msgstr "Gunakan paling banyak separuh daripada kelajuan muat naik saya"
 
-#. text in the Add torrent window
+#. checkbox in the Add torrent window
 #. Torrent settings: all torrents together upload at most half of the connection's upload speed, which MDM measures
 msgid "Use at most half of my upload speed (measured automatically)"
 msgstr "Gunakan paling banyak separuh daripada kelajuan muat naik saya (diukur secara automatik)"
@@ -13208,7 +13237,7 @@ msgstr "Gunakan tetapan sistem"
 msgid "Use the browser's proxy for the downloads it catches"
 msgstr "Gunakan proksi penyemak imbas untuk muat turun yang ditangkapnya"
 
-#. text in sharelimits.rs
+#. option (radio button) in sharelimits.rs; text in sharelimits.rs
 #. Share limits: a choice: the limits of Torrent settings, for all torrents
 msgid "Use the limits in Torrent settings"
 msgstr "Gunakan had dalam Tetapan torrent"
@@ -13241,7 +13270,7 @@ msgstr "Gunakan untuk torrent ini? Yang sepadan dikekalkan, selebihnya diganti."
 msgid "Use this folder from now on"
 msgstr "Gunakan folder ini mulai sekarang"
 
-#. text in rssdlg.rs
+#. checkbox in rssdlg.rs
 #. RSS feeds window, Download rules: the rule is on
 msgid "Use this rule"
 msgstr "Gunakan peraturan ini"
@@ -13722,7 +13751,7 @@ msgstr "Tapak yang boleh menghantar pautan ke MDM"
 msgid "Why did a download stop?"
 msgstr "Mengapakah muat turun berhenti?"
 
-#. message or event log entry in the main window; text in netcheck.rs
+#. message or event log entry in the main window; window title in netcheck.rs
 #. the window's title (#2545): why MDM can't connect to servers, and what to do
 msgid "Why MDM can't connect"
 msgstr "Sebab MDM tidak dapat menyambung"
@@ -14075,7 +14104,7 @@ msgstr "Zambia"
 msgid "Zimbabwe"
 msgstr "Zimbabwe"
 
-#. text in zipphone.rs; text in zippreview.rs
+#. text in zipphone.rs; window title in zippreview.rs
 #. title of the window that lists the files inside a ZIP on its server, to tick those to download (#1775)
 msgid "Zip preview"
 msgstr "Pratonton ZIP"
@@ -14525,24 +14554,6 @@ msgstr "{n} disekat"
 msgid "{n} connections per download"
 msgstr "{n} sambungan setiap muat turun"
 
-#. text in phonedl.rs
-#. the phone's message after downloads and their files were deleted, with Undo
-#. {n} = a number (keep the braces as they are)
-msgid "{n} download and its file deleted"
-msgstr "{n} muat turun dan failnya dipadamkan"
-
-#. text in phonedl.rs
-#. the phone's message after Pause all, with Undo
-#. {n} = a number (keep the braces as they are)
-msgid "{n} download paused"
-msgstr "{n} muat turun dijeda"
-
-#. text in phonedl.rs
-#. the phone's message after downloads were removed from the list, with Undo
-#. {n} = a number (keep the braces as they are)
-msgid "{n} download removed"
-msgstr "{n} muat turun dialih keluar"
-
 #. text in statswin.rs
 #. Statistics window: lines of the record that couldn't be read (cut short, edited); {n} is how many
 #. {n} = a number (keep the braces as they are)
@@ -14753,12 +14764,6 @@ msgstr "{site} tiada repositori, folder, keluaran atau teg sedemikian, atau ia a
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 msgid "{site} is getting too many requests from this computer: try again later."
 msgstr "{site} menerima terlalu banyak permintaan daripada komputer ini: cuba lagi nanti."
-
-#. text in the Link grabber window
-#. Link grabber, a Hugging Face repository's or GitHub release's status (the cell's hover tip): the site ({site}: "Hugging Face", "GitHub") lets only so many requests through from a computer without an account; {n} minutes to wait
-#. {site} = a web site's name such as "example.com"; {n} = a number (keep the braces as they are)
-msgid "{site} lets only so many requests through without an account: try again in {n} minute."
-msgstr "{site} hanya membenarkan begitu banyak permintaan tanpa akaun: cuba lagi dalam {n} minit."
 
 #. text in the Link grabber window
 #. Link grabber, a Hugging Face repository's or GitHub release's status (the cell's hover tip): the site ({site}) lets only so many requests through without an account, and didn't say for how long
@@ -16794,6 +16799,12 @@ msgstr "Adwaita"
 msgctxt "menu"
 msgid "Aero"
 msgstr "Aero"
+
+#. menu command in the main window
+#. View menu: a check item; dark mode on, whatever the system's setting
+msgctxt "menu"
+msgid "Always dark"
+msgstr ""
 
 #. menu command in the main window
 #. View → Draw with: a greyed note under the choices; the choice takes effect when MDM is started again

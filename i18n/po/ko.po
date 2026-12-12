@@ -114,6 +114,14 @@ msgid "Matches {n} article now (it adds new ones only):"
 msgid_plural "Matches {n} articles now (it adds new ones only):"
 msgstr[0] "현재 {n}개 항목과 일치합니다(새 항목만 추가됨):"
 
+#. count in the main window
+#. event log entry: a torrent got no data for {n} minutes (no peers, or none sending); it keeps looking, and its queue may start the next download meanwhile
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "No data for {n} minute: it keeps looking for peers, and its queue may start the next download meanwhile"
+msgid_plural "No data for {n} minutes: it keeps looking for peers, and its queue may start the next download meanwhile"
+msgstr[0] ""
+
 #. count in a dialog box
 #. confirmation dialog for Delete Missing; {n} = number of missing completed list entries
 #. {n} = a number (keep the braces as they are)
@@ -177,6 +185,14 @@ msgctxt "@plural"
 msgid "This import changes {n} setting. Check it, then choose Apply."
 msgid_plural "This import changes {n} settings. Check them, then choose Apply."
 msgstr[0] "이 가져오기를 통해 {n}개 설정이 변경됩니다. 확인한 후 [적용]을 선택하세요."
+
+#. count in the Add torrent window
+#. Add torrent, a question: the torrent added is already in the download list, and the new .torrent or magnet link has {n} trackers the list's copy doesn't; answered with the Add trackers button
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "This torrent is already in the download list. Add its {n} new tracker to it?"
+msgid_plural "This torrent is already in the download list. Add its {n} new trackers to it?"
+msgstr[0] ""
 
 #. count in a dialog box
 #. the Turn off computer / Exit when done window: it waits until no download is still running or finishing (writing its file, being extracted…); {n} = how many are left
@@ -272,6 +288,14 @@ msgid "{n} download"
 msgid_plural "{n} downloads"
 msgstr[0] "{n}개 다운로드"
 
+#. count in phonedl.rs
+#. the phone's message after downloads and their files were deleted, with Undo
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "{n} download and its file deleted"
+msgid_plural "{n} downloads and their files deleted"
+msgstr[0] ""
+
 #. count in android.rs
 #. a notification's title over several downloads that completed at once; {n} = how many
 #. {n} = a number (keep the braces as they are)
@@ -288,12 +312,21 @@ msgid "{n} download finished"
 msgid_plural "{n} downloads finished"
 msgstr[0] "다운로드 {n}개 완료됨"
 
-#. count in phonekit.rs
+#. count in phonedl.rs; count in phonekit.rs
+#. the phone's message after Pause all, with Undo
 #. {n} = a number (keep the braces as they are)
 msgctxt "@plural"
 msgid "{n} download paused"
 msgid_plural "{n} downloads paused"
 msgstr[0] "{n}개 다운로드 일시 중지됨"
+
+#. count in phonedl.rs
+#. the phone's message after downloads were removed from the list, with Undo
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "{n} download removed"
+msgid_plural "{n} downloads removed"
+msgstr[0] ""
 
 #. count in preview.rs
 #. {n} = a number (keep the braces as they are)
@@ -554,6 +587,14 @@ msgctxt "@plural"
 msgid "{package}: {n} item left out, a Google Form, shortcut or Site isn't a file"
 msgid_plural "{package}: {n} items left out, Google Forms, shortcuts and Sites aren't files"
 msgstr[0] "{package}: 파일이 아닌 Google Forms, 바로가기, Google 사이트 등의 항목 {n}개가 제외되었습니다."
+
+#. count in the Link grabber window
+#. Link grabber, a Hugging Face repository's or GitHub release's status (the cell's hover tip): the site ({site}: "Hugging Face", "GitHub") lets only so many requests through from a computer without an account; {n} minutes to wait
+#. {site} = a web site's name such as "example.com"; {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "{site} lets only so many requests through without an account: try again in {n} minute."
+msgid_plural "{site} lets only so many requests through without an account: try again in {n} minutes."
+msgstr[0] ""
 
 #. count in cnl.rs
 #. Click'n'Load window: {site} is a web site's name such as "example.com"
@@ -830,12 +871,12 @@ msgstr "MDM이 닫혀 이동이 중단되었습니다. 다운로드는 {folder}�
 msgid "A NextDNS configuration ID is six letters and digits (0-9, a-f)."
 msgstr "NextDNS 구성 ID는 6개의 문자 및 숫자(0-9, a-f)로 구성됩니다."
 
-#. text in the Download video window; text in videophone.rs
+#. tooltip (why a control is greyed) in the Download video window; text in videophone.rs
 #. why "Embed chapters" (and the subtitles) are greyed in Download video: only a part of the video is downloaded, and its chapters and subtitles would be the whole video's
 msgid "A part is saved without the video's chapters and subtitles"
 msgstr "일부만 저장되어 동영상의 챕터와 자막은 포함되지 않습니다."
 
-#. text in the Download video window
+#. tooltip (why a control is greyed) in the Download video window
 #. why Part is greyed in Download video: the page is a playlist, whose videos are downloaded whole
 msgid "A playlist's videos are downloaded whole"
 msgstr "재생 목록의 동영상은 전체가 다운로드됩니다."
@@ -964,7 +1005,7 @@ msgstr "볼륨이 없습니다."
 msgid "a volume of it isn't there yet"
 msgstr "볼륨이 아직 없습니다."
 
-#. text in the Download video window; text in videophone.rs
+#. tooltip (why a control is greyed) in the Download video window; text in videophone.rs
 #. why the thumbnail-as-cover checkbox is greyed in Download video: the choice is the site's sound in a WebM file, which can't hold a picture
 msgid "A WebM file can't hold a cover: choose M4A, MP3, Opus or FLAC"
 msgstr "WebM 파일은 표지를 포함할 수 없습니다. M4A, MP3, Opus 또는 FLAC을 선택하세요."
@@ -1006,7 +1047,7 @@ msgstr "약 {size}"
 msgid "about {time} left"
 msgstr "약 {time} 남음"
 
-#. text in the Options window; text in settingsnames.rs
+#. checkbox in the Options window; text in settingsnames.rs
 #. Options → Archives → Link grabber check box: Click'n'Load, a link site's button that sends its links to a program on this computer (port 9666, as JDownloader)
 msgid "Accept Click'n'Load from web pages (port 9666)"
 msgstr "웹 페이지에서 Click'n'Load 허용(포트 9666)"
@@ -1205,7 +1246,7 @@ msgstr "{name}에 확장 프로그램 추가"
 msgid "Add the free extension: files you download in your browser come here, and videos get a Download button."
 msgstr "무료 확장 프로그램을 추가하세요. 브라우저에서 다운로드하는 파일이 여기로 오고, 동영상에 다운로드 단추가 표시됩니다."
 
-#. text in settingsnames.rs; text in the Add torrent window
+#. text in settingsnames.rs; checkbox in the Add torrent window; text in the Add torrent window
 #. Torrent settings: add the trackers of a public tracker list (its address in the box below) to torrents that aren't private, so they find more peers
 msgid "Add the trackers of this public list to public torrents:"
 msgstr "이 공개 목록의 트래커를 공개 토렌트에 추가:"
@@ -1215,7 +1256,7 @@ msgstr "이 공개 목록의 트래커를 공개 토렌트에 추가:"
 msgid "Add them"
 msgstr "추가"
 
-#. text in rssdlg.rs
+#. checkbox in rssdlg.rs
 #. RSS feeds window, Download rules: add the torrents to the list without starting them
 msgid "Add them without starting them"
 msgstr "시작하지 않고 추가"
@@ -1239,9 +1280,9 @@ msgstr "대기열에 추가:"
 msgid "Add torrent"
 msgstr "토렌트 추가"
 
-#. text in the Add torrent window; text in torrentphone.rs
-#. Add trackers window title
+#. button in the Add torrent window; text in the Add torrent window; text in torrentphone.rs
 #. Add torrent, a button: add the new trackers to the torrent already in the download list
+#. Add trackers window title
 msgid "Add trackers"
 msgstr "트래커 추가"
 
@@ -1540,7 +1581,7 @@ msgstr "크래시 데이터(.dmp)도 첨부: 주소, 쿠키, 암호가 포함될
 msgid "Also delete the file from disk"
 msgstr "디스크에서 파일도 삭제"
 
-#. text in the Options window; text in settingsnames.rs
+#. checkbox in the Options window; text in settingsnames.rs
 #. Options → Remote → aria2 RPC check box: also take calls from other devices, on the addresses chosen in Remote's "Listen on"
 msgid "Also from the local network (Remote's Listen on)"
 msgstr "로컬 네트워크에서도 허용(원격의 수신 대기)"
@@ -1559,13 +1600,12 @@ msgstr "브라우저가 열 파일(PDF, 음악, 비디오)도 가져오기"
 msgid "Alt+click the link"
 msgstr "Alt+클릭하여 링크"
 
-#. text in requestedit.rs
+#. checkbox in requestedit.rs
 #. Site rule: check box; on, MDM connects the way a browser does from the first request to these sites, instead of only after a site turned it away ("this site lets only browsers through")
 msgid "Always connect the way a browser does"
 msgstr "항상 브라우저처럼 연결"
 
-#. message or event log entry in the main window; text in settingsnames.rs
-#. View menu: a check item; dark mode on, whatever the system's setting
+#. text in settingsnames.rs
 msgid "Always dark"
 msgstr "항상 어둡게"
 
@@ -1879,8 +1919,8 @@ msgid "Austria"
 msgstr "오스트리아"
 
 #. checkbox in the Options window; text in the Options window; text in settingsnames.rs
-#. Options → Download panels → Button size: the round button in a feed and over a small video, the button with its words over a big one (the default)
 #. checkbox: the User-Agent is the default browser's, which MDM finds itself
+#. Options → Download panels → Button size: the round button in a feed and over a small video, the button with its words over a big one (the default)
 msgid "Automatic"
 msgstr "자동"
 
@@ -2379,7 +2419,7 @@ msgstr "모두 선택"
 msgid "Check feeds every"
 msgstr "피드 확인 주기"
 
-#. window title in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in helpers.rs; text in helpersphone.rs; text in phoneoptions.rs; text in settingsnames.rs
+#. window title in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in helpers.rs; text in helpersphone.rs; text in phoneoptions.rs; text in settingsnames.rs
 #. Helpers: button: look for newer versions of MDM's own helpers now, and install them
 msgid "Check for updates"
 msgstr "업데이트 확인"
@@ -2783,7 +2823,7 @@ msgstr "브라우저처럼 연결"
 msgid "Connect over uTP too"
 msgstr "uTP로도 연결"
 
-#. text in the Add torrent window
+#. checkbox in the Add torrent window
 #. Torrent settings: uTP, BitTorrent over UDP, which many peers use (more peers, often faster)
 msgid "Connect over uTP too (UDP)"
 msgstr "uTP(UDP)를 통해 연결"
@@ -2827,7 +2867,7 @@ msgstr "안전하지 않은 연결"
 msgid "Connection is secure"
 msgstr "안전한 연결"
 
-#. text in a download's Properties window
+#. window title in a download's Properties window; text in a download's Properties window
 #. window title: a download's own request settings (User-Agent, headers, connections, proxy), from File Properties → Connection...
 msgid "Connection settings"
 msgstr "연결 설정"
@@ -3431,7 +3471,7 @@ msgstr "보내지 않음"
 msgid "Don't show"
 msgstr "표시 안 함"
 
-#. text in the Options window; text in settingsnames.rs
+#. checkbox in the Options window; text in settingsnames.rs
 #. checkbox, Options → Downloads: Download complete and MDM's other windows that open by themselves wait while a full-screen game, app or video, a presentation or the locked screen is on, and show when the user is back
 msgid "Don't show pop-ups while a full-screen app or presentation is running"
 msgstr "전체 화면 앱 또는 프레젠테이션이 실행되는 동안 팝업 표시 안 함"
@@ -3537,7 +3577,7 @@ msgstr "파일 정보 다운로드"
 msgid "Download image"
 msgstr "이미지 다운로드"
 
-#. text in the Add torrent window; text in torrentphone.rs
+#. checkbox in the Add torrent window; text in torrentphone.rs
 #. Add torrent, a checkbox: download the files from their start, to watch a video while it downloads
 msgid "Download in order"
 msgstr "순서대로 다운로드"
@@ -3953,7 +3993,7 @@ msgstr "엘살바도르"
 msgid "Email"
 msgstr "메일"
 
-#. text in phonesettings.rs; text in settingsnames.rs; checkbox in the Download video window; text in the Download video window; text in videophone.rs
+#. text in phonesettings.rs; text in settingsnames.rs; checkbox in the Download video window; text in videophone.rs
 #. checkbox in Download video: the chapters a video's page lists (YouTube's, for one) go into the video file, where players show them and skip between them
 msgid "Embed chapters"
 msgstr "챕터 포함"
@@ -4115,7 +4155,7 @@ msgstr "예외:"
 msgid "Exit"
 msgstr "끝내기"
 
-#. text in the Options window; text in settingsnames.rs
+#. checkbox in the Options window; text in settingsnames.rs
 #. checkbox, Options → Downloads (#2487): MDM exits once every download is finished
 msgid "Exit MDM when all downloads finish"
 msgstr ""
@@ -4148,7 +4188,7 @@ msgstr "만료됨"
 msgid "Export"
 msgstr "내보내기"
 
-#. text in the Options window
+#. window title in the Options window
 #. window title: Options → Export / Import...: the settings saved to a file or copied as text, and brought back
 msgid "Export / Import settings"
 msgstr "설정 내보내기/가져오기"
@@ -4440,7 +4480,7 @@ msgstr "내 토큰 찾기"
 msgid "Find peers on the local network"
 msgstr "로컬 네트워크에서 피어 찾기"
 
-#. text in phonesettings.rs; text in settingsnames.rs; text in the Add torrent window
+#. text in phonesettings.rs; text in settingsnames.rs; checkbox in the Add torrent window
 #. Torrent settings: the DHT, the network peers use to find each other
 msgid "Find peers through the DHT"
 msgstr "DHT를 통해 피어 찾기"
@@ -5058,7 +5098,7 @@ msgstr "범주 숨기기(&C)"
 msgid "Hide &preview pane"
 msgstr "미리 보기 창 &숨기기"
 
-#. text in the Link grabber window; text in grabberphone.rs
+#. checkbox in the Link grabber window; text in grabberphone.rs
 #. Link grabber check box, ticked when it opens: the pictures shown on the browser's page (its images, not links to pictures), which "Download all links" sends with the links, are not shown
 msgid "Hide images located on this web page"
 msgstr "이 웹 페이지에 있는 이미지 숨기기"
@@ -5195,7 +5235,7 @@ msgstr "중복 다운로드 링크가 추가된 경우:"
 msgid "If existing file is complete, show download complete dialog; otherwise resume it."
 msgstr "기존 파일이 완료되면 다운로드 완료 대화 상자를 표시하고, 그렇지 않으면 다시 시작합니다."
 
-#. text in the Options window; text in settingsnames.rs
+#. checkbox in the Options window; text in settingsnames.rs
 #. Options → DNS settings: checkbox: when the chosen DNS can't be reached, use the system's instead
 msgid "If it can't be reached, use the system's DNS"
 msgstr "연결할 수 없는 경우 시스템 DNS 사용"
@@ -5225,7 +5265,7 @@ msgstr "가져오기"
 msgid "Import from a file..."
 msgstr "파일에서 가져오기..."
 
-#. text in the Options window; text in settingsio.rs
+#. window title in the Options window; text in settingsio.rs
 #. window title: the settings an import would change, shown before they are applied
 msgid "Import settings"
 msgstr "설정 가져오기"
@@ -5646,7 +5686,7 @@ msgstr "폴더에 지금 연결할 수 없음"
 msgid "its folder {folder} can't be reached"
 msgstr "폴더 {folder}에 연결할 수 없습니다."
 
-#. text in sharelimits.rs
+#. option (radio button) in sharelimits.rs; text in sharelimits.rs
 #. Share limits: a choice: this torrent's own limits, set below
 msgid "Its own limits:"
 msgstr "개별 제한:"
@@ -5732,7 +5772,7 @@ msgstr "KB/초"
 msgid "KBytes/sec"
 msgstr "KB/초"
 
-#. text in helpers.rs
+#. checkbox in helpers.rs
 #. Helpers: checkbox: MDM checks for and installs newer versions of its own yt-dlp, ffmpeg, gallery-dl and Node.js by itself
 msgid "Keep MDM's helpers up to date automatically"
 msgstr "MDM 도우미를 자동으로 최신 상태로 유지"
@@ -5869,7 +5909,7 @@ msgstr "마지막으로 본 시간"
 msgid "Last try  {last}"
 msgstr "마지막 시도  {last}"
 
-#. button in gallerydlg.rs; text in galleryphone.rs; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in the Add torrent window; text in torrentphone.rs; text in the Download video window; text in videophone.rs
+#. button in gallerydlg.rs; text in galleryphone.rs; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Add torrent window; text in torrentphone.rs; text in the Download video window; text in videophone.rs
 #. button: not now (download the update later)
 #. button: add it now, start downloading later
 msgid "Later"
@@ -5973,13 +6013,13 @@ msgstr "다운로드 양 제한"
 msgid "Limit the download speed"
 msgstr "다운로드 속도 제한"
 
-#. text in phonesettings.rs; text in a download's progress window; text in settingsnames.rs
+#. text in phonesettings.rs; checkbox in a download's progress window; text in settingsnames.rs
 #. the phone's Settings → Torrents: a switch; the upload limit is under it
 #. a torrent's progress window, Speed Limiter tab: a limit for what this torrent sends to others
 msgid "Limit uploading"
 msgstr "업로드 제한"
 
-#. text in the Add torrent window
+#. checkbox in the Add torrent window
 #. Torrent settings: an upload speed limit for all torrents together, followed by a box with the speed and "KBytes/sec"
 msgid "Limit uploading for all torrents to"
 msgstr "모든 토렌트의 업로드 제한"
@@ -6114,7 +6154,7 @@ msgstr "링크 도착 시 조회(이름, 크기, 온라인)"
 msgid "Look up"
 msgstr "찾아보기"
 
-#. text in the Options window; text in settingsnames.rs
+#. checkbox in the Options window; text in settingsnames.rs
 #. Options → Proxy / Socks → Manual, SOCKS: the proxy turns the sites' names into addresses (socks5h), so this computer's DNS never sees them
 msgid "Look up site names through the proxy"
 msgstr "프록시를 통해 사이트 이름 조회"
@@ -6939,7 +6979,7 @@ msgstr "이동 중..."
 msgid "Mozambique"
 msgstr "모잠비크"
 
-#. text in the Download video window; text in videophone.rs
+#. tooltip (why a control is greyed) in the Download video window; text in videophone.rs
 #. why "Embed chapters" is greyed in Download video: the choice is a sound converted to MP3, Opus or FLAC, which MDM saves without chapters
 msgid "MP3, Opus and FLAC files are saved without chapters"
 msgstr "MP3, Opus, FLAC 파일은 챕터 없이 저장됩니다."
@@ -7157,9 +7197,9 @@ msgstr "새 시크릿 탭"
 msgid "New queue"
 msgstr "새 대기열"
 
-#. text in rssdlg.rs
-#. RSS feeds window: the name a new download rule starts with
+#. button in rssdlg.rs; text in rssdlg.rs
 #. RSS feeds window, Download rules: make a new rule
+#. RSS feeds window: the name a new download rule starts with
 msgid "New rule"
 msgstr "새 규칙"
 
@@ -7275,12 +7315,6 @@ msgstr "데이터 폴더 없음"
 #. an error: the app has no folder for its torrent data
 msgid "no data folder for torrents"
 msgstr "토렌트용 데이터 폴더 없음"
-
-#. message or event log entry in the main window
-#. event log entry: a torrent got no data for {n} minutes (no peers, or none sending); it keeps looking, and its queue may start the next download meanwhile
-#. {n} = a number (keep the braces as they are)
-msgid "No data for {n} minute: it keeps looking for peers, and its queue may start the next download meanwhile"
-msgstr "{n}분 동안 데이터를 받지 못함: 피어를 계속 찾는 중이며, 그동안 큐에서 다음 다운로드를 시작할 수 있습니다."
 
 #. text in phonesystem.rs
 #. the phone's queue: no day is chosen, so the schedule never starts it
@@ -8013,7 +8047,7 @@ msgstr "일부만"
 msgid "Only an administrator can allow this"
 msgstr "관리자만 허용할 수 있습니다."
 
-#. text in the Download video window; text in videophone.rs
+#. tooltip (why a control is greyed) in the Download video window; text in videophone.rs
 #. why the thumbnail-as-cover checkbox is greyed in Download video: the choice is a video, which is saved as it is
 msgid "Only an audio file gets a cover: a video is saved as it is"
 msgstr "오디오 파일만 표지를 가질 수 있습니다. 비디오는 있는 그대로 저장됩니다."
@@ -8481,7 +8515,7 @@ msgstr "일시 중지"
 msgid "Pause all"
 msgstr "모두 일시 중지"
 
-#. text in settingsnames.rs; text in the Add torrent window
+#. text in settingsnames.rs; checkbox in the Add torrent window
 #. Torrent settings, under "Keep sharing": sharing pauses while the internet connection is metered (mobile data, a phone's hotspot, a Wi-Fi marked as metered)
 msgid "Pause sharing on metered connections (mobile data, hotspots)"
 msgstr "데이터 통신 연결 시 공유 일시 중지(모바일 데이터, 핫스팟)"
@@ -8644,6 +8678,7 @@ msgid "Press keys..."
 msgstr "키를 누르세요..."
 
 #. button in a dialog box; text in a dialog box
+#. verb: Download File Info's button; for a ZIP, it lists the files inside it to pick those to download (#1775)
 #. title of the message when an unfinished download can't be previewed
 msgid "Preview"
 msgstr "미리 보기"
@@ -8839,7 +8874,7 @@ msgstr "숫자나 문자가 들어갈 주소에 *를 넣으세요."
 msgid "Put into the video file"
 msgstr "동영상 파일에 포함"
 
-#. text in phonesettings.rs; text in settingsnames.rs; text in the Download video window; text in videophone.rs
+#. text in phonesettings.rs; text in settingsnames.rs; checkbox in the Download video window; text in videophone.rs
 #. checkbox in Download video: the picture the site shows for the video (its thumbnail) goes into an audio-only download (MP3, M4A, Opus, FLAC) as its cover, which music players show
 msgid "Put the video's thumbnail in the audio file as its cover"
 msgstr "비디오 썸네일을 오디오 파일에 표지로 넣기"
@@ -9036,7 +9071,7 @@ msgstr "주소 새로 고침"
 msgid "Regional"
 msgstr "지역"
 
-#. text in rssdlg.rs
+#. checkbox in rssdlg.rs
 #. RSS feeds window, Download rules: the two boxes above hold regular expressions
 msgid "Regular expressions"
 msgstr "정규식"
@@ -9051,7 +9086,7 @@ msgstr ""
 msgid "Reload"
 msgstr "다시 로드"
 
-#. text in extracting archives (a download's log, the Archive password window)
+#. checkbox in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window)
 #. in Archive password: check box: keep the password typed in Options → Archives → Archive passwords, to try it on the next encrypted archives
 msgid "Remember it for other archives"
 msgstr "다른 보관 파일에도 사용하도록 기억"
@@ -9665,7 +9700,7 @@ msgstr "장치로 보내기"
 msgid "Send to devices..."
 msgstr "장치로 보내기..."
 
-#. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
+#. checkbox in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #. Options → Accounts: checkbox: magnet links and .torrent files go to the first account's service, which downloads them; MDM then downloads the files from it (no connections to peers)
 msgid "Send torrents and magnet links to the first account instead of to peers"
 msgstr "토렌트 및 마그넷 링크를 피어 대신 첫 번째 계정으로 보내기"
@@ -9965,7 +10000,7 @@ msgstr "다운로드 완료 대화 상자 표시"
 msgid "Show download progress dialog when a download starts"
 msgstr "다운로드 시작 시 다운로드 진행률 대화 상자 표시"
 
-#. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
+#. checkbox in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #. checkbox, Options → Regional: every download speed shown (the list, the progress window, the tray) in Kbit/s, Mbit/s or Gbit/s instead of KB/sec and MB/sec; sizes and speed limits stay in bytes
 msgid "Show download speeds in bits per second (Mbit/s)"
 msgstr ""
@@ -10301,7 +10336,7 @@ msgstr "부드러운 글꼴"
 msgid "Snooze"
 msgstr "다시 알림"
 
-#. text in softgl.rs
+#. window title in softgl.rs; text in softgl.rs
 #. the window's title: Mesa's software renderer, offered where no graphics card draws MDM's windows
 msgid "Software renderer"
 msgstr "소프트웨어 렌더러"
@@ -10720,12 +10755,12 @@ msgstr "기본 다운로드 대기열 중지"
 msgid "Stop sharing"
 msgstr "공유 중지"
 
-#. text in the Add torrent window
+#. checkbox in the Add torrent window
 #. Torrent settings, under "Keep sharing": or stop sharing a finished torrent after sharing it for the number of minutes in the box after it
 msgid "Stop sharing after sharing for"
 msgstr "다음 시간 동안 공유한 후 공유 중지:"
 
-#. text in the Add torrent window
+#. checkbox in the Add torrent window
 #. Torrent settings, under "Keep sharing": stop sharing a finished torrent once its share ratio (sent ÷ received) reaches the number in the box after it
 msgid "Stop sharing at a share ratio of"
 msgstr "공유 비율이 다음 값에 도달하면 공유 중지:"
@@ -12374,12 +12409,6 @@ msgstr "이 토렌트에는 안전하게 쓸 수 없는 파일 이름이 있으�
 msgid "This torrent is already in the download list"
 msgstr "이 토렌트는 이미 다운로드 목록에 있습니다."
 
-#. text in the Add torrent window
-#. Add torrent, a question: the torrent added is already in the download list, and the new .torrent or magnet link has {n} trackers the list's copy doesn't; answered with the Add trackers button
-#. {n} = a number (keep the braces as they are)
-msgid "This torrent is already in the download list. Add its {n} new tracker to it?"
-msgstr "이 토렌트는 이미 다운로드 목록에 있습니다. 새 트래커 {n}개를 추가하시겠습니까?"
-
 #. message or event log entry in the main window
 #. said when a torrent is added again while an action on the same torrent is still running
 msgid "This torrent is busy. Wait for its current operation to finish before adding it again."
@@ -13147,7 +13176,7 @@ msgstr "다른 프로그램 사용..."
 msgid "Use at most half of my upload speed"
 msgstr "내 업로드 속도의 최대 절반만 사용"
 
-#. text in the Add torrent window
+#. checkbox in the Add torrent window
 #. Torrent settings: all torrents together upload at most half of the connection's upload speed, which MDM measures
 msgid "Use at most half of my upload speed (measured automatically)"
 msgstr "내 업로드 속도의 최대 절반만 사용(자동 측정)"
@@ -13208,7 +13237,7 @@ msgstr "시스템 설정 사용"
 msgid "Use the browser's proxy for the downloads it catches"
 msgstr "브라우저가 포착한 다운로드에 브라우저 프록시 사용"
 
-#. text in sharelimits.rs
+#. option (radio button) in sharelimits.rs; text in sharelimits.rs
 #. Share limits: a choice: the limits of Torrent settings, for all torrents
 msgid "Use the limits in Torrent settings"
 msgstr "토렌트 설정의 제한 사용"
@@ -13241,7 +13270,7 @@ msgstr "이 토렌트에 사용하시겠습니까? 일치하는 항목은 유지
 msgid "Use this folder from now on"
 msgstr "앞으로 이 폴더 사용"
 
-#. text in rssdlg.rs
+#. checkbox in rssdlg.rs
 #. RSS feeds window, Download rules: the rule is on
 msgid "Use this rule"
 msgstr "이 규칙 사용"
@@ -13722,7 +13751,7 @@ msgstr "MDM으로 링크를 보낼 수 있는 사이트"
 msgid "Why did a download stop?"
 msgstr "다운로드가 중지된 이유는 무엇입니까?"
 
-#. message or event log entry in the main window; text in netcheck.rs
+#. message or event log entry in the main window; window title in netcheck.rs
 #. the window's title (#2545): why MDM can't connect to servers, and what to do
 msgid "Why MDM can't connect"
 msgstr "MDM이 연결할 수 없는 이유"
@@ -14075,7 +14104,7 @@ msgstr "잠비아"
 msgid "Zimbabwe"
 msgstr "짐바브웨"
 
-#. text in zipphone.rs; text in zippreview.rs
+#. text in zipphone.rs; window title in zippreview.rs
 #. title of the window that lists the files inside a ZIP on its server, to tick those to download (#1775)
 msgid "Zip preview"
 msgstr "ZIP 미리 보기"
@@ -14525,24 +14554,6 @@ msgstr "{n}개 차단됨"
 msgid "{n} connections per download"
 msgstr "다운로드당 {n}개 연결"
 
-#. text in phonedl.rs
-#. the phone's message after downloads and their files were deleted, with Undo
-#. {n} = a number (keep the braces as they are)
-msgid "{n} download and its file deleted"
-msgstr "{n}개 다운로드 및 파일 삭제됨"
-
-#. text in phonedl.rs
-#. the phone's message after Pause all, with Undo
-#. {n} = a number (keep the braces as they are)
-msgid "{n} download paused"
-msgstr "{n}개 다운로드 일시 중지됨"
-
-#. text in phonedl.rs
-#. the phone's message after downloads were removed from the list, with Undo
-#. {n} = a number (keep the braces as they are)
-msgid "{n} download removed"
-msgstr "{n}개 다운로드 제거됨"
-
 #. text in statswin.rs
 #. Statistics window: lines of the record that couldn't be read (cut short, edited); {n} is how many
 #. {n} = a number (keep the braces as they are)
@@ -14753,12 +14764,6 @@ msgstr "{site}에 해당 리포지토리, 폴더, 릴리스 또는 태그가 없
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 msgid "{site} is getting too many requests from this computer: try again later."
 msgstr "{site}에서 이 컴퓨터의 요청이 너무 많습니다. 나중에 다시 시도하세요."
-
-#. text in the Link grabber window
-#. Link grabber, a Hugging Face repository's or GitHub release's status (the cell's hover tip): the site ({site}: "Hugging Face", "GitHub") lets only so many requests through from a computer without an account; {n} minutes to wait
-#. {site} = a web site's name such as "example.com"; {n} = a number (keep the braces as they are)
-msgid "{site} lets only so many requests through without an account: try again in {n} minute."
-msgstr "{site}은(는) 계정 없이 제한된 수의 요청만 허용합니다. {n}분 후에 다시 시도하세요."
 
 #. text in the Link grabber window
 #. Link grabber, a Hugging Face repository's or GitHub release's status (the cell's hover tip): the site ({site}) lets only so many requests through without an account, and didn't say for how long
@@ -16794,6 +16799,12 @@ msgstr "Adwaita"
 msgctxt "menu"
 msgid "Aero"
 msgstr "Aero"
+
+#. menu command in the main window
+#. View menu: a check item; dark mode on, whatever the system's setting
+msgctxt "menu"
+msgid "Always dark"
+msgstr ""
 
 #. menu command in the main window
 #. View → Draw with: a greyed note under the choices; the choice takes effect when MDM is started again

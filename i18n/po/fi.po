@@ -126,6 +126,15 @@ msgid_plural "Matches {n} articles now (it adds new ones only):"
 msgstr[0] "Vastaa nyt {n} artikkelia (lisää vain uudet):"
 msgstr[1] "Vastaa nyt {n} artikkelia (lisää vain uudet):"
 
+#. count in the main window
+#. event log entry: a torrent got no data for {n} minutes (no peers, or none sending); it keeps looking, and its queue may start the next download meanwhile
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "No data for {n} minute: it keeps looking for peers, and its queue may start the next download meanwhile"
+msgid_plural "No data for {n} minutes: it keeps looking for peers, and its queue may start the next download meanwhile"
+msgstr[0] ""
+msgstr[1] ""
+
 #. count in a dialog box
 #. confirmation dialog for Delete Missing; {n} = number of missing completed list entries
 #. {n} = a number (keep the braces as they are)
@@ -197,6 +206,15 @@ msgid "This import changes {n} setting. Check it, then choose Apply."
 msgid_plural "This import changes {n} settings. Check them, then choose Apply."
 msgstr[0] "Tämä tuonti muuttaa {n} asetuksen. Tarkista se ja valitse sitten Käytä."
 msgstr[1] "Tämä tuonti muuttaa {n} asetusta. Tarkista ne ja valitse sitten Käytä."
+
+#. count in the Add torrent window
+#. Add torrent, a question: the torrent added is already in the download list, and the new .torrent or magnet link has {n} trackers the list's copy doesn't; answered with the Add trackers button
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "This torrent is already in the download list. Add its {n} new tracker to it?"
+msgid_plural "This torrent is already in the download list. Add its {n} new trackers to it?"
+msgstr[0] ""
+msgstr[1] ""
 
 #. count in a dialog box
 #. the Turn off computer / Exit when done window: it waits until no download is still running or finishing (writing its file, being extracted…); {n} = how many are left
@@ -304,6 +322,15 @@ msgid_plural "{n} downloads"
 msgstr[0] "{n} lataus"
 msgstr[1] "{n} latausta"
 
+#. count in phonedl.rs
+#. the phone's message after downloads and their files were deleted, with Undo
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "{n} download and its file deleted"
+msgid_plural "{n} downloads and their files deleted"
+msgstr[0] ""
+msgstr[1] ""
+
 #. count in android.rs
 #. a notification's title over several downloads that completed at once; {n} = how many
 #. {n} = a number (keep the braces as they are)
@@ -322,13 +349,23 @@ msgid_plural "{n} downloads finished"
 msgstr[0] "{n} lataus valmistui"
 msgstr[1] "{n} latausta valmistui"
 
-#. count in phonekit.rs
+#. count in phonedl.rs; count in phonekit.rs
+#. the phone's message after Pause all, with Undo
 #. {n} = a number (keep the braces as they are)
 msgctxt "@plural"
 msgid "{n} download paused"
 msgid_plural "{n} downloads paused"
 msgstr[0] "{n} latausta keskeytetty"
 msgstr[1] "{n} latausta keskeytetty"
+
+#. count in phonedl.rs
+#. the phone's message after downloads were removed from the list, with Undo
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "{n} download removed"
+msgid_plural "{n} downloads removed"
+msgstr[0] ""
+msgstr[1] ""
 
 #. count in preview.rs
 #. {n} = a number (keep the braces as they are)
@@ -623,6 +660,15 @@ msgid_plural "{package}: {n} items left out, Google Forms, shortcuts and Sites a
 msgstr[0] "{package}: {n} kohdetta jätettiin pois, sillä Google Forms, pikakuvakkeet ja Google Sites eivät ole tiedostoja"
 msgstr[1] "{package}: {n} kohdetta jätettiin pois, sillä Google Forms, pikakuvakkeet ja Google Sites eivät ole tiedostoja"
 
+#. count in the Link grabber window
+#. Link grabber, a Hugging Face repository's or GitHub release's status (the cell's hover tip): the site ({site}: "Hugging Face", "GitHub") lets only so many requests through from a computer without an account; {n} minutes to wait
+#. {site} = a web site's name such as "example.com"; {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "{site} lets only so many requests through without an account: try again in {n} minute."
+msgid_plural "{site} lets only so many requests through without an account: try again in {n} minutes."
+msgstr[0] ""
+msgstr[1] ""
+
 #. count in cnl.rs
 #. Click'n'Load window: {site} is a web site's name such as "example.com"
 #. {site} = a web site's name such as "example.com"; {n} = a number (keep the braces as they are)
@@ -902,12 +948,12 @@ msgstr "Siirto keskeytyi, kun MDM sulkeutui: lataus on kansiossa {folder}"
 msgid "A NextDNS configuration ID is six letters and digits (0-9, a-f)."
 msgstr "NextDNS-määritystunnus on kuusi kirjainta ja numeroa (0-9, a-f)."
 
-#. text in the Download video window; text in videophone.rs
+#. tooltip (why a control is greyed) in the Download video window; text in videophone.rs
 #. why "Embed chapters" (and the subtitles) are greyed in Download video: only a part of the video is downloaded, and its chapters and subtitles would be the whole video's
 msgid "A part is saved without the video's chapters and subtitles"
 msgstr "Osa tallennetaan ilman videon lukuja ja tekstityksiä"
 
-#. text in the Download video window
+#. tooltip (why a control is greyed) in the Download video window
 #. why Part is greyed in Download video: the page is a playlist, whose videos are downloaded whole
 msgid "A playlist's videos are downloaded whole"
 msgstr "Soittolistan videot ladataan kokonaisina"
@@ -1036,7 +1082,7 @@ msgstr "siitä puuttuu osa"
 msgid "a volume of it isn't there yet"
 msgstr "yksi sen osista puuttuu vielä"
 
-#. text in the Download video window; text in videophone.rs
+#. tooltip (why a control is greyed) in the Download video window; text in videophone.rs
 #. why the thumbnail-as-cover checkbox is greyed in Download video: the choice is the site's sound in a WebM file, which can't hold a picture
 msgid "A WebM file can't hold a cover: choose M4A, MP3, Opus or FLAC"
 msgstr "WebM-tiedostoon ei voi lisätä kantta: valitse M4A, MP3, Opus tai FLAC"
@@ -1078,7 +1124,7 @@ msgstr "noin {size}"
 msgid "about {time} left"
 msgstr "noin {time} jäljellä"
 
-#. text in the Options window; text in settingsnames.rs
+#. checkbox in the Options window; text in settingsnames.rs
 #. Options → Archives → Link grabber check box: Click'n'Load, a link site's button that sends its links to a program on this computer (port 9666, as JDownloader)
 msgid "Accept Click'n'Load from web pages (port 9666)"
 msgstr "Hyväksy Click'n'Load verkkosivuilta (portti 9666)"
@@ -1277,7 +1323,7 @@ msgstr "Lisää laajennus selaimeen {name}"
 msgid "Add the free extension: files you download in your browser come here, and videos get a Download button."
 msgstr "Lisää ilmainen laajennus: selaimeesi lataamasi tiedostot tulevat tänne, ja videot saavat Lataa-painikkeen."
 
-#. text in settingsnames.rs; text in the Add torrent window
+#. text in settingsnames.rs; checkbox in the Add torrent window; text in the Add torrent window
 #. Torrent settings: add the trackers of a public tracker list (its address in the box below) to torrents that aren't private, so they find more peers
 msgid "Add the trackers of this public list to public torrents:"
 msgstr "Lisää tämän julkisen luettelon seurantapalvelimet julkisiin torrenteihin:"
@@ -1287,7 +1333,7 @@ msgstr "Lisää tämän julkisen luettelon seurantapalvelimet julkisiin torrente
 msgid "Add them"
 msgstr "Lisää ne"
 
-#. text in rssdlg.rs
+#. checkbox in rssdlg.rs
 #. RSS feeds window, Download rules: add the torrents to the list without starting them
 msgid "Add them without starting them"
 msgstr "Lisää ne käynnistämättä niitä"
@@ -1311,9 +1357,9 @@ msgstr "Lisää jonoon:"
 msgid "Add torrent"
 msgstr "Lisää torrent"
 
-#. text in the Add torrent window; text in torrentphone.rs
-#. Add trackers window title
+#. button in the Add torrent window; text in the Add torrent window; text in torrentphone.rs
 #. Add torrent, a button: add the new trackers to the torrent already in the download list
+#. Add trackers window title
 msgid "Add trackers"
 msgstr "Lisää seurantapalvelimia"
 
@@ -1612,7 +1658,7 @@ msgstr "Liitä myös kaatumistiedot (.dmp): ne voivat sisältää osoitteita, ev
 msgid "Also delete the file from disk"
 msgstr "Poista myös tiedosto levyltä"
 
-#. text in the Options window; text in settingsnames.rs
+#. checkbox in the Options window; text in settingsnames.rs
 #. Options → Remote → aria2 RPC check box: also take calls from other devices, on the addresses chosen in Remote's "Listen on"
 msgid "Also from the local network (Remote's Listen on)"
 msgstr "Myös paikallisesta verkosta (Etäkäytön Kuuntele osoitteessa -asetus)"
@@ -1631,13 +1677,12 @@ msgstr "Ota myös tiedostot, jotka selain avaisi (PDF, musiikki, video)"
 msgid "Alt+click the link"
 msgstr "Alt+napsauta linkkiä"
 
-#. text in requestedit.rs
+#. checkbox in requestedit.rs
 #. Site rule: check box; on, MDM connects the way a browser does from the first request to these sites, instead of only after a site turned it away ("this site lets only browsers through")
 msgid "Always connect the way a browser does"
 msgstr "Selaimen kaltainen yhteys aina"
 
-#. message or event log entry in the main window; text in settingsnames.rs
-#. View menu: a check item; dark mode on, whatever the system's setting
+#. text in settingsnames.rs
 msgid "Always dark"
 msgstr "Aina tumma"
 
@@ -1951,8 +1996,8 @@ msgid "Austria"
 msgstr "Itävalta"
 
 #. checkbox in the Options window; text in the Options window; text in settingsnames.rs
-#. Options → Download panels → Button size: the round button in a feed and over a small video, the button with its words over a big one (the default)
 #. checkbox: the User-Agent is the default browser's, which MDM finds itself
+#. Options → Download panels → Button size: the round button in a feed and over a small video, the button with its words over a big one (the default)
 msgid "Automatic"
 msgstr "Automaattinen"
 
@@ -2451,7 +2496,7 @@ msgstr "Valitse kaikki"
 msgid "Check feeds every"
 msgstr "Tarkista syötteet joka"
 
-#. window title in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in helpers.rs; text in helpersphone.rs; text in phoneoptions.rs; text in settingsnames.rs
+#. window title in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in helpers.rs; text in helpersphone.rs; text in phoneoptions.rs; text in settingsnames.rs
 #. Helpers: button: look for newer versions of MDM's own helpers now, and install them
 msgid "Check for updates"
 msgstr "Tarkista päivitykset"
@@ -2855,7 +2900,7 @@ msgstr "Yhdistä kuten selain"
 msgid "Connect over uTP too"
 msgstr "Yhdistä myös uTP:n kautta"
 
-#. text in the Add torrent window
+#. checkbox in the Add torrent window
 #. Torrent settings: uTP, BitTorrent over UDP, which many peers use (more peers, often faster)
 msgid "Connect over uTP too (UDP)"
 msgstr "Yhdistä myös uTP:n kautta (UDP)"
@@ -2899,7 +2944,7 @@ msgstr "Yhteys ei ole suojattu"
 msgid "Connection is secure"
 msgstr "Yhteys on suojattu"
 
-#. text in a download's Properties window
+#. window title in a download's Properties window; text in a download's Properties window
 #. window title: a download's own request settings (User-Agent, headers, connections, proxy), from File Properties → Connection...
 msgid "Connection settings"
 msgstr "Yhteysasetukset"
@@ -3503,7 +3548,7 @@ msgstr "Älä lähetä"
 msgid "Don't show"
 msgstr "Älä näytä"
 
-#. text in the Options window; text in settingsnames.rs
+#. checkbox in the Options window; text in settingsnames.rs
 #. checkbox, Options → Downloads: Download complete and MDM's other windows that open by themselves wait while a full-screen game, app or video, a presentation or the locked screen is on, and show when the user is back
 msgid "Don't show pop-ups while a full-screen app or presentation is running"
 msgstr "Älä näytä ponnahdusikkunoita, kun koko näytön sovellus tai esitys on käynnissä"
@@ -3609,7 +3654,7 @@ msgstr "Lataustiedoston tiedot"
 msgid "Download image"
 msgstr "Lataa kuva"
 
-#. text in the Add torrent window; text in torrentphone.rs
+#. checkbox in the Add torrent window; text in torrentphone.rs
 #. Add torrent, a checkbox: download the files from their start, to watch a video while it downloads
 msgid "Download in order"
 msgstr "Lataa järjestyksessä"
@@ -4025,7 +4070,7 @@ msgstr "El Salvador"
 msgid "Email"
 msgstr "Sähköposti"
 
-#. text in phonesettings.rs; text in settingsnames.rs; checkbox in the Download video window; text in the Download video window; text in videophone.rs
+#. text in phonesettings.rs; text in settingsnames.rs; checkbox in the Download video window; text in videophone.rs
 #. checkbox in Download video: the chapters a video's page lists (YouTube's, for one) go into the video file, where players show them and skip between them
 msgid "Embed chapters"
 msgstr "Sisällytä luvut"
@@ -4187,7 +4232,7 @@ msgstr "Poikkeukset:"
 msgid "Exit"
 msgstr "Lopeta"
 
-#. text in the Options window; text in settingsnames.rs
+#. checkbox in the Options window; text in settingsnames.rs
 #. checkbox, Options → Downloads (#2487): MDM exits once every download is finished
 msgid "Exit MDM when all downloads finish"
 msgstr ""
@@ -4220,7 +4265,7 @@ msgstr "Vanhentunut"
 msgid "Export"
 msgstr "Vie"
 
-#. text in the Options window
+#. window title in the Options window
 #. window title: Options → Export / Import...: the settings saved to a file or copied as text, and brought back
 msgid "Export / Import settings"
 msgstr "Asetusten vienti ja tuonti"
@@ -4512,7 +4557,7 @@ msgstr "Etsi tunnukseni"
 msgid "Find peers on the local network"
 msgstr "Etsi vertaisia paikallisverkosta"
 
-#. text in phonesettings.rs; text in settingsnames.rs; text in the Add torrent window
+#. text in phonesettings.rs; text in settingsnames.rs; checkbox in the Add torrent window
 #. Torrent settings: the DHT, the network peers use to find each other
 msgid "Find peers through the DHT"
 msgstr "Etsi vertaisia DHT:n kautta"
@@ -5130,7 +5175,7 @@ msgstr "Piilota &luokat"
 msgid "Hide &preview pane"
 msgstr "Piilota &esikatseluruutu"
 
-#. text in the Link grabber window; text in grabberphone.rs
+#. checkbox in the Link grabber window; text in grabberphone.rs
 #. Link grabber check box, ticked when it opens: the pictures shown on the browser's page (its images, not links to pictures), which "Download all links" sends with the links, are not shown
 msgid "Hide images located on this web page"
 msgstr "Piilota tällä verkkosivulla olevat kuvat"
@@ -5267,7 +5312,7 @@ msgstr "Jos lisätään kaksoiskappaleen latauslinkki:"
 msgid "If existing file is complete, show download complete dialog; otherwise resume it."
 msgstr "Jos olemassa oleva tiedosto on valmis, näytä lataus valmis -valintaikkuna; muuten jatka sitä."
 
-#. text in the Options window; text in settingsnames.rs
+#. checkbox in the Options window; text in settingsnames.rs
 #. Options → DNS settings: checkbox: when the chosen DNS can't be reached, use the system's instead
 msgid "If it can't be reached, use the system's DNS"
 msgstr "Jos DNS-palvelimeen ei saada yhteyttä, käytä järjestelmän DNS-palvelinta"
@@ -5297,7 +5342,7 @@ msgstr "Tuonti"
 msgid "Import from a file..."
 msgstr "Tuo tiedostosta..."
 
-#. text in the Options window; text in settingsio.rs
+#. window title in the Options window; text in settingsio.rs
 #. window title: the settings an import would change, shown before they are applied
 msgid "Import settings"
 msgstr "Tuo asetukset"
@@ -5718,7 +5763,7 @@ msgstr "Kansioon ei pääse tällä hetkellä"
 msgid "its folder {folder} can't be reached"
 msgstr "kansioon {folder} ei saada yhteyttä"
 
-#. text in sharelimits.rs
+#. option (radio button) in sharelimits.rs; text in sharelimits.rs
 #. Share limits: a choice: this torrent's own limits, set below
 msgid "Its own limits:"
 msgstr "Omat rajoitukset:"
@@ -5804,7 +5849,7 @@ msgstr "KB/s"
 msgid "KBytes/sec"
 msgstr "Ktavua/s"
 
-#. text in helpers.rs
+#. checkbox in helpers.rs
 #. Helpers: checkbox: MDM checks for and installs newer versions of its own yt-dlp, ffmpeg, gallery-dl and Node.js by itself
 msgid "Keep MDM's helpers up to date automatically"
 msgstr "Pidä MDM:n apuohjelmat ajan tasalla automaattisesti"
@@ -5941,7 +5986,7 @@ msgstr "Viimeksi nähty"
 msgid "Last try  {last}"
 msgstr "Viimeisin yritys {last}"
 
-#. button in gallerydlg.rs; text in galleryphone.rs; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in the Add torrent window; text in torrentphone.rs; text in the Download video window; text in videophone.rs
+#. button in gallerydlg.rs; text in galleryphone.rs; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Add torrent window; text in torrentphone.rs; text in the Download video window; text in videophone.rs
 #. button: not now (download the update later)
 #. button: add it now, start downloading later
 msgid "Later"
@@ -6045,13 +6090,13 @@ msgstr "Rajoita ladattavan tiedoston kokoa"
 msgid "Limit the download speed"
 msgstr "Rajoita latausnopeutta"
 
-#. text in phonesettings.rs; text in a download's progress window; text in settingsnames.rs
+#. text in phonesettings.rs; checkbox in a download's progress window; text in settingsnames.rs
 #. the phone's Settings → Torrents: a switch; the upload limit is under it
 #. a torrent's progress window, Speed Limiter tab: a limit for what this torrent sends to others
 msgid "Limit uploading"
 msgstr "Rajoita lähetystä"
 
-#. text in the Add torrent window
+#. checkbox in the Add torrent window
 #. Torrent settings: an upload speed limit for all torrents together, followed by a box with the speed and "KBytes/sec"
 msgid "Limit uploading for all torrents to"
 msgstr "Rajoita kaikkien torrentien lähetysnopeus arvoon"
@@ -6186,7 +6231,7 @@ msgstr "Hae linkit niiden saapuessa (nimi, koko, online)"
 msgid "Look up"
 msgstr "Hae"
 
-#. text in the Options window; text in settingsnames.rs
+#. checkbox in the Options window; text in settingsnames.rs
 #. Options → Proxy / Socks → Manual, SOCKS: the proxy turns the sites' names into addresses (socks5h), so this computer's DNS never sees them
 msgid "Look up site names through the proxy"
 msgstr "Hae sivustojen nimet välityspalvelimen kautta"
@@ -7011,7 +7056,7 @@ msgstr "Siirretään..."
 msgid "Mozambique"
 msgstr "Mosambik"
 
-#. text in the Download video window; text in videophone.rs
+#. tooltip (why a control is greyed) in the Download video window; text in videophone.rs
 #. why "Embed chapters" is greyed in Download video: the choice is a sound converted to MP3, Opus or FLAC, which MDM saves without chapters
 msgid "MP3, Opus and FLAC files are saved without chapters"
 msgstr "MP3-, Opus- ja FLAC-tiedostot tallennetaan ilman lukuja"
@@ -7229,9 +7274,9 @@ msgstr "Uusi yksityinen välilehti"
 msgid "New queue"
 msgstr "Uusi jono"
 
-#. text in rssdlg.rs
-#. RSS feeds window: the name a new download rule starts with
+#. button in rssdlg.rs; text in rssdlg.rs
 #. RSS feeds window, Download rules: make a new rule
+#. RSS feeds window: the name a new download rule starts with
 msgid "New rule"
 msgstr "Uusi sääntö"
 
@@ -7347,12 +7392,6 @@ msgstr "Datakansio puuttuu"
 #. an error: the app has no folder for its torrent data
 msgid "no data folder for torrents"
 msgstr "Torrenttien datakansio puuttuu"
-
-#. message or event log entry in the main window
-#. event log entry: a torrent got no data for {n} minutes (no peers, or none sending); it keeps looking, and its queue may start the next download meanwhile
-#. {n} = a number (keep the braces as they are)
-msgid "No data for {n} minute: it keeps looking for peers, and its queue may start the next download meanwhile"
-msgstr "Ei tietoja {n} minuuttiin: vertaisia etsitään edelleen, ja jono voi aloittaa seuraavan latauksen sillä välin."
 
 #. text in phonesystem.rs
 #. the phone's queue: no day is chosen, so the schedule never starts it
@@ -8085,7 +8124,7 @@ msgstr "Vain osa"
 msgid "Only an administrator can allow this"
 msgstr "Vain järjestelmänvalvoja voi sallia tämän"
 
-#. text in the Download video window; text in videophone.rs
+#. tooltip (why a control is greyed) in the Download video window; text in videophone.rs
 #. why the thumbnail-as-cover checkbox is greyed in Download video: the choice is a video, which is saved as it is
 msgid "Only an audio file gets a cover: a video is saved as it is"
 msgstr "Vain äänitiedostoon voi lisätä kannen: video tallennetaan sellaisenaan"
@@ -8553,7 +8592,7 @@ msgstr "Keskeytä"
 msgid "Pause all"
 msgstr "Keskeytä kaikki"
 
-#. text in settingsnames.rs; text in the Add torrent window
+#. text in settingsnames.rs; checkbox in the Add torrent window
 #. Torrent settings, under "Keep sharing": sharing pauses while the internet connection is metered (mobile data, a phone's hotspot, a Wi-Fi marked as metered)
 msgid "Pause sharing on metered connections (mobile data, hotspots)"
 msgstr "Keskeytä jakaminen käytön mukaan laskutettavissa yhteyksissä (mobiilidata, yhteyspisteet)"
@@ -8716,6 +8755,7 @@ msgid "Press keys..."
 msgstr "Paina näppäimiä..."
 
 #. button in a dialog box; text in a dialog box
+#. verb: Download File Info's button; for a ZIP, it lists the files inside it to pick those to download (#1775)
 #. title of the message when an unfinished download can't be previewed
 msgid "Preview"
 msgstr "Esikatselu"
@@ -8911,7 +8951,7 @@ msgstr "Lisää * osoitteeseen, johon numerot tai kirjaimet tulevat"
 msgid "Put into the video file"
 msgstr "Upota videotiedostoon"
 
-#. text in phonesettings.rs; text in settingsnames.rs; text in the Download video window; text in videophone.rs
+#. text in phonesettings.rs; text in settingsnames.rs; checkbox in the Download video window; text in videophone.rs
 #. checkbox in Download video: the picture the site shows for the video (its thumbnail) goes into an audio-only download (MP3, M4A, Opus, FLAC) as its cover, which music players show
 msgid "Put the video's thumbnail in the audio file as its cover"
 msgstr "Lisää videon pikkukuva äänitiedostoon sen kanneksi"
@@ -9108,7 +9148,7 @@ msgstr "Päivitä osoite"
 msgid "Regional"
 msgstr "Aluekohtainen"
 
-#. text in rssdlg.rs
+#. checkbox in rssdlg.rs
 #. RSS feeds window, Download rules: the two boxes above hold regular expressions
 msgid "Regular expressions"
 msgstr "Säännölliset lausekkeet"
@@ -9123,7 +9163,7 @@ msgstr ""
 msgid "Reload"
 msgstr "Lataa uudelleen"
 
-#. text in extracting archives (a download's log, the Archive password window)
+#. checkbox in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window)
 #. in Archive password: check box: keep the password typed in Options → Archives → Archive passwords, to try it on the next encrypted archives
 msgid "Remember it for other archives"
 msgstr "Muista tämä muihin arkistoihin"
@@ -9737,7 +9777,7 @@ msgstr "Lähetä laitteisiin"
 msgid "Send to devices..."
 msgstr "Lähetä laitteisiin..."
 
-#. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
+#. checkbox in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #. Options → Accounts: checkbox: magnet links and .torrent files go to the first account's service, which downloads them; MDM then downloads the files from it (no connections to peers)
 msgid "Send torrents and magnet links to the first account instead of to peers"
 msgstr "Lähetä torrentit ja magneettilinkit ensimmäiselle tilille vertaisten sijaan"
@@ -10037,7 +10077,7 @@ msgstr "Näytä lataus valmis -valintaikkuna"
 msgid "Show download progress dialog when a download starts"
 msgstr "Näytä latauksen edistymisikkuna latauksen alkaessa"
 
-#. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
+#. checkbox in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #. checkbox, Options → Regional: every download speed shown (the list, the progress window, the tray) in Kbit/s, Mbit/s or Gbit/s instead of KB/sec and MB/sec; sizes and speed limits stay in bytes
 msgid "Show download speeds in bits per second (Mbit/s)"
 msgstr ""
@@ -10373,7 +10413,7 @@ msgstr "Tekstin pehmennys"
 msgid "Snooze"
 msgstr "Torkuta"
 
-#. text in softgl.rs
+#. window title in softgl.rs; text in softgl.rs
 #. the window's title: Mesa's software renderer, offered where no graphics card draws MDM's windows
 msgid "Software renderer"
 msgstr "Ohjelmistopohjainen renderöijä"
@@ -10792,12 +10832,12 @@ msgstr "Pysäytä pääasiallinen latausjono"
 msgid "Stop sharing"
 msgstr "Lopeta jakaminen"
 
-#. text in the Add torrent window
+#. checkbox in the Add torrent window
 #. Torrent settings, under "Keep sharing": or stop sharing a finished torrent after sharing it for the number of minutes in the box after it
 msgid "Stop sharing after sharing for"
 msgstr "Lopeta jakaminen jaettua"
 
-#. text in the Add torrent window
+#. checkbox in the Add torrent window
 #. Torrent settings, under "Keep sharing": stop sharing a finished torrent once its share ratio (sent ÷ received) reaches the number in the box after it
 msgid "Stop sharing at a share ratio of"
 msgstr "Lopeta jakaminen jakosuhteella"
@@ -12446,12 +12486,6 @@ msgstr "tämän torrentin tiedostonimeä ei ole turvallista kirjoittaa, joten si
 msgid "This torrent is already in the download list"
 msgstr "Tämä torrent on jo latausluettelossa"
 
-#. text in the Add torrent window
-#. Add torrent, a question: the torrent added is already in the download list, and the new .torrent or magnet link has {n} trackers the list's copy doesn't; answered with the Add trackers button
-#. {n} = a number (keep the braces as they are)
-msgid "This torrent is already in the download list. Add its {n} new tracker to it?"
-msgstr "Tämä torrentti on jo latausluettelossa. Lisätäänkö siihen {n} uutta seurantapalvelinta?"
-
 #. message or event log entry in the main window
 #. said when a torrent is added again while an action on the same torrent is still running
 msgid "This torrent is busy. Wait for its current operation to finish before adding it again."
@@ -13219,7 +13253,7 @@ msgstr "Käytä toista ohjelmaa..."
 msgid "Use at most half of my upload speed"
 msgstr "Käytä enintään puolta lähetysnopeudestani"
 
-#. text in the Add torrent window
+#. checkbox in the Add torrent window
 #. Torrent settings: all torrents together upload at most half of the connection's upload speed, which MDM measures
 msgid "Use at most half of my upload speed (measured automatically)"
 msgstr "Käytä enintään puolta lähetysnopeudestani (mitataan automaattisesti)"
@@ -13280,7 +13314,7 @@ msgstr "Käytä järjestelmäasetuksia"
 msgid "Use the browser's proxy for the downloads it catches"
 msgstr "Käytä selaimen välityspalvelinta sen sieppaamille latauksille"
 
-#. text in sharelimits.rs
+#. option (radio button) in sharelimits.rs; text in sharelimits.rs
 #. Share limits: a choice: the limits of Torrent settings, for all torrents
 msgid "Use the limits in Torrent settings"
 msgstr "Käytä Torrent-asetusten rajoituksia"
@@ -13313,7 +13347,7 @@ msgstr "Käytetäänkö niitä tähän torrenttiin? Yhteensopivat säilytetään
 msgid "Use this folder from now on"
 msgstr "Käytä tätä kansiota jatkossa"
 
-#. text in rssdlg.rs
+#. checkbox in rssdlg.rs
 #. RSS feeds window, Download rules: the rule is on
 msgid "Use this rule"
 msgstr "Käytä tätä sääntöä"
@@ -13794,7 +13828,7 @@ msgstr "Mitkä sivustot saavat lähettää linkkejä MDM:ään"
 msgid "Why did a download stop?"
 msgstr "Miksi lataus pysähtyi?"
 
-#. message or event log entry in the main window; text in netcheck.rs
+#. message or event log entry in the main window; window title in netcheck.rs
 #. the window's title (#2545): why MDM can't connect to servers, and what to do
 msgid "Why MDM can't connect"
 msgstr "Miksi MDM ei voi muodostaa yhteyttä"
@@ -14147,7 +14181,7 @@ msgstr "Sambia"
 msgid "Zimbabwe"
 msgstr "Zimbabwe"
 
-#. text in zipphone.rs; text in zippreview.rs
+#. text in zipphone.rs; window title in zippreview.rs
 #. title of the window that lists the files inside a ZIP on its server, to tick those to download (#1775)
 msgid "Zip preview"
 msgstr "ZIP-esikatselu"
@@ -14597,24 +14631,6 @@ msgstr "{n} estettyä"
 msgid "{n} connections per download"
 msgstr "{n} yhteyttä latausta kohti"
 
-#. text in phonedl.rs
-#. the phone's message after downloads and their files were deleted, with Undo
-#. {n} = a number (keep the braces as they are)
-msgid "{n} download and its file deleted"
-msgstr "{n} latausta ja niiden tiedostot poistettiin"
-
-#. text in phonedl.rs
-#. the phone's message after Pause all, with Undo
-#. {n} = a number (keep the braces as they are)
-msgid "{n} download paused"
-msgstr "{n} latausta keskeytetty"
-
-#. text in phonedl.rs
-#. the phone's message after downloads were removed from the list, with Undo
-#. {n} = a number (keep the braces as they are)
-msgid "{n} download removed"
-msgstr "{n} latausta poistettu"
-
 #. text in statswin.rs
 #. Statistics window: lines of the record that couldn't be read (cut short, edited); {n} is how many
 #. {n} = a number (keep the braces as they are)
@@ -14825,12 +14841,6 @@ msgstr "Sivustolla {site} ei ole tällaista arkistoa, kansiota, julkaisua tai tu
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 msgid "{site} is getting too many requests from this computer: try again later."
 msgstr "Sivusto {site} saa liian monta pyyntöä tältä tietokoneelta: yritä myöhemmin uudelleen."
-
-#. text in the Link grabber window
-#. Link grabber, a Hugging Face repository's or GitHub release's status (the cell's hover tip): the site ({site}: "Hugging Face", "GitHub") lets only so many requests through from a computer without an account; {n} minutes to wait
-#. {site} = a web site's name such as "example.com"; {n} = a number (keep the braces as they are)
-msgid "{site} lets only so many requests through without an account: try again in {n} minute."
-msgstr "Sivusto {site} sallii vain rajallisen määrän pyyntöjä ilman tiliä: yritä uudelleen {n} minuutin kuluttua."
 
 #. text in the Link grabber window
 #. Link grabber, a Hugging Face repository's or GitHub release's status (the cell's hover tip): the site ({site}) lets only so many requests through without an account, and didn't say for how long
@@ -16866,6 +16876,12 @@ msgstr "Adwaita"
 msgctxt "menu"
 msgid "Aero"
 msgstr "Aero"
+
+#. menu command in the main window
+#. View menu: a check item; dark mode on, whatever the system's setting
+msgctxt "menu"
+msgid "Always dark"
+msgstr ""
 
 #. menu command in the main window
 #. View → Draw with: a greyed note under the choices; the choice takes effect when MDM is started again
