@@ -602,6 +602,11 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ **Options → Regional → Show download speeds in bits per second (Mbit/s)**: every speed in
   Kbit/s, Mbit/s or Gbit/s, as internet lines are sold, instead of bytes; off by default
   ([#2674](https://github.com/anefzaoui/misterdownloadmanager/issues/2674))
+- ✅ Mini mode: a small window of the running downloads (progress, share, speed, time left,
+  Pause, Resume and Cancel) from **View → Mini mode** or the tray icon's menu, that stays open
+  while the main window is hidden, opens again where it was left at its size, and stays on top
+  unless its menu says otherwise; the tray icon's panel shows each download's share too
+  ([#2741](https://github.com/anefzaoui/misterdownloadmanager/issues/2741))
 - ✅ **Downloads → Statistics...**: how much, how fast, from where and how reliably MDM downloaded,
   for today, the last 7 or 30 days, this year or all time, from MDM's own record of finished,
   failed and removed downloads, kept on the computer only; the phone's page comes later
