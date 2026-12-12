@@ -2771,7 +2771,10 @@ Everything below ships together, in version 0.6.0, the next release.
   [#534](https://github.com/anefzaoui/misterdownloadmanager/issues/534),
   [#527](https://github.com/anefzaoui/misterdownloadmanager/issues/527),
   [#590](https://github.com/anefzaoui/misterdownloadmanager/issues/590),
-  [#779](https://github.com/anefzaoui/misterdownloadmanager/issues/779))
+  [#779](https://github.com/anefzaoui/misterdownloadmanager/issues/779)); Minimize to the notification
+  area too, every time, checked again on Windows 10 for the same reports in 0.5.2
+  ([#2609](https://github.com/anefzaoui/misterdownloadmanager/issues/2609),
+  [#2928](https://github.com/anefzaoui/misterdownloadmanager/issues/2928))
 - ✅ The window no longer freezes while Explorer is slow to answer about MDM's notification-area
   icon: it is asked beside the window
   ([#747](https://github.com/anefzaoui/misterdownloadmanager/issues/747))
