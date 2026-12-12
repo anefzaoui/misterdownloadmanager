@@ -48,6 +48,10 @@
 #. {n} = a number (keep the braces as they are)
 #. the trailing ... means it is still going on: keep it
 @plural	Found {n} peer, connecting...|Found {n} peers, connecting...	Found {n} peer, connecting...|Found {n} peers, connecting...
+#. count in listbackup.rs
+#. Import download list: how many downloads Import adds to the list
+#. {n} = a number (keep the braces as they are)
+@plural	Import adds {n} download to the list.|Import adds {n} downloads to the list.	Import adds {n} download to the list.|Import adds {n} downloads to the list.
 #. count in rssdlg.rs
 #. RSS feeds window, Download rules: how many articles the feeds hold now that the rule matches (it adds only new ones)
 #. {n} = a number (keep the braces as they are)
@@ -100,6 +104,10 @@
 #. the phone's torrent files: under a folder's name; {chosen} of its {n} files are chosen and {size} is the folder's size (as in: 312 of 2000 files · 4.1 GB)
 #. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
 @plural	{chosen} of {n} file · {size}|{chosen} of {n} files · {size}	{chosen} of {n} file · {size}|{chosen} of {n} files · {size}
+#. count in listbackup.rs
+#. Import download list: what the file holds; {file} = its name; {version} = the MDM that saved it (like 0.6.0); {n} = how many downloads
+#. {version} = a version number; {n} = a number (keep the braces as they are)
+@plural	{file} was saved by Mister Download Manager {version} and holds {n} download.|{file} was saved by Mister Download Manager {version} and holds {n} downloads.	{file} was saved by Mister Download Manager {version} and holds {n} download.|{file} was saved by Mister Download Manager {version} and holds {n} downloads.
 #. count in a download's progress window
 #. a connection closed because the server allows only that many
 #. {host} = a server name such as "example.com"; {n} = a number (keep the braces as they are)
@@ -130,6 +138,10 @@
 #. the phone's queue card: how many downloads the queue holds
 #. {n} = a number (keep the braces as they are)
 @plural	{n} download|{n} downloads	{n} download|{n} downloads
+#. count in listbackup.rs
+#. Import download list is done: how many downloads were added to the list
+#. {n} = a number (keep the braces as they are)
+@plural	{n} download added to the list.|{n} downloads added to the list.	{n} download added to the list.|{n} downloads added to the list.
 #. count in android.rs
 #. a notification's title over several downloads that completed at once; {n} = how many
 #. {n} = a number (keep the braces as they are)
@@ -138,12 +150,28 @@
 #. the summary of downloads added together (the Downloads complete window; the tip of the tray icon): {n} of them finished
 #. {n} = a number (keep the braces as they are)
 @plural	{n} download finished|{n} downloads finished	{n} download finished|{n} downloads finished
+#. count in listbackup.rs
+#. Import download list: downloads of the file that are already in the list (same address, same file): not added again
+#. {n} = a number (keep the braces as they are)
+@plural	{n} download is in the list already and stays as it is.|{n} downloads are in the list already and stay as they are.	{n} download is in the list already and stays as it is.|{n} downloads are in the list already and stay as they are.
 #. count in phonekit.rs
 #. {n} = a number (keep the braces as they are)
 @plural	{n} download paused|{n} downloads paused	{n} download paused|{n} downloads paused
+#. count in listbackup.rs
+#. Export download list saved the file; {n} = how many downloads; {file} = the file's name
+#. {n} = a number (keep the braces as they are)
+@plural	{n} download saved to {file}, with the queues, categories and settings (no passwords or sign-ins).|{n} downloads saved to {file}, with the queues, categories and settings (no passwords or sign-ins).	{n} download saved to {file}, with the queues, categories and settings (no passwords or sign-ins).|{n} downloads saved to {file}, with the queues, categories and settings (no passwords or sign-ins).
 #. count in preview.rs
 #. {n} = a number (keep the braces as they are)
 @plural	{n} download selected|{n} downloads selected	{n} download selected|{n} downloads selected
+#. count in listbackup.rs
+#. Import download list: rows of a newer MDM's list this version can't read: left out
+#. {n} = a number (keep the braces as they are)
+@plural	{n} download was saved by a newer MDM in a way this version can't read: it is left out.|{n} downloads were saved by a newer MDM in a way this version can't read: they are left out.	{n} download was saved by a newer MDM in a way this version can't read: it is left out.|{n} downloads were saved by a newer MDM in a way this version can't read: they are left out.
+#. count in listbackup.rs
+#. Import download list: downloads whose folder in the file isn't on this computer or is a system folder or a startup folder: they save to their category's folder on this computer instead
+#. {n} = a number (keep the braces as they are)
+@plural	{n} download will save to its category's folder on this computer instead: its folder in the file isn't here or isn't one downloads may go to.|{n} downloads will save to their category's folder on this computer instead: their folders in the file aren't here or aren't ones downloads may go to.	{n} download will save to its category's folder on this computer instead: its folder in the file isn't here or isn't one downloads may go to.|{n} downloads will save to their category's folder on this computer instead: their folders in the file aren't here or aren't ones downloads may go to.
 #. count in android/notices.rs; count in the main window; count in phone.rs; count in phonesystem.rs
 #. {n} = a number (keep the braces as they are)
 @plural	{n} downloading|{n} downloading	{n} downloading|{n} downloading
@@ -257,6 +285,10 @@
 #. the phone's Home page: downloads that wait in a queue for their turn
 #. {n} = a number (keep the braces as they are)
 @plural	{n} waiting in a queue|{n} waiting in a queue	{n} waiting in a queue|{n} waiting in a queue
+#. count in listbackup.rs
+#. Import download list is done: how many of the file's downloads were in the list already (not added twice)
+#. {n} = a number (keep the braces as they are)
+@plural	{n} was in the list already.|{n} were in the list already.	{n} was in the list already.|{n} were in the list already.
 #. count in the main window
 #. the tip of MDM's notification area (tray) icon: {n} windows of MDM (Download complete...) wait while a full-screen game, app or presentation is on, and show when the user is back
 #. {n} = a number (keep the braces as they are)
@@ -314,6 +346,10 @@
 #. a torrent's files, right-click menu: give the highlighted files (and folders) a high download priority
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 	&High	&High
+#. message or event log entry in the main window
+#. View menu: a check item; mini mode, a small window of the running downloads that can stay while the main window is hidden
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+	&Mini mode	&Mini mode
 #. button in the Scheduler window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 	&New queue	&New queue
@@ -514,6 +550,12 @@
 #. text in archtest.rs
 #. why a split archive (in several files, its volumes) isn't tested yet, in "{name} isn't complete ({why})": one of its files isn't downloaded yet
 	a volume of it isn't there yet	a volume of it isn't there yet
+#. text in settingsnames.rs
+#. Import settings: Link grabber: what is done with a web page's files Add URL added by themselves
+	A web page's files, then	A web page's files, then
+#. text in settingsnames.rs
+#. Import settings: Link grabber: which kinds of a web page's files Add URL adds by themselves (a number standing for the ticked kinds)
+	A web page's kinds of files	A web page's kinds of files
 #. text in the Download video window; text in videophone.rs
 #. why the thumbnail-as-cover checkbox is greyed in Download video: the choice is the site's sound in a WebM file, which can't hold a picture
 	A WebM file can't hold a cover: choose M4A, MP3, Opus or FLAC	A WebM file can't hold a cover: choose M4A, MP3, Opus or FLAC
@@ -571,6 +613,9 @@
 	Add a batch download	Add a batch download
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Add a download (Add URL)	Add a download (Add URL)
+#. text in playlistdlg.rs
+#. a menu button beside the file name template of a playlist's videos: it adds a field (the number, the title...) to the template
+	Add a field	Add a field
 #. text in a download's Properties window
 #. a download's Connection settings on a phone: the row that adds a request header
 	Add a header	Add a header
@@ -663,6 +708,12 @@
 #. text in videophone.rs
 #. button of the question before a playlist adds many downloads: add them
 	Add them	Add them
+#. text in pagefiles.rs
+#. Options → Link grabber → Web page addresses: a web page's files are added without starting
+	Add them stopped	Add them stopped
+#. text in pagefiles.rs
+#. Options → Link grabber → Web page addresses: a web page's files join the Main download queue
+	Add them to the Main download queue	Add them to the Main download queue
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: add the torrents to the list without starting them
 	Add them without starting them	Add them without starting them
@@ -687,6 +738,9 @@
 #. text in the Add torrent window
 #. the trailing ... means it is still going on: keep it
 	Add trackers...	Add trackers...
+#. text in pagefiles.rs
+#. Options → Link grabber → Web page addresses: the check box that turns the feature on
+	Add URL: add a web page's files instead of the page	Add URL: add a web page's files instead of the page
 #. text in playlistdlg.rs; text in playlistphone.rs
 #. asked before a playlist adds many downloads at once; {n} is how many
 #. {n} = a number (keep the braces as they are)
@@ -863,6 +917,9 @@
 #. text in the Options window; text in settingsnames.rs
 #. Options → Remote → aria2 RPC check box: also take calls from other devices, on the addresses chosen in Remote's "Listen on"
 	Also from the local network (Remote's Listen on)	Also from the local network (Remote's Listen on)
+#. text in listbackup.rs
+#. Import download list: tick to bring the file's settings too; Options' import review then shows each change before it is made
+	Also import the settings (you see each change before it is made)	Also import the settings (you see each change before it is made)
 #. checkbox in helpers.rs
 #. Helpers: checkbox under "Keep MDM's helpers up to date automatically": also check and update on a connection the system marks as metered (a phone's hotspot, a capped data plan)
 	Also on a metered connection	Also on a metered connection
@@ -977,9 +1034,10 @@
 #. Options → Archives: button: edit the list of passwords tried on encrypted archives
 #. the trailing ... means it opens a window: keep it
 	Archive passwords...	Archive passwords...
-#. group box title in the Options window; text in the Options window; text in phonefiletree.rs; text in phonesettings.rs
+#. group box title in the Options window; text in the Options window; text in pagefiles.rs; text in phonefiletree.rs; text in phonesettings.rs
 #. Options → Archives: group box title
 #. tab title: extracting downloaded archives, and Link grabber
+#. Options → Link grabber → Web page addresses: a kind of file to add (zip, rar, 7z…)
 #. the phone's torrent files: a filter chip that shows only archives (zip, rar, disc images)
 	Archives	Archives
 #. text in the Options window
@@ -1354,6 +1412,9 @@
 #. text in the Options window
 #. Import settings: what a screen reader calls the list of the changes to check first (programs, folders, connections)
 	Changes to check first	Changes to check first
+#. text in playlistdlg.rs
+#. a field of a playlist's file name template: the video's channel or uploader
+	Channel	Channel
 #. text in startcheck.rs
 #. button in the window that says what MDM found missing at its start: look again (after fixing it)
 	Check again	Check again
@@ -1396,6 +1457,9 @@
 #. text in the Options window
 #. tooltip of "Keep private-window downloads in the list": checked, downloads from a browser's private (incognito) window are saved in the list and survive MDM closing or restarting; unchecked, they are kept in memory only and are gone when MDM closes. Their cookies are never saved.
 	Checked, downloads from a browser's private window are saved in the list and are still there when MDM restarts; unchecked, they are kept in memory only and are gone when MDM closes. Their cookies are never saved	Checked, downloads from a browser's private window are saved in the list and are still there when MDM restarts; unchecked, they are kept in memory only and are gone when MDM closes. Their cookies are never saved
+#. text in the Options window
+#. tooltip of "Keep download statistics": what the statistics record keeps and what happens when it is unticked
+	Checked, each download that finishes, fails or is removed before finishing is counted in Downloads → Statistics: its size, time, site name and outcome, kept on this computer only. Unchecked, nothing is counted	Checked, each download that finishes, fails or is removed before finishing is counted in Downloads → Statistics: its size, time, site name and outcome, kept on this computer only. Unchecked, nothing is counted
 #. message or event log entry in the main window
 #. event log entry after Recheck: {have} and {total} are sizes ("1.2 GB of 4 GB there")
 	Checked: {have} of {total} there	Checked: {have} of {total} there
@@ -1483,6 +1547,9 @@
 #. text in the Options window
 #. Options → Sites Logins → Cookies for video sites: the title of the window, and the tooltip of the button, that pick a browser profile's folder
 	Choose the profile's folder	Choose the profile's folder
+#. text in the Download video window
+#. why Download Now is greyed in Download video: "Subtitles only" is chosen, and no subtitles are chosen in the Subtitles list
+	Choose the subtitles to save	Choose the subtitles to save
 #. text in netcheck.rs
 #. the network notice's steps (#2545) for the DNS chosen in MDM's Options that doesn't answer; Connection and DNS are names in MDM's Options
 	Choose the system's DNS, or another one, in Options → Connection → DNS.	Choose the system's DNS, or another one, in Options → Connection → DNS.
@@ -1537,7 +1604,7 @@
 	Clipboard	Clipboard
 #. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 	Clock:	Clock:
-#. text in archtest.rs; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); text in crashui.rs; button in a dialog box; text in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in helpers.rs; button in the download list; button in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; button in rssdlg.rs; button in setup.rs; button in statswin.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
+#. text in archtest.rs; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); text in crashui.rs; button in a dialog box; text in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in helpers.rs; button in the download list; text in minimode.rs; button in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; button in rssdlg.rs; button in setup.rs; button in statswin.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
 #. both verbs: Verify = check the file now; Close = close the window
 #. tooltip of the × that closes the Categories pane
 #. verb: closes this window
@@ -1874,6 +1941,9 @@
 	Delete archives after extracting	Delete archives after extracting
 #. text in a dialog box; window title in a dialog box
 	Delete category	Delete category
+#. text in statswin.rs
+#. Statistics → Reset statistics...: the question before the statistics record is deleted
+	Delete every download counted in the statistics, for all periods? This can't be undone. The downloads in the list and their files stay as they are.	Delete every download counted in the statistics, for all periods? This can't be undone. The downloads in the list and their files stay as they are.
 #. message or event log entry in the main window
 #. title of the notice when Delete Missing finds no finished download whose file is gone
 	Delete Missing	Delete Missing
@@ -1974,8 +2044,9 @@
 	Do not start downloading, only add files to the queue	Do not start downloading, only add files to the queue
 #. text in a dialog box
 	Do you want to create it?	Do you want to create it?
-#. text in the download list (sizes, speeds, status)
+#. text in the download list (sizes, speeds, status); text in pagefiles.rs
 #. category name: documents (pdf, doc…)
+#. Options → Link grabber → Web page addresses: a kind of file to add (pdf, doc…)
 	Documents	Documents
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -2112,6 +2183,9 @@
 #. text in rssdlg.rs
 #. RSS feeds window: the tab of the rules that add articles by themselves
 	Download rules	Download rules
+#. text in the Options window
+#. the title of the question that comes when "Keep download statistics" is unticked in Options → General
+	Download statistics	Download statistics
 #. text in a download's progress window
 #. tab title: how the download is going
 	Download status	Download status
@@ -2379,6 +2453,9 @@
 #. text in phonesystem.rs
 #. the phone's queue: the schedule runs on all seven days
 	Every day	Every day
+#. text in listbackup.rs
+#. Import download list: every download of the file is in the list already (same address, same file), so there is nothing to add
+	Every download in this file is in your list already.	Every download in this file is in your list already.
 #. text in the Options window; text in settingsnames.rs
 #. Options → Remote → Listen on: the default: each of the computer's private local network addresses (never one the internet reaches)
 	Every local network address	Every local network address
@@ -2430,6 +2507,9 @@
 #. text in phonesettings.rs
 #. the phone's Settings: the page that exports the settings to a file or as text, and imports them
 	Export and import	Export and import
+#. message or event log entry in the main window
+#. title of the Save dialog of Tasks → Export → Download list backup...
+	Export download list	Export download list
 #. text in settingsio.rs
 	Export settings	Export settings
 #. text in settingsio.rs
@@ -2514,6 +2594,9 @@
 #. text in helpers.rs
 #. helper name and what it does (ffmpeg is a program's name)
 	ffmpeg: joins picture and sound	ffmpeg: joins picture and sound
+#. text in playlistdlg.rs
+#. hover text over the file name template of a playlist's videos; keep the fields in braces as they are
+	Fields: {number} {title} {channel} {date} {id}, with any text between them	Fields: {number} {title} {channel} {date} {id}, with any text between them
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Fiji	Fiji
@@ -2537,6 +2620,9 @@
 	File name	File name
 #. checkbox in the Find window
 	File name or part of the name	File name or part of the name
+#. text in the Download video window
+#. label in Download video before the template a playlist's files are named with ({number} - {title}...)
+	File names	File names
 #. window title in a download's Properties window
 	File Properties	File Properties
 #. text in a download's progress window
@@ -2570,6 +2656,9 @@
 #. text in the download list (sizes, speeds, status)
 #. why files being taken out of a ZIP on its server (#1775) can't be moved or renamed yet: those already out are in its folder, the others still to come there
 	Files taken out of a ZIP can be moved once they're all out	Files taken out of a ZIP can be moved once they're all out
+#. text in the Options window
+#. Options → Link grabber → Web page addresses: the caption above the kinds of files to add
+	Files to add:	Files to add:
 #. button in a download's Properties window
 #. File Properties button that opens the selected torrent's file list
 #. the trailing ... means it opens a window: keep it
@@ -2636,6 +2725,10 @@
 	First day of the week:	First day of the week:
 #. text in the Batch download window; text in batchphone.rs
 	First file:	First file:
+#. text in playlistdlg.rs
+#. under a playlist's file name template: the name the first video will be saved under; {name} is a file name
+#. {name} = a file name (keep the braces as they are)
+	First file: {name}	First file: {name}
 #. text in the Download video window; text in videophone.rs
 #. a note in Download video while FLAC is chosen: FLAC keeps the site's (already lossy) sound exactly, it can't make it better, the file is only bigger
 	FLAC keeps the sound exactly, but it can't add quality the site's sound doesn't have: the file is only bigger.	FLAC keeps the sound exactly, but it can't add quality the site's sound doesn't have: the file is only bigger.
@@ -2766,6 +2859,9 @@
 	From a private window: kept in the list	From a private window: kept in the list
 #. message or event log entry in the main window
 	from a torrent file	from a torrent file
+#. message or event log entry in the main window
+#. event log: how a download was added: Add URL was given a web page's address, and this file was on it
+	from a web page's files	from a web page's files
 #. text in aria2.rs
 #. where a download came from (its Properties): a program that speaks aria2's RPC (AriaNg, a browser add-on, a script)
 	from an aria2 program	from an aria2 program
@@ -3057,8 +3153,12 @@
 	If you use a proxy, set it in Options → {proxy}. Or download {name} yourself and choose it in {helpers} → {other}.	If you use a proxy, set it in Options → {proxy}. Or download {name} yourself and choose it in {helpers} → {other}.
 #. checkbox in the Options window; text in settingsnames.rs
 	Ignore file modification time changes when resuming a download	Ignore file modification time changes when resuming a download
-#. message or event log entry in the main window; text in the Options window
+#. message or event log entry in the main window; text in listbackup.rs; text in the Options window
+#. button of the Import download list window: adds the file's downloads to the list
 	Import	Import
+#. message or event log entry in the main window; text in listbackup.rs
+#. title of the window that shows what a download list file holds before it is imported
+	Import download list	Import download list
 #. text in settingsio.rs
 #. button (and the phone's row): Options → Export / Import settings: reads settings from a file, then shows what they change
 #. the trailing ... means it is still going on: keep it
@@ -3364,6 +3464,9 @@
 	KB/s	KB/s
 #. text in a dialog box; text in a download's progress window; text in the Add torrent window
 	KBytes/sec	KBytes/sec
+#. text in the Options window; text in settingsnames.rs
+#. checkbox, Options → General: MDM keeps its statistics record (one line for each download that finishes, fails or is removed before finishing, read by Downloads → Statistics...); unticked, nothing is recorded
+	Keep download statistics	Keep download statistics
 #. text in helpers.rs
 #. Helpers: checkbox: MDM checks for and installs newer versions of its own yt-dlp, ffmpeg, gallery-dl and Node.js by itself
 	Keep MDM's helpers up to date automatically	Keep MDM's helpers up to date automatically
@@ -3875,7 +3978,7 @@
 #. text in whereis.rs
 #. how far a download's server is, by its round trip (60 to 150 ms)
 	medium	medium
-#. text in phonebrowser.rs
+#. text in minimode.rs; text in phonebrowser.rs
 #. the phone's browser: a button, its menu
 	Menu	Menu
 #. text in the download list (sizes, speeds, status)
@@ -3904,6 +4007,9 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Micronesia	Micronesia
+#. text in minimode.rs; text in the tray icon's menu
+#. mini mode (#2689): a small window of the running downloads, its title (also the View menu's and the tray menu's item)
+	Mini mode	Mini mode
 #. text in standard windows
 #. a window's title-bar button: minimizes the window
 	Minimize	Minimize
@@ -4094,8 +4200,9 @@
 	MP3, Opus and FLAC files are saved without chapters	MP3, Opus and FLAC files are saved without chapters
 #. text in errors.rs
 	much slower than the other connections; reconnecting	much slower than the other connections; reconnecting
-#. text in the download list (sizes, speeds, status)
+#. text in the download list (sizes, speeds, status); text in pagefiles.rs
 #. category name: audio files
+#. Options → Link grabber → Web page addresses: a kind of file to add (mp3, flac…)
 	Music	Music
 #. text in videophone.rs
 #. the phone's Download video page, Save to: the Music category's folder; {folder} where it is
@@ -4211,6 +4318,9 @@
 #. tooltip of Options → Save to → "Save every download in "General" category's folder"
 	New downloads of every category go to this one folder; their categories still sort the list. A download's folder can still be changed in the window that starts it, and the downloads already in the list stay where they are.	New downloads of every category go to this one folder; their categories still sort the list. A download's folder can still be changed in the window that starts it, and the downloads already in the list stay where they are.
 #. text in the Options window
+#. the question when "Keep download statistics" is unticked: Yes deletes the statistics record now kept (when OK closes Options), No keeps it
+	New downloads won't be counted any more. Delete the statistics kept so far as well? Yes deletes them when you press OK; No keeps them.	New downloads won't be counted any more. Delete the statistics kept so far as well? Yes deletes them when you press OK; No keeps them.
+#. text in the Options window
 	New exception	New exception
 #. text in the Options window; text in phoneoptions.rs
 	New login	New login
@@ -4219,6 +4329,9 @@
 	New private tab	New private tab
 #. message or event log entry in the main window; text in phonesystem.rs
 	New queue	New queue
+#. text in listbackup.rs
+#. Import download list: the queues and categories Import adds; {queues} and {categories} are counts
+	New queues: {queues}. New categories: {categories}.	New queues: {queues}. New categories: {categories}.
 #. text in rssdlg.rs
 #. RSS feeds window: the name a new download rule starts with
 #. RSS feeds window, Download rules: make a new rule
@@ -4448,6 +4561,9 @@
 #. Torrent settings on a phone: no block list's address given
 #. in the Subtitles list of Download video: download no subtitles
 	None	None
+#. text in pagefiles.rs
+#. Import settings: no kind of a web page's files is ticked
+	None of them	None of them
 #. text in the Download video window
 #. in the Subtitles list of Download video: the video has no subtitles
 	None on this page	None on this page
@@ -4581,6 +4697,12 @@
 #. message or event log entry in the main window
 #. the phone's empty Finished filter: its title
 	Nothing finished yet	Nothing finished yet
+#. text in listbackup.rs
+#. Import download list: imported downloads come in stopped and imported queues with their schedule off; the user turns a schedule on in Scheduler (the queue's settings)
+	Nothing imported starts by itself: unfinished downloads come in stopped and new queues with their schedule off (turn it on in the queue's settings).	Nothing imported starts by itself: unfinished downloads come in stopped and new queues with their schedule off (turn it on in the queue's settings).
+#. text in listbackup.rs
+#. Import download list: what an import never does
+	Nothing in your list is changed or removed. Passwords and sign-ins are never in the file.	Nothing in your list is changed or removed. Passwords and sign-ins are never in the file.
 #. message or event log entry in the main window
 #. the phone's empty Downloading filter: its title
 	Nothing is downloading	Nothing is downloading
@@ -4608,6 +4730,9 @@
 	Now: {value}	Now: {value}
 #. text in the Options window; text in phoneoptions.rs
 	Number	Number
+#. text in playlistdlg.rs
+#. a field of a playlist's file name template: the video's number in the list (01, 02...)
+	Number in the list	Number in the list
 #. text in requestedit.rs
 #. Site rule / a download's Connection settings: check box before the number box; unticked, the number set in Options → Connection applies
 	Number of connections:	Number of connections:
@@ -4803,7 +4928,7 @@
 #. text in netcheck.rs
 #. the network notice's steps (#2545) for McAfee; Firewall, Settings, Internet Connections for Programs, Add are McAfee's own names; {program} = MDM's program file
 	Open McAfee → Firewall → Settings → Internet Connections for Programs, and give Mister Download Manager full access (or Add {program}).	Open McAfee → Firewall → Settings → Internet Connections for Programs, and give Mister Download Manager full access (or Add {program}).
-#. text in the tray icon's menu; text in traypanel.rs
+#. text in minimode.rs; text in the tray icon's menu; text in traypanel.rs
 #. the notification-area icon's panel (#1365): its button that opens the main window (also the tray menu's first item)
 	Open Mister Download Manager	Open Mister Download Manager
 #. text in netcheck.rs
@@ -4893,6 +5018,9 @@
 #. text in a download's Properties window
 #. a download's Connection settings on a phone: the label of the box of its mirrors, other addresses of the same file
 	Other addresses of the same file, separated by spaces	Other addresses of the same file, separated by spaces
+#. text in pagefiles.rs
+#. Options → Link grabber → Web page addresses: a kind of file to add: every other file, pictures among them
+	Other files (pictures and more)	Other files (pictures and more)
 #. text in settingsio.rs
 #. Import settings: heading over the rest of the changes
 	Other settings	Other settings
@@ -5074,6 +5202,9 @@
 #. button in the Options window
 #. verb: plays the sound
 	Play	Play
+#. text in settingsnames.rs
+#. Import settings: the template a playlist's videos are named with (Download video, File names)
+	Playlist file names	Playlist file names
 #. text in regional.rs; text in the Scheduler window
 #. after noon, after a time of day (12-hour clock). Its pair is "AM": write both the same way (this language's own short marks, or both kept as AM and PM)
 	PM	PM
@@ -5143,8 +5274,9 @@
 #. text in the Options window
 #. Options → Sites Logins → Cookies for video sites: label before the browser profile's name or folder (may stay empty)
 	Profile (optional):	Profile (optional):
-#. text in the download list (sizes, speeds, status)
+#. text in the download list (sizes, speeds, status); text in pagefiles.rs
 #. category name: programs and installers (exe, msi)
+#. Options → Link grabber → Web page addresses: a kind of file to add (exe, msi…)
 	Programs	Programs
 #. text in the Options window
 #. Options → Remote → aria2 RPC: what it does; AriaNg and aria2 are programs' names
@@ -5444,6 +5576,13 @@
 #. text in a dialog box
 #. button in the Columns dialog: put the columns back as they first were (order, widths, all shown)
 	Reset	Reset
+#. text in statswin.rs
+#. the title of the question Statistics → Reset statistics... asks
+	Reset statistics	Reset statistics
+#. text in statswin.rs; button in statswin.rs
+#. Statistics window: a button: deletes the statistics record, after a question
+#. the trailing ... means it opens a window: keep it
+	Reset statistics...	Reset statistics...
 #. text in crashui.rs
 #. crash report window button: start MDM again
 	Restart MDM	Restart MDM
@@ -5905,6 +6044,9 @@
 	Show download complete dialog	Show download complete dialog
 #. text in the Options window
 	Show download progress dialog when a download starts	Show download progress dialog when a download starts
+#. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
+#. checkbox, Options → Regional: every download speed shown (the list, the progress window, the tray) in Kbit/s, Mbit/s or Gbit/s instead of KB/sec and MB/sec; sizes and speed limits stay in bytes
+	Show download speeds in bits per second (Mbit/s)	Show download speeds in bits per second (Mbit/s)
 #. text in the Options window; text in settingsnames.rs
 #. checkbox: a click on MDM's icon in the notification area (system tray) shows a small panel over it with the downloads now running, their progress, Pause and Cancel; unticked, the click shows or hides the main window
 	Show downloads when the notification area icon is clicked	Show downloads when the notification area icon is clicked
@@ -6244,6 +6386,9 @@
 #. text in phonesystem.rs
 #. the phone's dialog after a queue's start time is set: title
 	Start the queue on time?	Start the queue on time?
+#. text in pagefiles.rs
+#. Options → Link grabber → Web page addresses: a web page's files start at once
+	Start them at once	Start them at once
 #. text in phonesettings.rs
 #. the phone's Settings → General: what "Add new downloads without starting them" does
 	Start them from the list when you want	Start them from the list when you want
@@ -6296,6 +6441,9 @@
 #. text in statswin.rs
 #. the Statistics window's title (Downloads → Statistics...)
 	Statistics	Statistics
+#. text in statswin.rs
+#. Statistics window, at the right of the period: the statistics record is turned off (Options → General → Keep download statistics), so downloads that end now aren't counted
+	Statistics are off: new downloads aren't counted.	Statistics are off: new downloads aren't counted.
 #. text in the Link grabber window; group box title in the Options window; text in phonedl.rs; text in a download's progress window; text in the Scheduler window; text in torrentfiles.rs
 #. the phone's sort dialog: grouped by status (downloading, paused, finished...)
 #. noun: label before the download's state
@@ -6416,6 +6564,15 @@
 #. after a video download: {language} = a language's name, {site} = a web site's name (youtube.com); the site refused because it was asked too often
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 	Subtitles in {language} couldn't be downloaded: {site} refused (too many requests).	Subtitles in {language} couldn't be downloaded: {site} refused (too many requests).
+#. text in the Download video window
+#. a choice in the Download video window, after the "Audio only" ones: only the subtitles chosen in the Subtitles list, saved as files (.srt), without the video
+	Subtitles only	Subtitles only
+#. text in the Download video window
+#. why Part (and the chapters) are greyed in Download video: "Subtitles only" is chosen, which downloads no video
+	Subtitles only downloads no video	Subtitles only downloads no video
+#. text in the Download video window
+#. why "Put them into the video" is greyed in Download video: "Subtitles only" is chosen, which saves them as files without the video
+	Subtitles only saves them as files, without the video	Subtitles only saves them as files, without the video
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Sudan	Sudan
@@ -6776,7 +6933,8 @@
 #. message or event log entry in the main window
 #. {error} = an error message (keep the braces as they are)
 	The file could not be moved: {error}	The file could not be moved: {error}
-#. message or event log entry in the main window; text in the Options window; text in settingsio.rs
+#. message or event log entry in the main window; text in listbackup.rs; text in the Options window; text in settingsio.rs
+#. Import download list couldn't open or read the file picked; {error} is the system's reason
 #. Options → Export / Import settings: Import from a file couldn't open or read the file picked; {error} is the system's reason
 #. {error} = an error message (keep the braces as they are)
 	The file could not be read: {error}	The file could not be read: {error}
@@ -7055,6 +7213,13 @@
 #. Statistics window: the record couldn't be read; {error} is the system's reason
 #. {error} = an error message (keep the braces as they are)
 	The statistics couldn't be read: {error}	The statistics couldn't be read: {error}
+#. text in statswin.rs
+#. Statistics window: a note at its foot: Reset statistics... failed; {error} is the system's reason
+#. {error} = an error message (keep the braces as they are)
+	The statistics couldn't be reset: {error}	The statistics couldn't be reset: {error}
+#. text in statswin.rs
+#. Statistics window: a note at its foot after Reset statistics...: the record was emptied
+	The statistics were reset.	The statistics were reset.
 #. text in crashui.rs
 #. crash report window: the symbols couldn't be downloaded; the report still works
 	The symbols couldn't be fetched: some lines of the report show addresses instead of names (the developers can still read them).	The symbols couldn't be fetched: some lines of the report show addresses instead of names (the developers can still read them).
@@ -7134,6 +7299,9 @@
 #. text in netcheck.rs
 #. the network notice's last line (#2545): the downloads that failed can be resumed once the cause is fixed
 	Then resume the downloads that failed.	Then resume the downloads that failed.
+#. text in the Options window
+#. Options → Link grabber → Web page addresses: the caption above what is done with the files
+	Then:	Then:
 #. text in categories.rs
 	There is already a category with this name	There is already a category with this name
 #. text in the Scheduler window
@@ -7142,6 +7310,9 @@
 #. message or event log entry in the main window
 #. Send to device: why it was not sent: not enough free space on the device
 	there is not enough free space on it.	there is not enough free space on it.
+#. text in listbackup.rs
+#. Import download list: the file picked is empty
+	There is nothing to import: the file is empty.	There is nothing to import: the file is empty.
 #. text in settingsio.rs
 #. Options → Export / Import settings: Paste text or Import from a file found nothing to read
 	There is nothing to import: the text is empty.	There is nothing to import: the text is empty.
@@ -7211,6 +7382,10 @@
 #. text in phonebrowser.rs
 #. the phone's browser: a page's download MDM can't take (made by the page itself, a blob: or data: address)
 	This download is made by the page itself, and can't be handed to Mister Download Manager.	This download is made by the page itself, and can't be handed to Mister Download Manager.
+#. text in listbackup.rs
+#. Import download list: the file was saved by a newer version of MDM whose list this one can't read; {version} = that version, like 0.9.0
+#. {version} = a version number (keep the braces as they are)
+	This download list was saved by a newer Mister Download Manager ({version}), and this version can't read its downloads. Update MDM, then import it again.	This download list was saved by a newer Mister Download Manager ({version}), and this version can't read its downloads. Update MDM, then import it again.
 #. text in rssdlg.rs
 #. RSS feeds window: in the empty list of articles of a feed that has none
 	This feed has no articles right now.	This feed has no articles right now.
@@ -7230,9 +7405,14 @@
 #. text in errors.rs
 #. why a file can't be taken out of a ZIP on its server (#1775): it is compressed with a method MDM doesn't unpack there; {method} is the method's name (BZIP2, LZMA, Deflate64…)
 	this file is packed in a way MDM can't unpack from the server ({method}): download the whole archive	this file is packed in a way MDM can't unpack from the server ({method}): download the whole archive
+#. text in listbackup.rs
+	This file is too large to be a download list.	This file is too large to be a download list.
 #. text in remote.rs
 #. remote control page (on a phone): the file chosen is too large for a .torrent file
 	This file is too large to be a torrent.	This file is too large to be a torrent.
+#. text in listbackup.rs
+#. Import download list: the file picked is something else than a download list saved with Tasks → Export → Download list backup...
+	This file isn't a Mister Download Manager download list. Save one with Tasks → Export → Download list backup... in the other MDM.	This file isn't a Mister Download Manager download list. Save one with Tasks → Export → Download list backup... in the other MDM.
 #. message or event log entry in the main window
 #. a download's log: its folder can't be written, so it goes on in another folder; {folder} = that folder
 	This folder can't be written: saving to {folder} instead	This folder can't be written: saving to {folder} instead
@@ -7419,6 +7599,9 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Timor-Leste	Timor-Leste
+#. text in playlistdlg.rs
+#. a field of a playlist's file name template: the video's title
+	Title	Title
 #. text in videophone.rs
 #. the phone's Download video page, Only a part: where the part ends
 	To	To
@@ -7574,7 +7757,8 @@
 	Turn off computer when done	Turn off computer when done
 #. button in a dialog box
 	Turn off now	Turn off now
-#. text in the tray icon's menu
+#. text in statswin.rs; button in statswin.rs; text in the tray icon's menu
+#. Statistics window: a button: turns the statistics record back on (Options → General → Keep download statistics)
 #. verb: turn the Speed Limiter on
 	Turn on	Turn on
 #. text in extension.rs
@@ -7768,6 +7952,9 @@
 #. text in phone.rs
 #. the phone's Home page: the speed the torrents upload at
 	Upload	Upload
+#. text in playlistdlg.rs
+#. a field of a playlist's file name template: the day the video was uploaded
+	Upload date	Upload date
 #. text in phonesettings.rs; text in settingsnames.rs
 #. the phone's Settings → Torrents: the speed all torrents upload at, at most
 	Upload limit	Upload limit
@@ -7956,6 +8143,9 @@
 #. text in setup.rs
 #. a step of the first start's setup window: yt-dlp, ffmpeg and Node.js, the programs that download videos
 	Video helpers	Video helpers
+#. text in playlistdlg.rs
+#. a field of a playlist's file name template: the video's id on its site
+	Video id	Video id
 #. text in the Download video window
 	Video lookups use yt-dlp (about 23 MB, checked against its signature).	Video lookups use yt-dlp (about 23 MB, checked against its signature).
 #. text in the Download video window
@@ -7967,7 +8157,8 @@
 #. text in videophone.rs
 #. the phone's Download video page, Save to: the Video category's folder; {folder} where it is
 	Video: {folder}	Video: {folder}
-#. text in phonesettings.rs; text in playlistdlg.rs; text in stats.rs
+#. text in pagefiles.rs; text in phonesettings.rs; text in playlistdlg.rs; text in stats.rs
+#. Options → Link grabber → Web page addresses: a kind of file to add (mp4, mkv…)
 #. what a screen reader calls the list of a playlist's videos
 #. Statistics window: a kind of download: videos from a page (yt-dlp)
 	Videos	Videos
@@ -8058,6 +8249,13 @@
 #. value in a column's filter list in the download list
 #. where a download comes from: Web (web or FTP server) or Torrent (BitTorrent)
 	Web	Web
+#. window title in the Options window
+#. window title: Options → Link grabber: what Add URL does with a web page's address
+	Web page addresses	Web page addresses
+#. text in the Options window
+#. Options → Archives → Link grabber: button: what Add URL does with a web page's address (add its files by themselves)
+#. the trailing ... means it is still going on: keep it
+	Web page addresses...	Web page addresses...
 #. text in preview.rs
 #. label in the preview pane: the web page the download was found on
 	Web page:	Web page:
@@ -9711,6 +9909,10 @@ menu	&Classic	&Classic
 #. the window menu (a right-click on the title bar)
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menu	&Close	&Close
+#. menu command in minimode.rs
+#. mini mode's menu (#2689): closes the small window of downloads (MDM keeps running)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+menu	&Close mini mode	&Close mini mode
 #. menu command in the main window
 #. header menu: opens the dialog that chooses the list's columns
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -9725,6 +9927,12 @@ menu	&Delete	&Delete
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menu	&Delete All Completed	&Delete All Completed
+#. menu command in the main window
+#. Tasks → Export submenu: save the whole download list (downloads, queues, categories, settings) to one file, to restore it here or on another computer
+#. Tasks → Import submenu: read a download list backup (saved with Tasks → Export → Download list backup...) and add its downloads to the list
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#. the trailing ... means it opens a window: keep it
+menu	&Download list backup...	&Download list backup...
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menu	&Download Now	&Download Now
@@ -10211,6 +10419,10 @@ menu	Start now	Start now
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #. the trailing ... means it opens a window: keep it
 menu	Stat&istics...	Stat&istics...
+#. menu command in minimode.rs
+#. mini mode's menu (#2689): a check item; its window stays over other windows
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+menu	Stay on &top	Stay on &top
 #. menu command in the main window
 #. verb: stops the queue
 menu	Stop	Stop
@@ -10336,13 +10548,22 @@ toolbar	Stop Queue	Stop Queue
 unit	{n} GB	{n} GB
 #. unit after a number in the download list (sizes, speeds, status)
 #. {n} = a number (keep the braces as they are)
+unit	{n} Gbit/s	{n} Gbit/s
+#. unit after a number in the download list (sizes, speeds, status)
+#. {n} = a number (keep the braces as they are)
 unit	{n} KB	{n} KB
 #. unit after a number in the download list (sizes, speeds, status)
 #. {n} = a number (keep the braces as they are)
 unit	{n} KB/sec	{n} KB/sec
 #. unit after a number in the download list (sizes, speeds, status)
 #. {n} = a number (keep the braces as they are)
+unit	{n} Kbit/s	{n} Kbit/s
+#. unit after a number in the download list (sizes, speeds, status)
+#. {n} = a number (keep the braces as they are)
 unit	{n} MB	{n} MB
 #. unit after a number in the download list (sizes, speeds, status)
 #. {n} = a number (keep the braces as they are)
 unit	{n} MB/sec	{n} MB/sec
+#. unit after a number in the download list (sizes, speeds, status)
+#. {n} = a number (keep the braces as they are)
+unit	{n} Mbit/s	{n} Mbit/s

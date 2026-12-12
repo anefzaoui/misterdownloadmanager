@@ -374,6 +374,12 @@ pub struct Settings {
     /// The first private-window download has come (#1581): the notice that says they are kept,
     /// and where to turn that off, was shown, once (`App::private_added`).
     pub private_notice_shown: bool,
+    /// General (#2434): "Keep statistics of downloads": each download that finishes, fails or is
+    /// removed before finishing adds a line to the statistics record (stats.rs), which the
+    /// Statistics window reads. On by default, and for a list saved before the option (the
+    /// record was always kept then); off, nothing is written, and what is kept stays until it is
+    /// deleted (the question that comes when it's turned off, or Reset statistics...).
+    pub stats_record: bool,
     /// General (#558): global keyboard shortcut to show or hide the main window (e.g. `Cmd+U`,
     /// `Shift+Cmd+M`, `Ctrl+Alt+D`); empty when none is set.
     #[serde(default)]
@@ -408,6 +414,10 @@ pub struct Settings {
     pub capture_min_kb: u64,
     /// Options → Regional: how dates and times are written.
     pub regional: crate::regional::Regional,
+    /// Options → Regional → "Show download speeds in bits per second" (#2674): every speed in
+    /// Kbit/s, Mbit/s or Gbit/s (as internet lines are sold) instead of KB/sec and MB/sec. Off
+    /// by default; sizes stay in bytes, and the Speed Limiter's limits are kept in KBytes/sec.
+    pub speed_bits: bool,
     /// Save to: a folder per category (category label → folder); missing = the default.
     pub category_dirs: Vec<(String, String)>,
     pub change_folder_on_last: bool,
@@ -649,6 +659,12 @@ pub struct Settings {
     /// Tasks → Show drop target: shown, and where (screen, logical points).
     pub drop_target: bool,
     pub drop_target_pos: Option<(i32, i32)>,
+    /// Mini mode (#2689, View → Mini mode, the tray icon's menu): shown (again at the next start),
+    /// where and how big (x, y, width, height: screen, logical points), and on top of other
+    /// windows (its menu's Stay on top; on at first).
+    pub mini_mode: bool,
+    pub mini_mode_rect: Option<[i32; 4]>,
+    pub mini_mode_on_top: bool,
     /// Download video from a page: the subtitles last chosen (#68), offered again for the
     /// next video when it has that language (none at first).
     pub video_subs: mdm_tools::video::Subs,
@@ -661,6 +677,10 @@ pub struct Settings {
     /// Download video from a page → the video's thumbnail as an audio file's cover (#1962, with
     /// ffmpeg). On; a settings file from before has none: on.
     pub video_cover: bool,
+    /// Download video from a page → a playlist's File names (#2653): the template its videos
+    /// were last named with. `{title}`, the title alone as before templates; a settings file
+    /// from before has none: that.
+    pub playlist_name_template: String,
     /// Options → Regional → the sound language videos come in when they have several (#1961:
     /// dubbed ones), for every video and playlist: a language's code (`de`, `pt-BR`); empty, the
     /// default, for each video's original.
@@ -730,6 +750,14 @@ pub struct Settings {
     /// Click'n'Load (#37): a page's button posts its links to 127.0.0.1:9666, shown in Link
     /// grabber. Off by default: any page may post there.
     pub cnl_on: bool,
+    /// Add URL given a web page's address: its files added by themselves, the page not
+    /// downloaded (Options → Link grabber → Web page addresses...). Off: as before.
+    pub page_files_on: bool,
+    /// Then: 0 started at once, 1 added stopped, 2 in the Main download queue.
+    pub page_files_then: u8,
+    /// The kinds of files added (`crate::pagefiles::KINDS`' bits): archives, documents,
+    /// music, programs and videos by default, not the other files (pictures and the rest).
+    pub page_files_kinds: u8,
     /// Click'n'Load: the sites asked about, each allowed (true) or blocked, by host.
     pub cnl_sites: Vec<(String, bool)>,
     /// Settings this version doesn't know, as they were read (#1891): a newer MDM's, from its
@@ -845,6 +873,7 @@ impl Default for Settings {
             hide_dock_on_close: false,
             keep_private_downloads: true,
             private_notice_shown: false,
+            stats_record: true,
             show_hide_hotkey: String::new(),
             mv2_extensions: true,
             advanced_integration: true,
@@ -860,6 +889,7 @@ impl Default for Settings {
             capture_opened: true,
             capture_min_kb: 0,
             regional: crate::regional::Regional::default(),
+            speed_bits: false,
             category_dirs: Vec::new(),
             change_folder_on_last: true,
             one_folder: false,
@@ -952,10 +982,14 @@ impl Default for Settings {
             builtin_categories: Vec::new(),
             drop_target: false,
             drop_target_pos: None,
+            mini_mode: false,
+            mini_mode_rect: None,
+            mini_mode_on_top: true,
             video_subs: Default::default(),
             video_chapters: true,
             video_split_chapters: false,
             video_cover: true,
+            playlist_name_template: mdm_tools::playlist::TEMPLATE.into(),
             video_sound_language: String::new(),
             video_cookies: String::new(),
             video_cookies_profile: String::new(),
@@ -978,6 +1012,9 @@ impl Default for Settings {
             grabber_depth: 3,
             grabber_types: String::new(),
             cnl_on: false,
+            page_files_on: false,
+            page_files_then: 0,
+            page_files_kinds: 0b01_1111,
             cnl_sites: Vec::new(),
             extra: serde_json::Map::new(),
         }
@@ -2224,6 +2261,25 @@ mod tests {
             let again: Settings =
                 serde_json::from_value(serde_json::to_value(&s).unwrap()).unwrap();
             assert_eq!(again.tray_panel, on);
+        }
+    }
+
+    /// #2434: the statistics record is on in a new list and in one saved before the option;
+    /// turned off, it stays off after a restart (a save and a read).
+    #[test]
+    fn the_statistics_record_option_survives_a_restart() {
+        use super::Settings;
+        assert!(Settings::default().stats_record, "a new list: on");
+        let old: Settings = serde_json::from_value(serde_json::json!({})).unwrap();
+        assert!(old.stats_record, "a list saved before it: on, as it was");
+        for on in [true, false] {
+            let s = Settings {
+                stats_record: on,
+                ..Settings::default()
+            };
+            let again: Settings =
+                serde_json::from_value(serde_json::to_value(&s).unwrap()).unwrap();
+            assert_eq!(again.stats_record, on);
         }
     }
 

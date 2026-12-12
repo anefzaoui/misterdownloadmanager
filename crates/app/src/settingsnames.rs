@@ -461,6 +461,11 @@ pub const NAMES: &[(&str, &str, How)] = &[
         How::Plain,
     ),
     (
+        "stats_record",
+        crate::i18n::mark("Keep download statistics"),
+        How::Plain,
+    ),
+    (
         "show_hide_hotkey",
         crate::i18n::mark("Shortcut to show or hide window:"),
         How::Text(crate::i18n::mark("(none)")),
@@ -540,6 +545,11 @@ pub const NAMES: &[(&str, &str, How)] = &[
         "regional",
         crate::i18n::mark("Dates and times"),
         How::Fields(REGIONAL),
+    ),
+    (
+        "speed_bits",
+        crate::i18n::mark("Show download speeds in bits per second (Mbit/s)"),
+        How::Plain,
     ),
     (
         "category_dirs",
@@ -967,6 +977,12 @@ pub const NAMES: &[(&str, &str, How)] = &[
         How::Plain,
     ),
     (
+        "playlist_name_template",
+        // i18n: Import settings: the template a playlist's videos are named with (Download video, File names)
+        crate::i18n::mark("Playlist file names"),
+        How::Plain,
+    ),
+    (
         "video_sound_language",
         crate::i18n::mark("Videos' sound"),
         How::With(sound_language),
@@ -1062,6 +1078,19 @@ pub const NAMES: &[(&str, &str, How)] = &[
         "cnl_on",
         crate::i18n::mark("Accept Click'n'Load from web pages (port 9666)"),
         How::Plain,
+    ),
+    ("page_files_on", crate::pagefiles::ON_LABEL, How::Plain),
+    (
+        "page_files_then",
+        // i18n: Import settings: Link grabber: what is done with a web page's files Add URL added by themselves
+        crate::i18n::mark("A web page's files, then"),
+        How::Words(crate::pagefiles::THEN_WORDS, false),
+    ),
+    (
+        "page_files_kinds",
+        // i18n: Import settings: Link grabber: which kinds of a web page's files Add URL adds by themselves (a number standing for the ticked kinds)
+        crate::i18n::mark("A web page's kinds of files"),
+        How::With(crate::pagefiles::kinds_named),
     ),
     (
         "cnl_sites",

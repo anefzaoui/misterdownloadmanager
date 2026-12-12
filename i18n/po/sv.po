@@ -110,6 +110,15 @@ msgid_plural "Found {n} peers, connecting..."
 msgstr[0] "Hittade {n} peer, ansluter..."
 msgstr[1] "Hittade {n} peerar, ansluter..."
 
+#. count in listbackup.rs
+#. Import download list: how many downloads Import adds to the list
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "Import adds {n} download to the list."
+msgid_plural "Import adds {n} downloads to the list."
+msgstr[0] ""
+msgstr[1] ""
+
 #. count in rssdlg.rs
 #. RSS feeds window, Download rules: how many articles the feeds hold now that the rule matches (it adds only new ones)
 #. {n} = a number (keep the braces as they are)
@@ -227,6 +236,15 @@ msgid_plural "{chosen} of {n} files · {size}"
 msgstr[0] "{chosen} av {n} fil · {size}"
 msgstr[1] "{chosen} av {n} filer · {size}"
 
+#. count in listbackup.rs
+#. Import download list: what the file holds; {file} = its name; {version} = the MDM that saved it (like 0.6.0); {n} = how many downloads
+#. {version} = a version number; {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "{file} was saved by Mister Download Manager {version} and holds {n} download."
+msgid_plural "{file} was saved by Mister Download Manager {version} and holds {n} downloads."
+msgstr[0] ""
+msgstr[1] ""
+
 #. count in a download's progress window
 #. a connection closed because the server allows only that many
 #. {host} = a server name such as "example.com"; {n} = a number (keep the braces as they are)
@@ -297,6 +315,15 @@ msgid_plural "{n} downloads"
 msgstr[0] "{n} nedladdning"
 msgstr[1] "{n} nedladdningar"
 
+#. count in listbackup.rs
+#. Import download list is done: how many downloads were added to the list
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "{n} download added to the list."
+msgid_plural "{n} downloads added to the list."
+msgstr[0] ""
+msgstr[1] ""
+
 #. count in android.rs
 #. a notification's title over several downloads that completed at once; {n} = how many
 #. {n} = a number (keep the braces as they are)
@@ -315,6 +342,15 @@ msgid_plural "{n} downloads finished"
 msgstr[0] "{n} hämtning slutförd"
 msgstr[1] "{n} hämtningar slutförda"
 
+#. count in listbackup.rs
+#. Import download list: downloads of the file that are already in the list (same address, same file): not added again
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "{n} download is in the list already and stays as it is."
+msgid_plural "{n} downloads are in the list already and stay as they are."
+msgstr[0] ""
+msgstr[1] ""
+
 #. count in phonekit.rs
 #. {n} = a number (keep the braces as they are)
 msgctxt "@plural"
@@ -323,6 +359,15 @@ msgid_plural "{n} downloads paused"
 msgstr[0] "{n} hämtning pausad"
 msgstr[1] "{n} hämtningar pausade"
 
+#. count in listbackup.rs
+#. Export download list saved the file; {n} = how many downloads; {file} = the file's name
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "{n} download saved to {file}, with the queues, categories and settings (no passwords or sign-ins)."
+msgid_plural "{n} downloads saved to {file}, with the queues, categories and settings (no passwords or sign-ins)."
+msgstr[0] ""
+msgstr[1] ""
+
 #. count in preview.rs
 #. {n} = a number (keep the braces as they are)
 msgctxt "@plural"
@@ -330,6 +375,24 @@ msgid "{n} download selected"
 msgid_plural "{n} downloads selected"
 msgstr[0] "{n} hämtning markerad"
 msgstr[1] "{n} hämtningar markerade"
+
+#. count in listbackup.rs
+#. Import download list: rows of a newer MDM's list this version can't read: left out
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "{n} download was saved by a newer MDM in a way this version can't read: it is left out."
+msgid_plural "{n} downloads were saved by a newer MDM in a way this version can't read: they are left out."
+msgstr[0] ""
+msgstr[1] ""
+
+#. count in listbackup.rs
+#. Import download list: downloads whose folder in the file isn't on this computer or is a system folder or a startup folder: they save to their category's folder on this computer instead
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "{n} download will save to its category's folder on this computer instead: its folder in the file isn't here or isn't one downloads may go to."
+msgid_plural "{n} downloads will save to their category's folder on this computer instead: their folders in the file aren't here or aren't ones downloads may go to."
+msgstr[0] ""
+msgstr[1] ""
 
 #. count in android/notices.rs; count in the main window; count in phone.rs; count in phonesystem.rs
 #. {n} = a number (keep the braces as they are)
@@ -589,6 +652,15 @@ msgid_plural "{n} waiting in a queue"
 msgstr[0] "{n} väntar i en kö"
 msgstr[1] "{n} väntar i en kö"
 
+#. count in listbackup.rs
+#. Import download list is done: how many of the file's downloads were in the list already (not added twice)
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "{n} was in the list already."
+msgid_plural "{n} were in the list already."
+msgstr[0] ""
+msgstr[1] ""
+
 #. count in the main window
 #. the tip of MDM's notification area (tray) icon: {n} windows of MDM (Download complete...) wait while a full-screen game, app or presentation is on, and show when the user is back
 #. {n} = a number (keep the braces as they are)
@@ -695,6 +767,12 @@ msgstr "&Hjälp"
 #. a torrent's files, right-click menu: give the highlighted files (and folders) a high download priority
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 msgid "&High"
+msgstr ""
+
+#. message or event log entry in the main window
+#. View menu: a check item; mini mode, a small window of the running downloads that can stay while the main window is hidden
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+msgid "&Mini mode"
 msgstr ""
 
 #. button in the Scheduler window
@@ -1029,6 +1107,16 @@ msgstr "en volym saknas"
 msgid "a volume of it isn't there yet"
 msgstr "en volym saknas"
 
+#. text in settingsnames.rs
+#. Import settings: Link grabber: what is done with a web page's files Add URL added by themselves
+msgid "A web page's files, then"
+msgstr ""
+
+#. text in settingsnames.rs
+#. Import settings: Link grabber: which kinds of a web page's files Add URL adds by themselves (a number standing for the ticked kinds)
+msgid "A web page's kinds of files"
+msgstr ""
+
 #. text in the Download video window; text in videophone.rs
 #. why the thumbnail-as-cover checkbox is greyed in Download video: the choice is the site's sound in a WebM file, which can't hold a picture
 msgid "A WebM file can't hold a cover: choose M4A, MP3, Opus or FLAC"
@@ -1121,6 +1209,11 @@ msgstr "Lägg till en batchhämtning"
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 msgid "Add a download (Add URL)"
 msgstr "Lägg till en hämtning (Lägg till URL)"
+
+#. text in playlistdlg.rs
+#. a menu button beside the file name template of a playlist's videos: it adds a field (the number, the title...) to the template
+msgid "Add a field"
+msgstr ""
 
 #. text in a download's Properties window
 #. a download's Connection settings on a phone: the row that adds a request header
@@ -1280,6 +1373,16 @@ msgstr "Lägg till spårarna från den här offentliga listan till offentliga to
 msgid "Add them"
 msgstr "Lägg till dem"
 
+#. text in pagefiles.rs
+#. Options → Link grabber → Web page addresses: a web page's files are added without starting
+msgid "Add them stopped"
+msgstr ""
+
+#. text in pagefiles.rs
+#. Options → Link grabber → Web page addresses: a web page's files join the Main download queue
+msgid "Add them to the Main download queue"
+msgstr ""
+
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: add the torrents to the list without starting them
 msgid "Add them without starting them"
@@ -1319,6 +1422,11 @@ msgstr "Knappen Lägg till spårare lägger till de nya spårarna i torrenten i 
 #. the trailing ... means it is still going on: keep it
 msgid "Add trackers..."
 msgstr "Lägg till spårare..."
+
+#. text in pagefiles.rs
+#. Options → Link grabber → Web page addresses: the check box that turns the feature on
+msgid "Add URL: add a web page's files instead of the page"
+msgstr ""
 
 #. text in playlistdlg.rs; text in playlistphone.rs
 #. asked before a playlist adds many downloads at once; {n} is how many
@@ -1610,6 +1718,11 @@ msgstr "Ta även bort filen från disken"
 msgid "Also from the local network (Remote's Listen on)"
 msgstr "Även från det lokala nätverket (Fjärranslutnings lyssningsadress)"
 
+#. text in listbackup.rs
+#. Import download list: tick to bring the file's settings too; Options' import review then shows each change before it is made
+msgid "Also import the settings (you see each change before it is made)"
+msgstr ""
+
 #. checkbox in helpers.rs
 #. Helpers: checkbox under "Keep MDM's helpers up to date automatically": also check and update on a connection the system marks as metered (a phone's hotspot, a capped data plan)
 msgid "Also on a metered connection"
@@ -1800,9 +1913,10 @@ msgstr "arkivlösenord"
 msgid "Archive passwords..."
 msgstr "Arkivlösenord..."
 
-#. group box title in the Options window; text in the Options window; text in phonefiletree.rs; text in phonesettings.rs
+#. group box title in the Options window; text in the Options window; text in pagefiles.rs; text in phonefiletree.rs; text in phonesettings.rs
 #. Options → Archives: group box title
 #. tab title: extracting downloaded archives, and Link grabber
+#. Options → Link grabber → Web page addresses: a kind of file to add (zip, rar, 7z…)
 #. the phone's torrent files: a filter chip that shows only archives (zip, rar, disc images)
 msgid "Archives"
 msgstr "Arkiv"
@@ -2429,6 +2543,11 @@ msgstr "Ändringar"
 msgid "Changes to check first"
 msgstr "Ändringar att kontrollera först"
 
+#. text in playlistdlg.rs
+#. a field of a playlist's file name template: the video's channel or uploader
+msgid "Channel"
+msgstr ""
+
 #. text in startcheck.rs
 #. button in the window that says what MDM found missing at its start: look again (after fixing it)
 msgid "Check again"
@@ -2498,6 +2617,11 @@ msgstr "Om den här kryssrutan är markerad fortsätter MDM att köras när du s
 #. tooltip of "Keep private-window downloads in the list": checked, downloads from a browser's private (incognito) window are saved in the list and survive MDM closing or restarting; unchecked, they are kept in memory only and are gone when MDM closes. Their cookies are never saved.
 msgid "Checked, downloads from a browser's private window are saved in the list and are still there when MDM restarts; unchecked, they are kept in memory only and are gone when MDM closes. Their cookies are never saved"
 msgstr "Om den här rutan är markerad sparas hämtningar från ett webbläsares privata fönster i listan och finns kvar när MDM startas om. Om den inte är markerad sparas de bara i minnet och försvinner när MDM stängs. Deras cookies sparas aldrig."
+
+#. text in the Options window
+#. tooltip of "Keep download statistics": what the statistics record keeps and what happens when it is unticked
+msgid "Checked, each download that finishes, fails or is removed before finishing is counted in Downloads → Statistics: its size, time, site name and outcome, kept on this computer only. Unchecked, nothing is counted"
+msgstr ""
 
 #. message or event log entry in the main window
 #. event log entry after Recheck: {have} and {total} are sizes ("1.2 GB of 4 GB there")
@@ -2638,6 +2762,11 @@ msgstr "Välj vilket språk Mister Download Manager ska visa sina fönster på:"
 msgid "Choose the profile's folder"
 msgstr "Välj profilsmappen"
 
+#. text in the Download video window
+#. why Download Now is greyed in Download video: "Subtitles only" is chosen, and no subtitles are chosen in the Subtitles list
+msgid "Choose the subtitles to save"
+msgstr ""
+
 #. text in netcheck.rs
 #. the network notice's steps (#2545) for the DNS chosen in MDM's Options that doesn't answer; Connection and DNS are names in MDM's Options
 msgid "Choose the system's DNS, or another one, in Options → Connection → DNS."
@@ -2726,7 +2855,7 @@ msgstr "Urklipp"
 msgid "Clock:"
 msgstr "Klocka:"
 
-#. text in archtest.rs; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); text in crashui.rs; button in a dialog box; text in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in helpers.rs; button in the download list; button in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; button in rssdlg.rs; button in setup.rs; button in statswin.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
+#. text in archtest.rs; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); text in crashui.rs; button in a dialog box; text in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in helpers.rs; button in the download list; text in minimode.rs; button in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; button in rssdlg.rs; button in setup.rs; button in statswin.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
 #. both verbs: Verify = check the file now; Close = close the window
 #. tooltip of the × that closes the Categories pane
 #. verb: closes this window
@@ -3291,6 +3420,11 @@ msgstr "Ta bort arkiv efter uppackning"
 msgid "Delete category"
 msgstr "Ta bort kategori"
 
+#. text in statswin.rs
+#. Statistics → Reset statistics...: the question before the statistics record is deleted
+msgid "Delete every download counted in the statistics, for all periods? This can't be undone. The downloads in the list and their files stay as they are."
+msgstr ""
+
 #. message or event log entry in the main window
 #. title of the notice when Delete Missing finds no finished download whose file is gone
 msgid "Delete Missing"
@@ -3463,8 +3597,9 @@ msgstr "Börja inte ladda ned, lägg bara till filer i kön"
 msgid "Do you want to create it?"
 msgstr "Vill du skapa den?"
 
-#. text in the download list (sizes, speeds, status)
+#. text in the download list (sizes, speeds, status); text in pagefiles.rs
 #. category name: documents (pdf, doc…)
+#. Options → Link grabber → Web page addresses: a kind of file to add (pdf, doc…)
 msgid "Documents"
 msgstr "Dokument"
 
@@ -3698,6 +3833,11 @@ msgstr "Hämtningsförlopp: starta minimerat"
 #. RSS feeds window: the tab of the rules that add articles by themselves
 msgid "Download rules"
 msgstr "Nedladdningsregler"
+
+#. text in the Options window
+#. the title of the question that comes when "Keep download statistics" is unticked in Options → General
+msgid "Download statistics"
+msgstr ""
 
 #. text in a download's progress window
 #. tab title: how the download is going
@@ -4142,6 +4282,11 @@ msgstr "Varje anslutning går via den, från {ip}."
 msgid "Every day"
 msgstr "Varje dag"
 
+#. text in listbackup.rs
+#. Import download list: every download of the file is in the list already (same address, same file), so there is nothing to add
+msgid "Every download in this file is in your list already."
+msgstr ""
+
 #. text in the Options window; text in settingsnames.rs
 #. Options → Remote → Listen on: the default: each of the computer's private local network addresses (never one the internet reaches)
 msgid "Every local network address"
@@ -4228,6 +4373,11 @@ msgstr "Exportera/importera..."
 #. the phone's Settings: the page that exports the settings to a file or as text, and imports them
 msgid "Export and import"
 msgstr "Exportera och importera"
+
+#. message or event log entry in the main window
+#. title of the Save dialog of Tasks → Export → Download list backup...
+msgid "Export download list"
+msgstr ""
 
 #. text in settingsio.rs
 msgid "Export settings"
@@ -4369,6 +4519,11 @@ msgstr "Hämtas en gång om dagen. Läggs aldrig till privata torrenter."
 msgid "ffmpeg: joins picture and sound"
 msgstr "ffmpeg: sammanfogar bild och ljud"
 
+#. text in playlistdlg.rs
+#. hover text over the file name template of a playlist's videos; keep the fields in braces as they are
+msgid "Fields: {number} {title} {channel} {date} {id}, with any text between them"
+msgstr ""
+
 #. text in countries.rs
 #. a country's name (where a download's server is)
 msgid "Fiji"
@@ -4407,6 +4562,11 @@ msgstr "Filnamn"
 #. checkbox in the Find window
 msgid "File name or part of the name"
 msgstr "Filnamn eller del av namnet"
+
+#. text in the Download video window
+#. label in Download video before the template a playlist's files are named with ({number} - {title}...)
+msgid "File names"
+msgstr ""
 
 #. window title in a download's Properties window
 msgid "File Properties"
@@ -4464,6 +4624,11 @@ msgstr "Filer i kön"
 #. why files being taken out of a ZIP on its server (#1775) can't be moved or renamed yet: those already out are in its folder, the others still to come there
 msgid "Files taken out of a ZIP can be moved once they're all out"
 msgstr "Filer som tagits ur en ZIP kan flyttas när alla har tagits ut"
+
+#. text in the Options window
+#. Options → Link grabber → Web page addresses: the caption above the kinds of files to add
+msgid "Files to add:"
+msgstr ""
 
 #. button in a download's Properties window
 #. File Properties button that opens the selected torrent's file list
@@ -4574,6 +4739,12 @@ msgstr "Veckans första dag:"
 #. text in the Batch download window; text in batchphone.rs
 msgid "First file:"
 msgstr "Första fil:"
+
+#. text in playlistdlg.rs
+#. under a playlist's file name template: the name the first video will be saved under; {name} is a file name
+#. {name} = a file name (keep the braces as they are)
+msgid "First file: {name}"
+msgstr ""
 
 #. text in the Download video window; text in videophone.rs
 #. a note in Download video while FLAC is chosen: FLAC keeps the site's (already lossy) sound exactly, it can't make it better, the file is only bigger
@@ -4794,6 +4965,11 @@ msgstr "Från ett privat fönster: finns kvar i listan"
 #. message or event log entry in the main window
 msgid "from a torrent file"
 msgstr "från en torrentfil"
+
+#. message or event log entry in the main window
+#. event log: how a download was added: Add URL was given a web page's address, and this file was on it
+msgid "from a web page's files"
+msgstr ""
 
 #. text in aria2.rs
 #. where a download came from (its Properties): a program that speaks aria2's RPC (AriaNg, a browser add-on, a script)
@@ -5280,9 +5456,15 @@ msgstr "Om du använder en proxy anger du den i Alternativ → {proxy}. Eller la
 msgid "Ignore file modification time changes when resuming a download"
 msgstr "Ignorera ändringar av filens ändringstid när en hämtning återupptas"
 
-#. message or event log entry in the main window; text in the Options window
+#. message or event log entry in the main window; text in listbackup.rs; text in the Options window
+#. button of the Import download list window: adds the file's downloads to the list
 msgid "Import"
 msgstr "Importera"
+
+#. message or event log entry in the main window; text in listbackup.rs
+#. title of the window that shows what a download list file holds before it is imported
+msgid "Import download list"
+msgstr ""
 
 #. text in settingsio.rs
 #. button (and the phone's row): Options → Export / Import settings: reads settings from a file, then shows what they change
@@ -5796,6 +5978,11 @@ msgstr "KB/s"
 #. text in a dialog box; text in a download's progress window; text in the Add torrent window
 msgid "KBytes/sec"
 msgstr "KByte/sek"
+
+#. text in the Options window; text in settingsnames.rs
+#. checkbox, Options → General: MDM keeps its statistics record (one line for each download that finishes, fails or is removed before finishing, read by Downloads → Statistics...); unticked, nothing is recorded
+msgid "Keep download statistics"
+msgstr ""
 
 #. text in helpers.rs
 #. Helpers: checkbox: MDM checks for and installs newer versions of its own yt-dlp, ffmpeg, gallery-dl and Node.js by itself
@@ -6646,7 +6833,7 @@ msgstr "Uppmätt: {speed}. Torrenter laddar upp högst {cap}."
 msgid "medium"
 msgstr "medel"
 
-#. text in phonebrowser.rs
+#. text in minimode.rs; text in phonebrowser.rs
 #. the phone's browser: a button, its menu
 msgid "Menu"
 msgstr "Meny"
@@ -6692,6 +6879,11 @@ msgstr "Mexiko"
 #. a country's name (where a download's server is)
 msgid "Micronesia"
 msgstr "Mikronesien"
+
+#. text in minimode.rs; text in the tray icon's menu
+#. mini mode (#2689): a small window of the running downloads, its title (also the View menu's and the tray menu's item)
+msgid "Mini mode"
+msgstr ""
 
 #. text in standard windows
 #. a window's title-bar button: minimizes the window
@@ -7013,8 +7205,9 @@ msgstr "MP3-, Opus- och FLAC-filer sparas utan kapitel"
 msgid "much slower than the other connections; reconnecting"
 msgstr "mycket långsammare än de andra anslutningarna; återansluter"
 
-#. text in the download list (sizes, speeds, status)
+#. text in the download list (sizes, speeds, status); text in pagefiles.rs
 #. category name: audio files
+#. Options → Link grabber → Web page addresses: a kind of file to add (mp3, flac…)
 msgid "Music"
 msgstr "Musik"
 
@@ -7206,6 +7399,11 @@ msgid "New downloads of every category go to this one folder; their categories s
 msgstr "Nya hämtningar från alla kategorier sparas i den här mappen. Kategorierna styr fortfarande sorteringen i listan. Mappen för en hämtning kan fortfarande ändras i fönstret där den startas, och hämtningarna som redan finns i listan blir kvar där de är."
 
 #. text in the Options window
+#. the question when "Keep download statistics" is unticked: Yes deletes the statistics record now kept (when OK closes Options), No keeps it
+msgid "New downloads won't be counted any more. Delete the statistics kept so far as well? Yes deletes them when you press OK; No keeps them."
+msgstr ""
+
+#. text in the Options window
 msgid "New exception"
 msgstr "Nytt undantag"
 
@@ -7221,6 +7419,11 @@ msgstr "Ny privat flik"
 #. message or event log entry in the main window; text in phonesystem.rs
 msgid "New queue"
 msgstr "Ny kö"
+
+#. text in listbackup.rs
+#. Import download list: the queues and categories Import adds; {queues} and {categories} are counts
+msgid "New queues: {queues}. New categories: {categories}."
+msgstr ""
 
 #. text in rssdlg.rs
 #. RSS feeds window: the name a new download rule starts with
@@ -7607,6 +7810,11 @@ msgstr "Node.js: låser upp YouTubes videokvaliteter"
 msgid "None"
 msgstr "Inga"
 
+#. text in pagefiles.rs
+#. Import settings: no kind of a web page's files is ticked
+msgid "None of them"
+msgstr ""
+
 #. text in the Download video window
 #. in the Subtitles list of Download video: the video has no subtitles
 msgid "None on this page"
@@ -7832,6 +8040,16 @@ msgstr "Inget svarar där. Kontrollera att fjärrkontrollen är på, på samma n
 msgid "Nothing finished yet"
 msgstr "Inget slutfört än"
 
+#. text in listbackup.rs
+#. Import download list: imported downloads come in stopped and imported queues with their schedule off; the user turns a schedule on in Scheduler (the queue's settings)
+msgid "Nothing imported starts by itself: unfinished downloads come in stopped and new queues with their schedule off (turn it on in the queue's settings)."
+msgstr ""
+
+#. text in listbackup.rs
+#. Import download list: what an import never does
+msgid "Nothing in your list is changed or removed. Passwords and sign-ins are never in the file."
+msgstr ""
+
 #. message or event log entry in the main window
 #. the phone's empty Downloading filter: its title
 msgid "Nothing is downloading"
@@ -7878,6 +8096,11 @@ msgstr "Nu: {value}"
 #. text in the Options window; text in phoneoptions.rs
 msgid "Number"
 msgstr "Antal"
+
+#. text in playlistdlg.rs
+#. a field of a playlist's file name template: the video's number in the list (01, 02...)
+msgid "Number in the list"
+msgstr ""
 
 #. text in requestedit.rs
 #. Site rule / a download's Connection settings: check box before the number box; unticked, the number set in Options → Connection applies
@@ -8208,7 +8431,7 @@ msgstr "Öppna magnetlänkar och .torrent-filer med Mister Download Manager"
 msgid "Open McAfee → Firewall → Settings → Internet Connections for Programs, and give Mister Download Manager full access (or Add {program})."
 msgstr "Öppna McAfee → Brandvägg → Inställningar → Internetanslutningar för program och ge Mister Download Manager fullständig åtkomst (eller Lägg till {program})."
 
-#. text in the tray icon's menu; text in traypanel.rs
+#. text in minimode.rs; text in the tray icon's menu; text in traypanel.rs
 #. the notification-area icon's panel (#1365): its button that opens the main window (also the tray menu's first item)
 msgid "Open Mister Download Manager"
 msgstr "Öppna Mister Download Manager"
@@ -8359,6 +8582,11 @@ msgstr "Annat"
 #. a download's Connection settings on a phone: the label of the box of its mirrors, other addresses of the same file
 msgid "Other addresses of the same file, separated by spaces"
 msgstr "Andra adresser till samma fil, avgränsade med blanksteg"
+
+#. text in pagefiles.rs
+#. Options → Link grabber → Web page addresses: a kind of file to add: every other file, pictures among them
+msgid "Other files (pictures and more)"
+msgstr ""
 
 #. text in settingsio.rs
 #. Import settings: heading over the rest of the changes
@@ -8657,6 +8885,11 @@ msgstr "Planera med köer"
 msgid "Play"
 msgstr "Spela upp"
 
+#. text in settingsnames.rs
+#. Import settings: the template a playlist's videos are named with (Download video, File names)
+msgid "Playlist file names"
+msgstr ""
+
 #. text in regional.rs; text in the Scheduler window
 #. after noon, after a time of day (12-hour clock). Its pair is "AM": write both the same way (this language's own short marks, or both kept as AM and PM)
 msgid "PM"
@@ -8772,8 +9005,9 @@ msgstr "Hämtningar från privata fönster använder inte cookies för videosido
 msgid "Profile (optional):"
 msgstr "Profil (valfritt):"
 
-#. text in the download list (sizes, speeds, status)
+#. text in the download list (sizes, speeds, status); text in pagefiles.rs
 #. category name: programs and installers (exe, msi)
+#. Options → Link grabber → Web page addresses: a kind of file to add (exe, msi…)
 msgid "Programs"
 msgstr "Program"
 
@@ -9266,6 +9500,17 @@ msgstr "Begäranden på den här sidan: {n}"
 #. button in the Columns dialog: put the columns back as they first were (order, widths, all shown)
 msgid "Reset"
 msgstr "Återställ"
+
+#. text in statswin.rs
+#. the title of the question Statistics → Reset statistics... asks
+msgid "Reset statistics"
+msgstr ""
+
+#. text in statswin.rs; button in statswin.rs
+#. Statistics window: a button: deletes the statistics record, after a question
+#. the trailing ... means it opens a window: keep it
+msgid "Reset statistics..."
+msgstr ""
 
 #. text in crashui.rs
 #. crash report window button: start MDM again
@@ -10030,6 +10275,11 @@ msgstr "Visa dialogrutan för slutförd nedladdning"
 msgid "Show download progress dialog when a download starts"
 msgstr "Visa dialogrutan för hämtningsförlopp när en hämtning startar"
 
+#. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
+#. checkbox, Options → Regional: every download speed shown (the list, the progress window, the tray) in Kbit/s, Mbit/s or Gbit/s instead of KB/sec and MB/sec; sizes and speed limits stay in bytes
+msgid "Show download speeds in bits per second (Mbit/s)"
+msgstr ""
+
 #. text in the Options window; text in settingsnames.rs
 #. checkbox: a click on MDM's icon in the notification area (system tray) shows a small panel over it with the downloads now running, their progress, Pause and Cancel; unticked, the click shows or hides the main window
 msgid "Show downloads when the notification area icon is clicked"
@@ -10603,6 +10853,11 @@ msgstr "Starta kön nu"
 msgid "Start the queue on time?"
 msgstr "Starta kön i tid?"
 
+#. text in pagefiles.rs
+#. Options → Link grabber → Web page addresses: a web page's files start at once
+msgid "Start them at once"
+msgstr ""
+
 #. text in phonesettings.rs
 #. the phone's Settings → General: what "Add new downloads without starting them" does
 msgid "Start them from the list when you want"
@@ -10685,6 +10940,11 @@ msgstr "Status"
 #. text in statswin.rs
 #. the Statistics window's title (Downloads → Statistics...)
 msgid "Statistics"
+msgstr ""
+
+#. text in statswin.rs
+#. Statistics window, at the right of the period: the statistics record is turned off (Options → General → Keep download statistics), so downloads that end now aren't counted
+msgid "Statistics are off: new downloads aren't counted."
 msgstr ""
 
 #. text in the Link grabber window; group box title in the Options window; text in phonedl.rs; text in a download's progress window; text in the Scheduler window; text in torrentfiles.rs
@@ -10882,6 +11142,21 @@ msgstr "Undertexter på {language} kunde inte laddas ned: {reason}"
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 msgid "Subtitles in {language} couldn't be downloaded: {site} refused (too many requests)."
 msgstr "Undertexter på {language} kunde inte laddas ned: {site} nekade (för många förfrågningar)."
+
+#. text in the Download video window
+#. a choice in the Download video window, after the "Audio only" ones: only the subtitles chosen in the Subtitles list, saved as files (.srt), without the video
+msgid "Subtitles only"
+msgstr ""
+
+#. text in the Download video window
+#. why Part (and the chapters) are greyed in Download video: "Subtitles only" is chosen, which downloads no video
+msgid "Subtitles only downloads no video"
+msgstr ""
+
+#. text in the Download video window
+#. why "Put them into the video" is greyed in Download video: "Subtitles only" is chosen, which saves them as files without the video
+msgid "Subtitles only saves them as files, without the video"
+msgstr ""
 
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -11493,7 +11768,8 @@ msgstr "Filen kunde inte flyttas"
 msgid "The file could not be moved: {error}"
 msgstr "Filen kunde inte flyttas: {error}"
 
-#. message or event log entry in the main window; text in the Options window; text in settingsio.rs
+#. message or event log entry in the main window; text in listbackup.rs; text in the Options window; text in settingsio.rs
+#. Import download list couldn't open or read the file picked; {error} is the system's reason
 #. Options → Export / Import settings: Import from a file couldn't open or read the file picked; {error} is the system's reason
 #. {error} = an error message (keep the braces as they are)
 msgid "The file could not be read: {error}"
@@ -11962,6 +12238,17 @@ msgstr "webbplatsens säkerhetscertifikat återkallades av utfärdaren, så MDM 
 msgid "The statistics couldn't be read: {error}"
 msgstr ""
 
+#. text in statswin.rs
+#. Statistics window: a note at its foot: Reset statistics... failed; {error} is the system's reason
+#. {error} = an error message (keep the braces as they are)
+msgid "The statistics couldn't be reset: {error}"
+msgstr ""
+
+#. text in statswin.rs
+#. Statistics window: a note at its foot after Reset statistics...: the record was emptied
+msgid "The statistics were reset."
+msgstr ""
+
 #. text in crashui.rs
 #. crash report window: the symbols couldn't be downloaded; the report still works
 msgid "The symbols couldn't be fetched: some lines of the report show addresses instead of names (the developers can still read them)."
@@ -12095,6 +12382,11 @@ msgstr "Flytta sedan arkiven till papperskorgen"
 msgid "Then resume the downloads that failed."
 msgstr "Återuppta sedan de hämtningar som misslyckades."
 
+#. text in the Options window
+#. Options → Link grabber → Web page addresses: the caption above what is done with the files
+msgid "Then:"
+msgstr ""
+
 #. text in categories.rs
 msgid "There is already a category with this name"
 msgstr "Det finns redan en kategori med det här namnet"
@@ -12108,6 +12400,11 @@ msgstr "Det finns redan en kö med det här namnet"
 #. Send to device: why it was not sent: not enough free space on the device
 msgid "there is not enough free space on it."
 msgstr "det finns inte tillräckligt med ledigt utrymme på den."
+
+#. text in listbackup.rs
+#. Import download list: the file picked is empty
+msgid "There is nothing to import: the file is empty."
+msgstr ""
 
 #. text in settingsio.rs
 #. Options → Export / Import settings: Paste text or Import from a file found nothing to read
@@ -12228,6 +12525,12 @@ msgstr "Den här enhetens namn"
 msgid "This download is made by the page itself, and can't be handed to Mister Download Manager."
 msgstr "Den här hämtningen görs av sidan själv och kan inte överlämnas till Mister Download Manager."
 
+#. text in listbackup.rs
+#. Import download list: the file was saved by a newer version of MDM whose list this one can't read; {version} = that version, like 0.9.0
+#. {version} = a version number (keep the braces as they are)
+msgid "This download list was saved by a newer Mister Download Manager ({version}), and this version can't read its downloads. Update MDM, then import it again."
+msgstr ""
+
 #. text in rssdlg.rs
 #. RSS feeds window: in the empty list of articles of a feed that has none
 msgid "This feed has no articles right now."
@@ -12259,10 +12562,19 @@ msgstr "den här filen finns inte längre i ZIP-filen på servern"
 msgid "this file is packed in a way MDM can't unpack from the server ({method}): download the whole archive"
 msgstr "den här filen är packad på ett sätt som MDM inte kan packa upp från servern ({method}): hämta hela arkivet"
 
+#. text in listbackup.rs
+msgid "This file is too large to be a download list."
+msgstr ""
+
 #. text in remote.rs
 #. remote control page (on a phone): the file chosen is too large for a .torrent file
 msgid "This file is too large to be a torrent."
 msgstr "Den här filen är för stor för att vara en torrent."
+
+#. text in listbackup.rs
+#. Import download list: the file picked is something else than a download list saved with Tasks → Export → Download list backup...
+msgid "This file isn't a Mister Download Manager download list. Save one with Tasks → Export → Download list backup... in the other MDM."
+msgstr ""
 
 #. message or event log entry in the main window
 #. a download's log: its folder can't be written, so it goes on in another folder; {folder} = that folder
@@ -12574,6 +12886,11 @@ msgstr "Tid utan uppladdning"
 msgid "Timor-Leste"
 msgstr "Timor-Leste"
 
+#. text in playlistdlg.rs
+#. a field of a playlist's file name template: the video's title
+msgid "Title"
+msgstr ""
+
 #. text in videophone.rs
 #. the phone's Download video page, Only a part: where the part ends
 msgid "To"
@@ -12833,7 +13150,8 @@ msgstr "Stäng av datorn när hämtningen är klar"
 msgid "Turn off now"
 msgstr "Stäng av nu"
 
-#. text in the tray icon's menu
+#. text in statswin.rs; button in statswin.rs; text in the tray icon's menu
+#. Statistics window: a button: turns the statistics record back on (Options → General → Keep download statistics)
 #. verb: turn the Speed Limiter on
 msgid "Turn on"
 msgstr "Slå på"
@@ -13150,6 +13468,11 @@ msgstr "Uppdaterar…"
 #. the phone's Home page: the speed the torrents upload at
 msgid "Upload"
 msgstr "Skicka"
+
+#. text in playlistdlg.rs
+#. a field of a playlist's file name template: the day the video was uploaded
+msgid "Upload date"
+msgstr ""
 
 #. text in phonesettings.rs; text in settingsnames.rs
 #. the phone's Settings → Torrents: the speed all torrents upload at, at most
@@ -13469,6 +13792,11 @@ msgstr "Video hittades"
 msgid "Video helpers"
 msgstr "Videohjälpmedel"
 
+#. text in playlistdlg.rs
+#. a field of a playlist's file name template: the video's id on its site
+msgid "Video id"
+msgstr ""
+
 #. text in the Download video window
 msgid "Video lookups use yt-dlp (about 23 MB, checked against its signature)."
 msgstr "Videosökningar använder yt-dlp (cirka 23 MB, kontrolleras mot dess signatur)."
@@ -13488,7 +13816,8 @@ msgstr "Videoverktyg"
 msgid "Video: {folder}"
 msgstr "Video: {folder}"
 
-#. text in phonesettings.rs; text in playlistdlg.rs; text in stats.rs
+#. text in pagefiles.rs; text in phonesettings.rs; text in playlistdlg.rs; text in stats.rs
+#. Options → Link grabber → Web page addresses: a kind of file to add (mp4, mkv…)
 #. what a screen reader calls the list of a playlist's videos
 #. Statistics window: a kind of download: videos from a page (yt-dlp)
 msgid "Videos"
@@ -13632,6 +13961,17 @@ msgstr "On"
 #. where a download comes from: Web (web or FTP server) or Torrent (BitTorrent)
 msgid "Web"
 msgstr "Webb"
+
+#. window title in the Options window
+#. window title: Options → Link grabber: what Add URL does with a web page's address
+msgid "Web page addresses"
+msgstr ""
+
+#. text in the Options window
+#. Options → Archives → Link grabber: button: what Add URL does with a web page's address (add its files by themselves)
+#. the trailing ... means it is still going on: keep it
+msgid "Web page addresses..."
+msgstr ""
 
 #. text in preview.rs
 #. label in the preview pane: the web page the download was found on
@@ -16602,6 +16942,13 @@ msgctxt "menu"
 msgid "&Close"
 msgstr ""
 
+#. menu command in minimode.rs
+#. mini mode's menu (#2689): closes the small window of downloads (MDM keeps running)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+msgctxt "menu"
+msgid "&Close mini mode"
+msgstr ""
+
 #. menu command in the main window
 #. header menu: opens the dialog that chooses the list's columns
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -16627,6 +16974,15 @@ msgstr "&Ta bort"
 msgctxt "menu"
 msgid "&Delete All Completed"
 msgstr "&Ta bort alla slutförda"
+
+#. menu command in the main window
+#. Tasks → Export submenu: save the whole download list (downloads, queues, categories, settings) to one file, to restore it here or on another computer
+#. Tasks → Import submenu: read a download list backup (saved with Tasks → Export → Download list backup...) and add its downloads to the list
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#. the trailing ... means it opens a window: keep it
+msgctxt "menu"
+msgid "&Download list backup..."
+msgstr ""
 
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -17570,6 +17926,13 @@ msgctxt "menu"
 msgid "Stat&istics..."
 msgstr ""
 
+#. menu command in minimode.rs
+#. mini mode's menu (#2689): a check item; its window stays over other windows
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+msgctxt "menu"
+msgid "Stay on &top"
+msgstr ""
+
 #. menu command in the main window
 #. verb: stops the queue
 msgctxt "menu"
@@ -17822,6 +18185,12 @@ msgstr "{n} GB"
 #. unit after a number in the download list (sizes, speeds, status)
 #. {n} = a number (keep the braces as they are)
 msgctxt "unit"
+msgid "{n} Gbit/s"
+msgstr ""
+
+#. unit after a number in the download list (sizes, speeds, status)
+#. {n} = a number (keep the braces as they are)
+msgctxt "unit"
 msgid "{n} KB"
 msgstr "{n} KB"
 
@@ -17834,6 +18203,12 @@ msgstr "{n} KB/sek"
 #. unit after a number in the download list (sizes, speeds, status)
 #. {n} = a number (keep the braces as they are)
 msgctxt "unit"
+msgid "{n} Kbit/s"
+msgstr ""
+
+#. unit after a number in the download list (sizes, speeds, status)
+#. {n} = a number (keep the braces as they are)
+msgctxt "unit"
 msgid "{n} MB"
 msgstr "{n} MB"
 
@@ -17842,3 +18217,9 @@ msgstr "{n} MB"
 msgctxt "unit"
 msgid "{n} MB/sec"
 msgstr "{n} MB/sek"
+
+#. unit after a number in the download list (sizes, speeds, status)
+#. {n} = a number (keep the braces as they are)
+msgctxt "unit"
+msgid "{n} Mbit/s"
+msgstr ""
