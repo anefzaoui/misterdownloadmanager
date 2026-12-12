@@ -30642,8 +30642,8 @@ mod list_rows_tests {
             let it = &app.items[order[i]];
             let row = rows.row(i);
             assert_eq!(rows.name(i), it.file_name.as_str());
-            for c in 0..list::COLS {
-                assert_eq!(rows.cell(i, c), row.cells[c], "row {i} column {c}");
+            for (c, cell) in row.cells.iter().enumerate().take(list::COLS) {
+                assert_eq!(rows.cell(i, c), *cell, "row {i} column {c}");
             }
             assert_eq!(row.cells[0], it.file_name);
             assert_eq!(row.status_group, status_group(it.status));
