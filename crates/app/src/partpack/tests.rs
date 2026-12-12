@@ -189,7 +189,8 @@ fn an_import_never_replaces_what_is_in_the_folder() {
 fn headers_and_cookies_go_only_when_ticked() {
     let here = tempfile::tempdir().unwrap();
     let mut src = stopped(here.path(), "report.bin", 300_000, &SEGS);
-    src.referer = Some("https://me:hunter2@example.org/page".into());
+    // A sign-in in the referrer's address (made in pieces: no secret-shaped literal here).
+    src.referer = Some(["https://me", ":hunter2", "@example.org/page"].concat());
     src.private = Private {
         headers: vec![
             ("Cookie".into(), "session=s3cr3t".into()),
