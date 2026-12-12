@@ -329,6 +329,11 @@ pub const NAMES: &[(&str, &str, How)] = &[
         How::Unit(Unit::Count, None),
     ),
     (
+        "retry_failed",
+        crate::i18n::mark("Retries when a download fails:"),
+        How::Unit(Unit::Count, Some(crate::i18n::mark("Off"))),
+    ),
+    (
         "many_connections",
         // i18n: Import settings: Options → Connection: the number of connections may go above 32
         crate::i18n::mark("Allow more than 32 connections"),

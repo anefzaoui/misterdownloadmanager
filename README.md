@@ -342,7 +342,9 @@ right-to-left window.
   that expired doesn't stop it either: **Refresh download address** waits for the new one from
   your browser or the clipboard, checks it is the same file first, and goes on
   ([how](docs/guide-resume-broken-download.md#when-the-link-has-expired)). For a video, it reads
-  the page you picked it on for the stream's new address by itself.
+  the page you picked it on for the stream's new address by itself. A download that fails
+  because of the network or a busy server can start again by itself a few times
+  ([Options → Connection](docs/options.md#connection)).
 - **Plays a video or song while it downloads**: right-click it → **Preview**, and MDM fetches it
   from the start first ([how](docs/download-list.md#opening-a-download)).
 - **Site rules**: a User-Agent, extra request headers, a number of connections, "connect the
@@ -385,7 +387,9 @@ right-to-left window.
 - **A list laid out your way**: show, move, resize and sort its columns (every table in MDM
   resizes its columns and remembers their widths), **Save To** (the folder
   each download is in) and optional **Download duration** (active time per download) and
-  **Average speed** among them,
+  **Average speed** among them; **how long each download took and how fast**, also in
+  **Download complete**, **Properties** and **Statistics**
+  ([how](docs/download-list.md#time-taken-and-average-speed)),
   choose them and their order in the **Columns** window (from the keyboard too), and filter any
   column ([how](docs/download-list.md)). Drag finished downloads out of the list onto a
   folder, the desktop or another app, one or several, on Windows, Linux and macOS
@@ -400,6 +404,7 @@ right-to-left window.
 - **Downloads overnight** with queues and a scheduler that can wake the computer, then shuts it
   down if you like. Drag downloads from the list onto a queue in the categories pane to move them there
   ([how](docs/queues-and-scheduler.md#put-downloads-in-a-queue)), and into the order you want on the Scheduler's **Files in the queue** tab, or select several with a box.
+  down (or exits MDM, after a countdown you can cancel) if you like. Drag files into the order you want on the Scheduler's **Files in the queue** tab, or select several with a box.
 - **Through your VPN only**, if you want: hold every download to one network adapter, with a kill
   switch, and choose an encrypted DNS. Each download shows its server's country.
 - **From your phone, or on a server**: control MDM from a phone on your home network, or run it
