@@ -646,6 +646,9 @@ pub struct Settings {
     /// against (`*.lnk`, `*.exe`), one a line; those start unticked, and RSS rules leave them
     /// out. Empty by default.
     pub torrent_excluded: Vec<String>,
+    /// Add torrent's "Create a folder for this torrent" (#2700, #2738), as it was last left for
+    /// a torrent of several files: on by default; off, the next ones go straight into Save to.
+    pub torrent_create_folder: bool,
     /// Stop the torrent engine when no torrent runs (it stops listening; new settings apply).
     pub torrent_stop_idle: bool,
     /// Torrent settings → "Limit uploading to [n] KBytes/sec" for all torrents together (#39;
@@ -990,6 +993,7 @@ impl Default for Settings {
             torrent_watch_quiet: false,
             torrent_banned: Vec::new(),
             torrent_excluded: Vec::new(),
+            torrent_create_folder: true,
             torrent_stop_idle: true,
             torrent_upload_on: false,
             torrent_upload_kb: 100,
