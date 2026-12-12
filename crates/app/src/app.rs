@@ -7985,11 +7985,13 @@ impl App {
         let can_hide = !crate::unix::on_wayland();
         #[cfg(not(target_os = "linux"))]
         let can_hide = true;
-        let wanted = self.tray.is_some()
-            && self.settings.minimize_to_tray
-            && can_hide
-            && !self.exiting
-            && self.tray_icon() != crate::tray::Icon::Gone;
+        let wanted = crate::tray::minimize_hides(
+            self.tray.is_some(),
+            self.settings.minimize_to_tray,
+            can_hide,
+            self.exiting,
+            self.tray_icon(),
+        );
         // Windows: the minimize command itself is caught (win32), so the window goes straight to
         // the tray, never minimized (an idle app runs no frame while minimized: it wouldn't see).
         #[cfg(windows)]
