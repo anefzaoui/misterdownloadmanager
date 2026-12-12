@@ -363,7 +363,8 @@ right-to-left window.
 - **Downloads videos** from web pages (a button appears just above the video, never over the picture, on many pages before it plays, dark or light as the site is; playlists,
   named from a template such as `01 - Title`; subtitles, also those a page's own player shows, the sound alone or the subtitles alone; MP4 or MKV, which keeps every track as it comes; videos that need you signed in, with your browser's cookies or a
   `cookies.txt` you exported, which never leave your computer), **image galleries** with gallery-dl, and **torrents and magnet links**
-  (files picked by search, `*.srt` or a regular expression, each with a priority, renamed inside the torrent while it runs; sequential order, RSS feeds, your own trackers and an optional public tracker list for more peers, peers added or banned by hand; finished torrents share
+  (files picked by search, `*.srt` or a regular expression, each with a priority, renamed inside the torrent while it runs; sequential order, RSS feeds, a watched folder for `.torrent` files, your own trackers and an optional public tracker list for more peers, peers added or banned by hand, trackers added, edited or removed; finished torrents share
+  (files picked by search, `*.srt` or a regular expression, each with a priority, renamed inside the torrent while it runs; sequential order, RSS feeds, a watched folder for `.torrent` files, your own trackers and an optional public tracker list for more peers, peers added or banned by hand, file names such as `*.lnk` never ticked; finished torrents share
   only once you say yes, stop at a share ratio of 1.00, use at most half your upload speed and pause on metered connections).
 - **Many links at once**: the Link grabber sorts them into packages and extracts the archives
   (zip, 7z, rar) when they're in. Give it an **FTP folder or a web server's "Index of" page** and it
@@ -416,6 +417,8 @@ right-to-left window.
 - **Shows what it did for you**: **Statistics** sums up how much, how fast, from which sites and how
   reliably MDM downloaded, today, this month or all time, kept on your computer only
   ([how](docs/download-list.md#statistics)).
+- **Stays quick with a long list**: with 10,000 downloads in it, the list still draws and scrolls
+  smoothly, even with 20 of them running, as it makes only the rows on the screen.
 - **Tells you why it can't connect**: when MDM can't reach servers while your browser can, it
   works out why on your computer (an antivirus or firewall blocking it, a Windows Firewall rule,
   a proxy or DNS that doesn't answer, a VPN) and shows the steps for that very program, once

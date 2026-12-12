@@ -327,6 +327,17 @@ enum Cmd {
         /// Split each video into multiple files based on its chapters (needs ffmpeg).
         #[arg(long)]
         split_chapters: bool,
+        /// Subtitles to save with every video (#2670), as for `video-get`: language codes
+        /// separated by commas ("en,fr"), "all" for every one the uploader gave, or "none". A
+        /// video without them is saved without them.
+        #[arg(long, default_value = "none")]
+        subs: String,
+        /// Take the subtitles from the site's automatic captions instead of the uploader's.
+        #[arg(long)]
+        auto_subs: bool,
+        /// Put the subtitles into each video file instead of beside it (needs ffmpeg).
+        #[arg(long)]
+        embed_subs: bool,
         /// The file each video is saved in, as for `video-get`: "mp4" or "mkv" (needs ffmpeg).
         #[arg(long, default_value = "mp4", value_parser = parse_container)]
         container: mdm_tools::video::Container,
@@ -1638,10 +1649,19 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
             count,
             split_chapters,
             name_template,
+            subs,
+            auto_subs,
+            embed_subs,
             container,
             ..
         } => {
             mdm_tools::video::set_split_chapters(split_chapters);
+            // None with the sound alone, as the window does (#2670).
+            let subs = if mdm_tools::resolve::sound_only(&format, "") {
+                Default::default()
+            } else {
+                subs_arg(&subs, auto_subs, embed_subs)
+            };
             let dir = mdm_tools::tools_dir().ok_or_else(|| anyhow::anyhow!("no data folder"))?;
             let tool = mdm_tools::installed(&dir)
                 .ok_or_else(|| anyhow::anyhow!("yt-dlp is not installed (install-ytdlp)"))?;
@@ -1700,7 +1720,7 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
                     ffmpeg.as_deref(),
                     None,
                     &Default::default(),
-                    &Default::default(),
+                    &subs,
                     Vec::new(),
                     None,
                     Some(video_engine(connections, &e.url)),
@@ -3477,6 +3497,42 @@ mod tests {
         assert!(parse_quality("best").unwrap_err().contains("compatible"));
         // One or the other.
         assert!(Cli::try_parse_from([NAME, "video-get", "u", "-q", "720", "-f", "b"]).is_err());
+    }
+
+    /// #2670: a playlist's videos with their subtitles, asked as `video-get` asks them.
+    #[test]
+    fn playlist_get_takes_subtitles() {
+        let cli = Cli::try_parse_from([
+            NAME,
+            "playlist-get",
+            "https://v.example/list",
+            "--subs",
+            "en,fr",
+            "--auto-subs",
+            "--embed-subs",
+        ]);
+        let Ok(Cmd::PlaylistGet {
+            subs,
+            auto_subs,
+            embed_subs,
+            ..
+        }) = cli.map(|c| c.cmd)
+        else {
+            panic!("playlist-get");
+        };
+        assert_eq!(
+            subs_arg(&subs, auto_subs, embed_subs),
+            mdm_tools::video::Subs {
+                langs: vec!["en".into(), "fr".into()],
+                automatic: true,
+                embed: true,
+            }
+        );
+        let plain = Cli::try_parse_from([NAME, "playlist-get", "https://v.example/list"]);
+        assert!(matches!(
+            plain.map(|c| c.cmd),
+            Ok(Cmd::PlaylistGet { subs, auto_subs: false, embed_subs: false, .. }) if subs == "none"
+        ));
     }
 
     /// #1240: a page like Bilibili's (pictures and sounds apart): with ffmpeg, the best picture

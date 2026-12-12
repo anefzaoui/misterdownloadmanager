@@ -6,7 +6,7 @@ MDM downloads BitTorrent files from magnet links and `.torrent` files. Torrents 
 
 ## Add a torrent
 
-1. Click **Add Torrent** on the toolbar to choose a `.torrent` file. Or click the arrow next to it and choose **Open torrent file...** or **Add magnet link...** (also under **Tasks**).
+1. Click **Add Torrent** on the toolbar to choose a `.torrent` file. Or click the arrow next to it and choose **Open torrent file...** or **Add magnet link...** (also under **Tasks**). You can pick several `.torrent` files at once: their **Add torrent** windows open one after the other.
 2. **Add torrent** opens. Paste a magnet link into **Torrent**, or click **...** to choose a `.torrent` file, then click **Look up**.
 3. MDM reads the torrent and shows its files as a folder tree. A `.torrent` file is read at once. A magnet link first has to get the file list from other peers, usually within seconds. While it waits, **Add torrent** shows how many peers it found, from the trackers, the DHT or your local network, and how many answered. After 30 seconds without an answer, it says what may be in the way: a link with no trackers while the DHT is off, or a firewall, a VPN or a network that blocks BitTorrent.
 4. Untick the folders or files you don't want. **Select all** and **Select none** help with big torrents, and **Search** finds files by name or pattern, such as `*.srt` (see [Finding files](#finding-files)). **Selected** shows how many files and how much data you picked.
@@ -57,6 +57,10 @@ MDM refuses a torrent with file names your system can't write safely, says which
 
 While a search shows only some files, **Select all** and **Select none** become **Select these** and **Leave these out**: they take or leave every file it shows, and a folder's check box takes or leaves the files it shows in that folder. Files the search hides keep their ticks.
 
+### Excluded file names
+
+Fake releases often carry a `.lnk`, `.exe` or `.scr` beside the video. **Excluded names...**, beside **Select none** in **Add torrent** (on a phone: **Excluded file names**, under **Choose files**), lists file names that start unticked in every torrent you add, one a line: `*.lnk`, `*.exe`, `*sample*`. Each line is read as the search box reads it: a pattern, part of a name or folder, or a `/regular expression/`; a line starting with `!` or `-` isn't taken. OK unticks the files it names in the torrent you are adding at once, and keeps the list for the next ones. You can still tick such a file by hand. RSS rules leave these files out, and skip a torrent made only of them.
+
 **Torrent → Files...** shows a torrent's files as the same tree, with how much of each file is here (**Done**), for a torrent that is running, stopped or finished; a double-click on a finished file opens it.
 
 ### File priorities
@@ -96,7 +100,7 @@ Double-click the torrent in the list to open its progress window. Besides the us
 
 - **Files** — each file, its size and how much of it is done. Files you unticked show **Skipped**. Tick or untick a file's box to change what is downloaded, even while the torrent runs. At least one file stays ticked. If you untick everything still missing, the torrent finishes. If a finished torrent that isn't running gets a file back, it is no longer complete: it waits as stopped until you resume it, so nothing downloads unseen, and **Resume** downloads the new files. Unticking a file never deletes it.
 - **Peers** — the computers you are downloading from, with how much you received from and sent to each. Right-click it for **Add peers...** and **Ban this peer** (below).
-- **Trackers** — the torrent's trackers. With none, peers come from the DHT and other peers.
+- **Trackers** — the torrent's trackers. With none, peers come from the DHT and other peers. Right-click it for **Add trackers...**, and right-click a tracker for **Edit tracker...** (change its address; more lines put more trackers in its place, an empty box removes it) and **Remove tracker**; a removal asks first, with the tracker's address. The change is kept with the torrent and applies at once, its pieces kept. A tracker from the public tracker list that you remove can come back when the list is fetched again. On a phone, tap a tracker in the torrent's **Trackers** tab to edit or remove it, or **Add trackers** at the end of the list.
 - **Pieces** — a map of the torrent's pieces: there, partly there, or missing.
 - **General** — the info hash, pieces, peers, how much was sent, the share ratio, how long it has been shared and the folder. What was sent and the time shared add up over all of the torrent's runs: they don't start again at 0 after a pause or a restart of MDM.
 
@@ -169,7 +173,7 @@ Many sites publish their new torrents as an RSS or Atom feed. MDM can watch feed
 - **Save to**: the folder its torrents go to; empty, the Torrents category's folder. **Add them without starting them** adds them as **Download Later** would.
 - **Feeds**: the feeds it watches; none ticked, all of them.
 
-Rules only look at articles that are new since the feed was last fetched, and a feed's first fetch only lists what is there. So adding a feed or a rule never downloads a whole backlog. **Matches ... articles now** shows which of the articles the feeds hold now the rule matches, to check it; download those by hand. A torrent the list already has isn't added again, and neither is one whose files are already in the folder: MDM never writes into files it didn't make without asking. The bottom line of the tab says what the rules did last, and a torrent a rule added says so in its event log.
+Rules only look at articles that are new since the feed was last fetched, and a feed's first fetch only lists what is there. So adding a feed or a rule never downloads a whole backlog. **Matches ... articles now** shows which of the articles the feeds hold now the rule matches, to check it; download those by hand. A torrent the list already has isn't added again, and neither is one whose files are already in the folder: MDM never writes into files it didn't make without asking. Files whose names are in **Add torrent → Excluded names...** are left out (see [Excluded file names](#excluded-file-names)). The bottom line of the tab says what the rules did last, and a torrent a rule added says so in its event log.
 
 Feeds and rules are kept in `rss.json` in MDM's data folder. MDM reads at most 5 MB of a feed.
 
@@ -196,6 +200,8 @@ Choose **Tasks → Torrent settings...** (or the arrow next to **Add Torrent**):
 - **Add the trackers of this public list to public torrents** — off by default. While it is on, every public torrent also asks the trackers of a public tracker list, so it finds peers sooner, above all an old torrent whose own trackers have gone quiet: the ones you add from then on, and those already in your list (once, when you turn it on). The list is [ngosang/trackerslist](https://github.com/ngosang/trackerslist)'s best trackers unless you type another address in the box (one tracker per line). MDM fetches it with its own downloader, through your proxy and network adapter, once a day (an hour later when a fetch failed), and keeps the last good copy: a new torrent never waits for it, and takes the list as last fetched. When a newer list brings new trackers, each torrent gets those too. A **private torrent** (one from a private tracker, marked so inside the torrent) never gets them: it may only ask its own trackers. Turning it off doesn't take away the trackers already added. Each torrent's **Trackers** tab shows them, and its event log says how many were added. `misterdownloadmanager-cli torrent-get` follows the same switch.
 
 - **Own trackers...:** opens a window for your own trackers, one address a line (`http`, `https`, or `udp`), empty by default. Every public torrent you add from then on also asks these trackers, right after its own trackers and before the public tracker list if both are used (duplicates are added once). Addresses on your computer or local network are refused, private torrents never get them, and torrents already in your list keep their trackers (use **Add trackers...** in the right-click menu for those). `misterdownloadmanager-cli torrent-get` follows this setting too.
+
+- **Add the .torrent files saved in this folder** — empty (none) by default. Choose a folder with **...** and MDM looks in it every 5 seconds: each `.torrent` file saved there opens **Add torrent**, as if you had opened it. With **Add them without asking (every file, to the Torrents folder)** ticked, it is added straight away instead, every file, to your **Torrents** category's folder, and started (not when the list has it already, or when files of its names are already in that folder: MDM says so). MDM never moves, renames or deletes the files there: it remembers which ones it handled, so each is added once, and again only when it changes or comes back after you removed it. Handy for a browser or a script that saves `.torrent` files. On a phone: **Settings → Torrents**, the same two rows.
 
 The same window has the network switches (incoming connections, the port, UPnP, uTP, the DHT, a SOCKS5 proxy), the blocklist and the public tracker list: see [Torrents and your security](torrent-security.md).
 

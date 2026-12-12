@@ -70,6 +70,7 @@ pub const LEFT_OUT: &[(&str, Left)] = &[
     ("scheduler_size", Left::Machine),
     ("column_widths", Left::Machine),
     ("file_info_width", Left::Machine),
+    ("video_size", Left::Machine),
     // How this computer draws MDM (its graphics, its desktop session).
     ("renderer", Left::Machine),
     ("window_system", Left::Machine),
@@ -818,6 +819,8 @@ const RISKY: &[(&str, Risk)] = &[
     ("site_rules", Risk::Connections),
     ("net_adapter", Risk::Connections),
     ("torrent_blocklist", Risk::Connections),
+    ("torrent_watch_dir", Risk::Folders),
+    ("torrent_watch_quiet", Risk::Asks),
     ("torrent_public_trackers_url", Risk::Connections),
     ("video_cookies", Risk::Cookies),
     ("video_cookies_profile", Risk::Cookies),
@@ -1743,6 +1746,7 @@ mod tests {
             scheduler_size: Some([1, 2]),
             column_widths: vec![("sched-files".into(), vec![300, 60, 80, 70])],
             file_info_width: Some(1),
+            video_size: Some([1, 2]),
             torrent_associations: Some(true),
             language: Some("de".into()),
             browsers: vec![("Brave".into(), true)],
@@ -1760,6 +1764,7 @@ mod tests {
             }],
             torrent_extra_trackers: vec!["https://t.test/announce?passkey=S3CRET-pk".into()],
             torrent_banned: vec!["203.0.113.9".into()],
+            torrent_excluded: vec!["*.lnk".into()],
             cnl_sites: vec![("a.test".into(), true)],
             torrent_upload_measured: vec![crate::sharecap::Measured {
                 network: "0123456789abcdef".into(),

@@ -64,6 +64,14 @@ msgid "Are you sure you want to delete {n} download from Mister Download Manager
 msgid_plural "Are you sure you want to delete these {n} downloads from Mister Download Manager list of downloads?"
 msgstr[0] "តើអ្នកចង់លុបការទាញយកចំនួន {n} នេះចេញពីបញ្ជីទាញយករបស់ Mister Download Manager ឬទេ?"
 
+#. count in a download's progress window
+#. a connection closed because the user lowered the download's number of connections while it ran (what it received is kept)
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "Closed: {n} connection wanted"
+msgid_plural "Closed: {n} connections wanted"
+msgstr[0] ""
+
 #. count in the Add torrent window
 #. while a magnet link's file list is fetched; {n} = peers that answered
 #. {n} = a number (keep the braces as they are)
@@ -668,6 +676,13 @@ msgstr "បង្អួច «ការទាញយកបានបញ្ចប់
 msgid "\"{what}\" isn't an IP address."
 msgstr "\"{what}\" មិនមែនជាអាសយដ្ឋាន IP ទេ។"
 
+#. text in a download's progress window
+#. a torrent's Trackers tab, right-click menu: opens the Add trackers window
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#. the trailing ... means it is still going on: keep it
+msgid "&Add trackers..."
+msgstr ""
+
 #. text in the Scheduler window
 #. verb: save the changes
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -698,6 +713,13 @@ msgstr "&បិទ"
 msgid "&Delete"
 msgstr "&លុប"
 
+#. text in a download's progress window
+#. a torrent's Trackers tab, right-click menu: change this tracker's address
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#. the trailing ... means it is still going on: keep it
+msgid "&Edit tracker..."
+msgstr ""
+
 #. text in the Scheduler window
 #. noun: button that opens the help
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -725,6 +747,12 @@ msgstr "ជួរថ្មី(&N)"
 #. a torrent's files, right-click menu: give the highlighted files (and folders) the usual download priority
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 msgid "&Normal"
+msgstr ""
+
+#. text in a download's progress window
+#. a torrent's Trackers tab, right-click menu: take this tracker away from the torrent
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+msgid "&Remove tracker"
 msgstr ""
 
 #. text in filetreeview.rs
@@ -1285,6 +1313,11 @@ msgstr "បន្ថែមមួយដើម្បីទាញយកតំណឯ
 msgid "Add peers"
 msgstr ""
 
+#. text in the Add torrent window
+#. Torrent settings: a folder MDM watches; each .torrent file saved in it is added (empty: none)
+msgid "Add the .torrent files saved in this folder:"
+msgstr ""
+
 #. text in the Options window
 msgid "Add the duplicate and overwrite the existing file"
 msgstr "បន្ថែមឯកសារស្ទួន ហើយសរសេរជាន់លើឯកសារដែលមានស្រាប់"
@@ -1328,6 +1361,15 @@ msgstr "បន្ថែមកម្មវិធីតាមដាននៃបញ
 msgid "Add them"
 msgstr "បន្ថែមពួកវា"
 
+#. text in settingsnames.rs
+msgid "Add them without asking"
+msgstr ""
+
+#. text in the Add torrent window
+#. Torrent settings, under the watched folder: add its .torrent files straight away (every file, to the Torrents folder, started) instead of opening Add torrent for each
+msgid "Add them without asking (every file, to the Torrents folder)"
+msgstr ""
+
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: add the torrents to the list without starting them
 msgid "Add them without starting them"
@@ -1363,7 +1405,7 @@ msgstr "បន្ថែម​ឧបករណ៍​តាមដាន"
 msgid "Add trackers gives the torrent in the list the new trackers."
 msgstr "«បន្ថែមកម្មវិធីតាមដាន» នឹងបន្ថែមកម្មវិធីតាមដានថ្មីទៅ torrent ក្នុងបញ្ជី។"
 
-#. text in the Add torrent window
+#. text in phonetorrent.rs; text in the Add torrent window
 #. the trailing ... means it is still going on: keep it
 msgid "Add trackers..."
 msgstr "បន្ថែមកម្មវិធីតាមដាន..."
@@ -1384,6 +1426,11 @@ msgstr "បន្ថែម..."
 #. event log entry: an RSS download rule added this torrent; {rule} is the rule's name, {feed} the feed's
 msgid "Added by the RSS rule {rule} from {feed}"
 msgstr "បានបន្ថែមដោយច្បាប់ RSS {rule} ពី {feed}"
+
+#. message or event log entry in the main window
+#. event log entry: added from Torrent settings' watched folder; {file} is the .torrent's name
+msgid "Added from the watched folder ({file})"
+msgstr ""
 
 #. text in phonedl.rs
 #. the phone's message after downloads were put in a new queue; {queue} = its name
@@ -2388,6 +2435,12 @@ msgstr "បានបោះបង់"
 #. text in errors.rs
 msgid "cannot connect to the server"
 msgstr "មិនអាចភ្ជាប់ទៅម៉ាស៊ីនមេបានទេ"
+
+#. text in errors.rs
+#. a download failed: MDM couldn't open a connection to its server ({host})
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+msgid "cannot connect to {host}"
+msgstr ""
 
 #. message or event log entry in the main window
 #. {text} = text the user searched for (keep the braces as they are)
@@ -4120,6 +4173,11 @@ msgstr "កែសម្រួលការចូល"
 msgid "Edit site rule"
 msgstr "កែសម្រួលច្បាប់គេហទំព័រ"
 
+#. text in the Add torrent window
+#. Edit tracker window title
+msgid "Edit tracker"
+msgstr ""
+
 #. button in the Options window
 #. verb: edit the item
 #. the trailing ... means it opens a window: keep it
@@ -4306,6 +4364,17 @@ msgstr "ឧទាហរណ៍៖"
 #. text in the Options window; text in phoneoptions.rs
 msgid "Exceptions:"
 msgstr "ករណីលើកលែង៖"
+
+#. text in settingsnames.rs; text in the Add torrent window; text in torrentphone.rs
+#. Import settings: Add torrent: the file names whose files start unticked (*.lnk, *.exe)
+#. Excluded names window title (Add torrent → Excluded names...)
+msgid "Excluded file names"
+msgstr ""
+
+#. button in the Add torrent window
+#. the trailing ... means it opens a window: keep it
+msgid "Excluded names..."
+msgstr ""
 
 #. text in the tray icon's menu
 #. verb: quit the app
@@ -4612,6 +4681,16 @@ msgstr "ឯកសារទៅកាន់៖ {folder}"
 msgid "Files in the queue"
 msgstr "ឯកសារនៅក្នុងជួរ"
 
+#. text in the Add torrent window
+#. Excluded names: above the multi-line box; keep *.lnk and *.exe as they are
+msgid "Files named like these start unticked (*.lnk, *.exe), one a line:"
+msgstr ""
+
+#. message or event log entry in the main window
+#. why a .torrent from the watched folder wasn't added: files of its names are already in the folder (MDM never writes into them unasked)
+msgid "files of its names are already in {folder}"
+msgstr ""
+
 #. text in the download list (sizes, speeds, status)
 #. why files being taken out of a ZIP on its server (#1775) can't be moved or renamed yet: those already out are in its folder, the others still to come there
 msgid "Files taken out of a ZIP can be moved once they're all out"
@@ -4791,6 +4870,11 @@ msgstr "រយៈពេល 30 នាទី"
 #. Snooze menu of the Download complete window: show no Download complete window for this long
 msgid "For 8 hours"
 msgstr "រយៈពេល 8 ម៉ោង"
+
+#. text in the Add torrent window
+#. Excluded names: under the box; they apply to every torrent added from now on, RSS rules included
+msgid "For every torrent added from now on; RSS rules leave these files out."
+msgstr ""
 
 #. text in the Batch download window
 #. {address} = an example web address with a * in the file name
@@ -6016,6 +6100,11 @@ msgstr ""
 #. Add trackers: under the box
 msgid "Kept with the torrent, after the trackers it has."
 msgstr "រក្សា​ទុក​ជាមួយ​នឹង​ឯកសារ torrent បន្ទាប់​ពី​ឧបករណ៍​តាមដាន​ដែល​វា​មាន។"
+
+#. text in the Add torrent window
+#. Edit tracker: under the box
+msgid "Kept with the torrent, in the tracker's place. Empty, it is removed."
+msgstr ""
 
 #. window title in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 msgid "Keyboard shortcuts"
@@ -7260,6 +7349,11 @@ msgid "Name (Z to A)"
 msgstr "ឈ្មោះ (Z ដល់ A)"
 
 #. text in filematch.rs
+#. Excluded file names: a line starting with ! or - (which would name every other file); {line} is the line
+msgid "Name the files to leave out, without ! or -: {line}"
+msgstr ""
+
+#. text in filematch.rs
 #. the hint in the search box over a torrent's files: type part of a name, a pattern such as *.srt, or a regular expression between slashes; keep "*.srt" and "/regex/" as they are
 msgid "Name, *.srt or /regex/"
 msgstr "ឈ្មោះ *.srt ឬ /regex/"
@@ -7811,9 +7905,11 @@ msgstr "ទេ កុំចែករំលែក"
 msgid "Node.js: unlocks YouTube's qualities"
 msgstr "Node.js៖ ដោះសោជម្រើសគុណភាពវីដេអូរបស់ YouTube"
 
-#. text in the Options window; text in phone.rs; text in the Add torrent window; text in the Download video window
+#. text in the Options window; text in phone.rs; text in settingsnames.rs; text in the Add torrent window; text in torrentphone.rs; text in the Download video window
 #. the phone's Home page: no queue has a start time set
 #. the phone's Home page: nothing is uploading (a speed's place)
+#. Import settings: no watched folder
+#. Torrent settings: the watched folder's box when it is empty
 #. Torrent settings on a phone: no block list's address given
 #. in the Subtitles list of Download video: download no subtitles
 msgid "None"
@@ -7892,6 +7988,11 @@ msgstr "មិនមែន​ជា​អាសយដ្ឋាន​របស់
 #. under the search box over a torrent's files: what was typed between slashes is not a valid regular expression, so the list shows every file
 msgid "Not a valid regular expression: every file is shown"
 msgstr "មិនមែនជាកន្សោមធម្មតាត្រឹមត្រូវទេ៖ ឯកសារទាំងអស់ត្រូវបានបង្ហាញ"
+
+#. text in filematch.rs
+#. Excluded file names: a line between slashes that isn't a valid regular expression; {line} is the line
+msgid "Not a valid regular expression: {line}"
+msgstr ""
 
 #. text in requestedit.rs
 #. a download's Connection settings: a line of the Mirrors box isn't a web address; {address} is what was typed; keep https:// as it is
@@ -8116,7 +8217,8 @@ msgstr "លេខ"
 msgid "Number in the list"
 msgstr ""
 
-#. text in requestedit.rs
+#. text in a download's progress window; text in requestedit.rs
+#. a download's progress window, Speed Limiter tab: label above the number box of the download's connections, which applies at once while it downloads
 #. Site rule / a download's Connection settings: check box before the number box; unticked, the number set in Options → Connection applies
 msgid "Number of connections:"
 msgstr "ចំនួននៃការតភ្ជាប់៖"
@@ -9444,6 +9546,16 @@ msgstr "លុបវាចេញពីបញ្ជី"
 #. choice in Delete category: its downloads leave the list (not their files; running ones move to General)
 msgid "Remove its downloads from the list (running ones move to General)"
 msgstr "លុបការទាញយករបស់វាចេញពីបញ្ជី (ការទាញយកដែលកំពុងដំណើរការនឹងផ្លាស់ទីទៅទូទៅ)"
+
+#. message or event log entry in the main window
+#. the question before a torrent's tracker is removed (Trackers tab → Remove tracker); {tracker} is its address
+msgid "Remove the tracker {tracker} from this torrent? Add trackers can put it back."
+msgstr ""
+
+#. message or event log entry in the main window
+#. the title of the question before a torrent's tracker is removed
+msgid "Remove tracker"
+msgstr ""
 
 #. text in remote.rs
 #. remote control page (on a phone): question before removing a download; {name} its file name
@@ -11653,10 +11765,28 @@ msgid "The connection to the site broke off. Check the phone's internet connecti
 msgstr "ការតភ្ជាប់ទៅគេហទំព័របានដាច់។ ពិនិត្យមើលការតភ្ជាប់អ៊ីនធឺណិតរបស់ទូរស័ព្ទ រួចស្វែងរកម្តងទៀត។"
 
 #. text in errors.rs
+#. a download failed: the connection to its server ({host}) failed, for the reason in brackets after it
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+msgid "the connection to {host} failed"
+msgstr ""
+
+#. text in errors.rs
 #. a helper (yt-dlp, ffmpeg) couldn't be downloaded: the connection to its server ({host}) was cut as it opened
 #. {host} = a server name such as "example.com" (keep the braces as they are)
 msgid "the connection to {host} was cut: a firewall, or a network that blocks it"
 msgstr "ការតភ្ជាប់ទៅ {host} ត្រូវបានកាត់ផ្ដាច់៖ ជញ្ជាំងភ្លើង ឬបណ្ដាញដែលរារាំងវា"
+
+#. text in errors.rs
+#. a download failed: the connection to its server ({host}) broke while the file was arriving
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+msgid "the connection to {host} was lost while receiving data"
+msgstr ""
+
+#. text in errors.rs
+#. a download failed: the connection to its server ({host}) was reset (cut by the server or something on the way) before the answer came
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+msgid "the connection to {host} was reset"
+msgstr ""
 
 #. text in phonesystem.rs
 #. why a download failed (phone): the connection broke during the download
@@ -12066,6 +12196,12 @@ msgid "the secure connection failed"
 msgstr "ការតភ្ជាប់សុវត្ថិភាពបានបរាជ័យ"
 
 #. text in errors.rs
+#. a download failed: the secure (HTTPS) connection to its server ({host}) failed
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+msgid "the secure connection to {host} failed"
+msgstr ""
+
+#. text in errors.rs
 #. a helper (yt-dlp, ffmpeg) couldn't be downloaded: the secure connection to its server ({host}) failed, usually because an antivirus or a proxy reads secure (HTTPS) connections with a certificate of its own
 #. {host} = a server name such as "example.com" (keep the braces as they are)
 msgid "the secure connection to {host} failed: an antivirus's web filter or a proxy may be reading HTTPS"
@@ -12328,6 +12464,11 @@ msgid "The torrent could not be saved: {error}"
 msgstr "torrent មិនអាចរក្សាទុកបានទេ៖ {error}"
 
 #. text in torrent downloads
+#. an error: Edit or Remove tracker on a tracker the torrent doesn't have (any more)
+msgid "the torrent doesn't have this tracker"
+msgstr ""
+
+#. text in torrent downloads
 #. an error: the torrent is gone from the torrent session
 msgid "the torrent is no longer there"
 msgstr "torrent លែងមានទៀតហើយ"
@@ -12357,6 +12498,16 @@ msgstr "កំណត់ត្រាកម្មសិទ្ធិ torrent មិ
 #. the user refused write permission for existing files when starting a torrent
 msgid "The torrent was not started because permission to use existing files was declined."
 msgstr "មិនបានចាប់ផ្ដើម torrent ទេ ព្រោះការអនុញ្ញាតឱ្យប្រើឯកសារដែលមានស្រាប់ត្រូវបានបដិសេធ។"
+
+#. message or event log entry in the main window
+#. {error} = an error message (keep the braces as they are)
+msgid "The tracker could not be changed: {error}"
+msgstr ""
+
+#. text in the Add torrent window
+#. Edit tracker: above the box with the tracker's address
+msgid "The tracker's address (more lines put more trackers in its place):"
+msgstr ""
 
 #. message or event log entry in the main window
 #. {error} = an error message (keep the braces as they are)
@@ -13098,6 +13249,16 @@ msgstr "កម្មវិធីតាមដាន"
 #. text in the Add torrent window
 msgid "Tracker address"
 msgstr "អាសយដ្ឋាន Tracker"
+
+#. message or event log entry in the main window
+#. event log entry: Edit tracker; {from} the tracker's address before, {to} after
+msgid "Tracker {from} changed to {to}"
+msgstr ""
+
+#. message or event log entry in the main window
+#. event log entry: Remove tracker; {tracker} is its address
+msgid "Tracker {tracker} removed"
+msgstr ""
 
 #. text in phonetorrent.rs; text in a download's progress window
 #. tab title: the servers that list the peers
@@ -14005,6 +14166,16 @@ msgstr "ដាស់កុំព្យូទ័រដើម្បីដំណើ
 msgid "Wallis and Futuna"
 msgstr "វ៉ាលីស និងហ្វូទូណា"
 
+#. message or event log entry in the main window
+#. the title of the message saying a .torrent from the watched folder (Torrent settings) wasn't added
+msgid "Watched folder"
+msgstr ""
+
+#. text in settingsnames.rs
+#. Import settings: Torrent settings: the folder MDM watches for .torrent files
+msgid "Watched folder for .torrent files"
+msgstr ""
+
 #. text in the Scheduler window
 #. Wednesday, as short as a calendar's column head (two letters in English)
 msgid "We"
@@ -14678,6 +14849,12 @@ msgstr "{file} ចេញពីជួរនេះ។ វានៅតែមាន�
 msgid "{file} was moved elsewhere by dragging it out of MDM, and MDM couldn't learn where. Look for it where you dropped it."
 msgstr "{file} ត្រូវបានផ្លាស់ទីទៅកន្លែងផ្សេងដោយអូសចេញពី MDM ហើយ MDM មិនអាចដឹងថាវានៅទីណាទេ។ រកមើលវានៅកន្លែងដែលអ្នកបានទម្លាក់វា។"
 
+#. message or event log entry in the main window
+#. a .torrent from the watched folder wasn't added; {file} its name, {error} why
+#. {error} = an error message (keep the braces as they are)
+msgid "{file} was not added: {error}"
+msgstr ""
+
 #. text in the Checksum window
 #. {algorithm} = a checksum algorithm such as "SHA-256" (keep the braces as they are)
 msgid "{file}: the file does NOT match its checksum ({algorithm})"
@@ -14734,10 +14911,22 @@ msgid "{host} answered {status}"
 msgstr "{host} បានឆ្លើយតប {status}"
 
 #. text in errors.rs
+#. a download failed: its server's name ({host}, such as cdn.example.com) has no address (not found by the DNS)
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+msgid "{host} could not be found"
+msgstr ""
+
+#. text in errors.rs
 #. a helper (yt-dlp, ffmpeg) couldn't be downloaded: its server's name ({host}, such as api.github.com) wasn't found
 #. {host} = a server name such as "example.com" (keep the braces as they are)
 msgid "{host} could not be found: no connection, or a network that blocks it"
 msgstr "មិនអាចរកឃើញ {host} បានទេ៖ គ្មានការតភ្ជាប់ ឬបណ្ដាញដែលរារាំងវា"
+
+#. text in errors.rs
+#. a download failed: there is no way to its server ({host}); the network may be down
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+msgid "{host} could not be reached"
+msgstr ""
 
 #. text in errors.rs
 #. a helper (yt-dlp, ffmpeg) couldn't be downloaded: there is no way to its server ({host}); the network may be down
@@ -14747,9 +14936,16 @@ msgstr "មិនអាចទៅដល់ {host} បានទេ៖ ពិនិ
 
 #. text in errors.rs
 #. a helper (yt-dlp, ffmpeg) couldn't be downloaded: its server ({host}) didn't answer in time
+#. a download failed: its server ({host}, such as cdn.example.com or 192.168.1.5:8080) didn't answer in time
 #. {host} = a server name such as "example.com" (keep the braces as they are)
 msgid "{host} did not answer in time"
 msgstr "{host} មិនបានឆ្លើយតបទាន់ពេលទេ"
+
+#. text in errors.rs
+#. a download failed: its server ({host}) or something on the way refused the connection
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+msgid "{host} refused the connection"
+msgstr ""
 
 #. text in errors.rs
 #. a helper (yt-dlp, ffmpeg) couldn't be downloaded: its server ({host}) or something on the way refused the connection
@@ -15274,6 +15470,11 @@ msgstr "{title}៖ បានបន្ថែមដោយ {rule}"
 #. RSS feeds window, under the rules: a rule's article is a torrent the list already has
 msgid "{title}: already in the list"
 msgstr "{title}៖ មាននៅក្នុងបញ្ជីរួចហើយ"
+
+#. message or event log entry in the main window
+#. RSS feeds window, under the rules: not added, because every file of it is named in Add torrent → Excluded names
+msgid "{title}: not added: every file of it is an excluded name"
+msgstr ""
 
 #. message or event log entry in the main window
 #. RSS feeds window, under the rules: not added, because files of its names are already in the folder (MDM never writes into them unasked)

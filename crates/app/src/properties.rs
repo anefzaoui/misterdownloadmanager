@@ -119,7 +119,7 @@ impl Properties {
     /// A download whose own request settings can be changed here: a file MDM's engine
     /// downloads (not a video's or gallery's helper, a torrent or a service's transfer), not
     /// finished. While it runs they show, greyed: they apply as it starts.
-    fn request_editable(item: &Item) -> bool {
+    pub(crate) fn request_editable(item: &Item) -> bool {
         item.status != Status::Complete
             && item.video.is_none()
             && item.gallery.is_none()
