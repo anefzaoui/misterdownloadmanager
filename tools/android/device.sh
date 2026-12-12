@@ -86,16 +86,18 @@ transfer_job() {
 }
 no_transfer_job() { ! transfer_job; }
 
-# The phone's home screen: its launcher's package, as Android resolves Home (`resolve-activity
-# --brief` ends with `package/activity`; the activity's name is written in full there, shortened in
-# dumpsys, so the package is what's compared).
+# The phone's home screen now: its package, as Android resolves Home (`resolve-activity --brief`
+# ends with `package/activity`; the activity's name is written in full there, shortened in
+# dumpsys, so the package is what's compared). Asked at each look, never kept: right after the
+# boot, Home is first the setup's own activity (com.google.android.googlesdksetup), then the
+# launcher, and a package kept from the first look never came in front again (CI run 49004401643).
 home_package() {
   local home
   home=$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN \
     -c android.intent.category.HOME | tr -d '\r' | tail -n 1)
   case "$home" in
     */*) printf '%s\n' "${home%%/*}" ;;
-    *) echo "FAIL: no home screen for Home to show (resolve-activity said: $home)" >&2; return 1 ;;
+    *) return 1 ;;
   esac
 }
 
@@ -104,12 +106,13 @@ top_resumed() {
   adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' || true
 }
 
-# The home screen is the activity in front, and `$PKG` isn't (`settle_home` sets HOME_PACKAGE).
-# Read whole first: `grep -q` ending the pipe early would fail it under pipefail.
+# The home screen is the activity in front, and `$PKG` isn't. Read whole first: `grep -q` ending
+# the pipe early would fail it under pipefail.
 home_in_front() {
-  local top
+  local home top
+  home=$(home_package) || return 1
   top=$(top_resumed)
-  grep -qF " $HOME_PACKAGE/" <<< "$top" && ! grep -qF " $PKG/" <<< "$top"
+  grep -qF " $home/" <<< "$top" && ! grep -qF " $PKG/" <<< "$top"
 }
 
 # An app that stopped responding before the test began. The emulator's runner presses Menu
@@ -141,10 +144,9 @@ anr_dialog_up() { # package
 }
 anr_handled() { anr_dialog_up "$2" || ! running_pid "$1" "$2"; }
 anr_ended() { ! anr_dialog_up "$2" && ! running_pid "$1" "$2"; }
-# Then Home, and the home screen in front. Sets HOME_PACKAGE for `home_in_front`.
+# Then Home, and the home screen in front.
 settle_home() {
   local pid pkg
-  HOME_PACKAGE=$(home_package) || return 1
   while read -r pid pkg; do
     [ -n "$pid" ] || continue
     echo "== $pkg (pid $pid) stopped responding before the test began: its dialog closed first"
@@ -164,7 +166,7 @@ settle_home() {
   adb shell input keyevent KEYCODE_HOME
   wait_for 30 home_in_front || {
     top_resumed > "$OUT/settle-top-activity.txt"
-    echo "FAIL: the home screen ($HOME_PACKAGE) isn't in front 30 s after Home, before the test (see settle-top-activity.txt)" >&2
+    echo "FAIL: the home screen ($(home_package || echo none resolved)) isn't in front 30 s after Home, before the test (see settle-top-activity.txt)" >&2
     return 1
   }
 }

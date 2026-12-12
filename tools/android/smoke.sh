@@ -465,7 +465,7 @@ shot 02-downloading
 adb shell input keyevent KEYCODE_HOME
 wait_for 20 home_in_front || {
   top_resumed > "$OUT/top-activity.txt"
-  fail "the home screen isn't in front 20 s after Home: $(tr '\n' ' ' < "$OUT/top-activity.txt")"
+  fail "the home screen ($(home_package || echo none resolved)) isn't in front 20 s after Home: $(tr '\n' ' ' < "$OUT/top-activity.txt")"
 }
 first=$(progress)
 notes > "$OUT/notification-1.txt"
