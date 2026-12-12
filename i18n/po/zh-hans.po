@@ -877,6 +877,11 @@ msgstr ""
 msgid "A debrid service downloads a file host's link with your own paid account and gives MDM a direct link. Use only your own account: sharing an account or its links breaks the services' terms and can get it suspended. Downloads the browser already started stay as they are."
 msgstr "Debrid 服务使用您自己的付费账户下载文件托管站的链接，并为 MDM 提供直链。请仅使用您自己的账户：共享账户或其链接违反服务条款，可能导致账户被暂停。浏览器已开始的下载任务保持不变。"
 
+#. text in the Options window
+#. tooltip of Options → Connection's "Retries when a download fails:" (#2694)
+msgid "A download that fails because of the network, a busy or unreachable server or a timeout starts again by itself this many times, a short wait apart, and goes on from where it stopped. It keeps its place in its queue meanwhile. Never for a missing file, a refused password or a full disk. 0: off"
+msgstr ""
+
 #. message or event log entry in the main window
 #. the phone's empty Failed filter: under its title
 msgid "A download that fails shows here, with Retry."
@@ -4348,6 +4353,11 @@ msgstr ""
 msgid "Exit Mister Download Manager when done"
 msgstr "完成后退出 Mister Download Manager"
 
+#. text in a dialog box
+#. button, the Exit when done window's countdown (#2487): MDM exits at once
+msgid "Exit now"
+msgstr ""
+
 #. text in the Checksum window
 msgid "Expected checksum (MD5, SHA-1, SHA-256, SHA-512 or CRC32):"
 msgstr "预期校验和（MD5、SHA-1、SHA-256、SHA-512 或 CRC32）："
@@ -7023,6 +7033,12 @@ msgstr "Mister Download Manager 已停止响应"
 msgid "Mister Download Manager stopped responding for a while"
 msgstr "Mister Download Manager 一度停止响应"
 
+#. text in a dialog box
+#. the Exit when done window (#2487), once every download has finished: a countdown, Cancel keeps MDM open
+#. {n} = a number (keep the braces as they are)
+msgid "Mister Download Manager will exit in {n} seconds."
+msgstr ""
+
 #. text in the Options window
 #. \\n starts a new line: break lines where they fit the translation
 msgid "Mister Download Manager writes every connection straight into the final\nfile (a sparse part file next to it), so no temporary directory and no\nassembling step are needed."
@@ -9633,6 +9649,11 @@ msgstr "恢复 {name}"
 msgid "Resumed"
 msgstr "已续传"
 
+#. text in the Options window; text in settingsnames.rs
+#. Options → Connection (#2694): label before a number box: how many times a download that failed for a reason that may pass (the network, a busy server) starts again by itself; 0 = never
+msgid "Retries when a download fails:"
+msgstr ""
+
 #. button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phonedl.rs; text in phonesystem.rs
 #. button: check for updates again
 msgid "Retry"
@@ -9643,6 +9664,12 @@ msgstr "重试"
 #. {name} = a file name (keep the braces as they are)
 msgid "Retry {name}"
 msgstr "重试 {name}"
+
+#. text in the download list (sizes, speeds, status)
+#. a download's status (#2694): it failed for a reason that may pass (the network, a busy server) and starts again by itself in {n} seconds; this is try {try} of the {of} set in Options → Connection
+#. {n} = a number (keep the braces as they are)
+msgid "Retrying in {n} s ({try} of {of})"
+msgstr ""
 
 #. text in a download's progress window
 #. a connection's state: it failed and tries again, with the reason
@@ -13230,7 +13257,7 @@ msgstr "关闭计算机"
 msgid "Turn off computer when done"
 msgstr "完成后关闭计算机"
 
-#. button in a dialog box
+#. text in a dialog box
 msgid "Turn off now"
 msgstr "立即关闭"
 

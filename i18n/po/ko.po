@@ -877,6 +877,11 @@ msgstr ""
 msgid "A debrid service downloads a file host's link with your own paid account and gives MDM a direct link. Use only your own account: sharing an account or its links breaks the services' terms and can get it suspended. Downloads the browser already started stay as they are."
 msgstr "디브리드 서비스는 사용자의 유료 계정으로 파일 호스트의 링크를 다운로드하고 MDM에 직접 링크를 제공합니다. 본인 계정만 사용하세요. 계정이나 링크를 공유하면 서비스 약관을 위반하게 되며 계정이 정지될 수 있습니다. 브라우저에서 이미 시작된 다운로드는 그대로 유지됩니다."
 
+#. text in the Options window
+#. tooltip of Options → Connection's "Retries when a download fails:" (#2694)
+msgid "A download that fails because of the network, a busy or unreachable server or a timeout starts again by itself this many times, a short wait apart, and goes on from where it stopped. It keeps its place in its queue meanwhile. Never for a missing file, a refused password or a full disk. 0: off"
+msgstr ""
+
 #. message or event log entry in the main window
 #. the phone's empty Failed filter: under its title
 msgid "A download that fails shows here, with Retry."
@@ -4348,6 +4353,11 @@ msgstr ""
 msgid "Exit Mister Download Manager when done"
 msgstr "완료 시 Mister Download Manager 종료"
 
+#. text in a dialog box
+#. button, the Exit when done window's countdown (#2487): MDM exits at once
+msgid "Exit now"
+msgstr ""
+
 #. text in the Checksum window
 msgid "Expected checksum (MD5, SHA-1, SHA-256, SHA-512 or CRC32):"
 msgstr "예상 체크섬(MD5, SHA-1, SHA-256, SHA-512 또는 CRC32):"
@@ -7023,6 +7033,12 @@ msgstr "Mister Download Manager이(가) 응답을 중지했습니다."
 msgid "Mister Download Manager stopped responding for a while"
 msgstr "Mister Download Manager이(가) 잠시 응답을 중지했습니다."
 
+#. text in a dialog box
+#. the Exit when done window (#2487), once every download has finished: a countdown, Cancel keeps MDM open
+#. {n} = a number (keep the braces as they are)
+msgid "Mister Download Manager will exit in {n} seconds."
+msgstr ""
+
 #. text in the Options window
 #. \\n starts a new line: break lines where they fit the translation
 msgid "Mister Download Manager writes every connection straight into the final\nfile (a sparse part file next to it), so no temporary directory and no\nassembling step are needed."
@@ -9633,6 +9649,11 @@ msgstr "{name} 다시 시작"
 msgid "Resumed"
 msgstr "다운로드를 이어받았습니다."
 
+#. text in the Options window; text in settingsnames.rs
+#. Options → Connection (#2694): label before a number box: how many times a download that failed for a reason that may pass (the network, a busy server) starts again by itself; 0 = never
+msgid "Retries when a download fails:"
+msgstr ""
+
 #. button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phonedl.rs; text in phonesystem.rs
 #. button: check for updates again
 msgid "Retry"
@@ -9643,6 +9664,12 @@ msgstr "다시 시도"
 #. {name} = a file name (keep the braces as they are)
 msgid "Retry {name}"
 msgstr "{name} 다시 시도"
+
+#. text in the download list (sizes, speeds, status)
+#. a download's status (#2694): it failed for a reason that may pass (the network, a busy server) and starts again by itself in {n} seconds; this is try {try} of the {of} set in Options → Connection
+#. {n} = a number (keep the braces as they are)
+msgid "Retrying in {n} s ({try} of {of})"
+msgstr ""
 
 #. text in a download's progress window
 #. a connection's state: it failed and tries again, with the reason
@@ -13230,7 +13257,7 @@ msgstr "컴퓨터 끄기"
 msgid "Turn off computer when done"
 msgstr "완료 시 컴퓨터 끄기"
 
-#. button in a dialog box
+#. text in a dialog box
 msgid "Turn off now"
 msgstr "지금 끄기"
 

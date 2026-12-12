@@ -342,7 +342,9 @@ right-to-left window.
   that expired doesn't stop it either: **Refresh download address** waits for the new one from
   your browser or the clipboard, checks it is the same file first, and goes on
   ([how](docs/guide-resume-broken-download.md#when-the-link-has-expired)). For a video, it reads
-  the page you picked it on for the stream's new address by itself.
+  the page you picked it on for the stream's new address by itself. A download that fails
+  because of the network or a busy server can start again by itself a few times
+  ([Options → Connection](docs/options.md#connection)).
 - **Plays a video or song while it downloads**: right-click it → **Preview**, and MDM fetches it
   from the start first ([how](docs/download-list.md#opening-a-download)).
 - **Site rules**: a User-Agent, extra request headers, a number of connections, "connect the
@@ -398,7 +400,7 @@ right-to-left window.
   Resume) that stays on top while the main window waits in the notification area, where you
   left it ([how](docs/getting-started.md#mini-mode)).
 - **Downloads overnight** with queues and a scheduler that can wake the computer, then shuts it
-  down if you like. Drag files into the order you want on the Scheduler's **Files in the queue** tab, or select several with a box.
+  down (or exits MDM, after a countdown you can cancel) if you like. Drag files into the order you want on the Scheduler's **Files in the queue** tab, or select several with a box.
 - **Through your VPN only**, if you want: hold every download to one network adapter, with a kill
   switch, and choose an encrypted DNS. Each download shows its server's country.
 - **From your phone, or on a server**: control MDM from a phone on your home network, or run it

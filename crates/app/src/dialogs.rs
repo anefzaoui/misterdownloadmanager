@@ -6031,8 +6031,10 @@ impl LimitNotice {
 /// download's own "Turn off computer when done" turned the computer off 30 s after that one
 /// finished, and the others still running were cut off), saying how many; then, for Turn off, a
 /// 30 s countdown that can be cancelled (or skipped) before the computer shuts down, sleeps or
-/// hibernates. Hang up and Exit act once the wait is over, without a countdown, as before. IDM's
-/// own prompt is [unknown] (lab); turning a computer off unannounced is not acceptable.
+/// hibernates, and a 10 s one before MDM exits (#2487: Options → Downloads' "Exit MDM when all
+/// downloads finish" would otherwise end MDM the moment the last download finished, with no
+/// way out). Hang up acts once the wait is over, without a countdown, as before. IDM's own
+/// prompt is [unknown] (lab); turning a computer off unannounced is not acceptable.
 pub struct WhenDoneCountdown {
     w: crate::queue::WhenDone,
     /// When the countdown ends: none while downloads run or finish (it hasn't started).
@@ -6052,6 +6054,8 @@ pub enum WhenDoneStep {
 
 impl WhenDoneCountdown {
     pub const SECONDS: u64 = 30;
+    /// The countdown before MDM exits (#2487): long enough to see it and press Cancel.
+    pub const EXIT_SECONDS: u64 = 10;
 
     pub fn new(w: crate::queue::WhenDone) -> Self {
         WhenDoneCountdown { w, deadline: None }
@@ -6081,12 +6085,19 @@ impl WhenDoneCountdown {
             self.deadline = None;
             return WhenDoneStep::Waiting(busy);
         }
-        if self.w.turn_off.is_none() {
-            return WhenDoneStep::Act;
+        let seconds = match (self.w.turn_off, self.w.exit) {
+            (Some(_), _) => Self::SECONDS,
+            (None, true) => Self::EXIT_SECONDS,
+            (None, false) => return WhenDoneStep::Act,
+        };
+        if self.deadline.is_none() {
+            tracing::info!(
+                "when done: nothing is running any more; {seconds} s to Cancel before it acts"
+            );
         }
         let end = *self
             .deadline
-            .get_or_insert(now + std::time::Duration::from_secs(Self::SECONDS));
+            .get_or_insert(now + std::time::Duration::from_secs(seconds));
         let left = end.saturating_duration_since(now);
         if left.is_zero() {
             WhenDoneStep::Act
@@ -6143,6 +6154,10 @@ impl WhenDoneCountdown {
             WhenDoneStep::Counting(_) | WhenDoneStep::Act => {
                 let n = seconds(left_of(step));
                 let sentence = match self.w.turn_off {
+                    None => {
+                        // i18n: the Exit when done window (#2487), once every download has finished: a countdown, Cancel keeps MDM open
+                        crate::i18n::t("Mister Download Manager will exit in {n} seconds.")
+                    }
                     Some(TurnOff::Sleep) => {
                         crate::i18n::t("The computer will go to sleep in {n} seconds.")
                     }
@@ -6165,6 +6180,14 @@ impl WhenDoneCountdown {
     pub fn show(&mut self, ctx: &egui::Context, busy: usize) -> Outcome<()> {
         let step = self.step(busy, std::time::Instant::now());
         if step == WhenDoneStep::Act {
+            return Outcome::Done(());
+        }
+        // A phone's "Close the app" (only a queue's) closes it once its downloads are done, as
+        // before: a desktop window isn't drawn there.
+        if crate::app::phone::active(ctx)
+            && self.w.turn_off.is_none()
+            && matches!(step, WhenDoneStep::Counting(_))
+        {
             return Outcome::Done(());
         }
         ctx.request_repaint_after(std::time::Duration::from_millis(250));
@@ -6208,6 +6231,13 @@ impl WhenDoneCountdown {
                 // While it waits, Cancel alone: nothing turns the computer off before the
                 // downloads are done. As wide as their labels in this language (#192): a longer
                 // one pushes Cancel right.
+                // Exit's countdown acts with "Exit now", Turn off's with "Turn off now".
+                let now_label = if self.w.turn_off.is_none() {
+                    // i18n: button, the Exit when done window's countdown (#2487): MDM exits at once
+                    crate::i18n::mark("Exit now")
+                } else {
+                    crate::i18n::mark("Turn off now")
+                };
                 let row = if waiting {
                     winui::button_row_from_left(
                         &p,
@@ -6220,7 +6250,7 @@ impl WhenDoneCountdown {
                     winui::button_row_from_left(
                         &p,
                         &[
-                            ("Turn off now", 94.0 + shift, 90.0),
+                            (now_label, 94.0 + shift, 90.0),
                             ("Cancel", 194.0 + shift, 73.0),
                         ],
                         10.0,
@@ -6232,7 +6262,7 @@ impl WhenDoneCountdown {
                     && winui::button_light(
                         ui,
                         r(o, row[0].0, y, row[0].1, 21.0),
-                        "Turn off now",
+                        now_label,
                         ButtonKind::Normal,
                         false,
                     )
