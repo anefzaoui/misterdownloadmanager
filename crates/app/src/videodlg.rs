@@ -5609,7 +5609,7 @@ mod tests {
         assert!(!add.named, "the name MDM gave");
         assert!(add.subs.embed, "an MKV holds them");
         // A sound alone: its own file, the choice kept for the next video.
-        d.pick("audio only, original m4a");
+        d.pick("audio only original m4a");
         assert!(d.name.ends_with(".m4a"), "{}", d.name);
         let Some(VideoOut::One(add)) = d.added() else {
             panic!("one download")
