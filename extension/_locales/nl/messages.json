@@ -131,6 +131,24 @@
   "popup_access_allow": {
     "message": "Toestaan op alle sites"
   },
+  "popup_cookies_ask": {
+    "message": "$site$ wil dat je bent aangemeld voor de video's. Mister Download Manager de cookies van deze browser laten gebruiken voor een site wanneer die ze nodig heeft? Ze blijven op deze computer.",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "video.example.com"
+      }
+    }
+  },
+  "popup_cookies_allow": {
+    "message": "Toestaan"
+  },
+  "popup_cookies_no": {
+    "message": "Nee, bedankt"
+  },
+  "popup_cookies": {
+    "message": "De aanmelding van deze browser gebruiken als een videosite die nodig heeft"
+  },
   "popup_store_firefox": {
     "message": "Toevoegen via addons.mozilla.org"
   },
@@ -938,5 +956,8 @@
   },
   "video_sub_none": {
     "message": "Geen"
+  },
+  "video_cookies_hint": {
+    "message": "Deze site wil dat je bent aangemeld. Om Mister Download Manager je aanmelding hier te laten gebruiken, klik je op de knop ervan in de werkbalk van de browser, kies je Toestaan en probeer je het opnieuw."
   }
 }

@@ -131,6 +131,24 @@
   "popup_access_allow": {
     "message": "সব সাইটে অনুমতি দিন"
   },
+  "popup_cookies_ask": {
+    "message": "$site$ তার ভিডিওর জন্য আপনাকে সাইন ইন অবস্থায় চায়। কোনো সাইটের প্রয়োজন হলে Mister Download Manager কে এই ব্রাউজারের কুকি ব্যবহার করতে দেবেন? সেগুলো এই কম্পিউটারেই থাকে।",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "video.example.com"
+      }
+    }
+  },
+  "popup_cookies_allow": {
+    "message": "অনুমতি দিন"
+  },
+  "popup_cookies_no": {
+    "message": "না, ধন্যবাদ"
+  },
+  "popup_cookies": {
+    "message": "কোনো ভিডিও সাইটের প্রয়োজন হলে এই ব্রাউজারের সাইন-ইন ব্যবহার করুন"
+  },
   "popup_store_firefox": {
     "message": "addons.mozilla.org থেকে যোগ করুন"
   },
@@ -938,5 +956,8 @@
   },
   "video_sub_none": {
     "message": "কিছুই না"
+  },
+  "video_cookies_hint": {
+    "message": "এই সাইটটি আপনাকে সাইন ইন অবস্থায় চায়। এখানে Mister Download Manager কে আপনার সাইন-ইন ব্যবহার করতে দিতে, ব্রাউজারের টুলবারে তার বোতামে ক্লিক করে অনুমতি দিন বেছে নিন, তারপর আবার চেষ্টা করুন।"
   }
 }

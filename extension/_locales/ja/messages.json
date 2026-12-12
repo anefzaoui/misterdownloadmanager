@@ -131,6 +131,24 @@
   "popup_access_allow": {
     "message": "すべてのサイトで許可"
   },
+  "popup_cookies_ask": {
+    "message": "$site$ の動画にはサインインが必要です。サイトが必要とするときに、Mister Download Manager がこのブラウザーの Cookie を使えるようにしますか? Cookie はこのコンピューターから出ません。",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "video.example.com"
+      }
+    }
+  },
+  "popup_cookies_allow": {
+    "message": "許可"
+  },
+  "popup_cookies_no": {
+    "message": "許可しない"
+  },
+  "popup_cookies": {
+    "message": "動画サイトが必要とするときは、このブラウザーのサインインを使う"
+  },
   "popup_store_firefox": {
     "message": "addons.mozilla.org から追加"
   },
@@ -938,5 +956,8 @@
   },
   "video_sub_none": {
     "message": "なし"
+  },
+  "video_cookies_hint": {
+    "message": "このサイトではサインインが必要です。ここで Mister Download Manager にサインインを使わせるには、ブラウザーのツール バーにあるそのボタンをクリックして [許可] を選び、もう一度お試しください。"
   }
 }

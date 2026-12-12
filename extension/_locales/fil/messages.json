@@ -131,6 +131,24 @@
   "popup_access_allow": {
     "message": "Payagan sa lahat ng site"
   },
+  "popup_cookies_ask": {
+    "message": "Gusto ng $site$ na naka-sign in ka para sa mga video nito. Payagan ang Mister Download Manager na gamitin ang cookies ng browser na ito para sa isang site kapag kailangan nito? Mananatili ang mga ito sa computer na ito.",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "video.example.com"
+      }
+    }
+  },
+  "popup_cookies_allow": {
+    "message": "Payagan"
+  },
+  "popup_cookies_no": {
+    "message": "Hindi, salamat"
+  },
+  "popup_cookies": {
+    "message": "Gamitin ang sign-in ng browser na ito kapag kailangan ito ng isang video site"
+  },
   "popup_store_firefox": {
     "message": "Idagdag ito mula sa addons.mozilla.org"
   },
@@ -938,5 +956,8 @@
   },
   "video_sub_none": {
     "message": "Wala"
+  },
+  "video_cookies_hint": {
+    "message": "Gusto ng site na ito na naka-sign in ka. Para magamit ng Mister Download Manager ang iyong sign-in dito, i-click ang button nito sa toolbar ng browser at piliin ang Payagan, saka subukang muli."
   }
 }

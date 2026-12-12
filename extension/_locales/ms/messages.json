@@ -131,6 +131,24 @@
   "popup_access_allow": {
     "message": "Benarkan di semua tapak"
   },
+  "popup_cookies_ask": {
+    "message": "$site$ mahu anda log masuk untuk videonya. Benarkan Mister Download Manager menggunakan kuki penyemak imbas ini untuk laman apabila laman itu memerlukannya? Kuki kekal di komputer ini.",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "video.example.com"
+      }
+    }
+  },
+  "popup_cookies_allow": {
+    "message": "Benarkan"
+  },
+  "popup_cookies_no": {
+    "message": "Tidak, terima kasih"
+  },
+  "popup_cookies": {
+    "message": "Gunakan log masuk penyemak imbas ini apabila laman video memerlukannya"
+  },
   "popup_store_firefox": {
     "message": "Tambahkannya daripada addons.mozilla.org"
   },
@@ -938,5 +956,8 @@
   },
   "video_sub_none": {
     "message": "Tiada"
+  },
+  "video_cookies_hint": {
+    "message": "Laman ini mahu anda log masuk. Untuk membenarkan Mister Download Manager menggunakan log masuk anda di sini, klik butangnya pada bar alat penyemak imbas dan pilih Benarkan, kemudian cuba lagi."
   }
 }

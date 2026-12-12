@@ -131,6 +131,24 @@
   "popup_access_allow": {
     "message": "Atļaut visās vietnēs"
   },
+  "popup_cookies_ask": {
+    "message": "$site$ vēlas, lai jūs būtu pierakstījies tās video skatīšanai. Vai atļaut Mister Download Manager izmantot šīs pārlūkprogrammas sīkfailus vietnei, kad tie vajadzīgi? Tie paliek šajā datorā.",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "video.example.com"
+      }
+    }
+  },
+  "popup_cookies_allow": {
+    "message": "Atļaut"
+  },
+  "popup_cookies_no": {
+    "message": "Nē, paldies"
+  },
+  "popup_cookies": {
+    "message": "Izmantot šīs pārlūkprogrammas pierakstīšanos, kad tā vajadzīga video vietnei"
+  },
   "popup_store_firefox": {
     "message": "Pievienot no addons.mozilla.org"
   },
@@ -938,5 +956,8 @@
   },
   "video_sub_none": {
     "message": "Nav"
+  },
+  "video_cookies_hint": {
+    "message": "Šī vietne vēlas, lai jūs būtu pierakstījies. Lai Mister Download Manager šeit varētu izmantot jūsu pierakstīšanos, noklikšķiniet uz tā pogas pārlūkprogrammas rīkjoslā, izvēlieties Atļaut un mēģiniet vēlreiz."
   }
 }

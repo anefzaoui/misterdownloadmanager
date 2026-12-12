@@ -131,6 +131,24 @@
   "popup_access_allow": {
     "message": "Consenti su tutti i siti"
   },
+  "popup_cookies_ask": {
+    "message": "$site$ vuole che tu abbia effettuato l’accesso per i suoi video. Consentire a Mister Download Manager di usare i cookie di questo browser per un sito quando ne ha bisogno? Restano su questo computer.",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "video.example.com"
+      }
+    }
+  },
+  "popup_cookies_allow": {
+    "message": "Consenti"
+  },
+  "popup_cookies_no": {
+    "message": "No, grazie"
+  },
+  "popup_cookies": {
+    "message": "Usa l’accesso di questo browser quando un sito di video ne ha bisogno"
+  },
   "popup_store_firefox": {
     "message": "Aggiungila da addons.mozilla.org"
   },
@@ -938,5 +956,8 @@
   },
   "video_sub_none": {
     "message": "Nessuno"
+  },
+  "video_cookies_hint": {
+    "message": "Questo sito vuole che tu abbia effettuato l’accesso. Per consentire a Mister Download Manager di usare qui il tuo accesso, fai clic sul suo pulsante nella barra degli strumenti del browser, scegli Consenti e riprova."
   }
 }

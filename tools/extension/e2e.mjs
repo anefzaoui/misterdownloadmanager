@@ -86,8 +86,11 @@
 // the host couldn't start gets the button once it can, no reload; then MDM started by a click, and
 // reached after it quits and starts again, #474), start (MDM not running: the host starts it),
 // exclude (the toolbar button's "Never take downloads from <site>" says it worked, and is switched
-// off again, #404), recent (the popup's Downloads tab: MDM's downloads with their icons, states and
-// actions, the toolbar button's count, #1496),
+// off again, #404), videocookies (a video on 127.0.0.1 that needs a cookie: its look-up goes
+// without the site's cookies first; MDM says the site wants a session, and the add-on asks once
+// more with them only once allowed, which its popup asks once, #2737; needs yt-dlp), recent (the
+// popup's Downloads tab: MDM's downloads with their icons, states and actions, the toolbar
+// button's count, #1496),
 // remote (Send downloads to → Another MDM, #157: paired from the popup, a link downloaded by a
 // headless MDM; E2E_REMOTE_URL for one running elsewhere, such as the Docker image: remoteServer),
 // remotelinks (Download all links and Download selected links to that other MDM: the types MDM
@@ -2942,6 +2945,18 @@ async function videoButtonFollowsOptions(session) {
   return done.join("; ");
 }
 
+// #2737: the optional cookies permission taken back after a case that granted it.
+async function probeRemove(t) {
+  const popup = await t.session.tab(`${t.session.base}popup.html`);
+  try {
+    await popup.evaluate(`(globalThis.browser ?? chrome).permissions.remove({ permissions: ["cookies"] })`);
+    await popup.evaluate(`(globalThis.browser ?? chrome).storage.local.remove("cookiesAsk").then(() => true)`);
+  } finally {
+    await popup.close();
+  }
+  await t.session.inBrowser(`(Services.prefs.setBoolPref("extensions.webextOptionalPermissionPrompts", true), "set")`).catch(() => {});
+}
+
 // ---- the cases ---------------------------------------------------------------------------------
 
 class Skip extends Error {}
@@ -5444,6 +5459,133 @@ thumb.addEventListener("mouseleave", () => { preview.classList.add("off"); docum
       // Never left listed for the next case.
       if (listed()) await ipc({ include_site: site }).catch(() => {});
     }
+  },
+
+  // #2737: the "cookies" permission is optional. A video on 127.0.0.1 from a members' site (the
+  // lab's /page?hls=1&member=NAME: its first request, the page's player's, gets the stream, any
+  // later one only with the cookie NAME), signed in after the player loaded, so that only the browser's cookie store has
+  // the cookie: the button's look-up goes without the store's cookies and the site refuses it
+  // (403); MDM says the site wants the visitor's session. Not allowed (as installed): the menu
+  // says MDM's words and where to allow it, no second try, no request with the cookie, and the
+  // popup asks once. Allowed (Firefox, its prompt off for the test; Chromium can't answer it
+  // headless): the look-up asked once more with the site's cookies finds the qualities. The
+  // cookie's value is in none of MDM's logs. E2E_SHOTS: <lang>-<scheme>-cookies-menu.png,
+  // -cookies-ask.png, -cookies-setting.png.
+  async videocookies(t) {
+    if (!ytdlp) throw new Skip("no yt-dlp (E2E_YTDLP or PATH)");
+    if (!t.session.tab || !t.session.base) throw new Skip("the popup in a tab of its own");
+    const shots = process.env.E2E_SHOTS ? path.resolve(process.env.E2E_SHOTS) : "";
+    const lang = process.env.E2E_LANG || "en";
+    const tag = `${lang}-${process.env.E2E_COLOR_SCHEME || "system"}`;
+    // The cookie by its name: its value is in no address, so a log that has it took it from a cookie.
+    const tok = `v${t.name.replace(/\W/g, "")}${Date.now().toString(36)}`;
+    const manifest = "/hls/master.m3u8";
+    // A fresh members' stream for each look at it (the lab serves its first request, the player's).
+    let page = "";
+    const api = "(globalThis.browser ?? chrome)";
+    // MDM's and yt-dlp's requests for the stream, not the page's own (a browser's fetch from the
+    // page, Sec-Fetch-Mode: cors, which sends the browser's cookies as any page's does).
+    const ours = async () => (await requests(manifest)).filter((e) => e.sec_fetch_mode !== "cors");
+    // The look-ups the host passed on (MDM's log), and our requests that carried the cookie:
+    // never a cookie's value.
+    const asked = async () => ({ lookups: lookupsLogged().length, carried: (await ours()).filter((e) => (e.cookie || "").includes("sid2737=")).length });
+    const menu = async (want) => {
+      await t.session.navigate(`${LAB}/cookie?clear=sid2737`);
+      page = `${LAB}/page?hls=1&member=sid2737&seed=${Date.now()}&title=${encodeURIComponent("Members clip")}`;
+      await t.session.navigate(page);
+      const state = await until("the stream player", 15000, () => t.session.evaluate("document.body.dataset.stream || ''"));
+      if (state !== "done") throw new Error(`the page's player: ${state}`);
+      const v = await until("the video", 10000, () => rect(t.session, "#player"));
+      // Signed in after the player asked: the cookie is the store's alone.
+      await t.session.evaluate(`(document.cookie = "sid2737=${tok}; path=/", true)`);
+      if (!(await hover(t.session, v))) throw new Error("no button over the video");
+      await clickArrow(t.session);
+      return until(want, 60000, async () => {
+        const m = await t.session.picks();
+        if (!m || m.busy) return null;
+        return m.rows.length > 1 || m.note ? m : null;
+      });
+    };
+    const popupFor = () => t.session.tab(`${t.session.base}popup.html?page=${encodeURIComponent(page)}`);
+    const done = [];
+    // As installed: not allowed.
+    let probe = await popupFor();
+    const granted = () => probe.evaluate(`${api}.permissions.contains({ permissions: ["cookies"] })`);
+    try {
+      if (await granted()) throw new Error("the cookies permission is granted as installed");
+    } finally {
+      await probe.close();
+    }
+    const before = await asked();
+    const refused = await menu("the menu's answer, not allowed");
+    if (refused.rows.length > 1) throw new Error(`the video found without its cookie: ${JSON.stringify(refused.rows.map((r) => r.name))}`);
+    if (lang === "en" && !/toolbar/i.test(refused.note)) throw new Error(`the menu doesn't say where to allow it: "${refused.note}"`);
+    if (shots && t.session.shot) await t.session.shot(path.join(shots, `${tag}-cookies-menu.png`), refused.box && { l: refused.box.l - 300, t: refused.box.t - 40, r: refused.box.r + 20, b: refused.box.b + 20 });
+    await sleep(2000); // sleep-ok: the point of the test, no request with the cookie comes in that time
+    const one = await asked();
+    // The button may ask more than once itself (its pointer's rest, then the click on a failed
+    // one): what the add-on must never do without the permission is send the store's cookie.
+    if (one.lookups - before.lookups < 1) throw new Error("not allowed: no look-up");
+    if (one.carried !== before.carried) throw new Error(`not allowed: a request carried the store's cookie`);
+    done.push(`not allowed: ${one.lookups - before.lookups} look-up(s) by the button, refused, no request with the store's cookie, the menu says where to allow it`);
+    // The popup asks once, on that site.
+    let popup = await popupFor();
+    try {
+      await until("the popup's question", 10000, () => popup.evaluate(`!document.getElementById("cookies-ask").hidden`).catch(() => false));
+      await sleep(300); // sleep-ok: the popup's paint settles before the picture
+      if (shots && popup.shot) await popup.shot(path.join(shots, `${tag}-cookies-ask.png`));
+      if (!t.session.inBrowser) {
+        // Chromium: its prompt can't be answered headless. "No, thanks": never asked again.
+        await popup.evaluate(`document.getElementById("cookies-no").click(), true`);
+        await until("the question gone", 5000, () => popup.evaluate(`document.getElementById("cookies-ask").hidden`));
+        done.push("the popup asked; No, thanks");
+      } else {
+        // Firefox: allowed (its optional permissions granted without the prompt, for the test).
+        await t.session.inBrowser(`(Services.prefs.setBoolPref("extensions.webextOptionalPermissionPrompts", false), "set")`);
+        await popup.click("#cookies-allow");
+        await until("the permission granted", 10000, () => popup.evaluate(`${api}.permissions.contains({ permissions: ["cookies"] })`));
+        done.push("the popup asked; allowed");
+      }
+    } finally {
+      await popup.close();
+    }
+    popup = await popupFor();
+    try {
+      await sleep(1000); // sleep-ok: the point of the test, the question doesn't come back in that time
+      if (!(await popup.evaluate(`document.getElementById("cookies-ask").hidden`))) throw new Error("the popup asks again");
+      // Settings' switch, any time: shown where the permission is optional.
+      await popup.evaluate(`document.getElementById("tab-settings").click(), true`);
+      const row = await until("Settings' cookies switch", 5000, () => popup.evaluate(`(() => { const r = document.getElementById("cookies-row"); if (!r || r.hidden || r.offsetParent === null) return null; r.scrollIntoView({ block: "center" }); return { on: document.getElementById("cookies").checked }; })()`));
+      if (shots && popup.shot) await popup.shot(path.join(shots, `${tag}-cookies-setting.png`));
+      done.push(`Settings' switch ${row.on ? "on" : "off"}`);
+    } finally {
+      await popup.close();
+    }
+    done.push("not asked again");
+    if (t.session.inBrowser) {
+      try {
+        const found = await menu("the menu's qualities, allowed");
+        if (found.rows.length < 2) throw new Error(`allowed, still: "${found.note}"`);
+        // This page's stream (its seed): the player's request, then the look-up without the
+        // cookie, refused, and only then requests with it.
+        const seed = new URL(page).searchParams.get("seed");
+        const mine = (await ours()).filter((e) => (e.query || "").includes(`seed=${seed}`));
+        const first = mine.findIndex((e) => (e.cookie || "").includes("sid2737="));
+        if (first < 0) throw new Error("allowed: no request carried the store's cookie");
+        const refusedFirst = mine.slice(0, first).filter((e) => e.status === 403 && !(e.cookie || "").includes("sid2737=")).length;
+        if (!refusedFirst) throw new Error(`allowed: the cookie went before the site refused (${mine.map(brief).join("; ")})`);
+        const withIt = mine.slice(first).filter((e) => (e.cookie || "").includes("sid2737="));
+        done.push(`allowed: ${refusedFirst} request(s) without the cookie refused, then ${withIt.length} with it (${withIt.map((e) => e.status).join(", ")}), ${found.rows.length - 1} quality(ies) found`);
+      } finally {
+        await probeRemove(t);
+      }
+    }
+    // The cookie's value is in none of MDM's logs.
+    const logs = path.join(data, "logs");
+    const leaked = (fs.existsSync(logs) ? fs.readdirSync(logs) : []).filter((f) => fs.readFileSync(path.join(logs, f), "latin1").includes(tok));
+    if (leaked.length) throw new Error(`the cookie's value in MDM's log: ${leaked.join(", ")}`);
+    done.push("its value in no log");
+    return done.join("; ");
   },
 
   // #2471: the add-on says the app's version as people read it (0.6.0-pre.1 between releases),

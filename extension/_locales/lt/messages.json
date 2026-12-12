@@ -131,6 +131,24 @@
   "popup_access_allow": {
     "message": "Leisti visose svetainėse"
   },
+  "popup_cookies_ask": {
+    "message": "$site$ nori, kad būtumėte prisijungę jos vaizdo įrašams. Leisti Mister Download Manager naudoti šios naršyklės slapukus svetainei, kai jų reikia? Jie lieka šiame kompiuteryje.",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "video.example.com"
+      }
+    }
+  },
+  "popup_cookies_allow": {
+    "message": "Leisti"
+  },
+  "popup_cookies_no": {
+    "message": "Ne, ačiū"
+  },
+  "popup_cookies": {
+    "message": "Naudoti šios naršyklės prisijungimą, kai jo reikia vaizdo įrašų svetainei"
+  },
   "popup_store_firefox": {
     "message": "Pridėti iš addons.mozilla.org"
   },
@@ -938,5 +956,8 @@
   },
   "video_sub_none": {
     "message": "Nėra"
+  },
+  "video_cookies_hint": {
+    "message": "Ši svetainė nori, kad būtumėte prisijungę. Kad Mister Download Manager galėtų čia naudoti jūsų prisijungimą, spustelėkite jo mygtuką naršyklės įrankių juostoje, pasirinkite Leisti ir bandykite dar kartą."
   }
 }

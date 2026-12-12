@@ -131,6 +131,24 @@
   "popup_access_allow": {
     "message": "Engedélyezés minden webhelyen"
   },
+  "popup_cookies_ask": {
+    "message": "A(z) $site$ azt szeretné, hogy be legyen jelentkezve a videóihoz. Használhatja a Mister Download Manager ennek a böngészőnek a sütijeit egy webhelyhez, amikor szüksége van rájuk? Ezen a számítógépen maradnak.",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "video.example.com"
+      }
+    }
+  },
+  "popup_cookies_allow": {
+    "message": "Engedélyezés"
+  },
+  "popup_cookies_no": {
+    "message": "Nem, köszönöm"
+  },
+  "popup_cookies": {
+    "message": "A böngésző bejelentkezésének használata, ha egy videós webhelynek szüksége van rá"
+  },
   "popup_store_firefox": {
     "message": "Hozzáadás az addons.mozilla.org webhelyről"
   },
@@ -938,5 +956,8 @@
   },
   "video_sub_none": {
     "message": "Nincs"
+  },
+  "video_cookies_hint": {
+    "message": "Ez a webhely azt szeretné, hogy be legyen jelentkezve. Ha azt szeretné, hogy a Mister Download Manager itt használja a bejelentkezését, kattintson a gombjára a böngésző eszköztárán, válassza az Engedélyezés lehetőséget, majd próbálja újra."
   }
 }

@@ -131,6 +131,24 @@
   "popup_access_allow": {
     "message": "السماح على كل المواقع"
   },
+  "popup_cookies_ask": {
+    "message": "يريد $site$ أن تكون مسجلا الدخول لمشاهدة مقاطع الفيديو الخاصة به. هل تسمح لـ Mister Download Manager باستخدام ملفات تعريف الارتباط في هذا المستعرض لموقع ما عندما يحتاجها؟ تبقى على هذا الكمبيوتر.",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "video.example.com"
+      }
+    }
+  },
+  "popup_cookies_allow": {
+    "message": "السماح"
+  },
+  "popup_cookies_no": {
+    "message": "لا، شكرا"
+  },
+  "popup_cookies": {
+    "message": "استخدام تسجيل الدخول في هذا المستعرض عندما يحتاجه موقع فيديو"
+  },
   "popup_store_firefox": {
     "message": "أضفه من addons.mozilla.org"
   },
@@ -938,5 +956,8 @@
   },
   "video_sub_none": {
     "message": "لا شيء"
+  },
+  "video_cookies_hint": {
+    "message": "يريد هذا الموقع أن تكون مسجلا الدخول. للسماح لـ Mister Download Manager باستخدام تسجيل دخولك هنا، انقر على زره في شريط أدوات المستعرض واختر السماح، ثم حاول مرة أخرى."
   }
 }

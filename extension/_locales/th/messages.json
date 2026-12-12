@@ -131,6 +131,24 @@
   "popup_access_allow": {
     "message": "อนุญาตในทุกไซต์"
   },
+  "popup_cookies_ask": {
+    "message": "$site$ ต้องการให้คุณลงชื่อเข้าใช้เพื่อดูวิดีโอ อนุญาตให้ Mister Download Manager ใช้คุกกี้ของเบราว์เซอร์นี้สำหรับไซต์เมื่อไซต์ต้องการหรือไม่ คุกกี้จะอยู่ในคอมพิวเตอร์เครื่องนี้เท่านั้น",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "video.example.com"
+      }
+    }
+  },
+  "popup_cookies_allow": {
+    "message": "อนุญาต"
+  },
+  "popup_cookies_no": {
+    "message": "ไม่ ขอบคุณ"
+  },
+  "popup_cookies": {
+    "message": "ใช้การลงชื่อเข้าใช้ของเบราว์เซอร์นี้เมื่อไซต์วิดีโอต้องการ"
+  },
   "popup_store_firefox": {
     "message": "เพิ่มจาก addons.mozilla.org"
   },
@@ -938,5 +956,8 @@
   },
   "video_sub_none": {
     "message": "ไม่มี"
+  },
+  "video_cookies_hint": {
+    "message": "ไซต์นี้ต้องการให้คุณลงชื่อเข้าใช้ หากต้องการให้ Mister Download Manager ใช้การลงชื่อเข้าใช้ของคุณที่นี่ ให้คลิกปุ่มของโปรแกรมในแถบเครื่องมือของเบราว์เซอร์แล้วเลือก อนุญาต จากนั้นลองอีกครั้ง"
   }
 }

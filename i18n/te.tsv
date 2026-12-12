@@ -11530,6 +11530,10 @@ extension	All	అన్నీ
 #. the trailing ... means it is still going on: keep it
 #, machine
 extension	All qualities and subtitles...	అన్ని నాణ్యతలు మరియు ఉపశీర్షికలు...
+#. text in the browser extension
+#. button after popup_cookies_ask: the browser then asks the user to let the extension read cookies
+#, machine
+extension	Allow	అనుమతించండి
 #, machine
 extension	Allow on all sites	అన్ని సైట్‌లలో అనుమతించు
 #. text in the browser extension
@@ -11997,6 +12001,10 @@ extension	No video or sound found on this page yet. Play it, then open this agai
 #, machine
 extension	No video to download here	ఇక్కడ డౌన్‌లోడ్ చేయడానికి వీడియో లేదు
 #. text in the browser extension
+#. button after popup_cookies_ask: the extension won't ask again (the Settings tab's switch can still allow it)
+#, machine
+extension	No, thanks	వద్దు, ధన్యవాదాలు
+#. text in the browser extension
 #. video overlay menu chip to download video without subtitles
 #, machine
 extension	None	ఏవీ లేవు
@@ -12328,6 +12336,10 @@ extension	This page	ఈ పేజీ
 #, machine
 extension	This page's player streams its video in pieces, so there's no file to list. Point at the video and use its Download video button.	ఈ పేజీ ప్లేయర్ వీడియోను ముక్కలుగా స్ట్రీమ్ చేస్తుంది, కాబట్టి జాబితాలో చూపడానికి ఫైల్ లేదు. వీడియోపై పాయింటర్ ఉంచి దాని «వీడియోను డౌన్‌లోడ్ చేయండి» బటన్‌ను ఉపయోగించండి.
 #. text in the browser extension
+#. under a failed video look-up in the video button's menu, when the site refused for want of a sign-in and the extension isn't allowed to read cookies yet; keep the name Mister Download Manager as it is
+#, machine
+extension	This site wants you signed in. To let Mister Download Manager use your sign-in here, click its button in the browser's toolbar and choose Allow, then try again.	ఈ సైట్ మీరు సైన్ ఇన్ అయి ఉండాలని కోరుతోంది. ఇక్కడ మీ సైన్-ఇన్‌ను Mister Download Manager ఉపయోగించేలా, బ్రౌజర్ టూల్‌బార్‌లోని దాని బటన్‌ను క్లిక్ చేసి అనుమతించండి ఎంచుకోండి, ఆపై మళ్లీ ప్రయత్నించండి.
+#. text in the browser extension
 #. said briefly in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) when the system has no way to do it
 #, machine
 extension	This system can't do that.	ఈ సిస్టమ్‌లో అది సాధ్యం కాదు.
@@ -12352,6 +12364,10 @@ extension	Update Mister Download Manager to use everything this extension offers
 #. why a download stayed with the browser: the app's setting 'Use advanced browser integration' is off; keep the setting's name as the app shows it
 #, machine
 extension	Use advanced browser integration is off in Options → General.	ఎంపికలు → సాధారణలో అధునాతన బ్రౌజర్ ఇంటిగ్రేషన్‌ను ఉపయోగించు అనేది ఆఫ్ చేయబడింది.
+#. text in the browser extension
+#. switch in the Settings tab of the toolbar button's popup: on, the extension may read this browser's cookies and gives a site's cookies to Mister Download Manager when that site refused a video for want of a sign-in; the browser asks once to allow it
+#, machine
+extension	Use this browser's sign-in when a video site needs it	వీడియో సైట్‌కు అవసరమైనప్పుడు ఈ బ్రౌజర్ సైన్-ఇన్‌ను ఉపయోగించండి
 #. text in the browser extension
 #. tab above the list of qualities in the menu under the download button over a video: the choices that include picture (video with sound); short, one word
 #, machine
@@ -12406,6 +12422,11 @@ extension	{file} will be deleted from your computer, and the download taken off 
 #. in the This page tab of the toolbar button's popup: how many of the pictures found pass the size and type filters, and will be sent
 #, machine
 extension	{shown} of {total} selected	{total}లో {shown} ఎంపిక చేయబడింది
+#. text in the browser extension
+#. one line at the top of the toolbar button's popup, shown once, after a video site refused Mister Download Manager because it wants the visitor signed in (or an age or bot check passed); followed by the buttons popup_cookies_allow and popup_cookies_no; keep the name Mister Download Manager as it is
+#. {site} = a web site's name such as "example.com" (keep the braces as they are)
+#, machine
+extension	{site} wants you signed in for its videos. Let Mister Download Manager use this browser's cookies for a site when it needs them? They stay on this computer.	{site} దాని వీడియోల కోసం మీరు సైన్ ఇన్ అయి ఉండాలని కోరుతోంది. సైట్‌కు అవసరమైనప్పుడు ఈ బ్రౌజర్ కుకీలను ఉపయోగించడానికి Mister Download Manager ను అనుమతించాలా? అవి ఈ కంప్యూటర్‌లోనే ఉంటాయి.
 #. text in the browser extension
 #. a running download's line in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads): the time left, as a clock (minutes:seconds)
 #. {time} = a time of day (keep the braces as they are)

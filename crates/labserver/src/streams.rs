@@ -307,6 +307,37 @@ pub(crate) async fn hls_master() -> Response {
     master("audio/index.m3u8")
 }
 
+/// `/hls/master.m3u8` as routed: with `?member=NAME` (#2737), a members' site: the first
+/// request for that query (the page's player, which loads it as the page opens) gets the
+/// playlist, and every later one only with the cookie NAME, a signed-in visitor's: 403
+/// otherwise. Vary `seed=` for a fresh one.
+pub(crate) async fn hls_master_route(
+    Query(q): Query<HashMap<String, String>>,
+    headers: HeaderMap,
+) -> Response {
+    static ASKED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+    if let Some(name) = q.get("member") {
+        let mut key: Vec<String> = q.iter().map(|(k, v)| format!("{k}={v}")).collect();
+        key.sort();
+        let first = {
+            let mut asked = ASKED
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let key = key.join("&");
+            let first = !asked.contains(&key);
+            if first {
+                asked.push(key);
+            }
+            first
+        };
+        let cookie = headers.get(header::COOKIE).and_then(|v| v.to_str().ok());
+        if !first && !crate::faults::has_cookie(cookie, name) {
+            return (StatusCode::FORBIDDEN, "sign in to watch this video\n").into_response();
+        }
+    }
+    master("audio/index.m3u8")
+}
+
 /// `/hls/broken-audio.m3u8`: the same, its sound's pieces not MPEG-TS (seeded bytes): every
 /// piece downloads, and ffmpeg can't read the sound to join it with the picture (a failed merge).
 pub(crate) async fn hls_broken_master() -> Response {
@@ -633,6 +664,33 @@ pub(crate) async fn dash_file(Path((name, file)): Path<(String, String)>) -> Res
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// #2737: a members' playlist goes to its first asker (the page's player) and then to a
+    /// signed-in visitor only.
+    #[test]
+    fn a_members_playlist_wants_the_cookie_after_the_player() {
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap();
+        let ask = |seed: &str, cookie: Option<&str>| {
+            let mut headers = HeaderMap::new();
+            if let Some(c) = cookie {
+                headers.insert(header::COOKIE, c.parse().unwrap());
+            }
+            let q = HashMap::from([
+                ("member".to_owned(), "sid".to_owned()),
+                ("seed".to_owned(), seed.to_owned()),
+            ]);
+            rt.block_on(hls_master_route(Query(q), headers)).status()
+        };
+        assert_eq!(ask("t1", None), StatusCode::OK, "the player");
+        assert_eq!(ask("t1", None), StatusCode::FORBIDDEN);
+        assert_eq!(ask("t1", Some("other=1")), StatusCode::FORBIDDEN);
+        assert_eq!(ask("t1", Some("a=1; sid=xyz")), StatusCode::OK);
+        assert_eq!(ask("t2", None), StatusCode::OK, "another seed: fresh");
+        let plain = rt.block_on(hls_master_route(Query(HashMap::new()), HeaderMap::new()));
+        assert_eq!(plain.status(), StatusCode::OK);
+    }
 
     /// CRC-32/MPEG-2's check value.
     #[test]

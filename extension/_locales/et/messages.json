@@ -131,6 +131,24 @@
   "popup_access_allow": {
     "message": "Luba kõigil saitidel"
   },
+  "popup_cookies_ask": {
+    "message": "$site$ soovib, et oleksite selle videote jaoks sisse logitud. Kas lubada Mister Download Manageril kasutada selle brauseri küpsiseid saidi jaoks, kui see neid vajab? Need jäävad sellesse arvutisse.",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "video.example.com"
+      }
+    }
+  },
+  "popup_cookies_allow": {
+    "message": "Luba"
+  },
+  "popup_cookies_no": {
+    "message": "Ei, aitäh"
+  },
+  "popup_cookies": {
+    "message": "Kasuta selle brauseri sisselogimist, kui videosait seda vajab"
+  },
   "popup_store_firefox": {
     "message": "Lisa see saidilt addons.mozilla.org"
   },
@@ -938,5 +956,8 @@
   },
   "video_sub_none": {
     "message": "Puudub"
+  },
+  "video_cookies_hint": {
+    "message": "See sait soovib, et oleksite sisse logitud. Et Mister Download Manager saaks siin teie sisselogimist kasutada, klõpsake brauseri tööriistaribal selle nuppu, valige Luba ja proovige uuesti."
   }
 }

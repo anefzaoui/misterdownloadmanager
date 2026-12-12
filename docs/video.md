@@ -265,7 +265,8 @@ cookies, the small files that keep you signed in.
   profile you're in (a private window, a Firefox container), for the look-up and the download,
   so you're signed in as you are in the browser. Nothing to set up. Each cookie goes with the
   domain the browser keeps it for, so a sign-in on YouTube Music (music.youtube.com) or
-  YouTube's mobile site reaches www.youtube.com too.
+  YouTube's mobile site reaches www.youtube.com too. The look-up first goes without the site's
+  cookies; see [When a site asks you to sign in](#when-a-site-asks-you-to-sign-in).
 - **A pasted address** (Add URL, Download video from a page, a playlist): choose your browser in
   **Options → Sites Logins → Cookies for video sites**. yt-dlp then reads that browser's cookies
   on this computer for every video it looks up or downloads. When the extension passed the
@@ -285,6 +286,27 @@ Signed in, YouTube sometimes refuses what it gives a visitor: its servers answer
 When YouTube refuses a video anyone may watch that way, MDM looks it up once more without your
 cookies, as a private window would, and the download's log says so. A private, members' or
 age-restricted video keeps them.
+
+### When a site asks you to sign in
+
+The Download video button's look-up goes first with only what the browser itself sent with the
+video, not the site's cookies. When the site refuses it for want of your session (a sign-in, an
+age check, YouTube's "Sign in to confirm you're not a bot", a page answering *401* or *403*) and
+nothing else gave yt-dlp cookies (**Cookies for video sites** is off, and it isn't a private
+window's video), MDM tells the extension, which gives that site's cookies and asks once more.
+Once only, and only after the site refused: MDM never asks a site anything for this on its own,
+and when the second try is refused too, it says why.
+
+In Chrome, Edge, Brave, Opera, Vivaldi and Firefox, reading the browser's cookies is a
+permission you give when it's first needed, not at install. The first time a site wants your
+session, the button says so, and the extension's toolbar button asks once: **Allow** lets the
+browser ask you for the permission, **No, thanks** keeps things as they are (the look-up goes
+without the site's cookies, and **Cookies for video sites**' **From browser** and **From a file**
+still work). **Use this browser's sign-in when a video site needs it**, in the toolbar button's
+**Settings**, gives or takes back the permission at any time. Safari's extension asks for each
+site already. The site's cookies go from the browser to MDM on this computer only: MDM writes
+them to a private copy that only that look-up's yt-dlp reads, deletes it when yt-dlp is done,
+and never logs or shows them. Cookies never leave your computer.
 
 ![Options, Sites Logins: Cookies for video sites, From browser: Firefox](images/help/options-logins.webp)
 *Cookies for video sites: off, a browser and its profile, or a cookie file.*

@@ -14998,6 +14998,12 @@ msgid "All qualities and subtitles..."
 msgstr "所有画质和字幕..."
 
 #. text in the browser extension
+#. button after popup_cookies_ask: the browser then asks the user to let the extension read cookies
+msgctxt "extension"
+msgid "Allow"
+msgstr "允许"
+
+#. text in the browser extension
 #. button after popup_access in the toolbar button's popup: the browser then asks the user to let the extension read every web site (its access to their pages, cookies and downloads)
 msgctxt "extension"
 msgid "Allow on all sites"
@@ -15692,6 +15698,12 @@ msgid "No video to download here"
 msgstr "此处没有可下载的视频"
 
 #. text in the browser extension
+#. button after popup_cookies_ask: the extension won't ask again (the Settings tab's switch can still allow it)
+msgctxt "extension"
+msgid "No, thanks"
+msgstr "不用了，谢谢"
+
+#. text in the browser extension
 #. video overlay menu chip to download video without subtitles
 msgctxt "extension"
 msgid "None"
@@ -16187,6 +16199,12 @@ msgid "This page's player streams its video in pieces, so there's no file to lis
 msgstr "此页面的播放器分段流式传输视频，没有可列出的文件。将鼠标移到视频上，点击“下载视频”按钮。"
 
 #. text in the browser extension
+#. under a failed video look-up in the video button's menu, when the site refused for want of a sign-in and the extension isn't allowed to read cookies yet; keep the name Mister Download Manager as it is
+msgctxt "extension"
+msgid "This site wants you signed in. To let Mister Download Manager use your sign-in here, click its button in the browser's toolbar and choose Allow, then try again."
+msgstr "此网站需要你登录。要让 Mister Download Manager 在这里使用你的登录信息，请点击浏览器工具栏中它的按钮并选择“允许”，然后重试。"
+
+#. text in the browser extension
 #. said briefly in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) when the system has no way to do it
 msgctxt "extension"
 msgid "This system can't do that."
@@ -16222,6 +16240,12 @@ msgstr "更新 Mister Download Manager，即可使用此扩展的全部功能"
 msgctxt "extension"
 msgid "Use advanced browser integration is off in Options → General."
 msgstr "“选项”→“常规”中已关闭“使用高级浏览器集成”。"
+
+#. text in the browser extension
+#. switch in the Settings tab of the toolbar button's popup: on, the extension may read this browser's cookies and gives a site's cookies to Mister Download Manager when that site refused a video for want of a sign-in; the browser asks once to allow it
+msgctxt "extension"
+msgid "Use this browser's sign-in when a video site needs it"
+msgstr "视频网站需要时，使用此浏览器的登录信息"
 
 #. text in the browser extension
 #. tab above the list of qualities in the menu under the download button over a video: the choices that include picture (video with sound); short, one word
@@ -16302,6 +16326,13 @@ msgstr "{file} 将从您的计算机中删除，并从列表中移除下载。�
 msgctxt "extension"
 msgid "{shown} of {total} selected"
 msgstr "已选择 {total} 个中的 {shown} 个"
+
+#. text in the browser extension
+#. one line at the top of the toolbar button's popup, shown once, after a video site refused Mister Download Manager because it wants the visitor signed in (or an age or bot check passed); followed by the buttons popup_cookies_allow and popup_cookies_no; keep the name Mister Download Manager as it is
+#. {site} = a web site's name such as "example.com" (keep the braces as they are)
+msgctxt "extension"
+msgid "{site} wants you signed in for its videos. Let Mister Download Manager use this browser's cookies for a site when it needs them? They stay on this computer."
+msgstr "{site} 需要你登录才能观看其视频。允许 Mister Download Manager 在网站需要时使用此浏览器的 Cookie 吗？它们只保留在这台电脑上。"
 
 #. text in the browser extension
 #. a running download's line in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads): the time left, as a clock (minutes:seconds)

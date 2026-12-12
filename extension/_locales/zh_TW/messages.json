@@ -131,6 +131,24 @@
   "popup_access_allow": {
     "message": "在所有網站上允許"
   },
+  "popup_cookies_ask": {
+    "message": "$site$ 需要你登入才能觀看其影片。允許 Mister Download Manager 在網站需要時使用此瀏覽器的 Cookie 嗎？它們只保留在這台電腦上。",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "video.example.com"
+      }
+    }
+  },
+  "popup_cookies_allow": {
+    "message": "允許"
+  },
+  "popup_cookies_no": {
+    "message": "不用了，謝謝"
+  },
+  "popup_cookies": {
+    "message": "影片網站需要時，使用此瀏覽器的登入資訊"
+  },
   "popup_store_firefox": {
     "message": "從 addons.mozilla.org 新增"
   },
@@ -938,5 +956,8 @@
   },
   "video_sub_none": {
     "message": "無"
+  },
+  "video_cookies_hint": {
+    "message": "此網站需要你登入。若要讓 Mister Download Manager 在這裡使用你的登入資訊，請按一下瀏覽器工具列中它的按鈕並選擇「允許」，然後再試一次。"
   }
 }

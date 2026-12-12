@@ -131,6 +131,24 @@
   "popup_access_allow": {
     "message": "ಎಲ್ಲಾ ಸೈಟ್‌ಗಳಲ್ಲಿ ಅನುಮತಿಸಿ"
   },
+  "popup_cookies_ask": {
+    "message": "$site$ ತನ್ನ ವೀಡಿಯೊಗಳಿಗಾಗಿ ನೀವು ಸೈನ್ ಇನ್ ಆಗಿರಬೇಕೆಂದು ಬಯಸುತ್ತದೆ. ಸೈಟ್‌ಗೆ ಅಗತ್ಯವಿದ್ದಾಗ ಈ ಬ್ರೌಸರ್‌ನ ಕುಕೀಗಳನ್ನು ಬಳಸಲು Mister Download Manager ಗೆ ಅನುಮತಿಸುವುದೇ? ಅವು ಈ ಕಂಪ್ಯೂಟರ್‌ನಲ್ಲೇ ಉಳಿಯುತ್ತವೆ.",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "video.example.com"
+      }
+    }
+  },
+  "popup_cookies_allow": {
+    "message": "ಅನುಮತಿಸಿ"
+  },
+  "popup_cookies_no": {
+    "message": "ಬೇಡ, ಧನ್ಯವಾದಗಳು"
+  },
+  "popup_cookies": {
+    "message": "ವೀಡಿಯೊ ಸೈಟ್‌ಗೆ ಅಗತ್ಯವಿದ್ದಾಗ ಈ ಬ್ರೌಸರ್‌ನ ಸೈನ್-ಇನ್ ಬಳಸಿ"
+  },
   "popup_store_firefox": {
     "message": "addons.mozilla.org ನಿಂದ ಸೇರಿಸಿ"
   },
@@ -938,5 +956,8 @@
   },
   "video_sub_none": {
     "message": "ಯಾವುದೂ ಇಲ್ಲ"
+  },
+  "video_cookies_hint": {
+    "message": "ಈ ಸೈಟ್ ನೀವು ಸೈನ್ ಇನ್ ಆಗಿರಬೇಕೆಂದು ಬಯಸುತ್ತದೆ. ಇಲ್ಲಿ ನಿಮ್ಮ ಸೈನ್-ಇನ್ ಬಳಸಲು Mister Download Manager ಗೆ ಅನುಮತಿಸಲು, ಬ್ರೌಸರ್‌ನ ಟೂಲ್‌ಬಾರ್‌ನಲ್ಲಿರುವ ಅದರ ಬಟನ್ ಕ್ಲಿಕ್ ಮಾಡಿ ಅನುಮತಿಸಿ ಆಯ್ಕೆಮಾಡಿ, ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."
   }
 }

@@ -11525,6 +11525,10 @@ extension	All	Tất cả
 #. the trailing ... means it is still going on: keep it
 #, machine
 extension	All qualities and subtitles...	Tất cả chất lượng và phụ đề...
+#. text in the browser extension
+#. button after popup_cookies_ask: the browser then asks the user to let the extension read cookies
+#, machine
+extension	Allow	Cho phép
 #, machine
 extension	Allow on all sites	Cho phép trên mọi trang
 #. text in the browser extension
@@ -11992,6 +11996,10 @@ extension	No video or sound found on this page yet. Play it, then open this agai
 #, machine
 extension	No video to download here	Không có video nào để tải xuống ở đây
 #. text in the browser extension
+#. button after popup_cookies_ask: the extension won't ask again (the Settings tab's switch can still allow it)
+#, machine
+extension	No, thanks	Không, cảm ơn
+#. text in the browser extension
 #. video overlay menu chip to download video without subtitles
 #, machine
 extension	None	Không có
@@ -12323,6 +12331,10 @@ extension	This page	Trang này
 #, machine
 extension	This page's player streams its video in pieces, so there's no file to list. Point at the video and use its Download video button.	Trình phát của trang này truyền video theo từng phần nên không có tệp nào để liệt kê. Trỏ vào video và dùng nút Tải xuống video của nó.
 #. text in the browser extension
+#. under a failed video look-up in the video button's menu, when the site refused for want of a sign-in and the extension isn't allowed to read cookies yet; keep the name Mister Download Manager as it is
+#, machine
+extension	This site wants you signed in. To let Mister Download Manager use your sign-in here, click its button in the browser's toolbar and choose Allow, then try again.	Trang này muốn bạn đăng nhập. Để Mister Download Manager dùng thông tin đăng nhập của bạn ở đây, hãy nhấp vào nút của nó trên thanh công cụ trình duyệt, chọn Cho phép rồi thử lại.
+#. text in the browser extension
 #. said briefly in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) when the system has no way to do it
 #, machine
 extension	This system can't do that.	Hệ thống này không thể làm điều đó.
@@ -12347,6 +12359,10 @@ extension	Update Mister Download Manager to use everything this extension offers
 #. why a download stayed with the browser: the app's setting 'Use advanced browser integration' is off; keep the setting's name as the app shows it
 #, machine
 extension	Use advanced browser integration is off in Options → General.	Tích hợp trình duyệt nâng cao đang tắt trong Tùy chọn → Chung.
+#. text in the browser extension
+#. switch in the Settings tab of the toolbar button's popup: on, the extension may read this browser's cookies and gives a site's cookies to Mister Download Manager when that site refused a video for want of a sign-in; the browser asks once to allow it
+#, machine
+extension	Use this browser's sign-in when a video site needs it	Dùng thông tin đăng nhập của trình duyệt này khi một trang video cần
 #. text in the browser extension
 #. tab above the list of qualities in the menu under the download button over a video: the choices that include picture (video with sound); short, one word
 #, machine
@@ -12401,6 +12417,11 @@ extension	{file} will be deleted from your computer, and the download taken off 
 #. in the This page tab of the toolbar button's popup: how many of the pictures found pass the size and type filters, and will be sent
 #, machine
 extension	{shown} of {total} selected	{shown} trong số {total} đã chọn
+#. text in the browser extension
+#. one line at the top of the toolbar button's popup, shown once, after a video site refused Mister Download Manager because it wants the visitor signed in (or an age or bot check passed); followed by the buttons popup_cookies_allow and popup_cookies_no; keep the name Mister Download Manager as it is
+#. {site} = a web site's name such as "example.com" (keep the braces as they are)
+#, machine
+extension	{site} wants you signed in for its videos. Let Mister Download Manager use this browser's cookies for a site when it needs them? They stay on this computer.	{site} muốn bạn đăng nhập để xem video. Cho phép Mister Download Manager dùng cookie của trình duyệt này cho một trang khi trang đó cần? Cookie vẫn ở trên máy tính này.
 #. text in the browser extension
 #. a running download's line in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads): the time left, as a clock (minutes:seconds)
 #. {time} = a time of day (keep the braces as they are)

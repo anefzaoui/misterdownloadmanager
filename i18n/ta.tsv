@@ -11530,6 +11530,10 @@ extension	All	அனைத்தும்
 #. the trailing ... means it is still going on: keep it
 #, machine
 extension	All qualities and subtitles...	அனைத்துத் தரங்களும் வசனங்களும்...
+#. text in the browser extension
+#. button after popup_cookies_ask: the browser then asks the user to let the extension read cookies
+#, machine
+extension	Allow	அனுமதிக்கவும்
 #, machine
 extension	Allow on all sites	எல்லா தளங்களிலும் அனுமதி
 #. text in the browser extension
@@ -11997,6 +12001,10 @@ extension	No video or sound found on this page yet. Play it, then open this agai
 #, machine
 extension	No video to download here	இங்கே பதிவிறக்க வீடியோ எதுவும் இல்லை
 #. text in the browser extension
+#. button after popup_cookies_ask: the extension won't ask again (the Settings tab's switch can still allow it)
+#, machine
+extension	No, thanks	வேண்டாம், நன்றி
+#. text in the browser extension
 #. video overlay menu chip to download video without subtitles
 #, machine
 extension	None	ஏதுமில்லை
@@ -12328,6 +12336,10 @@ extension	This page	இந்தப் பக்கம்
 #, machine
 extension	This page's player streams its video in pieces, so there's no file to list. Point at the video and use its Download video button.	இந்தப் பக்கத்தின் பிளேயர் வீடியோவைத் துண்டுகளாக ஸ்ட்ரீம் செய்கிறது, எனவே பட்டியலிட கோப்பு எதுவும் இல்லை. வீடியோவைச் சுட்டிக்காட்டி அதன் «வீடியோவைப் பதிவிறக்கவும்» பொத்தானைப் பயன்படுத்துங்கள்.
 #. text in the browser extension
+#. under a failed video look-up in the video button's menu, when the site refused for want of a sign-in and the extension isn't allowed to read cookies yet; keep the name Mister Download Manager as it is
+#, machine
+extension	This site wants you signed in. To let Mister Download Manager use your sign-in here, click its button in the browser's toolbar and choose Allow, then try again.	இந்தத் தளம் நீங்கள் உள்நுழைந்திருக்க வேண்டும் என்கிறது. இங்கே உங்கள் உள்நுழைவை Mister Download Manager பயன்படுத்த அனுமதிக்க, உலாவியின் கருவிப்பட்டியில் அதன் பொத்தானைக் கிளிக் செய்து அனுமதிக்கவும் என்பதைத் தேர்ந்தெடுத்து, மீண்டும் முயலவும்.
+#. text in the browser extension
 #. said briefly in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) when the system has no way to do it
 #, machine
 extension	This system can't do that.	இந்த சிஸ்டத்தால் அதைச் செய்ய முடியாது.
@@ -12352,6 +12364,10 @@ extension	Update Mister Download Manager to use everything this extension offers
 #. why a download stayed with the browser: the app's setting 'Use advanced browser integration' is off; keep the setting's name as the app shows it
 #, machine
 extension	Use advanced browser integration is off in Options → General.	மேம்பட்ட உலாவி ஒருங்கிணைப்பைப் பயன்படுத்து விருப்பத்தேர்வுகள் → பொது என்பதில் முடக்கப்பட்டுள்ளது.
+#. text in the browser extension
+#. switch in the Settings tab of the toolbar button's popup: on, the extension may read this browser's cookies and gives a site's cookies to Mister Download Manager when that site refused a video for want of a sign-in; the browser asks once to allow it
+#, machine
+extension	Use this browser's sign-in when a video site needs it	ஒரு வீடியோ தளத்துக்குத் தேவைப்படும்போது இந்த உலாவியின் உள்நுழைவைப் பயன்படுத்து
 #. text in the browser extension
 #. tab above the list of qualities in the menu under the download button over a video: the choices that include picture (video with sound); short, one word
 #, machine
@@ -12406,6 +12422,11 @@ extension	{file} will be deleted from your computer, and the download taken off 
 #. in the This page tab of the toolbar button's popup: how many of the pictures found pass the size and type filters, and will be sent
 #, machine
 extension	{shown} of {total} selected	{total} இல் {shown} தேர்ந்தெடுக்கப்பட்டன
+#. text in the browser extension
+#. one line at the top of the toolbar button's popup, shown once, after a video site refused Mister Download Manager because it wants the visitor signed in (or an age or bot check passed); followed by the buttons popup_cookies_allow and popup_cookies_no; keep the name Mister Download Manager as it is
+#. {site} = a web site's name such as "example.com" (keep the braces as they are)
+#, machine
+extension	{site} wants you signed in for its videos. Let Mister Download Manager use this browser's cookies for a site when it needs them? They stay on this computer.	{site} அதன் வீடியோக்களுக்கு நீங்கள் உள்நுழைந்திருக்க வேண்டும் என்கிறது. ஒரு தளத்துக்குத் தேவைப்படும்போது இந்த உலாவியின் குக்கீகளைப் பயன்படுத்த Mister Download Manager-ஐ அனுமதிக்கவா? அவை இந்தக் கணினியிலேயே இருக்கும்.
 #. text in the browser extension
 #. a running download's line in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads): the time left, as a clock (minutes:seconds)
 #. {time} = a time of day (keep the braces as they are)

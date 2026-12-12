@@ -1285,7 +1285,7 @@
           ]
         },
         "message": {
-          "description": "`failed` with [`lookup::ERROR`]: why, in MDM's words and language.",
+          "description": "`failed` with [`lookup::ERROR`] or [`lookup::NEEDS_COOKIES`]: why, in MDM's words and\nlanguage.",
           "type": [
             "string",
             "null"
@@ -1303,7 +1303,7 @@
           "description": "`ready` (and `failed` with [`lookup::NO_CHOICES`]): what the look-up lacked and how to\nmend it, shown with the choices (#852: YouTube's qualities need a JavaScript runtime).\nNone from an app older than the field."
         },
         "reason": {
-          "description": "`failed`: [`lookup::NO_YTDLP`], [`lookup::NO_CHOICES`] or [`lookup::ERROR`].",
+          "description": "`failed`: [`lookup::NO_YTDLP`], [`lookup::NO_CHOICES`], [`lookup::ERROR`] or\n[`lookup::NEEDS_COOKIES`].",
           "type": [
             "string",
             "null"

@@ -131,6 +131,24 @@
   "popup_access_allow": {
     "message": "Auf allen Websites erlauben"
   },
+  "popup_cookies_ask": {
+    "message": "$site$ möchte, dass Sie für seine Videos angemeldet sind. Darf Mister Download Manager die Cookies dieses Browsers für eine Website verwenden, wenn sie sie braucht? Sie bleiben auf diesem Computer.",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "video.example.com"
+      }
+    }
+  },
+  "popup_cookies_allow": {
+    "message": "Erlauben"
+  },
+  "popup_cookies_no": {
+    "message": "Nein, danke"
+  },
+  "popup_cookies": {
+    "message": "Die Anmeldung dieses Browsers verwenden, wenn eine Videowebsite sie braucht"
+  },
   "popup_store_firefox": {
     "message": "Von addons.mozilla.org hinzufügen"
   },
@@ -938,5 +956,8 @@
   },
   "video_sub_none": {
     "message": "Keine"
+  },
+  "video_cookies_hint": {
+    "message": "Diese Website möchte, dass Sie angemeldet sind. Damit Mister Download Manager Ihre Anmeldung hier verwenden kann, klicken Sie auf seine Schaltfläche in der Symbolleiste des Browsers, wählen Sie Erlauben und versuchen Sie es erneut."
   }
 }

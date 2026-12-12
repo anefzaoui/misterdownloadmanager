@@ -189,6 +189,33 @@ pub fn has_cookies(ours: &[String]) -> bool {
     with_cookies(ours, browser_cookies().as_ref())
 }
 
+/// Did a site refuse what yt-dlp asked (`message`) for want of the visitor's session: a sign-in,
+/// an age or bot check, a members' or private video, a page answering 401 or 403? The browser's
+/// cookies for that site may get past it (#2737). Only ever asked of a look-up that went without
+/// cookies.
+pub fn session_refused(message: &str) -> bool {
+    let m = message.to_ascii_lowercase();
+    crate::youtube::needs_sign_in(message)
+        || [
+            "sign in",
+            "sign-in",
+            "log in",
+            "login",
+            "logged in",
+            "logged-in",
+            "authentication",
+            "not a bot",
+            "age-restricted",
+            "age restricted",
+            "--cookies",
+            "members only",
+            "http error 401",
+            "http error 403",
+        ]
+        .iter()
+        .any(|k| m.contains(k))
+}
+
 /// Is a look-up of `url` that failed with cookies (`message`) to be made once more without
 /// them? Any site's that left no format to choose (#352), and YouTube's refusals of a signed-in
 /// viewer, which a private window gets past (#686, [`crate::youtube::refused_signed_in`]): a
@@ -3247,6 +3274,31 @@ foreach ($d in $env:PATH.Split(';')) {
         );
         let out = output(standin(), "stand-in", Duration::from_secs(60)).unwrap();
         assert_eq!(String::from_utf8_lossy(&out).trim(), "walked");
+    }
+
+    /// #2737: the refusals the browser's cookies for the site may get past, and not the others.
+    #[test]
+    fn session_refusals() {
+        for m in [
+            "ERROR: [youtube] x: Sign in to confirm your age. This video may be inappropriate for some users.",
+            "ERROR: [youtube] x: Sign in to confirm you're not a bot. Use --cookies-from-browser or --cookies for the authentication.",
+            "ERROR: [vimeo] 1: This video is only available for registered users. Use --cookies, --cookies-from-browser, --username and --password",
+            "ERROR: [instagram] x: Requested content is not available, rate-limit reached or login required",
+            "ERROR: [generic] Unable to download webpage: HTTP Error 403: Forbidden",
+            "ERROR: [generic] Unable to download webpage: HTTP Error 401: Unauthorized",
+            "ERROR: [youtube] x: Private video. Sign in if you've been granted access to this video",
+        ] {
+            assert!(session_refused(m), "{m}");
+        }
+        for m in [
+            "ERROR: [generic] Unable to download webpage: HTTP Error 404: Not Found",
+            "ERROR: [youtube] x: Video unavailable",
+            "ERROR: Unsupported URL: https://example.test/",
+            "ERROR: [generic] x: Requested format is not available",
+            "yt-dlp didn't answer in time",
+        ] {
+            assert!(!session_refused(m), "{m}");
+        }
     }
 
     /// #352: the second look-up has no cookies of any kind, and everything else the first had.

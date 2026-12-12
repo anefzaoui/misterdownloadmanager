@@ -131,6 +131,24 @@
   "popup_access_allow": {
     "message": "සියලු අඩවිවල ඉඩ දෙන්න"
   },
+  "popup_cookies_ask": {
+    "message": "$site$ එහි වීඩියෝ සඳහා ඔබ පුරනය වී සිටීමට අවශ්‍යයි. අඩවියකට අවශ්‍ය විට මෙම බ්‍රවුසරයේ කුකීස් භාවිත කිරීමට Mister Download Manager ට ඉඩ දෙනවාද? ඒවා මෙම පරිගණකයේම පවතී.",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "video.example.com"
+      }
+    }
+  },
+  "popup_cookies_allow": {
+    "message": "අවසර දෙන්න"
+  },
+  "popup_cookies_no": {
+    "message": "එපා, ස්තූතියි"
+  },
+  "popup_cookies": {
+    "message": "වීඩියෝ අඩවියකට අවශ්‍ය විට මෙම බ්‍රවුසරයේ පිවිසුම භාවිත කරන්න"
+  },
   "popup_store_firefox": {
     "message": "addons.mozilla.org වෙතින් එය එක් කරන්න"
   },
@@ -938,5 +956,8 @@
   },
   "video_sub_none": {
     "message": "කිසිවක් නැත"
+  },
+  "video_cookies_hint": {
+    "message": "මෙම අඩවියට ඔබ පුරනය වී සිටීමට අවශ්‍යයි. මෙහි ඔබගේ පිවිසුම භාවිත කිරීමට Mister Download Manager ට ඉඩ දීමට, බ්‍රවුසරයේ මෙවලම් තීරුවේ ඇති එහි බොත්තම ක්ලික් කර අවසර දෙන්න තෝරා, නැවත උත්සාහ කරන්න."
   }
 }

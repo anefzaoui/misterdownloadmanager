@@ -1603,11 +1603,13 @@ if (ext.webRequest && ext.webRequest.onSendHeaders) {
   }
 }
 
-// The cookies the browser sent `url` itself (`sentTo`), as host-only cookies of its host, but
-// for the names in `known` (the store's own, with their domains and paths).
-function sentCookies(url, known) {
+// The cookies the browser sent `url` itself (`sentTo`, and `also`: the Cookie header a tab's
+// player sent it with, #2737), as host-only cookies of its host, but for the names in `known`
+// (the store's own, with their domains and paths).
+function sentCookies(url, known, also = "") {
   const sent = sentTo.get(url);
-  if (!sent || Date.now() - sent.at > 120000) return [];
+  const text = [sent && Date.now() - sent.at <= 120000 ? sent.cookie : "", also].filter(Boolean).join("; ");
+  if (!text) return [];
   let u;
   try {
     u = new URL(url);
@@ -1615,7 +1617,7 @@ function sentCookies(url, known) {
     return [];
   }
   const out = [];
-  for (const pair of sent.cookie.split(/;\s*/)) {
+  for (const pair of text.split(/;\s*/)) {
     const at = pair.indexOf("=");
     const name = at > 0 ? pair.slice(0, at).trim() : "";
     if (!name || known.has(name)) continue;
@@ -2522,20 +2524,61 @@ async function mediaDownload(tabId, url) {
       filename,
       ...(title ? { title } : {}),
       ...ctx,
+      ...playerSent(it),
     });
   }
   const named = mediaName(it.url, it.mime, title, mediaTitleName);
   // The name the list shows; none when the address names the file as the app would (a server's
   // Content-Disposition may still name it). The title goes too: a file whose address names nothing
   // and whose type only the server or its bytes say is named by it in the app (#800).
-  return handOff({ url: it.url, referrer: page, page: tab.url || page, size: it.size, mime: it.mime, explicit: true, filename: named.own ? "" : named.name, ...(title ? { title } : {}), ...ctx });
+  return handOff({ url: it.url, referrer: page, page: tab.url || page, size: it.size, mime: it.mime, explicit: true, filename: named.own ? "" : named.name, ...(title ? { title } : {}), ...ctx, ...playerSent(it) });
 }
+
+// The Cookie header the tab's player sent a file with (#900), for its download: what the
+// browser itself sent, which goes even when the add-on may not read cookies (#2737).
+const playerSent = (it) => (it.sent && typeof it.sent.cookie === "string" && it.sent.cookie ? { sentUrl: it.url, sentCookie: it.sent.cookie } : {});
 
 // ---- the hand-off ------------------------------------------------------------------------
 
+// ---- the cookies permission (#2737): optional, asked once, when a site first needs it -------
+
+// Without it the add-on reads no cookie store: a download goes with the cookies the browser sent
+// for its addresses (seen as it sent them, `sentCookies`), and a video's look-up goes without the
+// site's; MDM says when a site refused it for want of the visitor's session, and the add-on then
+// gives that site's cookies once, if allowed (`sessionAnswer`). Safari's manifest keeps it
+// required (its add-ons ask for each site already).
+const COOKIES = { permissions: ["cookies"] };
+let cookiesOn = null;
+async function cookiesAllowed() {
+  if (cookiesOn === null) {
+    let on = false;
+    try {
+      on = Boolean(ext.cookies) && (await ext.permissions.contains(COOKIES));
+    } catch {
+      on = Boolean(ext.cookies);
+    }
+    if (cookiesOn === null) cookiesOn = on;
+  }
+  return cookiesOn;
+}
+if (ext.permissions && ext.permissions.onAdded) {
+  const changed = (p) => {
+    if (p && (p.permissions || []).includes("cookies")) cookiesOn = null;
+  };
+  // Allowed, however it was asked (Firefox closes the popup while its prompt shows, so the popup
+  // may never hear the answer): the one question is answered.
+  ext.permissions.onAdded.addListener((p) => {
+    changed(p);
+    if (p && (p.permissions || []).includes("cookies")) ext.storage.local.set({ cookiesAsk: { asked: true, refused: false, at: Date.now() } }).catch(() => {});
+  });
+  ext.permissions.onRemoved.addListener(changed);
+}
+
 // Cookies from the store the download belongs to, never another: Firefox names it on the
 // download (private windows and containers each have their own); Chrome's incognito store is "1".
+// None without the permission.
 async function cookiesFor(url, { incognito, storeId }) {
+  if (!(await cookiesAllowed())) return [];
   try {
     const query = storeId ? { url, storeId } : incognito ? { url, storeId: "1" } : { url };
     return (await ext.cookies.getAll(query)) || [];
@@ -2584,6 +2627,7 @@ function onSite(address, site) {
 async function partitionedFor(url, ctx, pages) {
   const { incognito, storeId } = ctx;
   const store = storeId ? { storeId } : incognito ? { storeId: "1" } : {};
+  if (!(await cookiesAllowed())) return [];
   let all;
   try {
     all = (await ext.cookies.getAll({ url, ...store, partitionKey: {} })) || [];
@@ -2626,7 +2670,7 @@ async function fileCookies(urls, ctx, pages) {
   for (const url of asked) {
     const listed = [...(await cookiesFor(url, ctx)), ...(await partitionedFor(url, ctx, [...sites, url]))];
     // And what the browser sent this very address, which no store may list.
-    const found = [...listed, ...sentCookies(url, new Set(listed.map((c) => c.name)))];
+    const found = [...listed, ...sentCookies(url, new Set(listed.map((c) => c.name)), url === ctx.sentUrl ? ctx.sentCookie : "")];
     for (const c of found) {
       const key = `${c.name}\u0000${c.domain}\u0000${c.path}`;
       if (seen.has(key) || cookieJar.length >= JAR_MAX) continue;
@@ -2645,9 +2689,10 @@ async function cookieHeader(url, ctx) {
 // For yt-dlp, which may ask another host of the site than the page's (a YouTube Music page is
 // looked up on www.youtube.com): each cookie with the domain, path and flags the browser keeps,
 // so the app files `.youtube.com`'s sign-in for every host of it and a host's own cookie for
-// that host alone. The header goes too, for an older app.
+// that host alone. The header goes too, for an older app. `ctx.store` false: none of the
+// store's (a look-up's first try, #2737).
 async function videoCookies(url, ctx) {
-  const list = await cookiesFor(url, ctx);
+  const list = ctx.store === false ? [] : await cookiesFor(url, ctx);
   const cookieJar = list.map((c) => ({
     name: c.name,
     value: c.value,
@@ -4408,7 +4453,7 @@ function shownTitle(m, page, sender) {
 // What the button's click is about, as the browser knows it: the address yt-dlp is given (`own`,
 // the video's page), the video's own file or stream (`src`), the page's title, the tab as
 // referrer, and the cookies of what yt-dlp asks. Null when nothing names the video.
-async function videoTarget(m, page, sender) {
+async function videoTarget(m, page, sender, store = true) {
   const tab = sender.tab || {};
   await mediaBack;
   const named = await videoAddress(m, page, sender);
@@ -4444,7 +4489,7 @@ async function videoTarget(m, page, sender) {
     // The cookies of what yt-dlp is given (the app files them under its host): the stream's
     // own server may not be the page's, and the page's cookies are not for it. With a stream's,
     // what the browser sent with it (#900).
-    ...(await streamContext(tab.id, src || own, { incognito: tab.incognito, storeId: tab.cookieStoreId })),
+    ...(await streamContext(tab.id, src || own, { incognito: tab.incognito, storeId: tab.cookieStoreId, store })),
   };
 }
 
@@ -4510,11 +4555,35 @@ async function videoLookup(m, page, sender) {
     if (!r || Date.now() - r.at > 60000) refreshRules();
     return { fallback: true };
   }
+  const asked = { m, page, sender, site: siteOf(page).toLowerCase(), retried: false };
+  const reply = await lookupAsk(asked, false);
+  if (!reply) return { ok: false, why: isYouTube(page) ? "unnamed" : "feed" };
+  const v = asked.v;
+  // `show`: the address MDM lists a download of it under (the button's "Show"); `post`: the
+  // post's own page, when the video sits in a feed (its "Open post").
+  if (reply.lookup && typeof reply.lookup === "object") {
+    keepAsked(reply.lookup.token, asked);
+    return { lookup: await sessionAnswer(reply.lookup, asked), show: v.src || v.own, ...(v.post ? { post: v.post } : {}) };
+  }
+  // No `lookup`: a host or an app that can't look up after all (an older one refuses the message),
+  // or a host that failed. Not kept as able; its rules are asked again, and this click opens
+  // the window.
+  await noteLookup(false);
+  refreshRules();
+  return { fallback: true };
+}
+
+// A look-up asked of the app (`asked`: the page's message, its page and sender; `v`, the video,
+// kept), its first try without the site's cookies from the store (`store` false): only what the
+// browser sent with the stream goes (#900). null when nothing names the video.
+async function lookupAsk(asked, store) {
+  const { m, page, sender } = asked;
   const tab = sender.tab || {};
-  const v = await videoTarget(m, page, sender);
-  if (!v) return { ok: false, why: isYouTube(page) ? "unnamed" : "feed" };
+  const v = await videoTarget(m, page, sender, store);
+  if (!v) return null;
+  asked.v = v;
   const subs = subsForTab(tab.id, sender.frameId || 0, m.subs, page);
-  const reply = await native({
+  return native({
     videoLookup: {
       page: v.own,
       ...(v.src ? { src: v.src } : {}),
@@ -4531,15 +4600,59 @@ async function videoLookup(m, page, sender) {
     ...(v.googleAccount ? { googleAccount: v.googleAccount } : {}),
     private: Boolean(tab.incognito),
   });
-  // `show`: the address MDM lists a download of it under (the button's "Show"); `post`: the
-  // post's own page, when the video sits in a feed (its "Open post").
-  if (reply.lookup && typeof reply.lookup === "object") return { lookup: reply.lookup, show: v.src || v.own, ...(v.post ? { post: v.post } : {}) };
-  // No `lookup`: a host or an app that can't look up after all (an older one refuses the message),
-  // or a host that failed. Not kept as able; its rules are asked again, and this click opens
-  // the window.
-  await noteLookup(false);
-  refreshRules();
-  return { fallback: true };
+}
+
+// The look-ups asked, by the app's token (ten minutes, the newest 20): what to ask again with
+// the site's cookies if MDM says the site wants the visitor's session.
+const lookupsAsked = new Map();
+function keepAsked(token, asked) {
+  if (!lookupToken(token)) return;
+  forget(lookupsAsked, 600000);
+  lookupsAsked.set(token, { ...asked, at: Date.now() });
+  while (lookupsAsked.size > 20) lookupsAsked.delete(lookupsAsked.keys().next().value);
+}
+
+// MDM's answer `lookup` to look-up `asked`, when the site refused it for want of the visitor's
+// session (`needs-cookies`, #2737): asked once more, with that site's cookies, when the add-on
+// may read them; the new look-up's answer (its own token, which video.js follows). Once only:
+// the second try has the cookies, and MDM never asks for them again. Not allowed: MDM's words,
+// and where to allow it (the toolbar button's popup asks once, `cookies-state`), unless the user
+// said no there. Any other answer as it is.
+async function sessionAnswer(lookup, asked) {
+  if (!lookup || lookup.state !== "failed" || lookup.reason !== "needs-cookies") return lookup;
+  const failed = { ...lookup, reason: "error" };
+  if (!asked || asked.retried) return failed;
+  asked.retried = true;
+  if (await cookiesAllowed()) {
+    const reply = await lookupAsk(asked, true).catch(() => null);
+    if (!reply || !reply.lookup || typeof reply.lookup !== "object") return failed;
+    keepAsked(reply.lookup.token, asked);
+    return reply.lookup.reason === "needs-cookies" ? { ...reply.lookup, reason: "error" } : reply.lookup;
+  }
+  await noteCookiesWanted(asked.site);
+  const { cookiesAsk } = await ext.storage.local.get({ cookiesAsk: null });
+  if (cookiesAsk && cookiesAsk.refused) return failed;
+  // The button's menu shows 400 characters of it: MDM's words cut so that where to allow it shows.
+  const hint = t("video_cookies_hint");
+  const said = (typeof lookup.message === "string" ? lookup.message : "").slice(0, Math.max(0, 400 - hint.length - 2));
+  return { ...failed, message: [said, hint].filter(Boolean).join("\n\n") };
+}
+
+// The sites that wanted the visitor's session while the add-on couldn't read cookies, for the
+// popup's one question (this browser session only).
+async function noteCookiesWanted(site) {
+  if (!site) return;
+  const kept = ext.storage.session ? await ext.storage.session.get({ cookiesWanted: [] }).catch(() => ({})) : {};
+  const sites = Array.isArray(kept.cookiesWanted) ? kept.cookiesWanted : [];
+  if (!sites.includes(site)) sites.push(site);
+  cookiesWantedHere = sites.slice(-20);
+  if (ext.storage.session) await ext.storage.session.set({ cookiesWanted: cookiesWantedHere }).catch(() => {});
+}
+let cookiesWantedHere = [];
+async function cookiesWanted() {
+  if (!ext.storage.session) return cookiesWantedHere;
+  const kept = await ext.storage.session.get({ cookiesWanted: [] }).catch(() => ({}));
+  return Array.isArray(kept.cookiesWanted) ? kept.cookiesWanted : cookiesWantedHere;
 }
 
 // The token is the app's, from the lookup's answer; it means nothing to anyone else.
@@ -4549,7 +4662,8 @@ async function videoPoll(m) {
   if (await remoteTarget()) return { fallback: true };
   if (!lookupToken(m.token)) return { lookup: { state: "gone" } };
   const reply = await native({ videoPoll: { token: m.token } });
-  return { lookup: reply.lookup && typeof reply.lookup === "object" ? reply.lookup : { state: "gone" } };
+  if (!reply.lookup || typeof reply.lookup !== "object") return { lookup: { state: "gone" } };
+  return { lookup: await sessionAnswer(reply.lookup, lookupsAsked.get(m.token)) };
 }
 
 async function videoPick(m, sender) {
@@ -4731,6 +4845,18 @@ async function popupMessage(m) {
     await ext.storage.local.set({ paused: Boolean(m.paused) });
     await syncOpenedRule();
     await showStatus();
+    return { ok: true };
+  }
+  // The popup's one question about the cookies permission (#2737): asked when this site wanted
+  // the visitor's session and the add-on couldn't read it, never again once answered.
+  if (m.type === "cookies-state" && typeof m.host === "string") {
+    const { cookiesAsk } = await ext.storage.local.get({ cookiesAsk: null });
+    const wanted = (await cookiesWanted()).includes(String(m.host).toLowerCase());
+    return { ask: wanted && !(cookiesAsk && cookiesAsk.asked) && !(await cookiesAllowed()), refused: Boolean(cookiesAsk && cookiesAsk.refused) };
+  }
+  if (m.type === "cookies-asked") {
+    cookiesOn = null;
+    await ext.storage.local.set({ cookiesAsk: { asked: true, refused: !m.allowed, at: Date.now() } });
     return { ok: true };
   }
   if (m.type === "exclude-site" && typeof m.host === "string" && m.host) {

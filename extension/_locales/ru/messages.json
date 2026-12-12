@@ -131,6 +131,24 @@
   "popup_access_allow": {
     "message": "Разрешить на всех сайтах"
   },
+  "popup_cookies_ask": {
+    "message": "$site$ хочет, чтобы вы вошли в аккаунт для просмотра его видео. Разрешить Mister Download Manager использовать файлы cookie этого браузера для сайта, когда они ему нужны? Они остаются на этом компьютере.",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "video.example.com"
+      }
+    }
+  },
+  "popup_cookies_allow": {
+    "message": "Разрешить"
+  },
+  "popup_cookies_no": {
+    "message": "Нет, спасибо"
+  },
+  "popup_cookies": {
+    "message": "Использовать вход из этого браузера, когда он нужен сайту с видео"
+  },
   "popup_store_firefox": {
     "message": "Добавить с addons.mozilla.org"
   },
@@ -938,5 +956,8 @@
   },
   "video_sub_none": {
     "message": "Нет"
+  },
+  "video_cookies_hint": {
+    "message": "Этот сайт хочет, чтобы вы вошли в аккаунт. Чтобы Mister Download Manager мог использовать здесь ваш вход, нажмите его кнопку на панели инструментов браузера, выберите «Разрешить» и повторите попытку."
   }
 }

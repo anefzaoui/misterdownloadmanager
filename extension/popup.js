@@ -185,9 +185,46 @@ async function show() {
     // Not a web page (the browser's own): nothing to leave.
   }
   $("page-none").hidden = Boolean(site);
+  await showCookiesAsk(site);
   await showExcluded(site, s.connected);
   if (site) await showMedia(tab, s.connected);
   showImages(site ? tab : null, s.connected);
+}
+
+// The cookies permission (#2737), optional where the manifest says so: asked once, at the top,
+// after this site wanted the visitor's session for a video; Settings' switch any time. Asked
+// for in the click itself (the browser allows it from a user's action only): nothing awaited
+// before it.
+const COOKIES = { permissions: ["cookies"] };
+const cookiesOptional = (ext.runtime.getManifest().optional_permissions || []).includes("cookies");
+async function showCookiesAsk(site) {
+  const bar = $("cookies-ask");
+  const r = site && cookiesOptional ? await ask({ type: "cookies-state", host: site }) : {};
+  bar.hidden = !(r && r.ask);
+  if (bar.hidden) return;
+  $("cookies-ask-text").textContent = t("popup_cookies_ask", site);
+  const answered = (allowed) => {
+    bar.hidden = true;
+    ask({ type: "cookies-asked", allowed: Boolean(allowed) }).then(syncCookies);
+  };
+  $("cookies-allow").onclick = () => ext.permissions.request(COOKIES).catch(() => false).then(answered);
+  $("cookies-no").onclick = () => answered(false);
+}
+const syncCookies = () =>
+  ext.permissions
+    .contains(COOKIES)
+    .catch(() => false)
+    .then((on) => ($("cookies").checked = Boolean(on)));
+if (cookiesOptional) {
+  $("cookies-row").hidden = false;
+  syncCookies();
+  $("cookies").addEventListener("change", (e) => {
+    const asked = e.target.checked ? ext.permissions.request(COOKIES) : ext.permissions.remove(COOKIES).then(() => false);
+    asked
+      .catch(() => false)
+      .then((on) => ask({ type: "cookies-asked", allowed: Boolean(on) }))
+      .then(syncCookies);
+  });
 }
 
 // ---- This page --------------------------------------------------------------------------------

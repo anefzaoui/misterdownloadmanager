@@ -131,6 +131,24 @@
   "popup_access_allow": {
     "message": "Izinkan di semua situs"
   },
+  "popup_cookies_ask": {
+    "message": "$site$ ingin Anda masuk untuk menonton videonya. Izinkan Mister Download Manager menggunakan cookie browser ini untuk situs saat situs itu membutuhkannya? Cookie tetap ada di komputer ini.",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "video.example.com"
+      }
+    }
+  },
+  "popup_cookies_allow": {
+    "message": "Izinkan"
+  },
+  "popup_cookies_no": {
+    "message": "Tidak, terima kasih"
+  },
+  "popup_cookies": {
+    "message": "Gunakan info masuk browser ini saat situs video membutuhkannya"
+  },
   "popup_store_firefox": {
     "message": "Tambahkan dari addons.mozilla.org"
   },
@@ -938,5 +956,8 @@
   },
   "video_sub_none": {
     "message": "Tidak ada"
+  },
+  "video_cookies_hint": {
+    "message": "Situs ini ingin Anda masuk. Agar Mister Download Manager dapat menggunakan info masuk Anda di sini, klik tombolnya di bilah alat browser, pilih Izinkan, lalu coba lagi."
   }
 }

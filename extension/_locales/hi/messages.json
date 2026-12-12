@@ -131,6 +131,24 @@
   "popup_access_allow": {
     "message": "सभी साइटों पर अनुमति दें"
   },
+  "popup_cookies_ask": {
+    "message": "$site$ चाहता है कि उसके वीडियो के लिए आप साइन इन हों। क्या किसी साइट को ज़रूरत होने पर Mister Download Manager को इस ब्राउज़र की कुकी इस्तेमाल करने दें? वे इसी कंप्यूटर पर रहती हैं।",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "video.example.com"
+      }
+    }
+  },
+  "popup_cookies_allow": {
+    "message": "अनुमति दें"
+  },
+  "popup_cookies_no": {
+    "message": "नहीं, धन्यवाद"
+  },
+  "popup_cookies": {
+    "message": "जब किसी वीडियो साइट को ज़रूरत हो, तो इस ब्राउज़र का साइन-इन इस्तेमाल करें"
+  },
   "popup_store_firefox": {
     "message": "इसे addons.mozilla.org से जोड़ें"
   },
@@ -938,5 +956,8 @@
   },
   "video_sub_none": {
     "message": "कोई नहीं"
+  },
+  "video_cookies_hint": {
+    "message": "यह साइट चाहती है कि आप साइन इन हों। यहाँ Mister Download Manager को आपका साइन-इन इस्तेमाल करने देने के लिए, ब्राउज़र के टूलबार में उसके बटन पर क्लिक करें और अनुमति दें चुनें, फिर दोबारा कोशिश करें।"
   }
 }

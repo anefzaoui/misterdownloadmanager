@@ -470,7 +470,7 @@ impl LabServer {
             .route("/jump", get(jump))
             .route("/dl/{token}", get(spent_once))
             .route("/assets/{file}", get(pages::asset))
-            .route("/hls/master.m3u8", get(streams::hls_master))
+            .route("/hls/master.m3u8", get(streams::hls_master_route))
             .route("/hls/broken-audio.m3u8", get(streams::hls_broken_master))
             .route("/hls/{track}/{file}", get(streams::hls_file))
             .route("/hlsg/{site}/master.m3u8", get(streams::hlsg_master))
@@ -1007,6 +1007,8 @@ GET /page?<any of>
     hlsg=SITE      a player for http://SITE/hlsg/<this page's host>/master.m3u8 (another site's
                    address for this page's stream: localhost:PORT for a page on 127.0.0.1, and
                    back), which serves it only to this page's Origin and Referer (#900)
+    member=NAME    hls=1's stream as a members' site serves it: /hls/master.m3u8?member=NAME (#2737;
+                   seed=X is passed on)
     hls2=1, dash2=1  the same for /hls2/playlist?id=lab and /dash2/manifest?id=lab (no .m3u8 or
                    .mpd, text/plain and octet-stream, #171); each player first fetches
                    /hls2/config?id=lab, a text/plain answer that is no manifest
@@ -1037,6 +1039,8 @@ STREAMS  3 segments of 4 s per track. HLS: real MPEG-TS, a grey H.264 picture (2
 GET /hls/master.m3u8   two variants (720p: 1280x720, 1280000 b/s; 360p: 640x360, 640000 b/s)
     and an audio rendition (GROUP-ID="aud"): /hls/{720p,360p,audio}/index.m3u8 -> seg0..2.ts
     of 48128, 24064, 6016 bytes (application/vnd.apple.mpegurl, video/mp2t)
+    ?member=NAME: a members' site's (#2737): the first request for the query (the page's player)
+    is served, later ones only with the cookie NAME, 403 otherwise; vary seed= for a fresh one
 GET /hls/broken-audio.m3u8  the same, its sound /hls/audio/broken.m3u8 -> broken0..2.ts: seeded
     bytes, no MPEG-TS, so ffmpeg can't join it with a picture (a video's failed merge)
 GET /dash/manifest.mpd  (application/dash+xml) the same tracks as Representations with a

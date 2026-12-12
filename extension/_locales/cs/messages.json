@@ -131,6 +131,24 @@
   "popup_access_allow": {
     "message": "Povolit na všech webech"
   },
+  "popup_cookies_ask": {
+    "message": "$site$ chce, abyste byli kvůli jeho videím přihlášeni. Povolit Mister Download Manager používat soubory cookie tohoto prohlížeče pro web, když je potřebuje? Zůstanou v tomto počítači.",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "video.example.com"
+      }
+    }
+  },
+  "popup_cookies_allow": {
+    "message": "Povolit"
+  },
+  "popup_cookies_no": {
+    "message": "Ne, děkuji"
+  },
+  "popup_cookies": {
+    "message": "Použít přihlášení z tohoto prohlížeče, když ho web s videi potřebuje"
+  },
   "popup_store_firefox": {
     "message": "Přidat z addons.mozilla.org"
   },
@@ -938,5 +956,8 @@
   },
   "video_sub_none": {
     "message": "Žádné"
+  },
+  "video_cookies_hint": {
+    "message": "Tento web chce, abyste byli přihlášeni. Aby zde Mister Download Manager mohl použít vaše přihlášení, klikněte na jeho tlačítko na panelu nástrojů prohlížeče, zvolte Povolit a zkuste to znovu."
   }
 }

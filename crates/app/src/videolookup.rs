@@ -832,9 +832,33 @@ fn answer(token: &str, s: &Search, sub_pref: &Subs) -> VideoLookupAnswer {
         Found::Failed(e) => {
             let message =
                 crate::videodlg::request_error(e, &crate::videodlg::from_browser(&s.context));
-            VideoLookupAnswer::failed(lookup::ERROR, Some(cut(&message, MESSAGE_MAX)))
+            let reason = if wants_browser_cookies(e, &s.context) {
+                lookup::NEEDS_COOKIES
+            } else {
+                lookup::ERROR
+            };
+            VideoLookupAnswer::failed(reason, Some(cut(&message, MESSAGE_MAX)))
         }
     }
+}
+
+/// Does a look-up that failed with `error`, asked with the browser's `context`, ask the
+/// browser's add-on for the site's cookies (#2737)? Only when the site refused it for want of the
+/// visitor's session ([`mdm_tools::proc::session_refused`]) and it went with no cookies at all:
+/// none from the add-on, and for a normal window none of Options' Cookies for video sites (a
+/// browser's store or a file; a private window's look-up never reads those). The add-on's second
+/// try has the site's cookies, so it is never asked again: one more try at most, and only after
+/// the site refused.
+fn wants_browser_cookies(error: &str, context: &mdm_ipc::Command) -> bool {
+    let none = context
+        .cookies
+        .as_deref()
+        .is_none_or(|c| c.trim().is_empty())
+        && context.cookie_jar.is_empty()
+        && (context.private
+            || (mdm_tools::proc::browser_cookies().is_none()
+                && mdm_tools::cookiefile::chosen().is_none()));
+    none && mdm_tools::proc::session_refused(error)
 }
 
 /// The download choice `p` adds, into `folder` (the Video category's), or `music` (the Music
@@ -1783,6 +1807,33 @@ mod tests {
         assert_eq!(
             failed.message.as_deref(),
             Some("yt-dlp failed: Video unavailable")
+        );
+        // #2737: refused for want of a sign-in with no cookies: the add-on is asked for the
+        // site's; with the browser's cookies already, an error as before (one more try at most).
+        *lock(&job.found) = Found::Failed("ERROR: [generic] x: HTTP Error 403: Forbidden".into());
+        let asks = l.poll(&job.token, now);
+        assert_eq!(
+            (asks.state.as_str(), asks.reason.as_deref()),
+            (lookup::FAILED, Some(lookup::NEEDS_COOKIES))
+        );
+        assert!(asks.message.unwrap().contains("403"));
+        let with = l
+            .begin(&look(PAGE, None, None), &sent(false, "sid=1"), false, now)
+            .unwrap();
+        *lock(&with.found) = Found::Failed("ERROR: [generic] x: HTTP Error 403: Forbidden".into());
+        assert_eq!(
+            l.poll(&with.token, now).reason.as_deref(),
+            Some(lookup::ERROR)
+        );
+        // Its place among the look-ups that may run at once given back.
+        drop(with);
+        let private = l
+            .begin(&look(PAGE, None, None), &sent(true, ""), false, now)
+            .unwrap();
+        *lock(&private.found) = Found::Failed("Sign in to confirm your age".into());
+        assert_eq!(
+            l.poll(&private.token, now).reason.as_deref(),
+            Some(lookup::NEEDS_COOKIES)
         );
         *lock(&job.found) = Found::Failed("x".repeat(10_000));
         assert_eq!(

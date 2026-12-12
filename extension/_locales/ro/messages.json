@@ -131,6 +131,24 @@
   "popup_access_allow": {
     "message": "Permite pe toate site-urile"
   },
+  "popup_cookies_ask": {
+    "message": "$site$ vrea să fiți conectat pentru videoclipurile sale. Permiteți ca Mister Download Manager să folosească modulele cookie ale acestui browser pentru un site când are nevoie de ele? Rămân pe acest computer.",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "video.example.com"
+      }
+    }
+  },
+  "popup_cookies_allow": {
+    "message": "Permiteți"
+  },
+  "popup_cookies_no": {
+    "message": "Nu, mulțumesc"
+  },
+  "popup_cookies": {
+    "message": "Folosește conectarea din acest browser când un site video are nevoie de ea"
+  },
   "popup_store_firefox": {
     "message": "Adăugați-l de pe addons.mozilla.org"
   },
@@ -938,5 +956,8 @@
   },
   "video_sub_none": {
     "message": "Niciunul"
+  },
+  "video_cookies_hint": {
+    "message": "Acest site vrea să fiți conectat. Ca Mister Download Manager să vă poată folosi conectarea aici, faceți clic pe butonul său din bara de instrumente a browserului, alegeți Permiteți, apoi încercați din nou."
   }
 }

@@ -131,6 +131,24 @@
   "popup_access_allow": {
     "message": "Zezwól na wszystkich witrynach"
   },
+  "popup_cookies_ask": {
+    "message": "$site$ chce, żebyś był zalogowany, aby oglądać jej filmy. Pozwolić Mister Download Manager używać plików cookie tej przeglądarki dla witryny, gdy ich potrzebuje? Pozostają na tym komputerze.",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "video.example.com"
+      }
+    }
+  },
+  "popup_cookies_allow": {
+    "message": "Zezwól"
+  },
+  "popup_cookies_no": {
+    "message": "Nie, dziękuję"
+  },
+  "popup_cookies": {
+    "message": "Używaj logowania z tej przeglądarki, gdy potrzebuje go witryna z filmami"
+  },
   "popup_store_firefox": {
     "message": "Dodaj ją z addons.mozilla.org"
   },
@@ -938,5 +956,8 @@
   },
   "video_sub_none": {
     "message": "Brak"
+  },
+  "video_cookies_hint": {
+    "message": "Ta witryna chce, żebyś był zalogowany. Aby Mister Download Manager mógł tu użyć Twojego logowania, kliknij jego przycisk na pasku narzędzi przeglądarki, wybierz Zezwól i spróbuj ponownie."
   }
 }

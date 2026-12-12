@@ -131,6 +131,24 @@
   "popup_access_allow": {
     "message": "Дозволи на свим сајтовима"
   },
+  "popup_cookies_ask": {
+    "message": "$site$ жели да будете пријављени за његове видео снимке. Дозволити да Mister Download Manager користи колачиће овог прегледача за сајт када су му потребни? Остају на овом рачунару.",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "video.example.com"
+      }
+    }
+  },
+  "popup_cookies_allow": {
+    "message": "Дозволи"
+  },
+  "popup_cookies_no": {
+    "message": "Не, хвала"
+  },
+  "popup_cookies": {
+    "message": "Користи пријаву из овог прегледача када је потребна сајту са видео снимцима"
+  },
   "popup_store_firefox": {
     "message": "Додајте га са addons.mozilla.org"
   },
@@ -938,5 +956,8 @@
   },
   "video_sub_none": {
     "message": "Ниједан"
+  },
+  "video_cookies_hint": {
+    "message": "Овај сајт жели да будете пријављени. Да би Mister Download Manager овде могао да користи вашу пријаву, кликните на његово дугме на траци са алаткама прегледача, изаберите Дозволи и покушајте поново."
   }
 }

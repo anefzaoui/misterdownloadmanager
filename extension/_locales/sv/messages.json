@@ -131,6 +131,24 @@
   "popup_access_allow": {
     "message": "Tillåt på alla webbplatser"
   },
+  "popup_cookies_ask": {
+    "message": "$site$ vill att du är inloggad för dess videor. Låta Mister Download Manager använda den här webbläsarens cookies för en webbplats när den behöver dem? De stannar på den här datorn.",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "video.example.com"
+      }
+    }
+  },
+  "popup_cookies_allow": {
+    "message": "Tillåt"
+  },
+  "popup_cookies_no": {
+    "message": "Nej tack"
+  },
+  "popup_cookies": {
+    "message": "Använd den här webbläsarens inloggning när en videowebbplats behöver den"
+  },
   "popup_store_firefox": {
     "message": "Lägg till den från addons.mozilla.org"
   },
@@ -938,5 +956,8 @@
   },
   "video_sub_none": {
     "message": "Inga"
+  },
+  "video_cookies_hint": {
+    "message": "Den här webbplatsen vill att du är inloggad. Om Mister Download Manager ska få använda din inloggning här klickar du på dess knapp i webbläsarens verktygsfält, väljer Tillåt och försöker igen."
   }
 }

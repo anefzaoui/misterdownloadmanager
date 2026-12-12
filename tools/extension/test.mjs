@@ -77,6 +77,9 @@ function fakeApi({
   // false: a browser that knows no partition key (Safari, Chromium before 119) refuses it.
   cookieStore,
   partitions = true,
+  // The optional "cookies" permission (#2737): granted (as an add-on updated from a version that
+  // required it) unless false.
+  cookiesGranted = true,
 }) {
   const raw = [];
   // Objects made inside the sandbox have its prototypes: compare plain copies.
@@ -144,6 +147,7 @@ function fakeApi({
     permissions: {
       // The "proxy" permission (#42), else a site's access.
       contains: async (q) => {
+        if ((q.permissions || []).includes("cookies")) return cookiesGranted;
         if (!(q.permissions || []).includes("proxy")) return access;
         calls.push(["contains-proxy"]);
         return proxyPerm === "required" || (proxyPerm === "optional" && granted.proxy);
@@ -1480,6 +1484,105 @@ ok("a pre-release add-on nudges only an app older than the latest release");
   ok("#758: background forwards frame pointer exclusively for Drive subframes to frameId 0");
 }
 
+// #2737: the "cookies" permission is optional. A look-up goes first without the site's cookies;
+// when MDM says the site refused it for want of the visitor's session (`needs-cookies`), the add-on
+// asks once more with that site's cookies if it may read them (one retry, its own token), else it
+// says where to allow it, and the popup asks once. A download without the permission still goes
+// with the cookies the browser sent its address.
+{
+  const ask = (listeners, m, sender) => new Promise((r) => listeners.message(m, sender, (x) => r(JSON.parse(JSON.stringify(x)))));
+  const popup = { id: "ours", url: "chrome-extension://ours/popup.html" };
+  const sender = { id: "ours", url: "https://tube.test/watch/1", frameId: 0, tab: { id: 5, url: "https://tube.test/watch/1", incognito: false } };
+  const lookupsOf = (calls) => natives(calls).filter((m) => m.videoLookup);
+  const refused = { state: "failed", reason: "needs-cookies", message: "ERROR: [generic] x: HTTP Error 403: Forbidden" };
+  // MDM's answers: the first look-up (t1) refused for a session, the second (t2) ready.
+  const app = (m) => {
+    if (m.videoLookup) return { ok: true, lookup: { state: "pending", token: m.cookieJar && m.cookieJar.length ? "t2" : "t1" } };
+    if (m.videoPoll && m.videoPoll.token === "t1") return { ok: true, lookup: refused };
+    if (m.videoPoll && m.videoPoll.token === "t2") return { ok: true, lookup: { state: "ready", token: "t2", title: "Clip", choices: [{ label: "720p" }] } };
+    return { ok: true, lookup: { state: "gone" } };
+  };
+  const click = { type: "video-lookup", src: "https://tube.test/v/clip.mp4", title: "Clip", url: "https://tube.test/watch/1", at: { x: 1, y: 1 } };
+  // Allowed: the first try without the store's cookies, the second with the site's, once.
+  {
+    const { api, calls, listeners } = fakeApi({ firefox: false, rules: { videoLookup: true }, lookup: app, session: {} });
+    load(api, false);
+    await settle();
+    const first = await ask(listeners, click, sender);
+    assert.deepEqual(first.lookup, { state: "pending", token: "t1" });
+    const [one] = lookupsOf(calls);
+    assert.deepEqual([one.cookies, one.cookieJar], ["", []], "the first try: none of the store's cookies");
+    assert.ok(!calls.some((c) => c[0] === "cookies"), "the store not read for it");
+    const again = await ask(listeners, { type: "video-poll", token: "t1" }, sender);
+    assert.deepEqual(again.lookup, { state: "pending", token: "t2" }, "the second try's token, which the page follows");
+    const two = lookupsOf(calls)[1];
+    assert.equal(lookupsOf(calls).length, 2);
+    assert.deepEqual(two.videoLookup, one.videoLookup, "the same video");
+    assert.ok(two.cookieJar.length > 0 && two.cookieJar.every((c) => c.domain.endsWith("tube.test")), "the site's cookies only");
+    assert.deepEqual(calls.filter((c) => c[0] === "cookies").map((c) => c[1].url), ["https://tube.test/v/clip.mp4"], "asked for what yt-dlp is given, nothing else");
+    const ready = await ask(listeners, { type: "video-poll", token: "t2" }, sender);
+    assert.equal(ready.lookup.state, "ready");
+    // MDM refusing the second try for a session too: said, never a third.
+    const stubborn = fakeApi({ firefox: false, rules: { videoLookup: true }, session: {}, lookup: (m) => (m.videoLookup ? { ok: true, lookup: { state: "pending", token: m.cookieJar.length ? "u2" : "u1" } } : { ok: true, lookup: refused }) });
+    load(stubborn.api, false);
+    await settle();
+    await ask(stubborn.listeners, click, sender);
+    assert.equal((await ask(stubborn.listeners, { type: "video-poll", token: "u1" }, sender)).lookup.token, "u2");
+    const last = await ask(stubborn.listeners, { type: "video-poll", token: "u2" }, sender);
+    assert.deepEqual([last.lookup.state, last.lookup.reason], ["failed", "error"]);
+    assert.equal(lookupsOf(stubborn.calls).length, 2, "one retry, no more");
+    // Any other failure as MDM said it, no retry.
+    const other = fakeApi({ firefox: false, rules: { videoLookup: true }, session: {}, lookup: (m) => (m.videoLookup ? { ok: true, lookup: { state: "pending", token: "w1" } } : { ok: true, lookup: { state: "failed", reason: "error", message: "Video unavailable" } }) });
+    load(other.api, false);
+    await settle();
+    await ask(other.listeners, click, sender);
+    assert.deepEqual((await ask(other.listeners, { type: "video-poll", token: "w1" }, sender)).lookup, { state: "failed", reason: "error", message: "Video unavailable" });
+    assert.equal(lookupsOf(other.calls).length, 1);
+  }
+  // Not allowed: no retry; MDM's words with where to allow it; the popup asks once, here only;
+  // "No, thanks" remembered (then MDM's words alone).
+  {
+    const { api, calls, listeners, store } = fakeApi({ firefox: false, rules: { videoLookup: true }, lookup: app, session: {}, cookiesGranted: false });
+    load(api, false);
+    await settle();
+    assert.deepEqual(await ask(listeners, { type: "cookies-state", host: "tube.test" }, popup), { ask: false, refused: false }, "nothing to ask before a site needs it");
+    await ask(listeners, click, sender);
+    const said = await ask(listeners, { type: "video-poll", token: "t1" }, sender);
+    assert.deepEqual([said.lookup.state, said.lookup.reason], ["failed", "error"]);
+    assert.ok(said.lookup.message.startsWith(refused.message) && said.lookup.message.includes(enMessages.video_cookies_hint.message), "MDM's words, then where to allow it");
+    assert.equal(lookupsOf(calls).length, 1, "no retry without the permission");
+    assert.ok(!calls.some((c) => c[0] === "cookies"), "no cookie store read");
+    assert.deepEqual(await ask(listeners, { type: "cookies-state", host: "tube.test" }, popup), { ask: true, refused: false }, "the popup asks, on that site");
+    assert.deepEqual(await ask(listeners, { type: "cookies-state", host: "other.test" }, popup), { ask: false, refused: false }, "not on another");
+    await ask(listeners, { type: "cookies-asked", allowed: false }, popup);
+    assert.deepEqual(store.cookiesAsk && [store.cookiesAsk.asked, store.cookiesAsk.refused], [true, true]);
+    assert.deepEqual(await ask(listeners, { type: "cookies-state", host: "tube.test" }, popup), { ask: false, refused: true }, "asked once");
+    await ask(listeners, click, sender);
+    const plain = await ask(listeners, { type: "video-poll", token: "t1" }, sender);
+    assert.equal(plain.lookup.message, refused.message, "said no: MDM's words alone");
+    // A page's script can't answer for the user.
+    const fresh = fakeApi({ firefox: false, rules: { videoLookup: true }, lookup: app, session: {}, cookiesGranted: false });
+    load(fresh.api, false);
+    await settle();
+    await ask(fresh.listeners, { type: "cookies-asked", allowed: true }, sender);
+    assert.equal(fresh.store.cookiesAsk, undefined);
+  }
+  // A download without the permission: no cookie store read, the cookies the browser sent its
+  // address still go (#1540's jar, from what the browser sent).
+  {
+    const { api, calls, listeners } = fakeApi({ firefox: false, cookiesGranted: false });
+    load(api, false);
+    await settle();
+    listeners.sendHeaders({ tabId: 2, requestId: "s1", url: "https://files.test/a.zip", type: "main_frame", requestHeaders: [{ name: "Cookie", value: "sid=7" }] });
+    listeners.determining({ id: 41, url: "https://files.test/a.zip", filename: "a.zip" }, () => {});
+    await settle();
+    const [m] = natives(calls);
+    assert.ok(!calls.some((c) => c[0] === "cookies"), "no cookie store read");
+    assert.deepEqual(m.cookieJar.map((c) => [c.name, c.value, c.domain]), [["sid", "7", "files.test"]], "the cookie the browser sent");
+  }
+  ok("#2737 cookies optional: a look-up's site cookies only after MDM says the site wants a session, once; asked once in the popup; downloads keep what the browser sent");
+}
+
 // The button's qualities: an app whose rules say it looks videos up (`videoLookup`, kept with the
 // status) gets the click as a lookup, never with `video` or a top-level `url` (an older host
 // refuses such a message and does nothing), with the cookies of what yt-dlp is given; its answer
@@ -1501,16 +1604,17 @@ ok("a pre-release add-on nudges only an app older than the latest release");
     const m = natives(calls).find((x) => x.videoLookup);
     assert.deepEqual([m.video, m.url], [undefined, undefined], "no `video`, no top-level `url`");
     assert.deepEqual(m.videoLookup, { page: "https://news.test/story", src: "https://cdn.test/v/clip.mp4", title: "A story's film", storeId: "firefox-container-2" });
-    assert.deepEqual([m.cookies, m.private, m.userAgent, m.v], ["sid=1", false, "UA", "0.2.5"]);
-    assert.equal(m.cookieJar.length, 1, "each cookie with its domain");
-    assert.deepEqual(calls.filter((c) => c[0] === "cookies").at(-1)[1], { url: "https://cdn.test/v/clip.mp4", storeId: "firefox-container-2" }, "the file's cookies, from the tab's container");
+    // #2737: the first try without the store's cookies (the site's go only if MDM says it wants them).
+    assert.deepEqual([m.cookies, m.private, m.userAgent, m.v], ["", false, "UA", "0.2.5"]);
+    assert.equal(m.cookieJar.length, 0, "none of the store's");
+    assert.ok(!calls.some((c) => c[0] === "cookies"), "the store not read for the first try");
     // A player's page in a frame, in a private window: that page's cookies, from the private
     // store, and the tab as its referrer.
     const framed = { id: "ours", url: "https://player.test/embed/1", frameId: 3, tab: { id: 6, url: "https://blog.test/post", incognito: true } };
     await ask(listeners, { type: "video-lookup", src: "blob:https://player.test/x", title: "" }, framed);
     const p = natives(calls).filter((x) => x.videoLookup).at(-1);
     assert.deepEqual([p.videoLookup, p.private], [{ page: "https://player.test/embed/1", referrer: "https://blog.test/post" }, true]);
-    assert.deepEqual(calls.filter((c) => c[0] === "cookies").at(-1)[1], { url: "https://player.test/embed/1", storeId: "1" }, "the page's cookies, from the private store");
+    assert.ok(!calls.some((c) => c[0] === "cookies"), "no store read for the first try, the private one neither");
     assert.ok(!natives(calls).some((x) => x.video), "never the window's message");
     // #1965: a YouTube player embedded in a page under the page's own layer (a webinar room).
     // The page's copy names the embedded video (`embed`): that goes, with the page as referrer,
@@ -5979,7 +6083,22 @@ ok("#1345 Chromium: Telegram Web's service-worker downloads stay in the browser"
   const firefox = JSON.parse(readText("../../extension/manifest.firefox.json"));
   assert.ok((chrome.permissions || []).includes("proxy") && !(chrome.optional_permissions || []).includes("proxy"), "Chrome: proxy required");
   assert.ok(!(firefox.permissions || []).includes("proxy"), "Firefox: proxy not required");
-  assert.deepEqual(firefox.optional_permissions, ["proxy"], "Firefox: proxy optional");
+  assert.deepEqual(firefox.optional_permissions, ["proxy", "cookies"], "Firefox: proxy and cookies optional");
+  // #2737: "cookies" optional in Chrome's and Firefox's (asked once a site needs it), required in
+  // Safari's; every other permission exactly as before.
+  assert.deepEqual(chrome.optional_permissions, ["cookies"], "Chrome: cookies optional");
+  assert.deepEqual(
+    chrome.permissions,
+    ["downloads", "contextMenus", "nativeMessaging", "storage", "webRequest", "scripting", "declarativeNetRequestWithHostAccess", "proxy"],
+    "Chrome: the permissions asked at install",
+  );
+  assert.deepEqual(
+    firefox.permissions,
+    ["downloads", "contextMenus", "nativeMessaging", "storage", "webRequest", "webRequestBlocking", "scripting"],
+    "Firefox: the permissions asked at install",
+  );
+  const safari = JSON.parse(readText("../../extension/manifest.safari.json"));
+  assert.ok((safari.permissions || []).includes("cookies") && !safari.optional_permissions, "Safari: cookies required, as before");
   const popup = readText("../../extension/popup.js");
   assert.ok(/optional_permissions \|\| \[\]\)\.includes\("proxy"\)/.test(popup), "Firefox's switch where proxy is optional");
   assert.ok(/permissions\.request\(PROXY\)/.test(popup) && /permissions\.remove\(PROXY\)/.test(popup), "asked for and taken back on the switch");
@@ -5987,7 +6106,7 @@ ok("#1345 Chromium: Telegram Web's service-worker downloads stay in the browser"
   assert.ok(/const PROXY_SWITCH = "proxyOn"/.test(code), "the same setting in background.js");
   const en = JSON.parse(readText("../../extension/_locales/en/messages.json"));
   assert.ok(en.popup_proxy && en.popup_proxy_title && en.popup_proxy_title_chromium, "the switch's texts");
-  ok("manifests: proxy optional in Firefox, required in Chrome; the popup's switch in each");
+  ok("manifests: proxy optional in Firefox, required in Chrome; cookies optional in both, required in Safari; the popup's switch in each");
 }
 // Another MDM (#157): the file types caught for it are the app's defaults, and every message
 // the pairing can end with is there.
@@ -7296,8 +7415,9 @@ const until = async (what, ms, check) => {
 }
 
 // The permissions don't grow for the list: the popup copies a link and asks the app for the rest.
+// ("cookies" became optional since, #2737.)
 {
-  const before = { chrome: ["downloads", "contextMenus", "nativeMessaging", "cookies", "storage", "webRequest", "scripting", "declarativeNetRequestWithHostAccess", "proxy"], firefox: ["downloads", "contextMenus", "nativeMessaging", "cookies", "storage", "webRequest", "webRequestBlocking", "scripting"] };
+  const before = { chrome: ["downloads", "contextMenus", "nativeMessaging", "storage", "webRequest", "scripting", "declarativeNetRequestWithHostAccess", "proxy"], firefox: ["downloads", "contextMenus", "nativeMessaging", "storage", "webRequest", "webRequestBlocking", "scripting"] };
   assert.deepEqual(JSON.parse(readText("../../extension/manifest.json")).permissions, before.chrome);
   assert.deepEqual(JSON.parse(readText("../../extension/manifest.firefox.json")).permissions, before.firefox);
   const pack = readText("./pack.ps1");

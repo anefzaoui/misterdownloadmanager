@@ -131,6 +131,24 @@
   "popup_access_allow": {
     "message": "모든 사이트에서 허용"
   },
+  "popup_cookies_ask": {
+    "message": "$site$의 동영상을 보려면 로그인해야 합니다. 사이트에 필요할 때 Mister Download Manager가 이 브라우저의 쿠키를 사용하도록 허용할까요? 쿠키는 이 컴퓨터에만 남습니다.",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "video.example.com"
+      }
+    }
+  },
+  "popup_cookies_allow": {
+    "message": "허용"
+  },
+  "popup_cookies_no": {
+    "message": "아니요"
+  },
+  "popup_cookies": {
+    "message": "동영상 사이트에 필요할 때 이 브라우저의 로그인 사용"
+  },
   "popup_store_firefox": {
     "message": "addons.mozilla.org에서 추가"
   },
@@ -938,5 +956,8 @@
   },
   "video_sub_none": {
     "message": "없음"
+  },
+  "video_cookies_hint": {
+    "message": "이 사이트는 로그인이 필요합니다. 여기서 Mister Download Manager가 로그인 정보를 사용하게 하려면 브라우저 도구 모음의 해당 버튼을 클릭하고 허용을 선택한 다음 다시 시도하세요."
   }
 }

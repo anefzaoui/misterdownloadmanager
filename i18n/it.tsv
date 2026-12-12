@@ -8670,6 +8670,10 @@ extension	All	Tutti
 #. command in the menu of the download button over a video: opens the app's Download video window, with every quality and the subtitles
 #. the trailing ... means it is still going on: keep it
 extension	All qualities and subtitles...	Tutte le qualità e i sottotitoli...
+#. text in the browser extension
+#. button after popup_cookies_ask: the browser then asks the user to let the extension read cookies
+#, machine
+extension	Allow	Consenti
 #, machine
 extension	Allow on all sites	Consenti su tutti i siti
 #. text in the browser extension
@@ -9025,6 +9029,10 @@ extension	No video or sound found on this page yet. Play it, then open this agai
 #. in the menu under the download button over a video: the app found no quality of the video it could download
 extension	No video to download here	Nessun video da scaricare qui
 #. text in the browser extension
+#. button after popup_cookies_ask: the extension won't ask again (the Settings tab's switch can still allow it)
+#, machine
+extension	No, thanks	No, grazie
+#. text in the browser extension
 #. video overlay menu chip to download video without subtitles
 extension	None	Nessuno
 #. text in the browser extension
@@ -9276,6 +9284,10 @@ extension	This page	Questa pagina
 #. in the toolbar button's popup, when the page's player plays from a stream built in the page (a blob:): the list of the page's media has nothing to show; Download video is the name of the button over videos
 extension	This page's player streams its video in pieces, so there's no file to list. Point at the video and use its Download video button.	Il lettore di questa pagina trasmette il video a pezzi, quindi non c'è nessun file da elencare. Passa il puntatore sul video e usa il suo pulsante Scarica video.
 #. text in the browser extension
+#. under a failed video look-up in the video button's menu, when the site refused for want of a sign-in and the extension isn't allowed to read cookies yet; keep the name Mister Download Manager as it is
+#, machine
+extension	This site wants you signed in. To let Mister Download Manager use your sign-in here, click its button in the browser's toolbar and choose Allow, then try again.	Questo sito vuole che tu abbia effettuato l’accesso. Per consentire a Mister Download Manager di usare qui il tuo accesso, fai clic sul suo pulsante nella barra degli strumenti del browser, scegli Consenti e riprova.
+#. text in the browser extension
 #. said briefly in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) when the system has no way to do it
 extension	This system can't do that.	Il sistema non può farlo.
 #. text in the browser extension
@@ -9294,6 +9306,10 @@ extension	Update Mister Download Manager to use everything this extension offers
 #. text in the browser extension
 #. why a download stayed with the browser: the app's setting 'Use advanced browser integration' is off; keep the setting's name as the app shows it
 extension	Use advanced browser integration is off in Options → General.	L'opzione "Usa l'integrazione avanzata con i browser" è disattivata in Opzioni → Generale.
+#. text in the browser extension
+#. switch in the Settings tab of the toolbar button's popup: on, the extension may read this browser's cookies and gives a site's cookies to Mister Download Manager when that site refused a video for want of a sign-in; the browser asks once to allow it
+#, machine
+extension	Use this browser's sign-in when a video site needs it	Usa l’accesso di questo browser quando un sito di video ne ha bisogno
 #. text in the browser extension
 #. tab above the list of qualities in the menu under the download button over a video: the choices that include picture (video with sound); short, one word
 extension	Video	Video
@@ -9335,6 +9351,11 @@ extension	{file} will be deleted from your computer, and the download taken off 
 #. text in the browser extension
 #. in the This page tab of the toolbar button's popup: how many of the pictures found pass the size and type filters, and will be sent
 extension	{shown} of {total} selected	{shown} di {total} selezionate
+#. text in the browser extension
+#. one line at the top of the toolbar button's popup, shown once, after a video site refused Mister Download Manager because it wants the visitor signed in (or an age or bot check passed); followed by the buttons popup_cookies_allow and popup_cookies_no; keep the name Mister Download Manager as it is
+#. {site} = a web site's name such as "example.com" (keep the braces as they are)
+#, machine
+extension	{site} wants you signed in for its videos. Let Mister Download Manager use this browser's cookies for a site when it needs them? They stay on this computer.	{site} vuole che tu abbia effettuato l’accesso per i suoi video. Consentire a Mister Download Manager di usare i cookie di questo browser per un sito quando ne ha bisogno? Restano su questo computer.
 #. text in the browser extension
 #. a running download's line in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads): the time left, as a clock (minutes:seconds)
 #. {time} = a time of day (keep the braces as they are)

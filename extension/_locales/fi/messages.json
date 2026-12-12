@@ -131,6 +131,24 @@
   "popup_access_allow": {
     "message": "Salli kaikilla sivustoilla"
   },
+  "popup_cookies_ask": {
+    "message": "$site$ haluaa, että olet kirjautunut sisään sen videoita varten. Saako Mister Download Manager käyttää tämän selaimen evästeitä sivustolle, kun se tarvitsee niitä? Ne pysyvät tällä tietokoneella.",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "video.example.com"
+      }
+    }
+  },
+  "popup_cookies_allow": {
+    "message": "Salli"
+  },
+  "popup_cookies_no": {
+    "message": "Ei kiitos"
+  },
+  "popup_cookies": {
+    "message": "Käytä tämän selaimen kirjautumista, kun videosivusto tarvitsee sitä"
+  },
   "popup_store_firefox": {
     "message": "Lisää se osoitteesta addons.mozilla.org"
   },
@@ -938,5 +956,8 @@
   },
   "video_sub_none": {
     "message": "Ei mitään"
+  },
+  "video_cookies_hint": {
+    "message": "Tämä sivusto haluaa, että olet kirjautunut sisään. Jotta Mister Download Manager voi käyttää kirjautumistasi täällä, napsauta sen painiketta selaimen työkalupalkissa, valitse Salli ja yritä uudelleen."
   }
 }

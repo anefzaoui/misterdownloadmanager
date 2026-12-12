@@ -131,6 +131,24 @@
   "popup_access_allow": {
     "message": "అన్ని సైట్‌లలో అనుమతించు"
   },
+  "popup_cookies_ask": {
+    "message": "$site$ దాని వీడియోల కోసం మీరు సైన్ ఇన్ అయి ఉండాలని కోరుతోంది. సైట్‌కు అవసరమైనప్పుడు ఈ బ్రౌజర్ కుకీలను ఉపయోగించడానికి Mister Download Manager ను అనుమతించాలా? అవి ఈ కంప్యూటర్‌లోనే ఉంటాయి.",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "video.example.com"
+      }
+    }
+  },
+  "popup_cookies_allow": {
+    "message": "అనుమతించండి"
+  },
+  "popup_cookies_no": {
+    "message": "వద్దు, ధన్యవాదాలు"
+  },
+  "popup_cookies": {
+    "message": "వీడియో సైట్‌కు అవసరమైనప్పుడు ఈ బ్రౌజర్ సైన్-ఇన్‌ను ఉపయోగించండి"
+  },
   "popup_store_firefox": {
     "message": "addons.mozilla.org నుండి జోడించండి"
   },
@@ -938,5 +956,8 @@
   },
   "video_sub_none": {
     "message": "ఏవీ లేవు"
+  },
+  "video_cookies_hint": {
+    "message": "ఈ సైట్ మీరు సైన్ ఇన్ అయి ఉండాలని కోరుతోంది. ఇక్కడ మీ సైన్-ఇన్‌ను Mister Download Manager ఉపయోగించేలా, బ్రౌజర్ టూల్‌బార్‌లోని దాని బటన్‌ను క్లిక్ చేసి అనుమతించండి ఎంచుకోండి, ఆపై మళ్లీ ప్రయత్నించండి."
   }
 }

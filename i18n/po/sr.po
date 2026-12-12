@@ -15142,6 +15142,12 @@ msgid "All qualities and subtitles..."
 msgstr "Сви квалитети и преводи..."
 
 #. text in the browser extension
+#. button after popup_cookies_ask: the browser then asks the user to let the extension read cookies
+msgctxt "extension"
+msgid "Allow"
+msgstr "Дозволи"
+
+#. text in the browser extension
 #. button after popup_access in the toolbar button's popup: the browser then asks the user to let the extension read every web site (its access to their pages, cookies and downloads)
 msgctxt "extension"
 msgid "Allow on all sites"
@@ -15836,6 +15842,12 @@ msgid "No video to download here"
 msgstr "Овде нема видео снимка за преузимање"
 
 #. text in the browser extension
+#. button after popup_cookies_ask: the extension won't ask again (the Settings tab's switch can still allow it)
+msgctxt "extension"
+msgid "No, thanks"
+msgstr "Не, хвала"
+
+#. text in the browser extension
 #. video overlay menu chip to download video without subtitles
 msgctxt "extension"
 msgid "None"
@@ -16331,6 +16343,12 @@ msgid "This page's player streams its video in pieces, so there's no file to lis
 msgstr "Плејер ове странице емитује видео у деловима, па нема датотеке за приказ. Покажите на видео и користите његово дугме „Преузми видео“."
 
 #. text in the browser extension
+#. under a failed video look-up in the video button's menu, when the site refused for want of a sign-in and the extension isn't allowed to read cookies yet; keep the name Mister Download Manager as it is
+msgctxt "extension"
+msgid "This site wants you signed in. To let Mister Download Manager use your sign-in here, click its button in the browser's toolbar and choose Allow, then try again."
+msgstr "Овај сајт жели да будете пријављени. Да би Mister Download Manager овде могао да користи вашу пријаву, кликните на његово дугме на траци са алаткама прегледача, изаберите Дозволи и покушајте поново."
+
+#. text in the browser extension
 #. said briefly in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) when the system has no way to do it
 msgctxt "extension"
 msgid "This system can't do that."
@@ -16366,6 +16384,12 @@ msgstr "Ажурирајте Mister Download Manager да бисте корис�
 msgctxt "extension"
 msgid "Use advanced browser integration is off in Options → General."
 msgstr "Користи напредну интеграцију прегледача је искључено у Опцијама → Опште."
+
+#. text in the browser extension
+#. switch in the Settings tab of the toolbar button's popup: on, the extension may read this browser's cookies and gives a site's cookies to Mister Download Manager when that site refused a video for want of a sign-in; the browser asks once to allow it
+msgctxt "extension"
+msgid "Use this browser's sign-in when a video site needs it"
+msgstr "Користи пријаву из овог прегледача када је потребна сајту са видео снимцима"
 
 #. text in the browser extension
 #. tab above the list of qualities in the menu under the download button over a video: the choices that include picture (video with sound); short, one word
@@ -16446,6 +16470,13 @@ msgstr "Датотека „{file}“ ће бити избрисана са ва
 msgctxt "extension"
 msgid "{shown} of {total} selected"
 msgstr "Изабрано {shown} од {total}"
+
+#. text in the browser extension
+#. one line at the top of the toolbar button's popup, shown once, after a video site refused Mister Download Manager because it wants the visitor signed in (or an age or bot check passed); followed by the buttons popup_cookies_allow and popup_cookies_no; keep the name Mister Download Manager as it is
+#. {site} = a web site's name such as "example.com" (keep the braces as they are)
+msgctxt "extension"
+msgid "{site} wants you signed in for its videos. Let Mister Download Manager use this browser's cookies for a site when it needs them? They stay on this computer."
+msgstr "{site} жели да будете пријављени за његове видео снимке. Дозволити да Mister Download Manager користи колачиће овог прегледача за сајт када су му потребни? Остају на овом рачунару."
 
 #. text in the browser extension
 #. a running download's line in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads): the time left, as a clock (minutes:seconds)

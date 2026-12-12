@@ -131,6 +131,24 @@
   "popup_access_allow": {
     "message": "Permitir en todos los sitios"
   },
+  "popup_cookies_ask": {
+    "message": "$site$ quiere que hayas iniciado sesión para ver sus videos. ¿Permitir que Mister Download Manager use las cookies de este navegador para un sitio cuando las necesite? Se quedan en esta computadora.",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "video.example.com"
+      }
+    }
+  },
+  "popup_cookies_allow": {
+    "message": "Permitir"
+  },
+  "popup_cookies_no": {
+    "message": "No, gracias"
+  },
+  "popup_cookies": {
+    "message": "Usar el inicio de sesión de este navegador cuando un sitio de videos lo necesite"
+  },
   "popup_store_firefox": {
     "message": "Agrégalo desde addons.mozilla.org"
   },
@@ -938,5 +956,8 @@
   },
   "video_sub_none": {
     "message": "Ninguno"
+  },
+  "video_cookies_hint": {
+    "message": "Este sitio quiere que hayas iniciado sesión. Para que Mister Download Manager use tu sesión aquí, haz clic en su botón de la barra de herramientas del navegador, elige Permitir y vuelve a intentarlo."
   }
 }

@@ -167,6 +167,28 @@
     "message": "Allow on all sites",
     "description": "button after popup_access in the toolbar button's popup: the browser then asks the user to let the extension read every web site (its access to their pages, cookies and downloads)"
   },
+  "popup_cookies_ask": {
+    "message": "$site$ wants you signed in for its videos. Let Mister Download Manager use this browser's cookies for a site when it needs them? They stay on this computer.",
+    "description": "one line at the top of the toolbar button's popup, shown once, after a video site refused Mister Download Manager because it wants the visitor signed in (or an age or bot check passed); followed by the buttons popup_cookies_allow and popup_cookies_no; keep the name Mister Download Manager as it is",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "video.example.com"
+      }
+    }
+  },
+  "popup_cookies_allow": {
+    "message": "Allow",
+    "description": "button after popup_cookies_ask: the browser then asks the user to let the extension read cookies"
+  },
+  "popup_cookies_no": {
+    "message": "No, thanks",
+    "description": "button after popup_cookies_ask: the extension won't ask again (the Settings tab's switch can still allow it)"
+  },
+  "popup_cookies": {
+    "message": "Use this browser's sign-in when a video site needs it",
+    "description": "switch in the Settings tab of the toolbar button's popup: on, the extension may read this browser's cookies and gives a site's cookies to Mister Download Manager when that site refused a video for want of a sign-in; the browser asks once to allow it"
+  },
   "popup_store_firefox": {
     "message": "Add it from addons.mozilla.org",
     "description": "link after popup_by_hand_firefox in the toolbar button's popup: opens the add-on's page on addons.mozilla.org (Firefox's add-ons store), whose copy Firefox keeps and updates; keep addons.mozilla.org as it is"
@@ -1166,5 +1188,9 @@
   "video_sub_none": {
     "message": "None",
     "description": "video overlay menu chip to download video without subtitles"
+  },
+  "video_cookies_hint": {
+    "message": "This site wants you signed in. To let Mister Download Manager use your sign-in here, click its button in the browser's toolbar and choose Allow, then try again.",
+    "description": "under a failed video look-up in the video button's menu, when the site refused for want of a sign-in and the extension isn't allowed to read cookies yet; keep the name Mister Download Manager as it is"
   }
 }

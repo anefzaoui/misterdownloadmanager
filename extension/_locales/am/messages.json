@@ -131,6 +131,24 @@
   "popup_access_allow": {
     "message": "በሁሉም ድረ-ገጾች ላይ ፍቀድ"
   },
+  "popup_cookies_ask": {
+    "message": "$site$ ለቪዲዮዎቹ እንዲገቡ ይፈልጋል። Mister Download Manager አንድ ጣቢያ ሲያስፈልገው የዚህን አሳሽ ኩኪዎች እንዲጠቀም ይፈቅዳሉ? በዚህ ኮምፒውተር ላይ ይቆያሉ።",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "video.example.com"
+      }
+    }
+  },
+  "popup_cookies_allow": {
+    "message": "ይፍቀዱ"
+  },
+  "popup_cookies_no": {
+    "message": "አይ፣ አመሰግናለሁ"
+  },
+  "popup_cookies": {
+    "message": "የቪዲዮ ጣቢያ ሲያስፈልገው የዚህን አሳሽ መግቢያ ተጠቀም"
+  },
   "popup_store_firefox": {
     "message": "ከaddons.mozilla.org ያክሉት"
   },
@@ -938,5 +956,8 @@
   },
   "video_sub_none": {
     "message": "ምንም"
+  },
+  "video_cookies_hint": {
+    "message": "ይህ ጣቢያ እንዲገቡ ይፈልጋል። Mister Download Manager እዚህ መግቢያዎን እንዲጠቀም፣ በአሳሹ የመሳሪያ አሞሌ ላይ ያለውን አዝራሩን ጠቅ ያድርጉ እና ይፍቀዱ የሚለውን ይምረጡ፣ ከዚያ እንደገና ይሞክሩ።"
   }
 }

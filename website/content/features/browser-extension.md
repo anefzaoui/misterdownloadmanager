@@ -108,6 +108,12 @@ link, and the same download goes on from where it stopped.
 A magnet link you click in a page reaches MDM and opens **Add torrent**. The add-on's popup lists
 MDM's newest downloads with their progress and a search, and remembers the servers you paired.
 
+## Your cookies, only when a site needs them
+
+The add-on no longer asks to read your cookies at install. A download you click goes with the
+cookies the browser sent for it; the first time a video site wants you signed in, the add-on asks
+once, and you can change your mind in its Settings. Cookies never leave your computer.
+
 ## More browsers
 
 Cra, Dia and Helium are recognised, each with its own logo and set-up. Helium's delivery depends

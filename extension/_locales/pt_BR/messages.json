@@ -131,6 +131,24 @@
   "popup_access_allow": {
     "message": "Permitir em todos os sites"
   },
+  "popup_cookies_ask": {
+    "message": "$site$ quer que você esteja conectado para ver os vídeos. Permitir que o Mister Download Manager use os cookies deste navegador para um site quando ele precisar? Eles ficam neste computador.",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "video.example.com"
+      }
+    }
+  },
+  "popup_cookies_allow": {
+    "message": "Permitir"
+  },
+  "popup_cookies_no": {
+    "message": "Não, obrigado"
+  },
+  "popup_cookies": {
+    "message": "Usar o login deste navegador quando um site de vídeos precisar dele"
+  },
   "popup_store_firefox": {
     "message": "Instalar pelo addons.mozilla.org"
   },
@@ -938,5 +956,8 @@
   },
   "video_sub_none": {
     "message": "Nenhuma"
+  },
+  "video_cookies_hint": {
+    "message": "Este site quer que você esteja conectado. Para o Mister Download Manager usar seu login aqui, clique no botão dele na barra de ferramentas do navegador, escolha Permitir e tente de novo."
   }
 }

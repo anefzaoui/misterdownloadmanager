@@ -131,6 +131,24 @@
   "popup_access_allow": {
     "message": "Tüm sitelerde izin ver"
   },
+  "popup_cookies_ask": {
+    "message": "$site$, videoları için oturum açmanızı istiyor. Mister Download Manager bir site gerektirdiğinde bu tarayıcının çerezlerini kullanabilsin mi? Çerezler bu bilgisayarda kalır.",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "video.example.com"
+      }
+    }
+  },
+  "popup_cookies_allow": {
+    "message": "İzin ver"
+  },
+  "popup_cookies_no": {
+    "message": "Hayır, teşekkürler"
+  },
+  "popup_cookies": {
+    "message": "Bir video sitesi gerektirdiğinde bu tarayıcıdaki oturumu kullan"
+  },
   "popup_store_firefox": {
     "message": "addons.mozilla.org adresinden ekle"
   },
@@ -938,5 +956,8 @@
   },
   "video_sub_none": {
     "message": "Yok"
+  },
+  "video_cookies_hint": {
+    "message": "Bu site oturum açmanızı istiyor. Mister Download Manager'ın burada oturumunuzu kullanması için tarayıcının araç çubuğundaki düğmesine tıklayın, İzin ver'i seçin ve yeniden deneyin."
   }
 }

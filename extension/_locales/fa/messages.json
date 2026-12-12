@@ -131,6 +131,24 @@
   "popup_access_allow": {
     "message": "اجازه در همه سایت‌ها"
   },
+  "popup_cookies_ask": {
+    "message": "$site$ می‌خواهد برای ویدیوهایش وارد شده باشید. اجازه می‌دهید Mister Download Manager وقتی سایتی به کوکی‌های این مرورگر نیاز دارد از آنها استفاده کند؟ آنها روی همین رایانه می‌مانند.",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "video.example.com"
+      }
+    }
+  },
+  "popup_cookies_allow": {
+    "message": "اجازه دادن"
+  },
+  "popup_cookies_no": {
+    "message": "نه، متشکرم"
+  },
+  "popup_cookies": {
+    "message": "استفاده از ورود این مرورگر وقتی یک سایت ویدیو به آن نیاز دارد"
+  },
   "popup_store_firefox": {
     "message": "آن را از addons.mozilla.org اضافه کنید"
   },
@@ -938,5 +956,8 @@
   },
   "video_sub_none": {
     "message": "هیچ‌کدام"
+  },
+  "video_cookies_hint": {
+    "message": "این سایت می‌خواهد وارد شده باشید. برای اینکه Mister Download Manager بتواند اینجا از ورود شما استفاده کند، روی دکمه آن در نوار ابزار مرورگر کلیک کنید، اجازه دادن را انتخاب کنید و دوباره امتحان کنید."
   }
 }

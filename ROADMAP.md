@@ -3313,6 +3313,12 @@ Everything below ships together, in version 0.6.0, the next release.
   on the player (F on YouTube), as it does after the mouse: a key on the player shows it for a
   moment, the next key brings it back, and Tab still reaches it and keeps it while it has the
   focus ([#3015](https://github.com/anefzaoui/misterdownloadmanager/issues/3015))
+- ✅ Video sites: when a site refuses the Download video button's look-up for want of the
+  visitor's session (a sign-in, an age or bot check), MDM asks the browser add-on for that site's
+  cookies and looks it up once more, never more; the add-on's permission to read cookies is now
+  asked once, the first time a site needs it, instead of at install, and saying no keeps **From
+  browser** and **From a file**. Cookies never leave the computer (idea in
+  [#2737](https://github.com/anefzaoui/misterdownloadmanager/issues/2737))
 
 ## Being worked on
 

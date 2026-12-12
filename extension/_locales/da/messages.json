@@ -131,6 +131,24 @@
   "popup_access_allow": {
     "message": "Tillad på alle websteder"
   },
+  "popup_cookies_ask": {
+    "message": "$site$ vil have, at du er logget ind for at se dets videoer. Må Mister Download Manager bruge denne browsers cookies til et websted, når det har brug for dem? De bliver på denne computer.",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "video.example.com"
+      }
+    }
+  },
+  "popup_cookies_allow": {
+    "message": "Tillad"
+  },
+  "popup_cookies_no": {
+    "message": "Nej tak"
+  },
+  "popup_cookies": {
+    "message": "Brug denne browsers login, når et videowebsted har brug for det"
+  },
   "popup_store_firefox": {
     "message": "Tilføj den fra addons.mozilla.org"
   },
@@ -938,5 +956,8 @@
   },
   "video_sub_none": {
     "message": "Ingen"
+  },
+  "video_cookies_hint": {
+    "message": "Dette websted vil have, at du er logget ind. Hvis Mister Download Manager skal bruge dit login her, skal du klikke på dens knap på browserens værktøjslinje, vælge Tillad og prøve igen."
   }
 }

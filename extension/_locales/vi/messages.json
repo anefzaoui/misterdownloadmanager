@@ -131,6 +131,24 @@
   "popup_access_allow": {
     "message": "Cho phép trên mọi trang"
   },
+  "popup_cookies_ask": {
+    "message": "$site$ muốn bạn đăng nhập để xem video. Cho phép Mister Download Manager dùng cookie của trình duyệt này cho một trang khi trang đó cần? Cookie vẫn ở trên máy tính này.",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "video.example.com"
+      }
+    }
+  },
+  "popup_cookies_allow": {
+    "message": "Cho phép"
+  },
+  "popup_cookies_no": {
+    "message": "Không, cảm ơn"
+  },
+  "popup_cookies": {
+    "message": "Dùng thông tin đăng nhập của trình duyệt này khi một trang video cần"
+  },
   "popup_store_firefox": {
     "message": "Thêm từ addons.mozilla.org"
   },
@@ -938,5 +956,8 @@
   },
   "video_sub_none": {
     "message": "Không có"
+  },
+  "video_cookies_hint": {
+    "message": "Trang này muốn bạn đăng nhập. Để Mister Download Manager dùng thông tin đăng nhập của bạn ở đây, hãy nhấp vào nút của nó trên thanh công cụ trình duyệt, chọn Cho phép rồi thử lại."
   }
 }

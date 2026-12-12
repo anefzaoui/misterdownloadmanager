@@ -123,6 +123,15 @@ itself, and the download goes on from what it has. When the page doesn't give on
 video there again in the same quality, or paste its page's link, and the waiting download takes
 it instead of starting over.
 
+## Signed in, only when a site asks
+
+The button over a video looks it up without your cookies first. When the site wants your
+session (a sign-in, an age check, a bot check), MDM asks the extension for that site's cookies and
+tries once more, never more. The extension asks you once, the first time a site needs it, for the
+browser's permission to read cookies; say no and everything else works as before. Cookies never
+leave your computer: MDM hands them to that one look-up and deletes its copy after.
+[The help](video.md#when-a-site-asks-you-to-sign-in) says more.
+
 ## Tools that keep themselves current
 
 yt-dlp, gallery-dl and ffmpeg update themselves in the background, each new version checked

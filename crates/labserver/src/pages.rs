@@ -170,6 +170,17 @@ pub(crate) async fn page(RawQuery(q): RawQuery, headers: HeaderMap) -> Response 
         .get("hlsg")
         .zip(headers.get(header::HOST).and_then(|v| v.to_str().ok()))
         .map(|(site, host)| format!("http://{site}/hlsg/{host}/master.m3u8"));
+    // #2737: `member=NAME`: the HLS stream as a members' site serves it (`streams::hls_master`).
+    let member = m.get("member").map(|n| {
+        let enc = |v: &str| {
+            percent_encoding::utf8_percent_encode(v, percent_encoding::NON_ALPHANUMERIC).to_string()
+        };
+        let seed = m
+            .get("seed")
+            .map(|s| format!("&seed={}", enc(s)))
+            .unwrap_or_default();
+        format!("/hls/master.m3u8?member={}{seed}", enc(n))
+    });
     // A player for each stream asked for, in this order.
     let mut streams: Vec<(&str, &str)> = [
         ("hls", "/hls/master.m3u8"),
@@ -183,6 +194,10 @@ pub(crate) async fn page(RawQuery(q): RawQuery, headers: HeaderMap) -> Response 
     .collect();
     if let Some(manifest) = &guarded {
         streams.push(("hlsg", manifest));
+    }
+    if let Some(manifest) = &member {
+        streams.retain(|(k, _)| *k != "hls");
+        streams.push(("hls", manifest));
     }
     // `link` may come again: one link each, in order.
     let links: Vec<&str> = pairs

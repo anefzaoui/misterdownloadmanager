@@ -131,6 +131,24 @@
   "popup_access_allow": {
     "message": "לאפשר בכל האתרים"
   },
+  "popup_cookies_ask": {
+    "message": "$site$ רוצה שתהיה מחובר כדי לצפות בסרטונים שלו. לאפשר ל־Mister Download Manager להשתמש בקובצי ה-Cookie של הדפדפן הזה עבור אתר כשהוא צריך אותם? הם נשארים במחשב הזה.",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "video.example.com"
+      }
+    }
+  },
+  "popup_cookies_allow": {
+    "message": "אפשר"
+  },
+  "popup_cookies_no": {
+    "message": "לא, תודה"
+  },
+  "popup_cookies": {
+    "message": "להשתמש בכניסה של הדפדפן הזה כשאתר וידאו צריך אותה"
+  },
   "popup_store_firefox": {
     "message": "הוסף אותו מ־addons.mozilla.org"
   },
@@ -938,5 +956,8 @@
   },
   "video_sub_none": {
     "message": "ללא"
+  },
+  "video_cookies_hint": {
+    "message": "האתר הזה רוצה שתהיה מחובר. כדי לאפשר ל־Mister Download Manager להשתמש כאן בכניסה שלך, לחץ על הלחצן שלו בסרגל הכלים של הדפדפן, בחר אפשר ונסה שוב."
   }
 }

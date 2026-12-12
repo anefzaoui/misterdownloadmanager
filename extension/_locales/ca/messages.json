@@ -131,6 +131,24 @@
   "popup_access_allow": {
     "message": "Permet-ho a tots els llocs"
   },
+  "popup_cookies_ask": {
+    "message": "$site$ vol que hàgiu iniciat la sessió per als seus vídeos. Voleu que Mister Download Manager faci servir les galetes d’aquest navegador per a un lloc quan les necessiti? Es queden en aquest ordinador.",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "video.example.com"
+      }
+    }
+  },
+  "popup_cookies_allow": {
+    "message": "Permet"
+  },
+  "popup_cookies_no": {
+    "message": "No, gràcies"
+  },
+  "popup_cookies": {
+    "message": "Fes servir l’inici de sessió d’aquest navegador quan un lloc de vídeos el necessiti"
+  },
   "popup_store_firefox": {
     "message": "Afegeix-la des d'addons.mozilla.org"
   },
@@ -938,5 +956,8 @@
   },
   "video_sub_none": {
     "message": "Cap"
+  },
+  "video_cookies_hint": {
+    "message": "Aquest lloc vol que hàgiu iniciat la sessió. Perquè Mister Download Manager pugui fer servir aquí el vostre inici de sessió, feu clic al seu botó de la barra d’eines del navegador, trieu Permet i torneu-ho a provar."
   }
 }

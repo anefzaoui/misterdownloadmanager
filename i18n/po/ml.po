@@ -15070,6 +15070,12 @@ msgid "All qualities and subtitles..."
 msgstr "എല്ലാ ഗുണനിലവാരങ്ങളും സബ്ടൈറ്റിലുകളും..."
 
 #. text in the browser extension
+#. button after popup_cookies_ask: the browser then asks the user to let the extension read cookies
+msgctxt "extension"
+msgid "Allow"
+msgstr "അനുവദിക്കുക"
+
+#. text in the browser extension
 #. button after popup_access in the toolbar button's popup: the browser then asks the user to let the extension read every web site (its access to their pages, cookies and downloads)
 msgctxt "extension"
 msgid "Allow on all sites"
@@ -15764,6 +15770,12 @@ msgid "No video to download here"
 msgstr "ഇവിടെ ഡൗൺലോഡ് ചെയ്യാൻ വീഡിയോ ഒന്നുമില്ല"
 
 #. text in the browser extension
+#. button after popup_cookies_ask: the extension won't ask again (the Settings tab's switch can still allow it)
+msgctxt "extension"
+msgid "No, thanks"
+msgstr "വേണ്ട, നന്ദി"
+
+#. text in the browser extension
 #. video overlay menu chip to download video without subtitles
 msgctxt "extension"
 msgid "None"
@@ -16259,6 +16271,12 @@ msgid "This page's player streams its video in pieces, so there's no file to lis
 msgstr "ഈ പേജിലെ പ്ലെയർ വീഡിയോ കഷണങ്ങളായി സ്ട്രീം ചെയ്യുന്നു, അതിനാൽ പട്ടികയിൽ കാണിക്കാൻ ഫയൽ ഒന്നുമില്ല. വീഡിയോയിലേക്ക് പോയിന്റ് ചെയ്ത് അതിന്റെ «വീഡിയോ ഡൗൺലോഡ് ചെയ്യുക» ബട്ടൺ ഉപയോഗിക്കുക."
 
 #. text in the browser extension
+#. under a failed video look-up in the video button's menu, when the site refused for want of a sign-in and the extension isn't allowed to read cookies yet; keep the name Mister Download Manager as it is
+msgctxt "extension"
+msgid "This site wants you signed in. To let Mister Download Manager use your sign-in here, click its button in the browser's toolbar and choose Allow, then try again."
+msgstr "ഈ സൈറ്റിന് നിങ്ങൾ സൈൻ ഇൻ ചെയ്തിരിക്കണം. ഇവിടെ നിങ്ങളുടെ സൈൻ-ഇൻ ഉപയോഗിക്കാൻ Mister Download Manager-നെ അനുവദിക്കാൻ, ബ്രൗസറിന്റെ ടൂൾബാറിലെ അതിന്റെ ബട്ടൺ ക്ലിക്കുചെയ്ത് അനുവദിക്കുക തിരഞ്ഞെടുക്കുക, തുടർന്ന് വീണ്ടും ശ്രമിക്കുക."
+
+#. text in the browser extension
 #. said briefly in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) when the system has no way to do it
 msgctxt "extension"
 msgid "This system can't do that."
@@ -16294,6 +16312,12 @@ msgstr "ഈ എക്സ്റ്റൻഷന്റെ എല്ലാ സവി
 msgctxt "extension"
 msgid "Use advanced browser integration is off in Options → General."
 msgstr "ഓപ്ഷനുകൾ → പൊതുവായത് എന്നതിൽ വിപുലമായ ബ്രൗസർ സംയോജനം ഉപയോഗിക്കുക എന്നത് ഓഫാണ്."
+
+#. text in the browser extension
+#. switch in the Settings tab of the toolbar button's popup: on, the extension may read this browser's cookies and gives a site's cookies to Mister Download Manager when that site refused a video for want of a sign-in; the browser asks once to allow it
+msgctxt "extension"
+msgid "Use this browser's sign-in when a video site needs it"
+msgstr "ഒരു വീഡിയോ സൈറ്റിന് ആവശ്യമുള്ളപ്പോൾ ഈ ബ്രൗസറിലെ സൈൻ-ഇൻ ഉപയോഗിക്കുക"
 
 #. text in the browser extension
 #. tab above the list of qualities in the menu under the download button over a video: the choices that include picture (video with sound); short, one word
@@ -16374,6 +16398,13 @@ msgstr "{file} നിങ്ങളുടെ കമ്പ്യൂട്ടറി�
 msgctxt "extension"
 msgid "{shown} of {total} selected"
 msgstr "തിരഞ്ഞെടുത്തവയിൽ {total} എണ്ണത്തിൽ {shown}"
+
+#. text in the browser extension
+#. one line at the top of the toolbar button's popup, shown once, after a video site refused Mister Download Manager because it wants the visitor signed in (or an age or bot check passed); followed by the buttons popup_cookies_allow and popup_cookies_no; keep the name Mister Download Manager as it is
+#. {site} = a web site's name such as "example.com" (keep the braces as they are)
+msgctxt "extension"
+msgid "{site} wants you signed in for its videos. Let Mister Download Manager use this browser's cookies for a site when it needs them? They stay on this computer."
+msgstr "{site} അതിന്റെ വീഡിയോകൾക്കായി നിങ്ങൾ സൈൻ ഇൻ ചെയ്തിരിക്കണമെന്ന് ആവശ്യപ്പെടുന്നു. ഒരു സൈറ്റിന് ആവശ്യമുള്ളപ്പോൾ ഈ ബ്രൗസറിലെ കുക്കികൾ ഉപയോഗിക്കാൻ Mister Download Manager-നെ അനുവദിക്കണോ? അവ ഈ കമ്പ്യൂട്ടറിൽ തന്നെ തുടരും."
 
 #. text in the browser extension
 #. a running download's line in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads): the time left, as a clock (minutes:seconds)

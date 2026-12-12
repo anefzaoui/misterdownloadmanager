@@ -131,6 +131,24 @@
   "popup_access_allow": {
     "message": "Autoriser sur tous les sites"
   },
+  "popup_cookies_ask": {
+    "message": "$site$ veut que vous soyez connecté pour ses vidéos. Autoriser Mister Download Manager à utiliser les cookies de ce navigateur pour un site quand il en a besoin ? Ils restent sur cet ordinateur.",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "video.example.com"
+      }
+    }
+  },
+  "popup_cookies_allow": {
+    "message": "Autoriser"
+  },
+  "popup_cookies_no": {
+    "message": "Non merci"
+  },
+  "popup_cookies": {
+    "message": "Utiliser la connexion de ce navigateur quand un site de vidéos en a besoin"
+  },
   "popup_store_firefox": {
     "message": "L’ajouter depuis addons.mozilla.org"
   },
@@ -938,5 +956,8 @@
   },
   "video_sub_none": {
     "message": "Aucun"
+  },
+  "video_cookies_hint": {
+    "message": "Ce site veut que vous soyez connecté. Pour que Mister Download Manager utilise votre connexion ici, cliquez sur son bouton dans la barre d’outils du navigateur, choisissez Autoriser, puis réessayez."
   }
 }

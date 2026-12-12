@@ -483,10 +483,12 @@ pub struct VideoLookupAnswer {
     /// place in this list.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub choices: Vec<VideoChoice>,
-    /// `failed`: [`lookup::NO_YTDLP`], [`lookup::NO_CHOICES`] or [`lookup::ERROR`].
+    /// `failed`: [`lookup::NO_YTDLP`], [`lookup::NO_CHOICES`], [`lookup::ERROR`] or
+    /// [`lookup::NEEDS_COOKIES`].
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
-    /// `failed` with [`lookup::ERROR`]: why, in MDM's words and language.
+    /// `failed` with [`lookup::ERROR`] or [`lookup::NEEDS_COOKIES`]: why, in MDM's words and
+    /// language.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
     /// `ready` (and `failed` with [`lookup::NO_CHOICES`]): what the look-up lacked and how to
@@ -614,6 +616,11 @@ pub mod lookup {
     pub const NO_CHOICES: &str = "no-choices";
     /// `failed`: yt-dlp couldn't look it up (`message` says why).
     pub const ERROR: &str = "error";
+    /// `failed` as [`ERROR`], and the site refused it for want of the visitor's session (a
+    /// sign-in, an age or bot check) while it went with no cookies at all (#2737): MDM asks the
+    /// browser's add-on for that site's cookies, and the add-on asks the look-up once more with
+    /// them when it may read them. An add-on that doesn't know it shows it as [`ERROR`].
+    pub const NEEDS_COOKIES: &str = "needs-cookies";
 }
 
 impl VideoLookupAnswer {

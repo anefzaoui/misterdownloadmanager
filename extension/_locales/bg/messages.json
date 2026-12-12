@@ -131,6 +131,24 @@
   "popup_access_allow": {
     "message": "Разрешаване за всички сайтове"
   },
+  "popup_cookies_ask": {
+    "message": "$site$ иска да сте влезли, за да гледате видеоклиповете му. Да може ли Mister Download Manager да използва бисквитките на този браузър за сайт, когато са му нужни? Те остават на този компютър.",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "video.example.com"
+      }
+    }
+  },
+  "popup_cookies_allow": {
+    "message": "Разрешаване"
+  },
+  "popup_cookies_no": {
+    "message": "Не, благодаря"
+  },
+  "popup_cookies": {
+    "message": "Използване на влизането в този браузър, когато сайт за видео се нуждае от него"
+  },
   "popup_store_firefox": {
     "message": "Добавете го от addons.mozilla.org"
   },
@@ -938,5 +956,8 @@
   },
   "video_sub_none": {
     "message": "Нито един"
+  },
+  "video_cookies_hint": {
+    "message": "Този сайт иска да сте влезли. За да позволите на Mister Download Manager да използва влизането ви тук, щракнете върху бутона му в лентата с инструменти на браузъра, изберете Разрешаване и опитайте отново."
   }
 }

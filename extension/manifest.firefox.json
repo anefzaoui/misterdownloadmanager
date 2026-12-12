@@ -20,7 +20,6 @@
         "downloads",
         "contextMenus",
         "nativeMessaging",
-        "cookies",
         "storage",
         "webRequest",
         "webRequestBlocking",
@@ -30,7 +29,8 @@
         "<all_urls>"
     ],
     "optional_permissions": [
-        "proxy"
+        "proxy",
+        "cookies"
     ],
     "background": {
         "scripts": [

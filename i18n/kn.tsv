@@ -11530,6 +11530,10 @@ extension	All	ಎಲ್ಲಾ
 #. the trailing ... means it is still going on: keep it
 #, machine
 extension	All qualities and subtitles...	ಎಲ್ಲಾ ಗುಣಮಟ್ಟಗಳು ಮತ್ತು ಉಪಶೀರ್ಷಿಕೆಗಳು...
+#. text in the browser extension
+#. button after popup_cookies_ask: the browser then asks the user to let the extension read cookies
+#, machine
+extension	Allow	ಅನುಮತಿಸಿ
 #, machine
 extension	Allow on all sites	ಎಲ್ಲಾ ಸೈಟ್‌ಗಳಲ್ಲಿ ಅನುಮತಿಸಿ
 #. text in the browser extension
@@ -11997,6 +12001,10 @@ extension	No video or sound found on this page yet. Play it, then open this agai
 #, machine
 extension	No video to download here	ಇಲ್ಲಿ ಡೌನ್‌ಲೋಡ್ ಮಾಡಲು ವೀಡಿಯೊ ಇಲ್ಲ
 #. text in the browser extension
+#. button after popup_cookies_ask: the extension won't ask again (the Settings tab's switch can still allow it)
+#, machine
+extension	No, thanks	ಬೇಡ, ಧನ್ಯವಾದಗಳು
+#. text in the browser extension
 #. video overlay menu chip to download video without subtitles
 #, machine
 extension	None	ಯಾವುದೂ ಇಲ್ಲ
@@ -12328,6 +12336,10 @@ extension	This page	ಈ ಪುಟ
 #, machine
 extension	This page's player streams its video in pieces, so there's no file to list. Point at the video and use its Download video button.	ಈ ಪುಟದ ಪ್ಲೇಯರ್ ವೀಡಿಯೊವನ್ನು ತುಂಡುಗಳಲ್ಲಿ ಸ್ಟ್ರೀಮ್ ಮಾಡುತ್ತದೆ, ಆದ್ದರಿಂದ ಪಟ್ಟಿ ಮಾಡಲು ಯಾವುದೇ ಫೈಲ್ ಇಲ್ಲ. ವೀಡಿಯೊದ ಮೇಲೆ ಪಾಯಿಂಟರ್ ಇರಿಸಿ ಅದರ «ವೀಡಿಯೊ ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ» ಬಟನ್ ಬಳಸಿ.
 #. text in the browser extension
+#. under a failed video look-up in the video button's menu, when the site refused for want of a sign-in and the extension isn't allowed to read cookies yet; keep the name Mister Download Manager as it is
+#, machine
+extension	This site wants you signed in. To let Mister Download Manager use your sign-in here, click its button in the browser's toolbar and choose Allow, then try again.	ಈ ಸೈಟ್ ನೀವು ಸೈನ್ ಇನ್ ಆಗಿರಬೇಕೆಂದು ಬಯಸುತ್ತದೆ. ಇಲ್ಲಿ ನಿಮ್ಮ ಸೈನ್-ಇನ್ ಬಳಸಲು Mister Download Manager ಗೆ ಅನುಮತಿಸಲು, ಬ್ರೌಸರ್‌ನ ಟೂಲ್‌ಬಾರ್‌ನಲ್ಲಿರುವ ಅದರ ಬಟನ್ ಕ್ಲಿಕ್ ಮಾಡಿ ಅನುಮತಿಸಿ ಆಯ್ಕೆಮಾಡಿ, ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.
+#. text in the browser extension
 #. said briefly in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) when the system has no way to do it
 #, machine
 extension	This system can't do that.	ಈ ಸಿಸ್ಟಮ್ ಅದನ್ನು ಮಾಡಲು ಸಾಧ್ಯವಿಲ್ಲ.
@@ -12352,6 +12364,10 @@ extension	Update Mister Download Manager to use everything this extension offers
 #. why a download stayed with the browser: the app's setting 'Use advanced browser integration' is off; keep the setting's name as the app shows it
 #, machine
 extension	Use advanced browser integration is off in Options → General.	ಆಯ್ಕೆಗಳು → ಸಾಮಾನ್ಯದಲ್ಲಿ ಸುಧಾರಿತ ಬ್ರೌಸರ್ ಇಂಟಿಗ್ರೇಷನ್ ಬಳಸಿ ಆಫ್ ಆಗಿದೆ.
+#. text in the browser extension
+#. switch in the Settings tab of the toolbar button's popup: on, the extension may read this browser's cookies and gives a site's cookies to Mister Download Manager when that site refused a video for want of a sign-in; the browser asks once to allow it
+#, machine
+extension	Use this browser's sign-in when a video site needs it	ವೀಡಿಯೊ ಸೈಟ್‌ಗೆ ಅಗತ್ಯವಿದ್ದಾಗ ಈ ಬ್ರೌಸರ್‌ನ ಸೈನ್-ಇನ್ ಬಳಸಿ
 #. text in the browser extension
 #. tab above the list of qualities in the menu under the download button over a video: the choices that include picture (video with sound); short, one word
 #, machine
@@ -12406,6 +12422,11 @@ extension	{file} will be deleted from your computer, and the download taken off 
 #. in the This page tab of the toolbar button's popup: how many of the pictures found pass the size and type filters, and will be sent
 #, machine
 extension	{shown} of {total} selected	{total} ರಲ್ಲಿ {shown} ಆಯ್ಕೆಮಾಡಲಾಗಿದೆ
+#. text in the browser extension
+#. one line at the top of the toolbar button's popup, shown once, after a video site refused Mister Download Manager because it wants the visitor signed in (or an age or bot check passed); followed by the buttons popup_cookies_allow and popup_cookies_no; keep the name Mister Download Manager as it is
+#. {site} = a web site's name such as "example.com" (keep the braces as they are)
+#, machine
+extension	{site} wants you signed in for its videos. Let Mister Download Manager use this browser's cookies for a site when it needs them? They stay on this computer.	{site} ತನ್ನ ವೀಡಿಯೊಗಳಿಗಾಗಿ ನೀವು ಸೈನ್ ಇನ್ ಆಗಿರಬೇಕೆಂದು ಬಯಸುತ್ತದೆ. ಸೈಟ್‌ಗೆ ಅಗತ್ಯವಿದ್ದಾಗ ಈ ಬ್ರೌಸರ್‌ನ ಕುಕೀಗಳನ್ನು ಬಳಸಲು Mister Download Manager ಗೆ ಅನುಮತಿಸುವುದೇ? ಅವು ಈ ಕಂಪ್ಯೂಟರ್‌ನಲ್ಲೇ ಉಳಿಯುತ್ತವೆ.
 #. text in the browser extension
 #. a running download's line in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads): the time left, as a clock (minutes:seconds)
 #. {time} = a time of day (keep the braces as they are)
