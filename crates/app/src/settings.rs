@@ -761,6 +761,10 @@ pub struct Settings {
     /// Download File Info's width as the user last left it (#2488): its client's, in the layout's
     /// points. None: its least (IDM's).
     pub file_info_width: Option<u32>,
+    /// Download video's window as the user last left it (#2848): its client's width and how much
+    /// taller than its least it was, in the layout's points (its least height changes with the
+    /// rows a video shows). None: its least.
+    pub video_size: Option<[u32; 2]>,
     /// Link grabber (#1774): how many levels of subfolders an FTP folder or a web server's
     /// listing ("Index of") given to it is read into, 0 for the folder's own files only (at most
     /// `mdm_engine::folder::MAX_DEPTH`). 3.
@@ -1028,6 +1032,7 @@ impl Default for Settings {
             scheduler_size: None,
             column_widths: Vec::new(),
             file_info_width: None,
+            video_size: None,
             grabber_depth: 3,
             grabber_types: String::new(),
             cnl_on: false,

@@ -647,6 +647,7 @@ Everything below ships together, in version 0.6.0, the next release.
 
 - ✅ The notification-area icon's library moves to tray-icon 0.27 on every system
 - ✅ Download video: a long error is shown whole (it scrolls, and copies from its right-click menu), and the window can be resized, the list taking the room, never larger than the screen allows ([#2848](https://github.com/anefzaoui/misterdownloadmanager/issues/2848))
+- ✅ Download video opens at the size it was left at, and an Arabic (right-to-left) file name keeps its extension after it in the File name box and a playlist's First file line ([#2848](https://github.com/anefzaoui/misterdownloadmanager/issues/2848), [#2685](https://github.com/anefzaoui/misterdownloadmanager/issues/2685))
 - ✅ MDM's own Windows calls move to windows-sys 0.101; Windows 7's build keeps its checks
 - ✅ Linux: the clipboard watch sets the clipboard up once, instead of every 2 seconds (each time a warning in a GNOME Wayland session) ([#2444](https://github.com/anefzaoui/misterdownloadmanager/issues/2444))
 - ✅ Linux: a normal Exit ends without the window system's clean-up, which crashed on some systems after everything was saved ([#2526](https://github.com/anefzaoui/misterdownloadmanager/issues/2526))
