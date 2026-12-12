@@ -186,6 +186,18 @@ msgstr[2] "Meaitseálann sé {n} alt anois (ní chuireann sé ach cinn nua leis)
 msgstr[3] "Meaitseálann sé {n} alt anois (ní chuireann sé ach cinn nua leis):"
 msgstr[4] "Meaitseálann sé {n} alt anois (ní chuireann sé ach cinn nua leis):"
 
+#. count in the main window
+#. tip beside the pointer while downloads are dragged onto a queue in the Categories pane: what letting go does; {queue} is the queue's name
+#. {n} = a number; {queue} = a queue name such as "Main queue" (keep the braces as they are)
+msgctxt "@plural"
+msgid "Move {n} download to {queue}"
+msgid_plural "Move {n} downloads to {queue}"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+msgstr[3] ""
+msgstr[4] ""
+
 #. count in a dialog box
 #. confirmation dialog for Delete Missing; {n} = number of missing completed list entries
 #. {n} = a number (keep the braces as they are)
@@ -8406,6 +8418,26 @@ msgstr "Ní seoladh gréasáin é: {address} (clóscríobh gach scáthán ina io
 #. why a web page couldn't be opened on the phone: the address isn't a web page
 msgid "not a web page"
 msgstr "ní leathanach gréasáin é"
+
+#. message or event log entry in the main window
+#. a dropped internet shortcut's address isn't a web address at all; {item} is its file name
+msgid "Not added: the shortcut {item} doesn't point to a web address. MDM downloads only http, https, ftp and magnet links."
+msgstr ""
+
+#. message or event log entry in the main window
+#. a dropped internet shortcut (.url or .desktop file) has no address in it; {item} is its file name
+msgid "Not added: the shortcut {item} has no address in it."
+msgstr ""
+
+#. message or event log entry in the main window
+#. a dropped internet shortcut points to an address MDM won't download; {item} is its file name, {scheme} the address's kind as written ("file:", "javascript:")
+msgid "Not added: the shortcut {item} points to a {scheme} address. MDM downloads only http, https, ftp and magnet links."
+msgstr ""
+
+#. message or event log entry in the main window
+#. a file dropped on MDM ends in .url or .desktop but is far bigger than a shortcut; {item} is its file name
+msgid "Not added: {item} is too large to be an internet shortcut."
+msgstr ""
 
 #. text in the Add torrent window
 #. Banned peers: a line that isn't an IP address
@@ -18446,6 +18478,12 @@ msgid "No graphics card here has a driver for it"
 msgstr "Níl tiománaí ag aon chárta grafaicí anseo dó"
 
 #. menu command in the main window
+#. View → Draw with: a greyed note under Software; no software renderer could start on this computer, so the graphics card draws MDM's windows (the log says why)
+msgctxt "menu"
+msgid "No software renderer started here: the graphics card draws"
+msgstr ""
+
+#. menu command in the main window
 msgctxt "menu"
 msgid "On Double click"
 msgstr "Ar chliceáil faoi dhó"
@@ -18674,10 +18712,22 @@ msgid "Show Mister Download Manager"
 msgstr "Taispeáin Mister Download Manager"
 
 #. menu command in the main window
+#. View → Draw with: a choice; the processor draws MDM's windows (a software renderer) instead of the graphics card, for a graphics driver that draws them wrongly
+msgctxt "menu"
+msgid "Software"
+msgstr ""
+
+#. menu command in the main window
 #. View → Draw with: a greyed note; Mesa's software renderer (llvmpipe, keep the name) failed on this computer, so Windows' own software renderer (WARP, keep the name) draws
 msgctxt "menu"
 msgid "Software (llvmpipe) didn't start here: WARP draws"
 msgstr "Níor thosaigh rindreálaí bogearraí (llvmpipe) anseo: tarraingíonn WARP"
+
+#. menu command in the main window
+#. View → Draw with: a greyed note under Software; Mesa's software renderer, llvmpipe (keep the name), draws MDM's windows now
+msgctxt "menu"
+msgid "Software (llvmpipe) draws"
+msgstr ""
 
 #. menu command in the main window
 #. View → Draw with: a greyed note; Mesa's software renderer (llvmpipe, keep the name) is downloaded and draws the windows from MDM's next start

@@ -60,6 +60,10 @@
 #. RSS feeds window, Download rules: how many articles the feeds hold now that the rule matches (it adds only new ones)
 #. {n} = a number (keep the braces as they are)
 @plural	Matches {n} article now (it adds new ones only):|Matches {n} articles now (it adds new ones only):	Matches {n} article now (it adds new ones only):|Matches {n} articles now (it adds new ones only):
+#. count in the main window
+#. tip beside the pointer while downloads are dragged onto a queue in the Categories pane: what letting go does; {queue} is the queue's name
+#. {n} = a number; {queue} = a queue name such as "Main queue" (keep the braces as they are)
+@plural	Move {n} download to {queue}|Move {n} downloads to {queue}	Move {n} download to {queue}|Move {n} downloads to {queue}
 #. count in a dialog box
 #. confirmation dialog for Delete Missing; {n} = number of missing completed list entries
 #. {n} = a number (keep the braces as they are)
@@ -4773,6 +4777,18 @@
 #. text in android.rs
 #. why a web page couldn't be opened on the phone: the address isn't a web page
 	not a web page	not a web page
+#. message or event log entry in the main window
+#. a dropped internet shortcut's address isn't a web address at all; {item} is its file name
+	Not added: the shortcut {item} doesn't point to a web address. MDM downloads only http, https, ftp and magnet links.	Not added: the shortcut {item} doesn't point to a web address. MDM downloads only http, https, ftp and magnet links.
+#. message or event log entry in the main window
+#. a dropped internet shortcut (.url or .desktop file) has no address in it; {item} is its file name
+	Not added: the shortcut {item} has no address in it.	Not added: the shortcut {item} has no address in it.
+#. message or event log entry in the main window
+#. a dropped internet shortcut points to an address MDM won't download; {item} is its file name, {scheme} the address's kind as written ("file:", "javascript:")
+	Not added: the shortcut {item} points to a {scheme} address. MDM downloads only http, https, ftp and magnet links.	Not added: the shortcut {item} points to a {scheme} address. MDM downloads only http, https, ftp and magnet links.
+#. message or event log entry in the main window
+#. a file dropped on MDM ends in .url or .desktop but is far bigger than a shortcut; {item} is its file name
+	Not added: {item} is too large to be an internet shortcut.	Not added: {item} is too large to be an internet shortcut.
 #. text in the Add torrent window
 #. Banned peers: a line that isn't an IP address
 	Not an IP address: {line}	Not an IP address: {line}
@@ -10618,6 +10634,9 @@ menu	Native	Native
 #. View → Draw with: a greyed note under "… didn't start here"; why: no graphics card here has a driver for that graphics system ("it")
 menu	No graphics card here has a driver for it	No graphics card here has a driver for it
 #. menu command in the main window
+#. View → Draw with: a greyed note under Software; no software renderer could start on this computer, so the graphics card draws MDM's windows (the log says why)
+menu	No software renderer started here: the graphics card draws	No software renderer started here: the graphics card draws
+#. menu command in the main window
 menu	On Double click	On Double click
 #. menu command in the main window
 #. verb: opens the downloaded file
@@ -10735,8 +10754,14 @@ menu	Show &drop target	Show &drop target
 #. menu command in the main window
 menu	Show Mister Download Manager	Show Mister Download Manager
 #. menu command in the main window
+#. View → Draw with: a choice; the processor draws MDM's windows (a software renderer) instead of the graphics card, for a graphics driver that draws them wrongly
+menu	Software	Software
+#. menu command in the main window
 #. View → Draw with: a greyed note; Mesa's software renderer (llvmpipe, keep the name) failed on this computer, so Windows' own software renderer (WARP, keep the name) draws
 menu	Software (llvmpipe) didn't start here: WARP draws	Software (llvmpipe) didn't start here: WARP draws
+#. menu command in the main window
+#. View → Draw with: a greyed note under Software; Mesa's software renderer, llvmpipe (keep the name), draws MDM's windows now
+menu	Software (llvmpipe) draws	Software (llvmpipe) draws
 #. menu command in the main window
 #. View → Draw with: a greyed note; Mesa's software renderer (llvmpipe, keep the name) is downloaded and draws the windows from MDM's next start
 menu	Software (llvmpipe) draws from the next start	Software (llvmpipe) draws from the next start
