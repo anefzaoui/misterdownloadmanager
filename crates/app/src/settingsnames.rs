@@ -983,6 +983,12 @@ pub const NAMES: &[(&str, &str, How)] = &[
         How::Plain,
     ),
     (
+        "video_container",
+        // i18n: Import settings: the file type videos are saved in (Download video: MP4 or MKV)
+        crate::i18n::mark("Video file type"),
+        How::Plain,
+    ),
+    (
         "playlist_name_template",
         // i18n: Import settings: the template a playlist's videos are named with (Download video, File names)
         crate::i18n::mark("Playlist file names"),
@@ -1067,6 +1073,11 @@ pub const NAMES: &[(&str, &str, How)] = &[
     (
         "grabber_hide_pages",
         crate::i18n::mark("Hide web pages"),
+        How::Plain,
+    ),
+    (
+        "add_url_page_files",
+        crate::pagefiles::TICK_LABEL,
         How::Plain,
     ),
     (
