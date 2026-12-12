@@ -4832,8 +4832,8 @@ pub fn tray_icon_name() -> Option<&'static str> {
 
 /// Whether the trays of the desktop `desktops` (`XDG_CURRENT_DESKTOP`, a `:`-separated list) draw
 /// a one-colour (symbolic) icon in the panel's text colour: KDE Plasma (its colour scheme's
-/// text colour, `ColorScheme-Text`) and GNOME's AppIndicator extension (a `-symbolic` name),
-/// both seen on the lab's machines. Other trays may draw it grey on any panel, so they keep
+/// text colour, `ColorScheme-Text`) and GNOME's AppIndicator extension (a `-symbolic` name,
+/// seen on the lab's Ubuntu). Other trays may draw it grey on any panel, so they keep
 /// MDM's colour icon until one is seen to.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub fn tray_recolours(desktops: &str) -> bool {
