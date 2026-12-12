@@ -26,7 +26,8 @@ craft-libs), laid out the way Internet Download Manager users expect. Start by r
    statuses true. Public file: no security details beyond CHANGELOG's wording, no private notes.
    Its changelog entry is a file of its own, `changes/<branch>.md` (CONTRIBUTING.md, "Changelog
    entries"), never an edit of CHANGELOG.md, whose released sections only a release writes.
-6. Every PR description shows what it changed in screenshots, as many as it takes: each changed
+6. Every PR that changes anything people can see (one pixel counts) shows it in screenshots in its
+   description, as many as it takes, in detail, and is not merged without them: each changed
    window and state, before and after, light and dark, a long language (de) and right to left (ar);
    phone width for the website. The images live on the `pr-shots` branch (`<pr>/<name>.png`, never
    merged) and are embedded from `raw.githubusercontent.com/anefzaoui/misterdownloadmanager/pr-shots/`.
