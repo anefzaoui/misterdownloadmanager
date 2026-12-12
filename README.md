@@ -359,7 +359,8 @@ right-to-left window.
   size the page lists, filtered by size and type, and sends them to the Link grabber; the
   right-click menu's **Download all links** brings the page's pictures too, hidden until you ask.
 - **Downloads videos** from web pages (a button appears just above the video, never over the picture, on many pages before it plays, dark or light as the site is; playlists,
-  subtitles, also those a page's own player shows, the sound alone), **image galleries** with gallery-dl, and **torrents and magnet links**
+  named from a template such as `01 - Title`; subtitles, also those a page's own player shows, the sound alone or the subtitles alone; videos that need you signed in, with your browser's cookies or a
+  `cookies.txt` you exported, which never leave your computer), **image galleries** with gallery-dl, and **torrents and magnet links**
   (files picked by search, `*.srt` or a regular expression, each with a priority; sequential order, RSS feeds, your own trackers and an optional public tracker list for more peers; finished torrents share
   only once you say yes, stop at a share ratio of 1.00, use at most half your upload speed and pause on metered connections).
 - **Many links at once**: the Link grabber sorts them into packages and extracts the archives
@@ -382,11 +383,16 @@ right-to-left window.
   each download is in) and optional **Download duration** (active time per download) and
   **Average speed** among them,
   choose them and their order in the **Columns** window (from the keyboard too), and filter any
-  column ([how](docs/download-list.md)). Finished downloads whose file is gone are greyed out,
+  column ([how](docs/download-list.md)). Drag finished downloads out of the list onto a
+  folder, the desktop or another app, one or several, on Windows, Linux and macOS
+  ([how](docs/download-list.md#dragging-files-out-of-the-list)). Finished downloads whose file is gone are greyed out,
   and **Delete Missing** clears them from the list after asking
   ([how](docs/download-list.md#downloads-whose-file-is-gone)). A finished file deleted with its
   download goes to the **Recycle Bin** (the Trash on macOS and Linux), so you can restore it
   ([how](docs/download-list.md#deleting-downloads)).
+- **Mini mode**: a small window of the running downloads (progress, speed, time left, Pause and
+  Resume) that stays on top while the main window waits in the notification area, where you
+  left it ([how](docs/getting-started.md#mini-mode)).
 - **Downloads overnight** with queues and a scheduler that can wake the computer, then shuts it
   down if you like. Drag files into the order you want on the Scheduler's **Files in the queue** tab, or select several with a box.
 - **Through your VPN only**, if you want: hold every download to one network adapter, with a kill
@@ -401,6 +407,11 @@ right-to-left window.
 - **Speaks aria2's RPC**: AriaNg, browser add-ons made for aria2, NAS tools and scripts send their downloads to MDM, unchanged; off by default, with a secret ([how](docs/aria2-rpc.md)).
 - **Works with your AI assistant**: an MCP server lets Claude, Cursor or VS Code list, add, pause and remove your downloads ([set it up](docs/ai-assistants.md)).
 - **Leaves you some speed**: limit one download or all of them, only while you're at the computer.
+- **Speeds the way your provider sells them**, if you like: Kbit/s, Mbit/s and Gbit/s instead of
+  KB/sec and MB/sec, everywhere a speed shows ([how](docs/options.md#regional)).
+- **Shows what it did for you**: **Statistics** sums up how much, how fast, from which sites and how
+  reliably MDM downloaded, today, this month or all time, kept on your computer only
+  ([how](docs/download-list.md#statistics)).
 - **Tells you why it can't connect**: when MDM can't reach servers while your browser can, it
   works out why on your computer (an antivirus or firewall blocking it, a Windows Firewall rule,
   a proxy or DNS that doesn't answer, a VPN) and shows the steps for that very program, once

@@ -8487,6 +8487,21 @@ pub fn close_button(ui: &mut Ui, rc: Rect, id: &str, tip: &str) -> Response {
     resp
 }
 
+/// The flat icon button with three dots drawn in the text ink: opens a borderless window's own
+/// menu (mini mode's, #2689), as its right-click does. `tip` is English, translated here.
+pub fn menu_dots_button(ui: &mut Ui, rc: Rect, id: &str, tip: &str) -> Response {
+    let resp = icon_button_light(ui, rc, id, true, tip);
+    let c = rc.center().round();
+    for dx in [-4.0, 0.0, 4.0] {
+        ui.painter().rect_filled(
+            Rect::from_min_size(c + vec2(dx - 1.0, -1.0), vec2(2.0, 2.0)),
+            0.0,
+            LIGHT_TEXT(),
+        );
+    }
+    resp
+}
+
 /// Our "minimize it away to the notification area" glyph (#63; our own drawing): Minimize's dash
 /// at its height, shortened to 6 of its 10 px on the start side, and from its end a 45° arrow
 /// (shaft about 5.7 px, open head) down towards the screen's corner where the tray is. No
@@ -13639,4 +13654,49 @@ example.org"; // values typed in, not texts to translate
         assert_eq!(b, (second.to_owned(), Some(Toggled::False)));
         assert_eq!(focus, ids[0].accesskit_id());
     }
+}
+
+/// A bar chart of `values` in `rc` (the Statistics window's data per day, #2434): one bar each,
+/// as tall as its share of the largest, in the meters' fill, on a baseline; each bar's `tips`
+/// shows on hover, and the whole chart reads as its tips to a screen reader.
+pub fn bar_chart(ui: &Ui, rc: Rect, values: &[u64], tips: &[String], id: &str) {
+    let p = ui.painter();
+    let c = crate::theme::colors();
+    let most = values.iter().copied().max().unwrap_or(0).max(1) as f32;
+    let n = values.len().max(1) as f32;
+    let step = rc.width() / n;
+    let gap = if step >= 6.0 {
+        (step / 4.0).floor().max(1.0)
+    } else {
+        0.0
+    };
+    for (k, v) in values.iter().enumerate() {
+        let x0 = mx(rc.left() + step * k as f32 + gap / 2.0);
+        let x1 = mx(rc.left() + step * (k + 1) as f32 - gap / 2.0).max(x0 + 1.0);
+        let h = (rc.height() - 1.0) * (*v as f32 / most);
+        let top = (rc.bottom() - 1.0 - h).round();
+        if *v > 0 {
+            p.rect_filled(
+                Rect::from_min_max(
+                    pos2(x0, top.min(rc.bottom() - 2.0)),
+                    pos2(x1, rc.bottom() - 1.0),
+                ),
+                0.0,
+                c.meter_fill,
+            );
+        }
+        if let Some(tip) = tips.get(k) {
+            let column = Rect::from_min_max(pos2(x0, rc.top()), pos2(x1, rc.bottom()));
+            ui.interact(column, widget_id(ui, (id, k)), Sense::hover())
+                .on_hover_text(tip);
+        }
+    }
+    hline(
+        p,
+        rc.left(),
+        rc.right() - 1.0,
+        rc.bottom() - 1.0,
+        GROUP_LINE(),
+    );
+    readable(ui, rc, (id, "all"), &tips.join(", "));
 }

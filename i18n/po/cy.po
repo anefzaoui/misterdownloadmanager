@@ -612,9 +612,10 @@ msgstr[3] "Methodd {n} o lawrlwythiadau"
 msgstr[4] "Methodd {n} o lawrlwythiadau"
 msgstr[5] "Methodd {n} o lawrlwythiadau"
 
-#. count in the main window; count in the Batch download window; count in batchphone.rs; count in a dialog box; count in the Link grabber window; count in the Add torrent window; count in torrentfiles.rs; count in torrentphone.rs; count in zipphone.rs; count in zippreview.rs
+#. count in the main window; count in the Batch download window; count in batchphone.rs; count in a dialog box; count in the Link grabber window; count in statswin.rs; count in the Add torrent window; count in torrentfiles.rs; count in torrentphone.rs; count in zipphone.rs; count in zippreview.rs
 #. how many files the pattern gives in all
 #. Link grabber: a package's row: {n} is its number of links
+#. Statistics window: how many downloads finished, in a list's row
 #. {n} = a number (keep the braces as they are)
 msgctxt "@plural"
 msgid "{n} file"
@@ -1095,6 +1096,12 @@ msgstr "&Cymorth"
 msgid "&High"
 msgstr ""
 
+#. message or event log entry in the main window
+#. View menu: a check item; mini mode, a small window of the running downloads that can stay while the main window is hidden
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+msgid "&Mini mode"
+msgstr ""
+
 #. button in the Scheduler window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 msgid "&New queue"
@@ -1232,6 +1239,11 @@ msgid "<< Hide details"
 msgstr "<< Cuddio manylion"
 
 #. text in the Options window
+#. Options → Sites Logins → Cookies for video sites → From a file: the tooltip of the choice and of its box
+msgid "A cookie file you exported from your browser (cookies.txt, or a JSON export). MDM only reads it, again each time, and gives each video's site only that site's cookies. Used when the browser's extension didn't pass the page's own."
+msgstr ""
+
+#. text in the Options window
 #. Options → Accounts: what these accounts are, and the services' rule against sharing
 msgid "A debrid service downloads a file host's link with your own paid account and gives MDM a direct link. Use only your own account: sharing an account or its links breaks the services' terms and can get it suspended. Downloads the browser already started stay as they are."
 msgstr "Mae gwasanaeth dadfridio yn lawrlwytho dolen gwesteiwr ffeil gyda'ch cyfrif taledig eich hun ac yn rhoi dolen uniongyrchol i MDM. Defnyddiwch eich cyfrif eich hun yn unig: mae rhannu cyfrif neu ei ddolenni yn torri telerau'r gwasanaethau a gall arwain at ei atal. Mae lawrlwythiadau y mae'r porwr eisoes wedi'u cychwyn yn aros fel y maent."
@@ -1310,6 +1322,11 @@ msgstr "Cofnod preifat: nid yw'r rhestr dracwyr cyhoeddus wedi'i hychwanegu"
 #. message or event log entry in the main window
 msgid "A private torrent: your own trackers aren't added"
 msgstr "Torrent preifat: ni ychwanegir eich tracwyr eich hun"
+
+#. text in stats.rs
+#. Statistics window, Reliability: a failure reason: the disk (full, gone, a path too long, the file in use)
+msgid "A problem with the disk"
+msgstr ""
 
 #. text in the Options window
 #. Options → Sites Logins → Cookies for video sites: the tooltip of the profile box
@@ -1509,6 +1526,11 @@ msgstr "Ychwanegu lawrlwythiad swp"
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 msgid "Add a download (Add URL)"
 msgstr "Ychwanegu lawrlwythiad (Ychwanegu URL)"
+
+#. text in playlistdlg.rs
+#. a menu button beside the file name template of a playlist's videos: it adds a field (the number, the title...) to the template
+msgid "Add a field"
+msgstr ""
 
 #. text in a download's Properties window
 #. a download's Connection settings on a phone: the row that adds a request header
@@ -1876,7 +1898,7 @@ msgstr "Pob Lawrlwythiad"
 msgid "All file types"
 msgstr "Pob math o ffeil"
 
-#. message or event log entry in the main window; text in settingsio.rs; text in standard windows
+#. message or event log entry in the main window; text in the Options window; text in settingsio.rs; text in standard windows
 msgid "All files"
 msgstr "Pob ffeil"
 
@@ -1907,6 +1929,11 @@ msgstr "Pob un o eiddo'r uwchlwythwr"
 #. text in helpers.rs
 msgid "All three are open source. MDM gets them from their official releases with its own downloader and checks each file's signature before it runs. About 140 MB, once."
 msgstr "Mae pob un o'r tri yn ffynhonnell agored. Mae MDM yn eu cael o'u datganiadau swyddogol gyda'i lawrlwythydd ei hun ac yn gwirio llofnod pob ffeil cyn ei redeg. Tua 140 MB, unwaith."
+
+#. text in stats.rs
+#. Statistics window: period picker: everything recorded
+msgid "All time"
+msgstr ""
 
 #. text in cnl.rs; text in phonesystem.rs
 #. button in the Click'n'Load window: let this site send links (remembered)
@@ -2361,6 +2388,16 @@ msgstr "Dechrau lawrlwytho'r mathau ffeil canlynol yn awtomatig:"
 msgid "Automation API"
 msgstr "API awtomeiddio"
 
+#. text in statswin.rs
+#. Statistics window, Where from: the column of a site's average speed
+msgid "Average speed"
+msgstr ""
+
+#. text in statswin.rs
+#. Statistics window, Summary: the data over the time spent downloading
+msgid "Average speed:"
+msgstr ""
+
 #. text in countries.rs
 #. a country's name (where a download's server is)
 msgid "Azerbaijan"
@@ -2588,6 +2625,11 @@ msgstr "Burkina Faso"
 msgid "Burundi"
 msgstr "Burundi"
 
+#. text in statswin.rs
+#. Statistics window, Reliability → Records: the day with the most data finished
+msgid "Busiest day:"
+msgstr ""
+
 #. text in the Link grabber window
 #. Link grabber, a link's status: the server asked to try later (429, 503)
 msgid "Busy, try later"
@@ -2601,6 +2643,16 @@ msgstr "Maint botwm:"
 #. message or event log entry in the main window
 msgid "by batch download"
 msgstr "drwy lawrlwytho mewn swp"
+
+#. text in statswin.rs
+#. Statistics window, Where from: the list of categories (Video, Music...) with their data and files
+msgid "By category"
+msgstr ""
+
+#. text in statswin.rs
+#. Statistics window, Where from: the list of kinds of download (files, videos, torrents...) with their data and files
+msgid "By kind"
+msgstr ""
 
 #. message or event log entry in the main window
 msgid "by Link grabber"
@@ -2792,6 +2844,11 @@ msgstr "Newidiadau"
 msgid "Changes to check first"
 msgstr "Newidiadau i'w gwirio'n gyntaf"
 
+#. text in playlistdlg.rs
+#. a field of a playlist's file name template: the video's channel or uploader
+msgid "Channel"
+msgstr ""
+
 #. text in startcheck.rs
 #. button in the window that says what MDM found missing at its start: look again (after fixing it)
 msgid "Check again"
@@ -2982,6 +3039,16 @@ msgstr "Dewiswch golofnau i'w dangos"
 msgid "Choose files"
 msgstr "Dewis ffeiliau"
 
+#. text in the Options window
+#. Options → Sites Logins → Cookies for video sites → From a file: the title of the window, and the tooltip of the button, that pick the cookie file
+msgid "Choose the cookie file"
+msgstr ""
+
+#. text in the Options window
+#. Options → Sites Logins → Cookies for video sites: From a file chosen, no file named yet
+msgid "Choose the cookie file: until then, no cookies are used."
+msgstr ""
+
 #. text in langpick.rs
 msgid "Choose the language Mister Download Manager shows its windows in:"
 msgstr "Dewiswch yr iaith y mae Mister Download Manager yn dangos ei ffenestri ynddi:"
@@ -2990,6 +3057,11 @@ msgstr "Dewiswch yr iaith y mae Mister Download Manager yn dangos ei ffenestri y
 #. Options → Sites Logins → Cookies for video sites: the title of the window, and the tooltip of the button, that pick a browser profile's folder
 msgid "Choose the profile's folder"
 msgstr "Dewiswch ffolder y proffil"
+
+#. text in the Download video window
+#. why Download Now is greyed in Download video: "Subtitles only" is chosen, and no subtitles are chosen in the Subtitles list
+msgid "Choose the subtitles to save"
+msgstr ""
 
 #. text in netcheck.rs
 #. the network notice's steps (#2545) for the DNS chosen in MDM's Options that doesn't answer; Connection and DNS are names in MDM's Options
@@ -3079,7 +3151,7 @@ msgstr "Clipfwrdd"
 msgid "Clock:"
 msgstr "Cloc:"
 
-#. text in archtest.rs; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); text in crashui.rs; button in a dialog box; text in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in helpers.rs; button in the download list; button in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; button in rssdlg.rs; button in setup.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
+#. text in archtest.rs; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); text in crashui.rs; button in a dialog box; text in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in helpers.rs; button in the download list; text in minimode.rs; button in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; button in rssdlg.rs; button in setup.rs; button in statswin.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
 #. both verbs: Verify = check the file now; Close = close the window
 #. tooltip of the × that closes the Categories pane
 #. verb: closes this window
@@ -3315,6 +3387,16 @@ msgstr "cyfranwyr"
 #. a country's name (where a download's server is)
 msgid "Cook Islands"
 msgstr "Ynysoedd Cook"
+
+#. text in settingsnames.rs
+#. Import settings: Options → Sites Logins → Cookies for video sites: the cookie file chosen
+msgid "Cookie file for video sites"
+msgstr ""
+
+#. text in the Options window
+#. Options → Sites Logins → Cookies for video sites → From a file: the file type in its window
+msgid "Cookie files"
+msgstr ""
 
 #. group box title in the Options window; text in settingsnames.rs
 #. Options → Sites Logins: group box title: yt-dlp signs in to video sites with a browser's cookies
@@ -3553,6 +3635,21 @@ msgstr "Tywyll"
 #. text in settingsnames.rs
 msgid "Dark Mode support"
 msgstr "Cefnogaeth Modd Tywyll"
+
+#. text in statswin.rs
+#. Statistics window, Summary: the data in the downloads finished in the period
+msgid "Data downloaded:"
+msgstr ""
+
+#. text in statswin.rs
+#. Statistics window, Summary: the chart's title: data finished each day
+msgid "Data per day"
+msgstr ""
+
+#. text in statswin.rs
+#. Statistics window, Summary: the chart's title: data finished each month
+msgid "Data per month"
+msgstr ""
 
 #. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 msgid "Date order:"
@@ -4632,8 +4729,9 @@ msgstr "Yn echdynnu..."
 msgid "Failed"
 msgstr "Wedi methu"
 
-#. text in a dialog box
+#. text in a dialog box; text in statswin.rs
 #. label over the list of the downloads of the group that failed
+#. Statistics window, Reliability: downloads that failed in the period (each failure counts)
 msgid "Failed:"
 msgstr "Wedi methu:"
 
@@ -4661,6 +4759,11 @@ msgstr "Lawrlwythiadau cyflym sy'n parhau, o unrhyw ap neu'r we."
 #. tooltip of "Quick cut, at keyframes" in Download video: what it does
 msgid "Fast: the streams are copied as they are, so the part may start a little before From"
 msgstr "Cyflym: caiff y ffrydiau eu copïo fel y maent, felly gall y rhan ddechrau ychydig cyn O"
+
+#. text in statswin.rs
+#. Statistics window, Reliability → Records: the highest average speed of one download
+msgid "Fastest download:"
+msgstr ""
 
 #. text in phonedl.rs
 #. the phone's sort dialog: the fastest downloads at the top
@@ -4701,6 +4804,11 @@ msgstr "Wedi'i nôl unwaith y dydd. Ni chaiff ei ychwanegu at ffeiliau torrent p
 msgid "ffmpeg: joins picture and sound"
 msgstr "ffmpeg: yn ymuno â llun a sain"
 
+#. text in playlistdlg.rs
+#. hover text over the file name template of a playlist's videos; keep the fields in braces as they are
+msgid "Fields: {number} {title} {channel} {date} {id}, with any text between them"
+msgstr ""
+
 #. text in countries.rs
 #. a country's name (where a download's server is)
 msgid "Fiji"
@@ -4740,6 +4848,11 @@ msgstr "Enw ffeil"
 msgid "File name or part of the name"
 msgstr "Enw ffeil neu ran o'r enw"
 
+#. text in the Download video window
+#. label in Download video before the template a playlist's files are named with ({number} - {title}...)
+msgid "File names"
+msgstr ""
+
 #. window title in a download's Properties window
 msgid "File Properties"
 msgstr "Priodweddau Ffeil"
@@ -4762,9 +4875,10 @@ msgstr "Mathau o ffeiliau:"
 msgid "File:"
 msgstr "Ffeil:"
 
-#. text in batchphone.rs; text in filetreeview.rs; text in phonefiletree.rs; text in phonetorrent.rs; text in a download's progress window; text in torrentphone.rs
+#. text in batchphone.rs; text in filetreeview.rs; text in phonefiletree.rs; text in phonetorrent.rs; text in a download's progress window; text in stats.rs; text in torrentphone.rs
 #. the phone's Batch download: the heading over the files the pattern makes
 #. tab title: the torrent's files
+#. Statistics window: a kind of download: an ordinary file from a web address
 msgid "Files"
 msgstr "Ffeiliau"
 
@@ -4776,6 +4890,11 @@ msgstr "Ffeiliau sydd yno eisoes"
 #. label before the box for how many of a gallery's files to download at most
 msgid "Files at most"
 msgstr "Uchafswm nifer y ffeiliau"
+
+#. text in statswin.rs
+#. Statistics window, Summary: how many downloads finished in the period
+msgid "Files finished:"
+msgstr ""
 
 #. text in the Add torrent window; text in torrentphone.rs
 #. {folder} = the folder the torrent's files are saved in
@@ -4865,8 +4984,9 @@ msgstr "Mae lawrlwythiadau gorffenedig yn ymddangos yma."
 msgid "Finished files stay; unfinished parts are deleted"
 msgstr "Mae ffeiliau gorffenedig yn aros; mae rhannau anorffenedig yn cael eu dileu"
 
-#. text in preview.rs
+#. text in preview.rs; text in statswin.rs
 #. label in the preview pane: when the download finished
+#. Statistics window, Reliability: downloads that finished in the period
 msgid "Finished:"
 msgstr "Wedi'i gwblhau:"
 
@@ -4899,6 +5019,12 @@ msgstr "Diwrnod cyntaf yr wythnos:"
 #. text in the Batch download window; text in batchphone.rs
 msgid "First file:"
 msgstr "Ffeil gyntaf:"
+
+#. text in playlistdlg.rs
+#. under a playlist's file name template: the name the first video will be saved under; {name} is a file name
+#. {name} = a file name (keep the braces as they are)
+msgid "First file: {name}"
+msgstr ""
 
 #. text in the Download video window; text in videophone.rs
 #. a note in Download video while FLAC is chosen: FLAC keeps the site's (already lossy) sound exactly, it can't make it better, the file is only bigger
@@ -5067,6 +5193,16 @@ msgstr "O"
 msgid "From 1 to 65535; empty for any free port"
 msgstr "O 1 i 65535; gwag ar gyfer unrhyw borth rhydd"
 
+#. text in settingsnames.rs
+#. Import settings: Cookies for video sites: the cookies come from a file the person chose
+msgid "From a file"
+msgstr ""
+
+#. option (radio button) in the Options window
+#. Options → Sites Logins → Cookies for video sites: read the cookies of the file named in the box after it
+msgid "From a file:"
+msgstr ""
+
 #. message or event log entry in the main window
 #. where a download came from, in its log: an image gallery, by gallery-dl
 msgid "from a gallery (gallery-dl)"
@@ -5152,6 +5288,11 @@ msgstr "O {low} i {high}"
 msgid "From:"
 msgstr "O:"
 
+#. text in stats.rs
+#. Statistics window: a kind of download: from an FTP server
+msgid "FTP"
+msgstr ""
+
 #. checkbox in the Options window
 msgid "ftp"
 msgstr "ftp"
@@ -5170,6 +5311,11 @@ msgstr "Llawn"
 #. a country's name (where a download's server is)
 msgid "Gabon"
 msgstr "Gabon"
+
+#. text in stats.rs
+#. Statistics window: a kind of download: image galleries (gallery-dl)
+msgid "Galleries"
+msgstr ""
 
 #. text in galleryphone.rs
 #. the phone's Download a gallery: gallery-dl has no copy for Android that MDM can install
@@ -6137,6 +6283,11 @@ msgstr "Cadw'r un sydd yn y rhestr, a'i hailddechrau os nad yw wedi'i gorffen"
 msgid "Kenya"
 msgstr "Kenya"
 
+#. text in statswin.rs
+#. Statistics window: a note at its foot: the statistics are kept and shown on this computer only
+msgid "Kept on this computer only."
+msgstr ""
+
 #. text in the Add torrent window
 #. Add trackers: under the box
 msgid "Kept with the torrent, after the trackers it has."
@@ -6201,10 +6352,25 @@ msgstr "Laos"
 msgid "larger than a feed can be"
 msgstr "yn fwy na'r maint y gall porthiant fod"
 
+#. text in statswin.rs
+#. Statistics window, Reliability → Records: the largest file finished
+msgid "Largest file:"
+msgstr ""
+
 #. text in phonedl.rs
 #. the phone's sort dialog: the biggest files at the top
 msgid "Largest first"
 msgstr "Mwyaf yn gyntaf"
+
+#. text in stats.rs
+#. Statistics window: period picker: today and the 29 days before
+msgid "Last 30 days"
+msgstr ""
+
+#. text in stats.rs
+#. Statistics window: period picker: today and the 6 days before
+msgid "Last 7 days"
+msgstr ""
 
 #. text in the Batch download window; text in batchphone.rs
 msgid "Last file:"
@@ -6937,7 +7103,7 @@ msgstr "Mesurwyd: {speed}. Mae torrents yn uwchlwytho {cap} ar y mwyaf."
 msgid "medium"
 msgstr "canolig"
 
-#. text in phonebrowser.rs
+#. text in minimode.rs; text in phonebrowser.rs
 #. the phone's browser: a button, its menu
 msgid "Menu"
 msgstr "Dewislen"
@@ -6983,6 +7149,11 @@ msgstr "Mecsico"
 #. a country's name (where a download's server is)
 msgid "Micronesia"
 msgstr "Micronesia"
+
+#. text in minimode.rs; text in the tray icon's menu
+#. mini mode (#2689): a small window of the running downloads, its title (also the View menu's and the tray menu's item)
+msgid "Mini mode"
+msgstr ""
 
 #. text in standard windows
 #. a window's title-bar button: minimizes the window
@@ -7190,6 +7361,10 @@ msgstr "Mwy o ansawdd a fformatau"
 msgid "Morocco"
 msgstr "Moroco"
 
+#. text in statswin.rs
+msgid "Most common failure reasons"
+msgstr ""
+
 #. text in playlistdlg.rs
 #. a quality in Download video for a whole playlist: each video's best H.264 video with AAC sound, an MP4 that every video editor, TV and phone plays; keep "(H.264 + AAC)" as it is
 msgid "Most compatible (H.264 + AAC)"
@@ -7199,6 +7374,12 @@ msgstr "Mwyaf cydnaws (H.264 + AAC)"
 #. a choice in the Download video window: the best H.264 video with AAC sound, an MP4 that every video editor, TV and phone plays; keep "(H.264 + AAC)" as it is; {height} is the resolution (1080p)
 msgid "Most compatible (H.264 + AAC) · {height}"
 msgstr "Mwyaf cydnaws (H.264 + AAC) · {height}"
+
+#. text in statswin.rs
+#. Statistics window, Summary: beside the chart: its tallest bar's data; {size} is e.g. 1.2 GB
+#. {size} = a file size such as "4.2 MB" (keep the braces as they are)
+msgid "Most: {size}"
+msgstr ""
 
 #. text in phoneforms.rs; button in a download's Properties window
 #. verb: move the file to another folder
@@ -7903,6 +8084,11 @@ msgstr "Dim ar y dudalen hon"
 msgid "None ticked: every feed."
 msgstr "Dim un wedi'i dicio: pob porthiant."
 
+#. text in statswin.rs
+#. Statistics window: no speed to show (nothing timed in the period)
+msgid "None yet"
+msgstr ""
+
 #. text in phonetorrent.rs; text in a download's progress window
 msgid "None: peers come from the DHT and other peers"
 msgstr "Dim: daw cyfoedion o'r DHT a chyfoedion eraill"
@@ -8128,6 +8314,11 @@ msgstr ""
 msgid "Nothing is downloading"
 msgstr "Nid oes dim yn lawrlwytho"
 
+#. text in statswin.rs
+#. Statistics window: nothing recorded in the period
+msgid "Nothing recorded in this period yet. Downloads count here once they finish, fail or are removed before finishing."
+msgstr ""
+
 #. message or event log entry in the main window
 msgid "Nothing to download in {item}: drop links, a .torrent file, or a list of addresses (.txt, .ef2)."
 msgstr "Dim byd i'w lawrlwytho yn {item}: gollwng dolenni, ffeil .torrent, neu restr o gyfeiriadau (.txt, .ef2)."
@@ -8165,6 +8356,11 @@ msgstr "Rwan: {value}"
 msgid "Number"
 msgstr "Rhif"
 
+#. text in playlistdlg.rs
+#. a field of a playlist's file name template: the video's number in the list (01, 02...)
+msgid "Number in the list"
+msgstr ""
+
 #. text in requestedit.rs
 #. Site rule / a download's Connection settings: check box before the number box; unticked, the number set in Options → Connection applies
 msgid "Number of connections:"
@@ -8184,6 +8380,7 @@ msgid "October"
 msgstr "Hydref"
 
 #. option (radio button) in the Options window; text in settingsnames.rs
+#. Options → Sites Logins → Cookies for video sites: don't read any browser's cookies (the default)
 #. Import settings: an on/off setting's value: off
 msgid "Off"
 msgstr "I ffwrdd"
@@ -8493,7 +8690,7 @@ msgstr "Agor dolenni magnet a ffeiliau .torrent gyda Mister Download Manager"
 msgid "Open McAfee → Firewall → Settings → Internet Connections for Programs, and give Mister Download Manager full access (or Add {program})."
 msgstr "Agorwch McAfee → Firewall → Settings → Internet Connections for Programs, a rhowch fynediad llawn i Mister Download Manager (neu dewiswch Add {program})."
 
-#. text in the tray icon's menu; text in traypanel.rs
+#. text in minimode.rs; text in the tray icon's menu; text in traypanel.rs
 #. the notification-area icon's panel (#1365): its button that opens the main window (also the tray menu's first item)
 msgid "Open Mister Download Manager"
 msgstr "Agor Mister Download Manager"
@@ -8883,6 +9080,11 @@ msgstr "Cyfoedion"
 msgid "Peers were found, but none answered yet. A firewall or a VPN may be blocking the connections."
 msgstr "Cafwyd hyd i gyfoedion, ond nid oes yr un wedi ateb eto. Efallai bod wal dân neu VPN yn rhwystro'r cysylltiadau."
 
+#. text in statswin.rs
+#. Statistics window: label before the period picker
+msgid "Period:"
+msgstr ""
+
 #. option (radio button) in the Scheduler window
 msgid "Periodic synchronization"
 msgstr "Cydamseru cyfnodol"
@@ -8936,6 +9138,11 @@ msgstr "Cynllunio gyda chiwiau"
 #. verb: plays the sound
 msgid "Play"
 msgstr "Chwarae"
+
+#. text in settingsnames.rs
+#. Import settings: the template a playlist's videos are named with (Download video, File names)
+msgid "Playlist file names"
+msgstr ""
 
 #. text in regional.rs; text in the Scheduler window
 #. after noon, after a time of day (12-hour clock). Its pair is "AM": write both the same way (this language's own short marks, or both kept as AM and PM)
@@ -9259,6 +9466,12 @@ msgstr "Yn darllen y data damwain…"
 msgid "Reading the file list..."
 msgstr "Yn darllen y rhestr ffeiliau..."
 
+#. text in statswin.rs
+#. Statistics window: while the record is being read
+#. the trailing ... means it is still going on: keep it
+msgid "Reading the statistics..."
+msgstr ""
+
 #. text in the Add torrent window; text in torrentphone.rs
 #. the trailing ... means it is still going on: keep it
 msgid "Reading the torrent..."
@@ -9331,6 +9544,11 @@ msgstr "Methodd yr ail-wirio: {error}"
 msgid "Recording..."
 msgstr "Wrthi'n recordio..."
 
+#. text in statswin.rs
+#. Statistics window, Reliability: the period's records (largest file, fastest download, busiest day)
+msgid "Records"
+msgstr ""
+
 #. message or event log entry in the main window; text in archtest.rs
 #. window title, verb: download the file again from the start
 msgid "Redownload"
@@ -9374,6 +9592,11 @@ msgstr "Rhanbarthol"
 #. RSS feeds window, Download rules: the two boxes above hold regular expressions
 msgid "Regular expressions"
 msgstr "Mynegiadau rheolaidd"
+
+#. text in statswin.rs
+#. Statistics window: the tab with finished, failed and cancelled downloads, failure reasons and records
+msgid "Reliability"
+msgstr ""
 
 #. text in phonebrowser.rs
 #. the phone's browser: a button, load the page again
@@ -9467,6 +9690,11 @@ msgstr "Dileu {name} o'r rhestr?"
 #. {name} = a file name (keep the braces as they are)
 msgid "Removed \"{name}\""
 msgstr "Wedi tynnu “{name}”"
+
+#. text in statswin.rs
+#. Statistics window, Reliability: downloads removed from the list before they finished, in the period
+msgid "Removed before finishing:"
+msgstr ""
 
 #. text in phonesystem.rs
 #. the phone's message after a download left a queue
@@ -10289,6 +10517,11 @@ msgstr "Dangos blwch deialog lawrlwytho wedi'i gwblhau"
 msgid "Show download progress dialog when a download starts"
 msgstr "Dangos deialog cynnydd lawrlwytho pan fydd lawrlwythiad yn dechrau"
 
+#. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
+#. checkbox, Options → Regional: every download speed shown (the list, the progress window, the tray) in Kbit/s, Mbit/s or Gbit/s instead of KB/sec and MB/sec; sizes and speed limits stay in bytes
+msgid "Show download speeds in bits per second (Mbit/s)"
+msgstr ""
+
 #. text in the Options window; text in settingsnames.rs
 #. checkbox: a click on MDM's icon in the notification area (system tray) shows a small panel over it with the downloads now running, their progress, Pause and Cancel; unticked, the click shows or hides the main window
 msgid "Show downloads when the notification area icon is clicked"
@@ -10649,6 +10882,11 @@ msgstr "mae rhai o'i gyfrolau'n dal i lawrlwytho"
 msgid "Some of the torrent's files are already in this folder:"
 msgstr "Mae rhai o ffeiliau'r cenllif eisoes yn y ffolder hwn:"
 
+#. text in stats.rs
+#. Statistics window, Reliability: a failure reason none of the others
+msgid "Something else"
+msgstr ""
+
 #. text in phonedl.rs
 msgid "Sort"
 msgstr "Didoli"
@@ -10936,6 +11174,11 @@ msgstr "yn cychwyn gyda'r ap"
 msgid "State"
 msgstr "Cyflwr"
 
+#. text in statswin.rs
+#. the Statistics window's title (Downloads → Statistics...)
+msgid "Statistics"
+msgstr ""
+
 #. text in the Link grabber window; group box title in the Options window; text in phonedl.rs; text in a download's progress window; text in the Scheduler window; text in torrentfiles.rs
 #. the phone's sort dialog: grouped by status (downloading, paused, finished...)
 #. noun: label before the download's state
@@ -11132,10 +11375,30 @@ msgstr "Ni ellid lawrlwytho isdeitlau {language}: {reason}"
 msgid "Subtitles in {language} couldn't be downloaded: {site} refused (too many requests)."
 msgstr "Ni ellid lawrlwytho isdeitlau {language}: gwrthododd {site} (gormod o geisiadau)."
 
+#. text in the Download video window
+#. a choice in the Download video window, after the "Audio only" ones: only the subtitles chosen in the Subtitles list, saved as files (.srt), without the video
+msgid "Subtitles only"
+msgstr ""
+
+#. text in the Download video window
+#. why Part (and the chapters) are greyed in Download video: "Subtitles only" is chosen, which downloads no video
+msgid "Subtitles only downloads no video"
+msgstr ""
+
+#. text in the Download video window
+#. why "Put them into the video" is greyed in Download video: "Subtitles only" is chosen, which saves them as files without the video
+msgid "Subtitles only saves them as files, without the video"
+msgstr ""
+
 #. text in countries.rs
 #. a country's name (where a download's server is)
 msgid "Sudan"
 msgstr "Swdan"
+
+#. text in statswin.rs
+#. Statistics window: the tab with the totals and the chart of data per day
+msgid "Summary"
+msgstr ""
 
 #. text in the Options window; text in phoneoptions.rs; text in the Scheduler window; text in settingsnames.rs
 msgid "Sunday"
@@ -11579,6 +11842,11 @@ msgstr "Bydd y cyfrifiadur yn cau i lawr ymhen {n} eiliad."
 msgid "the connection closed before the part was complete"
 msgstr "caewyd y cysylltiad cyn i'r rhan fod yn gyflawn"
 
+#. text in stats.rs
+#. Statistics window, Reliability: a failure reason: the connection failed (no network, a timeout, a refused connection)
+msgid "The connection failed"
+msgstr ""
+
 #. text in the Download video window
 #. the phone's Download video page: the connection to the site broke off while the page was read (a network filter, a weak connection)
 msgid "The connection to the site broke off. Check the phone's internet connection, then look it up again."
@@ -11713,6 +11981,11 @@ msgstr "cyrhaeddodd y ffeil wedi'i difrodi. Anfonwch hi eto."
 #. error in the Refresh download address window when the file on the server changed (different ETag, date, or digest)
 msgid "The file at that address has changed on the server."
 msgstr "Mae'r ffeil yn y cyfeiriad hwnnw wedi newid ar y gweinydd."
+
+#. text in stats.rs
+#. Statistics window, Reliability: a failure reason: the file on the server changed, or the server couldn't resume it
+msgid "The file changed on the server"
+msgstr ""
 
 #. text in errors.rs
 msgid "the file changed on the server"
@@ -12036,6 +12309,11 @@ msgstr "Mae problem gan y gweinydd. Ceisiwch eto'n hwyrach."
 msgid "the server is busy ({status}); try again later"
 msgstr "mae'r gweinydd yn brysur ({status}); ceisiwch eto'n ddiweddarach"
 
+#. text in stats.rs
+#. Statistics window, Reliability: a failure reason: the server answered with an error code; {code} is its number (404, 503)
+msgid "The server refused (HTTP {code})"
+msgstr ""
+
 #. text in phonesystem.rs
 #. why a download failed (phone): the server refused access (403); the link may have expired
 msgid "The server refused access. The link may have expired: get a new one."
@@ -12087,6 +12365,11 @@ msgstr "Ni ellid cyrraedd y safle: gwiriwch y cyfeiriad a chysylltiad rhyngrwyd 
 msgid "The site doesn't say how long this video is"
 msgstr "Nid yw'r safle'n dweud pa mor hir yw'r fideo hwn"
 
+#. text in stats.rs
+#. Statistics window, Reliability: a failure reason: the site sent a web page, a bot check or asked to wait
+msgid "The site held it back"
+msgstr ""
+
 #. text in errors.rs
 #. why a download failed (#701): a file host answered with its own web page (a countdown before the link, a captcha, a sign-in) where the file was expected. The browser gets past it; MDM's browser extension then hands the real file back to MDM
 msgid "the site sent a web page instead of the file (a waiting page, a captcha or a sign-in): open the link in your browser, finish there, and the download comes back to MDM"
@@ -12096,6 +12379,11 @@ msgstr "Anfonodd y wefan dudalen we yn lle'r ffeil (tudalen aros, CAPTCHA neu du
 #. the Download video window: the site's page came cut short or the connection dropped while yt-dlp read it (asked twice already)
 msgid "The site stopped sending the page partway through. Check the connection and look the page up again in a moment."
 msgstr "Stopiodd y wefan anfon y dudalen hanner ffordd. Gwiriwch y cysylltiad ac edrychwch ar y dudalen eto mewn ychydig."
+
+#. text in the Download video window
+#. the Download video window: the site asked for a sign-in; Options → Sites Logins → Cookies for video sites is From a file, and that file gave no working sign-in for the site
+msgid "The site wants you signed in, and your cookie file has no working sign-in for it. Sign in to the site in your browser, export its cookies to that file again, then try again."
+msgstr ""
 
 #. text in the Download video window
 #. the Download video window: the site asked for a sign-in although the browser's extension passed the page's cookies
@@ -12175,6 +12463,12 @@ msgstr "cafodd tystysgrif ddiogelwch y safle ei gwrthod, felly ni all MDM fod yn
 #. why a download failed: the issuer of the site's security certificate took it back
 msgid "the site's security certificate was revoked by its issuer, so MDM won't trust it"
 msgstr "cafodd tystysgrif ddiogelwch y safle ei dirymu gan ei chyhoeddwr, felly ni fydd MDM yn ymddiried ynddi"
+
+#. text in statswin.rs
+#. Statistics window: the record couldn't be read; {error} is the system's reason
+#. {error} = an error message (keep the braces as they are)
+msgid "The statistics couldn't be read: {error}"
+msgstr ""
 
 #. text in crashui.rs
 #. crash report window: the symbols couldn't be downloaded; the report still works
@@ -12718,6 +13012,11 @@ msgstr "Mae'r fideo hwn wedi'i ddiogelu (DRM): ni all unrhyw offeryn ei gadw."
 msgid "This video needs you to be signed in. Use the Download video button over it in your browser, which passes your sign-in on, or choose your browser in Options → Sites Logins → Cookies for video sites."
 msgstr "Mae angen i chi fod wedi mewngofnodi i'r fideo hwn. Defnyddiwch y botwm Lawrlwytho fideo uwchben y fideo yn eich porwr, sy'n trosglwyddo eich mewngofnodi, neu dewiswch eich porwr yn Opsiynau → Mewngofnodi Safleoedd → Cwcis ar gyfer safleoedd fideo."
 
+#. text in stats.rs
+#. Statistics window: period picker: since January 1
+msgid "This year"
+msgstr ""
+
 #. text in errors.rs
 #. Zip preview (#1775): a ZIP split over several files (volumes): its files can't be fetched one by one
 msgid "this ZIP is split over several files, so its files can't be downloaded one by one: download every part"
@@ -12788,6 +13087,11 @@ msgstr "Wedi'u ticio: {files}, {size}"
 msgid "Time left"
 msgstr "Amser ar ôl"
 
+#. text in statswin.rs
+#. Statistics window, Summary: the time downloads were receiving data (paused, queued or waiting doesn't count)
+msgid "Time spent downloading:"
+msgstr ""
+
 #. text in sharelimits.rs
 #. the phone's Share limits page: how long a finished torrent may share without sending anything to anyone
 msgid "Time without uploading"
@@ -12797,6 +13101,11 @@ msgstr "Amser heb uwchlwytho"
 #. a country's name (where a download's server is)
 msgid "Timor-Leste"
 msgstr "Timor-Leste"
+
+#. text in playlistdlg.rs
+#. a field of a playlist's file name template: the video's title
+msgid "Title"
+msgstr ""
 
 #. text in videophone.rs
 #. the phone's Download video page, Only a part: where the part ends
@@ -12826,6 +13135,11 @@ msgstr "I ddechrau'r ciw ar ei amser dechrau tra bo Mister Download Manager ar g
 #. text in the Batch download window; text in batchphone.rs
 msgid "To:"
 msgstr "I:"
+
+#. text in stats.rs
+#. Statistics window: period picker: since midnight
+msgid "Today"
+msgstr ""
 
 #. text in phone.rs
 #. the phone's download row: when it finished, today; {time} = 10:42 or 10:42 AM
@@ -12862,6 +13176,11 @@ msgstr "Tonga"
 #. text in errors.rs
 msgid "too many redirects"
 msgstr "gormod o ailgyfeiriadau"
+
+#. text in statswin.rs
+#. Statistics window, Where from: the sites MDM downloaded the most data from (host names only)
+msgid "Top sites"
+msgstr ""
 
 #. text in settingsnames.rs
 #. Import settings: Speed Limiter: the top speed of all downloads together
@@ -12916,8 +13235,9 @@ msgstr "Gosodiadau torrent"
 msgid "Torrent settings say to use the proxy, but Proxy / Socks has no SOCKS5 proxy"
 msgstr "Mae gosodiadau cenllif yn dweud i ddefnyddio’r dirprwy, ond nid oes gan Dirprwy / Socks ddirprwy SOCKS5"
 
-#. text in the download list (sizes, speeds, status); text in phonesettings.rs
+#. text in the download list (sizes, speeds, status); text in phonesettings.rs; text in stats.rs
 #. category name: torrent downloads (BitTorrent)
+#. Statistics window: a kind of download: torrents and magnet links
 msgid "Torrents"
 msgstr "Torrents"
 
@@ -13364,6 +13684,11 @@ msgstr "Wrthi'n diweddaru…"
 msgid "Upload"
 msgstr "Uwchlwytho"
 
+#. text in playlistdlg.rs
+#. a field of a playlist's file name template: the day the video was uploaded
+msgid "Upload date"
+msgstr ""
+
 #. text in phonesettings.rs; text in settingsnames.rs
 #. the phone's Settings → Torrents: the speed all torrents upload at, at most
 msgid "Upload limit"
@@ -13682,6 +14007,11 @@ msgstr "Fideo wedi'i ddarganfod"
 msgid "Video helpers"
 msgstr "Cynorthwywyr fideo"
 
+#. text in playlistdlg.rs
+#. a field of a playlist's file name template: the video's id on its site
+msgid "Video id"
+msgstr ""
+
 #. text in the Download video window
 msgid "Video lookups use yt-dlp (about 23 MB, checked against its signature)."
 msgstr "Mae chwilio am fideos yn defnyddio yt-dlp (tua 23 MB, wedi'i wirio yn erbyn ei lofnod)."
@@ -13701,8 +14031,9 @@ msgstr "Offer fideo"
 msgid "Video: {folder}"
 msgstr "Fideo: {folder}"
 
-#. text in phonesettings.rs; text in playlistdlg.rs
+#. text in phonesettings.rs; text in playlistdlg.rs; text in stats.rs
 #. what a screen reader calls the list of a playlist's videos
+#. Statistics window: a kind of download: videos from a page (yt-dlp)
 msgid "Videos"
 msgstr "Fideos"
 
@@ -13963,6 +14294,11 @@ msgstr "Pan fydd {name} yn peidio â chael ei rannu ar ôl gorffen:"
 #. Import settings: what a changed setting does (the categories' folders)
 msgid "Where downloads are saved"
 msgstr "Lle caiff lawrlwythiadau eu cadw"
+
+#. text in statswin.rs
+#. Statistics window: the tab with data by category, by kind of download and by site
+msgid "Where from"
+msgstr ""
 
 #. text in settingsio.rs
 #. Import settings: what a changed setting does (the proxy, DNS, site rules)
@@ -14809,6 +15145,12 @@ msgstr "{n} lawrlwythiad wedi'i oedi"
 #. {n} = a number (keep the braces as they are)
 msgid "{n} download removed"
 msgstr "{n} lawrlwythiad wedi'i dynnu"
+
+#. text in statswin.rs
+#. Statistics window: lines of the record that couldn't be read (cut short, edited); {n} is how many
+#. {n} = a number (keep the braces as they are)
+msgid "{n} lines of the record couldn't be read and are left out."
+msgstr ""
 
 #. text in zipphone.rs; text in zippreview.rs
 #. Zip preview, under the list: {n} files of the ZIP aren't listed because MDM can't take them out on their own: encrypted ones, ones packed in a way MDM can't unpack from the server, links, or names that would leave their folder; the whole archive still downloads
@@ -16784,6 +17126,13 @@ msgctxt "menu"
 msgid "&Close"
 msgstr ""
 
+#. menu command in minimode.rs
+#. mini mode's menu (#2689): closes the small window of downloads (MDM keeps running)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+msgctxt "menu"
+msgid "&Close mini mode"
+msgstr ""
+
 #. menu command in the main window
 #. header menu: opens the dialog that chooses the list's columns
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -17754,6 +18103,21 @@ msgid "Start now"
 msgstr "Dechrau nawr"
 
 #. menu command in the main window
+#. menu item: opens the Statistics window (how much, how fast and from where MDM downloaded)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#. the trailing ... means it opens a window: keep it
+msgctxt "menu"
+msgid "Stat&istics..."
+msgstr ""
+
+#. menu command in minimode.rs
+#. mini mode's menu (#2689): a check item; its window stays over other windows
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+msgctxt "menu"
+msgid "Stay on &top"
+msgstr ""
+
+#. menu command in the main window
 #. verb: stops the queue
 msgctxt "menu"
 msgid "Stop"
@@ -18005,6 +18369,12 @@ msgstr "{n} GB"
 #. unit after a number in the download list (sizes, speeds, status)
 #. {n} = a number (keep the braces as they are)
 msgctxt "unit"
+msgid "{n} Gbit/s"
+msgstr ""
+
+#. unit after a number in the download list (sizes, speeds, status)
+#. {n} = a number (keep the braces as they are)
+msgctxt "unit"
 msgid "{n} KB"
 msgstr "{n} KB"
 
@@ -18017,6 +18387,12 @@ msgstr "{n} KB/eiliad"
 #. unit after a number in the download list (sizes, speeds, status)
 #. {n} = a number (keep the braces as they are)
 msgctxt "unit"
+msgid "{n} Kbit/s"
+msgstr ""
+
+#. unit after a number in the download list (sizes, speeds, status)
+#. {n} = a number (keep the braces as they are)
+msgctxt "unit"
 msgid "{n} MB"
 msgstr "{n} MB"
 
@@ -18025,3 +18401,9 @@ msgstr "{n} MB"
 msgctxt "unit"
 msgid "{n} MB/sec"
 msgstr "{n} MB/eiliad"
+
+#. unit after a number in the download list (sizes, speeds, status)
+#. {n} = a number (keep the braces as they are)
+msgctxt "unit"
+msgid "{n} Mbit/s"
+msgstr ""

@@ -152,12 +152,20 @@ Right-click the list's blank space for **Add new download**, **Select all**, **A
 
 ## Dragging files out of the list
 
-On Windows, drag a finished download from the list onto a folder in Explorer, a program (a
-player, an archive tool) or a chat to drop its file there. Select several to drag them all;
-downloads that haven't finished stay behind. As when you drag files in Explorer, a folder on the
-same drive gets them moved and another drive gets copies (hold **Shift** to move them, **Ctrl**
-to copy them, **Alt** for shortcuts). A download follows its moved file: the list and **Open**
-find it in its new place. On macOS and Linux, use **Open folder** and drag the file from there.
+Drag a finished download from the list onto a folder, the desktop, a program (a player, an
+archive tool) or a chat to drop its file there. Select several to drag them all; downloads that
+haven't finished stay behind.
+
+- **Windows**: as when you drag files in Explorer, a folder on the same drive gets them moved and
+  another drive gets copies (hold **Shift** to move them, **Ctrl** to copy them, **Alt** for
+  shortcuts). A download follows its moved file: the list and **Open** find it in its new place.
+- **Linux and macOS**: the files are copied where you drop them, and the downloads keep theirs.
+  Press **Escape** before you let go to cancel the drag. On Linux this works in X11 sessions and
+  in Wayland sessions where MDM's windows run through XWayland (MDM's choice on GNOME, KDE Plasma
+  and unscaled screens, see [Getting started](getting-started.md)). Where MDM's windows are
+  Wayland's own (**View → Window system → Wayland**, or a scaled screen on Hyprland, labwc or
+  sway) there is no drag out yet, because the window library MDM uses can't start one there: use
+  **Open folder** and drag the file from your file manager.
 
 The right-click menu has everything you can do with a download: **Open**, **Open with...**, **Preview**, **Open folder**, **Move/Rename**, **Redownload**, **Resume Download**, **Stop Download**, **Refresh download address**, **Verify checksum...**, **Remove**, **Add to queue** and **Properties**.
 
@@ -287,6 +295,28 @@ downloads at all, it says so and names the version to update to.
 
 To save only the addresses, use **Tasks → Export → To text file** or **To IDM export file**
 ([A list of links](adding-downloads.md#a-list-of-links)).
+
+## Statistics
+
+**Downloads → Statistics...** (also in the **Help** menu) shows what MDM has downloaded for you:
+how much, how fast, from where and how reliably. Choose a period at the top: **Today**, **Last 7
+days**, **Last 30 days**, **This year** or **All time**.
+
+- **Summary**: the data downloaded, the files finished, the time spent downloading (only while
+  data came in: paused, queued or waiting doesn't count) and the average speed, with a chart of
+  the data per day (per month for a year or all time). Point at a bar for its day and size.
+- **Where from**: data and files by category and by kind of download (files, videos, torrents,
+  FTP, galleries), and the five sites you downloaded the most from, with their average speed.
+- **Reliability**: how many downloads finished, failed or were removed before finishing, the most
+  common reasons downloads failed, and the records: the largest file, the fastest download and
+  the busiest day.
+
+MDM keeps its own record for this, one line for each download that finishes, fails or is removed
+before finishing, in `statistics.jsonl` in its data folder. Removing downloads from the list
+doesn't remove them from the statistics. The record keeps only a download's site name (never
+its address), and none for a torrent or a download from a private browser window. It stays on
+your computer: MDM never sends it anywhere. Downloads that ended before this version aren't in
+it.
 
 ## Next steps
 

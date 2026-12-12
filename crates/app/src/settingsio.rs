@@ -63,6 +63,9 @@ pub const LEFT_OUT: &[(&str, Left)] = &[
     ("preview_width", Left::Machine),
     ("drop_target", Left::Machine),
     ("drop_target_pos", Left::Machine),
+    ("mini_mode", Left::Machine),
+    ("mini_mode_rect", Left::Machine),
+    ("mini_mode_on_top", Left::Machine),
     ("grabber_size", Left::Machine),
     ("scheduler_size", Left::Machine),
     ("column_widths", Left::Machine),
@@ -114,6 +117,10 @@ pub const NOT_SECRET: &[(&str, &str)] = &[
     (
         "video_cookies_profile",
         "that browser's profile name or folder",
+    ),
+    (
+        "video_cookies_file",
+        "the place of a cookie file, never its cookies",
     ),
     ("proxy_user", "the proxy's user name, never its password"),
     ("ftp_passive", "FTP's passive mode, on or off"),
@@ -814,6 +821,7 @@ const RISKY: &[(&str, Risk)] = &[
     ("torrent_public_trackers_url", Risk::Connections),
     ("video_cookies", Risk::Cookies),
     ("video_cookies_profile", Risk::Cookies),
+    ("video_cookies_file", Risk::Cookies),
     ("remote_on", Risk::Listens),
     ("remote_port", Risk::Listens),
     ("remote_listen", Risk::Listens),
@@ -1053,7 +1061,9 @@ fn missing(key: &str, v: &Value, here: &Here) -> (Vec<String>, Vec<String>) {
         }
     };
     match key {
-        "interface_font" | "seven_zip_path" => v.as_str().into_iter().for_each(&mut path),
+        "interface_font" | "seven_zip_path" | "video_cookies_file" => {
+            v.as_str().into_iter().for_each(&mut path)
+        }
         // Its profile may be a name rather than a folder: only a full path is looked for.
         "video_cookies_profile" => v
             .as_str()
