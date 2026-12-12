@@ -1,0 +1,4 @@
+### Changed
+
+- **Linux: Show in folder opens your file manager** ([#2673](https://github.com/anefzaoui/misterdownloadmanager/issues/2673)): when you chose another file manager for folders than the one that answers the desktop's "show this file" request (Nemo or Thunar on GNOME, Nautilus on KDE Plasma), **Show in folder** and **Open folder** open the folder in the one you chose. It opens without the file selected, as there is no way to ask for that which every file manager understands. Nothing to set: MDM reads the same choice your desktop does.
+- **Linux: the tray icon follows the panel's theme** ([#2665](https://github.com/anefzaoui/misterdownloadmanager/issues/2665)): on KDE Plasma and GNOME, MDM's tray icon is drawn in one colour, light on a dark panel and dark on a light one, like the other icons there. The .deb and .rpm install it; the AppImage, the tar.gz, a Flatpak and other desktops keep MDM's colour icon.
