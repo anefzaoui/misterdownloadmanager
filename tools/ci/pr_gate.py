@@ -213,9 +213,11 @@ def screenshots_comment(repo: str, shown: list[str], feature: bool,
     parts = [
         MARKER,
         "**Screenshots needed.** This pull request changes what people see, and its description "
-        "shows no screenshots yet. They are required for every visible change, so the pull "
-        "request is a draft for now: it is not reviewed until they are there, and it is closed "
-        "after 3 days if they are still missing.",
+        "shows no screenshots yet, so it isn't aligned with the project's requirements: "
+        "before/after screenshots of every visible change. A pull request that doesn't meet "
+        "these requirements is not merged; it is a draft until they are there. At best, it gets "
+        "this note; otherwise it is ignored; at worst it is closed, and anything "
+        "useful in it may be rebuilt by the maintainers (with credit).",
         "",
         "Changed on screen:",
         *listed,

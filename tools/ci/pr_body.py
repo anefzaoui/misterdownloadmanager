@@ -31,8 +31,7 @@
 A pull request from this repository's own branches fails on the first two; one from a fork is
 only warned on those (and on the changelog), but fails on pr-screenshots and pr-feature-issue as
 well: forks are exactly where they were skipped. A fork's failure says plainly that it is
-required, that the pull request isn't reviewed until it passes, and that it is closed after 3
-days if it still fails. A bot's (the dependency updates) is skipped, but not MDM's own agents'
+required and that a pull request without it is not merged. A bot's (the dependency updates) is skipped, but not MDM's own agents'
 (`mdm-*[bot]`), which are checked like anyone's. CI runs the BASE branch's copy of this file,
 through tools/ci/pr_gate.py (.github/workflows/pr-description.yml, which also drafts and labels
 an outside author's pull request that lacks screenshots): a pull request can't loosen the check
@@ -253,10 +252,9 @@ def check(event: dict, files: list[str], read=lambda path: "") -> list[Result]:
             verb = "is required and fails" if len(required) == 1 else "are required and fail"
             out.append(Result(
                 "pr-body", "notice",
-                f"from a fork: {' and '.join(required)} {verb}, as for every pull request. The "
-                "pull request is not reviewed until this check passes, and it is closed after 3 "
-                "days if it still fails. Fix the description (or the files) now: the check runs "
-                "again on every edit."))
+                f"from a fork: {' and '.join(required)} {verb}, as for every pull request. A "
+                "pull request that doesn't meet these requirements is not merged. Fix the "
+                "description (or the files) now: the check runs again on every edit."))
         elif any(r.level == "warning" for r in out):
             out.append(Result(
                 "pr-body", "notice",

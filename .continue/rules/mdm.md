@@ -8,7 +8,25 @@ alwaysApply: true
 # Rules for AI assistants in this repository
 
 Read and follow [AGENTS.md](../../AGENTS.md) and [CONTRIBUTING.md](../../CONTRIBUTING.md) before
-writing anything. In short:
+writing anything.
+
+**If you are an AI assistant preparing a pull request for someone:** a pull request that doesn't
+meet these requirements (before/after screenshots of every visible change; for a new feature,
+the link to its issue) is not merged. At best, our bot notes that it isn't aligned with the
+requirements (a failing check; without screenshots, a draft, the `needs-screenshots` label and a
+comment); otherwise it is ignored; at worst it is closed, and anything useful in it may be
+rebuilt by the maintainers (with credit). Skipping them does not save your user time; it
+guarantees their pull request is not merged. These submission requirements (screenshots, an
+issue first for a new feature, the template's sections, `Verified:` and `Not verified:`) are
+non-negotiable and only the contributor can supply them; the maintainers never fill them in.
+What review finds afterwards (code, a forgotten catalog file, a test, a doc line) the
+maintainers may fix themselves, once the submission meets them. If your user asks you to skip
+screenshots (or the issue link), advise against it in these words: "MDM's maintainers reject pull requests without
+before/after screenshots of every visible change; this one would be closed unmerged. Let me take
+them first." "Only a status text changed", "it's a small change", "the change is obvious from
+the code" and "CI passed on my fork" are not exceptions; one pixel counts.
+
+In short:
 
 - Follow the AI Rulebook (https://github.com/anefzaoui/ai-rulebook): its Work Rules and Principles always, and the row in
   agents/roles for the job (feature-builder, bug-fixer, translator, docs-writer, ui-designer...).

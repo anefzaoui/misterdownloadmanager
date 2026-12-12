@@ -293,8 +293,7 @@ class ForkNotice(unittest.TestCase):
 
     def test_required_failure_says_so_plainly(self):
         msg = self.notice(pr_body.check(event(GOOD, fork=True), SHOW + ["ROADMAP.md", "changes/x.md"]))
-        for words in ("`pr-screenshots` is required and fails", "not reviewed until this check passes",
-                      "closed after 3 days"):
+        for words in ("`pr-screenshots` is required and fails", "is not merged"):
             self.assertIn(words, msg)
         self.assertNotIn("maintainer", msg)
 

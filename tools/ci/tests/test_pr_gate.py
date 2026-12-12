@@ -109,7 +109,8 @@ class OutsideAuthor(unittest.TestCase):
         body = fake.sent("POST", "issues/7/comments")[0]["body"]
         for words in (pr_gate.MARKER, "`crates/app/src/dialogs.rs` (a window of the app)",
                       "changed status text is a visible change", "**Before** (main)",
-                      "**Light and dark**", "`de`", "`ar`", "whole window", "closed after 3 days",
+                      "**Light and dark**", "`de`", "`ar`", "whole window", "is not merged",
+                      "isn't aligned with the project's requirements", "rebuilt by the maintainers (with credit)",
                       "tools/ci/pr_body.py --body-file"):
             self.assertIn(words, body)
         self.assertEqual(fake.sent("POST", "issues/7/labels")[0], {"labels": ["needs-screenshots"]})
