@@ -6455,6 +6455,10 @@ impl App {
         self.stopped_by_hand.remove(&id);
         // Queues never start one whose saving failed (`member_of`): this is the user's start.
         self.saved_by_hand.remove(&id);
+        // Started now: no longer waiting to start again by itself (#2694).
+        if let Some(item) = self.item(id) {
+            item.retry = None;
+        }
         let rt = self.rt.clone();
         let moving = self.mover.is_moving(id);
         let Some(item) = self.item(id) else { return };
@@ -13142,7 +13146,10 @@ impl App {
                 // A finished torrent being shared: its sharing stops (#2577).
                 self.stop_sharing(&many);
                 for id in many {
-                    if self.item(id).is_some_and(|i| i.live.is_some()) {
+                    if self
+                        .item(id)
+                        .is_some_and(|i| i.live.is_some() || i.retry.is_some())
+                    {
                         self.stop_by_hand(id);
                     }
                 }
@@ -14704,9 +14711,10 @@ impl App {
     fn toolbar_buttons(&self) -> [(Icon, &'static str, bool, Cmd); 12] {
         let picked = self.chosen(None);
         // A finished torrent being shared stops too (#2577).
+        // So does a failed one waiting to start again by itself (#2694).
         let running = picked
             .iter()
-            .any(|i| i.live.is_some() || i.sharing.stoppable());
+            .any(|i| i.live.is_some() || i.sharing.stoppable() || i.retry.is_some());
         let resumable = picked.iter().any(|i| i.can_start());
         let deletable = picked.iter().any(|i| i.live.is_none());
         let can_stop_all = self.can_stop_all();
@@ -14762,9 +14770,10 @@ impl App {
         let sel = self.selected_item();
         let picked = self.chosen(None);
         // A finished torrent being shared stops too (#2577).
+        // So does a failed one waiting to start again by itself (#2694).
         let running = picked
             .iter()
-            .any(|i| i.live.is_some() || i.sharing.stoppable());
+            .any(|i| i.live.is_some() || i.sharing.stoppable() || i.retry.is_some());
         let resumable = picked.iter().any(|i| i.can_start());
         let deletable = picked.iter().any(|i| i.live.is_none());
         let can_stop_all = self.can_stop_all();
@@ -22161,6 +22170,39 @@ mod exit_when_all_done_tests {
             assert_eq!(retry_try(3, 0, Some(&e)), None, "{e}");
         }
         assert_eq!(retry_try(3, 0, None), None, "a helper's failure");
+    }
+
+    /// #2694: a download waiting to start again by itself holds its place in its queue (the
+    /// queue sees it running), Stop and Stop All can stop it (it is then Stopped, by hand, and
+    /// doesn't start again), and its status says when it starts and which try it is.
+    #[test]
+    fn a_download_waiting_to_retry_holds_its_place_and_stop_stops_it() {
+        let soon = |try_no| crate::model::RetrySoon {
+            at: Instant::now() + Duration::from_secs(16),
+            try_no,
+            of: 3,
+        };
+        let mut waiting = item(1, Status::Error);
+        waiting.retry = Some(soon(1));
+        assert_eq!(
+            waiting.status_text(),
+            "Retrying in 16 s (1 of 3)",
+            "the list's status"
+        );
+        let mut app = super::start_disk_tests::app_with(vec![waiting, item(2, Status::Error)]);
+        let now = Instant::now();
+        assert_eq!(app.member_of(&app.items[0], now), Member::Running);
+        assert!(app.restarts_pending().contains(&1) && !app.restarts_pending().contains(&2));
+        assert_eq!(app.busy_downloads(), 1);
+        app.stop_by_hand(1);
+        assert_eq!(app.items[0].status, Status::Stopped);
+        assert!(app.items[0].retry.is_none() && app.items[0].retried == 0);
+        assert_eq!(app.member_of(&app.items[0], now), Member::Held);
+        // Stop All too.
+        app.items[1].retry = Some(soon(2));
+        app.stop_all();
+        assert_eq!(app.items[1].status, Status::Stopped);
+        assert!(app.restarts_pending().is_empty());
     }
 
     /// #2487: a queue waiting for its start time keeps MDM open while it has something to
