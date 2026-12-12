@@ -326,6 +326,11 @@
 #. text in the settings
 #. Options → DNS: a server address typed isn't an IP address; {what} is what was typed
 	"{what}" isn't an IP address.	"{what}" isn't an IP address.
+#. text in a download's progress window
+#. a torrent's Trackers tab, right-click menu: opens the Add trackers window
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#. the trailing ... means it is still going on: keep it
+	&Add trackers...	&Add trackers...
 #. text in the Scheduler window
 #. verb: save the changes
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -346,6 +351,11 @@
 #. verb: delete the queue
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 	&Delete	&Delete
+#. text in a download's progress window
+#. a torrent's Trackers tab, right-click menu: change this tracker's address
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#. the trailing ... means it is still going on: keep it
+	&Edit tracker...	&Edit tracker...
 #. text in the Scheduler window
 #. noun: button that opens the help
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -365,6 +375,10 @@
 #. a torrent's files, right-click menu: give the highlighted files (and folders) the usual download priority
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 	&Normal	&Normal
+#. text in a download's progress window
+#. a torrent's Trackers tab, right-click menu: take this tracker away from the torrent
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+	&Remove tracker	&Remove tracker
 #. text in phonesystem.rs
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 	&Scheduler and queues	&Scheduler and queues
@@ -739,7 +753,7 @@
 #. text in the Add torrent window
 #. Add torrent: under "Already in the download list"; "Add trackers" is the button: use its translation
 	Add trackers gives the torrent in the list the new trackers.	Add trackers gives the torrent in the list the new trackers.
-#. text in the Add torrent window
+#. text in phonetorrent.rs; text in the Add torrent window
 #. the trailing ... means it is still going on: keep it
 	Add trackers...	Add trackers...
 #. text in playlistdlg.rs; text in playlistphone.rs
@@ -2390,6 +2404,9 @@
 #. text in the Options window
 #. window title: changing one site rule
 	Edit site rule	Edit site rule
+#. text in the Add torrent window
+#. Edit tracker window title
+	Edit tracker	Edit tracker
 #. button in the Options window
 #. verb: edit the item
 #. the trailing ... means it opens a window: keep it
@@ -3510,6 +3527,9 @@
 #. text in the Add torrent window
 #. Add trackers: under the box
 	Kept with the torrent, after the trackers it has.	Kept with the torrent, after the trackers it has.
+#. text in the Add torrent window
+#. Edit tracker: under the box
+	Kept with the torrent, in the tracker's place. Empty, it is removed.	Kept with the torrent, in the tracker's place. Empty, it is removed.
 #. window title in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Keyboard shortcuts	Keyboard shortcuts
 #. window title in the Options window
@@ -7268,6 +7288,9 @@
 #. {error} = an error message (keep the braces as they are)
 	The torrent could not be saved: {error}	The torrent could not be saved: {error}
 #. text in torrent downloads
+#. an error: Edit or Remove tracker on a tracker the torrent doesn't have (any more)
+	the torrent doesn't have this tracker	the torrent doesn't have this tracker
+#. text in torrent downloads
 #. an error: the torrent is gone from the torrent session
 	the torrent is no longer there	the torrent is no longer there
 #. text in torrent downloads
@@ -7286,6 +7309,12 @@
 #. text in torrent downloads
 #. the user refused write permission for existing files when starting a torrent
 	The torrent was not started because permission to use existing files was declined.	The torrent was not started because permission to use existing files was declined.
+#. message or event log entry in the main window
+#. {error} = an error message (keep the braces as they are)
+	The tracker could not be changed: {error}	The tracker could not be changed: {error}
+#. text in the Add torrent window
+#. Edit tracker: above the box with the tracker's address
+	The tracker's address (more lines put more trackers in its place):	The tracker's address (more lines put more trackers in its place):
 #. message or event log entry in the main window
 #. {error} = an error message (keep the braces as they are)
 	The trackers could not be added: {error}	The trackers could not be added: {error}
@@ -7720,6 +7749,12 @@
 	Tracker	Tracker
 #. text in the Add torrent window
 	Tracker address	Tracker address
+#. message or event log entry in the main window
+#. event log entry: Edit tracker; {from} the tracker's address before, {to} after
+	Tracker {from} changed to {to}	Tracker {from} changed to {to}
+#. message or event log entry in the main window
+#. event log entry: Remove tracker; {tracker} is its address
+	Tracker {tracker} removed	Tracker {tracker} removed
 #. text in phonetorrent.rs; text in a download's progress window
 #. tab title: the servers that list the peers
 	Trackers	Trackers

@@ -668,6 +668,13 @@ msgstr "Jendela \"Unduhan selesai\" dan jendela lain yang dibuka MDM sendiri aka
 msgid "\"{what}\" isn't an IP address."
 msgstr "\"{what}\" bukan alamat IP."
 
+#. text in a download's progress window
+#. a torrent's Trackers tab, right-click menu: opens the Add trackers window
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#. the trailing ... means it is still going on: keep it
+msgid "&Add trackers..."
+msgstr ""
+
 #. text in the Scheduler window
 #. verb: save the changes
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -698,6 +705,13 @@ msgstr "&Tutup"
 msgid "&Delete"
 msgstr "&Hapus"
 
+#. text in a download's progress window
+#. a torrent's Trackers tab, right-click menu: change this tracker's address
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#. the trailing ... means it is still going on: keep it
+msgid "&Edit tracker..."
+msgstr ""
+
 #. text in the Scheduler window
 #. noun: button that opens the help
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -725,6 +739,12 @@ msgstr "&Antrean baru"
 #. a torrent's files, right-click menu: give the highlighted files (and folders) the usual download priority
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 msgid "&Normal"
+msgstr ""
+
+#. text in a download's progress window
+#. a torrent's Trackers tab, right-click menu: take this tracker away from the torrent
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+msgid "&Remove tracker"
 msgstr ""
 
 #. text in phonesystem.rs
@@ -1351,7 +1371,7 @@ msgstr "Tambahkan pelacak"
 msgid "Add trackers gives the torrent in the list the new trackers."
 msgstr "Tombol Tambahkan pelacak akan menambahkan pelacak baru ke torrent dalam daftar."
 
-#. text in the Add torrent window
+#. text in phonetorrent.rs; text in the Add torrent window
 #. the trailing ... means it is still going on: keep it
 msgid "Add trackers..."
 msgstr "Tambahkan pelacak..."
@@ -4102,6 +4122,11 @@ msgstr "Edit login"
 msgid "Edit site rule"
 msgstr "Edit aturan situs"
 
+#. text in the Add torrent window
+#. Edit tracker window title
+msgid "Edit tracker"
+msgstr ""
+
 #. button in the Options window
 #. verb: edit the item
 #. the trailing ... means it opens a window: keep it
@@ -5981,6 +6006,11 @@ msgstr ""
 #. Add trackers: under the box
 msgid "Kept with the torrent, after the trackers it has."
 msgstr "Disimpan dengan torrent, setelah pelacak yang dimilikinya."
+
+#. text in the Add torrent window
+#. Edit tracker: under the box
+msgid "Kept with the torrent, in the tracker's place. Empty, it is removed."
+msgstr ""
 
 #. window title in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 msgid "Keyboard shortcuts"
@@ -12254,6 +12284,11 @@ msgid "The torrent could not be saved: {error}"
 msgstr "Torrent tidak dapat disimpan: {error}"
 
 #. text in torrent downloads
+#. an error: Edit or Remove tracker on a tracker the torrent doesn't have (any more)
+msgid "the torrent doesn't have this tracker"
+msgstr ""
+
+#. text in torrent downloads
 #. an error: the torrent is gone from the torrent session
 msgid "the torrent is no longer there"
 msgstr "torrent tidak ada lagi"
@@ -12283,6 +12318,16 @@ msgstr "Catatan kepemilikan torrent tidak valid"
 #. the user refused write permission for existing files when starting a torrent
 msgid "The torrent was not started because permission to use existing files was declined."
 msgstr "Torrent tidak dimulai karena izin untuk menggunakan file yang sudah ada ditolak."
+
+#. message or event log entry in the main window
+#. {error} = an error message (keep the braces as they are)
+msgid "The tracker could not be changed: {error}"
+msgstr ""
+
+#. text in the Add torrent window
+#. Edit tracker: above the box with the tracker's address
+msgid "The tracker's address (more lines put more trackers in its place):"
+msgstr ""
 
 #. message or event log entry in the main window
 #. {error} = an error message (keep the braces as they are)
@@ -13013,6 +13058,16 @@ msgstr "Pelacak"
 #. text in the Add torrent window
 msgid "Tracker address"
 msgstr "Alamat pelacak"
+
+#. message or event log entry in the main window
+#. event log entry: Edit tracker; {from} the tracker's address before, {to} after
+msgid "Tracker {from} changed to {to}"
+msgstr ""
+
+#. message or event log entry in the main window
+#. event log entry: Remove tracker; {tracker} is its address
+msgid "Tracker {tracker} removed"
+msgstr ""
 
 #. text in phonetorrent.rs; text in a download's progress window
 #. tab title: the servers that list the peers

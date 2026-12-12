@@ -2555,6 +2555,60 @@ impl AddTrackers {
     }
 }
 
+/// A torrent's Trackers tab → Edit tracker… (#2738): the tracker's address, to change; more
+/// lines put more trackers in its place. OK gives them once each is one MDM may contact.
+pub struct EditTracker {
+    pub id: u64,
+    /// The tracker being changed.
+    pub from: String,
+    box_: TrackerBox,
+    /// OK pressed by a command (`/show edit-tracker:ok`, an off-screen test copy's run).
+    ok: bool,
+}
+
+impl EditTracker {
+    pub fn new(id: u64, from: &str) -> Self {
+        EditTracker {
+            id,
+            from: from.to_owned(),
+            box_: TrackerBox::new(from.to_owned()),
+            ok: false,
+        }
+    }
+
+    /// With `text` in the box in place of the address (`/show edit-tracker:<from>|<to>`).
+    pub fn typed(mut self, text: &str) -> Self {
+        self.box_.text = text.to_owned();
+        self
+    }
+
+    /// OK, as if pressed: the next frame takes the addresses typed, or says why not.
+    pub fn press_ok(&mut self) {
+        self.ok = true;
+    }
+
+    pub fn show(&mut self, ctx: &egui::Context) -> Outcome<Vec<String>> {
+        if std::mem::take(&mut self.ok) {
+            match self.box_.addresses(true) {
+                Ok(list) => return Outcome::Done(list),
+                Err(e) => self.box_.error = Some(e),
+            }
+        }
+        self.box_.show(
+            ctx,
+            "edit-tracker",
+            // i18n: Edit tracker window title
+            crate::i18n::t("Edit tracker"),
+            // i18n: Edit tracker: above the box with the tracker's address
+            crate::i18n::t("The tracker's address (more lines put more trackers in its place):"),
+            // i18n: Edit tracker: under the box
+            crate::i18n::t("Kept with the torrent, in the tracker's place. Empty, it is removed."),
+            "edit-tracker",
+            true,
+        )
+    }
+}
+
 /// A torrent's Peers tab → Add peers… (#2738): peers' addresses with their port, one a line,
 /// for download `id`; the torrent asks them at once (`torrents::Act::AddPeers`).
 pub struct AddPeers {

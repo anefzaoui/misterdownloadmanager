@@ -2044,6 +2044,8 @@ pub struct App {
     add_trackers: Option<crate::torrentdlg::AddTrackers>,
     /// A torrent's Peers tab → Add peers... (#2738).
     add_peers: Option<crate::torrentdlg::AddPeers>,
+    /// A torrent's Trackers tab → Edit tracker... (#2738).
+    edit_tracker: Option<crate::torrentdlg::EditTracker>,
     /// Right-click → Torrent → Share limits... (#2738).
     share_limits: Option<crate::sharelimits::ShareLimits>,
     torrent_files: Option<crate::torrentfiles::TorrentFiles>,
@@ -3165,6 +3167,7 @@ impl App {
             phone_new_queue: None,
             add_trackers: None,
             add_peers: None,
+            edit_tracker: None,
             share_limits: None,
             torrent_files: None,
             rss: Default::default(),
@@ -5287,6 +5290,30 @@ impl App {
             }
             // The first download's: Add trackers (a torrent), its right-click menu.
             "add-trackers" if first.is_some() => self.run(Cmd::TorrentAddTrackers, first, ctx),
+            // The first download's Trackers tab → Edit tracker... (#2738): `edit-tracker:<from>`,
+            // or `<from>|<to>` with the new address typed (screenshots); `edit-tracker:ok` presses
+            // OK (off-screen test copies).
+            "edit-tracker" if first.is_some() && !tab.is_empty() => {
+                if tab == "ok" && crate::offscreen() {
+                    if let Some(d) = &mut self.edit_tracker {
+                        d.press_ok();
+                    }
+                } else {
+                    let (from, to) = tab.split_once('|').unwrap_or((tab, tab));
+                    let id = first.unwrap_or_default();
+                    self.edit_tracker =
+                        Some(crate::torrentdlg::EditTracker::new(id, from).typed(to));
+                }
+            }
+            // `remove-tracker:<address>`: the first download's Trackers tab → Remove tracker
+            // (off-screen test copies).
+            "remove-tracker" if first.is_some() && !tab.is_empty() && crate::offscreen() => {
+                let act = crate::torrents::Act::EditTracker {
+                    from: tab.to_owned(),
+                    to: Vec::new(),
+                };
+                self.torrent_act(first.unwrap_or_default(), act);
+            }
             // The first download's Torrent → Share limits... (a torrent).
             "share-limits" if first.is_some() => self.run(Cmd::TorrentShareLimits, first, ctx),
             // The first download's Torrent → Files... (a torrent).
@@ -11202,6 +11229,22 @@ impl App {
                     self.torrent_resync.insert(o.hash.clone(), false);
                     continue;
                 }
+                (Act::EditTracker { from, to }, Ok(Done::TrackerEdited(true))) => crate::i18n::fmt(
+                    // i18n: event log entry: Edit tracker; {from} the tracker's address before, {to} after
+                    crate::i18n::t("Tracker {from} changed to {to}"),
+                    &[
+                        ("from", &crate::i18n::ltr(from)),
+                        ("to", &crate::i18n::ltr(&to.join(", "))),
+                    ],
+                ),
+                (Act::EditTracker { from, .. }, Ok(Done::TrackerEdited(false))) => {
+                    crate::i18n::fmt(
+                        // i18n: event log entry: Remove tracker; {tracker} is its address
+                        crate::i18n::t("Tracker {tracker} removed"),
+                        &[("tracker", &crate::i18n::ltr(from))],
+                    )
+                }
+                (_, Ok(Done::TrackerEdited(_))) => continue,
                 (_, Ok(Done::PeersAdded(n))) => {
                     // i18n: event log entry: Add peers: the torrent connects to the peers typed
                     crate::i18n::tn(n as u64, "{n} peer added", "{n} peers added")
@@ -11225,6 +11268,10 @@ impl App {
                         // i18n: event log entry: the files chosen in the Files tab could not be applied, with the reason
                         Act::Choose { .. } => {
                             crate::i18n::t("The files could not be chosen: {error}")
+                        }
+                        // i18n: event log entry: Edit or Remove tracker failed, with the reason
+                        Act::EditTracker { .. } => {
+                            crate::i18n::t("The tracker could not be changed: {error}")
                         }
                         // i18n: event log entry: Add peers failed, with the reason
                         Act::AddPeers(_) => crate::i18n::t("The peers could not be added: {error}"),
@@ -19566,6 +19613,17 @@ impl App {
                 }
             }
         }
+        if let Some(d) = &mut self.edit_tracker {
+            match d.show(ctx) {
+                Outcome::Open => {}
+                Outcome::Closed => self.edit_tracker = None,
+                Outcome::Done(to) => {
+                    let (id, from) = (d.id, d.from.clone());
+                    self.edit_tracker = None;
+                    self.torrent_act(id, crate::torrents::Act::EditTracker { from, to });
+                }
+            }
+        }
         if let Some(d) = &mut self.add_peers {
             match d.show(ctx) {
                 Outcome::Open => {}
@@ -20205,6 +20263,21 @@ impl App {
                     self.choose_files(id, files, all, size)
                 }
                 progress::Action::AddPeers => self.open_add_peers(id),
+                progress::Action::AddTrackers => self.run(Cmd::TorrentAddTrackers, Some(id), ctx),
+                progress::Action::EditTracker(url) => {
+                    if self.item(id).is_some() {
+                        self.edit_tracker = Some(crate::torrentdlg::EditTracker::new(id, &url));
+                    }
+                }
+                progress::Action::RemoveTracker(url) => {
+                    self.torrent_act(
+                        id,
+                        crate::torrents::Act::EditTracker {
+                            from: url,
+                            to: Vec::new(),
+                        },
+                    );
+                }
                 progress::Action::Ban(addr) => self.ban_peer(id, &addr),
             }
         }
