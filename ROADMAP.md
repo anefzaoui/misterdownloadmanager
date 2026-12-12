@@ -599,6 +599,12 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ After an update, only the files that update set aside are removed from the program's folder: a
+  `notes.old` or a `backup.old` folder kept beside MDM stays
+  ([#3037](https://github.com/anefzaoui/misterdownloadmanager/issues/3037))
+- ✅ A download list that can't be read no longer costs the saved sign-ins: they stay in the system's
+  keychain while a copy of it put aside is there, and no copy that doesn't read is written over
+  ([#3036](https://github.com/anefzaoui/misterdownloadmanager/issues/3036))
 - ✅ **Options → Regional → Show download speeds in bits per second (Mbit/s)**: every speed in
   Kbit/s, Mbit/s or Gbit/s, as internet lines are sold, instead of bytes; off by default
   ([#2674](https://github.com/anefzaoui/misterdownloadmanager/issues/2674))
@@ -1027,6 +1033,12 @@ Everything below ships together, in version 0.6.0, the next release.
   own cookies; MDM only reads the file, again for each look-up, and the copy yt-dlp gets is
   deleted when it ends ([#2691](https://github.com/anefzaoui/misterdownloadmanager/issues/2691),
   in [#2737](https://github.com/anefzaoui/misterdownloadmanager/issues/2737))
+- ✅ A playlist's file names from a template: **File names** in the playlist window takes the
+  video's number in the list (with leading zeros, so the files sort in order), its title, channel,
+  upload date and id, with any text between them, and shows the first file's name under it; the
+  last template is remembered, and the title alone stays the default
+  ([#2653](https://github.com/anefzaoui/misterdownloadmanager/issues/2653), in
+  [#2737](https://github.com/anefzaoui/misterdownloadmanager/issues/2737))
 - ✅ **Options → Downloads → Exit MDM when all downloads finish**: MDM exits once nothing is left
   to download (torrents only sharing don't count) ([#2487](https://github.com/anefzaoui/misterdownloadmanager/issues/2487), from
   [discussion #1687](https://github.com/anefzaoui/misterdownloadmanager/discussions/1687))
@@ -2024,6 +2036,9 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ Windows: finished downloads drag out of the list onto a folder or a program, one or several,
   moved or copied as from Explorer; a moved file is followed, as from Download complete
   ([#1210](https://github.com/anefzaoui/misterdownloadmanager/issues/1210))
+- ✅ Linux and macOS: finished downloads drag out of the list onto the desktop, a folder or
+  another app, one or several, as copies (Linux: X11 and MDM's default XWayland windows; not yet
+  on MDM's own Wayland windows) ([#2742](https://github.com/anefzaoui/misterdownloadmanager/issues/2742))
 - ✅ French: a torrent's **tracker** is a "tracker", as French download managers call it, not a
   "traqueur" (thanks to [@Seyamalam](https://github.com/Seyamalam))
 - ✅ A way of drawing that failed once is tried again: after a graphics driver update, or a

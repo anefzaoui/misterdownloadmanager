@@ -359,7 +359,7 @@ right-to-left window.
   size the page lists, filtered by size and type, and sends them to the Link grabber; the
   right-click menu's **Download all links** brings the page's pictures too, hidden until you ask.
 - **Downloads videos** from web pages (a button appears just above the video, never over the picture, on many pages before it plays, dark or light as the site is; playlists,
-  subtitles, also those a page's own player shows, the sound alone; videos that need you signed in, with your browser's cookies (asked for once, the first time a
+  named from a template such as `01 - Title`; subtitles, also those a page's own player shows, the sound alone; videos that need you signed in, with your browser's cookies (asked for once, the first time a
   site wants them) or a `cookies.txt` you exported, which never leave your computer), **image galleries** with gallery-dl, and **torrents and magnet links**
   (files picked by search, `*.srt` or a regular expression, each with a priority; sequential order, RSS feeds, your own trackers and an optional public tracker list for more peers; finished torrents share
   only once you say yes, stop at a share ratio of 1.00, use at most half your upload speed and pause on metered connections).
@@ -383,7 +383,9 @@ right-to-left window.
   each download is in) and optional **Download duration** (active time per download) and
   **Average speed** among them,
   choose them and their order in the **Columns** window (from the keyboard too), and filter any
-  column ([how](docs/download-list.md)). Finished downloads whose file is gone are greyed out,
+  column ([how](docs/download-list.md)). Drag finished downloads out of the list onto a
+  folder, the desktop or another app, one or several, on Windows, Linux and macOS
+  ([how](docs/download-list.md#dragging-files-out-of-the-list)). Finished downloads whose file is gone are greyed out,
   and **Delete Missing** clears them from the list after asking
   ([how](docs/download-list.md#downloads-whose-file-is-gone)). A finished file deleted with its
   download goes to the **Recycle Bin** (the Trash on macOS and Linux), so you can restore it
