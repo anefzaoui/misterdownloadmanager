@@ -46,8 +46,15 @@ node tools/extension/test.mjs
 
 The pull request's description ends with a `Verified:` line (how you ran the change) and a
 `Not verified:` line (what you couldn't check); a change users see adds its ROADMAP.md line and
-its changelog entry (below). CI checks these (`tools/ci/pr_body.py`) and, for a pull request
-from a fork, only warns.
+its changelog entry (below). A change people see on screen (a window, the interface text in
+`i18n/en.tsv`, the browser add-on's popup, the website, the Android screens) also shows it: embed at
+least one screenshot in the description (drop the image into the box on GitHub, or push it to the
+`pr-shots` branch as `<pr number>/<name>.png` and embed it from
+`raw.githubusercontent.com/anefzaoui/misterdownloadmanager/pr-shots/`), each changed window or page,
+before and after, in light and dark, in a long language (de) and right to left (ar), at phone width
+for the website (`tools/shots/README.md` says how to take them). A change with nothing to see says
+so in a line `Screenshots: none (<why>)`. CI checks these (`tools/ci/pr_body.py`) and, for a pull
+request from a fork, only warns.
 
 ### Changelog entries
 

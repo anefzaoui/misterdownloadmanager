@@ -11,6 +11,11 @@
   * pr-changelog: the same for the changelog: an entry of its own in changes/ (`changes/<branch>.md`,
     tools/release/changelog.py; or a CHANGELOG.md edit, as a release's), or `Changelog: none
     (<why>)`; a warning only (many internal fixes have nothing to tell users).
+  * pr-screenshots: a change to what people see (the interface's text, a window's painting, the
+    add-on's popup, the website's pages, the Android screens; `visible()` says which files) shows
+    it: the description embeds at least one image (an `![..](..)` or `<img src=..>` from the
+    `pr-shots` branch or GitHub's own uploads), or says why not in a line `Screenshots: none
+    (<why>)`.
   * pr-private-path: the description holds no local private path (the patterns of
     lint_rules.py's private-path rule, which reads the same file beside this one).
   * pr-refs: an agent's pull request (its description ends with Claude Code's footer) names
@@ -18,9 +23,10 @@
     and their forms), which close the issue at the merge, before the maintainer has checked the
     fix with the reporter; the maintainer closes issues himself after merging, with a note.
 
-A pull request from this repository's own branches fails on the first two; one from a fork is
-only warned, with a note (a maintainer finishes its description before merging); a bot's (the
-dependency updates) is skipped. CI runs the BASE branch's copy of this file
+A pull request from this repository's own branches fails on the first two and on pr-screenshots;
+one from a fork is only warned, with a note (a maintainer finishes its description before
+merging); a bot's (the dependency updates) is skipped, but not MDM's own agents' (`mdm-*[bot]`),
+which are checked like anyone's. CI runs the BASE branch's copy of this file
 (.github/workflows/pr-description.yml): a pull request can't loosen the check that judges it.
 It reads the event's JSON and the file list only, never the pull request's code.
 Standard library only. Tests: tools/ci/tests/test_pr_body.py.
@@ -61,6 +67,38 @@ NOT_USER_FACING = re.compile(
     r"|^crates/labserver/|^extension/_locales/|^android/gradle/|(?:^|/)Cargo\.toml$")
 
 
+NO_SHOTS = re.compile(r"(?mi)^\W*Screenshots:\s*none\s*\(\s*([^)\s][^)]*)\)")
+# An image embedded from where this repository keeps its pull requests' pictures (the `pr-shots`
+# branch), or from GitHub's own uploads (a picture dropped into the description).
+SHOT_HOSTS = (r"https://raw\.githubusercontent\.com/anefzaoui/misterdownloadmanager/pr-shots/"
+              r"|https://github\.com/user-attachments/"
+              r"|https://user-images\.githubusercontent\.com/")
+SHOT = re.compile(r"(?i)!\[[^\]]*\]\(\s*<?(?:" + SHOT_HOSTS + r")"
+                  r"|<img\b[^>]*?\bsrc\s*=\s*[\"']?(?:" + SHOT_HOSTS + r")")
+# A reason that says nothing doesn't excuse missing pictures.
+EMPTY_REASONS = {"n/a", "na", "none", "no", "nothing", "todo", "tbd", "why", "reason", "-", "..."}
+
+# What people see, from the changed files alone. Conservative: a file counts only when it is
+# plainly a window, a screen, a page or interface text; tests, docs, generated catalogs
+# (i18n/po, the other languages' i18n/*.tsv, extension/_locales) and CI never do. Under
+# crates/app/src the files that paint are named here (the crate has no folder for them): the
+# main window and its list, the dialogs (`*dlg.rs`), the options window, the phone screens
+# (`*phone*.rs`), the theme and its icons, the tray and the small windows.
+APP_PAINTING = re.compile(
+    r"^crates/app/src/(?:"
+    r"app|dialogs|options|winui|list|columns|progress|properties|statswin|traypanel|minimode|"
+    r"theme|themeicons|palette|icons|scrollbar|find|help|setup|signin|whereis|crashui|langpick|"
+    r"filetreeview|torrentfiles|zippreview|preview|requestedit|interrupted|finish|batch|grabber|"
+    r"phone|[a-z]*dlg|[a-z]*phone[a-z]*|tray/(?:picture|beside|macos)|android/notices"
+    r")\.rs$")
+EXTENSION_PAGES = re.compile(r"^extension/(?:popup|options)[^/]*\.(?:html|css)$")
+WEBSITE_PAGES = re.compile(r"^website/(?!vendor/)(?:[^/]+/)*[^/]+\.(?:html|css)$")
+# Android: layouts, drawables, colours, strings and animations, and the screens' code.
+ANDROID_SCREENS = re.compile(
+    r"^android/app/src/main/(?:res/(?!xml/)[^/]+/[^/]+\.xml"
+    r"|java/.+/(?:[A-Za-z]*Activity|[A-Za-z]*Ui|Browser|BrowserTabs|Picker)\.kt)$")
+
+
 @dataclass(frozen=True)
 class Result:
     rule: str
@@ -72,6 +110,24 @@ def user_facing(files: list[str]) -> list[str]:
     return [f for f in files if USER_FACING.match(f) and not NOT_USER_FACING.search(f)]
 
 
+def visible(files: list[str]) -> list[str]:
+    """The changed files that change what people see (see APP_PAINTING's comment)."""
+    return [f for f in files
+            if f == "i18n/en.tsv" or EXTENSION_PAGES.match(f) or WEBSITE_PAGES.match(f)
+            or ANDROID_SCREENS.match(f)
+            or (APP_PAINTING.match(f) and not NOT_USER_FACING.search(f))]
+
+
+def has_screenshots(body: str) -> bool:
+    if SHOT.search(body):
+        return True
+    m = NO_SHOTS.search(body)
+    if not m:
+        return False
+    reason = m.group(1).strip().strip(".").lower()
+    return reason not in EMPTY_REASONS and len(reason.split()) >= 2
+
+
 def has_changelog_entry(files: list[str]) -> bool:
     return "CHANGELOG.md" in files or any(FRAGMENT.match(f) for f in files)
 
@@ -81,7 +137,8 @@ def check(event: dict, files: list[str]) -> list[Result]:
     body = pr.get("body") or ""
     user = pr.get("user") or {}
     login = user.get("login") or ""
-    if user.get("type") == "Bot" or login.endswith("[bot]"):
+    own_agent = login.startswith("mdm-") and login.endswith("[bot]")
+    if not own_agent and (user.get("type") == "Bot" or login.endswith("[bot]")):
         return [Result("pr-body", "notice", f"{login}'s pull request: not checked (a bot's)")]
     repo = (event.get("repository") or {}).get("full_name")
     head_repo = ((pr.get("head") or {}).get("repo") or {}).get("full_name")
@@ -118,6 +175,21 @@ def check(event: dict, files: list[str]) -> list[Result]:
                 "with its section's heading and the entry in public-safe words (`python "
                 "tools/release/changelog.py new <Section>`; CONTRIBUTING.md), or say why not in "
                 "a description line `Changelog: none (<why>)`."))
+    shown = visible(files)
+    if shown and not has_screenshots(body):
+        sample = ", ".join(shown[:3]) + (f" and {len(shown) - 3} more" if len(shown) > 3 else "")
+        out.append(Result(
+            "pr-screenshots", strict,
+            f"the change shows people something new ({sample}) and the description has no "
+            "screenshot. Why: review checks what changed on screen, and a picture is the "
+            "quickest proof. Fix: show each changed window or page, before and after, in light "
+            "and dark, in a long language (de) and right to left (ar), phone width for the "
+            "website: tools/shots/README.md says how to take them; push them to the `pr-shots` "
+            "branch as `<pr number>/<name>.png` and embed them as "
+            "`![what it shows](https://raw.githubusercontent.com/anefzaoui/"
+            "misterdownloadmanager/pr-shots/<pr number>/<name>.png)`, or drop the images into "
+            "the description box on GitHub. A change with nothing to see (a text only the "
+            "logs show, a hidden setting) says so in a line `Screenshots: none (<why>)`."))
     private = [(n, kinds) for n, line in enumerate(body.splitlines(), 1)
                if (kinds := private_paths(line))]
     if private:
@@ -165,7 +237,8 @@ def main(argv: list[str] | None = None) -> int:
         if annotate:
             print(f"::{r.level} title=PR description: {r.rule}::{r.message}")
     errors = sum(r.level == "error" for r in results)
-    print(f"PR description: {len(files)} file(s), {len(user_facing(files))} users see; "
+    print(f"PR description: {len(files)} file(s), {len(user_facing(files))} users see, "
+          f"{len(visible(files))} on screen; "
           f"{errors} error(s), {sum(r.level == 'warning' for r in results)} warning(s)")
     return 1 if errors else 0
 

@@ -60,7 +60,10 @@ What is left to judge:
       `Not verified:` lines say truly what was and wasn't.
 - [ ] Its ROADMAP.md line and its changelog entry (`changes/<branch>.md`) say what changed for
       users, in public-safe words, and a `Roadmap: none` or `Changelog: none` reason holds.
-- [ ] Every visible change has screenshots (light, dark, de, ar).
+- [ ] Every visible change has screenshots (light, dark, de, ar). CI enforces the floor (`pr-screenshots`
+      in `tools/ci/pr_body.py`: a changed window, page, add-on popup, Android screen or `i18n/en.tsv`
+      needs an embedded image or `Screenshots: none (<why>)`); the review checks the pictures show
+      each changed state and the reason holds.
 - [ ] The review and the merge are for the same commit (merge with that commit's SHA).
 - **Triggered by:** a new feature or a new thing users can do.
   - [ ] It has its own issue (an existing one reused, never a duplicate), linked from the PR.
