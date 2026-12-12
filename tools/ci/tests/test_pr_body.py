@@ -19,7 +19,7 @@ import pr_body  # noqa: E402
 
 REPO = "owner/project"
 GOOD = "What it does.\n\nVerified: real window, light and dark\nNot verified: macOS\n"
-APP = ["crates/app/src/store.rs"]  # users see it, but not on screen (pr-screenshots)
+APP = ["crates/engine/src/http.rs"]  # users see it, but not on screen (pr-screenshots)
 
 
 def event(body: str | None, *, fork: bool = False, login: str = "someone", kind: str = "User") -> dict:
@@ -149,6 +149,7 @@ class Screenshots(unittest.TestCase):
         for f in ("i18n/en.tsv", "crates/app/src/dialogs.rs", "crates/app/src/options.rs",
                   "crates/app/src/winui.rs", "crates/app/src/app.rs", "crates/app/src/gallerydlg.rs",
                   "crates/app/src/videophone.rs", "crates/app/src/tray/picture.rs",
+                  "crates/app/src/store.rs", "crates/app/src/pagefiles.rs",
                   "extension/popup.html", "extension/popup.css", "extension/options.html",
                   "website/index.html", "website/styles.css", "website/vitrine/vitrine.css",
                   "android/app/src/main/res/layout/startup_failed.xml",
@@ -162,7 +163,7 @@ class Screenshots(unittest.TestCase):
     def test_everything_else_does_not(self):
         for f in ("docs/ARCHITECTURE.md", "README.md", "ROADMAP.md", "changes/x.md",
                   "crates/app/tests/dialogs.rs", "crates/app/src/tests.rs",
-                  "crates/app/src/store.rs", "crates/engine/src/lib.rs", "crates/app/Cargo.toml",
+                  "crates/engine/src/lib.rs", "crates/app/Cargo.toml",
                   "i18n/de.tsv", "i18n/po/de.po", "extension/_locales/de/messages.json",
                   "extension/background.js", "extension/test.mjs", "tools/ci/pr_body.py",
                   ".github/workflows/ci.yml", "website/content/faq.md", "website/vendor/fonts/jp.css",
@@ -283,7 +284,7 @@ class Main(unittest.TestCase):
     def test_exit_codes(self):
         with tempfile.TemporaryDirectory() as d:
             ev, files = Path(d, "event.json"), Path(d, "files.txt")
-            files.write_text("crates/app/src/a.rs\nROADMAP.md\n", encoding="utf-8")
+            files.write_text("crates/engine/src/a.rs\nROADMAP.md\n", encoding="utf-8")
             ev.write_text(json.dumps(event(GOOD)), encoding="utf-8")
             self.assertEqual(pr_body.main(["--event", str(ev), "--files-from", str(files)]), 0)
             ev.write_text(json.dumps(event("no lines")), encoding="utf-8")
