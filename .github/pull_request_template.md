@@ -16,6 +16,13 @@ Nothing to see at all? Replace the table with: Screenshots: none (<why>) -->
 |---|---|
 | | |
 
+## AI
+
+<!-- Written with an AI assistant? Say which one, and which AI Rulebook row it followed
+(https://github.com/anefzaoui/ai-rulebook/tree/main/agents/roles). AGENTS.md has the rules. -->
+
+Rulebook: <!-- feature-builder, bug-fixer, translator, docs-writer, ui-designer... or: none (no AI used) -->
+
 ## Verification
 
 Verified: <!-- how you ran it for real: the app, the browser add-on, the website, which system -->

@@ -25,6 +25,22 @@ cargo run -p mdm-app
 generated files with whatever trouble you ask for (slow connections, cuts, busy answers, no
 ranges; `GET /` lists them), so downloads can be tested without the internet.
 
+## Working with an AI assistant
+
+Many contributions are written with an AI assistant, and that's welcome. Yours follows the
+[AI Rulebook](https://github.com/anefzaoui/ai-rulebook), the project's rules for AI work:
+
+- **Always:** its [Work Rules](https://github.com/anefzaoui/ai-rulebook/blob/main/rules/work-rules.md) (restate the task, inspect the
+  code, ask, plan, get approval, then build in small steps) and its
+  [Principles](https://github.com/anefzaoui/ai-rulebook/blob/main/principles.md) (done means evidence, fix the root cause, every miss
+  becomes a rule).
+- **For the job at hand, its row** in [agents/roles](https://github.com/anefzaoui/ai-rulebook/tree/main/agents/roles): `feature-builder`
+  for a feature, `bug-fixer` for a bug, `translator`, `docs-writer`, `ui-designer`,
+  `code-reviewer` and the others. Follow the row's steps, its checks and its report format.
+- **Say which row you followed** in the pull request's description (`Rulebook: feature-builder`).
+
+[AGENTS.md](AGENTS.md) has the rest of what an assistant must do here.
+
 ## Screenshots
 
 **Any change you can see needs screenshots, before and after, in the pull request's description.**

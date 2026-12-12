@@ -5,6 +5,18 @@ others) writing code or pull requests for Mister Download Manager. Read
 [CONTRIBUTING.md](CONTRIBUTING.md) in full before you start; what follows are the rules agents
 most often skip. A pull request that breaks them is not merged.
 
+**Follow the AI Rulebook.** Every AI assistant or agent working on MDM follows the
+[AI Rulebook](https://github.com/anefzaoui/ai-rulebook), the project's rules for AI work:
+
+- **Always:** its [Work Rules](https://github.com/anefzaoui/ai-rulebook/blob/main/rules/work-rules.md) (restate the task, inspect the
+  code, ask, plan, get approval, then build in small steps) and its
+  [Principles](https://github.com/anefzaoui/ai-rulebook/blob/main/principles.md) (done means evidence, fix the root cause, every miss
+  becomes a rule).
+- **For the job at hand, its row** in [agents/roles](https://github.com/anefzaoui/ai-rulebook/tree/main/agents/roles): `feature-builder`
+  for a feature, `bug-fixer` for a bug, `translator`, `docs-writer`, `ui-designer`,
+  `code-reviewer` and the others. Follow the row's steps, its checks and its report format.
+- **Say which row you followed** in the pull request's description (`Rulebook: feature-builder`).
+
 1. **Screenshots for every visible change, before and after.** If your change touches one pixel
    of what people see (a window, dialog, menu, tooltip, text, icon, colour, spacing, the browser
    add-on, the website, the phone app), the pull request's description must show it: every
