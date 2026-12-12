@@ -329,6 +329,11 @@ pub const NAMES: &[(&str, &str, How)] = &[
         How::Unit(Unit::Count, None),
     ),
     (
+        "retry_failed",
+        crate::i18n::mark("Retries when a download fails:"),
+        How::Unit(Unit::Count, Some(crate::i18n::mark("Off"))),
+    ),
+    (
         "many_connections",
         // i18n: Import settings: Options → Connection: the number of connections may go above 32
         crate::i18n::mark("Allow more than 32 connections"),
@@ -917,6 +922,12 @@ pub const NAMES: &[(&str, &str, How)] = &[
         "torrent_excluded",
         // i18n: Import settings: Add torrent: the file names whose files start unticked (*.lnk, *.exe)
         crate::i18n::mark("Excluded file names"),
+        How::Plain,
+    ),
+    (
+        "torrent_create_folder",
+        // i18n: Import settings: Add torrent: whether a torrent of several files gets a folder of its own in Save to
+        crate::i18n::mark("Create a folder for each torrent"),
         How::Plain,
     ),
     (

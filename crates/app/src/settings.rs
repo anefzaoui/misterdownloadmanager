@@ -274,6 +274,11 @@ pub struct Settings {
     /// View → Draw with (#89): OpenGL or Direct3D (Windows only), used from the next start.
     /// None: MDM's default (`renderer::DEFAULT`), which may change.
     pub renderer: Option<crate::renderer::Api>,
+    /// View → Draw with → Software (#2729): a software renderer draws from the next start (Mesa's
+    /// llvmpipe or Direct3D 12 on WARP on Windows, Vulkan on lavapipe on Linux), for a graphics
+    /// driver that draws MDM wrongly. Off by default; `renderer` is kept for when it's turned off.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub software_drawing: bool,
     /// View → Window system (Linux, in a Wayland session that also runs XWayland, #624): X11
     /// (XWayland) or Wayland, used from the next start, however MDM is started (its menu entry,
     /// the browser's helper, the session's autostart). None: MDM decides at each start
@@ -459,6 +464,11 @@ pub struct Settings {
     /// and nothing is left to download, MDM exits (torrents only sharing don't keep it open).
     /// Off.
     pub exit_when_all_done: bool,
+    /// Options → Connection: "Retries when a download fails" (#2694): a download that failed
+    /// for a reason that may pass (`mdm_engine::Error::transient`: the network, a busy or
+    /// unreachable server, a timeout) starts again this many times, a short wait apart, before
+    /// it is listed as failed; it keeps its place in its queue meanwhile. 0 (the default): off.
+    pub retry_failed: u32,
     /// "If a duplicate download link is added": 0 ask, 1 numbered name, 2 overwrite,
     /// 3 complete → show the complete dialog, else resume.
     pub duplicate_action: u8,
@@ -646,6 +656,9 @@ pub struct Settings {
     /// against (`*.lnk`, `*.exe`), one a line; those start unticked, and RSS rules leave them
     /// out. Empty by default.
     pub torrent_excluded: Vec<String>,
+    /// Add torrent's "Create a folder for this torrent" (#2700, #2738), as it was last left for
+    /// a torrent of several files: on by default; off, the next ones go straight into Save to.
+    pub torrent_create_folder: bool,
     /// Stop the torrent engine when no torrent runs (it stops listening; new settings apply).
     pub torrent_stop_idle: bool,
     /// Torrent settings → "Limit uploading to [n] KBytes/sec" for all torrents together (#39;
@@ -864,6 +877,7 @@ impl Default for Settings {
             always_dark: false,
             theme: "classic".into(),
             renderer: None,
+            software_drawing: false,
             window_system: None,
             interface_size: 100,
             interface_font: None,
@@ -925,6 +939,7 @@ impl Default for Settings {
             queue_panel_batch: true,
             ignore_mtime: false,
             exit_when_all_done: false,
+            retry_failed: 0,
             duplicate_action: 0,
             user_agent: String::new(),
             conn_exceptions: Vec::new(),
@@ -990,6 +1005,7 @@ impl Default for Settings {
             torrent_watch_quiet: false,
             torrent_banned: Vec::new(),
             torrent_excluded: Vec::new(),
+            torrent_create_folder: true,
             torrent_stop_idle: true,
             torrent_upload_on: false,
             torrent_upload_kb: 100,
@@ -1996,6 +2012,27 @@ pub fn own_net() -> mdm_engine::Options {
 #[cfg(test)]
 mod tests {
     use std::path::Path;
+
+    /// View → Draw with → Software (#2729): off in older settings and by default, written only
+    /// when on (so a settings file without it reads the same in older versions), kept when on.
+    #[test]
+    fn software_drawing_is_off_unless_chosen() {
+        use super::Settings;
+        let old: Settings = serde_json::from_str(r#"{"renderer":"opengl"}"#).unwrap();
+        assert!(!old.software_drawing);
+        assert!(!Settings::default().software_drawing);
+        let json = serde_json::to_string(&Settings::default()).unwrap();
+        assert!(!json.contains("software_drawing"), "{json}");
+        let on = Settings {
+            software_drawing: true,
+            ..Settings::default()
+        };
+        let json = serde_json::to_string(&on).unwrap();
+        assert!(json.contains(r#""software_drawing":true"#), "{json}");
+        let back: Settings = serde_json::from_str(&json).unwrap();
+        assert!(back.software_drawing);
+        assert_eq!(back.renderer, on.renderer);
+    }
 
     #[test]
     fn older_preferences_keep_the_dock_visible() {

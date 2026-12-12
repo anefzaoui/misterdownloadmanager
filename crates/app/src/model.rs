@@ -772,6 +772,16 @@ pub struct Aria2Tag {
     pub hidden: bool,
 }
 
+/// A failed download's next try by itself (#2694, [`Item::retry`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RetrySoon {
+    /// When it starts again.
+    pub at: Instant,
+    /// This try's number, from 1, and how many Options allows.
+    pub try_no: u32,
+    pub of: u32,
+}
+
 /// One row of the download list. The persisted part is everything but `live`.
 #[derive(Serialize, Deserialize)]
 pub struct Item {
@@ -917,6 +927,15 @@ pub struct Item {
     /// whole site is given a rest (`crate::sitewait`), not only this file. Not kept with the list.
     #[serde(skip)]
     pub refused_by_site: bool,
+    /// It failed for a reason that may pass and starts again soon by itself (Options →
+    /// Connection → "Retries when a download fails", #2694): when, and which try. Its status
+    /// says so; its queue keeps its place for it. Not kept with the list.
+    #[serde(skip)]
+    pub retry: Option<RetrySoon>,
+    /// How many times it started again by itself since it last failed for good, finished or
+    /// was stopped (#2694). Not kept with the list.
+    #[serde(skip)]
+    pub retried: u32,
     /// It was made from a private (incognito) window's download. Saved (with Options → General →
     /// "Keep private-window downloads in the list"), unlike `context.private`, which is memory
     /// only: read back, the row stays apart from normal windows' downloads (it neither takes
@@ -938,6 +957,12 @@ pub struct Item {
     /// Saved with the list, so a program asks for the same GID after a restart.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub aria2: Option<Aria2Tag>,
+    /// Imported unfinished from another computer's export (#2698, partpack.rs), and not finished
+    /// yet: when its resume finds that the file changed on the server since (`FileChanged`), it
+    /// starts again from the beginning, said in a message and its log, instead of failing.
+    /// Saved with the list, so a resume after a restart does the same.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub from_package: bool,
     #[serde(skip)]
     pub live: Option<Live>,
     /// The session's temporary view while a torrent is being checked; never saved.
@@ -1535,6 +1560,12 @@ pub struct Live {
     /// Monotonic awake-clock cursor in microseconds (`awake_us`); `None` when a completed torrent
     /// is started only to seed. Never persisted.
     active_at_us: Option<u64>,
+    /// What it had when this run began: a download that already had data but no time kept (one
+    /// begun before the time was kept, #2433) stays untimed rather than show a wrong speed.
+    from: u64,
+    /// At the last look, every connection waited to retry and none received (#2433): that wait
+    /// isn't time spent downloading.
+    waiting: bool,
 }
 
 impl Live {
@@ -1545,6 +1576,8 @@ impl Live {
             addressed: false,
             speed: Speed::new(Instant::now(), downloaded),
             active_at_us: Some(awake_us()),
+            from: downloaded,
+            waiting: false,
         }
     }
 
@@ -1556,6 +1589,8 @@ impl Live {
             addressed: false,
             speed: Speed::new(Instant::now(), downloaded),
             active_at_us: None,
+            from: downloaded,
+            waiting: false,
         }
     }
 }
@@ -1571,6 +1606,44 @@ fn tick_active(active_at_us: &mut Option<u64>, total: &mut Option<u64>, now_us: 
         *acc = acc.saturating_add(dt_ms);
         *at = at.saturating_add(dt_ms.saturating_mul(1_000));
     }
+}
+
+/// One look's share of a run's active time (#2116, #2433), from its cursor to `now_us`: counted
+/// while it downloads; skipped (the cursor moved on) while every connection `waiting` to retry;
+/// never for a run that began with data (`from` bytes) but no time kept (`*total` None): that
+/// download began before the time was kept, and its speed over this run's time alone would be
+/// wrong, so it stays without one.
+fn account(
+    active_at_us: &mut Option<u64>,
+    total: &mut Option<u64>,
+    now_us: u64,
+    from: u64,
+    waiting: bool,
+) {
+    if total.is_none() && from > 0 {
+        *active_at_us = None;
+    } else if waiting {
+        if let Some(at) = active_at_us.as_mut() {
+            *at = (*at).max(now_us);
+        }
+    } else {
+        tick_active(active_at_us, total, now_us);
+    }
+}
+
+/// Every connection of a download waits to retry, none connects or receives (#2433): the
+/// time until one does isn't time spent downloading. Its first request too (`Probing`): a busy
+/// server's "trying again in 5 s" before any data.
+fn waiting_to_retry(s: &mdm_engine::Snapshot) -> bool {
+    use mdm_engine::download::ConnStatus;
+    matches!(s.state, State::Probing | State::Downloading)
+        && s.connections
+            .iter()
+            .any(|c| matches!(c.status, ConnStatus::Retrying(_)))
+        && !s
+            .connections
+            .iter()
+            .any(|c| matches!(c.status, ConnStatus::Receiving | ConnStatus::Connecting))
 }
 
 /// How long the speed shown takes to settle on a new pace (seconds): its average follows the
@@ -1940,10 +2013,13 @@ impl Item {
             page: None,
             waits_for_address: false,
             refused_by_site: false,
+            retry: None,
+            retried: 0,
             private_window: false,
             file_url: None,
             own: OwnRequest::default(),
             aria2: None,
+            from_package: false,
             live: None,
             torrent_check: None,
             sharing: Default::default(),
@@ -2057,7 +2133,13 @@ impl Item {
         let Some(live) = &mut self.live else {
             return false;
         };
-        tick_active(&mut live.active_at_us, &mut self.active_ms, awake_us());
+        account(
+            &mut live.active_at_us,
+            &mut self.active_ms,
+            awake_us(),
+            live.from,
+            live.waiting,
+        );
         // Before the snapshot, not after: a live stream recording or being saved as this is read
         // can only show, in the snapshot taken next, more recorded, 0 (its run over, being
         // saved) or its file's size (saved). Read after, a save begun or ended in between would
@@ -2088,6 +2170,7 @@ impl Item {
             live.addressed = true;
             self.file_url = Some(s.url.clone());
         }
+        live.waiting = waiting_to_retry(&s);
         self.downloaded = shown_downloaded(live_now, s.downloaded, self.downloaded);
         // The list's % and downloaded bytes change on the steady progress clock, not on
         // every frame: a frame for every mouse movement must not make them race.
@@ -2645,6 +2728,26 @@ impl Item {
         }
     }
 
+    /// "Retrying in 16 s (1 of 3)": a failed download about to start again by itself (#2694),
+    /// as its row and its progress window say it.
+    pub fn retry_text(&self, now: Instant) -> Option<String> {
+        let r = self
+            .retry
+            .as_ref()
+            .filter(|_| self.status == Status::Error)?;
+        let left = r.at.saturating_duration_since(now);
+        let secs = left.as_secs() + u64::from(left.subsec_millis() > 0);
+        Some(crate::i18n::fmt(
+            // i18n: a download's status (#2694): it failed for a reason that may pass (the network, a busy server) and starts again by itself in {n} seconds; this is try {try} of the {of} set in Options → Connection
+            crate::i18n::t("Retrying in {n} s ({try} of {of})"),
+            &[
+                ("n", &crate::i18n::integer(secs)),
+                ("try", &crate::i18n::integer(u64::from(r.try_no))),
+                ("of", &crate::i18n::integer(u64::from(r.of))),
+            ],
+        ))
+    }
+
     pub fn status_text(&self) -> String {
         if self.move_from.is_some() {
             // i18n: a download's status: its unfinished file is being moved to another folder
@@ -2671,6 +2774,9 @@ impl Item {
             && let Some(sharing) = self.sharing.text()
         {
             return sharing;
+        }
+        if let Some(retrying) = self.retry_text(Instant::now()) {
+            return retrying;
         }
         match self.status {
             // i18n: a download's status (state it is in, not a command): finished
@@ -2702,7 +2808,13 @@ impl Item {
     /// Flush active download time up to `now_us` and stop counting for this session (used at exit).
     pub fn freeze_active(&mut self, now_us: u64) {
         if let Some(live) = &mut self.live {
-            tick_active(&mut live.active_at_us, &mut self.active_ms, now_us);
+            account(
+                &mut live.active_at_us,
+                &mut self.active_ms,
+                now_us,
+                live.from,
+                live.waiting,
+            );
             live.active_at_us = None;
         }
     }
@@ -2728,6 +2840,12 @@ impl Item {
     /// The "Average speed" column's text, blank when unmeasured.
     pub fn average_rate_text(&self) -> String {
         self.average_rate().map_or(String::new(), rate)
+    }
+
+    /// How long it took (#2433), as the dialogs write times ("6 min 12 sec"): its active time,
+    /// None when unmeasured (a download from before the time was kept shows nothing).
+    pub fn time_taken(&self) -> Option<String> {
+        self.active_ms().map(|ms| time(ms as f64 / 1000.0))
     }
 }
 
@@ -4632,6 +4750,119 @@ mod duration_tests {
         let mut unmeasured = None;
         tick_active(&mut cursor, &mut unmeasured, 60_000_000);
         assert_eq!(unmeasured, None);
+    }
+
+    /// Waiting to retry isn't downloading (#2433): the wait is skipped, the time after it counts.
+    #[test]
+    fn a_wait_to_retry_is_not_counted() {
+        let t0 = 5_000_000u64;
+        let mut cursor = Some(t0);
+        let mut total = None;
+        account(&mut cursor, &mut total, t0 + 2_000_000, 0, false);
+        assert_eq!(total, Some(2_000));
+        // 30 s waiting to retry: skipped.
+        account(&mut cursor, &mut total, t0 + 32_000_000, 0, true);
+        assert_eq!(total, Some(2_000), "the wait isn't counted");
+        // Receiving again: only what follows counts.
+        account(&mut cursor, &mut total, t0 + 35_000_000, 0, false);
+        assert_eq!(total, Some(5_000));
+    }
+
+    /// What counts as waiting to retry (#2433): every connection waiting, before the first data
+    /// too; not while one still connects or receives, nor once it is done.
+    #[test]
+    fn waiting_to_retry_is_every_connection_waiting() {
+        use mdm_engine::download::{ConnStatus, ConnView};
+        let url: Url = "https://files.example.com/a.bin".parse().unwrap();
+        let p = mdm_tools::video::Progress {
+            state: mdm_tools::video::State::Running,
+            downloaded: 0,
+            total: None,
+            speed: 0.0,
+            events: Vec::new(),
+            side_files: Vec::new(),
+            sub_problems: Vec::new(),
+            engine: None,
+            helper: None,
+            merging: None,
+            merge_failed: None,
+            chapter_files: Vec::new(),
+            recorded: 0,
+            recording: false,
+        };
+        let conn = |id, status| ConnView {
+            id,
+            downloaded: 0,
+            status,
+            speed: 0,
+            mirror: None,
+        };
+        let busy = || ConnStatus::Retrying(mdm_engine::Error::BotCheck);
+        let mut s = tool_snapshot(p, &url);
+        s.connections = vec![];
+        assert!(!waiting_to_retry(&s), "no connection: not waiting");
+        s.state = State::Probing;
+        s.connections = vec![conn(0, busy())];
+        assert!(waiting_to_retry(&s), "the first request waits to retry");
+        s.state = State::Downloading;
+        s.connections = vec![conn(0, busy()), conn(1, ConnStatus::Finished)];
+        assert!(waiting_to_retry(&s));
+        s.connections = vec![conn(0, busy()), conn(1, ConnStatus::Receiving)];
+        assert!(!waiting_to_retry(&s), "one still receives");
+        s.connections = vec![conn(0, busy()), conn(1, ConnStatus::Connecting)];
+        assert!(!waiting_to_retry(&s), "one connects");
+        s.state = State::Done;
+        s.connections = vec![conn(0, busy())];
+        assert!(!waiting_to_retry(&s));
+    }
+
+    /// A download begun before the time was kept, resumed now (#2433): it had data and no time,
+    /// so it stays without one rather than show its old bytes over this run's time.
+    #[test]
+    fn an_old_download_resumed_stays_untimed() {
+        let mut cursor = Some(1_000_000u64);
+        let mut total = None;
+        account(&mut cursor, &mut total, 9_000_000, 4_096, false);
+        assert_eq!(total, None, "no time for a download with an untimed past");
+        assert_eq!(cursor, None, "and none counted later in this run");
+        account(&mut cursor, &mut total, 20_000_000, 4_096, false);
+        assert_eq!(total, None);
+        // One that has time kept goes on counting after a restart, whatever it had.
+        let mut cursor = Some(1_000_000u64);
+        let mut total = Some(7_000);
+        account(&mut cursor, &mut total, 3_000_000, 4_096, false);
+        assert_eq!(total, Some(9_000));
+    }
+
+    /// Pause, resume and a restart of MDM in between (#2433): the time adds up over the runs,
+    /// and the average speed is everything over all of it.
+    #[test]
+    fn time_adds_up_over_pauses_and_restarts() {
+        let mut item = sample_item();
+        // First run: 4 s, then paused (the run's cursor is gone).
+        let mut cursor = Some(0u64);
+        account(&mut cursor, &mut item.active_ms, 4_000_000, 0, false);
+        item.downloaded = 4 * 1024 * 1024;
+        // Saved and loaded again (MDM restarted), then resumed for 4 s more.
+        let json = serde_json::to_string(&item).unwrap();
+        let mut item: Item = serde_json::from_str(&json).unwrap();
+        assert_eq!(item.active_ms(), Some(4_000));
+        let mut cursor = Some(100_000_000u64);
+        account(
+            &mut cursor,
+            &mut item.active_ms,
+            104_000_000,
+            item.downloaded,
+            false,
+        );
+        item.downloaded = 8 * 1024 * 1024;
+        assert_eq!(item.active_ms(), Some(8_000));
+        assert_eq!(item.average_rate(), Some(1024.0 * 1024.0));
+        assert_eq!(item.time_taken(), Some(time(8.0)));
+        // A download from a list saved before the time was kept: nothing shown.
+        item.active_ms = None;
+        assert_eq!(item.time_taken(), None);
+        assert_eq!(item.average_rate(), None);
     }
 
     #[test]

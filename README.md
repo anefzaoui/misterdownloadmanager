@@ -342,7 +342,9 @@ right-to-left window.
   that expired doesn't stop it either: **Refresh download address** waits for the new one from
   your browser or the clipboard, checks it is the same file first, and goes on
   ([how](docs/guide-resume-broken-download.md#when-the-link-has-expired)). For a video, it reads
-  the page you picked it on for the stream's new address by itself.
+  the page you picked it on for the stream's new address by itself. A download that fails
+  because of the network or a busy server can start again by itself a few times
+  ([Options → Connection](docs/options.md#connection)).
 - **Plays a video or song while it downloads**: right-click it → **Preview**, and MDM fetches it
   from the start first ([how](docs/download-list.md#opening-a-download)).
 - **Site rules**: a User-Agent, extra request headers, a number of connections, "connect the
@@ -363,8 +365,7 @@ right-to-left window.
 - **Downloads videos** from web pages (a button appears just above the video, never over the picture, on many pages before it plays, dark or light as the site is; playlists,
   named from a template such as `01 - Title`; subtitles, also those a page's own player shows, the sound alone or the subtitles alone; MP4 or MKV, which keeps every track as it comes; videos that need you signed in, with your browser's cookies or a
   `cookies.txt` you exported, which never leave your computer), **image galleries** with gallery-dl, and **torrents and magnet links**
-  (files picked by search, `*.srt` or a regular expression, each with a priority, renamed inside the torrent while it runs; sequential order, RSS feeds, a watched folder for `.torrent` files, your own trackers and an optional public tracker list for more peers, peers added or banned by hand, trackers added, edited or removed; finished torrents share
-  (files picked by search, `*.srt` or a regular expression, each with a priority, renamed inside the torrent while it runs; sequential order, RSS feeds, a watched folder for `.torrent` files, your own trackers and an optional public tracker list for more peers, peers added or banned by hand, file names such as `*.lnk` never ticked; finished torrents share
+  (files picked by search, `*.srt` or a regular expression, each with a priority, renamed inside the torrent while it runs, in a folder of their own or straight into the one you chose; sequential order, RSS feeds, a watched folder for `.torrent` files, your own trackers and an optional public tracker list for more peers, peers added or banned by hand, trackers added, edited or removed, file names such as `*.lnk` never ticked; finished torrents share
   only once you say yes, stop at a share ratio of 1.00, use at most half your upload speed and pause on metered connections).
 - **Many links at once**: the Link grabber sorts them into packages and extracts the archives
   (zip, 7z, rar) when they're in. Give it an **FTP folder or a web server's "Index of" page** and it
@@ -386,7 +387,9 @@ right-to-left window.
 - **A list laid out your way**: show, move, resize and sort its columns (every table in MDM
   resizes its columns and remembers their widths), **Save To** (the folder
   each download is in) and optional **Download duration** (active time per download) and
-  **Average speed** among them,
+  **Average speed** among them; **how long each download took and how fast**, also in
+  **Download complete**, **Properties** and **Statistics**
+  ([how](docs/download-list.md#time-taken-and-average-speed)),
   choose them and their order in the **Columns** window (from the keyboard too), and filter any
   column ([how](docs/download-list.md)). Drag finished downloads out of the list onto a
   folder, the desktop or another app, one or several, on Windows, Linux and macOS
@@ -399,7 +402,9 @@ right-to-left window.
   Resume) that stays on top while the main window waits in the notification area, where you
   left it ([how](docs/getting-started.md#mini-mode)).
 - **Downloads overnight** with queues and a scheduler that can wake the computer, then shuts it
-  down if you like. Drag files into the order you want on the Scheduler's **Files in the queue** tab, or select several with a box.
+  down if you like. Drag downloads from the list onto a queue in the categories pane to move them there
+  ([how](docs/queues-and-scheduler.md#put-downloads-in-a-queue)), and into the order you want on the Scheduler's **Files in the queue** tab, or select several with a box.
+  down (or exits MDM, after a countdown you can cancel) if you like. Drag files into the order you want on the Scheduler's **Files in the queue** tab, or select several with a box.
 - **Through your VPN only**, if you want: hold every download to one network adapter, with a kill
   switch, and choose an encrypted DNS. Each download shows its server's country.
 - **From your phone, or on a server**: control MDM from a phone on your home network, or run it
@@ -407,7 +412,9 @@ right-to-left window.
   download, or its finished file, to another MDM on your network, found without typing an
   address ([how](docs/remote-control.md#send-downloads-to-a-phone-or-another-computer)). On a Windows Server or a
   virtual machine with no graphics card, it offers a lighter software renderer (Mesa's llvmpipe),
-  downloaded only if you say yes ([how](docs/troubleshooting.md#the-window-freezes-or-draws-wrongly)).
+  downloaded only if you say yes; a graphics driver that draws MDM as triangles or black blocks?
+  **View → Draw with → Software** (or `--software-drawing` once) draws with that same software
+  renderer instead ([how](docs/troubleshooting.md#the-window-freezes-or-draws-wrongly)).
 - **Works from scripts too**: IDM's command-line switches, a command-line tool, and a local API for other programs ([how](docs/command-line.md)).
 - **Speaks aria2's RPC**: AriaNg, browser add-ons made for aria2, NAS tools and scripts send their downloads to MDM, unchanged; off by default, with a secret ([how](docs/aria2-rpc.md)).
 - **Works with your AI assistant**: an MCP server lets Claude, Cursor or VS Code list, add, pause and remove your downloads ([set it up](docs/ai-assistants.md)).
@@ -417,6 +424,8 @@ right-to-left window.
 - **Shows what it did for you**: **Statistics** sums up how much, how fast, from which sites and how
   reliably MDM downloaded, today, this month or all time, kept on your computer only
   ([how](docs/download-list.md#statistics)).
+- **Stays quick with a long list**: with 10,000 downloads in it, the list still draws and scrolls
+  smoothly, even with 20 of them running, as it makes only the rows on the screen.
 - **Tells you why it can't connect**: when MDM can't reach servers while your browser can, it
   works out why on your computer (an antivirus or firewall blocking it, a Windows Firewall rule,
   a proxy or DNS that doesn't answer, a VPN) and shows the steps for that very program, once
@@ -443,6 +452,11 @@ right-to-left window.
   Import → Download list backup...** adds the downloads the list doesn't have yet, never twice,
   and changes nothing already there. Passwords and sign-ins are never in the file
   ([how](docs/download-list.md#backing-up-the-list)).
+- **Take an unfinished download to another computer**: right-click a stopped download →
+  **Export unfinished download...** saves its data so far in one `.mdmpart` file (on a USB drive,
+  say); **Tasks → Import → Unfinished download...** on the other computer goes on from the same
+  percentage. Request headers and cookies go only if you tick them
+  ([how](docs/download-list.md#moving-an-unfinished-download-to-another-computer)).
 - **No ads, no trial, no account**. Free and open source.
 
 Step by step: [your first download](docs/guide-first-download.md) ·

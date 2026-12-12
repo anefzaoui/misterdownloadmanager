@@ -606,6 +606,9 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ The main window follows a resolution or display-scale change: it keeps its place in the
   screen's work area as a share of it instead of its old pixels, so the windows centred on it
   open in the middle of the new screen, not in its top-left area
+- ✅ A download list of thousands stays fast: only the rows on the screen are made at each frame, so
+  a list of 10,000 downloads scrolls, sorts and filters without a pause
+  ([#2726](https://github.com/anefzaoui/misterdownloadmanager/issues/2726))
 - ✅ Mini mode: a small window of the running downloads (progress, share, speed, time left,
   Pause, Resume and Cancel) from **View → Mini mode** or the tray icon's menu, that stays open
   while the main window is hidden, opens again where it was left at its size, and stays on top
@@ -657,6 +660,14 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ A Windows Internet Shortcut (`.url`) dropped on the window or the drop target downloads the
   address it holds, as a dropped link does
   ([#2684](https://github.com/anefzaoui/misterdownloadmanager/issues/2684))
+- ✅ Drag downloads from the list onto a queue in the categories pane to move them there, one or
+  several, as **Move to queue** does: the queue under the pointer is highlighted with a tip saying
+  how many move, a closed **Queues** opens when held over, and a running download keeps running
+  ([#2692](https://github.com/anefzaoui/misterdownloadmanager/issues/2692))
+- ✅ A Linux desktop's link (a `.desktop` file of the Link type) dropped on the window or the drop
+  target downloads the address it holds, and a dropped shortcut that points to a file on the
+  computer, a script or nothing is refused with the reason
+  ([#2684](https://github.com/anefzaoui/misterdownloadmanager/issues/2684))
 - ✅ Linux (X11, XWayland): a maximized window brought back from the tray is maximized again, a start keeps it maximized on GNOME and KDE Plasma too, and a restart keeps the window where it was ([#2418](https://github.com/anefzaoui/misterdownloadmanager/issues/2418))
 - ✅ Tests: the aria2 RPC tests give the app a port no other connection can take before it
   listens, wait until the app says it listens instead of polling, and always end the MDM they
@@ -676,6 +687,7 @@ Everything below ships together, in version 0.6.0, the next release.
   the page as its referrer ([#1965](https://github.com/anefzaoui/misterdownloadmanager/issues/1965))
 - ✅ Copies built from source: the window's file-call watch names its calls beside the window, no longer freezing it ([#2833](https://github.com/anefzaoui/misterdownloadmanager/issues/2833))
 - ✅ Torrents: adding a torrent that's already in the list (finished ones too) offers the trackers its new `.torrent` or magnet link brings ([#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
+- ✅ Torrents: **Add torrent → Create a folder for this torrent** is remembered: untick it once and the next torrents of several files go straight into **Save to**, keeping their own folders inside ([#2700](https://github.com/anefzaoui/misterdownloadmanager/issues/2700), [#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
 - ✅ Torrents: share limits for each torrent (share ratio, time shared, time without sending anything) and what happens when one is reached: stop sharing, remove from the list, or remove with its files, asked once ([#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
 - ✅ Torrents: Add torrent checks that its **Save to** folder can be written, and says why not, before the torrent is added ([#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
 - ✅ Connections per server: a server that let two connections receive at once is never learned as allowing one (found by [@Hitsuji-mememe](https://github.com/Hitsuji-mememe) in [#2590](https://github.com/anefzaoui/misterdownloadmanager/pull/2590))
@@ -799,6 +811,10 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ A start while other programs keep the processor saturated no longer turns Direct3D 12 (and
   then OpenGL) off for a week: the wait for the first window counts less then, and a late one is
   tried again at the next start ([#2729](https://github.com/anefzaoui/misterdownloadmanager/issues/2729))
+- ✅ **View → Draw with → Software** (Windows, Linux) for a graphics driver that draws MDM's windows
+  wrongly without failing, and `--software-drawing` for one start when the window can't be read;
+  a software start that fails is remembered, so it never comes back again and again
+  (part of [#2729](https://github.com/anefzaoui/misterdownloadmanager/issues/2729))
 - ✅ A video from an HLS stream of MP4 pieces is saved as a regular MP4 with its index, so
   players seek in it cleanly ([#2775](https://github.com/anefzaoui/misterdownloadmanager/issues/2775))
 - ✅ Drawn without a graphics card (WARP, llvmpipe), the list redraws once a second while
@@ -1080,7 +1096,14 @@ Everything below ships together, in version 0.6.0, the next release.
   [#2737](https://github.com/anefzaoui/misterdownloadmanager/issues/2737))
 - ✅ **Options → Downloads → Exit MDM when all downloads finish**: MDM exits once nothing is left
   to download (torrents only sharing don't count) ([#2487](https://github.com/anefzaoui/misterdownloadmanager/issues/2487), from
-  [discussion #1687](https://github.com/anefzaoui/misterdownloadmanager/discussions/1687))
+  [discussion #1687](https://github.com/anefzaoui/misterdownloadmanager/discussions/1687)); it
+  counts down 10 seconds first, with Exit now and Cancel, as Turn off does
+  ([#2487](https://github.com/anefzaoui/misterdownloadmanager/issues/2487))
+- ✅ **Options → Connection → Retries when a download fails**: a download that fails because of
+  the network, a busy server or a timeout starts again by itself a few times, a short wait
+  apart, from where it stopped, and keeps its place in its queue; a missing file, a refused
+  password or a full disk never ([#2694](https://github.com/anefzaoui/misterdownloadmanager/issues/2694), in
+  [#2739](https://github.com/anefzaoui/misterdownloadmanager/issues/2739))
 - ✅ An expired link is renewed from the page the download was started from, for any site that
   lists the file's link there: the same file (its size checked) takes over with no window
   (in [#2739](https://github.com/anefzaoui/misterdownloadmanager/issues/2739))
@@ -1139,6 +1162,11 @@ Everything below ships together, in version 0.6.0, the next release.
   [discussion #2082](https://github.com/anefzaoui/misterdownloadmanager/discussions/2082))
 - ✅ An **Average speed** column beside it: what came in over that active time, hidden by
   default and sortable the same way ([#2433](https://github.com/anefzaoui/misterdownloadmanager/issues/2433), from [discussion #2428](https://github.com/anefzaoui/misterdownloadmanager/discussions/2428))
+- ✅ **Time taken and average speed** of every finished download in **Download complete** and
+  **Properties** (the phone's too): only the time it was downloading counts (pauses, queues,
+  waits to retry and the time MDM was closed don't), kept with the download over restarts, and
+  added up in **Statistics**; a download begun before the time was kept shows none rather than a
+  wrong one ([#2433](https://github.com/anefzaoui/misterdownloadmanager/issues/2433))
 - ✅ Headless / Docker server: configure custom download categories via `MDM_CATEGORIES` or
   `--categories` (comma-separated names, optional file extensions and folders)
 - ✅ Magnet links clicked in the browser reach MDM's **Add torrent** window while Torrent settings take torrents, even without OS protocol association; right-click **Download with Mister Download Manager** sends a magnet link regardless of that setting ([#2025](https://github.com/anefzaoui/misterdownloadmanager/issues/2025))
@@ -3531,6 +3559,13 @@ These ship in a later version, when they're ready.
   passwords or sign-ins; nothing imported starts by itself or saves into a system or startup
   folder
   ([#2723](https://github.com/anefzaoui/misterdownloadmanager/issues/2723))
+- ✅ Take an unfinished download to another computer: right-click a stopped download → **Export
+  unfinished download...** saves its data so far, its address, referrer and file name in one
+  `.mdmpart` file, and **Tasks → Import → Unfinished download...** on the other computer goes on
+  from where it stopped; request headers and cookies go only when ticked, a file that changed on
+  the server since starts again from the beginning, and a damaged or wrong file is refused with
+  the reason
+  ([#2698](https://github.com/anefzaoui/misterdownloadmanager/issues/2698))
 
 ### Bugs being looked into
 
