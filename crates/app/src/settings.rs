@@ -633,6 +633,12 @@ pub struct Settings {
     /// Torrent settings → user's own trackers (#1959): empty by default, added to every new
     /// public torrent (never to private torrents).
     pub torrent_extra_trackers: Vec<String>,
+    /// Torrent settings → "Watch this folder for .torrent files" (#2738): empty (the default):
+    /// none. Each .torrent new there is added (`torrentwatch.rs`).
+    pub torrent_watch_dir: String,
+    /// … "Add them without asking": straight to the Torrents folder, started, instead of Add
+    /// torrent for each (off by default).
+    pub torrent_watch_quiet: bool,
     /// Torrent settings → Banned peers (#2738): addresses torrents never connect to (a peer
     /// banned from a torrent's Peers tab lands here); empty by default.
     pub torrent_banned: Vec<String>,
@@ -680,6 +686,10 @@ pub struct Settings {
     /// Download video from a page → the video's thumbnail as an audio file's cover (#1962, with
     /// ffmpeg). On; a settings file from before has none: on.
     pub video_cover: bool,
+    /// Download video from a page → the file a video is saved in (#2667): the last one chosen,
+    /// MP4 or MKV, offered again for the next video and a playlist, and used by the browser's
+    /// quality menu. MP4; a settings file from before has none: MP4.
+    pub video_container: mdm_tools::video::Container,
     /// Download video from a page → a playlist's File names (#2653): the template its videos
     /// were last named with. `{title}`, the title alone as before templates; a settings file
     /// from before has none: that.
@@ -731,6 +741,10 @@ pub struct Settings {
     pub grabber_check: bool,
     /// Link grabber: web pages hidden (IDM's "Hide HTML files"). On.
     pub grabber_hide_pages: bool,
+    /// Add URL's "Add the page's files instead of the page" (`crate::pagefiles`), as it was
+    /// last left: a web page's address is read and its files listed in Link grabber to pick
+    /// from. Off.
+    pub add_url_page_files: bool,
     /// Link grabber's window as the user last sized it (#714): its client, width and height in
     /// the layout's points (the same at any interface size). None: its least size.
     pub grabber_size: Option<[u32; 2]>,
@@ -964,6 +978,8 @@ impl Default for Settings {
             torrent_public_trackers: false,
             torrent_public_trackers_url: String::new(),
             torrent_extra_trackers: Vec::new(),
+            torrent_watch_dir: String::new(),
+            torrent_watch_quiet: false,
             torrent_banned: Vec::new(),
             torrent_stop_idle: true,
             torrent_upload_on: false,
@@ -985,6 +1001,7 @@ impl Default for Settings {
             video_chapters: true,
             video_split_chapters: false,
             video_cover: true,
+            video_container: Default::default(),
             playlist_name_template: mdm_tools::playlist::TEMPLATE.into(),
             video_sound_language: String::new(),
             video_cookies: String::new(),
@@ -1001,6 +1018,7 @@ impl Default for Settings {
             test_archives_gb: 4,
             grabber_check: true,
             grabber_hide_pages: true,
+            add_url_page_files: false,
             grabber_size: None,
             scheduler_size: None,
             column_widths: Vec::new(),
