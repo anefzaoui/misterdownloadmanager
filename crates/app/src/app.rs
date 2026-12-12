@@ -26493,6 +26493,7 @@ mod start_disk_tests {
                 })
                 .collect();
             assert!(Instant::now() < end, "the starts never went on: {rows:#?}");
+            // sleep-ok: a pause between polls, bounded by the deadline above.
             std::thread::sleep(Duration::from_millis(5));
         }
         app.apply_state_reads();

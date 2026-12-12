@@ -90,6 +90,7 @@ mod tests {
         let mut got = Vec::new();
         while got.len() < n && Instant::now() < until {
             got.extend(reads.take());
+            // sleep-ok: a pause between polls, bounded by the deadline above.
             std::thread::sleep(Duration::from_millis(5));
         }
         got
@@ -112,12 +113,22 @@ mod tests {
             },
             || {},
         );
-        reads.look(vec!["second".into()], |d| found(&d[0]), || {});
+        let (woke, second_done) = std::sync::mpsc::channel();
+        reads.look(
+            vec!["second".into()],
+            |d| found(&d[0]),
+            move || {
+                let _ = woke.send(());
+            },
+        );
         assert!(
             at.elapsed() < Duration::from_secs(1),
             "looking doesn't wait"
         );
-        std::thread::sleep(Duration::from_millis(100));
+        // The second has been looked at (its wake came after its answer was sent).
+        second_done
+            .recv_timeout(Duration::from_secs(10))
+            .expect("the second drop was looked at");
         assert!(reads.take().is_empty(), "the second waits for the first");
         assert!(reads.busy());
         drop(held);
