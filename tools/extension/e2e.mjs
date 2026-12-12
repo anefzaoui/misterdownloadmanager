@@ -4391,6 +4391,8 @@ const CASES = {
   // tab's toolbar button says II and a link clicked there (no reload) is the browser's download,
   // MDM untouched; off again, the next one is MDM's. All on 127.0.0.1 (IDM, when it runs, leaves
   // that address alone). E2E_SHOTS: <lang>-<scheme>-site-pause-off.png, -site-pause-on.png.
+  // E2E_SITEPAUSE_BEFORE=1: only <lang>-<scheme>-site-pause-before.png, the popup as it opens on
+  // that page, for an older popup put in the packed extension.
   async sitepause(t) {
     if (!t.session.tab || !t.session.base) throw new Skip("the popup in a tab of its own");
     const shots = process.env.E2E_SHOTS ? path.resolve(process.env.E2E_SHOTS) : "";
@@ -4406,6 +4408,12 @@ const CASES = {
     const state = () => popup.evaluate(`(() => { const row = document.getElementById("site-pause-row"); const sw = document.getElementById("site-pause");
       return { shown: Boolean(row && !row.hidden && row.offsetParent !== null), on: Boolean(sw && sw.checked), label: (document.getElementById("site-pause-label") || {}).textContent || "" }; })()`);
     try {
+      if (process.env.E2E_SITEPAUSE_BEFORE === "1") {
+        await until("the popup", 10000, () => popup.evaluate(`document.readyState === "complete" && Boolean(document.getElementById("status-text").textContent.trim())`).catch(() => false));
+        await sleep(1500);
+        if (shots && popup.shot) await popup.shot(path.join(shots, `${tag}-site-pause-before.png`));
+        return "the popup as it was (E2E_SITEPAUSE_BEFORE)";
+      }
       const off = await until("the popup's Pause on this site", 10000, async () => {
         const s = await state().catch(() => ({}));
         return s.shown && s;
