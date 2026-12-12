@@ -765,7 +765,7 @@ impl VideoDialog {
     fn subtitles_problem(&self) -> Option<&'static str> {
         (self.subtitles_only() && self.chosen_subs().langs.is_empty())
             // i18n: why Download Now is greyed in Download video: "Subtitles only" is chosen, and no subtitles are chosen in the Subtitles list
-            .then_some("Choose the subtitles to save")
+            .then_some(crate::i18n::mark("Choose the subtitles to save"))
     }
 
     /// The part as typed (#1662): none while Part isn't ticked; why it can't be, else.
