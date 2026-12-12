@@ -235,6 +235,10 @@
 #. a number of peers (computers sharing a torrent), after where they came from
 #. {n} = a number (keep the braces as they are)
 @plural	{n} peer|{n} peers	{n} peer|{n} peers
+#. count in the main window
+#. event log entry: Add peers: the torrent connects to the peers typed
+#. {n} = a number (keep the braces as they are)
+@plural	{n} peer added|{n} peers added	{n} peer added|{n} peers added
 #. count in phoneoptions.rs
 #. the phone's Settings → Connection: how many site rules there are
 #. {n} = a number (keep the braces as they are)
@@ -326,6 +330,10 @@
 #. verb: save the changes
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 	&Apply	&Apply
+#. text in a download's progress window
+#. a torrent's Peers tab, right-click menu: never connect to this peer's address again (any torrent)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+	&Ban this peer	&Ban this peer
 #. text in the Link grabber window
 #. Link grabber, right-click menu of the highlighted rows: tick them (their links will be downloaded)
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -357,6 +365,11 @@
 #. a torrent's files, right-click menu: give the highlighted files (and folders) the usual download priority
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 	&Normal	&Normal
+#. text in filetreeview.rs
+#. a torrent's files, right-click menu: rename the highlighted file or folder (on the disk too); F2
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#. the trailing ... means it is still going on: keep it
+	&Rename...	&Rename...
 #. text in phonesystem.rs
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 	&Scheduler and queues	&Scheduler and queues
@@ -523,7 +536,7 @@
 #. text in the Options window; text in phonesettings.rs
 #. Import settings: why the settings that run a program (the 7-Zip program, yt-dlp's own config) are not ticked when the review opens
 	A setting that runs a program is not ticked: tick it only if you trust where the file comes from.	A setting that runs a program is not ticked: tick it only if you trust where the file comes from.
-#. message or event log entry in the main window
+#. message or event log entry in the main window; text in torrent downloads
 #. tooltip on the disabled Rename box for a single-file torrent
 	A single-file torrent keeps its name	A single-file torrent keeps its name
 #. text in videophone.rs
@@ -550,12 +563,6 @@
 #. text in archtest.rs
 #. why a split archive (in several files, its volumes) isn't tested yet, in "{name} isn't complete ({why})": one of its files isn't downloaded yet
 	a volume of it isn't there yet	a volume of it isn't there yet
-#. text in settingsnames.rs
-#. Import settings: Link grabber: what is done with a web page's files Add URL added by themselves
-	A web page's files, then	A web page's files, then
-#. text in settingsnames.rs
-#. Import settings: Link grabber: which kinds of a web page's files Add URL adds by themselves (a number standing for the ticked kinds)
-	A web page's kinds of files	A web page's kinds of files
 #. text in the Download video window; text in videophone.rs
 #. why the thumbnail-as-cover checkbox is greyed in Download video: the choice is the site's sound in a WebM file, which can't hold a picture
 	A WebM file can't hold a cover: choose M4A, MP3, Opus or FLAC	A WebM file can't hold a cover: choose M4A, MP3, Opus or FLAC
@@ -608,6 +615,11 @@
 #. verb: a form's button that adds what it was filled with
 #. remote control page (on a phone): button: add the download
 	Add	Add
+#. text in phonetorrent.rs; text in a download's progress window
+#. a torrent's Peers tab, right-click menu: opens a window to type peers' addresses to connect to
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#. the trailing ... means it is still going on: keep it
+	Add &peers...	Add &peers...
 #. text in phonedl.rs
 #. the phone's ⋮ menu
 	Add a batch download	Add a batch download
@@ -689,6 +701,8 @@
 #. text in the Add torrent window
 #. Torrent settings: a folder MDM watches; each .torrent file saved in it is added (empty: none)
 	Add the .torrent files saved in this folder:	Add the .torrent files saved in this folder:
+#. Add peers window title
+	Add peers	Add peers
 #. text in the Options window
 	Add the duplicate and overwrite the existing file	Add the duplicate and overwrite the existing file
 #. text in the Options window
@@ -705,6 +719,9 @@
 	Add the extension to {name}	Add the extension to {name}
 #. text in extension.rs
 	Add the free extension: files you download in your browser come here, and videos get a Download button.	Add the free extension: files you download in your browser come here, and videos get a Download button.
+#. text in pagefiles.rs
+#. Add URL window: the check box under the address; when ticked, OK reads the web page at the address and lists the files linked from it to pick from, instead of downloading the page itself
+	Add the page's files instead of the page	Add the page's files instead of the page
 #. text in settingsnames.rs; text in the Add torrent window
 #. Torrent settings: add the trackers of a public tracker list (its address in the box below) to torrents that aren't private, so they find more peers
 	Add the trackers of this public list to public torrents:	Add the trackers of this public list to public torrents:
@@ -746,9 +763,6 @@
 #. text in the Add torrent window
 #. the trailing ... means it is still going on: keep it
 	Add trackers...	Add trackers...
-#. text in pagefiles.rs
-#. Options → Link grabber → Web page addresses: the check box that turns the feature on
-	Add URL: add a web page's files instead of the page	Add URL: add a web page's files instead of the page
 #. text in playlistdlg.rs; text in playlistphone.rs
 #. asked before a playlist adds many downloads at once; {n} is how many
 #. {n} = a number (keep the braces as they are)
@@ -809,6 +823,9 @@
 #. text in categories.rs
 #. hint under the category window's Sites box; keep a.com *.a.com as they are
 	Addresses separated by spaces, for example a.com *.a.com; empty takes files from every site	Addresses separated by spaces, for example a.com *.a.com; empty takes files from every site
+#. text in the Add torrent window
+#. Banned peers: above the multi-line box
+	Addresses torrents never connect to, one a line:	Addresses torrents never connect to, one a line:
 #. text in phonebrowser.rs
 #. the phone's browser: the shield's sheet: the counts; {ads} = ads and trackers blocked on this page
 	Ads and trackers blocked: {ads}	Ads and trackers blocked: {ads}
@@ -988,6 +1005,10 @@
 #. message or event log entry in the main window; text in the Add torrent window
 #. said when a torrent would write a file another download in the list already uses; {file} is its path
 	Another download already claims {file}. Choose a different destination.	Another download already claims {file}. Choose a different destination.
+#. text in torrent downloads
+#. Rename inside a torrent refused: another of its files or folders has this name already; {name} its path in the torrent
+#. {name} = a file name (keep the braces as they are)
+	Another file or folder of this torrent is already named {name}	Another file or folder of this torrent is already named {name}
 #. text in batchphone.rs; text in videophone.rs
 #. the phone's Download video page, Save to: another folder, chosen in Android's folder picker
 #. the trailing ... means it is still going on: keep it
@@ -1045,10 +1066,9 @@
 #. Options → Archives: button: edit the list of passwords tried on encrypted archives
 #. the trailing ... means it opens a window: keep it
 	Archive passwords...	Archive passwords...
-#. group box title in the Options window; text in the Options window; text in pagefiles.rs; text in phonefiletree.rs; text in phonesettings.rs
+#. group box title in the Options window; text in the Options window; text in phonefiletree.rs; text in phonesettings.rs
 #. Options → Archives: group box title
 #. tab title: extracting downloaded archives, and Link grabber
-#. Options → Link grabber → Web page addresses: a kind of file to add (zip, rar, 7z…)
 #. the phone's torrent files: a filter chip that shows only archives (zip, rar, disc images)
 	Archives	Archives
 #. text in the Options window
@@ -1098,6 +1118,9 @@
 	Ask each time	Ask each time
 #. text in the Options window
 	Ask it with:	Ask it with:
+#. text in the Add torrent window
+#. Add peers: under the box
+	Asked at once; forgotten once the torrent engine stops.	Asked at once; forgotten once the torrent engine stops.
 #. message or event log entry in the main window
 #. event log entry: the torrent's trackers were asked for peers again (Reannounce)
 	Asked the trackers for peers again	Asked the trackers for peers again
@@ -1170,9 +1193,27 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Bahrain	Bahrain
+#. text in the Add torrent window
+#. Banned peers: under the box; a peer banned from a torrent's Peers tab lands in this list
+	Ban this peer in a torrent's Peers tab adds one. A line taken away is lifted when no torrent is running.	Ban this peer in a torrent's Peers tab adds one. A line taken away is lifted when no torrent is running.
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Bangladesh	Bangladesh
+#. text in settingsnames.rs; text in the Add torrent window
+#. Import settings: Torrent settings: the peers' addresses torrents never connect to
+#. Banned peers window title
+	Banned peers	Banned peers
+#. button in the Add torrent window; text in the Add torrent window
+#. Torrent settings: button opening the Banned peers window (the addresses torrents never connect to)
+#. the trailing ... means it opens a window: keep it
+	Banned peers...	Banned peers...
+#. message or event log entry in the main window
+#. event log entry: Ban this peer; {address} is the peer's IP address
+	Banned {address}: torrents never connect to it again	Banned {address}: torrents never connect to it again
+#. message or event log entry in the main window
+#. event log entry: Ban this peer: the address is banned, but a torrent talking to it couldn't let it go, with the reason
+#. {error} = an error message (keep the braces as they are)
+	Banned, but a torrent couldn't let the peer go: {error}	Banned, but a torrent couldn't let the peer go: {error}
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Barbados	Barbados
@@ -1332,7 +1373,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Canada	Canada
-#. text in android/notices.rs; button in the Batch download window; text in batchphone.rs; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; text in phonebrowser.rs; text in phonedl.rs; text in phonekit.rs; text in phonesettings.rs; text in a download's progress window; button in the Refresh download address window; text in remote.rs; button in the Scheduler window; button in sharelimits.rs; text in sharelimits.rs; button in softgl.rs; button in the Add torrent window; text in torrentphone.rs; button in traypanel.rs; text in the Download video window; text in zipphone.rs; text in zippreview.rs
+#. text in android/notices.rs; button in the Batch download window; text in batchphone.rs; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; text in phonebrowser.rs; text in phonedl.rs; text in phonekit.rs; text in phonesettings.rs; text in a download's progress window; button in the Refresh download address window; text in remote.rs; button in the Scheduler window; button in sharelimits.rs; text in sharelimits.rs; button in softgl.rs; button in the Add torrent window; button in torrentfiles.rs; text in torrentphone.rs; button in traypanel.rs; text in the Download video window; text in zipphone.rs; text in zippreview.rs
 #. button: stop downloading the update
 #. the phone's browser: a button, cancel
 	Cancel	Cancel
@@ -2055,9 +2096,8 @@
 	Do not start downloading, only add files to the queue	Do not start downloading, only add files to the queue
 #. text in a dialog box
 	Do you want to create it?	Do you want to create it?
-#. text in the download list (sizes, speeds, status); text in pagefiles.rs
+#. text in the download list (sizes, speeds, status)
 #. category name: documents (pdf, doc…)
-#. Options → Link grabber → Web page addresses: a kind of file to add (pdf, doc…)
 	Documents	Documents
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -2413,6 +2453,9 @@
 #. text in sharelimits.rs
 #. Share limits: a minutes box holds no whole number above 0
 	Enter a number of minutes above 0	Enter a number of minutes above 0
+#. text in the Add torrent window
+#. Add peers: OK with an empty box
+	Enter a peer's address and port, one a line	Enter a peer's address and port, one a line
 #. text in sharelimits.rs
 #. Share limits: the share ratio box holds no number above 0
 	Enter a share ratio above 0, such as 1.50	Enter a share ratio above 0, such as 1.50
@@ -2638,6 +2681,9 @@
 	File Properties	File Properties
 #. text in a download's progress window
 	File size	File size
+#. text in the Download video window
+#. the name screen readers give the drop-down after File name in Download video: the file type the video is saved in (MP4 or MKV)
+	File type	File type
 #. text in the Options window; text in settingsnames.rs
 #. tab title
 	File types	File types
@@ -2670,9 +2716,6 @@
 #. text in the download list (sizes, speeds, status)
 #. why files being taken out of a ZIP on its server (#1775) can't be moved or renamed yet: those already out are in its folder, the others still to come there
 	Files taken out of a ZIP can be moved once they're all out	Files taken out of a ZIP can be moved once they're all out
-#. text in the Options window
-#. Options → Link grabber → Web page addresses: the caption above the kinds of files to add
-	Files to add:	Files to add:
 #. button in a download's Properties window
 #. File Properties button that opens the selected torrent's file list
 #. the trailing ... means it opens a window: keep it
@@ -2873,9 +2916,6 @@
 	From a private window: kept in the list	From a private window: kept in the list
 #. message or event log entry in the main window
 	from a torrent file	from a torrent file
-#. message or event log entry in the main window
-#. event log: how a download was added: Add URL was given a web page's address, and this file was on it
-	from a web page's files	from a web page's files
 #. text in aria2.rs
 #. where a download came from (its Properties): a program that speaks aria2's RPC (AriaNg, a browser add-on, a script)
 	from an aria2 program	from an aria2 program
@@ -3329,6 +3369,14 @@
 #. Options → Remote → Status: it could not start; {error} = the system's reason
 #. {error} = an error message (keep the braces as they are)
 	It could not start: {error}	It could not start: {error}
+#. text in torrent downloads
+#. Rename inside a torrent failed on the disk; {error} the system's reason
+#. {error} = an error message (keep the braces as they are)
+	It couldn't be renamed on the disk: {error}	It couldn't be renamed on the disk: {error}
+#. message or event log entry in the main window
+#. event log entry: a file or folder inside a torrent couldn't be renamed, with the reason
+#. {error} = an error message (keep the braces as they are)
+	It couldn't be renamed: {error}	It couldn't be renamed: {error}
 #. message or event log entry in the main window
 	it does not answer. Check that MDM runs there, on the same network.	it does not answer. Check that MDM runs there, on the same network.
 #. message or event log entry in the main window
@@ -4108,6 +4156,9 @@
 #. text in phonefiletree.rs
 #. a torrent folder's download priority when its files have different ones
 	Mixed	Mixed
+#. text in the Download video window
+#. tooltip of the file type drop-down in Download video (MP4 or MKV); keep MKV and MP4 as they are
+	MKV keeps every sound and subtitle track as it comes, without converting; MP4 plays on more devices	MKV keeps every sound and subtitle track as it comes, without converting; MP4 plays on more devices
 #. text in the Scheduler window
 #. Monday, as short as a calendar's column head (two letters in English)
 	Mo	Mo
@@ -4214,9 +4265,8 @@
 	MP3, Opus and FLAC files are saved without chapters	MP3, Opus and FLAC files are saved without chapters
 #. text in errors.rs
 	much slower than the other connections; reconnecting	much slower than the other connections; reconnecting
-#. text in the download list (sizes, speeds, status); text in pagefiles.rs
+#. text in the download list (sizes, speeds, status)
 #. category name: audio files
-#. Options → Link grabber → Web page addresses: a kind of file to add (mp3, flac…)
 	Music	Music
 #. text in videophone.rs
 #. the phone's Download video page, Save to: the Music category's folder; {folder} where it is
@@ -4238,7 +4288,7 @@
 #. text in a download's progress window
 #. column title: connection number (abbreviation of Number)
 	N.	N.
-#. message or event log entry in the main window; text in filetreeview.rs; text in the Link grabber window; text in phonesystem.rs; text in a download's Properties window; text in settingsnames.rs
+#. message or event log entry in the main window; text in filetreeview.rs; text in the Link grabber window; text in phonesystem.rs; text in a download's Properties window; text in settingsnames.rs; text in torrentfiles.rs
 #. the phone's dialog: a queue's name
 #. a request header's name (X-Token), in its form on a phone
 	Name	Name
@@ -4338,6 +4388,10 @@
 	New exception	New exception
 #. text in the Options window; text in phoneoptions.rs
 	New login	New login
+#. text in torrentfiles.rs
+#. Rename inside a torrent: above the box; {name} the file's or folder's name now. On the disk too, while it downloads or shares
+#. {name} = a file name (keep the braces as they are)
+	New name for {name}:	New name for {name}:
 #. text in phonebrowser.rs
 #. the phone's browser: a command, a new private tab (no history, its own cookies)
 	New private tab	New private tab
@@ -4471,6 +4525,9 @@
 #. text in phonefiletree.rs
 #. the phone's torrent files: the search and the kind filter show no file
 	No files match	No files match
+#. message or event log entry in the main window
+#. message after Add URL was given a web page's address with "Add the page's files instead of the page" ticked, when no file was found (or the address wasn't a web page): the address is then added as a download as usual
+	No files were found on this page, or the address isn't a web page. The address itself is added instead.	No files were found on this page, or the address isn't a web page. The address itself is added instead.
 #. text in a dialog box
 	No folders yet	No folders yet
 #. text in a dialog box
@@ -4577,9 +4634,6 @@
 #. Torrent settings on a phone: no block list's address given
 #. in the Subtitles list of Download video: download no subtitles
 	None	None
-#. text in pagefiles.rs
-#. Import settings: no kind of a web page's files is ticked
-	None of them	None of them
 #. text in the Download video window
 #. in the Subtitles list of Download video: the video has no subtitles
 	None on this page	None on this page
@@ -4611,6 +4665,9 @@
 	Norway	Norway
 #. text in the Checksum window
 	Not a checksum this can read	Not a checksum this can read
+#. text in the Add torrent window
+#. Add peers: a line that isn't a peer's address with its port (203.0.113.5:6881)
+	Not a peer's address and port: {line}	Not a peer's address and port: {line}
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: a regular expression that can't be read, with why
 #. {error} = an error message (keep the braces as they are)
@@ -4627,6 +4684,9 @@
 #. text in android.rs
 #. why a web page couldn't be opened on the phone: the address isn't a web page
 	not a web page	not a web page
+#. text in the Add torrent window
+#. Banned peers: a line that isn't an IP address
+	Not an IP address: {line}	Not an IP address: {line}
 #. text in playlistphone.rs
 #. the phone's Download video page, a playlist's video that can't be downloaded (private, deleted)
 	Not available	Not available
@@ -4791,7 +4851,7 @@
 #. text in the Link grabber window
 #. Link grabber, a link's status: the server hasn't the file; {status} is the HTTP code (404)
 	Offline ({status})	Offline ({status})
-#. button in the Batch download window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; text in moved.rs; button in the Options window; text in phonebrowser.rs; text in phonekit.rs; button in a download's Properties window; button in the Scheduler window; button in sharelimits.rs; text in sharelimits.rs; button in softgl.rs; button in the Add torrent window; text in zipphone.rs; text in zippreview.rs
+#. button in the Batch download window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; text in moved.rs; button in the Options window; text in phonebrowser.rs; text in phonekit.rs; button in a download's Properties window; button in the Scheduler window; button in sharelimits.rs; text in sharelimits.rs; button in softgl.rs; button in the Add torrent window; button in torrentfiles.rs; text in zipphone.rs; text in zippreview.rs
 #. the phone's browser: OK
 	OK	OK
 #. text in countries.rs
@@ -4861,6 +4921,9 @@
 #. text in the Download video window; text in videophone.rs
 #. checkbox in Download video: download only a part of the video or sound; the From and To boxes follow it
 	Only a part	Only a part
+#. text in the Download video window
+#. why the file type (MP4 or MKV) is greyed in Download video: the choice is a sound alone or the subtitles alone, which keep their own file types
+	Only a video can be saved as MKV: a sound alone and subtitles keep their own files	Only a video can be saved as MKV: a sound alone and subtitles keep their own files
 #. text in the Scheduler window
 #. the Scheduler, under "Wake the computer to run this queue" (Linux): the computer's wake alarm can be set by an administrator only
 	Only an administrator can allow this	Only an administrator can allow this
@@ -5034,9 +5097,6 @@
 #. text in a download's Properties window
 #. a download's Connection settings on a phone: the label of the box of its mirrors, other addresses of the same file
 	Other addresses of the same file, separated by spaces	Other addresses of the same file, separated by spaces
-#. text in pagefiles.rs
-#. Options → Link grabber → Web page addresses: a kind of file to add: every other file, pictures among them
-	Other files (pictures and more)	Other files (pictures and more)
 #. text in settingsio.rs
 #. Import settings: heading over the rest of the changes
 	Other settings	Other settings
@@ -5181,6 +5241,10 @@
 #. tab title: the other computers sharing the torrent
 	Peers	Peers
 #. text in the Add torrent window
+#. Add peers: above the box; {name} is the torrent's name
+#. {name} = a file name (keep the braces as they are)
+	Peers to connect to for {name}, one address and port a line:	Peers to connect to for {name}, one address and port a line:
+#. text in the Add torrent window
 #. a magnet link's lookup, after 30 seconds: peers are known but none answered
 	Peers were found, but none answered yet. A firewall or a VPN may be blocking the connections.	Peers were found, but none answered yet. A firewall or a VPN may be blocking the connections.
 #. text in statswin.rs
@@ -5290,9 +5354,8 @@
 #. text in the Options window
 #. Options → Sites Logins → Cookies for video sites: label before the browser profile's name or folder (may stay empty)
 	Profile (optional):	Profile (optional):
-#. text in the download list (sizes, speeds, status); text in pagefiles.rs
+#. text in the download list (sizes, speeds, status)
 #. category name: programs and installers (exe, msi)
-#. Options → Link grabber → Web page addresses: a kind of file to add (exe, msi…)
 	Programs	Programs
 #. text in the Options window
 #. Options → Remote → aria2 RPC: what it does; AriaNg and aria2 are programs' names
@@ -5559,14 +5622,22 @@
 #. text in phonesystem.rs
 #. the phone's message after a download left a queue
 	Removed from the queue	Removed from the queue
-#. text in phonesystem.rs; text in a download's progress window; text in torrent_rename.rs
+#. message or event log entry in the main window; text in phonefiletree.rs; text in phonesystem.rs; text in a download's progress window; text in torrent_rename.rs; window title in torrentfiles.rs; text in torrentfiles.rs
 #. the phone's queue page: the top bar's button that renames the queue
 #. noun: label before the deferred new file or folder name in the progress window
 #. noun: label before the new file or folder name in Add torrent
+#. title of the box that renames a file or folder inside a torrent (Torrent → Files..., right-click → Rename...)
 	Rename	Rename
 #. text in a dialog box
 #. a button on the phone's Add a link sheet: renames the file to download
 	Rename the file	Rename the file
+#. text in torrentfiles.rs
+#. Rename inside a torrent: under the box
+	Renamed on the disk too; the torrent goes on sharing it under the new name.	Renamed on the disk too; the torrent goes on sharing it under the new name.
+#. message or event log entry in the main window
+#. event log entry: a file or folder inside a torrent was renamed (Torrent → Files..., Rename); {name} its new name
+#. {name} = a file name (keep the braces as they are)
+	Renamed to {name}	Renamed to {name}
 #. text in the Batch download window
 #. group box title: what the * in the address is replaced with (numbers or letters)
 	Replace asterisk to	Replace asterisk to
@@ -6280,6 +6351,10 @@
 #. text in stats.rs
 #. Statistics window, Reliability: a failure reason none of the others
 	Something else	Something else
+#. text in torrent downloads
+#. Rename inside a torrent refused: something with the new name is already in its folder on the disk; {name} the new name
+#. {name} = a file name (keep the braces as they are)
+	Something named {name} is already in the torrent's folder	Something named {name} is already in the torrent's folder
 #. text in phonedl.rs
 	Sort	Sort
 #. text in phonedl.rs
@@ -6402,9 +6477,6 @@
 #. text in phonesystem.rs
 #. the phone's dialog after a queue's start time is set: title
 	Start the queue on time?	Start the queue on time?
-#. text in pagefiles.rs
-#. Options → Link grabber → Web page addresses: a web page's files start at once
-	Start them at once	Start them at once
 #. text in phonesettings.rs
 #. the phone's Settings → General: what "Add new downloads without starting them" does
 	Start them from the list when you want	Start them from the list when you want
@@ -7050,6 +7122,10 @@
 #. text in errors.rs
 #. why a download failed (#1102): the folder and file name together are longer than Windows allows ({limit} characters, 259), counting the temporary files saved beside the file while it downloads (their names are longer). {path} = the path
 	the path is too long for Windows: at most {limit} characters with the files saved while it downloads. Choose a shorter file name or folder ({path})	the path is too long for Windows: at most {limit} characters with the files saved while it downloads. Choose a shorter file name or folder ({path})
+#. message or event log entry in the main window
+#. event log entry: Add peers failed, with the reason
+#. {error} = an error message (keep the braces as they are)
+	The peers could not be added: {error}	The peers could not be added: {error}
 #. text in netcheck.rs
 #. added to a download's error (#2545): {proxy} = the proxy's address (host:port)
 	the proxy {proxy} doesn't answer	the proxy {proxy} doesn't answer
@@ -7263,6 +7339,9 @@
 #. text in torrent downloads
 #. an error: the torrent is gone from the torrent session
 	the torrent is no longer there	the torrent is no longer there
+#. text in torrent downloads
+#. an error: Add peers on a torrent that isn't running
+	the torrent isn't running	the torrent isn't running
 #. text in torrent_ownership.rs
 #. unsafe path found in a saved torrent ownership record
 #. error when the saved record of a torrent's files holds a path that leaves its folder
@@ -7315,9 +7394,6 @@
 #. text in netcheck.rs
 #. the network notice's last line (#2545): the downloads that failed can be resumed once the cause is fixed
 	Then resume the downloads that failed.	Then resume the downloads that failed.
-#. text in the Options window
-#. Options → Link grabber → Web page addresses: the caption above what is done with the files
-	Then:	Then:
 #. text in categories.rs
 	There is already a category with this name	There is already a category with this name
 #. text in the Scheduler window
@@ -7429,6 +7505,9 @@
 #. text in listbackup.rs
 #. Import download list: the file picked is something else than a download list saved with Tasks → Export → Download list backup...
 	This file isn't a Mister Download Manager download list. Save one with Tasks → Export → Download list backup... in the other MDM.	This file isn't a Mister Download Manager download list. Save one with Tasks → Export → Download list backup... in the other MDM.
+#. text in torrent downloads
+#. Rename inside a torrent: the file or folder isn't in it (any more)
+	This file isn't in the torrent	This file isn't in the torrent
 #. message or event log entry in the main window
 #. a download's log: its folder can't be written, so it goes on in another folder; {folder} = that folder
 	This folder can't be written: saving to {folder} instead	This folder can't be written: saving to {folder} instead
@@ -7471,6 +7550,9 @@
 #. text in the Add torrent window
 #. a magnet link's lookup, after 30 seconds: it can't find any peer at all
 	This magnet link names no trackers and the DHT is off, so no peer can be found.	This magnet link names no trackers and the DHT is off, so no peer can be found.
+#. text in torrent downloads
+#. Rename inside a torrent refused: the name typed can't be a file or folder name
+	This name can't be used: it is empty, holds a character such as / \\ : * ? " < > |, or ends with a dot or a space	This name can't be used: it is empty, holds a character such as / \\ : * ? " < > |, or ends with a dot or a space
 #. text in a download's progress window
 #. reason shown on the Rename box when the entered name is a reserved device name on Windows (CON, NUL, COM1…)
 	This name is reserved by Windows	This name is reserved by Windows
@@ -7479,6 +7561,7 @@
 #. why "Split into chapters" is greyed: ffmpeg (a helper program) is not installed
 #. why Part is greyed in Download video: ffmpeg (a helper program) is not installed
 #. why the thumbnail-as-cover checkbox is greyed: ffmpeg (a helper program) is not installed
+#. why the file type (MP4 or MKV) is greyed in Download video: ffmpeg (a helper program) is not installed
 #. why "Put them into the video" is greyed: ffmpeg (a helper program) is not installed
 	This needs ffmpeg	This needs ffmpeg
 #. text in the Add torrent window; text in torrentphone.rs
@@ -8153,6 +8236,9 @@
 #. category name: video files
 #. the phone's torrent files: a filter chip that shows only video files
 	Video	Video
+#. text in settingsnames.rs
+#. Import settings: the file type videos are saved in (Download video: MP4 or MKV)
+	Video file type	Video file type
 #. text in phonebrowser.rs
 #. the phone's browser: a chip over the page: a video was found
 	Video found	Video found
@@ -8173,8 +8259,7 @@
 #. text in videophone.rs
 #. the phone's Download video page, Save to: the Video category's folder; {folder} where it is
 	Video: {folder}	Video: {folder}
-#. text in pagefiles.rs; text in phonesettings.rs; text in playlistdlg.rs; text in stats.rs
-#. Options → Link grabber → Web page addresses: a kind of file to add (mp4, mkv…)
+#. text in phonesettings.rs; text in playlistdlg.rs; text in stats.rs
 #. what a screen reader calls the list of a playlist's videos
 #. Statistics window: a kind of download: videos from a page (yt-dlp)
 	Videos	Videos
@@ -8271,13 +8356,6 @@
 #. value in a column's filter list in the download list
 #. where a download comes from: Web (web or FTP server) or Torrent (BitTorrent)
 	Web	Web
-#. window title in the Options window
-#. window title: Options → Link grabber: what Add URL does with a web page's address
-	Web page addresses	Web page addresses
-#. text in the Options window
-#. Options → Archives → Link grabber: button: what Add URL does with a web page's address (add its files by themselves)
-#. the trailing ... means it is still going on: keep it
-	Web page addresses...	Web page addresses...
 #. text in preview.rs
 #. label in the preview pane: the web page the download was found on
 	Web page:	Web page:
@@ -9366,6 +9444,9 @@ extension	It's smaller than the minimum size in Options → File types.	It's sma
 #. why a download stayed with the browser: its address matches the app's list of addresses not to take
 extension	Its address is in Options → File types, addresses left to the browser.	Its address is in Options → File types, addresses left to the browser.
 #. text in the browser extension
+#. under the switch Pause on (site) at the top of the toolbar button's popup: what the switch does and how long it lasts
+extension	Its downloads go to the browser until you turn this off or close the browser	Its downloads go to the browser until you turn this off or close the browser
+#. text in the browser extension
 #. said briefly in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) when a download's file can't be opened, copied or shared
 extension	Its file is no longer where it was saved (moved or deleted).	Its file is no longer where it was saved (moved or deleted).
 #. text in the browser extension
@@ -9566,12 +9647,19 @@ extension	Pause	Pause
 #. said briefly in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) when a running download can't be removed or downloaded again
 extension	Pause it first.	Pause it first.
 #. text in the browser extension
+#. switch at the top of the toolbar button's popup: on, this web site's downloads go to the browser's own download manager for now (until the switch is turned off or the browser is closed); the site name follows
+#. {site} = a web site's name such as "example.com" (keep the braces as they are)
+extension	Pause on {site}	Pause on {site}
+#. text in the browser extension
 #. screen readers' name of a running download's Pause button in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads)
 extension	Pause {file}	Pause {file}
 #. text in the browser extension
 #. under the extension's name in the toolbar button's popup: taking downloads from this browser is paused; short
 #. a download's line in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads): stopped by the user, can be resumed; short
 extension	Paused	Paused
+#. text in the browser extension
+#. tooltip of the extension's toolbar button on a tab whose site the user paused with the popup's Pause on (site) switch
+extension	Paused on this site: its downloads stay with the browser	Paused on this site: its downloads stay with the browser
 #. text in the browser extension
 #. status when the user switched off taking downloads in the toolbar button's popup
 extension	Paused: downloads stay with the browser	Paused: downloads stay with the browser

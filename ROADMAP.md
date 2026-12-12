@@ -342,6 +342,10 @@ Everything below ships together, in version 0.5.0.
 - ✅ Link grabber: Click'n'Load from link sites, in their packages with their archive passwords;
   off by default, asked once per site, the links not looked up before they are added
   ([#37](https://github.com/anefzaoui/misterdownloadmanager/issues/37))
+- ✅ Add URL: a web page's files instead of the page, chosen in Link grabber's list before they
+  become downloads (all, none, Shift and Ctrl to pick); a first version that added them unseen was
+  taken back ([#3079](https://github.com/anefzaoui/misterdownloadmanager/issues/3079),
+  [#3044](https://github.com/anefzaoui/misterdownloadmanager/pull/3044))
 - ✅ Archives: saved archive passwords, tried before the password is asked, the one that fits
   first ([#37](https://github.com/anefzaoui/misterdownloadmanager/issues/37))
 - ✅ Image galleries with gallery-dl: Wikimedia Commons, Flickr, DeviantArt and many more,
@@ -694,6 +698,8 @@ Everything below ships together, in version 0.6.0, the next release.
   ([#2800](https://github.com/anefzaoui/misterdownloadmanager/issues/2800))
 - ✅ Torrents: **Save .torrent file as...** in the right-click menu's **Torrent** submenu saves the `.torrent` MDM keeps for a torrent (a magnet link's too, once its files are known) ([#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
 - ✅ Torrents: **Open torrent file...** takes several `.torrent` files at once, their Add torrent windows one after the other ([#2679](https://github.com/anefzaoui/misterdownloadmanager/issues/2679)); **Torrent settings → Add the .torrent files saved in this folder**, a watched folder whose files open Add torrent or are added without asking, never moved or deleted ([#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
+- ✅ Torrents: a torrent's **Peers** tab → right-click → **Add peers...** (by address and port, asked at once) and **Ban this peer** (every torrent lets it go and never connects to it again; the list in **Torrent settings → Banned peers...**), and the peers a magnet link names (`x.pe`) asked first ([#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
+- ✅ Torrents: rename a file or folder inside a torrent (**Torrent → Files...**, right-click → **Rename...** or F2, and on the phone), on the disk too, while it downloads or shares; its pieces are kept and the new names last through restarts ([#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
 - ✅ Torrents: file priorities per file and folder (Maximum, High, Normal, Skip) in **Add torrent**, **Torrent → Files...** (several rows picked at once) and the phone's file list; the highest-priority files' pieces come first, kept across restarts ([#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
 - ✅ Scheduler: the Schedule tab's check boxes, lines and time boxes in one column
 - ✅ Windows: i, l and ı keep their width in the classic text at 125 %, where they ran together (Turkish showed it most) ([#2594](https://github.com/anefzaoui/misterdownloadmanager/issues/2594))
@@ -1052,6 +1058,17 @@ Everything below ships together, in version 0.6.0, the next release.
   upload date and id, with any text between them, and shows the first file's name under it; the
   last template is remembered, and the title alone stays the default
   ([#2653](https://github.com/anefzaoui/misterdownloadmanager/issues/2653), in
+  [#2737](https://github.com/anefzaoui/misterdownloadmanager/issues/2737))
+- ✅ MP4 or MKV in Download video: the box after File name (a playlist's Quality) saves a video
+  as an MKV, every stream copied as it comes (each sound and subtitle track, any codec), never
+  encoded again; the last choice is kept for the next video, a playlist and the browser's video
+  button, and the command line has `--container mkv`
+  ([#2667](https://github.com/anefzaoui/misterdownloadmanager/issues/2667), in
+  [#2737](https://github.com/anefzaoui/misterdownloadmanager/issues/2737))
+- ✅ A Subtitles row in the playlist window, as a single video has: the language chosen last time,
+  the interface's and English (the uploader's or automatic), or all the uploader's, saved beside
+  every video or put into it, also as `playlist-get --subs`
+  ([#2670](https://github.com/anefzaoui/misterdownloadmanager/issues/2670), in
   [#2737](https://github.com/anefzaoui/misterdownloadmanager/issues/2737))
 - ✅ **Options → Downloads → Exit MDM when all downloads finish**: MDM exits once nothing is left
   to download (torrents only sharing don't count) ([#2487](https://github.com/anefzaoui/misterdownloadmanager/issues/2487), from
@@ -3298,6 +3315,10 @@ Everything below ships together, in version 0.6.0, the next release.
   together into CHANGELOG.md by `tools/release/changelog.py` where it is read and moved into the
   version's section at the release, so pull requests no longer collide on the changelog; CI
   checks every entry
+- ✅ Contributing: a pull request that changes what people see (a window, the interface text, the add-on's popup,
+  the website, the Android screens) must show it in a screenshot in its description, or say why there is
+  nothing to see, and a new feature from a contributor links the issue where its design was
+  agreed first; CI checks both and the messages say how to put them right
 - ✅ macOS: when macOS asks whether MDM may use the local network (the first torrent asks, as it
   looks for peers nearby), the question says why MDM wants it and that downloads from the
   internet work without it, instead of macOS's generic text
@@ -3342,6 +3363,10 @@ Everything below ships together, in version 0.6.0, the next release.
   on the player (F on YouTube), as it does after the mouse: a key on the player shows it for a
   moment, the next key brings it back, and Tab still reaches it and keeps it while it has the
   focus ([#3015](https://github.com/anefzaoui/misterdownloadmanager/issues/3015))
+- ✅ Browser add-on: **Pause on** a site, a switch at the top of the toolbar button's popup, leaves
+  that site's downloads to the browser's own download manager at once, without a reload, until it
+  is switched off or the browser closes; the button shows **II** on that site's tabs (idea in
+  [#2741](https://github.com/anefzaoui/misterdownloadmanager/issues/2741))
 
 ## Being worked on
 

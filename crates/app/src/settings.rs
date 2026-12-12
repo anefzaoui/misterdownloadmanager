@@ -639,6 +639,9 @@ pub struct Settings {
     /// … "Add them without asking": straight to the Torrents folder, started, instead of Add
     /// torrent for each (off by default).
     pub torrent_watch_quiet: bool,
+    /// Torrent settings → Banned peers (#2738): addresses torrents never connect to (a peer
+    /// banned from a torrent's Peers tab lands here); empty by default.
+    pub torrent_banned: Vec<String>,
     /// Stop the torrent engine when no torrent runs (it stops listening; new settings apply).
     pub torrent_stop_idle: bool,
     /// Torrent settings → "Limit uploading to [n] KBytes/sec" for all torrents together (#39;
@@ -683,6 +686,10 @@ pub struct Settings {
     /// Download video from a page → the video's thumbnail as an audio file's cover (#1962, with
     /// ffmpeg). On; a settings file from before has none: on.
     pub video_cover: bool,
+    /// Download video from a page → the file a video is saved in (#2667): the last one chosen,
+    /// MP4 or MKV, offered again for the next video and a playlist, and used by the browser's
+    /// quality menu. MP4; a settings file from before has none: MP4.
+    pub video_container: mdm_tools::video::Container,
     /// Download video from a page → a playlist's File names (#2653): the template its videos
     /// were last named with. `{title}`, the title alone as before templates; a settings file
     /// from before has none: that.
@@ -734,6 +741,10 @@ pub struct Settings {
     pub grabber_check: bool,
     /// Link grabber: web pages hidden (IDM's "Hide HTML files"). On.
     pub grabber_hide_pages: bool,
+    /// Add URL's "Add the page's files instead of the page" (`crate::pagefiles`), as it was
+    /// last left: a web page's address is read and its files listed in Link grabber to pick
+    /// from. Off.
+    pub add_url_page_files: bool,
     /// Link grabber's window as the user last sized it (#714): its client, width and height in
     /// the layout's points (the same at any interface size). None: its least size.
     pub grabber_size: Option<[u32; 2]>,
@@ -756,14 +767,6 @@ pub struct Settings {
     /// Click'n'Load (#37): a page's button posts its links to 127.0.0.1:9666, shown in Link
     /// grabber. Off by default: any page may post there.
     pub cnl_on: bool,
-    /// Add URL given a web page's address: its files added by themselves, the page not
-    /// downloaded (Options → Link grabber → Web page addresses...). Off: as before.
-    pub page_files_on: bool,
-    /// Then: 0 started at once, 1 added stopped, 2 in the Main download queue.
-    pub page_files_then: u8,
-    /// The kinds of files added (`crate::pagefiles::KINDS`' bits): archives, documents,
-    /// music, programs and videos by default, not the other files (pictures and the rest).
-    pub page_files_kinds: u8,
     /// Click'n'Load: the sites asked about, each allowed (true) or blocked, by host.
     pub cnl_sites: Vec<(String, bool)>,
     /// Settings this version doesn't know, as they were read (#1891): a newer MDM's, from its
@@ -977,6 +980,7 @@ impl Default for Settings {
             torrent_extra_trackers: Vec::new(),
             torrent_watch_dir: String::new(),
             torrent_watch_quiet: false,
+            torrent_banned: Vec::new(),
             torrent_stop_idle: true,
             torrent_upload_on: false,
             torrent_upload_kb: 100,
@@ -997,6 +1001,7 @@ impl Default for Settings {
             video_chapters: true,
             video_split_chapters: false,
             video_cover: true,
+            video_container: Default::default(),
             playlist_name_template: mdm_tools::playlist::TEMPLATE.into(),
             video_sound_language: String::new(),
             video_cookies: String::new(),
@@ -1013,6 +1018,7 @@ impl Default for Settings {
             test_archives_gb: 4,
             grabber_check: true,
             grabber_hide_pages: true,
+            add_url_page_files: false,
             grabber_size: None,
             scheduler_size: None,
             column_widths: Vec::new(),
@@ -1020,9 +1026,6 @@ impl Default for Settings {
             grabber_depth: 3,
             grabber_types: String::new(),
             cnl_on: false,
-            page_files_on: false,
-            page_files_then: 0,
-            page_files_kinds: 0b01_1111,
             cnl_sites: Vec::new(),
             extra: serde_json::Map::new(),
         }
@@ -1378,6 +1381,15 @@ impl Settings {
         Some(url.as_str().trim_end_matches('/').to_owned())
     }
 
+    /// The peers banned by hand (Torrent settings → Banned peers), as addresses; a line that
+    /// isn't one is left out.
+    pub fn banned_peers(&self) -> Vec<std::net::IpAddr> {
+        self.torrent_banned
+            .iter()
+            .filter_map(|a| a.trim().parse().ok())
+            .collect()
+    }
+
     /// The public tracker list's address (#1776): the one given, else the default list.
     pub fn public_trackers_list(&self) -> &str {
         match self.torrent_public_trackers_url.trim() {
@@ -1406,6 +1418,7 @@ impl Settings {
             lsd: self.torrent_lsd,
             proxy,
             blocklist,
+            banned: self.banned_peers(),
             // The chosen network adapter (#35, #143); the session takes it again when it starts.
             bind: crate::torrents::route_bind(&own_route()).ok().flatten(),
             // An off-screen test copy listens on loopback only (its test peers are there): a

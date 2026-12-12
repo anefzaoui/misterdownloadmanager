@@ -204,6 +204,37 @@ pub fn missing(have: &[String], offered: &[String], proxied: bool) -> Vec<String
 /// link (`so=`).
 const MAGNET_KEYS: [&str; 3] = ["xt", "dn", "tr"];
 
+/// The most peers one magnet link may name (`x.pe`, [`magnet_peers`]).
+pub const MAX_MAGNET_PEERS: usize = 50;
+
+/// The peers a magnet link names (`x.pe=address:port`, #2738), each once, at most
+/// [`MAX_MAGNET_PEERS`]: an IP address and its port only (a host name isn't looked up), and only
+/// those `allowed` (the session's rule for the peers others name: on the internet, not banned).
+/// They never reach librqbit in the link ([`filter_magnet`] leaves them out); the session asks
+/// them as peers of the torrent.
+pub fn magnet_peers(
+    magnet: &str,
+    allowed: impl Fn(std::net::SocketAddr) -> bool,
+) -> Vec<std::net::SocketAddr> {
+    let Some(url) = magnet_url(magnet) else {
+        return Vec::new();
+    };
+    let mut out: Vec<std::net::SocketAddr> = Vec::new();
+    for (k, v) in url.query_pairs() {
+        if k != "x.pe" || out.len() >= MAX_MAGNET_PEERS {
+            continue;
+        }
+        if let Ok(addr) = v.trim().parse::<std::net::SocketAddr>()
+            && addr.port() != 0
+            && allowed(addr)
+            && !out.contains(&addr)
+        {
+            out.push(addr);
+        }
+    }
+    out
+}
+
 /// Normalizes a `xt=urn:btih:<32-char base32>` parameter to uppercase so `librqbit::Magnet::parse`
 /// accepts lowercase RFC 4648 Base32 info hashes. Other pairs are kept unchanged.
 fn normalize_magnet_xt<'a>(pair: &'a str, value: &str) -> std::borrow::Cow<'a, str> {
@@ -687,6 +718,33 @@ mod tests {
         // A hybrid link's two hashes both stay.
         let both = format!("magnet:?{hash}&xt=urn:btmh:1220{}", "ab".repeat(32));
         assert_eq!(filter_magnet(&both, false), both);
+    }
+
+    /// A link's `x.pe` peers: addresses with their port, each once, as the rule allows; a host
+    /// name, a port of 0 or no port at all isn't one.
+    #[test]
+    fn magnet_peers_are_addresses_with_their_port() {
+        let m = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&x.pe=203.0.113.5:6881\
+                 &x.pe=%5B2001%3Adb8%3A%3A7%5D%3A51413&x.pe=peer.example:6881&x.pe=203.0.113.5:6881\
+                 &x.pe=198.51.100.1:0&x.pe=198.51.100.2&x.pe=10.0.0.1:6881&%78.pe=198.51.100.9:1";
+        let all = magnet_peers(m, |_| true);
+        let want: Vec<std::net::SocketAddr> = vec![
+            "203.0.113.5:6881".parse().unwrap(),
+            "[2001:db8::7]:51413".parse().unwrap(),
+            "10.0.0.1:6881".parse().unwrap(),
+            "198.51.100.9:1".parse().unwrap(),
+        ];
+        assert_eq!(all, want);
+        // The session's rule: a peer on the local network named by a link isn't asked.
+        let public = magnet_peers(m, |a| public(a.ip()));
+        assert!(!public.contains(&"10.0.0.1:6881".parse().unwrap()));
+        assert_eq!(public.len(), 3);
+        assert!(magnet_peers("magnet:?xt=urn:btih:abc", |_| true).is_empty());
+        let many: String = (1..=80).map(|p| format!("&x.pe=203.0.113.5:{p}")).collect();
+        assert_eq!(
+            magnet_peers(&format!("magnet:?xt=urn:btih:abc{many}"), |_| true).len(),
+            MAX_MAGNET_PEERS
+        );
     }
 
     #[test]

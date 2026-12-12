@@ -218,6 +218,10 @@ in_front() {
   top=$(adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' || true)
   grep -q "$PKG" <<< "$top"
 }
+# Home took it away: another activity is the resumed one. Waited for, not slept for: the app was
+# still the top resumed activity when a fixed 3 s wait after Home ended, on an emulator just
+# booted (CI run 48938658326, Android 14); Home lost altogether still fails, after 20 s.
+in_back() { ! in_front; }
 
 # The app's process is there.
 app_running() { adb shell pidof "$PKG" > /dev/null; }
@@ -455,9 +459,9 @@ wait_for 60 app_notified || fail "no notification for the download"
 sleep 5
 shot 02-downloading
 adb shell input keyevent KEYCODE_HOME
-sleep 3
+wait_for 20 in_back || true
 adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' > "$OUT/top-activity.txt" || true
-grep -q "$PKG" "$OUT/top-activity.txt" && fail "the app is still in front"
+grep -q "$PKG" "$OUT/top-activity.txt" && fail "the app is still in front 20 s after Home"
 first=$(progress)
 notes > "$OUT/notification-1.txt"
 sleep 8
@@ -528,8 +532,7 @@ done
 adb shell am start -n "$PKG/$ACTIVITY" --es "$TEST_QUEUE" "$(device_arg "$urls")"
 wait_for 60 queue_started || fail "the queue didn't start"
 adb shell input keyevent KEYCODE_HOME
-sleep 3
-in_front && fail "the app is still in front for the queue"
+wait_for 20 in_back || fail "the app is still in front for the queue 20 s after Home"
 started_bg=$(queue_done)
 echo "queue: $started_bg of $QUEUE_FILES complete when the app went to the background"
 [ "$started_bg" -lt "$QUEUE_FILES" ] || fail "the queue was over before the app went to the background (its files are too fast)"

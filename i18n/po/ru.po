@@ -596,6 +596,16 @@ msgstr[0] "{n} пир"
 msgstr[1] "{n} пира"
 msgstr[2] "{n} пиров"
 
+#. count in the main window
+#. event log entry: Add peers: the torrent connects to the peers typed
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "{n} peer added"
+msgid_plural "{n} peers added"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
 #. count in phoneoptions.rs
 #. the phone's Settings → Connection: how many site rules there are
 #. {n} = a number (keep the braces as they are)
@@ -819,6 +829,12 @@ msgstr "\"{what}\" не является IP-адресом."
 msgid "&Apply"
 msgstr "&Применить"
 
+#. text in a download's progress window
+#. a torrent's Peers tab, right-click menu: never connect to this peer's address again (any torrent)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+msgid "&Ban this peer"
+msgstr ""
+
 #. text in the Link grabber window
 #. Link grabber, right-click menu of the highlighted rows: tick them (their links will be downloaded)
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -864,6 +880,13 @@ msgstr "&Новая очередь"
 #. a torrent's files, right-click menu: give the highlighted files (and folders) the usual download priority
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 msgid "&Normal"
+msgstr ""
+
+#. text in filetreeview.rs
+#. a torrent's files, right-click menu: rename the highlighted file or folder (on the disk too); F2
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#. the trailing ... means it is still going on: keep it
+msgid "&Rename..."
 msgstr ""
 
 #. text in phonesystem.rs
@@ -1142,7 +1165,7 @@ msgstr "сервер на этом компьютере перенаправил
 msgid "A setting that runs a program is not ticked: tick it only if you trust where the file comes from."
 msgstr "Параметр, запускающий программу, не выбран: отмечайте его, только если источник файла надёжен."
 
-#. message or event log entry in the main window
+#. message or event log entry in the main window; text in torrent downloads
 #. tooltip on the disabled Rename box for a single-file torrent
 msgid "A single-file torrent keeps its name"
 msgstr "Однофайловый торрент сохраняет своё имя"
@@ -1186,16 +1209,6 @@ msgstr "отсутствует один из томов"
 #. why a split archive (in several files, its volumes) isn't tested yet, in "{name} isn't complete ({why})": one of its files isn't downloaded yet
 msgid "a volume of it isn't there yet"
 msgstr "один из его томов ещё не загружен"
-
-#. text in settingsnames.rs
-#. Import settings: Link grabber: what is done with a web page's files Add URL added by themselves
-msgid "A web page's files, then"
-msgstr ""
-
-#. text in settingsnames.rs
-#. Import settings: Link grabber: which kinds of a web page's files Add URL adds by themselves (a number standing for the ticked kinds)
-msgid "A web page's kinds of files"
-msgstr ""
 
 #. text in the Download video window; text in videophone.rs
 #. why the thumbnail-as-cover checkbox is greyed in Download video: the choice is the site's sound in a WebM file, which can't hold a picture
@@ -1280,6 +1293,13 @@ msgstr "Блокировка рекламы скоро начнётся"
 #. remote control page (on a phone): button: add the download
 msgid "Add"
 msgstr "Добавить"
+
+#. text in phonetorrent.rs; text in a download's progress window
+#. a torrent's Peers tab, right-click menu: opens a window to type peers' addresses to connect to
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#. the trailing ... means it is still going on: keep it
+msgid "Add &peers..."
+msgstr ""
 
 #. text in phonedl.rs
 #. the phone's ⋮ menu
@@ -1416,8 +1436,8 @@ msgid "Add one to download file-host links through it."
 msgstr "Добавьте учетную запись, чтобы загружать ссылки файлообменников через нее."
 
 #. text in the Add torrent window
-#. Torrent settings: a folder MDM watches; each .torrent file saved in it is added (empty: none)
-msgid "Add the .torrent files saved in this folder:"
+#. Add peers window title
+msgid "Add peers"
 msgstr ""
 
 #. text in the Options window
@@ -1448,6 +1468,11 @@ msgstr "Добавить расширение в {name}"
 msgid "Add the free extension: files you download in your browser come here, and videos get a Download button."
 msgstr "Установите бесплатное расширение: загружаемые в браузере файлы будут передаваться сюда, а для видео появится кнопка «Скачать»."
 
+#. text in pagefiles.rs
+#. Add URL window: the check box under the address; when ticked, OK reads the web page at the address and lists the files linked from it to pick from, instead of downloading the page itself
+msgid "Add the page's files instead of the page"
+msgstr ""
+
 #. text in settingsnames.rs; text in the Add torrent window
 #. Torrent settings: add the trackers of a public tracker list (its address in the box below) to torrents that aren't private, so they find more peers
 msgid "Add the trackers of this public list to public torrents:"
@@ -1457,25 +1482,6 @@ msgstr "Добавлять трекеры из этого публичного �
 #. button of the question before a playlist adds many downloads: add them
 msgid "Add them"
 msgstr "Добавить их"
-
-#. text in pagefiles.rs
-#. Options → Link grabber → Web page addresses: a web page's files are added without starting
-msgid "Add them stopped"
-msgstr ""
-
-#. text in pagefiles.rs
-#. Options → Link grabber → Web page addresses: a web page's files join the Main download queue
-msgid "Add them to the Main download queue"
-msgstr ""
-
-#. text in settingsnames.rs
-msgid "Add them without asking"
-msgstr ""
-
-#. text in the Add torrent window
-#. Torrent settings, under the watched folder: add its .torrent files straight away (every file, to the Torrents folder, started) instead of opening Add torrent for each
-msgid "Add them without asking (every file, to the Torrents folder)"
-msgstr ""
 
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: add the torrents to the list without starting them
@@ -1517,11 +1523,6 @@ msgstr "Кнопка «Добавить трекеры» добавит новы
 msgid "Add trackers..."
 msgstr "Добавить трекеры..."
 
-#. text in pagefiles.rs
-#. Options → Link grabber → Web page addresses: the check box that turns the feature on
-msgid "Add URL: add a web page's files instead of the page"
-msgstr ""
-
 #. text in playlistdlg.rs; text in playlistphone.rs
 #. asked before a playlist adds many downloads at once; {n} is how many
 #. {n} = a number (keep the braces as they are)
@@ -1538,11 +1539,6 @@ msgstr "Добавить..."
 #. event log entry: an RSS download rule added this torrent; {rule} is the rule's name, {feed} the feed's
 msgid "Added by the RSS rule {rule} from {feed}"
 msgstr "Добавлен правилом RSS {rule} из ленты {feed}"
-
-#. message or event log entry in the main window
-#. event log entry: added from Torrent settings' watched folder; {file} is the .torrent's name
-msgid "Added from the watched folder ({file})"
-msgstr ""
 
 #. text in phonedl.rs
 #. the phone's message after downloads were put in a new queue; {queue} = its name
@@ -1617,6 +1613,11 @@ msgstr "Никогда не перехватываемые адреса"
 #. hint under the category window's Sites box; keep a.com *.a.com as they are
 msgid "Addresses separated by spaces, for example a.com *.a.com; empty takes files from every site"
 msgstr "Адреса разделяются пробелами, например a.com *.a.com; пустое значение берёт файлы со всех сайтов"
+
+#. text in the Add torrent window
+#. Banned peers: above the multi-line box
+msgid "Addresses torrents never connect to, one a line:"
+msgstr ""
 
 #. text in phonebrowser.rs
 #. the phone's browser: the shield's sheet: the counts; {ads} = ads and trackers blocked on this page
@@ -1919,6 +1920,12 @@ msgstr "Другая загрузка уже использует эту пап�
 msgid "Another download already claims {file}. Choose a different destination."
 msgstr "Другая загрузка уже использует файл {file}. Выберите другую папку назначения."
 
+#. text in torrent downloads
+#. Rename inside a torrent refused: another of its files or folders has this name already; {name} its path in the torrent
+#. {name} = a file name (keep the braces as they are)
+msgid "Another file or folder of this torrent is already named {name}"
+msgstr ""
+
 #. text in batchphone.rs; text in videophone.rs
 #. the phone's Download video page, Save to: another folder, chosen in Android's folder picker
 #. the trailing ... means it is still going on: keep it
@@ -2012,10 +2019,9 @@ msgstr "пароли архивов"
 msgid "Archive passwords..."
 msgstr "Пароли архивов..."
 
-#. group box title in the Options window; text in the Options window; text in pagefiles.rs; text in phonefiletree.rs; text in phonesettings.rs
+#. group box title in the Options window; text in the Options window; text in phonefiletree.rs; text in phonesettings.rs
 #. Options → Archives: group box title
 #. tab title: extracting downloaded archives, and Link grabber
-#. Options → Link grabber → Web page addresses: a kind of file to add (zip, rar, 7z…)
 #. the phone's torrent files: a filter chip that shows only archives (zip, rar, disc images)
 msgid "Archives"
 msgstr "Архивы"
@@ -2098,6 +2104,11 @@ msgstr "Спрашивать каждый раз"
 #. text in the Options window
 msgid "Ask it with:"
 msgstr "Запросить с помощью:"
+
+#. text in the Add torrent window
+#. Add peers: under the box
+msgid "Asked at once; forgotten once the torrent engine stops."
+msgstr ""
 
 #. message or event log entry in the main window
 #. event log entry: the torrent's trackers were asked for peers again (Reannounce)
@@ -2217,10 +2228,38 @@ msgstr "Багамские Острова"
 msgid "Bahrain"
 msgstr "Бахрейн"
 
+#. text in the Add torrent window
+#. Banned peers: under the box; a peer banned from a torrent's Peers tab lands in this list
+msgid "Ban this peer in a torrent's Peers tab adds one. A line taken away is lifted when no torrent is running."
+msgstr ""
+
 #. text in countries.rs
 #. a country's name (where a download's server is)
 msgid "Bangladesh"
 msgstr "Бангладеш"
+
+#. text in settingsnames.rs; text in the Add torrent window
+#. Import settings: Torrent settings: the peers' addresses torrents never connect to
+#. Banned peers window title
+msgid "Banned peers"
+msgstr ""
+
+#. button in the Add torrent window; text in the Add torrent window
+#. Torrent settings: button opening the Banned peers window (the addresses torrents never connect to)
+#. the trailing ... means it opens a window: keep it
+msgid "Banned peers..."
+msgstr ""
+
+#. message or event log entry in the main window
+#. event log entry: Ban this peer; {address} is the peer's IP address
+msgid "Banned {address}: torrents never connect to it again"
+msgstr ""
+
+#. message or event log entry in the main window
+#. event log entry: Ban this peer: the address is banned, but a torrent talking to it couldn't let it go, with the reason
+#. {error} = an error message (keep the braces as they are)
+msgid "Banned, but a torrent couldn't let the peer go: {error}"
+msgstr ""
 
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -2491,7 +2530,7 @@ msgstr "невозможно возобновить: остановка начи
 msgid "Canada"
 msgstr "Канада"
 
-#. text in android/notices.rs; button in the Batch download window; text in batchphone.rs; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; text in phonebrowser.rs; text in phonedl.rs; text in phonekit.rs; text in phonesettings.rs; text in a download's progress window; button in the Refresh download address window; text in remote.rs; button in the Scheduler window; button in sharelimits.rs; text in sharelimits.rs; button in softgl.rs; button in the Add torrent window; text in torrentphone.rs; button in traypanel.rs; text in the Download video window; text in zipphone.rs; text in zippreview.rs
+#. text in android/notices.rs; button in the Batch download window; text in batchphone.rs; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; text in phonebrowser.rs; text in phonedl.rs; text in phonekit.rs; text in phonesettings.rs; text in a download's progress window; button in the Refresh download address window; text in remote.rs; button in the Scheduler window; button in sharelimits.rs; text in sharelimits.rs; button in softgl.rs; button in the Add torrent window; button in torrentfiles.rs; text in torrentphone.rs; button in traypanel.rs; text in the Download video window; text in zipphone.rs; text in zippreview.rs
 #. button: stop downloading the update
 #. the phone's browser: a button, cancel
 msgid "Cancel"
@@ -3696,9 +3735,8 @@ msgstr "Не начинать загрузку, только добавлять 
 msgid "Do you want to create it?"
 msgstr "Создать её?"
 
-#. text in the download list (sizes, speeds, status); text in pagefiles.rs
+#. text in the download list (sizes, speeds, status)
 #. category name: documents (pdf, doc…)
-#. Options → Link grabber → Web page addresses: a kind of file to add (pdf, doc…)
 msgid "Documents"
 msgstr "Документы"
 
@@ -4296,6 +4334,11 @@ msgstr "Введите имя новой очереди, которое буде
 msgid "Enter a number of minutes above 0"
 msgstr "Введите количество минут больше 0"
 
+#. text in the Add torrent window
+#. Add peers: OK with an empty box
+msgid "Enter a peer's address and port, one a line"
+msgstr ""
+
 #. text in sharelimits.rs
 #. Share limits: the share ratio box holds no number above 0
 msgid "Enter a share ratio above 0, such as 1.50"
@@ -4675,6 +4718,11 @@ msgstr "Свойства файла"
 msgid "File size"
 msgstr "Размер файла"
 
+#. text in the Download video window
+#. the name screen readers give the drop-down after File name in Download video: the file type the video is saved in (MP4 or MKV)
+msgid "File type"
+msgstr ""
+
 #. text in the Options window; text in settingsnames.rs
 #. tab title
 msgid "File types"
@@ -4719,20 +4767,10 @@ msgstr "Файлы сохранятся в: {folder}"
 msgid "Files in the queue"
 msgstr "Файлы в очереди"
 
-#. message or event log entry in the main window
-#. why a .torrent from the watched folder wasn't added: files of its names are already in the folder (MDM never writes into them unasked)
-msgid "files of its names are already in {folder}"
-msgstr ""
-
 #. text in the download list (sizes, speeds, status)
 #. why files being taken out of a ZIP on its server (#1775) can't be moved or renamed yet: those already out are in its folder, the others still to come there
 msgid "Files taken out of a ZIP can be moved once they're all out"
 msgstr "Файлы, извлечённые из ZIP-архива, можно переместить только после полного извлечения"
-
-#. text in the Options window
-#. Options → Link grabber → Web page addresses: the caption above the kinds of files to add
-msgid "Files to add:"
-msgstr ""
 
 #. button in a download's Properties window
 #. File Properties button that opens the selected torrent's file list
@@ -5069,11 +5107,6 @@ msgstr "Из приватного окна: сохранено в списке"
 #. message or event log entry in the main window
 msgid "from a torrent file"
 msgstr "из .torrent-файла"
-
-#. message or event log entry in the main window
-#. event log: how a download was added: Add URL was given a web page's address, and this file was on it
-msgid "from a web page's files"
-msgstr ""
 
 #. text in aria2.rs
 #. where a download came from (its Properties): a program that speaks aria2's RPC (AriaNg, a browser add-on, a script)
@@ -5831,6 +5864,18 @@ msgstr "Не удалось выполнить сопряжение."
 #. {error} = an error message (keep the braces as they are)
 msgid "It could not start: {error}"
 msgstr "Не удалось запустить: {error}"
+
+#. text in torrent downloads
+#. Rename inside a torrent failed on the disk; {error} the system's reason
+#. {error} = an error message (keep the braces as they are)
+msgid "It couldn't be renamed on the disk: {error}"
+msgstr ""
+
+#. message or event log entry in the main window
+#. event log entry: a file or folder inside a torrent couldn't be renamed, with the reason
+#. {error} = an error message (keep the braces as they are)
+msgid "It couldn't be renamed: {error}"
+msgstr ""
 
 #. message or event log entry in the main window
 msgid "it does not answer. Check that MDM runs there, on the same network."
@@ -7127,6 +7172,11 @@ msgstr "Окну Mister Download Manager для X11 требуются библ�
 msgid "Mixed"
 msgstr ""
 
+#. text in the Download video window
+#. tooltip of the file type drop-down in Download video (MP4 or MKV); keep MKV and MP4 as they are
+msgid "MKV keeps every sound and subtitle track as it comes, without converting; MP4 plays on more devices"
+msgstr ""
+
 #. text in the Scheduler window
 #. Monday, as short as a calendar's column head (two letters in English)
 msgid "Mo"
@@ -7309,9 +7359,8 @@ msgstr "Файлы MP3, Opus и FLAC сохраняются без глав"
 msgid "much slower than the other connections; reconnecting"
 msgstr "гораздо медленнее других подключений; переподключение"
 
-#. text in the download list (sizes, speeds, status); text in pagefiles.rs
+#. text in the download list (sizes, speeds, status)
 #. category name: audio files
-#. Options → Link grabber → Web page addresses: a kind of file to add (mp3, flac…)
 msgid "Music"
 msgstr "Музыка"
 
@@ -7349,7 +7398,7 @@ msgstr "Мьянма"
 msgid "N."
 msgstr "№"
 
-#. message or event log entry in the main window; text in filetreeview.rs; text in the Link grabber window; text in phonesystem.rs; text in a download's Properties window; text in settingsnames.rs
+#. message or event log entry in the main window; text in filetreeview.rs; text in the Link grabber window; text in phonesystem.rs; text in a download's Properties window; text in settingsnames.rs; text in torrentfiles.rs
 #. the phone's dialog: a queue's name
 #. a request header's name (X-Token), in its form on a phone
 msgid "Name"
@@ -7514,6 +7563,12 @@ msgstr "Новое исключение"
 #. text in the Options window; text in phoneoptions.rs
 msgid "New login"
 msgstr "Новая учётная запись"
+
+#. text in torrentfiles.rs
+#. Rename inside a torrent: above the box; {name} the file's or folder's name now. On the disk too, while it downloads or shares
+#. {name} = a file name (keep the braces as they are)
+msgid "New name for {name}:"
+msgstr ""
 
 #. text in phonebrowser.rs
 #. the phone's browser: a command, a new private tab (no history, its own cookies)
@@ -7738,6 +7793,11 @@ msgstr "В этой очереди нет файлов"
 msgid "No files match"
 msgstr "Нет совпадений"
 
+#. message or event log entry in the main window
+#. message after Add URL was given a web page's address with "Add the page's files instead of the page" ticked, when no file was found (or the address wasn't a web page): the address is then added as a download as usual
+msgid "No files were found on this page, or the address isn't a web page. The address itself is added instead."
+msgstr ""
+
 #. text in a dialog box
 msgid "No folders yet"
 msgstr "Пока нет папок"
@@ -7906,20 +7966,13 @@ msgstr "Нет, не раздавать"
 msgid "Node.js: unlocks YouTube's qualities"
 msgstr "Node.js: открывает доступ к вариантам качества видео на YouTube"
 
-#. text in the Options window; text in phone.rs; text in settingsnames.rs; text in the Add torrent window; text in the Download video window
+#. text in the Options window; text in phone.rs; text in the Add torrent window; text in the Download video window
 #. the phone's Home page: no queue has a start time set
 #. the phone's Home page: nothing is uploading (a speed's place)
-#. Import settings: no watched folder
-#. Torrent settings: the watched folder's box when it is empty
 #. Torrent settings on a phone: no block list's address given
 #. in the Subtitles list of Download video: download no subtitles
 msgid "None"
 msgstr "Нет"
-
-#. text in pagefiles.rs
-#. Import settings: no kind of a web page's files is ticked
-msgid "None of them"
-msgstr ""
 
 #. text in the Download video window
 #. in the Subtitles list of Download video: the video has no subtitles
@@ -7974,6 +8027,11 @@ msgstr "Норвегия"
 msgid "Not a checksum this can read"
 msgstr "Нечитаемая контрольная сумма"
 
+#. text in the Add torrent window
+#. Add peers: a line that isn't a peer's address with its port (203.0.113.5:6881)
+msgid "Not a peer's address and port: {line}"
+msgstr ""
+
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: a regular expression that can't be read, with why
 #. {error} = an error message (keep the braces as they are)
@@ -7999,6 +8057,11 @@ msgstr "Не является веб-адресом: {address} (укажите �
 #. why a web page couldn't be opened on the phone: the address isn't a web page
 msgid "not a web page"
 msgstr "не веб-страница"
+
+#. text in the Add torrent window
+#. Banned peers: a line that isn't an IP address
+msgid "Not an IP address: {line}"
+msgstr ""
 
 #. text in playlistphone.rs
 #. the phone's Download video page, a playlist's video that can't be downloaded (private, deleted)
@@ -8280,7 +8343,7 @@ msgstr "Не в сети"
 msgid "Offline ({status})"
 msgstr "Не в сети ({status})"
 
-#. button in the Batch download window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; text in moved.rs; button in the Options window; text in phonebrowser.rs; text in phonekit.rs; button in a download's Properties window; button in the Scheduler window; button in sharelimits.rs; text in sharelimits.rs; button in softgl.rs; button in the Add torrent window; text in zipphone.rs; text in zippreview.rs
+#. button in the Batch download window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; text in moved.rs; button in the Options window; text in phonebrowser.rs; text in phonekit.rs; button in a download's Properties window; button in the Scheduler window; button in sharelimits.rs; text in sharelimits.rs; button in softgl.rs; button in the Add torrent window; button in torrentfiles.rs; text in zipphone.rs; text in zippreview.rs
 #. the phone's browser: OK
 msgid "OK"
 msgstr "ОК"
@@ -8401,6 +8464,11 @@ msgstr "Только файлы папки этих типов, как указ�
 #. checkbox in Download video: download only a part of the video or sound; the From and To boxes follow it
 msgid "Only a part"
 msgstr "Только часть"
+
+#. text in the Download video window
+#. why the file type (MP4 or MKV) is greyed in Download video: the choice is a sound alone or the subtitles alone, which keep their own file types
+msgid "Only a video can be saved as MKV: a sound alone and subtitles keep their own files"
+msgstr ""
 
 #. text in the Scheduler window
 #. the Scheduler, under "Wake the computer to run this queue" (Linux): the computer's wake alarm can be set by an administrator only
@@ -8689,11 +8757,6 @@ msgstr "Другое"
 msgid "Other addresses of the same file, separated by spaces"
 msgstr "Другие адреса того же файла, через пробел"
 
-#. text in pagefiles.rs
-#. Options → Link grabber → Web page addresses: a kind of file to add: every other file, pictures among them
-msgid "Other files (pictures and more)"
-msgstr ""
-
 #. text in settingsio.rs
 #. Import settings: heading over the rest of the changes
 msgid "Other settings"
@@ -8928,6 +8991,12 @@ msgid "Peers"
 msgstr "Пиры"
 
 #. text in the Add torrent window
+#. Add peers: above the box; {name} is the torrent's name
+#. {name} = a file name (keep the braces as they are)
+msgid "Peers to connect to for {name}, one address and port a line:"
+msgstr ""
+
+#. text in the Add torrent window
 #. a magnet link's lookup, after 30 seconds: peers are known but none answered
 msgid "Peers were found, but none answered yet. A firewall or a VPN may be blocking the connections."
 msgstr "Пиры найдены, но пока никто не ответил. Возможно, брандмауэр или VPN блокируют соединения."
@@ -9111,9 +9180,8 @@ msgstr "Загрузки из приватного окна не использ�
 msgid "Profile (optional):"
 msgstr "Профиль (необязательно):"
 
-#. text in the download list (sizes, speeds, status); text in pagefiles.rs
+#. text in the download list (sizes, speeds, status)
 #. category name: programs and installers (exe, msi)
-#. Options → Link grabber → Web page addresses: a kind of file to add (exe, msi…)
 msgid "Programs"
 msgstr "Программы"
 
@@ -9554,10 +9622,11 @@ msgstr ""
 msgid "Removed from the queue"
 msgstr "Удалено из очереди"
 
-#. text in phonesystem.rs; text in a download's progress window; text in torrent_rename.rs
+#. message or event log entry in the main window; text in phonefiletree.rs; text in phonesystem.rs; text in a download's progress window; text in torrent_rename.rs; window title in torrentfiles.rs; text in torrentfiles.rs
 #. the phone's queue page: the top bar's button that renames the queue
 #. noun: label before the deferred new file or folder name in the progress window
 #. noun: label before the new file or folder name in Add torrent
+#. title of the box that renames a file or folder inside a torrent (Torrent → Files..., right-click → Rename...)
 msgid "Rename"
 msgstr "Переименовать"
 
@@ -9565,6 +9634,17 @@ msgstr "Переименовать"
 #. a button on the phone's Add a link sheet: renames the file to download
 msgid "Rename the file"
 msgstr "Переименовать файл"
+
+#. text in torrentfiles.rs
+#. Rename inside a torrent: under the box
+msgid "Renamed on the disk too; the torrent goes on sharing it under the new name."
+msgstr ""
+
+#. message or event log entry in the main window
+#. event log entry: a file or folder inside a torrent was renamed (Torrent → Files..., Rename); {name} its new name
+#. {name} = a file name (keep the braces as they are)
+msgid "Renamed to {name}"
+msgstr ""
 
 #. text in the Batch download window
 #. group box title: what the * in the address is replaced with (numbers or letters)
@@ -10751,6 +10831,12 @@ msgstr "Некоторые файлы торрента уже находятся
 msgid "Something else"
 msgstr ""
 
+#. text in torrent downloads
+#. Rename inside a torrent refused: something with the new name is already in its folder on the disk; {name} the new name
+#. {name} = a file name (keep the braces as they are)
+msgid "Something named {name} is already in the torrent's folder"
+msgstr ""
+
 #. text in phonedl.rs
 msgid "Sort"
 msgstr "Сортировать"
@@ -10958,11 +11044,6 @@ msgstr "Запустить очередь сейчас"
 #. the phone's dialog after a queue's start time is set: title
 msgid "Start the queue on time?"
 msgstr "Запустить очередь по расписанию?"
-
-#. text in pagefiles.rs
-#. Options → Link grabber → Web page addresses: a web page's files start at once
-msgid "Start them at once"
-msgstr ""
 
 #. text in phonesettings.rs
 #. the phone's Settings → General: what "Add new downloads without starting them" does
@@ -12043,6 +12124,12 @@ msgstr "неверный пароль"
 msgid "the path is too long for Windows: at most {limit} characters with the files saved while it downloads. Choose a shorter file name or folder ({path})"
 msgstr "путь слишком длинный для Windows: не более {limit} символов с файлами, сохраняемыми во время загрузки. Выберите более короткое имя файла или папки ({path})"
 
+#. message or event log entry in the main window
+#. event log entry: Add peers failed, with the reason
+#. {error} = an error message (keep the braces as they are)
+msgid "The peers could not be added: {error}"
+msgstr ""
+
 #. text in netcheck.rs
 #. added to a download's error (#2545): {proxy} = the proxy's address (host:port)
 msgid "the proxy {proxy} doesn't answer"
@@ -12400,6 +12487,11 @@ msgstr "Не удалось сохранить торрент: {error}"
 msgid "the torrent is no longer there"
 msgstr "торрент больше не существует"
 
+#. text in torrent downloads
+#. an error: Add peers on a torrent that isn't running
+msgid "the torrent isn't running"
+msgstr ""
+
 #. text in torrent_ownership.rs
 #. unsafe path found in a saved torrent ownership record
 #. error when the saved record of a torrent's files holds a path that leaves its folder
@@ -12487,11 +12579,6 @@ msgstr "Затем переместить архивы в корзину"
 #. the network notice's last line (#2545): the downloads that failed can be resumed once the cause is fixed
 msgid "Then resume the downloads that failed."
 msgstr "Затем возобновите загрузки, завершившиеся сбоем."
-
-#. text in the Options window
-#. Options → Link grabber → Web page addresses: the caption above what is done with the files
-msgid "Then:"
-msgstr ""
 
 #. text in categories.rs
 msgid "There is already a category with this name"
@@ -12682,6 +12769,11 @@ msgstr "Этот файл слишком велик для торрент-фай
 msgid "This file isn't a Mister Download Manager download list. Save one with Tasks → Export → Download list backup... in the other MDM."
 msgstr ""
 
+#. text in torrent downloads
+#. Rename inside a torrent: the file or folder isn't in it (any more)
+msgid "This file isn't in the torrent"
+msgstr ""
+
 #. message or event log entry in the main window
 #. a download's log: its folder can't be written, so it goes on in another folder; {folder} = that folder
 msgid "This folder can't be written: saving to {folder} instead"
@@ -12754,6 +12846,11 @@ msgstr "В этом списке нет видео"
 msgid "This magnet link names no trackers and the DHT is off, so no peer can be found."
 msgstr "Эта magnet-ссылка не содержит трекеров, а DHT отключен, поэтому не удается найти ни одного пира."
 
+#. text in torrent downloads
+#. Rename inside a torrent refused: the name typed can't be a file or folder name
+msgid "This name can't be used: it is empty, holds a character such as / \\ : * ? \" < > |, or ends with a dot or a space"
+msgstr ""
+
 #. text in a download's progress window
 #. reason shown on the Rename box when the entered name is a reserved device name on Windows (CON, NUL, COM1…)
 msgid "This name is reserved by Windows"
@@ -12764,6 +12861,7 @@ msgstr "Это имя зарезервировано системой Windows"
 #. why "Split into chapters" is greyed: ffmpeg (a helper program) is not installed
 #. why Part is greyed in Download video: ffmpeg (a helper program) is not installed
 #. why the thumbnail-as-cover checkbox is greyed: ffmpeg (a helper program) is not installed
+#. why the file type (MP4 or MKV) is greyed in Download video: ffmpeg (a helper program) is not installed
 #. why "Put them into the video" is greyed: ffmpeg (a helper program) is not installed
 msgid "This needs ffmpeg"
 msgstr "Для этого требуется ffmpeg"
@@ -13888,6 +13986,11 @@ msgstr "Версия {version} готова: будет использовать
 msgid "Video"
 msgstr "Видео"
 
+#. text in settingsnames.rs
+#. Import settings: the file type videos are saved in (Download video: MP4 or MKV)
+msgid "Video file type"
+msgstr ""
+
 #. text in phonebrowser.rs
 #. the phone's browser: a chip over the page: a video was found
 msgid "Video found"
@@ -13922,8 +14025,7 @@ msgstr "Инструменты для видео"
 msgid "Video: {folder}"
 msgstr "Видео: {folder}"
 
-#. text in pagefiles.rs; text in phonesettings.rs; text in playlistdlg.rs; text in stats.rs
-#. Options → Link grabber → Web page addresses: a kind of file to add (mp4, mkv…)
+#. text in phonesettings.rs; text in playlistdlg.rs; text in stats.rs
 #. what a screen reader calls the list of a playlist's videos
 #. Statistics window: a kind of download: videos from a page (yt-dlp)
 msgid "Videos"
@@ -14058,16 +14160,6 @@ msgstr "Выводить компьютер из спящего режима д�
 msgid "Wallis and Futuna"
 msgstr "Уоллис и Футуна"
 
-#. message or event log entry in the main window
-#. the title of the message saying a .torrent from the watched folder (Torrent settings) wasn't added
-msgid "Watched folder"
-msgstr ""
-
-#. text in settingsnames.rs
-#. Import settings: Torrent settings: the folder MDM watches for .torrent files
-msgid "Watched folder for .torrent files"
-msgstr ""
-
 #. text in the Scheduler window
 #. Wednesday, as short as a calendar's column head (two letters in English)
 msgid "We"
@@ -14077,17 +14169,6 @@ msgstr "Ср"
 #. where a download comes from: Web (web or FTP server) or Torrent (BitTorrent)
 msgid "Web"
 msgstr "Интернет"
-
-#. window title in the Options window
-#. window title: Options → Link grabber: what Add URL does with a web page's address
-msgid "Web page addresses"
-msgstr ""
-
-#. text in the Options window
-#. Options → Archives → Link grabber: button: what Add URL does with a web page's address (add its files by themselves)
-#. the trailing ... means it is still going on: keep it
-msgid "Web page addresses..."
-msgstr ""
 
 #. text in preview.rs
 #. label in the preview pane: the web page the download was found on
@@ -14751,12 +14832,6 @@ msgstr "{file} покидает эту очередь. Он останется �
 #. text in a dialog box
 msgid "{file} was moved elsewhere by dragging it out of MDM, and MDM couldn't learn where. Look for it where you dropped it."
 msgstr "{file} был перемещен в другое место путем перетаскивания из MDM, и MDM не смог узнать, куда. Ищите его там, куда вы его перетащили."
-
-#. message or event log entry in the main window
-#. a .torrent from the watched folder wasn't added; {file} its name, {error} why
-#. {error} = an error message (keep the braces as they are)
-msgid "{file} was not added: {error}"
-msgstr ""
 
 #. text in the Checksum window
 #. {algorithm} = a checksum algorithm such as "SHA-256" (keep the braces as they are)
@@ -15949,6 +16024,12 @@ msgid "Its address is in Options → File types, addresses left to the browser."
 msgstr "Адрес находится в меню «Параметры» → «Типы файлов», адреса, оставленные браузеру."
 
 #. text in the browser extension
+#. under the switch Pause on (site) at the top of the toolbar button's popup: what the switch does and how long it lasts
+msgctxt "extension"
+msgid "Its downloads go to the browser until you turn this off or close the browser"
+msgstr "Его загрузки уходят в браузер, пока вы не отключите это или не закроете браузер"
+
+#. text in the browser extension
 #. said briefly in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) when a download's file can't be opened, copied or shared
 msgctxt "extension"
 msgid "Its file is no longer where it was saved (moved or deleted)."
@@ -16341,6 +16422,13 @@ msgid "Pause it first."
 msgstr "Сначала приостановите."
 
 #. text in the browser extension
+#. switch at the top of the toolbar button's popup: on, this web site's downloads go to the browser's own download manager for now (until the switch is turned off or the browser is closed); the site name follows
+#. {site} = a web site's name such as "example.com" (keep the braces as they are)
+msgctxt "extension"
+msgid "Pause on {site}"
+msgstr "Приостановить на {site}"
+
+#. text in the browser extension
 #. screen readers' name of a running download's Pause button in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads)
 msgctxt "extension"
 msgid "Pause {file}"
@@ -16352,6 +16440,12 @@ msgstr "Приостановить {file}"
 msgctxt "extension"
 msgid "Paused"
 msgstr "Приостановлено"
+
+#. text in the browser extension
+#. tooltip of the extension's toolbar button on a tab whose site the user paused with the popup's Pause on (site) switch
+msgctxt "extension"
+msgid "Paused on this site: its downloads stay with the browser"
+msgstr "Приостановлено на этом сайте: его загрузки остаются в браузере"
 
 #. text in the browser extension
 #. status when the user switched off taking downloads in the toolbar button's popup

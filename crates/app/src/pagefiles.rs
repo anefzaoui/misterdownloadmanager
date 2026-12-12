@@ -1,76 +1,27 @@
-//! Add URL given a web page's address (Options → Link grabber → Web page addresses...): the
-//! page's files, of the kinds the user ticked, added by themselves instead of the page, started,
-//! stopped or in the Main download queue as the user chose. The page is read as Link grabber
-//! reads a page given on its own (`mdm_engine::page_links`); an address that isn't a page, or a
-//! page without such files, opens as any address does.
+//! Add URL's "Add the page's files instead of the page": a web page's address given with that
+//! box ticked is read for its links as Link grabber reads a page given on its own
+//! (`mdm_engine::page_links`), and the files among them (not the page itself, not other pages,
+//! not other schemes) go to Link grabber's list, ticked, in a package named after the page, to
+//! be picked there before any becomes a download. An address that isn't a page, or a page
+//! without such files, is added as any address is. The link filter is zahef's (#3044).
 
-use crate::model::Category;
+use url::Url;
 
-// i18n: Options → Link grabber → Web page addresses: the check box that turns the feature on
-pub const ON_LABEL: &str = crate::i18n::mark("Add URL: add a web page's files instead of the page");
+use crate::transfer::Imported;
 
-/// What is done with them, by `Settings::page_files_then`.
-pub const THEN: [&str; 3] = [
-    // i18n: Options → Link grabber → Web page addresses: a web page's files start at once
-    crate::i18n::mark("Start them at once"),
-    // i18n: Options → Link grabber → Web page addresses: a web page's files are added without starting
-    crate::i18n::mark("Add them stopped"),
-    // i18n: Options → Link grabber → Web page addresses: a web page's files join the Main download queue
-    crate::i18n::mark("Add them to the Main download queue"),
-];
+// i18n: Add URL window: the check box under the address; when ticked, OK reads the web page at the address and lists the files linked from it to pick from, instead of downloading the page itself
+pub const TICK_LABEL: &str = crate::i18n::mark("Add the page's files instead of the page");
 
-/// `THEN` as Import settings shows the number.
-pub const THEN_WORDS: &[(&str, &str)] = &[("0", THEN[0]), ("1", THEN[1]), ("2", THEN[2])];
-
-/// The kinds of files, by bit of `Settings::page_files_kinds`.
-pub const KINDS: [&str; 6] = [
-    // i18n: Options → Link grabber → Web page addresses: a kind of file to add (zip, rar, 7z…)
-    crate::i18n::mark("Archives"),
-    // i18n: Options → Link grabber → Web page addresses: a kind of file to add (pdf, doc…)
-    crate::i18n::mark("Documents"),
-    // i18n: Options → Link grabber → Web page addresses: a kind of file to add (mp3, flac…)
-    crate::i18n::mark("Music"),
-    // i18n: Options → Link grabber → Web page addresses: a kind of file to add (exe, msi…)
-    crate::i18n::mark("Programs"),
-    // i18n: Options → Link grabber → Web page addresses: a kind of file to add (mp4, mkv…)
-    crate::i18n::mark("Videos"),
-    // i18n: Options → Link grabber → Web page addresses: a kind of file to add: every other file, pictures among them
-    crate::i18n::mark("Other files (pictures and more)"),
-];
-
-/// `Settings::page_files_kinds` in words, for Import settings' review: the kinds ticked, by
-/// their names.
-pub fn kinds_named(v: &serde_json::Value) -> Option<String> {
-    let bits = u8::try_from(v.as_u64()?).ok()?;
-    let names: Vec<&str> = KINDS
-        .iter()
-        .enumerate()
-        .filter(|(k, _)| (bits & (1 << k)) != 0)
-        .map(|(_, name)| crate::i18n::t(name))
-        .collect();
-    Some(if names.is_empty() {
-        // i18n: Import settings: no kind of a web page's files is ticked
-        crate::i18n::t("None of them").to_owned()
-    } else {
-        names.join(", ")
-    })
-}
-
-/// A file's kind, as `KINDS` counts them.
-fn kind(category: Category) -> usize {
-    match category {
-        Category::Compressed => 0,
-        Category::Documents => 1,
-        Category::Music => 2,
-        Category::Programs => 3,
-        Category::Video => 4,
-        _ => 5,
-    }
+/// Whether Add URL reads the address as a web page for its files: an `http` or `https` one whose
+/// address doesn't name a file (`https://site.test/downloads/`, not `.../setup.exe`, which is
+/// added as it is, unread).
+pub fn worth_reading(url: &Url) -> bool {
+    matches!(url.scheme(), "http" | "https") && file_name(url).is_none()
 }
 
 /// A link's file name, when its address names a file (its last part has an extension that
 /// isn't a web page's): decoded, as a download would be named.
-pub fn file_name(url: &url::Url) -> Option<String> {
+pub fn file_name(url: &Url) -> Option<String> {
     let last = url.path_segments()?.next_back()?;
     let name = percent_decode(last);
     let (stem, ext) = name.rsplit_once('.')?;
@@ -102,23 +53,32 @@ fn percent_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-/// Of a page's `links` (read at `page`), the files of the `kinds` ticked, once each, with their
-/// names: the page itself, other pages and other schemes left out.
-pub fn chosen(links: &[url::Url], page: &url::Url, kinds: u8) -> Vec<(url::Url, String)> {
+/// The same address but for its `#fragment`.
+fn same_place(a: &Url, b: &Url) -> bool {
+    let (mut a, mut b) = (a.clone(), b.clone());
+    a.set_fragment(None);
+    b.set_fragment(None);
+    a == b
+}
+
+/// Of a page's `links` (read at `page`, the address it came from after any redirect; `asked`,
+/// the one typed), the files, once each, as Link grabber's rows: named as their addresses name
+/// them, the page their referer (so they make one package, named after it), ticked. The page
+/// itself, other pages and other schemes are left out.
+pub fn files(links: &[Url], page: &Url, asked: &Url) -> Vec<Imported> {
     let mut seen = std::collections::HashSet::new();
     links
         .iter()
         .filter(|u| matches!(u.scheme(), "http" | "https" | "ftp"))
-        .filter(|u| {
-            let (mut a, mut b) = ((*u).clone(), page.clone());
-            a.set_fragment(None);
-            b.set_fragment(None);
-            a != b
-        })
+        .filter(|u| !same_place(u, page) && !same_place(u, asked))
         .filter_map(|u| {
             let name = file_name(u)?;
-            let bit = 1u8 << kind(Category::of(&name));
-            ((kinds & bit) != 0 && seen.insert(u.as_str().to_owned())).then(|| (u.clone(), name))
+            seen.insert(u.as_str().to_owned()).then(|| Imported {
+                url: u.to_string(),
+                name: Some(name),
+                referer: Some(page.to_string()),
+                ..Default::default()
+            })
         })
         .collect()
 }
@@ -127,41 +87,68 @@ pub fn chosen(links: &[url::Url], page: &url::Url, kinds: u8) -> Vec<(url::Url, 
 mod tests {
     use super::*;
 
-    fn at(s: &str) -> url::Url {
-        url::Url::parse(s).unwrap()
+    fn at(s: &str) -> Url {
+        Url::parse(s).unwrap()
     }
 
-    /// The files of the kinds ticked, once each, named as their address names them; pages,
-    /// the page itself, other kinds and other schemes are left out.
+    /// The files, once each, named as their address names them, with the page as their
+    /// referer; pages, the page itself (with or without a fragment, typed or redirected to) and
+    /// other schemes are left out.
     #[test]
-    fn a_pages_files_of_the_kinds_ticked() {
+    fn a_pages_files_once_each_without_pages() {
+        let asked = at("https://site.test/downloads");
         let page = at("https://site.test/downloads/");
         let links = [
             at("https://site.test/downloads/"),
             at("https://site.test/downloads/#top"),
+            at("https://site.test/downloads"),
             at("https://site.test/about.html"),
             at("https://site.test/news"),
             at("https://cdn.site.test/files/Big%20Pack.zip?token=1"),
             at("https://cdn.site.test/files/Big%20Pack.zip?token=1"),
             at("https://cdn.site.test/files/manual.pdf"),
             at("https://cdn.site.test/files/photo.jpg"),
-            at("https://cdn.site.test/files/setup.exe"),
+            at("ftp://ftp.site.test/pub/setup.exe"),
             at("mailto:me@site.test"),
+            at("magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567"),
         ];
-        let names = |kinds: u8| -> Vec<String> {
-            chosen(&links, &page, kinds)
-                .into_iter()
-                .map(|(_, n)| n)
-                .collect()
-        };
+        let found = files(&links, &page, &asked);
+        let names: Vec<&str> = found.iter().filter_map(|d| d.name.as_deref()).collect();
         assert_eq!(
-            names(0b01_1111),
-            ["Big Pack.zip", "manual.pdf", "setup.exe"]
+            names,
+            ["Big Pack.zip", "manual.pdf", "photo.jpg", "setup.exe"]
         );
-        assert_eq!(names(0b10_0000), ["photo.jpg"], "other files only");
-        assert_eq!(names(0b00_0001), ["Big Pack.zip"], "archives only");
-        assert!(names(0).is_empty());
+        assert!(
+            found.iter().all(
+                |d| d.referer.as_deref() == Some("https://site.test/downloads/")
+                    && !d.unticked
+                    && !d.from_page
+            ),
+            "the page is each one's referer; all come ticked, looked up"
+        );
+        assert_eq!(
+            found[0].url,
+            "https://cdn.site.test/files/Big%20Pack.zip?token=1"
+        );
+    }
+
+    /// Only a page's address is read: a file's is added as it is, and so is any scheme but
+    /// http and https.
+    #[test]
+    fn only_a_pages_address_is_read() {
+        assert!(worth_reading(&at("https://site.test/downloads/")));
+        assert!(worth_reading(&at("https://site.test/")));
+        assert!(worth_reading(&at("http://site.test/files.php?id=2")));
+        assert!(worth_reading(&at("https://site.test/index.html")));
+        assert!(!worth_reading(&at("https://site.test/files/setup.exe")));
+        assert!(!worth_reading(&at("https://site.test/a%20b.zip")));
+        assert!(!worth_reading(&at("ftp://ftp.site.test/pub/")));
         assert_eq!(file_name(&at("https://a.test/x/")), None);
         assert_eq!(file_name(&at("https://a.test/run.php?id=2")), None);
+        assert_eq!(file_name(&at("https://a.test/.hidden")), None);
+        assert_eq!(
+            file_name(&at("https://a.test/R%C3%A9sum%C3%A9.pdf")).as_deref(),
+            Some("Résumé.pdf")
+        );
     }
 }

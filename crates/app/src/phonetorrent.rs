@@ -80,6 +80,7 @@ impl App {
         // Start sharing a finished torrent (Some(true)): seeded as an explicit start of a finished
         // one is (`start_torrent`); Stop sharing one the session alone shares (Some(false)).
         let mut share: Option<bool> = None;
+        let mut add_peers = false;
         crate::phonekit::scroll(
             &mut body,
             egui::Id::unique(("phone-torrent", p.id, p.tab)),
@@ -375,6 +376,18 @@ impl App {
                             let r = Row::new(&addr).summary(&sum);
                             let _ = kit::row(ui, egui::Id::unique(("phone-torrent-peer", k)), &r);
                         }
+                        // Add peers... (#2738): the desktop's window, sized for the phone. A
+                        // ban is typed in Settings → Torrents → Banned peers here.
+                        if live.is_some() {
+                            let add = crate::i18n::t("Add &peers...").replace('&', "");
+                            let add = add.trim_end_matches(['.', '…']);
+                            let r = Row::new(add).icon(Ico::Plus);
+                            if kit::row(ui, egui::Id::unique("phone-torrent-add-peers"), &r)
+                                .clicked()
+                            {
+                                add_peers = true;
+                            }
+                        }
                     }
                     _ => {
                         if d.trackers.is_empty() {
@@ -435,6 +448,10 @@ impl App {
             kit::haptic();
             let ctx = ui.ctx().clone();
             self.run(c, Some(p.id), &ctx);
+        }
+        if add_peers {
+            kit::haptic();
+            self.open_add_peers(p.id);
         }
         match share {
             Some(true) => {

@@ -108,8 +108,9 @@ fn duplicate_step(action: u8, found: Option<(u64, bool)>) -> DupStep {
     }
 }
 
-/// Where a web page Add URL gave comes back read: its links (none when it isn't one).
-type PageFilesSlot = std::sync::Arc<std::sync::Mutex<Option<Vec<url::Url>>>>;
+/// Where a web page Add URL gave comes back read (`crate::pagefiles`): the address it came
+/// from and its links, or `None` when it couldn't be read.
+type PageFilesSlot = std::sync::Arc<std::sync::Mutex<Option<Option<(url::Url, Vec<url::Url>)>>>>;
 
 /// How a listed video is the one a choice would download ([`same_video`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -2053,6 +2054,8 @@ pub struct App {
     phone_new_queue: Option<(crate::phonekit::Dialog, Vec<u64>)>,
     /// Right-click → Torrent → Add trackers… (#39).
     add_trackers: Option<crate::torrentdlg::AddTrackers>,
+    /// A torrent's Peers tab → Add peers... (#2738).
+    add_peers: Option<crate::torrentdlg::AddPeers>,
     /// Right-click → Torrent → Share limits... (#2738).
     share_limits: Option<crate::sharelimits::ShareLimits>,
     torrent_files: Option<crate::torrentfiles::TorrentFiles>,
@@ -3178,6 +3181,7 @@ impl App {
             phone_folder_ask: None,
             phone_new_queue: None,
             add_trackers: None,
+            add_peers: None,
             share_limits: None,
             torrent_files: None,
             rss: Default::default(),
@@ -5274,13 +5278,47 @@ impl App {
                 {
                     t.open_own_trackers();
                 }
+                // torrent-settings:banned: its Banned peers window (#2738, the docs' screenshots).
+                if tab == "banned"
+                    && let Some(t) = &mut self.torrent_settings
+                {
+                    t.open_banned();
+                }
+            }
+            // The first download's Peers tab → Add peers... (a torrent, #2738); `add-peers:<a>,<b>`
+            // with addresses typed (the docs' screenshots).
+            "add-peers" if first.is_some() => {
+                if tab == "ok" && crate::offscreen() {
+                    if let Some(d) = &mut self.add_peers {
+                        d.press_ok();
+                    }
+                } else {
+                    self.open_add_peers(first.unwrap_or_default());
+                    if let Some(d) = self.add_peers.take() {
+                        self.add_peers = Some(d.typed(tab));
+                    }
+                }
+            }
+            // `ban-peer:<ip:port>`: the first download's Peers tab → Ban this peer (off-screen
+            // test copies).
+            "ban-peer" if first.is_some() && !tab.is_empty() && crate::offscreen() => {
+                self.ban_peer(first.unwrap_or_default(), tab);
             }
             // The first download's: Add trackers (a torrent), its right-click menu.
             "add-trackers" if first.is_some() => self.run(Cmd::TorrentAddTrackers, first, ctx),
             // The first download's Torrent → Share limits... (a torrent).
             "share-limits" if first.is_some() => self.run(Cmd::TorrentShareLimits, first, ctx),
             // The first download's Torrent → Files... (a torrent).
-            "torrent-files" if first.is_some() => self.run(Cmd::TorrentFiles, first, ctx),
+            "torrent-files" if first.is_some() => {
+                self.run(Cmd::TorrentFiles, first, ctx);
+                // `torrent-files:rename[:<new name>]`: Rename's box on its first row (#2738).
+                if let Some(rest) = tab.strip_prefix("rename")
+                    && let Some(w) = &mut self.torrent_files
+                {
+                    let name = rest.strip_prefix(':').filter(|n| !n.is_empty());
+                    w.ask_rename(name.map(str::to_owned));
+                }
+            }
             // The first download's Torrent → Save .torrent file as... (MDM_TEST_SAVE_AS answers).
             "save-torrent" if first.is_some() => self.run(Cmd::TorrentSaveFile, first, ctx),
             // rss:rules opens it on its Download rules tab.
@@ -9562,6 +9600,7 @@ impl App {
             .with_chapters(self.settings.video_chapters)
             .with_split_chapters(self.settings.video_split_chapters)
             .with_cover(self.settings.video_cover)
+            .with_container(self.settings.video_container)
             .with_playlist_template(&self.settings.playlist_name_template)
             .with_music_folder(music)
             .with_shared_lookup(shared)
@@ -9609,6 +9648,7 @@ impl App {
                 chapter_files: Vec::new(),
                 duration: add.duration,
                 part: add.part,
+                container: add.container,
             });
             // The quality menu's look-up goes with this new download only, started now and while
             // fresh: one queued for later, or added on a duplicate question answered late,
@@ -9727,6 +9767,7 @@ impl App {
                 music.as_deref(),
                 start_now,
                 &self.settings.video_subs,
+                self.settings.video_container,
             )
             .map(|add| (add, video))
         });
@@ -9764,8 +9805,13 @@ impl App {
     /// applies). The folder isn't read here, on the window's thread (a sleeping drive or a
     /// network folder held it): each video is numbered on past its files as it starts, beside
     /// the window (`video_place`), as Download video's are.
-    fn add_playlist(&mut self, add: crate::playlistdlg::PlaylistAdd) {
+    fn add_playlist(&mut self, mut add: crate::playlistdlg::PlaylistAdd) {
         let started = Instant::now();
+        // The Subtitles choice is offered again for the next video or list (#2670).
+        if let Some(subs) = add.remember.take() {
+            self.settings.video_subs = subs;
+            self.dirty = true;
+        }
         let folder = add.folder;
         let in_use = self
             .items
@@ -9796,13 +9842,14 @@ impl App {
             if let Some(item) = self.items.last_mut() {
                 item.video = Some(model::VideoSpec {
                     selector: add.selector.clone(),
-                    subs: Default::default(),
+                    subs: add.subs.clone(),
                     external_subs: Vec::new(),
                     parts: Vec::new(),
                     named: false,
                     chapter_files: Vec::new(),
                     duration: None,
                     part: None,
+                    container: add.container,
                 });
                 item.number_at_start = true;
             }
@@ -9926,6 +9973,7 @@ impl App {
             engine,
             Some(mark_hook(&item.url, item.context.referer.as_deref())),
             spec.part,
+            spec.container,
         );
         match started {
             Ok(job) => {
@@ -11049,6 +11097,39 @@ impl App {
             .act(&self.rt, known, &spec, dest, protected, act);
     }
 
+    /// A torrent's Peers tab → Add peers... (#2738): its window, for download `id`.
+    fn open_add_peers(&mut self, id: u64) {
+        if let Some(i) = self
+            .items
+            .iter()
+            .find(|i| i.id == id && i.torrent.is_some())
+        {
+            self.add_peers = Some(crate::torrentdlg::AddPeers::new(i.id, &i.file_name));
+        }
+    }
+
+    /// A torrent's Peers tab → Ban this peer (#2738): its address (`addr`, `ip:port`) joins
+    /// Torrent settings → Banned peers, which the running session follows at once; the torrents
+    /// talking to it now let it go (`torrents::Act::Ban`).
+    fn ban_peer(&mut self, id: u64, addr: &str) {
+        let Some(ip) = addr
+            .parse::<std::net::SocketAddr>()
+            .map(|a| a.ip())
+            .or_else(|_| addr.parse::<std::net::IpAddr>())
+            .ok()
+        else {
+            return;
+        };
+        let text = ip.to_string();
+        if !self.settings.torrent_banned.contains(&text) {
+            self.settings.torrent_banned.push(text);
+            self.dirty = true;
+        }
+        tracing::info!("torrent peer banned by hand");
+        let all = self.settings.banned_peers();
+        self.torrent_act(id, crate::torrents::Act::Ban { ip, all });
+    }
+
     /// Priorities set in a torrent's Files tab (#2738): each file's level by its index
     /// (`TorrentSpec::priorities`), kept with it; the session follows now if it runs (the next
     /// piece each peer is asked for), else when it starts.
@@ -11133,6 +11214,11 @@ impl App {
             else {
                 continue;
             };
+            // A rename refused was asked for in a window: said there and then, not only in
+            // the log.
+            if let (Act::Rename { .. }, Err(e)) = (&o.act, &o.res) {
+                self.notice = Some((crate::i18n::mark("Rename"), e.clone()));
+            }
             let note = match (&o.act, o.res) {
                 (_, Ok(Done::Rechecking)) => {
                     self.torrent_resync.insert(o.hash.clone(), true);
@@ -11159,6 +11245,38 @@ impl App {
                     self.torrent_resync.insert(o.hash.clone(), false);
                     continue;
                 }
+                (_, Ok(Done::PeersAdded(n))) => {
+                    // i18n: event log entry: Add peers: the torrent connects to the peers typed
+                    crate::i18n::tn(n as u64, "{n} peer added", "{n} peers added")
+                }
+                (Act::Ban { ip, .. }, Ok(Done::Banned)) => crate::i18n::fmt(
+                    // i18n: event log entry: Ban this peer; {address} is the peer's IP address
+                    crate::i18n::t("Banned {address}: torrents never connect to it again"),
+                    &[("address", &crate::i18n::ltr(&ip.to_string()))],
+                ),
+                (_, Ok(Done::Banned)) => continue,
+                (act, Ok(Done::Renamed(owner, sharing))) => {
+                    let name = match act {
+                        Act::Rename { name, .. } => name.as_str(),
+                        _ => "",
+                    };
+                    // Its record follows the files to their new paths (#2738).
+                    if let (Some(spec), Some(owner)) = (item.torrent.as_mut(), owner) {
+                        spec.ownership = Some(owner);
+                    }
+                    // Torrent → Files... lists it again, at the new names.
+                    if let Some(w) = self.torrent_files.as_mut().filter(|w| w.id == item.id) {
+                        w.reload = true;
+                    }
+                    if let Some(why) = sharing {
+                        self.notice = Some((crate::i18n::mark("Rename"), why));
+                    }
+                    crate::i18n::fmt(
+                        // i18n: event log entry: a file or folder inside a torrent was renamed (Torrent → Files..., Rename); {name} its new name
+                        crate::i18n::t("Renamed to {name}"),
+                        &[("name", &crate::i18n::isolate(name.trim()))],
+                    )
+                }
                 (act, Err(e)) => crate::i18n::fmt(
                     match act {
                         // i18n: event log entry: Recheck failed, with the reason
@@ -11173,6 +11291,14 @@ impl App {
                         Act::Choose { .. } => {
                             crate::i18n::t("The files could not be chosen: {error}")
                         }
+                        // i18n: event log entry: Add peers failed, with the reason
+                        Act::AddPeers(_) => crate::i18n::t("The peers could not be added: {error}"),
+                        // i18n: event log entry: Ban this peer: the address is banned, but a torrent talking to it couldn't let it go, with the reason
+                        Act::Ban { .. } => crate::i18n::t(
+                            "Banned, but a torrent couldn't let the peer go: {error}",
+                        ),
+                        // i18n: event log entry: a file or folder inside a torrent couldn't be renamed, with the reason
+                        Act::Rename { .. } => crate::i18n::t("It couldn't be renamed: {error}"),
                     },
                     &[("error", &e)],
                 ),
@@ -12850,7 +12976,12 @@ impl App {
             .and_then(|id| self.items.iter().find(|i| i.id == id))
             .is_some_and(|i| i.moved_away);
         match cmd {
-            Cmd::AddUrl => self.add_url = Some(AddUrl::from_clipboard(&self.settings.url_history)),
+            Cmd::AddUrl => {
+                self.add_url = Some(AddUrl::from_clipboard(
+                    &self.settings.url_history,
+                    self.settings.add_url_page_files,
+                ))
+            }
             Cmd::Exit => self.quit(ctx),
             Cmd::Stop => {
                 // A finished torrent being shared: its sharing stops (#2577).
@@ -18118,7 +18249,12 @@ impl App {
     /// folder's (#2032, with the browser's sign-in when it sent it), into Link grabber, which
     /// lists its files through the site's API or pages, and the window to the front.
     fn grab_package(&mut self, found: crate::transfer::Imported, ctx: &egui::Context) {
-        let found = vec![found];
+        self.grab_typed(vec![found], ctx);
+    }
+
+    /// Links that came from an address given on its own (a package's, a web page's files from
+    /// Add URL) into Link grabber, and the window to the front.
+    fn grab_typed(&mut self, found: Vec<crate::transfer::Imported>, ctx: &egui::Context) {
         // i18n: Link grabber: where the links came from: an address given on its own (typed or pasted in Add URL, given on the command line)
         let source = crate::i18n::t("Address typed").to_owned();
         self.show_import(found, source);
@@ -18138,99 +18274,61 @@ impl App {
         }
     }
 
-    /// Add URL's address read as a web page for its files (Options → Link grabber → Web page
-    /// addresses...), beside the window; [`Self::poll_page_files`] takes the answer.
+    /// Add URL's address read as a web page for its files ("Add the page's files instead of the
+    /// page"), off the window's thread; [`Self::poll_page_files`] takes the answer.
     fn read_page_files(&mut self, new: dialogs::NewUrl, ctx: &egui::Context) {
         let RequestParts { headers, opts } =
             self.request_parts(&new.url, new.login.as_ref(), &Default::default(), false);
         let slot: PageFilesSlot = Default::default();
         let (out, wake, url) = (slot.clone(), ctx.clone(), new.url.clone());
         self.rt.spawn(async move {
-            // Not a page, or one that can't be read: no links, and the address opens as any.
-            let links = mdm_engine::page_links(url, headers, &opts)
-                .await
-                .map(|(_, links)| links)
-                .unwrap_or_default();
-            *out.lock().unwrap() = Some(links);
+            let read = match mdm_engine::page_links(url, headers, &opts).await {
+                Ok(read) => Some(read),
+                Err(e) => {
+                    tracing::info!("add url: the web page couldn't be read for its files: {e}");
+                    None
+                }
+            };
+            *out.lock().unwrap_or_else(|e| e.into_inner()) = Some(read);
             wake.request_repaint();
         });
         self.page_files.push((new, slot));
     }
 
-    /// The web pages Add URL gave that were read: their files of the kinds ticked added, started,
-    /// stopped or queued as Options says; a page without such files (or an address that isn't
-    /// a page) opens as any address does.
+    /// The web pages Add URL gave that were read: their files in Link grabber's list, ticked,
+    /// to pick from before any becomes a download. A page without files, or an address that
+    /// isn't a page, says so and is added as any address is.
     fn poll_page_files(&mut self, ctx: &egui::Context) {
+        if self.page_files.is_empty() {
+            return;
+        }
         for (new, slot) in std::mem::take(&mut self.page_files) {
-            let read = slot.lock().unwrap().take();
-            let Some(links) = read else {
+            let read = slot.lock().unwrap_or_else(|e| e.into_inner()).take();
+            let Some(read) = read else {
                 self.page_files.push((new, slot));
                 continue;
             };
-            let files = crate::pagefiles::chosen(&links, &new.url, self.settings.page_files_kinds);
+            let files = read
+                .map(|(at, links)| crate::pagefiles::files(&links, &at, &new.url))
+                .unwrap_or_default();
             tracing::info!(
-                "add url: a web page's {} links, {} files of the kinds ticked",
-                links.len(),
+                "add url: a web page read for its files: {} found",
                 files.len()
             );
             if files.is_empty() {
+                self.notice = Some((
+                    crate::pagefiles::TICK_LABEL,
+                    // i18n: message after Add URL was given a web page's address with "Add the page's files instead of the page" ticked, when no file was found (or the address wasn't a web page): the address is then added as a download as usual
+                    crate::i18n::t(
+                        "No files were found on this page, or the address isn't a web page. The address itself is added instead.",
+                    )
+                    .to_owned(),
+                ));
                 self.open_added_url(new, ctx);
                 continue;
             }
-            self.add_page_files(&new.url, files);
+            self.grab_typed(files, ctx);
         }
-    }
-
-    /// A web page's `files` (named) as downloads, each in its category's folder with the page
-    /// as its referrer: started, stopped or in the Main download queue (`page_files_then`).
-    /// All of them are one group: one summary when the last is done.
-    fn add_page_files(&mut self, page: &url::Url, files: Vec<(url::Url, String)>) {
-        let mut added = Vec::new();
-        for (url, name) in files {
-            let name = mdm_engine::naming::sanitize(&name);
-            let host = crate::model::site_host(None, Some(page.as_str()), url.as_str());
-            let category = Category::of_site(&name, host.as_deref());
-            let dir = self.settings.save_dir(category, &self.downloads);
-            let dest = mdm_engine::naming::guess(&dir, &name);
-            let context = ipc::Command {
-                referer: Some(page.to_string()),
-                page_url: Some(page.to_string()),
-                ..Default::default()
-            };
-            let id = self.push_item(
-                url,
-                dest,
-                category,
-                String::new(),
-                None,
-                None,
-                context,
-                // i18n: event log: how a download was added: Add URL was given a web page's address, and this file was on it
-                crate::i18n::mark("from a web page's files"),
-            );
-            if let Some(i) = self.items.last_mut().filter(|i| i.id == id) {
-                i.number_at_start = true;
-                i.name_from_url = true;
-            }
-            added.push(id);
-        }
-        if added.len() > 1 {
-            let g = added[0];
-            let set: std::collections::HashSet<u64> = added.iter().copied().collect();
-            for i in self.items.iter_mut().filter(|i| set.contains(&i.id)) {
-                i.group = Some(g);
-            }
-        }
-        match self.settings.page_files_then {
-            0 => {
-                for id in &added {
-                    self.start(*id, false);
-                }
-            }
-            2 => self.queues[0].items.extend(added.iter().copied()),
-            _ => {}
-        }
-        self.dirty = true;
     }
 
     /// Link grabber's ticked links: each package's to its folder, tagged with the package (its
@@ -19316,9 +19414,16 @@ impl App {
         }
         if let Some(d) = &mut self.add_url {
             let out = d.show(ctx, |url| self.settings.site_login(url));
-            // Every address that goes on is remembered for the Address drop list.
+            // "Add the page's files instead of the page" (`crate::pagefiles`). Not on a phone:
+            // its sheet has no such box (a pasted link goes on at once, with no OK to press).
+            let page_files = d.page_files && !phone::active(ctx);
+            // Every address that goes on is remembered for the Address drop list, and the box
+            // as it was left.
             if let Outcome::Done(new) = &out {
                 crate::settings::remember(&mut self.settings.url_history, new.url.as_str());
+                if !phone::active(ctx) {
+                    self.settings.add_url_page_files = d.page_files;
+                }
                 self.dirty = true;
             }
             match out {
@@ -19372,9 +19477,9 @@ impl App {
                     self.gallery_dlg =
                         Some(crate::gallerydlg::GalleryDialog::new(dir, new.url.as_str()));
                 }
-                // A web page's files by themselves, when Options says so (`crate::pagefiles`):
-                // the page is read first.
-                Outcome::Done(new) if self.settings.page_files_on => {
+                // A web page's files to pick from, instead of the page (`crate::pagefiles`):
+                // the page is read first, beside the window.
+                Outcome::Done(new) if page_files && crate::pagefiles::worth_reading(&new.url) => {
                     self.add_url = None;
                     self.read_page_files(new, ctx);
                 }
@@ -19722,6 +19827,18 @@ impl App {
                 }
             }
         }
+        if let Some(d) = &mut self.add_peers {
+            match d.show(ctx) {
+                Outcome::Open => {}
+                Outcome::Closed => self.add_peers = None,
+                Outcome::Done(list) => {
+                    let id = d.id;
+                    self.add_peers = None;
+                    let peers = list.iter().filter_map(|a| a.parse().ok()).collect();
+                    self.torrent_act(id, crate::torrents::Act::AddPeers(peers));
+                }
+            }
+        }
         if let Some(d) = &mut self.add_trackers {
             match d.show(ctx) {
                 Outcome::Open => {}
@@ -19744,6 +19861,11 @@ impl App {
             }
         }
         if let Some((id, change)) = torrent_files_selection {
+            // Rename inside the torrent (#2738): on the disk and in the session, off this thread.
+            if let Some((index, depth, name)) = change.rename {
+                tracing::info!("torrent files: rename part {depth} of file {index}");
+                self.torrent_act(id, crate::torrents::Act::Rename { index, depth, name });
+            }
             // The priorities first: a file chosen now goes to the session with its own.
             if let Some(levels) = change.priorities {
                 self.set_file_priorities(id, levels);
@@ -19849,6 +19971,11 @@ impl App {
                     if self.settings.video_split_chapters != v.split_chapters() {
                         self.settings.video_split_chapters = v.split_chapters();
                         crate::settings::share_video_settings(&self.settings);
+                        self.dirty = true;
+                    }
+                    // So is the video's file type (#2667).
+                    if self.settings.video_container != v.container() {
+                        self.settings.video_container = v.container();
                         self.dirty = true;
                     }
                     // So is the cover box (#1962).
@@ -20348,6 +20475,8 @@ impl App {
                 progress::Action::Choose { files, all, size } => {
                     self.choose_files(id, files, all, size)
                 }
+                progress::Action::AddPeers => self.open_add_peers(id),
+                progress::Action::Ban(addr) => self.ban_peer(id, &addr),
             }
         }
         // Download complete and Downloads complete wait during a full-screen app (#1773), and
@@ -21868,6 +21997,7 @@ mod same_name_tests {
             chapter_files: Vec::new(),
             duration: None,
             part: None,
+            container: Default::default(),
         });
         let items = [row(1, &d.join("Master.webm"), Status::Stopped, 9), video];
         assert_eq!(
@@ -22159,6 +22289,7 @@ mod duplicate_tests {
             named: false,
             duration: None,
             part: None,
+            container: Default::default(),
         }
     }
 
@@ -22210,6 +22341,7 @@ mod duplicate_tests {
             chapter_files: Vec::new(),
             duration: None,
             part: None,
+            container: Default::default(),
         });
         assert!(is_same(&item, &page(), None, None, SELECTOR));
         assert!(!is_same(
@@ -22241,6 +22373,7 @@ mod duplicate_tests {
             chapter_files: Vec::new(),
             duration: None,
             part: None,
+            container: Default::default(),
         });
         item.page = Some(TAB.into());
         let again = stream("https://cdn-7.videos.test/hls/123/master.m3u8?hash=b&expires=2");
@@ -22361,6 +22494,7 @@ mod duplicate_tests {
             chapter_files: Vec::new(),
             duration: Some(754),
             part: None,
+            container: Default::default(),
         });
         item.page = Some(TAB.into());
         let again = stream("z9y8x7");
@@ -22534,6 +22668,7 @@ mod duplicate_tests {
             chapter_files: Vec::new(),
             duration: Some(30),
             part: None,
+            container: Default::default(),
         });
         item.page = Some(FEED.into());
         let likely =
@@ -22706,6 +22841,7 @@ mod duplicate_tests {
             chapter_files: Vec::new(),
             duration: None,
             part: None,
+            container: Default::default(),
         });
         i
     }
@@ -24873,6 +25009,7 @@ mod start_disk_tests {
             chapter_files: Vec::new(),
             duration: None,
             part: None,
+            container: Default::default(),
         });
         let mut app = app_with(vec![
             row(1, dir.path().join("a.bin"), Status::Queued),
@@ -24962,6 +25099,7 @@ mod start_disk_tests {
             named: false,
             duration: None,
             part: None,
+            container: Default::default(),
         }
     }
 
@@ -24990,6 +25128,7 @@ mod start_disk_tests {
             chapter_files: Vec::new(),
             duration: Some(754),
             part: None,
+            container: Default::default(),
         });
         let mut app = app_with(vec![gone]);
         app.settings.duplicate_action = 0;
@@ -25474,6 +25613,9 @@ mod start_disk_tests {
             category: Category::Video,
             start_now: false,
             context: Default::default(),
+            subs: Default::default(),
+            remember: None,
+            container: Default::default(),
         });
         let names: Vec<&str> = app.items.iter().map(|i| i.file_name.as_str()).collect();
         assert_eq!(names, ["Talk.mp4", "Talk (1).mp4"]);
@@ -25484,6 +25626,40 @@ mod start_disk_tests {
             Some(dir.path().join("Talk (1).mp4")),
             "numbered past the folder's file as it starts"
         );
+    }
+
+    /// #2670: a playlist's Subtitles choice goes with every one of its videos, and is offered
+    /// again for the next video or list.
+    #[test]
+    fn a_playlists_subtitles_go_with_every_video() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = app_with(Vec::new());
+        let subs = mdm_tools::video::Subs {
+            langs: vec!["de".into()],
+            automatic: true,
+            embed: true,
+        };
+        app.add_playlist(crate::playlistdlg::PlaylistAdd {
+            entries: vec![
+                (address("watch?v=1"), "One".into()),
+                (address("watch?v=2"), "Two".into()),
+            ],
+            selector: "bv*+ba/b".into(),
+            ext: "mp4",
+            folder: dir.path().to_owned(),
+            category: Category::Video,
+            start_now: false,
+            context: Default::default(),
+            subs: subs.clone(),
+            remember: Some(subs.clone()),
+            container: Default::default(),
+        });
+        assert_eq!(app.items.len(), 2);
+        for item in &app.items {
+            assert_eq!(item.video.as_ref().map(|v| &v.subs), Some(&subs));
+        }
+        assert_eq!(app.settings.video_subs, subs, "offered again");
+        assert!(app.dirty);
     }
 
     /// #2653: a playlist named from a template, from the window's list to the rows: each name
@@ -25519,6 +25695,7 @@ mod start_disk_tests {
                 false,
                 &Default::default(),
                 Category::Video,
+                Default::default(),
             ));
         }
         let folder = dir.path().join("Download managers, a course");
@@ -27276,6 +27453,7 @@ mod delete_tests {
             chapter_files: vec![chapter_1.clone()],
             duration: None,
             part: None,
+            container: Default::default(),
         });
 
         let mut app = app_from_052(vec![item], false);
@@ -27945,6 +28123,7 @@ mod move_unfinished_tests {
             chapter_files: Vec::new(),
             duration: None,
             part: None,
+            container: Default::default(),
         });
         assert!(
             video

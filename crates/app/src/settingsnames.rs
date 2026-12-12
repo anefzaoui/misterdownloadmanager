@@ -908,6 +908,12 @@ pub const NAMES: &[(&str, &str, How)] = &[
         How::Plain,
     ),
     (
+        "torrent_banned",
+        // i18n: Import settings: Torrent settings: the peers' addresses torrents never connect to
+        crate::i18n::mark("Banned peers"),
+        How::Plain,
+    ),
+    (
         "torrent_stop_idle",
         crate::i18n::mark("Stop the torrent engine when no torrent is running"),
         How::Plain,
@@ -986,6 +992,12 @@ pub const NAMES: &[(&str, &str, How)] = &[
     (
         "video_cover",
         crate::i18n::mark("Put the video's thumbnail in the audio file as its cover"),
+        How::Plain,
+    ),
+    (
+        "video_container",
+        // i18n: Import settings: the file type videos are saved in (Download video: MP4 or MKV)
+        crate::i18n::mark("Video file type"),
         How::Plain,
     ),
     (
@@ -1076,6 +1088,11 @@ pub const NAMES: &[(&str, &str, How)] = &[
         How::Plain,
     ),
     (
+        "add_url_page_files",
+        crate::pagefiles::TICK_LABEL,
+        How::Plain,
+    ),
+    (
         "grabber_depth",
         // i18n: Import settings: Link grabber: how many levels of subfolders a folder given to it is read into
         crate::i18n::mark("Subfolder levels read"),
@@ -1090,19 +1107,6 @@ pub const NAMES: &[(&str, &str, How)] = &[
         "cnl_on",
         crate::i18n::mark("Accept Click'n'Load from web pages (port 9666)"),
         How::Plain,
-    ),
-    ("page_files_on", crate::pagefiles::ON_LABEL, How::Plain),
-    (
-        "page_files_then",
-        // i18n: Import settings: Link grabber: what is done with a web page's files Add URL added by themselves
-        crate::i18n::mark("A web page's files, then"),
-        How::Words(crate::pagefiles::THEN_WORDS, false),
-    ),
-    (
-        "page_files_kinds",
-        // i18n: Import settings: Link grabber: which kinds of a web page's files Add URL adds by themselves (a number standing for the ticked kinds)
-        crate::i18n::mark("A web page's kinds of files"),
-        How::With(crate::pagefiles::kinds_named),
     ),
     (
         "cnl_sites",
