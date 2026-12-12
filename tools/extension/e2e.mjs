@@ -4410,7 +4410,7 @@ const CASES = {
     try {
       if (process.env.E2E_SITEPAUSE_BEFORE === "1") {
         await until("the popup", 10000, () => popup.evaluate(`document.readyState === "complete" && Boolean(document.getElementById("status-text").textContent.trim())`).catch(() => false));
-        await sleep(1500);
+        await sleep(1500); // sleep-ok: the popup's paint settles before the picture
         if (shots && popup.shot) await popup.shot(path.join(shots, `${tag}-site-pause-before.png`));
         return "the popup as it was (E2E_SITEPAUSE_BEFORE)";
       }
@@ -4419,18 +4419,18 @@ const CASES = {
         return s.shown && s;
       });
       if (off.on || !off.label.includes("127.0.0.1")) throw new Error(`before: ${JSON.stringify(off)}`);
-      await sleep(300);
+      await sleep(300); // sleep-ok: the popup's paint settles before the picture
       if (shots && popup.shot) await popup.shot(path.join(shots, `${tag}-site-pause-off.png`));
       await popup.evaluate(`document.getElementById("site-pause").click(), true`);
       await until("the switch on", 5000, async () => (await state()).on);
       const ii = await until("II on the site's tab", 5000, async () => ((await badge()) === "II" ? "II" : false));
-      await sleep(300);
+      await sleep(300); // sleep-ok: the popup's paint settles before the picture
       if (shots && popup.shot) await popup.shot(path.join(shots, `${tag}-site-pause-on.png`));
       // No reload: the link on the page that was already open.
       await t.session.evaluate("document.getElementById('link').click()");
       const at = path.join(t.dl, paused);
       await until(`${paused} in the browser's folder`, 20000, () => fs.existsSync(at) && fs.statSync(at).size === 1 << 20);
-      await sleep(1500);
+      await sleep(1500); // sleep-ok: the point of the test, MDM doesn't get the file in that time
       if ((await mdmList()).some((d) => d.file === paused)) throw new Error("MDM got the paused site's download too");
       const own = await requests(`/gen/1M/${paused}`);
       if (own.length !== 1) throw new Error(`${own.length} requests for it (only the browser's expected): ${own.map(brief).join("; ")}`);
