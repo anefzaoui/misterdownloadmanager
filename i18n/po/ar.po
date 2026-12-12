@@ -174,6 +174,19 @@ msgstr[3] "تطابق القاعدة {n} مقالات الآن (لا تضيف إ
 msgstr[4] "تطابق القاعدة {n} مقالا الآن (لا تضيف إلا الجديد):"
 msgstr[5] "تطابق القاعدة {n} مقال الآن (لا تضيف إلا الجديد):"
 
+#. count in the main window
+#. event log entry: a torrent got no data for {n} minutes (no peers, or none sending); it keeps looking, and its queue may start the next download meanwhile
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "No data for {n} minute: it keeps looking for peers, and its queue may start the next download meanwhile"
+msgid_plural "No data for {n} minutes: it keeps looking for peers, and its queue may start the next download meanwhile"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+msgstr[3] ""
+msgstr[4] ""
+msgstr[5] ""
+
 #. count in a dialog box
 #. confirmation dialog for Delete Missing; {n} = number of missing completed list entries
 #. {n} = a number (keep the braces as they are)
@@ -277,6 +290,19 @@ msgstr[2] "يغير هذا الاستيراد إعدادين ({n}). تحقق م�
 msgstr[3] "يغير هذا الاستيراد {n} إعدادات. تحقق منها، ثم اختر «تطبيق»."
 msgstr[4] "يغير هذا الاستيراد {n} إعدادا. تحقق منها، ثم اختر «تطبيق»."
 msgstr[5] "يغير هذا الاستيراد {n} إعداد. تحقق منها، ثم اختر «تطبيق»."
+
+#. count in the Add torrent window
+#. Add torrent, a question: the torrent added is already in the download list, and the new .torrent or magnet link has {n} trackers the list's copy doesn't; answered with the Add trackers button
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "This torrent is already in the download list. Add its {n} new tracker to it?"
+msgid_plural "This torrent is already in the download list. Add its {n} new trackers to it?"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+msgstr[3] ""
+msgstr[4] ""
+msgstr[5] ""
 
 #. count in a dialog box
 #. the Turn off computer / Exit when done window: it waits until no download is still running or finishing (writing its file, being extracted…); {n} = how many are left
@@ -432,6 +458,19 @@ msgstr[3] "{n} تنزيلات"
 msgstr[4] "{n} تنزيلا"
 msgstr[5] "{n} تنزيل"
 
+#. count in phonedl.rs
+#. the phone's message after downloads and their files were deleted, with Undo
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "{n} download and its file deleted"
+msgid_plural "{n} downloads and their files deleted"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+msgstr[3] ""
+msgstr[4] ""
+msgstr[5] ""
+
 #. count in android.rs
 #. a notification's title over several downloads that completed at once; {n} = how many
 #. {n} = a number (keep the braces as they are)
@@ -458,7 +497,8 @@ msgstr[3] "اكتملت {n} تنزيلات"
 msgstr[4] "اكتمل {n} تنزيلا"
 msgstr[5] "اكتمل {n} تنزيل"
 
-#. count in phonekit.rs
+#. count in phonedl.rs; count in phonekit.rs
+#. the phone's message after Pause all, with Undo
 #. {n} = a number (keep the braces as they are)
 msgctxt "@plural"
 msgid "{n} download paused"
@@ -469,6 +509,19 @@ msgstr[2] "{n} تنزيلان متوقفان مؤقتا"
 msgstr[3] "{n} تنزيلات متوقفة مؤقتا"
 msgstr[4] "{n} تنزيلا متوقفا مؤقتا"
 msgstr[5] "{n} تنزيل متوقف مؤقتا"
+
+#. count in phonedl.rs
+#. the phone's message after downloads were removed from the list, with Undo
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "{n} download removed"
+msgid_plural "{n} downloads removed"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+msgstr[3] ""
+msgstr[4] ""
+msgstr[5] ""
 
 #. count in preview.rs
 #. {n} = a number (keep the braces as they are)
@@ -895,6 +948,19 @@ msgstr[3] "{package}: تم استبعاد {n} عناصر، لأن نماذج Goo
 msgstr[4] "{package}: تم استبعاد {n} عنصرا، لأن نماذج Google والاختصارات والمواقع ليست ملفات"
 msgstr[5] "{package}: تم استبعاد {n} عنصر، لأن نماذج Google والاختصارات والمواقع ليست ملفات"
 
+#. count in the Link grabber window
+#. Link grabber, a Hugging Face repository's or GitHub release's status (the cell's hover tip): the site ({site}: "Hugging Face", "GitHub") lets only so many requests through from a computer without an account; {n} minutes to wait
+#. {site} = a web site's name such as "example.com"; {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "{site} lets only so many requests through without an account: try again in {n} minute."
+msgid_plural "{site} lets only so many requests through without an account: try again in {n} minutes."
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+msgstr[3] ""
+msgstr[4] ""
+msgstr[5] ""
+
 #. count in cnl.rs
 #. Click'n'Load window: {site} is a web site's name such as "example.com"
 #. {site} = a web site's name such as "example.com"; {n} = a number (keep the braces as they are)
@@ -1190,12 +1256,12 @@ msgstr "توقف النقل عند إغلاق MDM: التنزيل موجود ف�
 msgid "A NextDNS configuration ID is six letters and digits (0-9, a-f)."
 msgstr "معرف ضبط NextDNS هو ستة أحرف وأرقام (0-9، a-f)."
 
-#. text in the Download video window; text in videophone.rs
+#. tooltip (why a control is greyed) in the Download video window; text in videophone.rs
 #. why "Embed chapters" (and the subtitles) are greyed in Download video: only a part of the video is downloaded, and its chapters and subtitles would be the whole video's
 msgid "A part is saved without the video's chapters and subtitles"
 msgstr "يحفظ جزء دون فصول الفيديو وعناوينه الفرعية"
 
-#. text in the Download video window
+#. tooltip (why a control is greyed) in the Download video window
 #. why Part is greyed in Download video: the page is a playlist, whose videos are downloaded whole
 msgid "A playlist's videos are downloaded whole"
 msgstr "يتم تنزيل مقاطع فيديو قائمة التشغيل بالكامل"
@@ -1324,7 +1390,7 @@ msgstr "أحد مجلداته مفقود"
 msgid "a volume of it isn't there yet"
 msgstr "أحد أجزائه غير موجود بعد"
 
-#. text in the Download video window; text in videophone.rs
+#. tooltip (why a control is greyed) in the Download video window; text in videophone.rs
 #. why the thumbnail-as-cover checkbox is greyed in Download video: the choice is the site's sound in a WebM file, which can't hold a picture
 msgid "A WebM file can't hold a cover: choose M4A, MP3, Opus or FLAC"
 msgstr "لا يمكن لملف WebM أن يحتوي على غلاف: اختر M4A أو MP3 أو Opus أو FLAC"
@@ -1366,7 +1432,7 @@ msgstr "حوالي {size}"
 msgid "about {time} left"
 msgstr "يتبقى حوالي {time}"
 
-#. text in the Options window; text in settingsnames.rs
+#. checkbox in the Options window; text in settingsnames.rs
 #. Options → Archives → Link grabber check box: Click'n'Load, a link site's button that sends its links to a program on this computer (port 9666, as JDownloader)
 msgid "Accept Click'n'Load from web pages (port 9666)"
 msgstr "قبول Click'n'Load من صفحات الويب (المنفذ 9666)"
@@ -1565,7 +1631,7 @@ msgstr "أضف الملحق إلى {name}"
 msgid "Add the free extension: files you download in your browser come here, and videos get a Download button."
 msgstr "أضف الملحق المجاني: الملفات التي تجلبها في مستعرضك تأتي إلى هنا، وتحصل مقاطع الفيديو على زر تنزيل."
 
-#. text in settingsnames.rs; text in the Add torrent window
+#. text in settingsnames.rs; checkbox in the Add torrent window; text in the Add torrent window
 #. Torrent settings: add the trackers of a public tracker list (its address in the box below) to torrents that aren't private, so they find more peers
 msgid "Add the trackers of this public list to public torrents:"
 msgstr "أضف متتبعات هذه القائمة العامة إلى التورنتات العامة:"
@@ -1575,7 +1641,7 @@ msgstr "أضف متتبعات هذه القائمة العامة إلى التو
 msgid "Add them"
 msgstr "أضفها"
 
-#. text in rssdlg.rs
+#. checkbox in rssdlg.rs
 #. RSS feeds window, Download rules: add the torrents to the list without starting them
 msgid "Add them without starting them"
 msgstr "إضافتها دون بدء تشغيلها"
@@ -1599,9 +1665,9 @@ msgstr "إضافة إلى قائمة الانتظار:"
 msgid "Add torrent"
 msgstr "إضافة تورنت"
 
-#. text in the Add torrent window; text in torrentphone.rs
-#. Add trackers window title
+#. button in the Add torrent window; text in the Add torrent window; text in torrentphone.rs
 #. Add torrent, a button: add the new trackers to the torrent already in the download list
+#. Add trackers window title
 msgid "Add trackers"
 msgstr "إضافة متتبعات"
 
@@ -1900,7 +1966,7 @@ msgstr "إرفاق بيانات التعطل (.dmp) أيضا: قد تحتوي ع
 msgid "Also delete the file from disk"
 msgstr "حذف الملف من القرص أيضا"
 
-#. text in the Options window; text in settingsnames.rs
+#. checkbox in the Options window; text in settingsnames.rs
 #. Options → Remote → aria2 RPC check box: also take calls from other devices, on the addresses chosen in Remote's "Listen on"
 msgid "Also from the local network (Remote's Listen on)"
 msgstr "أيضا من الشبكة المحلية (استماع عن بعد)"
@@ -1919,13 +1985,12 @@ msgstr "أخذ الملفات التي يفتحها المستعرض أيضا (P
 msgid "Alt+click the link"
 msgstr "انقر على الرابط مع الضغط على Alt"
 
-#. text in requestedit.rs
+#. checkbox in requestedit.rs
 #. Site rule: check box; on, MDM connects the way a browser does from the first request to these sites, instead of only after a site turned it away ("this site lets only browsers through")
 msgid "Always connect the way a browser does"
 msgstr "الاتصال دائما كما يفعل المستعرض"
 
-#. message or event log entry in the main window; text in settingsnames.rs
-#. View menu: a check item; dark mode on, whatever the system's setting
+#. text in settingsnames.rs
 msgid "Always dark"
 msgstr "داكن دائما"
 
@@ -2239,8 +2304,8 @@ msgid "Austria"
 msgstr "النمسا"
 
 #. checkbox in the Options window; text in the Options window; text in settingsnames.rs
-#. Options → Download panels → Button size: the round button in a feed and over a small video, the button with its words over a big one (the default)
 #. checkbox: the User-Agent is the default browser's, which MDM finds itself
+#. Options → Download panels → Button size: the round button in a feed and over a small video, the button with its words over a big one (the default)
 msgid "Automatic"
 msgstr "تلقائي"
 
@@ -2739,7 +2804,7 @@ msgstr "تحديد الكل"
 msgid "Check feeds every"
 msgstr "التحقق من الموجزات كل"
 
-#. window title in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in helpers.rs; text in helpersphone.rs; text in phoneoptions.rs; text in settingsnames.rs
+#. window title in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in helpers.rs; text in helpersphone.rs; text in phoneoptions.rs; text in settingsnames.rs
 #. Helpers: button: look for newer versions of MDM's own helpers now, and install them
 msgid "Check for updates"
 msgstr "التحقق من وجود تحديثات"
@@ -3143,7 +3208,7 @@ msgstr "الاتصال كما يفعل المستعرض"
 msgid "Connect over uTP too"
 msgstr "الاتصال عبر uTP أيضا"
 
-#. text in the Add torrent window
+#. checkbox in the Add torrent window
 #. Torrent settings: uTP, BitTorrent over UDP, which many peers use (more peers, often faster)
 msgid "Connect over uTP too (UDP)"
 msgstr "الاتصال عبر uTP أيضا (UDP)"
@@ -3187,7 +3252,7 @@ msgstr "الاتصال غير آمن"
 msgid "Connection is secure"
 msgstr "الاتصال آمن"
 
-#. text in a download's Properties window
+#. window title in a download's Properties window; text in a download's Properties window
 #. window title: a download's own request settings (User-Agent, headers, connections, proxy), from File Properties → Connection...
 msgid "Connection settings"
 msgstr "إعدادات الاتصال"
@@ -3791,7 +3856,7 @@ msgstr "عدم الإرسال"
 msgid "Don't show"
 msgstr "عدم الإظهار"
 
-#. text in the Options window; text in settingsnames.rs
+#. checkbox in the Options window; text in settingsnames.rs
 #. checkbox, Options → Downloads: Download complete and MDM's other windows that open by themselves wait while a full-screen game, app or video, a presentation or the locked screen is on, and show when the user is back
 msgid "Don't show pop-ups while a full-screen app or presentation is running"
 msgstr "عدم إظهار النوافذ المنبثقة أثناء تشغيل تطبيق أو عرض تقديمي بملء الشاشة"
@@ -3897,7 +3962,7 @@ msgstr "معلومات ملف التنزيل"
 msgid "Download image"
 msgstr "تنزيل صورة"
 
-#. text in the Add torrent window; text in torrentphone.rs
+#. checkbox in the Add torrent window; text in torrentphone.rs
 #. Add torrent, a checkbox: download the files from their start, to watch a video while it downloads
 msgid "Download in order"
 msgstr "تنزيل بالترتيب"
@@ -4313,7 +4378,7 @@ msgstr "السلفادور"
 msgid "Email"
 msgstr "بريد إلكتروني"
 
-#. text in phonesettings.rs; text in settingsnames.rs; checkbox in the Download video window; text in the Download video window; text in videophone.rs
+#. text in phonesettings.rs; text in settingsnames.rs; checkbox in the Download video window; text in videophone.rs
 #. checkbox in Download video: the chapters a video's page lists (YouTube's, for one) go into the video file, where players show them and skip between them
 msgid "Embed chapters"
 msgstr "تضمين الفصول"
@@ -4475,7 +4540,7 @@ msgstr "الاستثناءات:"
 msgid "Exit"
 msgstr "إنهاء"
 
-#. text in the Options window; text in settingsnames.rs
+#. checkbox in the Options window; text in settingsnames.rs
 #. checkbox, Options → Downloads (#2487): MDM exits once every download is finished
 msgid "Exit MDM when all downloads finish"
 msgstr ""
@@ -4508,7 +4573,7 @@ msgstr "منتهية الصلاحية"
 msgid "Export"
 msgstr "تصدير"
 
-#. text in the Options window
+#. window title in the Options window
 #. window title: Options → Export / Import...: the settings saved to a file or copied as text, and brought back
 msgid "Export / Import settings"
 msgstr "تصدير الإعدادات واستيرادها"
@@ -4800,7 +4865,7 @@ msgstr "البحث عن رمزي"
 msgid "Find peers on the local network"
 msgstr "البحث عن القرناء على الشبكة المحلية"
 
-#. text in phonesettings.rs; text in settingsnames.rs; text in the Add torrent window
+#. text in phonesettings.rs; text in settingsnames.rs; checkbox in the Add torrent window
 #. Torrent settings: the DHT, the network peers use to find each other
 msgid "Find peers through the DHT"
 msgstr "البحث عن القرناء عبر DHT"
@@ -5418,7 +5483,7 @@ msgstr "إخفاء الفئات(&C)"
 msgid "Hide &preview pane"
 msgstr "إخفاء جزء الم&عاينة"
 
-#. text in the Link grabber window; text in grabberphone.rs
+#. checkbox in the Link grabber window; text in grabberphone.rs
 #. Link grabber check box, ticked when it opens: the pictures shown on the browser's page (its images, not links to pictures), which "Download all links" sends with the links, are not shown
 msgid "Hide images located on this web page"
 msgstr "إخفاء الصور الموجودة في صفحة الويب هذه"
@@ -5555,7 +5620,7 @@ msgstr "إذا تمت إضافة رابط تنزيل مكرر:"
 msgid "If existing file is complete, show download complete dialog; otherwise resume it."
 msgstr "إذا كان الملف الموجود كاملا، فاعرض مربع حوار اكتمال التنزيل؛ وإلا فتابعه."
 
-#. text in the Options window; text in settingsnames.rs
+#. checkbox in the Options window; text in settingsnames.rs
 #. Options → DNS settings: checkbox: when the chosen DNS can't be reached, use the system's instead
 msgid "If it can't be reached, use the system's DNS"
 msgstr "إذا تعذر الوصول إليه، فاستخدم DNS الخاص بالنظام"
@@ -5585,7 +5650,7 @@ msgstr "استيراد"
 msgid "Import from a file..."
 msgstr "استيراد من ملف..."
 
-#. text in the Options window; text in settingsio.rs
+#. window title in the Options window; text in settingsio.rs
 #. window title: the settings an import would change, shown before they are applied
 msgid "Import settings"
 msgstr "استيراد الإعدادات"
@@ -6006,7 +6071,7 @@ msgstr "لا يمكن الوصول إلى مجلده الآن"
 msgid "its folder {folder} can't be reached"
 msgstr "يتعذر الوصول إلى مجلده {folder}"
 
-#. text in sharelimits.rs
+#. option (radio button) in sharelimits.rs; text in sharelimits.rs
 #. Share limits: a choice: this torrent's own limits, set below
 msgid "Its own limits:"
 msgstr "حدوده الخاصة:"
@@ -6092,7 +6157,7 @@ msgstr "كيلوبايت/ثانية"
 msgid "KBytes/sec"
 msgstr "كيلوبايت/ثانية"
 
-#. text in helpers.rs
+#. checkbox in helpers.rs
 #. Helpers: checkbox: MDM checks for and installs newer versions of its own yt-dlp, ffmpeg, gallery-dl and Node.js by itself
 msgid "Keep MDM's helpers up to date automatically"
 msgstr "إبقاء البرامج المساعدة لـ MDM محدثة تلقائيا"
@@ -6229,7 +6294,7 @@ msgstr "آخر ظهور"
 msgid "Last try  {last}"
 msgstr "المحاولة الأخيرة {last}"
 
-#. button in gallerydlg.rs; text in galleryphone.rs; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in the Add torrent window; text in torrentphone.rs; text in the Download video window; text in videophone.rs
+#. button in gallerydlg.rs; text in galleryphone.rs; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Add torrent window; text in torrentphone.rs; text in the Download video window; text in videophone.rs
 #. button: not now (download the update later)
 #. button: add it now, start downloading later
 msgid "Later"
@@ -6333,13 +6398,13 @@ msgstr "تحديد مقدار التنزيل"
 msgid "Limit the download speed"
 msgstr "تحديد سرعة التنزيل"
 
-#. text in phonesettings.rs; text in a download's progress window; text in settingsnames.rs
+#. text in phonesettings.rs; checkbox in a download's progress window; text in settingsnames.rs
 #. the phone's Settings → Torrents: a switch; the upload limit is under it
 #. a torrent's progress window, Speed Limiter tab: a limit for what this torrent sends to others
 msgid "Limit uploading"
 msgstr "تحديد الرفع"
 
-#. text in the Add torrent window
+#. checkbox in the Add torrent window
 #. Torrent settings: an upload speed limit for all torrents together, followed by a box with the speed and "KBytes/sec"
 msgid "Limit uploading for all torrents to"
 msgstr "تحديد الرفع لجميع التورنتات إلى"
@@ -6474,7 +6539,7 @@ msgstr "البحث عن الروابط عند وصولها (الاسم، الح�
 msgid "Look up"
 msgstr "بحث"
 
-#. text in the Options window; text in settingsnames.rs
+#. checkbox in the Options window; text in settingsnames.rs
 #. Options → Proxy / Socks → Manual, SOCKS: the proxy turns the sites' names into addresses (socks5h), so this computer's DNS never sees them
 msgid "Look up site names through the proxy"
 msgstr "البحث عن أسماء المواقع عبر الوكيل"
@@ -7299,7 +7364,7 @@ msgstr "قيد النقل..."
 msgid "Mozambique"
 msgstr "موزمبيق"
 
-#. text in the Download video window; text in videophone.rs
+#. tooltip (why a control is greyed) in the Download video window; text in videophone.rs
 #. why "Embed chapters" is greyed in Download video: the choice is a sound converted to MP3, Opus or FLAC, which MDM saves without chapters
 msgid "MP3, Opus and FLAC files are saved without chapters"
 msgstr "يتم حفظ ملفات MP3 وOpus وFLAC بدون فصول"
@@ -7517,9 +7582,9 @@ msgstr "علامة تبويب خاصة جديدة"
 msgid "New queue"
 msgstr "قائمة انتظار جديدة"
 
-#. text in rssdlg.rs
-#. RSS feeds window: the name a new download rule starts with
+#. button in rssdlg.rs; text in rssdlg.rs
 #. RSS feeds window, Download rules: make a new rule
+#. RSS feeds window: the name a new download rule starts with
 msgid "New rule"
 msgstr "قاعدة جديدة"
 
@@ -7635,12 +7700,6 @@ msgstr "لا يوجد مجلد بيانات"
 #. an error: the app has no folder for its torrent data
 msgid "no data folder for torrents"
 msgstr "لا يوجد مجلد بيانات للتورنت"
-
-#. message or event log entry in the main window
-#. event log entry: a torrent got no data for {n} minutes (no peers, or none sending); it keeps looking, and its queue may start the next download meanwhile
-#. {n} = a number (keep the braces as they are)
-msgid "No data for {n} minute: it keeps looking for peers, and its queue may start the next download meanwhile"
-msgstr "لا توجد بيانات منذ {n} دقيقة: يستمر البحث عن قرناء، وقد تبدأ قائمة الانتظار التنزيل التالي في هذه الأثناء"
 
 #. text in phonesystem.rs
 #. the phone's queue: no day is chosen, so the schedule never starts it
@@ -8373,7 +8432,7 @@ msgstr "جزء فقط"
 msgid "Only an administrator can allow this"
 msgstr "يمكن للمسؤول فقط السماح بذلك"
 
-#. text in the Download video window; text in videophone.rs
+#. tooltip (why a control is greyed) in the Download video window; text in videophone.rs
 #. why the thumbnail-as-cover checkbox is greyed in Download video: the choice is a video, which is saved as it is
 msgid "Only an audio file gets a cover: a video is saved as it is"
 msgstr "ملف الصوت فقط هو الذي يحصل على غلاف: يتم حفظ الفيديو كما هو"
@@ -8841,7 +8900,7 @@ msgstr "إيقاف مؤقت"
 msgid "Pause all"
 msgstr "إيقاف الكل مؤقتا"
 
-#. text in settingsnames.rs; text in the Add torrent window
+#. text in settingsnames.rs; checkbox in the Add torrent window
 #. Torrent settings, under "Keep sharing": sharing pauses while the internet connection is metered (mobile data, a phone's hotspot, a Wi-Fi marked as metered)
 msgid "Pause sharing on metered connections (mobile data, hotspots)"
 msgstr "إيقاف البذر مؤقتا على الاتصالات المحدودة (بيانات الجوال، نقاط الاتصال)"
@@ -9004,6 +9063,7 @@ msgid "Press keys..."
 msgstr "اضغط المفاتيح..."
 
 #. button in a dialog box; text in a dialog box
+#. verb: Download File Info's button; for a ZIP, it lists the files inside it to pick those to download (#1775)
 #. title of the message when an unfinished download can't be previewed
 msgid "Preview"
 msgstr "معاينة"
@@ -9199,7 +9259,7 @@ msgstr "ضع نجمة (*) في العنوان حيث توجد الأرقام أ�
 msgid "Put into the video file"
 msgstr "الوضع داخل ملف الفيديو"
 
-#. text in phonesettings.rs; text in settingsnames.rs; text in the Download video window; text in videophone.rs
+#. text in phonesettings.rs; text in settingsnames.rs; checkbox in the Download video window; text in videophone.rs
 #. checkbox in Download video: the picture the site shows for the video (its thumbnail) goes into an audio-only download (MP3, M4A, Opus, FLAC) as its cover, which music players show
 msgid "Put the video's thumbnail in the audio file as its cover"
 msgstr "وضع الصورة المصغرة للفيديو في ملف الصوت كغلاف له"
@@ -9396,7 +9456,7 @@ msgstr "تحديث العنوان"
 msgid "Regional"
 msgstr "إقليمي"
 
-#. text in rssdlg.rs
+#. checkbox in rssdlg.rs
 #. RSS feeds window, Download rules: the two boxes above hold regular expressions
 msgid "Regular expressions"
 msgstr "تعبيرات نمطية"
@@ -9411,7 +9471,7 @@ msgstr ""
 msgid "Reload"
 msgstr "إعادة التحميل"
 
-#. text in extracting archives (a download's log, the Archive password window)
+#. checkbox in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window)
 #. in Archive password: check box: keep the password typed in Options → Archives → Archive passwords, to try it on the next encrypted archives
 msgid "Remember it for other archives"
 msgstr "تذكرها للأرشيفات الأخرى"
@@ -10025,7 +10085,7 @@ msgstr "الإرسال إلى الأجهزة"
 msgid "Send to devices..."
 msgstr "الإرسال إلى الأجهزة..."
 
-#. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
+#. checkbox in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #. Options → Accounts: checkbox: magnet links and .torrent files go to the first account's service, which downloads them; MDM then downloads the files from it (no connections to peers)
 msgid "Send torrents and magnet links to the first account instead of to peers"
 msgstr "إرسال التورنت والروابط المغناطيسية إلى الحساب الأول بدلا من القرناء"
@@ -10325,7 +10385,7 @@ msgstr "إظهار مربع حوار اكتمال التنزيل"
 msgid "Show download progress dialog when a download starts"
 msgstr "إظهار مربع حوار تقدم التنزيل عند بدء التنزيل"
 
-#. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
+#. checkbox in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #. checkbox, Options → Regional: every download speed shown (the list, the progress window, the tray) in Kbit/s, Mbit/s or Gbit/s instead of KB/sec and MB/sec; sizes and speed limits stay in bytes
 msgid "Show download speeds in bits per second (Mbit/s)"
 msgstr ""
@@ -10661,7 +10721,7 @@ msgstr "نعومة النص"
 msgid "Snooze"
 msgstr "تأجيل"
 
-#. text in softgl.rs
+#. window title in softgl.rs; text in softgl.rs
 #. the window's title: Mesa's software renderer, offered where no graphics card draws MDM's windows
 msgid "Software renderer"
 msgstr "عارض البرامج"
@@ -11080,12 +11140,12 @@ msgstr "إيقاف قائمة انتظار التنزيل الرئيسية"
 msgid "Stop sharing"
 msgstr "إيقاف البذر"
 
-#. text in the Add torrent window
+#. checkbox in the Add torrent window
 #. Torrent settings, under "Keep sharing": or stop sharing a finished torrent after sharing it for the number of minutes in the box after it
 msgid "Stop sharing after sharing for"
 msgstr "إيقاف البذر بعد مدة"
 
-#. text in the Add torrent window
+#. checkbox in the Add torrent window
 #. Torrent settings, under "Keep sharing": stop sharing a finished torrent once its share ratio (sent ÷ received) reaches the number in the box after it
 msgid "Stop sharing at a share ratio of"
 msgstr "إيقاف البذر عند نسبة مشاركة"
@@ -12734,12 +12794,6 @@ msgstr "يحتوي هذا التورنت على اسم ملف غير آمن لل
 msgid "This torrent is already in the download list"
 msgstr "هذا التورنت موجود بالفعل في قائمة التنزيلات"
 
-#. text in the Add torrent window
-#. Add torrent, a question: the torrent added is already in the download list, and the new .torrent or magnet link has {n} trackers the list's copy doesn't; answered with the Add trackers button
-#. {n} = a number (keep the braces as they are)
-msgid "This torrent is already in the download list. Add its {n} new tracker to it?"
-msgstr "هذا التورنت موجود بالفعل في قائمة التنزيلات. هل تريد إضافة متعقب جديد ({n}) إليه؟"
-
 #. message or event log entry in the main window
 #. said when a torrent is added again while an action on the same torrent is still running
 msgid "This torrent is busy. Wait for its current operation to finish before adding it again."
@@ -13507,7 +13561,7 @@ msgstr "استخدام برنامج آخر..."
 msgid "Use at most half of my upload speed"
 msgstr "استخدام نصف سرعة الرفع كحد أقصى"
 
-#. text in the Add torrent window
+#. checkbox in the Add torrent window
 #. Torrent settings: all torrents together upload at most half of the connection's upload speed, which MDM measures
 msgid "Use at most half of my upload speed (measured automatically)"
 msgstr "استخدام نصف سرعة الرفع كحد أقصى (تقاس تلقائيا)"
@@ -13568,7 +13622,7 @@ msgstr "استخدام إعدادات النظام"
 msgid "Use the browser's proxy for the downloads it catches"
 msgstr "استخدام وكيل المستعرض للتنزيلات التي يلتقطها"
 
-#. text in sharelimits.rs
+#. option (radio button) in sharelimits.rs; text in sharelimits.rs
 #. Share limits: a choice: the limits of Torrent settings, for all torrents
 msgid "Use the limits in Torrent settings"
 msgstr "استخدام الحدود الموجودة في إعدادات التورنت"
@@ -13601,7 +13655,7 @@ msgstr "هل تريد استخدامها لهذا التورنت؟ يبقى ما
 msgid "Use this folder from now on"
 msgstr "استخدام هذا المجلد من الآن فصاعدا"
 
-#. text in rssdlg.rs
+#. checkbox in rssdlg.rs
 #. RSS feeds window, Download rules: the rule is on
 msgid "Use this rule"
 msgstr "استخدام هذه القاعدة"
@@ -14082,7 +14136,7 @@ msgstr "المواقع التي يمكنها إرسال روابط إلى MDM"
 msgid "Why did a download stop?"
 msgstr "لماذا توقف التنزيل؟"
 
-#. message or event log entry in the main window; text in netcheck.rs
+#. message or event log entry in the main window; window title in netcheck.rs
 #. the window's title (#2545): why MDM can't connect to servers, and what to do
 msgid "Why MDM can't connect"
 msgstr "لماذا لا يستطيع MDM الاتصال"
@@ -14435,7 +14489,7 @@ msgstr "زامبيا"
 msgid "Zimbabwe"
 msgstr "زيمبابوي"
 
-#. text in zipphone.rs; text in zippreview.rs
+#. text in zipphone.rs; window title in zippreview.rs
 #. title of the window that lists the files inside a ZIP on its server, to tick those to download (#1775)
 msgid "Zip preview"
 msgstr "معاينة ZIP"
@@ -14885,24 +14939,6 @@ msgstr "{n} محظور"
 msgid "{n} connections per download"
 msgstr "{n} اتصال لكل تنزيل"
 
-#. text in phonedl.rs
-#. the phone's message after downloads and their files were deleted, with Undo
-#. {n} = a number (keep the braces as they are)
-msgid "{n} download and its file deleted"
-msgstr "{n} تنزيل وملفه محذوف"
-
-#. text in phonedl.rs
-#. the phone's message after Pause all, with Undo
-#. {n} = a number (keep the braces as they are)
-msgid "{n} download paused"
-msgstr "{n} تنزيل متوقف مؤقتا"
-
-#. text in phonedl.rs
-#. the phone's message after downloads were removed from the list, with Undo
-#. {n} = a number (keep the braces as they are)
-msgid "{n} download removed"
-msgstr "{n} تنزيل تمت إزالته"
-
 #. text in statswin.rs
 #. Statistics window: lines of the record that couldn't be read (cut short, edited); {n} is how many
 #. {n} = a number (keep the braces as they are)
@@ -15113,12 +15149,6 @@ msgstr "لا يحتوي {site} على مستودع أو مجلد أو إصدار
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 msgid "{site} is getting too many requests from this computer: try again later."
 msgstr "يتلقى {site} الكثير من الطلبات من هذا الكمبيوتر: حاول مرة أخرى لاحقا."
-
-#. text in the Link grabber window
-#. Link grabber, a Hugging Face repository's or GitHub release's status (the cell's hover tip): the site ({site}: "Hugging Face", "GitHub") lets only so many requests through from a computer without an account; {n} minutes to wait
-#. {site} = a web site's name such as "example.com"; {n} = a number (keep the braces as they are)
-msgid "{site} lets only so many requests through without an account: try again in {n} minute."
-msgstr "يسمح {site} بمرور عدد محدود فقط من الطلبات دون حساب: حاول مرة أخرى بعد {n} دقيقة."
 
 #. text in the Link grabber window
 #. Link grabber, a Hugging Face repository's or GitHub release's status (the cell's hover tip): the site ({site}) lets only so many requests through without an account, and didn't say for how long
@@ -17154,6 +17184,12 @@ msgstr "Adwaita"
 msgctxt "menu"
 msgid "Aero"
 msgstr "Aero"
+
+#. menu command in the main window
+#. View menu: a check item; dark mode on, whatever the system's setting
+msgctxt "menu"
+msgid "Always dark"
+msgstr ""
 
 #. menu command in the main window
 #. View → Draw with: a greyed note under the choices; the choice takes effect when MDM is started again
