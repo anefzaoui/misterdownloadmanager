@@ -16644,6 +16644,15 @@ impl App {
             &tip,
         );
         self.check_visible_missing(&ids, r.visible_rows.clone(), &ctx);
+        // Off-screen performance checks only (MDM_TEST_LIST_BENCH, #2726).
+        let running = self.running();
+        crate::listbench::step(
+            &mut self.list,
+            ids.len(),
+            r.visible_rows.clone(),
+            running,
+            &ctx,
+        );
         if self.list.has_keys() {
             self.tree_keys = false;
             self.toolbar_keys = false;
@@ -20532,6 +20541,7 @@ impl eframe::App for App {
     /// (#162). A command that opens a window gets the UI pass that creates it, minimized or not
     /// (no window is raised or focused for it beyond what the command itself does).
     fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        crate::listbench::frame_begin();
         crate::renderer::present_unpaced(frame);
         // MDM's own work: not counted as the graphics API's time to its first frame (#280).
         crate::renderer::own_work_begin();
@@ -20552,6 +20562,7 @@ impl eframe::App for App {
 
     fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
         self.paint_frame(ui, frame);
+        crate::listbench::frame_end();
     }
 }
 
