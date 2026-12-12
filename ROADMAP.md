@@ -604,6 +604,10 @@ Everything below ships together, in version 0.6.0, the next release.
   while the main window is hidden, opens again where it was left at its size, and stays on top
   unless its menu says otherwise; the tray icon's panel shows each download's share too
   ([#2741](https://github.com/anefzaoui/misterdownloadmanager/issues/2741))
+- ✅ **Downloads → Statistics...**: how much, how fast, from where and how reliably MDM downloaded,
+  for today, the last 7 or 30 days, this year or all time, from MDM's own record of finished,
+  failed and removed downloads, kept on the computer only; the phone's page comes later
+  ([#2434](https://github.com/anefzaoui/misterdownloadmanager/issues/2434))
 - ✅ Bilibili videos download again: its video servers send a file only in pieces of limited size and
   turned away MDM's whole-file request as a bot check; MDM now asks such a server for its file in
   pieces, on several connections, and goes on so after a pause
