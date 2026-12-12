@@ -17,7 +17,12 @@ writing anything. In short:
   request to it.
 - Any change people can see (one pixel counts) shows screenshots in the pull request's
   description: every changed window and state, before and after, light and dark, German and
-  Arabic, the whole window at 1x. No screenshots, no merge.
+  Arabic, the whole window at 1x. No screenshots, no merge. A new message, a new state, a
+  changed label or "only the status text" IS a visible change; `Screenshots: none (<why>)` is
+  only for a change with nothing on screen at all.
+- Before opening a pull request, check its description the way CI will: save it to a file and
+  run `python tools/ci/pr_body.py --body-file <file>` in your branch; fix every error first. An
+  outside pull request that fails `pr-screenshots` becomes a draft and isn't reviewed.
 - A new feature starts with an issue where its design is agreed.
 - Run it for real and write `Verified:` and `Not verified:`; every visible text goes through
   `crate::i18n`; clean room: nothing from any other download manager.

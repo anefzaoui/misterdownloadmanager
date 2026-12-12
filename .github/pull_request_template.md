@@ -10,7 +10,10 @@ screenshots is not merged. -->
 <!-- One pixel of visible change = screenshots, in detail: every changed window and state,
 BEFORE (main) and AFTER (this branch), light and dark, German (de) and Arabic (ar), the whole
 window at 1x; a new feature shows every step. How: CONTRIBUTING.md#screenshots.
-Nothing to see at all? Replace the table with: Screenshots: none (<why>) -->
+A new message, a new state, a changed label or "only the status text" IS a visible change.
+Nothing on screen at all (a log line, a test, CI)? Replace the table with: Screenshots: none (<why>)
+Check this description first: python tools/ci/pr_body.py --body-file <this text saved to a file>
+Without them, a pull request from outside becomes a draft and isn't reviewed. -->
 
 | Before | After |
 |---|---|

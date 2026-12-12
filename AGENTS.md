@@ -32,6 +32,16 @@ most often skip. A pull request that breaks them is not merged.
    from where it starts to its result. How: [CONTRIBUTING.md#screenshots](CONTRIBUTING.md#screenshots)
    and [tools/shots/README.md](tools/shots/README.md). Only a change with nothing to see writes
    `Screenshots: none (<why>)`. Never claim a visual result you did not capture.
+   **"Small" is still visible.** A new message, a new state, a changed label, a changed colour or
+   "only the status text" IS a visible change and needs its screenshots; "the window's only
+   change is the status text" is never a reason to skip them. Nothing to see means nothing on
+   screen at all (a log line, a test, CI).
+   **Check the description before you open the pull request**, the way CI will: write it to a
+   file and run `python tools/ci/pr_body.py --body-file <description.md>` in your branch (it
+   reads the files from `git diff --name-only origin/main...HEAD`). Fix every error first. A pull
+   request from outside that fails `pr-screenshots` is turned into a draft and labelled
+   `needs-screenshots`; it is not reviewed until the check passes, and closed after 3 days if it
+   still fails.
 2. **New features start with an issue.** Agree the design in an issue first and link it in the
    changelog entry; don't open a feature pull request on your own design.
 3. **Run it for real.** Build it and run the real program the way a person would (a separate data

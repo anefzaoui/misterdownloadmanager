@@ -74,6 +74,25 @@ How: [tools/shots/README.md](tools/shots/README.md) takes them off-screen with y
 pull request. A change with truly nothing to see (a test, CI, a translation file) says
 `Screenshots: none (<why>)` in its description and shows its proof (a table, a log) instead.
 
+**Small changes count.** A new message, a new state, a changed label, a changed colour or "only
+the status text" is a visible change: it needs its screenshots like any other. "The window's
+only change is the status text" is not a reason for `Screenshots: none`; that line is only for
+a change with nothing on screen at all.
+
+**Check before you open it.** Write the description to a file and run, in your branch:
+
+```
+python tools/ci/pr_body.py --body-file <description.md>
+```
+
+It checks the description against the files your branch changes (`git diff --name-only
+origin/main...HEAD`) exactly as the pull request check will. The check runs on every pull
+request as soon as it opens, forks included. When a pull request from outside fails
+`pr-screenshots`, it is turned into a draft, labelled `needs-screenshots`, and a comment lists
+what to capture; it is not reviewed until the check passes, and it is closed after 3 days if it
+still fails. Edit the description to add the images: the check runs again, and the label comes
+off when it passes.
+
 ## New features: an issue first
 
 Before you build a new feature, open an issue (or comment on the existing one) describing how it
