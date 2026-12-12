@@ -362,7 +362,8 @@ impl PlaylistView {
         let text = crate::i18n::fmt(
             // i18n: under a playlist's file name template: the name the first video will be saved under; {name} is a file name
             crate::i18n::t("First file: {name}"),
-            &[("name", &crate::i18n::isolate(&name))],
+            // Its extension after it, as the window reads (#2685).
+            &[("name", &crate::i18n::file_name(&name))],
         );
         let rc = winui::fit(
             ui,

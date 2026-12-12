@@ -5306,6 +5306,18 @@ impl App {
                     }
                 }
             }
+            // Add torrent, open: add-torrent:excluded opens its Excluded names window (the docs'
+            // screenshots); add-torrent:ok presses Download Now (off-screen test copies).
+            "add-torrent" if tab == "excluded" => {
+                if let Some(d) = &mut self.torrent_dlg {
+                    d.open_excluded();
+                }
+            }
+            "add-torrent" if tab == "ok" && crate::offscreen() => {
+                if let Some(d) = &mut self.torrent_dlg {
+                    d.press_download();
+                }
+            }
             // `ban-peer:<ip:port>`: the first download's Peers tab → Ban this peer (off-screen
             // test copies).
             "ban-peer" if first.is_some() && !tab.is_empty() && crate::offscreen() => {
@@ -7983,11 +7995,13 @@ impl App {
         let can_hide = !crate::unix::on_wayland();
         #[cfg(not(target_os = "linux"))]
         let can_hide = true;
-        let wanted = self.tray.is_some()
-            && self.settings.minimize_to_tray
-            && can_hide
-            && !self.exiting
-            && self.tray_icon() != crate::tray::Icon::Gone;
+        let wanted = crate::tray::minimize_hides(
+            self.tray.is_some(),
+            self.settings.minimize_to_tray,
+            can_hide,
+            self.exiting,
+            self.tray_icon(),
+        );
         // Windows: the minimize command itself is caught (win32), so the window goes straight to
         // the tray, never minimized (an idle app runs no frame while minimized: it wouldn't see).
         #[cfg(windows)]
@@ -9652,6 +9666,7 @@ impl App {
             .with_playlist_template(&self.settings.playlist_name_template)
             .with_music_folder(music)
             .with_shared_lookup(shared)
+            .with_size(self.settings.video_size)
     }
 
     /// Download video from a page → Download Now / Later; or the browser's quality menu's
@@ -10360,7 +10375,8 @@ impl App {
                 &self.rt,
                 ctx,
             )
-            .with_one_folder(self.settings.one_folder),
+            .with_one_folder(self.settings.one_folder)
+            .with_excluded(self.settings.torrent_excluded.clone()),
         );
     }
 
@@ -11036,13 +11052,37 @@ impl App {
             self.save_rss();
             return;
         }
+        // Excluded names (#2696): their files left out; none left, not added.
+        let chosen =
+            crate::filematch::Excluded::new(&self.settings.torrent_excluded).chosen(&meta.files);
+        let files = (!chosen.iter().zip(&meta.files).all(|(c, f)| *c || f.padding)).then(|| {
+            chosen
+                .iter()
+                .enumerate()
+                .filter(|(_, c)| **c)
+                .map(|(i, _)| i)
+                .collect::<Vec<_>>()
+        });
+        if files.as_ref().is_some_and(Vec::is_empty) {
+            tracing::info!("rss: rule {:?}: {title}: every file excluded", r.name);
+            self.rss.note(
+                now,
+                crate::i18n::fmt(
+                    // i18n: RSS feeds window, under the rules: not added, because every file of it is named in Add torrent → Excluded names
+                    crate::i18n::t("{title}: not added: every file of it is an excluded name"),
+                    &[("title", &title_i)],
+                ),
+            );
+            self.save_rss();
+            return;
+        }
         let hash = meta.info_hash.clone();
         let from_magnet = false;
         self.add_torrent(crate::torrentdlg::TorrentAdd {
             existing: Vec::new(),
             meta,
             dir,
-            files: None,
+            files,
             category: Category::Torrents,
             start_now: !r.later,
             from_magnet,
@@ -20029,6 +20069,14 @@ impl App {
                     true
                 }
             };
+            // Excluded names... answered OK (#2696): kept for every torrent from now on.
+            if let Some(names) = self.torrent_dlg.as_mut().and_then(|t| t.take_excluded())
+                && names != self.settings.torrent_excluded
+            {
+                tracing::info!("torrent: {} excluded file names", names.len());
+                self.settings.torrent_excluded = names;
+                self.dirty = true;
+            }
             // In the list already: Add trackers gives it the new ones (#2738).
             let give = self.torrent_dlg.as_mut().and_then(|t| t.take_trackers());
             if let Some((hash, list)) = give
@@ -20061,7 +20109,15 @@ impl App {
         if let Some(v) = &mut self.video_dlg {
             // Send to (#2141): the paired MDMs.
             v.peers = peers.iter().map(|p| p.name.clone()).collect();
-            match v.show(ctx, &self.rt) {
+            let outcome = v.show(ctx, &self.rt);
+            // The size the user gives the window (#2848), for its next opening; kept as it
+            // changes (saved at most once a second), as Link grabber's is. Not on a phone, whose
+            // page has no size of its own.
+            if !phone::active(ctx) && self.settings.video_size != Some(v.size()) {
+                self.settings.video_size = Some(v.size());
+                self.dirty = true;
+            }
+            match outcome {
                 Outcome::Open => {}
                 Outcome::Closed => self.video_dlg = None,
                 Outcome::Done(out) => {

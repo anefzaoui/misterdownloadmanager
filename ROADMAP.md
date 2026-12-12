@@ -647,6 +647,7 @@ Everything below ships together, in version 0.6.0, the next release.
 
 - ✅ The notification-area icon's library moves to tray-icon 0.27 on every system
 - ✅ Download video: a long error is shown whole (it scrolls, and copies from its right-click menu), and the window can be resized, the list taking the room, never larger than the screen allows ([#2848](https://github.com/anefzaoui/misterdownloadmanager/issues/2848))
+- ✅ Download video opens at the size it was left at, and an Arabic (right-to-left) file name keeps its extension after it in the File name box and a playlist's First file line ([#2848](https://github.com/anefzaoui/misterdownloadmanager/issues/2848), [#2685](https://github.com/anefzaoui/misterdownloadmanager/issues/2685))
 - ✅ MDM's own Windows calls move to windows-sys 0.101; Windows 7's build keeps its checks
 - ✅ Linux: the clipboard watch sets the clipboard up once, instead of every 2 seconds (each time a warning in a GNOME Wayland session) ([#2444](https://github.com/anefzaoui/misterdownloadmanager/issues/2444))
 - ✅ Linux: a normal Exit ends without the window system's clean-up, which crashed on some systems after everything was saved ([#2526](https://github.com/anefzaoui/misterdownloadmanager/issues/2526))
@@ -697,8 +698,9 @@ Everything below ships together, in version 0.6.0, the next release.
   out of Complete, paused, and Resume downloads them
   ([#2800](https://github.com/anefzaoui/misterdownloadmanager/issues/2800))
 - ✅ Torrents: **Save .torrent file as...** in the right-click menu's **Torrent** submenu saves the `.torrent` MDM keeps for a torrent (a magnet link's too, once its files are known) ([#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
-- ✅ Torrents: **Open torrent file...** takes several `.torrent` files at once, their Add torrent windows one after the other ([#2679](https://github.com/anefzaoui/misterdownloadmanager/issues/2679)); **Torrent settings → Add the .torrent files saved in this folder**, a watched folder whose files open Add torrent or are added without asking, never moved or deleted ([#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
 - ✅ Torrents: a torrent's **Peers** tab → right-click → **Add peers...** (by address and port, asked at once) and **Ban this peer** (every torrent lets it go and never connects to it again; the list in **Torrent settings → Banned peers...**), and the peers a magnet link names (`x.pe`) asked first ([#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
+- ✅ Torrents: excluded file names (**Add torrent → Excluded names...**: `*.lnk`, `*.exe`, one a line): their files start unticked in every torrent added, and RSS rules leave them out ([#2696](https://github.com/anefzaoui/misterdownloadmanager/issues/2696), [#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
+- ✅ Torrents: **Open torrent file...** takes several `.torrent` files at once, their Add torrent windows one after the other ([#2679](https://github.com/anefzaoui/misterdownloadmanager/issues/2679)); **Torrent settings → Add the .torrent files saved in this folder**, a watched folder whose files open Add torrent or are added without asking, never moved or deleted ([#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
 - ✅ Torrents: rename a file or folder inside a torrent (**Torrent → Files...**, right-click → **Rename...** or F2, and on the phone), on the disk too, while it downloads or shares; its pieces are kept and the new names last through restarts ([#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
 - ✅ Torrents: file priorities per file and folder (Maximum, High, Normal, Skip) in **Add torrent**, **Torrent → Files...** (several rows picked at once) and the phone's file list; the highest-priority files' pieces come first, kept across restarts ([#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
 - ✅ Scheduler: the Schedule tab's check boxes, lines and time boxes in one column
@@ -707,6 +709,7 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ A CDN that keeps a copy of a file on each of its servers (each its own date, no ETag) no longer stops a download as a changed file: the other copy's bytes are compared with the download's at three places, and the download goes on with both when they are the same ([#2730](https://github.com/anefzaoui/misterdownloadmanager/issues/2730))
 - ✅ Chromium browsers: a download another extension starts under a name of its own keeps that name when MDM's add-on takes it, as it already did when the add-on left it to the browser ([#2896](https://github.com/anefzaoui/misterdownloadmanager/issues/2896), [#2730](https://github.com/anefzaoui/misterdownloadmanager/issues/2730))
 - ✅ A download whose server never says the size is no longer listed as complete when it was cut short: MDM asks the server once more when it ends, and fails it when the file goes on; where nothing can tell, its log says the size couldn't be checked ([#2222](https://github.com/anefzaoui/misterdownloadmanager/issues/2222))
+- ✅ A failed download names its server and what happened (refused, reset, not found, unreachable, no answer in time, lost while receiving) instead of "network error"; a server that never answers fails the download after about a minute instead of over three, and the download's window says why while it tries again instead of "Connecting..." ([#2730](https://github.com/anefzaoui/misterdownloadmanager/issues/2730))
 - ✅ Mesa's software renderer (llvmpipe) downloads from MDM's own build of Mesa, made from
   pal1000's mesa-dist-win: about 15 MB on 64-bit Windows and 13 MB on 32-bit instead of 66 MB,
   built for Windows 7 and later, the same renderer
@@ -2778,7 +2781,10 @@ Everything below ships together, in version 0.6.0, the next release.
   [#534](https://github.com/anefzaoui/misterdownloadmanager/issues/534),
   [#527](https://github.com/anefzaoui/misterdownloadmanager/issues/527),
   [#590](https://github.com/anefzaoui/misterdownloadmanager/issues/590),
-  [#779](https://github.com/anefzaoui/misterdownloadmanager/issues/779))
+  [#779](https://github.com/anefzaoui/misterdownloadmanager/issues/779)); Minimize to the notification
+  area too, every time, checked again on Windows 10 for the same reports in 0.5.2
+  ([#2609](https://github.com/anefzaoui/misterdownloadmanager/issues/2609),
+  [#2928](https://github.com/anefzaoui/misterdownloadmanager/issues/2928))
 - ✅ The window no longer freezes while Explorer is slow to answer about MDM's notification-area
   icon: it is asked beside the window
   ([#747](https://github.com/anefzaoui/misterdownloadmanager/issues/747))

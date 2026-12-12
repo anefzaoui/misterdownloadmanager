@@ -2503,6 +2503,12 @@ msgstr "hætt við"
 msgid "cannot connect to the server"
 msgstr "Ekki tókst að tengjast netþjóninum"
 
+#. text in errors.rs
+#. a download failed: MDM couldn't open a connection to its server ({host})
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+msgid "cannot connect to {host}"
+msgstr ""
+
 #. message or event log entry in the main window
 #. {text} = text the user searched for (keep the braces as they are)
 msgid "Cannot find \"{text}\""
@@ -4421,6 +4427,17 @@ msgstr "Dæmi:"
 msgid "Exceptions:"
 msgstr "Undantekningar:"
 
+#. text in settingsnames.rs; text in the Add torrent window; text in torrentphone.rs
+#. Import settings: Add torrent: the file names whose files start unticked (*.lnk, *.exe)
+#. Excluded names window title (Add torrent → Excluded names...)
+msgid "Excluded file names"
+msgstr ""
+
+#. button in the Add torrent window
+#. the trailing ... means it opens a window: keep it
+msgid "Excluded names..."
+msgstr ""
+
 #. text in the tray icon's menu
 #. verb: quit the app
 msgid "Exit"
@@ -4731,6 +4748,11 @@ msgstr "Skrár fara í: {folder}"
 msgid "Files in the queue"
 msgstr "Skrár í biðröðinni"
 
+#. text in the Add torrent window
+#. Excluded names: above the multi-line box; keep *.lnk and *.exe as they are
+msgid "Files named like these start unticked (*.lnk, *.exe), one a line:"
+msgstr ""
+
 #. message or event log entry in the main window
 #. why a .torrent from the watched folder wasn't added: files of its names are already in the folder (MDM never writes into them unasked)
 msgid "files of its names are already in {folder}"
@@ -4915,6 +4937,11 @@ msgstr "Í 30 mínútur"
 #. Snooze menu of the Download complete window: show no Download complete window for this long
 msgid "For 8 hours"
 msgstr "Í 8 klukkustundir"
+
+#. text in the Add torrent window
+#. Excluded names: under the box; they apply to every torrent added from now on, RSS rules included
+msgid "For every torrent added from now on; RSS rules leave these files out."
+msgstr ""
 
 #. text in the Batch download window
 #. {address} = an example web address with a * in the file name
@@ -7390,6 +7417,11 @@ msgid "Name (Z to A)"
 msgstr "Nafn (Ö til A)"
 
 #. text in filematch.rs
+#. Excluded file names: a line starting with ! or - (which would name every other file); {line} is the line
+msgid "Name the files to leave out, without ! or -: {line}"
+msgstr ""
+
+#. text in filematch.rs
 #. the hint in the search box over a torrent's files: type part of a name, a pattern such as *.srt, or a regular expression between slashes; keep "*.srt" and "/regex/" as they are
 msgid "Name, *.srt or /regex/"
 msgstr "Heiti, *.srt eða /regluleg segð/"
@@ -7941,7 +7973,7 @@ msgstr "Nei, ekki deila"
 msgid "Node.js: unlocks YouTube's qualities"
 msgstr "Node.js: opnar fyrir YouTube-gæði"
 
-#. text in the Options window; text in phone.rs; text in settingsnames.rs; text in the Add torrent window; text in the Download video window
+#. text in the Options window; text in phone.rs; text in settingsnames.rs; text in the Add torrent window; text in torrentphone.rs; text in the Download video window
 #. the phone's Home page: no queue has a start time set
 #. the phone's Home page: nothing is uploading (a speed's place)
 #. Import settings: no watched folder
@@ -8024,6 +8056,11 @@ msgstr "Ekki vefslóð rekjara: {line}"
 #. under the search box over a torrent's files: what was typed between slashes is not a valid regular expression, so the list shows every file
 msgid "Not a valid regular expression: every file is shown"
 msgstr "Ógild regluleg segð: allar skrár eru sýndar"
+
+#. text in filematch.rs
+#. Excluded file names: a line between slashes that isn't a valid regular expression; {line} is the line
+msgid "Not a valid regular expression: {line}"
+msgstr ""
 
 #. text in requestedit.rs
 #. a download's Connection settings: a line of the Mirrors box isn't a web address; {address} is what was typed; keep https:// as it is
@@ -11797,10 +11834,28 @@ msgid "The connection to the site broke off. Check the phone's internet connecti
 msgstr "Tengingin við vefinn rofnaði. Athugaðu internettengingu símans og leitaðu svo aftur."
 
 #. text in errors.rs
+#. a download failed: the connection to its server ({host}) failed, for the reason in brackets after it
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+msgid "the connection to {host} failed"
+msgstr ""
+
+#. text in errors.rs
 #. a helper (yt-dlp, ffmpeg) couldn't be downloaded: the connection to its server ({host}) was cut as it opened
 #. {host} = a server name such as "example.com" (keep the braces as they are)
 msgid "the connection to {host} was cut: a firewall, or a network that blocks it"
 msgstr "tengingin við {host} rofnaði: eldveggur eða net sem hindrar hana"
+
+#. text in errors.rs
+#. a download failed: the connection to its server ({host}) broke while the file was arriving
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+msgid "the connection to {host} was lost while receiving data"
+msgstr ""
+
+#. text in errors.rs
+#. a download failed: the connection to its server ({host}) was reset (cut by the server or something on the way) before the answer came
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+msgid "the connection to {host} was reset"
+msgstr ""
 
 #. text in phonesystem.rs
 #. why a download failed (phone): the connection broke during the download
@@ -12208,6 +12263,12 @@ msgstr "Síða leitarvélarinnar"
 #. an FTPS (or other TLS) connection could not be secured
 msgid "the secure connection failed"
 msgstr "Örugg tenging mistókst"
+
+#. text in errors.rs
+#. a download failed: the secure (HTTPS) connection to its server ({host}) failed
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+msgid "the secure connection to {host} failed"
+msgstr ""
 
 #. text in errors.rs
 #. a helper (yt-dlp, ffmpeg) couldn't be downloaded: the secure connection to its server ({host}) failed, usually because an antivirus or a proxy reads secure (HTTPS) connections with a certificate of its own
@@ -14894,10 +14955,22 @@ msgid "{host} answered {status}"
 msgstr "{host} svaraði {status}"
 
 #. text in errors.rs
+#. a download failed: its server's name ({host}, such as cdn.example.com) has no address (not found by the DNS)
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+msgid "{host} could not be found"
+msgstr ""
+
+#. text in errors.rs
 #. a helper (yt-dlp, ffmpeg) couldn't be downloaded: its server's name ({host}, such as api.github.com) wasn't found
 #. {host} = a server name such as "example.com" (keep the braces as they are)
 msgid "{host} could not be found: no connection, or a network that blocks it"
 msgstr "{host} fannst ekki: engin tenging eða net sem hindrar hana"
+
+#. text in errors.rs
+#. a download failed: there is no way to its server ({host}); the network may be down
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+msgid "{host} could not be reached"
+msgstr ""
 
 #. text in errors.rs
 #. a helper (yt-dlp, ffmpeg) couldn't be downloaded: there is no way to its server ({host}); the network may be down
@@ -14907,9 +14980,16 @@ msgstr "ekki tókst að ná í {host}: athugaðu tenginguna"
 
 #. text in errors.rs
 #. a helper (yt-dlp, ffmpeg) couldn't be downloaded: its server ({host}) didn't answer in time
+#. a download failed: its server ({host}, such as cdn.example.com or 192.168.1.5:8080) didn't answer in time
 #. {host} = a server name such as "example.com" (keep the braces as they are)
 msgid "{host} did not answer in time"
 msgstr "{host} svaraði ekki í tæka tíð"
+
+#. text in errors.rs
+#. a download failed: its server ({host}) or something on the way refused the connection
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+msgid "{host} refused the connection"
+msgstr ""
 
 #. text in errors.rs
 #. a helper (yt-dlp, ffmpeg) couldn't be downloaded: its server ({host}) or something on the way refused the connection
@@ -15434,6 +15514,11 @@ msgstr "{title}: bætt við af {rule}"
 #. RSS feeds window, under the rules: a rule's article is a torrent the list already has
 msgid "{title}: already in the list"
 msgstr "{title}: þegar á listanum"
+
+#. message or event log entry in the main window
+#. RSS feeds window, under the rules: not added, because every file of it is named in Add torrent → Excluded names
+msgid "{title}: not added: every file of it is an excluded name"
+msgstr ""
 
 #. message or event log entry in the main window
 #. RSS feeds window, under the rules: not added, because files of its names are already in the folder (MDM never writes into them unasked)

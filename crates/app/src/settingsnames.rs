@@ -919,6 +919,12 @@ pub const NAMES: &[(&str, &str, How)] = &[
         How::Plain,
     ),
     (
+        "torrent_excluded",
+        // i18n: Import settings: Add torrent: the file names whose files start unticked (*.lnk, *.exe)
+        crate::i18n::mark("Excluded file names"),
+        How::Plain,
+    ),
+    (
         "torrent_stop_idle",
         crate::i18n::mark("Stop the torrent engine when no torrent is running"),
         How::Plain,
