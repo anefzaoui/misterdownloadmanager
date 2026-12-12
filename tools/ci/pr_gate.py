@@ -190,7 +190,8 @@ def screenshots_comment(repo: str, shown: list[str], feature: bool,
                         issue_missing: list[str]) -> str:
     """The one comment on an outside author's pull request whose screenshots are missing."""
     base = f"https://github.com/{repo}/blob/main"
-    listed = [f"- `{f}` ({kind(f)})" for f in shown[:SHOWN_FILES]]
+    # A file name is the contributor's text: no backtick may end the code span it sits in.
+    listed = [f"- `{f.replace('`', '')}` ({kind(f)})" for f in shown[:SHOWN_FILES]]
     if len(shown) > SHOWN_FILES:
         listed.append(f"- and {len(shown) - SHOWN_FILES} more")
     kinds = {kind(f) for f in shown}
@@ -233,7 +234,7 @@ def screenshots_comment(repo: str, shown: list[str], feature: bool,
     if issue_missing:
         parts += [
             "",
-            f"Also: this pull request adds a new feature ({', '.join(f'`{f}`' for f in issue_missing)}, "
+            f"Also: this pull request adds a new feature ({', '.join('`' + f.replace('`', '') + '`' for f in issue_missing)}, "
             "under `### Added`) without the issue where its design was agreed. Link it as a full "
             f"address, `https://github.com/{repo}/issues/<N>`, in the entry or in the description.",
         ]
