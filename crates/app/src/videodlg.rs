@@ -240,6 +240,11 @@ pub struct VideoDialog {
     /// How much taller than its least the user made the window (#2848), set each frame: the
     /// list of choices (or of a playlist's videos) takes it, the rows under it go lower.
     grown: f32,
+    /// The window as the user last left it, for its next opening (settings.video_size, #2848):
+    /// its client's width and how much taller than its least it was, in the layout's points.
+    /// Kept as the height it gains, not as a height: its least changes with the rows a video or
+    /// a playlist shows (Sound, Split into chapters'), which the next opening may not have.
+    size: [f32; 2],
 }
 
 // The phone's Download video page, built from phonekit's parts.
@@ -432,7 +437,22 @@ impl VideoDialog {
             thumb_slot: None,
             phone_ui: Default::default(),
             grown: 0.0,
+            size: [LEAST_W, 0.0],
         }
+    }
+
+    /// The window as the user last left it (settings.video_size, #2848): its client's width and
+    /// the height it gained over its least; none: its least.
+    pub fn with_size(mut self, size: Option<[u32; 2]>) -> Self {
+        if let Some([w, extra]) = size {
+            self.size = [(w as f32).max(LEAST_W), extra as f32];
+        }
+        self
+    }
+
+    /// The window's size to keep for its next opening ([`Self::with_size`]).
+    pub fn size(&self) -> [u32; 2] {
+        self.size.map(|v| v.max(0.0).round() as u32)
     }
 
     /// Embed chapters ticked or not (settings.video_chapters, #827).
@@ -1153,12 +1173,18 @@ impl VideoDialog {
                 "video-page",
                 "Download video from a page",
                 [LEAST_W, height],
-                [LEAST_W, height],
+                // It opens as the user last left it (#2848), as Link grabber and the Scheduler do.
+                [self.size[0], height + self.size[1]],
                 false,
                 winui::BG(),
                 |ui, o, size| {
                     ui.ctx().data_mut(|d| d.insert_temp(width_key(), size[0]));
                     self.grown = (size[1] - height).max(0.0);
+                    // Maximized, it is still left at the size it was given (as Windows restores
+                    // it), as Link grabber's is.
+                    if ui.ctx().input(|i| i.viewport().maximized) != Some(true) {
+                        self.size = [size[0], self.grown];
+                    }
                     self.body(ui, o, rt)
                 },
             )
@@ -1972,7 +1998,8 @@ impl VideoDialog {
             label(ui, 328.0 + PREVIEW_ROW + SUBS_ROW, labels[5], shade);
         } else {
             let name_rc = r(o, bx, 284.0, (width(ui.ctx()) - 11.0) - bx - 6.0 - cw, 21.0);
-            let name_resp = winui::edit(ui, name_rc, &mut self.name, true, false);
+            // A file name's box (#2685): an Arabic name's extension after it, as the window reads.
+            let name_resp = winui::name_edit(ui, name_rc, &mut self.name, true);
             // Checked as it is typed: a name too long is red and says why, before Download Now.
             if let Some(problem) = self.name_problem() {
                 winui::error_frame(ui.painter(), name_rc);
@@ -5212,6 +5239,20 @@ mod tests {
             Outcome::Open
         ));
         body_frame(ctx, d, rt, frame_input(vec![button(false)]))
+    }
+
+    /// #2848: the size the user left the window at is kept for its next opening (as Link
+    /// grabber's and the Scheduler's are): its width, and the height it gained over its least,
+    /// never under its least width.
+    #[test]
+    fn the_windows_size_is_kept_for_its_next_opening() {
+        let d = VideoDialog::new(PathBuf::from("videos"));
+        assert_eq!(d.size(), [LEAST_W as u32, 0]);
+        let d = VideoDialog::new(PathBuf::from("videos")).with_size(Some([760, 200]));
+        assert_eq!(d.size(), [760, 200]);
+        assert_eq!(d.size, [760.0, 200.0]);
+        let d = VideoDialog::new(PathBuf::from("videos")).with_size(Some([300, 40]));
+        assert_eq!(d.size(), [LEAST_W as u32, 40]);
     }
 
     /// #2848: the window made wider and taller, its rows follow: Cancel is at the new right

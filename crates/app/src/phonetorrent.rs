@@ -81,6 +81,7 @@ impl App {
         // one is (`start_torrent`); Stop sharing one the session alone shares (Some(false)).
         let mut share: Option<bool> = None;
         let mut add_peers = false;
+        let mut edit_tracker: Option<String> = None;
         crate::phonekit::scroll(
             &mut body,
             egui::Id::unique(("phone-torrent", p.id, p.tab)),
@@ -399,11 +400,24 @@ impl App {
                                 "",
                             );
                         }
+                        // A tracker tapped: Edit tracker (an empty box removes it), #2738.
                         for (k, u) in d.trackers.iter().enumerate() {
                             let url = crate::i18n::ltr(u);
-                            let r = Row::new(&url).icon(Ico::Link);
-                            let _ =
-                                kit::row(ui, egui::Id::unique(("phone-torrent-tracker", k)), &r);
+                            let r = Row::new(&url).icon(Ico::Link).trailing(Trailing::Chevron);
+                            if kit::row(ui, egui::Id::unique(("phone-torrent-tracker", k)), &r)
+                                .clicked()
+                            {
+                                edit_tracker = Some(u.clone());
+                            }
+                        }
+                        let add = crate::i18n::t("Add trackers...")
+                            .trim_end_matches(['.', '…'])
+                            .to_owned();
+                        let r = Row::new(&add).icon(Ico::Plus);
+                        if kit::row(ui, egui::Id::unique("phone-torrent-add-trackers"), &r)
+                            .clicked()
+                        {
+                            act = Some(Cmd::TorrentAddTrackers);
                         }
                     }
                 }
@@ -452,6 +466,10 @@ impl App {
         if add_peers {
             kit::haptic();
             self.open_add_peers(p.id);
+        }
+        if let Some(url) = edit_tracker {
+            kit::haptic();
+            self.edit_tracker = Some(crate::torrentdlg::EditTracker::new(p.id, &url));
         }
         match share {
             Some(true) => {

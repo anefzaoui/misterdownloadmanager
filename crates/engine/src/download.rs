@@ -645,6 +645,16 @@ impl Error {
         }
     }
 
+    /// The server stayed silent for a whole timeout: no connection within `connect_timeout`, or
+    /// no answer within `read_timeout`.
+    fn silent(&self) -> bool {
+        match self {
+            Error::Http(h) => h.is_timeout(),
+            Error::Net { kind, .. } => *kind == NetKind::Timeout,
+            _ => false,
+        }
+    }
+
     /// The server, or the CDN in front of it, is down for now: a server error (500, 502, 504),
     /// Cloudflare's 520-524 and 530 (its server didn't answer). Waited out for `DOWN_PATIENCE`,
     /// not just `max_retries` quick tries. A busy server (429, 503) has its own wait (`Busy`).
@@ -668,6 +678,14 @@ impl Error {
         }
     }
 }
+
+/// How many times the first request of a download waits out a silent server (`Error::silent`,
+/// a whole `connect_timeout` or `read_timeout` each) before the download fails with why: twice,
+/// about a minute with the default timeouts. A server that let 30 s pass without a word rarely
+/// answers on the third try, and each try more kept the window on "Connecting..." for another
+/// half minute (six tries, over three minutes, #2546). Failures that come quickly (a refused
+/// or reset connection) keep `max_retries`.
+const FIRST_SILENCES: u32 = 2;
 
 /// How long a server that is down (`Error::server_down`) is tried again before the download
 /// fails: a site behind Cloudflare is often back within minutes.
@@ -828,29 +846,28 @@ fn busy_event(conn: WorkerId, e: &Error, w: &BusyWait) -> String {
     )
 }
 
-/// A network error in words a user can act on, with its deepest cause ("connection refused",
-/// "dns error: …") but not the address, which the dialog already shows.
+/// A network error in words a user can act on: the server it was asking (#2730: after a
+/// redirect, not the address the window shows), what happened and the system's deepest cause
+/// ("… refused it", "No such host is known"). The server's name only, never a path or query.
 fn describe_http(e: &reqwest::Error) -> String {
-    let what = if e.is_timeout() {
-        "the server did not answer in time"
-    } else if e.is_connect() {
-        "cannot connect to the server"
-    } else if e.is_body() || e.is_decode() {
-        "the connection was lost while receiving data"
-    } else if e.is_redirect() {
-        "too many redirects"
-    } else {
-        "network error"
+    use crate::fault::HttpWhat as W;
+    let f = crate::fault::http_failure(e);
+    let host = f.host.as_deref().unwrap_or("the server");
+    let what = match f.what {
+        W::TimedOut => format!("{host} did not answer in time"),
+        W::NoSuchHost => format!("{host} could not be found"),
+        W::Refused => format!("{host} refused the connection"),
+        W::Reset => format!("the connection to {host} was reset"),
+        W::Unreachable => format!("{host} could not be reached"),
+        W::Lost => format!("the connection to {host} was lost while receiving data"),
+        W::Secure => format!("the secure connection to {host} failed"),
+        W::CannotConnect => format!("cannot connect to {host}"),
+        W::Redirects => "too many redirects".to_owned(),
+        W::Other => format!("the connection to {host} failed"),
     };
-    let mut cause = None;
-    let mut source = std::error::Error::source(e);
-    while let Some(s) = source {
-        cause = Some(s.to_string());
-        source = s.source();
-    }
-    match cause.map(|c| strip_os_error_code(&c)) {
-        Some(c) if !c.is_empty() && !c.contains("://") => format!("{what} ({c})"),
-        _ => what.to_owned(),
+    match f.cause {
+        Some(c) => format!("{what} ({c})"),
+        None => what,
     }
 }
 
@@ -2540,7 +2557,13 @@ impl Body {
     /// The next bytes; None at the end.
     async fn chunk(&mut self) -> Result<Option<bytes::Bytes>, Error> {
         match self {
-            Body::Http(r) => Ok(r.chunk().await?),
+            // A body's error carries no address of its own: the answer's, so its words name the
+            // server (#2730).
+            Body::Http(r) => match r.chunk().await {
+                Ok(c) => Ok(c),
+                Err(e) if e.url().is_none() => Err(e.with_url(r.url().clone()).into()),
+                Err(e) => Err(e.into()),
+            },
             Body::Ftp(t) => t.chunk().await,
             Body::Browser(b) => b.chunk().await,
             Body::Prefixed(first, rest) => match first.take().filter(|b| !b.is_empty()) {
@@ -6534,12 +6557,16 @@ where
     Fut: Future<Output = Result<T, Error>>,
 {
     let mut failures = 0;
+    let mut silences = 0;
     let mut busy = Busy::default();
     let mut since = None;
     loop {
         let asked = std::time::Instant::now();
         match cancellable(cancel, attempt()).await {
             Ok(got) => return Ok((got, asked.elapsed())),
+            // A server that stayed silent for the whole timeout, FIRST_SILENCES times: it fails
+            // now, with why, rather than "Connecting..." for minutes (#2546, #2730).
+            Err(e) if e.silent() && silences + 1 >= FIRST_SILENCES => return Err(e),
             Err(e @ Error::Throttled(_, after)) => {
                 let Some(wait) = busy.next(opts, server, after) else {
                     return Err(e);
@@ -6550,6 +6577,7 @@ where
             }
             Err(e) if e.transient() && keep_trying(opts, failures + 1, &e, since) => {
                 failures += 1;
+                silences += u32::from(e.silent());
                 since.get_or_insert_with(std::time::Instant::now);
                 shared.event(format!("Connection 1: {e}; retrying"));
                 shared.conn(0, |c| c.status = ConnStatus::Retrying(e.clone()));
@@ -9802,11 +9830,18 @@ mod tests {
     #[tokio::test]
     async fn network_errors_read_plainly() {
         // Nothing listens on port 1.
-        let e = reqwest::get("http://127.0.0.1:1/").await.unwrap_err();
+        let e = reqwest::get("http://127.0.0.1:1/f.bin?token=secret")
+            .await
+            .unwrap_err();
         let msg = Error::from(e).to_string();
-        assert!(msg.starts_with("cannot connect to the server"), "{msg}");
+        // #2730: the server by name and what it did, not "cannot connect to the server"; never
+        // the path or query (a signed link's token).
         assert!(
-            !msg.contains("127.0.0.1") && !msg.contains("os error"),
+            msg.starts_with("127.0.0.1:1 refused the connection ("),
+            "{msg}"
+        );
+        assert!(
+            !msg.contains("os error") && !msg.contains("token") && !msg.contains("f.bin"),
             "{msg}"
         );
     }

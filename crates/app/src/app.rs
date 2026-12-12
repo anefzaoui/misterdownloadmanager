@@ -2059,6 +2059,11 @@ pub struct App {
     add_trackers: Option<crate::torrentdlg::AddTrackers>,
     /// A torrent's Peers tab → Add peers... (#2738).
     add_peers: Option<crate::torrentdlg::AddPeers>,
+    /// A torrent's Trackers tab → Edit tracker... (#2738).
+    edit_tracker: Option<crate::torrentdlg::EditTracker>,
+    /// A torrent's Trackers tab → Remove tracker, or Edit tracker's box emptied (#2738), asking
+    /// first: the download, the tracker's address and the question.
+    confirm_tracker_remove: Option<(u64, String, dialogs::Confirm)>,
     /// Right-click → Torrent → Share limits... (#2738).
     share_limits: Option<crate::sharelimits::ShareLimits>,
     torrent_files: Option<crate::torrentfiles::TorrentFiles>,
@@ -2728,6 +2733,22 @@ fn file_icon(name: &str) -> IconKey {
 /// Sort key for list column col: numbers where IDM sorts numerically, else text.
 /// `queued`: the download is in a queue (the Q column's mark).
 /// `asc`: sort direction, so unmeasured durations (`None`) always stay at the bottom.
+/// What the list's Status filter sees of a download (`list::Row::status_group`).
+fn status_group(status: Status) -> &'static str {
+    match status {
+        // i18n: a download's status (state it is in, not a command): being downloaded now
+        Status::Downloading => "Downloading",
+        // i18n: a download's status (state it is in, not a command): stopped by the user
+        Status::Stopped => "Stopped",
+        // i18n: a download's status (state it is in, not a command): waiting in a queue for its turn
+        Status::Queued => "Waiting",
+        // i18n: a download's status (state it is in, not a command): finished, the whole file is there
+        Status::Complete => "Complete",
+        // i18n: a download's status (state it is in, not a command): it failed
+        Status::Error => "Error",
+    }
+}
+
 fn sort_key(it: &Item, col: usize, queued: bool, asc: bool) -> (f64, String) {
     let frac = it.list_fraction().unwrap_or(0.0);
     match col {
@@ -3192,6 +3213,8 @@ impl App {
             phone_new_queue: None,
             add_trackers: None,
             add_peers: None,
+            edit_tracker: None,
+            confirm_tracker_remove: None,
             share_limits: None,
             torrent_files: None,
             rss: Default::default(),
@@ -3564,24 +3587,54 @@ impl App {
     /// The list's rows as drawn: the view's downloads in the list's order that pass the column
     /// filters (Find, Select all and scrolling count these, so they match what is shown).
     fn shown_ids(&self) -> Vec<u64> {
-        if self.list.filters.iter().all(Option::is_none) {
-            return self.view_ids();
-        }
-        self.list_rows().0
+        self.list_order()
+            .iter()
+            .map(|k| self.items[*k].id)
+            .collect()
     }
 
-    /// The rows the list draws ([`Self::shown_ids`]) with their cells.
-    fn list_rows(&self) -> (Vec<u64>, Vec<list::Row>) {
-        let queued: std::collections::HashSet<u64> = self
-            .queues
+    /// [`Self::shown_ids`]'s downloads, as their places in `self.items`. A column filter works
+    /// out only its own column's text for each download, not the whole row (#2726).
+    fn list_order(&self) -> Vec<usize> {
+        let order = self.view_order();
+        if !list::filtering(&self.list) {
+            return order;
+        }
+        let queued = self.queued_ids();
+        order
+            .into_iter()
+            .filter(|k| {
+                let it = &self.items[*k];
+                list::matches_by(
+                    &self.list,
+                    queued.contains(&it.id),
+                    status_group(it.status),
+                    |c| self.cell(it, c).into(),
+                )
+            })
+            .collect()
+    }
+
+    /// The downloads in a queue (the Q column's icon, its filter and its sort), worked out once
+    /// for all the rows.
+    fn queued_ids(&self) -> std::collections::HashSet<u64> {
+        self.queues
             .iter()
             .flat_map(|q| q.items.iter().copied())
-            .collect();
+            .collect()
+    }
+
+    /// The rows the list draws ([`Self::shown_ids`]), every one made with its cells (the
+    /// phone's list; the desktop's makes only those it draws, [`ListRows`]).
+    fn list_rows(&self) -> (Vec<u64>, Vec<list::Row>) {
+        let queued = self.queued_ids();
         let running = self.running();
-        self.view_items()
+        self.list_order()
             .into_iter()
-            .map(|it| (it.id, self.row(it, &queued, running)))
-            .filter(|(_, r)| list::matches(&self.list, r))
+            .map(|k| {
+                let it = &self.items[k];
+                (it.id, self.row(it, &queued, running))
+            })
             .unzip()
     }
 
@@ -3590,81 +3643,26 @@ impl App {
     fn row(&self, it: &Item, queued: &std::collections::HashSet<u64>, running: usize) -> list::Row {
         // Every byte in (#736): no rate, as once it is complete.
         let receiving = it.live.is_some() && !it.past_last_byte();
+        let extracting = self.extracts.extracting(it.id);
         list::Row {
-            status_group: match it.status {
-                // i18n: a download's status (state it is in, not a command): being downloaded now
-                Status::Downloading => "Downloading",
-                // i18n: a download's status (state it is in, not a command): stopped by the user
-                Status::Stopped => "Stopped",
-                // i18n: a download's status (state it is in, not a command): waiting in a queue for its turn
-                Status::Queued => "Waiting",
-                // i18n: a download's status (state it is in, not a command): finished, the whole file is there
-                Status::Complete => "Complete",
-                // i18n: a download's status (state it is in, not a command): it failed
-                Status::Error => "Error",
-            },
+            status_group: status_group(it.status),
             // Extracting an archive is still under way, as checking it is.
-            status_icon: if self.extracts.extracting(it.id) {
+            status_icon: if extracting {
                 crate::icons::StatusIcon::Checking
             } else {
                 it.status_icon()
             },
             // Its server's checksum didn't match the file kept (#2064).
-            warned: !self.extracts.extracting(it.id) && it.checksum_warning_text(true).is_some(),
+            warned: !extracting && it.checksum_warning_text(true).is_some(),
             icon: file_icon(&it.file_name),
             queued: queued.contains(&it.id),
             // A progress bar only while the download is in flight: a finished file is whole, and
             // a bar at 100% on every row would only add words to it (#1190).
             progress: it.list_fraction().filter(|frac| *frac < 1.0),
-            cells: [
-                it.file_name.clone(),
-                String::new(),
-                it.size.map_or(String::new(), model::size_list),
-                if self.extracts.extracting(it.id) {
-                    // i18n: a download's status: its archive is being extracted (#37)
-                    crate::i18n::t("Extracting...").to_owned()
-                } else {
-                    it.status_text()
-                },
-                it.time_left(),
-                if receiving {
-                    model::rate(it.rate())
-                } else {
-                    String::new()
-                },
-                it.last_try
-                    .as_deref()
-                    .map_or(String::new(), model::date_text),
-                it.error.clone().unwrap_or_else(|| it.description.clone()),
-                it.added.as_deref().map_or(String::new(), model::date_text),
-                // A torrent through a debrid account is a torrent too (#44).
-                if it.torrent.is_some() || it.remote.is_some() {
-                    // i18n: where a download comes from: BitTorrent (shown on a small colored label)
-                    "Torrent".into()
-                } else {
-                    // i18n: where a download comes from: a web or FTP server (shown on a small colored label)
-                    "Web".into()
-                },
-                // A torrent's own numbers (#357), in their slots' order (list::PEERS, RATIO, then
-                // UPLOAD, added last so saved layouts keep their meaning): the peers it has, what
-                // it gave back against what it took (as the General tab works it out), what it sends.
-                it.torrent
-                    .as_ref()
-                    .map_or(String::new(), |t| crate::i18n::integer(t.peers as u64)),
-                it.torrent.as_ref().map_or(String::new(), |t| {
-                    crate::torrents::share_ratio_text(t.uploaded, it.downloaded)
-                }),
-                it.torrent
-                    .as_ref()
-                    .map_or(String::new(), |t| model::rate(t.up_speed)),
-                // A path reads left to right in any window, as Explorer's address bar shows it.
-                crate::i18n::ltr(&it.save_folder().display().to_string()),
-                it.duration_text(),
-                it.average_rate_text(),
-            ],
+            cells: std::array::from_fn(|c| self.cell(it, c)),
             // A short word and a percentage in the cell while checked or joined (#736): the
             // whole words in its tip and for a screen reader.
-            status_whole: (!self.extracts.extracting(it.id))
+            status_whole: (!extracting)
                 .then(|| {
                     it.finishing(false)
                         .or_else(|| it.damaged_text(false))
@@ -3681,6 +3679,60 @@ impl App {
                 .private_mark(self.settings.keep_private_downloads)
                 .map(|m| m.tip().to_owned()),
             missing: self.is_item_missing(it),
+        }
+    }
+
+    /// A download's text in the list's data slot `col` (a row's cell; a column filter reads
+    /// only its own).
+    fn cell(&self, it: &Item, col: usize) -> String {
+        match col {
+            0 => it.file_name.clone(),
+            // The queue icon (Row::queued).
+            1 => String::new(),
+            2 => it.size.map_or(String::new(), model::size_list),
+            list::STATUS => {
+                if self.extracts.extracting(it.id) {
+                    // i18n: a download's status: its archive is being extracted (#37)
+                    crate::i18n::t("Extracting...").to_owned()
+                } else {
+                    it.status_text()
+                }
+            }
+            4 => it.time_left(),
+            // Every byte in (#736): no rate, as once it is complete.
+            list::RATE if it.live.is_some() && !it.past_last_byte() => model::rate(it.rate()),
+            list::RATE => String::new(),
+            6 => it
+                .last_try
+                .as_deref()
+                .map_or(String::new(), model::date_text),
+            7 => it.error.clone().unwrap_or_else(|| it.description.clone()),
+            list::ADDED => it.added.as_deref().map_or(String::new(), model::date_text),
+            // A torrent through a debrid account is a torrent too (#44).
+            list::SOURCE if it.torrent.is_some() || it.remote.is_some() => {
+                // i18n: where a download comes from: BitTorrent (shown on a small colored label)
+                "Torrent".into()
+            }
+            // i18n: where a download comes from: a web or FTP server (shown on a small colored label)
+            list::SOURCE => "Web".into(),
+            // A torrent's own numbers (#357): the peers it has, what it gave back against what
+            // it took (as the General tab works it out), what it sends.
+            list::PEERS => it
+                .torrent
+                .as_ref()
+                .map_or(String::new(), |t| crate::i18n::integer(t.peers as u64)),
+            list::RATIO => it.torrent.as_ref().map_or(String::new(), |t| {
+                crate::torrents::share_ratio_text(t.uploaded, it.downloaded)
+            }),
+            list::UPLOAD => it
+                .torrent
+                .as_ref()
+                .map_or(String::new(), |t| model::rate(t.up_speed)),
+            // A path reads left to right in any window, as Explorer's address bar shows it.
+            list::SAVE_TO => crate::i18n::ltr(&it.save_folder().display().to_string()),
+            list::DURATION => it.duration_text(),
+            list::AVG_SPEED => it.average_rate_text(),
+            _ => String::new(),
         }
     }
 
@@ -3701,16 +3753,17 @@ impl App {
 
     /// Trigger lazy background checks for unseen visible completed rows, or refresh all visible
     /// completed rows once after an unfocused -> focused window transition (#2574).
+    /// `order`: the rows' downloads, as places in `self.items` ([`Self::list_order`]).
     fn check_visible_missing(
         &mut self,
-        ids: &[u64],
+        order: &[usize],
         visible: std::ops::Range<usize>,
         ctx: &egui::Context,
     ) {
         let recheck = std::mem::take(&mut self.recheck_visible_on_focus);
         let paths: Vec<PathBuf> = visible
-            .filter_map(|idx| ids.get(idx))
-            .filter_map(|id| self.items.iter().find(|it| it.id == *id))
+            .filter_map(|idx| order.get(idx))
+            .filter_map(|k| self.items.get(*k))
             .filter(|it| it.status == Status::Complete && !it.moved_away)
             .map(|it| it.dest.clone())
             .collect();
@@ -3752,29 +3805,43 @@ impl App {
 
     /// The view's downloads in the list's order, before the column filters.
     fn view_ids(&self) -> Vec<u64> {
-        self.view_items().iter().map(|i| i.id).collect()
+        self.view_order()
+            .iter()
+            .map(|k| self.items[*k].id)
+            .collect()
     }
 
-    /// [`Self::view_ids`]'s downloads themselves (each sort key worked out once, not at
-    /// every comparison).
-    fn view_items(&self) -> Vec<&Item> {
-        let shown = self.items.iter().filter(|i| self.in_view(self.view, i));
-        let Some((col, asc)) = self.list.sort else {
-            return shown.collect();
+    /// [`Self::view_ids`]'s downloads, as their places in `self.items` (each sort key worked out
+    /// once, not at every comparison). Places, not the downloads themselves, so the window can
+    /// go on changing its state while the list draws them (#2726).
+    fn view_order(&self) -> Vec<usize> {
+        // A queue's downloads looked up once, not through the whole queue for every download.
+        let queue: Option<std::collections::HashSet<u64>> = match self.view {
+            View::Queue(q) => self
+                .queues
+                .get(q)
+                .map(|q| q.items.iter().copied().collect()),
+            _ => None,
         };
-        let queued: std::collections::HashSet<u64> = self
-            .queues
-            .iter()
-            .flat_map(|q| q.items.iter().copied())
-            .collect();
-        let mut keyed: Vec<((f64, String), &Item)> = shown
-            .map(|i| (sort_key(i, col, queued.contains(&i.id), asc), i))
+        let shown = self.items.iter().enumerate().filter(|(_, i)| match &queue {
+            // As `in_view` decides a queue's: hidden while its phone Undo is offered.
+            Some(ids) => {
+                ids.contains(&i.id) && !(self.phone_trash.is_some() && self.in_trash(i.id))
+            }
+            None => self.in_view(self.view, i),
+        });
+        let Some((col, asc)) = self.list.sort else {
+            return shown.map(|(k, _)| k).collect();
+        };
+        let queued = self.queued_ids();
+        let mut keyed: Vec<((f64, String), usize)> = shown
+            .map(|(k, i)| (sort_key(i, col, queued.contains(&i.id), asc), k))
             .collect();
         keyed.sort_by(|(ka, _), (kb, _)| {
             let ord = ka.0.total_cmp(&kb.0).then_with(|| ka.1.cmp(&kb.1));
             if asc { ord } else { ord.reverse() }
         });
-        keyed.into_iter().map(|(_, i)| i).collect()
+        keyed.into_iter().map(|(_, k)| k).collect()
     }
 
     /// Does `view` (a node of the Categories tree) hold this download?
@@ -5309,6 +5376,25 @@ impl App {
                     }
                 }
             }
+            // Add torrent, open: add-torrent:excluded opens its Excluded names window (the docs'
+            // screenshots); add-torrent:ok presses Download Now (off-screen test copies).
+            "add-torrent" if tab == "excluded" => {
+                if let Some(d) = &mut self.torrent_dlg {
+                    d.open_excluded();
+                }
+            }
+            // add-torrent:folder-off / folder-on set its "Create a folder for this torrent", as a
+            // click does (off-screen test copies).
+            "add-torrent" if crate::offscreen() && tab.starts_with("folder-") => {
+                if let Some(d) = &mut self.torrent_dlg {
+                    d.set_create_folder(tab == "folder-on");
+                }
+            }
+            "add-torrent" if tab == "ok" && crate::offscreen() => {
+                if let Some(d) = &mut self.torrent_dlg {
+                    d.press_download();
+                }
+            }
             // `ban-peer:<ip:port>`: the first download's Peers tab → Ban this peer (off-screen
             // test copies).
             "ban-peer" if first.is_some() && !tab.is_empty() && crate::offscreen() => {
@@ -5316,6 +5402,29 @@ impl App {
             }
             // The first download's: Add trackers (a torrent), its right-click menu.
             "add-trackers" if first.is_some() => self.run(Cmd::TorrentAddTrackers, first, ctx),
+            // The first download's Trackers tab → Edit tracker... (#2738): `edit-tracker:<from>`,
+            // or `<from>|<to>` with the new address typed (screenshots); `edit-tracker:ok` presses
+            // OK (off-screen test copies).
+            "edit-tracker" if first.is_some() && !tab.is_empty() => {
+                if tab == "ok" && crate::offscreen() {
+                    if let Some(d) = &mut self.edit_tracker {
+                        d.press_ok();
+                    }
+                } else {
+                    let (from, to) = tab.split_once('|').unwrap_or((tab, tab));
+                    let id = first.unwrap_or_default();
+                    self.edit_tracker =
+                        Some(crate::torrentdlg::EditTracker::new(id, from).typed(to));
+                }
+            }
+            // `remove-tracker:<address>`: the first download's Trackers tab → Remove tracker,
+            // its question; `remove-tracker:yes` or `:no` answers it (off-screen test copies).
+            "remove-tracker" if (tab == "yes" || tab == "no") && crate::offscreen() => {
+                self.answer_tracker_remove(tab == "yes");
+            }
+            "remove-tracker" if first.is_some() && !tab.is_empty() => {
+                self.ask_tracker_remove(first.unwrap_or_default(), tab.to_owned());
+            }
             // The first download's Torrent → Share limits... (a torrent).
             "share-limits" if first.is_some() => self.run(Cmd::TorrentShareLimits, first, ctx),
             // The first download's Torrent → Files... (a torrent).
@@ -6274,8 +6383,20 @@ impl App {
     /// it is where it was read and not running: its size and bytes so far as on the disk. A state
     /// under its name for another address is another row's (#442).
     fn apply_state_reads(&mut self) {
-        for read in self.state_reads.take() {
-            let Some(item) = self.items.iter_mut().find(|i| i.id == read.id) else {
+        let reads = self.state_reads.take();
+        if reads.is_empty() {
+            return;
+        }
+        // Each read's download found by its id once, not through the whole list for each of
+        // them: a start reads every stopped download's state (#2726).
+        let at: std::collections::HashMap<u64, usize> = self
+            .items
+            .iter()
+            .enumerate()
+            .map(|(k, i)| (i.id, k))
+            .collect();
+        for read in reads {
+            let Some(item) = at.get(&read.id).and_then(|k| self.items.get_mut(*k)) else {
                 continue;
             };
             // Still as it was when the read began: not running, not finished, not moved, its
@@ -7976,11 +8097,13 @@ impl App {
         let can_hide = !crate::unix::on_wayland();
         #[cfg(not(target_os = "linux"))]
         let can_hide = true;
-        let wanted = self.tray.is_some()
-            && self.settings.minimize_to_tray
-            && can_hide
-            && !self.exiting
-            && self.tray_icon() != crate::tray::Icon::Gone;
+        let wanted = crate::tray::minimize_hides(
+            self.tray.is_some(),
+            self.settings.minimize_to_tray,
+            can_hide,
+            self.exiting,
+            self.tray_icon(),
+        );
         // Windows: the minimize command itself is caught (win32), so the window goes straight to
         // the tray, never minimized (an idle app runs no frame while minimized: it wouldn't see).
         #[cfg(windows)]
@@ -9645,6 +9768,7 @@ impl App {
             .with_playlist_template(&self.settings.playlist_name_template)
             .with_music_folder(music)
             .with_shared_lookup(shared)
+            .with_size(self.settings.video_size)
     }
 
     /// Download video from a page → Download Now / Later; or the browser's quality menu's
@@ -10353,7 +10477,9 @@ impl App {
                 &self.rt,
                 ctx,
             )
-            .with_one_folder(self.settings.one_folder),
+            .with_one_folder(self.settings.one_folder)
+            .with_excluded(self.settings.torrent_excluded.clone())
+            .with_create_folder(self.settings.torrent_create_folder),
         );
     }
 
@@ -11029,13 +11155,37 @@ impl App {
             self.save_rss();
             return;
         }
+        // Excluded names (#2696): their files left out; none left, not added.
+        let chosen =
+            crate::filematch::Excluded::new(&self.settings.torrent_excluded).chosen(&meta.files);
+        let files = (!chosen.iter().zip(&meta.files).all(|(c, f)| *c || f.padding)).then(|| {
+            chosen
+                .iter()
+                .enumerate()
+                .filter(|(_, c)| **c)
+                .map(|(i, _)| i)
+                .collect::<Vec<_>>()
+        });
+        if files.as_ref().is_some_and(Vec::is_empty) {
+            tracing::info!("rss: rule {:?}: {title}: every file excluded", r.name);
+            self.rss.note(
+                now,
+                crate::i18n::fmt(
+                    // i18n: RSS feeds window, under the rules: not added, because every file of it is named in Add torrent → Excluded names
+                    crate::i18n::t("{title}: not added: every file of it is an excluded name"),
+                    &[("title", &title_i)],
+                ),
+            );
+            self.save_rss();
+            return;
+        }
         let hash = meta.info_hash.clone();
         let from_magnet = false;
         self.add_torrent(crate::torrentdlg::TorrentAdd {
             existing: Vec::new(),
             meta,
             dir,
-            files: None,
+            files,
             category: Category::Torrents,
             start_now: !r.later,
             from_magnet,
@@ -11136,6 +11286,48 @@ impl App {
         let protected = self.claimed_paths(Some(id));
         self.torrent_host
             .act(&self.rt, known, &spec, dest, protected, act);
+    }
+
+    /// A torrent's Trackers tab → Remove tracker (#2738), or Edit tracker's box emptied: the
+    /// question first, with the tracker's address; nothing changes until it is answered Yes.
+    fn ask_tracker_remove(&mut self, id: u64, url: String) {
+        if !self.items.iter().any(|i| i.id == id && i.torrent.is_some()) {
+            return;
+        }
+        let text = crate::i18n::fmt(
+            // i18n: the question before a torrent's tracker is removed (Trackers tab → Remove tracker); {tracker} is its address
+            crate::i18n::t(
+                "Remove the tracker {tracker} from this torrent? Add trackers can put it back.",
+            ),
+            &[("tracker", &crate::i18n::ltr(&url))],
+        );
+        // i18n: the title of the question before a torrent's tracker is removed
+        let title = crate::i18n::mark("Remove tracker");
+        self.confirm_tracker_remove = Some((id, url, dialogs::Confirm::new(title, text)));
+    }
+
+    /// Remove tracker's question, while it is asked: Yes (Enter) removes the tracker, No
+    /// (Escape, the window's X) keeps it.
+    fn show_tracker_remove(&mut self, ctx: &egui::Context) {
+        if let Some((_, _, d)) = &mut self.confirm_tracker_remove {
+            match d.show(ctx) {
+                Outcome::Open => {}
+                Outcome::Closed => self.answer_tracker_remove(false),
+                Outcome::Done(()) => self.answer_tracker_remove(true),
+            }
+        }
+    }
+
+    /// Remove tracker's question answered: Yes removes it from the torrent (its kept .torrent
+    /// and the running session), No or Escape leaves the trackers as they are.
+    fn answer_tracker_remove(&mut self, yes: bool) {
+        let Some((id, from, _)) = self.confirm_tracker_remove.take() else {
+            return;
+        };
+        if yes {
+            let to = Vec::new();
+            self.torrent_act(id, crate::torrents::Act::EditTracker { from, to });
+        }
     }
 
     /// A torrent's Peers tab → Add peers... (#2738): its window, for download `id`.
@@ -11286,6 +11478,22 @@ impl App {
                     self.torrent_resync.insert(o.hash.clone(), false);
                     continue;
                 }
+                (Act::EditTracker { from, to }, Ok(Done::TrackerEdited(true))) => crate::i18n::fmt(
+                    // i18n: event log entry: Edit tracker; {from} the tracker's address before, {to} after
+                    crate::i18n::t("Tracker {from} changed to {to}"),
+                    &[
+                        ("from", &crate::i18n::ltr(from)),
+                        ("to", &crate::i18n::ltr(&to.join(", "))),
+                    ],
+                ),
+                (Act::EditTracker { from, .. }, Ok(Done::TrackerEdited(false))) => {
+                    crate::i18n::fmt(
+                        // i18n: event log entry: Remove tracker; {tracker} is its address
+                        crate::i18n::t("Tracker {tracker} removed"),
+                        &[("tracker", &crate::i18n::ltr(from))],
+                    )
+                }
+                (_, Ok(Done::TrackerEdited(_))) => continue,
                 (_, Ok(Done::PeersAdded(n))) => {
                     // i18n: event log entry: Add peers: the torrent connects to the peers typed
                     crate::i18n::tn(n as u64, "{n} peer added", "{n} peers added")
@@ -11331,6 +11539,10 @@ impl App {
                         // i18n: event log entry: the files chosen in the Files tab could not be applied, with the reason
                         Act::Choose { .. } => {
                             crate::i18n::t("The files could not be chosen: {error}")
+                        }
+                        // i18n: event log entry: Edit or Remove tracker failed, with the reason
+                        Act::EditTracker { .. } => {
+                            crate::i18n::t("The tracker could not be changed: {error}")
                         }
                         // i18n: event log entry: Add peers failed, with the reason
                         Act::AddPeers(_) => crate::i18n::t("The peers could not be added: {error}"),
@@ -16706,8 +16918,9 @@ impl App {
             6.0
         };
 
-        // Download list.
-        let (ids, rows) = self.list_rows();
+        // Download list: its downloads' places in order; rows made only for those drawn (#2726).
+        let order = self.list_order();
+        let ids: Vec<u64> = order.iter().map(|k| self.items[*k].id).collect();
         self.selection.retain(&ids);
         let (selected, focus) = self.selection.rows(&ids);
         // The preview pane (#1368): at the list's trailing side (the left in RTL), as wide as
@@ -16729,23 +16942,43 @@ impl App {
         }
         // The Status cell's tip, the download's recent events: made for the row under the
         // pointer only (twelve dated lines for every row, every frame, before).
-        let items = &self.items;
         let tip = |i: usize| {
-            ids.get(i)
-                .and_then(|id| items.iter().find(|it| it.id == *id))
+            order
+                .get(i)
+                .and_then(|k| self.items.get(*k))
                 .map_or(String::new(), |it| it.log_lines(12))
+        };
+        // The list's state and icons out of `self` while it draws: its rows read the rest.
+        let mut list_state = std::mem::take(&mut self.list);
+        let mut icons = std::mem::take(&mut self.icons);
+        let rows = ListRows {
+            app: self,
+            order: &order,
+            queued: self.queued_ids(),
+            running: self.running(),
         };
         let r = list::show(
             ui,
             outer,
-            &mut self.list,
+            &mut list_state,
             &rows,
             &selected,
             focus,
-            &mut self.icons,
+            &mut icons,
             &tip,
         );
-        self.check_visible_missing(&ids, r.visible_rows.clone(), &ctx);
+        self.list = list_state;
+        self.icons = icons;
+        self.check_visible_missing(&order, r.visible_rows.clone(), &ctx);
+        // Off-screen performance checks only (MDM_TEST_LIST_BENCH, #2726).
+        let running = self.running();
+        crate::listbench::step(
+            &mut self.list,
+            ids.len(),
+            r.visible_rows.clone(),
+            running,
+            &ctx,
+        );
         if self.list.has_keys() {
             self.tree_keys = false;
             self.toolbar_keys = false;
@@ -19911,6 +20144,23 @@ impl App {
                 }
             }
         }
+        if let Some(d) = &mut self.edit_tracker {
+            match d.show(ctx) {
+                Outcome::Open => {}
+                Outcome::Closed => self.edit_tracker = None,
+                Outcome::Done(to) => {
+                    let (id, from) = (d.id, d.from.clone());
+                    self.edit_tracker = None;
+                    // The box emptied removes the tracker: asked first, as Remove tracker is.
+                    if to.is_empty() {
+                        self.ask_tracker_remove(id, from);
+                    } else {
+                        self.torrent_act(id, crate::torrents::Act::EditTracker { from, to });
+                    }
+                }
+            }
+        }
+        self.show_tracker_remove(ctx);
         if let Some(d) = &mut self.add_peers {
             match d.show(ctx) {
                 Outcome::Open => {}
@@ -19990,11 +20240,28 @@ impl App {
                     {
                         self.dirty = true;
                     }
+                    // "Create a folder for this torrent" as left for a torrent of several files
+                    // (where it was offered): the next ones start with it (#2700).
+                    if local_torrent
+                        && add.meta.files.iter().filter(|f| !f.padding).count() > 1
+                        && self.settings.torrent_create_folder != add.create_subfolder
+                    {
+                        self.settings.torrent_create_folder = add.create_subfolder;
+                        self.dirty = true;
+                    }
                     self.torrent_dlg = None;
                     self.add_torrent(add);
                     true
                 }
             };
+            // Excluded names... answered OK (#2696): kept for every torrent from now on.
+            if let Some(names) = self.torrent_dlg.as_mut().and_then(|t| t.take_excluded())
+                && names != self.settings.torrent_excluded
+            {
+                tracing::info!("torrent: {} excluded file names", names.len());
+                self.settings.torrent_excluded = names;
+                self.dirty = true;
+            }
             // In the list already: Add trackers gives it the new ones (#2738).
             let give = self.torrent_dlg.as_mut().and_then(|t| t.take_trackers());
             if let Some((hash, list)) = give
@@ -20027,7 +20294,15 @@ impl App {
         if let Some(v) = &mut self.video_dlg {
             // Send to (#2141): the paired MDMs.
             v.peers = peers.iter().map(|p| p.name.clone()).collect();
-            match v.show(ctx, &self.rt) {
+            let outcome = v.show(ctx, &self.rt);
+            // The size the user gives the window (#2848), for its next opening; kept as it
+            // changes (saved at most once a second), as Link grabber's is. Not on a phone, whose
+            // page has no size of its own.
+            if !phone::active(ctx) && self.settings.video_size != Some(v.size()) {
+                self.settings.video_size = Some(v.size());
+                self.dirty = true;
+            }
+            match outcome {
                 Outcome::Open => {}
                 Outcome::Closed => self.video_dlg = None,
                 Outcome::Done(out) => {
@@ -20584,6 +20859,13 @@ impl App {
                     self.choose_files(id, files, all, size)
                 }
                 progress::Action::AddPeers => self.open_add_peers(id),
+                progress::Action::AddTrackers => self.run(Cmd::TorrentAddTrackers, Some(id), ctx),
+                progress::Action::EditTracker(url) => {
+                    if self.item(id).is_some() {
+                        self.edit_tracker = Some(crate::torrentdlg::EditTracker::new(id, &url));
+                    }
+                }
+                progress::Action::RemoveTracker(url) => self.ask_tracker_remove(id, url),
                 progress::Action::Ban(addr) => self.ban_peer(id, &addr),
             }
         }
@@ -20758,6 +21040,32 @@ fn main_minimized(ctx: &egui::Context) -> bool {
     ctx.input(|i| i.viewport().minimized == Some(true))
 }
 
+/// The desktop list's rows, made as the list draws them (`list::Rows`, #2726): the rows on
+/// screen, not one for every download at every frame.
+struct ListRows<'a> {
+    app: &'a App,
+    /// The rows' downloads, as places in `app.items` ([`App::list_order`]).
+    order: &'a [usize],
+    queued: std::collections::HashSet<u64>,
+    running: usize,
+}
+
+impl list::Rows for ListRows<'_> {
+    fn len(&self) -> usize {
+        self.order.len()
+    }
+    fn row(&self, i: usize) -> list::Row {
+        self.app
+            .row(&self.app.items[self.order[i]], &self.queued, self.running)
+    }
+    fn name(&self, i: usize) -> std::borrow::Cow<'_, str> {
+        std::borrow::Cow::Borrowed(&self.app.items[self.order[i]].file_name)
+    }
+    fn cell(&self, i: usize, col: usize) -> String {
+        self.app.cell(&self.app.items[self.order[i]], col)
+    }
+}
+
 impl eframe::App for App {
     /// What comes in from outside (a second launch, the browser's native host, the automation
     /// API) is handled here, which runs at every frame: `ui` doesn't run while the main window
@@ -20765,6 +21073,7 @@ impl eframe::App for App {
     /// (#162). A command that opens a window gets the UI pass that creates it, minimized or not
     /// (no window is raised or focused for it beyond what the command itself does).
     fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        crate::listbench::frame_begin();
         crate::renderer::present_unpaced(frame);
         // MDM's own work: not counted as the graphics API's time to its first frame (#280).
         crate::renderer::own_work_begin();
@@ -20785,6 +21094,7 @@ impl eframe::App for App {
 
     fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
         self.paint_frame(ui, frame);
+        crate::listbench::frame_end();
     }
 }
 
@@ -27697,8 +28007,8 @@ mod delete_missing_tests {
         ];
         let mut app = app_with_items(items, true);
         let ctx = egui::Context::default();
-        let (ids, _) = app.list_rows();
-        app.check_visible_missing(&ids, 0..ids.len(), &ctx);
+        let order = app.list_order();
+        app.check_visible_missing(&order, 0..order.len(), &ctx);
 
         wait_cached(&app, &present);
         wait_cached(&app, &missing);
@@ -27738,8 +28048,8 @@ mod delete_missing_tests {
             true,
         );
         let ctx = egui::Context::default();
-        let (ids, _) = app.list_rows();
-        app.check_visible_missing(&ids, 0..1, &ctx);
+        let order = app.list_order();
+        app.check_visible_missing(&order, 0..1, &ctx);
         wait_cached(&app, &path);
         assert!(!app.list_rows().1[0].missing);
 
@@ -27766,7 +28076,7 @@ mod delete_missing_tests {
         assert!(!app.recheck_visible_on_focus);
         run_focus(true, &mut app);
         assert!(app.recheck_visible_on_focus);
-        app.check_visible_missing(&ids, 0..1, &ctx);
+        app.check_visible_missing(&order, 0..1, &ctx);
         wait_cached(&app, &path);
         assert!(
             app.list_rows().1[0].missing,
@@ -30291,5 +30601,288 @@ mod clipboard_transfer_tests {
                 "No download links were found in the clipboard. Copy a text with http, https, ftp or magnet links in it, and try again.",
             )
         );
+    }
+}
+
+/// The list made as it draws (#2726): a column filter reads only its own column's text, and
+/// passes the same downloads as one over whole rows did; a row's cells are its downloads'.
+#[cfg(test)]
+mod list_rows_tests {
+    use super::*;
+
+    fn items() -> Vec<Item> {
+        (1..=40u64)
+            .map(|id| {
+                let name = if id % 3 == 0 {
+                    format!("Project-Report-{id}.pdf")
+                } else {
+                    format!("holiday-photos-{id}.zip")
+                };
+                let url = url::Url::parse(&format!("http://127.0.0.1:9/{name}")).unwrap();
+                let dir = std::env::temp_dir().join("mdm-list-rows-test");
+                let mut it = Item::new(id, url, dir.join(&name), Category::General);
+                it.status = match id % 4 {
+                    0 => Status::Complete,
+                    1 => Status::Stopped,
+                    2 => Status::Error,
+                    _ => Status::Queued,
+                };
+                it.size = Some(id * 1000);
+                if it.status == Status::Error {
+                    it.error = Some(format!("refused {id}"));
+                }
+                it
+            })
+            .collect()
+    }
+
+    /// What the list showed before: every row made, then filtered whole.
+    fn whole_rows(app: &App) -> Vec<u64> {
+        let queued = app.queued_ids();
+        app.view_order()
+            .into_iter()
+            .map(|k| &app.items[k])
+            .filter(|it| list::matches(&app.list, &app.row(it, &queued, 0)))
+            .map(|it| it.id)
+            .collect()
+    }
+
+    #[test]
+    fn a_filter_passes_what_whole_rows_passed() {
+        let mut app = crate::app::start_disk_tests::app_with(items());
+        if let Some(q) = app.queues.first_mut() {
+            q.items.extend([3, 4, 5, 6]);
+        }
+        let filters = [
+            (0, list::Filter::Text("report".into())),
+            (0, list::Filter::Text("PHOTOS-1".into())),
+            (1, list::Filter::Values(vec!["In a queue"])),
+            (3, list::Filter::Values(vec!["Complete", "Error"])),
+            (7, list::Filter::Text("refused".into())),
+            (list::SOURCE, list::Filter::Values(vec!["Web"])),
+        ];
+        for sort in [None, Some((0, true)), Some((2, false))] {
+            app.list.sort = sort;
+            for (col, f) in &filters {
+                app.list.filters = vec![None; list::COLS];
+                app.list.filters[*col] = Some(f.clone());
+                let want = whole_rows(&app);
+                assert!(
+                    !want.is_empty(),
+                    "{col} {f:?}: a filter that passes something"
+                );
+                assert_eq!(app.shown_ids(), want, "{col} {f:?} {sort:?}");
+                let (ids, rows) = app.list_rows();
+                assert_eq!(ids, want);
+                assert_eq!(rows.len(), want.len());
+            }
+            // Two at once.
+            app.list.filters = vec![None; list::COLS];
+            app.list.filters[0] = Some(list::Filter::Text("report".into()));
+            app.list.filters[3] = Some(list::Filter::Values(vec!["Complete"]));
+            assert_eq!(app.shown_ids(), whole_rows(&app));
+        }
+        // A hidden column's filter doesn't filter.
+        app.list.filters = vec![None; list::COLS];
+        app.list.filters[7] = Some(list::Filter::Text("refused".into()));
+        app.list.visible[7] = false;
+        assert_eq!(app.shown_ids().len(), 40);
+    }
+
+    #[test]
+    fn the_rows_made_for_the_list_are_their_downloads() {
+        let app = crate::app::start_disk_tests::app_with(items());
+        let order = app.list_order();
+        let rows = ListRows {
+            app: &app,
+            order: &order,
+            queued: app.queued_ids(),
+            running: 0,
+        };
+        use list::Rows as _;
+        assert_eq!(rows.len(), 40);
+        for i in [0, 17, 39] {
+            let it = &app.items[order[i]];
+            let row = rows.row(i);
+            assert_eq!(rows.name(i), it.file_name.as_str());
+            for (c, cell) in row.cells.iter().enumerate().take(list::COLS) {
+                assert_eq!(rows.cell(i, c), *cell, "row {i} column {c}");
+            }
+            assert_eq!(row.cells[0], it.file_name);
+            assert_eq!(row.status_group, status_group(it.status));
+        }
+    }
+}
+
+/// #2738: Remove tracker asks first (nothing destructive on one click). No or Escape leaves the
+/// torrent's kept .torrent as it was; Yes or Enter takes the tracker out of it. Driven through
+/// the question as the app draws it, embedded in a test's context.
+#[cfg(test)]
+mod tracker_remove_tests {
+    use super::*;
+
+    const HASH: &str = "2738a2738a2738a2738a2738a2738a2738a2738a";
+    const A: &str = "udp://192.0.2.10:1337/announce";
+    const B: &str = "http://192.0.2.11:8080/announce";
+
+    /// The tests' own data folder, never a real one's (the kept .torrent goes there).
+    fn data_dir() -> PathBuf {
+        static DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+        DIR.get_or_init(|| {
+            let dir =
+                std::env::temp_dir().join(format!("mdm-tracker-tests-{}", std::process::id()));
+            std::fs::create_dir_all(&dir).unwrap();
+            mdm_ipc::set_data_dir(dir);
+            mdm_ipc::data_dir().unwrap()
+        })
+        .clone()
+    }
+
+    /// A torrent listing trackers A and B, kept as the app keeps it.
+    fn kept_torrent() -> Vec<u8> {
+        let s = |v: &str| format!("{}:{v}", v.len());
+        let mut t = format!(
+            "d8:announce{}13:announce-listll{}el{}ee4:info",
+            s(A),
+            s(A),
+            s(B)
+        )
+        .into_bytes();
+        t.extend(b"d6:lengthi5e4:name1:a12:piece lengthi16384e6:pieces20:aaaaaaaaaaaaaaaaaaaae");
+        t.push(b'e');
+        t
+    }
+
+    /// An App whose one download is that torrent, on a runtime that runs its actions.
+    fn app(dir: &std::path::Path) -> std::mem::ManuallyDrop<App> {
+        let rt = Box::leak(Box::new(
+            tokio::runtime::Builder::new_multi_thread()
+                .worker_threads(1)
+                .enable_all()
+                .build()
+                .unwrap(),
+        ));
+        let url = url::Url::parse(&format!("magnet:?xt=urn:btih:{HASH}")).unwrap();
+        let mut item = Item::new(1, url, dir.join("t"), Category::Torrents);
+        item.torrent = Some(crate::torrents::TorrentSpec {
+            hash: HASH.into(),
+            files: None,
+            folder: dir.join("t"),
+            create_subfolder: true,
+            ownership: None,
+            uploaded: 0,
+            seeded_secs: 0,
+            peers: 0,
+            up_speed: 0.0,
+            upload_limit: None,
+            in_order: false,
+            ends_first: true,
+            public_list: 0,
+            share: None,
+            idle_secs: 0,
+            priorities: Vec::new(),
+        });
+        let loaded = store::Loaded {
+            next_id: 2,
+            items: vec![item],
+            columns: None,
+            settings: Settings::default(),
+            queues: Vec::new(),
+        };
+        let (_, commands) = std::sync::mpsc::channel();
+        // Never dropped: an App saves its list as it goes.
+        std::mem::ManuallyDrop::new(App::assemble(
+            &egui::Context::default(),
+            rt.handle().clone(),
+            commands,
+            loaded,
+            crate::Start::Shown,
+        ))
+    }
+
+    /// One frame of the question, a key pressed in it (or not).
+    fn pass(app: &mut App, ctx: &egui::Context, key: Option<egui::Key>) {
+        let events = key
+            .map(|key| egui::Event::Key {
+                key,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::default(),
+            })
+            .into_iter()
+            .collect();
+        let input = egui::RawInput {
+            events,
+            screen_rect: Some(egui::Rect::from_min_size(
+                Pos2::ZERO,
+                egui::vec2(800.0, 600.0),
+            )),
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| app.show_tracker_remove(ui.ctx()));
+        out.textures_delta.clear();
+    }
+
+    fn trackers() -> Vec<String> {
+        let file = crate::torrents::torrent_file(HASH).unwrap();
+        mdm_torrent::trackers::listed(&std::fs::read(file).unwrap())
+    }
+
+    #[test]
+    fn remove_tracker_asks_and_only_yes_removes_it() {
+        let _ = data_dir();
+        crate::torrents::save_torrent(HASH, &kept_torrent()).unwrap();
+        assert_eq!(trackers(), [A, B]);
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = app(dir.path());
+        let ctx = egui::Context::default();
+
+        // Remove tracker: the question, with the tracker's address; nothing done yet.
+        app.ask_tracker_remove(1, A.to_owned());
+        let (_, _, ask) = app.confirm_tracker_remove.as_ref().expect("asked first");
+        assert!(ask.text().contains(A), "the address in {:?}", ask.text());
+        assert!(
+            !app.torrent_host.busy(HASH),
+            "nothing done before the answer"
+        );
+
+        // Escape: No. The question goes, the tracker stays.
+        pass(&mut app, &ctx, None);
+        assert!(
+            app.confirm_tracker_remove.is_some(),
+            "it waits for an answer"
+        );
+        pass(&mut app, &ctx, Some(egui::Key::Escape));
+        assert!(app.confirm_tracker_remove.is_none(), "Escape closed it");
+        assert!(!app.torrent_host.busy(HASH));
+        assert!(app.torrent_host.take_outcomes().is_empty(), "nothing done");
+        assert_eq!(trackers(), [A, B], "No kept the tracker");
+
+        // Asked again, Enter: Yes. The tracker leaves the kept .torrent.
+        app.ask_tracker_remove(1, A.to_owned());
+        pass(&mut app, &ctx, Some(egui::Key::Enter));
+        assert!(app.confirm_tracker_remove.is_none(), "Enter answered it");
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let done = loop {
+            let mut outs = app.torrent_host.take_outcomes();
+            if let Some(o) = outs.pop() {
+                break o;
+            }
+            assert!(Instant::now() < deadline, "Yes did nothing in 10 s");
+            // sleep-ok: a poll interval; the loop waits for the action's own outcome.
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        assert_eq!(done.hash, HASH);
+        assert!(
+            matches!(done.res, Ok(crate::torrents::Done::TrackerEdited(false))),
+            "removed: {:?}",
+            done.res.as_ref().err()
+        );
+        assert_eq!(trackers(), [B], "Yes removed it");
+
+        // A download that isn't a torrent (or is gone) is never asked about.
+        app.ask_tracker_remove(9, B.to_owned());
+        assert!(app.confirm_tracker_remove.is_none());
     }
 }

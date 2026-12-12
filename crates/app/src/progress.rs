@@ -335,7 +335,8 @@ pub struct Progress {
     pending_conns: Option<u32>,
     /// Files ticked or unticked in a torrent's Files tab, to report (`Action::Choose`).
     pending_choose: Option<Action>,
-    /// Add peers... or Ban this peer, chosen in a torrent's Peers tab, to report.
+    /// Add peers... or Ban this peer, chosen in a torrent's Peers tab, or a tracker's entry in
+    /// its Trackers tab, to report.
     pending_peer: Option<Action>,
     show_complete: bool,
     /// What its sharing does, or will once it finishes (the General tab says so, #2577;
@@ -434,6 +435,12 @@ pub enum Action {
     },
     /// A torrent's Peers tab → Add peers... (#2738): the window that asks for their addresses.
     AddPeers,
+    /// A torrent's Trackers tab → Add trackers... (#2738).
+    AddTrackers,
+    /// A torrent's Trackers tab → Edit tracker... (#2738): its address.
+    EditTracker(String),
+    /// A torrent's Trackers tab → Remove tracker (#2738): its address.
+    RemoveTracker(String),
     /// A torrent's Peers tab → Ban this peer (#2738): its address (`ip:port`).
     Ban(String),
     /// Set or clear the deferred rename (`Item::rename_on_complete`).
@@ -1989,15 +1996,23 @@ impl Progress {
                                     .iter()
                                     .any(|c| matches!(c.status, ConnStatus::Connecting)))
                     });
-                if completing {
+                // Nothing arriving and the first connection failed and tries again (#2546,
+                // #2730): why, rather than "Connecting..." until the download ends.
+                let retrying = snap
+                    .filter(|_| !receiving && !completing)
+                    .and_then(|s| s.connections.first())
+                    .filter(|c| matches!(c.status, ConnStatus::Retrying(_)))
+                    .map(|c| conn_status(&c.status));
+                if let Some(retrying) = retrying {
+                    retrying
+                } else if completing {
                     // i18n: a download's status: every byte is in, the file is being written out and given its name
-                    crate::i18n::t("Finishing...")
+                    crate::i18n::t("Finishing...").to_owned()
                 } else if receiving {
-                    crate::i18n::t("Receiving data...")
+                    crate::i18n::t("Receiving data...").to_owned()
                 } else {
-                    crate::i18n::t("Connecting...")
+                    crate::i18n::t("Connecting...").to_owned()
                 }
-                .to_owned()
             }
             // A finished torrent being shared says so, as its row in the list does (#2800).
             Status::Complete if let Some(sharing) = item.sharing.text() => sharing,
@@ -2367,7 +2382,34 @@ impl Progress {
                 };
                 // i18n: column title: a server that lists the peers
                 let head = [(25.0, crate::i18n::mark("Tracker"))];
-                table(ui, p, o, "t-trackers", &head, &[], &rows, false, None);
+                let (_, chosen) = table_menu(
+                    ui,
+                    p,
+                    o,
+                    "t-trackers",
+                    &head,
+                    &[],
+                    &rows,
+                    false,
+                    None,
+                    6,
+                    &[
+                        // i18n: a torrent's Trackers tab, right-click menu: opens the Add trackers window
+                        (crate::i18n::mark("&Add trackers..."), false),
+                        // i18n: a torrent's Trackers tab, right-click menu: change this tracker's address
+                        (crate::i18n::mark("&Edit tracker..."), true),
+                        // i18n: a torrent's Trackers tab, right-click menu: take this tracker away from the torrent
+                        (crate::i18n::mark("&Remove tracker"), true),
+                    ],
+                );
+                // The row "None: ..." (no tracker) is no tracker to edit.
+                let tracker = |row: Option<usize>| row.and_then(|r| d.trackers.get(r)).cloned();
+                self.pending_peer = match chosen {
+                    Some((_, 0)) => Some(Action::AddTrackers),
+                    Some((row, 1)) => tracker(row).map(Action::EditTracker),
+                    Some((row, 2)) => tracker(row).map(Action::RemoveTracker),
+                    _ => self.pending_peer.take(),
+                };
             }
             TTab::Pieces => {
                 let have = pieces.iter().filter(|b| **b).count();

@@ -8014,6 +8014,12 @@ impl Confirm {
         Confirm { title, text }
     }
 
+    /// The question asked (the tests read it).
+    #[cfg(test)]
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+
     pub fn show(&mut self, ctx: &egui::Context) -> Outcome<()> {
         // A phone: phonekit's question (Back cancels it), not a desktop window.
         if crate::app::phone::active(ctx) {
