@@ -1043,6 +1043,10 @@ Everything below ships together, in version 0.6.0, the next release.
   upload date and id, with any text between them, and shows the first file's name under it; the
   last template is remembered, and the title alone stays the default
   ([#2653](https://github.com/anefzaoui/misterdownloadmanager/issues/2653), in
+- ✅ **Subtitles only** in Download video: a video's subtitles saved as files (the uploader's own
+  or the site's automatic captions), without the video
+  ([#2542](https://github.com/anefzaoui/misterdownloadmanager/issues/2542), from
+  [discussion #2521](https://github.com/anefzaoui/misterdownloadmanager/discussions/2521), in
   [#2737](https://github.com/anefzaoui/misterdownloadmanager/issues/2737))
 - ✅ **Options → Downloads → Exit MDM when all downloads finish**: MDM exits once nothing is left
   to download (torrents only sharing don't count) ([#2487](https://github.com/anefzaoui/misterdownloadmanager/issues/2487), from
