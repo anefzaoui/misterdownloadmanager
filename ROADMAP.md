@@ -3367,6 +3367,15 @@ Everything below ships together, in version 0.6.0, the next release.
   that site's downloads to the browser's own download manager at once, without a reload, until it
   is switched off or the browser closes; the button shows **II** on that site's tabs (idea in
   [#2741](https://github.com/anefzaoui/misterdownloadmanager/issues/2741))
+- ✅ A running download's number of connections changes from its progress window's Speed Limiter
+  tab and takes effect at once, without starting it again: fewer close as soon as they have
+  written what they received, more open within what the server allows; the number stays with
+  the download ([#2687](https://github.com/anefzaoui/misterdownloadmanager/issues/2687), in
+  [#2739](https://github.com/anefzaoui/misterdownloadmanager/issues/2739))
+- ✅ The clipboard monitor no longer offers a link that is already in the download list, finished
+  or not (a `#` part at its end doesn't count); **Add URL** still takes it
+  ([#2666](https://github.com/anefzaoui/misterdownloadmanager/issues/2666), in
+  [#2739](https://github.com/anefzaoui/misterdownloadmanager/issues/2739))
 
 ## Being worked on
 

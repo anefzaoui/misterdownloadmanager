@@ -76,6 +76,16 @@ msgstr[0] "Vai tiešām vēlaties dzēst {n} lejupielādi no Mister Download Man
 msgstr[1] "Vai tiešām vēlaties dzēst {n} lejupielādi no Mister Download Manager lejupielāžu saraksta?"
 msgstr[2] "Vai tiešām vēlaties dzēst šīs {n} lejupielādes no Mister Download Manager lejupielāžu saraksta?"
 
+#. count in a download's progress window
+#. a connection closed because the user lowered the download's number of connections while it ran (what it received is kept)
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "Closed: {n} connection wanted"
+msgid_plural "Closed: {n} connections wanted"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
 #. count in the Add torrent window
 #. while a magnet link's file list is fetched; {n} = peers that answered
 #. {n} = a number (keep the braces as they are)
@@ -8304,7 +8314,8 @@ msgstr "Skaits"
 msgid "Number in the list"
 msgstr ""
 
-#. text in requestedit.rs
+#. text in a download's progress window; text in requestedit.rs
+#. a download's progress window, Speed Limiter tab: label above the number box of the download's connections, which applies at once while it downloads
 #. Site rule / a download's Connection settings: check box before the number box; unticked, the number set in Options → Connection applies
 msgid "Number of connections:"
 msgstr "Savienojumu skaits:"

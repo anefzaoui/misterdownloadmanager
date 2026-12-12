@@ -26,6 +26,10 @@
 #. never shown for a single download
 #. {n} = a number (keep the braces as they are)
 @plural	Are you sure you want to delete {n} download from Mister Download Manager list of downloads?|Are you sure you want to delete these {n} downloads from Mister Download Manager list of downloads?	Are you sure you want to delete {n} download from Mister Download Manager list of downloads?|Are you sure you want to delete these {n} downloads from Mister Download Manager list of downloads?
+#. count in a download's progress window
+#. a connection closed because the user lowered the download's number of connections while it ran (what it received is kept)
+#. {n} = a number (keep the braces as they are)
+@plural	Closed: {n} connection wanted|Closed: {n} connections wanted	Closed: {n} connection wanted|Closed: {n} connections wanted
 #. count in the Add torrent window
 #. while a magnet link's file list is fetched; {n} = peers that answered
 #. {n} = a number (keep the braces as they are)
@@ -4804,7 +4808,8 @@
 #. text in playlistdlg.rs
 #. a field of a playlist's file name template: the video's number in the list (01, 02...)
 	Number in the list	Number in the list
-#. text in requestedit.rs
+#. text in a download's progress window; text in requestedit.rs
+#. a download's progress window, Speed Limiter tab: label above the number box of the download's connections, which applies at once while it downloads
 #. Site rule / a download's Connection settings: check box before the number box; unticked, the number set in Options → Connection applies
 	Number of connections:	Number of connections:
 #. checkbox in the Scheduler window

@@ -323,6 +323,16 @@ pub struct Progress {
     up_kb: String,
     /// An upload limit change to report (`Action::UploadLimit`).
     pending_upload: Option<Option<u64>>,
+    /// The download's number of connections and the most it may have (Options → Connection's
+    /// limit), set by the app each frame (#2687): None for a download without one to change (a
+    /// torrent, a video, a finished file).
+    pub conns: Option<(u32, u32)>,
+    /// The Speed Limiter tab's number of connections as typed.
+    conns_text: String,
+    /// The number the box last took from the download (it follows the download until edited).
+    conns_seen: Option<u32>,
+    /// A number of connections to report (`Action::Connections`).
+    pending_conns: Option<u32>,
     /// Files ticked or unticked in a torrent's Files tab, to report (`Action::Choose`).
     pending_choose: Option<Action>,
     /// Add peers... or Ban this peer, chosen in a torrent's Peers tab, to report.
@@ -412,6 +422,9 @@ pub enum Action {
     Limit(Option<u64>, bool),
     /// A torrent's own upload limit (bytes/s, None: off), kept with it (`TorrentSpec`).
     UploadLimit(Option<u64>),
+    /// This download's number of connections (#2687): applied at once while it runs, and kept
+    /// as its own number (Properties → Connection...).
+    Connections(u32),
     /// A torrent's files to download from now on (#39, its Files tab): indexes into its list,
     /// whether that is every file, and their size together.
     Choose {
@@ -465,6 +478,10 @@ impl Progress {
             up_on: false,
             up_kb: "50".into(),
             pending_upload: None,
+            conns: None,
+            conns_text: String::new(),
+            conns_seen: None,
+            pending_conns: None,
             pending_choose: None,
             pending_peer: None,
             show_complete,
@@ -831,6 +848,13 @@ impl Progress {
                 .pending_upload
                 .take()
                 .map_or(Action::None, Action::UploadLimit),
+            a => a,
+        };
+        let action = match action {
+            Action::None => self
+                .pending_conns
+                .take()
+                .map_or(Action::None, Action::Connections),
             a => a,
         };
         let action = match action {
@@ -1414,7 +1438,12 @@ impl Progress {
             o.y + 92.0,
             crate::i18n::t("Maximum download speed:"),
             label,
-            o.x + if torrent { 284.0 } else { 525.0 },
+            // The right half holds a torrent's upload limit, or a file's connections (#2687).
+            o.x + if torrent || self.conns.is_some() {
+                284.0
+            } else {
+                525.0
+            },
             ("limit-label", self.id),
         );
         let rate_box = winui::edit_right(
@@ -1487,8 +1516,65 @@ impl Progress {
         );
         if item.torrent.is_some() {
             self.upload_limit(ui, &p, o);
+        } else {
+            self.connections_box(ui, &p, o);
         }
         hide_tab(ui, o)
+    }
+
+    /// A file's number of connections, right of its speed limit (#2687): changed, it applies at
+    /// once while the download runs (fewer close as soon as they have written what they
+    /// received, more open within what its server allows), and is kept for this file.
+    fn connections_box(&mut self, ui: &mut Ui, p: &egui::Painter, o: Pos2) {
+        let Some((now, limit)) = self.conns else {
+            return;
+        };
+        // Follows the download's number (set here, or elsewhere) until the user edits it.
+        let focus_id = egui::Id::unique(("progress-conns-focus", self.id));
+        let editing = ui.ctx().data(|d| d.get_temp::<bool>(focus_id)) == Some(true);
+        if self.conns_seen != Some(now) && !editing {
+            self.conns_text = now.to_string();
+            self.conns_seen = Some(now);
+        }
+        // i18n: a download's progress window, Speed Limiter tab: label above the number box of the download's connections, which applies at once while it downloads
+        let caption = crate::i18n::t("Number of connections:");
+        winui::fit(
+            ui,
+            p,
+            o.x + 290.0,
+            o.y + 92.0,
+            caption,
+            winui::TEXT(),
+            o.x + 525.0,
+            ("conns-label", self.id),
+        );
+        let before = self.conns_text.clone();
+        let spin = winui::spin_box(
+            ui,
+            r(o, 290.0, 100.0, 64.0, 23.0),
+            &mut self.conns_text,
+            1,
+            u64::from(limit),
+            true,
+            &format!("progress-conns-{}", self.id),
+        );
+        winui::name(&spin, caption);
+        // Asked before the context's data is written: asking inside its closure would wait for
+        // the lock the closure holds.
+        let focused = spin.has_focus();
+        ui.ctx().data_mut(|d| d.insert_temp(focus_id, focused));
+        // Typed: once typed (focus leaves, Enter), as the speed limit; the arrows (and a value a
+        // screen reader sets) at once.
+        let typed = spin.lost_focus()
+            || (focused && winui::enter_pressed(ui))
+            || winui::value_set_by_assistive(&spin)
+            || (!focused && self.conns_text != before);
+        if typed
+            && let Some(n) = wanted_connections(&self.conns_text, limit)
+            && n != now
+        {
+            self.pending_conns = Some(n);
+        }
     }
 
     /// A torrent's own upload limit, right of the download one (#39): kept with the torrent,
@@ -2995,6 +3081,16 @@ fn conn_info(status: &ConnStatus, mirror: Option<&str>) -> String {
     }
 }
 
+/// The number of connections typed in the Speed Limiter tab (#2687), if it is one from 1 to
+/// `limit`.
+fn wanted_connections(typed: &str, limit: u32) -> Option<u32> {
+    typed
+        .trim()
+        .parse::<u32>()
+        .ok()
+        .filter(|n| (1..=limit).contains(n))
+}
+
 /// What a connection is doing, in words, wherever it fetches from.
 fn conn_status(status: &ConnStatus) -> String {
     match status {
@@ -3018,6 +3114,12 @@ fn conn_status(status: &ConnStatus) -> String {
                 "{host} allows {n} connections",
             ),
             &[("host", &crate::i18n::ltr(host))],
+        ),
+        // i18n: a connection closed because the user lowered the download's number of connections while it ran (what it received is kept)
+        ConnStatus::Closed { wanted } => crate::i18n::tn(
+            u64::from(*wanted),
+            "Closed: {n} connection wanted",
+            "Closed: {n} connections wanted",
         ),
     }
 }
@@ -3192,6 +3294,26 @@ mod tests {
             conn_info(&ConnStatus::Receiving, None),
             crate::i18n::t("Receiving data...")
         );
+    }
+
+    /// #2687: a connection closed because the number was lowered says so, with the number; the
+    /// Speed Limiter tab's box takes a number from 1 to the limit and nothing else.
+    #[test]
+    fn a_lowered_number_of_connections_reads_and_applies() {
+        assert_eq!(
+            conn_info(&ConnStatus::Closed { wanted: 2 }, None),
+            "Closed: 2 connections wanted"
+        );
+        assert_eq!(
+            conn_info(&ConnStatus::Closed { wanted: 1 }, Some("mirror.test")),
+            "Closed: 1 connection wanted"
+        );
+        assert_eq!(wanted_connections("2", 32), Some(2));
+        assert_eq!(wanted_connections(" 32 ", 32), Some(32));
+        assert_eq!(wanted_connections("33", 32), None);
+        assert_eq!(wanted_connections("0", 32), None);
+        assert_eq!(wanted_connections("", 32), None);
+        assert_eq!(wanted_connections("100", 128), Some(100));
     }
 
     /// The name a row is said with: caption, then value, and the value's own `&` doubled so that
