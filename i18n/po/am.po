@@ -5686,18 +5686,12 @@ msgstr "ሰኔ"
 msgid "Kazakhstan"
 msgstr "ካዛክስታን"
 
-#. text in the download list (sizes, speeds, status)
+#. text in phonesettings.rs
 #. the phone's unit of a speed, kilobytes a second (the app writes speeds so everywhere)
 msgid "KB/s"
 msgstr "KB/s"
 
-#. text in the download list (sizes, speeds, status)
-#. unit after an input box: kilobits per second (1 Kbit/s = 1000 bits a second), shown when Options → Regional → "Show download speeds in bits per second" is on
-msgid "Kbit/s"
-msgstr ""
-
-#. text in the download list (sizes, speeds, status)
-#. unit after an input box: kilobytes per second
+#. text in a dialog box; text in a download's progress window; text in the Add torrent window
 msgid "KBytes/sec"
 msgstr "ኪባ/ሰከንድ"
 
@@ -6263,11 +6257,6 @@ msgstr "ከፍተኛ"
 #. text in phonefiletree.rs
 #. a torrent file's download priority: its pieces are downloaded before all others
 msgid "Maximum"
-msgstr ""
-
-#. text in a dialog box
-#. {kb} is an input box (kilobits per second, 1 Kbit/s = 1000 bits a second), drawn where it stands in the translation; shown when Options → Regional → "Show download speeds in bits per second" is on
-msgid "Maximum download speed for one file {kb} Kbit/s"
 msgstr ""
 
 #. text in a dialog box
@@ -9873,7 +9862,7 @@ msgid "Show download progress dialog when a download starts"
 msgstr "ማውረድ ሲጀምር የማውረድ ሂደት መገናኛን አሳይ"
 
 #. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
-#. checkbox, Options → Regional: every download speed (the list, the progress window, the tray, the Speed Limiter) in Kbit/s, Mbit/s or Gbit/s instead of KB/sec and MB/sec; sizes stay in bytes
+#. checkbox, Options → Regional: every download speed shown (the list, the progress window, the tray) in Kbit/s, Mbit/s or Gbit/s instead of KB/sec and MB/sec; sizes and speed limits stay in bytes
 msgid "Show download speeds in bits per second (Mbit/s)"
 msgstr ""
 

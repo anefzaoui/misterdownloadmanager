@@ -4332,7 +4332,7 @@ impl OptionsDialog {
             ui,
             o + vec2(24.0, 326.0),
             &mut self.s.speed_bits,
-            // i18n: checkbox, Options → Regional: every download speed (the list, the progress window, the tray, the Speed Limiter) in Kbit/s, Mbit/s or Gbit/s instead of KB/sec and MB/sec; sizes stay in bytes
+            // i18n: checkbox, Options → Regional: every download speed shown (the list, the progress window, the tray) in Kbit/s, Mbit/s or Gbit/s instead of KB/sec and MB/sec; sizes and speed limits stay in bytes
             "Show download speeds in bits per second (Mbit/s)",
             true,
         );

@@ -3292,14 +3292,10 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Kazakhstan	Kazakhstan
-#. text in the download list (sizes, speeds, status)
+#. text in phonesettings.rs
 #. the phone's unit of a speed, kilobytes a second (the app writes speeds so everywhere)
 	KB/s	KB/s
-#. text in the download list (sizes, speeds, status)
-#. unit after an input box: kilobits per second (1 Kbit/s = 1000 bits a second), shown when Options → Regional → "Show download speeds in bits per second" is on
-	Kbit/s	Kbit/s
-#. text in the download list (sizes, speeds, status)
-#. unit after an input box: kilobytes per second
+#. text in a dialog box; text in a download's progress window; text in the Add torrent window
 	KBytes/sec	KBytes/sec
 #. text in helpers.rs
 #. Helpers: checkbox: MDM checks for and installs newer versions of its own yt-dlp, ffmpeg, gallery-dl and Node.js by itself
@@ -3639,9 +3635,6 @@
 #. text in phonefiletree.rs
 #. a torrent file's download priority: its pieces are downloaded before all others
 	Maximum	Maximum
-#. text in a dialog box
-#. {kb} is an input box (kilobits per second, 1 Kbit/s = 1000 bits a second), drawn where it stands in the translation; shown when Options → Regional → "Show download speeds in bits per second" is on
-	Maximum download speed for one file {kb} Kbit/s	Maximum download speed for one file {kb} Kbit/s
 #. text in a dialog box
 #. {kb} is an input box (kilobytes per second), drawn where it stands in the translation
 	Maximum download speed for one file {kb} KBytes/sec	Maximum download speed for one file {kb} KBytes/sec
@@ -5805,7 +5798,7 @@
 #. text in the Options window
 	Show download progress dialog when a download starts	Show download progress dialog when a download starts
 #. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
-#. checkbox, Options → Regional: every download speed (the list, the progress window, the tray, the Speed Limiter) in Kbit/s, Mbit/s or Gbit/s instead of KB/sec and MB/sec; sizes stay in bytes
+#. checkbox, Options → Regional: every download speed shown (the list, the progress window, the tray) in Kbit/s, Mbit/s or Gbit/s instead of KB/sec and MB/sec; sizes and speed limits stay in bytes
 	Show download speeds in bits per second (Mbit/s)	Show download speeds in bits per second (Mbit/s)
 #. text in the Options window; text in settingsnames.rs
 #. checkbox: a click on MDM's icon in the notification area (system tray) shows a small panel over it with the downloads now running, their progress, Pause and Cancel; unticked, the click shows or hides the main window

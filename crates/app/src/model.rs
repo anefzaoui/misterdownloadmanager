@@ -2903,9 +2903,10 @@ pub fn size3(b: u64) -> String {
 }
 
 /// Options → Regional → "Show download speeds in bits per second" (#2674): every speed MDM
-/// shows (the list, the progress window, the status bar and tray tip, the Speed Limiter's
-/// boxes, the phone, the remote page) in Kbit/s, Mbit/s or Gbit/s instead of bytes. Sizes stay
-/// in bytes. Off by default; set from the settings when they load and at Options → OK.
+/// shows (the list, the progress window, the status bar and tray tip, the phone, the remote
+/// page, the import review) in Kbit/s, Mbit/s or Gbit/s instead of bytes. Sizes stay in bytes,
+/// and so do speed limits, shown and typed (the Speed Limiter's boxes take KBytes/sec whatever
+/// this says). Off by default; set from the settings when they load and at Options → OK.
 static SPEED_BITS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Show speeds in bits per second from now on (or bytes, `false`).
@@ -3006,95 +3007,14 @@ fn rate_in(bps: f64, bits: bool) -> String {
 }
 
 /// A speed limit as the user typed it, in whole KBytes/sec: `512 KB/sec`, `2048 KB/sec` (the
-/// Speed Limiter's boxes take KBytes/sec); in bits, as the boxes then take it, whole Kbit/s:
-/// `4194 Kbit/s`.
+/// Speed Limiter's boxes take KBytes/sec). Limits stay in bytes with speeds in bits (#2674):
+/// they read as they were typed.
 pub fn limit_rate(bps: u64) -> String {
-    limit_rate_in(bps, speed_bits())
-}
-
-fn limit_rate_in(bps: u64, bits: bool) -> String {
-    let (n, template) = if bits {
-        (LimitUnit::Bits.shown_bps(bps).max(1), "{n} Kbit/s")
-    } else {
-        ((bps / 1024).max(1), "{n} KB/sec")
-    };
+    let kb = (bps / 1024).max(1);
     if english() {
-        template.replace("{n}", &n.to_string()) // not translated: English path
+        format!("{kb} KB/sec") // not translated: English path
     } else {
-        unit(n as f64, 0, template)
-    }
-}
-
-/// The unit the Speed Limiter's boxes take (its settings, the progress window's tab, Torrent
-/// settings, the phone's): KBytes/sec, or Kbit/s while speeds show in bits. The limits are
-/// kept in KBytes/sec whatever the boxes show: a box's number is converted when the window
-/// opens and back at OK, so turning the option on or off never changes a limit. A Kbit/s
-/// number is kept to the nearest KByte (8.192 Kbit/s), the limiter's own step.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum LimitUnit {
-    KBytes,
-    Bits,
-}
-
-impl LimitUnit {
-    /// The unit in use now (Options → Regional).
-    pub fn now() -> LimitUnit {
-        if speed_bits() {
-            LimitUnit::Bits
-        } else {
-            LimitUnit::KBytes
-        }
-    }
-
-    /// The word after a box: `KBytes/sec` or `Kbit/s`, translated.
-    pub fn word(self) -> &'static str {
-        match self {
-            // i18n: unit after an input box: kilobytes per second
-            LimitUnit::KBytes => crate::i18n::t("KBytes/sec"),
-            // i18n: unit after an input box: kilobits per second (1 Kbit/s = 1000 bits a second), shown when Options → Regional → "Show download speeds in bits per second" is on
-            LimitUnit::Bits => crate::i18n::t("Kbit/s"),
-        }
-    }
-
-    /// The phone's shorter word for the same unit: `KB/s` or `Kbit/s`, translated.
-    pub fn short_word(self) -> &'static str {
-        match self {
-            // i18n: the phone's unit of a speed, kilobytes a second (the app writes speeds so everywhere)
-            LimitUnit::KBytes => crate::i18n::t("KB/s"),
-            LimitUnit::Bits => crate::i18n::t("Kbit/s"),
-        }
-    }
-
-    /// A box's number for a limit kept as `kb` KBytes/sec.
-    pub fn shown_kb(self, kb: u64) -> u64 {
-        match self {
-            LimitUnit::KBytes => kb,
-            LimitUnit::Bits => (kb as f64 * 8.192).round() as u64,
-        }
-    }
-
-    /// The KBytes/sec kept for a box's number `n` (at least 1, as the boxes are).
-    pub fn kept_kb(self, n: u64) -> u64 {
-        match self {
-            LimitUnit::KBytes => n,
-            LimitUnit::Bits => ((n as f64 / 8.192).round() as u64).max(1),
-        }
-    }
-
-    /// Whole units of this kind for `bps` bytes a second.
-    pub fn shown_bps(self, bps: u64) -> u64 {
-        match self {
-            LimitUnit::KBytes => bps / 1024,
-            LimitUnit::Bits => (bps as f64 * 8.0 / 1000.0).round() as u64,
-        }
-    }
-
-    /// Bytes a second for a box's number `n` (a progress window's limit, kept in bytes).
-    pub fn kept_bps(self, n: u64) -> u64 {
-        match self {
-            LimitUnit::KBytes => n.saturating_mul(1024),
-            LimitUnit::Bits => n.saturating_mul(125),
-        }
+        unit(kb as f64, 0, "{n} KB/sec")
     }
 }
 
@@ -4401,9 +4321,7 @@ mod speed_tests {
 /// Which speed limit a download's Transfer rate names, and how (#1191).
 #[cfg(test)]
 mod limit_tests {
-    use super::{
-        Limit, LimitUnit, limit_rate, limit_rate_in, limiter_hint, phone_speed_in, rate_in,
-    };
+    use super::{Limit, limit_rate, limiter_hint, phone_speed_in, rate_in};
     use std::path::Path;
 
     const KB: u64 = 1024;
@@ -4490,31 +4408,11 @@ mod limit_tests {
         assert_eq!(phone_speed_in(999_400.0 / 8.0, true), "999 Kbit/s");
     }
 
-    /// The Speed Limiter's boxes in Kbit/s: limits stay in KBytes/sec, so a limit shown in
-    /// bits and taken back is the same limit, and turning the option on or off changes none.
-    #[test]
-    fn limits_in_bits_keep_their_kilobytes() {
-        let bits = LimitUnit::Bits;
-        assert_eq!(bits.shown_kb(10), 82);
-        assert_eq!(bits.shown_kb(512), 4194);
-        for kb in [1, 2, 10, 50, 100, 512, 1000, 1024, 4096, 9_999_999] {
-            assert_eq!(bits.kept_kb(bits.shown_kb(kb)), kb, "{kb} KB/sec");
-        }
-        // A typed number is kept to the nearest KByte (8.192 Kbit/s), never 0.
-        assert_eq!(bits.kept_kb(8000), 977);
-        assert_eq!(bits.kept_kb(1), 1);
-        assert_eq!(bits.kept_bps(8000), 1_000_000);
-        assert_eq!(bits.shown_bps(1_000_000), 8000);
-        assert_eq!(LimitUnit::KBytes.shown_kb(10), 10);
-        assert_eq!(LimitUnit::KBytes.kept_bps(10), 10 * KB);
-        assert_eq!(limit_rate_in(512 * KB, true), "4194 Kbit/s");
-        assert_eq!(limit_rate_in(100, true), "1 Kbit/s");
-        assert_eq!(limit_rate_in(512 * KB, false), "512 KB/sec");
-    }
-
     /// #2674's guard: every speed MDM shows goes through the formatters above (`rate`,
-    /// `phone_speed`, `limit_rate`, `LimitUnit`), which follow the bits option. A speed unit
-    /// written anywhere else in the app's code would show bytes with the option on.
+    /// `phone_speed`), which follow the bits option. A speed unit written anywhere else in the
+    /// app's code would show bytes with the option on. Speed limits are the exception, by the
+    /// owner's choice: they stay in KBytes/sec, shown (`limit_rate`) and typed (the Speed
+    /// Limiter's boxes, listed below one by one).
     #[test]
     fn every_speed_goes_through_the_shared_formatter() {
         const UNITS: &[&str] = &[
@@ -4534,8 +4432,18 @@ mod limit_tests {
             // The remote page's unit templates, sent with its bits switch.
             ("remote.rs", "\"{n} KB/sec\""),
             ("remote.rs", "\"{n} MB/sec\""),
-            // The Speed Limiter's sentence in its bytes arm (the bits arm says Kbit/s).
-            ("dialogs.rs", "LimitUnit::KBytes =>"),
+            // The Speed Limiter's boxes: limits stay in KBytes/sec, whatever the option says.
+            // Downloads → Speed Limiter → Settings: its sentence and its second box's unit.
+            ("dialogs.rs", "{kb} KBytes/sec"),
+            ("dialogs.rs", "crate::i18n::t(\"KBytes/sec\")"),
+            // A progress window's Speed Limiter tab (download and upload boxes).
+            ("progress.rs", "crate::i18n::t(\"KBytes/sec\")"),
+            // Torrent settings' upload limit.
+            ("torrentdlg.rs", "crate::i18n::t(\"KBytes/sec\")"),
+            // The phone's limit boxes and their rows.
+            ("phonesettings.rs", "crate::i18n::t(\"KB/s\")"),
+            // Import settings' review of the limits.
+            ("settingsnames.rs", "Unit::KbPerSec =>"),
             // The phone kit's parts gallery: a sample slider, not a speed.
             ("phonekit.rs", "tr(\"KBytes/sec\")"),
             // Log lines (not shown to users).
