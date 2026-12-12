@@ -1,0 +1,3 @@
+### Changed
+
+- **Browser add-on: reading cookies is asked for when first needed** ([#2737](https://github.com/anefzaoui/misterdownloadmanager/issues/2737)): in Chrome, Edge, Brave, Opera, Vivaldi and Firefox, the add-on no longer asks at install to read your cookies. The first time a video site wants you signed in, its toolbar button asks once; **Settings → Use this browser's sign-in when a video site needs it** gives or takes back the permission at any time. Without it, a download you click still goes with the cookies the browser sent for it, and **Options → Sites Logins → Cookies for video sites** (**From browser**, **From a file**) works as before.
