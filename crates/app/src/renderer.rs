@@ -4692,7 +4692,7 @@ mod tests {
     #[cfg(target_os = "macos")]
     #[test]
     fn macos_has_no_software_choice() {
-        assert!(!SOFTWARE_HERE);
+        const { assert!(!SOFTWARE_HERE) };
         for known in every_known() {
             assert_eq!(
                 plan_for(None, Software::Chosen, None, known),
