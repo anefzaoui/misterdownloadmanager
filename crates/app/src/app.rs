@@ -572,6 +572,8 @@ enum Cmd {
     /// Queue right-click → Edit queue (its files) / Schedule; Delete; Create new queue.
     /// Tasks → Show drop target (shown / hidden); the drop target's Show main window.
     ToggleDropTarget,
+    /// View → Mini mode (#2689): shown / closed.
+    ToggleMiniMode,
     ShowMain,
     /// MDM's window menu ([`Popup::Window`]): the main window minimized, maximized, restored or
     /// closed (as its title bar's buttons).
@@ -586,6 +588,10 @@ enum Cmd {
         ef2: bool,
     },
     ImportClipboard,
+    /// Tasks → Export / Import → Download list backup... (#2723): the whole list, its queues,
+    /// categories and settings in one file, and back.
+    ExportList,
+    ImportList,
     /// Download again from the start (File menu, right-click), after asking.
     Redownload,
     /// Move the file or rename it (right-click, Ctrl+M).
@@ -994,7 +1000,7 @@ fn place_in(
 /// finished has no file to give yet and stays out (a drag of only those carries nothing, so none
 /// starts), and so does a file a drop took where MDM couldn't follow (#869: it isn't at its
 /// path). Whether each file is still there is the drag's to see, off the window's thread (#743).
-#[cfg_attr(not(windows), allow(dead_code))]
+#[cfg_attr(target_os = "android", allow(dead_code))]
 fn drag_carries(
     items: &[Item],
     rows: &[u64],
@@ -1869,6 +1875,10 @@ pub struct App {
     /// Downloads that went to another folder because theirs can't be written (#2544): their
     /// notices, one at a time.
     moved_notices: std::collections::VecDeque<crate::moved::Notice>,
+    /// Tasks → Export / Import → Download list backup... (#2723): a backup being written or
+    /// read, and the Import download list window once one is read.
+    list_backup: crate::listbackup::Work,
+    list_import: Option<crate::listbackup::ImportWindow>,
     /// Downloads moved so once already this run (never twice: a second refusal is an error).
     moved_downloads: std::collections::HashSet<u64>,
     /// Downloads whose folder refused them, while another is looked for off the window's thread
@@ -1934,6 +1944,8 @@ pub struct App {
     drop_target: Option<crate::droptarget::DropTarget>,
     /// The tray icon's downloads panel while it shows (#1365).
     tray_panel: Option<crate::traypanel::Panel>,
+    /// Mini mode while it shows (#2689; `Settings::mini_mode`).
+    mini: Option<crate::minimode::Mini>,
     /// When the panel last closed by losing the focus: a click on the icon then is the click
     /// that took the focus from it, and closes it rather than opening it again.
     tray_panel_closed: Option<Instant>,
@@ -2841,6 +2853,7 @@ impl App {
         crate::i18n::set_lang(settings.language.as_deref());
         crate::theme::language_fonts(ctx);
         crate::regional::set(&settings.regional);
+        crate::model::set_speed_bits(settings.speed_bits);
         crate::columns::load(&settings.column_widths);
         crate::webmark::set(settings.mark_downloads);
         if settings.proxy_mode == 2 {
@@ -3044,6 +3057,8 @@ impl App {
             extension_weighed: false,
             start_check: None,
             moved_notices: Default::default(),
+            list_backup: Default::default(),
+            list_import: None,
             moved_downloads: Default::default(),
             relocating: HashMap::new(),
             #[cfg(windows)]
@@ -3117,6 +3132,7 @@ impl App {
             queue_pick_stops: Vec::new(),
             drop_target: None,
             tray_panel: None,
+            mini: None,
             tray_panel_closed: None,
             drops: Default::default(),
             after_stop: Vec::new(),
@@ -5109,6 +5125,26 @@ impl App {
                 self.tray_panel = Some(panel);
                 ctx.request_ui_pass(egui::ViewportId::ROOT);
             }
+            // Mini mode (#2689's shots and checks), as View → Mini mode opens it; `mini-mode:menu`
+            // with its menu open (off-screen copies only: a menu is a window of its own), and
+            // `mini-mode:paused` with its first download paused from it.
+            "mini-mode" => {
+                self.set_mini_mode(true, ctx);
+                let first = self.items.iter().find(|i| i.live.is_some()).map(|i| i.id);
+                let menu = tab == "menu" && crate::offscreen();
+                let paused = first.filter(|_| tab == "paused");
+                if let Some(mini) = self.ensure_mini(ctx) {
+                    if menu {
+                        mini.open_menu();
+                    }
+                    if let Some(id) = paused {
+                        mini.paused(id);
+                    }
+                }
+                if let Some(id) = paused {
+                    self.stop_by_hand(id);
+                }
+            }
             // The main window minimized, not to the tray (tests of #162).
             "minimized" => ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true)),
             // Off-screen test copies: the interface zoomed (`zoom:1.5`) while running, as a
@@ -5537,6 +5573,15 @@ impl App {
             // Tasks → Import, as its dialog answers: `import:<path>` (tests of a large or wrong
             // file without the system's dialog, #805).
             "import" => self.import_file(std::path::Path::new(tab)),
+            // Tasks → Export / Import → Download list backup..., as their dialogs answer (#2723):
+            // `list-export:<file>` and `list-import:<file>`, off-screen test copies only (a person
+            // picks the file in its dialog).
+            "list-export" if crate::offscreen() && !tab.is_empty() => {
+                self.save_list_backup(PathBuf::from(tab));
+            }
+            "list-import" if crate::offscreen() && !tab.is_empty() => {
+                self.list_backup.open(ctx, PathBuf::from(tab));
+            }
             // View → Theme → a theme, as the menu picks it (#45): `theme:native` (tests of the
             // live switch without a click).
             "theme" => {
@@ -5560,6 +5605,9 @@ impl App {
                     "theme" => "Theme",
                     "size" => "&Interface size",
                     "font" => "&Font",
+                    // menu:0:export / menu:0:import: Tasks → Export / Import (#2723).
+                    "export" => "E&xport",
+                    "import" => "&Import",
                     _ => "",
                 };
                 let at = self
@@ -7645,6 +7693,10 @@ impl App {
         if self.tray_panel.as_ref().is_some_and(|p| !p.up(ctx)) {
             ctx.request_ui_pass(egui::ViewportId::ROOT);
         }
+        // Mini mode (#2689) the same way, until its window is on the screen.
+        if self.settings.mini_mode && !self.mini.as_ref().is_some_and(|m| m.up(ctx)) {
+            ctx.request_ui_pass(egui::ViewportId::ROOT);
+        }
         if let Some(t) = &self.tray {
             #[cfg(target_os = "macos")]
             t.set_panel(self.settings.tray_panel);
@@ -7781,6 +7833,15 @@ impl App {
                 TrayCmd::StopQueue => Cmd::StopQueue(0),
                 TrayCmd::Options => Cmd::Options,
                 TrayCmd::Exit => Cmd::Exit,
+                // Mini mode (#2689): opened, or brought to the front when it is open already.
+                TrayCmd::MiniMode => {
+                    if self.settings.mini_mode && self.mini.is_some() {
+                        crate::minimode::bring_forward(ctx);
+                    } else {
+                        self.set_mini_mode(true, ctx);
+                    }
+                    continue;
+                }
                 TrayCmd::ShowDownload(id) => {
                     if self.item(id).is_some_and(|i| i.live.is_some()) {
                         #[cfg(target_os = "macos")]
@@ -9483,6 +9544,7 @@ impl App {
             .with_chapters(self.settings.video_chapters)
             .with_split_chapters(self.settings.video_split_chapters)
             .with_cover(self.settings.video_cover)
+            .with_playlist_template(&self.settings.playlist_name_template)
             .with_music_folder(music)
             .with_shared_lookup(shared)
     }
@@ -9697,8 +9759,9 @@ impl App {
         let mut stems = mdm_engine::naming::Stems::listed(&folder, in_use);
         self.items.reserve(add.entries.len());
         let mut ids = Vec::with_capacity(add.entries.len());
-        for (page, title) in add.entries {
-            let stem = mdm_engine::naming::sanitize(&title);
+        for (page, name) in add.entries {
+            // The template filled for it (#2653), cleaned as every name a site gave is.
+            let stem = mdm_engine::naming::sanitize(&name);
             let dest = stems.pick(&format!("{stem}.{}", add.ext));
             let id = self.push_item(
                 page,
@@ -12218,6 +12281,7 @@ impl App {
         }
         self.settings = new;
         crate::regional::set(&self.settings.regional);
+        crate::model::set_speed_bits(self.settings.speed_bits);
         crate::webmark::set(self.settings.mark_downloads);
         // Options → Remote: listening started, stopped or moved.
         if let Some(r) = &self.remote {
@@ -13419,6 +13483,7 @@ impl App {
                 self.settings.drop_target = !self.settings.drop_target;
                 self.dirty = true;
             }
+            Cmd::ToggleMiniMode => self.set_mini_mode(!self.settings.mini_mode, ctx),
             Cmd::ShowMain => self.show_window(ctx),
             Cmd::Window(act) => {
                 let cmd = match act {
@@ -13435,6 +13500,8 @@ impl App {
             // Read now, off the window's thread; what it holds opens Link grabber when it comes
             // (`import_from_clipboard`).
             Cmd::ImportClipboard => self.import_clip = Some(crate::clipboard::Prefill::ask()),
+            Cmd::ExportList => self.export_list(),
+            Cmd::ImportList => self.import_list(),
             Cmd::LinkGrabber => {
                 self.show_import(Vec::new(), String::new());
                 dialogs::raise(ctx, dialogs::dialog_viewport("grabber"));
@@ -14387,6 +14454,8 @@ impl App {
         let resumable = picked.iter().any(|i| i.can_start());
         let deletable = picked.iter().any(|i| i.live.is_none());
         let can_stop_all = self.can_stop_all();
+        // Tasks → Export's address lists: only with downloads to list.
+        let any = !self.items.is_empty();
         #[allow(unused_mut)]
         let mut menu = match index {
             0 => vec![
@@ -14422,17 +14491,20 @@ impl App {
                 // i18n: verb: save the download list to a file
                 Sub(
                     "E&xport",
-                    !self.items.is_empty(),
+                    true,
                     vec![
+                        // i18n: Tasks → Export submenu: save the whole download list (downloads, queues, categories, settings) to one file, to restore it here or on another computer
+                        I("&Download list backup...", Cmd::ExportList, true, false),
+                        Sep,
                         I(
                             "To &IDM export file...",
                             Cmd::Export { ef2: true },
-                            true,
+                            any,
                             false,
                         ),
-                        I("To &text file...", Cmd::Export { ef2: false }, true, false),
+                        I("To &text file...", Cmd::Export { ef2: false }, any, false),
                         // i18n: Tasks → Export submenu: copy every download address to the clipboard
-                        I("To &clipboard", Cmd::ExportClipboard, true, false),
+                        I("To &clipboard", Cmd::ExportClipboard, any, false),
                     ],
                 ),
                 // i18n: verb: load downloads from a file
@@ -14440,6 +14512,9 @@ impl App {
                     "&Import",
                     true,
                     vec![
+                        // i18n: Tasks → Import submenu: read a download list backup (saved with Tasks → Export → Download list backup...) and add its downloads to the list
+                        I("&Download list backup...", Cmd::ImportList, true, false),
+                        Sep,
                         I(
                             "From &IDM export file...",
                             Cmd::Import { ef2: true },
@@ -14553,6 +14628,14 @@ impl App {
                     Cmd::TogglePreview,
                     true,
                     false,
+                ),
+                // MDM's (#2689): a small window of the running downloads, ticked while it shows.
+                I(
+                    // i18n: View menu: a check item; mini mode, a small window of the running downloads that can stay while the main window is hidden
+                    "&Mini mode",
+                    Cmd::ToggleMiniMode,
+                    true,
+                    self.settings.mini_mode,
                 ),
                 self.arrange_menu(),
                 // i18n: noun: the toolbar (submenu of View with its settings)
@@ -16459,17 +16542,34 @@ impl App {
         // Enter while files are dragged out is the drag's (#561), not the list's.
         #[cfg(windows)]
         let dragging_out = crate::win32::dragging_out();
-        #[cfg(not(windows))]
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        let dragging_out = crate::unix::dragging_out();
+        #[cfg(target_os = "android")]
         let dragging_out = false; // no drag out there (dialogs::drag_downloads_out)
         if let Some(i) = r.enter
             && !dragging_out
         {
             self.open_item(ids[i]);
         }
-        // Rows dragged (#1210): the finished ones' files go out, as Explorer's do. Windows only:
-        // Linux and macOS have no drag of files out of a window yet (dialogs::drag_downloads_out),
-        // so a drag from a row there does nothing.
-        #[cfg(windows)]
+        // Linux (X11): the drag runs beside the window, which keeps the keys: Escape cancels it,
+        // and the pointer says whether the window under it takes the files (unix.rs xdnd).
+        #[cfg(target_os = "linux")]
+        if dragging_out {
+            if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+                crate::unix::cancel_drag_out();
+            }
+            if let Some(taken) = crate::unix::drag_out_taken() {
+                ctx.set_cursor_icon(if taken {
+                    egui::CursorIcon::Copy
+                } else {
+                    egui::CursorIcon::NoDrop
+                });
+            }
+        }
+        // Rows dragged (#1210): the finished ones' files go out, as Explorer's do: Windows,
+        // Linux on X11 and XWayland, macOS (dialogs::drag_downloads_out says how, and why not on
+        // MDM's own Wayland windows). Android has no such drag: a drag from a row does nothing.
+        #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
         if r.drag_out.is_some() {
             let files = drag_carries(&self.items, &ids, |id| self.selection.contains(id));
             if !files.is_empty() {
@@ -17023,21 +17123,13 @@ impl App {
                     if let Some(p) = &mut self.tray_panel {
                         p.paused(id);
                     }
-                    self.stop_by_hand(id);
+                    self.panel_download(event);
                 }
-                // Its progress window isn't opened ("Show download progress dialog" or not): it
-                // would take the focus and close the panel under the pointer.
-                Event::Resume(id) => {
+                Event::Resume(id) | Event::Cancel(id) => {
                     if let Some(p) = &mut self.tray_panel {
                         p.forget(id);
                     }
-                    self.start(id, false);
-                }
-                Event::Cancel(id) => {
-                    if let Some(p) = &mut self.tray_panel {
-                        p.forget(id);
-                    }
-                    self.cancel_download(id);
+                    self.panel_download(event);
                 }
                 Event::OpenMain => {
                     self.tray_panel = None;
@@ -17055,6 +17147,134 @@ impl App {
                 }
             }
         }
+    }
+
+    /// A download's Pause, Resume or Cancel pressed in the tray icon's panel or in mini mode
+    /// (#1365, #2689): the progress window's. Its progress window isn't opened on Resume ("Show
+    /// download progress dialog" or not): it would take the focus, and close the tray icon's
+    /// panel under the pointer.
+    fn panel_download(&mut self, event: crate::traypanel::Event) {
+        use crate::traypanel::Event;
+        match event {
+            Event::Pause(id) => self.stop_by_hand(id),
+            Event::Resume(id) => self.start(id, false),
+            Event::Cancel(id) => self.cancel_download(id),
+            Event::OpenMain | Event::Close => {}
+        }
+    }
+
+    /// Mini mode (#2689) shown or closed (View → Mini mode, the tray icon's menu, its own ×).
+    fn set_mini_mode(&mut self, on: bool, ctx: &egui::Context) {
+        if self.settings.mini_mode != on {
+            self.settings.mini_mode = on;
+            self.dirty = true;
+        }
+        if !on {
+            self.mini = None;
+            return;
+        }
+        // macOS: hidden from the menu bar icon, the whole app is hidden and draws no window:
+        // unhidden for it, as for the tray icon's panel. The main window stays hidden.
+        #[cfg(target_os = "macos")]
+        if !crate::offscreen() {
+            crate::unix::macos_unhide_app();
+        }
+        ctx.request_ui_pass(egui::ViewportId::ROOT);
+    }
+
+    /// Mini mode while it's on (#2689): the small window of the running downloads, where it was
+    /// left; what was asked in it.
+    fn mini_mode(&mut self, ctx: &egui::Context) {
+        // A phone has no desktop to keep it on (phone.rs; nor is it offered there).
+        if !self.settings.mini_mode || phone::active(ctx) {
+            self.mini = None;
+            return;
+        }
+        self.ensure_mini(ctx);
+        let Some(mini) = &mut self.mini else {
+            return;
+        };
+        let events = mini.show(ctx, &self.items);
+        use crate::minimode::Event;
+        use crate::traypanel::Event as Asked;
+        for event in events {
+            match event {
+                Event::Panel(asked) => {
+                    tracing::info!("mini mode: {asked:?}");
+                    match asked {
+                        Asked::Pause(id) => {
+                            if let Some(m) = &mut self.mini {
+                                m.paused(id);
+                            }
+                        }
+                        Asked::Resume(id) | Asked::Cancel(id) => {
+                            if let Some(m) = &mut self.mini {
+                                m.forget(id);
+                            }
+                        }
+                        // The main window opens; mini mode stays (it doesn't replace it).
+                        Asked::OpenMain => {
+                            self.show_window(ctx);
+                            #[cfg(target_os = "macos")]
+                            if !crate::offscreen() {
+                                crate::unix::macos_activate_and_show();
+                            }
+                        }
+                        // Closed: MDM stays where it was (in the notification area, hidden).
+                        Asked::Close => {
+                            self.set_mini_mode(false, ctx);
+                            return;
+                        }
+                    }
+                    self.panel_download(asked);
+                }
+                Event::OnTop(on) => {
+                    tracing::info!("mini mode: stay on top {on}");
+                    self.settings.mini_mode_on_top = on;
+                    self.dirty = true;
+                }
+                Event::Placed(rect) => {
+                    self.settings.mini_mode_rect = Some(crate::minimode::saved(rect));
+                    self.dirty = true;
+                }
+            }
+        }
+    }
+
+    /// Mini mode's window state, made the first time it shows (#2689): where it was left, or
+    /// where it first opens.
+    fn ensure_mini(&mut self, ctx: &egui::Context) -> Option<&mut crate::minimode::Mini> {
+        if self.mini.is_none() {
+            let main = ctx.input(|i| i.viewport().outer_rect);
+            // The first time: at the work area's corner by the notification area, where the
+            // tray icon's panel opens with no place for its click. An off-screen test copy keeps
+            // it beside its main window, off the screens too.
+            let first = if crate::offscreen() {
+                let at = main.map_or(pos2(600.0, 400.0), |r| r.min + egui::vec2(600.0, 400.0));
+                egui::Rect::from_min_size(at, crate::minimode::FIRST)
+            } else {
+                let near = main.map_or(Pos2::ZERO, |r| r.center());
+                let at = crate::traypanel::place(
+                    None,
+                    crate::minimode::FIRST,
+                    crate::scale::work_area(ctx, near),
+                    ctx.input(|i| i.viewport().monitor_size),
+                );
+                egui::Rect::from_min_size(at, crate::minimode::FIRST)
+            };
+            let saved = self.settings.mini_mode_rect;
+            let near = saved.map_or(first.center(), |[x, y, w, h]| {
+                pos2((x + w / 2) as f32, (y + h / 2) as f32)
+            });
+            let rect =
+                crate::minimode::opening_rect(saved, first, crate::scale::work_area(ctx, near));
+            tracing::info!("mini mode: shown at {rect:?}");
+            self.mini = Some(crate::minimode::Mini::new(
+                rect,
+                self.settings.mini_mode_on_top,
+            ));
+        }
+        self.mini.as_mut()
     }
 
     /// Tasks → Show drop target: the box while it's on; what is dropped on it is added as if
@@ -17149,6 +17369,143 @@ impl App {
         let text = crate::transfer::export_text(&self.items);
         tracing::info!("export to clipboard: {} addresses", self.items.len());
         crate::copy_text(ctx, text);
+    }
+
+    /// Tasks → Export → Download list backup... (#2723): the system's Save dialog; the list is
+    /// written once it is answered (`poll_picks`).
+    fn export_list(&mut self) {
+        // i18n: title of the Save dialog of Tasks → Export → Download list backup...
+        let title = crate::i18n::t("Export download list").to_owned();
+        winui::start_pick(&self.ui_ctx, crate::listbackup::PICK_EXPORT, move || {
+            crate::winui::file_dialog(&title)
+                .add_filter("JSON", &["json"])
+                .set_file_name(crate::listbackup::FILE_NAME)
+                .save_file()
+        });
+    }
+
+    /// Tasks → Import → Download list backup... (#2723): the system's Open dialog; the file is
+    /// read once it is answered, then shown in Import download list.
+    fn import_list(&mut self) {
+        let title = crate::i18n::t("Import download list").to_owned();
+        let all = crate::i18n::t("All files").to_owned();
+        winui::start_pick(&self.ui_ctx, crate::listbackup::PICK_IMPORT, move || {
+            crate::winui::file_dialog(&title)
+                .add_filter("JSON", &["json"])
+                .add_filter(all, &["*"])
+                .pick_file()
+        });
+    }
+
+    /// The list as a backup, written to `path` beside the window's thread.
+    fn save_list_backup(&mut self, path: PathBuf) {
+        let ctx = self.ui_ctx.clone();
+        self.list_backup
+            .save(&ctx, path, &self.items, &self.queues, &self.settings);
+    }
+
+    /// Each frame: a backup written or read since, and the Import download list window.
+    fn list_backup_frame(&mut self, ctx: &egui::Context) {
+        use crate::listbackup::{Answer, Done};
+        for done in self.list_backup.poll() {
+            match done {
+                Done::Saved(path, n, Ok(())) => {
+                    tracing::info!("list backup: {n} downloads saved to {}", path.display());
+                    self.notice = Some((
+                        crate::i18n::mark("Export download list"),
+                        crate::listbackup::saved_text(&path, n),
+                    ));
+                }
+                Done::Saved(path, _, Err(e)) => {
+                    tracing::warn!("list backup: {}: {e}", path.display());
+                    self.notice = Some((
+                        crate::i18n::mark("Export download list"),
+                        crate::i18n::fmt(
+                            crate::i18n::t("The list could not be saved: {error}"),
+                            &[("error", &e.to_string())],
+                        ),
+                    ));
+                }
+                Done::Read(path, Ok(incoming)) => {
+                    let plan = crate::listbackup::plan(
+                        &incoming,
+                        &self.items,
+                        &self.queues,
+                        &self.settings.custom_categories,
+                        self.next_id,
+                        &|cat| self.settings.save_dir(cat, &self.downloads),
+                    );
+                    tracing::info!(
+                        "list backup: {} read: {} downloads, {} new, {} to the Downloads folder, {} unread",
+                        path.display(),
+                        incoming.items.len(),
+                        plan.add.len(),
+                        plan.moved,
+                        incoming.unread
+                    );
+                    self.list_import =
+                        Some(crate::listbackup::ImportWindow::new(path, incoming, plan));
+                }
+                Done::Read(path, Err(why)) => {
+                    tracing::warn!("list backup: {} not read: {why}", path.display());
+                    self.notice = Some((crate::i18n::mark("Import download list"), why));
+                }
+            }
+        }
+        let Some(w) = &mut self.list_import else {
+            return;
+        };
+        match w.show(ctx) {
+            Outcome::Open => {}
+            Outcome::Closed | Outcome::Done(Answer::Cancel) => self.list_import = None,
+            Outcome::Done(Answer::Import { settings }) => {
+                let Some(w) = self.list_import.take() else {
+                    return;
+                };
+                // Worked out again with the list as it is now: nothing in it is changed.
+                let plan = crate::listbackup::plan(
+                    &w.incoming,
+                    &self.items,
+                    &self.queues,
+                    &self.settings.custom_categories,
+                    self.next_id,
+                    &|cat| self.settings.save_dir(cat, &self.downloads),
+                );
+                let (added, same) = (plan.add.len(), plan.same);
+                self.take_list_backup(plan);
+                tracing::info!("list backup imported: {added} added, {same} in the list already");
+                self.notice = Some((
+                    crate::i18n::mark("Import download list"),
+                    crate::listbackup::imported_text(added, same),
+                ));
+                // The settings through Options' own import review: each change seen first.
+                if settings && let Some(text) = w.incoming.settings {
+                    self.run(Cmd::Options, None, ctx);
+                    self.options = self.options.take().map(|o| o.with_import_text(ctx, text));
+                    self.raise_options = true;
+                }
+            }
+        }
+    }
+
+    /// An import's downloads, queues and categories into the list ([`crate::listbackup::plan`]):
+    /// only additions.
+    fn take_list_backup(&mut self, plan: crate::listbackup::Plan) {
+        // Stopped as by the user: a running queue they join doesn't start them; Start does.
+        self.stopped_by_hand.extend(
+            plan.add
+                .iter()
+                .filter(|i| i.status == Status::Stopped)
+                .map(|i| i.id),
+        );
+        self.items.extend(plan.add);
+        self.next_id = self.next_id.max(plan.next_id);
+        self.queues = plan.queues;
+        if plan.new_categories > 0 {
+            self.settings.custom_categories = plan.categories;
+            crate::model::set_custom(&self.settings.custom_categories);
+        }
+        self.dirty = true;
     }
 
     /// The window's place and size, the Categories pane and the node shown, kept in the
@@ -17280,6 +17637,14 @@ impl App {
         }
         if let Some(d) = &mut self.drop_target {
             d.rescale(ctx, ratio);
+        }
+        // Mini mode's place, in points, as the drop target's (#2689).
+        if let Some([x, y, w, h]) = self.settings.mini_mode_rect {
+            let at = |v: i32| (v as f32 * ratio).round() as i32;
+            self.settings.mini_mode_rect = Some([at(x), at(y), w, h]);
+        }
+        if let Some(m) = &mut self.mini {
+            m.rescale(ratio);
         }
         false
     }
@@ -17413,6 +17778,12 @@ impl App {
         }
         if let Some(path) = winui::picked(ctx, "app-import") {
             self.import_file(&path);
+        }
+        if let Some(path) = winui::picked(ctx, crate::listbackup::PICK_EXPORT) {
+            self.save_list_backup(path);
+        }
+        if let Some(path) = winui::picked(ctx, crate::listbackup::PICK_IMPORT) {
+            self.list_backup.open(ctx, path);
         }
         if let Some(path) = winui::picked(ctx, "app-theme-file") {
             self.add_theme_file(&path, ctx);
@@ -18388,6 +18759,7 @@ impl App {
         }
         if !self.headless {
             self.moved_notices(ctx);
+            self.list_backup_frame(ctx);
         }
         #[cfg(windows)]
         self.software_renderer_offer(ctx);
@@ -19250,6 +19622,13 @@ impl App {
                     if self.settings.video_cover != v.cover() {
                         self.settings.video_cover = v.cover();
                         crate::settings::share_video_settings(&self.settings);
+                        self.dirty = true;
+                    }
+                    // And a playlist's file name template (#2653), the last one used.
+                    if let Some(t) = v.playlist_template()
+                        && self.settings.playlist_name_template != t
+                    {
+                        self.settings.playlist_name_template = t.to_owned();
                         self.dirty = true;
                     }
                     self.video_dlg = None;
@@ -20224,6 +20603,7 @@ impl App {
         self.poll_imports();
         self.drop_target(&ctx);
         self.show_tray_panel(&ctx);
+        self.mini_mode(&ctx);
         self.main_drops(&ctx);
         self.remember_layout(&ctx);
         // Light or dark: IDM follows Windows' app mode (checked every 2 s) unless View → Dark
@@ -20973,6 +21353,75 @@ mod drag_carries_tests {
         assert!(drag_carries(&items, &rows, unfinished).is_empty());
         // Rows of another view (not in `rows`) aren't carried, even selected.
         assert_eq!(drag_carries(&items, &[3], all).len(), 1);
+    }
+
+    /// What a drag out gives the drop target on Linux (`text/uri-list`) and macOS (the
+    /// pasteboard's file URLs): one address for one finished row, one for each of several in the
+    /// list's order (two downloads of the same file: once), nothing for unfinished rows, and
+    /// names that need it escaped.
+    #[test]
+    fn a_drag_gives_file_addresses_for_the_finished_rows_only() {
+        use crate::dialogs::{file_urls, uri_list};
+        // An absolute folder on the system the test runs on.
+        let (folder, root) = if cfg!(windows) {
+            (
+                PathBuf::from(r"C:\Users\me\Downloads"),
+                "file:///C:/Users/me/Downloads",
+            )
+        } else {
+            (
+                PathBuf::from("/home/me/Downloads"),
+                "file:///home/me/Downloads",
+            )
+        };
+        let named = |id: u64, name: &str, status: Status| {
+            let mut i = item(id, status, false);
+            i.dest = folder.join(name);
+            i
+        };
+        let items = [
+            named(1, "report 2026.pdf", Status::Complete),
+            named(2, "song #1 (live).mp3", Status::Complete),
+            named(3, "half.iso", Status::Downloading),
+            named(4, "waiting.zip", Status::Queued),
+            named(5, "report 2026.pdf", Status::Complete),
+        ];
+        let rows = [1, 2, 3, 4, 5];
+        let payload = |selected: &[u64]| {
+            let carried = drag_carries(&items, &rows, |id| selected.contains(&id));
+            // As dialogs::drag_downloads_out does: one file for downloads that share it.
+            let mut paths: Vec<PathBuf> = Vec::new();
+            for (_, f) in carried {
+                if !paths.contains(&f) {
+                    paths.push(f);
+                }
+            }
+            file_urls(&paths)
+        };
+        let one = payload(&[1]);
+        assert_eq!(one, vec![format!("{root}/report%202026.pdf")]);
+        assert_eq!(
+            uri_list(&one),
+            format!("{root}/report%202026.pdf\r\n"),
+            "text/uri-list: CR LF after each"
+        );
+        let several = payload(&[1, 2, 3, 4, 5]);
+        assert_eq!(
+            several,
+            vec![
+                format!("{root}/report%202026.pdf"),
+                format!("{root}/song%20%231%20(live).mp3"),
+            ]
+        );
+        assert_eq!(
+            uri_list(&several).matches("\r\n").count(),
+            2,
+            "one line for each file"
+        );
+        assert!(payload(&[3, 4]).is_empty(), "unfinished rows carry nothing");
+        assert!(uri_list(&payload(&[3, 4])).is_empty());
+        // A path that isn't absolute is no address.
+        assert!(file_urls(&[PathBuf::from("relative/a.zip")]).is_empty());
     }
 }
 
@@ -24799,6 +25248,92 @@ mod start_disk_tests {
             Some(dir.path().join("Talk (1).mp4")),
             "numbered past the folder's file as it starts"
         );
+    }
+
+    /// #2653: a playlist named from a template, from the window's list to the rows: each name
+    /// filled (its number with leading zeros to the list's size), cleaned as any name a site gave
+    /// (no `/`, `\`, `..` or device name gets through), fitted to the path limits, and numbered
+    /// when another video takes it.
+    #[test]
+    fn a_playlists_template_names_are_cleaned_fitted_and_numbered() {
+        let dir = tempfile::tempdir().unwrap();
+        let entry = |i: u64, title: &str| mdm_tools::playlist::Entry {
+            index: i,
+            url: format!("https://video.example/watch/{i}"),
+            title: title.into(),
+            channel: Some("Lab/Channel".into()),
+            ..Default::default()
+        };
+        let entries = vec![
+            entry(1, "..\\..\\escape: here?"),
+            entry(2, "Same"),
+            entry(3, "Same"),
+            entry(4, &"long title ".repeat(40)),
+            entry(5, ".."),
+            entry(12, "CON"),
+        ];
+        let mut app = app_with(Vec::new());
+        for template in ["{number} - {channel} - {title}", "{title}"] {
+            let list = crate::playlistdlg::PlaylistView::sample("")
+                .with_template(template)
+                .with_entries(entries.clone());
+            app.add_playlist(list.add(
+                dir.path(),
+                true,
+                false,
+                &Default::default(),
+                Category::Video,
+            ));
+        }
+        let folder = dir.path().join("Download managers, a course");
+        let names: Vec<&str> = app.items.iter().map(|i| i.file_name.as_str()).collect();
+        assert_eq!(names[0], "01 - Lab_Channel - .._.._escape_ here_.mp4");
+        assert_eq!(names[1], "02 - Lab_Channel - Same.mp4");
+        assert_eq!(names[2], "03 - Lab_Channel - Same.mp4");
+        assert_eq!(names[4], "05 - Lab_Channel -.mp4", "no trailing dots");
+        assert_eq!(names[5], "12 - Lab_Channel - CON.mp4");
+        assert_eq!(
+            &names[6..],
+            [
+                ".._.._escape_ here_.mp4",
+                "Same.mp4",
+                "Same (1).mp4",
+                names[9],
+                "download.mp4",
+                "_CON.mp4",
+            ],
+            "the titles alone: a name taken is numbered, `..` and a device name aren't names"
+        );
+        for item in &app.items {
+            assert_eq!(
+                item.dest.parent(),
+                Some(folder.as_path()),
+                "{:?}",
+                item.dest
+            );
+            assert_eq!(
+                item.dest.file_name().unwrap().to_string_lossy(),
+                item.file_name
+            );
+            assert!(
+                !item.file_name.contains(['/', '\\'])
+                    && !matches!(item.file_name.as_str(), "." | ".."),
+                "{}",
+                item.file_name
+            );
+            assert!(mdm_engine::naming::fits(&item.dest), "{}", item.file_name);
+        }
+        for long in [names[3], names[9]] {
+            assert!(
+                long.starts_with("04 - Lab_Channel - long title") || long.starts_with("long title")
+            );
+            assert!(
+                long.len() < 40 * 11,
+                "shortened to fit: {} bytes",
+                long.len()
+            );
+            assert!(long.ends_with(".mp4"), "{long}");
+        }
     }
 
     /// File Properties' new address rewrites the resume state beside the window, after the
@@ -29037,22 +29572,37 @@ mod clipboard_transfer_tests {
         let empty = app_with(Vec::new());
         let tasks = empty.menu_entries(0);
         let (export_enabled, export_items) = submenu(&tasks, "E&xport");
-        assert!(!export_enabled);
+        // An empty list still has its queues, categories and settings to back up (#2723); its
+        // address lists have nothing to list.
+        assert!(export_enabled);
         assert!(export_items.iter().any(|e| matches!(
             e,
-            MenuEntry::Item("To &clipboard", Cmd::ExportClipboard, true, false)
+            MenuEntry::Item("&Download list backup...", Cmd::ExportList, true, false)
+        )));
+        assert!(export_items.iter().any(|e| matches!(
+            e,
+            MenuEntry::Item("To &clipboard", Cmd::ExportClipboard, false, false)
         )));
 
         let (import_enabled, import_items) = submenu(&tasks, "&Import");
         assert!(import_enabled);
         assert!(import_items.iter().any(|e| matches!(
             e,
+            MenuEntry::Item("&Download list backup...", Cmd::ImportList, true, false)
+        )));
+        assert!(import_items.iter().any(|e| matches!(
+            e,
             MenuEntry::Item("From &clipboard", Cmd::ImportClipboard, true, false)
         )));
 
         let filled = app_with(vec![sample_item(1, "https://example.org/a.zip", "a.zip")]);
-        let (export_enabled, _) = submenu(&filled.menu_entries(0), "E&xport");
+        let filled_tasks = filled.menu_entries(0);
+        let (export_enabled, export_items) = submenu(&filled_tasks, "E&xport");
         assert!(export_enabled);
+        assert!(export_items.iter().any(|e| matches!(
+            e,
+            MenuEntry::Item("To &clipboard", Cmd::ExportClipboard, true, false)
+        )));
     }
 
     #[test]

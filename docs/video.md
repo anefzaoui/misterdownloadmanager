@@ -178,8 +178,18 @@ When the video has subtitles, the **Subtitles** list offers them: the uploader's
 - Saved beside the video, they get its name and the language: `My video.fr.srt`. Players such as VLC and MPV pick them up on their own. With ffmpeg they're always SRT; without it, the site's own format (often WebVTT, `.vtt`).
 - **Put them into the video** puts them inside the file instead, as tracks you switch on in the player. It needs ffmpeg, and an MP4 or MKV video. A live stream's recording keeps them beside it ([Recording a live stream](#recording-a-live-stream)).
 - A sound-only choice (**Audio only**, MP3, Opus, FLAC) has no subtitles.
+- **Subtitles only**, the last line of the qualities when the video has subtitles, saves only the subtitles you choose in **Subtitles**, without the video: `My video.fr.srt`, named as the video would be (see [Only the subtitles](#subtitles-only)).
 
 MDM offers the same choice again for the next video when it has that language.
+
+### Only the subtitles {#subtitles-only}
+
+To keep a video's subtitles without the video (to read them, translate them, or add them to a copy you already have), choose **Subtitles only**, after the **Audio only** lines, then the language in **Subtitles**: the uploader's own, **All the uploader's**, or the site's automatic captions. **Download Now** stays greyed until a language is chosen.
+
+- Only the subtitle files are saved, as they would be beside the video: SRT with ffmpeg, the site's own format (often WebVTT, `.vtt`) without it. The video and its sound aren't downloaded.
+- The download's row is the first subtitle file; the others are saved beside it.
+- **Put them into the video**, **Only a part** and the chapters are greyed: there is no video.
+- If the site refuses them, MDM asks once more after 20 seconds, as for a video; if none comes, the download fails and says so.
 
 ### Subtitles the page's own player shows
 
@@ -236,11 +246,28 @@ Paste the address of a playlist (`youtube.com/playlist?list=…`) or a channel's
 - Every video starts ticked. Untick the ones you don't want, or use **Select all** and **Select none**. Private and deleted videos are greyed out and can't be ticked.
 - **The sound's language**: every video of the list downloads with **Options → Regional → Videos' sound**'s language when it has it, else its original ([The sound's language](#sound-language)).
 - **Quality** applies to every video: **Best quality**, **Most compatible (H.264 + AAC)** (each video's best H.264 picture with AAC sound; a video that has none isn't downloaded), **Up to** a height (each video at that height, or the nearest below it), **Audio only, original**, **Audio only MP3**, **Audio only OPUS** or **Audio only FLAC**. Without ffmpeg, only the qualities that come with their sound are offered, and no MP3, Opus or FLAC.
-- The videos go into a folder named after the list, inside **Save to**, each under its own title.
+- The videos go into a folder named after the list, inside **Save to**, each under its own title, or under the name **File names** makes for it (see [A playlist's file names](#playlist-file-names)).
 
 **Download Now** adds each video as its own download and starts the main queue, which runs as many at once as you set in the [Scheduler](queues-and-scheduler.md) (**Download N files at the same time**). **Later** adds them without starting. Adding more than 500 at once asks first.
 
 MDM lists at most 20,000 videos of one list.
+
+### A playlist's file names {#playlist-file-names}
+
+**File names**, under **Quality**, is the template each video's file is named with. It starts as `{title}`, the video's title alone, and stays as you last used it. Type any text between these fields, or add one with **Add a field**:
+
+| Field | Gives |
+|---|---|
+| `{number}` | The video's number in the list, with leading zeros so the files sort in order: `01`…`12` for a list of 12, `001`…`120` for 120 |
+| `{title}` | Its title |
+| `{channel}` | Its channel or uploader |
+| `{date}` | The day it was uploaded, `2026-12-06` |
+| `{id}` | Its id on the site |
+
+The line under the box shows the first ticked video's file name. For example, `{number} - {title}` gives `01 - Segmented downloads, explained.mp4`, and `{channel} - {date} - {title}` gives `Video Lab - 2026-11-02 - Segmented downloads, explained.mp4`.
+
+- The fields are what the site lists with the playlist, without looking each video up. A field it doesn't list for a video is left out with the text that joins it: `{channel} - {date} - {title}` without a date gives `Video Lab - Segmented downloads, explained.mp4`. YouTube's playlists and channels don't list upload dates.
+- Names are cleaned as every name a site gives is: characters Windows doesn't allow become `_`, a name too long for its folder is shortened, and a name already taken gets a number, `(1)`.
 
 A page address that points at one video inside a playlist or a mix (for example `watch?v=…&list=…`) downloads that one video, never the whole list.
 
