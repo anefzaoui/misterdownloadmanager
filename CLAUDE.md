@@ -35,7 +35,8 @@ craft-libs), laid out the way Internet Download Manager users expect. Start by r
    (tables, logs) instead and says so.
 7. AI work follows the [AI Rulebook](https://github.com/anefzaoui/ai-rulebook): its Work Rules and Principles always, and the row
    in `agents/roles` for the job (`feature-builder`, `bug-fixer`, `translator`, ...); the PR says which
-   row it followed (`Rulebook: <row>`). AGENTS.md has the details.
+   row it followed (`Rulebook: <row>`). Always read it fresh from its source, never a stale copy;
+   a better rule, a saving or a new trap goes back to it as a pull request. AGENTS.md has the details.
 
 ## Commands
 

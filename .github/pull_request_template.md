@@ -19,7 +19,8 @@ Nothing to see at all? Replace the table with: Screenshots: none (<why>) -->
 ## AI
 
 <!-- Written with an AI assistant? Say which one, and which AI Rulebook row it followed
-(https://github.com/anefzaoui/ai-rulebook/tree/main/agents/roles). AGENTS.md has the rules. -->
+(https://github.com/anefzaoui/ai-rulebook/tree/main/agents/roles), read fresh from there.
+Found a better rule, a saving or a trap on the way? Send it to the Rulebook as a pull request. -->
 
 Rulebook: <!-- feature-builder, bug-fixer, translator, docs-writer, ui-designer... or: none (no AI used) -->
 
