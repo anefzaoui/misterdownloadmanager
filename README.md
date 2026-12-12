@@ -402,6 +402,8 @@ right-to-left window.
   Resume) that stays on top while the main window waits in the notification area, where you
   left it ([how](docs/getting-started.md#mini-mode)).
 - **Downloads overnight** with queues and a scheduler that can wake the computer, then shuts it
+  down if you like. Drag downloads from the list onto a queue in the categories pane to move them there
+  ([how](docs/queues-and-scheduler.md#put-downloads-in-a-queue)), and into the order you want on the Scheduler's **Files in the queue** tab, or select several with a box.
   down (or exits MDM, after a countdown you can cancel) if you like. Drag files into the order you want on the Scheduler's **Files in the queue** tab, or select several with a box.
 - **Through your VPN only**, if you want: hold every download to one network adapter, with a kill
   switch, and choose an encrypted DNS. Each download shows its server's country.
@@ -410,7 +412,9 @@ right-to-left window.
   download, or its finished file, to another MDM on your network, found without typing an
   address ([how](docs/remote-control.md#send-downloads-to-a-phone-or-another-computer)). On a Windows Server or a
   virtual machine with no graphics card, it offers a lighter software renderer (Mesa's llvmpipe),
-  downloaded only if you say yes ([how](docs/troubleshooting.md#the-window-freezes-or-draws-wrongly)).
+  downloaded only if you say yes; a graphics driver that draws MDM as triangles or black blocks?
+  **View → Draw with → Software** (or `--software-drawing` once) draws with that same software
+  renderer instead ([how](docs/troubleshooting.md#the-window-freezes-or-draws-wrongly)).
 - **Works from scripts too**: IDM's command-line switches, a command-line tool, and a local API for other programs ([how](docs/command-line.md)).
 - **Speaks aria2's RPC**: AriaNg, browser add-ons made for aria2, NAS tools and scripts send their downloads to MDM, unchanged; off by default, with a secret ([how](docs/aria2-rpc.md)).
 - **Works with your AI assistant**: an MCP server lets Claude, Cursor or VS Code list, add, pause and remove your downloads ([set it up](docs/ai-assistants.md)).
@@ -448,6 +452,11 @@ right-to-left window.
   Import → Download list backup...** adds the downloads the list doesn't have yet, never twice,
   and changes nothing already there. Passwords and sign-ins are never in the file
   ([how](docs/download-list.md#backing-up-the-list)).
+- **Take an unfinished download to another computer**: right-click a stopped download →
+  **Export unfinished download...** saves its data so far in one `.mdmpart` file (on a USB drive,
+  say); **Tasks → Import → Unfinished download...** on the other computer goes on from the same
+  percentage. Request headers and cookies go only if you tick them
+  ([how](docs/download-list.md#moving-an-unfinished-download-to-another-computer)).
 - **No ads, no trial, no account**. Free and open source.
 
 Step by step: [your first download](docs/guide-first-download.md) ·

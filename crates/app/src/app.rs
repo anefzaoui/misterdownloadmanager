@@ -596,6 +596,11 @@ enum Cmd {
     /// categories and settings in one file, and back.
     ExportList,
     ImportList,
+    /// Right-click → Export unfinished download..., Tasks → Export / Import → Unfinished
+    /// download... (#2698): one stopped download's data so far in one file, and back on another
+    /// computer.
+    ExportUnfinished,
+    ImportUnfinished,
     /// Download again from the start (File menu, right-click), after asking.
     Redownload,
     /// Move the file or rename it (right-click, Ctrl+M).
@@ -632,6 +637,9 @@ enum Cmd {
     /// View → Draw with → OpenGL / Direct3D, Vulkan or Metal (#89, #206), from the next start.
     #[cfg(gpu)]
     DrawWith(crate::renderer::Api),
+    /// View → Draw with → Software (#2729): a software renderer, from the next start.
+    #[cfg(gpu)]
+    DrawSoftware,
     /// View → Draw with → Download Mesa's software renderer (Windows, #476): its offer.
     #[cfg(windows)]
     SoftwareRenderer,
@@ -1020,6 +1028,38 @@ fn drag_carries(
         .filter_map(|id| items.iter().find(|i| i.id == *id))
         .filter(|i| i.status == Status::Complete && !i.moved_away)
         .map(|i| (i.id, i.dest.clone()))
+        .collect()
+}
+
+/// Rows dragged from the list (#2692), followed while the pointer is in the main window.
+struct RowDrag {
+    /// The downloads dragged: the selection when the drag began.
+    ids: Vec<u64>,
+    /// The queue under the pointer that takes at least one of them (the Categories pane's row
+    /// shows it), as found at this frame's tree.
+    over: Option<usize>,
+    /// The shut Queues branch under the pointer, since when: it opens after a moment, as a
+    /// tree's branches do under a drag.
+    opening: Option<std::time::Instant>,
+}
+
+/// Downloads `ids` as they go to a queue (#2692), each with whether it is finished: in the list's
+/// order (`rows`), then those not shown as given, so a queue lists them as they were seen.
+/// Downloads no longer in the list are left out.
+fn queue_order(items: &[Item], rows: &[u64], ids: &[u64]) -> Vec<(u64, bool)> {
+    let wanted: std::collections::HashSet<u64> = ids.iter().copied().collect();
+    let shown: std::collections::HashSet<u64> = rows.iter().copied().collect();
+    let finished: HashMap<u64, bool> = items
+        .iter()
+        .filter(|i| wanted.contains(&i.id))
+        .map(|i| (i.id, i.status == Status::Complete))
+        .collect();
+    let mut seen = std::collections::HashSet::new();
+    rows.iter()
+        .filter(|id| wanted.contains(id))
+        .chain(ids.iter().filter(|id| !shown.contains(id)))
+        .filter(|id| seen.insert(**id))
+        .filter_map(|id| finished.get(id).map(|f| (*id, *f)))
         .collect()
 }
 
@@ -1789,6 +1829,8 @@ pub struct App {
     selection: crate::selection::Selection,
     view: View,
     show_categories: bool,
+    /// Rows dragged from the list, while the pointer is in the window (#2692).
+    row_drag: Option<RowDrag>,
     /// The node the list was last drawn for (a new one starts at the top).
     list_view: View,
     /// The download Move/Rename's dialog is for (winui::start_pick answers later).
@@ -1888,6 +1930,15 @@ pub struct App {
     /// read, and the Import download list window once one is read.
     list_backup: crate::listbackup::Work,
     list_import: Option<crate::listbackup::ImportWindow>,
+    /// Export / Import unfinished download (#2698): its windows, and a package being read.
+    part_export: Option<crate::partpack::ExportWindow>,
+    part_import: Option<crate::partpack::ImportWindow>,
+    part_reading: Option<
+        std::sync::mpsc::Receiver<(
+            PathBuf,
+            Result<crate::partpack::Incoming, crate::partpack::Refused>,
+        )>,
+    >,
     /// Downloads moved so once already this run (never twice: a second refusal is an error).
     moved_downloads: std::collections::HashSet<u64>,
     /// Downloads whose folder refused them, while another is looked for off the window's thread
@@ -2472,6 +2523,13 @@ fn page_data_for(link: &str, page: Option<&str>, data: Option<&str>) -> Option<S
 
 /// Marks each file the engine starts writing as downloaded from the web (Mark-of-the-Web, macOS'
 /// quarantine: `webmark::mark`, as the option and Windows' policy say), as browsers mark theirs.
+/// Whether Export / Import unfinished download (#2698) are offered: on desktops. Android's
+/// pickers give the app's own content addresses, not paths a package is written to or read from
+/// in pieces, and its resume states live in the app's storage: not there yet.
+fn unfinished_menus() -> bool {
+    !cfg!(target_os = "android")
+}
+
 /// Every download, whatever its address (web, FTP, a magnet link sent to a debrid account), and
 /// what is extracted from it; the mark names the address without its login (`webmark::source`).
 /// Also what a video's and a gallery's jobs show their saved files to, on their own threads
@@ -2500,56 +2558,141 @@ fn torrent_file_path(s: &str) -> bool {
     }
 }
 
-/// The most of a .url file read: Explorer's own are a few lines, so a file grown past this is
-/// not one, and is not read on the window's thread.
+/// The most of a shortcut file read: Explorer's own .url files and a desktop's .desktop links are
+/// a few lines, so a file grown past this is not one, and is not read on the window's thread.
 const SHORTCUT_LIMIT: u64 = 64 * 1024;
 
-/// The address a Windows Internet Shortcut (.url) dropped on MDM names (#2684): read from its
-/// `[InternetShortcut]` section, to go the way a dropped link does. `None`: not a .url file,
-/// one that can't be read, or one with no address in it, so the file itself goes on as before.
-fn shortcut_address(s: &str) -> Option<String> {
-    use std::io::Read as _;
-    let path = std::path::Path::new(s.trim().trim_matches('"'));
-    if !path
-        .extension()
-        .is_some_and(|e| e.eq_ignore_ascii_case("url"))
-    {
-        return None;
-    }
-    let mut bytes = Vec::new();
-    std::fs::File::open(path)
-        .ok()?
-        .take(SHORTCUT_LIMIT + 1)
-        .read_to_end(&mut bytes)
-        .ok()?;
-    if bytes.len() as u64 > SHORTCUT_LIMIT {
-        return None;
-    }
-    let url = internet_shortcut_url(&crate::transfer::list_text(&bytes))?;
-    // Only an address MDM downloads (http, https, ftp, a magnet link). Anything else in a
-    // shortcut (a `file://` link, a path on this computer) is ignored, as before (#2684): a
-    // shortcut never stands in for a local list or .torrent file nobody dropped.
-    let downloadable = url::Url::parse(&url).is_ok_and(|u| mdm_engine::supported(&u))
-        || mdm_torrent::Source::magnet(&url).is_some();
-    downloadable.then_some(url)
+/// A file dropped on MDM read as an internet shortcut (#2684): a Windows Internet Shortcut
+/// (`.url`, from the desktop or Favorites) or a Linux desktop's link (`.desktop` with
+/// `Type=Link`, from GNOME's or KDE's desktop and file managers), on every system.
+#[derive(Debug, PartialEq, Eq)]
+enum Shortcut {
+    /// Not a shortcut (another file, one that can't be read, a `.desktop` that starts a
+    /// program): it goes on as any dropped file.
+    NotOne,
+    /// The address it points to, one MDM downloads: it goes the way a dropped link goes.
+    Address(String),
+    /// A shortcut MDM doesn't follow, and why, for the user.
+    Refused(String),
 }
 
-/// The `URL=` line of a Windows Internet Shortcut's text: the first one in its
-/// `[InternetShortcut]` section, as Explorer writes it, trimmed; `None` when the section or the
-/// line isn't there. Sections and keys are taken without case, as Windows reads them.
-fn internet_shortcut_url(text: &str) -> Option<String> {
-    let mut section = "";
+/// Reads `s`, a dropped path, as an internet shortcut ([`Shortcut`]). The file is untrusted: only
+/// its first `SHORTCUT_LIMIT` bytes are read, only its address line is looked at (`URL=` in
+/// `[InternetShortcut]`, or in a `.desktop` link's `[Desktop Entry]`), and only an address MDM
+/// downloads is taken (http, https, ftp, a magnet link); nothing in it is run or opened.
+fn read_shortcut(s: &str) -> Shortcut {
+    use std::io::Read as _;
+    let path = std::path::Path::new(s.trim().trim_matches('"'));
+    let ext = path
+        .extension()
+        .map(|e| e.to_string_lossy().to_ascii_lowercase());
+    let kind = match ext.as_deref() {
+        Some("url") => ShortcutKind::Windows,
+        Some("desktop") => ShortcutKind::Desktop,
+        _ => return Shortcut::NotOne,
+    };
+    let mut bytes = Vec::new();
+    let read =
+        std::fs::File::open(path).and_then(|f| f.take(SHORTCUT_LIMIT + 1).read_to_end(&mut bytes));
+    if read.is_err() {
+        return Shortcut::NotOne;
+    }
+    let name = path
+        .file_name()
+        .map_or_else(|| s.to_owned(), |n| n.to_string_lossy().into_owned());
+    let refused = |template: &str| {
+        Shortcut::Refused(crate::i18n::fmt(
+            template,
+            &[("item", &crate::i18n::isolate(&name))],
+        ))
+    };
+    if bytes.len() as u64 > SHORTCUT_LIMIT {
+        return refused(crate::i18n::t(
+            // i18n: a file dropped on MDM ends in .url or .desktop but is far bigger than a shortcut; {item} is its file name
+            "Not added: {item} is too large to be an internet shortcut.",
+        ));
+    }
+    let text = crate::transfer::list_text(&bytes);
+    let url = match kind {
+        ShortcutKind::Windows => shortcut_key(&text, "InternetShortcut"),
+        ShortcutKind::Desktop => {
+            // A .desktop file is a link only with Type=Link; others start a program.
+            if !shortcut_key_named(&text, "Desktop Entry", "Type")
+                .is_some_and(|t| t.eq_ignore_ascii_case("Link"))
+            {
+                return Shortcut::NotOne;
+            }
+            shortcut_key(&text, "Desktop Entry")
+        }
+    };
+    let Some(url) = url else {
+        return refused(crate::i18n::t(
+            // i18n: a dropped internet shortcut (.url or .desktop file) has no address in it; {item} is its file name
+            "Not added: the shortcut {item} has no address in it.",
+        ));
+    };
+    // Only an address MDM downloads (http, https, ftp, a magnet link). Anything else (a
+    // `file://` link, `javascript:`, a path on this computer) is refused, saying why: a shortcut
+    // never stands in for a local file nobody dropped, nor for a script.
+    let parsed = url::Url::parse(&url);
+    if parsed.as_ref().is_ok_and(mdm_engine::supported)
+        || mdm_torrent::Source::magnet(&url).is_some()
+    {
+        return Shortcut::Address(url);
+    }
+    match parsed {
+        // `C:\x` reads as an address whose scheme is the drive letter: a path, below.
+        Ok(u) if u.scheme().len() > 1 => Shortcut::Refused(crate::i18n::fmt(
+            crate::i18n::t(
+                // i18n: a dropped internet shortcut points to an address MDM won't download; {item} is its file name, {scheme} the address's kind as written ("file:", "javascript:")
+                "Not added: the shortcut {item} points to a {scheme} address. MDM downloads only http, https, ftp and magnet links.",
+            ),
+            &[
+                ("item", &crate::i18n::isolate(&name)),
+                ("scheme", &crate::i18n::isolate(&format!("{}:", u.scheme()))),
+            ],
+        )),
+        _ => refused(crate::i18n::t(
+            // i18n: a dropped internet shortcut's address isn't a web address at all; {item} is its file name
+            "Not added: the shortcut {item} doesn't point to a web address. MDM downloads only http, https, ftp and magnet links.",
+        )),
+    }
+}
+
+/// Which kind of shortcut a dropped file is, by its name.
+#[derive(Clone, Copy)]
+enum ShortcutKind {
+    /// `.url`: Windows' Internet Shortcut.
+    Windows,
+    /// `.desktop`: a Linux desktop entry, a link when its `Type` is `Link`.
+    Desktop,
+}
+
+/// The `URL` key of a shortcut's text in its section `section` (`InternetShortcut` for a .url,
+/// `Desktop Entry` for a .desktop link), trimmed; `None` when the section or the key isn't there
+/// or is empty. KDE writes a link's address as `URL[$e]` (`$e`: expand variables), read as the
+/// same key; nothing is expanded.
+fn shortcut_key(text: &str, section: &str) -> Option<String> {
+    shortcut_key_named(text, section, "URL")
+        .or_else(|| shortcut_key_named(text, section, "URL[$e]"))
+}
+
+/// The first non-empty value of `key` in section `section` of an INI-like text (a .url or a
+/// .desktop file), trimmed. Sections and keys are taken without case, as Windows reads them; no
+/// other key is looked at.
+fn shortcut_key_named(text: &str, section: &str, key: &str) -> Option<String> {
+    let mut current = "";
     for line in text.lines() {
         let line = line.trim();
         if let Some(name) = line.strip_prefix('[').and_then(|l| l.strip_suffix(']')) {
-            section = name.trim();
-        } else if section.eq_ignore_ascii_case("InternetShortcut")
-            && let Some((key, value)) = line.split_once('=')
-            && key.trim().eq_ignore_ascii_case("URL")
+            current = name.trim();
+        } else if current.eq_ignore_ascii_case(section)
+            && let Some((k, value)) = line.split_once('=')
+            && k.trim().eq_ignore_ascii_case(key)
         {
-            let url = value.trim();
-            if !url.is_empty() {
-                return Some(url.to_owned());
+            let value = value.trim();
+            if !value.is_empty() {
+                return Some(value.to_owned());
             }
         }
     }
@@ -3061,6 +3204,7 @@ impl App {
             selection: Default::default(),
             view,
             show_categories,
+            row_drag: None,
             all_open,
             unfinished_open,
             finished_open,
@@ -3105,6 +3249,9 @@ impl App {
             moved_notices: Default::default(),
             list_backup: Default::default(),
             list_import: None,
+            part_export: None,
+            part_import: None,
+            part_reading: None,
             moved_downloads: Default::default(),
             relocating: HashMap::new(),
             #[cfg(windows)]
@@ -3383,6 +3530,31 @@ impl App {
             Some(t) if !self.selection.contains(t) => vec![t],
             _ => self.selection.ids().to_vec(),
         }
+    }
+
+    /// Add to queue / Move to queue, and downloads dragged onto a queue in the Categories pane
+    /// (#2692): `ids` go to the end of queue `q` in the list's order, out of any other queue,
+    /// finished ones only to a synchronization queue (`queue::move_into`). Saved with the
+    /// settings. Returns how many moved.
+    fn move_to_queue(&mut self, ids: &[u64], q: usize) -> usize {
+        let order = queue_order(&self.items, &self.view_ids(), ids);
+        let moved = crate::queue::move_into(&mut self.queues, &order, q);
+        self.dirty |= moved > 0;
+        moved
+    }
+
+    /// How many of downloads `ids` queue `q` would take ([`Self::move_to_queue`]): a drag shows
+    /// the queue as its target only when it takes one.
+    fn queue_takes(&self, ids: &[u64], q: usize) -> usize {
+        let Some(queue) = self.queues.get(q) else {
+            return 0;
+        };
+        let ids: std::collections::HashSet<u64> = ids.iter().copied().collect();
+        self.items
+            .iter()
+            .filter(|i| ids.contains(&i.id))
+            .filter(|i| crate::queue::can_join(queue, i.id, i.status == Status::Complete))
+            .count()
     }
 
     /// The downloads the selection-wide commands would act on.
@@ -5296,6 +5468,12 @@ impl App {
                 crate::columns::for_shot(tab, window == "column-drag");
                 ctx.request_repaint();
             }
+            // Off-screen test copies: pointer steps played into the main window
+            // (`pointer:d:x,y;m:x,y;w:ms;u:x,y`, testpointer.rs): rows dragged onto a queue
+            // (#2692's checks), where a posted mouse message loses its place.
+            "pointer" if crate::offscreen() => {
+                crate::testpointer::play(ctx, tab);
+            }
             // Add torrent with its magnet box empty, as the toolbar's Add magnet link opens it.
             "add-magnet" => self.run(Cmd::AddMagnet, None, ctx),
             // Off-screen test copies: Download later's queue selection panel for the first
@@ -5753,6 +5931,43 @@ impl App {
             }
             "list-import" if crate::offscreen() && !tab.is_empty() => {
                 self.list_backup.open(ctx, PathBuf::from(tab));
+            }
+            // Export unfinished download (#2698): `part-export:<file name>` opens its window for
+            // that download (the first one when no name is given); off-screen test copies only,
+            // as their dialogs answer: `part-export-tick` ticks "Include request headers and
+            // cookies", `part-export-save:<file>` writes the package there (Export... and the
+            // Save dialog), `part-import:<file>` reads one (Tasks → Import and the Open dialog),
+            // `part-import-to:<folder>` imports it there (the folder typed, then Import).
+            "part-export" => {
+                let id = self
+                    .items
+                    .iter()
+                    .find(|i| tab.is_empty() || i.file_name.eq_ignore_ascii_case(tab))
+                    .map(|i| i.id);
+                if let Some(id) = id {
+                    self.export_unfinished(id);
+                }
+            }
+            "part-export-tick" if crate::offscreen() => {
+                if let Some(w) = &mut self.part_export
+                    && !w.src.private.is_empty()
+                {
+                    w.private = true;
+                }
+            }
+            "part-export-save" if crate::offscreen() && !tab.is_empty() => {
+                if let Some(w) = &mut self.part_export {
+                    w.save(ctx, PathBuf::from(tab));
+                }
+            }
+            "part-import" if crate::offscreen() && !tab.is_empty() => {
+                self.read_unfinished(ctx, PathBuf::from(tab));
+            }
+            "part-import-to" if crate::offscreen() && !tab.is_empty() => {
+                if let Some(w) = &mut self.part_import {
+                    w.folder = tab.to_owned();
+                    w.start(ctx);
+                }
             }
             // View → Theme → a theme, as the menu picks it (#45): `theme:native` (tests of the
             // live switch without a click).
@@ -13366,31 +13581,7 @@ impl App {
                 self.dirty = true;
             }
             Cmd::AddToQueue(q) => {
-                // "Move to queue" for a download already in one: it leaves that queue.
-                let done: Vec<u64> = many
-                    .iter()
-                    .copied()
-                    .filter(|id| {
-                        self.items
-                            .iter()
-                            .any(|i| i.id == *id && i.status == Status::Complete)
-                    })
-                    .collect();
-                for id in many {
-                    // Finished files go only to synchronization queues.
-                    if done.contains(&id) && !self.queues[q].sync {
-                        continue;
-                    }
-                    for (k, other) in self.queues.iter_mut().enumerate() {
-                        if k != q {
-                            other.items.retain(|x| *x != id);
-                        }
-                    }
-                    if !self.queues[q].items.contains(&id) {
-                        self.queues[q].items.push(id);
-                    }
-                }
-                self.dirty = true;
+                self.move_to_queue(&many, q);
             }
             Cmd::RemoveFromQueue => {
                 for id in many {
@@ -13533,6 +13724,15 @@ impl App {
                 }
                 tracing::info!("draw with {api:?} from the next start");
                 self.settings.renderer = Some(api);
+                self.settings.software_drawing = false;
+                self.dirty = true;
+            }
+            #[cfg(gpu)]
+            Cmd::DrawSoftware => {
+                // Chosen again after a software renderer failed here: tried again.
+                crate::renderer::forget_software_failure();
+                tracing::info!("draw with a software renderer from the next start");
+                self.settings.software_drawing = true;
                 self.dirty = true;
             }
             #[cfg(windows)]
@@ -13987,6 +14187,12 @@ impl App {
             Cmd::ImportClipboard => self.import_clip = Some(crate::clipboard::Prefill::ask()),
             Cmd::ExportList => self.export_list(),
             Cmd::ImportList => self.import_list(),
+            Cmd::ExportUnfinished => {
+                if let Some(id) = target {
+                    self.export_unfinished(id);
+                }
+            }
+            Cmd::ImportUnfinished => self.import_unfinished(),
             Cmd::LinkGrabber => {
                 self.show_import(Vec::new(), String::new());
                 dialogs::raise(ctx, dialogs::dialog_viewport("grabber"));
@@ -14114,6 +14320,7 @@ impl App {
                     Status::Complete => {
                         // Downloaded again: its file is where MDM saved it.
                         i.moved_away = false;
+                        i.from_package = false;
                         self.missing.invalidate(&i.dest);
                         finished.push(i.id);
                     }
@@ -14130,6 +14337,8 @@ impl App {
         failed.retain(|id| !self.heal_if_outdated(*id, ctx));
         // A folder that can't be written: another that can, and on it goes (#2544).
         failed.retain(|id| !self.move_if_unwritable(*id, ctx));
+        // An imported unfinished download whose file changed on the server since (#2698).
+        failed.retain(|id| !self.restart_changed_import(*id));
         // Failed for a reason that may pass: it starts again by itself, a few times (#2694).
         failed.retain(|id| !self.retry_later(*id));
         self.retry_due(ctx);
@@ -14990,6 +15199,13 @@ impl App {
                     vec![
                         // i18n: Tasks → Export submenu: save the whole download list (downloads, queues, categories, settings) to one file, to restore it here or on another computer
                         I("&Download list backup...", Cmd::ExportList, true, false),
+                        // i18n: Tasks → Export submenu: save the selected stopped download's data so far to one file, to go on with it on another computer
+                        I(
+                            "&Unfinished download...",
+                            Cmd::ExportUnfinished,
+                            unfinished_menus() && sel.is_some_and(crate::partpack::exportable),
+                            false,
+                        ),
                         Sep,
                         I(
                             "To &IDM export file...",
@@ -15009,6 +15225,13 @@ impl App {
                     vec![
                         // i18n: Tasks → Import submenu: read a download list backup (saved with Tasks → Export → Download list backup...) and add its downloads to the list
                         I("&Download list backup...", Cmd::ImportList, true, false),
+                        // i18n: Tasks → Import submenu: read an unfinished download exported on another computer (Export unfinished download...) and go on with it here
+                        I(
+                            "&Unfinished download...",
+                            Cmd::ImportUnfinished,
+                            unfinished_menus(),
+                            false,
+                        ),
                         Sep,
                         I(
                             "From &IDM export file...",
@@ -15363,13 +15586,16 @@ impl App {
         let chosen = renderer::chosen(self.settings.renderer);
         let gpu = renderer::GPU.unwrap_or(Api::OpenGl);
         let on = chosen == gpu;
+        // Software chosen (#2729): its radio is the one checked; the setting's way is kept for
+        // when it's turned off.
+        let soft_chosen = self.settings.software_drawing && renderer::SOFTWARE_HERE;
         let draw = Cmd::DrawWith(gpu);
         // Its choice, the note when it failed here, the one when a software renderer draws it,
         // and the one when that is because the card has no driver for it (Windows' WARP, #847).
         let (choice, failed_note, software_note, no_driver_note) = match gpu {
             Api::Direct3D => (
                 // i18n: View → Draw with: a graphics system's name (Microsoft's), usually kept as is
-                Radio("Direct3D", draw, true, on),
+                Radio("Direct3D", draw, true, on && !soft_chosen),
                 // i18n: View → Draw with: a greyed note; Direct3D failed on this computer, so OpenGL draws the windows
                 off("Direct3D didn't start here: OpenGL draws"),
                 // i18n: View → Draw with: a greyed note; Direct3D draws the windows through Windows' own software renderer (WARP) instead of a graphics card
@@ -15381,7 +15607,7 @@ impl App {
             ),
             Api::Vulkan => (
                 // i18n: View → Draw with: a graphics system's name (Khronos', used on Linux), usually kept as is
-                Radio("Vulkan", draw, true, on),
+                Radio("Vulkan", draw, true, on && !soft_chosen),
                 // i18n: View → Draw with: a greyed note; Vulkan failed on this computer, so OpenGL draws the windows
                 off("Vulkan didn't start here: OpenGL draws"),
                 // i18n: View → Draw with: a greyed note; Vulkan draws the windows through a software renderer instead of a graphics card
@@ -15390,7 +15616,7 @@ impl App {
             ),
             _ => (
                 // i18n: View → Draw with: a graphics system's name (Apple's), usually kept as is
-                Radio("Metal", draw, true, on),
+                Radio("Metal", draw, true, on && !soft_chosen),
                 // i18n: View → Draw with: a greyed note; Metal failed on this computer, so OpenGL draws the windows
                 off("Metal didn't start here: OpenGL draws"),
                 // i18n: View → Draw with: a greyed note; Metal draws the windows through a software renderer instead of a graphics card
@@ -15404,10 +15630,22 @@ impl App {
                 "OpenGL",
                 Cmd::DrawWith(Api::OpenGl),
                 true,
-                chosen == Api::OpenGl,
+                chosen == Api::OpenGl && !soft_chosen,
             ),
             choice,
         ];
+        // Software (#2729): not on macOS (renderer::SOFTWARE_HERE says why); greyed on 32-bit
+        // Windows until Mesa's llvmpipe is downloaded, whose offer follows then.
+        let mut offered = false;
+        if renderer::SOFTWARE_HERE {
+            let possible = renderer::software_possible();
+            // i18n: View → Draw with: a choice; the processor draws MDM's windows (a software renderer) instead of the graphics card, for a graphics driver that draws them wrongly
+            items.push(Radio("Software", Cmd::DrawSoftware, possible, soft_chosen));
+            if !possible {
+                items.extend(Self::software_renderer_items());
+                offered = true;
+            }
+        }
         let failed = renderer::gpu_failed().filter(|_| on);
         let active = renderer::active();
         // The system's API on a software renderer (WARP): said, with why below (no card for
@@ -15420,7 +15658,26 @@ impl App {
         // The software renderer draws because no card here has a driver for the system's API:
         // one line says both (Windows, #847).
         let no_driver = no_driver_note.filter(|_| software && failed == Some(Why::NoAdapter));
-        if llvmpipe {
+        if soft_chosen {
+            // What draws since Software was chosen: a software renderer, none (each failed here:
+            // the card draws), or nothing yet before the next start.
+            items.push(Sep);
+            let asked = renderer::asked_software();
+            items.push(if asked && llvmpipe {
+                // i18n: View → Draw with: a greyed note under Software; Mesa's software renderer, llvmpipe (keep the name), draws MDM's windows now
+                off("Software (llvmpipe) draws")
+            } else if asked && software {
+                software_note
+            } else if asked {
+                // i18n: View → Draw with: a greyed note under Software; no software renderer could start on this computer, so the graphics card draws MDM's windows (the log says why)
+                off("No software renderer started here: the graphics card draws")
+            } else {
+                off("Applies the next time MDM starts")
+            });
+            if software && !offered {
+                items.extend(Self::software_renderer_items());
+            }
+        } else if llvmpipe {
             items.push(Sep);
             // i18n: View → Draw with: a greyed note; what draws the windows: Mesa's software renderer, llvmpipe (keep the name), because no graphics card here has a driver MDM can draw with
             items.push(off(
@@ -15483,7 +15740,7 @@ impl App {
                 notes.extend(again(renderer::gl_again()));
             }
             items.extend(notes);
-            if software {
+            if software && !offered {
                 items.extend(Self::software_renderer_items());
             }
         }
@@ -15921,6 +16178,13 @@ impl App {
             Sep,
             // i18n: right-click menu: the submenu of the paired MDMs (a phone, another computer) a download can be sent to
             Sub("Send to", any, self.send_to_entries()),
+            // i18n: right-click menu: save this stopped download's data so far to one file, to go on with it on another computer (Tasks → Import → Unfinished download... there)
+            I(
+                "Export unfinished download...",
+                Cmd::ExportUnfinished,
+                unfinished_menus() && it.is_some_and(crate::partpack::exportable),
+                false,
+            ),
             Sep,
             Sub(
                 "On Double click",
@@ -16535,6 +16799,37 @@ impl App {
         }
     }
 
+    /// Rows dragged over the Categories pane (#2692): `over` is the tree row under the pointer and
+    /// whether it takes them. A queue that does is the drag's target; the shut Queues branch held
+    /// under the pointer for a moment opens, so its queues can be reached.
+    fn drag_over_tree(
+        &mut self,
+        rows: &[(TreeRow<'static>, Option<View>, Branch)],
+        over: Option<(usize, bool)>,
+    ) {
+        let Some(d) = &mut self.row_drag else {
+            return;
+        };
+        d.over = match over.map(|(k, takes)| (rows[k].1, takes)) {
+            Some((Some(View::Queue(q)), true)) => Some(q),
+            _ => None,
+        };
+        let on_shut_queues =
+            over.is_some_and(|(k, _)| rows[k].2 == Branch::Queues) && !self.queues_open;
+        if !on_shut_queues {
+            d.opening = None;
+            return;
+        }
+        let since = *d.opening.get_or_insert_with(std::time::Instant::now);
+        let wait = std::time::Duration::from_millis(700);
+        if since.elapsed() >= wait {
+            d.opening = None;
+            self.queues_open = true;
+        } else {
+            self.ui_ctx.request_repaint_after(wait - since.elapsed());
+        }
+    }
+
     fn toggle(&mut self, b: Branch) {
         match b {
             Branch::All => self.all_open = !self.all_open,
@@ -16851,7 +17146,10 @@ impl App {
             None => {}
         }
 
-        // Categories pane.
+        // Categories pane. A drag's target is found anew in it each frame (none while it's shut).
+        if let Some(d) = &mut self.row_drag {
+            d.over = None;
+        }
         let list_left = if self.show_categories {
             let rows = self.tree_rows();
             let tree: Vec<TreeRow<'_>> = rows.iter().map(|(r, ..)| r.clone()).collect();
@@ -16922,7 +17220,21 @@ impl App {
                     tree_event = Some(TreeEvent::Toggle(at));
                 }
             }
-            if let Some(ev) = chrome::categories(
+            // Downloads dragged from the list (#2692): a queue that takes one of them is a target.
+            let targets: Vec<bool> = rows
+                .iter()
+                .map(|(_, v, _)| match (v, &self.row_drag) {
+                    (Some(View::Queue(q)), Some(d)) => self.queue_takes(&d.ids, *q) > 0,
+                    _ => false,
+                })
+                .collect();
+            let takes = |k: usize| targets.get(k).copied().unwrap_or(false);
+            let mut drop = chrome::TreeDrop {
+                takes: &takes,
+                over: None,
+            };
+            let dragged = self.row_drag.is_some();
+            let ev = chrome::categories(
                 ui,
                 &mut self.icons,
                 o,
@@ -16930,9 +17242,11 @@ impl App {
                 right,
                 &tree,
                 self.tree_keys && free,
-            )
-            .or(tree_event)
-            {
+                dragged.then_some(&mut drop),
+            );
+            let over = drop.over.map(|k| (k, targets[k]));
+            self.drag_over_tree(&rows, over);
+            if let Some(ev) = ev.or(tree_event) {
                 // A click in the tree gives it the keys.
                 self.give_keys(Pane::Tree);
                 match ev {
@@ -17082,21 +17396,16 @@ impl App {
                 });
             }
         }
-        // Rows dragged (#1210): the finished ones' files go out, as Explorer's do: Windows,
-        // Linux on X11 and XWayland, macOS (dialogs::drag_downloads_out says how, and why not on
-        // MDM's own Wayland windows). Android has no such drag: a drag from a row does nothing.
-        #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
-        if r.drag_out.is_some() {
-            let files = drag_carries(&self.items, &ids, |id| self.selection.contains(id));
-            if !files.is_empty() {
-                dialogs::drag_downloads_out(
-                    &ctx,
-                    crate::MAIN_TITLE,
-                    files,
-                    dialogs::DraggedFrom::List,
-                );
-            }
+        // Rows dragged: MDM's own drag while in the window, onto a queue (#2692); out of it,
+        // their files (#1210). `follow_row_drag` says how.
+        if r.drag_rows.is_some() {
+            self.row_drag = Some(RowDrag {
+                ids: self.selection.ids().to_vec(),
+                over: None,
+                opening: None,
+            });
         }
+        self.follow_row_drag(&ctx, &ids);
         // Something droppable over the window: the list is where it goes.
         let dragging = self.drops.over() || ctx.input(|i| !i.raw.hovered_files.is_empty());
         if dragging {
@@ -18024,6 +18333,177 @@ impl App {
         self.dirty = true;
     }
 
+    /// Right-click → Export unfinished download... (#2698): its window, which asks whether its
+    /// request headers and cookies go too before the Save dialog.
+    fn export_unfinished(&mut self, id: u64) {
+        let Some(item) = self.items.iter().find(|i| i.id == id) else {
+            return;
+        };
+        if !crate::partpack::exportable(item) {
+            return;
+        }
+        let src = crate::partpack::Source::of(item);
+        self.part_export = Some(crate::partpack::ExportWindow::new(id, src));
+    }
+
+    /// The export window's Export...: the system's Save dialog, `<file name>.mdmpart` in the
+    /// Downloads folder; the package is written once it is answered (`poll_picks`).
+    fn pick_unfinished_package(&mut self) {
+        let Some(w) = &self.part_export else { return };
+        // i18n: title of the Save dialog of Export unfinished download
+        let title = crate::i18n::t("Export unfinished download").to_owned();
+        // i18n: the file type of an unfinished download's package in the Save and Open dialogs
+        let kind = crate::i18n::t("Unfinished download").to_owned();
+        let name = w.src.package_name();
+        let dir = self.downloads.clone();
+        winui::start_pick(&self.ui_ctx, crate::partpack::PICK_EXPORT, move || {
+            // Off-screen test runs have no Save dialog to answer: that file.
+            if crate::offscreen()
+                && let Some(file) = std::env::var_os("MDM_TEST_SAVE_AS")
+            {
+                return Some(PathBuf::from(file));
+            }
+            crate::winui::save_dialog(&title, &dir, &name)
+                .add_filter(kind, &[crate::partpack::EXTENSION])
+                .save_file()
+        });
+    }
+
+    /// Tasks → Import → Unfinished download... (#2698): the system's Open dialog; the package is
+    /// read once it is answered, then shown in Import unfinished download.
+    fn import_unfinished(&mut self) {
+        let title = crate::i18n::t("Import unfinished download").to_owned();
+        let kind = crate::i18n::t("Unfinished download").to_owned();
+        let all = crate::i18n::t("All files").to_owned();
+        winui::start_pick(&self.ui_ctx, crate::partpack::PICK_IMPORT, move || {
+            crate::winui::file_dialog(&title)
+                .add_filter(kind, &[crate::partpack::EXTENSION])
+                .add_filter(all, &["*"])
+                .pick_file()
+        });
+    }
+
+    /// A package read and checked beside the window's thread.
+    fn read_unfinished(&mut self, ctx: &egui::Context, path: PathBuf) {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let ctx = ctx.clone();
+        crate::launch::spawn("unfinished download", move || {
+            let out = crate::partpack::read(&path);
+            let _ = tx.send((path, out));
+            ctx.request_repaint();
+        });
+        self.part_reading = Some(rx);
+    }
+
+    /// Each frame: a package read since, and the Export and Import unfinished download windows.
+    fn unfinished_frame(&mut self, ctx: &egui::Context) {
+        use crate::partpack::{Exported, Imported};
+        if let Some(rx) = &self.part_reading
+            && let Ok((path, out)) = rx.try_recv()
+        {
+            self.part_reading = None;
+            match out {
+                Ok(inc) => {
+                    tracing::info!(
+                        "unfinished download read: {} bytes of {}, {} segments",
+                        inc.held(),
+                        inc.state.size,
+                        inc.state.segments.len()
+                    );
+                    let cat = Category::of_site(&inc.file_name, inc.state.url.host_str());
+                    let folder = self.settings.save_dir(cat, &self.downloads);
+                    self.part_import = Some(crate::partpack::ImportWindow::new(inc, folder));
+                }
+                Err(why) => {
+                    tracing::warn!("unfinished download {} not read: {why:?}", path.display());
+                    self.notice =
+                        Some((crate::i18n::mark("Import unfinished download"), why.text()));
+                }
+            }
+        }
+        if let Some(w) = &mut self.part_export {
+            match w.show(ctx) {
+                Outcome::Open => {}
+                Outcome::Closed | Outcome::Done(Exported::Cancel) => self.part_export = None,
+                Outcome::Done(Exported::Pick) => self.pick_unfinished_package(),
+                Outcome::Done(Exported::Saved(path, n)) => {
+                    tracing::info!("unfinished download exported: {n} bytes of data");
+                    let text = crate::partpack::saved_text(&path, &w.src);
+                    let id = w.id;
+                    self.part_export = None;
+                    if let Some(item) = self.item(id) {
+                        item.note(text.clone());
+                    }
+                    self.notice = Some((crate::i18n::mark("Export unfinished download"), text));
+                }
+                Outcome::Done(Exported::Failed(why)) => {
+                    tracing::warn!("unfinished download not exported: {why:?}");
+                    self.part_export = None;
+                    self.notice =
+                        Some((crate::i18n::mark("Export unfinished download"), why.text()));
+                }
+            }
+        }
+        if let Some(w) = &mut self.part_import {
+            match w.show(ctx) {
+                Outcome::Open => {}
+                Outcome::Closed | Outcome::Done(Imported::Cancel) => self.part_import = None,
+                Outcome::Done(Imported::Added(inc, dest)) => {
+                    self.part_import = None;
+                    let id = self.next_id;
+                    self.next_id += 1;
+                    let mut item = crate::partpack::item(&inc, id, dest);
+                    let text = crate::partpack::imported_text(&inc);
+                    item.note(text.clone());
+                    tracing::info!(
+                        "unfinished download imported as download {id}: {} bytes of {}",
+                        item.downloaded,
+                        inc.state.size
+                    );
+                    // Stopped as by the user: a running queue doesn't start it; Resume does.
+                    self.stopped_by_hand.insert(id);
+                    self.items.push(item);
+                    self.selection.set(id);
+                    self.dirty = true;
+                    self.notice = Some((crate::i18n::mark("Import unfinished download"), text));
+                }
+                Outcome::Done(Imported::Failed(why)) => {
+                    tracing::warn!("unfinished download not imported: {why:?}");
+                    self.part_import = None;
+                    self.notice =
+                        Some((crate::i18n::mark("Import unfinished download"), why.text()));
+                }
+            }
+        }
+    }
+
+    /// An imported unfinished download (#2698) whose resume found the file changed on the server
+    /// since it was exported: its data can't be used, so it starts again from the beginning
+    /// (Redownload's own way: its part file and state go first), said in a message and its log.
+    /// True when it did.
+    fn restart_changed_import(&mut self, id: u64) -> bool {
+        let Some(item) = self.items.iter_mut().find(|i| i.id == id) else {
+            return false;
+        };
+        if !item.from_package
+            || !matches!(
+                item.snap.as_ref().and_then(|s| s.failure.as_ref()),
+                Some(mdm_engine::Error::FileChanged)
+            )
+        {
+            return false;
+        }
+        item.from_package = false;
+        let text = crate::partpack::changed_text(&item.file_name);
+        item.note(text.clone());
+        tracing::info!(
+            "download {id}: imported, its file changed on the server; downloading again"
+        );
+        self.notice = Some((crate::i18n::mark("Import unfinished download"), text));
+        self.redownload(id);
+        true
+    }
+
     /// The window's place and size, the Categories pane and the node shown, kept in the
     /// settings as they change (so they come back at the next start).
     fn remember_layout(&mut self, ctx: &egui::Context) {
@@ -18165,6 +18645,88 @@ impl App {
         false
     }
 
+    /// Rows dragged from the list (#2692), each frame until the button is let go. In the window
+    /// the drag is MDM's own: a queue in the Categories pane that takes at least one of them is
+    /// the target (the pane paints it, a tip under the pointer says what a drop does); let go
+    /// there, they move into it as Move to queue moves them; let go anywhere else, or Escape,
+    /// and nothing happens. A drop never stops, restarts or deletes a download. Once the pointer
+    /// leaves the window, the drag becomes the system's and the finished ones' files go out as
+    /// Explorer's do (#1210): Windows, Linux on X11 and XWayland, macOS
+    /// (`dialogs::drag_downloads_out` says how, and why not on MDM's own Wayland windows).
+    /// Android has no such drag out: there the pointer never leaves the window.
+    fn follow_row_drag(&mut self, ctx: &egui::Context, shown: &[u64]) {
+        let Some(drag) = &self.row_drag else {
+            return;
+        };
+        let (down, at, escape) = ctx.input(|i| {
+            (
+                i.pointer.primary_down(),
+                i.pointer.latest_pos(),
+                i.key_pressed(egui::Key::Escape),
+            )
+        });
+        let over = drag.over;
+        if escape {
+            self.row_drag = None;
+            return;
+        }
+        if !down {
+            let ids = self.row_drag.take().map(|d| d.ids).unwrap_or_default();
+            if let Some(q) = over {
+                let moved = self.move_to_queue(&ids, q);
+                tracing::info!("{moved} downloads dragged onto queue {q}");
+            }
+            return;
+        }
+        // Out of the window: the pointer's place outside it, as the window system goes on giving
+        // it while the button is held. A pointer that is only "gone" for a moment (Windows says
+        // so when the pointer leaves, before its next place) is not yet out.
+        if at.is_some_and(|p| !ctx.viewport_rect().contains(p)) {
+            self.row_drag = None;
+            // Never from an off-screen test copy: its pointer may be played (testpointer.rs), and
+            // the system's drag would follow the real one, button up, and drop where it is.
+            #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
+            if !crate::offscreen() {
+                let files = drag_carries(&self.items, shown, |id| self.selection.contains(id));
+                if !files.is_empty() {
+                    dialogs::drag_downloads_out(
+                        ctx,
+                        crate::MAIN_TITLE,
+                        files,
+                        dialogs::DraggedFrom::List,
+                    );
+                }
+            }
+            #[cfg(target_os = "android")]
+            let _ = shown;
+            return;
+        }
+        // Over a target, the pointer as it is and a tip; anywhere else, "no drop", as Windows'
+        // own drags show.
+        let Some(q) = over else {
+            ctx.set_cursor_icon(egui::CursorIcon::NoDrop);
+            return;
+        };
+        let n = self.queue_takes(&drag.ids, q);
+        let name = self.queues.get(q).map_or("", |q| crate::i18n::t(&q.name));
+        let tip = crate::i18n::fmt(
+            &crate::i18n::tn(
+                n as u64,
+                // i18n: tip beside the pointer while downloads are dragged onto a queue in the Categories pane: what letting go does; {queue} is the queue's name
+                "Move {n} download to {queue}",
+                "Move {n} downloads to {queue}",
+            ),
+            &[("queue", &crate::i18n::isolate(name))],
+        );
+        egui::Tooltip::always_open(
+            ctx.clone(),
+            egui::LayerId::background(),
+            egui::Id::unique("row-drag-tip"),
+            egui::PopupAnchor::Pointer,
+        )
+        .show(|ui| ui.label(tip));
+    }
+
     /// What was dropped on the main window (its OLE target on Windows; winit's dropped files on
     /// macOS and Linux, which hand over files only).
     fn main_drops(&mut self, ctx: &egui::Context) {
@@ -18185,16 +18747,41 @@ impl App {
     }
 
     /// Links or files dropped (on the main window, on the drop target): one address, a magnet
-    /// link, a .torrent file or a Windows Internet Shortcut (.url) naming one goes the usual
-    /// way (Download File Info, Add torrent); several addresses, or a list file (.txt, .ef2,
-    /// .htm, .csv), show in Import to tick first.
+    /// link, a .torrent file or an internet shortcut naming one (a Windows .url, a Linux
+    /// .desktop link) goes the usual way (Download File Info, Add torrent); several addresses,
+    /// or a list file (.txt, .ef2, .htm, .csv), show in Import to tick first.
     fn dropped(&mut self, items: Vec<String>, ctx: &egui::Context) {
-        // A .url dragged off the desktop or out of Favorites names its address inside (#2684):
-        // go on as if that address itself had been dropped.
+        // A shortcut dragged off the desktop or out of Favorites names its address inside
+        // (#2684): go on as if that address itself had been dropped. One pointing elsewhere (a
+        // file on this computer, a script) is refused, and the notice says why.
+        let mut refused = Vec::new();
         let items: Vec<String> = items
             .into_iter()
-            .map(|s| shortcut_address(&s).unwrap_or(s))
+            .filter_map(|s| match read_shortcut(&s) {
+                Shortcut::NotOne => Some(s),
+                Shortcut::Address(url) => Some(url),
+                Shortcut::Refused(why) => {
+                    refused.push(why);
+                    None
+                }
+            })
             .collect();
+        if !refused.is_empty() {
+            tracing::info!("{} dropped shortcuts refused", refused.len());
+            let title = crate::i18n::mark("Mister Download Manager");
+            // A blank line between reasons: a translation's lines are flowed again, its
+            // paragraphs kept (winui::paragraph).
+            let why = refused.join("\n\n");
+            match &mut self.notice {
+                // A notice of an earlier drop still open (the drop target hands several files
+                // over one by one): it says this one's reason too.
+                Some((t, text)) if *t == title => {
+                    text.push_str("\n\n");
+                    text.push_str(&why);
+                }
+                _ => self.notice = Some((title, why)),
+            }
+        }
         let list_file = |s: &str| {
             let p = std::path::Path::new(s);
             p.is_file()
@@ -18407,6 +18994,14 @@ impl App {
         }
         if let Some(path) = winui::picked(ctx, crate::listbackup::PICK_IMPORT) {
             self.list_backup.open(ctx, path);
+        }
+        if let Some(path) = winui::picked(ctx, crate::partpack::PICK_EXPORT)
+            && let Some(w) = &mut self.part_export
+        {
+            w.save(ctx, path);
+        }
+        if let Some(path) = winui::picked(ctx, crate::partpack::PICK_IMPORT) {
+            self.read_unfinished(ctx, path);
         }
         if let Some(path) = winui::picked(ctx, "app-theme-file") {
             self.add_theme_file(&path, ctx);
@@ -19458,6 +20053,7 @@ impl App {
         if !self.headless {
             self.moved_notices(ctx);
             self.list_backup_frame(ctx);
+            self.unfinished_frame(ctx);
         }
         #[cfg(windows)]
         self.software_renderer_offer(ctx);
@@ -22221,6 +22817,25 @@ mod drag_carries_tests {
         assert!(drag_carries(&items, &rows, unfinished).is_empty());
         // Rows of another view (not in `rows`) aren't carried, even selected.
         assert_eq!(drag_carries(&items, &[3], all).len(), 1);
+    }
+
+    /// #2692: downloads dragged onto a queue (or sent by Move to queue) go in the list's order
+    /// as shown, whatever order they were selected in; those not shown follow as given, and one
+    /// no longer in the list is left out. Each says whether it is finished.
+    #[test]
+    fn downloads_go_to_a_queue_in_list_order() {
+        let items = [
+            item(1, Status::Complete, false),
+            item(2, Status::Stopped, false),
+            item(3, Status::Downloading, false),
+            item(4, Status::Queued, false),
+        ];
+        let rows = [3, 1, 2];
+        assert_eq!(
+            super::queue_order(&items, &rows, &[2, 4, 3, 1, 9, 2]),
+            vec![(3, false), (1, true), (2, false), (4, false)]
+        );
+        assert!(super::queue_order(&items, &rows, &[]).is_empty());
     }
 
     /// What a drag out gives the drop target on Linux (`text/uri-list`) and macOS (the
@@ -29006,33 +29621,60 @@ mod torrent_path_tests {
 
 #[cfg(test)]
 mod internet_shortcut_tests {
-    use super::{internet_shortcut_url, shortcut_address};
+    use super::{Shortcut, read_shortcut, shortcut_key};
+
+    fn read(path: &std::path::Path) -> Shortcut {
+        read_shortcut(&path.to_string_lossy())
+    }
+
+    fn refused(s: &Shortcut) -> bool {
+        matches!(s, Shortcut::Refused(why) if !why.is_empty())
+    }
 
     /// #2684: a .url names its address in its own section, as any INI is read.
     #[test]
     fn a_shortcut_names_its_address() {
         let text = "[InternetShortcut]\r\nIDList=\r\nURL=https://dl.example.org/pack.zip\r\nIconIndex=0\r\n";
         assert_eq!(
-            internet_shortcut_url(text).as_deref(),
+            shortcut_key(text, "InternetShortcut").as_deref(),
             Some("https://dl.example.org/pack.zip")
         );
         assert_eq!(
-            internet_shortcut_url("[INTERNETSHORTCUT]\nurl = https://dl.example.org/a\n")
-                .as_deref(),
+            shortcut_key(
+                "[INTERNETSHORTCUT]\nurl = https://dl.example.org/a\n",
+                "InternetShortcut"
+            )
+            .as_deref(),
             Some("https://dl.example.org/a")
         );
         // A URL= line of another section is that section's, not the shortcut's.
         assert_eq!(
-            internet_shortcut_url("[InternetShortcut]\nIDList=\n[Other]\nURL=https://x/\n"),
+            shortcut_key(
+                "[InternetShortcut]\nIDList=\n[Other]\nURL=https://x/\n",
+                "InternetShortcut"
+            ),
             None
         );
         // Nothing to download, and text that isn't a shortcut at all.
-        assert_eq!(internet_shortcut_url("[InternetShortcut]\nURL= \n"), None);
-        assert_eq!(internet_shortcut_url("https://dl.example.org/a.zip"), None);
+        assert_eq!(
+            shortcut_key("[InternetShortcut]\nURL= \n", "InternetShortcut"),
+            None
+        );
+        assert_eq!(
+            shortcut_key("https://dl.example.org/a.zip", "InternetShortcut"),
+            None
+        );
+        // A .desktop link's address, KDE's `URL[$e]` too.
+        let desktop =
+            "[Desktop Entry]\nType=Link\nName=Pack\nURL[$e]=https://dl.example.org/c.zip\n";
+        assert_eq!(
+            shortcut_key(desktop, "Desktop Entry").as_deref(),
+            Some("https://dl.example.org/c.zip")
+        );
     }
 
-    /// #2684: a dropped .url file is read, in the encodings Explorer writes; any other file, or
-    /// one with no address, is left as the file it is.
+    /// #2684: a dropped .url file is read, in the encodings Explorer writes; any other file is
+    /// left as the file it is.
     #[test]
     fn a_dropped_shortcut_file_is_read_from_its_address() {
         let dir = tempfile::tempdir().unwrap();
@@ -29043,8 +29685,8 @@ mod internet_shortcut_tests {
         )
         .unwrap();
         assert_eq!(
-            shortcut_address(&shortcut.to_string_lossy()).as_deref(),
-            Some("https://dl.example.org/pack.zip")
+            read(&shortcut),
+            Shortcut::Address("https://dl.example.org/pack.zip".into())
         );
         let mut utf16 = vec![0xff, 0xfe];
         utf16.extend(
@@ -29055,34 +29697,92 @@ mod internet_shortcut_tests {
         let unicode = dir.path().join("b.url");
         std::fs::write(&unicode, utf16).unwrap();
         assert_eq!(
-            shortcut_address(&unicode.to_string_lossy()).as_deref(),
-            Some("https://dl.example.org/b.zip")
+            read(&unicode),
+            Shortcut::Address("https://dl.example.org/b.zip".into())
         );
         let other = dir.path().join("pack.zip");
         std::fs::write(&other, "URL=https://dl.example.org/pack.zip\n").unwrap();
-        assert_eq!(shortcut_address(&other.to_string_lossy()), None);
-        let empty = dir.path().join("empty.url");
-        std::fs::write(&empty, "nothing here\n").unwrap();
-        assert_eq!(shortcut_address(&empty.to_string_lossy()), None);
-        assert_eq!(shortcut_address("https://example.org/a.url"), None);
-        // A magnet link is downloaded; a file:// link or a path on this computer is ignored,
-        // as other addresses MDM doesn't download are.
+        assert_eq!(read(&other), Shortcut::NotOne);
+        assert_eq!(read_shortcut("https://example.org/a.url"), Shortcut::NotOne);
+        assert_eq!(read(&dir.path().join("gone.url")), Shortcut::NotOne);
         let magnet = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567";
         let mag = dir.path().join("mag.url");
         std::fs::write(&mag, format!("[InternetShortcut]\nURL={magnet}\n")).unwrap();
-        assert_eq!(
-            shortcut_address(&mag.to_string_lossy()).as_deref(),
-            Some(magnet)
-        );
-        for local in [
+        assert_eq!(read(&mag), Shortcut::Address(magnet.into()));
+    }
+
+    /// #2684: a shortcut is untrusted. One pointing to a file on this computer, a script or
+    /// nothing, and one too big to be a shortcut, are refused with a reason, never followed.
+    #[test]
+    fn a_shortcut_pointing_elsewhere_is_refused_with_a_reason() {
+        let dir = tempfile::tempdir().unwrap();
+        let f = dir.path().join("local.url");
+        for bad in [
             "file:///C:/lists/links.txt",
             r"C:\lists\links.txt",
             "/tmp/a.torrent",
+            "javascript:alert(1)",
+            "ms-settings:privacy",
+            "data:text/html,hello",
         ] {
-            let f = dir.path().join("local.url");
-            std::fs::write(&f, format!("[InternetShortcut]\nURL={local}\n")).unwrap();
-            assert_eq!(shortcut_address(&f.to_string_lossy()), None, "{local}");
+            std::fs::write(&f, format!("[InternetShortcut]\nURL={bad}\n")).unwrap();
+            assert!(refused(&read(&f)), "{bad}");
         }
+        let Shortcut::Refused(why) = ({
+            std::fs::write(&f, "[InternetShortcut]\nURL=javascript:alert(1)\n").unwrap();
+            read(&f)
+        }) else {
+            panic!("javascript: followed");
+        };
+        assert!(
+            why.contains("javascript:") && why.contains("local.url"),
+            "{why}"
+        );
+        // No address in it.
+        std::fs::write(&f, "nothing here\n").unwrap();
+        assert!(refused(&read(&f)));
+        // Too big to be a shortcut: not read past the limit, refused.
+        let mut big = String::from("[InternetShortcut]\nURL=https://dl.example.org/a.zip\n");
+        big.push_str(&"x".repeat(super::SHORTCUT_LIMIT as usize));
+        std::fs::write(&f, big).unwrap();
+        assert!(refused(&read(&f)));
+        // Another key, in or out of the section, is never taken for the address.
+        std::fs::write(
+            &f,
+            "[InternetShortcut]\nIconFile=https://dl.example.org/i.zip\nWorkingDirectory=https://x/\n",
+        )
+        .unwrap();
+        assert!(refused(&read(&f)));
+    }
+
+    /// #2684: a Linux desktop's link (.desktop, Type=Link) goes as its address; a .desktop that
+    /// starts a program is no shortcut, and its Exec line is never looked at.
+    #[test]
+    fn a_dropped_desktop_link_is_read_from_its_address() {
+        let dir = tempfile::tempdir().unwrap();
+        let link = dir.path().join("Pack.desktop");
+        std::fs::write(
+            &link,
+            "[Desktop Entry]\nEncoding=UTF-8\nName=Pack\nType=Link\nURL=https://dl.example.org/pack.zip\nIcon=text-html\n",
+        )
+        .unwrap();
+        assert_eq!(
+            read(&link),
+            Shortcut::Address("https://dl.example.org/pack.zip".into())
+        );
+        let program = dir.path().join("tool.desktop");
+        std::fs::write(
+            &program,
+            "[Desktop Entry]\nType=Application\nExec=/usr/bin/tool\nURL=https://dl.example.org/x.zip\n",
+        )
+        .unwrap();
+        assert_eq!(read(&program), Shortcut::NotOne);
+        std::fs::write(
+            &link,
+            "[Desktop Entry]\nType=Link\nURL=file:///home/me/a.txt\n",
+        )
+        .unwrap();
+        assert!(refused(&read(&link)));
     }
 }
 
@@ -31036,5 +31736,188 @@ mod tracker_remove_tests {
         // A download that isn't a torrent (or is gone) is never asked about.
         app.ask_tracker_remove(9, B.to_owned());
         assert!(app.confirm_tracker_remove.is_none());
+    }
+}
+
+/// Export and Import unfinished download (#2698), end to end against the lab server: a download
+/// stopped near 78 % in one list goes on in another list (another folder, as on another
+/// computer) from where it stopped and finishes with the server's bytes; one whose file changed
+/// on the server since starts again from the beginning, and says so.
+#[cfg(test)]
+mod unfinished_tests {
+    use super::*;
+    use crate::partpack;
+    use mdm_labserver::{Config, Faults, LabServer, content};
+
+    const SIZE: u64 = 4 << 20;
+
+    fn runtime() -> &'static tokio::runtime::Runtime {
+        Box::leak(Box::new(
+            tokio::runtime::Builder::new_multi_thread()
+                .worker_threads(2)
+                .enable_all()
+                .build()
+                .unwrap(),
+        ))
+    }
+
+    fn app_with(rt: &tokio::runtime::Runtime, items: Vec<Item>) -> std::mem::ManuallyDrop<App> {
+        let loaded = store::Loaded {
+            next_id: 100,
+            items,
+            columns: None,
+            settings: Settings {
+                // No windows: the test looks at the rows.
+                show_progress: false,
+                show_complete: false,
+                ..Settings::default()
+            },
+            queues: Vec::new(),
+        };
+        let (_, commands) = std::sync::mpsc::channel();
+        // Never dropped: an App saves its list as it goes.
+        std::mem::ManuallyDrop::new(App::assemble(
+            &egui::Context::default(),
+            rt.handle().clone(),
+            commands,
+            loaded,
+            crate::Start::Shown,
+        ))
+    }
+
+    fn get(app: &App, id: u64) -> &Item {
+        app.items.iter().find(|i| i.id == id).unwrap()
+    }
+
+    /// The window's frames until `done` (at most 60 s).
+    fn until(app: &mut App, done: impl Fn(&Item) -> bool) {
+        let ctx = egui::Context::default();
+        let end = Instant::now() + Duration::from_secs(60);
+        while !done(get(app, 1)) {
+            let i = get(app, 1);
+            assert!(
+                Instant::now() < end,
+                "never came: {:?} {:?} {}",
+                i.status,
+                i.error,
+                i.downloaded
+            );
+            app.poll(&ctx);
+            // sleep-ok: the poll interval of the window's frames.
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    /// A download of the lab's file `seed` stopped where the server stalls it (78 % of it), in
+    /// `here`; its package written to `pkg`. The server's stall is lifted after.
+    fn stopped_and_exported(
+        rt: &tokio::runtime::Runtime,
+        s: &LabServer,
+        here: &std::path::Path,
+        seed: u64,
+        pkg: &std::path::Path,
+    ) {
+        s.set_faults(Faults {
+            stall_at: Some(SIZE * 78 / 100),
+            ..Faults::default()
+        });
+        let port = s.addr().port();
+        let url = format!("http://127.0.0.1:{port}/gen/{SIZE}/movie.bin?seed={seed}");
+        let item = Item::new(
+            1,
+            url.parse().unwrap(),
+            here.join("movie.bin"),
+            Category::General,
+        );
+        let mut a = app_with(rt, vec![item]);
+        a.start(1, false);
+        // Every byte before the stall, then stopped by hand.
+        until(&mut a, |i| i.downloaded >= SIZE * 78 / 100 - (64 << 10));
+        a.stop_by_hand(1);
+        until(&mut a, |i| i.status == Status::Stopped && i.live.is_none());
+        mdm_engine::naming::wait_settled(&here.join("movie.bin"));
+        assert!(crate::partpack::exportable(get(&a, 1)));
+        let src = partpack::Source::of(get(&a, 1));
+        partpack::export(&src, false, pkg, &partpack::Copying::default()).unwrap();
+        s.set_faults(Faults::default());
+    }
+
+    fn served(seed: u64) -> Vec<u8> {
+        let mut want = vec![0; SIZE as usize];
+        content::fill(seed, 0, &mut want);
+        want
+    }
+
+    /// The issue's "done when": stopped near 78 % on one computer, it goes on from there on the
+    /// other, from a package file, and the file is the server's, byte for byte.
+    #[test]
+    fn an_unfinished_download_goes_on_in_another_list_e2e() {
+        let rt = runtime();
+        let s = rt.block_on(LabServer::start(Config::default())).unwrap();
+        let (here, usb, there) = (
+            tempfile::tempdir().unwrap(),
+            tempfile::tempdir().unwrap(),
+            tempfile::tempdir().unwrap(),
+        );
+        let pkg = usb.path().join("movie.bin.mdmpart");
+        stopped_and_exported(rt, &s, here.path(), 81, &pkg);
+        let inc = partpack::read(&pkg).unwrap();
+        assert!(
+            inc.held() >= SIZE * 70 / 100 && inc.held() < SIZE,
+            "{} of {SIZE}",
+            inc.held()
+        );
+        let dest = partpack::take(&inc, there.path(), &partpack::Copying::default()).unwrap();
+        s.clear_log();
+        let mut b = app_with(rt, vec![partpack::item(&inc, 1, dest.clone())]);
+        b.start(1, false);
+        until(&mut b, |i| i.status == Status::Complete && i.live.is_none());
+        assert!(
+            std::fs::read(&dest).unwrap() == served(81),
+            "the server's bytes"
+        );
+        assert!(!get(&b, 1).from_package);
+        // Gone on from where it stopped: every request asks for a part past the data brought
+        // along, under the validator it was exported with.
+        let gets: Vec<_> = s.log().into_iter().filter(|e| e.method == "GET").collect();
+        assert!(!gets.is_empty());
+        for e in &gets {
+            let range = e.range.as_deref().expect("a part, not the whole file");
+            assert!(range != "bytes=0-", "{range}");
+            assert!(e.if_range.is_some(), "{range} without If-Range");
+        }
+    }
+
+    /// The server's file changed since the export (another ETag and date than those the data
+    /// came under): the resume finds it, and the download starts again from the beginning,
+    /// said in a message and its log, instead of mixing two versions or failing.
+    #[test]
+    fn a_changed_file_starts_again_with_a_message_e2e() {
+        let rt = runtime();
+        let s = rt.block_on(LabServer::start(Config::default())).unwrap();
+        let (here, usb, there) = (
+            tempfile::tempdir().unwrap(),
+            tempfile::tempdir().unwrap(),
+            tempfile::tempdir().unwrap(),
+        );
+        let pkg = usb.path().join("movie.bin.mdmpart");
+        stopped_and_exported(rt, &s, here.path(), 82, &pkg);
+        let mut inc = partpack::read(&pkg).unwrap();
+        // As the engine's own test of a changed file pretends it (`resume_detects_changed_file`).
+        inc.state.validators.etag = Some("\"another-version\"".into());
+        inc.state.validators.last_modified = Some("Wed, 21 Oct 2015 07:28:00 GMT".into());
+        let dest = partpack::take(&inc, there.path(), &partpack::Copying::default()).unwrap();
+        let mut b = app_with(rt, vec![partpack::item(&inc, 1, dest.clone())]);
+        b.start(1, false);
+        until(&mut b, |i| i.status == Status::Complete && i.live.is_none());
+        assert!(
+            std::fs::read(&dest).unwrap() == served(82),
+            "the server's bytes"
+        );
+        let i = get(&b, 1);
+        assert!(!i.from_package);
+        let said = partpack::changed_text("movie.bin");
+        assert!(i.log.iter().any(|(_, l)| *l == said), "{:?}", i.log);
+        assert!(b.notice.as_ref().is_some_and(|(_, t)| *t == said));
     }
 }
