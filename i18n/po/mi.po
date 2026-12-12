@@ -1285,6 +1285,11 @@ msgstr "Tāpirihia tētahi hei tikiake i ngā hononga kōnae-kaihautū mā reira
 msgid "Add peers"
 msgstr ""
 
+#. text in the Add torrent window
+#. Torrent settings: a folder MDM watches; each .torrent file saved in it is added (empty: none)
+msgid "Add the .torrent files saved in this folder:"
+msgstr ""
+
 #. text in the Options window
 msgid "Add the duplicate and overwrite the existing file"
 msgstr "Tāpiri i te tārite ka tuhi anō i te kōnae o nāianei"
@@ -1327,6 +1332,15 @@ msgstr "Tāpirihia ngā tracker o tēnei rārangi tūmatanui ki ngā torrent tū
 #. button of the question before a playlist adds many downloads: add them
 msgid "Add them"
 msgstr "Tāpirihia"
+
+#. text in settingsnames.rs
+msgid "Add them without asking"
+msgstr ""
+
+#. text in the Add torrent window
+#. Torrent settings, under the watched folder: add its .torrent files straight away (every file, to the Torrents folder, started) instead of opening Add torrent for each
+msgid "Add them without asking (every file, to the Torrents folder)"
+msgstr ""
 
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: add the torrents to the list without starting them
@@ -1384,6 +1398,11 @@ msgstr "Tāpiri..."
 #. event log entry: an RSS download rule added this torrent; {rule} is the rule's name, {feed} the feed's
 msgid "Added by the RSS rule {rule} from {feed}"
 msgstr "I tāpirihia e te ture RSS {rule} mai i {feed}"
+
+#. message or event log entry in the main window
+#. event log entry: added from Torrent settings' watched folder; {file} is the .torrent's name
+msgid "Added from the watched folder ({file})"
+msgstr ""
 
 #. text in phonedl.rs
 #. the phone's message after downloads were put in a new queue; {queue} = its name
@@ -4612,6 +4631,11 @@ msgstr "Ka tiakina ngā kōnae ki: {folder}"
 msgid "Files in the queue"
 msgstr "Ngā kōnae i roto i te rārangi"
 
+#. message or event log entry in the main window
+#. why a .torrent from the watched folder wasn't added: files of its names are already in the folder (MDM never writes into them unasked)
+msgid "files of its names are already in {folder}"
+msgstr ""
+
 #. text in the download list (sizes, speeds, status)
 #. why files being taken out of a ZIP on its server (#1775) can't be moved or renamed yet: those already out are in its folder, the others still to come there
 msgid "Files taken out of a ZIP can be moved once they're all out"
@@ -7811,9 +7835,11 @@ msgstr "Kāo, kaua e tūari"
 msgid "Node.js: unlocks YouTube's qualities"
 msgstr "Node.js: ka wetewete i ngā kounga o YouTube"
 
-#. text in the Options window; text in phone.rs; text in the Add torrent window; text in the Download video window
+#. text in the Options window; text in phone.rs; text in settingsnames.rs; text in the Add torrent window; text in the Download video window
 #. the phone's Home page: no queue has a start time set
 #. the phone's Home page: nothing is uploading (a speed's place)
+#. Import settings: no watched folder
+#. Torrent settings: the watched folder's box when it is empty
 #. Torrent settings on a phone: no block list's address given
 #. in the Subtitles list of Download video: download no subtitles
 msgid "None"
@@ -14005,6 +14031,16 @@ msgstr "Whakaohohia te rorohiko ki te whakahaere i tēnei rārangi"
 msgid "Wallis and Futuna"
 msgstr "Wallis and Futuna"
 
+#. message or event log entry in the main window
+#. the title of the message saying a .torrent from the watched folder (Torrent settings) wasn't added
+msgid "Watched folder"
+msgstr ""
+
+#. text in settingsnames.rs
+#. Import settings: Torrent settings: the folder MDM watches for .torrent files
+msgid "Watched folder for .torrent files"
+msgstr ""
+
 #. text in the Scheduler window
 #. Wednesday, as short as a calendar's column head (two letters in English)
 msgid "We"
@@ -14677,6 +14713,12 @@ msgstr "Ka tangohia a {file} i tēnei rārangi tatari. Ka noho tonu ki ngā Tiki
 #. text in a dialog box
 msgid "{file} was moved elsewhere by dragging it out of MDM, and MDM couldn't learn where. Look for it where you dropped it."
 msgstr "I nekehia a {file} ki tētahi atu wāhi mā te tō i waho o MDM, ā, kāore i taea e MDM te ako ki hea. Rapua ki te wāhi i whakatakahia e koe."
+
+#. message or event log entry in the main window
+#. a .torrent from the watched folder wasn't added; {file} its name, {error} why
+#. {error} = an error message (keep the braces as they are)
+msgid "{file} was not added: {error}"
+msgstr ""
 
 #. text in the Checksum window
 #. {algorithm} = a checksum algorithm such as "SHA-256" (keep the braces as they are)

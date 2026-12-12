@@ -1285,6 +1285,11 @@ msgstr "添加账户，通过它下载文件托管站的链接。"
 msgid "Add peers"
 msgstr ""
 
+#. text in the Add torrent window
+#. Torrent settings: a folder MDM watches; each .torrent file saved in it is added (empty: none)
+msgid "Add the .torrent files saved in this folder:"
+msgstr ""
+
 #. text in the Options window
 msgid "Add the duplicate and overwrite the existing file"
 msgstr "添加重复项并覆盖现有文件"
@@ -1327,6 +1332,15 @@ msgstr "将此公共列表中的 Tracker 添加到公共种子："
 #. button of the question before a playlist adds many downloads: add them
 msgid "Add them"
 msgstr "添加它们"
+
+#. text in settingsnames.rs
+msgid "Add them without asking"
+msgstr ""
+
+#. text in the Add torrent window
+#. Torrent settings, under the watched folder: add its .torrent files straight away (every file, to the Torrents folder, started) instead of opening Add torrent for each
+msgid "Add them without asking (every file, to the Torrents folder)"
+msgstr ""
 
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: add the torrents to the list without starting them
@@ -1384,6 +1398,11 @@ msgstr "添加..."
 #. event log entry: an RSS download rule added this torrent; {rule} is the rule's name, {feed} the feed's
 msgid "Added by the RSS rule {rule} from {feed}"
 msgstr "由 RSS 规则 {rule} 从 {feed} 添加"
+
+#. message or event log entry in the main window
+#. event log entry: added from Torrent settings' watched folder; {file} is the .torrent's name
+msgid "Added from the watched folder ({file})"
+msgstr ""
 
 #. text in phonedl.rs
 #. the phone's message after downloads were put in a new queue; {queue} = its name
@@ -4612,6 +4631,11 @@ msgstr "文件保存到：{folder}"
 msgid "Files in the queue"
 msgstr "队列中的文件"
 
+#. message or event log entry in the main window
+#. why a .torrent from the watched folder wasn't added: files of its names are already in the folder (MDM never writes into them unasked)
+msgid "files of its names are already in {folder}"
+msgstr ""
+
 #. text in the download list (sizes, speeds, status)
 #. why files being taken out of a ZIP on its server (#1775) can't be moved or renamed yet: those already out are in its folder, the others still to come there
 msgid "Files taken out of a ZIP can be moved once they're all out"
@@ -7811,9 +7835,11 @@ msgstr "否，不做种"
 msgid "Node.js: unlocks YouTube's qualities"
 msgstr "Node.js：解锁 YouTube 视频画质"
 
-#. text in the Options window; text in phone.rs; text in the Add torrent window; text in the Download video window
+#. text in the Options window; text in phone.rs; text in settingsnames.rs; text in the Add torrent window; text in the Download video window
 #. the phone's Home page: no queue has a start time set
 #. the phone's Home page: nothing is uploading (a speed's place)
+#. Import settings: no watched folder
+#. Torrent settings: the watched folder's box when it is empty
 #. Torrent settings on a phone: no block list's address given
 #. in the Subtitles list of Download video: download no subtitles
 msgid "None"
@@ -14005,6 +14031,16 @@ msgstr "唤醒计算机以运行此队列"
 msgid "Wallis and Futuna"
 msgstr "瓦利斯和富图纳群岛"
 
+#. message or event log entry in the main window
+#. the title of the message saying a .torrent from the watched folder (Torrent settings) wasn't added
+msgid "Watched folder"
+msgstr ""
+
+#. text in settingsnames.rs
+#. Import settings: Torrent settings: the folder MDM watches for .torrent files
+msgid "Watched folder for .torrent files"
+msgstr ""
+
 #. text in the Scheduler window
 #. Wednesday, as short as a calendar's column head (two letters in English)
 msgid "We"
@@ -14677,6 +14713,12 @@ msgstr "{file} 将离开此队列。它仍保留在“下载”中，您可以�
 #. text in a dialog box
 msgid "{file} was moved elsewhere by dragging it out of MDM, and MDM couldn't learn where. Look for it where you dropped it."
 msgstr "{file} 已通过拖出 MDM 移动到其他位置，MDM 无法得知具体位置。请在您放置它的位置查找。"
+
+#. message or event log entry in the main window
+#. a .torrent from the watched folder wasn't added; {file} its name, {error} why
+#. {error} = an error message (keep the braces as they are)
+msgid "{file} was not added: {error}"
+msgstr ""
 
 #. text in the Checksum window
 #. {algorithm} = a checksum algorithm such as "SHA-256" (keep the braces as they are)
