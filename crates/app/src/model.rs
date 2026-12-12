@@ -1394,6 +1394,28 @@ impl Job {
         }
     }
 
+    /// Its number of connections changed while it runs (#2687): only the engine's own file
+    /// downloads take it (a torrent's peers, a video's helper, a remote job or a ZIP's look
+    /// have no such number). Whether it took it.
+    pub fn set_connections(&self, n: u32) -> bool {
+        match self {
+            Job::File(d) => {
+                d.set_connections(n);
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// How many connections it keeps open now (#2687): a file download's, once its
+    /// connections started (None for the others).
+    pub fn connections(&self) -> Option<u32> {
+        match self {
+            Job::File(d) => d.connections(),
+            _ => None,
+        }
+    }
+
     /// Preview: a file's download goes on from its start onward. Only the engine's own file
     /// downloads take it (a torrent, a video's helper or a remote job go on as they were).
     pub fn set_sequential(&self) {
@@ -1477,6 +1499,13 @@ pub struct VideoSpec {
     /// list saved before parts).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub part: Option<mdm_tools::part::Part>,
+    /// The file it is saved in (#2667): MP4, or MKV (every stream copied as it comes). MP4 in a
+    /// list saved before the choice, and not written for it.
+    #[serde(
+        default,
+        skip_serializing_if = "mdm_tools::video::Container::is_default"
+    )]
+    pub container: mdm_tools::video::Container,
 }
 
 /// Monotonic awake time in microseconds (pauses while the computer sleeps on every OS).
@@ -3245,6 +3274,7 @@ mod file_address_tests {
             chapter_files: Vec::new(),
             duration: None,
             part: None,
+            container: Default::default(),
         });
         i
     }
@@ -3522,6 +3552,7 @@ mod tests {
             chapter_files: Vec::new(),
             duration: None,
             part: None,
+            container: Default::default(),
         });
         it
     }

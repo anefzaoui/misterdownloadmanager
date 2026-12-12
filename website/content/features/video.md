@@ -58,6 +58,8 @@ newest one.
 - **A playlist's file names**: name every video from a template, its number in the list (with
   leading zeros, so the files sort in order), title, channel, upload date and id, such as
   `01 - Title`. The window shows the first file's name as you type.
+- **A playlist's subtitles**: the same Subtitles row as for one video, applied to every video of
+  the list, saved beside each one or put inside it.
 - **Subtitles**: the uploader's languages first, then the site's automatic captions. They are
   saved beside the video, or put inside an MP4 or MKV file with ffmpeg. **Subtitles only** saves
   just the subtitle files, without the video.
@@ -85,6 +87,11 @@ smallest file. H.264 plays on the most devices.
 Not sure? Choose **Most compatible (H.264 + AAC)**. It makes an MP4 that video editors, older
 TVs and most phones open as it is. It says its resolution, and YouTube's usually goes up to
 1080p there.
+
+**MP4 or MKV**: the box after the file name chooses the file. MP4 plays on the most devices.
+MKV keeps every stream as it comes, whatever its codec, with the sound and the subtitles as
+tracks of their own: copied, never encoded again, so nothing is lost. A whole playlist can go
+into MKV too, and the command line has `--container mkv`.
 
 <!-- slot video/F16: shot video-qualities.webp, light and dark (Download video, the quality list). Alt: "Download video from a page: every quality with its file type, codec, frame rate, HDR and size" -->
 
