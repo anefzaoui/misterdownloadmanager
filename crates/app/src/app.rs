@@ -9746,8 +9746,13 @@ impl App {
     /// applies). The folder isn't read here, on the window's thread (a sleeping drive or a
     /// network folder held it): each video is numbered on past its files as it starts, beside
     /// the window (`video_place`), as Download video's are.
-    fn add_playlist(&mut self, add: crate::playlistdlg::PlaylistAdd) {
+    fn add_playlist(&mut self, mut add: crate::playlistdlg::PlaylistAdd) {
         let started = Instant::now();
+        // The Subtitles choice is offered again for the next video or list (#2670).
+        if let Some(subs) = add.remember.take() {
+            self.settings.video_subs = subs;
+            self.dirty = true;
+        }
         let folder = add.folder;
         let in_use = self
             .items
@@ -9778,7 +9783,7 @@ impl App {
             if let Some(item) = self.items.last_mut() {
                 item.video = Some(model::VideoSpec {
                     selector: add.selector.clone(),
-                    subs: Default::default(),
+                    subs: add.subs.clone(),
                     external_subs: Vec::new(),
                     parts: Vec::new(),
                     named: false,
@@ -25238,6 +25243,8 @@ mod start_disk_tests {
             category: Category::Video,
             start_now: false,
             context: Default::default(),
+            subs: Default::default(),
+            remember: None,
         });
         let names: Vec<&str> = app.items.iter().map(|i| i.file_name.as_str()).collect();
         assert_eq!(names, ["Talk.mp4", "Talk (1).mp4"]);
@@ -25248,6 +25255,39 @@ mod start_disk_tests {
             Some(dir.path().join("Talk (1).mp4")),
             "numbered past the folder's file as it starts"
         );
+    }
+
+    /// #2670: a playlist's Subtitles choice goes with every one of its videos, and is offered
+    /// again for the next video or list.
+    #[test]
+    fn a_playlists_subtitles_go_with_every_video() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = app_with(Vec::new());
+        let subs = mdm_tools::video::Subs {
+            langs: vec!["de".into()],
+            automatic: true,
+            embed: true,
+        };
+        app.add_playlist(crate::playlistdlg::PlaylistAdd {
+            entries: vec![
+                (address("watch?v=1"), "One".into()),
+                (address("watch?v=2"), "Two".into()),
+            ],
+            selector: "bv*+ba/b".into(),
+            ext: "mp4",
+            folder: dir.path().to_owned(),
+            category: Category::Video,
+            start_now: false,
+            context: Default::default(),
+            subs: subs.clone(),
+            remember: Some(subs.clone()),
+        });
+        assert_eq!(app.items.len(), 2);
+        for item in &app.items {
+            assert_eq!(item.video.as_ref().map(|v| &v.subs), Some(&subs));
+        }
+        assert_eq!(app.settings.video_subs, subs, "offered again");
+        assert!(app.dirty);
     }
 
     /// #2653: a playlist named from a template, from the window's list to the rows: each name

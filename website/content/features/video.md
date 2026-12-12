@@ -58,6 +58,8 @@ newest one.
 - **A playlist's file names**: name every video from a template, its number in the list (with
   leading zeros, so the files sort in order), title, channel, upload date and id, such as
   `01 - Title`. The window shows the first file's name as you type.
+- **A playlist's subtitles**: the same Subtitles row as for one video, applied to every video of
+  the list, saved beside each one or put inside it.
 - **Subtitles**: the uploader's languages first, then the site's automatic captions. They are
   saved beside the video, or put inside an MP4 or MKV file with ffmpeg. **Subtitles only** saves
   just the subtitle files, without the video.
