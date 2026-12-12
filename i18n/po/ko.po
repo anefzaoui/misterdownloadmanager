@@ -1280,6 +1280,11 @@ msgstr "{name}에 확장 프로그램 추가"
 msgid "Add the free extension: files you download in your browser come here, and videos get a Download button."
 msgstr "무료 확장 프로그램을 추가하세요. 브라우저에서 다운로드하는 파일이 여기로 오고, 동영상에 다운로드 단추가 표시됩니다."
 
+#. text in pagefiles.rs
+#. Add URL window: the check box under the address; when ticked, OK reads the web page at the address and lists the files linked from it to pick from, instead of downloading the page itself
+msgid "Add the page's files instead of the page"
+msgstr ""
+
 #. text in settingsnames.rs; text in the Add torrent window
 #. Torrent settings: add the trackers of a public tracker list (its address in the box below) to torrents that aren't private, so they find more peers
 msgid "Add the trackers of this public list to public torrents:"
@@ -7532,6 +7537,11 @@ msgstr "이 대기열에 파일 없음"
 #. the phone's torrent files: the search and the kind filter show no file
 msgid "No files match"
 msgstr "일치하는 파일 없음"
+
+#. message or event log entry in the main window
+#. message after Add URL was given a web page's address with "Add the page's files instead of the page" ticked, when no file was found (or the address wasn't a web page): the address is then added as a download as usual
+msgid "No files were found on this page, or the address isn't a web page. The address itself is added instead."
+msgstr ""
 
 #. text in a dialog box
 msgid "No folders yet"
@@ -15704,6 +15714,12 @@ msgid "Its address is in Options → File types, addresses left to the browser."
 msgstr "옵션 → 파일 형식, 브라우저에 남겨진 주소에 해당 주소가 있습니다."
 
 #. text in the browser extension
+#. under the switch Pause on (site) at the top of the toolbar button's popup: what the switch does and how long it lasts
+msgctxt "extension"
+msgid "Its downloads go to the browser until you turn this off or close the browser"
+msgstr "이 옵션을 끄거나 브라우저를 닫을 때까지 이 사이트의 다운로드는 브라우저로 갑니다"
+
+#. text in the browser extension
 #. said briefly in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) when a download's file can't be opened, copied or shared
 msgctxt "extension"
 msgid "Its file is no longer where it was saved (moved or deleted)."
@@ -16096,6 +16112,13 @@ msgid "Pause it first."
 msgstr "먼저 일시 중지하세요."
 
 #. text in the browser extension
+#. switch at the top of the toolbar button's popup: on, this web site's downloads go to the browser's own download manager for now (until the switch is turned off or the browser is closed); the site name follows
+#. {site} = a web site's name such as "example.com" (keep the braces as they are)
+msgctxt "extension"
+msgid "Pause on {site}"
+msgstr "{site}에서 일시 중지"
+
+#. text in the browser extension
 #. screen readers' name of a running download's Pause button in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads)
 msgctxt "extension"
 msgid "Pause {file}"
@@ -16107,6 +16130,12 @@ msgstr "{file} 일시 중지"
 msgctxt "extension"
 msgid "Paused"
 msgstr "일시 중지됨"
+
+#. text in the browser extension
+#. tooltip of the extension's toolbar button on a tab whose site the user paused with the popup's Pause on (site) switch
+msgctxt "extension"
+msgid "Paused on this site: its downloads stay with the browser"
+msgstr "이 사이트에서 일시 중지됨: 다운로드는 브라우저에 남아 있습니다"
 
 #. text in the browser extension
 #. status when the user switched off taking downloads in the toolbar button's popup

@@ -1680,6 +1680,11 @@ msgstr "أضف الملحق إلى {name}"
 msgid "Add the free extension: files you download in your browser come here, and videos get a Download button."
 msgstr "أضف الملحق المجاني: الملفات التي تجلبها في مستعرضك تأتي إلى هنا، وتحصل مقاطع الفيديو على زر تنزيل."
 
+#. text in pagefiles.rs
+#. Add URL window: the check box under the address; when ticked, OK reads the web page at the address and lists the files linked from it to pick from, instead of downloading the page itself
+msgid "Add the page's files instead of the page"
+msgstr "إضافة ملفات الصفحة بدلاً من الصفحة نفسها"
+
 #. text in settingsnames.rs; text in the Add torrent window
 #. Torrent settings: add the trackers of a public tracker list (its address in the box below) to torrents that aren't private, so they find more peers
 msgid "Add the trackers of this public list to public torrents:"
@@ -7932,6 +7937,11 @@ msgstr "لا توجد ملفات في قائمة الانتظار هذه"
 #. the phone's torrent files: the search and the kind filter show no file
 msgid "No files match"
 msgstr "لا توجد ملفات مطابقة"
+
+#. message or event log entry in the main window
+#. message after Add URL was given a web page's address with "Add the page's files instead of the page" ticked, when no file was found (or the address wasn't a web page): the address is then added as a download as usual
+msgid "No files were found on this page, or the address isn't a web page. The address itself is added instead."
+msgstr "لم يُعثر على ملفات في هذه الصفحة، أو أن العنوان ليس صفحة ويب. سيُضاف العنوان نفسه بدلاً من ذلك."
 
 #. text in a dialog box
 msgid "No folders yet"
@@ -16104,6 +16114,12 @@ msgid "Its address is in Options → File types, addresses left to the browser."
 msgstr "عنوانه موجود في خيارات ← أنواع الملفات، العناوين المتروكة للمتصفح."
 
 #. text in the browser extension
+#. under the switch Pause on (site) at the top of the toolbar button's popup: what the switch does and how long it lasts
+msgctxt "extension"
+msgid "Its downloads go to the browser until you turn this off or close the browser"
+msgstr "تذهب تنزيلاته إلى المستعرض حتى توقف هذا الخيار أو تغلق المستعرض"
+
+#. text in the browser extension
 #. said briefly in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) when a download's file can't be opened, copied or shared
 msgctxt "extension"
 msgid "Its file is no longer where it was saved (moved or deleted)."
@@ -16496,6 +16512,13 @@ msgid "Pause it first."
 msgstr "أوقفه مؤقتا أولا."
 
 #. text in the browser extension
+#. switch at the top of the toolbar button's popup: on, this web site's downloads go to the browser's own download manager for now (until the switch is turned off or the browser is closed); the site name follows
+#. {site} = a web site's name such as "example.com" (keep the braces as they are)
+msgctxt "extension"
+msgid "Pause on {site}"
+msgstr "إيقاف مؤقت على {site}"
+
+#. text in the browser extension
 #. screen readers' name of a running download's Pause button in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads)
 msgctxt "extension"
 msgid "Pause {file}"
@@ -16507,6 +16530,12 @@ msgstr "إيقاف {file} مؤقتا"
 msgctxt "extension"
 msgid "Paused"
 msgstr "متوقف مؤقتا"
+
+#. text in the browser extension
+#. tooltip of the extension's toolbar button on a tab whose site the user paused with the popup's Pause on (site) switch
+msgctxt "extension"
+msgid "Paused on this site: its downloads stay with the browser"
+msgstr "متوقف مؤقتا على هذا الموقع: تبقى تنزيلاته مع المستعرض"
 
 #. text in the browser extension
 #. status when the user switched off taking downloads in the toolbar button's popup
