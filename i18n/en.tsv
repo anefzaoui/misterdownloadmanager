@@ -2528,6 +2528,13 @@
 	Example:	Example:
 #. text in the Options window; text in phoneoptions.rs
 	Exceptions:	Exceptions:
+#. text in settingsnames.rs; text in the Add torrent window; text in torrentphone.rs
+#. Import settings: Add torrent: the file names whose files start unticked (*.lnk, *.exe)
+#. Excluded names window title (Add torrent → Excluded names...)
+	Excluded file names	Excluded file names
+#. button in the Add torrent window
+#. the trailing ... means it opens a window: keep it
+	Excluded names...	Excluded names...
 #. text in the tray icon's menu
 #. verb: quit the app
 	Exit	Exit
@@ -2709,6 +2716,9 @@
 	Files go to: {folder}	Files go to: {folder}
 #. text in the Scheduler window; tab in the Scheduler window
 	Files in the queue	Files in the queue
+#. text in the Add torrent window
+#. Excluded names: above the multi-line box; keep *.lnk and *.exe as they are
+	Files named like these start unticked (*.lnk, *.exe), one a line:	Files named like these start unticked (*.lnk, *.exe), one a line:
 #. message or event log entry in the main window
 #. why a .torrent from the watched folder wasn't added: files of its names are already in the folder (MDM never writes into them unasked)
 	files of its names are already in {folder}	files of its names are already in {folder}
@@ -2820,6 +2830,9 @@
 #. text in finish.rs
 #. Snooze menu of the Download complete window: show no Download complete window for this long
 	For 8 hours	For 8 hours
+#. text in the Add torrent window
+#. Excluded names: under the box; they apply to every torrent added from now on, RSS rules included
+	For every torrent added from now on; RSS rules leave these files out.	For every torrent added from now on; RSS rules leave these files out.
 #. text in the Batch download window
 #. {address} = an example web address with a * in the file name
 	For example:  {address}	For example:  {address}
@@ -4298,6 +4311,9 @@
 #. the phone's sort dialog: by file name, Z to A
 	Name (Z to A)	Name (Z to A)
 #. text in filematch.rs
+#. Excluded file names: a line starting with ! or - (which would name every other file); {line} is the line
+	Name the files to leave out, without ! or -: {line}	Name the files to leave out, without ! or -: {line}
+#. text in filematch.rs
 #. the hint in the search box over a torrent's files: type part of a name, a pattern such as *.srt, or a regular expression between slashes; keep "*.srt" and "/regex/" as they are
 	Name, *.srt or /regex/	Name, *.srt or /regex/
 #. text in categories.rs; text in the Link grabber window; text in rssdlg.rs
@@ -4625,7 +4641,7 @@
 #. text in helpers.rs
 #. helper name and what it does (Node.js and YouTube are names)
 	Node.js: unlocks YouTube's qualities	Node.js: unlocks YouTube's qualities
-#. text in the Options window; text in phone.rs; text in settingsnames.rs; text in the Add torrent window; text in the Download video window
+#. text in the Options window; text in phone.rs; text in settingsnames.rs; text in the Add torrent window; text in torrentphone.rs; text in the Download video window
 #. the phone's Home page: no queue has a start time set
 #. the phone's Home page: nothing is uploading (a speed's place)
 #. Import settings: no watched folder
@@ -4677,6 +4693,9 @@
 #. text in filematch.rs
 #. under the search box over a torrent's files: what was typed between slashes is not a valid regular expression, so the list shows every file
 	Not a valid regular expression: every file is shown	Not a valid regular expression: every file is shown
+#. text in filematch.rs
+#. Excluded file names: a line between slashes that isn't a valid regular expression; {line} is the line
+	Not a valid regular expression: {line}	Not a valid regular expression: {line}
 #. text in requestedit.rs
 #. a download's Connection settings: a line of the Mirrors box isn't a web address; {address} is what was typed; keep https:// as it is
 	Not a web address: {address} (type each mirror whole, from https://)	Not a web address: {address} (type each mirror whole, from https://)
@@ -9140,6 +9159,9 @@
 #. message or event log entry in the main window
 #. RSS feeds window, under the rules: a rule's article is a torrent the list already has
 	{title}: already in the list	{title}: already in the list
+#. message or event log entry in the main window
+#. RSS feeds window, under the rules: not added, because every file of it is named in Add torrent → Excluded names
+	{title}: not added: every file of it is an excluded name	{title}: not added: every file of it is an excluded name
 #. message or event log entry in the main window
 #. RSS feeds window, under the rules: not added, because files of its names are already in the folder (MDM never writes into them unasked)
 	{title}: not added: files of its names are already in {folder}	{title}: not added: files of its names are already in {folder}

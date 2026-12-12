@@ -5306,6 +5306,18 @@ impl App {
                     }
                 }
             }
+            // Add torrent, open: add-torrent:excluded opens its Excluded names window (the docs'
+            // screenshots); add-torrent:ok presses Download Now (off-screen test copies).
+            "add-torrent" if tab == "excluded" => {
+                if let Some(d) = &mut self.torrent_dlg {
+                    d.open_excluded();
+                }
+            }
+            "add-torrent" if tab == "ok" && crate::offscreen() => {
+                if let Some(d) = &mut self.torrent_dlg {
+                    d.press_download();
+                }
+            }
             // `ban-peer:<ip:port>`: the first download's Peers tab → Ban this peer (off-screen
             // test copies).
             "ban-peer" if first.is_some() && !tab.is_empty() && crate::offscreen() => {
@@ -10350,7 +10362,8 @@ impl App {
                 &self.rt,
                 ctx,
             )
-            .with_one_folder(self.settings.one_folder),
+            .with_one_folder(self.settings.one_folder)
+            .with_excluded(self.settings.torrent_excluded.clone()),
         );
     }
 
@@ -11026,13 +11039,37 @@ impl App {
             self.save_rss();
             return;
         }
+        // Excluded names (#2696): their files left out; none left, not added.
+        let chosen =
+            crate::filematch::Excluded::new(&self.settings.torrent_excluded).chosen(&meta.files);
+        let files = (!chosen.iter().zip(&meta.files).all(|(c, f)| *c || f.padding)).then(|| {
+            chosen
+                .iter()
+                .enumerate()
+                .filter(|(_, c)| **c)
+                .map(|(i, _)| i)
+                .collect::<Vec<_>>()
+        });
+        if files.as_ref().is_some_and(Vec::is_empty) {
+            tracing::info!("rss: rule {:?}: {title}: every file excluded", r.name);
+            self.rss.note(
+                now,
+                crate::i18n::fmt(
+                    // i18n: RSS feeds window, under the rules: not added, because every file of it is named in Add torrent → Excluded names
+                    crate::i18n::t("{title}: not added: every file of it is an excluded name"),
+                    &[("title", &title_i)],
+                ),
+            );
+            self.save_rss();
+            return;
+        }
         let hash = meta.info_hash.clone();
         let from_magnet = false;
         self.add_torrent(crate::torrentdlg::TorrentAdd {
             existing: Vec::new(),
             meta,
             dir,
-            files: None,
+            files,
             category: Category::Torrents,
             start_now: !r.later,
             from_magnet,
@@ -19949,6 +19986,14 @@ impl App {
                     true
                 }
             };
+            // Excluded names... answered OK (#2696): kept for every torrent from now on.
+            if let Some(names) = self.torrent_dlg.as_mut().and_then(|t| t.take_excluded())
+                && names != self.settings.torrent_excluded
+            {
+                tracing::info!("torrent: {} excluded file names", names.len());
+                self.settings.torrent_excluded = names;
+                self.dirty = true;
+            }
             // In the list already: Add trackers gives it the new ones (#2738).
             let give = self.torrent_dlg.as_mut().and_then(|t| t.take_trackers());
             if let Some((hash, list)) = give

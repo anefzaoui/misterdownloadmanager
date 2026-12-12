@@ -57,6 +57,10 @@ MDM refuses a torrent with file names your system can't write safely, says which
 
 While a search shows only some files, **Select all** and **Select none** become **Select these** and **Leave these out**: they take or leave every file it shows, and a folder's check box takes or leaves the files it shows in that folder. Files the search hides keep their ticks.
 
+### Excluded file names
+
+Fake releases often carry a `.lnk`, `.exe` or `.scr` beside the video. **Excluded names...**, beside **Select none** in **Add torrent** (on a phone: **Excluded file names**, under **Choose files**), lists file names that start unticked in every torrent you add, one a line: `*.lnk`, `*.exe`, `*sample*`. Each line is read as the search box reads it: a pattern, part of a name or folder, or a `/regular expression/`; a line starting with `!` or `-` isn't taken. OK unticks the files it names in the torrent you are adding at once, and keeps the list for the next ones. You can still tick such a file by hand. RSS rules leave these files out, and skip a torrent made only of them.
+
 **Torrent → Files...** shows a torrent's files as the same tree, with how much of each file is here (**Done**), for a torrent that is running, stopped or finished; a double-click on a finished file opens it.
 
 ### File priorities
@@ -169,7 +173,7 @@ Many sites publish their new torrents as an RSS or Atom feed. MDM can watch feed
 - **Save to**: the folder its torrents go to; empty, the Torrents category's folder. **Add them without starting them** adds them as **Download Later** would.
 - **Feeds**: the feeds it watches; none ticked, all of them.
 
-Rules only look at articles that are new since the feed was last fetched, and a feed's first fetch only lists what is there. So adding a feed or a rule never downloads a whole backlog. **Matches ... articles now** shows which of the articles the feeds hold now the rule matches, to check it; download those by hand. A torrent the list already has isn't added again, and neither is one whose files are already in the folder: MDM never writes into files it didn't make without asking. The bottom line of the tab says what the rules did last, and a torrent a rule added says so in its event log.
+Rules only look at articles that are new since the feed was last fetched, and a feed's first fetch only lists what is there. So adding a feed or a rule never downloads a whole backlog. **Matches ... articles now** shows which of the articles the feeds hold now the rule matches, to check it; download those by hand. A torrent the list already has isn't added again, and neither is one whose files are already in the folder: MDM never writes into files it didn't make without asking. Files whose names are in **Add torrent → Excluded names...** are left out (see [Excluded file names](#excluded-file-names)). The bottom line of the tab says what the rules did last, and a torrent a rule added says so in its event log.
 
 Feeds and rules are kept in `rss.json` in MDM's data folder. MDM reads at most 5 MB of a feed.
 
