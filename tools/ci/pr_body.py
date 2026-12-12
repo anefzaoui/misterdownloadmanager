@@ -16,6 +16,10 @@
     it: the description embeds at least one image (an `![..](..)` or `<img src=..>` from the
     `pr-shots` branch or GitHub's own uploads), or says why not in a line `Screenshots: none
     (<why>)`.
+  * pr-feature-issue: a new feature (a `changes/*.md` entry under `### Added`) from anyone but
+    the maintainer, MDM's own agents and the dependency bots links the issue where its design
+    was agreed, as a full `https://github.com/anefzaoui/misterdownloadmanager/issues/N` address
+    in the entry or in the description (`#N` can't be told from a pull request offline).
   * pr-private-path: the description holds no local private path (the patterns of
     lint_rules.py's private-path rule, which reads the same file beside this one).
   * pr-refs: an agent's pull request (its description ends with Claude Code's footer) names
@@ -23,8 +27,9 @@
     and their forms), which close the issue at the merge, before the maintainer has checked the
     fix with the reporter; the maintainer closes issues himself after merging, with a note.
 
-A pull request from this repository's own branches fails on the first two and on pr-screenshots;
-one from a fork is only warned, with a note (a maintainer finishes its description before
+A pull request from this repository's own branches fails on the first two; one from a fork is
+only warned on those (and on the changelog), but fails on pr-screenshots and pr-feature-issue as
+well: forks are exactly where they were skipped, with a note (a maintainer finishes its description before
 merging); a bot's (the dependency updates) is skipped, but not MDM's own agents' (`mdm-*[bot]`),
 which are checked like anyone's. CI runs the BASE branch's copy of this file
 (.github/workflows/pr-description.yml): a pull request can't loosen the check that judges it.
@@ -99,6 +104,14 @@ ANDROID_SCREENS = re.compile(
     r"|java/.+/(?:[A-Za-z]*Activity|[A-Za-z]*Ui|Browser|BrowserTabs|Picker)\.kt)$")
 
 
+ISSUE_LINK = re.compile(r"https://github\.com/anefzaoui/misterdownloadmanager/issues/\d+")
+ADDED = re.compile(r"(?m)^###[ \t]+Added[ \t]*$")
+# Who may add a feature without an issue first: the maintainer, MDM's own agents (their issue
+# is in the description they write) and the dependency updates.
+NO_ISSUE_NEEDED = {"anefzaoui", "mdm-fixer[bot]", "mdm-reviewer[bot]", "mdm-triager[bot]",
+                   "dependabot[bot]"}
+
+
 @dataclass(frozen=True)
 class Result:
     rule: str
@@ -132,7 +145,16 @@ def has_changelog_entry(files: list[str]) -> bool:
     return "CHANGELOG.md" in files or any(FRAGMENT.match(f) for f in files)
 
 
-def check(event: dict, files: list[str]) -> list[Result]:
+def read_fragment(root: str, path: str) -> str:
+    """A changelog entry of the pull request's merge commit; "" when gone or unreadable."""
+    try:
+        with open(os.path.join(root, path), encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+def check(event: dict, files: list[str], read=lambda path: "") -> list[Result]:
     pr = event.get("pull_request") or {}
     body = pr.get("body") or ""
     user = pr.get("user") or {}
@@ -179,17 +201,29 @@ def check(event: dict, files: list[str]) -> list[Result]:
     if shown and not has_screenshots(body):
         sample = ", ".join(shown[:3]) + (f" and {len(shown) - 3} more" if len(shown) > 3 else "")
         out.append(Result(
-            "pr-screenshots", strict,
+            "pr-screenshots", "error",
             f"the change shows people something new ({sample}) and the description has no "
             "screenshot. Why: review checks what changed on screen, and a picture is the "
             "quickest proof. Fix: show each changed window or page, before and after, in light "
             "and dark, in a long language (de) and right to left (ar), phone width for the "
-            "website: tools/shots/README.md says how to take them; push them to the `pr-shots` "
+            "website: tools/shots/README.md says how to take them, CONTRIBUTING.md#screenshots how to show them; push them to the `pr-shots` "
             "branch as `<pr number>/<name>.png` and embed them as "
             "`![what it shows](https://raw.githubusercontent.com/anefzaoui/"
             "misterdownloadmanager/pr-shots/<pr number>/<name>.png)`, or drop the images into "
             "the description box on GitHub. A change with nothing to see (a text only the "
             "logs show, a hidden setting) says so in a line `Screenshots: none (<why>)`."))
+    if login.lower() not in NO_ISSUE_NEEDED and not ISSUE_LINK.search(body):
+        added = [f for f in files if FRAGMENT.match(f) and ADDED.search(read(f))
+                 and not ISSUE_LINK.search(read(f))]
+        if added:
+            out.append(Result(
+                "pr-feature-issue", "error",
+                f"a new feature ({', '.join(added[:3])}, under `### Added`) links no issue. Why: "
+                "a new feature needs an issue where its design was agreed first. Fix: open one "
+                "(or use the one the maintainer agreed it in) and link it as a full address, "
+                "`https://github.com/anefzaoui/misterdownloadmanager/issues/<N>`, in the entry "
+                "or in the description. Only the full /issues/ address counts: `#N` can't be "
+                "told from a pull request's number here."))
     private = [(n, kinds) for n, line in enumerate(body.splitlines(), 1)
                if (kinds := private_paths(line))]
     if private:
@@ -222,6 +256,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--event", default=os.environ.get("GITHUB_EVENT_PATH"),
                     help="the pull_request event's JSON (GITHUB_EVENT_PATH)")
+    ap.add_argument("--root", default=".", help="the merge commit's checkout (reads changes/*.md)")
     ap.add_argument("--files-from", required=True, help="the changed files, one per line")
     args = ap.parse_args(argv)
     if not args.event:
@@ -230,7 +265,7 @@ def main(argv: list[str] | None = None) -> int:
         event = json.load(f)
     with open(args.files_from, encoding="utf-8") as f:
         files = [ln.strip() for ln in f if ln.strip()]
-    results = check(event, files)
+    results = check(event, files, lambda path: read_fragment(args.root, path))
     annotate = os.environ.get("GITHUB_ACTIONS") == "true"
     for r in results:
         print(f"{r.level}: [{r.rule}] {r.message}")

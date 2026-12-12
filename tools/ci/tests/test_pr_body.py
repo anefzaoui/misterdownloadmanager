@@ -208,9 +208,9 @@ class Screenshots(unittest.TestCase):
                      "light", "dark", "(de)", "(ar)", "Screenshots: none (<why>)"):
             self.assertIn(hint, msg)
 
-    def test_fork_is_warned(self):
+    def test_fork_fails_too(self):
         got = rules(pr_body.check(event(GOOD, fork=True), SHOW + ["ROADMAP.md", "changes/x.md"]))
-        self.assertEqual(got, {"pr-screenshots": "warning", "pr-body": "notice"})
+        self.assertEqual(got, {"pr-screenshots": "error"})
 
     def test_our_own_agents_are_checked_others_bots_not(self):
         for login in ("mdm-fixer[bot]", "mdm-reviewer[bot]"):
@@ -220,6 +220,63 @@ class Screenshots(unittest.TestCase):
         self.assertEqual(rules(got), {"pr-verified": "error"})
         got = pr_body.check(event(GOOD, login="dependabot[bot]", kind="Bot"), SHOW)
         self.assertEqual([r.level for r in got], ["notice"])
+
+
+ADDED_ENTRY = "### Added\n\n- A new thing people can do.\n"
+LINKED_ENTRY = ADDED_ENTRY + "  ([#9](https://github.com/anefzaoui/misterdownloadmanager/issues/9))\n"
+FIXED_ENTRY = "### Fixed\n\n- A crash.\n"
+FRAG = ["changes/new-thing.md", "ROADMAP.md"]
+
+
+def reader(text: str):
+    return lambda path: text if path.startswith("changes/") else ""
+
+
+class FeatureIssue(unittest.TestCase):
+    def run_check(self, text, *, login="someone", body=GOOD, fork=False, files=None):
+        kind = "Bot" if login.endswith("[bot]") else "User"
+        ev = event(body, login=login, kind=kind, fork=fork)
+        return pr_body.check(ev, files or FRAG, reader(text))
+
+    def test_outside_author_added_without_link_fails(self):
+        got = self.run_check(ADDED_ENTRY)
+        self.assertEqual(rules(got), {"pr-feature-issue": "error"})
+        for hint in ("an issue where its design was agreed first", "/issues/<N>", "`#N`"):
+            self.assertIn(hint, got[0].message)
+
+    def test_link_in_the_entry_or_the_description_passes(self):
+        self.assertEqual(self.run_check(LINKED_ENTRY), [])
+        link = "https://github.com/anefzaoui/misterdownloadmanager/issues/9"
+        self.assertEqual(self.run_check(ADDED_ENTRY, body=GOOD + f"Design agreed in {link}\n"), [])
+
+    def test_short_reference_does_not_count(self):
+        self.assertEqual(rules(self.run_check(ADDED_ENTRY, body=GOOD + "Refs #9\n")),
+                         {"pr-feature-issue": "error"})
+        other = "https://github.com/someone/else/issues/9"
+        self.assertEqual(rules(self.run_check(ADDED_ENTRY, body=GOOD + other + "\n")),
+                         {"pr-feature-issue": "error"})
+
+    def test_maintainer_and_bots_pass(self):
+        for login in ("anefzaoui", "mdm-fixer[bot]", "mdm-reviewer[bot]", "mdm-triager[bot]",
+                      "dependabot[bot]"):
+            with self.subTest(login=login):
+                self.assertNotIn("pr-feature-issue", rules(self.run_check(ADDED_ENTRY, login=login)))
+
+    def test_other_sections_and_no_entry_pass(self):
+        self.assertEqual(self.run_check(FIXED_ENTRY), [])
+        self.assertEqual(self.run_check(ADDED_ENTRY, files=["ROADMAP.md"]), [])
+        # A removed or unreadable entry reads as empty.
+        self.assertEqual(self.run_check(""), [])
+
+    def test_fork_fails_too(self):
+        self.assertEqual(rules(self.run_check(ADDED_ENTRY, fork=True)), {"pr-feature-issue": "error"})
+
+    def test_reads_the_checkout(self):
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, "changes").mkdir()
+            Path(d, "changes", "new-thing.md").write_text(ADDED_ENTRY, encoding="utf-8")
+            self.assertEqual(pr_body.read_fragment(d, "changes/new-thing.md"), ADDED_ENTRY)
+            self.assertEqual(pr_body.read_fragment(d, "changes/gone.md"), "")
 
 
 class Main(unittest.TestCase):
