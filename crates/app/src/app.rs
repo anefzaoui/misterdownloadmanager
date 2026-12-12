@@ -6564,6 +6564,10 @@ impl App {
         self.stopped_by_hand.remove(&id);
         // Queues never start one whose saving failed (`member_of`): this is the user's start.
         self.saved_by_hand.remove(&id);
+        // Started now: no longer waiting to start again by itself (#2694).
+        if let Some(item) = self.item(id) {
+            item.retry = None;
+        }
         let rt = self.rt.clone();
         let moving = self.mover.is_moving(id);
         let Some(item) = self.item(id) else { return };
@@ -6966,6 +6970,15 @@ impl App {
     /// kill it as before (a later start sets its recording aside, never over it). With `keep`
     /// (`keep_by_hand`), an endless stream is kept instead (`Job::keep`).
     fn halt(&mut self, id: u64, keep: bool) {
+        // A failed download waiting to start again by itself (#2694) doesn't: stopped, as Stop
+        // leaves any other.
+        if let Some(item) = self.item(id) {
+            item.retried = 0;
+            if item.retry.take().is_some() {
+                item.status = Status::Stopped;
+                self.dirty = true;
+            }
+        }
         // A video waiting for its place doesn't start, nor a gallery waiting for its helpers.
         self.video_places.unwait(id);
         self.gallery_waits.retain(|w| w.0 != id);
@@ -7008,6 +7021,12 @@ impl App {
         ids.extend(&self.quota.held);
         ids.extend(self.video_places.waiting_ids());
         ids.extend(self.gallery_waits.iter().map(|w| w.0));
+        ids.extend(
+            self.items
+                .iter()
+                .filter(|i| i.retry.is_some())
+                .map(|i| i.id),
+        );
         ids
     }
 
@@ -12845,6 +12864,7 @@ impl App {
         // one waiting for a newer helper (#1544).
         // So does one whose files are being moved (#1739): it starts once they are there.
         if self.video_places.waiting(id)
+            || i.retry.is_some()
             || self.healing.contains_key(&id)
             || self.relocating.contains_key(&id)
             || i.move_from.is_some()
@@ -13007,6 +13027,63 @@ impl App {
         }
     }
 
+    /// A download that just failed: when Options → Connection's "Retries when a download fails"
+    /// allows another try and its reason may pass (`mdm_engine::Error::transient`: the network,
+    /// a busy or unreachable server, a timeout; never a missing file, a refused sign-in or a
+    /// full disk), it starts again by itself after the engine's own wait
+    /// (`download_retry_wait`), keeping its place in its queue and what it downloaded (#2694).
+    /// Whether it does: then it isn't counted as failed yet.
+    fn retry_later(&mut self, id: u64) -> bool {
+        let limit = self.settings.retry_failed;
+        let by_hand = self.stopped_by_hand.contains(&id) || self.saved_by_hand.contains(&id);
+        let Some(item) = self.item(id) else {
+            return false;
+        };
+        let failure = item.snap.as_ref().and_then(|s| s.failure.as_ref());
+        let Some(try_no) = retry_try(limit, item.retried, failure).filter(|_| !by_hand) else {
+            item.retried = 0;
+            return false;
+        };
+        let wait = failure.map_or(Duration::ZERO, |e| {
+            mdm_engine::download::download_retry_wait(e, try_no)
+        });
+        item.retried = try_no;
+        item.retry = Some(model::RetrySoon {
+            at: Instant::now() + wait,
+            try_no,
+            of: limit,
+        });
+        tracing::info!(
+            "download {id}: the failure may pass; trying again in {} s ({try_no} of {limit})",
+            wait.as_secs()
+        );
+        self.dirty = true;
+        true
+    }
+
+    /// The failed downloads whose wait to start again by themselves is over start (#2694); the
+    /// others' status counts their seconds down.
+    fn retry_due(&mut self, ctx: &egui::Context) {
+        let now = Instant::now();
+        let due: Vec<u64> = self
+            .items
+            .iter()
+            .filter(|i| i.retry.is_some_and(|r| r.at <= now))
+            .map(|i| i.id)
+            .collect();
+        for id in due {
+            if let Some(item) = self.item(id)
+                && let Some(r) = item.retry.take()
+            {
+                tracing::info!("download {id}: trying again ({} of {})", r.try_no, r.of);
+            }
+            self.start(id, false);
+        }
+        if self.items.iter().any(|i| i.retry.is_some()) {
+            ctx.request_repaint_after(Duration::from_millis(500));
+        }
+    }
+
     /// Nothing left to download (#2487): no queue running (it would start more) or waiting for
     /// its start time with something to download, no download downloading (a torrent only
     /// sharing is Complete, and doesn't count), and nothing MDM still does with a finished one
@@ -13095,7 +13172,11 @@ impl App {
             .filter(|i| {
                 // Started, its place being looked at first (videoplace.rs), or its part file
                 // moving before it goes on (#1739): running, as for its queue.
-                i.live.is_some() || self.video_places.waiting(i.id) || i.move_from.is_some()
+                // Failed, and about to start again by itself (#2694): still running.
+                i.live.is_some()
+                    || self.video_places.waiting(i.id)
+                    || i.move_from.is_some()
+                    || i.retry.is_some()
             })
             .map(|i| i.id)
             .collect();
@@ -13237,7 +13318,10 @@ impl App {
                 // A finished torrent being shared: its sharing stops (#2577).
                 self.stop_sharing(&many);
                 for id in many {
-                    if self.item(id).is_some_and(|i| i.live.is_some()) {
+                    if self
+                        .item(id)
+                        .is_some_and(|i| i.live.is_some() || i.retry.is_some())
+                    {
                         self.stop_by_hand(id);
                     }
                 }
@@ -14046,12 +14130,18 @@ impl App {
         failed.retain(|id| !self.heal_if_outdated(*id, ctx));
         // A folder that can't be written: another that can, and on it goes (#2544).
         failed.retain(|id| !self.move_if_unwritable(*id, ctx));
+        // Failed for a reason that may pass: it starts again by itself, a few times (#2694).
+        failed.retain(|id| !self.retry_later(*id));
+        self.retry_due(ctx);
         failed.extend(self.healed(ctx));
         failed.extend(self.relocated(ctx));
         self.record_stats(&finished, &failed);
         for id in &finished {
             self.heal_retry.remove(id);
             self.interactive_starts.remove(id);
+            if let Some(item) = self.item(*id) {
+                item.retried = 0;
+            }
         }
         for id in &failed {
             if self.interactive_starts.remove(id)
@@ -14653,6 +14743,8 @@ impl App {
         use crate::finish::Standing;
         if i.live.is_some()
             || i.status == Status::Downloading
+            // Failed, and about to start again by itself (#2694).
+            || i.retry.is_some()
             || self.quota.held.contains(&i.id)
             || self.healing.contains_key(&i.id)
             || self.relocating.contains_key(&i.id)
@@ -14791,9 +14883,10 @@ impl App {
     fn toolbar_buttons(&self) -> [(Icon, &'static str, bool, Cmd); 12] {
         let picked = self.chosen(None);
         // A finished torrent being shared stops too (#2577).
+        // So does a failed one waiting to start again by itself (#2694).
         let running = picked
             .iter()
-            .any(|i| i.live.is_some() || i.sharing.stoppable());
+            .any(|i| i.live.is_some() || i.sharing.stoppable() || i.retry.is_some());
         let resumable = picked.iter().any(|i| i.can_start());
         let deletable = picked.iter().any(|i| i.live.is_none());
         let can_stop_all = self.can_stop_all();
@@ -14849,9 +14942,10 @@ impl App {
         let sel = self.selected_item();
         let picked = self.chosen(None);
         // A finished torrent being shared stops too (#2577).
+        // So does a failed one waiting to start again by itself (#2694).
         let running = picked
             .iter()
-            .any(|i| i.live.is_some() || i.sharing.stoppable());
+            .any(|i| i.live.is_some() || i.sharing.stoppable() || i.retry.is_some());
         let resumable = picked.iter().any(|i| i.can_start());
         let deletable = picked.iter().any(|i| i.live.is_none());
         let can_stop_all = self.can_stop_all();
@@ -22247,8 +22341,19 @@ fn nothing_left(
             && has_work(q)
             && now.is_none_or(|(date, s)| q.schedule.start_to_come(date, s))
     };
+    // A failed download about to start again by itself (#2694) isn't done either.
     !queues.iter().any(|q| q.running || scheduled(q))
-        && !items.iter().any(|i| i.status == Status::Downloading)
+        && !items
+            .iter()
+            .any(|i| i.status == Status::Downloading || i.retry.is_some())
+}
+
+/// [`App::retry_later`]'s choice (#2694): the number of the try a download that just failed
+/// with `failure` makes by itself, after `retried` such tries, `limit` allowed (0: off). Only
+/// for a reason that may pass (`mdm_engine::Error::transient`); a failure the engine didn't
+/// name (a helper's) never.
+fn retry_try(limit: u32, retried: u32, failure: Option<&mdm_engine::Error>) -> Option<u32> {
+    (retried < limit && failure.is_some_and(mdm_engine::Error::transient)).then_some(retried + 1)
 }
 
 #[cfg(test)]
@@ -22285,6 +22390,73 @@ mod exit_when_all_done_tests {
         let mut queue = crate::queue::Queue::new("Main download queue", false);
         queue.running = true;
         assert!(!nothing_left(&done, &[queue], now));
+        // #2694: a failed one about to start again by itself isn't done.
+        let mut retrying = item(6, Status::Error);
+        retrying.retry = Some(crate::model::RetrySoon {
+            at: std::time::Instant::now(),
+            try_no: 1,
+            of: 3,
+        });
+        assert!(!nothing_left(
+            &[item(1, Status::Complete), retrying],
+            &[],
+            now
+        ));
+    }
+
+    /// #2694: a download that failed for a reason that may pass starts again by itself as many
+    /// times as Options allows, numbered; a missing file, a refused sign-in, a full disk or a
+    /// helper's failure never, and 0 is off.
+    #[test]
+    fn only_a_passing_failure_starts_again_by_itself_and_only_so_often() {
+        use mdm_engine::Error;
+        let lost = Error::Net {
+            kind: mdm_engine::download::NetKind::Lost,
+            cause: "lab".into(),
+        };
+        assert_eq!(retry_try(3, 0, Some(&lost)), Some(1));
+        assert_eq!(retry_try(3, 2, Some(&lost)), Some(3));
+        assert_eq!(retry_try(3, 3, Some(&lost)), None, "its tries are used up");
+        assert_eq!(retry_try(0, 0, Some(&lost)), None, "off");
+        let not_found = Error::Status(reqwest::StatusCode::NOT_FOUND);
+        let password = Error::Status(reqwest::StatusCode::UNAUTHORIZED);
+        for e in [not_found, password, Error::DiskFull] {
+            assert_eq!(retry_try(3, 0, Some(&e)), None, "{e}");
+        }
+        assert_eq!(retry_try(3, 0, None), None, "a helper's failure");
+    }
+
+    /// #2694: a download waiting to start again by itself holds its place in its queue (the
+    /// queue sees it running), Stop and Stop All can stop it (it is then Stopped, by hand, and
+    /// doesn't start again), and its status says when it starts and which try it is.
+    #[test]
+    fn a_download_waiting_to_retry_holds_its_place_and_stop_stops_it() {
+        let soon = |try_no| crate::model::RetrySoon {
+            at: Instant::now() + Duration::from_secs(16),
+            try_no,
+            of: 3,
+        };
+        let mut waiting = item(1, Status::Error);
+        waiting.retry = Some(soon(1));
+        assert_eq!(
+            waiting.status_text(),
+            "Retrying in 16 s (1 of 3)",
+            "the list's status"
+        );
+        let mut app = super::start_disk_tests::app_with(vec![waiting, item(2, Status::Error)]);
+        let now = Instant::now();
+        assert_eq!(app.member_of(&app.items[0], now), Member::Running);
+        assert!(app.restarts_pending().contains(&1) && !app.restarts_pending().contains(&2));
+        assert_eq!(app.busy_downloads(), 1);
+        app.stop_by_hand(1);
+        assert_eq!(app.items[0].status, Status::Stopped);
+        assert!(app.items[0].retry.is_none() && app.items[0].retried == 0);
+        assert_eq!(app.member_of(&app.items[0], now), Member::Held);
+        // Stop All too.
+        app.items[1].retry = Some(soon(2));
+        app.stop_all();
+        assert_eq!(app.items[1].status, Status::Stopped);
+        assert!(app.restarts_pending().is_empty());
     }
 
     /// #2487: a queue waiting for its start time keeps MDM open while it has something to
@@ -29803,7 +29975,32 @@ mod when_done_wait_tests {
             t.lines(waiting)[1],
             "After that, Mister Download Manager will exit."
         );
-        assert_eq!(t.step(0, t0), WhenDoneStep::Act);
+        // #2487: Exit counts down 10 s once nothing runs, and a Cancel in them keeps MDM open
+        // (`answer`); then it acts.
+        let left = |s| match s {
+            WhenDoneStep::Counting(d) => d,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(
+            left(t.step(0, t0)),
+            Duration::from_secs(WhenDoneCountdown::EXIT_SECONDS)
+        );
+        let four_in = t.step(0, t0 + Duration::from_secs(4));
+        assert_eq!(
+            t.lines(four_in),
+            [
+                "No download is running any more.",
+                "Mister Download Manager will exit in 6 seconds."
+            ]
+        );
+        assert!(matches!(
+            WhenDoneCountdown::answer(true, false),
+            crate::dialogs::Outcome::Closed
+        ));
+        assert_eq!(
+            t.step(0, t0 + Duration::from_secs(WhenDoneCountdown::EXIT_SECONDS)),
+            WhenDoneStep::Act
+        );
         let mut t = WhenDoneCountdown::new(WhenDone {
             hang_up: true,
             ..WhenDone::default()

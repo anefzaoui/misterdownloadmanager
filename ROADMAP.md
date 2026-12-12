@@ -1081,7 +1081,14 @@ Everything below ships together, in version 0.6.0, the next release.
   [#2737](https://github.com/anefzaoui/misterdownloadmanager/issues/2737))
 - ✅ **Options → Downloads → Exit MDM when all downloads finish**: MDM exits once nothing is left
   to download (torrents only sharing don't count) ([#2487](https://github.com/anefzaoui/misterdownloadmanager/issues/2487), from
-  [discussion #1687](https://github.com/anefzaoui/misterdownloadmanager/discussions/1687))
+  [discussion #1687](https://github.com/anefzaoui/misterdownloadmanager/discussions/1687)); it
+  counts down 10 seconds first, with Exit now and Cancel, as Turn off does
+  ([#2487](https://github.com/anefzaoui/misterdownloadmanager/issues/2487))
+- ✅ **Options → Connection → Retries when a download fails**: a download that fails because of
+  the network, a busy server or a timeout starts again by itself a few times, a short wait
+  apart, from where it stopped, and keeps its place in its queue; a missing file, a refused
+  password or a full disk never ([#2694](https://github.com/anefzaoui/misterdownloadmanager/issues/2694), in
+  [#2739](https://github.com/anefzaoui/misterdownloadmanager/issues/2739))
 - ✅ An expired link is renewed from the page the download was started from, for any site that
   lists the file's link there: the same file (its size checked) takes over with no window
   (in [#2739](https://github.com/anefzaoui/misterdownloadmanager/issues/2739))
