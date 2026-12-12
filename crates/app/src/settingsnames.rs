@@ -542,6 +542,11 @@ pub const NAMES: &[(&str, &str, How)] = &[
         How::Fields(REGIONAL),
     ),
     (
+        "speed_bits",
+        crate::i18n::mark("Show download speeds in bits per second (Mbit/s)"),
+        How::Plain,
+    ),
+    (
         "category_dirs",
         // i18n: Import settings: a category's folder (Options → Save to)
         crate::i18n::mark("Category folder"),
@@ -964,6 +969,12 @@ pub const NAMES: &[(&str, &str, How)] = &[
     (
         "video_cover",
         crate::i18n::mark("Put the video's thumbnail in the audio file as its cover"),
+        How::Plain,
+    ),
+    (
+        "playlist_name_template",
+        // i18n: Import settings: the template a playlist's videos are named with (Download video, File names)
+        crate::i18n::mark("Playlist file names"),
         How::Plain,
     ),
     (

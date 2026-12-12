@@ -124,6 +124,8 @@ mod tray;
 #[path = "tray/none.rs"]
 mod tray;
 mod traypanel;
+// Mini mode (#2689): a small window of the running downloads, beside the hidden main window.
+mod minimode;
 // Android's platform calls (re-exported by unix.rs), also built here for their tests.
 #[cfg(any(target_os = "android", feature = "android-core"))]
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
@@ -700,7 +702,7 @@ fn app() -> eframe::Result {
     #[cfg(target_os = "linux")]
     unix::prepare_file_icons();
     // What an earlier update set aside (old programs, a Mac's old app, downloaded files).
-    update::tidy();
+    update::tidy(after_update);
     // The command channel opens now, before the window: the browser's host that started MDM
     // waits for it, and what arrives meanwhile is handled at the first frame. Without it the
     // app still works; it just can't receive commands.

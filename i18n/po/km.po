@@ -632,6 +632,12 @@ msgstr "&ជំនួយ"
 msgid "&High"
 msgstr ""
 
+#. message or event log entry in the main window
+#. View menu: a check item; mini mode, a small window of the running downloads that can stay while the main window is hidden
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+msgid "&Mini mode"
+msgstr ""
+
 #. button in the Scheduler window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 msgid "&New queue"
@@ -1056,6 +1062,11 @@ msgstr "បន្ថែមការទាញយកជាបាច់"
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 msgid "Add a download (Add URL)"
 msgstr "បន្ថែមការទាញយក (បន្ថែម URL)"
+
+#. text in playlistdlg.rs
+#. a menu button beside the file name template of a playlist's videos: it adds a field (the number, the title...) to the template
+msgid "Add a field"
+msgstr ""
 
 #. text in a download's Properties window
 #. a download's Connection settings on a phone: the row that adds a request header
@@ -2364,6 +2375,11 @@ msgstr "ការផ្លាស់ប្តូរ"
 msgid "Changes to check first"
 msgstr "ការផ្លាស់ប្តូរដែលត្រូវពិនិត្យមើលមុនគេ"
 
+#. text in playlistdlg.rs
+#. a field of a playlist's file name template: the video's channel or uploader
+msgid "Channel"
+msgstr ""
+
 #. text in startcheck.rs
 #. button in the window that says what MDM found missing at its start: look again (after fixing it)
 msgid "Check again"
@@ -2666,7 +2682,7 @@ msgstr "ក្ដារតម្បៀតខ្ទាស់"
 msgid "Clock:"
 msgstr "នាឡិកា៖"
 
-#. text in archtest.rs; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); text in crashui.rs; button in a dialog box; text in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in helpers.rs; button in the download list; button in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; button in rssdlg.rs; button in setup.rs; button in statswin.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
+#. text in archtest.rs; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); text in crashui.rs; button in a dialog box; text in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in helpers.rs; button in the download list; text in minimode.rs; button in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; button in rssdlg.rs; button in setup.rs; button in statswin.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
 #. both verbs: Verify = check the file now; Close = close the window
 #. tooltip of the × that closes the Categories pane
 #. verb: closes this window
@@ -4309,6 +4325,11 @@ msgstr "ទាញយកម្តងក្នុងមួយថ្ងៃ។ ម�
 msgid "ffmpeg: joins picture and sound"
 msgstr "ffmpeg៖ ភ្ជាប់រូបភាព និងសំឡេង"
 
+#. text in playlistdlg.rs
+#. hover text over the file name template of a playlist's videos; keep the fields in braces as they are
+msgid "Fields: {number} {title} {channel} {date} {id}, with any text between them"
+msgstr ""
+
 #. text in countries.rs
 #. a country's name (where a download's server is)
 msgid "Fiji"
@@ -4347,6 +4368,11 @@ msgstr "ឈ្មោះឯកសារ"
 #. checkbox in the Find window
 msgid "File name or part of the name"
 msgstr "ឈ្មោះឯកសារ ឬផ្នែកនៃឈ្មោះ"
+
+#. text in the Download video window
+#. label in Download video before the template a playlist's files are named with ({number} - {title}...)
+msgid "File names"
+msgstr ""
 
 #. window title in a download's Properties window
 msgid "File Properties"
@@ -4514,6 +4540,12 @@ msgstr "ថ្ងៃដំបូងនៃសប្ដាហ៍៖"
 #. text in the Batch download window; text in batchphone.rs
 msgid "First file:"
 msgstr "ឯកសារទីមួយ៖"
+
+#. text in playlistdlg.rs
+#. under a playlist's file name template: the name the first video will be saved under; {name} is a file name
+#. {name} = a file name (keep the braces as they are)
+msgid "First file: {name}"
+msgstr ""
 
 #. text in the Download video window; text in videophone.rs
 #. a note in Download video while FLAC is chosen: FLAC keeps the site's (already lossy) sound exactly, it can't make it better, the file is only bigger
@@ -6586,7 +6618,7 @@ msgstr "បានវាស់៖ {speed}។ torrent ផ្ទុកឡើងយ�
 msgid "medium"
 msgstr "មធ្យម"
 
-#. text in phonebrowser.rs
+#. text in minimode.rs; text in phonebrowser.rs
 #. the phone's browser: a button, its menu
 msgid "Menu"
 msgstr "ម៉ឺនុយ"
@@ -6632,6 +6664,11 @@ msgstr "ម៉ិកស៊ិក"
 #. a country's name (where a download's server is)
 msgid "Micronesia"
 msgstr "មីក្រូណេស៊ី"
+
+#. text in minimode.rs; text in the tray icon's menu
+#. mini mode (#2689): a small window of the running downloads, its title (also the View menu's and the tray menu's item)
+msgid "Mini mode"
+msgstr ""
 
 #. text in standard windows
 #. a window's title-bar button: minimizes the window
@@ -7819,6 +7856,11 @@ msgstr "បច្ចុប្បន្ន៖ {value}"
 msgid "Number"
 msgstr "លេខ"
 
+#. text in playlistdlg.rs
+#. a field of a playlist's file name template: the video's number in the list (01, 02...)
+msgid "Number in the list"
+msgstr ""
+
 #. text in requestedit.rs
 #. Site rule / a download's Connection settings: check box before the number box; unticked, the number set in Options → Connection applies
 msgid "Number of connections:"
@@ -8148,7 +8190,7 @@ msgstr "បើកតំណ magnet និងឯកសារ .torrent ជាមួ
 msgid "Open McAfee → Firewall → Settings → Internet Connections for Programs, and give Mister Download Manager full access (or Add {program})."
 msgstr "បើក McAfee → Firewall → Settings → Internet Connections for Programs ហើយផ្តល់សិទ្ធិចូលដំណើរការពេញលេញដល់ Mister Download Manager (ឬ Add {program})។"
 
-#. text in the tray icon's menu; text in traypanel.rs
+#. text in minimode.rs; text in the tray icon's menu; text in traypanel.rs
 #. the notification-area icon's panel (#1365): its button that opens the main window (also the tray menu's first item)
 msgid "Open Mister Download Manager"
 msgstr "បើក Mister Download Manager"
@@ -8596,6 +8638,11 @@ msgstr "រៀបចំផែនការជាមួយជួរ"
 #. verb: plays the sound
 msgid "Play"
 msgstr "ចាក់"
+
+#. text in settingsnames.rs
+#. Import settings: the template a playlist's videos are named with (Download video, File names)
+msgid "Playlist file names"
+msgstr ""
 
 #. text in regional.rs; text in the Scheduler window
 #. after noon, after a time of day (12-hour clock). Its pair is "AM": write both the same way (this language's own short marks, or both kept as AM and PM)
@@ -9969,6 +10016,11 @@ msgstr "បង្ហាញប្រអប់ការទាញយកបានប
 #. text in the Options window
 msgid "Show download progress dialog when a download starts"
 msgstr "បង្ហាញប្រអប់ដំណើរការទាញយកនៅពេលការទាញយកចាប់ផ្តើម"
+
+#. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
+#. checkbox, Options → Regional: every download speed shown (the list, the progress window, the tray) in Kbit/s, Mbit/s or Gbit/s instead of KB/sec and MB/sec; sizes and speed limits stay in bytes
+msgid "Show download speeds in bits per second (Mbit/s)"
+msgstr ""
 
 #. text in the Options window; text in settingsnames.rs
 #. checkbox: a click on MDM's icon in the notification area (system tray) shows a small panel over it with the downloads now running, their progress, Pause and Cancel; unticked, the click shows or hides the main window
@@ -12529,6 +12581,11 @@ msgstr "រយៈពេលដែលគ្មានការបង្ហោះ"
 msgid "Timor-Leste"
 msgstr "ទីម័រខាងកើត"
 
+#. text in playlistdlg.rs
+#. a field of a playlist's file name template: the video's title
+msgid "Title"
+msgstr ""
+
 #. text in videophone.rs
 #. the phone's Download video page, Only a part: where the part ends
 msgid "To"
@@ -13106,6 +13163,11 @@ msgstr "កំពុងអាប់ដេត…"
 msgid "Upload"
 msgstr "បង្ហោះ"
 
+#. text in playlistdlg.rs
+#. a field of a playlist's file name template: the day the video was uploaded
+msgid "Upload date"
+msgstr ""
+
 #. text in phonesettings.rs; text in settingsnames.rs
 #. the phone's Settings → Torrents: the speed all torrents upload at, at most
 msgid "Upload limit"
@@ -13423,6 +13485,11 @@ msgstr "បានរកឃើញវីដេអូ"
 #. a step of the first start's setup window: yt-dlp, ffmpeg and Node.js, the programs that download videos
 msgid "Video helpers"
 msgstr "កម្មវិធីជំនួយវីដេអូ"
+
+#. text in playlistdlg.rs
+#. a field of a playlist's file name template: the video's id on its site
+msgid "Video id"
+msgstr ""
 
 #. text in the Download video window
 msgid "Video lookups use yt-dlp (about 23 MB, checked against its signature)."
@@ -16538,6 +16605,13 @@ msgctxt "menu"
 msgid "&Close"
 msgstr ""
 
+#. menu command in minimode.rs
+#. mini mode's menu (#2689): closes the small window of downloads (MDM keeps running)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+msgctxt "menu"
+msgid "&Close mini mode"
+msgstr ""
+
 #. menu command in the main window
 #. header menu: opens the dialog that chooses the list's columns
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -17506,6 +17580,13 @@ msgctxt "menu"
 msgid "Stat&istics..."
 msgstr ""
 
+#. menu command in minimode.rs
+#. mini mode's menu (#2689): a check item; its window stays over other windows
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+msgctxt "menu"
+msgid "Stay on &top"
+msgstr ""
+
 #. menu command in the main window
 #. verb: stops the queue
 msgctxt "menu"
@@ -17758,6 +17839,12 @@ msgstr "{n} GB"
 #. unit after a number in the download list (sizes, speeds, status)
 #. {n} = a number (keep the braces as they are)
 msgctxt "unit"
+msgid "{n} Gbit/s"
+msgstr ""
+
+#. unit after a number in the download list (sizes, speeds, status)
+#. {n} = a number (keep the braces as they are)
+msgctxt "unit"
 msgid "{n} KB"
 msgstr "{n} KB"
 
@@ -17770,6 +17857,12 @@ msgstr "{n} KB/វិនាទី"
 #. unit after a number in the download list (sizes, speeds, status)
 #. {n} = a number (keep the braces as they are)
 msgctxt "unit"
+msgid "{n} Kbit/s"
+msgstr ""
+
+#. unit after a number in the download list (sizes, speeds, status)
+#. {n} = a number (keep the braces as they are)
+msgctxt "unit"
 msgid "{n} MB"
 msgstr "{n} MB"
 
@@ -17778,3 +17871,9 @@ msgstr "{n} MB"
 msgctxt "unit"
 msgid "{n} MB/sec"
 msgstr "{n} MB/វិនាទី"
+
+#. unit after a number in the download list (sizes, speeds, status)
+#. {n} = a number (keep the braces as they are)
+msgctxt "unit"
+msgid "{n} Mbit/s"
+msgstr ""
