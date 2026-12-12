@@ -342,6 +342,9 @@ Everything below ships together, in version 0.5.0.
 - ✅ Link grabber: Click'n'Load from link sites, in their packages with their archive passwords;
   off by default, asked once per site, the links not looked up before they are added
   ([#37](https://github.com/anefzaoui/misterdownloadmanager/issues/37))
+- 🔧 Add URL: a web page's files instead of the page, chosen in a list before they become downloads
+  (all, none, Shift and Ctrl to pick); a first version that added them unseen was taken back
+  ([#3044](https://github.com/anefzaoui/misterdownloadmanager/pull/3044))
 - ✅ Archives: saved archive passwords, tried before the password is asked, the one that fits
   first ([#37](https://github.com/anefzaoui/misterdownloadmanager/issues/37))
 - ✅ Image galleries with gallery-dl: Wikimedia Commons, Flickr, DeviantArt and many more,
@@ -616,6 +619,10 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ **Downloads → Statistics...**: how much, how fast, from where and how reliably MDM downloaded,
   for today, the last 7 or 30 days, this year or all time, from MDM's own record of finished,
   failed and removed downloads, kept on the computer only; the phone's page comes later
+  ([#2434](https://github.com/anefzaoui/misterdownloadmanager/issues/2434))
+- ✅ Statistics: **Reset statistics...** empties MDM's statistics record (after a question), and
+  **Options → General → Keep download statistics** turns it off: nothing is recorded while it is
+  off, and turning it off asks whether to delete what is kept
   ([#2434](https://github.com/anefzaoui/misterdownloadmanager/issues/2434))
 - ✅ Bilibili videos download again: its video servers send a file only in pieces of limited size and
   turned away MDM's whole-file request as a bot check; MDM now asks such a server for its file in
@@ -3299,6 +3306,10 @@ Everything below ships together, in version 0.6.0, the next release.
   together into CHANGELOG.md by `tools/release/changelog.py` where it is read and moved into the
   version's section at the release, so pull requests no longer collide on the changelog; CI
   checks every entry
+- ✅ Contributing: a pull request that changes what people see (a window, the interface text, the add-on's popup,
+  the website, the Android screens) must show it in a screenshot in its description, or say why there is
+  nothing to see, and a new feature from a contributor links the issue where its design was
+  agreed first; CI checks both and the messages say how to put them right
 - ✅ macOS: when macOS asks whether MDM may use the local network (the first torrent asks, as it
   looks for peers nearby), the question says why MDM wants it and that downloads from the
   internet work without it, instead of macOS's generic text
