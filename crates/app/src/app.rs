@@ -5320,6 +5320,13 @@ impl App {
                     d.open_excluded();
                 }
             }
+            // add-torrent:folder-off / folder-on set its "Create a folder for this torrent", as a
+            // click does (off-screen test copies).
+            "add-torrent" if crate::offscreen() && tab.starts_with("folder-") => {
+                if let Some(d) = &mut self.torrent_dlg {
+                    d.set_create_folder(tab == "folder-on");
+                }
+            }
             "add-torrent" if tab == "ok" && crate::offscreen() => {
                 if let Some(d) = &mut self.torrent_dlg {
                     d.press_download();
@@ -10396,7 +10403,8 @@ impl App {
                 ctx,
             )
             .with_one_folder(self.settings.one_folder)
-            .with_excluded(self.settings.torrent_excluded.clone()),
+            .with_excluded(self.settings.torrent_excluded.clone())
+            .with_create_folder(self.settings.torrent_create_folder),
         );
     }
 
@@ -20091,6 +20099,15 @@ impl App {
                             .settings
                             .keep_save_dir(add.category, &add.dir, &self.downloads)
                     {
+                        self.dirty = true;
+                    }
+                    // "Create a folder for this torrent" as left for a torrent of several files
+                    // (where it was offered): the next ones start with it (#2700).
+                    if local_torrent
+                        && add.meta.files.iter().filter(|f| !f.padding).count() > 1
+                        && self.settings.torrent_create_folder != add.create_subfolder
+                    {
+                        self.settings.torrent_create_folder = add.create_subfolder;
                         self.dirty = true;
                     }
                     self.torrent_dlg = None;
