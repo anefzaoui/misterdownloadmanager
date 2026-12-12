@@ -202,10 +202,7 @@ pub fn step(
             }
             Part::WaitRunning if running >= RUNNING => next(b, Part::Running),
             Part::Running if done >= STILL * 3 => {
-                tracing::info!(
-                    "list bench: {running} running: {}",
-                    summary(&b.times)
-                );
+                tracing::info!("list bench: {running} running: {}", summary(&b.times));
                 tracing::info!("list bench: done");
                 next(b, Part::Done);
             }
