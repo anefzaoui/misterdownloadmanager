@@ -4940,6 +4940,30 @@ pub struct Complete {
     /// The file was dragged out of the box to a place MDM couldn't learn (#869): Open and Open
     /// folder say so.
     pub moved_away: bool,
+    /// How long it downloaded (#2433), milliseconds of active time; None for a download from
+    /// before the time was kept (no line then).
+    pub active_ms: Option<u64>,
+    /// Its average speed over that time, bytes/s.
+    pub average: Option<f64>,
+}
+
+/// Download complete's and Properties' line of how long a download took and how fast it went
+/// on average (#2433): None when its time isn't known. Written as it's shown, so the speed
+/// follows the bits-or-bytes setting.
+pub fn taken_line(active_ms: Option<u64>, average: Option<f64>) -> Option<String> {
+    let time = model::time(active_ms? as f64 / 1000.0);
+    Some(match average {
+        Some(bps) => crate::i18n::fmt(
+            // i18n: Download complete, under the size: how long the download took (only the time it was receiving data: pauses, queues and waits to retry don't count) and its average speed over that time. {duration} like "6 min 12 sec", {rate} like "11.300 MB/sec"
+            crate::i18n::t("Time taken: {duration}, average speed: {rate}"),
+            &[("duration", &time), ("rate", &model::rate(bps))],
+        ),
+        None => crate::i18n::fmt(
+            // i18n: Download complete, under the size: how long the download took (only the time it was receiving data), when no average speed can be given. {duration} like "6 min 12 sec"
+            crate::i18n::t("Time taken: {duration}"),
+            &[("duration", &time)],
+        ),
+    })
 }
 
 impl Complete {
@@ -4958,6 +4982,8 @@ impl Complete {
             opening: None,
             snooze: None,
             moved_away: i.moved_away,
+            active_ms: i.active_ms(),
+            average: i.average_rate(),
         }
     }
 
@@ -5011,15 +5037,31 @@ impl Complete {
                     ],
                 );
                 winui::text(&p, o.x + 51.0, o.y + 34.0, &line, winui::TEXT());
+                // How long it took and how fast (#2433), under the size; what follows moves down a
+                // line for it.
+                let taken = taken_line(self.active_ms, self.average);
+                if let Some(taken) = &taken {
+                    winui::select_fit(
+                        ui,
+                        o.x + 51.0,
+                        o.y + 47.0,
+                        taken,
+                        winui::TEXT(),
+                        o.x + 444.0,
+                        false,
+                        ("complete-taken", self.id),
+                    );
+                }
+                let note_y = if taken.is_some() { 60.0 } else { 52.0 };
                 // What didn't come with it (a video's subtitles the site refused), shortened to
                 // the window and whole on hover.
                 if let Some(warning) = &self.warning {
                     let mark = crate::icons::Mark::Warn;
-                    let x = winui::note_mark(ui, &p, o.x + 51.0, o.y + 52.0, Some(mark));
+                    let x = winui::note_mark(ui, &p, o.x + 51.0, o.y + note_y, Some(mark));
                     winui::select_fit(
                         ui,
                         x,
-                        o.y + 52.0,
+                        o.y + note_y,
                         warning,
                         mark.ink(),
                         o.x + 444.0,
@@ -5030,7 +5072,7 @@ impl Complete {
                     winui::select_fit(
                         ui,
                         o.x + 51.0,
-                        o.y + 52.0,
+                        o.y + note_y,
                         &self.notices.join(" "),
                         winui::ERROR(),
                         o.x + wide - 11.0,
@@ -6031,8 +6073,10 @@ impl LimitNotice {
 /// download's own "Turn off computer when done" turned the computer off 30 s after that one
 /// finished, and the others still running were cut off), saying how many; then, for Turn off, a
 /// 30 s countdown that can be cancelled (or skipped) before the computer shuts down, sleeps or
-/// hibernates. Hang up and Exit act once the wait is over, without a countdown, as before. IDM's
-/// own prompt is [unknown] (lab); turning a computer off unannounced is not acceptable.
+/// hibernates, and a 10 s one before MDM exits (#2487: Options → Downloads' "Exit MDM when all
+/// downloads finish" would otherwise end MDM the moment the last download finished, with no
+/// way out). Hang up acts once the wait is over, without a countdown, as before. IDM's own
+/// prompt is [unknown] (lab); turning a computer off unannounced is not acceptable.
 pub struct WhenDoneCountdown {
     w: crate::queue::WhenDone,
     /// When the countdown ends: none while downloads run or finish (it hasn't started).
@@ -6052,6 +6096,8 @@ pub enum WhenDoneStep {
 
 impl WhenDoneCountdown {
     pub const SECONDS: u64 = 30;
+    /// The countdown before MDM exits (#2487): long enough to see it and press Cancel.
+    pub const EXIT_SECONDS: u64 = 10;
 
     pub fn new(w: crate::queue::WhenDone) -> Self {
         WhenDoneCountdown { w, deadline: None }
@@ -6081,12 +6127,19 @@ impl WhenDoneCountdown {
             self.deadline = None;
             return WhenDoneStep::Waiting(busy);
         }
-        if self.w.turn_off.is_none() {
-            return WhenDoneStep::Act;
+        let seconds = match (self.w.turn_off, self.w.exit) {
+            (Some(_), _) => Self::SECONDS,
+            (None, true) => Self::EXIT_SECONDS,
+            (None, false) => return WhenDoneStep::Act,
+        };
+        if self.deadline.is_none() {
+            tracing::info!(
+                "when done: nothing is running any more; {seconds} s to Cancel before it acts"
+            );
         }
         let end = *self
             .deadline
-            .get_or_insert(now + std::time::Duration::from_secs(Self::SECONDS));
+            .get_or_insert(now + std::time::Duration::from_secs(seconds));
         let left = end.saturating_duration_since(now);
         if left.is_zero() {
             WhenDoneStep::Act
@@ -6143,6 +6196,10 @@ impl WhenDoneCountdown {
             WhenDoneStep::Counting(_) | WhenDoneStep::Act => {
                 let n = seconds(left_of(step));
                 let sentence = match self.w.turn_off {
+                    None => {
+                        // i18n: the Exit when done window (#2487), once every download has finished: a countdown, Cancel keeps MDM open
+                        crate::i18n::t("Mister Download Manager will exit in {n} seconds.")
+                    }
                     Some(TurnOff::Sleep) => {
                         crate::i18n::t("The computer will go to sleep in {n} seconds.")
                     }
@@ -6165,6 +6222,14 @@ impl WhenDoneCountdown {
     pub fn show(&mut self, ctx: &egui::Context, busy: usize) -> Outcome<()> {
         let step = self.step(busy, std::time::Instant::now());
         if step == WhenDoneStep::Act {
+            return Outcome::Done(());
+        }
+        // A phone's "Close the app" (only a queue's) closes it once its downloads are done, as
+        // before: a desktop window isn't drawn there.
+        if crate::app::phone::active(ctx)
+            && self.w.turn_off.is_none()
+            && matches!(step, WhenDoneStep::Counting(_))
+        {
             return Outcome::Done(());
         }
         ctx.request_repaint_after(std::time::Duration::from_millis(250));
@@ -6208,6 +6273,13 @@ impl WhenDoneCountdown {
                 // While it waits, Cancel alone: nothing turns the computer off before the
                 // downloads are done. As wide as their labels in this language (#192): a longer
                 // one pushes Cancel right.
+                // Exit's countdown acts with "Exit now", Turn off's with "Turn off now".
+                let now_label = if self.w.turn_off.is_none() {
+                    // i18n: button, the Exit when done window's countdown (#2487): MDM exits at once
+                    crate::i18n::mark("Exit now")
+                } else {
+                    crate::i18n::mark("Turn off now")
+                };
                 let row = if waiting {
                     winui::button_row_from_left(
                         &p,
@@ -6220,7 +6292,7 @@ impl WhenDoneCountdown {
                     winui::button_row_from_left(
                         &p,
                         &[
-                            ("Turn off now", 94.0 + shift, 90.0),
+                            (now_label, 94.0 + shift, 90.0),
                             ("Cancel", 194.0 + shift, 73.0),
                         ],
                         10.0,
@@ -6232,7 +6304,7 @@ impl WhenDoneCountdown {
                     && winui::button_light(
                         ui,
                         r(o, row[0].0, y, row[0].1, 21.0),
-                        "Turn off now",
+                        now_label,
                         ButtonKind::Normal,
                         false,
                     )
@@ -9357,13 +9429,14 @@ impl Complete {
             .map(|d| crate::i18n::ltr(&display_path(d)))
             .unwrap_or_default();
         let size = crate::i18n::ltr(&model::size(self.size));
+        let taken = taken_line(self.active_ms, self.average).unwrap_or_default();
         let warning = self.warning.clone().unwrap_or_default();
         let notes = self.notices.join(" ");
-        let mut lines = vec![
-            (name.as_str(), ink),
-            (size.as_str(), muted),
-            (folder.as_str(), muted),
-        ];
+        let mut lines = vec![(name.as_str(), ink), (size.as_str(), muted)];
+        if !taken.is_empty() {
+            lines.push((taken.as_str(), muted));
+        }
+        lines.push((folder.as_str(), muted));
         if !warning.is_empty() {
             lines.push((warning.as_str(), error));
         } else if !notes.is_empty() {
@@ -9452,6 +9525,18 @@ impl GroupDone {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Download complete's time line (#2433): none for a download whose time isn't known, the
+    /// time alone without a speed, both when both are known, in the dialogs' own formats.
+    #[test]
+    fn the_time_taken_line_shows_only_what_is_known() {
+        assert_eq!(taken_line(None, Some(2_097_152.0)), None);
+        let alone = taken_line(Some(372_000), None).unwrap();
+        assert!(alone.contains(&model::time(372.0)), "{alone}");
+        let both = taken_line(Some(372_000), Some(2_097_152.0)).unwrap();
+        assert!(both.contains(&model::time(372.0)), "{both}");
+        assert!(both.contains(&model::rate(2_097_152.0)), "{both}");
+    }
 
     /// A drawn frame's edges and corners (csd_input): within 6 points of an edge, inside or
     /// out, a corner along twice that; the window's inside and the far outside size nothing.

@@ -459,6 +459,11 @@ pub struct Settings {
     /// and nothing is left to download, MDM exits (torrents only sharing don't keep it open).
     /// Off.
     pub exit_when_all_done: bool,
+    /// Options → Connection: "Retries when a download fails" (#2694): a download that failed
+    /// for a reason that may pass (`mdm_engine::Error::transient`: the network, a busy or
+    /// unreachable server, a timeout) starts again this many times, a short wait apart, before
+    /// it is listed as failed; it keeps its place in its queue meanwhile. 0 (the default): off.
+    pub retry_failed: u32,
     /// "If a duplicate download link is added": 0 ask, 1 numbered name, 2 overwrite,
     /// 3 complete → show the complete dialog, else resume.
     pub duplicate_action: u8,
@@ -928,6 +933,7 @@ impl Default for Settings {
             queue_panel_batch: true,
             ignore_mtime: false,
             exit_when_all_done: false,
+            retry_failed: 0,
             duplicate_action: 0,
             user_agent: String::new(),
             conn_exceptions: Vec::new(),
