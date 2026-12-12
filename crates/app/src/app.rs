@@ -2056,6 +2056,11 @@ pub struct App {
     add_trackers: Option<crate::torrentdlg::AddTrackers>,
     /// A torrent's Peers tab → Add peers... (#2738).
     add_peers: Option<crate::torrentdlg::AddPeers>,
+    /// A torrent's Trackers tab → Edit tracker... (#2738).
+    edit_tracker: Option<crate::torrentdlg::EditTracker>,
+    /// A torrent's Trackers tab → Remove tracker, or Edit tracker's box emptied (#2738), asking
+    /// first: the download, the tracker's address and the question.
+    confirm_tracker_remove: Option<(u64, String, dialogs::Confirm)>,
     /// Right-click → Torrent → Share limits... (#2738).
     share_limits: Option<crate::sharelimits::ShareLimits>,
     torrent_files: Option<crate::torrentfiles::TorrentFiles>,
@@ -3189,6 +3194,8 @@ impl App {
             phone_new_queue: None,
             add_trackers: None,
             add_peers: None,
+            edit_tracker: None,
+            confirm_tracker_remove: None,
             share_limits: None,
             torrent_files: None,
             rss: Default::default(),
@@ -5325,6 +5332,29 @@ impl App {
             }
             // The first download's: Add trackers (a torrent), its right-click menu.
             "add-trackers" if first.is_some() => self.run(Cmd::TorrentAddTrackers, first, ctx),
+            // The first download's Trackers tab → Edit tracker... (#2738): `edit-tracker:<from>`,
+            // or `<from>|<to>` with the new address typed (screenshots); `edit-tracker:ok` presses
+            // OK (off-screen test copies).
+            "edit-tracker" if first.is_some() && !tab.is_empty() => {
+                if tab == "ok" && crate::offscreen() {
+                    if let Some(d) = &mut self.edit_tracker {
+                        d.press_ok();
+                    }
+                } else {
+                    let (from, to) = tab.split_once('|').unwrap_or((tab, tab));
+                    let id = first.unwrap_or_default();
+                    self.edit_tracker =
+                        Some(crate::torrentdlg::EditTracker::new(id, from).typed(to));
+                }
+            }
+            // `remove-tracker:<address>`: the first download's Trackers tab → Remove tracker,
+            // its question; `remove-tracker:yes` or `:no` answers it (off-screen test copies).
+            "remove-tracker" if (tab == "yes" || tab == "no") && crate::offscreen() => {
+                self.answer_tracker_remove(tab == "yes");
+            }
+            "remove-tracker" if first.is_some() && !tab.is_empty() => {
+                self.ask_tracker_remove(first.unwrap_or_default(), tab.to_owned());
+            }
             // The first download's Torrent → Share limits... (a torrent).
             "share-limits" if first.is_some() => self.run(Cmd::TorrentShareLimits, first, ctx),
             // The first download's Torrent → Files... (a torrent).
@@ -11175,6 +11205,48 @@ impl App {
             .act(&self.rt, known, &spec, dest, protected, act);
     }
 
+    /// A torrent's Trackers tab → Remove tracker (#2738), or Edit tracker's box emptied: the
+    /// question first, with the tracker's address; nothing changes until it is answered Yes.
+    fn ask_tracker_remove(&mut self, id: u64, url: String) {
+        if !self.items.iter().any(|i| i.id == id && i.torrent.is_some()) {
+            return;
+        }
+        let text = crate::i18n::fmt(
+            // i18n: the question before a torrent's tracker is removed (Trackers tab → Remove tracker); {tracker} is its address
+            crate::i18n::t(
+                "Remove the tracker {tracker} from this torrent? Add trackers can put it back.",
+            ),
+            &[("tracker", &crate::i18n::ltr(&url))],
+        );
+        // i18n: the title of the question before a torrent's tracker is removed
+        let title = crate::i18n::mark("Remove tracker");
+        self.confirm_tracker_remove = Some((id, url, dialogs::Confirm::new(title, text)));
+    }
+
+    /// Remove tracker's question, while it is asked: Yes (Enter) removes the tracker, No
+    /// (Escape, the window's X) keeps it.
+    fn show_tracker_remove(&mut self, ctx: &egui::Context) {
+        if let Some((_, _, d)) = &mut self.confirm_tracker_remove {
+            match d.show(ctx) {
+                Outcome::Open => {}
+                Outcome::Closed => self.answer_tracker_remove(false),
+                Outcome::Done(()) => self.answer_tracker_remove(true),
+            }
+        }
+    }
+
+    /// Remove tracker's question answered: Yes removes it from the torrent (its kept .torrent
+    /// and the running session), No or Escape leaves the trackers as they are.
+    fn answer_tracker_remove(&mut self, yes: bool) {
+        let Some((id, from, _)) = self.confirm_tracker_remove.take() else {
+            return;
+        };
+        if yes {
+            let to = Vec::new();
+            self.torrent_act(id, crate::torrents::Act::EditTracker { from, to });
+        }
+    }
+
     /// A torrent's Peers tab → Add peers... (#2738): its window, for download `id`.
     fn open_add_peers(&mut self, id: u64) {
         if let Some(i) = self
@@ -11323,6 +11395,22 @@ impl App {
                     self.torrent_resync.insert(o.hash.clone(), false);
                     continue;
                 }
+                (Act::EditTracker { from, to }, Ok(Done::TrackerEdited(true))) => crate::i18n::fmt(
+                    // i18n: event log entry: Edit tracker; {from} the tracker's address before, {to} after
+                    crate::i18n::t("Tracker {from} changed to {to}"),
+                    &[
+                        ("from", &crate::i18n::ltr(from)),
+                        ("to", &crate::i18n::ltr(&to.join(", "))),
+                    ],
+                ),
+                (Act::EditTracker { from, .. }, Ok(Done::TrackerEdited(false))) => {
+                    crate::i18n::fmt(
+                        // i18n: event log entry: Remove tracker; {tracker} is its address
+                        crate::i18n::t("Tracker {tracker} removed"),
+                        &[("tracker", &crate::i18n::ltr(from))],
+                    )
+                }
+                (_, Ok(Done::TrackerEdited(_))) => continue,
                 (_, Ok(Done::PeersAdded(n))) => {
                     // i18n: event log entry: Add peers: the torrent connects to the peers typed
                     crate::i18n::tn(n as u64, "{n} peer added", "{n} peers added")
@@ -11368,6 +11456,10 @@ impl App {
                         // i18n: event log entry: the files chosen in the Files tab could not be applied, with the reason
                         Act::Choose { .. } => {
                             crate::i18n::t("The files could not be chosen: {error}")
+                        }
+                        // i18n: event log entry: Edit or Remove tracker failed, with the reason
+                        Act::EditTracker { .. } => {
+                            crate::i18n::t("The tracker could not be changed: {error}")
                         }
                         // i18n: event log entry: Add peers failed, with the reason
                         Act::AddPeers(_) => crate::i18n::t("The peers could not be added: {error}"),
@@ -19905,6 +19997,23 @@ impl App {
                 }
             }
         }
+        if let Some(d) = &mut self.edit_tracker {
+            match d.show(ctx) {
+                Outcome::Open => {}
+                Outcome::Closed => self.edit_tracker = None,
+                Outcome::Done(to) => {
+                    let (id, from) = (d.id, d.from.clone());
+                    self.edit_tracker = None;
+                    // The box emptied removes the tracker: asked first, as Remove tracker is.
+                    if to.is_empty() {
+                        self.ask_tracker_remove(id, from);
+                    } else {
+                        self.torrent_act(id, crate::torrents::Act::EditTracker { from, to });
+                    }
+                }
+            }
+        }
+        self.show_tracker_remove(ctx);
         if let Some(d) = &mut self.add_peers {
             match d.show(ctx) {
                 Outcome::Open => {}
@@ -20594,6 +20703,13 @@ impl App {
                     self.choose_files(id, files, all, size)
                 }
                 progress::Action::AddPeers => self.open_add_peers(id),
+                progress::Action::AddTrackers => self.run(Cmd::TorrentAddTrackers, Some(id), ctx),
+                progress::Action::EditTracker(url) => {
+                    if self.item(id).is_some() {
+                        self.edit_tracker = Some(crate::torrentdlg::EditTracker::new(id, &url));
+                    }
+                }
+                progress::Action::RemoveTracker(url) => self.ask_tracker_remove(id, url),
                 progress::Action::Ban(addr) => self.ban_peer(id, &addr),
             }
         }
@@ -30301,5 +30417,178 @@ mod clipboard_transfer_tests {
                 "No download links were found in the clipboard. Copy a text with http, https, ftp or magnet links in it, and try again.",
             )
         );
+    }
+}
+
+/// #2738: Remove tracker asks first (nothing destructive on one click). No or Escape leaves the
+/// torrent's kept .torrent as it was; Yes or Enter takes the tracker out of it. Driven through
+/// the question as the app draws it, embedded in a test's context.
+#[cfg(test)]
+mod tracker_remove_tests {
+    use super::*;
+
+    const HASH: &str = "2738a2738a2738a2738a2738a2738a2738a2738a";
+    const A: &str = "udp://192.0.2.10:1337/announce";
+    const B: &str = "http://192.0.2.11:8080/announce";
+
+    /// The tests' own data folder, never a real one's (the kept .torrent goes there).
+    fn data_dir() -> PathBuf {
+        static DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+        DIR.get_or_init(|| {
+            let dir =
+                std::env::temp_dir().join(format!("mdm-tracker-tests-{}", std::process::id()));
+            std::fs::create_dir_all(&dir).unwrap();
+            mdm_ipc::set_data_dir(dir);
+            mdm_ipc::data_dir().unwrap()
+        })
+        .clone()
+    }
+
+    /// A torrent listing trackers A and B, kept as the app keeps it.
+    fn kept_torrent() -> Vec<u8> {
+        let s = |v: &str| format!("{}:{v}", v.len());
+        let mut t = format!(
+            "d8:announce{}13:announce-listll{}el{}ee4:info",
+            s(A),
+            s(A),
+            s(B)
+        )
+        .into_bytes();
+        t.extend(b"d6:lengthi5e4:name1:a12:piece lengthi16384e6:pieces20:aaaaaaaaaaaaaaaaaaaae");
+        t.push(b'e');
+        t
+    }
+
+    /// An App whose one download is that torrent, on a runtime that runs its actions.
+    fn app(dir: &std::path::Path) -> std::mem::ManuallyDrop<App> {
+        let rt = Box::leak(Box::new(
+            tokio::runtime::Builder::new_multi_thread()
+                .worker_threads(1)
+                .enable_all()
+                .build()
+                .unwrap(),
+        ));
+        let url = url::Url::parse(&format!("magnet:?xt=urn:btih:{HASH}")).unwrap();
+        let mut item = Item::new(1, url, dir.join("t"), Category::Torrents);
+        item.torrent = Some(crate::torrents::TorrentSpec {
+            hash: HASH.into(),
+            files: None,
+            folder: dir.join("t"),
+            create_subfolder: true,
+            ownership: None,
+            uploaded: 0,
+            seeded_secs: 0,
+            peers: 0,
+            up_speed: 0.0,
+            upload_limit: None,
+            in_order: false,
+            ends_first: true,
+            public_list: 0,
+            share: None,
+            idle_secs: 0,
+            priorities: Vec::new(),
+        });
+        let loaded = store::Loaded {
+            next_id: 2,
+            items: vec![item],
+            columns: None,
+            settings: Settings::default(),
+            queues: Vec::new(),
+        };
+        let (_, commands) = std::sync::mpsc::channel();
+        // Never dropped: an App saves its list as it goes.
+        std::mem::ManuallyDrop::new(App::assemble(
+            &egui::Context::default(),
+            rt.handle().clone(),
+            commands,
+            loaded,
+            crate::Start::Shown,
+        ))
+    }
+
+    /// One frame of the question, a key pressed in it (or not).
+    fn pass(app: &mut App, ctx: &egui::Context, key: Option<egui::Key>) {
+        let events = key
+            .map(|key| egui::Event::Key {
+                key,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::default(),
+            })
+            .into_iter()
+            .collect();
+        let input = egui::RawInput {
+            events,
+            screen_rect: Some(egui::Rect::from_min_size(
+                Pos2::ZERO,
+                egui::vec2(800.0, 600.0),
+            )),
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| app.show_tracker_remove(ui.ctx()));
+        out.textures_delta.clear();
+    }
+
+    fn trackers() -> Vec<String> {
+        let file = crate::torrents::torrent_file(HASH).unwrap();
+        mdm_torrent::trackers::listed(&std::fs::read(file).unwrap())
+    }
+
+    #[test]
+    fn remove_tracker_asks_and_only_yes_removes_it() {
+        let _ = data_dir();
+        crate::torrents::save_torrent(HASH, &kept_torrent()).unwrap();
+        assert_eq!(trackers(), [A, B]);
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = app(dir.path());
+        let ctx = egui::Context::default();
+
+        // Remove tracker: the question, with the tracker's address; nothing done yet.
+        app.ask_tracker_remove(1, A.to_owned());
+        let (_, _, ask) = app.confirm_tracker_remove.as_ref().expect("asked first");
+        assert!(ask.text().contains(A), "the address in {:?}", ask.text());
+        assert!(
+            !app.torrent_host.busy(HASH),
+            "nothing done before the answer"
+        );
+
+        // Escape: No. The question goes, the tracker stays.
+        pass(&mut app, &ctx, None);
+        assert!(
+            app.confirm_tracker_remove.is_some(),
+            "it waits for an answer"
+        );
+        pass(&mut app, &ctx, Some(egui::Key::Escape));
+        assert!(app.confirm_tracker_remove.is_none(), "Escape closed it");
+        assert!(!app.torrent_host.busy(HASH));
+        assert!(app.torrent_host.take_outcomes().is_empty(), "nothing done");
+        assert_eq!(trackers(), [A, B], "No kept the tracker");
+
+        // Asked again, Enter: Yes. The tracker leaves the kept .torrent.
+        app.ask_tracker_remove(1, A.to_owned());
+        pass(&mut app, &ctx, Some(egui::Key::Enter));
+        assert!(app.confirm_tracker_remove.is_none(), "Enter answered it");
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let done = loop {
+            let mut outs = app.torrent_host.take_outcomes();
+            if let Some(o) = outs.pop() {
+                break o;
+            }
+            assert!(Instant::now() < deadline, "Yes did nothing in 10 s");
+            // sleep-ok: a poll interval; the loop waits for the action's own outcome.
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        assert_eq!(done.hash, HASH);
+        assert!(
+            matches!(done.res, Ok(crate::torrents::Done::TrackerEdited(false))),
+            "removed: {:?}",
+            done.res.as_ref().err()
+        );
+        assert_eq!(trackers(), [B], "Yes removed it");
+
+        // A download that isn't a torrent (or is gone) is never asked about.
+        app.ask_tracker_remove(9, B.to_owned());
+        assert!(app.confirm_tracker_remove.is_none());
     }
 }

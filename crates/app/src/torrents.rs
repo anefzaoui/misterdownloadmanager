@@ -911,6 +911,9 @@ pub enum Act {
     /// running in the list (stopped, or finished and shared), so it is held paused, not left to
     /// fetch the files out of sight.
     Choose { files: Vec<usize>, pause: bool },
+    /// A tracker replaced by these (Edit tracker, #2738), or taken away when there are none
+    /// (Remove tracker); kept in its .torrent.
+    EditTracker { from: String, to: Vec<String> },
     /// Peers to ask now, by address (Add peers, #2738), for as long as the session runs.
     AddPeers(Vec<std::net::SocketAddr>),
     /// A peer banned by hand (Ban this peer, #2738): `all`, every banned address, holds in the
@@ -948,6 +951,8 @@ pub enum Done {
     /// is.
     PublicListAdded(Option<usize>),
     Chosen,
+    /// A tracker edited (true) or removed (false).
+    TrackerEdited(bool),
     /// How many of the peers were new to it.
     PeersAdded(usize),
     Banned,
@@ -1016,6 +1021,20 @@ impl Host {
         let err = |e: mdm_torrent::TorrentError| crate::errors::torrent(&e);
         let hash = spec.hash.as_str();
         match act {
+            Act::EditTracker { from, to } => {
+                let bytes = read_kept(hash).await?;
+                // i18n: an error: Edit or Remove tracker on a tracker the torrent doesn't have (any more)
+                let gone = || crate::i18n::t("the torrent doesn't have this tracker").to_owned();
+                let with = mdm_torrent::trackers::edit(&bytes, &from, &to).ok_or_else(gone)?;
+                if with != bytes {
+                    save_torrent(hash, &with).map_err(|e| e.to_string())?;
+                    // The running session's copy too, as Add trackers does.
+                    if let Some(t) = self.get().filter(|t| t.has(hash)) {
+                        t.readd(hash, &with, false).await.map_err(err)?;
+                    }
+                }
+                Ok(Done::TrackerEdited(!to.is_empty()))
+            }
             Act::AddPeers(peers) => {
                 // i18n: an error: Add peers on a torrent that isn't running
                 let not_running = || crate::i18n::t("the torrent isn't running").to_owned();
