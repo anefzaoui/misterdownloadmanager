@@ -2668,6 +2668,34 @@ mod tests {
             false,
             true
         ));
+        // This computer and the local network however the address is written, tests or not
+        // (loopback only for tests). A name is judged again by the addresses it resolves to
+        // (`tracker_http`), on every redirect too.
+        for local_too in [false, true] {
+            for refused in [
+                "http://10.0.0.1/a.iso",
+                "http://169.254.169.254/latest/",
+                "http://0.0.0.0:8080/",
+                "http://[::ffff:192.168.1.10]/a.iso",
+                "http://[fe80::1]/a.iso",
+                "http://[fd00::1]/a.iso",
+                "http://localhost:8090/files/",
+                "http://nas.local/files/",
+                "http://router.lan/files/",
+            ] {
+                assert!(!web_seed_allowed(&u(refused), false, local_too), "{refused}");
+            }
+        }
+        for this_computer in [
+            "http://2130706433:8090/files/",
+            "http://0x7f.1:8090/files/",
+            "http://[::ffff:127.0.0.1]:8090/files/",
+        ] {
+            assert!(
+                !web_seed_allowed(&u(this_computer), false, false),
+                "{this_computer}"
+            );
+        }
     }
 
     /// Discussion #2746: other seeds are the trackers' count (this computer left out once it
