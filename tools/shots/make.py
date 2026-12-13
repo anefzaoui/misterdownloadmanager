@@ -161,6 +161,14 @@ def controls(raw: Path) -> list[dict]:
     return data if isinstance(data, list) else [data]
 
 
+def with_english_names(ctrls: list[dict], english: list[dict]) -> list[dict]:
+    """Another language's controls, each also known by its English name (`name_en`), so
+    shots.toml's names find them: the same window has the same controls in the same order."""
+    if len(ctrls) != len(english) or any(a.get("type") != b.get("type") for a, b in zip(ctrls, english)):
+        return ctrls
+    return [dict(c, name_en=e.get("name")) for c, e in zip(ctrls, english)]
+
+
 def find(ctrls: list[dict], what, sid: str) -> tuple[int, int, int, int]:
     """A rectangle: [x, y, w, h], or a control by name ("Start Download"; "Button:OK" by type
     too; "OK#2" for the second of that name)."""
@@ -170,9 +178,12 @@ def find(ctrls: list[dict], what, sid: str) -> tuple[int, int, int, int]:
     kind = ""
     if name.split(":", 1)[0] in KINDS and ":" in name:
         kind, name = name.split(":", 1)
-    hits = [c for c in ctrls if (c.get("name") or "").strip() == name and (not kind or c.get("type") == kind)]
+    def named(c: dict) -> list[str]:
+        return [(c.get(k) or "").strip() for k in ("name", "name_en")]
+
+    hits = [c for c in ctrls if name in named(c) and (not kind or c.get("type") == kind)]
     if not hits:
-        hits = [c for c in ctrls if (c.get("name") or "").strip().startswith(name) and (not kind or c.get("type") == kind)]
+        hits = [c for c in ctrls if any(n.startswith(name) for n in named(c) if n) and (not kind or c.get("type") == kind)]
     i = int(nth) - 1 if nth else 0
     if len(hits) <= i:
         raise LookupError(f"{sid}: no control {what!r}")
@@ -430,6 +441,8 @@ def build(shots: list[dict], lang: str = "en") -> None:
                 continue
             img = Image.open(raw).convert("RGB")
             ctrls = controls(raw)
+            if lang != "en" and s.get("take"):
+                ctrls = with_english_names(ctrls, controls(RAW / mode / raw.name))
             try:
                 box = crop_box(s, ctrls, img.size)
                 img = img.crop((box[0], box[1], box[0] + box[2], box[1] + box[3]))

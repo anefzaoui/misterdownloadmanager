@@ -112,6 +112,23 @@ class Crop(unittest.TestCase):
         self.assertEqual(box, (0, 90, 430, 36))
 
 
+class OtherLanguage(unittest.TestCase):
+    EN = [{"type": "CheckBox", "name": "Launch on startup", "rect": [20, 40, 120, 13]},
+          {"type": "Button", "name": "OK", "rect": [300, 200, 70, 21]}]
+    AR = [{"type": "CheckBox", "name": "تشغيل عند بدء التشغيل", "rect": [260, 40, 120, 13]},
+          {"type": "Button", "name": "موافق", "rect": [30, 200, 70, 21]}]
+
+    def test_english_name_finds_the_translated_control(self):
+        ctrls = make.with_english_names(self.AR, self.EN)
+        self.assertEqual(make.find(ctrls, "Launch on startup", "t"), (260, 40, 120, 13))
+        self.assertEqual(make.find(ctrls, "Button:OK", "t"), (30, 200, 70, 21))
+
+    def test_a_different_window_keeps_its_own_names(self):
+        ctrls = make.with_english_names(self.AR[:1], self.EN)
+        with self.assertRaises(LookupError):
+            make.find(ctrls, "Launch on startup", "t")
+
+
 class Colours(unittest.TestCase):
     def test_each_theme_keeps_its_contrast(self):
         light_bg, dark_bg = (255, 255, 255), (32, 32, 32)
