@@ -4032,7 +4032,7 @@ impl FileInfo {
 
     /// Why Start Download and Download Later are held back now: an address MDM doesn't download,
     /// or a Save As that names no file (empty, a folder, or the profile folder it made).
-    fn start_blocked(&self, ctx: &egui::Context) -> Option<&'static str> {
+    pub(crate) fn start_blocked(&self, ctx: &egui::Context) -> Option<&'static str> {
         let name_bad = {
             let typed = self.save_as.trim();
             let dest = self.dest();
@@ -9931,6 +9931,56 @@ mod tests {
                 (String::new(), r"a\b.zip".to_owned())
             );
         }
+    }
+
+    /// #2488: in Download File Info, the two boxes show what the Save dialog ("..."), a category
+    /// and the folders saved to before give Save As, and what is typed in them is the file the
+    /// download is saved as: a name, a folder, and a whole path typed in File name.
+    #[test]
+    fn download_file_infos_two_boxes_follow_and_make_save_as() {
+        let d = tempfile::tempdir().unwrap();
+        let (mut fi, _rt) = file_info(d.path(), "report.pdf");
+        fi.split.follow(&fi.save_as);
+        let shown = |fi: &FileInfo| (resolve_path(&fi.split.folder), fi.split.name.clone());
+        assert_eq!(
+            shown(&fi),
+            (d.path().join("Documents"), "report.pdf".to_owned())
+        );
+        // The Save dialog's answer.
+        let picked = d.path().join("Picked").join("final.pdf");
+        fi.set_saved(&picked, false);
+        fi.split.follow(&fi.save_as);
+        assert_eq!(
+            shown(&fi),
+            (d.path().join("Picked"), "final.pdf".to_owned())
+        );
+        // A category's folder.
+        fi.set_category(Category::Music);
+        fi.split.follow(&fi.save_as);
+        assert_eq!(shown(&fi).0, d.path().join("Music"));
+        assert_eq!(fi.split.name, "final.pdf");
+        // A folder saved to before.
+        fi.set_folder(&d.path().join("Old"));
+        fi.split.follow(&fi.save_as);
+        assert_eq!(shown(&fi).0, d.path().join("Old"));
+        // Typed: a name, then a folder.
+        fi.split.name = "typed.pdf".into();
+        fi.save_as = fi.split.joined();
+        assert_eq!(fi.dest(), d.path().join("Old").join("typed.pdf"));
+        fi.split.folder = d.path().join("New").display().to_string();
+        fi.save_as = fi.split.joined();
+        assert_eq!(fi.dest(), d.path().join("New").join("typed.pdf"));
+        // A whole path typed in File name, then the box left: both boxes show it.
+        let whole = d.path().join("Elsewhere").join("whole.pdf");
+        fi.split.name = whole.display().to_string();
+        fi.save_as = fi.split.joined();
+        assert_eq!(fi.dest(), whole);
+        fi.split.settle();
+        fi.split.follow(&fi.save_as);
+        assert_eq!(
+            shown(&fi),
+            (d.path().join("Elsewhere"), "whole.pdf".to_owned())
+        );
     }
 
     /// #2488: the boxes follow Save As when something else changes it, keep what is typed in

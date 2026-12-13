@@ -4206,6 +4206,11 @@ impl App {
         if fi.folder_found() != Some(true) {
             return;
         }
+        // Not while Start itself is held back (#2488): an emptied File name leaves Save As a
+        // folder (`Downloads\Compressed\`), which a download would have taken as its file.
+        if fi.start_blocked(&self.ui_ctx).is_some() {
+            return;
+        }
         let dest = fi.dest();
         let id = self.push_item(
             fi.url.clone(),
