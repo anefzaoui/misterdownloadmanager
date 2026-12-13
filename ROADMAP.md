@@ -454,6 +454,12 @@ Everything below ships together, in version 0.5.0.
 - ✅ The help shows what it describes: pictures of each window, numbered where a step points at
   one control, step strips for the usual flows, in light and dark, made from one shot list
   ([#228](https://github.com/anefzaoui/misterdownloadmanager/issues/228))
+- ✅ Help: a page for each page of Options, with every setting on it (what it does, how it
+  starts, when to change it) under a heading phrased the way people ask, and a picture of where it
+  is; the help's pictures can point at a control with an arrow
+- ✅ Help: Torrent settings explained one by one (stopping seeding, leaving magnet links to
+  another program, peers, trackers, a watched folder), the Help menu's commands, and pictures for the
+  keyboard shortcuts, debrid accounts, galleries and site rules
 - ✅ Website in European Portuguese, and an [intended use](https://misterdownloadmanager.com/intended-use.html) page
 - ✅ Website: the [free IDM alternative](https://misterdownloadmanager.com/idm-alternative.html) page compares
   MDM with IDM and with nine other free download managers, each checked on its own site, with
@@ -3491,6 +3497,11 @@ These ship in a later version, when they're ready.
 
 ### Being built
 
+- ✅ Help: how-to guides that answer the questions people ask, each step by step with a picture of
+  the window and the control to use ringed: catching or leaving downloads, magnet links and
+  seeding, videos and playlists, connections, proxies and retries, queues, folders and archives,
+  the phone, moving to a new computer, updating, language, starting and closing MDM
+  ([the guides](docs/how-to.md), [#3154](https://github.com/anefzaoui/misterdownloadmanager/issues/3154))
 - 🔄 Linux: MDM as a Flatpak. Its description for software centres and its desktop entry are
   ready, and a copy running as a Flatpak leaves its updates to Flatpak; the Flathub listing comes
   next ([#2742](https://github.com/anefzaoui/misterdownloadmanager/issues/2742))
