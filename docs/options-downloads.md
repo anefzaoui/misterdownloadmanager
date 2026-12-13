@@ -14,7 +14,7 @@ The **Downloads** page of **Options** says which windows a download opens, when 
 - **Show download progress dialog when a download starts**: **Show normally** (the default) opens a download's progress window when it starts; **Show minimized** starts it minimized on the taskbar, without taking the focus from the program you are in; **Don't show** opens none. With **Don't show**, downloads from the browser, a link you add, a video or a queue go on in the main window's list, where a double-click opens a download's progress window. **Download complete** still shows when one finishes, as [below](#download-complete-dialog) says.
 - **Stack download windows in a corner of the screen** (on by default): when several downloads start together, their progress windows (and later their Download complete windows) line up in the bottom right corner of the screen the main window is on (bottom left in right-to-left languages), above the taskbar, instead of opening over each other. A window you move stays where you put it. Off, they open over the main window. On macOS they open a step apart over the main window.
 
-![The Download progress window's settings: Show normally, Show minimized or Don't show, and Stack download windows in a corner of the screen](images/help/downloads-progress.webp)
+![The Download progress window's settings: Show normally, Show minimized or Don't show, and Stack download windows in a corner of the screen](images/help/options-progress-dialog.webp)
 *Customize "Download progress" dialog: show it, start it minimized or not at all.*
 
 ## Start downloads without the Download File Info window {#start-download-dialog}

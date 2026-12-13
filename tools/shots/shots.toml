@@ -666,7 +666,7 @@ alt = "Options, Save to: Save every download in General's folder"
 caption = "One folder for every download, whatever its category."
 
 [[shot]]
-id = "downloads-progress"
+id = "options-progress-dialog"
 page = "options-downloads.md"
 under = "Hide the progress window when a download starts"
 take = "options:progress"
@@ -926,14 +926,6 @@ crop = { around = ["Let phones and computers on the local network control MDM", 
 arrow = [{ to = "Let phones and computers on the local network control MDM", from = "end" }]
 alt = "Options, Remote: Let phones and computers on the local network control MDM, Listen on and Port"
 caption = "Tick it, click OK, then pair your phone."
-
-[[shot]]
-id = "remote-pair"
-page = "options-remote.md"
-under = "Pair a phone, or remove a paired one"
-take = "options:general+options:pair"
-alt = "Pair a device: a QR code, the address to open and the code to type on the phone"
-caption = "Pair a device: scan the code, or open the address and type the code."
 
 [[shot]]
 id = "remote-send-to"

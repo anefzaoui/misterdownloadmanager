@@ -36,9 +36,6 @@ The first time, the phone's browser warns about MDM's own certificate: its finge
 
 Lost your phone? Remove it here. To stop every device at once, untick the box at the top.
 
-![Pair a device: a QR code, the address to open and the code to type on the phone](images/help/remote-pair.webp)
-*Pair a device: scan the code, or open the address and type the code.*
-
 ## Send downloads to another computer or a phone {#send-to-devices}
 
 **Send to devices...** pairs this MDM with other MDMs on your network, a phone's or another computer's, so you can hand them a download (right-click a download → **Send to**):
