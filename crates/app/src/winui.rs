@@ -7675,8 +7675,16 @@ pub fn focus_on_press(resp: &Response) {
 /// Space only, as in Windows: Enter is the dialog's default button (it ticked the box and
 /// pressed OK). Links do open on Enter.
 pub fn enter_is_not_a_click(ui: &Ui, mut resp: Response) -> Response {
-    if resp.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-        resp.flags.remove(egui::response::Flags::CLICKED);
+    // egui marks a key's click FAKE_PRIMARY_CLICKED, not CLICKED (that one is the pointer's,
+    // kept). Space in the same pass, or a screen reader's Click, still clicks.
+    let enter_only = ui.input(|i| {
+        i.key_pressed(egui::Key::Enter)
+            && !i.key_pressed(egui::Key::Space)
+            && !i.has_accesskit_action_request(resp.id, egui::accesskit::Action::Click)
+    });
+    if resp.has_focus() && enter_only {
+        resp.flags
+            .remove(egui::response::Flags::FAKE_PRIMARY_CLICKED);
     }
     resp
 }
@@ -13890,6 +13898,148 @@ example.org"; // values typed in, not texts to translate
         assert_eq!(a, (first.to_owned(), Some(Toggled::True)));
         assert_eq!(b, (second.to_owned(), Some(Toggled::False)));
         assert_eq!(focus, ids[0].accesskit_id());
+    }
+
+    /// #2728: Enter on a focused check box or radio button is the dialog's (its default button),
+    /// as in Windows: it ticked the box and pressed OK, so Options closed and lost the tick. Space
+    /// ticks it; a pointer click and a screen reader's Click still do too.
+    #[test]
+    fn enter_on_a_focused_box_or_radio_is_the_dialogs() {
+        use egui::accesskit::Action;
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        // Labels from variables: the catalog's extractor takes literal ones as texts to translate.
+        let (box_label, first, second) = ("Box", "One", "Two");
+        // One pass: the box, a radio group, then the dialog's Enter check after them. Returns the
+        // controls' ids and whether the dialog saw Enter.
+        let run = |ticked: &mut bool, choice: &mut usize, events: Vec<egui::Event>| {
+            let mut ids = [egui::Id::NULL; 3];
+            let mut dialog_enter = false;
+            let mut out = ctx.run_ui(
+                egui::RawInput {
+                    events,
+                    focused: true,
+                    ..Default::default()
+                },
+                |ui| {
+                    let c = checkbox_light(ui, pos2(20.0, 20.0), ticked, box_label, true);
+                    let a = radio_light(ui, pos2(20.0, 60.0), *choice == 0, first, true);
+                    if a.clicked() {
+                        *choice = 0;
+                    }
+                    let b = radio_light(ui, pos2(140.0, 60.0), *choice == 1, second, true);
+                    if b.clicked() {
+                        *choice = 1;
+                    }
+                    ids = [c.id, a.id, b.id];
+                    dialog_enter = enter_pressed(ui);
+                },
+            );
+            out.textures_delta.clear();
+            (ids, dialog_enter)
+        };
+        let key = |key| egui::Event::Key {
+            key,
+            physical_key: Some(key),
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let focus = |id: egui::Id| ctx.memory_mut(|m| m.request_focus(id));
+        let (mut ticked, mut choice) = (false, 0);
+        let (ids, _) = run(&mut ticked, &mut choice, vec![]);
+
+        // The check box.
+        focus(ids[0]);
+        run(&mut ticked, &mut choice, vec![]);
+        let (_, dialog_enter) = run(&mut ticked, &mut choice, vec![key(egui::Key::Enter)]);
+        assert!(!ticked, "Enter ticked the focused box");
+        assert!(dialog_enter, "the dialog didn't see Enter");
+        run(&mut ticked, &mut choice, vec![key(egui::Key::Space)]);
+        assert!(ticked, "Space didn't tick the focused box");
+        // A screen reader's Click ticks it, even with an Enter in the same pass.
+        run(
+            &mut ticked,
+            &mut choice,
+            vec![ask(ids[0].accesskit_id(), Action::Click)],
+        );
+        assert!(!ticked, "a screen reader's Click didn't untick the box");
+        run(
+            &mut ticked,
+            &mut choice,
+            vec![
+                key(egui::Key::Enter),
+                ask(ids[0].accesskit_id(), Action::Click),
+            ],
+        );
+        assert!(
+            ticked,
+            "a screen reader's Click with Enter didn't tick the box"
+        );
+
+        // The radio button not chosen.
+        focus(ids[2]);
+        run(&mut ticked, &mut choice, vec![]);
+        let (_, dialog_enter) = run(&mut ticked, &mut choice, vec![key(egui::Key::Enter)]);
+        assert_eq!(choice, 0, "Enter chose the focused radio button");
+        assert!(dialog_enter, "the dialog didn't see Enter");
+        run(&mut ticked, &mut choice, vec![key(egui::Key::Space)]);
+        assert_eq!(choice, 1, "Space didn't choose the focused radio button");
+    }
+
+    /// #2728: the guard drops only a key's click on Enter: a pointer's click in the same pass
+    /// stays, and a focused control without Enter keeps its Space click (tabs use the guard too).
+    #[test]
+    fn enter_is_not_a_click_keeps_the_pointers_click() {
+        let ctx = egui::Context::default();
+        let id = egui::Id::new("enter-guard");
+        let at = Rect::from_min_size(pos2(10.0, 10.0), vec2(40.0, 20.0));
+        let mut t = 0.0;
+        let mut run = |events: Vec<egui::Event>| {
+            // Well within a click's longest press (0.8 s).
+            t += 0.05;
+            let mut clicked = false;
+            let mut out = ctx.run_ui(
+                egui::RawInput {
+                    time: Some(t),
+                    events,
+                    focused: true,
+                    ..Default::default()
+                },
+                |ui| {
+                    let resp = ui.interact(at, id, Sense::click());
+                    clicked = enter_is_not_a_click(ui, resp).clicked();
+                },
+            );
+            out.textures_delta.clear();
+            clicked
+        };
+        let key = |key| egui::Event::Key {
+            key,
+            physical_key: Some(key),
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let press = |pressed| egui::Event::PointerButton {
+            pos: at.center(),
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        };
+        run(vec![egui::Event::PointerMoved(at.center())]);
+        ctx.memory_mut(|m| m.request_focus(id));
+        run(vec![]);
+        assert!(!run(vec![key(egui::Key::Enter)]), "Enter clicked");
+        assert!(run(vec![key(egui::Key::Space)]), "Space didn't click");
+        assert!(
+            !run(vec![press(true)]),
+            "a press clicked before its release"
+        );
+        assert!(
+            run(vec![press(false), key(egui::Key::Enter)]),
+            "Enter dropped the pointer's click"
+        );
     }
 }
 
