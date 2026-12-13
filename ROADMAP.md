@@ -737,6 +737,8 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ Torrents: **Open torrent file...** takes several `.torrent` files at once, their Add torrent windows one after the other ([#2679](https://github.com/anefzaoui/misterdownloadmanager/issues/2679)); **Torrent settings → Add the .torrent files saved in this folder**, a watched folder whose files open Add torrent or are added without asking, never moved or deleted ([#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
 - ✅ Torrents: rename a file or folder inside a torrent (**Torrent → Files...**, right-click → **Rename...** or F2, and on the phone), on the disk too, while it downloads or shares; its pieces are kept and the new names last through restarts ([#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
 - ✅ Torrents: file priorities per file and folder (Maximum, High, Normal, Skip) in **Add torrent**, **Torrent → Files...** (several rows picked at once) and the phone's file list; the highest-priority files' pieces come first, kept across restarts ([#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
+- ✅ Torrents: the first time a torrent starts, MDM asks itself whether other peers may connect through Windows Firewall (installed and portable alike): **Allow** adds a rule for MDM's own program only after one administrator prompt, **Not now** is remembered, Torrent settings shows the rule and can add or remove it, and uninstalling removes it ([#1663](https://github.com/anefzaoui/misterdownloadmanager/issues/1663), [#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
+- ✅ Torrents: **Torrent settings → Leave magnet links to another program** (off by default): the browser add-on leaves magnet links to the browser and MDM stops being the system's magnet link handler, while `.torrent` files stay with MDM ([#2669](https://github.com/anefzaoui/misterdownloadmanager/issues/2669), [#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
 - ✅ Torrents: a torrent's **Files** tab in its download window is the same folder tree as **Torrent → Files...** and **Add torrent**: pick several files with Ctrl and Shift (or Ctrl+A), Space ticks or unticks them all, and the right-click menu gives them a priority, so a torrent of hundreds of files is trimmed in a few keys ([#2677](https://github.com/anefzaoui/misterdownloadmanager/issues/2677), [#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
 - ✅ Scheduler: the Schedule tab's check boxes, lines and time boxes in one column
 - ✅ Windows: i, l and ı keep their width in the classic text at 125 %, where they ran together (Turkish showed it most) ([#2594](https://github.com/anefzaoui/misterdownloadmanager/issues/2594))
@@ -3462,9 +3464,11 @@ Everything below ships together, in version 0.6.0, the next release.
   [#2678](https://github.com/anefzaoui/misterdownloadmanager/issues/2678), in
   [#2739](https://github.com/anefzaoui/misterdownloadmanager/issues/2739))
 - ✅ Torrents: protocol encryption (**Torrent settings → Encryption**: prefer, require or off;
-  prefer by default), and the Peers tab says which connections are encrypted
+  prefer by default), and the Peers tab says which connections are encrypted; qBittorrent and
+  the other libtorrent-based clients answer them too
   ([#2654](https://github.com/anefzaoui/misterdownloadmanager/issues/2654), in
-  [#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
+  [#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738) and
+  [#3131](https://github.com/anefzaoui/misterdownloadmanager/pull/3131))
 - ✅ Torrents: web seeds (a `.torrent` file's `url-list`, a magnet link's `ws=`): pieces come from
   the web servers a torrent names too, checked like any peer's, and a web seed that sends bad
   data is dropped ([#2155](https://github.com/anefzaoui/misterdownloadmanager/issues/2155), in

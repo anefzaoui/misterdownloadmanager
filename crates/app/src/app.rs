@@ -2181,6 +2181,9 @@ pub struct App {
     share_pending: bool,
     /// "Keep sharing?" (#2577), open: the finished torrents it is about, by item id.
     share_ask: Option<ShareAsk>,
+    /// MDM's Windows Firewall question (#1663, firewall.rs): Windows Firewall being read, then
+    /// asked when its rules for MDM aren't there.
+    firewall_ask: Option<FirewallAsk>,
     /// Each running torrent's bytes from peers as last seen (by item id), and the torrents'
     /// smoothed speed with when it was measured (`torrent_speed`, for the global cap).
     torrent_fetched: HashMap<u64, u64>,
@@ -3445,6 +3448,7 @@ impl App {
             metered_gate: Default::default(),
             share_pending: false,
             share_ask: None,
+            firewall_ask: None,
             torrent_fetched: HashMap::new(),
             torrent_speed: (0.0, Instant::now()),
             torrent_cap: (None, Instant::now()),
@@ -5029,6 +5033,63 @@ impl App {
         tracing::info!("torrents: finished, asked whether to keep sharing");
     }
 
+    /// #1663: the first torrent started with incoming connections on, on Windows: Windows
+    /// Firewall is read (off this thread), and MDM asks whether other peers may connect when its
+    /// rules for this program aren't there. Asked until answered (Allow, Not now). Never from a
+    /// copy off the screens (a test's: its engine listens on 127.0.0.1 only, so nothing from the
+    /// network can connect), with incoming connections off, or through the proxy (no listening).
+    fn ask_firewall_once(&mut self) {
+        let s = &self.settings;
+        if !cfg!(windows)
+            || crate::offscreen()
+            || s.torrent_firewall_asked
+            || !s.torrent_incoming
+            || s.torrent_proxy
+            || self.firewall_ask.is_some()
+        {
+            return;
+        }
+        let watch = crate::firewall::Watch::default();
+        watch.check(&self.ui_ctx);
+        self.firewall_ask = Some(FirewallAsk { watch, seen: false });
+    }
+
+    /// MDM's Windows Firewall question (#1663), in plain words.
+    fn firewall_choice(seen: bool) -> dialogs::Choice {
+        dialogs::Choice {
+            id: "torrent-firewall",
+            // i18n: the Windows Firewall question's window title (asked once, the first time a torrent starts, Windows)
+            title: crate::i18n::mark("Torrents and Windows Firewall"),
+            heading: crate::i18n::t(
+                // i18n: the Windows Firewall question's headline: may other torrent users' computers (peers) connect to MDM?
+                "Let other peers connect to Mister Download Manager?",
+            )
+            .to_owned(),
+            body: crate::i18n::t(
+                // i18n: the Windows Firewall question: why it matters, for someone who never used torrents
+                "Torrents find more peers, and download faster, when other computers can connect to yours. Windows Firewall blocks them until you allow it.",
+            )
+            .to_owned(),
+            points: vec![
+                crate::i18n::t(
+                    // i18n: the Windows Firewall question, a point: what Allow does
+                    "Allow adds a rule to Windows Firewall for this program only, for incoming connections. Windows asks for an administrator's permission once.",
+                )
+                .to_owned(),
+                crate::i18n::t(
+                    // i18n: the Windows Firewall question, a point: where the answer can be changed later
+                    "You can change this any time in Torrent settings.",
+                )
+                .to_owned(),
+            ],
+            // i18n: the Windows Firewall question: the button that adds the rule (asks Windows for an administrator's permission)
+            yes: crate::i18n::mark("Allow"),
+            // i18n: the Windows Firewall question: the button that leaves Windows Firewall as it is (never asked again)
+            no: crate::i18n::mark("Not now"),
+            seen,
+        }
+    }
+
     /// "Keep sharing?" in plain words (#2577): what sharing is, and the guard rails Torrent
     /// settings have now (the limit it stops at, the upload it may use, metered connections).
     fn share_choice(&self, ask: &ShareAsk, phone: bool) -> dialogs::Choice {
@@ -5593,6 +5654,11 @@ impl App {
                 let (finished, failed) = (of(Status::Complete), of(Status::Error));
                 self.summaries
                     .push(dialogs::GroupDone::new(0, &finished, &failed, &self.items));
+            }
+            // The Windows Firewall question (#1663), as the first torrent asks it (shots).
+            "torrent-firewall" => {
+                let watch = crate::firewall::Watch::showing(crate::firewall::State::Missing);
+                self.firewall_ask = Some(FirewallAsk { watch, seen: false });
             }
             "torrent-settings" => {
                 // A phone: the page Settings → Torrents' row opens, at once.
@@ -8710,12 +8776,16 @@ impl App {
             share,
             assoc,
             save_torrent_file,
+            no_magnets,
             net,
             upload,
             seeding,
             guards,
         } = choice;
         self.settings.torrent_save_file = save_torrent_file;
+        // #2669: the add-on reads it at once (CaptureRules); the system's handler below.
+        let magnets_changed = no_magnets != self.settings.torrent_no_magnets;
+        self.settings.torrent_no_magnets = no_magnets;
         // #2577: the automatic upload cap (torrent_tick applies it) and metered connections.
         self.settings.torrent_upload_auto = guards.upload_auto;
         self.settings.torrent_metered_pause = guards.metered;
@@ -8764,9 +8834,9 @@ impl App {
             // Not from an instance off the screens (a test's), as at start.
             if !crate::offscreen() {
                 #[cfg(windows)]
-                crate::win32::set_torrent_handlers(assoc);
+                crate::win32::set_torrent_handlers(assoc, !no_magnets);
                 #[cfg(unix)]
-                crate::unix::set_torrent_handlers(assoc);
+                crate::unix::set_torrent_handlers(assoc, !no_magnets);
             }
             // Windows: a choice recorded in Default apps for another program stays
             // first, and only the user can change it (#1091): MDM says so and opens
@@ -8775,6 +8845,13 @@ impl App {
             if assoc {
                 self.tell_torrent_defaults();
             }
+        } else if magnets_changed && !crate::offscreen() {
+            // Only the magnet part changes (#2669); .torrent files stay as they are.
+            let torrents = self.settings.torrent_associations == Some(true);
+            #[cfg(windows)]
+            crate::win32::set_torrent_handlers(torrents, !no_magnets);
+            #[cfg(unix)]
+            crate::unix::set_torrent_handlers(torrents, !no_magnets);
         }
         self.dirty = true;
     }
@@ -11383,6 +11460,7 @@ impl App {
         if show {
             self.progress_window(id);
         }
+        self.ask_firewall_once();
     }
 
     /// A torrent action (#39) on download `id`, in the background; what it did goes in the
@@ -21089,10 +21167,11 @@ impl App {
             // The handlers follow the exe (a portable copy may have moved). Never from an
             // instance off the screens (a test's build would take this computer's associations).
             if self.settings.torrent_associations == Some(true) && !crate::offscreen() {
+                let magnets = !self.settings.torrent_no_magnets;
                 #[cfg(windows)]
-                crate::win32::set_torrent_handlers(true);
+                crate::win32::set_torrent_handlers(true, magnets);
                 #[cfg(unix)]
-                crate::unix::set_torrent_handlers(true);
+                crate::unix::set_torrent_handlers(true, magnets);
             }
             // The finished torrents are shared once the connection is known not to be metered
             // (`share_tick`, #2577). Sharing on but never asked (a list from before #2577 that
@@ -21115,6 +21194,43 @@ impl App {
                 Outcome::Open => {}
                 Outcome::Done(yes) => self.share_answered(Some(yes)),
                 Outcome::Closed => self.share_answered(None),
+            }
+        }
+        // MDM's Windows Firewall question (#1663): once Windows Firewall was read, and only
+        // when MDM's rules aren't there.
+        if let Some(ask) = &mut self.firewall_ask {
+            use crate::firewall::State;
+            match ask.watch.now() {
+                State::Checking | State::Changing => {}
+                State::Allowed => {
+                    // Already let through (by hand, or by an earlier copy): nothing to ask.
+                    self.settings.torrent_firewall_asked = true;
+                    self.dirty = true;
+                    self.firewall_ask = None;
+                }
+                State::Unknown => self.firewall_ask = None,
+                State::Missing => {
+                    let mut choice = Self::firewall_choice(ask.seen);
+                    let out = choice.show(ctx);
+                    ask.seen = choice.seen;
+                    match out {
+                        Outcome::Open => {}
+                        Outcome::Done(allow) => {
+                            tracing::info!(
+                                "firewall: asked: {}",
+                                if allow { "allow" } else { "not now" }
+                            );
+                            if allow {
+                                ask.watch.change(true, ctx);
+                            }
+                            self.settings.torrent_firewall_asked = true;
+                            self.dirty = true;
+                            self.firewall_ask = None;
+                        }
+                        // Closed unanswered: asked again at the next torrent.
+                        Outcome::Closed => self.firewall_ask = None,
+                    }
+                }
             }
         }
         if let Some(t) = &mut self.torrent_settings {
@@ -22850,6 +22966,13 @@ fn saves_by(began: Instant, deadline: Option<Instant>) -> Instant {
 fn ended(state: &mdm_engine::download::State) -> bool {
     use mdm_engine::download::State;
     matches!(state, State::Done | State::Failed | State::Cancelled)
+}
+
+/// MDM's Windows Firewall question (#1663): what Windows Firewall says, read off the window's
+/// thread, and whether the question was clicked once (`dialogs::Choice::seen`).
+pub(crate) struct FirewallAsk {
+    pub watch: crate::firewall::Watch,
+    pub seen: bool,
 }
 
 /// "Keep sharing?" open (#2577, `App::share_choice`): the finished torrents it is about, by

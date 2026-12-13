@@ -594,6 +594,10 @@ pub struct Settings {
     /// (#2577): until then a finished torrent waits, not shared, and the question comes up. False
     /// in lists saved before it too, so everyone is asked once.
     pub torrent_share_asked: bool,
+    /// Whether MDM asked about Windows Firewall (#1663, firewall.rs): answered Allow or Not now
+    /// (closed unanswered, it asks again at the next torrent). Torrent settings has the same
+    /// choice any time.
+    pub torrent_firewall_asked: bool,
     /// Torrent settings → "Use at most half of my upload speed" (#2577): the upload of all
     /// torrents together stays under half the connection's measured upload speed
     /// (`crate::sharecap`). On by default; the person's own upload limit, when lower, wins.
@@ -622,6 +626,12 @@ pub struct Settings {
     /// normal files instead of opening Add torrent; magnet links and local `.torrent` files stay
     /// in Add torrent.
     pub torrent_save_file: bool,
+    /// Torrent settings → "Leave magnet links to another program" (#2669): off by default. On,
+    /// the browser add-on leaves magnet links to the browser (`CaptureRules::takes_magnets`,
+    /// which reads it under the same name) and MDM stops being what the system opens them with
+    /// (`win32::set_torrent_handlers` / `unix::set_torrent_handlers`); .torrent files stay as
+    /// the switch above has them, as when TORRENT is taken out of File types.
+    pub torrent_no_magnets: bool,
     /// Torrent settings → Network (#40, `torrent_config`): accept incoming connections, map
     /// the port with the router's UPnP, a fixed port (0: any, picked at each start), the DHT,
     /// finding peers on the local network.
@@ -1004,12 +1014,14 @@ impl Default for Settings {
             aria2_pages: false,
             torrent_keep_sharing: true,
             torrent_share_asked: false,
+            torrent_firewall_asked: false,
             torrent_upload_auto: true,
             torrent_upload_measured: Vec::new(),
             torrent_metered_pause: true,
             torrent_associations: None,
             torrent_associations_before: false,
             torrent_save_file: false,
+            torrent_no_magnets: false,
             torrent_incoming: true,
             torrent_upnp: true,
             torrent_port: 0,
