@@ -453,6 +453,37 @@ struct Joiner {
     ends: Vec<u64>,
     n: usize,
     container: Option<Container>,
+    /// Tests: the journal's line is written, then its write fails (a drive that drops off).
+    #[cfg(test)]
+    fail_journal: bool,
+}
+
+/// The journal's ends, as far as they hold: whole lines only (a line cut short by a full disk
+/// is no end), each past the one before (a line written twice is no new piece).
+fn journal_ends(text: &str) -> Vec<u64> {
+    let mut ends: Vec<u64> = Vec::new();
+    for line in text.split_inclusive('\n') {
+        let Some(e) = line
+            .strip_suffix('\n')
+            .and_then(|l| l.trim().parse::<u64>().ok())
+        else {
+            break;
+        };
+        if ends.last().is_some_and(|l| *l >= e) {
+            break;
+        }
+        ends.push(e);
+    }
+    ends
+}
+
+/// The journal in `dir` written anew as `ends` say, and opened to add to.
+fn write_journal(dir: &Path, ends: &[u64]) -> std::io::Result<std::fs::File> {
+    let lines: String = ends.iter().map(|e| format!("{e}\n")).collect();
+    std::fs::write(dir.join(JOINED), lines)?;
+    std::fs::OpenOptions::new()
+        .append(true)
+        .open(dir.join(JOINED))
 }
 
 impl Joiner {
@@ -465,12 +496,7 @@ impl Joiner {
         let part = mdm_engine::naming::part_path(path);
         let mut ends: Vec<u64> = Vec::new();
         if let Ok(text) = std::fs::read_to_string(dir.join(JOINED)) {
-            for line in text.lines() {
-                match line.trim().parse::<u64>() {
-                    Ok(e) if ends.last().is_none_or(|l| *l <= e) => ends.push(e),
-                    _ => break,
-                }
-            }
+            ends = journal_ends(&text);
         }
         ends.truncate(keep.min(n));
         let mut out = std::fs::OpenOptions::new()
@@ -494,11 +520,7 @@ impl Joiner {
             container = Container::sniff(&head);
         }
         out.seek(SeekFrom::Start(at))?;
-        let lines: String = ends.iter().map(|e| format!("{e}\n")).collect();
-        std::fs::write(dir.join(JOINED), lines)?;
-        let journal = std::fs::OpenOptions::new()
-            .append(true)
-            .open(dir.join(JOINED))?;
+        let journal = write_journal(dir, &ends)?;
         Ok(Joiner {
             dir: dir.to_owned(),
             part,
@@ -506,6 +528,8 @@ impl Joiner {
             ends,
             n,
             container,
+            #[cfg(test)]
+            fail_journal: false,
         })
     }
 
@@ -542,15 +566,30 @@ impl Joiner {
             };
             let start = self.ends.last().copied().unwrap_or(0);
             let end = start + data.len() as u64;
+            #[cfg(test)]
+            let fail = self.fail_journal;
+            #[cfg(not(test))]
+            let fail = false;
             let written = out
                 .write_all(&data)
                 .and_then(|()| out.sync_data())
                 .and_then(|()| writeln!(journal, "{end}"))
-                .and_then(|()| journal.sync_data());
+                .and_then(|()| match fail {
+                    true => Err(std::io::Error::other("the journal can't be written")),
+                    false => journal.sync_data(),
+                });
             if let Err(e) = written {
-                // Back to before this piece; the journal says no more than the part holds.
-                let _ = out.set_len(start);
-                let _ = out.seek(SeekFrom::Start(start));
+                // Back to before this piece, the part and the journal both: the journal never
+                // says more than the part holds, nor a piece twice. One that can't be set back
+                // closes the joining (the stream then fails at its end rather than join wrong).
+                let back = out
+                    .set_len(start)
+                    .and_then(|()| out.seek(SeekFrom::Start(start)).map(drop))
+                    .and_then(|()| write_journal(&self.dir, &self.ends));
+                match back {
+                    Ok(j) => *journal = j,
+                    Err(_) => self.out = None,
+                }
                 return Err(e);
             }
             if self.ends.is_empty() {
@@ -2178,6 +2217,95 @@ mod tests {
         );
         assert_eq!(std::fs::read(&path).unwrap(), joined_so_far(4));
         assert!(!part.exists());
+    }
+
+    /// #2541: a journal line that can't be written (its drive drops off after the bytes go out)
+    /// is taken back with the piece: the journal never says a piece twice, so the next run
+    /// doesn't count one piece more than the part holds and skip the next one.
+    #[test]
+    fn a_journal_line_that_fails_is_taken_back() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("v.ts");
+        let dir = folder(&path);
+        std::fs::create_dir_all(&dir).unwrap();
+        let pieces: Vec<Vec<u8>> = (0..3)
+            .map(|i| ts_piece(i, 188 * (2 + i as usize)))
+            .collect();
+        let put = |i: usize| std::fs::write(piece_file(&dir, i), &pieces[i]).unwrap();
+        let part = mdm_engine::naming::part_path(&path);
+        let mut j = Joiner::open(&dir, &path, 3, 3).unwrap();
+        put(0);
+        put(1);
+        j.fail_journal = true;
+        assert!(j.catch_up().is_err());
+        j.fail_journal = false;
+        let one = pieces[0].len() as u64;
+        // Nothing joined: the part and the journal as before the piece.
+        assert_eq!(std::fs::read(&part).unwrap(), b"");
+        assert_eq!(std::fs::read_to_string(dir.join(JOINED)).unwrap(), "");
+        assert!(piece_file(&dir, 0).exists());
+        // Joined again later, each piece once.
+        assert_eq!(j.catch_up().unwrap(), 2);
+        let two = one + pieces[1].len() as u64;
+        assert_eq!(
+            std::fs::read_to_string(dir.join(JOINED)).unwrap(),
+            format!("{one}\n{two}\n")
+        );
+        drop(j);
+        let mut j = Joiner::open(&dir, &path, 3, 3).unwrap();
+        assert_eq!(j.joined(), 2);
+        put(2);
+        j.catch_up().unwrap();
+        assert_eq!(j.finish(&path).unwrap().0, two + pieces[2].len() as u64);
+        assert_eq!(std::fs::read(&path).unwrap(), pieces.concat());
+    }
+
+    /// #2541: what the journal holds counts only as far as it holds whole lines, each past the
+    /// one before: a line written twice, or cut short by a full disk, ends it there.
+    #[test]
+    fn a_journal_counts_whole_increasing_lines_only() {
+        assert_eq!(journal_ends("100\n250\n"), [100, 250]);
+        assert_eq!(journal_ends("100\n100\n250\n"), [100], "a line twice");
+        assert_eq!(journal_ends("100\n250\n3"), [100, 250], "a line cut short");
+        assert_eq!(journal_ends("100\n90\n"), [100]);
+        assert_eq!(journal_ends("100\nx\n250\n"), [100]);
+        assert_eq!(journal_ends(""), Vec::<u64>::new());
+    }
+
+    /// #2541: a stream's pieces as the version before this one left them, stopped part-way:
+    /// whole pieces and their list, no journal, perhaps a part file from a join that failed.
+    /// The next run takes them as they are, downloads only the rest and ends the same bytes.
+    #[test]
+    fn pieces_an_earlier_version_left_are_joined_as_they_are() {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let lab = rt
+            .block_on(mdm_labserver::LabServer::start(Default::default()))
+            .unwrap();
+        let (list, whole) = lab_playlist(&lab, 4, "rate=4M");
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("v.ts");
+        let dir = folder(&path);
+        std::fs::create_dir_all(&dir).unwrap();
+        let listed: Vec<String> = std::iter::once("stream test".to_owned())
+            .chain(list.iter().map(identity))
+            .collect();
+        std::fs::write(dir.join(LIST), listed.join("\n")).unwrap();
+        let piece = 96 * 1024;
+        for i in 0..3 {
+            std::fs::write(piece_file(&dir, i), &whole[i * piece..(i + 1) * piece]).unwrap();
+        }
+        std::fs::write(mdm_engine::naming::part_path(&path), b"a join that failed").unwrap();
+        let before = lab.log().len();
+        let (ended, notes, _) = pieces_of(list, tmp.path(), 2, None);
+        assert!(matches!(ended, Ended::Done(_)), "{ended:?} {notes:?}");
+        assert!(std::fs::read(&path).unwrap() == whole, "{notes:?}");
+        assert!(
+            notes.iter().any(|n| n == "Resuming: 3 of 4 pieces on disk"),
+            "{notes:?}"
+        );
+        rt.block_on(lab.settled());
+        assert_eq!(lab.log().len() - before, 1, "{:?}", lab.log());
+        assert!(!dir.exists());
     }
 
     /// #2541: a piece missing at the end fails the stream rather than joining it with a hole.

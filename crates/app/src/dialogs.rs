@@ -7743,6 +7743,12 @@ fn preview_part(part: PathBuf, file: &Path, link: bool) {
                 &[("file", &name)],
             )
         } else if let Some(link) = link.then(|| preview_link(&part, &file)).flatten() {
+            // An off-screen test run makes the link but starts no player (one would show, and
+            // play, on the screens of whoever runs it): its log says what would have opened.
+            if crate::offscreen() {
+                tracing::info!("preview: off-screen, not opening {}", link.display());
+                return;
+            }
             // The player shows the file's own name, and finds the program by its extension.
             match open_file_platform(&link) {
                 Ok(()) => return,

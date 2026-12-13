@@ -5722,6 +5722,27 @@ impl App {
                     self.run(Cmd::Preview, Some(id), ctx);
                 }
             }
+            // Off-screen copies only (screenshots, #2541): what Preview says of a running video
+            // it can't play (`preview-message:live`, `helper`, `one-file`, `unknown`,
+            // `finishing`, `not-yet`), for the first download shown, as if it were in that state.
+            "preview-message" if crate::offscreen() => {
+                use mdm_tools::video::NoPreview;
+                let why = match tab {
+                    "live" => NoPreview::Helper(mdm_tools::streams::Helper::Live),
+                    "helper" => NoPreview::Helper(mdm_tools::streams::Helper::Protected),
+                    "one-file" => NoPreview::OneFile,
+                    "unknown" => NoPreview::Unknown,
+                    "finishing" => NoPreview::Finishing,
+                    _ => NoPreview::NotYet,
+                };
+                let shown = self.shown_ids();
+                if let Some(i) = shown
+                    .first()
+                    .and_then(|id| self.items.iter().find(|i| i.id == *id))
+                {
+                    dialogs::cannot_preview_video(&i.file_name, &why);
+                }
+            }
             // The list's selection (checks of what depends on it, screenshots): `select:3` the
             // third download shown, `select:all`, `select:none`.
             "select" => {
@@ -9924,20 +9945,6 @@ impl App {
         {
             return;
         }
-        // A previewed video's streams (#2541): the part files their pieces were copied from, a
-        // player holding them as they were all in, are Preview's, and go once it lets go. Taken
-        // while the video runs (its job says which).
-        for i in &mut self.items {
-            if i.video.is_none() || !self.previews.iter().any(|(id, _)| *id == i.id) {
-                continue;
-            }
-            for part in i.video_preview_kept() {
-                if !i.preview_made.contains(&part) {
-                    i.preview_made.push(part);
-                    self.dirty = true;
-                }
-            }
-        }
         let ended: Vec<(u64, PathBuf)> = self
             .previews
             .iter()
@@ -9954,7 +9961,8 @@ impl App {
         for (id, file) in ended {
             // Finished while a player held its part file: the engine couldn't rename it, and
             // left the file a second name of it (or a copy); that part is Preview's too, and
-            // goes once the player lets go. A video's are taken above, as they come.
+            // goes once the player lets go. A video's are taken as its run ends
+            // (`model::keep_leftovers`), Preview or not.
             if self.items.iter().any(|i| i.id == id && i.video.is_some()) {
                 continue;
             }
@@ -9979,8 +9987,16 @@ impl App {
                     continue;
                 }
                 let before = i.preview_made.len();
+                // A part file of a download running again is that run's own (the same stream
+                // downloaded anew) until it ends: never removed under it.
+                let running = i.live.is_some();
+                let part = |f: &PathBuf| {
+                    f.file_name()
+                        .and_then(|n| n.to_str())
+                        .is_some_and(|n| n.ends_with(".mdm.part"))
+                };
                 i.preview_made
-                    .retain(|f| dialogs::clear_preview_leftover(f));
+                    .retain(|f| (running && part(f)) || dialogs::clear_preview_leftover(f));
                 self.dirty |= i.preview_made.len() != before;
             }
             let before = self.preview_leftovers.len();
