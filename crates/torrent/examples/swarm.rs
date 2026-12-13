@@ -19,7 +19,10 @@
 //! `require`; default prefer) is the seeders' protocol encryption (#2654), and
 //! `MDM_SWARM_WEB_SEEDS` (addresses, comma-separated) the torrent's web seeds (#2155, its
 //! `url-list`): `mdm-labserver --files <out>/data` serves the files for one at
-//! `http://127.0.0.1:8090/files/`.
+//! `http://127.0.0.1:8090/files/`. A third, `MDM_SWARM_OWN_ADDRESSES=1` (without `lsd`), puts
+//! each seeder on a loopback address of its own (127.0.0.1, 127.0.0.2, ...): the app counts
+//! other seeds by address (discussion #2746), so seeders sharing 127.0.0.1 count once. Windows
+//! and Linux answer on all of 127.0.0.0/8; macOS only on the addresses given to its `lo0`.
 
 use std::io::Write;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
@@ -76,6 +79,7 @@ async fn main() {
         Ok("require") => mdm_torrent::Encryption::Require,
         _ => mdm_torrent::Encryption::Prefer,
     };
+    let own_addresses = !lsd && std::env::var("MDM_SWARM_OWN_ADDRESSES").is_ok_and(|v| v == "1");
     let torrent = made.as_bytes().expect("torrent written").to_vec();
     let file = out.join(format!("{NAME}.torrent"));
     std::fs::write(&file, &torrent).expect("torrent saved");
@@ -91,6 +95,8 @@ async fn main() {
             offline: !lsd,
             require_authorization: false,
             encryption,
+            listen_ip: own_addresses
+                .then(|| IpAddr::V4(Ipv4Addr::new(127, 0, 0, u8::try_from(n + 1).unwrap_or(254)))),
             ..Config::new(out.join(format!("seeder{n}")))
         })
         .await
