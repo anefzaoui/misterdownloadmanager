@@ -29,7 +29,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/platforms.svg" alt="Runs on Windows 10 and 11, macOS (experimental), Linux (Ubuntu, Debian, Fedora, Mint, Arch, openSUSE) and Android (APKs; Google Play coming) and Windows 7 SP1 (experimental)" width="880">
+  <img src="docs/images/platforms.svg" alt="Runs on Windows 10 and 11, macOS (experimental), Linux (Ubuntu, Debian, Fedora, Mint, Arch, openSUSE), Android (the APK now, Google Play later) and Windows 7 SP1 (experimental)" width="807">
 </p>
 
 <p align="center">

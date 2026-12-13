@@ -58,6 +58,9 @@ MDM doesn't use a temporary folder: every connection writes straight into the fi
 ![Options on its Downloads page: the start download dialog, Download complete and duplicate links](images/help/options-downloads.webp)
 *Downloads: which windows show, and what a duplicate link does.*
 
+![The Download progress dialog's settings: show it normally, minimized or not at all, and the box that stacks the download windows in a corner of the screen](images/help/options-progress-dialog.webp)
+*Options → Downloads → Customize "Download progress" dialog → Edit...: when the window shows, and whether several stack in a corner.*
+
 - **Customize "Download progress" dialog → Edit...** — **Show download progress dialog when a download starts**: **Show normally**, on by default; **Show minimized**, which starts the download's progress window minimized on the taskbar, without taking the focus from the program you are in; or **Don't show**, where a download no longer opens its progress window when it starts, from the browser, a link you add, a video or a queue, and it goes on in the main window's list, where a double-click opens its progress window. **Download complete** still shows when it finishes, as **Show download complete dialog** below says.
   **Stack download windows in a corner of the screen** (on by default): when several downloads start together, their progress windows (and later their Download complete windows) line up in the bottom right corner of the screen the main window is on (bottom left in right-to-left languages), above the taskbar, instead of opening over each other. A window you move stays where you put it. Off, they open over the main window. On macOS they open a step apart over the main window.
 - **Show start download dialog** — show **Download File Info** for each new download. With it off, downloads start at once, or only join the queue if you tick **Do not start downloading, only add files to the queue**.
