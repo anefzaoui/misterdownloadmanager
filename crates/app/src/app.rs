@@ -17685,7 +17685,12 @@ impl App {
         // ticked: it is a script's choice, not the user's.
         fi.remember = self.settings.change_folder_on_last && !fi.folder_given();
         fi.folders = self.settings.folder_history.clone();
-        fi.width = self.settings.file_info_width.map(|w| w as f32);
+        // As large as the last one was left at this display scale (#2488).
+        let scale = (ctx.pixels_per_point() * 100.0).round() as u32;
+        fi.size = self
+            .settings
+            .file_info_size(scale)
+            .map(|s| s.map(|v| v as f32));
         fi.nth = dialogs::Nth::free(self.file_infos.iter().map(|f| f.nth));
         if fi.nth != dialogs::Nth::FIRST {
             tracing::info!(
@@ -21282,10 +21287,11 @@ impl App {
                 self.zip_preview_asked = None;
             }
             let out = fi.show(ctx, &mut self.icons);
-            // The width the user gives it (#2488), for the next one; kept as it changes.
-            let width = fi.width.map(|w| w.round() as u32);
-            if width.is_some() && self.settings.file_info_width != width {
-                self.settings.file_info_width = width;
+            // The size the user gives it (#2488), for the next one at this display scale; kept
+            // as it changes.
+            if let Some((scale, size)) = fi.resized()
+                && self.settings.keep_file_info_size(scale, size)
+            {
                 self.dirty = true;
             }
             if std::mem::take(&mut fi.new_category) {
