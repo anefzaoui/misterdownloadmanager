@@ -603,6 +603,10 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ The README's, the docs' and the website's pictures show 0.6.0's windows (Link grabber with
+  its Batch download tab and queue choice, Torrent settings, Download File Info, Options), taken
+  again on a stock Windows
+  ([#3147](https://github.com/anefzaoui/misterdownloadmanager/issues/3147))
 - ✅ YouTube: a Look up that fails with "Requested format is not available" because yt-dlp had
   no JavaScript runtime says so, offers **Install Node.js** and looks the page up again once it
   is in; the browser's video menu shows the same note
@@ -988,6 +992,11 @@ Everything below ships together, in version 0.6.0, the next release.
 
 - ✅ Website: the feature pages, the questions and answers and the text for AI assistants say what version 0.6.0
   brings, with seven new feature pages
+- ✅ Website: ready for search engines at the 0.6.0 launch: the banner says "Version 0.6 is here" on
+  release day, each help page lists its sections at its top, the sitemaps give each page the day it
+  last changed, the structured data lists every system MDM runs on and marks the tutorials' steps,
+  every build checks each page in every language before the site is published, and the site says
+  plainly that MDM runs on macOS ([#3154](https://github.com/anefzaoui/misterdownloadmanager/issues/3154))
 - ✅ Website: the home page shows what MDM does for you in seven blocks, each with a short silent
   clip or a picture of MDM doing it (a still picture when the visitor asks for less motion); a
   searchable "What's new in 0.6" page grouped the same way; MDM's own windows on the feature pages,
@@ -3460,9 +3469,11 @@ Everything below ships together, in version 0.6.0, the next release.
   [#2678](https://github.com/anefzaoui/misterdownloadmanager/issues/2678), in
   [#2739](https://github.com/anefzaoui/misterdownloadmanager/issues/2739))
 - ✅ Torrents: protocol encryption (**Torrent settings → Encryption**: prefer, require or off;
-  prefer by default), and the Peers tab says which connections are encrypted
+  prefer by default), and the Peers tab says which connections are encrypted; qBittorrent and
+  the other libtorrent-based clients answer them too
   ([#2654](https://github.com/anefzaoui/misterdownloadmanager/issues/2654), in
-  [#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
+  [#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738) and
+  [#3131](https://github.com/anefzaoui/misterdownloadmanager/pull/3131))
 - ✅ Torrents: web seeds (a `.torrent` file's `url-list`, a magnet link's `ws=`): pieces come from
   the web servers a torrent names too, checked like any peer's, and a web seed that sends bad
   data is dropped ([#2155](https://github.com/anefzaoui/misterdownloadmanager/issues/2155), in
