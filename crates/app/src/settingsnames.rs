@@ -102,6 +102,13 @@ const DATE_ORDERS: &[(&str, &str)] = &[
     ("ymd", crate::i18n::mark("Year, month, day")),
 ];
 
+/// Torrent settings → Encryption (#2654), as the file writes it.
+const ENCRYPTION: &[(&str, &str)] = &[
+    ("prefer", crate::torrentdlg::ENCRYPTION[0]),
+    ("require", crate::torrentdlg::ENCRYPTION[1]),
+    ("disabled", crate::torrentdlg::ENCRYPTION[2]),
+];
+
 const CLOCKS: &[(&str, &str)] = &[
     ("false", crate::i18n::mark("12-hour (9:41 PM)")),
     ("true", crate::i18n::mark("24-hour (21:41)")),
@@ -363,6 +370,11 @@ pub const NAMES: &[(&str, &str, How)] = &[
         "delete_unfinished_files",
         // i18n: Import settings: Delete's last answer: an unfinished download's parts are deleted from the disk too
         crate::i18n::mark("Delete unfinished parts from the disk too"),
+        How::Plain,
+    ),
+    (
+        "delete_for_good",
+        crate::i18n::mark("Delete files for good, without the Recycle Bin"),
         How::Plain,
     ),
     (
@@ -838,6 +850,12 @@ pub const NAMES: &[(&str, &str, How)] = &[
         How::Plain,
     ),
     (
+        "torrent_no_magnets",
+        // i18n: Torrent settings: MDM doesn't take magnet links (from the browser or the system); another torrent program gets them
+        crate::i18n::mark("Leave magnet links to another program"),
+        How::Plain,
+    ),
+    (
         "torrent_incoming",
         // i18n: Import settings: Torrent settings: accept connections from other peers
         crate::i18n::mark("Incoming torrent connections"),
@@ -964,6 +982,21 @@ pub const NAMES: &[(&str, &str, How)] = &[
         "torrent_stop_minutes",
         crate::i18n::mark("Sharing time"),
         How::Unit(Unit::Minutes, None),
+    ),
+    (
+        "torrent_stop_seeds_on",
+        crate::i18n::mark("Stop once enough other seeds share it"),
+        How::Plain,
+    ),
+    (
+        "torrent_stop_seeds",
+        crate::i18n::mark("Other seeds"),
+        How::Unit(Unit::Count, None),
+    ),
+    (
+        "torrent_encryption",
+        crate::i18n::mark("Encryption:"),
+        How::Words(ENCRYPTION, false),
     ),
     (
         "torrent_metered_pause",

@@ -244,6 +244,10 @@ pub struct Settings {
     /// The last confirmed ordinary Delete of only unfinished desktop downloads (#2045).
     /// The old `delete_files_too` key applied to finished files too and is never read (#1563).
     pub delete_unfinished_files: bool,
+    /// Options → General (#2661): a finished file deleted with its download is deleted for good,
+    /// never sent to the Recycle Bin (the Trash). Off: it goes to the bin where its drive has
+    /// one. The delete question says which, either way.
+    pub delete_for_good: bool,
     /// The phone's delete sheet's last answer: the finished files go too (asked again each
     /// time; it only picks the choice shown first).
     pub phone_delete_files: bool,
@@ -622,6 +626,12 @@ pub struct Settings {
     /// normal files instead of opening Add torrent; magnet links and local `.torrent` files stay
     /// in Add torrent.
     pub torrent_save_file: bool,
+    /// Torrent settings → "Leave magnet links to another program" (#2669): off by default. On,
+    /// the browser add-on leaves magnet links to the browser (`CaptureRules::takes_magnets`,
+    /// which reads it under the same name) and MDM stops being what the system opens them with
+    /// (`win32::set_torrent_handlers` / `unix::set_torrent_handlers`); .torrent files stay as
+    /// the switch above has them, as when TORRENT is taken out of File types.
+    pub torrent_no_magnets: bool,
     /// Torrent settings → Network (#40, `torrent_config`): accept incoming connections, map
     /// the port with the router's UPnP, a fixed port (0: any, picked at each start), the DHT,
     /// finding peers on the local network.
@@ -676,6 +686,13 @@ pub struct Settings {
     pub torrent_stop_ratio: u32,
     pub torrent_stop_minutes_on: bool,
     pub torrent_stop_minutes: u32,
+    /// Torrent settings → stop sharing once so many other peers have the whole torrent (#2746:
+    /// the swarm can live without this computer then; off by default, 2 when turned on).
+    pub torrent_stop_seeds_on: bool,
+    pub torrent_stop_seeds: u32,
+    /// Torrent settings → Encryption (#2654): peer connections encrypted when the peer can
+    /// (Prefer, the default), always (Require: plain peers refused) or never (Off).
+    pub torrent_encryption: mdm_torrent::Encryption,
     /// Help: look for a newer release once a week (D-020; its switch is in Check for updates:
     /// Options → General has no free row in IDM's layout).
     pub update_check: bool,
@@ -769,6 +786,9 @@ pub struct Settings {
     /// Link grabber's window as the user last sized it (#714): its client, width and height in
     /// the layout's points (the same at any interface size). None: its least size.
     pub grabber_size: Option<[u32; 2]>,
+    /// Link grabber's Queue row (#2678): the queue (by name) its downloads went to last time;
+    /// None, or a queue no longer there: the main download queue.
+    pub grabber_queue: Option<String>,
     /// The Scheduler's window as the user last sized it: its client, width and height in the
     /// layout's points. None: IDM's.
     pub scheduler_size: Option<[u32; 2]>,
@@ -776,8 +796,13 @@ pub struct Settings {
     /// and its widths in the layout's points. A table not listed has its defaults.
     pub column_widths: Vec<(String, Vec<u32>)>,
     /// Download File Info's width as the user last left it (#2488): its client's, in the layout's
-    /// points. None: its least (IDM's).
+    /// points. None: its least (IDM's). Read only while `file_info_sizes` has no size (the
+    /// settings of a version before it).
     pub file_info_width: Option<u32>,
+    /// Download File Info's size as the user last left it (#2488), for each display scale it
+    /// was left at (its percentage: 150 for 150 %): its client's width and height in the
+    /// layout's points. A scale with none takes the nearest one's.
+    pub file_info_sizes: Vec<(u32, [u32; 2])>,
     /// Download video's window as the user last left it (#2848): its client's width and how much
     /// taller than its least it was, in the layout's points (its least height changes with the
     /// rows a video shows). None: its least.
@@ -868,6 +893,7 @@ impl Default for Settings {
             double_click_open: false,
             confirm_delete: true,
             delete_unfinished_files: false,
+            delete_for_good: false,
             phone_delete_files: false,
             categories_width: 143,
             window: None,
@@ -995,6 +1021,7 @@ impl Default for Settings {
             torrent_associations: None,
             torrent_associations_before: false,
             torrent_save_file: false,
+            torrent_no_magnets: false,
             torrent_incoming: true,
             torrent_upnp: true,
             torrent_port: 0,
@@ -1018,6 +1045,9 @@ impl Default for Settings {
             torrent_stop_ratio: 100,
             torrent_stop_minutes_on: false,
             torrent_stop_minutes: 1440,
+            torrent_stop_seeds_on: false,
+            torrent_stop_seeds: 2,
+            torrent_encryption: mdm_torrent::Encryption::Prefer,
             update_check: true,
             update_checked: 0,
             custom_categories: Vec::new(),
@@ -1050,15 +1080,49 @@ impl Default for Settings {
             grabber_hide_pages: true,
             add_url_page_files: false,
             grabber_size: None,
+            grabber_queue: None,
             scheduler_size: None,
             column_widths: Vec::new(),
             file_info_width: None,
+            file_info_sizes: Vec::new(),
             video_size: None,
             grabber_depth: 3,
             grabber_types: String::new(),
             cnl_on: false,
             cnl_sites: Vec::new(),
             extra: serde_json::Map::new(),
+        }
+    }
+}
+
+impl Settings {
+    /// Download File Info's size for a display scale of `scale` % (#2488): the one left at that
+    /// scale, else at the nearest scale, else the width an earlier version kept (its least
+    /// height). None: its least size. The window still opens no larger than the screen.
+    pub fn file_info_size(&self, scale: u32) -> Option<[u32; 2]> {
+        self.file_info_sizes
+            .iter()
+            .min_by_key(|(s, _)| s.abs_diff(scale))
+            .map(|(_, size)| *size)
+            .or_else(|| self.file_info_width.map(|w| [w, 0]))
+    }
+
+    /// Keeps `size` as Download File Info's at `scale` %; true when it changed (to save).
+    pub fn keep_file_info_size(&mut self, scale: u32, size: [u32; 2]) -> bool {
+        match self.file_info_sizes.iter_mut().find(|(s, _)| *s == scale) {
+            Some((_, kept)) if *kept == size => false,
+            Some((_, kept)) => {
+                *kept = size;
+                true
+            }
+            None => {
+                self.file_info_sizes.push((scale, size));
+                // A few scales at most (one per screen and interface size used): the oldest go.
+                if self.file_info_sizes.len() > 8 {
+                    self.file_info_sizes.remove(0);
+                }
+                true
+            }
         }
     }
 }
@@ -1461,6 +1525,12 @@ impl Settings {
             // a magnet) stays on loopback, without the DHT, local discovery or trackers. On every
             // address, it made Windows Firewall ask about each test build.
             offline: cfg!(test),
+            // An off-screen test copy's local swarm (`MDM_LAB_PEERS`), for magnet links' look-ups
+            // too (#2676's checks); empty in every other copy.
+            lab_peers: crate::torrents::lab_peers(),
+            encryption: self.torrent_encryption,
+            // An off-screen test copy fetches from web seeds on loopback too (its test server).
+            local_web_seeds: crate::offscreen(),
             ..mdm_torrent::Config::new(state_dir)
         })
     }
@@ -1699,6 +1769,9 @@ impl Settings {
                 .torrent_stop_minutes_on
                 .then(|| u64::from(self.torrent_stop_minutes.max(1)) * 60),
             idle_secs: None,
+            seeds: self
+                .torrent_stop_seeds_on
+                .then(|| self.torrent_stop_seeds.max(1)),
         }
     }
 
@@ -1951,6 +2024,7 @@ impl Settings {
                 upnp: self.torrent_upnp,
                 listen: self.torrent_incoming,
                 utp: self.torrent_utp,
+                encryption: self.torrent_encryption,
             },
             // The same switch, address and cache as the app's (#1776).
             public_trackers: self
@@ -2017,6 +2091,39 @@ pub fn own_net() -> mdm_engine::Options {
 #[cfg(test)]
 mod tests {
     use std::path::Path;
+
+    /// #2488: Download File Info's size kept for each display scale; a scale with none takes
+    /// the nearest one's; an earlier version's width alone is read until a size is kept.
+    #[test]
+    fn file_info_size_is_kept_per_scale() {
+        use super::Settings;
+        let old: Settings = serde_json::from_str(r#"{"file_info_width":700}"#).unwrap();
+        assert_eq!(old.file_info_size(100), Some([700, 0]));
+        let mut s = Settings::default();
+        assert_eq!(s.file_info_size(100), None);
+        assert!(s.keep_file_info_size(100, [800, 300]));
+        assert!(
+            !s.keep_file_info_size(100, [800, 300]),
+            "the same size: nothing to save"
+        );
+        assert!(s.keep_file_info_size(150, [640, 280]));
+        assert_eq!(s.file_info_size(100), Some([800, 300]));
+        assert_eq!(s.file_info_size(150), Some([640, 280]));
+        assert_eq!(
+            s.file_info_size(125),
+            Some([800, 300]),
+            "the nearest scale's"
+        );
+        assert_eq!(s.file_info_size(175), Some([640, 280]));
+        assert!(s.keep_file_info_size(150, [700, 280]));
+        assert_eq!(s.file_info_size(150), Some([700, 280]));
+        assert_eq!(s.file_info_sizes.len(), 2);
+        // A few scales at most.
+        for scale in 200..220 {
+            s.keep_file_info_size(scale, [1, 1]);
+        }
+        assert_eq!(s.file_info_sizes.len(), 8);
+    }
 
     /// View → Draw with → Software (#2729): off in older settings and by default, written only
     /// when on (so a settings file without it reads the same in older versions), kept when on.
