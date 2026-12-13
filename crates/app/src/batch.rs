@@ -217,6 +217,12 @@ impl Batch {
         }
     }
 
+    /// Whether the pattern makes addresses (each frame: nothing copied).
+    pub fn ready(&mut self) -> bool {
+        self.refresh();
+        matches!(self.cached.as_ref().map(|(_, r)| r), Some(Ok(urls)) if !urls.is_empty())
+    }
+
     /// Why the pattern makes no addresses (English, marked), if it makes none.
     pub fn why(&mut self) -> Option<&'static str> {
         self.refresh();

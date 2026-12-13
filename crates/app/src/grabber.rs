@@ -1076,7 +1076,8 @@ impl Grabber {
                 self.listed = self.series.added();
                 self.tab = 0;
             }
-            self.series.added().is_some()
+            // Each frame: whether it makes addresses, none copied (up to 100,000).
+            self.series.ready()
         } else {
             self.body(ui, page, page_w, dh) > 0
         };
