@@ -603,6 +603,16 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ YouTube: a Look up that fails with "Requested format is not available" because yt-dlp had
+  no JavaScript runtime says so, offers **Install Node.js** and looks the page up again once it
+  is in; the browser's video menu shows the same note
+  ([#3108](https://github.com/anefzaoui/misterdownloadmanager/issues/3108), in
+  [#2731](https://github.com/anefzaoui/misterdownloadmanager/issues/2731))
+- ✅ Clicking the same download again in the browser, from a site that gives every click a new
+  signed address, brings its open Download File Info window to the front instead of opening
+  another one with a numbered name
+  ([#3107](https://github.com/anefzaoui/misterdownloadmanager/issues/3107), in
+  [#3043](https://github.com/anefzaoui/misterdownloadmanager/issues/3043))
 - ✅ No pause on a slow disk or a network folder as a download starts, or as an internet
   shortcut or a list of addresses is dropped on MDM: those files are read beside the window,
   which keeps drawing
@@ -1060,8 +1070,9 @@ Everything below ships together, in version 0.6.0, the next release.
   [#972](https://github.com/anefzaoui/misterdownloadmanager/discussions/972))
 - ✅ A finished file deleted with its download goes to the Recycle Bin (the Trash on macOS and
   Linux), and the delete question says which go for good, on a drive with no bin or a Recycle Bin
-  turned off or too small for the file; a file the bin turns down stays where it is and is
-  reported, archives after extracting too
+  turned off or too small for the file, and why; a file the bin turns down stays where it is and is
+  reported, archives after extracting too; **Options → General → Delete files for good** (off by
+  default) skips the bin
   ([#2661](https://github.com/anefzaoui/misterdownloadmanager/issues/2661), in [#2739](https://github.com/anefzaoui/misterdownloadmanager/issues/2739))
 - ✅ macOS before 14: the **Add MDM to your browser** window no longer offers Safari, whose
   extension needs macOS 14 or later; the other browsers' rows stay
@@ -1080,6 +1091,11 @@ Everything below ships together, in version 0.6.0, the next release.
   or the site's automatic captions), without the video
   ([#2542](https://github.com/anefzaoui/misterdownloadmanager/issues/2542), from
   [discussion #2521](https://github.com/anefzaoui/misterdownloadmanager/discussions/2521), in
+- ✅ MDM's own ffmpeg on Linux (x64, ARM64, any distribution) and macOS 11 and later (Intel and
+  Apple silicon), installed and kept up to date as on Windows, checked against MDM's signed list
+  of builds; a system's ffmpeg is still used as it is, and a Flatpak keeps its runtime's (from
+  [discussion #2951](https://github.com/anefzaoui/misterdownloadmanager/discussions/2951), in
+  [#2737](https://github.com/anefzaoui/misterdownloadmanager/issues/2737))
 - ✅ A playlist's file names from a template: **File names** in the playlist window takes the
   video's number in the list (with leading zeros, so the files sort in order), its title, channel,
   upload date and id, with any text between them, and shows the first file's name under it; the
@@ -1116,8 +1132,10 @@ Everything below ships together, in version 0.6.0, the next release.
   from what it has instead of starting over in a new row
 - ✅ The Scheduler's window can be resized and maximized: the queues' list and the queue's files
   take the room it gains, and it opens at the size it was left at
-- ✅ Download File Info can be made wider (its address, Save As and description boxes widen with
-  it, and the next one opens as wide), and Save As shows the whole path on hover
+- ✅ Download File Info can be made wider and taller (its address, folder, file name and description
+  boxes widen with it, its buttons stay at its bottom, and the next one opens at the size it was left
+  at, for each display scale), the folder and the file name are two boxes, and both show the whole
+  path on hover
   ([#2488](https://github.com/anefzaoui/misterdownloadmanager/issues/2488), from [discussion #2355](https://github.com/anefzaoui/misterdownloadmanager/discussions/2355))
 - ✅ Silence automatic 7-Zip reminders across restarts while keeping the explanation for manual extraction
   ([#2152](https://github.com/anefzaoui/misterdownloadmanager/issues/2152))
@@ -3441,6 +3459,11 @@ Everything below ships together, in version 0.6.0, the next release.
   [#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
 - ✅ Torrents: **Stop sharing once other seeds reach** a number, counted from the trackers and the
   peers ([discussion #2746](https://github.com/anefzaoui/misterdownloadmanager/discussions/2746))
+- ✅ **Preview** plays a streamed video (HLS `.m3u8`, DASH) while it downloads: its pieces are
+  joined in order into one file as they arrive, so the start is there first, nothing is stored
+  twice and the end needs no second copy; Preview says why when a stream can't be played yet
+  ([#2541](https://github.com/anefzaoui/misterdownloadmanager/issues/2541), in
+  [#2737](https://github.com/anefzaoui/misterdownloadmanager/issues/2737))
 
 ## Being worked on
 

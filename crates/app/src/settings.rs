@@ -244,6 +244,10 @@ pub struct Settings {
     /// The last confirmed ordinary Delete of only unfinished desktop downloads (#2045).
     /// The old `delete_files_too` key applied to finished files too and is never read (#1563).
     pub delete_unfinished_files: bool,
+    /// Options → General (#2661): a finished file deleted with its download is deleted for good,
+    /// never sent to the Recycle Bin (the Trash). Off: it goes to the bin where its drive has
+    /// one. The delete question says which, either way.
+    pub delete_for_good: bool,
     /// The phone's delete sheet's last answer: the finished files go too (asked again each
     /// time; it only picks the choice shown first).
     pub phone_delete_files: bool,
@@ -779,8 +783,13 @@ pub struct Settings {
     /// and its widths in the layout's points. A table not listed has its defaults.
     pub column_widths: Vec<(String, Vec<u32>)>,
     /// Download File Info's width as the user last left it (#2488): its client's, in the layout's
-    /// points. None: its least (IDM's).
+    /// points. None: its least (IDM's). Read only while `file_info_sizes` has no size (the
+    /// settings of a version before it).
     pub file_info_width: Option<u32>,
+    /// Download File Info's size as the user last left it (#2488), for each display scale it
+    /// was left at (its percentage: 150 for 150 %): its client's width and height in the
+    /// layout's points. A scale with none takes the nearest one's.
+    pub file_info_sizes: Vec<(u32, [u32; 2])>,
     /// Download video's window as the user last left it (#2848): its client's width and how much
     /// taller than its least it was, in the layout's points (its least height changes with the
     /// rows a video shows). None: its least.
@@ -871,6 +880,7 @@ impl Default for Settings {
             double_click_open: false,
             confirm_delete: true,
             delete_unfinished_files: false,
+            delete_for_good: false,
             phone_delete_files: false,
             categories_width: 143,
             window: None,
@@ -1058,12 +1068,45 @@ impl Default for Settings {
             scheduler_size: None,
             column_widths: Vec::new(),
             file_info_width: None,
+            file_info_sizes: Vec::new(),
             video_size: None,
             grabber_depth: 3,
             grabber_types: String::new(),
             cnl_on: false,
             cnl_sites: Vec::new(),
             extra: serde_json::Map::new(),
+        }
+    }
+}
+
+impl Settings {
+    /// Download File Info's size for a display scale of `scale` % (#2488): the one left at that
+    /// scale, else at the nearest scale, else the width an earlier version kept (its least
+    /// height). None: its least size. The window still opens no larger than the screen.
+    pub fn file_info_size(&self, scale: u32) -> Option<[u32; 2]> {
+        self.file_info_sizes
+            .iter()
+            .min_by_key(|(s, _)| s.abs_diff(scale))
+            .map(|(_, size)| *size)
+            .or_else(|| self.file_info_width.map(|w| [w, 0]))
+    }
+
+    /// Keeps `size` as Download File Info's at `scale` %; true when it changed (to save).
+    pub fn keep_file_info_size(&mut self, scale: u32, size: [u32; 2]) -> bool {
+        match self.file_info_sizes.iter_mut().find(|(s, _)| *s == scale) {
+            Some((_, kept)) if *kept == size => false,
+            Some((_, kept)) => {
+                *kept = size;
+                true
+            }
+            None => {
+                self.file_info_sizes.push((scale, size));
+                // A few scales at most (one per screen and interface size used): the oldest go.
+                if self.file_info_sizes.len() > 8 {
+                    self.file_info_sizes.remove(0);
+                }
+                true
+            }
         }
     }
 }
@@ -2029,6 +2072,39 @@ pub fn own_net() -> mdm_engine::Options {
 #[cfg(test)]
 mod tests {
     use std::path::Path;
+
+    /// #2488: Download File Info's size kept for each display scale; a scale with none takes
+    /// the nearest one's; an earlier version's width alone is read until a size is kept.
+    #[test]
+    fn file_info_size_is_kept_per_scale() {
+        use super::Settings;
+        let old: Settings = serde_json::from_str(r#"{"file_info_width":700}"#).unwrap();
+        assert_eq!(old.file_info_size(100), Some([700, 0]));
+        let mut s = Settings::default();
+        assert_eq!(s.file_info_size(100), None);
+        assert!(s.keep_file_info_size(100, [800, 300]));
+        assert!(
+            !s.keep_file_info_size(100, [800, 300]),
+            "the same size: nothing to save"
+        );
+        assert!(s.keep_file_info_size(150, [640, 280]));
+        assert_eq!(s.file_info_size(100), Some([800, 300]));
+        assert_eq!(s.file_info_size(150), Some([640, 280]));
+        assert_eq!(
+            s.file_info_size(125),
+            Some([800, 300]),
+            "the nearest scale's"
+        );
+        assert_eq!(s.file_info_size(175), Some([640, 280]));
+        assert!(s.keep_file_info_size(150, [700, 280]));
+        assert_eq!(s.file_info_size(150), Some([700, 280]));
+        assert_eq!(s.file_info_sizes.len(), 2);
+        // A few scales at most.
+        for scale in 200..220 {
+            s.keep_file_info_size(scale, [1, 1]);
+        }
+        assert_eq!(s.file_info_sizes.len(), 8);
+    }
 
     /// View → Draw with → Software (#2729): off in older settings and by default, written only
     /// when on (so a settings file without it reads the same in older versions), kept when on.
