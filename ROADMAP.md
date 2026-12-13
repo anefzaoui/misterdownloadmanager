@@ -734,6 +734,7 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ Torrents: rename a file or folder inside a torrent (**Torrent → Files...**, right-click → **Rename...** or F2, and on the phone), on the disk too, while it downloads or shares; its pieces are kept and the new names last through restarts ([#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
 - ✅ Torrents: file priorities per file and folder (Maximum, High, Normal, Skip) in **Add torrent**, **Torrent → Files...** (several rows picked at once) and the phone's file list; the highest-priority files' pieces come first, kept across restarts ([#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
 - ✅ Torrents: **Torrent settings → Leave magnet links to another program** (off by default): the browser add-on leaves magnet links to the browser and MDM stops being the system's magnet link handler, while `.torrent` files stay with MDM ([#2669](https://github.com/anefzaoui/misterdownloadmanager/issues/2669), [#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
+- ✅ Torrents: a torrent's **Files** tab in its download window is the same folder tree as **Torrent → Files...** and **Add torrent**: pick several files with Ctrl and Shift (or Ctrl+A), Space ticks or unticks them all, and the right-click menu gives them a priority, so a torrent of hundreds of files is trimmed in a few keys ([#2677](https://github.com/anefzaoui/misterdownloadmanager/issues/2677), [#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
 - ✅ Scheduler: the Schedule tab's check boxes, lines and time boxes in one column
 - ✅ Windows: i, l and ı keep their width in the classic text at 125 %, where they ran together (Turkish showed it most) ([#2594](https://github.com/anefzaoui/misterdownloadmanager/issues/2594))
 - ✅ The progress window's share downloaded in plain brackets outside English, `(%4,66)` ([#2594](https://github.com/anefzaoui/misterdownloadmanager/issues/2594))
@@ -3450,6 +3451,13 @@ Everything below ships together, in version 0.6.0, the next release.
   or not (a `#` part at its end doesn't count); **Add URL** still takes it
   ([#2666](https://github.com/anefzaoui/misterdownloadmanager/issues/2666), in
   [#2739](https://github.com/anefzaoui/misterdownloadmanager/issues/2739))
+- ✅ Link grabber: magnet links listed next to web links (also from the browser's **Download all
+  links** and Add URL's page files), each torrent once; the queue the links go to chosen in the
+  window and remembered; Batch download is a tab of the same window, its addresses added to a
+  queue or to the list
+  ([#2676](https://github.com/anefzaoui/misterdownloadmanager/issues/2676),
+  [#2678](https://github.com/anefzaoui/misterdownloadmanager/issues/2678), in
+  [#2739](https://github.com/anefzaoui/misterdownloadmanager/issues/2739))
 - ✅ Torrents: protocol encryption (**Torrent settings → Encryption**: prefer, require or off;
   prefer by default), and the Peers tab says which connections are encrypted
   ([#2654](https://github.com/anefzaoui/misterdownloadmanager/issues/2654), in
@@ -3457,7 +3465,6 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ Torrents: web seeds (a `.torrent` file's `url-list`, a magnet link's `ws=`): pieces come from
   the web servers a torrent names too, checked like any peer's, and a web seed that sends bad
   data is dropped ([#2155](https://github.com/anefzaoui/misterdownloadmanager/issues/2155), in
-  [#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
 - ✅ Torrents: **Stop sharing once other seeds reach** a number, counted from the trackers and the
   peers ([discussion #2746](https://github.com/anefzaoui/misterdownloadmanager/discussions/2746))
 - ✅ **Preview** plays a streamed video (HLS `.m3u8`, DASH) while it downloads: its pieces are

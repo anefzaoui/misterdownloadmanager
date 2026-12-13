@@ -1659,6 +1659,11 @@ msgstr ""
 msgid "Add them without starting them"
 msgstr "Cuir ris iad gun an tòiseachadh"
 
+#. text in the Batch download window
+#. Link grabber's Batch download tab, a button: the addresses the pattern makes go to the Links tab's list (a package of their own), to be looked up and ticked there before they are added
+msgid "Add to list"
+msgstr ""
+
 #. text in phonebrowser.rs
 #. the phone's browser's menu: hand the page's address to MDM's Add link
 msgid "Add to MDM"
@@ -2448,7 +2453,7 @@ msgstr ""
 msgid "Barbados"
 msgstr "Barbados"
 
-#. window title in the Batch download window; text in batchphone.rs
+#. message or event log entry in the main window; window title in the Batch download window; text in batchphone.rs; text in the Link grabber window
 msgid "Batch download"
 msgstr "Luchdachadh sìos baidse"
 
@@ -4011,7 +4016,7 @@ msgstr "Na tòisich air luchdadh a-nuas gu fèin-obrachail bho na làraich a lea
 msgid "Don't take files smaller than (KB, 0 = any size):"
 msgstr "Na luchdaich sìos faidhlichean nas lugha na (KB, 0 = meud sam bith):"
 
-#. text in the Options window; text in phonesystem.rs; text in a download's progress window; text in torrentfiles.rs
+#. text in the Options window; text in phonesystem.rs; text in torrentfiles.rs
 #. button: close the window (the device is paired)
 #. the phone's queue page: a download of the queue that is done
 #. column title in a torrent's files: how much of each file is downloaded
@@ -4928,7 +4933,7 @@ msgstr ""
 msgid "Fiji"
 msgstr "Fiji"
 
-#. text in a download's progress window; text in a download's Properties window
+#. text in a download's Properties window
 #. noun: a file of no known type
 msgid "File"
 msgstr "Faidhle"
@@ -6731,6 +6736,7 @@ msgid "Link grabber"
 msgstr "Link grabber"
 
 #. text in the Link grabber window
+#. Link grabber's first tab: the list of links to tick
 #. what a screen reader calls Link grabber's list
 msgid "Links"
 msgstr "Ceanglaichean"
@@ -9726,6 +9732,11 @@ msgstr "Thòisich giullachd a’ chiudha"
 msgid "Queue processing stopped/finished"
 msgstr "Chrìochnaich giullachd a’ chiudha"
 
+#. text in the Link grabber window
+#. Link grabber: label before the list of queues the downloads go to
+msgid "Queue:"
+msgstr ""
+
 #. text in remote.rs
 #. remote control page (on a phone): a download's state: added, waiting to start
 msgid "Queued"
@@ -11185,8 +11196,7 @@ msgstr "Meud:"
 msgid "Skip"
 msgstr ""
 
-#. text in a download's progress window; text in torrentfiles.rs
-#. a torrent file the user chose not to download
+#. text in torrentfiles.rs
 #. status of a torrent file the user chose not to download
 msgid "Skipped"
 msgstr "Air a leum"

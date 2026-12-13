@@ -1489,6 +1489,11 @@ msgstr ""
 msgid "Add them without starting them"
 msgstr "તેમને શરૂ કર્યા વિના ઉમેરો"
 
+#. text in the Batch download window
+#. Link grabber's Batch download tab, a button: the addresses the pattern makes go to the Links tab's list (a package of their own), to be looked up and ticked there before they are added
+msgid "Add to list"
+msgstr ""
+
 #. text in phonebrowser.rs
 #. the phone's browser's menu: hand the page's address to MDM's Add link
 msgid "Add to MDM"
@@ -2278,7 +2283,7 @@ msgstr ""
 msgid "Barbados"
 msgstr "બાર્બાડોસ"
 
-#. window title in the Batch download window; text in batchphone.rs
+#. message or event log entry in the main window; window title in the Batch download window; text in batchphone.rs; text in the Link grabber window
 msgid "Batch download"
 msgstr "બૅચ ડાઉનલોડ"
 
@@ -3841,7 +3846,7 @@ msgstr "નીચેની સાઇટ્સ પરથી આપમેળે �
 msgid "Don't take files smaller than (KB, 0 = any size):"
 msgstr "આ કદથી નાની ફાઇલો ડાઉનલોડ ન કરવી (KB, 0 = કોઈપણ કદ):"
 
-#. text in the Options window; text in phonesystem.rs; text in a download's progress window; text in torrentfiles.rs
+#. text in the Options window; text in phonesystem.rs; text in torrentfiles.rs
 #. button: close the window (the device is paired)
 #. the phone's queue page: a download of the queue that is done
 #. column title in a torrent's files: how much of each file is downloaded
@@ -4758,7 +4763,7 @@ msgstr ""
 msgid "Fiji"
 msgstr "ફિજી"
 
-#. text in a download's progress window; text in a download's Properties window
+#. text in a download's Properties window
 #. noun: a file of no known type
 msgid "File"
 msgstr "ફાઇલ"
@@ -6561,6 +6566,7 @@ msgid "Link grabber"
 msgstr "લિંક ગ્રેબર"
 
 #. text in the Link grabber window
+#. Link grabber's first tab: the list of links to tick
 #. what a screen reader calls Link grabber's list
 msgid "Links"
 msgstr "લિંક્સ"
@@ -9556,6 +9562,11 @@ msgstr "કતારની પ્રક્રિયા શરૂ થઈ"
 msgid "Queue processing stopped/finished"
 msgstr "કતાર પ્રક્રિયા બંધ/પૂર્ણ થઈ"
 
+#. text in the Link grabber window
+#. Link grabber: label before the list of queues the downloads go to
+msgid "Queue:"
+msgstr ""
+
 #. text in remote.rs
 #. remote control page (on a phone): a download's state: added, waiting to start
 msgid "Queued"
@@ -11015,8 +11026,7 @@ msgstr "કદ:"
 msgid "Skip"
 msgstr ""
 
-#. text in a download's progress window; text in torrentfiles.rs
-#. a torrent file the user chose not to download
+#. text in torrentfiles.rs
 #. status of a torrent file the user chose not to download
 msgid "Skipped"
 msgstr "છોડી દીધું"
