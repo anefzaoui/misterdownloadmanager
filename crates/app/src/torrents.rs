@@ -74,7 +74,7 @@ pub struct TorrentSpec {
     /// (in all its runs): for [`OwnShare::idle_minutes`].
     #[serde(default)]
     pub idle_secs: u64,
-    /// The most other peers seen with the whole torrent at once while it ran (#2746): for
+    /// The other peers with the whole torrent as last counted while it ran (#2746): for
     /// Torrent settings' "other seeds" limit, kept so a stopped torrent stays stopped.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub other_seeds: u32,

@@ -4730,9 +4730,10 @@ impl App {
             // it changes as peers come and go, and the next tick brings the list up to date.
             spec.peers = st.peers_live;
             spec.up_speed = st.up_speed;
-            // The most other seeds seen at once (#2746), for the "other seeds" limit: saved,
-            // so a torrent stopped by it stays stopped.
-            if st.other_seeds > spec.other_seeds {
+            // The other seeds as last counted (#2746), for the "other seeds" limit: saved, so a
+            // torrent stopped by it stays stopped; the latest count, not the most ever seen, so
+            // a reading from when more seeded doesn't hold sharing stopped once they've left.
+            if st.other_seeds != spec.other_seeds {
                 spec.other_seeds = st.other_seeds;
                 changed = true;
             }

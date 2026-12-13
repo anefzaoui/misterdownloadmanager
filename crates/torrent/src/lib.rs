@@ -580,9 +580,9 @@ pub struct Stats {
     pub file_done: Vec<u64>,
     pub peers_live: usize,
     pub peers_seen: usize,
-    /// Other peers with the whole torrent (seeds) as far as MDM knows (#2746): the most of
-    /// the seeds its trackers count (less this computer, once finished) and the peers seen
-    /// with every piece since it started.
+    /// Other peers with the whole torrent (seeds) as far as MDM knows (#2746): the larger of
+    /// the seeds its trackers count (the middle of their recent counts, less this computer
+    /// once finished) and the addresses seen with every piece since it started.
     pub other_seeds: u32,
     pub error: Option<String>,
 }
@@ -2683,7 +2683,10 @@ mod tests {
                 "http://nas.local/files/",
                 "http://router.lan/files/",
             ] {
-                assert!(!web_seed_allowed(&u(refused), false, local_too), "{refused}");
+                assert!(
+                    !web_seed_allowed(&u(refused), false, local_too),
+                    "{refused}"
+                );
             }
         }
         for this_computer in [
