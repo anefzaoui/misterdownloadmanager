@@ -913,26 +913,33 @@ pub(crate) struct BinChoice {
     )>,
     /// Each folder's bin looked up once, by the list's size (no file looked at).
     bins: crate::trash::Bins,
+    /// Options → General → "Delete files for good" (#2661): no file goes to the bin, and no
+    /// drive is asked whether it has one.
+    for_good: bool,
 }
 
 impl BinChoice {
-    /// No question was asked: each file decided as the question would have.
-    pub(crate) fn now() -> BinChoice {
+    /// No question was asked: each file decided as the question would have; with `for_good`
+    /// (the user's choice in Options) each one goes for good.
+    pub(crate) fn now(for_good: bool) -> BinChoice {
         BinChoice {
             asked: None,
             bins: Default::default(),
+            for_good,
         }
     }
 
     /// As the question said, for the downloads it `weighed`; `to_bin` are those it promised to
-    /// the bin.
+    /// the bin. Those it didn't weigh are decided now (`for_good` as for [`Self::now`]).
     fn asked(
         weighed: std::collections::HashSet<u64>,
         to_bin: std::collections::HashSet<u64>,
+        for_good: bool,
     ) -> BinChoice {
         BinChoice {
             asked: Some((weighed, to_bin)),
             bins: Default::default(),
+            for_good,
         }
     }
 
@@ -941,7 +948,8 @@ impl BinChoice {
         match &self.asked {
             Some((weighed, to_bin)) if weighed.contains(&item.id) => to_bin.contains(&item.id),
             _ => {
-                item.torrent.is_none()
+                !self.for_good
+                    && item.torrent.is_none()
                     && self
                         .bins
                         .take(&item.dest, item.size.unwrap_or(item.downloaded))
@@ -4221,6 +4229,11 @@ impl App {
         if fi.folder_found() != Some(true) {
             return;
         }
+        // Not while Start itself is held back (#2488): an emptied File name leaves Save As a
+        // folder (`Downloads\Compressed\`), which a download would have taken as its file.
+        if fi.start_blocked(&self.ui_ctx).is_some() {
+            return;
+        }
         let dest = fi.dest();
         let id = self.push_item(
             fi.url.clone(),
@@ -5723,6 +5736,39 @@ impl App {
                 let on = tab != "off";
                 if self.settings.preview_pane != on {
                     self.run(Cmd::TogglePreview, None, ctx);
+                }
+            }
+            // Preview of the third download shown (`preview-download:3`), as its right-click
+            // menu's Preview runs it, with no menu opened (#2541's checks).
+            "preview-download" => {
+                let shown = self.shown_ids();
+                if let Some(id) = tab
+                    .parse::<usize>()
+                    .ok()
+                    .and_then(|n| shown.get(n.checked_sub(1)?).copied())
+                {
+                    self.run(Cmd::Preview, Some(id), ctx);
+                }
+            }
+            // Off-screen copies only (screenshots, #2541): what Preview says of a running video
+            // it can't play (`preview-message:live`, `helper`, `one-file`, `unknown`,
+            // `finishing`, `not-yet`), for the first download shown, as if it were in that state.
+            "preview-message" if crate::offscreen() => {
+                use mdm_tools::video::NoPreview;
+                let why = match tab {
+                    "live" => NoPreview::Helper(mdm_tools::streams::Helper::Live),
+                    "helper" => NoPreview::Helper(mdm_tools::streams::Helper::Protected),
+                    "one-file" => NoPreview::OneFile,
+                    "unknown" => NoPreview::Unknown,
+                    "finishing" => NoPreview::Finishing,
+                    _ => NoPreview::NotYet,
+                };
+                let shown = self.shown_ids();
+                if let Some(i) = shown
+                    .first()
+                    .and_then(|id| self.items.iter().find(|i| i.id == *id))
+                {
+                    dialogs::cannot_preview_video(&i.file_name, &why);
                 }
             }
             // The list's selection (checks of what depends on it, screenshots): `select:3` the
@@ -7401,7 +7447,7 @@ impl App {
     /// so Delete can be pressed again. With `files`, their files go too, together, beside the
     /// window (#1170).
     fn remove_downloads(&mut self, ids: &[u64], files: bool) {
-        self.remove_downloads_to(ids, files, BinChoice::now());
+        self.remove_downloads_to(ids, files, BinChoice::now(self.settings.delete_for_good));
     }
 
     /// Empties the statistics record (#2434), off the window's thread; an open Statistics
@@ -7614,7 +7660,7 @@ impl App {
             // (a drive with none, a bin turned off or too small for the file), and that answer
             // is kept for the delete (#2946). Each folder's drive looked up once, by the list's
             // sizes (`trash::Bins`).
-            let mut bins = BinChoice::now();
+            let mut bins = BinChoice::now(self.settings.delete_for_good);
             let weighed: Vec<&Item> = gone
                 .iter()
                 .copied()
@@ -7634,6 +7680,7 @@ impl App {
             );
             question.binned = to_bin.len() as u64;
             question.to_bin = to_bin;
+            question.for_good = self.settings.delete_for_good;
             question.weighed = weighed.iter().map(|i| i.id).collect();
             self.confirm_delete = Some(question);
         } else {
@@ -7666,7 +7713,11 @@ impl App {
         self.remove_downloads_to(
             &question.ids,
             files,
-            BinChoice::asked(question.weighed, question.to_bin),
+            BinChoice::asked(
+                question.weighed,
+                question.to_bin,
+                self.settings.delete_for_good,
+            ),
         );
         if dont_show {
             self.settings.confirm_delete = false;
@@ -9940,7 +9991,9 @@ impl App {
             .iter()
             .filter(|(id, file)| {
                 !self.items.iter().any(|i| {
-                    i.id == *id && i.status != Status::Complete && preview_file(i) == *file
+                    i.id == *id
+                        && i.status != Status::Complete
+                        && previewed_now(i).as_ref() == Some(file)
                 })
             })
             .cloned()
@@ -9949,7 +10002,11 @@ impl App {
         for (id, file) in ended {
             // Finished while a player held its part file: the engine couldn't rename it, and
             // left the file a second name of it (or a copy); that part is Preview's too, and
-            // goes once the player lets go.
+            // goes once the player lets go. A video's are taken as its run ends
+            // (`model::keep_leftovers`), Preview or not.
+            if self.items.iter().any(|i| i.id == id && i.video.is_some()) {
+                continue;
+            }
             let part = mdm_engine::naming::part_path(&file);
             if let Some(i) = self.items.iter_mut().find(|i| i.id == id)
                 && i.status == Status::Complete
@@ -9971,8 +10028,16 @@ impl App {
                     continue;
                 }
                 let before = i.preview_made.len();
+                // A part file of a download running again is that run's own (the same stream
+                // downloaded anew) until it ends: never removed under it.
+                let running = i.live.is_some();
+                let part = |f: &PathBuf| {
+                    f.file_name()
+                        .and_then(|n| n.to_str())
+                        .is_some_and(|n| n.ends_with(".mdm.part"))
+                };
                 i.preview_made
-                    .retain(|f| dialogs::clear_preview_leftover(f));
+                    .retain(|f| (running && part(f)) || dialogs::clear_preview_leftover(f));
                 self.dirty |= i.preview_made.len() != before;
             }
             let before = self.preview_leftovers.len();
@@ -12948,7 +13013,7 @@ impl App {
         let mut answer = ipc::api::ActAnswer::default();
         // The deleted ones' files, together beside the window (#1170).
         let mut doomed = Vec::new();
-        let mut bin = BinChoice::now();
+        let mut bin = BinChoice::now(self.settings.delete_for_good);
         for &id in ids {
             let busy = self
                 .items
@@ -13940,6 +14005,30 @@ impl App {
                         }
                         dialogs::preview_torrent(file);
                     }
+                } else if let Some(i) = target.and_then(|id| {
+                    self.items
+                        .iter_mut()
+                        .find(|i| i.id == id && i.video.is_some() && i.live.is_some())
+                }) {
+                    // A video from a page (#2541): its stream under way in pieces, joined so far
+                    // from its start, opened as what the pieces hold (`.ts` for MPEG-TS).
+                    match i.video_preview() {
+                        Ok(g) => {
+                            let ext = g.container.map_or("ts", |c| c.ext());
+                            let file = i.dest.with_extension(ext);
+                            let link = preview_link_for(i, &file);
+                            self.dirty |= link.1;
+                            if !self
+                                .previews
+                                .iter()
+                                .any(|(id, f)| *id == i.id && *f == g.part)
+                            {
+                                self.previews.push((i.id, g.part.clone()));
+                            }
+                            dialogs::preview_stream(&g.part, &file, link.0.is_some());
+                        }
+                        Err(why) => dialogs::cannot_preview_video(&i.file_name, &why),
+                    }
                 } else if let Some((i, file)) = target
                     .and_then(|id| self.items.iter_mut().find(|i| i.id == id))
                     .and_then(|i| previewable_file(i).map(|f| (i, f)))
@@ -13947,16 +14036,9 @@ impl App {
                     if let Some(l) = &i.live {
                         l.dl.set_sequential();
                     }
-                    // The link's name is Preview's only when it made it before or it is free:
-                    // what it makes is recorded with the download, and only that is removed.
-                    let link = dialogs::preview_link_of(&file)
-                        .filter(|l| i.preview_made.contains(l) || !l.exists());
-                    if let Some(l) = &link
-                        && !i.preview_made.contains(l)
-                    {
-                        i.preview_made.push(l.clone());
-                        self.dirty = true;
-                    }
+                    let link = preview_link_for(i, &file);
+                    self.dirty |= link.1;
+                    let link = link.0;
                     if !self
                         .previews
                         .iter()
@@ -16236,16 +16318,10 @@ impl App {
             && it.is_some_and(|i| {
                 i.torrent.is_none() && i.remote.is_none() && i.gallery.is_none() && i.zip.is_none()
             });
-        // Only what a player shows before it is complete (#1682): a video or a sound file.
-        let previewable = it.is_some_and(|i| {
-            !done
-                && i.video.is_none()
-                && i.downloaded > 0
-                && match &i.torrent {
-                    Some(t) => crate::torrents::preview_file(t).is_some(),
-                    None => previewable_file(i).is_some(),
-                }
-        });
+        // Only what a player shows before it is complete (#1682): a video or a sound file; a
+        // running video from a page (#2541), whose stream in pieces plays as it comes (or which
+        // says why it can't).
+        let previewable = it.is_some_and(|i| !done && previewable_item(i));
         let mut entries = vec![
             // i18n: verb: opens the downloaded file
             I("Open", Cmd::Open, done, false),
@@ -17717,7 +17793,12 @@ impl App {
         // ticked: it is a script's choice, not the user's.
         fi.remember = self.settings.change_folder_on_last && !fi.folder_given();
         fi.folders = self.settings.folder_history.clone();
-        fi.width = self.settings.file_info_width.map(|w| w as f32);
+        // As large as the last one was left at this display scale (#2488).
+        let scale = (ctx.pixels_per_point() * 100.0).round() as u32;
+        fi.size = self
+            .settings
+            .file_info_size(scale)
+            .map(|s| s.map(|v| v as f32));
         fi.nth = dialogs::Nth::free(self.file_infos.iter().map(|f| f.nth));
         if fi.nth != dialogs::Nth::FIRST {
             tracing::info!(
@@ -21314,10 +21395,11 @@ impl App {
                 self.zip_preview_asked = None;
             }
             let out = fi.show(ctx, &mut self.icons);
-            // The width the user gives it (#2488), for the next one; kept as it changes.
-            let width = fi.width.map(|w| w.round() as u32);
-            if width.is_some() && self.settings.file_info_width != width {
-                self.settings.file_info_width = width;
+            // The size the user gives it (#2488), for the next one at this display scale; kept
+            // as it changes.
+            if let Some((scale, size)) = fi.resized()
+                && self.settings.keep_file_info_size(scale, size)
+            {
                 self.dirty = true;
             }
             if std::mem::take(&mut fi.new_category) {
@@ -28885,6 +28967,7 @@ mod delete_tests {
         let asked = |room| BinChoice {
             asked: Some(([1, 2].into(), [1].into())),
             bins: crate::trash::Bins::knowing(dir.path(), room),
+            for_good: false,
         };
         let mut with_bin = asked(Some(u64::MAX));
         assert!(with_bin.goes_to_bin(&items[0]), "promised to the bin");
@@ -28902,6 +28985,44 @@ mod delete_tests {
             !no_bin.goes_to_bin(&items[2]),
             "not weighed: its drive has none"
         );
+    }
+
+    /// #2661: Options → General → "Delete files for good": no file goes to the bin, even on a
+    /// drive that has one, the question says so (none promised to the bin, all for good, by the
+    /// user's choice), and the files are deleted, the bin never asked.
+    #[test]
+    fn delete_for_good_sends_nothing_to_the_bin() {
+        let dir = tempfile::tempdir().unwrap();
+        let (items, files) = three(dir.path());
+        let mut choice = BinChoice {
+            asked: None,
+            bins: crate::trash::Bins::knowing(dir.path(), Some(u64::MAX)),
+            for_good: true,
+        };
+        assert!(!choice.goes_to_bin(&items[0]), "its drive has a bin");
+        let mut app = app_from_052(items, true);
+        app.settings.delete_for_good = true;
+        let asked_bin: Arc<Mutex<Vec<PathBuf>>> = Arc::default();
+        app.deleter = crate::deleter::Deleter::with_bin(
+            |p| std::fs::remove_file(p),
+            {
+                let asked_bin = asked_bin.clone();
+                move |p| {
+                    asked_bin.lock().unwrap().push(p.to_owned());
+                    Ok(())
+                }
+            },
+            |_| {},
+        );
+        app.ask_delete(vec![1, 2], true);
+        let question = asked(&app);
+        assert_eq!((question.finished, question.binned), (2, 0));
+        assert!(question.to_bin.is_empty());
+        assert!(question.for_good, "it says why: the user's choice");
+        app.confirmed_delete(true, false);
+        assert!(app.deleter.finish(Duration::from_secs(10)));
+        assert!(!files[0].exists() && !files[1].exists(), "deleted");
+        assert!(asked_bin.lock().unwrap().is_empty(), "the bin never asked");
     }
 
     #[test]
@@ -29573,7 +29694,10 @@ mod move_unfinished_tests {
             "it doesn't start while it moves"
         );
         assert!(!app.can_redownload(1));
-        assert!(app.take_off_list(2, true, &mut BinChoice::now()).is_none());
+        assert!(
+            app.take_off_list(2, true, &mut BinChoice::now(false))
+                .is_none()
+        );
         assert_eq!(get(&app, 6).dest, dst.join("v.mp4"));
         assert!(get(&app, 6).number_at_start);
 
@@ -29954,6 +30078,41 @@ fn preview_file(i: &Item) -> PathBuf {
         .as_ref()
         .and_then(|l| l.dl.snapshot().file)
         .unwrap_or_else(|| i.dest.clone())
+}
+
+/// Whether Preview is offered for unfinished download `i` (#1682): a torrent's video or sound
+/// file, an unfinished video or sound file with data in it, or a running video from a page
+/// (#2541), which plays its stream in pieces as it comes or says why it can't.
+fn previewable_item(i: &Item) -> bool {
+    match &i.torrent {
+        Some(t) => i.downloaded > 0 && crate::torrents::preview_file(t).is_some(),
+        None if i.video.is_some() => i.live.is_some() && i.remote.is_none(),
+        None => previewable_file(i).is_some(),
+    }
+}
+
+/// The preview link Preview opens `file` by for download `i` (`dialogs::preview_link_of`), and
+/// whether the list changed: the link's name is Preview's only when it made it before or it is
+/// free; what it makes is recorded with the download, and only that is removed.
+fn preview_link_for(i: &mut Item, file: &std::path::Path) -> (Option<PathBuf>, bool) {
+    let link = dialogs::preview_link_of(file).filter(|l| i.preview_made.contains(l) || !l.exists());
+    let mut changed = false;
+    if let Some(l) = &link
+        && !i.preview_made.contains(l)
+    {
+        i.preview_made.push(l.clone());
+        changed = true;
+    }
+    (link, changed)
+}
+
+/// What download `i`'s Preview opens now, to tell when it is over: its part file's name for a
+/// file (`preview_file`), the part of the stream under way for a video from a page (#2541).
+fn previewed_now(i: &Item) -> Option<PathBuf> {
+    if i.video.is_some() {
+        return i.video_preview().ok().map(|g| g.part);
+    }
+    Some(preview_file(i))
 }
 
 /// The file Preview may open for a download that isn't a torrent: an unfinished file of this
