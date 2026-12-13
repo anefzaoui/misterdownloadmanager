@@ -454,6 +454,12 @@ Everything below ships together, in version 0.5.0.
 - ✅ The help shows what it describes: pictures of each window, numbered where a step points at
   one control, step strips for the usual flows, in light and dark, made from one shot list
   ([#228](https://github.com/anefzaoui/misterdownloadmanager/issues/228))
+- ✅ Help: a page for each page of Options, with every setting on it (what it does, how it
+  starts, when to change it) under a heading phrased the way people ask, and a picture of where it
+  is; the help's pictures can point at a control with an arrow
+- ✅ Help: Torrent settings explained one by one (stopping seeding, leaving magnet links to
+  another program, peers, trackers, a watched folder), the Help menu's commands, and pictures for the
+  keyboard shortcuts, debrid accounts, galleries and site rules
 - ✅ Website in European Portuguese, and an [intended use](https://misterdownloadmanager.com/intended-use.html) page
 - ✅ Website: the [free IDM alternative](https://misterdownloadmanager.com/idm-alternative.html) page compares
   MDM with IDM and with nine other free download managers, each checked on its own site, with
@@ -608,6 +614,15 @@ Everything below ships together, in version 0.6.0, the next release.
   behind networks that block helper downloads; it is updated as a downloaded copy is, and an ffmpeg
   you chose is left as it is ([#2350](https://github.com/anefzaoui/misterdownloadmanager/issues/2350),
   in [#2742](https://github.com/anefzaoui/misterdownloadmanager/issues/2742))
+- ✅ The README's, the docs' and the website's pictures show 0.6.0's windows (Link grabber with
+  its Batch download tab and queue choice, Torrent settings, Download File Info, Options), taken
+  again on a stock Windows
+  ([#3147](https://github.com/anefzaoui/misterdownloadmanager/issues/3147))
+- ✅ YouTube: a Look up that fails with "Requested format is not available" because yt-dlp had
+  no JavaScript runtime says so, offers **Install Node.js** and looks the page up again once it
+  is in; the browser's video menu shows the same note
+  ([#3108](https://github.com/anefzaoui/misterdownloadmanager/issues/3108), in
+  [#2731](https://github.com/anefzaoui/misterdownloadmanager/issues/2731))
 - ✅ Clicking the same download again in the browser, from a site that gives every click a new
   signed address, brings its open Download File Info window to the front instead of opening
   another one with a numbered name
@@ -733,6 +748,9 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ Torrents: **Open torrent file...** takes several `.torrent` files at once, their Add torrent windows one after the other ([#2679](https://github.com/anefzaoui/misterdownloadmanager/issues/2679)); **Torrent settings → Add the .torrent files saved in this folder**, a watched folder whose files open Add torrent or are added without asking, never moved or deleted ([#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
 - ✅ Torrents: rename a file or folder inside a torrent (**Torrent → Files...**, right-click → **Rename...** or F2, and on the phone), on the disk too, while it downloads or shares; its pieces are kept and the new names last through restarts ([#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
 - ✅ Torrents: file priorities per file and folder (Maximum, High, Normal, Skip) in **Add torrent**, **Torrent → Files...** (several rows picked at once) and the phone's file list; the highest-priority files' pieces come first, kept across restarts ([#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
+- ✅ Torrents: the first time a torrent starts, MDM asks itself whether other peers may connect through Windows Firewall (installed and portable alike): **Allow** adds a rule for MDM's own program only after one administrator prompt, **Not now** is remembered, Torrent settings shows the rule and can add or remove it, and uninstalling removes it ([#1663](https://github.com/anefzaoui/misterdownloadmanager/issues/1663), [#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
+- ✅ Torrents: **Torrent settings → Leave magnet links to another program** (off by default): the browser add-on leaves magnet links to the browser and MDM stops being the system's magnet link handler, while `.torrent` files stay with MDM ([#2669](https://github.com/anefzaoui/misterdownloadmanager/issues/2669), [#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
+- ✅ Torrents: a torrent's **Files** tab in its download window is the same folder tree as **Torrent → Files...** and **Add torrent**: pick several files with Ctrl and Shift (or Ctrl+A), Space ticks or unticks them all, and the right-click menu gives them a priority, so a torrent of hundreds of files is trimmed in a few keys ([#2677](https://github.com/anefzaoui/misterdownloadmanager/issues/2677), [#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
 - ✅ Scheduler: the Schedule tab's check boxes, lines and time boxes in one column
 - ✅ Windows: i, l and ı keep their width in the classic text at 125 %, where they ran together (Turkish showed it most) ([#2594](https://github.com/anefzaoui/misterdownloadmanager/issues/2594))
 - ✅ The progress window's share downloaded in plain brackets outside English, `(%4,66)` ([#2594](https://github.com/anefzaoui/misterdownloadmanager/issues/2594))
@@ -985,6 +1003,11 @@ Everything below ships together, in version 0.6.0, the next release.
 
 - ✅ Website: the feature pages, the questions and answers and the text for AI assistants say what version 0.6.0
   brings, with seven new feature pages
+- ✅ Website: ready for search engines at the 0.6.0 launch: the banner says "Version 0.6 is here" on
+  release day, each help page lists its sections at its top, the sitemaps give each page the day it
+  last changed, the structured data lists every system MDM runs on and marks the tutorials' steps,
+  every build checks each page in every language before the site is published, and the site says
+  plainly that MDM runs on macOS ([#3154](https://github.com/anefzaoui/misterdownloadmanager/issues/3154))
 - ✅ Website: the home page shows what MDM does for you in seven blocks, each with a short silent
   clip or a picture of MDM doing it (a still picture when the visitor asks for less motion); a
   searchable "What's new in 0.6" page grouped the same way; MDM's own windows on the feature pages,
@@ -3449,6 +3472,24 @@ Everything below ships together, in version 0.6.0, the next release.
   or not (a `#` part at its end doesn't count); **Add URL** still takes it
   ([#2666](https://github.com/anefzaoui/misterdownloadmanager/issues/2666), in
   [#2739](https://github.com/anefzaoui/misterdownloadmanager/issues/2739))
+- ✅ Link grabber: magnet links listed next to web links (also from the browser's **Download all
+  links** and Add URL's page files), each torrent once; the queue the links go to chosen in the
+  window and remembered; Batch download is a tab of the same window, its addresses added to a
+  queue or to the list
+  ([#2676](https://github.com/anefzaoui/misterdownloadmanager/issues/2676),
+  [#2678](https://github.com/anefzaoui/misterdownloadmanager/issues/2678), in
+  [#2739](https://github.com/anefzaoui/misterdownloadmanager/issues/2739))
+- ✅ Torrents: protocol encryption (**Torrent settings → Encryption**: prefer, require or off;
+  prefer by default), and the Peers tab says which connections are encrypted; qBittorrent and
+  the other libtorrent-based clients answer them too
+  ([#2654](https://github.com/anefzaoui/misterdownloadmanager/issues/2654), in
+  [#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738) and
+  [#3131](https://github.com/anefzaoui/misterdownloadmanager/pull/3131))
+- ✅ Torrents: web seeds (a `.torrent` file's `url-list`, a magnet link's `ws=`): pieces come from
+  the web servers a torrent names too, checked like any peer's, and a web seed that sends bad
+  data is dropped ([#2155](https://github.com/anefzaoui/misterdownloadmanager/issues/2155), in
+- ✅ Torrents: **Stop sharing once other seeds reach** a number, counted from the trackers and the
+  peers ([discussion #2746](https://github.com/anefzaoui/misterdownloadmanager/discussions/2746))
 - ✅ **Preview** plays a streamed video (HLS `.m3u8`, DASH) while it downloads: its pieces are
   joined in order into one file as they arrive, so the start is there first, nothing is stored
   twice and the end needs no second copy; Preview says why when a stream can't be played yet
@@ -3461,6 +3502,11 @@ These ship in a later version, when they're ready.
 
 ### Being built
 
+- ✅ Help: how-to guides that answer the questions people ask, each step by step with a picture of
+  the window and the control to use ringed: catching or leaving downloads, magnet links and
+  seeding, videos and playlists, connections, proxies and retries, queues, folders and archives,
+  the phone, moving to a new computer, updating, language, starting and closing MDM
+  ([the guides](docs/how-to.md), [#3154](https://github.com/anefzaoui/misterdownloadmanager/issues/3154))
 - 🔄 Linux: MDM as a Flatpak. Its description for software centres and its desktop entry are
   ready, and a copy running as a Flatpak leaves its updates to Flatpak; the Flathub listing comes
   next ([#2742](https://github.com/anefzaoui/misterdownloadmanager/issues/2742))

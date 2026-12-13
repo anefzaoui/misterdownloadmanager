@@ -2181,6 +2181,9 @@ pub struct App {
     share_pending: bool,
     /// "Keep sharing?" (#2577), open: the finished torrents it is about, by item id.
     share_ask: Option<ShareAsk>,
+    /// MDM's Windows Firewall question (#1663, firewall.rs): Windows Firewall being read, then
+    /// asked when its rules for MDM aren't there.
+    firewall_ask: Option<FirewallAsk>,
     /// Each running torrent's bytes from peers as last seen (by item id), and the torrents'
     /// smoothed speed with when it was measured (`torrent_speed`, for the global cap).
     torrent_fetched: HashMap<u64, u64>,
@@ -3445,6 +3448,7 @@ impl App {
             metered_gate: Default::default(),
             share_pending: false,
             share_ask: None,
+            firewall_ask: None,
             torrent_fetched: HashMap::new(),
             torrent_speed: (0.0, Instant::now()),
             torrent_cap: (None, Instant::now()),
@@ -4758,6 +4762,13 @@ impl App {
             // it changes as peers come and go, and the next tick brings the list up to date.
             spec.peers = st.peers_live;
             spec.up_speed = st.up_speed;
+            // The other seeds as last counted (#2746), for the "other seeds" limit: saved, so a
+            // torrent stopped by it stays stopped; the latest count, not the most ever seen, so
+            // a reading from when more seeded doesn't hold sharing stopped once they've left.
+            if st.other_seeds != spec.other_seeds {
+                spec.other_seeds = st.other_seeds;
+                changed = true;
+            }
             // No data for a while (#2738): its queue starts the next download (`member_of`),
             // said once in its event log; data again and it holds its place again.
             if i.status == Status::Downloading && st.phase != mdm_torrent::Phase::Checking {
@@ -5020,6 +5031,63 @@ impl App {
             }
         }
         tracing::info!("torrents: finished, asked whether to keep sharing");
+    }
+
+    /// #1663: the first torrent started with incoming connections on, on Windows: Windows
+    /// Firewall is read (off this thread), and MDM asks whether other peers may connect when its
+    /// rules for this program aren't there. Asked until answered (Allow, Not now). Never from a
+    /// copy off the screens (a test's: its engine listens on 127.0.0.1 only, so nothing from the
+    /// network can connect), with incoming connections off, or through the proxy (no listening).
+    fn ask_firewall_once(&mut self) {
+        let s = &self.settings;
+        if !cfg!(windows)
+            || crate::offscreen()
+            || s.torrent_firewall_asked
+            || !s.torrent_incoming
+            || s.torrent_proxy
+            || self.firewall_ask.is_some()
+        {
+            return;
+        }
+        let watch = crate::firewall::Watch::default();
+        watch.check(&self.ui_ctx);
+        self.firewall_ask = Some(FirewallAsk { watch, seen: false });
+    }
+
+    /// MDM's Windows Firewall question (#1663), in plain words.
+    fn firewall_choice(seen: bool) -> dialogs::Choice {
+        dialogs::Choice {
+            id: "torrent-firewall",
+            // i18n: the Windows Firewall question's window title (asked once, the first time a torrent starts, Windows)
+            title: crate::i18n::mark("Torrents and Windows Firewall"),
+            heading: crate::i18n::t(
+                // i18n: the Windows Firewall question's headline: may other torrent users' computers (peers) connect to MDM?
+                "Let other peers connect to Mister Download Manager?",
+            )
+            .to_owned(),
+            body: crate::i18n::t(
+                // i18n: the Windows Firewall question: why it matters, for someone who never used torrents
+                "Torrents find more peers, and download faster, when other computers can connect to yours. Windows Firewall blocks them until you allow it.",
+            )
+            .to_owned(),
+            points: vec![
+                crate::i18n::t(
+                    // i18n: the Windows Firewall question, a point: what Allow does
+                    "Allow adds a rule to Windows Firewall for this program only, for incoming connections. Windows asks for an administrator's permission once.",
+                )
+                .to_owned(),
+                crate::i18n::t(
+                    // i18n: the Windows Firewall question, a point: where the answer can be changed later
+                    "You can change this any time in Torrent settings.",
+                )
+                .to_owned(),
+            ],
+            // i18n: the Windows Firewall question: the button that adds the rule (asks Windows for an administrator's permission)
+            yes: crate::i18n::mark("Allow"),
+            // i18n: the Windows Firewall question: the button that leaves Windows Firewall as it is (never asked again)
+            no: crate::i18n::mark("Not now"),
+            seen,
+        }
     }
 
     /// "Keep sharing?" in plain words (#2577): what sharing is, and the guard rails Torrent
@@ -5587,6 +5655,11 @@ impl App {
                 self.summaries
                     .push(dialogs::GroupDone::new(0, &finished, &failed, &self.items));
             }
+            // The Windows Firewall question (#1663), as the first torrent asks it (shots).
+            "torrent-firewall" => {
+                let watch = crate::firewall::Watch::showing(crate::firewall::State::Missing);
+                self.firewall_ask = Some(FirewallAsk { watch, seen: false });
+            }
             "torrent-settings" => {
                 // A phone: the page Settings → Torrents' row opens, at once.
                 if phone::active(ctx) {
@@ -5855,6 +5928,14 @@ impl App {
                 self.run(Cmd::VideoPage, None, ctx);
                 if let Some(v) = &mut self.video_dlg {
                     v.show_sample_adaptive(tab == "runtime");
+                }
+            }
+            // A YouTube Look up that found no format (#3108): `video-failed:runtime` for want of
+            // a JavaScript runtime, as yt-dlp says it; `video-failed` the same words without.
+            "video-failed" => {
+                self.run(Cmd::VideoPage, None, ctx);
+                if let Some(v) = &mut self.video_dlg {
+                    v.show_sample_failure(tab == "runtime");
                 }
             }
             // The phone's quality sheet over Download video's page: the sample video's
@@ -8695,12 +8776,16 @@ impl App {
             share,
             assoc,
             save_torrent_file,
+            no_magnets,
             net,
             upload,
             seeding,
             guards,
         } = choice;
         self.settings.torrent_save_file = save_torrent_file;
+        // #2669: the add-on reads it at once (CaptureRules); the system's handler below.
+        let magnets_changed = no_magnets != self.settings.torrent_no_magnets;
+        self.settings.torrent_no_magnets = no_magnets;
         // #2577: the automatic upload cap (torrent_tick applies it) and metered connections.
         self.settings.torrent_upload_auto = guards.upload_auto;
         self.settings.torrent_metered_pause = guards.metered;
@@ -8719,6 +8804,8 @@ impl App {
         s.torrent_stop_ratio = seeding.ratio;
         s.torrent_stop_minutes_on = seeding.minutes_on;
         s.torrent_stop_minutes = seeding.minutes;
+        s.torrent_stop_seeds_on = seeding.seeds_on;
+        s.torrent_stop_seeds = seeding.seeds;
         if share
             && self.settings.shares_finished()
             && share == self.settings.torrent_keep_sharing
@@ -8747,9 +8834,9 @@ impl App {
             // Not from an instance off the screens (a test's), as at start.
             if !crate::offscreen() {
                 #[cfg(windows)]
-                crate::win32::set_torrent_handlers(assoc);
+                crate::win32::set_torrent_handlers(assoc, !no_magnets);
                 #[cfg(unix)]
-                crate::unix::set_torrent_handlers(assoc);
+                crate::unix::set_torrent_handlers(assoc, !no_magnets);
             }
             // Windows: a choice recorded in Default apps for another program stays
             // first, and only the user can change it (#1091): MDM says so and opens
@@ -8758,6 +8845,13 @@ impl App {
             if assoc {
                 self.tell_torrent_defaults();
             }
+        } else if magnets_changed && !crate::offscreen() {
+            // Only the magnet part changes (#2669); .torrent files stay as they are.
+            let torrents = self.settings.torrent_associations == Some(true);
+            #[cfg(windows)]
+            crate::win32::set_torrent_handlers(torrents, !no_magnets);
+            #[cfg(unix)]
+            crate::unix::set_torrent_handlers(torrents, !no_magnets);
         }
         self.dirty = true;
     }
@@ -11272,6 +11366,7 @@ impl App {
                 public_list,
                 share: None,
                 idle_secs: 0,
+                other_seeds: 0,
                 priorities: add.priorities.clone(),
             });
         }
@@ -11284,9 +11379,11 @@ impl App {
         self.selection.set(id);
         if add.start_now {
             self.start(id, !add.quiet);
-        } else if let Some(q) = add.queue.filter(|q| *q < self.queues.len()) {
+        }
+        // Started now and a queue's member too (Link grabber's Start, #2678), or waiting in it.
+        if let Some(q) = add.queue.filter(|q| *q < self.queues.len()) {
             self.queues[q].items.push(id);
-        } else {
+        } else if !add.start_now {
             self.queue_later(vec![id], self.settings.queue_panel_later);
         }
         self.dirty = true;
@@ -11363,6 +11460,7 @@ impl App {
         if show {
             self.progress_window(id);
         }
+        self.ask_firewall_once();
     }
 
     /// A torrent action (#39) on download `id`, in the background; what it did goes in the
@@ -11775,6 +11873,23 @@ impl App {
         self.torrent_act(id, crate::torrents::Act::Ban { ip, all });
     }
 
+    /// What a list of a torrent's files changed (Torrent → Files..., its progress window's
+    /// Files tab, #2677): a rename inside it, the priorities, the files chosen.
+    fn apply_files_change(&mut self, id: u64, change: crate::torrentfiles::FilesChange) {
+        // Rename inside the torrent (#2738): on the disk and in the session, off this thread.
+        if let Some((index, depth, name)) = change.rename {
+            tracing::info!("torrent files: rename part {depth} of file {index}");
+            self.torrent_act(id, crate::torrents::Act::Rename { index, depth, name });
+        }
+        // The priorities first: a file chosen now goes to the session with its own.
+        if let Some(levels) = change.priorities {
+            self.set_file_priorities(id, levels);
+        }
+        if let Some((files, all, size)) = change.chosen {
+            self.choose_files(id, files, all, size);
+        }
+    }
+
     /// Priorities set in a torrent's Files tab (#2738): each file's level by its index
     /// (`TorrentSpec::priorities`), kept with it; the session follows now if it runs (the next
     /// piece each peer is asked for), else when it starts.
@@ -11991,6 +12106,12 @@ impl App {
                     "add batch download from clipboard: the pattern {}",
                     p.address
                 );
+                // A phone keeps its own Batch download page; elsewhere it is Link grabber's tab
+                // (#2676).
+                if !phone::active(ctx) {
+                    self.open_batch_tab(Some(p), ctx);
+                    return;
+                }
                 if self.batch.is_none() {
                     self.batch = Some(
                         crate::batch::Batch::with_pattern(p)
@@ -12062,6 +12183,13 @@ impl App {
     /// queue selection panel is not built yet), into Save to's folder if one was given, else
     /// each into its category's folder.
     fn add_batch(&mut self, added: crate::batch::Added) {
+        let ids = self.push_batch(added);
+        self.queue_later(ids, self.settings.queue_panel_batch);
+        self.dirty = true;
+    }
+
+    /// Batch download's addresses as downloads, one group, in no queue yet: their ids.
+    fn push_batch(&mut self, added: crate::batch::Added) -> Vec<u64> {
         let mut ids = Vec::new();
         for url in added.urls {
             let name = mdm_engine::naming::file_name(None, &url);
@@ -12088,8 +12216,7 @@ impl App {
             ids.push(id);
         }
         self.group(&ids);
-        self.queue_later(ids, self.settings.queue_panel_batch);
-        self.dirty = true;
+        ids
     }
 
     /// The automation API's answer (a JSON line, shaped by `ipc::api`): `api` turns it on or
@@ -12485,6 +12612,7 @@ impl App {
                 slot,
                 category,
                 queue,
+                start: false,
                 from_magnet,
                 dir: None,
                 group: None,
@@ -12906,6 +13034,7 @@ impl App {
             let crate::remote::Lookup {
                 category,
                 queue,
+                start,
                 from_magnet,
                 dir,
                 group,
@@ -12971,7 +13100,7 @@ impl App {
                 dir,
                 files,
                 category,
-                start_now: queue.is_none() && !paused,
+                start_now: (queue.is_none() || start) && !paused,
                 from_magnet,
                 create_subfolder: true,
                 in_order: false,
@@ -14266,6 +14395,8 @@ impl App {
                         .pick_files()
                 });
             }
+            // Link grabber's Batch download tab (#2676); a phone keeps its own page.
+            Cmd::Batch if !phone::active(ctx) => self.open_batch_tab(None, ctx),
             Cmd::Batch => {
                 if self.batch.is_none() {
                     self.batch =
@@ -19427,18 +19558,72 @@ impl App {
     fn show_import(&mut self, found: Vec<crate::transfer::Imported>, source: String) {
         let known: std::collections::HashSet<String> =
             self.items.iter().map(|i| i.url.to_string()).collect();
+        // The Queue row (#2678) while Options → Downloads shows the queue selection panel for
+        // batch dialogs; the queue chosen last time at first.
+        let queues = self
+            .settings
+            .queue_panel_batch
+            .then(|| self.queue_choices());
+        let remembered = self
+            .settings
+            .grabber_queue
+            .as_deref()
+            .and_then(|name| self.queues.iter().position(|q| q.name == name))
+            .unwrap_or(0);
         let (downloads, s) = (&self.downloads, &self.settings);
         let grabber = self.grabber.get_or_insert_with(|| {
-            crate::grabber::Grabber::new(
+            let mut g = crate::grabber::Grabber::new(
                 downloads.clone(),
                 s.category_dirs.clone(),
                 s.grabber_hide_pages,
                 s.extract_delete,
                 s.grabber_size.map(|[w, h]| [w as f32, h as f32]),
-            )
+            );
+            g.queue = remembered;
+            g
         });
+        grabber.set_queues(queues);
         grabber.set_one_folder(s.one_folder);
         grabber.add(found, source, |u| known.contains(u.as_str()));
+    }
+
+    /// The queues, as the queue pickers list them.
+    fn queue_choices(&self) -> dialogs::QueueChoices {
+        dialogs::QueueChoices::new(
+            self.queues
+                .iter()
+                .map(|q| (q.name.clone(), q.sync))
+                .collect(),
+        )
+    }
+
+    /// Tasks → Add batch download, or a copied numbered address (`pattern`, #709): Link
+    /// grabber on its Batch download tab (#2676), the pattern in it when one came (else the
+    /// tab as it was left while the window is open).
+    fn open_batch_tab(&mut self, pattern: Option<crate::clipbatch::Pattern>, ctx: &egui::Context) {
+        self.show_import(Vec::new(), String::new());
+        let general = self.one_folder_shown();
+        if let Some(g) = &mut self.grabber {
+            if let Some(p) = pattern {
+                g.series = crate::batch::Batch::with_pattern(p);
+            }
+            g.series.set_one_folder(general);
+            g.tab = 1;
+        }
+        dialogs::raise(ctx, dialogs::dialog_viewport("grabber"));
+    }
+
+    /// The Batch download tab's Add to list (#2676): its addresses as Link grabber's links, a
+    /// package named after the pattern, in the tab's Save to folder when it names one.
+    fn list_series(&mut self, added: crate::batch::Added) {
+        let Some(g) = &self.grabber else { return };
+        let name = g.series.pattern_text();
+        let found = crate::grabber::Grabber::series_links(&added, &name);
+        tracing::info!("link grabber: {} addresses of a batch listed", found.len());
+        self.show_import(found, crate::i18n::t("Batch download").to_owned());
+        if let (Some(g), Some(folder)) = (&mut self.grabber, &added.folder) {
+            g.set_package_folder(&name, folder);
+        }
     }
 
     /// A Hugging Face repository's or a GitHub release's address (#1772), a Google Drive
@@ -19532,7 +19717,29 @@ impl App {
     /// only queued, as IDM's import). A magnet link's torrent is added once its files are known
     /// (#709), with every file, in the package's folder when it has one. All of them are one
     /// group (#766): one summary when the last is done.
-    fn add_grabbed(&mut self, start: bool, packages: Vec<crate::grabber::Picked>) {
+    fn add_grabbed(&mut self, grabbed: crate::grabber::Grabbed) {
+        let crate::grabber::Grabbed {
+            start,
+            queue,
+            packages,
+            series,
+        } = grabbed;
+        // The queue chosen (#2678), the main one if it went meanwhile.
+        let q = if queue < self.queues.len() { queue } else { 0 };
+        // The Batch download tab's addresses (#2676), as its OK added them, into that queue.
+        if let Some(added) = series {
+            let ids = self.push_batch(added);
+            for id in ids {
+                if !self.queues[q].items.contains(&id) {
+                    self.queues[q].items.push(id);
+                }
+            }
+            self.dirty = true;
+            if start {
+                self.start_queue(q);
+            }
+            return;
+        }
         // Package numbers after those in the list.
         let last = self
             .items
@@ -19589,7 +19796,7 @@ impl App {
                     category,
                     String::new(),
                     size,
-                    None,
+                    d.login.as_ref().map(crate::transfer::Login::pair),
                     context,
                     crate::i18n::mark("by Link grabber"),
                 );
@@ -19609,7 +19816,7 @@ impl App {
                         i.name_from_url = true;
                     }
                 }
-                self.queues[0].items.push(id);
+                self.queues[q].items.push(id);
                 added.push(id);
             }
         }
@@ -19624,12 +19831,22 @@ impl App {
                 i.group = Some(g);
             }
         }
+        if !magnets.is_empty() {
+            tracing::info!(
+                "link grabber: {} magnet links looked up for their files, then into queue {q}{}",
+                magnets.len(),
+                if start { ", started" } else { "" }
+            );
+        }
         for (source, dir) in magnets {
             let slot = self.look_up_torrent(source);
+            // In the queue chosen, as the web links (#2678); with Start, started as its files
+            // are known, the queue's member all the same.
             self.remote_torrents.push(crate::remote::Lookup {
                 slot,
                 category: None,
-                queue: (!start).then_some(0),
+                queue: Some(q),
+                start,
                 from_magnet: true,
                 dir,
                 group,
@@ -19637,10 +19854,15 @@ impl App {
                 aria2: None,
             });
         }
+        tracing::info!(
+            "link grabber: {} downloads added to queue {q}{}",
+            added.len(),
+            if start { ", started" } else { "" }
+        );
         self.dirty = true;
-        // Start runs the main queue (its files at once, as Options → Queue sets).
+        // Start runs the queue chosen (its files at once, as Options → Queue sets).
         if start && !added.is_empty() {
-            self.start_queue(0);
+            self.start_queue(q);
         }
     }
 
@@ -19669,7 +19891,9 @@ impl App {
                 user_agent: d.user_agent.clone(),
                 ..Default::default()
             };
-            let parts = self.request_parts(&url, None, &context, false);
+            // Batch download's login (#2676), for its addresses listed here.
+            let login = d.login.as_ref().map(crate::transfer::Login::pair);
+            let parts = self.request_parts(&url, login.as_ref(), &context, false);
             let slot: std::sync::Arc<std::sync::Mutex<Option<_>>> = Default::default();
             let (out, ctx) = (slot.clone(), ctx.clone());
             self.rt.spawn(async move {
@@ -20459,13 +20683,22 @@ impl App {
                 self.settings.grabber_size = Some(size);
                 self.dirty = true;
             }
+            let listed = d.take_listed();
+            // The queue chosen in the Queue row (#2678), for the next time.
+            let chosen = d.queues().and_then(|q| q.name(d.queue)).map(str::to_owned);
             match outcome {
                 Outcome::Open => {}
                 Outcome::Closed => self.grabber = None,
-                Outcome::Done((start, packages)) => {
+                Outcome::Done(grabbed) => {
                     self.grabber = None;
-                    self.add_grabbed(start, packages);
+                    if chosen.is_some() && self.settings.grabber_queue != chosen {
+                        self.settings.grabber_queue = chosen;
+                    }
+                    self.add_grabbed(grabbed);
                 }
+            }
+            if let Some(added) = listed {
+                self.list_series(added);
             }
         }
         // Click'n'Load's question about a site; closing it is "Not now".
@@ -20934,10 +21167,11 @@ impl App {
             // The handlers follow the exe (a portable copy may have moved). Never from an
             // instance off the screens (a test's build would take this computer's associations).
             if self.settings.torrent_associations == Some(true) && !crate::offscreen() {
+                let magnets = !self.settings.torrent_no_magnets;
                 #[cfg(windows)]
-                crate::win32::set_torrent_handlers(true);
+                crate::win32::set_torrent_handlers(true, magnets);
                 #[cfg(unix)]
-                crate::unix::set_torrent_handlers(true);
+                crate::unix::set_torrent_handlers(true, magnets);
             }
             // The finished torrents are shared once the connection is known not to be metered
             // (`share_tick`, #2577). Sharing on but never asked (a list from before #2577 that
@@ -20960,6 +21194,43 @@ impl App {
                 Outcome::Open => {}
                 Outcome::Done(yes) => self.share_answered(Some(yes)),
                 Outcome::Closed => self.share_answered(None),
+            }
+        }
+        // MDM's Windows Firewall question (#1663): once Windows Firewall was read, and only
+        // when MDM's rules aren't there.
+        if let Some(ask) = &mut self.firewall_ask {
+            use crate::firewall::State;
+            match ask.watch.now() {
+                State::Checking | State::Changing => {}
+                State::Allowed => {
+                    // Already let through (by hand, or by an earlier copy): nothing to ask.
+                    self.settings.torrent_firewall_asked = true;
+                    self.dirty = true;
+                    self.firewall_ask = None;
+                }
+                State::Unknown => self.firewall_ask = None,
+                State::Missing => {
+                    let mut choice = Self::firewall_choice(ask.seen);
+                    let out = choice.show(ctx);
+                    ask.seen = choice.seen;
+                    match out {
+                        Outcome::Open => {}
+                        Outcome::Done(allow) => {
+                            tracing::info!(
+                                "firewall: asked: {}",
+                                if allow { "allow" } else { "not now" }
+                            );
+                            if allow {
+                                ask.watch.change(true, ctx);
+                            }
+                            self.settings.torrent_firewall_asked = true;
+                            self.dirty = true;
+                            self.firewall_ask = None;
+                        }
+                        // Closed unanswered: asked again at the next torrent.
+                        Outcome::Closed => self.firewall_ask = None,
+                    }
+                }
             }
         }
         if let Some(t) = &mut self.torrent_settings {
@@ -21075,18 +21346,7 @@ impl App {
             }
         }
         if let Some((id, change)) = torrent_files_selection {
-            // Rename inside the torrent (#2738): on the disk and in the session, off this thread.
-            if let Some((index, depth, name)) = change.rename {
-                tracing::info!("torrent files: rename part {depth} of file {index}");
-                self.torrent_act(id, crate::torrents::Act::Rename { index, depth, name });
-            }
-            // The priorities first: a file chosen now goes to the session with its own.
-            if let Some(levels) = change.priorities {
-                self.set_file_priorities(id, levels);
-            }
-            if let Some((files, all, size)) = change.chosen {
-                self.choose_files(id, files, all, size);
-            }
+            self.apply_files_change(id, change);
         }
         // The next torrent handed over while Add torrent was open (#507), a frame after it
         // closed: that frame without it closes its window, and the next one opens as a window
@@ -21736,9 +21996,7 @@ impl App {
                         self.dirty = true;
                     }
                 }
-                progress::Action::Choose { files, all, size } => {
-                    self.choose_files(id, files, all, size)
-                }
+                progress::Action::Files(change) => self.apply_files_change(id, change),
                 progress::Action::AddPeers => self.open_add_peers(id),
                 progress::Action::AddTrackers => self.run(Cmd::TorrentAddTrackers, Some(id), ctx),
                 progress::Action::EditTracker(url) => {
@@ -22710,6 +22968,13 @@ fn ended(state: &mdm_engine::download::State) -> bool {
     matches!(state, State::Done | State::Failed | State::Cancelled)
 }
 
+/// MDM's Windows Firewall question (#1663): what Windows Firewall says, read off the window's
+/// thread, and whether the question was clicked once (`dialogs::Choice::seen`).
+pub(crate) struct FirewallAsk {
+    pub watch: crate::firewall::Watch,
+    pub seen: bool,
+}
+
 /// "Keep sharing?" open (#2577, `App::share_choice`): the finished torrents it is about, by
 /// item id, each waiting not shared.
 pub(crate) struct ShareAsk {
@@ -22735,6 +23000,11 @@ fn sharing_stopped_note(why: crate::torrents::Reached) -> String {
             // i18n: event log entry, past tense: a finished torrent stopped being shared after sending nothing to anyone for the time set in its Share limits; {time} = e.g. 30 min
             crate::i18n::t("Sharing stopped after sending nothing for {time}"),
             &[("time", &model::time(s as f64))],
+        ),
+        crate::torrents::Reached::Seeds(n) => crate::i18n::fmt(
+            // i18n: event log entry, past tense: a finished torrent stopped being shared because enough other people now have the whole torrent (seeds), the number set in Torrent settings; {count} = e.g. 2
+            crate::i18n::t("Sharing stopped: {count} other seeds have the whole torrent"),
+            &[("count", &n.to_string())],
         ),
     }
 }
@@ -25209,7 +25479,12 @@ mod mark_hook_tests {
                 .map(|l| (l.found.clone(), l.name.clone(), l.size))
                 .collect(),
         };
-        app.add_grabbed(false, vec![picked]);
+        app.add_grabbed(crate::grabber::Grabbed {
+            start: false,
+            queue: 0,
+            packages: vec![picked],
+            series: None,
+        });
 
         assert_eq!(app.items.len(), 3);
         let mp4 = app
@@ -25234,6 +25509,152 @@ mod mark_hook_tests {
             .find(|i| i.file_name == "plain.bin")
             .expect("fallback name");
         assert!(plain.name_from_url);
+    }
+
+    /// Link grabber's ticked links as the window hands them over, by package.
+    fn picked_of(app: &App) -> Vec<crate::grabber::Picked> {
+        vec![crate::grabber::Picked {
+            name: "Various files".into(),
+            folder: PathBuf::new(),
+            password: None,
+            extract: false,
+            delete: false,
+            links: app
+                .grabber
+                .as_ref()
+                .unwrap()
+                .links
+                .iter()
+                .map(|l| (l.found.clone(), l.name.clone(), l.size))
+                .collect(),
+        }]
+    }
+
+    /// #2676, #2678: a pasted text's web link and magnet link (the same torrent twice, by its
+    /// hash once) are listed together; added, both go to the queue chosen in the Queue row, the
+    /// web link at once, the magnet link's torrent once its files are known; Start runs that
+    /// queue and starts the torrent as it comes, in it.
+    #[test]
+    fn web_and_magnet_links_go_to_the_queue_chosen() {
+        let magnet = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=Show";
+        let pasted = format!(
+            "https://a.example.org/one.zip\n{magnet}\nmagnet:?xt=urn:btih:0123456789ABCDEF0123456789ABCDEF01234567&tr=udp%3A%2F%2Ft.example%3A80\n"
+        );
+        for start in [false, true] {
+            let mut app = app();
+            app.queues = vec![
+                Queue::new("Main download queue", false),
+                Queue::new("Synchronization queue", true),
+                Queue::new("Tonight", false),
+            ];
+            // The queue chosen last time comes chosen.
+            app.settings.grabber_queue = Some("Tonight".into());
+            app.show_import(crate::transfer::import(&pasted), "Pasted".into());
+            let g = app.grabber.as_ref().unwrap();
+            assert_eq!(g.links.len(), 2, "the torrent once");
+            assert_eq!(g.queue, 2);
+            assert_eq!(
+                g.queues().map(|q| q.count()),
+                Some(3),
+                "the Queue row shows"
+            );
+            let packages = picked_of(&app);
+            app.add_grabbed(crate::grabber::Grabbed {
+                start,
+                queue: 2,
+                packages,
+                series: None,
+            });
+            assert_eq!(app.items.len(), 1, "the web link at once");
+            let id = app.items[0].id;
+            assert_eq!(app.queues[2].items, [id]);
+            assert!(app.queues[0].items.is_empty(), "not the main queue");
+            assert_eq!(app.remote_torrents.len(), 1, "the torrent, looked up");
+            assert_eq!(app.remote_torrents[0].queue, Some(2));
+            assert_eq!(app.remote_torrents[0].start, start);
+            assert_eq!(app.queues[2].running, start);
+        }
+    }
+
+    /// #2678: with Options → Downloads' queue selection panel for batch dialogs off, Link
+    /// grabber has no Queue row, and a queue no longer there falls back to the main one.
+    #[test]
+    fn no_queue_row_without_the_queue_panel() {
+        let mut app = app();
+        app.settings.queue_panel_batch = false;
+        app.settings.grabber_queue = Some("Gone".into());
+        app.show_import(
+            crate::transfer::import("https://a.example.org/one.zip"),
+            "Pasted".into(),
+        );
+        let g = app.grabber.as_ref().unwrap();
+        assert!(g.queues().is_none());
+        assert_eq!(g.queue, 0);
+    }
+
+    /// #2676: Tasks → Add batch download and a copied numbered address open Link grabber's
+    /// Batch download tab (not a window of their own); Add to list puts its addresses in the
+    /// list as one package with the tab's login and folder; Add to queue adds them, as its OK
+    /// did, into the queue chosen.
+    #[test]
+    fn batch_download_is_link_grabbers_tab() {
+        let ctx = egui::Context::default();
+        let mut app = app();
+        app.run(Cmd::Batch, None, &ctx);
+        assert!(app.batch.is_none(), "no window of its own");
+        assert_eq!(app.grabber.as_ref().map(|g| g.tab), Some(1));
+        app.grabber = None;
+
+        app.batch_from_clipboard(Some("https://media.example.org/show/ep07.mp4"), &ctx);
+        assert!(app.batch.is_none());
+        let g = app.grabber.as_mut().expect("Link grabber opened");
+        assert_eq!(g.tab, 1);
+        assert_eq!(
+            g.series.pattern_text(),
+            "https://media.example.org/show/ep*.mp4"
+        );
+        let one = g.series.added().expect("the copied address");
+        assert_eq!(one.urls.len(), 1);
+        assert!(one.urls[0].as_str().ends_with("/ep07.mp4"));
+
+        let urls: Vec<url::Url> = (1..=3)
+            .map(|k| {
+                format!("https://media.example.org/show/ep{k:02}.mp4")
+                    .parse()
+                    .unwrap()
+            })
+            .collect();
+        let folder = PathBuf::from("D:\\dl\\show");
+        app.list_series(crate::batch::Added {
+            urls: urls.clone(),
+            login: Some(("viewer".into(), "secret".into())),
+            folder: Some(folder.clone()),
+        });
+        let g = app.grabber.as_ref().unwrap();
+        assert_eq!(g.links.len(), 3);
+        assert!(g.links.iter().all(|l| l.on && l.found.login.is_some()));
+        assert_eq!(g.packages.len(), 1);
+        assert_eq!(g.packages[0].name, "https://media.example.org/show/ep*.mp4");
+        assert_eq!(PathBuf::from(&g.packages[0].folder), folder);
+        // Its Debug never shows the login.
+        assert!(!format!("{:?}", g.links[0].found).contains("secret"));
+
+        app.add_grabbed(crate::grabber::Grabbed {
+            start: false,
+            queue: 1,
+            packages: Vec::new(),
+            series: Some(crate::batch::Added {
+                urls,
+                login: Some(("viewer".into(), "secret".into())),
+                folder: Some(folder.clone()),
+            }),
+        });
+        assert_eq!(app.items.len(), 3);
+        assert_eq!(app.queues[1].items.len(), 3);
+        assert!(
+            app.items.iter().all(|i| i.dest.starts_with(&folder)
+                && i.login == Some(("viewer".into(), "secret".into())))
+        );
     }
 }
 
@@ -25388,6 +25809,7 @@ mod deferred_rename_guard_tests {
             public_list: 0,
             share: None,
             idle_secs: 0,
+            other_seeds: 0,
             priorities: Vec::new(),
         });
         assert!(
@@ -25449,6 +25871,7 @@ mod deferred_rename_guard_tests {
             public_list: 0,
             share: None,
             idle_secs: 0,
+            other_seeds: 0,
             priorities: Vec::new(),
         });
 
@@ -25471,6 +25894,7 @@ mod deferred_rename_guard_tests {
             public_list: 0,
             share: None,
             idle_secs: 0,
+            other_seeds: 0,
             priorities: Vec::new(),
         });
 
@@ -29845,6 +30269,7 @@ mod move_unfinished_tests {
             public_list: 0,
             share: None,
             idle_secs: 0,
+            other_seeds: 0,
             priorities: Vec::new(),
         });
         assert!(torrent.move_refused().unwrap().starts_with("A torrent"));
@@ -30676,6 +31101,7 @@ mod duration_column_tests {
             public_list: 0,
             share: None,
             idle_secs: 0,
+            other_seeds: 0,
             priorities: Vec::new(),
         });
         let mut app = app_with(rt, vec![item]);
@@ -31386,6 +31812,7 @@ mod finished_torrent_files_tests {
             public_list: 0,
             share: None,
             idle_secs: 0,
+            other_seeds: 0,
             priorities: Vec::new(),
         });
         item
@@ -32207,6 +32634,7 @@ mod tracker_remove_tests {
             public_list: 0,
             share: None,
             idle_secs: 0,
+            other_seeds: 0,
             priorities: Vec::new(),
         });
         let loaded = store::Loaded {

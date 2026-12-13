@@ -1489,6 +1489,11 @@ msgstr ""
 msgid "Add them without starting them"
 msgstr "Tilføj dem uden at starte dem"
 
+#. text in the Batch download window
+#. Link grabber's Batch download tab, a button: the addresses the pattern makes go to the Links tab's list (a package of their own), to be looked up and ticked there before they are added
+msgid "Add to list"
+msgstr ""
+
 #. text in phonebrowser.rs
 #. the phone's browser's menu: hand the page's address to MDM's Add link
 msgid "Add to MDM"
@@ -1739,11 +1744,17 @@ msgstr "Alle tre er open source. MDM henter dem fra deres officielle udgivelser 
 msgid "All time"
 msgstr ""
 
-#. text in cnl.rs; text in phonesystem.rs
+#. message or event log entry in the main window; text in cnl.rs; text in phonesystem.rs
+#. the Windows Firewall question: the button that adds the rule (asks Windows for an administrator's permission)
 #. button in the Click'n'Load window: let this site send links (remembered)
 #. the phone's notice's button: turn MDM's notifications on in Android's settings
 msgid "Allow"
 msgstr "Tillad"
+
+#. message or event log entry in the main window
+#. the Windows Firewall question, a point: what Allow does
+msgid "Allow adds a rule to Windows Firewall for this program only, for incoming connections. Windows asks for an administrator's permission once."
+msgstr ""
 
 #. text in phonesystem.rs
 #. the phone's queue page: a row under the start time when Android's "Alarms & reminders" doesn't allow MDM's alarms; a tap opens that setting
@@ -1775,6 +1786,12 @@ msgstr "Tillad mere end {n} forbindelser"
 #. Click'n'Load window, under the question: nothing happens to the links before the user adds them in Link grabber
 msgid "Allow only sites you use. Nothing is looked up or downloaded before you add it in Link grabber."
 msgstr "Tillad kun websteder, du bruger. Intet søges eller downloades, før du tilføjer det i Linkgrabber."
+
+#. text in the Add torrent window
+#. Torrent settings: button that adds MDM's Windows Firewall rule (asks Windows for an administrator's permission)
+#. the trailing ... means it is still going on: keep it
+msgid "Allow..."
+msgstr ""
 
 #. text in settingsnames.rs
 #. Import settings: a site Click'n'Load may send links from
@@ -2278,7 +2295,7 @@ msgstr ""
 msgid "Barbados"
 msgstr "Barbados"
 
-#. window title in the Batch download window; text in batchphone.rs
+#. message or event log entry in the main window; window title in the Batch download window; text in batchphone.rs; text in the Link grabber window
 msgid "Batch download"
 msgstr "Batchdownload"
 
@@ -3841,7 +3858,7 @@ msgstr "Start ikke downloads automatisk fra følgende websteder:"
 msgid "Don't take files smaller than (KB, 0 = any size):"
 msgstr "Hent ikke filer, der er mindre end (KB, 0 = enhver størrelse):"
 
-#. text in the Options window; text in phonesystem.rs; text in a download's progress window; text in torrentfiles.rs
+#. text in the Options window; text in phonesystem.rs; text in torrentfiles.rs
 #. button: close the window (the device is paired)
 #. the phone's queue page: a download of the queue that is done
 #. column title in a torrent's files: how much of each file is downloaded
@@ -4369,6 +4386,17 @@ msgstr "Tom: browserens eller den, der er indstillet i Indstillinger"
 msgid "empty: {n}, as in Options"
 msgstr "tom: {n}, som i Indstillinger"
 
+#. text in a download's progress window; text in torrent downloads
+#. column title (narrow): whether the connection to the peer is encrypted (#2654); its cells say Yes or nothing
+#. a torrent's Peers tab: the connection to this peer is encrypted (its program unknown)
+msgid "Encrypted"
+msgstr ""
+
+#. text in phonesettings.rs; text in settingsnames.rs; text in the Add torrent window
+#. Torrent settings: the caption before the encryption choice (connections to peers encrypted or not)
+msgid "Encryption:"
+msgstr ""
+
 #. text in crashui.rs
 #. crash report window button: end the frozen MDM and start it again
 msgid "End and restart MDM"
@@ -4747,7 +4775,7 @@ msgstr ""
 msgid "Fiji"
 msgstr "Fiji"
 
-#. text in a download's progress window; text in a download's Properties window
+#. text in a download's Properties window
 #. noun: a file of no known type
 msgid "File"
 msgstr "Fil"
@@ -6418,6 +6446,11 @@ msgstr "Letland"
 msgid "Launch Mister Download Manager on startup"
 msgstr "Start Mister Download Manager ved opstart"
 
+#. text in settingsnames.rs; checkbox in the Add torrent window
+#. Torrent settings: MDM doesn't take magnet links (from the browser or the system); another torrent program gets them
+msgid "Leave magnet links to another program"
+msgstr ""
+
 #. text in filetreeview.rs; text in phonefiletree.rs
 #. a torrent's files: a button that leaves out every file the search shows
 #. the phone's torrent files: a button that leaves out every file the search and the kind filter show
@@ -6433,6 +6466,11 @@ msgstr "Libanon"
 #. a country's name (where a download's server is)
 msgid "Lesotho"
 msgstr "Lesotho"
+
+#. message or event log entry in the main window
+#. the Windows Firewall question's headline: may other torrent users' computers (peers) connect to MDM?
+msgid "Let other peers connect to Mister Download Manager?"
+msgstr ""
 
 #. checkbox in the Options window; text in settingsnames.rs
 #. Options → Remote check box (off by default)
@@ -6545,6 +6583,7 @@ msgid "Link grabber"
 msgstr "Linkgrabber"
 
 #. text in the Link grabber window
+#. Link grabber's first tab: the list of links to tick
 #. what a screen reader calls Link grabber's list
 msgid "Links"
 msgstr "Links"
@@ -6743,6 +6782,11 @@ msgstr "Madagaskar"
 #. Link grabber, a link's status: a magnet link (a torrent, its files looked up once it is added)
 msgid "Magnet link"
 msgstr "Magnetlink"
+
+#. text in the Add torrent window
+#. Torrent settings: the hover text of "Leave magnet links to another program"
+msgid "Magnet links from the browser and from other apps go to your other torrent program. .torrent files are not affected."
+msgstr ""
 
 #. message or event log entry in the main window
 msgid "Main download queue"
@@ -8291,7 +8335,8 @@ msgstr "Ikke kendt endnu"
 msgid "Not looked up"
 msgstr "Ikke undersøgt"
 
-#. text in cnl.rs; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in softgl.rs; text in startcheck.rs
+#. message or event log entry in the main window; text in cnl.rs; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in softgl.rs; text in startcheck.rs
+#. the Windows Firewall question: the button that leaves Windows Firewall as it is (never asked again)
 #. button in the Click'n'Load window: refuse these links, ask again next time
 #. button: keep MDM's Windows 7 copy (the offer to switch isn't made again)
 msgid "Not now"
@@ -8466,6 +8511,11 @@ msgstr "Oktober"
 #. Import settings: an on/off setting's value: off
 msgid "Off"
 msgstr "Fra"
+
+#. text in the Add torrent window
+#. Torrent settings → Encryption: never encrypt connections to peers
+msgid "Off (plain connections only)"
+msgstr ""
 
 #. tooltip (why a control is greyed) in the Add torrent window
 #. why "Connect over uTP too" is greyed in Torrent settings: the proxy is on
@@ -8929,6 +8979,12 @@ msgstr "Andet"
 msgid "Other addresses of the same file, separated by spaces"
 msgstr "Andre adresser til den samme fil, adskilt af mellemrum"
 
+#. text in phonesettings.rs; text in a download's progress window; text in settingsnames.rs
+#. the phone's Settings → Torrents: a row; the number of other seeds (peers that have the whole torrent) at which sharing stops
+#. a torrent's General tab: how many others have the whole torrent and share it (seeds), as the trackers and peers report
+msgid "Other seeds"
+msgstr ""
+
 #. text in settingsio.rs
 #. Import settings: heading over the rest of the changes
 msgid "Other settings"
@@ -9272,6 +9328,11 @@ msgstr "Portabel version"
 msgid "Portugal"
 msgstr "Portugal"
 
+#. text in the Add torrent window
+#. Torrent settings → Encryption: encrypt connections to peers, but connect to peers without encryption too
+msgid "Prefer encrypted connections"
+msgstr ""
+
 #. text in debrid.rs
 #. Options → Accounts: a debrid account with premium (no end date given)
 msgid "premium"
@@ -9518,6 +9579,11 @@ msgstr "Behandling af kø startet"
 #. text in the Options window
 msgid "Queue processing stopped/finished"
 msgstr "Behandling af kø stoppet/afsluttet"
+
+#. text in the Link grabber window
+#. Link grabber: label before the list of queues the downloads go to
+msgid "Queue:"
+msgstr ""
 
 #. text in remote.rs
 #. remote control page (on a phone): a download's state: added, waiting to start
@@ -9772,6 +9838,11 @@ msgstr "Fjern den fra listen"
 msgid "Remove its downloads from the list (running ones move to General)"
 msgstr "Fjern dens downloads fra listen (kørende flyttes til Generelt)"
 
+#. text in the Add torrent window
+#. Torrent settings: button that takes MDM's Windows Firewall rule away (asks Windows for an administrator's permission)
+msgid "Remove rule"
+msgstr ""
+
 #. message or event log entry in the main window
 #. the question before a torrent's tracker is removed (Trackers tab → Remove tracker); {tracker} is its address
 msgid "Remove the tracker {tracker} from this torrent? Add trackers can put it back."
@@ -9863,6 +9934,11 @@ msgstr "Anmodningsheadere, én pr. linje (Navn: værdi):"
 #. {n} = a number (keep the braces as they are)
 msgid "Requests on this page: {n}"
 msgstr "Anmodninger på denne side: {n}"
+
+#. text in the Add torrent window
+#. Torrent settings → Encryption: connect only to peers that encrypt (fewer peers)
+msgid "Require encrypted connections"
+msgstr ""
 
 #. text in a dialog box
 #. button in the Columns dialog: put the columns back as they first were (order, widths, all shown)
@@ -10252,6 +10328,11 @@ msgstr "Se rapporten"
 msgid "See what's sent"
 msgstr "Se hvad der sendes"
 
+#. text in the Add torrent window
+#. Torrent settings: the hover text of "Stop sharing once other seeds reach"
+msgid "Seeds are peers that have the whole torrent. MDM counts them from what the trackers report and from the peers it meets."
+msgstr ""
+
 #. text in preview.rs
 #. the preview pane when no download is selected, under its title
 msgid "Select a download to see its picture and details here."
@@ -10584,6 +10665,12 @@ msgstr "Deling stoppet efter deling i {time}"
 #. event log entry, past tense: a finished torrent stopped being shared to others because its share ratio (sent ÷ received) reached the limit set in Torrent settings; {ratio} = e.g. 2.00
 msgid "Sharing stopped: the share ratio reached {ratio}"
 msgstr "Deling stoppet: deleforholdet nåede {ratio}"
+
+#. message or event log entry in the main window
+#. event log entry, past tense: a finished torrent stopped being shared because enough other people now have the whole torrent (seeds), the number set in Torrent settings; {count} = e.g. 2
+#. {count} = a number (keep the braces as they are)
+msgid "Sharing stopped: {count} other seeds have the whole torrent"
+msgstr ""
 
 #. message or event log entry in the main window
 #. event log entry on a finished torrent when re-attaching it to keep sharing failed; {error} = why
@@ -10962,8 +11049,7 @@ msgstr "Størrelse:"
 msgid "Skip"
 msgstr ""
 
-#. text in a download's progress window; text in torrentfiles.rs
-#. a torrent file the user chose not to download
+#. text in torrentfiles.rs
 #. status of a torrent file the user chose not to download
 msgid "Skipped"
 msgstr "Sprunget over"
@@ -11427,6 +11513,11 @@ msgstr "Stop visning"
 msgid "Stop main download queue"
 msgstr "Stop hoveddownloadkø"
 
+#. text in phonesettings.rs; text in settingsnames.rs
+#. the phone's Settings → Torrents: a switch; the number of other seeds (peers with the whole torrent) is under it
+msgid "Stop once enough other seeds share it"
+msgstr ""
+
 #. text in phonetorrent.rs; text in sharelimits.rs
 #. the phone's torrent page: a button: stop sharing a finished torrent with other people
 #. Share limits, what happens once a limit is reached: the torrent stops being shared and stays in the list
@@ -11442,6 +11533,11 @@ msgstr "Stop deling efter deling i"
 #. Torrent settings, under "Keep sharing": stop sharing a finished torrent once its share ratio (sent ÷ received) reaches the number in the box after it
 msgid "Stop sharing at a share ratio of"
 msgstr "Stop deling ved et deleforhold på"
+
+#. text in the Add torrent window
+#. Torrent settings, under "Keep sharing": or stop sharing a finished torrent once the number of other seeds (peers that have the whole torrent) reaches the number in the box after it
+msgid "Stop sharing once other seeds reach"
+msgstr ""
 
 #. text in phonesettings.rs; text in settingsnames.rs; checkbox in the Add torrent window
 #. Torrent settings: stop listening when nothing needs the torrent engine
@@ -13547,11 +13643,21 @@ msgstr "Torrent-indstillinger siger, at proxyen skal bruges, men Proxy / Socks h
 msgid "Torrents"
 msgstr "Torrents"
 
+#. message or event log entry in the main window
+#. the Windows Firewall question's window title (asked once, the first time a torrent starts, Windows)
+msgid "Torrents and Windows Firewall"
+msgstr ""
+
 #. text in torrent downloads
 #. an error, with the reason
 #. {error} = an error message (keep the braces as they are)
 msgid "torrents could not start: {error}"
 msgstr "Torrents kunne ikke starte: {error}"
+
+#. message or event log entry in the main window
+#. the Windows Firewall question: why it matters, for someone who never used torrents
+msgid "Torrents find more peers, and download faster, when other computers can connect to yours. Windows Firewall blocks them until you allow it."
+msgstr ""
 
 #. text in settingsnames.rs
 #. Import settings: Torrent settings: torrents' connections through the proxy too
@@ -14464,6 +14570,12 @@ msgstr "Venter på køen..."
 msgid "Waiting for Windows' permission..."
 msgstr "Venter på tilladelse fra Windows..."
 
+#. text in the Add torrent window
+#. Torrent settings: waiting for Windows' administrator prompt and the change
+#. the trailing ... means it is still going on: keep it
+msgid "Waiting for Windows..."
+msgstr ""
+
 #. text in torrent downloads
 #. a finished torrent's sharing in its progress window: it waits for the answer to "Keep sharing?"
 msgid "Waiting for your answer"
@@ -14513,6 +14625,21 @@ msgstr "Web"
 #. label in the preview pane: the web page the download was found on
 msgid "Web page:"
 msgstr "Webside:"
+
+#. text in torrent downloads
+#. a torrent's Peers tab: a web seed (a web server with the torrent's files) the torrent uses
+msgid "Web seed"
+msgstr ""
+
+#. text in torrent downloads
+#. a torrent's Peers tab: a web seed (a web server with the torrent's files) a piece is being downloaded from now
+msgid "Web seed, downloading"
+msgstr ""
+
+#. text in torrent downloads
+#. a torrent's Peers tab: a web seed (a web server with the torrent's files) MDM stopped using: it sent bad data or kept failing
+msgid "Web seed, dropped"
+msgstr ""
 
 #. text in the Scheduler window
 msgid "Wednesday"
@@ -14697,6 +14824,27 @@ msgstr "Windows Credential Manager svarede ikke, så loginoplysninger og adgangs
 msgid "Windows deleted it for good instead of moving it to the Recycle Bin"
 msgstr ""
 
+#. text in the Add torrent window
+#. Torrent settings: Windows Firewall has MDM's rule, other peers can connect
+msgid "Windows Firewall lets other peers connect."
+msgstr ""
+
+#. text in the Add torrent window
+#. Torrent settings: Windows Firewall has no rule for MDM, it may block peers that connect
+msgid "Windows Firewall may block peers that connect."
+msgstr ""
+
+#. text in the Add torrent window
+#. Torrent settings: Windows Firewall's rules couldn't be read (another firewall, a policy)
+msgid "Windows Firewall's rules couldn't be read."
+msgstr ""
+
+#. text in the Add torrent window
+#. Torrent settings, under "Connect over uTP too": Windows Firewall's rules for MDM are being read
+#. the trailing ... means it is still going on: keep it
+msgid "Windows Firewall: checking..."
+msgstr ""
+
 #. text in winupdate.rs
 #. Windows 7: Windows' own installer is installing the update (its window and the administrator prompt are Windows'); {kb} = its number
 msgid "Windows is installing {kb}: follow its window."
@@ -14793,7 +14941,8 @@ msgstr "År, måned, dag"
 msgid "Yemen"
 msgstr "Yemen"
 
-#. button in a dialog box; text in a dialog box; text in the Options window; text in a download's progress window
+#. button in a dialog box; text in a dialog box; text in the Options window; text in a download's progress window; text in torrent downloads
+#. a torrent's Peers tab, the Encrypted column: the connection to this peer is encrypted
 msgid "Yes"
 msgstr "Ja"
 
@@ -14825,6 +14974,7 @@ msgstr "Du kan altid ændre dette under Indstillinger → Torrents."
 
 #. message or event log entry in the main window
 #. "Keep sharing?" window, a point: where the answer can be changed later
+#. the Windows Firewall question, a point: where the answer can be changed later
 msgid "You can change this any time in Torrent settings."
 msgstr "Du kan altid ændre dette under Torrent-indstillinger."
 
@@ -15066,6 +15216,11 @@ msgstr "{browser}: udvidelsen {version} er forbundet"
 #. the tooltip of where a download's server is: {cdn} is a content delivery network's name (Cloudflare…)
 msgid "{cdn} serves this file: the place is its server's, often near you, not the site owner's."
 msgstr "{cdn} leverer denne fil: placeringen er dens servers, ofte nær dig, ikke webstedsejerens."
+
+#. text in torrent downloads
+#. a torrent's Peers tab: {client} = the peer's torrent program (e.g. qBittorrent 5.0), and the connection to it is encrypted
+msgid "{client}, encrypted"
+msgstr ""
 
 #. text in the download list
 #. {column} = a column title (keep the braces as they are)

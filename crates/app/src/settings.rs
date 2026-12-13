@@ -594,6 +594,10 @@ pub struct Settings {
     /// (#2577): until then a finished torrent waits, not shared, and the question comes up. False
     /// in lists saved before it too, so everyone is asked once.
     pub torrent_share_asked: bool,
+    /// Whether MDM asked about Windows Firewall (#1663, firewall.rs): answered Allow or Not now
+    /// (closed unanswered, it asks again at the next torrent). Torrent settings has the same
+    /// choice any time.
+    pub torrent_firewall_asked: bool,
     /// Torrent settings → "Use at most half of my upload speed" (#2577): the upload of all
     /// torrents together stays under half the connection's measured upload speed
     /// (`crate::sharecap`). On by default; the person's own upload limit, when lower, wins.
@@ -622,6 +626,12 @@ pub struct Settings {
     /// normal files instead of opening Add torrent; magnet links and local `.torrent` files stay
     /// in Add torrent.
     pub torrent_save_file: bool,
+    /// Torrent settings → "Leave magnet links to another program" (#2669): off by default. On,
+    /// the browser add-on leaves magnet links to the browser (`CaptureRules::takes_magnets`,
+    /// which reads it under the same name) and MDM stops being what the system opens them with
+    /// (`win32::set_torrent_handlers` / `unix::set_torrent_handlers`); .torrent files stay as
+    /// the switch above has them, as when TORRENT is taken out of File types.
+    pub torrent_no_magnets: bool,
     /// Torrent settings → Network (#40, `torrent_config`): accept incoming connections, map
     /// the port with the router's UPnP, a fixed port (0: any, picked at each start), the DHT,
     /// finding peers on the local network.
@@ -676,6 +686,13 @@ pub struct Settings {
     pub torrent_stop_ratio: u32,
     pub torrent_stop_minutes_on: bool,
     pub torrent_stop_minutes: u32,
+    /// Torrent settings → stop sharing once so many other peers have the whole torrent (#2746:
+    /// the swarm can live without this computer then; off by default, 2 when turned on).
+    pub torrent_stop_seeds_on: bool,
+    pub torrent_stop_seeds: u32,
+    /// Torrent settings → Encryption (#2654): peer connections encrypted when the peer can
+    /// (Prefer, the default), always (Require: plain peers refused) or never (Off).
+    pub torrent_encryption: mdm_torrent::Encryption,
     /// Help: look for a newer release once a week (D-020; its switch is in Check for updates:
     /// Options → General has no free row in IDM's layout).
     pub update_check: bool,
@@ -769,6 +786,9 @@ pub struct Settings {
     /// Link grabber's window as the user last sized it (#714): its client, width and height in
     /// the layout's points (the same at any interface size). None: its least size.
     pub grabber_size: Option<[u32; 2]>,
+    /// Link grabber's Queue row (#2678): the queue (by name) its downloads went to last time;
+    /// None, or a queue no longer there: the main download queue.
+    pub grabber_queue: Option<String>,
     /// The Scheduler's window as the user last sized it: its client, width and height in the
     /// layout's points. None: IDM's.
     pub scheduler_size: Option<[u32; 2]>,
@@ -994,12 +1014,14 @@ impl Default for Settings {
             aria2_pages: false,
             torrent_keep_sharing: true,
             torrent_share_asked: false,
+            torrent_firewall_asked: false,
             torrent_upload_auto: true,
             torrent_upload_measured: Vec::new(),
             torrent_metered_pause: true,
             torrent_associations: None,
             torrent_associations_before: false,
             torrent_save_file: false,
+            torrent_no_magnets: false,
             torrent_incoming: true,
             torrent_upnp: true,
             torrent_port: 0,
@@ -1023,6 +1045,9 @@ impl Default for Settings {
             torrent_stop_ratio: 100,
             torrent_stop_minutes_on: false,
             torrent_stop_minutes: 1440,
+            torrent_stop_seeds_on: false,
+            torrent_stop_seeds: 2,
+            torrent_encryption: mdm_torrent::Encryption::Prefer,
             update_check: true,
             update_checked: 0,
             custom_categories: Vec::new(),
@@ -1055,6 +1080,7 @@ impl Default for Settings {
             grabber_hide_pages: true,
             add_url_page_files: false,
             grabber_size: None,
+            grabber_queue: None,
             scheduler_size: None,
             column_widths: Vec::new(),
             file_info_width: None,
@@ -1499,6 +1525,12 @@ impl Settings {
             // a magnet) stays on loopback, without the DHT, local discovery or trackers. On every
             // address, it made Windows Firewall ask about each test build.
             offline: cfg!(test),
+            // An off-screen test copy's local swarm (`MDM_LAB_PEERS`), for magnet links' look-ups
+            // too (#2676's checks); empty in every other copy.
+            lab_peers: crate::torrents::lab_peers(),
+            encryption: self.torrent_encryption,
+            // An off-screen test copy fetches from web seeds on loopback too (its test server).
+            local_web_seeds: crate::offscreen(),
             ..mdm_torrent::Config::new(state_dir)
         })
     }
@@ -1737,6 +1769,9 @@ impl Settings {
                 .torrent_stop_minutes_on
                 .then(|| u64::from(self.torrent_stop_minutes.max(1)) * 60),
             idle_secs: None,
+            seeds: self
+                .torrent_stop_seeds_on
+                .then(|| self.torrent_stop_seeds.max(1)),
         }
     }
 
@@ -1989,6 +2024,7 @@ impl Settings {
                 upnp: self.torrent_upnp,
                 listen: self.torrent_incoming,
                 utp: self.torrent_utp,
+                encryption: self.torrent_encryption,
             },
             // The same switch, address and cache as the app's (#1776).
             public_trackers: self
