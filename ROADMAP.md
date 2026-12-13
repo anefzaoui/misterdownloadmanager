@@ -3448,6 +3448,11 @@ Everything below ships together, in version 0.6.0, the next release.
   ([#2676](https://github.com/anefzaoui/misterdownloadmanager/issues/2676),
   [#2678](https://github.com/anefzaoui/misterdownloadmanager/issues/2678), in
   [#2739](https://github.com/anefzaoui/misterdownloadmanager/issues/2739))
+- ✅ **Preview** plays a streamed video (HLS `.m3u8`, DASH) while it downloads: its pieces are
+  joined in order into one file as they arrive, so the start is there first, nothing is stored
+  twice and the end needs no second copy; Preview says why when a stream can't be played yet
+  ([#2541](https://github.com/anefzaoui/misterdownloadmanager/issues/2541), in
+  [#2737](https://github.com/anefzaoui/misterdownloadmanager/issues/2737))
 
 ## Being worked on
 
