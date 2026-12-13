@@ -151,6 +151,15 @@ Right-click the list's blank space for **Add new download**, **Select all**, **A
   `.mdm-preview` folder beside it; MDM removes that, and only that, once the preview is over
   (after a crash, at the next start). On Linux and macOS, Preview needs a drive that can give a
   file a second name (not FAT32 or exFAT).
+- **Preview of a video from a page** ([#2541](https://github.com/anefzaoui/misterdownloadmanager/issues/2541)):
+  a video that comes in pieces (an HLS `.m3u8` stream, or DASH) plays while it downloads too.
+  MDM joins its pieces in order into one file as they arrive, so the start is there first and
+  the disk holds each piece once; encrypted (AES-128) pieces are decrypted as they come. The
+  player opens it by what the pieces hold (`.ts` for MPEG-TS, `.mp4` for fMP4). A video whose
+  sound comes as a stream of its own plays without sound until its download ends, when MDM
+  joins the two. Preview says why when it can't play one: a live stream being recorded, a
+  protected stream, a video that comes as one file rather than in pieces, or nothing of it here
+  yet. The finished file is the same as without Preview.
 
 ## Dragging files out of the list
 
@@ -234,7 +243,7 @@ Select one or more downloads and press **Delete**, click **Delete** on the toolb
 
 Click **Yes** to delete, or **No** to keep everything.
 
-A finished file deleted this way goes to the **Recycle Bin** on Windows (the **Trash** on macOS and Linux), so you can restore it from there. A drive with no bin (a network share, a USB stick on Windows, a Linux drive other than your home folder's, a network volume on macOS) deletes it for good, and so does a Recycle Bin turned off for that drive or too small for the file (its **Properties** on Windows; a file near the bin's size counts as too big, to be safe); the question says so: it counts the files that go to the bin and the ones deleted for good. What the question says is what happens: a file it said goes to the bin that the bin turns down after all stays where it is and MDM tells you, so nothing promised to the bin is ever deleted for good by MDM; if Windows does, MDM says so. What an unfinished download had downloaded so far is always deleted for good, and a torrent's files are deleted by the torrent itself, as before.
+A finished file deleted this way goes to the **Recycle Bin** on Windows (the **Trash** on macOS and Linux), so you can restore it from there. A drive with no bin (a network share, a USB stick on Windows, a Linux drive other than your home folder's, a network volume on macOS) deletes it for good, and so does a Recycle Bin turned off for that drive or too small for the file (its **Properties** on Windows; a file near the bin's size counts as too big, to be safe); the question says so before anything is deleted: it counts the files that go to the bin and the ones deleted for good, and says the bin can't take those. To delete files for good every time, tick **Options → General → Delete files for good, without the Recycle Bin** (**...without the Trash**); the question then says they are deleted for good. What the question says is what happens: a file it said goes to the bin that the bin turns down after all stays where it is and MDM tells you, so nothing promised to the bin is ever deleted for good by MDM; if Windows does, MDM says so. What an unfinished download had downloaded so far is always deleted for good, and a torrent's files are deleted by the torrent itself, as before.
 
 **Shift+Delete** (or **Remove with files**) opens the same question with **Also delete the file from disk** already ticked, for that time only. It always asks, even after **Don't show this dialog again**: MDM never deletes a file from the disk without asking. The shortcut leaves the ordinary **Delete** preference for unfinished downloads alone.
 
