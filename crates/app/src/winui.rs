@@ -7682,7 +7682,9 @@ pub fn enter_is_not_a_click(ui: &Ui, mut resp: Response) -> Response {
             && !i.key_pressed(egui::Key::Space)
             && !i.has_accesskit_action_request(resp.id, egui::accesskit::Action::Click)
     });
-    if resp.has_focus() && enter_only {
+    // The focus egui's key click reads: `Response::has_focus` also wants the window focused,
+    // which a window that takes keys without being activated is not (an off-screen copy).
+    if enter_only && ui.memory(|m| m.has_focus(resp.id)) {
         resp.flags
             .remove(egui::response::Flags::FAKE_PRIMARY_CLICKED);
     }
@@ -13989,13 +13991,16 @@ example.org"; // values typed in, not texts to translate
 
     /// #2728: the guard drops only a key's click on Enter: a pointer's click in the same pass
     /// stays, and a focused control without Enter keeps its Space click (tabs use the guard too).
+    /// It holds in a window that gets keys without being the active one (egui clicks on Enter
+    /// there too; an off-screen test copy is such a window).
     #[test]
     fn enter_is_not_a_click_keeps_the_pointers_click() {
         let ctx = egui::Context::default();
-        let id = egui::Id::new("enter-guard");
+        let id = egui::Id::unique("enter-guard");
         let at = Rect::from_min_size(pos2(10.0, 10.0), vec2(40.0, 20.0));
         let mut t = 0.0;
-        let mut run = |events: Vec<egui::Event>| {
+        let mut window_focused = true;
+        let mut run = |events: Vec<egui::Event>, window_focused: bool| {
             // Well within a click's longest press (0.8 s).
             t += 0.05;
             let mut clicked = false;
@@ -14003,7 +14008,7 @@ example.org"; // values typed in, not texts to translate
                 egui::RawInput {
                     time: Some(t),
                     events,
-                    focused: true,
+                    focused: window_focused,
                     ..Default::default()
                 },
                 |ui| {
@@ -14027,18 +14032,34 @@ example.org"; // values typed in, not texts to translate
             pressed,
             modifiers: Default::default(),
         };
-        run(vec![egui::Event::PointerMoved(at.center())]);
+        run(vec![egui::Event::PointerMoved(at.center())], window_focused);
         ctx.memory_mut(|m| m.request_focus(id));
-        run(vec![]);
-        assert!(!run(vec![key(egui::Key::Enter)]), "Enter clicked");
-        assert!(run(vec![key(egui::Key::Space)]), "Space didn't click");
+        run(vec![], window_focused);
         assert!(
-            !run(vec![press(true)]),
+            !run(vec![key(egui::Key::Enter)], window_focused),
+            "Enter clicked"
+        );
+        assert!(
+            run(vec![key(egui::Key::Space)], window_focused),
+            "Space didn't click"
+        );
+        assert!(
+            !run(vec![press(true)], window_focused),
             "a press clicked before its release"
         );
         assert!(
-            run(vec![press(false), key(egui::Key::Enter)]),
+            run(vec![press(false), key(egui::Key::Enter)], window_focused),
             "Enter dropped the pointer's click"
+        );
+        // The window not the active one: egui still clicks the focused control on a key.
+        window_focused = false;
+        assert!(
+            run(vec![key(egui::Key::Space)], window_focused),
+            "Space didn't click in a window not active"
+        );
+        assert!(
+            !run(vec![key(egui::Key::Enter)], window_focused),
+            "Enter clicked in a window not active"
         );
     }
 }
