@@ -3431,6 +3431,16 @@ Everything below ships together, in version 0.6.0, the next release.
   or not (a `#` part at its end doesn't count); **Add URL** still takes it
   ([#2666](https://github.com/anefzaoui/misterdownloadmanager/issues/2666), in
   [#2739](https://github.com/anefzaoui/misterdownloadmanager/issues/2739))
+- ✅ Torrents: protocol encryption (**Torrent settings → Encryption**: prefer, require or off;
+  prefer by default), and the Peers tab says which connections are encrypted
+  ([#2654](https://github.com/anefzaoui/misterdownloadmanager/issues/2654), in
+  [#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
+- ✅ Torrents: web seeds (a `.torrent` file's `url-list`, a magnet link's `ws=`): pieces come from
+  the web servers a torrent names too, checked like any peer's, and a web seed that sends bad
+  data is dropped ([#2155](https://github.com/anefzaoui/misterdownloadmanager/issues/2155), in
+  [#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
+- ✅ Torrents: **Stop sharing once other seeds reach** a number, counted from the trackers and the
+  peers ([discussion #2746](https://github.com/anefzaoui/misterdownloadmanager/discussions/2746))
 
 ## Being worked on
 
