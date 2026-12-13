@@ -181,11 +181,29 @@ msgstr[0] "يەنە {n} چۈشۈرۈش ساقلاۋاتىدۇ. ئۇنىمۇ بى
 msgstr[1] "يەنە {n} چۈشۈرۈش ساقلاۋاتىدۇ. ئۇلارنىمۇ بىكار قىلامسىز؟"
 
 #. count in a dialog box
-#. under "Also delete the files from disk", after the line saying how many files go to the Recycle Bin or Trash: how many other finished files are deleted for good, with no way to restore them (their drive has no bin, or the bin is off or too small)
+#. under "Also delete the files from disk", while it is ticked: how many finished files are deleted for good, with no way to restore them (Options → General → "Delete files for good" is ticked)
 #. {n} = a number (keep the braces as they are)
 msgctxt "@plural"
 msgid "This also deletes {n} finished file for good."
 msgid_plural "This also deletes {n} finished files for good."
+msgstr[0] ""
+msgstr[1] ""
+
+#. count in a dialog box
+#. under "Also delete the files from disk", while it is ticked (Windows): how many finished files are deleted for good, with no way to restore them, because the Recycle Bin can't take them (their drive has none, such as a network share or a USB stick, or the bin is turned off or too small for them)
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "This also deletes {n} finished file for good: the Recycle Bin can't take it."
+msgid_plural "This also deletes {n} finished files for good: the Recycle Bin can't take them."
+msgstr[0] ""
+msgstr[1] ""
+
+#. count in a dialog box
+#. under "Also delete the files from disk", while it is ticked (macOS, Linux): how many finished files are deleted for good, with no way to restore them, because the Trash can't take them (their drive has none, such as a network drive or one other than the home folder's)
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "This also deletes {n} finished file for good: the Trash can't take it."
+msgid_plural "This also deletes {n} finished files for good: the Trash can't take them."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -2752,6 +2770,16 @@ msgid "Checked, a crash, freeze or internal error is reported to MDM's developer
 msgstr "تاللانسا، قوزغىلىش كاشىلىسى، قېتىۋېلىش ياكى ئىچكى خاتالىق يۈز بەرگەندە، ئۇ ئۆزلۈكىدىن MDM ئاچقۇچىلىرىغا مەلۇم قىلىنىدۇ: كودنىڭ قەيىرىدە يۈز بەرگەنلىكى، قايسى MDM ۋە قايسى سىستېمىدا ئىجرا قىلىنغانلىقىنى ئۆز ئىچىگە ئالىدۇ. ھېچقانداق شەخسىي ئۇچۇر كىرمەيدۇ. تاللانمىسا، ھەر قېتىم كاشىلا كۆرۈلگەندە دوكلات كۆزنىكى چىقىپ، كاشىلا دوكلاتىنى توركۆرگۈ ئارقىلىق ئەۋەتىشنى سورايدۇ"
 
 #. text in the Options window
+#. tooltip of "Delete files for good, without the Recycle Bin" (Windows)
+msgid "Checked, a finished file deleted with its download is deleted for good and can't be restored; unchecked, it goes to the Recycle Bin where its drive has one. The question before deleting says which"
+msgstr ""
+
+#. text in the Options window
+#. tooltip of "Delete files for good, without the Trash" (macOS, Linux)
+msgid "Checked, a finished file deleted with its download is deleted for good and can't be restored; unchecked, it goes to the Trash where its drive has one. The question before deleting says which"
+msgstr ""
+
+#. text in the Options window
 #. tooltip of the close-setting: checked keeps MDM running when the window closes, in the notification area when available or else the taskbar; downloads continue; unchecked closing quits
 msgid "Checked, closing the window keeps MDM running: it hides in the notification area when available, or minimizes to the taskbar otherwise, and downloads continue; unchecked, closing quits MDM"
 msgstr "بۇ تاللاش تاللانسا، كۆزنەكنى تاقىغاندا MDM داۋاملىق ئىجرا قىلىنىدۇ: ئۇ ئەسكەرتىش رايونىدا يوشۇرۇنىدۇ ياكى ۋەزىپە بالدىقىغا كىچىكلىتىلىدۇ، ھەمدە چۈشۈرۈشلەر داۋاملىشىدۇ؛ تاللانمىسا، تاقىغاندا MDM تاقىلىدۇ."
@@ -3573,6 +3601,16 @@ msgstr "تۈرنى ئۆچۈرۈش"
 msgid "Delete every download counted in the statistics, for all periods? This can't be undone. The downloads in the list and their files stay as they are."
 msgstr ""
 
+#. text in the Options window; text in settingsnames.rs
+#. checkbox, Options → General (Windows): a finished file deleted with its download is deleted for good, not moved to the Recycle Bin (unticked: it goes to the Recycle Bin where its drive has one)
+msgid "Delete files for good, without the Recycle Bin"
+msgstr ""
+
+#. text in the Options window
+#. checkbox, Options → General (macOS, Linux): a finished file deleted with its download is deleted for good, not moved to the Trash (unticked: it goes to the Trash where its drive has one)
+msgid "Delete files for good, without the Trash"
+msgstr ""
+
 #. message or event log entry in the main window
 #. title of the notice when Delete Missing finds no finished download whose file is gone
 msgid "Delete Missing"
@@ -4331,6 +4369,17 @@ msgstr "بوش: توركۆرگۈچنىڭكى، ياكى تەڭشەكلەردە �
 msgid "empty: {n}, as in Options"
 msgstr "بوش: {n}، تاللاشلاردىكىگە ئوخشاش"
 
+#. text in a download's progress window; text in torrent downloads
+#. column title (narrow): whether the connection to the peer is encrypted (#2654); its cells say Yes or nothing
+#. a torrent's Peers tab: the connection to this peer is encrypted (its program unknown)
+msgid "Encrypted"
+msgstr ""
+
+#. text in phonesettings.rs; text in settingsnames.rs; text in the Add torrent window
+#. Torrent settings: the caption before the encryption choice (connections to peers encrypted or not)
+msgid "Encryption:"
+msgstr ""
+
 #. text in crashui.rs
 #. crash report window button: end the frozen MDM and start it again
 msgid "End and restart MDM"
@@ -4735,6 +4784,7 @@ msgid "File Name"
 msgstr "ھۆججەت نامى"
 
 #. text in a dialog box; text in phoneforms.rs; text in the Download video window; text in videophone.rs
+#. Download File Info: label before the file's name (its folder is in Save to, above)
 #. Move/Rename on a phone: the label over the file's new name
 msgid "File name"
 msgstr "ھۆججەت نامى"
@@ -8438,6 +8488,11 @@ msgstr "ئۆكتەبىر"
 msgid "Off"
 msgstr "تاقاق"
 
+#. text in the Add torrent window
+#. Torrent settings → Encryption: never encrypt connections to peers
+msgid "Off (plain connections only)"
+msgstr ""
+
 #. tooltip (why a control is greyed) in the Add torrent window
 #. why "Connect over uTP too" is greyed in Torrent settings: the proxy is on
 msgid "Off with the proxy: uTP goes over UDP, which a SOCKS5 proxy doesn't carry"
@@ -8900,6 +8955,12 @@ msgstr "باشقا"
 msgid "Other addresses of the same file, separated by spaces"
 msgstr "بوشلۇق بىلەن ئايرىلغان ئوخشاش ھۆججەتنىڭ باشقا ئادرېسلىرى"
 
+#. text in phonesettings.rs; text in a download's progress window; text in settingsnames.rs
+#. the phone's Settings → Torrents: a row; the number of other seeds (peers that have the whole torrent) at which sharing stops
+#. a torrent's General tab: how many others have the whole torrent and share it (seeds), as the trackers and peers report
+msgid "Other seeds"
+msgstr ""
+
 #. text in settingsio.rs
 #. Import settings: heading over the rest of the changes
 msgid "Other settings"
@@ -9242,6 +9303,11 @@ msgstr "ئېلىپ يۈرۈشكە ئەپلىك نەشرى"
 #. a country's name (where a download's server is)
 msgid "Portugal"
 msgstr "پورتۇگالىيە"
+
+#. text in the Add torrent window
+#. Torrent settings → Encryption: encrypt connections to peers, but connect to peers without encryption too
+msgid "Prefer encrypted connections"
+msgstr ""
 
 #. text in debrid.rs
 #. Options → Accounts: a debrid account with premium (no end date given)
@@ -9835,6 +9901,11 @@ msgstr "تەلەپ ماۋزۇلىرى، ھەر قۇرغا بىر (ئىسمى: ق
 msgid "Requests on this page: {n}"
 msgstr "بۇ بەتتىكى تەلەپلەر: {n}"
 
+#. text in the Add torrent window
+#. Torrent settings → Encryption: connect only to peers that encrypt (fewer peers)
+msgid "Require encrypted connections"
+msgstr ""
+
 #. text in a dialog box
 #. button in the Columns dialog: put the columns back as they first were (order, widths, all shown)
 msgid "Reset"
@@ -10094,6 +10165,7 @@ msgid "Save the unfinished download to"
 msgstr ""
 
 #. text in batchphone.rs; text in a dialog box; text in gallerydlg.rs; text in galleryphone.rs; text in grabberphone.rs; text in the Options window; text in phonesettings.rs; text in a download's Properties window; text in the Add torrent window; text in torrentphone.rs; text in the Download video window; text in videophone.rs
+#. Download File Info: label before the folder the file is saved in (its name has a box of its own under it)
 #. the phone's Add a link sheet: where the file is saved
 #. tab title: where downloads are saved
 #. the phone's Properties: the folder the file is saved in
@@ -10221,6 +10293,11 @@ msgstr "دوكلاتنى كۆرۈش"
 #. crash report window link: shows exactly the data an automatic crash report sends
 msgid "See what's sent"
 msgstr "نېمە ئەۋەتىلگەنلىكىنى كۆرۈش"
+
+#. text in the Add torrent window
+#. Torrent settings: the hover text of "Stop sharing once other seeds reach"
+msgid "Seeds are peers that have the whole torrent. MDM counts them from what the trackers report and from the peers it meets."
+msgstr ""
 
 #. text in preview.rs
 #. the preview pane when no download is selected, under its title
@@ -10554,6 +10631,12 @@ msgstr "{time} ھەمبەھىرلەنگەندىن كېيىن ھەمبەھىرل�
 #. event log entry, past tense: a finished torrent stopped being shared to others because its share ratio (sent ÷ received) reached the limit set in Torrent settings; {ratio} = e.g. 2.00
 msgid "Sharing stopped: the share ratio reached {ratio}"
 msgstr "ھەمبەھىرلەش توختىتىلدى: ھەمبەھىرلەش نىسبىتى {ratio} غا يەتتى"
+
+#. message or event log entry in the main window
+#. event log entry, past tense: a finished torrent stopped being shared because enough other people now have the whole torrent (seeds), the number set in Torrent settings; {count} = e.g. 2
+#. {count} = a number (keep the braces as they are)
+msgid "Sharing stopped: {count} other seeds have the whole torrent"
+msgstr ""
 
 #. message or event log entry in the main window
 #. event log entry on a finished torrent when re-attaching it to keep sharing failed; {error} = why
@@ -11397,6 +11480,11 @@ msgstr "تىزىشنى توختىتىش"
 msgid "Stop main download queue"
 msgstr "ئاساسىي چۈشۈرۈش ئىسكىلاتىنى توختات"
 
+#. text in phonesettings.rs; text in settingsnames.rs
+#. the phone's Settings → Torrents: a switch; the number of other seeds (peers with the whole torrent) is under it
+msgid "Stop once enough other seeds share it"
+msgstr ""
+
 #. text in phonetorrent.rs; text in sharelimits.rs
 #. the phone's torrent page: a button: stop sharing a finished torrent with other people
 #. Share limits, what happens once a limit is reached: the torrent stops being shared and stays in the list
@@ -11412,6 +11500,11 @@ msgstr "ھەمبەھىرلەش ۋاقتى توشقاندا ھەمبەھىرلە�
 #. Torrent settings, under "Keep sharing": stop sharing a finished torrent once its share ratio (sent ÷ received) reaches the number in the box after it
 msgid "Stop sharing at a share ratio of"
 msgstr "ھەمبەھىرلەش نىسبىتىگە يەتكەندە ھەمبەھىرلەشنى توختات"
+
+#. text in the Add torrent window
+#. Torrent settings, under "Keep sharing": or stop sharing a finished torrent once the number of other seeds (peers that have the whole torrent) reaches the number in the box after it
+msgid "Stop sharing once other seeds reach"
+msgstr ""
 
 #. text in phonesettings.rs; text in settingsnames.rs; checkbox in the Add torrent window
 #. Torrent settings: stop listening when nothing needs the torrent engine
@@ -13746,15 +13839,11 @@ msgstr "كەم دېگەندە بىر مۇلازىمېتىر ئادرېسىنى �
 msgid "Type the category's name"
 msgstr "تۈرنىڭ نامىنى كىرگۈزۈڭ"
 
-#. text in phoneforms.rs
+#. text in a dialog box; text in phoneforms.rs
+#. why Start Download is greyed in Download File Info: the File name box is empty, or names a folder
 #. Move/Rename on a phone: the file name field is empty
 msgid "Type the file's name"
 msgstr "ھۆججەتنىڭ نامىنى كىرگۈزۈڭ"
-
-#. text in a dialog box
-#. why Start Download is greyed in Download File Info
-msgid "Type the file's name in Save As"
-msgstr "«باشقا نامدا ساقلا»غا ھۆججەت نامىنى كىرگۈزۈڭ"
 
 #. text in the settings
 #. Options → DNS over TLS: the server's name (as its certificate shows it) is missing
@@ -14488,6 +14577,21 @@ msgstr "تور"
 msgid "Web page:"
 msgstr "تور بېتى:"
 
+#. text in torrent downloads
+#. a torrent's Peers tab: a web seed (a web server with the torrent's files) the torrent uses
+msgid "Web seed"
+msgstr ""
+
+#. text in torrent downloads
+#. a torrent's Peers tab: a web seed (a web server with the torrent's files) a piece is being downloaded from now
+msgid "Web seed, downloading"
+msgstr ""
+
+#. text in torrent downloads
+#. a torrent's Peers tab: a web seed (a web server with the torrent's files) MDM stopped using: it sent bad data or kept failing
+msgid "Web seed, dropped"
+msgstr ""
+
 #. text in the Scheduler window
 msgid "Wednesday"
 msgstr "چارشەنبە"
@@ -14767,7 +14871,8 @@ msgstr "يىل، ئاي، كۈن"
 msgid "Yemen"
 msgstr "يەمەن"
 
-#. button in a dialog box; text in a dialog box; text in the Options window; text in a download's progress window
+#. button in a dialog box; text in a dialog box; text in the Options window; text in a download's progress window; text in torrent downloads
+#. a torrent's Peers tab, the Encrypted column: the connection to this peer is encrypted
 msgid "Yes"
 msgstr "ھەئە"
 
@@ -15040,6 +15145,11 @@ msgstr "{browser}: كېڭەيتمە {version} باغلاندى"
 #. the tooltip of where a download's server is: {cdn} is a content delivery network's name (Cloudflare…)
 msgid "{cdn} serves this file: the place is its server's, often near you, not the site owner's."
 msgstr "{cdn} بۇ ھۆججەتنى تەمىنلەيدۇ: كۆرسىتىلگەن ئورۇن ئۇنىڭ مۇلازىمېتىرىنىڭ ئورنى بولۇپ، كۆپىنچە سىزگە يېقىن بولىدۇ؛ تور بېكەت ئىگىسىنىڭ ئورنى ئەمەس."
+
+#. text in torrent downloads
+#. a torrent's Peers tab: {client} = the peer's torrent program (e.g. qBittorrent 5.0), and the connection to it is encrypted
+msgid "{client}, encrypted"
+msgstr ""
 
 #. text in the download list
 #. {column} = a column title (keep the braces as they are)
