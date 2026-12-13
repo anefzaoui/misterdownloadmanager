@@ -95,7 +95,10 @@ fn captured_name(cmd: &ipc::Command) -> Option<&str> {
 
 /// The browser's hand-over of `url` as [`crate::freshlink`] compares downloads: None for one
 /// the browser didn't hand over with a file name (Add URL, the command line, a script).
-fn handed_over<'a>(url: &'a url::Url, cmd: &'a ipc::Command) -> Option<crate::freshlink::Offer<'a>> {
+fn handed_over<'a>(
+    url: &'a url::Url,
+    cmd: &'a ipc::Command,
+) -> Option<crate::freshlink::Offer<'a>> {
     Some(crate::freshlink::Offer {
         url,
         name: captured_name(cmd)?,
@@ -27466,7 +27469,12 @@ mod start_disk_tests {
         assert_eq!(app.file_infos.len(), 2, "another size is another file");
         // Every window taken: the same file waits once.
         for n in 0..FILE_INFOS_MOST {
-            hand_over(&mut app, &format!("f{n}.bin?auth=x"), &format!("f{n}.bin"), 1);
+            hand_over(
+                &mut app,
+                &format!("f{n}.bin?auth=x"),
+                &format!("f{n}.bin"),
+                1,
+            );
         }
         let waiting = app.file_info_waiting.len();
         assert!(waiting > 0, "some wait");

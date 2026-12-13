@@ -335,7 +335,10 @@ mod tests {
         assert!(same_file(&a, &handed(&second, "lab.ZIP", None)));
         // Another size, another name, another site: another file.
         assert!(!same_file(&a, &handed(&second, "Lab.zip", Some(4_000_000))));
-        assert!(!same_file(&a, &handed(&second, "Lab (2).zip", Some(5_000_000))));
+        assert!(!same_file(
+            &a,
+            &handed(&second, "Lab (2).zip", Some(5_000_000))
+        ));
         let elsewhere = url("https://files.example.org/Lab.zip");
         let other_site = Offer {
             page: Some("https://files.example.org/"),
@@ -350,7 +353,10 @@ mod tests {
             &handed(&other_path, "Lab.zip", None)
         ));
         // No name from the browser, or one side from a private window: never.
-        assert!(!same_file(&handed(&first, "", None), &handed(&second, "", None)));
+        assert!(!same_file(
+            &handed(&first, "", None),
+            &handed(&second, "", None)
+        ));
         let private = Offer {
             private: true,
             ..handed(&second, "Lab.zip", Some(5_000_000))
