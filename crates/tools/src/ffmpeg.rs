@@ -68,7 +68,22 @@ pub fn build() -> Option<&'static str> {
 /// ffmpeg comes with its runtime. Where it doesn't, the person's own (chosen in Helpers) or the
 /// system's is used.
 pub fn available() -> bool {
-    build().is_some() && !std::path::Path::new("/.flatpak-info").is_file()
+    build().is_some() && !in_flatpak()
+}
+
+/// Whether MDM runs in a Flatpak (its `/.flatpak-info`). Looked at once per run: [`available`] is
+/// asked as windows are painted, and the window's thread makes no file call frame after frame
+/// (diskwatch.rs). Linux only: a Flatpak runs nowhere else, and Windows would look on its drive.
+fn in_flatpak() -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        static IN: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        *IN.get_or_init(|| std::path::Path::new("/.flatpak-info").is_file())
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        false
+    }
 }
 
 /// [`build`] for a system and a processor, as Rust names them (`std::env::consts`). Windows 7's
