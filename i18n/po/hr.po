@@ -199,11 +199,31 @@ msgstr[1] "Čekaju još {n} preuzimanja. Želite li ih i njih otkazati?"
 msgstr[2] "Čeka još {n} preuzimanja. Želite li ih i njih otkazati?"
 
 #. count in a dialog box
-#. under "Also delete the files from disk", after the line saying how many files go to the Recycle Bin or Trash: how many other finished files are deleted for good, with no way to restore them (their drive has no bin, or the bin is off or too small)
+#. under "Also delete the files from disk", while it is ticked: how many finished files are deleted for good, with no way to restore them (Options → General → "Delete files for good" is ticked)
 #. {n} = a number (keep the braces as they are)
 msgctxt "@plural"
 msgid "This also deletes {n} finished file for good."
 msgid_plural "This also deletes {n} finished files for good."
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#. count in a dialog box
+#. under "Also delete the files from disk", while it is ticked (Windows): how many finished files are deleted for good, with no way to restore them, because the Recycle Bin can't take them (their drive has none, such as a network share or a USB stick, or the bin is turned off or too small for them)
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "This also deletes {n} finished file for good: the Recycle Bin can't take it."
+msgid_plural "This also deletes {n} finished files for good: the Recycle Bin can't take them."
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#. count in a dialog box
+#. under "Also delete the files from disk", while it is ticked (macOS, Linux): how many finished files are deleted for good, with no way to restore them, because the Trash can't take them (their drive has none, such as a network drive or one other than the home folder's)
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "This also deletes {n} finished file for good: the Trash can't take it."
+msgid_plural "This also deletes {n} finished files for good: the Trash can't take them."
 msgstr[0] ""
 msgstr[1] ""
 msgstr[2] ""
@@ -2840,6 +2860,16 @@ msgid "Checked, a crash, freeze or internal error is reported to MDM's developer
 msgstr "Ako je označeno, rušenje, zamrzavanje ili interna pogreška automatski se prijavljuju razvojnim inženjerima programa MDM: na kojem se mjestu u kodu programa MDM problem dogodio te koja se verzija programa MDM izvodila na kojem sustavu. Osobni se podaci ne šalju. Ako nije označeno, prozor izvješća o rušenju nudi slanje svakog izvješća putem vašeg preglednika"
 
 #. text in the Options window
+#. tooltip of "Delete files for good, without the Recycle Bin" (Windows)
+msgid "Checked, a finished file deleted with its download is deleted for good and can't be restored; unchecked, it goes to the Recycle Bin where its drive has one. The question before deleting says which"
+msgstr ""
+
+#. text in the Options window
+#. tooltip of "Delete files for good, without the Trash" (macOS, Linux)
+msgid "Checked, a finished file deleted with its download is deleted for good and can't be restored; unchecked, it goes to the Trash where its drive has one. The question before deleting says which"
+msgstr ""
+
+#. text in the Options window
 #. tooltip of the close-setting: checked keeps MDM running when the window closes, in the notification area when available or else the taskbar; downloads continue; unchecked closing quits
 msgid "Checked, closing the window keeps MDM running: it hides in the notification area when available, or minimizes to the taskbar otherwise, and downloads continue; unchecked, closing quits MDM"
 msgstr "Ako je označeno, zatvaranje prozora ostavlja MDM pokrenutim: skriva se u području obavijesti ako je dostupno ili se inače minimizira na programsku traku, a preuzimanja se nastavljaju; ako nije označeno, MDM se zatvara."
@@ -3661,6 +3691,16 @@ msgstr "Izbriši kategoriju"
 msgid "Delete every download counted in the statistics, for all periods? This can't be undone. The downloads in the list and their files stay as they are."
 msgstr ""
 
+#. text in the Options window; text in settingsnames.rs
+#. checkbox, Options → General (Windows): a finished file deleted with its download is deleted for good, not moved to the Recycle Bin (unticked: it goes to the Recycle Bin where its drive has one)
+msgid "Delete files for good, without the Recycle Bin"
+msgstr ""
+
+#. text in the Options window
+#. checkbox, Options → General (macOS, Linux): a finished file deleted with its download is deleted for good, not moved to the Trash (unticked: it goes to the Trash where its drive has one)
+msgid "Delete files for good, without the Trash"
+msgstr ""
+
 #. message or event log entry in the main window
 #. title of the notice when Delete Missing finds no finished download whose file is gone
 msgid "Delete Missing"
@@ -4419,6 +4459,17 @@ msgstr "Prazno: preglednikovo ili ono postavljeno u Mogućnostima"
 msgid "empty: {n}, as in Options"
 msgstr "prazno: {n}, kao u Mogućnostima"
 
+#. text in a download's progress window; text in torrent downloads
+#. column title (narrow): whether the connection to the peer is encrypted (#2654); its cells say Yes or nothing
+#. a torrent's Peers tab: the connection to this peer is encrypted (its program unknown)
+msgid "Encrypted"
+msgstr ""
+
+#. text in phonesettings.rs; text in settingsnames.rs; text in the Add torrent window
+#. Torrent settings: the caption before the encryption choice (connections to peers encrypted or not)
+msgid "Encryption:"
+msgstr ""
+
 #. text in crashui.rs
 #. crash report window button: end the frozen MDM and start it again
 msgid "End and restart MDM"
@@ -4823,6 +4874,7 @@ msgid "File Name"
 msgstr "Naziv datoteke"
 
 #. text in a dialog box; text in phoneforms.rs; text in the Download video window; text in videophone.rs
+#. Download File Info: label before the file's name (its folder is in Save to, above)
 #. Move/Rename on a phone: the label over the file's new name
 msgid "File name"
 msgstr "Naziv datoteke"
@@ -8517,6 +8569,11 @@ msgstr "listopad"
 msgid "Off"
 msgstr "Isključeno"
 
+#. text in the Add torrent window
+#. Torrent settings → Encryption: never encrypt connections to peers
+msgid "Off (plain connections only)"
+msgstr ""
+
 #. tooltip (why a control is greyed) in the Add torrent window
 #. why "Connect over uTP too" is greyed in Torrent settings: the proxy is on
 msgid "Off with the proxy: uTP goes over UDP, which a SOCKS5 proxy doesn't carry"
@@ -8979,6 +9036,12 @@ msgstr "Ostalo"
 msgid "Other addresses of the same file, separated by spaces"
 msgstr "Druge adrese iste datoteke, odvojene razmacima"
 
+#. text in phonesettings.rs; text in a download's progress window; text in settingsnames.rs
+#. the phone's Settings → Torrents: a row; the number of other seeds (peers that have the whole torrent) at which sharing stops
+#. a torrent's General tab: how many others have the whole torrent and share it (seeds), as the trackers and peers report
+msgid "Other seeds"
+msgstr ""
+
 #. text in settingsio.rs
 #. Import settings: heading over the rest of the changes
 msgid "Other settings"
@@ -9321,6 +9384,11 @@ msgstr "Prijenosni primjerak"
 #. a country's name (where a download's server is)
 msgid "Portugal"
 msgstr "Portugal"
+
+#. text in the Add torrent window
+#. Torrent settings → Encryption: encrypt connections to peers, but connect to peers without encryption too
+msgid "Prefer encrypted connections"
+msgstr ""
 
 #. text in debrid.rs
 #. Options → Accounts: a debrid account with premium (no end date given)
@@ -9919,6 +9987,11 @@ msgstr "Zaglavlja zahtjeva, jedno po retku (Naziv: vrijednost):"
 msgid "Requests on this page: {n}"
 msgstr "Zahtjevi na ovoj stranici: {n}"
 
+#. text in the Add torrent window
+#. Torrent settings → Encryption: connect only to peers that encrypt (fewer peers)
+msgid "Require encrypted connections"
+msgstr ""
+
 #. text in a dialog box
 #. button in the Columns dialog: put the columns back as they first were (order, widths, all shown)
 msgid "Reset"
@@ -10178,6 +10251,7 @@ msgid "Save the unfinished download to"
 msgstr ""
 
 #. text in batchphone.rs; text in a dialog box; text in gallerydlg.rs; text in galleryphone.rs; text in grabberphone.rs; text in the Options window; text in phonesettings.rs; text in a download's Properties window; text in the Add torrent window; text in torrentphone.rs; text in the Download video window; text in videophone.rs
+#. Download File Info: label before the folder the file is saved in (its name has a box of its own under it)
 #. the phone's Add a link sheet: where the file is saved
 #. tab title: where downloads are saved
 #. the phone's Properties: the folder the file is saved in
@@ -10305,6 +10379,11 @@ msgstr "Prikaži izvješće"
 #. crash report window link: shows exactly the data an automatic crash report sends
 msgid "See what's sent"
 msgstr "Prikaži što se šalje"
+
+#. text in the Add torrent window
+#. Torrent settings: the hover text of "Stop sharing once other seeds reach"
+msgid "Seeds are peers that have the whole torrent. MDM counts them from what the trackers report and from the peers it meets."
+msgstr ""
 
 #. text in preview.rs
 #. the preview pane when no download is selected, under its title
@@ -10638,6 +10717,12 @@ msgstr "Dijeljenje je zaustavljeno nakon dijeljenja tijekom {time}"
 #. event log entry, past tense: a finished torrent stopped being shared to others because its share ratio (sent ÷ received) reached the limit set in Torrent settings; {ratio} = e.g. 2.00
 msgid "Sharing stopped: the share ratio reached {ratio}"
 msgstr "Dijeljenje je zaustavljeno: omjer dijeljenja dosegao je {ratio}"
+
+#. message or event log entry in the main window
+#. event log entry, past tense: a finished torrent stopped being shared because enough other people now have the whole torrent (seeds), the number set in Torrent settings; {count} = e.g. 2
+#. {count} = a number (keep the braces as they are)
+msgid "Sharing stopped: {count} other seeds have the whole torrent"
+msgstr ""
 
 #. message or event log entry in the main window
 #. event log entry on a finished torrent when re-attaching it to keep sharing failed; {error} = why
@@ -11481,6 +11566,11 @@ msgstr "Zaustavi popisivanje"
 msgid "Stop main download queue"
 msgstr "Zaustavi glavni red čekanja za preuzimanje"
 
+#. text in phonesettings.rs; text in settingsnames.rs
+#. the phone's Settings → Torrents: a switch; the number of other seeds (peers with the whole torrent) is under it
+msgid "Stop once enough other seeds share it"
+msgstr ""
+
 #. text in phonetorrent.rs; text in sharelimits.rs
 #. the phone's torrent page: a button: stop sharing a finished torrent with other people
 #. Share limits, what happens once a limit is reached: the torrent stops being shared and stays in the list
@@ -11496,6 +11586,11 @@ msgstr "Zaustavi dijeljenje nakon dijeljenja tijekom"
 #. Torrent settings, under "Keep sharing": stop sharing a finished torrent once its share ratio (sent ÷ received) reaches the number in the box after it
 msgid "Stop sharing at a share ratio of"
 msgstr "Zaustavi dijeljenje pri omjeru dijeljenja od"
+
+#. text in the Add torrent window
+#. Torrent settings, under "Keep sharing": or stop sharing a finished torrent once the number of other seeds (peers that have the whole torrent) reaches the number in the box after it
+msgid "Stop sharing once other seeds reach"
+msgstr ""
 
 #. text in phonesettings.rs; text in settingsnames.rs; checkbox in the Add torrent window
 #. Torrent settings: stop listening when nothing needs the torrent engine
@@ -13830,15 +13925,11 @@ msgstr "Upišite barem jednu adresu poslužitelja."
 msgid "Type the category's name"
 msgstr "Upišite naziv kategorije"
 
-#. text in phoneforms.rs
+#. text in a dialog box; text in phoneforms.rs
+#. why Start Download is greyed in Download File Info: the File name box is empty, or names a folder
 #. Move/Rename on a phone: the file name field is empty
 msgid "Type the file's name"
 msgstr "Upišite naziv datoteke"
-
-#. text in a dialog box
-#. why Start Download is greyed in Download File Info
-msgid "Type the file's name in Save As"
-msgstr "Upišite naziv datoteke u polje Spremi kao"
 
 #. text in the settings
 #. Options → DNS over TLS: the server's name (as its certificate shows it) is missing
@@ -14572,6 +14663,21 @@ msgstr "Web"
 msgid "Web page:"
 msgstr "Web-stranica:"
 
+#. text in torrent downloads
+#. a torrent's Peers tab: a web seed (a web server with the torrent's files) the torrent uses
+msgid "Web seed"
+msgstr ""
+
+#. text in torrent downloads
+#. a torrent's Peers tab: a web seed (a web server with the torrent's files) a piece is being downloaded from now
+msgid "Web seed, downloading"
+msgstr ""
+
+#. text in torrent downloads
+#. a torrent's Peers tab: a web seed (a web server with the torrent's files) MDM stopped using: it sent bad data or kept failing
+msgid "Web seed, dropped"
+msgstr ""
+
 #. text in the Scheduler window
 msgid "Wednesday"
 msgstr "Srijeda"
@@ -14851,7 +14957,8 @@ msgstr "Godina, mjesec, dan"
 msgid "Yemen"
 msgstr "Jemen"
 
-#. button in a dialog box; text in a dialog box; text in the Options window; text in a download's progress window
+#. button in a dialog box; text in a dialog box; text in the Options window; text in a download's progress window; text in torrent downloads
+#. a torrent's Peers tab, the Encrypted column: the connection to this peer is encrypted
 msgid "Yes"
 msgstr "Da"
 
@@ -15124,6 +15231,11 @@ msgstr "{browser}: proširenje {version} je povezano"
 #. the tooltip of where a download's server is: {cdn} is a content delivery network's name (Cloudflare…)
 msgid "{cdn} serves this file: the place is its server's, often near you, not the site owner's."
 msgstr "{cdn} poslužuje ovu datoteku: mjesto je poslužitelja, često blizu vas, a ne vlasnika web-mjesta."
+
+#. text in torrent downloads
+#. a torrent's Peers tab: {client} = the peer's torrent program (e.g. qBittorrent 5.0), and the connection to it is encrypted
+msgid "{client}, encrypted"
+msgstr ""
 
 #. text in the download list
 #. {column} = a column title (keep the braces as they are)
