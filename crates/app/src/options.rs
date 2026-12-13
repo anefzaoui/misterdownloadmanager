@@ -2000,6 +2000,9 @@ impl OptionsDialog {
         {
             self.sub = Some(Sub::Keys(self.s.capture_opened));
         }
+        // The last two rows only 7 px lower, not a whole row: the gap under Keys gives the rest,
+        // so the panels row keeps its space above OK (#2661).
+        let o = o - vec2(0.0, 8.0);
         // Its button as the panels' below it: as wide as its label, the caption ending 6 px before
         // it (a fixed 103 px button at 289 ran 24 px over the end of the caption).
         let menu_at = fit_right("Edit...");
@@ -9203,10 +9206,10 @@ mod tests {
         let ctx = context();
         let settings = Settings::default();
         let mut dlg = OptionsDialog::new(&settings, std::path::Path::new("."), Vec::new());
-        // The tray panel's row is the 10th, the Dock's the 11th (then Send crash reports
-        // automatically, #2707).
+        // The tray panel's row is the 11th, the Dock's the 12th (then Send crash reports
+        // automatically, #2707), after Delete files for good (#2661).
         let row = |k: f32| GENERAL_TOP + GENERAL_STEP * k + 6.0;
-        let (panel, dock) = (row(9.0), row(10.0));
+        let (panel, dock) = (row(10.0), row(11.0));
         frame(&ctx, Vec::new(), |ui| dlg.general(ui, Pos2::ZERO));
         click(&ctx, pos2(36.0, dock), |ui| dlg.general(ui, Pos2::ZERO));
         assert!(dlg.s.hide_dock_on_close);
