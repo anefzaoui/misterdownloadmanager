@@ -2468,6 +2468,24 @@ impl Item {
         }
     }
 
+    /// What Preview plays of this running video now (#2541): its stream under way in pieces,
+    /// joined so far from its start; or why nothing (nothing runs: not yet).
+    pub fn video_preview(&self) -> Result<mdm_tools::pieces::Growing, mdm_tools::video::NoPreview> {
+        match self.live.as_ref().map(|l| &*l.dl) {
+            Some(Job::Video { job, .. }) => job.preview(),
+            _ => Err(mdm_tools::video::NoPreview::NotYet),
+        }
+    }
+
+    /// The part files a player held as this running video's streams ended (#2541): Preview's
+    /// leftovers, removed once it lets go.
+    pub fn video_preview_kept(&self) -> Vec<PathBuf> {
+        match self.live.as_ref().map(|l| &*l.dl) {
+            Some(Job::Video { job, .. }) => job.preview_kept(),
+            _ => Vec::new(),
+        }
+    }
+
     /// A running live stream's download: recording, or its recording being saved
     /// ([`Job::live_state`]); `None` when nothing runs.
     pub fn live_state(&self) -> Option<mdm_tools::video::LiveState> {

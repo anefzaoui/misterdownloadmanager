@@ -5710,6 +5710,18 @@ impl App {
                     self.run(Cmd::TogglePreview, None, ctx);
                 }
             }
+            // Preview of the third download shown (`preview-download:3`), as its right-click
+            // menu's Preview runs it, with no menu opened (#2541's checks).
+            "preview-download" => {
+                let shown = self.shown_ids();
+                if let Some(id) = tab
+                    .parse::<usize>()
+                    .ok()
+                    .and_then(|n| shown.get(n.checked_sub(1)?).copied())
+                {
+                    self.run(Cmd::Preview, Some(id), ctx);
+                }
+            }
             // The list's selection (checks of what depends on it, screenshots): `select:3` the
             // third download shown, `select:all`, `select:none`.
             "select" => {
@@ -9912,12 +9924,28 @@ impl App {
         {
             return;
         }
+        // A previewed video's streams (#2541): the part files their pieces were copied from, a
+        // player holding them as they were all in, are Preview's, and go once it lets go. Taken
+        // while the video runs (its job says which).
+        for i in &mut self.items {
+            if i.video.is_none() || !self.previews.iter().any(|(id, _)| *id == i.id) {
+                continue;
+            }
+            for part in i.video_preview_kept() {
+                if !i.preview_made.contains(&part) {
+                    i.preview_made.push(part);
+                    self.dirty = true;
+                }
+            }
+        }
         let ended: Vec<(u64, PathBuf)> = self
             .previews
             .iter()
             .filter(|(id, file)| {
                 !self.items.iter().any(|i| {
-                    i.id == *id && i.status != Status::Complete && preview_file(i) == *file
+                    i.id == *id
+                        && i.status != Status::Complete
+                        && previewed_now(i).as_ref() == Some(file)
                 })
             })
             .cloned()
@@ -9926,7 +9954,10 @@ impl App {
         for (id, file) in ended {
             // Finished while a player held its part file: the engine couldn't rename it, and
             // left the file a second name of it (or a copy); that part is Preview's too, and
-            // goes once the player lets go.
+            // goes once the player lets go. A video's are taken above, as they come.
+            if self.items.iter().any(|i| i.id == id && i.video.is_some()) {
+                continue;
+            }
             let part = mdm_engine::naming::part_path(&file);
             if let Some(i) = self.items.iter_mut().find(|i| i.id == id)
                 && i.status == Status::Complete
@@ -13917,6 +13948,30 @@ impl App {
                         }
                         dialogs::preview_torrent(file);
                     }
+                } else if let Some(i) = target.and_then(|id| {
+                    self.items
+                        .iter_mut()
+                        .find(|i| i.id == id && i.video.is_some() && i.live.is_some())
+                }) {
+                    // A video from a page (#2541): its stream under way in pieces, joined so far
+                    // from its start, opened as what the pieces hold (`.ts` for MPEG-TS).
+                    match i.video_preview() {
+                        Ok(g) => {
+                            let ext = g.container.map_or("ts", |c| c.ext());
+                            let file = i.dest.with_extension(ext);
+                            let link = preview_link_for(i, &file);
+                            self.dirty |= link.1;
+                            if !self
+                                .previews
+                                .iter()
+                                .any(|(id, f)| *id == i.id && *f == g.part)
+                            {
+                                self.previews.push((i.id, g.part.clone()));
+                            }
+                            dialogs::preview_stream(&g.part, &file, link.0.is_some());
+                        }
+                        Err(why) => dialogs::cannot_preview_video(&i.file_name, &why),
+                    }
                 } else if let Some((i, file)) = target
                     .and_then(|id| self.items.iter_mut().find(|i| i.id == id))
                     .and_then(|i| previewable_file(i).map(|f| (i, f)))
@@ -13924,16 +13979,9 @@ impl App {
                     if let Some(l) = &i.live {
                         l.dl.set_sequential();
                     }
-                    // The link's name is Preview's only when it made it before or it is free:
-                    // what it makes is recorded with the download, and only that is removed.
-                    let link = dialogs::preview_link_of(&file)
-                        .filter(|l| i.preview_made.contains(l) || !l.exists());
-                    if let Some(l) = &link
-                        && !i.preview_made.contains(l)
-                    {
-                        i.preview_made.push(l.clone());
-                        self.dirty = true;
-                    }
+                    let link = preview_link_for(i, &file);
+                    self.dirty |= link.1;
+                    let link = link.0;
                     if !self
                         .previews
                         .iter()
@@ -16213,16 +16261,10 @@ impl App {
             && it.is_some_and(|i| {
                 i.torrent.is_none() && i.remote.is_none() && i.gallery.is_none() && i.zip.is_none()
             });
-        // Only what a player shows before it is complete (#1682): a video or a sound file.
-        let previewable = it.is_some_and(|i| {
-            !done
-                && i.video.is_none()
-                && i.downloaded > 0
-                && match &i.torrent {
-                    Some(t) => crate::torrents::preview_file(t).is_some(),
-                    None => previewable_file(i).is_some(),
-                }
-        });
+        // Only what a player shows before it is complete (#1682): a video or a sound file; a
+        // running video from a page (#2541), whose stream in pieces plays as it comes (or which
+        // says why it can't).
+        let previewable = it.is_some_and(|i| !done && previewable_item(i));
         let mut entries = vec![
             // i18n: verb: opens the downloaded file
             I("Open", Cmd::Open, done, false),
@@ -29866,6 +29908,41 @@ fn preview_file(i: &Item) -> PathBuf {
         .as_ref()
         .and_then(|l| l.dl.snapshot().file)
         .unwrap_or_else(|| i.dest.clone())
+}
+
+/// Whether Preview is offered for unfinished download `i` (#1682): a torrent's video or sound
+/// file, an unfinished video or sound file with data in it, or a running video from a page
+/// (#2541), which plays its stream in pieces as it comes or says why it can't.
+fn previewable_item(i: &Item) -> bool {
+    match &i.torrent {
+        Some(t) => i.downloaded > 0 && crate::torrents::preview_file(t).is_some(),
+        None if i.video.is_some() => i.live.is_some() && i.remote.is_none(),
+        None => previewable_file(i).is_some(),
+    }
+}
+
+/// The preview link Preview opens `file` by for download `i` (`dialogs::preview_link_of`), and
+/// whether the list changed: the link's name is Preview's only when it made it before or it is
+/// free; what it makes is recorded with the download, and only that is removed.
+fn preview_link_for(i: &mut Item, file: &std::path::Path) -> (Option<PathBuf>, bool) {
+    let link = dialogs::preview_link_of(file).filter(|l| i.preview_made.contains(l) || !l.exists());
+    let mut changed = false;
+    if let Some(l) = &link
+        && !i.preview_made.contains(l)
+    {
+        i.preview_made.push(l.clone());
+        changed = true;
+    }
+    (link, changed)
+}
+
+/// What download `i`'s Preview opens now, to tell when it is over: its part file's name for a
+/// file (`preview_file`), the part of the stream under way for a video from a page (#2541).
+fn previewed_now(i: &Item) -> Option<PathBuf> {
+    if i.video.is_some() {
+        return i.video_preview().ok().map(|g| g.part);
+    }
+    Some(preview_file(i))
 }
 
 /// The file Preview may open for a download that isn't a torrent: an unfinished file of this
