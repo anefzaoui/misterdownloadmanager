@@ -3441,6 +3441,13 @@ Everything below ships together, in version 0.6.0, the next release.
   or not (a `#` part at its end doesn't count); **Add URL** still takes it
   ([#2666](https://github.com/anefzaoui/misterdownloadmanager/issues/2666), in
   [#2739](https://github.com/anefzaoui/misterdownloadmanager/issues/2739))
+- ✅ Link grabber: magnet links listed next to web links (also from the browser's **Download all
+  links** and Add URL's page files), each torrent once; the queue the links go to chosen in the
+  window and remembered; Batch download is a tab of the same window, its addresses added to a
+  queue or to the list
+  ([#2676](https://github.com/anefzaoui/misterdownloadmanager/issues/2676),
+  [#2678](https://github.com/anefzaoui/misterdownloadmanager/issues/2678), in
+  [#2739](https://github.com/anefzaoui/misterdownloadmanager/issues/2739))
 
 ## Being worked on
 
