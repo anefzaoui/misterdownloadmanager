@@ -613,6 +613,10 @@ Everything below ships together, in version 0.6.0, the next release.
   drawing and starts again with it, as Windows 7's build does, instead of only saying it can't
   open its windows
   ([#2728](https://github.com/anefzaoui/misterdownloadmanager/issues/2728))
+- ✅ Uninstalling right after MDM quits removes the whole program: setup and the uninstaller now
+  wait for every copy of MDM's program to end, its crash-report helper included, before they
+  replace or remove its files
+  ([#2728](https://github.com/anefzaoui/misterdownloadmanager/issues/2728))
 - ✅ Dialogs: Enter on a focused check box, radio button or tab presses OK only, as in Windows;
   Space ticks the box (it ticked the box and pressed OK, so Options closed and lost the tick)
   (in [#2728](https://github.com/anefzaoui/misterdownloadmanager/issues/2728))
