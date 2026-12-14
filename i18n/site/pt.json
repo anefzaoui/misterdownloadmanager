@@ -38,10 +38,6 @@
    "source": "After a few months the list can hold hundreds of downloads. Here are four ways to get to the one you want.",
    "text": "Após alguns meses, a lista pode conter centenas de transferências. Eis quatro formas de encontrar o que procura."
   },
-  "0047e9c9d60888a2": {
-   "source": "32-bit Windows",
-   "text": "Windows de 32 bits"
-  },
   "004e6bd330d2ff80": {
    "source": "More peers for old torrents",
    "text": "Mais pares para torrents antigos"
@@ -121,10 +117,6 @@
   "0151a370a3fb8f94": {
    "source": "<g1>Subtitles</g1> applies to every video, as for a single one (<g2>Subtitles</g2>): saved beside each video, or put into it with <g3>Put them into the video</g3> (ffmpeg). The videos aren't looked up one by one, so the list offers <g4>All the uploader's</g4>, the language you chose last time, your interface language and English, each from the uploader or the site's automatic captions. A video that doesn't have the language chosen is saved without subtitles. A sound-only quality has none.",
    "text": "A opção <g1>Legendas</g1> aplica-se a todos os vídeos, tal como acontece num vídeo individual (<g2>Legendas</g2>): são guardadas junto a cada vídeo ou integradas no ficheiro com a opção <g3>Colocá-las no vídeo</g3> (requer o ffmpeg). Como os vídeos não são analisados um a um com antecedência, a lista disponibiliza <g4>Todas as do carregador</g4>, o último idioma selecionado, o idioma da interface e inglês, quer sejam do criador do conteúdo ou legendas automáticas do site. Se um vídeo não tiver o idioma escolhido, é guardado sem legendas. As opções com apenas som não incluem legendas."
-  },
-  "01579d403b821195": {
-   "source": "<x1/> pull requests",
-   "text": "<x1/> pull requests"
   },
   "0162b4768337d981": {
    "source": "<g1>A fresh link refused with 403 because of the IP family:</g1> some file hosts sign a download link for the address that loaded its page. When the browser loaded the page over IPv4 and MDM connected to the host over IPv6 (or the other way round), the host answered <g2>403 Forbidden</g2> and the fresh link looked broken or expired. MDM now asks once more over the other family when a download's first request gets 403 from a host that has addresses of both, in the file's information window too and on the connection it makes the way a browser does; if that works, the download's log says so (\"… refused over IPv6, downloading over IPv4\") and that download keeps to that family, when it is resumed too (after a restart as well). The choice is that download's alone: other downloads of the same host aren't touched. A link that both families refuse fails as before, other errors aren't asked again this way, and nothing changes through a proxy (the host sees the proxy's address).",
@@ -378,6 +370,10 @@
    "source": "{ratio} slower",
    "text": "{ratio} mais lento"
   },
+  "02d318828a0c14a0": {
+   "source": "<g1>5.20 GB is too big for this FAT32 drive (files up to 4 GB)</g1>: drives formatted as FAT32 (many USB sticks and memory cards) can't hold a file over 4 GB. Save it on another drive, or one formatted as NTFS or exFAT.",
+   "text": "<g1>5,20 GB é demasiado grande para esta unidade FAT32 (ficheiros até 4 GB)</g1>: unidades formatadas em FAT32 (muitas unidades USB e cartões de memória) não suportam ficheiros superiores a 4 GB. Guarde o ficheiro noutra unidade, ou numa formatada como NTFS ou exFAT."
+  },
   "02d5c0b3739b0bf1": {
    "source": "Hold <g1>Alt</g1> (<g2>Option</g2> on a Mac) while you click the link. The browser downloads it as a plain click would, and MDM leaves it alone.",
    "text": "Mantenha a tecla <g1>Alt</g1> premida (<g2>Option</g2> no Mac) ao clicar na ligação. O navegador transfere o ficheiro como num clique comum e o MDM ignora-o."
@@ -493,6 +489,10 @@
   "0380cf0fc16d9b67": {
    "source": "The browser add-on starts MDM when you click a download link and MDM isn't running. To stop that, see <g1>How do I stop MDM from catching downloads?</g1>.",
    "text": "A extensão do navegador inicia o MDM quando clica numa ligação de transferência e o MDM não está em execução. Para impedir isso, consulte <g1>Como impedir o MDM de capturar transferências?</g1>."
+  },
+  "039928a96855b774": {
+   "source": "For example, untick <g1>Show start download dialog</g1> and choose <g2>Don't show</g2>: a link clicked in the browser then opens no window until it finishes, and the download only appears in the list.",
+   "text": "Por exemplo, desmarque <g1>Mostrar diálogo Iniciar transferência</g1> e escolha <g2>Não mostrar</g2>: uma ligação clicada no navegador não abrirá qualquer janela até terminar, e a transferência só aparecerá na lista."
   },
   "03bae68544c72802": {
    "source": "<g1>Remember paired servers in the browser extension:</g1> the extension remembers paired servers and supports switching between them and <g2>This computer</g2> with a single click, keeping paired servers until <g3>×</g3> is clicked to unpair on both sides.",
@@ -821,10 +821,6 @@
   "05caddc26d59bc29": {
    "source": "A mirror that fails is dropped",
    "text": "Um mirror que falhe é ignorado"
-  },
-  "05d0611e4ee4c2f2": {
-   "source": "LinkedIn",
-   "text": "LinkedIn"
   },
   "05d0b33779393664": {
    "source": "<g1>Links a page sent aren't looked up</g1>: Link grabber shows them as <g2>Not looked up</g2>, and no request leaves for them, with or without your Sites Logins or debrid accounts, until you add them to the queue. Nothing is downloaded before that.",
@@ -1770,6 +1766,10 @@
    "source": "The remote control is off until you turn it on. It answers only the devices you paired, each removable at once in Options, and listens only on the computer's private network addresses, never on one the internet can reach. Everything goes over HTTPS, and web pages can't use it.",
    "text": "O controlo remoto está desativado até que o ative. Responde apenas aos dispositivos que emparelhou, cada um removível de imediato em Opções, e ouve apenas nos endereços de rede privada do computador, nunca num que a internet possa alcançar. Tudo é feito por HTTPS e as páginas web não o podem usar."
   },
+  "0c0bfd7a409f66f3": {
+   "source": "<g1>What a download's error means</g1> — 403 Forbidden, 404, the link expired, a busy server, a missing drive.",
+   "text": "<g1>O que significa o erro de uma transferência</g1> — 403 Proibido, 404, a ligação expirou, um servidor ocupado, uma unidade em falta."
+  },
   "0c13eec2a2e5a6da": {
    "source": "Download File Info with the file's name, size and folder",
    "text": "Informações do Ficheiro de Transferência com o nome, tamanho e pasta do ficheiro"
@@ -1853,6 +1853,10 @@
   "0c921703fe0b8b9f": {
    "source": "A browser that hands you the video.",
    "text": "Um navegador que lhe entrega o vídeo."
+  },
+  "0c96701a74776107": {
+   "source": "<g1>Linux</g1> on x86-64 with a desktop session, X11 or Wayland.",
+   "text": "<g1>Linux</g1> em x86-64 com uma sessão gráfica, X11 ou Wayland."
   },
   "0c9bfa704b26c7a2": {
    "source": "<g1>Proxy auto-config scripts (PAC) run in QuickJS</g1>, a much smaller JavaScript engine, with limits on memory and running time: a script that loops or grows forever now fails, as a broken script does (the download goes on with the default proxy settings), instead of holding it.",
@@ -1982,10 +1986,6 @@
    "source": "Portable: the <x1/> folder next to <x2/>.",
    "text": "Portátil: a pasta <x1/> ao lado de <x2/>."
   },
-  "0d8306faa7edacd7": {
-   "source": "<g1>setup-x86.exe</g1> · <g2>portable-x86.zip</g2> · <g3>x86.zip</g3>",
-   "text": "<g1>setup-x86.exe</g1> · <g2>portable-x86.zip</g2> · <g3>x86.zip</g3>"
-  },
   "0d8352dbb0168c05": {
    "source": "<g1>The browser add-on's button over sound players a page draws itself</g1> (<g2>#2324</g2>): a page that plays a sound from its own waveform and buttons and keeps its <x3/> out of sight showed no button. The button now shows over that player and downloads the sound's file, as it already did over a browser's own sound player: the file the <x4/> plays (Freesound's), or, when the page fetched the sound itself and plays it from memory (a player behind a sign-in may), the sound the tab loaded for it.",
    "text": "<g1>Botão da extensão do navegador sobre leitores de áudio personalizados da página</g1> (<g2>#2324</g2>): uma página que reproduza som através de botões e de uma onda sonora próprios e mantenha a etiqueta <x3/> oculta não mostrava qualquer botão. O botão passa agora a surgir sobre esse leitor e transfere o ficheiro de áudio, tal como já fazia no leitor de áudio nativo do navegador: o ficheiro reproduzido pela etiqueta <x4/> (como no Freesound) ou, quando a página transfere o som autonomamente e o reproduz a partir da memória (como acontece em leitores após início de sessão), o áudio carregado pelo separador para esse efeito."
@@ -2049,10 +2049,6 @@
   "0df1d34e66b3c915": {
    "source": "MDM lists every setting the import would change, its value now and the new one. Untick what you want to keep, and click <g1>Apply</g1>.",
    "text": "O MDM apresenta todas as definições que a importação alteraria, o valor atual e o novo valor. Desmarque as que pretender manter e clique em <g1>Aplicar</g1>."
-  },
-  "0df367957ad76d12": {
-   "source": "Ahmed Nefzaoui on X",
-   "text": "Ahmed Nefzaoui no X"
   },
   "0dff98c1e1a52cc2": {
    "source": "Mini mode",
@@ -4062,6 +4058,10 @@
    "source": "<g1>Force processes to terminate</g1> closes programs that would otherwise hold Windows up.",
    "text": "<g1>Forçar o encerramento dos processos</g1> fecha programas que, de outra forma, atrasariam o Windows."
   },
+  "1ca97795de6f0259": {
+   "source": "<g1>the server answered 404 Not Found</g1> or <g2>the server answered 410 Gone</g2>: there is no file at this address (any more). The file was moved or deleted, or the link was copied wrong. Open the page you got it from and start the download again there, or use <g3>Refresh download address</g3> to give this download the new link.",
+   "text": "<g1>o servidor respondeu 404 Not Found</g1> ou <g2>o servidor respondeu 410 Gone</g2>: não existe nenhum ficheiro neste endereço (ou já não existe). O ficheiro foi movido ou eliminado, ou o endereço foi copiado incorretamente. Abra a página onde o encontrou e inicie novamente a transferência a partir daí, ou use a opção <g3>Atualizar endereço de transferência</g3> para atribuir a esta transferência o novo endereço."
+  },
   "1cae9855c42bde14": {
    "source": "Alt+Enter",
    "text": "Alt+Enter"
@@ -4089,6 +4089,10 @@
   "1cd2ef5d87ec002a": {
    "source": "Made and kept up by volunteers, not by us. Each one installed the release's own files when we looked; check what yours installs against SHA256SUMS.txt.",
    "text": "Criados e mantidos por voluntários, não por nós. Cada um instalou os ficheiros da própria versão quando verificámos; compare o que o seu instala com SHA256SUMS.txt."
+  },
+  "1ce2b16f75c89b5f": {
+   "source": "<g1>cdn.example.com refused the connection</g1>: nothing at that address takes connections now, or something on your computer or network turned MDM away.",
+   "text": "<g1>cdn.example.com recusou a ligação</g1>: nada aceita ligações nesse endereço no momento, ou algum programa no computador ou na rede bloqueou o MDM."
   },
   "1cf41ca23f8271f4": {
    "source": "If the file changed on the server since you exported it (a new version under the same address), MDM finds it when the download resumes, says so, and downloads it again from the beginning instead of mixing two versions.",
@@ -4866,6 +4870,10 @@
    "source": "One download only",
    "text": "Apenas para uma transferência"
   },
+  "22e673bdd458d7b3": {
+   "source": "<g1>Start Download</g1> lets it go on.",
+   "text": "<g1>Iniciar transferência</g1> permite que continue."
+  },
   "22eb9ce302891640": {
    "source": "Yes. MDM accepts IDM's familiar command-line switches, comes with <x1/> for downloads from a terminal, and has a local, token-protected automation API that can list, pause, start and remove downloads. The API is off until you turn it on. See <g2>Command line and automation</g2>.",
    "text": "Sim. O MDM aceita os conhecidos parâmetros de linha de comandos do IDM, inclui <x1/> para transferências a partir de um terminal e tem uma API de automação local, protegida por token, que pode listar, pausar, iniciar e remover transferências. A API está desativada até que a ative. Consulte <g2>Linha de comandos e automação</g2>."
@@ -5166,6 +5174,10 @@
    "source": "<g1>macOS: a download from the browser brings up its Download File Info window alone.</g1> The main window came up with it, in front of the browser, as MDM was activated for the dialog; MDM's other windows now stay behind the program that was in front.",
    "text": "<g1>macOS: uma transferência a partir do navegador abre apenas a respetiva janela Informações do Ficheiro de Transferência.</g1> A janela principal surgia juntamente com ela, à frente do navegador, porque o MDM era ativado para a caixa de diálogo; as outras janelas do MDM ficam agora atrás do programa que estava em primeiro plano."
   },
+  "24df096976b533cc": {
+   "source": "The download's <g1>progress window</g1>, which opens when you click <g2>Start Download</g2>. Its title is the percentage and the file's name, such as <g3>2% film.mkv</g3>. Choose <g4>Don't show</g4> or <g5>Show minimized</g5> for it, as <g6>below</g6>.",
+   "text": "A <g1>janela de progresso</g1> da transferência, que abre ao clicar em <g2>Iniciar transferência</g2>. O seu título é a percentagem e o nome do ficheiro, como <g3>2% film.mkv</g3>. Escolha <g4>Não mostrar</g4> ou <g5>Mostrar minimizada</g5> para esta janela, como indicado <g6>abaixo</g6>."
+  },
   "24e31210f28994d5": {
    "source": "<g1>MDM speaks aria2's RPC</g1> (<g2>#2171</g2>): programs made to hand downloads to aria2 over its JSON-RPC, such as AriaNg and the other web front-ends, browser add-ons that send downloads to aria2, NAS dashboards, userscripts and scripts, now send them to MDM, with nothing changed on their side but the address and the secret. Turn it on in <g3>Options → Remote → aria2 RPC...</g3> (off by default): <x4/> (aria2's own port, changeable) over HTTP and WebSocket, with a secret MDM makes (shown, copied, made anew or typed). They add downloads, magnet links and <x5/> files with aria2's options (the folder and file name, headers and cookies, Referer, User-Agent, connections, a proxy, a speed limit, a torrent's files, a checksum), see the list, pause, resume and remove, and change the speed limit and how many downloads run at once; over a WebSocket they are told when a download starts, pauses, finishes or fails. A download added this way is like any other of MDM's (its category, folder, queue, notices), and keeps its GID after a restart. Every call needs the secret, and a wrong one slows the caller down; it answers this computer only unless you allow your local network, and web pages of other sites can't use it unless you allow them, then only with the secret. Only a program on this computer may choose any folder; web pages, browser add-ons and the local network may only choose MDM's own download folders. The secret is kept in the system's keychain, as MDM's other passwords, and is full control of your downloads (see the docs). Nothing sent to it runs a command, and its answers never show a download's cookies or headers. On a server, <x6/> and the other <x7/> settings. See <g8>Use MDM as an aria2 RPC server</g8>.",
    "text": "<g1>O MDM suporta o RPC do aria2</g1> (<g2>#2171</g2>): aplicações criadas para enviar transferências para o aria2 através do respetivo JSON-RPC, tais como o AriaNg e outras interfaces web, extensões de navegador que enviam transferências para o aria2, painéis de controlo de NAS, scripts de utilizador e scripts, passam a enviá-las para o MDM, sem alterações do seu lado além do endereço e do segredo. Ative-o em <g3>Opções → Remoto → aria2 RPC...</g3> (desativado por predefinição): <x4/> (a própria porta do aria2, configurável) através de HTTP e WebSocket, com um segredo gerado pelo MDM (mostrado, copiado, gerado novamente ou introduzido manualmente). Estas adicionam transferências, ligações magnet e ficheiros <x5/> com as opções do aria2 (pasta e nome do ficheiro, cabeçalhos e cookies, Referer, User-Agent, ligações, proxy, limite de velocidade, ficheiros de um torrent, soma de controlo), consultam a lista, colocam em pausa, retomam e removem, e alteram o limite de velocidade e o número de transferências simultâneas; através de um WebSocket recebem avisos quando uma transferência inicia, pausa, termina ou falha. Uma transferência adicionada por esta via funciona como qualquer outra do MDM (categoria, pasta, fila, notificações) e mantém o seu GID após reiniciar. Cada pedido requer o segredo, e um segredo incorreto atrasa a resposta ao emissor; responde apenas a este computador, a menos que autorize a sua rede local, e páginas web de outros sites não o podem utilizar sem autorização prévia e apresentação do segredo. Apenas um programa neste computador pode escolher qualquer pasta; as páginas web, extensões de navegador e a rede local só podem escolher as próprias pastas de transferências do MDM. O segredo é guardado no porta-chaves do sistema, como as outras palavras-passe do MDM, e concede controlo total sobre as suas transferências (consulte a documentação). Nada do que lhe é enviado executa comandos, e as suas respostas nunca expõem cookies nem cabeçalhos de transferências. Num servidor, configure <x6/> e as restantes definições de <x7/>. Consulte <g8>Utilizar o MDM como servidor aria2 RPC</g8>."
@@ -5342,6 +5354,10 @@
    "source": "<g1>Port</g1>: empty by default: MDM picks a port the first time and keeps it, so firewall and router rules keep working; a port typed here is always the one used.",
    "text": "<g1>Porta</g1>: vazia por predefinição: o MDM escolhe uma porta na primeira vez e mantém-na, para que as regras da firewall e do router continuem a funcionar; uma porta indicada aqui é sempre a utilizada."
   },
+  "260a1941b01c81b5": {
+   "source": "<g1>the server is busy (503 Service Unavailable); try again later</g1> (or <g2>429 Too Many Requests</g2>): the server turns MDM away for now, often because it lets each visitor download only a few files at once. MDM waits and tries again, and stops only once the server has stayed busy for 5 minutes with none of MDM's connections to it open. Close other downloads from the same site (in the browser too), then <g3>Resume</g3>.",
+   "text": "<g1>o servidor está ocupado (503 Service Unavailable); tente novamente mais tarde</g1> (ou <g2>429 Too Many Requests</g2>): o servidor rejeita pedidos do MDM de momento, muitas vezes por permitir que cada visitante transfira apenas alguns ficheiros em simultâneo. O MDM aguarda e tenta novamente, desistindo apenas se o servidor permanecer ocupado durante 5 minutos sem qualquer ligação do MDM aberta. Feche outras transferências do mesmo site (inclusive no navegador) e, em seguida, clique em <g3>Retomar</g3>."
+  },
   "260a5905618d15e6": {
    "source": "In the list of qualities, pick <g1>Subtitles only</g1>, after the <g2>Audio only</g2> lines.",
    "text": "Na lista de qualidades, selecione <g1>Só legendas</g1>, a seguir às linhas <g2>Só áudio</g2>."
@@ -5446,6 +5462,10 @@
    "source": "Save .torrent links as plain files",
    "text": "Guardar ligações .torrent como ficheiros simples"
   },
+  "26c536d26c99f028": {
+   "source": "<g1>the server answered 500 Internal Server Error</g1>, <g2>502 Bad Gateway</g2> or <g3>504 Gateway Timeout</g3>: the site has a problem of its own. MDM tries again for 10 minutes before it stops; try again later.",
+   "text": "<g1>o servidor respondeu 500 Internal Server Error</g1>, <g2>502 Bad Gateway</g2> ou <g3>504 Gateway Timeout</g3>: o site tem um problema interno. O MDM tenta estabelecer ligação durante 10 minutos antes de parar; tente novamente mais tarde."
+  },
   "26cb859f4a04a168": {
    "source": "Blocking is on from the start. The shield beside the address shows how many ads and trackers were blocked on the page. Tap it to see the counts, or to turn blocking off for that site (MDM remembers it, and the shield is struck out there). To turn blocking off everywhere, open the browser's <g1>Settings</g1> and switch off <g2>Block ads and trackers</g2>.",
    "text": "O bloqueio vem ativado de início. O escudo junto ao endereço mostra quantos anúncios e rastreadores foram bloqueados na página. Toque nele para ver a contagem ou para desativar o bloqueio nesse site (o MDM memoriza a escolha e o escudo surge riscado). Para desativar o bloqueio em todo o lado, abra as <g1>Definições</g1> do navegador e desative a opção <g2>Bloquear anúncios e rastreadores</g2>."
@@ -5457,10 +5477,6 @@
   "26e744828e520145": {
    "source": "The main window in the Breeze theme",
    "text": "A janela principal no tema Breeze"
-  },
-  "26ed333856818aa7": {
-   "source": "<g1>setup-arm64.exe</g1> · <g2>portable-arm64.zip</g2> · <g3>arm64.zip</g3>",
-   "text": "<g1>setup-arm64.exe</g1> · <g2>portable-arm64.zip</g2> · <g3>arm64.zip</g3>"
   },
   "26ee23631d3f7d09": {
    "source": "If an error message quotes something you typed, that text is in the report, so read it before sending.",
@@ -5950,6 +5966,10 @@
    "source": "Folders",
    "text": "Pastas"
   },
+  "2aac4214fa0d5ffd": {
+   "source": "When a download stops with Error, MDM says why in a few words. Hover over the download's Status in the list to read them; its progress window and File…",
+   "text": "Quando uma transferência é interrompida com Erro, o MDM indica o motivo em poucas palavras. Passe o cursor sobre o Estado da transferência na lista para ler; a sua janela de progresso e Ficheiro…"
+  },
   "2aac6abf17fb1aa8": {
    "source": "Feature by feature",
    "text": "Funcionalidade por funcionalidade"
@@ -5989,6 +6009,10 @@
   "2ae83cc65522b8e0": {
    "source": "<g1>Lists read as blank items</g1> (<g2>#95</g2>): the rows of Download video's qualities, Add torrent's files, the language picker, Options (browsers, sounds, the file-type and site lists), the Scheduler and Import now have their names (a format and its size, a file's name and size), their check boxes theirs, ticked or not, and their selected row; Download video's list is called Quality, Add torrent's Files and the sounds' Sounds. Choosing a row from a screen reader (UI Automation's Select) now shows the new choice at once: it used to wait for the next mouse move.",
    "text": "<g1>Listas lidas como itens em branco</g1> (<g2>#95</g2>): as linhas das qualidades de Transferir vídeo, os ficheiros de Adicionar torrent, o seletor de idioma, Opções (navegadores, sons, as listas de tipos de ficheiro e de sites), o Agendador e Importar têm agora os seus nomes (um formato e o seu tamanho, o nome e o tamanho de um ficheiro), as suas caixas de verificação, marcadas ou não, e a sua linha selecionada; a lista de Transferir vídeo é chamada Qualidade, a de Adicionar torrent é Ficheiros e a dos sons é Sons. A escolha de uma linha a partir de um leitor de ecrã (Seleção da UI Automation) mostra agora a nova escolha de imediato: antes esperava pelo próximo movimento do rato."
+  },
+  "2aea30a1dbecc4b7": {
+   "source": "When a download stops with <g1>Error</g1>, MDM says why in a few words. Hover over the download's <g2>Status</g2> in the list to read them; its progress window and <g3>File Properties</g3> (<g4>Alt+Enter</g4>) show them too. Below are the messages you are most likely to see, what each one means and what to do. What MDM fetched before the error stays on disk: once the cause is gone, select the download and click <g5>Resume</g5>, and it goes on from where it stopped.",
+   "text": "Quando uma transferência é interrompida com <g1>Erro</g1>, o MDM indica o motivo em poucas palavras. Passe o cursor sobre o <g2>Estado</g2> da transferência na lista para o ler; a janela de progresso e as <g3>Propriedades do ficheiro</g3> (<g4>Alt+Enter</g4>) também o mostram. Abaixo encontram-se as mensagens mais comuns, o significado de cada uma e o que fazer. O que o MDM obteve antes do erro permanece no disco: assim que a causa for resolvida, selecione a transferência e clique em <g5>Retomar</g5>, continuando a partir de onde parou."
   },
   "2aeea5baa745863b": {
    "source": "<g1><g2>Not listed</g2></g1><g3>closed, freeware</g3>",
@@ -6438,10 +6462,6 @@
    "source": "Your own proxy: its address, port, type and login.",
    "text": "O seu próprio proxy: endereço, porta, tipo e dados de início de sessão."
   },
-  "2e3a431f26690425": {
-   "source": "x64, ARM64 and 32-bit Windows 10 or 11, about 100 MB",
-   "text": "Windows 10 ou 11 de 64 bits (x64, ARM64) e 32 bits, cerca de 100 MB"
-  },
   "2e4461d08feb9f35": {
    "source": "Torrents: magnet links without trackers find peers through the DHT again where its first nodes didn't answer. MDM asked only two public routers to join the DHT; where neither answered (one name pointing at an old address, or a network blocking one), the DHT stayed empty and the log said \"error in bootstrap\" every minute or two. It now asks four together (<x1/>, <x2/>, <x3/>, <x4/>), any one that answers is enough, and the others are asked no more once one has. The nodes it knows are kept for the next start, the IPv6 ones too (<g5>#650</g5>).",
    "text": "Torrents: as ligações magnet sem trackers voltam a encontrar pares através da DHT nos casos em que os primeiros nós não responderam. O MDM contactava apenas dois routers públicos para aderir à DHT; quando nenhum respondia (por um nome apontar para um endereço antigo ou por bloqueio da rede), a DHT ficava vazia e o registo apresentava «error in bootstrap» a cada um ou dois minutos. Agora contacta quatro em simultâneo (<x1/>, <x2/>, <x3/>, <x4/>), bastando a resposta de um deles, deixando de contactar os outros assim que obtém resposta. Os nós conhecidos são guardados para a inicialização seguinte, incluindo os de IPv6 (<g5>#650</g5>)."
@@ -6597,6 +6617,10 @@
   "2f489d0fa18fe440": {
    "source": "Tasks → RSS feeds...",
    "text": "Tarefas → Feeds RSS..."
+  },
+  "2f4fa035b6afdbab": {
+   "source": "<g1>cdn.example.com could not be found</g1>: the server's name has no address: check the link for a typo, or look at <g2>Options → Connection → DNS</g2>.",
+   "text": "<g1>não foi possível encontrar cdn.example.com</g1>: o nome do servidor não tem endereço associado: verifique se há algum erro de digitação na ligação ou consulte <g2>Opções → Ligação → DNS</g2>."
   },
   "2f510e4f34e415bc": {
    "source": "A page's files, from Add URL",
@@ -7934,6 +7958,10 @@
    "source": "<g1>MKV</g1>: every stream copied into an MKV as it comes, whatever its codec: the picture, the sound, and the subtitles you put into the video as text tracks of their own. Nothing is encoded again, so nothing is lost, and a quality that comes as one file goes into an MKV too. VLC, MPV, MPC-HC, Kodi and most TVs and media servers play MKV.",
    "text": "<g1>MKV</g1>: todos os fluxos são copiados diretamente para um ficheiro MKV, independentemente do codec: a imagem, o som e as legendas que incorporar no vídeo como faixas de texto próprias. Nada é recodificado, evitando perdas de qualidade; além disso, uma qualidade fornecida num único ficheiro também pode ser guardada em MKV. O VLC, MPV, MPC-HC, Kodi e a maioria dos televisores e servidores multimédia reproduzem MKV."
   },
+  "3a93fc56c98e0c02": {
+   "source": "When web pages open in the browser but MDM can't connect, a security program, firewall, proxy or VPN is usually in the way: see <g1>MDM can't connect, but the browser can</g1>.",
+   "text": "Quando as páginas web abrem no navegador mas o MDM não consegue ligar-se, geralmente há um programa de segurança, firewall, proxy ou VPN a bloquear o acesso: consulte <g1>O MDM não consegue ligar-se, mas o navegador sim</g1>."
+  },
   "3aaf9872ed0f4888": {
    "source": "About 40, separate downloads",
    "text": "Cerca de 40, transferências separadas"
@@ -8021,6 +8049,10 @@
   "3b637c86bf2d8b76": {
    "source": "<g1>Link grabber for long lists</g1>: resize it, pick many rows at once, magnet links beside web links, a queue to choose, and Batch download in the same window.",
    "text": "<g1>Link grabber para listas longas</g1>: redimensione-o, selecione várias linhas em simultâneo, veja ligações magnet a par de ligações Web, escolha a fila pretendida e use a Transferência em lote na mesma janela."
+  },
+  "3b7d246dcf62131b": {
+   "source": "Start downloading immediately while displaying \"Download File Info\" dialog, on the same page, is on by default: as soon as Download File Info opens, the download is already under way into the folder it shows, so no time is lost while you choose. Its row in the list says Downloading meanwhile. Start Download lets it go on. Cancel stops it, deletes what it fetched and takes it off the list, even when it finished while the window was open. To have nothing download until you click Start Download, untick that setting. For example, on a metered connection: untick it, and a link you clicked by mistake downloads nothing; Cancel just closes the window.",
+   "text": "A opção Start downloading immediately while displaying \"Download File Info\" dialog, na mesma página, está ativada por predefinição: assim que Informações do Ficheiro de Transferência abre, a transferência já está em curso para a pasta indicada, não se perdendo tempo enquanto escolhe. Na lista, a respetiva linha apresenta entretanto A transferir. Iniciar transferência permite que continue. Cancelar interrompe-a, elimina o que foi transferido e remove-a da lista, mesmo que tenha terminado enquanto a janela estava aberta. Para que nada seja transferido até clicar em Iniciar transferência, desmarque essa definição. Por exemplo, numa ligação com tráfego limitado: ao desmarcá-la, uma ligação clicada por engano não transfere nada; Cancelar apenas fecha a janela."
   },
   "3b8b137f381763b7": {
    "source": "Remote: phones and computers on your network, and programs made for aria2.",
@@ -8414,6 +8446,10 @@
    "source": "Help translate",
    "text": "Ajudar na tradução"
   },
+  "3ea181565f940f2e": {
+   "source": "<g1>Start downloading immediately while displaying \"Download File Info\" dialog</g1> starts the download while the window is still open, so it is already under way while you choose a folder. On by default. That is why a download can seem to start before you click <g2>Start Download</g2>: <g3>Cancel</g3> stops it and deletes what it fetched. Untick it if a slow or metered connection should download nothing until you confirm. See <g4>Why does a download start before I click Start Download?</g4>",
+   "text": "A opção <g1>Iniciar a transferência de imediato ao apresentar a caixa de diálogo \"Informações do Ficheiro de Transferência\"</g1> inicia a transferência enquanto a janela ainda está aberta, ficando logo em curso enquanto escolhe uma pasta. Ativa por predefinição. É por isso que uma transferência pode parecer começar antes de clicar em <g2>Iniciar transferência</g2>: o botão <g3>Cancelar</g3> interrompe-a e elimina o que já foi obtido. Desselecione-a se tiver uma ligação lenta ou limitada e não quiser transferir nada antes de confirmar. Consulte <g4>Porque é que uma transferência começa antes de clicar em Iniciar transferência?</g4>"
+  },
   "3ea96a3b686d1b91": {
    "source": "<g1>Folders as downloads</g1><g2>Paste a folder's address and choose from every file in it.</g2>",
    "text": "<g1>Pastas como transferências</g1><g2>Cole o endereço de uma pasta e escolha a partir de todos os ficheiros contidos nela.</g2>"
@@ -8469,10 +8505,6 @@
   "3f02a6a8bbcc5128": {
    "source": "Here: <g1>Options → Remote → Send to devices...</g1> (or right-click a download → <g2>Send to ▸ Pair a device...</g2>). The MDMs on this network are listed under <g3>Found on this network</g3>: click one, or type its address. Type the code it shows and click <g4>Pair</g4>.",
    "text": "Aqui: <g1>Opções → Remoto → Enviar para dispositivos...</g1> (ou clique com o botão direito do rato numa transferência → <g2>Enviar para ▸ Emparelhar um dispositivo...</g2>). Os MDM nesta rede são listados em <g3>Encontrados nesta rede</g3>: clique num, ou digite o seu endereço. Digite o código que é apresentado e clique em <g4>Emparelhar</g4>."
-  },
-  "3f11ebeb619b7f7f": {
-   "source": "ARM64",
-   "text": "ARM64"
   },
   "3f2b96cbf359bd4a": {
    "source": "The volumes of one split archive (<x1/>, <x2/> and so on) form one package, the other links of a page another, and the rest go into <g3>Various files</g3>. Tick a package to take all its links. Each package has its own folder, an archive password, and <g4>Extract when done</g4>.",
@@ -9246,10 +9278,6 @@
    "source": "IDM's switches, unchanged",
    "text": "Opções do IDM, inalteradas"
   },
-  "4521ce09a22ab3b1": {
-   "source": "Linux <g1>x86-64 and ARM64</g1>",
-   "text": "Linux <g1>x86-64 e ARM64</g1>"
-  },
   "453c036948f0cacb": {
    "source": "The technical policy, with the code each point refers to, is in <g1>SECURITY.md</g1>.",
    "text": "A política técnica, que identifica o código a que cada ponto se refere, está em <g1>SECURITY.md</g1>."
@@ -9769,6 +9797,10 @@
   "493bb781cd8c1462": {
    "source": "An editable drop-down's arrow zone under the pointer",
    "text": "A zona da seta de uma lista pendente editável sob o ponteiro"
+  },
+  "495fc31d3efbd9c0": {
+   "source": "Windows <g1>10 and 11 · 64-bit</g1>",
+   "text": "Windows <g1>10 e 11 · 64 bits</g1>"
   },
   "496824c1c724a940": {
    "source": "is <x1/>, <x2/> or <x3/>. A theme in a folder of its own (<x4/>) can bring its icons in <x5/> and <x6/>, each named for what it shows (<x7/>, <x8/>); <x9/> ones take the theme's text colour.",
@@ -10474,10 +10506,6 @@
    "source": "Most of what MDM chooses still wins: the folder and file name, the quality, the proxy and network adapter set in Options. MDM also keeps yt-dlp's own downloader for HTTP, FTP and HLS (one the file names, aria2c, reports no progress), leaves out a download archive, forced overwrites and marking videos as watched (which would mark every video only looked up), keeps part files (with <x1/> the engine's streams would be downloaded again into a doubled file), and keeps the usual fix-ups. Options there that skip or filter videos (<x2/>, <x3/>, a strict <x4/>) apply too, and can make a video say it can't be downloaded. A proxy with a user name set in Options gives way to a <x5/> in the file.",
    "text": "A maioria das escolhas feitas no MDM continua a prevalecer: a pasta e o nome do ficheiro, a qualidade, o proxy e a placa de rede definidos em Opções. O MDM também mantém o próprio descarregador do yt-dlp para HTTP, FTP e HLS (um dos que o ficheiro indica, aria2c, não comunica o progresso), omite um arquivo de transferências, substituições forçadas e a marcação de vídeos como visualizados (o que marcaria todos os vídeos apenas consultados), mantém ficheiros parciais (com <x1/> os fluxos do motor seriam transferidos novamente para um ficheiro duplicado) e preserva as correções habituais. Opções no ficheiro que ignorem ou filtrem vídeos (<x2/>, <x3/>, um <x4/> rigoroso) também se aplicam e podem fazer com que um vídeo indique que não pode ser transferido. Um proxy com nome de utilizador definido em Opções é substituído por um <x5/> no ficheiro."
   },
-  "4ed4ca082073e6ba": {
-   "source": "<g1>Start downloading immediately while displaying \"Download File Info\" dialog</g1> starts the download while the window is still open, so it is already under way while you choose a folder. On by default. Untick it if a slow or metered connection should download nothing until you confirm.",
-   "text": "<g1>Iniciar a transferência de imediato ao apresentar a caixa de diálogo «Informações do Ficheiro de Transferência»</g1> inicia a transferência enquanto a janela ainda está aberta, de forma a que o processo já esteja a decorrer enquanto escolhe a pasta. Ativado por predefinição. Desmarque se tiver uma ligação lenta ou limitada e preferir não transferir nada sem confirmar."
-  },
   "4ee3725f1071ef10": {
    "source": "<g1>Copy file</g1>: the file itself goes on the clipboard, as your file manager's Copy puts it. Paste it into a folder, a chat, an e-mail, or a web page's upload box (browsers take pasted files).",
    "text": "<g1>Copiar ficheiro</g1>: o próprio ficheiro vai para a área de transferência, como o Copiar do seu gestor de ficheiros o coloca. Cole-o numa pasta, num chat, num e-mail ou na caixa de carregamento de uma página web (os navegadores aceitam ficheiros colados)."
@@ -10846,6 +10874,10 @@
    "source": "Give a download extra places to get the same file, and MDM takes parts from all of them at once. It checks first that each one holds the very same file, and drops any that fail. See <g1>Mirrors</g1>.",
    "text": "Indique fontes adicionais para obter o mesmo ficheiro e o MDM transfere partes de todas em simultâneo. Primeiro verifica se cada uma tem exatamente o mesmo ficheiro e descarta as que falharem. Consulte <g1>Espelhos</g1>."
   },
+  "51a27458c25ed5a6": {
+   "source": "64-bit Windows 10 or 11, about 100 MB",
+   "text": "Windows 10 ou 11 de 64 bits, cerca de 100 MB"
+  },
   "51a9156ec9109466": {
    "source": "IDM takes about three seconds to accept a download from its command line before it sends anything; downloads caught by its browser extension skip that step. That is why \"Transfer\" is the fair engine-to-engine view. \"End to end\" is here too.",
    "text": "O IDM demora cerca de três segundos a aceitar uma transferência através da linha de comandos, antes de enviar qualquer coisa; as transferências intercetadas pela extensão do navegador ignoram esse passo. É por isso que «Transferência» é a comparação justa entre motores. «De ponta a ponta» também está aqui."
@@ -10905,6 +10937,10 @@
   "521c77988a37435f": {
    "source": "The main window's toolbar and categories in the Adwaita theme",
    "text": "A barra de ferramentas e as categorias da janela principal no tema Adwaita"
+  },
+  "522792806cccbc88": {
+   "source": "Why does a download start before I click Start Download?",
+   "text": "Porque é que uma transferência começa antes de clicar em Iniciar transferência?"
   },
   "522d34edf8777786": {
    "source": "In Firefox, MDM sees the proxy the browser's own request for the file took, including the ones a VPN extension picks for each request. In Chrome and the other Chromium browsers, it sees the browser's proxy settings: the server for the download's scheme (honouring their bypass list) or their proxy auto-config script.",
@@ -11017,10 +11053,6 @@
   "531dcc0b52cbdb34": {
    "source": "JSON for scripts and programs",
    "text": "JSON para scripts e programas"
-  },
-  "53220733cbddcf56": {
-   "source": "On Windows, MDM draws its windows with Direct3D 12; on Linux and macOS, with OpenGL, or with Vulkan (Linux) or Metal (macOS) when you choose them. A graphics driver can still misbehave: a window that holds still for seconds, flickers, or shows wrong colours or blocks. Try the other one: choose <g1>View → Draw with → OpenGL</g1> (or <g2>Direct3D</g2>, <g3>Vulkan</g3>, <g4>Metal</g4>), then quit MDM (<g5>Tasks → Exit</g5>) and start it again. Choosing the first one goes back the same way.",
-   "text": "No Windows, o MDM desenha as suas janelas com Direct3D 12; no Linux e macOS, com OpenGL, ou com Vulkan (Linux) ou Metal (macOS) quando os escolhe. Um controlador gráfico pode, ainda assim, comportar-se mal: uma janela que fica parada por segundos, pisca, ou mostra cores ou blocos errados. Experimente o outro: escolha <g1>Ver → Desenhar com → OpenGL</g1> (ou <g2>Direct3D</g2>, <g3>Vulkan</g3>, <g4>Metal</g4>), depois saia do MDM (<g5>Tarefas → Sair</g5>) e inicie-o novamente. Escolher o primeiro volta da mesma forma."
   },
   "5327edfcc81eb9c0": {
    "source": "<g1>A Windows Firewall rule blocks MDM.</g1> Click <g2>Unblock</g2>: after Windows asks for your permission, MDM turns off just the rules that block its own program, nothing else (they stay listed, turned off, in Windows Defender Firewall → Advanced settings → Outbound Rules). <g3>Firewall settings</g3> opens Windows' <g4>Allow an app through firewall</g4> page.",
@@ -11201,6 +11233,10 @@
   "54886fa73a0a4643": {
    "source": "sets single colour roles on both sides, <x1/> and <x2/> on one side only: <x3/>, or <x4/> with transparency.",
    "text": "define funções de cor única em ambos os lados, <x1/> e <x2/> apenas num lado: <x3/>, ou <x4/> com transparência."
+  },
+  "548d87d25ba347f4": {
+   "source": "<g1>What does a download's error mean?</g1> 403 Forbidden, 404 Not Found, the link expired, the server is busy, a missing drive.",
+   "text": "<g1>O que significa o erro de uma transferência?</g1> 403 Forbidden, 404 Not Found, a ligação expirou, o servidor está ocupado, uma unidade em falta."
   },
   "548e835fe163a7dd": {
    "source": "To add a download instead, send <x1/>.",
@@ -11605,6 +11641,10 @@
   "57a54d3dafb18bfe": {
    "source": "Extracting archives, passwords and HatchZip →",
    "text": "Extração de arquivos, palavras-passe e HatchZip →"
+  },
+  "57ac644419267fd0": {
+   "source": "MDM keeps trying these by itself, and the download stays <g1>Downloading</g1> meanwhile:",
+   "text": "O MDM continua a tentar estes casos automaticamente, mantendo a transferência em <g1>A transferir</g1> entretanto:"
   },
   "57ad9caf059d2e3f": {
    "source": "Torrents download in the background like every other download.",
@@ -12326,10 +12366,6 @@
    "source": "<g1>MP4</g1>, the default, plays on the most devices, editors and TVs.",
    "text": "<g1>MP4</g1>, a opção predefinida, funciona na maioria dos dispositivos, editores e televisores."
   },
-  "5d28c61ae61f70ad": {
-   "source": "<g1>Show download complete dialog</g1> shows <g2>Download complete</g2> when a file finishes, with <g3>Open</g3>, <g4>Open with...</g4> and <g5>Open folder</g5>. On by default. Untick it and finished downloads only change their status in the list.",
-   "text": "<g1>Mostrar caixa de diálogo de transferência concluída</g1> apresenta a janela <g2>Transferência concluída</g2> ao terminar um ficheiro, com as opções <g3>Abrir</g3>, <g4>Abrir com...</g4> e <g5>Abrir pasta</g5>. Ativado por predefinição. Desmarque para que os ficheiros concluídos apenas atualizem o seu estado na lista."
-  },
   "5d2911fe12a45399": {
    "source": "One site through a proxy",
    "text": "Um site através de um proxy"
@@ -12517,6 +12553,10 @@
   "5ea31b9a4b8d8d46": {
    "source": "Every release is built from the public source code by <g1>GitHub Actions</g1>, on GitHub's servers; the build logs are public.",
    "text": "Cada versão é compilada a partir do código-fonte público pelo <g1>GitHub Actions</g1>, nos servidores do GitHub; os registos da compilação são públicos."
+  },
+  "5eb4af4153562018": {
+   "source": "<g1>the path is too long for Windows</g1> or <g2>the file name is too long</g2>: the folder and the name together pass what the system allows, counting the files saved beside it while it downloads. Choose a shorter name or a folder closer to the top of the drive.",
+   "text": "<g1>o caminho é demasiado longo para o Windows</g1> ou <g2>o nome do ficheiro é demasiado longo</g2>: a pasta e o nome juntos ultrapassam o limite permitido pelo sistema, incluindo os ficheiros guardados em paralelo durante a transferência. Escolha um nome mais curto ou uma pasta mais próxima da raiz da unidade."
   },
   "5ebd408c11a9be71": {
    "source": "<g1>Folders: 3 levels deep, types:</g1> says how many levels of subfolders Link grabber reads when you give it an FTP folder or a web server's folder listing (0 to 10; 0 is the folder's own files), and which file types it keeps from them, written as on the <g2>File types</g2> page (<x3/>); empty keeps every type. See <g4>Folders</g4>.",
@@ -13106,6 +13146,10 @@
    "source": "Add the duplicate and overwrite the existing file",
    "text": "Adicionar o duplicado e substituir o ficheiro existente"
   },
+  "62e8cca72849ea93": {
+   "source": "<g1>How do I download from Google Drive?</g1> Also: Docs, Sheets and Slides, and \"Google Drive won't give this file now\".",
+   "text": "<g1>Como transferir do Google Drive?</g1> Também: Docs, Sheets e Slides, e «O Google Drive não pode fornecer este ficheiro agora»."
+  },
   "62ebed48ebb1093d": {
    "source": "Is <g1>Options → General → Use advanced browser integration</g1> on, and your browser ticked under <g2>Capture downloads from the following browsers</g2>?",
    "text": "Está <g1>Opções → Geral → Utilizar integração avançada do navegador</g1> ativada, e o seu navegador selecionado em <g2>Capturar transferências dos seguintes navegadores</g2>?"
@@ -13225,6 +13269,10 @@
   "63e26fb51d5d8858": {
    "source": "Sponsor",
    "text": "Patrocinar"
+  },
+  "63ec169f6d37290c": {
+   "source": "<g1>Minimize to the notification area</g1> (<g2>Options → General</g2>, on by default) makes Minimize hide MDM's windows, a download's progress window too, next to the clock; the download goes on. To see it again, open MDM's main window from its icon there and double-click the download. Untick the setting to have Minimize leave the progress window on the taskbar like any other window. See <g3>Why doesn't MDM close when I click X?</g3>",
+   "text": "<g1>Minimizar para a área de notificação</g1> (<g2>Opções → Geral</g2>, ativado por predefinição) faz com que Minimizar oculte as janelas do MDM junto ao relógio, incluindo a janela de progresso de uma transferência; a transferência continua. Para vê-la novamente, abra a janela principal do MDM através do respetivo ícone aí presente e clique duas vezes na transferência. Desmarque a definição para que Minimizar mantenha a janela de progresso na barra de tarefas como qualquer outra janela. Consulte <g3>Why doesn't MDM close when I click X?</g3>"
   },
   "63ed24da69680832": {
    "source": "Sent with its requests (<x1/> <x2/>: the address itself).",
@@ -13361,6 +13409,10 @@
   "6501a7e45e25931c": {
    "source": "<g1>Torrents</g1> go through it on Windows too (<g2>#143</g2>): every torrent connection goes out from the adapter's address, with the same kill switch as downloads: peers, trackers, the DHT and the listening port. When the adapter disconnects, torrents stop, nothing goes out another way, and they start again when it is back.",
    "text": "<g1>Torrents</g1> também passam por ele no Windows (<g2>#143</g2>): cada ligação de torrent sai do endereço do adaptador, com o mesmo \"kill switch\" que as transferências: pares, \"trackers\", o DHT e a porta de escuta. Quando o adaptador se desconecta, os torrents param, nada sai de outra forma, e recomeçam quando a ligação volta."
+  },
+  "651c32694dce0833": {
+   "source": "<g1>the server answered 403 Forbidden</g1>: the server won't give this file to this address any more. Most often the link has expired (many sites give links that work for a few hours, or only while you are signed in). Get a fresh link with <g2>Refresh download address</g2>, as <g3>Resume a broken download</g3> shows.",
+   "text": "<g1>o servidor respondeu 403 Forbidden</g1>: o servidor já não disponibiliza este ficheiro para este endereço. Na maioria das vezes, a ligação expirou (muitos sites fornecem ligações que funcionam durante algumas horas ou apenas enquanto a sessão estiver iniciada). Obtenha uma nova ligação com <g2>Atualizar endereço de transferência</g2>, como explicado em <g3>Retomar uma transferência interrompida</g3>."
   },
   "651cf6fa2ef369ab": {
    "source": "Many sites publish a checksum next to a download. Paste it into MDM and it tells you in plain words whether the file you got is the one they meant.",
@@ -13501,6 +13553,10 @@
   "6687c22337b780e7": {
    "source": "MDM sends the service only the links you download through it, and your account's token or key (on Mega-Debrid, or its user name and password). Nothing else. Mega-Debrid's documentation puts them in the address; MDM sends them in the request's body instead, where no proxy or server log keeps them.",
    "text": "O MDM envia ao serviço apenas as ligações que transfere através dele e o token ou chave da sua conta (no Mega-Debrid, ou o seu nome de utilizador e palavra-passe). Nada mais. A documentação do Mega-Debrid coloca-os no endereço; o MDM envia-os no corpo do pedido, onde nenhum proxy ou registo do servidor os guarda."
+  },
+  "66935d2a965fbd8c": {
+   "source": "Which sites can MDM download videos from? (Instagram, Facebook, TikTok, X...)",
+   "text": "De que sites é que o MDM consegue transferir vídeos? (Instagram, Facebook, TikTok, X...)"
   },
   "66987ab567339aa6": {
    "source": "Free IDM alternative",
@@ -14105,6 +14161,10 @@
   "6b2dba3e1570784d": {
    "source": "<g1>Proxy auto-config: <x2/> follows the rules</g1> (<g3>#2757</g3>; thanks to <g4>@Sinfinal</g4>): in a proxy auto-config (PAC) script, <x5/> and other single dates were read as a range and matched most days of the year, a range with years that ended before it started matched today, and calls with nothing or nonsense in them matched too. Single dates now match only that date, ranges with years are read in order, and a call that makes no sense is false.",
    "text": "<g1>Configuração automática de proxy: <x2/> segue as regras</g1> (<g3>#2757</g3>; agradecimentos a <g4>@Sinfinal</g4>): num script de configuração automática de proxy (PAC), a data <x5/> e outras datas isoladas eram lidas como um intervalo e correspondiam à maioria dos dias do ano; um intervalo com anos que terminava antes de começar correspondia ao dia de hoje; e chamadas vazias ou sem sentido também tinham correspondência. As datas isoladas correspondem agora apenas a essa data, os intervalos com anos são lidos por ordem e chamadas sem sentido devolvem falso."
+  },
+  "6b2e8776b99e88ef": {
+   "source": "How do I download every file in a folder (an FTP folder, an \"Index of\" page)?",
+   "text": "Como transferir todos os ficheiros de uma pasta (uma pasta FTP, uma página «Index of»)?"
   },
   "6b4da849d7465ea3": {
    "source": "Options, File types: the file types MDM takes from the browser, and the sites it leaves alone",
@@ -14733,6 +14793,10 @@
   "6fe48196c8363a7e": {
    "source": "<g1>macOS dates and times follow the system region</g1> (<g2>#2154</g2>): <g3>Options → Regional</g3> uses the Mac’s date order, clock format and first day of the week when set to follow the system.",
    "text": "<g1>As datas e horas no macOS seguem a região do sistema</g1> (<g2>#2154</g2>): <g3>Opções → Regional</g3> utiliza a ordem de datas, o formato do relógio e o primeiro dia da semana do Mac quando está definido para seguir o sistema."
+  },
+  "6fea19f25dd28cf3": {
+   "source": "What does a download's error mean? (403 Forbidden, 404, link expired...) — Mister Download Manager help",
+   "text": "O que significa o erro de uma transferência? (403 Forbidden, 404, ligação expirada...) — Ajuda do Mister Download Manager"
   },
   "6febbb1a934abd66": {
    "source": "Usually the browser add-on isn't installed or turned on, the file's type isn't on MDM's list, or the site is on the list MDM leaves to the browser. Click…",
@@ -15486,6 +15550,10 @@
    "source": "<g1>Mirrors for a download</g1> (part of <g2>#2066</g2>; started by <g3>@msnfull</g3> in <g4>#1693</g4>): a stopped download's <g5>Properties → Connection...</g5> has a <g6>Mirrors</g6> box for other addresses of the same file, one a line (and the command line's <x7/> takes <x8/>). As it starts or resumes, parts of the file come from them too, beside its own address. A mirror is used only once it takes ranges, its file is the same size and its bytes at the file's start, middle and end are the very same as the download's own; it gets none of the site's cookies, login, Referer or headers, and goes through the same proxy, network adapter and DNS. One that refuses, sends another file or keeps failing is dropped, and the download goes on from the others. The progress window's <g9>Connections</g9> table shows which mirror each connection takes its part from, and the download's log how much came from each. A download without mirrors works as before. Metalink files and the mirrors a server announces come later.",
    "text": "<g1>Espelhos para uma transferência</g1> (parte de <g2>#2066</g2>; iniciado por <g3>@msnfull</g3> em <g4>#1693</g4>): em <g5>Propriedades → Ligação...</g5> de uma transferência parada existe uma caixa de <g6>Espelhos</g6> para outros endereços do mesmo ficheiro, um por linha (e na linha de comandos <x7/> aceita <x8/>). Ao iniciar ou retomar, partes do ficheiro vêm também deles, além do seu próprio endereço. Um espelho só é utilizado depois de aceitar intervalos, de o seu ficheiro ter o mesmo tamanho e de os seus bytes no início, meio e fim do ficheiro serem rigorosamente os mesmos da transferência; não recebe nenhuns cookies, credenciais, Referer ou cabeçalhos do site, e passa pelo mesmo proxy, placa de rede e DNS. Se recusar, enviar outro ficheiro ou falhar sucessivamente, é descartado, e a transferência continua a partir dos outros. A tabela <g9>Ligações</g9> da janela de progresso mostra de que espelho cada ligação obtém a sua parte, e o registo da transferência indica quanto veio de cada um. Uma transferência sem espelhos funciona como antes. Os ficheiros Metalink e os espelhos anunciados por um servidor chegarão mais tarde."
   },
+  "75746ee3a85d032c": {
+   "source": "<g1>the server answered 401 Unauthorized</g1>: the server wants a user name and password. Type them in <g2>Options → Sites Logins</g2> for that site, or tick <g3>Use authorization</g3> when you add the address (<g4>Adding downloads</g4>), then <g5>Resume</g5>.",
+   "text": "<g1>o servidor respondeu 401 Unauthorized</g1>: o servidor exige um nome de utilizador e uma palavra-passe. Introduza-os em <g2>Opções → Inícios de Sessão de Sites</g2> para esse site, ou ative <g3>Utilizar autorização</g3> ao adicionar o endereço (<g4>Adicionar transferências</g4>) e, em seguida, clique em <g5>Retomar</g5>."
+  },
   "757bdf6ec707e08a": {
    "source": "The setup's Video helpers step: yt-dlp and ffmpeg, each with its Install button, and Yes, download them (recommended)",
    "text": "O passo Assistentes de vídeo da configuração: yt-dlp e ffmpeg, cada um com o seu botão Instalar, e Sim, transferir (recomendado)"
@@ -15541,6 +15609,10 @@
   "75c5e88776534271": {
    "source": "Adding a link again after its finished file was moved or deleted starts a new download, instead of asking about a duplicate that isn't there (<g1>#342</g1>).",
    "text": "Adicionar um link novamente depois de o seu ficheiro concluído ter sido movido ou eliminado inicia uma nova transferência, em vez de perguntar sobre um duplicado que não existe (<g1>#342</g1>)."
+  },
+  "75c77022fd5e5fc4": {
+   "source": "<g1>How do I stop MDM's windows from sliding and animating?</g1> Windows' Animation effects, followed.",
+   "text": "<g1>Como desativar o deslize e as animações das janelas do MDM?</g1> Segue a opção Efeitos de animação do Windows."
   },
   "75d11e79303ec689": {
    "source": "A network adapter",
@@ -15950,6 +16022,10 @@
    "source": "You need your own paid account with one of these services: MDM doesn't sell or include one. Sharing an account or its links breaks the services' terms and can get the account suspended.",
    "text": "Precisa da sua própria conta paga com um destes serviços: o MDM não vende nem inclui um. Partilhar uma conta ou as suas ligações viola os termos dos serviços e pode levar à suspensão da conta."
   },
+  "793209af3d7b3de3": {
+   "source": "<g1>not enough disk space: 4.20 GB needed, 1.10 GB free</g1>, or <g2>the disk is full</g2>: free some space on that drive, or move the download to another drive, then <g3>Resume</g3>.",
+   "text": "<g1>espaço em disco insuficiente: necessários 4,20 GB, disponíveis 1,10 GB</g1> ou <g2>o disco está cheio</g2>: liberte espaço nessa unidade ou mova a transferência para outra unidade e, em seguida, clique em <g3>Retomar</g3>."
+  },
   "79476d07f41a7435": {
    "source": "<g1>Internet Archive downloads that need an account:</g1> archive.org hands its downloads to its storage servers (<x2/>, …), and MDM dropped the browser's sign-in for archive.org at that step, so a file only signed-in people may download answered <g3>403 Forbidden</g3>. The sign-in now goes on to Internet Archive's own servers, as the browser's does, and to nothing else (<g4>#1298</g4>).",
    "text": "<g1>Transferências do Internet Archive que exigem conta de utilizador:</g1> o site archive.org reencaminha as transferências para os seus servidores de armazenamento (<x2/>, …), mas o MDM descartava a sessão iniciada no navegador para o archive.org nessa etapa, fazendo com que os ficheiros reservados a utilizadores registados devolvessem o erro <g3>403 Forbidden</g3>. Agora, os dados da sessão são enviados para os servidores próprios do Internet Archive, tal como faz o navegador, e apenas para estes (<g4>#1298</g4>)."
@@ -16194,10 +16270,6 @@
    "source": "<g1>Browser video quality picks follow Show start download dialog:</g1> with the option on in <g2>Options → Downloads</g2>, choosing a quality opens <g3>Download video</g3> with that quality already selected, so the name and folder can be checked before <g4>Download Now</g4>, <g5>Later</g5> or <g6>Cancel</g6>. With it off, the pick goes straight in using the existing start or queue preference (<g7>#1114</g7>).",
    "text": "<g1>A seleção de qualidade de vídeo no navegador segue a opção Mostrar diálogo Iniciar transferência:</g1> com a opção ativada em <g2>Opções → Transferências</g2>, a escolha de uma qualidade abre a janela <g3>Transferir vídeo</g3> com essa qualidade já selecionada, permitindo confirmar o nome e a pasta antes de escolher <g4>Transferir Agora</g4>, <g5>Mais tarde</g5> ou <g6>Cancelar</g6>. Com a opção desativada, a seleção é adicionada de imediato com a preferência configurada para iniciar ou colocar na fila (<g7>#1114</g7>)."
   },
-  "7b3ee8f26db49a30": {
-   "source": "Ahmed Nefzaoui on LinkedIn",
-   "text": "Ahmed Nefzaoui no LinkedIn"
-  },
   "7b41ec6610a88942": {
    "source": "How do I uninstall it?",
    "text": "Como o desinstalo?"
@@ -16386,6 +16458,10 @@
    "source": "The preview pane",
    "text": "O painel de pré-visualização"
   },
+  "7cd59da611898625": {
+   "source": "<g1>the site sent a web page instead of the file (a waiting page, a captcha or a sign-in)</g1>: the link leads to the site's own page, not the file. Open the link in your browser and finish there; when the real download starts, the browser extension hands it to MDM. See <g2>Troubleshooting</g2>.",
+   "text": "<g1>o site enviou uma página web em vez do ficheiro (uma página de espera, um captcha ou um início de sessão)</g1>: a ligação conduz à página do próprio site e não ao ficheiro. Abra a ligação no navegador e conclua os passos aí; quando a transferência real começar, a extensão do navegador envia-a para o MDM. Consulte <g2>Resolução de problemas</g2>."
+  },
   "7cdfc545bc2fdad8": {
    "source": "The <g1>Accounts</g1> page of <g2>Options</g2> holds your debrid service accounts: Real-Debrid, AllDebrid, Premiumize, TorBox and Mega-Debrid. A debrid service downloads a file host's link with your own paid account and gives MDM a direct link, without the host's waits and speed caps. Open <g3>Downloads → Options</g3> and click the <g4>Accounts</g4> tab (on the second row of tabs). The page itself says it: this support is experimental, built from the services' public API documentation and not yet confirmed with real accounts.",
    "text": "O separador <g1>Contas</g1> das <g2>Opções</g2> guarda as suas contas de serviços debrid: Real-Debrid, AllDebrid, Premiumize, TorBox e Mega-Debrid. Um serviço debrid transfere uma ligação de um anfitrião de ficheiros através da sua própria conta paga e fornece ao MDM uma ligação direta, sem as esperas e limites de velocidade do anfitrião. Abra <g3>Transferências → Opções</g3> e clique no separador <g4>Contas</g4> (na segunda linha de separadores). A própria página avisa: este suporte é experimental, desenvolvido a partir da documentação da API pública dos serviços e ainda não confirmado com contas reais."
@@ -16505,10 +16581,6 @@
   "7d9ceeedcf5266a6": {
    "source": "MDM checks its own downloads too",
    "text": "O MDM também verifica as suas próprias transferências"
-  },
-  "7da919c64c689428": {
-   "source": "Windows on ARM",
-   "text": "Windows em ARM"
   },
   "7daa6a019dcf6138": {
    "source": "<g1>Stop and save a live stream:</g1> a live stream being recorded now shows <g2>Recording...</g2> in its progress window, with <g3>Downloaded</g3> and <g4>Transfer rate</g4> following the size of what has been recorded (they stayed at 0 KB, with no rate, while yt-dlp recorded). Stopping it keeps it: the window's pause button reads <g5>Stop and save</g5>, and it, <g6>Stop</g6> and <g7>Stop All</g7>, a queue's stop (by hand, at its stop time, through the API) and the phone page's pause end the recording and make it an MP4 (streams copied as they are, <g8>Saving...</g8> meanwhile), so the download is <g9>Complete</g9>, as when a live stream ends by itself. At most the last 1 MiB the recorder hadn't written yet may be missing. The recording is removed only once the MP4 is as long as it, picture and sound each, to within a second (else 90 % of its size); otherwise it is kept beside the MP4 as <x10/>. If no MP4 can be made, it is kept as <x11/>; a recording in picture and sound parts becomes one MP4, or stays as its parts if they can't be joined. Not covered: closing MDM while it records, and the command line. See <g12>Recording a live stream</g12>. (<g13>#1450</g13>)",
@@ -16978,10 +17050,6 @@
    "source": "Some servers allow only a few connections. MDM notices this and stops asking that server for more. What it has learned shows in <g1>Options → Connection</g1> under <g2>Exceptions</g2>, marked <g3>(auto)</g3>.",
    "text": "Alguns servidores permitem apenas algumas ligações. O MDM percebe isso e para de pedir mais ao servidor. O que aprendeu mostra-se em <g1>Opções → Ligação</g1> em <g2>Exceções</g2>, marcado <g3>(auto)</g3>."
   },
-  "80d53760a463b512": {
-   "source": "Facebook",
-   "text": "Facebook"
-  },
   "80dedeb5151d62e8": {
    "source": "In any app, <g1>Share</g1> a link and choose MDM: its <g2>Add link</g2> sheet opens with the address filled in. MDM can also be the phone's browser (see <g3>The browser on Android</g3>).",
    "text": "Em qualquer aplicação, selecione <g1>Partilhar</g1> numa ligação e escolha o MDM: o painel <g2>Adicionar ligação</g2> abre-se com o endereço preenchido. O MDM também pode ser o navegador predefinido do telemóvel (consulte <g3>O navegador no Android</g3>)."
@@ -17053,10 +17121,6 @@
   "81647a730b4e341b": {
    "source": "Measured, not claimed",
    "text": "Medido, não alegado"
-  },
-  "81732a2d34b7d7a1": {
-   "source": "X",
-   "text": "X"
   },
   "81750d1f6af5701b": {
    "source": "Tick <g1>Extract archives when their download completes</g1> in <g2>Options → Archives</g2> (it is off by default), and every archive is extracted as soon as it is in. Or right-click a finished archive and choose <g3>Extract</g3>. A split archive, such as <x4/> and the parts after it, is extracted once, when its last volume arrives.",
@@ -17326,10 +17390,6 @@
    "source": "0.00 s",
    "text": "0,00 s"
   },
-  "83b9bd3a42998d8b": {
-   "source": "Windows 7 SP1, 64-bit",
-   "text": "Windows 7 SP1, 64 bits"
-  },
   "83c2fa9b07b68fce": {
    "source": "The connection to MDM failed",
    "text": "A ligação ao MDM falhou"
@@ -17585,10 +17645,6 @@
   "85721278f9a51fe0": {
    "source": "A download that fails because of the network or a busy server starts again, as many times as you choose. A server that is down is waited out for up to ten minutes.",
    "text": "Uma transferência que falhe devido à rede ou a um servidor ocupado recomeça, tantas vezes quantas definir. Se o servidor estiver em baixo, aguarda até dez minutos."
-  },
-  "85791424e0f85c3d": {
-   "source": "<g1>Windows 7 SP1</g1> with its updates and a graphics driver with OpenGL 2.1: the Windows 7 files above (<g2>what differs there</g2>).",
-   "text": "<g1>Windows 7 SP1</g1> com as atualizações e um controlador gráfico compatível com OpenGL 2.1: os ficheiros para Windows 7 acima (<g2>o que muda aqui</g2>)."
   },
   "857a2c8f99d2b676": {
    "source": "links that go straight to a picture, such as a thumbnail linking to its full size.",
@@ -17906,10 +17962,6 @@
    "source": "Copy a forum post or a list, in any shape, and MDM finds every link and opens them in Link grabber, ticked and sorted. Magnet links are added as torrents.",
    "text": "Copie uma publicação de fórum ou uma lista, em qualquer formato, e o MDM encontra todas as ligações e abre-as no Link grabber, selecionadas e ordenadas. As ligações magnet são adicionadas como torrents."
   },
-  "87ec0292c767d057": {
-   "source": "Ahmed Nefzaoui on Facebook",
-   "text": "Ahmed Nefzaoui no Facebook"
-  },
   "87ecc72a271f3fe6": {
    "source": "A server that changes the file's date breaks resuming",
    "text": "Um servidor que altere a data do ficheiro impede a retoma"
@@ -17973,6 +18025,10 @@
   "8866540703a4bda4": {
    "source": "<g1>The command line's <x2/> folder is used when Download File Info shows</g1> (<g3>#2633</g3>): <x4/> without <x5/> opened <g6>Download File Info</g6> with the category's folder in <g7>Save As</g7> (<x8/>), and the file was saved there; the folder given was used only with <x9/> or <x10/>, which don't show the window. <g11>Save As</g11> now starts in that folder, and keeps it when MDM learns the file's name from the server, as <g12>the command line's help</g12> says. <g13>Remember this path</g13> starts unticked then, so a script's folder doesn't become the category's folder unless you tick it (<x14/> never changed it either). A category you pick in the window still moves <g15>Save As</g15> to that category's folder.",
    "text": "<g1>A pasta da linha de comandos <x2/> é utilizada quando a janela Informações do Ficheiro de Transferência é apresentada</g1> (<g3>#2633</g3>): o parâmetro <x4/> sem <x5/> abria as <g6>Informações do Ficheiro de Transferência</g6> com a pasta da categoria em <g7>Guardar como</g7> (<x8/>), e o ficheiro era guardado aí; a pasta indicada só era utilizada com <x9/> ou <x10/>, que não apresentam a janela. <g11>Guardar como</g11> agora é iniciado nessa pasta e mantém-na quando o MDM obtém o nome do ficheiro a partir do servidor, tal como indica <g12>a ajuda da linha de comandos</g12>. <g13>Remember this path</g13> surge desmarcado nessa situação, para que a pasta de um script não se torne a pasta da categoria, a menos que a selecione (<x14/> também nunca a alterava). Uma categoria escolhida na janela continua a mudar <g15>Guardar como</g15> para a respetiva pasta."
+  },
+  "886f4901b735f55b": {
+   "source": "The server is busy or down for now",
+   "text": "O servidor está ocupado ou temporariamente indisponível"
   },
   "887417a3d46d42f9": {
    "source": "The same list is in MDM under <g1>Help → Keyboard shortcuts</g1>, and the menus show each command's keys beside it. On a Mac, <g2>⌘</g2> (Command) takes the place of <g3>Ctrl</g3>: <g4>⌘N</g4> adds a download.",
@@ -18490,6 +18546,10 @@
    "source": "<g1>Leave magnet links to another program</g1> is off by default. Tick it when you use another torrent program (qBittorrent, Transmission...) for magnet links:",
    "text": "<g1>Deixar ligações magnet para outro programa</g1> está desativado por predefinição. Ative esta opção quando utilizar outro programa de torrents (qBittorrent, Transmission...) para ligações magnet:"
   },
+  "8c3a079465fa0d36": {
+   "source": "A problem on your computer",
+   "text": "Um problema no computador"
+  },
   "8c43b8d6cb89dfc8": {
    "source": "Keep the passwords you use again and again; MDM tries them on an encrypted archive before asking.",
    "text": "Guarde as palavras-passe que utiliza com frequência; o MDM experimenta-as num arquivo encriptado antes de perguntar."
@@ -18794,6 +18854,10 @@
    "source": "Download your first file →",
    "text": "Transfira o seu primeiro ficheiro →"
   },
+  "8eb70a97448e7fa2": {
+   "source": "The file itself",
+   "text": "O próprio ficheiro"
+  },
   "8ebacedce5c28ec5": {
    "source": "Add URL sends these to the gallery window: - Wikimedia Commons categories; - Flickr photographers and albums; - DeviantArt and ArtStation galleries; - Imgur albums; - Pixiv artists and works; - Pinterest boards and pins; - Danbooru and Gelbooru searches; - Tumblr blogs; - Bluesky profiles.",
    "text": "Adicionar URL envia estes para a janela da galeria: - Categorias do Wikimedia Commons; - Fotógrafos e álbuns do Flickr; - Galerias do DeviantArt e ArtStation; - Álbuns do Imgur; - Artistas e obras do Pixiv; - Painéis e pins do Pinterest; - Pesquisas do Danbooru e Gelbooru; - Blogs do Tumblr; - Perfis do Bluesky."
@@ -18897,6 +18961,10 @@
   "8f9dd2b40a83e02d": {
    "source": "Change a priority any time: while the torrent downloads (the next pieces asked for follow it), while it is stopped, or once it has finished (giving a skipped file a priority downloads it, as ticking it does). MDM keeps each torrent's priorities with it, through restarts and when it is added again (<g1>Add trackers</g1>, <g2>Recheck</g2>).",
    "text": "Pode alterar a prioridade a qualquer momento: enquanto o torrent está a transferir (os pedidos de blocos seguintes adaptam-se de imediato), enquanto estiver parado ou depois de concluído (atribuir uma prioridade a um ficheiro ignorado inicia a sua transferência, tal como marcá-lo). O MDM preserva as prioridades de cada torrent entre reinícios do programa e ao readicioná-lo (<g1>Adicionar rastreadores</g1>, <g2>Verificar novamente</g2>)."
+  },
+  "8fa0d01a001c3bc6": {
+   "source": "Tutorial: resume a broken download →",
+   "text": "Tutorial: retomar uma transferência interrompida →"
   },
   "8fa78218ce170266": {
    "source": "For developers, Firefox can also load the add-on by hand: in <x1/>, <g2>This Firefox → Load Temporary Add-on...</g2>, choose <x3/>, which comes with MDM: in the <x4/> folder where it is installed on Windows (as below), in <x5/> from the Linux packages. Firefox keeps that copy only until it restarts, and it doesn't update itself; its toolbar button's popup says so. The add-on from addons.mozilla.org is the one to use.",
@@ -20510,10 +20578,6 @@
    "source": "How MDM knows:",
    "text": "Como o MDM sabe:"
   },
-  "9b196ea50fd857a7": {
-   "source": "<g1>setup-win7-x86.exe</g1> · <g2>portable-win7-x86.zip</g2> · <g3>win7-x86.zip</g3>",
-   "text": "<g1>setup-win7-x86.exe</g1> · <g2>portable-win7-x86.zip</g2> · <g3>win7-x86.zip</g3>"
-  },
   "9b203388c669c5cd": {
    "source": "<g1>Less memory on Windows: the system's fonts are read from the disk, not copied</g1> (<g2>#2448</g2>, from <g3>discussion #2441</g3>, thanks to <g4>@abdazez01</g4>): MDM copied Segoe UI, Tahoma, Arial Bold and Segoe UI Symbol into its own memory as it started, some 6 MB, and a language's own fonts (Chinese, Japanese, Korean...) with them, many MB more. It now draws from the font files themselves, which Windows keeps in memory once for every program. A font file can't be changed while MDM uses it this way; one an update replaces is taken at the next change of language or font. Linux and macOS read their fonts as before.",
    "text": "<g1>Menos memória no Windows: os tipos de letra do sistema são lidos do disco, não copiados</g1> (<g2>#2448</g2>, a partir do <g3>debate #2441</g3>, graças a <g4>@abdazez01</g4>): o MDM copiava os tipos de letra Segoe UI, Tahoma, Arial Bold e Segoe UI Symbol para a sua própria memória ao iniciar (cerca de 6 MB), juntamente com os tipos de letra específicos de cada idioma (chinês, japonês, coreano...), ocupando muitos mais MB. Agora utiliza diretamente os ficheiros dos tipos de letra, que o Windows mantém em memória apenas uma vez para todos os programas. Não é possível alterar um ficheiro de tipo de letra enquanto o MDM o estiver a utilizar desta forma; se uma atualização o substituir, este é carregado na alteração de idioma ou de tipo de letra seguinte. No Linux e no macOS, a leitura dos tipos de letra mantém-se como antes."
@@ -20938,10 +21002,6 @@
    "source": "<g1>Update now finds the Linux and macOS files by either name</g1>: a release's AppImage, .deb, .rpm, .tar.gz and .dmg were named <x2/>; MDM now looks for the name without it first and still takes the older one, so Update now keeps working whichever a release uses.",
    "text": "<g1>Atualizar agora encontra os ficheiros Linux e macOS por qualquer um dos nomes</g1>: o AppImage, .deb, .rpm, .tar.gz e .dmg de uma versão eram nomeados <x2/>; o MDM agora procura primeiro o nome sem isso e ainda aceita o mais antigo, para que «Atualizar agora» continue a funcionar, independentemente do que uma versão utilize."
   },
-  "9e5d5af3ede9886f": {
-   "source": "<g1>0.6.0</g1> <g2>33.6 MB</g2>",
-   "text": "<g1>0.6.0</g1> <g2>33,6 MB</g2>"
-  },
   "9e5d8a0e755a745b": {
    "source": "Torrents through the proxy",
    "text": "Torrents através do proxy"
@@ -21070,10 +21130,6 @@
    "source": "<g1>This page</g1> in the toolbar button's popup lists the qualities of the video playing in the tab, with the same filters and the same lines as the button's menu: it is the menu's own list, so a filter you pick in one is the filter of the other. Pick a line to download it; the button over the video says how it goes. MDM looks the video up only when you open <g2>This page</g2>, never just because the popup opened.",
    "text": "<g1>Esta página</g1> na janela de contexto do botão da barra de ferramentas lista as qualidades do vídeo em reprodução no separador, com os mesmos filtros e as mesmas linhas do menu do botão: é a própria lista do menu, pelo que um filtro escolhido num é o filtro do outro. Escolha uma linha para a transferir; o botão sobre o vídeo mostra o progresso. O MDM só pesquisa o vídeo quando abre <g2>Esta página</g2>, nunca apenas por ter aberto a janela de contexto."
   },
-  "9f454a669acb7535": {
-   "source": "<g1>Linux</g1> on x86-64 and ARM64 with a desktop session, X11 or Wayland.",
-   "text": "<g1>Linux</g1> em x86-64 e ARM64 com sessão de ambiente de trabalho, X11 ou Wayland."
-  },
   "9f478902968ca400": {
    "source": "Install in three steps",
    "text": "Instalar em três passos"
@@ -21149,10 +21205,6 @@
   "9fed4ee943ba5a3f": {
    "source": "Tooltips' background",
    "text": "Fundo das descrições"
-  },
-  "9ff0eca5f1c78d03": {
-   "source": "Windows 7 SP1, 32-bit",
-   "text": "Windows 7 SP1, 32 bits"
   },
   "9ffeb160957ef3a6": {
    "source": "Show speeds in Mbit/s",
@@ -21290,6 +21342,10 @@
    "source": "<g1>Linux: Show in folder opens your file manager</g1> (<g2>#2673</g2>): when you chose another file manager for folders than the one that answers the desktop's \"show this file\" request (Nemo or Thunar on GNOME, Nautilus on KDE Plasma), <g3>Show in folder</g3> and <g4>Open folder</g4> open the folder in the one you chose. It opens without the file selected, as there is no way to ask for that which every file manager understands. Nothing to set: MDM reads the same choice your desktop does.",
    "text": "<g1>Linux: «Mostrar na pasta» abre o seu gestor de ficheiros</g1> (<g2>#2673</g2>): quando escolhe outro gestor de ficheiros para abrir pastas em vez do predefinido para o pedido «mostrar este ficheiro» do ambiente de trabalho (Nemo ou Thunar no GNOME, Nautilus no KDE Plasma), as opções <g3>Mostrar na pasta</g3> e <g4>Abrir pasta</g4> abrem a pasta no gestor que escolheu. A pasta abre-se sem o ficheiro selecionado, pois não existe uma forma universal compreendida por todos os gestores de ficheiros para o fazer. Não há nada a configurar: o MDM utiliza a mesma preferência do ambiente de trabalho."
   },
+  "a111ff2e536e8112": {
+   "source": "Linux <g1>x86-64</g1>",
+   "text": "Linux <g1>x86-64</g1>"
+  },
   "a11cc15d105630dc": {
    "source": "Luna looks more like Windows XP",
    "text": "Luna aproxima-se mais do Windows XP"
@@ -21337,6 +21393,10 @@
   "a16824942383eb7f": {
    "source": "A theme is one small text file, in <g1>TOML</g1> (or JSON). It names only what it changes; everything else comes from the theme it builds on. You don't need to build MDM or know how to program.",
    "text": "Um tema é um pequeno ficheiro de texto, em <g1>TOML</g1> (ou JSON). Nomeia apenas o que muda; tudo o resto vem do tema em que se baseia. Não precisa de compilar o MDM nem de saber programar."
+  },
+  "a16d720954382a1d": {
+   "source": "For example, a download from a site that hands out links for a few hours stops the next day with <g1>the server answered 403 Forbidden</g1>: its link expired. Right-click it, choose <g2>Refresh download address</g2>, start the download again on the site, and it goes on from where it stopped.",
+   "text": "Por exemplo, uma transferência de um site que fornece ligações válidas apenas por algumas horas é interrompida no dia seguinte com <g1>o servidor respondeu 403 Forbidden</g1>: a ligação expirou. Clique com o botão direito do rato na transferência, escolha <g2>Atualizar endereço de transferência</g2>, inicie a transferência novamente no site e esta continuará a partir de onde parou."
   },
   "a16dfb056190fb26": {
    "source": "The same goes for any download whose server sends no size and takes no ranges, a file a site makes as you ask for it among them: <g1>Stop and keep</g1> keeps what arrived so far as its file, not the whole file. To get such a file whole, let it finish.",
@@ -21858,6 +21918,10 @@
    "source": "<g1>Send to device</g1>: discovery only lists devices, sending needs a pairing, the paired device's certificate is pinned when paired, and only local network addresses (and this computer's) are paired with or sent to, never through a proxy.",
    "text": "<g1>Enviar para dispositivo</g1>: a descoberta apenas lista dispositivos, o envio necessita de um emparelhamento, o certificado do dispositivo emparelhado é fixado quando emparelhado, e apenas endereços de rede locais (e os deste computador) são emparelhados ou enviados, nunca através de um proxy."
   },
+  "a55bbe3c3a8d3c3b": {
+   "source": "To have nothing download until you click <g1>Start Download</g1>, untick that setting. For example, on a metered connection: untick it, and a link you clicked by mistake downloads nothing; <g2>Cancel</g2> just closes the window.",
+   "text": "Para que nada seja transferido até clicar em <g1>Iniciar transferência</g1>, desmarque essa definição. Por exemplo, numa ligação com tráfego limitado: ao desmarcá-la, uma ligação clicada por engano não transfere nada; <g2>Cancelar</g2> apenas fecha a janela."
+  },
   "a56423dfadd577c2": {
    "source": "pieces are announced to peers as they finish, also to a peer that already has them (some trackers' anti-leech tools banned clients that didn't);",
    "text": "os pedaços são anunciados aos pares à medida que terminam, inclusive a um par que já os tenha (as ferramentas de proteção contra leechers de alguns trackers banem os clientes que não o façam);"
@@ -22094,6 +22158,10 @@
    "source": "Choosing files on a phone",
    "text": "Escolher ficheiros no telemóvel"
   },
+  "a7272615d551b182": {
+   "source": "How do I make MDM retry failed downloads by itself? →",
+   "text": "Como configurar o MDM para repetir transferências com falha automaticamente? →"
+  },
   "a73a27470dadf3f9": {
    "source": "A debrid service, such as Real-Debrid, AllDebrid, Premiumize, TorBox or Mega-Debrid, is a paid account that downloads files from file hosts on its own servers. It hands back a plain direct link, without the host's waits, speed caps and captchas. With your account in MDM, a link from a host your service supports is unlocked through the service, then downloaded by MDM like any file: all its connections, pause and resume.",
    "text": "Um serviço de desbridamento, como o Real-Debrid, AllDebrid, Premiumize, TorBox ou Mega-Debrid, é uma conta paga que transfere ficheiros de anfitriões de ficheiros para os seus próprios servidores. Devolve uma ligação direta simples, sem as esperas, limites de velocidade e captchas do anfitrião. Com a sua conta no MDM, uma ligação de um anfitrião que o seu serviço suporta é desbloqueada através do serviço e, em seguida, transferida pelo MDM como qualquer ficheiro: com todas as suas ligações, pausa e retoma."
@@ -22177,6 +22245,10 @@
   "a7a3f7c6b7a38022": {
    "source": "<g1>The download list's file icons</g1> were drawn over the Categories pane when the list was scrolled sideways (the Categories tree and the Scheduler had the same fault).",
    "text": "<g1>Os ícones de ficheiro da lista de transferências</g1> eram desenhados sobre o painel Categorias quando a lista era deslocada lateralmente (a árvore de Categorias e o Agendador tinham a mesma falha)."
+  },
+  "a7a4598fa8630381": {
+   "source": "<g1>MDM's window is black, blank, flickers or freezes</g1>: draw it another way, with <g2>View → Draw with</g2>.",
+   "text": "<g1>A janela do MDM fica preta, em branco, pisca ou bloqueia</g1>: desenhe-a de outra forma, através de <g2>Ver → Desenhar com</g2>."
   },
   "a7a7c03fa5bb9b0f": {
    "source": "<g1>Batch downloads</g1><g2>One address with an asterisk fetches a numbered series; a text file of links adds them all.</g2>",
@@ -22294,6 +22366,10 @@
    "source": "Open Windows Settings → Apps, find Mister Download Manager and choose Uninstall. The uninstaller asks whether to delete your download list and settings as well. Files you downloaded are never touched. For the portable copy, delete its folder. On Linux, remove the package with your package manager, or delete the AppImage; Uninstall on Linux says what stays in your home folder and how to remove it.",
    "text": "Abra as Definições do Windows → Aplicações, encontre o Mister Download Manager e escolha Desinstalar. O desinstalador pergunta se também pretende eliminar a sua lista de transferências e definições. Os ficheiros que transferiu nunca são alterados. Para a cópia portátil, elimine a respetiva pasta. No Linux, remova o pacote com o seu gestor de pacotes ou elimine o AppImage; a página Desinstalar no Linux indica o que permanece na sua pasta pessoal e como o remover."
   },
+  "a866110c8f1fd492": {
+   "source": "The server refused the file",
+   "text": "O servidor recusou o ficheiro"
+  },
   "a8690f8c8735524e": {
    "source": "Click <g1>Add Torrent</g1> on the toolbar to choose a <x2/> file. Or click the arrow next to it and choose <g3>Open torrent file...</g3> or <g4>Add magnet link...</g4> (also under <g5>Tasks</g5>). You can pick several <x6/> files at once: their <g7>Add torrent</g7> windows open one after the other.",
    "text": "Clique em <g1>Adicionar Torrent</g1> na barra de ferramentas para escolher um ficheiro <x2/>. Ou clique na seta ao lado e escolha <g3>Abrir ficheiro torrent...</g3> ou <g4>Adicionar link magnet...</g4> (também disponível em <g5>Tarefas</g5>). Pode selecionar vários ficheiros <x6/> de uma vez: as respetivas janelas <g7>Adicionar torrent</g7> abrir-se-ão sucessivamente."
@@ -22378,6 +22454,10 @@
    "source": "On one test machine (Windows 11, MDM 0.5.2, IDM 6.42, release builds), memory in use in the tray was 6–9 MB for MDM and about 6 MB for IDM. With its window open, MDM uses about 70 MB right after it starts, and about 10 MB once the window has been hidden in the tray, which gives memory back to Windows. Committed memory was 130–160 MB for MDM and about 10 MB for IDM. While MDM downloads fast, its memory in use can rise to a few hundred MB for a moment (it holds data in memory while the disk catches up); it drops back within seconds of the download ending, and in the tray it hands the rest back to Windows within about ten minutes.",
    "text": "Numa máquina de teste (Windows 11, MDM 0.5.2, IDM 6.42, compilações de lançamento), a memória em uso na bandeja era de 6–9 MB para o MDM e cerca de 6 MB para o IDM. Com a janela aberta, o MDM usa cerca de 70 MB logo após o arranque, e cerca de 10 MB depois de a janela ter sido ocultada na bandeja, o que devolve memória ao Windows. A memória comprometida era de 130–160 MB para o MDM e cerca de 10 MB para o IDM. Embora o MDM transfira rapidamente, a sua memória em uso pode subir para algumas centenas de MB por um momento (retém dados na memória enquanto o disco se atualiza); volta a descer segundos após o fim da transferência, e na bandeja devolve o resto ao Windows em cerca de dez minutos."
   },
+  "a8ddccc0c1648c2f": {
+   "source": "<g1>the download link has expired (refresh the download address)</g1>: the same, said plainly. MDM says it when the address it downloads from was one it was sent on to (most download buttons send you on to another address) or a site's link known to expire, and asking the first address again gave no fresh link. Use <g2>Refresh download address</g2>.",
+   "text": "<g1>a ligação de transferência expirou (atualize o endereço de transferência)</g1>: o mesmo erro, indicado claramente. O MDM mostra esta mensagem quando o endereço de onde transfere é um redirecionamento (a maioria dos botões de transferência reencaminha para outro endereço) ou uma ligação conhecida por expirar, e consultar novamente o primeiro endereço não forneceu uma ligação válida. Utilize <g2>Atualizar endereço de transferência</g2>."
+  },
   "a8e296926efbf0e1": {
    "source": "<g1>Main download queue</g1> — where <g2>Download Later</g2>, batch downloads and imported lists go. A download leaves it when it is finished.",
    "text": "<g1>Fila de transferência principal</g1> — onde vão as transferências <g2>Transferir Mais Tarde</g2>, as transferências em lote e as listas importadas. Uma transferência sai desta fila quando termina."
@@ -22405,6 +22485,10 @@
   "a942f5e7930add98": {
    "source": "Only a part, chapters, and live streams",
    "text": "Apenas uma parte, capítulos e transmissões em direto"
+  },
+  "a94ab5770efe5e54": {
+   "source": "<g1>the file changed on the server</g1>: the site replaced the file since the download started, so the parts MDM has don't fit. Right-click → <g2>Redownload</g2> to start again from the beginning.",
+   "text": "<g1>o ficheiro foi alterado no servidor</g1>: o site substituiu o ficheiro depois de a transferência ter começado, pelo que as partes obtidas pelo MDM já não correspondem. Clique com o botão direito do rato → <g2>Transferir novamente</g2> para recomeçar do início."
   },
   "a9698d3e1afee666": {
    "source": "<g1>This video needs you to be signed in</g1>, or the site wants you signed in: see <g2>Sites that want you signed in</g2>.",
@@ -22685,6 +22769,10 @@
   "ab2df837ac9787dc": {
    "source": "The site's bot check (Cloudflare's, for one) turned MDM away, even after MDM asked again the way your browser connects, with your browser's cookies for that site. Hold <g1>Alt</g1> (<g2>Option</g2> on a Mac) and click the link in the browser: the browser opens it, runs the site's check, and keeps the download that comes after it. For a site where this happens every time, switch on <g3>Pause on</g3> the site in the add-on's popup.",
    "text": "A verificação de bots do site (como a da Cloudflare) recusou o MDM, mesmo depois de o MDM tentar novamente da forma como o navegador se liga, com os cookies desse site. Mantenha premida a tecla <g1>Alt</g1> (<g2>Option</g2> num Mac) e clique na ligação no navegador: o navegador abre-a, executa a verificação do site e mantém a transferência que se segue. Num site onde isto aconteça sempre, ative <g3>Interromper em</g3> no menu da extensão."
+  },
+  "ab2f70cad7d6ee12": {
+   "source": "To have MDM start a failed download again by itself, a few times, set <g1>Retries when a download fails</g1> in <g2>Options → Connection</g2>.",
+   "text": "Para fazer com que o MDM reinicie automaticamente uma transferência que falhou, algumas vezes, configure <g1>Tentativas quando uma transferência falha</g1> em <g2>Opções → Ligação</g2>."
   },
   "ab2feddf2b69d97b": {
    "source": "A PDF, a song or a video that the browser would open itself also goes to MDM when its type is on the list. To leave those to the browser, untick <g1>Also take files the browser would open</g1> in <g2>Options → General → Keys...</g2>.",
@@ -23078,6 +23166,10 @@
    "source": "<g1>Unpairing:</g1> select the device in <g2>Send to devices...</g2> and click <g3>Remove</g3>: it is unpaired on both sides (on the other one as soon as it answers). On the other device, removing this computer from its <g4>Paired devices</g4> does the same: the next send says it was unpaired, and it leaves the list.",
    "text": "<g1>Desemparelhar:</g1> selecione o dispositivo em <g2>Enviar para dispositivos...</g2> e clique em <g3>Remover</g3>: é desemparelhado em ambos os lados (no outro assim que responder). No outro dispositivo, remover este computador dos seus <g4>Dispositivos emparelhados</g4> faz o mesmo: o próximo envio diz que foi desemparelhado, e sai da lista."
   },
+  "ae4c644e29f5b4ec": {
+   "source": "What does a download's error mean? (403 Forbidden, 404, link expired...)",
+   "text": "O que significa o erro de uma transferência? (403 Forbidden, 404, ligação expirada...)"
+  },
   "ae548eacf42be7b6": {
    "source": "<g1>Preview of a video from a page</g1> (<g2>#2541</g2>): a video that comes in pieces (an HLS <x3/> stream, or DASH) plays while it downloads too. MDM joins its pieces in order into one file as they arrive, so the start is there first and the disk holds each piece once; encrypted (AES-128) pieces are decrypted as they come. The player opens it by what the pieces hold (<x4/> for MPEG-TS, <x5/> for fMP4). A video whose sound comes as a stream of its own plays without sound until its download ends, when MDM joins the two. Preview says why when it can't play one: a live stream being recorded, a protected stream, a video that comes as one file rather than in pieces, or nothing of it here yet. The finished file is the same as without Preview.",
    "text": "<g1>Pré-visualização de um vídeo a partir de uma página</g1> (<g2>#2541</g2>): um vídeo transmitido em segmentos (uma transmissão HLS <x3/> ou DASH) também é reproduzido enquanto é transferido. O MDM junta os seus segmentos por ordem num único ficheiro à medida que chegam, pelo que o início fica logo disponível e o disco guarda cada segmento apenas uma vez; os segmentos encriptados (AES-128) são desencriptados à medida que chegam. O leitor abre-o de acordo com o conteúdo dos segmentos (<x4/> para MPEG-TS, <x5/> para fMP4). Um vídeo cujo áudio venha numa transmissão separada é reproduzido sem som até a transferência terminar, altura em que o MDM junta os dois. A função Pré-visualizar indica o motivo quando não consegue reproduzir um vídeo: uma transmissão em direto a ser gravada, uma transmissão protegida, um vídeo que é fornecido num único ficheiro em vez de segmentos, ou se ainda não tiver chegado nada do mesmo. O ficheiro final é idêntico ao obtido sem a Pré-visualização."
@@ -23093,10 +23185,6 @@
   "ae638f2b20e61d3c": {
    "source": "<g1>Download progress on the Linux dock and the macOS Dock</g1> (<g2>#1777</g2>): the bar MDM's taskbar button shows on Windows, the progress of every running download together, is now drawn on MDM's icon in Linux docks that can show it (Ubuntu Dock, Dash to Dock, KDE Plasma's task manager and others) and on its icon in the macOS Dock. It goes away when nothing is downloading; where a dock can't show progress, nothing changes.",
    "text": "<g1>Progresso da transferência na barra do Linux e na Dock do macOS</g1> (<g2>#1777</g2>): a barra que o botão do MDM apresenta na barra de tarefas do Windows, com o progresso conjunto de todas as transferências em curso, é agora desenhada no ícone do MDM nas barras do Linux compatíveis (Ubuntu Dock, Dash to Dock, gestor de tarefas do KDE Plasma e outros) e no seu ícone na Dock do macOS. A barra desaparece quando não há nada a transferir; quando a barra do sistema não suporta mostrar o progresso, nada muda."
-  },
-  "ae70092fa5e80f46": {
-   "source": "<g1>Download in order</g1> gets a file's start first instead, so you can watch a video while it downloads: open it in your player once the first part is in. Tick it in <g2>Add torrent</g2>, or choose <g3>Torrent → Download in order</g3> in the list's right-click menu, any time, even while it runs. The next pieces asked for follow the new order.",
-   "text": "<g1>Transferir por ordem</g1> obtém o início de um ficheiro primeiro, para que possa ver um vídeo enquanto este é transferido: abra-o no seu leitor assim que a primeira parte estiver disponível. Selecione-o em <g2>Adicionar torrent</g2>, ou escolha <g3>Torrent → Transferir por ordem</g3> no menu de clique direito da lista, a qualquer momento, mesmo enquanto está a ser executado. As próximas partes solicitadas seguem a nova ordem."
   },
   "ae7d25df03a82361": {
    "source": "The site's content is provided for information. We try to keep it accurate, including the comparisons and benchmark figures, which are documented with their methods and raw data, but we can't guarantee it is always complete or up to date. Tell us about mistakes and we'll fix them. Links to other sites are for convenience; we don't control them.",
@@ -23421,6 +23509,10 @@
   "b0d8548db0bf6165": {
    "source": "On a phone, a file that fails with HTTP 401 now offers <g1>Sign in</g1> on its row. Enter the server’s user name and password and tap <g2>Retry</g2> to continue the same download (<g3>#2207</g3>).",
    "text": "Num telemóvel, um ficheiro que falhe com HTTP 401 disponibiliza agora a opção <g1>Iniciar sessão</g1> na respetiva linha. Introduza o nome de utilizador e a palavra-passe do servidor e toque em <g2>Tentar novamente</g2> para retomar a mesma transferência (<g3>#2207</g3>)."
+  },
+  "b0dbd5ffdf216b10": {
+   "source": "<g1>Less motion.</g1> On Windows, MDM follows <g2>Animation effects</g2> (<g3>Settings → Accessibility → Visual effects</g3>; in Control Panel, <g4>Animate controls and elements inside windows</g4>): turn it off and MDM's own motion stops too, so a section folding open and a scroll come at once instead of sliding. Turn it back on and they slide again within 2 seconds, without restarting MDM.",
+   "text": "<g1>Menos movimento.</g1> No Windows, o MDM segue os <g2>Efeitos de animação</g2> (<g3>Definições → Acessibilidade → Efeitos visuais</g3>; no Painel de Controlo, <g4>Animar controlos e elementos no interior das janelas</g4>): desative-os e o movimento do próprio MDM para também, abrindo secções e deslocando páginas de imediato em vez de deslizar. Volte a ativá-los e voltarão a deslizar no espaço de 2 segundos, sem reiniciar o MDM."
   },
   "b0e2b5364539b188": {
    "source": "<g1>Each file as a single Drive file.</g1> Every file downloads the way a Drive file's own link does (<g2>Google Drive links</g2>): from Google's own servers, through MDM's connections, speed limits and proxy, past the <g3>can't scan this file for viruses</g3> page as <g4>Download anyway</g4> does. When Drive refuses one (too many downloads lately, a sign-in needed, no access), that file says so in its row, and the others go on.",
@@ -23774,6 +23866,10 @@
    "source": "<g1>Playlists and channels</g1>: paste a playlist's or a channel's address and the window lists its videos, all ticked. One quality applies to all of them, and they go into a folder named after the list. A channel is listed 50 videos at a time, with <g2>Load more</g2>.",
    "text": "<g1>Listas de reprodução e canais</g1>: cole o endereço de uma lista de reprodução ou de um canal e a janela lista os seus vídeos, todos selecionados. Uma qualidade aplica-se a todos eles, e vão para uma pasta com o nome da lista. Um canal é listado 50 vídeos de cada vez, com <g2>Carregar mais</g2>."
   },
+  "b341fdcf1d551282": {
+   "source": "Pull requests",
+   "text": "Pull requests"
+  },
   "b343b04e1a8cbf41": {
    "source": "<g1>The whole window</g1> at 1x (100 % scale), not a crop of the part you changed; a close-up may come after it. For the website: desktop and phone width.",
    "text": "<g1>A janela completa</g1> a 1x (escala de 100 %), e não apenas um recorte da parte alterada; pode incluir um plano aproximado a seguir. Para o site: larguras de computador e de telemóvel."
@@ -23909,6 +24005,10 @@
   "b43709818a581c9e": {
    "source": "Mister Download Manager keeps the layout IDM users know, brings your IDM list over, and costs nothing: free and open source, with no trial, no ads and no sign-up. Below it, nine other free download managers people use instead of IDM, compared honestly.",
    "text": "O Mister Download Manager mantém o aspeto que os utilizadores do IDM conhecem, importa a sua lista do IDM e não custa nada: é gratuito e de código aberto, sem período de avaliação, sem anúncios e sem necessidade de registo. Abaixo, nove outros gestores de transferências gratuitos que as pessoas usam em vez do IDM, comparados honestamente."
+  },
+  "b4395f65399d81cf": {
+   "source": "Two windows open when a download starts",
+   "text": "Abrem-se duas janelas quando uma transferência se inicia"
   },
   "b43d099ebe687e60": {
    "source": "Dependencies point inward: <x1/>, <x2/>, <x3/>, <x4/> and <x5/> use <x6/> and <x7/>; the engine knows nothing of the UI. The app sees the engine only through its events (progress, segment table snapshots, finished, failed).",
@@ -24462,6 +24562,10 @@
    "source": "<g1>Two columns for torrents in the download list</g1> (<g2>#357</g2>): <g3>Peers</g3> (those a torrent has connected while it runs, seeders and leechers alike) and <g4>Share ratio</g4> (what it has sent against what it took), after <g5>Transfer rate</g5>. A layout saved before them gets them there.",
    "text": "<g1>Duas colunas para torrents na lista de transferências</g1> (<g2>#357</g2>): <g3>Pares</g3> (os que um torrent ligou enquanto está em execução, tanto seeders como leechers) e <g4>Taxa de partilha</g4> (o que enviou em comparação com o que recebeu), depois de <g5>Taxa de transferência</g5>. Um esquema guardado antes deles inclui-os lá."
   },
+  "b8444fd441cdf4dc": {
+   "source": "These come back at once: MDM doesn't try the same address again, since a new try would get the same answer.",
+   "text": "Estas respostas surgem de imediato: o MDM não tenta o mesmo endereço novamente, pois uma nova tentativa obteria a mesma resposta."
+  },
   "b84ada2c25ba9d3b": {
    "source": "Install with the setup",
    "text": "Instalar com a configuração"
@@ -24633,10 +24737,6 @@
   "b95ce4f23354e44d": {
    "source": "AI assistants (MCP) — Mister Download Manager help",
    "text": "Assistentes de IA (MCP) — Ajuda do Mister Download Manager"
-  },
-  "b963a0456bdff97d": {
-   "source": "<g1>Start downloads without windows</g1> — no Download File Info, progress or Download complete window.",
-   "text": "<g1>Iniciar transferências sem janelas</g1> — sem a janela Informações do Ficheiro de Transferência, de progresso ou Transferência concluída."
   },
   "b964a143712af7e9": {
    "source": "And the rest of the box.",
@@ -25094,6 +25194,10 @@
    "source": "MDM lists at most 20,000 videos of one list.",
    "text": "O MDM lista no máximo 20.000 vídeos de uma lista."
   },
+  "bca015d9ccdad3c3": {
+   "source": "On Linux, why does Open folder use another file manager, without the file selected?",
+   "text": "No Linux, porque é que Abrir pasta utiliza outro gestor de ficheiros, sem o ficheiro selecionado?"
+  },
   "bca27cddfbc788f5": {
    "source": "<g1>Customize MDM menu items in context menu of browsers → Edit...</g1> is greyed. The extension's right-click menu items (<g2>Download with MDM</g2> and the others) are set in the browser itself: see <g3>Browser integration</g3>.",
    "text": "<g1>Personalizar itens de menu do MDM no menu de contexto dos navegadores → Editar...</g1> está desativado. Os itens do menu de contexto da extensão (<g2>Download with MDM</g2> e os restantes) são configurados no próprio navegador: consulte <g3>Integração com o navegador</g3>."
@@ -25342,6 +25446,10 @@
    "source": "<g1>macOS 11</g1> or later on Apple Silicon or Intel.",
    "text": "<g1>macOS 11</g1> ou posterior em Apple Silicon ou Intel."
   },
+  "be9668367d13fb65": {
+   "source": "The progress window's Minimize hides it instead of putting it on the taskbar",
+   "text": "O botão Minimizar da janela de progresso oculta-a em vez de a colocar na barra de tarefas"
+  },
   "be977a71e686a263": {
    "source": "Questions and answers",
    "text": "Perguntas e respostas"
@@ -25450,9 +25558,17 @@
    "source": "<g1>Settings</g1>: <g2>Take downloads from this browser</g2> (off pauses: every download stays with the browser until you turn it on again), the browser's proxy (see below), <g3>Hide the download button in full screen</g3>, <g4>Show the download button over YouTube's miniplayer</g4> (off as installed, see <g5>below</g5>), <g6>Send downloads to</g6> (this computer or another MDM, see <g7>Remote control</g7>), <g8>Options...</g8> and <g9>Open Mister Download Manager</g9>.",
    "text": "<g1>Definições</g1>: <g2>Obter downloads deste navegador</g2> (desativar coloca em pausa: todas as transferências ficam no navegador até reativar), o proxy do navegador (consulte abaixo), <g3>Ocultar o botão de transferência em ecrã inteiro</g3>, <g4>Mostrar o botão de transferência sobre o minileitor do YouTube</g4> (desativado por predefinição, consulte <g5>abaixo</g5>), <g6>Enviar downloads para</g6> (este computador ou outro MDM, consulte <g7>Controlo remoto</g7>), <g8>Opções...</g8> e <g9>Abrir o Mister Download Manager</g9>."
   },
+  "bfb2fe01401cc130": {
+   "source": "<g1>Don't show this dialog again</g1>, ticked before you close either window, unticks <g2>Show download complete dialog</g2> for you, for every download. Tick the setting again to have them back.",
+   "text": "<g1>Não mostrar esta caixa de diálogo novamente</g1>, se marcada antes de fechar qualquer uma das janelas, desmarca automaticamente <g2>Mostrar caixa de diálogo de transferência concluída</g2> para todas as transferências. Marque novamente a definição para voltar a mostrá-las."
+  },
   "bfb5be5f11fb070f": {
    "source": "Your browsers hand it their downloads, and proven open-source tools do the specialist work. <g1>Set up the extension</g1>.",
    "text": "Os seus navegadores entregam-lhe os downloads, e ferramentas de código aberto comprovadas fazem o trabalho especializado. <g1>Configure a extensão</g1>."
+  },
+  "bfd5d6819710b154": {
+   "source": "The message names the server, never the rest of the address:",
+   "text": "A mensagem indica o servidor, nunca o resto do endereço:"
   },
   "bfd9e614f4714695": {
    "source": "The people who made Mister Download Manager possible: everyone who sent a pull request, opened an issue or joined a conversation on GitHub.",
@@ -25589,10 +25705,6 @@
   "c0b9244cb0415e3a": {
    "source": "Chromebooks and emulators",
    "text": "Chromebooks e emuladores"
-  },
-  "c0d6d6e3a3a3eba9": {
-   "source": "<g1>Windows 10 or 11</g1>, x64, ARM64 and 32-bit; about 100 MB of disk space.",
-   "text": "<g1>Windows 10 ou 11</g1>, x64, ARM64 e 32 bits; cerca de 100 MB de espaço em disco."
   },
   "c0e72bb1ef9bbd74": {
    "source": "<g1>Mister Download Manager</g1> <g2>Open source · GPL-3.0</g2>",
@@ -25790,10 +25902,6 @@
    "source": "<g1>No proxy/socks</g1> connects directly. This is the default. Chosen here (clicked, or with <g2>Use proxy/socks from a browser's request…</g2> unticked while it's on), video pages and image galleries connect directly too: yt-dlp and gallery-dl are kept off Windows' proxy and the <x3/> / <x4/> / <x5/> variables. Left at the default, they follow the system's settings, as downloads do (below). When the browser used no proxy for a download, and <g6>No proxy/socks</g6> is chosen, MDM uses Windows' proxy settings, as browsers do.",
    "text": "<g1>Sem proxy/SOCKS</g1> estabelece ligação direta. Esta é a opção predefinida. Se for selecionada aqui (ao clicar, ou com <g2>Use proxy/socks from a browser's request…</g2> desmarcado enquanto está ativa), as páginas de vídeos e as galerias de imagens também se ligam diretamente: o yt-dlp e o gallery-dl ficam fora do proxy do Windows e das variáveis <x3/> / <x4/> / <x5/>. No valor predefinido, seguem as definições do sistema, tal como as transferências normais (abaixo). Quando o navegador não utilizou proxy numa transferência e <g6>Sem proxy/SOCKS</g6> estiver selecionado, o MDM utiliza as definições de proxy do Windows, tal como fazem os navegadores."
   },
-  "c27c225c710cb53f": {
-   "source": "Windows <g1>10 and 11 · x64, ARM64 and 32-bit</g1>",
-   "text": "Windows <g1>10 e 11 · x64, ARM64 e 32 bits</g1>"
-  },
   "c281dc13eb22554f": {
    "source": "Brave",
    "text": "Brave"
@@ -25881,6 +25989,10 @@
   "c2f9f028b62fb971": {
    "source": "A public, repeatable benchmark against IDM 6.42 for seven scenarios.",
    "text": "Um teste de desempenho público e reprodutível em comparação com o IDM 6.42 para sete cenários."
+  },
+  "c303a5fd75286ef5": {
+   "source": "<g1>Snooze</g1>, in either window, keeps them away <g2>For 30 minutes</g2>, <g3>For 1 hour</g3>, <g4>For 8 hours</g4> or <g5>Until MDM restarts</g5>. The <g6>Downloads</g6> page says until when, with <g7>Resume now</g7>.",
+   "text": "<g1>Adiar</g1>, em qualquer uma das janelas, oculta-as <g2>Durante 30 minutos</g2>, <g3>Durante 1 hora</g3>, <g4>Durante 8 horas</g4> ou <g5>Até o MDM ser reiniciado</g5>. A página <g6>Transferências</g6> indica até quando, com a opção <g7>Retomar agora</g7>."
   },
   "c31622b1a542c888": {
    "source": "<g1>.dmg</g1> for Intel Macs",
@@ -26654,6 +26766,10 @@
    "source": "For a pasted address or a playlist",
    "text": "Para um endereço colado ou uma lista de reprodução"
   },
+  "c89431e8ecf9e432": {
+   "source": "<g1>Why does a download start before I click Start Download?</g1> Also: <g2>two windows open when a download starts</g2>, <g3>the progress window won't minimize to the taskbar</g3>, <g4>one Download complete window for a playlist or a batch</g4>.",
+   "text": "<g1>Porque é que uma transferência é iniciada antes de clicar em Iniciar transferência?</g1> Também: <g2>abrem-se duas janelas quando uma transferência começa</g2>, <g3>a janela de progresso não minimiza para a barra de tarefas</g3>, <g4>uma única janela de Transferência concluída para uma lista de reprodução ou um lote</g4>."
+  },
   "c8a8225b539d8ef3": {
    "source": "arm64.dmg",
    "text": "arm64.dmg"
@@ -26898,6 +27014,10 @@
    "source": "The folder (a whole path) and the file's name (a plain name: a folder in it is left out).",
    "text": "A pasta (um caminho completo) e o nome do ficheiro (um nome simples: uma pasta dentro dele é omitida)."
   },
+  "ca4bb7381e970057": {
+   "source": "To see fewer of them:",
+   "text": "Para ver menos notificações:"
+  },
   "ca51b88f9b7e7ec0": {
    "source": "Every menu shows each command's keys beside it, and <g1>Help → Keyboard shortcuts</g1> lists them all. The <g2>keyboard shortcuts</g2> page has the same list, window by window. Focus rings appear when you use the keyboard, and the focus moves on, or comes back, when a button greys itself or Escape closes a drop-down, so <g3>Tab</g3> never starts over at the top.",
    "text": "Cada menu mostra as teclas de cada comando ao lado, e <g1>Ajuda → Atalhos de teclado</g1> lista-as todas. A página de <g2>atalhos de teclado</g2> tem a mesma lista, janela por janela. Os anéis de foco aparecem quando utiliza o teclado, e o foco move-se, ou regressa, quando um botão se desativa ou Escape fecha um menu pendente, para que <g3>Tab</g3> nunca recomece no topo."
@@ -26981,6 +27101,10 @@
   "cabaa45b32745841": {
    "source": "A button's bottom edge",
    "text": "O limite inferior de um botão"
+  },
+  "cabb90f552b1852f": {
+   "source": "The two are, one after the other:",
+   "text": "As duas janelas são, consecutivamente:"
   },
   "cac8a17eb56d4b3a": {
    "source": "<g1>Only the same file.</g1> Before any part comes from a mirror, MDM asks it and the download's own address for the same few pieces of the file (its start, its middle and its end): the mirror is used only if it takes ranges, its file is the same size, and those bytes are the very same. A whole-file checksum a server sends (a <x2/>, a storage service's hash) must match too. For full certainty, give the file's checksum when you add it: MDM checks the finished file against it.",
@@ -27305,10 +27429,6 @@
   "cce4b744dcc264df": {
    "source": "Optionally, type a number in <g1>Files at most</g1> to download only the first ones the site lists. On most sites those are the newest. Leave it empty for all of them.",
    "text": "Opcionalmente, digite um número em <g1>Ficheiros no máximo</g1> para transferir apenas os primeiros que o site lista. Na maioria dos sites, esses são os mais recentes. Deixe em branco para todos."
-  },
-  "cced1e5e2207a272": {
-   "source": "<x1/> commits",
-   "text": "<x1/> commits"
   },
   "ccf432f5c2c618e6": {
    "source": "Want subtitles? Pick a language in <g1>Subtitles</g1>. They're saved beside the video, or inside it if you tick <g2>Put them into the video</g2> (see <g3>Subtitles</g3>).",
@@ -28066,6 +28186,10 @@
    "source": "<g1>Copy as text</g1> puts the same settings on the clipboard as text, to paste in a chat, a mail or a note, and <g2>Paste text</g2> reads them back in the other MDM: no file needed to move a home setup to a work PC. A pasted message with words around the settings is fine.",
    "text": "<g1>Copiar como texto</g1> coloca as mesmas definições na área de transferência sob a forma de texto, para colar numa conversa, mensagem de correio ou nota, e <g2>Colar texto</g2> processa-as no outro MDM: sem necessidade de ficheiros para passar a configuração de casa para o computador do trabalho. Uma mensagem colada com texto à volta das definições funciona sem problemas."
   },
+  "d2ac13f231c1c442": {
+   "source": "On Windows, MDM draws its windows with Direct3D 12; on Linux and macOS, with OpenGL, or with Vulkan (Linux) or Metal (macOS) when you choose them. A graphics driver can still misbehave: a window that holds still for seconds, stays black or blank, flickers, or shows wrong colours or blocks. Try the other one: choose <g1>View → Draw with → OpenGL</g1> (or <g2>Direct3D</g2>, <g3>Vulkan</g3>, <g4>Metal</g4>), then quit MDM (<g5>Tasks → Exit</g5>) and start it again. Choosing the first one goes back the same way.",
+   "text": "No Windows, o MDM desenha as janelas com Direct3D 12; no Linux e macOS, com OpenGL, ou com Vulkan (Linux) ou Metal (macOS), caso os selecione. Ainda assim, o controlador gráfico pode falhar: a janela pode bloquear durante segundos, ficar preta ou em branco, piscar ou apresentar cores ou blocos incorretos. Experimente outra opção: escolha <g1>Ver → Desenhar com → OpenGL</g1> (ou <g2>Direct3D</g2>, <g3>Vulkan</g3>, <g4>Metal</g4>), saia do MDM (<g5>Tarefas → Sair</g5>) e abra-o novamente. Para voltar à opção inicial, siga os mesmos passos."
+  },
   "d2b05da663e00172": {
    "source": "<g1>Quick cut, at keyframes</g1>, the first choice: the picture and the sound are copied as they are, nothing is encoded again, so it's fast and loses nothing. A picture can only start cleanly at a keyframe, so the part starts at the last one before your start: a few seconds early at most, never late. A sound alone in an M4A starts where you say; in a WebM (Opus) at the last seek point before it, which can be ten seconds early.",
    "text": "<g1>Corte rápido, nos fotogramas-chave</g1>, a primeira opção: a imagem e o som são copiados como estão, nada é recodificado, por isso é rápido e não perde qualidade. Uma imagem só pode começar de forma limpa num fotograma-chave, por isso a parte começa no último antes do seu início: no máximo, alguns segundos antes, nunca depois. Um som isolado num M4A começa onde indicar; num WebM (Opus), no último ponto de procura antes, o que pode ser dez segundos antes."
@@ -28081,6 +28205,10 @@
   "d2c7f74b36e0276f": {
    "source": "Options → Connection → Site rules... → New: one site's settings.",
    "text": "Opções → Ligação → Regras de site... → Novo: definições de um site."
+  },
+  "d2c89ce7d7288628": {
+   "source": "<g1>Windows 10 or 11</g1>, 64-bit; about 100 MB of disk space.",
+   "text": "<g1>Windows 10 ou 11</g1>, 64 bits; cerca de 100 MB de espaço em disco."
   },
   "d2cf6aef8c423667": {
    "source": "A sound-only choice (<g1>Audio only</g1>, MP3, Opus, FLAC) has no subtitles.",
@@ -29250,6 +29378,10 @@
    "source": "Request sent",
    "text": "Pedido enviado"
   },
+  "db2716cb677fca88": {
+   "source": "<g1>Start downloading immediately while displaying \"Download File Info\" dialog</g1>, on the same page, is on by default: as soon as <g2>Download File Info</g2> opens, the download is already under way into the folder it shows, so no time is lost while you choose. Its row in the list says <g3>Downloading</g3> meanwhile.",
+   "text": "<g1>Start downloading immediately while displaying \"Download File Info\" dialog</g1>, na mesma página, está ativado por predefinição: assim que <g2>Informações do Ficheiro de Transferência</g2> abre, a transferência já está em curso para a pasta indicada, não se perdendo tempo enquanto escolhe. Na lista, a respetiva linha apresenta entretanto <g3>A transferir</g3>."
+  },
   "db2ddcfc7e327586": {
    "source": "Remote Control and Headless Mode Support",
    "text": "Controlo Remoto e Suporte a Modo Sem Interface Gráfica"
@@ -29778,10 +29910,6 @@
    "source": "The sort chevron",
    "text": "O chevron de ordenação"
   },
-  "df805ef6a110c232": {
-   "source": "Read the reason (hover over <g1>Status</g1>).",
-   "text": "Leia a razão (passe o rato sobre <g1>Estado</g1>)."
-  },
   "df80d3a3096f0b75": {
    "source": "<g1>You picked another folder once.</g1> With <g2>Remember this path for \"…\" category</g2> ticked in <g3>Download File Info</g3>, the folder you picked became that category's folder. Look at the category on the <g4>Save to</g4> page and type the folder you want.",
    "text": "<g1>Escolheu outra pasta anteriormente.</g1> Com a opção <g2>Lembrar este caminho para a categoria \"…\"</g2> selecionada em <g3>Informações do Ficheiro de Transferência</g3>, a pasta escolhida passou a ser a pasta dessa categoria. Consulte a categoria na página <g4>Guardar em</g4> e introduza a pasta pretendida."
@@ -29797,6 +29925,10 @@
   "dfa6fbc5cd413bbb": {
    "source": "Menus and windows",
    "text": "Menus e janelas"
+  },
+  "dfb7801d282b3192": {
+   "source": "<g1>Show download complete dialog</g1> shows <g2>Download complete</g2> when a file finishes, with <g3>Open</g3>, <g4>Open with...</g4> and <g5>Open folder</g5>. On by default. Untick it and finished downloads only change their status in the list. Downloads added together (a playlist, a batch, Link grabber's links) show one <g6>Downloads complete</g6> window when all are done instead of one each (<g7>more</g7>).",
+   "text": "A opção <g1>Mostrar caixa de diálogo de transferência concluída</g1> apresenta a janela <g2>Transferência concluída</g2> quando um ficheiro termina, com as opções <g3>Abrir</g3>, <g4>Abrir com...</g4> e <g5>Abrir pasta</g5>. Ativa por predefinição. Se a desselecionar, as transferências terminadas apenas mudam de estado na lista. As transferências adicionadas em conjunto (uma lista de reprodução, um lote, ligações do Link grabber) mostram uma única janela de <g6>Transferências concluídas</g6> quando todas terminarem, em vez de uma por cada (<g7>saber mais</g7>)."
   },
   "dfbcfc262aaa259b": {
    "source": "<g1>Download speeds in bits per second, if you like</g1> (<g2>#2674</g2>): <g3>Options → Regional → Show download speeds in bits per second (Mbit/s)</g3> shows every speed in Kbit/s, Mbit/s or Gbit/s, the way internet providers sell their lines (a megabit is a million bits): the list, the progress window, the status bar and tray tip, the phone and the remote control page. Sizes and speed limits stay in bytes (the Speed Limiter takes KBytes/sec either way). Off by default.",
@@ -29825,10 +29957,6 @@
   "dfd70af5511d2abd": {
    "source": "Acceleration and resume",
    "text": "Aceleração e retoma"
-  },
-  "dfe77503dfcb4041": {
-   "source": "<g1>setup-win7-x64.exe</g1> · <g2>portable-win7-x64.zip</g2> · <g3>win7-x64.zip</g3>",
-   "text": "<g1>setup-win7-x64.exe</g1> · <g2>portable-win7-x64.zip</g2> · <g3>win7-x64.zip</g3>"
   },
   "dfec523ecc92d893": {
    "source": "In MDM, open Tasks → Download video from a page, paste the address into Page address and click Look up. Pasting it into Add URL (Ctrl+N) works too.",
@@ -30546,6 +30674,10 @@
    "source": "<g1>Add torrent</g1>: a <g2>Rename</g2> row under <g3>Save to</g3> with separate boxes for the main name and the file extension (for a single-file torrent, both the stem and the extension can be edited before the download starts; for a multi-file torrent, the main box renames the torrent's folder and the extension box is disabled) (<g4>#517</g4>).",
    "text": "<g1>Adicionar torrent</g1>: foi adicionada uma linha <g2>Mudar o nome</g2> por baixo de <g3>Guardar em</g3> com campos separados para o nome e para a extensão (em torrents de ficheiro único, o nome e a extensão podem ser alterados antes de iniciar a transferência; em torrents de múltiplos ficheiros, o campo principal altera o nome da pasta do torrent e o campo da extensão fica desativado) (<g4>#517</g4>)."
   },
+  "e545860ef42591dd": {
+   "source": "<g1>Download in order</g1> (what other programs call sequential download) gets a file's start first instead, so you can watch a video while it downloads: open it in your player once the first part is in. Tick it in <g2>Add torrent</g2>, or choose <g3>Torrent → Download in order</g3> in the list's right-click menu, any time, even while it runs. The next pieces asked for follow the new order.",
+   "text": "<g1>Transferir por ordem</g1> (o que outros programas chamam transferência sequencial) obtém primeiro o início do ficheiro, permitindo ver um vídeo enquanto é transferido: abra-o no seu leitor assim que a primeira parte estiver pronta. Ative esta opção em <g2>Adicionar torrent</g2> ou escolha <g3>Torrent → Transferir por ordem</g3> no menu de contexto da lista, em qualquer altura, mesmo durante a execução. As partes seguintes solicitadas seguirão a nova ordem."
+  },
   "e54802a7c836aa84": {
    "source": "A download added this way is like any other in MDM: its category and folder, its place in the list, the speed limits and queues, the notice when it's done. The options programs send come along: the folder and file name, the headers and cookies, the Referer and User-Agent, the number of connections, a proxy, a speed limit, a torrent's files, a checksum to check.",
    "text": "Uma transferência adicionada desta forma é como qualquer outra no MDM: a sua categoria e pasta, o seu lugar na lista, os limites de velocidade e as filas, o aviso quando está concluída. As opções que os programas enviam vêm incluídas: a pasta e o nome do ficheiro, os cabeçalhos e cookies, o Referer e o User-Agent, o número de ligações, um proxy, um limite de velocidade, os ficheiros de um torrent, uma soma de verificação para verificar."
@@ -30994,6 +31126,10 @@
    "source": "In <g1>Download File Info</g1>, click <g2>Download Later</g2> and pick the queue.",
    "text": "Em <g1>Informações do Ficheiro de Transferência</g1>, clique em <g2>Transferir Mais Tarde</g2> e escolha a fila."
   },
+  "e85a8f4d790fac10": {
+   "source": "<g1>cdn.example.com did not answer in time</g1>, <g2>the connection to cdn.example.com was reset</g2> or <g3>was lost while receiving data</g3>: the network or the server dropped the connection.",
+   "text": "<g1>cdn.example.com não respondeu a tempo</g1>, <g2>a ligação a cdn.example.com foi reposta</g2> ou <g3>foi perdida ao receber dados</g3>: a rede ou o servidor interrompeu a ligação."
+  },
   "e863d12876954f55": {
    "source": "Now you can change Mister Download Manager's look and feel, and even its icons, with themes, and you can write your own.",
    "text": "Agora pode mudar a aparência do Mister Download Manager, e até os seus ícones, com temas, e pode criar os seus próprios."
@@ -31194,6 +31330,10 @@
    "source": "Your phone, too<x1/>",
    "text": "Também no telemóvel<x1/>"
   },
+  "e9cb3af19d1591d9": {
+   "source": "Commits",
+   "text": "Commits"
+  },
   "e9cb93b41503bd76": {
    "source": "A helper you can check",
    "text": "Um auxiliar que pode verificar"
@@ -31346,6 +31486,10 @@
    "source": "Choose and order columns (including Save To and Download duration) in a Columns window that works with a keyboard and screen readers.",
    "text": "Escolha e ordene as colunas (incluindo «Guardar em» e «Duração da transferência») numa janela «Colunas» compatível com teclado e leitores de ecrã."
   },
+  "eb195160cc2294ad": {
+   "source": "<g1>the file's SHA-256 checksum doesn't match (the data is kept; redownload it)</g1>: the file that arrived isn't the one the checksum you gave describes. Right-click → <g2>Redownload</g2>.",
+   "text": "<g1>o checksum SHA-256 do ficheiro não coincide (os dados são mantidos; transfira novamente)</g1>: o ficheiro obtido não corresponde àquele que o checksum indicado descreve. Clique com o botão direito → <g2>Transferir novamente</g2>."
+  },
   "eb1be33b4d67a5a9": {
    "source": "The tray menu also has <g1>Add new download</g1>, <g2>Add batch download</g2>, <g3>Add batch download from clipboard</g3>, the <g4>Speed Limiter</g4>, the <g5>Scheduler</g5>, the main download queue and <g6>Options</g6>.",
    "text": "O menu da área de notificação também tem <g1>Adicionar nova transferência</g1>, <g2>Adicionar transferência em lote</g2>, <g3>Adicionar transferência em lote da área de transferência</g3>, o <g4>Limitador de Velocidade</g4>, o <g5>Agendador</g5>, a fila de transferências principal e as <g6>Opções</g6>."
@@ -31393,6 +31537,10 @@
   "eb60c8445dc63cf3": {
    "source": "<g1>Button size</g1>: <g2>Automatic</g2> (the default: only the logo, the arrow and ✕ in a feed and over a small player, its words over a big one), <g3>Full</g3> (its words wherever they fit) or <g4>Compact</g4> (only the logo, the arrow and ✕ on every video), and how large it is: <g5>80%</g5>, <g6>100%</g6> or <g7>120%</g7>.",
    "text": "<g1>Tamanho do botão</g1>: <g2>Automático</g2> (a predefinição: apenas o logótipo, a seta e ✕ num feed ou leitor pequeno; o texto completo num leitor grande), <g3>Completo</g3> (o texto completo sempre que couber) ou <g4>Compacto</g4> (apenas o logótipo, a seta e ✕ em todos os vídeos), além do tamanho: <g5>80%</g5>, <g6>100%</g6> ou <g7>120%</g7>."
+  },
+  "eb63581947a14c86": {
+   "source": "The progress window's Minimize hides it next to the clock while <g1>Options → General → Minimize to the notification area</g1> is on (the default); untick that to keep it on the taskbar (<g2>more</g2>).",
+   "text": "O botão Minimizar da janela de progresso oculta-a junto ao relógio enquanto a opção <g1>Opções → Geral → Minimizar para a área de notificação</g1> estiver ativa (predefinição); desselecione-a para a manter na barra de tarefas (<g2>saber mais</g2>)."
   },
   "eb64410db7e7e970": {
    "source": "The download list's column lines run in one straight line from the header down: each line between the rows sat one pixel to the right of the header's divider above it (one or two at 125 % and 150 % interface sizes, to the left in Arabic and Hebrew), on the next column's first pixel instead of the column's last (<g1>#924</g1>).",
@@ -32094,6 +32242,10 @@
    "source": "Yes. MDM comes with an MCP server, misterdownloadmanager-mcp: add it to Claude Desktop, Claude Code, Cursor, VS Code or another assistant that supports MCP, and you can ask it in your own words to list, add, pause, resume or remove downloads. It works with the MDM on your computer only, and needs the automation API on. See AI assistants.",
    "text": "Sim. O MDM inclui um servidor MCP, misterdownloadmanager-mcp: adicione-o ao Claude Desktop, Claude Code, Cursor, VS Code ou outro assistente que suporte MCP, e poderá pedir-lhe, com as suas próprias palavras, para listar, adicionar, pausar, retomar ou remover transferências. Funciona apenas com o MDM no seu computador e requer que a API de automação esteja ativa. Consulte Assistentes de IA."
   },
+  "f0143e734d205ca6": {
+   "source": "Read the reason (hover over <g1>Status</g1>). <g2>What does a download's error mean?</g2> explains the common ones: 403 Forbidden, 404 Not Found, the link expired, the server is busy, a missing drive.",
+   "text": "Leia o motivo (passe o rato sobre <g1>Estado</g1>). O artigo <g2>O que significa o erro de uma transferência?</g2> explica os mais comuns: 403 Forbidden, 404 Not Found, ligação expirada, servidor ocupado ou unidade em falta."
+  },
   "f0158ad929a46bdf": {
    "source": "<g1>System keychain support:</g1> passwords and account sign-ins are now kept in your system's keychain, not in MDM's settings.",
    "text": "<g1>Suporte para porta-chaves do sistema:</g1> as palavras-passe e os inícios de sessão de contas são agora guardados no porta-chaves do seu sistema, não nas definições do MDM."
@@ -32186,10 +32338,6 @@
    "source": "The computer has to be asleep, not shut down. On Windows the power plan must allow wake timers: the Scheduler says when it doesn't, and <g1>Change</g1> opens the setting. On Linux an administrator allows it once. On macOS only an administrator can schedule a wake, so the option is greyed there. MDM never asks for an administrator's password.",
    "text": "O computador tem de estar em suspensão, não encerrado. No Windows, o plano de energia deve permitir temporizadores de ativação: o Agendador indica quando não permite, e <g1>Alterar</g1> abre a definição. No Linux, um administrador permite-o uma vez. No macOS, apenas um administrador pode agendar uma ativação, por isso a opção está desativada. O MDM nunca pede a palavra-passe de um administrador."
   },
-  "f0af16f8827248d2": {
-   "source": "<g1>.AppImage</g1> · <g2>.deb</g2> · <g3>.rpm</g3> · <g4>.tar.gz</g4>",
-   "text": "<g1>.AppImage</g1> · <g2>.deb</g2> · <g3>.rpm</g3> · <g4>.tar.gz</g4>"
-  },
   "f0b76ef96c87284c": {
    "source": "<g1>The end of a download no longer waits on a quiet connection</g1> (<g2>#2334</g2>): one that went quiet without dropping (a Wi-Fi hiccup, a busy route, a server slow to answer) held the last part for up to 30 seconds. It now opens again after about 2 seconds, and a connection that has finished its own part takes over the rest. A connection waiting for a busy disk isn't quiet: it is never reopened for that.",
    "text": "<g1>O final de uma transferência já não fica à espera de uma ligação inativa</g1> (<g2>#2334</g2>): uma ligação que ficasse inativa sem cair (uma falha de Wi-Fi, um encaminhamento congestionado ou um servidor lento a responder) retinha a última parte durante até 30 segundos. Esta é agora reaberta após cerca de 2 segundos, e uma ligação que tenha terminado a sua própria parte assume o restante. Uma ligação que aguarda por um disco ocupado não é considerada inativa: nunca é reaberta por esse motivo."
@@ -32237,6 +32385,10 @@
   "f1049590a0018070": {
    "source": "<g1>Started with the computer, MDM waits in the notification area</g1> (<g2>#226</g2>): with <g3>Options → General → Launch Mister Download Manager on startup</g3>, MDM no longer opens its window in front at every sign-in. It starts hidden, its icon in the notification area, with its downloads, queues, Scheduler and browser hand-overs running; its icon, or starting MDM again, shows the window as before. The same on Linux and macOS; where no notification area shows MDM's icon (some Linux desktops), it starts minimized, and the option's tooltip says so (it waits for one up to 30 seconds after its icon is made, its window hidden: a desktop's can come up after MDM at sign-in). The startup entry now passes <x4/> (new on the <g5>command line</g5>); an entry written by an earlier version or its installer is written again at the next start, and the installer writes the new one.",
    "text": "<g1>Inicia com o computador, o MDM espera na área de notificação</g1> (<g2>#226</g2>): com <g3>Opções → Geral → Iniciar o Mister Download Manager no arranque</g3>, o MDM já não abre a sua janela em primeiro plano a cada início de sessão. Inicia oculto, com o seu ícone na área de notificação, com as suas transferências, filas, Agendador e entregas do navegador em execução; o seu ícone, ou iniciar o MDM novamente, mostra a janela como antes. O mesmo no Linux e macOS; onde nenhuma área de notificação mostra o ícone do MDM (alguns ambientes de trabalho Linux), inicia minimizado, e a dica de ferramenta da opção indica-o (espera por um até 30 segundos após o seu ícone ser criado, a sua janela oculta: um ambiente de trabalho pode aparecer depois do MDM no início de sessão). A entrada de arranque agora passa <x4/> (nova na <g5>linha de comandos</g5>); uma entrada escrita por uma versão anterior ou pelo seu instalador é escrita novamente no próximo arranque, e o instalador escreve a nova."
+  },
+  "f109e2c3ec662a3d": {
+   "source": "<g1>the folder D:\\Downloads is not available (drive removed or network share offline?)</g1>: the download's folder is on a drive or network share that isn't there. Plug the drive back in (or connect the share), then <g2>Resume</g2>; or move the download to another folder: right-click it → <g3>Move/Rename (Ctrl-M)</g3>.",
+   "text": "<g1>a pasta D:\\Downloads não está disponível (unidade removida ou partilha de rede offline?)</g1>: a pasta da transferência encontra-se numa unidade ou partilha de rede inacessível. Volte a ligar a unidade (ou a partilha de rede) e clique em <g2>Retomar</g2>; ou mova a transferência para outra pasta: clique com o botão direito do rato → <g3>Mover/Mudar o Nome (Ctrl+M)</g3>."
   },
   "f1198b0bddc112e0": {
    "source": "<g1>Save to</g1>: the folder its files go to. When a package holds several kinds of files, the box says <g2>Each file's category folder</g2>: each file goes to its category's folder (<g3>Options → Save to</g3>), as Import always did.",
@@ -32802,6 +32954,10 @@
    "source": "<g1><g2>Options: Connection</g2></g1> — connections per download, site rules, retries, Download limits and the DNS.",
    "text": "<g1><g2>Opções: Ligação</g2></g1> — ligações por transferência, regras de sites, repetições, Limites de transferência e o DNS."
   },
+  "f5e34a84c7dab98f": {
+   "source": "How do I watch a torrent's video while it downloads (sequential download)?",
+   "text": "Como ver o vídeo de um torrent enquanto este é transferido (transferência sequencial)?"
+  },
   "f5f8406b2c2c09c9": {
    "source": "Choose <g1>Tasks → Import → From text file...</g1> and pick the file.",
    "text": "Selecione <g1>Tarefas → Importar → De ficheiro de texto...</g1> e escolha o ficheiro."
@@ -32917,6 +33073,10 @@
   "f6b7864ba24c1964": {
    "source": "In MDM, tick <g1>Answer aria2 RPC calls</g1> and <g2>Let web pages use it</g2>, and click <g3>OK</g3>.",
    "text": "No MDM, marque <g1>Responder a chamadas RPC aria2</g1> e <g2>Permitir que as páginas web o utilizem</g2>, e clique em <g3>OK</g3>."
+  },
+  "f6bc0ee4fec8c789": {
+   "source": "MDM can't reach the server",
+   "text": "O MDM não consegue contactar o servidor"
   },
   "f6e7d3e76b5dcc8e": {
    "source": "What is sent:",
@@ -33065,6 +33225,10 @@
   "f8190080776ad0bd": {
    "source": "<g1>Add the trackers of this public list to public torrents</g1> is off by default. While it is on, every public torrent also asks the trackers of a public tracker list, so it finds peers sooner, above all an old torrent whose own trackers have gone quiet. The list is <g2>ngosang/trackerslist</g2>'s best trackers unless you type another address in the box. MDM fetches it once a day. A private torrent never gets them, and turning it off doesn't take away the trackers already added.",
    "text": "<g1>Adicionar os rastreadores desta lista pública a torrents públicos</g1> está desativado por predefinição. Enquanto ativo, cada torrent público consulta também os rastreadores de uma lista pública, encontrando pares mais rapidamente — especialmente num torrent antigo cujos rastreadores originais deixaram de responder. A lista predefinida é a dos melhores rastreadores de <g2>ngosang/trackerslist</g2>, a menos que indique outro endereço na caixa. O MDM atualiza-a uma vez por dia. Um torrent privado nunca os recebe, e desativar a opção não remove os rastreadores já adicionados."
+  },
+  "f8222c1fde43a980": {
+   "source": "Downloads added together, such as a playlist, a batch or the links you start from <g1>Link grabber</g1> (the browser's <g2>Download all links</g2> too), open no <g3>Download complete</g3> each: one <g4>Downloads complete</g4> window comes when all of them are done, saying how many finished and listing those that failed, with <g5>Open folder</g5> and <g6>Show in list</g6>. Downloads you add one by one each show their own <g7>Download complete</g7>, also when a queue starts them. For example, three links started together from Link grabber end with one <g8>Downloads complete</g8>; the same three added one after the other end with three <g9>Download complete</g9> windows.",
+   "text": "Transferências adicionadas em conjunto, como uma lista de reprodução, um lote ou as ligações iniciadas a partir do <g1>Link grabber</g1> (bem como <g2>Download all links</g2> do navegador), não abrem individualmente a janela <g3>Transferência concluída</g3>: abre-se uma única janela <g4>Transferências concluídas</g4> quando todas terminarem, indicando quantas foram concluídas e listando as que falharam, com <g5>Abrir pasta</g5> e <g6>Mostrar na lista</g6>. As transferências adicionadas uma a uma mostram cada uma a sua própria janela <g7>Transferência concluída</g7>, mesmo quando iniciadas por uma fila. Por exemplo, três ligações iniciadas em conjunto a partir do Link grabber terminam com uma janela <g8>Transferências concluídas</g8>; as mesmas três adicionadas consecutivamente terminam com três janelas <g9>Transferência concluída</g9>."
   },
   "f82dc8051d1faab0": {
    "source": "names besides its addresses the page may be opened by",
@@ -33246,10 +33410,6 @@
    "source": "Coming from another download manager",
    "text": "Vindo de outro gestor de transferências"
   },
-  "f9a8db1326e07676": {
-   "source": "<x1/> issues",
-   "text": "<x1/> problemas"
-  },
   "f9b1393934105e30": {
    "source": "Yes. The portable download is a zip: unzip it anywhere, a USB stick included, and run it. Your downloads list and settings stay in its own <x1/> folder, so nothing is written to the computer. See <g2>Portable mode</g2>.",
    "text": "Sim. A transferência portátil é um zip: descompacte-o em qualquer lugar, incluindo uma pen USB, e execute-o. A sua lista de transferências e definições permanecem na sua própria pasta <x1/>, para que nada seja escrito no computador. Veja <g2>Modo portátil</g2>."
@@ -33277,6 +33437,10 @@
   "f9e75ef49f5dbf6d": {
    "source": "Options, Regional: As the system's region writes them, or My own way with the date order, the clock and the first day of the week",
    "text": "Opções, Regional: Conforme a região do sistema os escreve ou Personalizado com a ordem da data, o relógio e o primeiro dia da semana"
+  },
+  "f9ed936f806e7fb6": {
+   "source": "<g1>Start downloads without windows</g1> — no Download File Info, progress or Download complete window; why one starts before Start Download.",
+   "text": "<g1>Iniciar transferências sem janelas</g1> — sem a janela Informações do Ficheiro de Transferência, de progresso ou Transferência concluída; por que razão uma transferência se inicia antes de Iniciar transferência."
   },
   "f9fc95028964f92c": {
    "source": "Options → Accounts → Add...",
@@ -33418,6 +33582,10 @@
    "source": "Grabbing the videos its browser extension finds on a page",
    "text": "Captura os vídeos que a sua extensão de navegador encontra numa página"
   },
+  "fac7d5479e5da45e": {
+   "source": "<g1>Download File Info</g1>, where you choose the folder and click <g2>Start Download</g2>. Untick <g3>Show start download dialog</g3> to skip it, as <g4>above</g4>.",
+   "text": "<g1>Informações do Ficheiro de Transferência</g1>, onde escolhe a pasta e clica em <g2>Iniciar transferência</g2>. Desmarque <g3>Mostrar diálogo Iniciar transferência</g3> para a ignorar, como indicado <g4>acima</g4>."
+  },
   "fac8fd8ff0bcb5f7": {
    "source": "Where reports are kept",
    "text": "Onde os relatórios são guardados"
@@ -33501,6 +33669,10 @@
   "fb30ae50512d0240": {
    "source": "Why isn't it faster?",
    "text": "Porque não está mais rápido?"
+  },
+  "fb3c9c39e28341b8": {
+   "source": "<g1>Cancel</g1> stops it, deletes what it fetched and takes it off the list, even when it finished while the window was open.",
+   "text": "<g1>Cancelar</g1> interrompe-a, elimina o que foi transferido e remove-a da lista, mesmo que tenha terminado enquanto a janela estava aberta."
   },
   "fb3cc6240014e2b2": {
    "source": "Install MDM with the setup and keep Set up browser integration ticked. In Firefox, then open the add-on's page on addons.mozilla.org and click Add to Firefox. In Chrome, Edge, Brave, Opera and Vivaldi, open its page in the Chrome Web Store and click Add to Chrome (Edge shows Get, and first asks to allow extensions from other stores). Can't use a store? Open the browser's extensions page, turn on Developer mode, choose Load unpacked and pick the extension\\chromium folder in MDM's folder. The tutorial walks through it.",
@@ -33609,6 +33781,10 @@
   "fbd686332ec24abe": {
    "source": "<g1>Select all</g1>, <g2>Select none</g2> and <g3>Invert</g3> act on every file.",
    "text": "<g1>Selecionar tudo</g1>, <g2>Não selecionar nada</g2> e <g3>Inverter</g3> atuam sobre todos os ficheiros."
+  },
+  "fbdb7d4e61cbc44b": {
+   "source": "<g1>the server can't send parts of the file, so it can't be resumed</g1>: this server sends a file only whole. See <g2>When resuming isn't possible</g2>.",
+   "text": "<g1>o servidor não consegue enviar partes do ficheiro, pelo que não pode ser retomado</g1>: este servidor só envia ficheiros por inteiro. Consulte <g2>Quando não é possível retomar</g2>."
   },
   "fbdbf3a4f2f97a44": {
    "source": "MDM's, on X11 with a compositor",

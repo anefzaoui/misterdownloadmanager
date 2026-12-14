@@ -38,10 +38,6 @@
    "source": "After a few months the list can hold hundreds of downloads. Here are four ways to get to the one you want.",
    "text": "数か月後には、リストに何百ものダウンロードが含まれることがあります。目的のダウンロードを見つけるには、次の4つの方法があります。"
   },
-  "0047e9c9d60888a2": {
-   "source": "32-bit Windows",
-   "text": "32 ビット版 Windows"
-  },
   "004e6bd330d2ff80": {
    "source": "More peers for old torrents",
    "text": "古いトレントのピアをより多く検出"
@@ -121,10 +117,6 @@
   "0151a370a3fb8f94": {
    "source": "<g1>Subtitles</g1> applies to every video, as for a single one (<g2>Subtitles</g2>): saved beside each video, or put into it with <g3>Put them into the video</g3> (ffmpeg). The videos aren't looked up one by one, so the list offers <g4>All the uploader's</g4>, the language you chose last time, your interface language and English, each from the uploader or the site's automatic captions. A video that doesn't have the language chosen is saved without subtitles. A sound-only quality has none.",
    "text": "<g1>字幕</g1>は単一の動画と同様に、すべての動画に適用されます（<g2>字幕</g2>）。各動画の横に保存するか、<g3>ビデオに埋め込む</g3>（ffmpeg）で動画内に埋め込みます。動画情報を 1 つずつ事前に取得することはないため、一覧には<g4>アップロード者が提供したすべての字幕</g4>、前回選択した言語、アプリの表示言語、英語が表示され、それぞれアップロード者の字幕またはサイトの自動生成字幕から選択できます。選択した言語がない動画は、字幕なしで保存されます。音声のみの画質には字幕が付きません。"
-  },
-  "01579d403b821195": {
-   "source": "<x1/> pull requests",
-   "text": "<x1/> 件のプル リクエスト"
   },
   "0162b4768337d981": {
    "source": "<g1>A fresh link refused with 403 because of the IP family:</g1> some file hosts sign a download link for the address that loaded its page. When the browser loaded the page over IPv4 and MDM connected to the host over IPv6 (or the other way round), the host answered <g2>403 Forbidden</g2> and the fresh link looked broken or expired. MDM now asks once more over the other family when a download's first request gets 403 from a host that has addresses of both, in the file's information window too and on the connection it makes the way a browser does; if that works, the download's log says so (\"… refused over IPv6, downloading over IPv4\") and that download keeps to that family, when it is resumed too (after a restart as well). The choice is that download's alone: other downloads of the same host aren't touched. A link that both families refuse fails as before, other errors aren't asked again this way, and nothing changes through a proxy (the host sees the proxy's address).",
@@ -374,6 +366,10 @@
    "source": "{ratio} slower",
    "text": "{ratio}倍遅い"
   },
+  "02d318828a0c14a0": {
+   "source": "<g1>5.20 GB is too big for this FAT32 drive (files up to 4 GB)</g1>: drives formatted as FAT32 (many USB sticks and memory cards) can't hold a file over 4 GB. Save it on another drive, or one formatted as NTFS or exFAT.",
+   "text": "<g1>5.20 GB はこの FAT32 ドライブには大きすぎます (最大 4 GB までのファイル)</g1>: FAT32 形式のドライブ (多くの USB メモリやメモリー カード) は 4 GB を超えるファイルを保存できません。別のドライブ、または NTFS や exFAT でフォーマットされたドライブに保存してください。"
+  },
   "02d5c0b3739b0bf1": {
    "source": "Hold <g1>Alt</g1> (<g2>Option</g2> on a Mac) while you click the link. The browser downloads it as a plain click would, and MDM leaves it alone.",
    "text": "<g1>Alt</g1> キー (Mac では <g2>Option</g2> キー) を押しながらリンクをクリックします。通常のクリックと同様にブラウザーでダウンロードされ、MDM は取得しません。"
@@ -481,6 +477,10 @@
   "0380cf0fc16d9b67": {
    "source": "The browser add-on starts MDM when you click a download link and MDM isn't running. To stop that, see <g1>How do I stop MDM from catching downloads?</g1>.",
    "text": "MDM が起動していない状態でダウンロード リンクをクリックすると、ブラウザー拡張機能が MDM を起動します。これを停止する方法については、<g1>MDM がダウンロードを自動取得しないようにするには?</g1>をご覧ください。"
+  },
+  "039928a96855b774": {
+   "source": "For example, untick <g1>Show start download dialog</g1> and choose <g2>Don't show</g2>: a link clicked in the browser then opens no window until it finishes, and the download only appears in the list.",
+   "text": "たとえば、<g1>ダウンロード開始ダイアログを表示</g1> のチェックを外して <g2>表示しない</g2> を選択すると、ブラウザーでリンクをクリックしても完了するまでウィンドウは開かず、ダウンロードはリストにのみ表示されます。"
   },
   "03bae68544c72802": {
    "source": "<g1>Remember paired servers in the browser extension:</g1> the extension remembers paired servers and supports switching between them and <g2>This computer</g2> with a single click, keeping paired servers until <g3>×</g3> is clicked to unpair on both sides.",
@@ -674,6 +674,10 @@
    "source": "When the address is already in the list, MDM asks (<g1>Duplicate download link</g1>): <g2>Download it again with a new name</g2>, <g3>Download it again over the file</g3>, or <g4>Use the one in the list</g4>, which opens the finished file or resumes the unfinished one. To always do the same without asking, choose it in <g5>Options → Downloads → If a duplicate download link is added:</g5>.",
    "text": "アドレスがすでにリストにある場合、MDM は「<g1>重複するダウンロードリンク</g1>」を表示して確認します。<g2>新しい名前でファイルをもう一度ダウンロードする</g2>、<g3>ファイルを上書きしてもう一度ダウンロードする</g3>、または完了したファイルを開くか未完了のダウンロードを再開する<g4>リストにあるものを使用する</g4>から選びます。確認せずに常に同じ動作をするようにするには、<g5>オプション → ダウンロード → 重複するダウンロードリンクが追加された場合:</g5>で設定します。"
   },
+  "04f30b22c82422f8": {
+   "source": "No more <g1>The window stopped responding</g1> report while MDM's window is minimized to the taskbar with no other window of MDM's open. A minimized window isn't drawn, and the computer can keep it waiting as it does a window hidden in the notification area: its thread ran 0 ms of the 8 seconds, with nothing of MDM's on screen for anyone to see stuck. Such a stall is now left to the computer for a minute, as in the notification area: written to the log, and reported only if it lasts past that minute, if MDM's thread is busy rather than waiting, or if MDM is asked for something meanwhile (opened again from its shortcut, a download from the browser, the shortcut to show its window) and still doesn't answer 8 seconds later. A window on screen, or a minimized one with another of MDM's windows open, is watched as before (<g2>#1481</g2>).",
+   "text": "MDM の他のウィンドウが開いておらず、タスクバーに最小化されている間、<g1>ウィンドウが応答しなくなりました</g1>の警告が表示されなくなりました。最小化されたウィンドウは描画されないため、通知領域に隠れているウィンドウと同様に、コンピューターが待機状態のまま置くことがあります。MDM のスレッドは 8 秒のうち 0 ミリ秒しか動作せず、画面上には停止して見える MDM の要素もありませんでした。このような停止状態は、通知領域と同様に 1 分間はコンピューター側の処理として扱われるようになりました。ログには記録されますが、1 分を超えて続く場合や、MDM のスレッドが待機中ではなくビジー状態の場合、またはその間に MDM の操作が行われ (ショートカットからの再表示、ブラウザーからのダウンロード、ウィンドウ表示ショートカットなど)、8 秒後も応答しない場合にのみ警告が表示されます。画面上に表示されているウィンドウや、MDM の別のウィンドウが開いている状態での最小化ウィンドウは、従来どおり監視されます (<g2>#1481</g2>)"
+  },
   "04f5045522e05d98": {
    "source": "A site's own certificate, allowed by you",
    "text": "サイト独自の証明書を許可"
@@ -805,10 +809,6 @@
   "05caddc26d59bc29": {
    "source": "A mirror that fails is dropped",
    "text": "失敗したミラーは除外"
-  },
-  "05d0611e4ee4c2f2": {
-   "source": "LinkedIn",
-   "text": "LinkedIn"
   },
   "05d0b33779393664": {
    "source": "<g1>Links a page sent aren't looked up</g1>: Link grabber shows them as <g2>Not looked up</g2>, and no request leaves for them, with or without your Sites Logins or debrid accounts, until you add them to the queue. Nothing is downloaded before that.",
@@ -1750,6 +1750,10 @@
    "source": "The remote control is off until you turn it on. It answers only the devices you paired, each removable at once in Options, and listens only on the computer's private network addresses, never on one the internet can reach. Everything goes over HTTPS, and web pages can't use it.",
    "text": "リモート コントロールは、オンにするまでオフになっています。ペアリングしたデバイスのみに応答し、各デバイスはオプションですぐに削除できます。また、コンピューターのプライベート ネットワーク アドレスのみをリッスンし、インターネットからアクセスできるアドレスでは決してリッスンしません。すべて HTTPS 経由で行われ、Web ページはそれを使用できません。"
   },
+  "0c0bfd7a409f66f3": {
+   "source": "<g1>What a download's error means</g1> — 403 Forbidden, 404, the link expired, a busy server, a missing drive.",
+   "text": "<g1>ダウンロードのエラーの意味</g1> — 403 Forbidden、404、リンクの有効期限切れ、サーバーの混雑、ドライブが見つからない場合。"
+  },
   "0c13eec2a2e5a6da": {
    "source": "Download File Info with the file's name, size and folder",
    "text": "ファイル名、サイズ、フォルダーが表示された「ダウンロード ファイル情報」"
@@ -1833,6 +1837,10 @@
   "0c921703fe0b8b9f": {
    "source": "A browser that hands you the video.",
    "text": "動画を検出する内蔵ブラウザー"
+  },
+  "0c96701a74776107": {
+   "source": "<g1>Linux</g1> on x86-64 with a desktop session, X11 or Wayland.",
+   "text": "デスクトップ環境 (X11 または Wayland) を備えた x86-64 の <g1>Linux</g1>。"
   },
   "0c9bfa704b26c7a2": {
    "source": "<g1>Proxy auto-config scripts (PAC) run in QuickJS</g1>, a much smaller JavaScript engine, with limits on memory and running time: a script that loops or grows forever now fails, as a broken script does (the download goes on with the default proxy settings), instead of holding it.",
@@ -1958,10 +1966,6 @@
    "source": "Portable: the <x1/> folder next to <x2/>.",
    "text": "ポータブル:<x2/>の隣にある<x1/>フォルダー。"
   },
-  "0d8306faa7edacd7": {
-   "source": "<g1>setup-x86.exe</g1> · <g2>portable-x86.zip</g2> · <g3>x86.zip</g3>",
-   "text": "<g1>setup-x86.exe</g1> · <g2>portable-x86.zip</g2> · <g3>x86.zip</g3>"
-  },
   "0d8352dbb0168c05": {
    "source": "<g1>The browser add-on's button over sound players a page draws itself</g1> (<g2>#2324</g2>): a page that plays a sound from its own waveform and buttons and keeps its <x3/> out of sight showed no button. The button now shows over that player and downloads the sound's file, as it already did over a browser's own sound player: the file the <x4/> plays (Freesound's), or, when the page fetched the sound itself and plays it from memory (a player behind a sign-in may), the sound the tab loaded for it.",
    "text": "<g1>ページ独自描画の音声プレーヤー上にブラウザー拡張機能のボタンを表示</g1> (<g2>#2324</g2>): 独自の波形やボタンで音声を再生し、<x3/> を非表示にしているページでボタンが表示されませんでした。ブラウザー標準の音声プレーヤーと同様に、該当プレーヤー上にもボタンが表示され、音声ファイルをダウンロードできるようになりました。<x4/> が再生しているファイル (Freesound など)、またはページ自身が音声を取得してメモリから再生している場合 (ログインが必要なプレーヤーなど) はタブが読み込んだ音声を取得します。"
@@ -2025,10 +2029,6 @@
   "0df1d34e66b3c915": {
    "source": "MDM lists every setting the import would change, its value now and the new one. Untick what you want to keep, and click <g1>Apply</g1>.",
    "text": "インポートによって変更されるすべての設定、現在の値、新しい値が MDM に一覧表示されます。保持したい設定のチェックを外し、<g1>適用</g1>をクリックします。"
-  },
-  "0df367957ad76d12": {
-   "source": "Ahmed Nefzaoui on X",
-   "text": "X の Ahmed Nefzaoui"
   },
   "0dff98c1e1a52cc2": {
    "source": "Mini mode",
@@ -3310,6 +3310,10 @@
    "source": "Archives: extract when downloaded, and where the files go.",
    "text": "アーカイブ: ダウンロード時の展開とファイルの保存先。"
   },
+  "1789e7b748ba1f81": {
+   "source": "<g1>A freeze inside the graphics driver with Direct3D 12 moves MDM to OpenGL</g1> (<g2>#847</g2>): when MDM's window froze inside OpenGL's driver, the next start already drew another way; a freeze inside a Direct3D 12 driver (NVIDIA's, AMD's, Intel's, or Direct3D 12 itself) only made a freeze report, and every start drew with Direct3D 12 again, into the same freeze. MDM now remembers it as well: the next starts draw with OpenGL, <g3>View → Draw with</g3> says why, and Direct3D 12 is tried again after a month, or at once after a graphics driver update.",
+   "text": "<g1>Direct3D 12 でグラフィック ドライバー内にフリーズが発生した場合、MDM を OpenGL に切り替え</g1> (<g2>#847</g2>): MDM のウィンドウが OpenGL のドライバー内でフリーズした際は、以前から次回の起動時に別の方法で描画されていました。一方、Direct3D 12 ドライバー (NVIDIA、AMD、Intel、または Direct3D 12 自体) 内でのフリーズではレポートが作成されるだけで、起動するたびに Direct3D 12 で再描画され、同じフリーズが繰り返されていました。今回から MDM はこの情報も記憶するようになり、次回の起動からは OpenGL で描画されます。<g3>表示 → 描画方法</g3> にその理由が表示され、1 か月後またはグラフィック ドライバーの更新直後に Direct3D 12 が再試行されます。"
+  },
   "178c8da6e827d8a3": {
    "source": "Leave MDM running. Closing the main window is fine: MDM keeps going in the tray. Don't use <g1>Tasks → Exit</g1>.",
    "text": "MDMを実行したままにします。メインウィンドウを閉じても問題ありません。MDMはトレイで実行を続けます。<g1>タスク → 終了</g1>は使用しないでください。"
@@ -4034,6 +4038,10 @@
    "source": "<g1>Force processes to terminate</g1> closes programs that would otherwise hold Windows up.",
    "text": "<g1>プロセスを強制終了する</g1>は、Windowsを停止させる可能性のあるプログラムを閉じます。"
   },
+  "1ca97795de6f0259": {
+   "source": "<g1>the server answered 404 Not Found</g1> or <g2>the server answered 410 Gone</g2>: there is no file at this address (any more). The file was moved or deleted, or the link was copied wrong. Open the page you got it from and start the download again there, or use <g3>Refresh download address</g3> to give this download the new link.",
+   "text": "<g1>サーバーが「404 Not Found」を返しました</g1>または<g2>サーバーが「410 Gone」を返しました</g2>: このアドレスにファイルが (もう) ありません。ファイルが移動または削除されたか、リンクのコピーを間違えています。入手元のページを開いてそこでダウンロードを再開するか、<g3>ダウンロード アドレスの更新</g3>を使ってこのダウンロードに新しいリンクを設定してください。"
+  },
   "1cae9855c42bde14": {
    "source": "Alt+Enter",
    "text": "Alt+Enter"
@@ -4061,6 +4069,10 @@
   "1cd2ef5d87ec002a": {
    "source": "Made and kept up by volunteers, not by us. Each one installed the release's own files when we looked; check what yours installs against SHA256SUMS.txt.",
    "text": "これらはボランティアによって作成および維持されており、当社によるものではありません。確認した時点では、それぞれがリリース版のファイルをインストールしていました。ご使用のものがインストールするファイルを SHA256SUMS.txt と照合して確認してください。"
+  },
+  "1ce2b16f75c89b5f": {
+   "source": "<g1>cdn.example.com refused the connection</g1>: nothing at that address takes connections now, or something on your computer or network turned MDM away.",
+   "text": "<g1>cdn.example.com が接続を拒否しました</g1>: そのアドレスで接続を受け付けているサービスが現在存在しないか、お使いのコンピューターまたはネットワークの何かが MDM の接続を遮断しています。"
   },
   "1cf41ca23f8271f4": {
    "source": "If the file changed on the server since you exported it (a new version under the same address), MDM finds it when the download resumes, says so, and downloads it again from the beginning instead of mixing two versions.",
@@ -4830,6 +4842,10 @@
    "source": "One download only",
    "text": "個別のダウンロードのみ変更する場合"
   },
+  "22e673bdd458d7b3": {
+   "source": "<g1>Start Download</g1> lets it go on.",
+   "text": "<g1>ダウンロード開始</g1> をクリックすると、ダウンロードがそのまま続行されます。"
+  },
   "22eb9ce302891640": {
    "source": "Yes. MDM accepts IDM's familiar command-line switches, comes with <x1/> for downloads from a terminal, and has a local, token-protected automation API that can list, pause, start and remove downloads. The API is off until you turn it on. See <g2>Command line and automation</g2>.",
    "text": "はい、できます。MDMはIDMでおなじみのコマンドラインスイッチに対応しており、ターミナルからダウンロードするための<x1/>が付属しています。また、ダウンロードのリスト表示、一時停止、開始、削除ができる、トークンで保護されたローカルの自動化APIも備えています。このAPIは、有効にするまでオフになっています。<g2>コマンドラインと自動化</g2>をご覧ください。"
@@ -5130,6 +5146,10 @@
    "source": "<g1>macOS: a download from the browser brings up its Download File Info window alone.</g1> The main window came up with it, in front of the browser, as MDM was activated for the dialog; MDM's other windows now stay behind the program that was in front.",
    "text": "<g1>macOS: ブラウザーからダウンロードを開始した際、［ダウンロード ファイル情報］ウィンドウのみが表示されるようになりました。</g1> 以前はダイアログ表示に伴い MDM がアクティブ化され、メイン ウィンドウもブラウザーの前面に出てしまっていました。今回の修正により、MDM の他のウィンドウは背面に留まるようになります。"
   },
+  "24df096976b533cc": {
+   "source": "The download's <g1>progress window</g1>, which opens when you click <g2>Start Download</g2>. Its title is the percentage and the file's name, such as <g3>2% film.mkv</g3>. Choose <g4>Don't show</g4> or <g5>Show minimized</g5> for it, as <g6>below</g6>.",
+   "text": "ダウンロードの<g1>進行状況ウィンドウ</g1>: <g2>ダウンロード開始</g2> をクリックすると開きます。タイトルには <g3>2% film.mkv</g3> のように進捗率とファイル名が表示されます。<g6>下記</g6>のように、このウィンドウを <g4>表示しない</g4> または <g5>最小化して表示</g5> に設定できます。"
+  },
   "24e31210f28994d5": {
    "source": "<g1>MDM speaks aria2's RPC</g1> (<g2>#2171</g2>): programs made to hand downloads to aria2 over its JSON-RPC, such as AriaNg and the other web front-ends, browser add-ons that send downloads to aria2, NAS dashboards, userscripts and scripts, now send them to MDM, with nothing changed on their side but the address and the secret. Turn it on in <g3>Options → Remote → aria2 RPC...</g3> (off by default): <x4/> (aria2's own port, changeable) over HTTP and WebSocket, with a secret MDM makes (shown, copied, made anew or typed). They add downloads, magnet links and <x5/> files with aria2's options (the folder and file name, headers and cookies, Referer, User-Agent, connections, a proxy, a speed limit, a torrent's files, a checksum), see the list, pause, resume and remove, and change the speed limit and how many downloads run at once; over a WebSocket they are told when a download starts, pauses, finishes or fails. A download added this way is like any other of MDM's (its category, folder, queue, notices), and keeps its GID after a restart. Every call needs the secret, and a wrong one slows the caller down; it answers this computer only unless you allow your local network, and web pages of other sites can't use it unless you allow them, then only with the secret. Only a program on this computer may choose any folder; web pages, browser add-ons and the local network may only choose MDM's own download folders. The secret is kept in the system's keychain, as MDM's other passwords, and is full control of your downloads (see the docs). Nothing sent to it runs a command, and its answers never show a download's cookies or headers. On a server, <x6/> and the other <x7/> settings. See <g8>Use MDM as an aria2 RPC server</g8>.",
    "text": "<g1>MDM が aria2 の RPC に対応</g1> (<g2>#2171</g2>): AriaNg などの Web フロントエンド、aria2 連携用のブラウザー拡張機能、NAS ダッシュボード、ユーザースクリプト、各種スクリプトなど、JSON-RPC 経由で aria2 にダウンロードを引き渡す設計のプログラムから、接続先アドレスとシークレットを変更するだけで MDM に送信できるようになりました。<g3>オプション → リモート → aria2 RPC...</g3> で有効にできます (デフォルトはオフ)。HTTP および WebSocket 経由で <x4/> (aria2 の標準ポート、変更可能) を使用し、MDM が生成したシークレット (表示、コピー、再生成、手動入力が可能) で保護されます。これらのツールから、aria2 のオプション (保存先フォルダーとファイル名、ヘッダーと Cookie、Referer、User-Agent、接続数、プロキシ、速度制限、Torrent 内のファイル選択、チェックサム) を指定してダウンロード、マグネット リンク、<x5/> ファイルを追加したり、リストの確認、一時停止、再開、削除、速度制限や同時ダウンロード数の変更を行ったりできます。WebSocket 経由では、ダウンロードの開始、一時停止、完了、失敗の通知を受け取れます。この方法で追加されたダウンロードは、MDM の通常のダウンロードと同様に扱われ (カテゴリ、フォルダー、キュー、通知)、再起動後も GID が維持されます。すべての呼び出しにシークレットが必要で、誤ったシークレットが送信されると呼び出し元の応答速度を低下させます。ローカル ネットワークを許可しない限りこのコンピューターからのアクセスにのみ応答し、外部サイトの Web ページは明示的に許可し、正しいシークレットを指定した場合にのみ利用できます。任意のフォルダーを指定できるのはこのコンピューター上のプログラムのみで、Web ページ、ブラウザー拡張機能、ローカル ネットワークからは MDM 自身のダウンロード フォルダーのみ指定可能です。シークレットは MDM の他のパスワードと同様にシステムのキーチェーンに安全に保存され、ダウンロードに対する完全な操作権限を持ちます (ドキュメントを参照)。RPC 経由で送信されたデータによってコマンドが実行されることはなく、応答にダウンロードの Cookie やヘッダーが含まれることもありません。サーバー環境向けには、<x6/> やその他の <x7/> 設定が用意されています。詳細は <g8>MDM を aria2 RPC サーバーとして使用する</g8> をご覧ください。"
@@ -5306,6 +5326,10 @@
    "source": "<g1>Port</g1>: empty by default: MDM picks a port the first time and keeps it, so firewall and router rules keep working; a port typed here is always the one used.",
    "text": "<g1>ポート</g1>: 既定では空です。MDM は初回にポートを選択して保持するため、ファイアウォールやルーターの規則がそのまま機能します。ここに入力したポートが常に使用されます。"
   },
+  "260a1941b01c81b5": {
+   "source": "<g1>the server is busy (503 Service Unavailable); try again later</g1> (or <g2>429 Too Many Requests</g2>): the server turns MDM away for now, often because it lets each visitor download only a few files at once. MDM waits and tries again, and stops only once the server has stayed busy for 5 minutes with none of MDM's connections to it open. Close other downloads from the same site (in the browser too), then <g3>Resume</g3>.",
+   "text": "<g1>サーバーが混雑しています (503 Service Unavailable)。後でもう一度お試しください</g1> (または <g2>429 Too Many Requests</g2>): サーバーが MDM の接続を一時的に拒否しています。多くの場合は、同時ダウンロード数が制限されていることが原因です。MDM は待機して再試行を行い、MDM からの接続がすべて閉じられた状態でサーバーの混雑が 5 分間続いた場合にのみ停止します。同じサイトからの他のダウンロードを (ブラウザー内も含めて) 閉じてから、<g3>再開</g3>してください。"
+  },
   "260a5905618d15e6": {
    "source": "In the list of qualities, pick <g1>Subtitles only</g1>, after the <g2>Audio only</g2> lines.",
    "text": "画質一覧で、<g2>音声のみ</g2>の項目の後にある <g1>字幕のみ</g1> を選択します。"
@@ -5382,6 +5406,10 @@
    "source": "While it runs, MDM listens on a port of <x1/> (this computer only) and writes the port and a secret token to <x2/> in its data folder: - Windows: <x3/> - macOS: <x4/> - Linux: <x5/> - A <g6>portable copy</g6>: <x7/> next to the program.",
    "text": "MDMは実行中、<x1/>のポート（このコンピューターからのみ接続可能）で接続を待ち受け、データフォルダー内の<x2/>にポート番号と秘密のトークンを書き込みます。 - Windows: <x3/> - macOS: <x4/> - Linux: <x5/> - <g6>ポータブル版</g6>: プログラムと同じフォルダー内の<x7/>。"
   },
+  "26a934e527f41f1f": {
+   "source": "<g1>Statistics: how much, how fast, from where and how reliably MDM downloaded</g1> (<g2>#2434</g2>): <g3>Downloads → Statistics...</g3> (and <g4>Help → Statistics...</g4>) shows, for today, the last 7 or 30 days, this year or all time, the data downloaded, the files finished, the time spent downloading and the average speed with a chart of the data per day; data by category, by kind and by site; and how many downloads finished, failed or were removed before finishing, the most common failure reasons and the records. MDM keeps its own record for it, so removing downloads from the list keeps their statistics; it stays on your computer.",
+   "text": "<g1>統計: MDM のダウンロード量、速度、送信元、成功率を確認</g1> (<g2>#2434</g2>): <g3>ダウンロード → 統計...</g3> (および <g4>ヘルプ → 統計...</g4>) で、今日、過去 7 日間または 30 日間、今年、全期間のダウンロード データ量、完了ファイル数、所要時間、平均速度、1 日あたりのデータ量グラフを表示します。カテゴリ別、種類別、サイト別のデータに加え、完了、失敗、完了前の削除の件数、主な失敗理由、記録も確認できます。MDM は独自に記録を保持するため、一覧からダウンロードを削除しても統計は残り、データはお使いのコンピューター内にのみ保持されます。"
+  },
   "26ada11ec8c5009c": {
    "source": "As links arrive, MDM asks each server about its file, as IDM's <g1>Download all links</g1> does. A few links are checked at a time, and only a few from any one site. Each link then shows its real name and size, and a status:",
    "text": "リンクが届くと、MDM は IDM の<g1>全リンクをダウンロード</g1>と同様に、各サーバーにファイルの情報を問い合わせます。一度に確認するリンク数は少数に制限され、各サイトから確認するリンク数も少数に制限されます。確認後、各リンクに実際の名前とサイズ、ステータスが表示されます。"
@@ -5402,6 +5430,10 @@
    "source": "Save .torrent links as plain files",
    "text": ".torrent リンクを通常のファイルとして保存"
   },
+  "26c536d26c99f028": {
+   "source": "<g1>the server answered 500 Internal Server Error</g1>, <g2>502 Bad Gateway</g2> or <g3>504 Gateway Timeout</g3>: the site has a problem of its own. MDM tries again for 10 minutes before it stops; try again later.",
+   "text": "<g1>サーバーが「500 Internal Server Error」を返しました</g1>、<g2>502 Bad Gateway</g2>、または<g3>504 Gateway Timeout</g3>: サイト側に問題が発生しています。MDM は 10 分間再試行した後に停止します。後でもう一度お試しください。"
+  },
   "26cb859f4a04a168": {
    "source": "Blocking is on from the start. The shield beside the address shows how many ads and trackers were blocked on the page. Tap it to see the counts, or to turn blocking off for that site (MDM remembers it, and the shield is struck out there). To turn blocking off everywhere, open the browser's <g1>Settings</g1> and switch off <g2>Block ads and trackers</g2>.",
    "text": "ブロック機能は最初から有効になっています。アドレスの横にある盾アイコンには、そのページでブロックされた広告とトラッカーの件数が表示されます。アイコンをタップすると内訳を確認でき、そのサイトでのブロックを無効にすることもできます (設定は MDM に保存され、対象のサイトでは盾アイコンに取り消し線が付きます)。すべてのサイトでブロックを無効にするには、ブラウザーの<g1>設定</g1>を開き、<g2>広告とトラッカーをブロックする</g2>をオフにしてください。"
@@ -5413,10 +5445,6 @@
   "26e744828e520145": {
    "source": "The main window in the Breeze theme",
    "text": "Breeze テーマのメイン ウィンドウ"
-  },
-  "26ed333856818aa7": {
-   "source": "<g1>setup-arm64.exe</g1> · <g2>portable-arm64.zip</g2> · <g3>arm64.zip</g3>",
-   "text": "<g1>setup-arm64.exe</g1> · <g2>portable-arm64.zip</g2> · <g3>arm64.zip</g3>"
   },
   "26ee23631d3f7d09": {
    "source": "If an error message quotes something you typed, that text is in the report, so read it before sending.",
@@ -5906,6 +5934,10 @@
    "source": "Folders",
    "text": "フォルダー"
   },
+  "2aac4214fa0d5ffd": {
+   "source": "When a download stops with Error, MDM says why in a few words. Hover over the download's Status in the list to read them; its progress window and File…",
+   "text": "ダウンロードが「エラー」で停止した場合、MDM はその理由を簡潔に表示します。一覧でダウンロードの「状態」にマウスポインターを合わせると理由を確認できます。進行状況ウィンドウや「ファイル」…"
+  },
   "2aac6abf17fb1aa8": {
    "source": "Feature by feature",
    "text": "機能別"
@@ -5945,6 +5977,10 @@
   "2ae83cc65522b8e0": {
    "source": "<g1>Lists read as blank items</g1> (<g2>#95</g2>): the rows of Download video's qualities, Add torrent's files, the language picker, Options (browsers, sounds, the file-type and site lists), the Scheduler and Import now have their names (a format and its size, a file's name and size), their check boxes theirs, ticked or not, and their selected row; Download video's list is called Quality, Add torrent's Files and the sounds' Sounds. Choosing a row from a screen reader (UI Automation's Select) now shows the new choice at once: it used to wait for the next mouse move.",
    "text": "<g1>リストが空白の項目として読み上げられる</g1> (<g2>#95</g2>): 動画ダウンロードの画質、トレントの追加のファイル、言語ピッカー、［オプション］ (ブラウザー、サウンド、ファイルの種類とサイトのリスト)、［スケジューラ］、および［インポート］の行に、名前 (形式とサイズ、ファイル名とサイズ)、チェック ボックス (チェック済みか否か)、および選択された行が表示されるようになりました。動画ダウンロードのリストは「画質」、トレントの追加は「ファイル」、サウンドは「サウンド」と呼ばれます。スクリーン リーダー (UI Automation の Select) から行を選択すると、新しい選択肢がすぐに表示されるようになりました。以前は次のマウスの動きを待っていました。"
+  },
+  "2aea30a1dbecc4b7": {
+   "source": "When a download stops with <g1>Error</g1>, MDM says why in a few words. Hover over the download's <g2>Status</g2> in the list to read them; its progress window and <g3>File Properties</g3> (<g4>Alt+Enter</g4>) show them too. Below are the messages you are most likely to see, what each one means and what to do. What MDM fetched before the error stays on disk: once the cause is gone, select the download and click <g5>Resume</g5>, and it goes on from where it stopped.",
+   "text": "ダウンロードが<g1>エラー</g1>で停止した場合、MDM はその理由を簡潔に表示します。一覧でダウンロードの<g2>状態</g2>にマウス ポインターを合わせると確認できます。進行状況ウィンドウや<g3>ファイルのプロパティ</g3> (<g4>Alt+Enter</g4>) にも表示されます。以下は、よく表示されるメッセージの意味と対処法です。エラー発生前に MDM が取得したデータはディスクに残ります。原因が解消したら、ダウンロードを選択して<g5>再開</g5>をクリックすると、停止した箇所から続行されます。"
   },
   "2aeea5baa745863b": {
    "source": "<g1><g2>Not listed</g2></g1><g3>closed, freeware</g3>",
@@ -6102,6 +6138,10 @@
    "source": "The Download video button over a YouTube video in Chrome",
    "text": "Chrome の YouTube 動画上に表示された「動画をダウンロード」ボタン"
   },
+  "2c3c150bce8baf45": {
+   "source": "Windows: on a graphics card without Direct3D 12 (Intel's HD Graphics 3000 to 5500, older AMD Radeon cards), MDM still draws with OpenGL, and once OpenGL fails there it draws with Direct3D 12 on Windows' own software renderer (WARP) from the next start. OpenGL fails when it can't start, is too old to draw MDM, its first window doesn't show within 10 seconds, or MDM freezes inside the graphics driver while OpenGL shows a frame, as the freeze reports from those cards showed: the crash report's window reads that from the freeze and remembers it. <g1>View → Draw with</g1> says what draws and why (<g2>Direct3D 12 (WARP): this graphics card has no Direct3D 12 driver</g2>, <g3>OpenGL froze inside the graphics driver here</g3>); choosing <g4>OpenGL</g4> there tries it again. WARP failing too goes back to OpenGL, and is remembered. WARP draws with the processor, so OpenGL comes first where it works (<g5>#847</g5>).",
+   "text": "Windows: Direct3D 12 に非対応のグラフィック カード (Intel HD Graphics 3000 〜 5500 や旧世代の AMD Radeon カード) では、MDM は引き続き OpenGL で描画し、そこで OpenGL に問題が生じた場合は、次回の起動時から Windows 独自のソフトウェア レンダラー (WARP) 上の Direct3D 12 で描画します。OpenGL の失敗には、起動できない、バージョンが古すぎて MDM を描画できない、最初のウィンドウが 10 秒以内に表示されない、または該当カードからのフリーズ報告にあるように OpenGL がフレームを表示中にグラフィック ドライバー内で MDM がフリーズするケースが含まれます。クラッシュ レポートのウィンドウがフリーズからそれを読み取り、記憶します。<g1>表示 → 描画方法</g1> に現在の描画方法とその理由が表示され (<g2>Direct3D 12 (WARP): このグラフィック カードには Direct3D 12 ドライバーがありません</g2>、<g3>OpenGL がグラフィック ドライバー内でフリーズしました</g3>)、そこで <g4>OpenGL</g4> を選ぶと再試行されます。WARP も失敗した場合は OpenGL に戻り、その状態が記憶されます。WARP はプロセッサで描画するため、動作する環境では OpenGL が優先されます (<g5>#847</g5>)。"
+  },
   "2c3c760a92593401": {
    "source": "Made something others would like? Open a <g1>pull request</g1> that adds it to <x2/>, with:",
    "text": "他の人が気に入るようなものを作成しましたか？<x2/> に追加する <g1>プル リクエスト</g1> を開いてください。内容は次のとおりです。"
@@ -6201,6 +6241,10 @@
   "2cd73e840ef16d4d": {
    "source": "Download complete",
    "text": "ダウンロード完了"
+  },
+  "2ce52de5c0def340": {
+   "source": "<g1>Android: notifications that say what happened.</g1> A failed download notifies (a tap opens MDM, where its row has <g2>Retry</g2>); a finished one rings as Android's notifications do, and a damaged archive isn't called complete; the downloads' notifications are one group, each with <g3>Pause</g3> and then <g4>Resume</g4>, gone when the download is removed. MDM asks to send notifications at the first download, not over the first start, and when they're off a notice says what that means, with <g5>Allow</g5>.",
+   "text": "<g1>Android: 状況を知らせる通知を追加</g1>。ダウンロードが失敗したときに通知します (タップすると MDM が開き、該当行に <g2>再試行</g2> が表示されます)。完了時は Android の通知音が鳴り、破損したアーカイブは完了とは表示されません。ダウンロードの通知は 1 つのグループにまとめられ、それぞれに <g3>一時停止</g3>、続いて <g4>再開</g4> が表示され、ダウンロードが削除されると消去されます。MDM は初回起動時ではなく、最初のダウンロード時に通知の送信許可を求め、通知が無効な場合はその影響を説明した上で <g5>許可</g5> を表示します。"
   },
   "2ce984608b61ca9b": {
    "source": "<g1>Browse</g1> — open its folder in Explorer.",
@@ -6382,10 +6426,6 @@
    "source": "Your own proxy: its address, port, type and login.",
    "text": "独自のプロキシ: アドレス、ポート、種類、ログイン情報。"
   },
-  "2e3a431f26690425": {
-   "source": "x64, ARM64 and 32-bit Windows 10 or 11, about 100 MB",
-   "text": "x64、ARM64、32 ビット版 Windows 10 または 11、約 100 MB"
-  },
   "2e4461d08feb9f35": {
    "source": "Torrents: magnet links without trackers find peers through the DHT again where its first nodes didn't answer. MDM asked only two public routers to join the DHT; where neither answered (one name pointing at an old address, or a network blocking one), the DHT stayed empty and the log said \"error in bootstrap\" every minute or two. It now asks four together (<x1/>, <x2/>, <x3/>, <x4/>), any one that answers is enough, and the others are asked no more once one has. The nodes it knows are kept for the next start, the IPv6 ones too (<g5>#650</g5>).",
    "text": "トレント: トラッカーのないマグネット リンクにおいて、最初のノードが応答しない場合でも DHT 経由で再びピアが見つかるようになりました。これまで MDM は DHT に参加する際、2 つの公開ルーターにしか問い合わせていませんでした。そのため、どちらからも応答がない場合 (古いアドレスを指していたり、ネットワークでブロックされていたりする場合)、DHT は空のままで、ログには 1〜2 分ごとに「error in bootstrap」と記録されていました。現在は 4 つ同時に問い合わせ (<x1/>、<x2/>、<x3/>、<x4/>)、いずれか 1 つが応答すれば十分となり、応答があった時点で他のルーターへの問い合わせは停止します。既知のノードは次回の起動時にも保持され、IPv6 ノードも同様に保持されます (<g5>#650</g5>)。"
@@ -6421,6 +6461,10 @@
   "2e8e42ecb2f887f8": {
    "source": "right-click the app → Open (not notarized yet)",
    "text": "アプリを右クリック → 開く（まだ公証されていません）"
+  },
+  "2e973fb26b837697": {
+   "source": "<g1>HTTPS sites that Firefox opens no longer fail with <g2>unknown issuer</g2> on an older Windows.</g1> MDM checked a secure server's certificate with Windows' trusted certificates only. Windows fetches the roots it trusts from Windows Update the first time a site needs one, and a Windows 10 that hasn't been updated for a while, behind a proxy that keeps it from fetching, lacks newer ones such as Let's Encrypt's: such sites failed with <g3>the server's certificate is not trusted</g3> (<g4>UnknownIssuer</g4>) while Firefox, which carries its own list, opened them. MDM now also trusts Mozilla's list (Firefox's roots, without the few Mozilla limits to some names). On Windows it is used only when Windows' own certificates don't complete the chain, and Windows then checks that chain itself, revocation included; on macOS and Linux it is added to the system's. The system's own certificates stay trusted, so an antivirus's or a company's HTTPS inspection keeps working. A root that Mozilla's list has is trusted even if it was removed from, or marked untrusted in, the system's store. Expired, self-signed and wrong-name certificates are refused as before. This holds for HTTPS, FTPS, encrypted DNS, torrent trackers and the crash reporter, on Windows, Linux and macOS (<g5>#1546</g5>).",
+   "text": "<g1>Firefox で開ける HTTPS サイトが、古い Windows で「<g2>不明な発行元</g2>」として失敗しなくなりました:</g1> MDM はセキュア サーバーの証明書を Windows の信頼された証明書のみで検証していました。Windows はサイトで必要になった初回に Windows Update から信頼されたルート証明書を取得しますが、更新が長期間適用されていない環境やプロキシによって取得が制限された Windows 10 では、Let's Encrypt などの新しいルート証明書が存在しません。独自のリストを持つ Firefox では開けるサイトが、MDM では「<g3>サーバーの証明書が信頼されていません</g3>」(<g4>UnknownIssuer</g4>) で失敗していました。MDM は Mozilla のリスト (一部の名前制限を除く Firefox のルート証明書) も信頼するようになりました。Windows では Windows 自身の証明書でチェーンを完成できない場合にのみ使用され、失効確認を含めて Windows 自身がそのチェーンを検証します。macOS と Linux ではシステムの証明書に追加されます。システム自身の証明書は引き続き信頼されるため、ウイルス対策ソフトや企業環境での HTTPS 検査も正常に機能します。Mozilla のリストに含まれるルート証明書は、システムのストアから削除されているか信頼不可とマークされていても信頼されます。期限切れ、自己署名、ドメイン名が不一致の証明書は従来どおり拒否されます。この動作は Windows、Linux、macOS 上の HTTPS、FTPS、暗号化 DNS、トレント トラッカー、クラッシュ レポーターに適用されます (<g5>#1546</g5>)。"
   },
   "2e99b3eddbde300f": {
    "source": "Press <g1>Ctrl+F</g1> (or <g2>Downloads → Find</g2>). <g3>Find file</g3> opens.",
@@ -6537,6 +6581,10 @@
   "2f489d0fa18fe440": {
    "source": "Tasks → RSS feeds...",
    "text": "タスク → RSS フィード..."
+  },
+  "2f4fa035b6afdbab": {
+   "source": "<g1>cdn.example.com could not be found</g1>: the server's name has no address: check the link for a typo, or look at <g2>Options → Connection → DNS</g2>.",
+   "text": "<g1>cdn.example.com が見つかりませんでした</g1>: サーバー名に対応するアドレスがありません。リンクの入力ミスを確認するか、<g2>オプション → 接続 → DNS</g2>を確認してください。"
   },
   "2f510e4f34e415bc": {
    "source": "A page's files, from Add URL",
@@ -6905,6 +6953,10 @@
   "324849db5f12fed0": {
    "source": "Stroke width of a drop-down's chevron",
    "text": "ドロップダウンのシェブロンのストローク幅"
+  },
+  "324d3dd5cefc78be": {
+   "source": "<g1>Form downloads that lead on to the file</g1> (<g2>#2461</g2>): a report or invoice a site makes when you send a form, then sends from another address (Post/Redirect/Get), could be saved as the form's web page under the file's name and marked complete, when the form no longer took a second send. A web page where another kind of file was expected is now an error for a form too, and MDM then goes on from the address where the browser's own download ended, asked like a link: the form's data isn't sent there, nor your cookies and logins if it is another site (thanks to <g3>@zhangkom</g3>).",
+   "text": "<g1>ファイルへリダイレクトされるフォーム送信からのダウンロード</g1> (<g2>#2461</g2>): フォーム送信時にサイトがレポートや請求書を生成し、別のアドレスから送信する (Post/Redirect/Get) 処理において、フォームの再送信が受け付けられない場合、フォームの Web ページがファイル名で保存され完了扱いになることがありました。別の種類のファイルが期待される場所での Web ページ取得はフォームでもエラーとして扱われるようになり、MDM はブラウザー自身のダウンロードが完了したアドレスからリンクのように要求して続行します。このときフォームのデータは送信されず、別サイトの場合は Cookie やログイン情報も送信されません (<g3>@zhangkom</g3> 氏に感謝)。"
   },
   "3252d1ce7fc8c7ea": {
    "source": "<g1>Allow more than 32 connections</g1> in <g2>Options → Connection</g2> raises the limit to 128 per download, for server exceptions too. The command line's <x3/> takes 1 to 128.",
@@ -7866,6 +7918,10 @@
    "source": "<g1>MKV</g1>: every stream copied into an MKV as it comes, whatever its codec: the picture, the sound, and the subtitles you put into the video as text tracks of their own. Nothing is encoded again, so nothing is lost, and a quality that comes as one file goes into an MKV too. VLC, MPV, MPC-HC, Kodi and most TVs and media servers play MKV.",
    "text": "<g1>MKV</g1>: コーデックに関係なく、すべてのストリームをそのまま MKV にコピーします。映像、音声、および動画に埋め込んだ字幕が個別のテキスト トラックとして保存されます。再エンコードされないため画質や音質が劣化せず、単一ファイルとして提供される画質も MKV に格納されます。VLC、MPV、MPC-HC、Kodi、および大半のテレビやメディア サーバーで再生できます。"
   },
+  "3a93fc56c98e0c02": {
+   "source": "When web pages open in the browser but MDM can't connect, a security program, firewall, proxy or VPN is usually in the way: see <g1>MDM can't connect, but the browser can</g1>.",
+   "text": "ブラウザーでは Web ページが開けるのに MDM が接続できない場合は、通常、セキュリティ ソフト、ファイアウォール、プロキシ、VPN が原因です。<g1>MDM は接続できないが、ブラウザーは接続できる場合</g1>をご覧ください。"
+  },
   "3aaf9872ed0f4888": {
    "source": "About 40, separate downloads",
    "text": "約40言語。別途ダウンロード"
@@ -7953,6 +8009,10 @@
   "3b637c86bf2d8b76": {
    "source": "<g1>Link grabber for long lists</g1>: resize it, pick many rows at once, magnet links beside web links, a queue to choose, and Batch download in the same window.",
    "text": "<g1>長いリストに対応したリンク グラバー</g1>: ウィンドウのリサイズ、複数行の一括選択、ウェブ リンクとマグネット リンクの併記、キューの選択、同じウィンドウでのバッチ ダウンロードに対応しました。"
+  },
+  "3b7d246dcf62131b": {
+   "source": "Start downloading immediately while displaying \"Download File Info\" dialog, on the same page, is on by default: as soon as Download File Info opens, the download is already under way into the folder it shows, so no time is lost while you choose. Its row in the list says Downloading meanwhile. Start Download lets it go on. Cancel stops it, deletes what it fetched and takes it off the list, even when it finished while the window was open. To have nothing download until you click Start Download, untick that setting. For example, on a metered connection: untick it, and a link you clicked by mistake downloads nothing; Cancel just closes the window.",
+   "text": "同じページにある「ダウンロード ファイル情報」ダイアログの表示中にダウンロードをすぐに開始は、初期状態で有効になっています。そのためダウンロード ファイル情報が開くと同時に、そこに表示されたフォルダーへのダウンロードがすでに進行しており、保存先などを選んでいる間も時間が無駄になりません。その間、リスト内の行にはダウンロード中と表示されます。ダウンロード開始をクリックすると、ダウンロードがそのまま続行されます。キャンセルをクリックすると処理が停止し、取得済みのデータが削除されてリストからも除外されます。ウィンドウを開いている間にダウンロードが完了していた場合も同様です。ダウンロード開始をクリックするまでダウンロードを開始しないようにするには、その設定のチェックを外します。たとえば従量制課金接続をご利用の場合、チェックを外しておけば誤ってリンクをクリックしても何もダウンロードされず、キャンセルを押してもウィンドウが閉じるだけになります。"
   },
   "3b8b137f381763b7": {
    "source": "Remote: phones and computers on your network, and programs made for aria2.",
@@ -8342,6 +8402,10 @@
    "source": "Help translate",
    "text": "翻訳に協力する"
   },
+  "3ea181565f940f2e": {
+   "source": "<g1>Start downloading immediately while displaying \"Download File Info\" dialog</g1> starts the download while the window is still open, so it is already under way while you choose a folder. On by default. That is why a download can seem to start before you click <g2>Start Download</g2>: <g3>Cancel</g3> stops it and deletes what it fetched. Untick it if a slow or metered connection should download nothing until you confirm. See <g4>Why does a download start before I click Start Download?</g4>",
+   "text": "<g1>「ダウンロード ファイル情報」ダイアログの表示中に直ちにダウンロードを開始する</g1>をオンにすると、画面が開いている間にダウンロードが開始されるため、保存先フォルダーを選んでいる最中でも処理が進みます。初期設定ではオンです。<g2>ダウンロード開始</g2>をクリックする前にダウンロードが始まっているように見えるのはこのためです。<g3>キャンセル</g3>をクリックするとダウンロードが停止し、取得済みのデータは削除されます。低速な回線や従量制の接続で、確認するまでダウンロードしたくない場合はチェックを外してください。<g4>「ダウンロード開始」をクリックする前にダウンロードが始まるのはなぜですか?</g4>をご覧ください。"
+  },
   "3ea96a3b686d1b91": {
    "source": "<g1>Folders as downloads</g1><g2>Paste a folder's address and choose from every file in it.</g2>",
    "text": "<g1>フォルダーごとのダウンロード</g1><g2>フォルダーのアドレスを貼り付ければ、中のファイルを一覧から選んでダウンロードできます。</g2>"
@@ -8397,10 +8461,6 @@
   "3f02a6a8bbcc5128": {
    "source": "Here: <g1>Options → Remote → Send to devices...</g1> (or right-click a download → <g2>Send to ▸ Pair a device...</g2>). The MDMs on this network are listed under <g3>Found on this network</g3>: click one, or type its address. Type the code it shows and click <g4>Pair</g4>.",
    "text": "現在のデバイスで、<g1>［オプション］→［リモート］→［デバイスに送信...］</g1> を選択します (またはダウンロードを右クリックして <g2>［送信先］▸［デバイスのペアリング...］</g2> を選択します)。このネットワーク上の MDM が <g3>［このネットワークで見つかりました］</g3> の下に一覧表示されます。いずれかをクリックするか、アドレスを入力します。表示されたコードを入力し、<g4>［ペアリング］</g4> をクリックします。"
-  },
-  "3f11ebeb619b7f7f": {
-   "source": "ARM64",
-   "text": "ARM64"
   },
   "3f2b96cbf359bd4a": {
    "source": "The volumes of one split archive (<x1/>, <x2/> and so on) form one package, the other links of a page another, and the rest go into <g3>Various files</g3>. Tick a package to take all its links. Each package has its own folder, an archive password, and <g4>Extract when done</g4>.",
@@ -9170,10 +9230,6 @@
    "source": "IDM's switches, unchanged",
    "text": "IDM のスイッチ (変更なし)"
   },
-  "4521ce09a22ab3b1": {
-   "source": "Linux <g1>x86-64 and ARM64</g1>",
-   "text": "Linux <g1>x86-64 および ARM64</g1>"
-  },
   "453c036948f0cacb": {
    "source": "The technical policy, with the code each point refers to, is in <g1>SECURITY.md</g1>.",
    "text": "各ポイントが参照するコードを含む技術ポリシーは、<g1>SECURITY.md</g1>に記載されています。"
@@ -9578,6 +9634,10 @@
    "source": "Recent downloads",
    "text": "最近のダウンロード"
   },
+  "484c112aed2ec0bd": {
+   "source": "<g1>Linux: ready for a Flatpak</g1> (<g2>#2742</g2>): MDM's description for software centres (AppStream, with screenshots and release notes) and its desktop entry under its app id, <x3/>, so a Flatpak can be built from MDM's own source. A copy running as a Flatpak leaves its updates to Flatpak: <g4>Check for updates</g4> says when there's a new version, without <g5>Update now</g5>.",
+   "text": "<g1>Linux: Flatpak に対応</g1> (<g2>#2742</g2>): ソフトウェア センター用の MDM の説明 (スクリーンショットやリリース ノートを含む AppStream) と、アプリ ID (<x3/>) に基づくデスクトップ エントリを用意し、MDM のソースから Flatpak をビルドできるようにしました。Flatpak として実行している場合は更新を Flatpak に任せるため、<g4>更新プログラムの確認</g4> では新しいバージョンの有無のみを表示し、<g5>今すぐ更新</g5> は表示しません。"
+  },
   "485de16d5ca02ff3": {
    "source": "Torrents: a torrent with a <x1/> or <x2/> inside one of its file names (as torrents made with some Windows tools have: <x3/> written as one name) was refused whole with \"suspicious separator in filename\", so nothing of it could be downloaded (<g4>#2077</g4>; thanks to <g5>@indexBx</g5> for the report). Such a name is now downloaded with <x6/> in place of the separator (<x7/>), as qBittorrent does, inside the torrent's folder. The same goes for other names a disk can't hold as they are, which MDM used to refuse: control characters anywhere, and on Windows the characters <x8/> (they become <x9/>), a dot or space at the end of a name (it goes) and device names such as <x10/> or <x11/> (<x12/>, <x13/>); a name longer than a disk takes is shortened, keeping its extension. A name that points out of the folder (<x14/>) is still refused, and so is a torrent where two names would become the same file. Names a disk could hold already don't change, so torrents you have keep their files.",
    "text": "トレント: ファイル名の中に <x1/> や <x2/> が含まれるトレント (一部の Windows 用ツールで作成されたトレントなど: <x3/> が 1 つの名前として記録されているもの) が、「suspicious separator in filename」として全体が拒否され、何もダウンロードできませんでした (<g4>#2077</g4>、報告してくださった <g5>@indexBx</g5> 氏に感謝します)。このような名前は、qBittorrent と同様にセパレーターの代わりに <x6/> を使用して (<x7/>)、トレントのフォルダー内にダウンロードされるようになりました。ディスクにそのまま保存できない名前についても同様に対処されるようになりました (以前の MDM では拒否されていました)。これには、任意の箇所の制御文字、Windows における文字 <x8/> (<x9/> に変換)、末尾のドットやスペース (削除)、<x10/> や <x11/> などのデバイス名 (<x12/>、<x13/>) が含まれます。ディスクの上限を超える長さの名前は、拡張子を保持したまま短縮されます。フォルダーの外を指す名前 (<x14/>) は引き続き拒否され、2 つの名前が同一ファイルになってしまうトレントも拒否されます。ディスクに保存可能な名前は変更されないため、既存のトレントのファイルはそのまま保持されます。"
@@ -9621,6 +9681,10 @@
   "48aad3564170ee72": {
    "source": "MDM's helper serves only its own extension. The browser says this copy isn't one it knows.",
    "text": "MDMのヘルパーが使用できるのは、MDMの拡張機能だけです。ブラウザーは、この拡張機能を認識していません。"
+  },
+  "48ab43253bf8bfd8": {
+   "source": "<g1>A file the browser names with a hash is named by its page</g1> (<g2>#2730</g2>, from <g3>discussion #2709</g3>; thanks to <g4>@titusmunene5-ui</g4> and <g5>@athallajovian9-cyber</g5>): a download the browser handed over under a name that says nothing (a long hash such as <x6/>, a bare id) was saved under that name. The browser add-on now sends the page's title with it, and MDM names the file from the server's own name when it gives one, else from the page's title, as it already did for a page's videos. A long name that is words run together (<x7/>) is a name, not a hash, and is kept: only hex digits, or letters with almost no vowels (a base64 token), count as a hash, for a page's videos too.",
+   "text": "<g1>ブラウザーがハッシュで名付けたファイルをページ名で保存するように改善しました</g1> (<g2>#2730</g2>、<g3>ディスカッション #2709</g3> より。<g4>@titusmunene5-ui</g4> 氏および <g5>@athallajovian9-cyber</g5> 氏に感謝します)。ブラウザーが無意味な名前 (長いハッシュ <x6/> や単なる ID など) で渡したダウンロードは、その名前のまま保存されていました。ブラウザー拡張機能がページのタイトルも送信するようになり、サーバー独自の名前があればそこから、なければページの動画と同様にページのタイトルから MDM がファイル名を付けます。単語がつながった長い名前 (<x7/>) はハッシュではなくファイル名とみなして保持します。16 進数の文字列や母音がほぼない文字列 (Base64 トークン) のみが、ページの動画と同様にハッシュとして扱われます。"
   },
   "48ad923e8232a9a0": {
    "source": "Download a gallery's pictures (a Wikimedia Commons category, a Flickr album, ...) into a folder named after it inside <x1/>; <x2/> takes at most that many, the first the site lists. Started again, it fetches only the new ones. MDM's own downloader brings the pictures gallery-dl lists, 4 at a time. <x3/> sends the connections, MDM's and gallery-dl's, through one network adapter, as for <x4/>.",
@@ -9685,6 +9749,10 @@
   "493bb781cd8c1462": {
    "source": "An editable drop-down's arrow zone under the pointer",
    "text": "ポインターの下にある編集可能なドロップダウンの矢印ゾーン"
+  },
+  "495fc31d3efbd9c0": {
+   "source": "Windows <g1>10 and 11 · 64-bit</g1>",
+   "text": "Windows <g1>10 / 11 · 64 ビット</g1>"
   },
   "496824c1c724a940": {
    "source": "is <x1/>, <x2/> or <x3/>. A theme in a folder of its own (<x4/>) can bring its icons in <x5/> and <x6/>, each named for what it shows (<x7/>, <x8/>); <x9/> ones take the theme's text colour.",
@@ -10230,6 +10298,10 @@
    "source": "The <g1>Mister Download Manager</g1> extension for Chrome, Edge, Brave, Opera, Vivaldi and Firefox:",
    "text": "Chrome、Edge、Brave、Opera、Vivaldi、Firefox 用の<g1>Mister Download Manager</g1>拡張機能："
   },
+  "4d882013e47f5b67": {
+   "source": "It is greyed where no tray shows MDM's icon (some Linux desktops). In a Wayland session the main window stays minimized in the dock, since Wayland can't hide a window.",
+   "text": "MDM のアイコンを表示するトレイがない環境 (一部の Linux デスクトップ) では、この項目はグレー表示になります。Wayland ではウィンドウを非表示にできないため、Wayland セッション中、メイン ウィンドウはドックに最小化されたままになります。"
+  },
   "4d895f12e00559ae": {
    "source": "Can it download from Netflix or other paid streaming services?",
    "text": "Netflixなどの有料ストリーミングサービスからダウンロードできますか？"
@@ -10378,10 +10450,6 @@
    "source": "Most of what MDM chooses still wins: the folder and file name, the quality, the proxy and network adapter set in Options. MDM also keeps yt-dlp's own downloader for HTTP, FTP and HLS (one the file names, aria2c, reports no progress), leaves out a download archive, forced overwrites and marking videos as watched (which would mark every video only looked up), keeps part files (with <x1/> the engine's streams would be downloaded again into a doubled file), and keeps the usual fix-ups. Options there that skip or filter videos (<x2/>, <x3/>, a strict <x4/>) apply too, and can make a video say it can't be downloaded. A proxy with a user name set in Options gives way to a <x5/> in the file.",
    "text": "ただし、保存先フォルダーやファイル名、品質、オプションで設定したプロキシやネットワーク アダプターなど、MDM 側の設定の多くが優先されます。また、MDM は HTTP、FTP、HLS に yt-dlp 独自のダウンローダーを引き続き使用し (ファイルで指定された aria2c では進行状況が表示されません)、ダウンロード アーカイブ、強制上書き、動画の視聴済みマーク付け (検索しただけの動画もすべてマークされてしまうため) は除外し、パート ファイルを保持し (<x1/> を指定するとエンジンのストリームが再度ダウンロードされてファイルが二重になります)、通常の修正処理も維持します。動画をスキップまたはフィルターするオプション (<x2/>、<x3/>、厳格な <x4/> など) も適用され、動画がダウンロード不可と表示される原因になることがあります。オプションでユーザー名付きのプロキシが設定されている場合、ファイル内の <x5/> が優先されます。"
   },
-  "4ed4ca082073e6ba": {
-   "source": "<g1>Start downloading immediately while displaying \"Download File Info\" dialog</g1> starts the download while the window is still open, so it is already under way while you choose a folder. On by default. Untick it if a slow or metered connection should download nothing until you confirm.",
-   "text": "<g1>「ダウンロード ファイル情報」ダイアログの表示中に即座にダウンロードを開始</g1> をオンにすると、ウィンドウが開いている間にダウンロードが開始されるため、フォルダーを選んでいる最中にダウンロードを進めることができます。デフォルトでオンです。低速な回線や従量制課金接続で、確認するまでダウンロードを開始したくない場合はチェックを外してください。"
-  },
   "4ee3725f1071ef10": {
    "source": "<g1>Copy file</g1>: the file itself goes on the clipboard, as your file manager's Copy puts it. Paste it into a folder, a chat, an e-mail, or a web page's upload box (browsers take pasted files).",
    "text": "<g1>ファイルをコピー</g1>: ファイル自体がクリップボードにコピーされます。ファイル マネージャーのコピーと同じです。フォルダー、チャット、メール、または Web ページのアップロード ボックスに貼り付けます (ブラウザーは貼り付けられたファイルを受け入れます)。"
@@ -10433,6 +10501,10 @@
   "4f4a35a4301b2378": {
    "source": "Open, share, or extract 7z and RAR archives",
    "text": "開く、共有する、7z や RAR アーカイブを展開する"
+  },
+  "4f552ee0227d84bd": {
+   "source": "macOS: downloads to a network volume (a folder under <x1/> on an SMB, AFP or NFS share) start again. Each one was refused with \"Not enough disk space ... 0 bytes free\", however much the share had: macOS answers 0 when asked a network volume's space \"for important usage\" (the free space plus what the system can clear, as Finder counts it on the Mac's own disks), and MDM took that 0. On a network volume, or whenever that answer is 0, MDM now counts the free space the volume reports (<g2>#623</g2>).",
+   "text": "macOS: ネットワーク ボリューム (SMB、AFP、NFS 共有上の <x1/> 以下のフォルダー) へのダウンロードが再び開始できるようになりました。共有の空き容量に関係なく、「ディスク容量が不足しています ... 0 バイトの空き」として拒否されていました。これは、ネットワーク ボリュームの「重要な用途向け」の容量 (Mac 本体のディスク上で Finder が計算する、空き容量とシステムが解放可能な容量の合計) を照会した際に macOS が 0 を返し、MDM がその 0 をそのまま受け取っていたためです。ネットワーク ボリューム上、またはこの照会結果が 0 になる場合は、ボリューム自体が報告する空き容量を MDM が取得するようになりました (<g2>#623</g2>)。"
   },
   "4f58f9e363899fcd": {
    "source": "You decide what MDM takes. <g1>Options → File types</g1> lists the file types it catches (ZIP, RAR, EXE, ISO, MP4, PDF and many more) and the sites it leaves alone, and <g2>Options → General</g2> has the browsers it takes downloads from. Everything else stays with the browser.",
@@ -10514,6 +10586,10 @@
    "source": "MDM itself still sends nothing anywhere: the server talks only to the MDM on this computer, over the token-protected local channel. But what the assistant reads, it passes to its own AI service: when it lists your downloads, their file names, addresses and folders go to that service, under that service's privacy terms. Turn the automation API off, or remove the server from the assistant, when you don't want that.",
    "text": "MDM自体は何もどこにも送信しません。サーバーはこのコンピューター上のMDMとのみ、トークンで保護されたローカルチャネルを介して通信します。しかし、アシスタントが読み取ったものは、そのAIサービスに渡されます。ダウンロード、ファイル名、アドレス、フォルダーがリストされると、それらはそのサービスのプライバシー規約の下でそのサービスに送信されます。これを望まない場合は、自動化APIをオフにするか、アシスタントからサーバーを削除してください。"
   },
+  "4fddb03a3b1cb09b": {
+   "source": "The site's bot check (Cloudflare's, for one) turned MDM away, even after MDM asked again the way your browser connects, with your browser's cookies for that site. Hold Alt (Option on a Mac) and click the link in the browser: the browser opens it, runs the site's check, and keeps the download that comes after it. For a site where this happens every time, switch on Pause on the site in the add-on's popup.",
+   "text": "ブラウザーと同じ接続方法と Cookie を使って MDM が再試行しても、サイトの bot 確認 (Cloudflare など) によって MDM が拒否されました。Alt キー (Mac では Option) を押しながらブラウザーでリンクをクリックしてください。ブラウザーでリンクが開き、サイトの確認が実行され、その後のダウンロードがブラウザーで行われます。毎回この現象が発生するサイトでは、アドオンのポップアップで「このサイトで一時停止」をオンにしてください。"
+  },
   "4fef0bb417e004c1": {
    "source": "<g1>Remove rule</g1> takes it away again.",
    "text": "<g1>規則を削除</g1> を選ぶと規則が解除されます。"
@@ -10569,6 +10645,10 @@
   "505ed5ba167afd98": {
    "source": "A video whose link expired",
    "text": "リンクの有効期限が切れた動画"
+  },
+  "5060a1dc2ceebb34": {
+   "source": "Windows: <g1>Open folder</g1> on a download opens the folder with the file manager set up to open folders (Directory Opus, for example), instead of always starting Windows Explorer. With Explorer it still selects the file (<g2>#446</g2>).",
+   "text": "Windows: ダウンロード項目の <g1>フォルダーを開く</g1>を実行した際、常に Windows エクスプローラーを起動するのではなく、フォルダーを開くように設定されているファイル マネージャー (Directory Opus など) でフォルダーが開くようになりました。エクスプローラー使用時は従来どおりファイルが選択されます (<g2>#446</g2>)。"
   },
   "5075184283e61ab4": {
    "source": "Downloads that never die<x1/>",
@@ -10738,6 +10818,10 @@
    "source": "Give a download extra places to get the same file, and MDM takes parts from all of them at once. It checks first that each one holds the very same file, and drops any that fail. See <g1>Mirrors</g1>.",
    "text": "同じファイルを取得できる別の場所を追加すると、MDM はそれらすべてから同時に分割ダウンロードします。各アドレスが完全に同一のファイルを保持しているかを事前に確認し、一致しないものは除外します。<g1>ミラー</g1>をご覧ください。"
   },
+  "51a27458c25ed5a6": {
+   "source": "64-bit Windows 10 or 11, about 100 MB",
+   "text": "64 ビット版 Windows 10 または 11、約 100 MB"
+  },
   "51a9156ec9109466": {
    "source": "IDM takes about three seconds to accept a download from its command line before it sends anything; downloads caught by its browser extension skip that step. That is why \"Transfer\" is the fair engine-to-engine view. \"End to end\" is here too.",
    "text": "IDMは、コマンドラインからダウンロードを受け付けてから送信を開始するまでに約3秒かかります。ブラウザー拡張機能で検出したダウンロードでは、この手順は省略されます。そのため、「転送」がダウンロードエンジン同士を公平に比較する方法です。「全体」の結果もここに表示しています。"
@@ -10797,6 +10881,10 @@
   "521c77988a37435f": {
    "source": "The main window's toolbar and categories in the Adwaita theme",
    "text": "Adwaitaテーマのメインウィンドウのツールバーとカテゴリ"
+  },
+  "522792806cccbc88": {
+   "source": "Why does a download start before I click Start Download?",
+   "text": "［ダウンロード開始］をクリックする前にダウンロードが始まるのはなぜですか?"
   },
   "522d34edf8777786": {
    "source": "In Firefox, MDM sees the proxy the browser's own request for the file took, including the ones a VPN extension picks for each request. In Chrome and the other Chromium browsers, it sees the browser's proxy settings: the server for the download's scheme (honouring their bypass list) or their proxy auto-config script.",
@@ -10909,10 +10997,6 @@
   "531dcc0b52cbdb34": {
    "source": "JSON for scripts and programs",
    "text": "スクリプトやプログラム向けのJSON"
-  },
-  "53220733cbddcf56": {
-   "source": "On Windows, MDM draws its windows with Direct3D 12; on Linux and macOS, with OpenGL, or with Vulkan (Linux) or Metal (macOS) when you choose them. A graphics driver can still misbehave: a window that holds still for seconds, flickers, or shows wrong colours or blocks. Try the other one: choose <g1>View → Draw with → OpenGL</g1> (or <g2>Direct3D</g2>, <g3>Vulkan</g3>, <g4>Metal</g4>), then quit MDM (<g5>Tasks → Exit</g5>) and start it again. Choosing the first one goes back the same way.",
-   "text": "Windowsでは、MDMはDirect3D 12でウィンドウを描画します。LinuxとmacOSでは、OpenGL、または選択した場合にVulkan (Linux) やMetal (macOS) で描画します。グラフィックドライバーが誤動作することがあります。ウィンドウが数秒間静止したり、ちらついたり、間違った色やブロックを表示したりする場合です。別の方法を試してください。<g1>表示 → 描画方法 → OpenGL</g1> (または<g2>Direct3D</g2>、<g3>Vulkan</g3>、<g4>Metal</g4>) を選択し、MDMを終了 (<g5>タスク → 終了</g5>) してから再起動してください。最初の選択肢に戻る場合も同じ方法です。"
   },
   "5327edfcc81eb9c0": {
    "source": "<g1>A Windows Firewall rule blocks MDM.</g1> Click <g2>Unblock</g2>: after Windows asks for your permission, MDM turns off just the rules that block its own program, nothing else (they stay listed, turned off, in Windows Defender Firewall → Advanced settings → Outbound Rules). <g3>Firewall settings</g3> opens Windows' <g4>Allow an app through firewall</g4> page.",
@@ -11093,6 +11177,10 @@
   "54886fa73a0a4643": {
    "source": "sets single colour roles on both sides, <x1/> and <x2/> on one side only: <x3/>, or <x4/> with transparency.",
    "text": "は両方のモードで単一の色の役割を設定し、<x1/> と <x2/> は片方のモードのみで設定します: <x3/>、または透明度を持つ <x4/>。"
+  },
+  "548d87d25ba347f4": {
+   "source": "<g1>What does a download's error mean?</g1> 403 Forbidden, 404 Not Found, the link expired, the server is busy, a missing drive.",
+   "text": "<g1>ダウンロードのエラーはどういう意味ですか?</g1> 403 Forbidden、404 Not Found、リンクの有効期限切れ、サーバーのビジー状態、見つからないドライブ。"
   },
   "548e835fe163a7dd": {
    "source": "To add a download instead, send <x1/>.",
@@ -11498,6 +11586,10 @@
    "source": "Extracting archives, passwords and HatchZip →",
    "text": "アーカイブの展開、パスワード、HatchZip →"
   },
+  "57ac644419267fd0": {
+   "source": "MDM keeps trying these by itself, and the download stays <g1>Downloading</g1> meanwhile:",
+   "text": "MDM はこれらを自動で再試行し続け、その間ダウンロードは<g1>ダウンロード中</g1>のままになります:"
+  },
   "57ad9caf059d2e3f": {
    "source": "Torrents download in the background like every other download.",
    "text": "トレントも通常のダウンロードと同様に、バックグラウンドで処理されます。"
@@ -11597,6 +11689,10 @@
   "585cbb2a6b81d958": {
    "source": "The report",
    "text": "レポート"
+  },
+  "58697423d9d7c2e3": {
+   "source": "On Windows a program already chosen in <g1>Settings → Apps → Default apps</g1> stays first, because Windows lets only you change that choice: when Windows still opens them with another program, MDM says which and opens its own <g2>Default apps</g2> page, where you set <g3>MAGNET</g3> and <g4>.torrent</g4> to Mister Download Manager. Firefox can keep a choice of its own for magnet links in <g5>Settings → General → Applications</g5>. Every case is in <g6>Torrent settings</g6>.",
+   "text": "Windows では、<g1>設定 → アプリ → 既定のアプリ</g1>で既に選ばれているプログラムが優先されます。変更できるのはユーザー自身に限られているためです。Windows が別のプログラムで開いてしまう場合、MDM はそのプログラム名を表示したうえで、Windows の<g2>既定のアプリ</g2>画面を開きます。そこで <g3>MAGNET</g3> と <g4>.torrent</g4> を Mister Download Manager に設定してください。Firefox では、<g5>設定 → 一般 → アプリケーション</g5>で magnet リンクの独自の割り当てを保持している場合があります。詳しい手順は<g6>トレント設定</g6>をご覧ください。"
   },
   "587b7dac7db94434": {
    "source": "A PDF, a song or a video that the browser would show or play itself goes to MDM too, when its type is in <g1>Options → File types</g1> (not on the excluded sites). That's one you open from a link or the address bar, and one a page shows in a frame, as many course and document sites show their PDFs. To turn this off, untick <g2>Also take files the browser would open</g2> in <g3>Options → General → Keys...</g3>. This needs a Chromium browser (Chrome, Edge, Brave, Opera, Vivaldi) version 128 or later, or Firefox.",
@@ -12210,10 +12306,6 @@
    "source": "<g1>MP4</g1>, the default, plays on the most devices, editors and TVs.",
    "text": "既定の <g1>MP4</g1> は、ほとんどのデバイス、編集ソフト、テレビで再生できます。"
   },
-  "5d28c61ae61f70ad": {
-   "source": "<g1>Show download complete dialog</g1> shows <g2>Download complete</g2> when a file finishes, with <g3>Open</g3>, <g4>Open with...</g4> and <g5>Open folder</g5>. On by default. Untick it and finished downloads only change their status in the list.",
-   "text": "<g1>ダウンロード完了ダイアログを表示</g1> をオンにすると、ファイルの完了時に <g3>開く</g3>、<g4>プログラムから開く...</g4>、<g5>フォルダーを開く</g5> を備えた <g2>ダウンロード完了</g2> が表示されます。デフォルトでオンです。チェックを外すと、完了したダウンロードはリスト内の状態表示のみが変わります。"
-  },
   "5d2911fe12a45399": {
    "source": "One site through a proxy",
    "text": "特定のサイトのみプロキシを経由する"
@@ -12401,6 +12493,10 @@
   "5ea31b9a4b8d8d46": {
    "source": "Every release is built from the public source code by <g1>GitHub Actions</g1>, on GitHub's servers; the build logs are public.",
    "text": "すべてのリリースは、GitHubのサーバー上で<g1>GitHub Actions</g1>によって公開ソースコードからビルドされます。ビルドログは公開されています。"
+  },
+  "5eb4af4153562018": {
+   "source": "<g1>the path is too long for Windows</g1> or <g2>the file name is too long</g2>: the folder and the name together pass what the system allows, counting the files saved beside it while it downloads. Choose a shorter name or a folder closer to the top of the drive.",
+   "text": "<g1>パスが Windows の制限を超えています</g1>または<g2>ファイル名が長すぎます</g2>: ダウンロード中に一時保存されるファイルも含め、フォルダーとファイル名を合わせた長さがシステムの許容上限を超えています。短い名前に変更するか、ドライブのルートに近いフォルダーを選択してください。"
   },
   "5ebd408c11a9be71": {
    "source": "<g1>Folders: 3 levels deep, types:</g1> says how many levels of subfolders Link grabber reads when you give it an FTP folder or a web server's folder listing (0 to 10; 0 is the folder's own files), and which file types it keeps from them, written as on the <g2>File types</g2> page (<x3/>); empty keeps every type. See <g4>Folders</g4>.",
@@ -12986,6 +13082,10 @@
    "source": "Add the duplicate and overwrite the existing file",
    "text": "重複を追加し、既存のファイルを上書きする"
   },
+  "62e8cca72849ea93": {
+   "source": "<g1>How do I download from Google Drive?</g1> Also: Docs, Sheets and Slides, and \"Google Drive won't give this file now\".",
+   "text": "<g1>Google ドライブからダウンロードするにはどうすればよいですか?</g1> 関連: Google ドキュメント、スプレッドシート、スライド、および「現在 Google ドライブからこのファイルを取得できません」。"
+  },
   "62ebed48ebb1093d": {
    "source": "Is <g1>Options → General → Use advanced browser integration</g1> on, and your browser ticked under <g2>Capture downloads from the following browsers</g2>?",
    "text": "<g1>オプション → 一般 → 高度なブラウザー統合を使用する</g1>がオンになっていて、<g2>以下のブラウザーからのダウンロードをキャプチャする</g2>の下にブラウザーがチェックされていますか？"
@@ -13105,6 +13205,10 @@
   "63e26fb51d5d8858": {
    "source": "Sponsor",
    "text": "支援する"
+  },
+  "63ec169f6d37290c": {
+   "source": "<g1>Minimize to the notification area</g1> (<g2>Options → General</g2>, on by default) makes Minimize hide MDM's windows, a download's progress window too, next to the clock; the download goes on. To see it again, open MDM's main window from its icon there and double-click the download. Untick the setting to have Minimize leave the progress window on the taskbar like any other window. See <g3>Why doesn't MDM close when I click X?</g3>",
+   "text": "<g1>通知領域に最小化する</g1> (<g2>オプション → 一般</g2>、初期状態で有効) が有効な場合、［最小化］をクリックすると MDM のウィンドウやダウンロードの進行状況ウィンドウが時計の横の通知領域に隠れます。その間もダウンロードは続行されます。再度表示するには、通知領域のアイコンから MDM のメイン ウィンドウを開き、該当のダウンロードをダブルクリックしてください。他の一般的なウィンドウと同様にタスクバーへ最小化させたい場合は、この設定のチェックを外します。<g3>「×」をクリックしても MDM が終了しないのはなぜですか?</g3> もご覧ください。"
   },
   "63ed24da69680832": {
    "source": "Sent with its requests (<x1/> <x2/>: the address itself).",
@@ -13241,6 +13345,10 @@
   "6501a7e45e25931c": {
    "source": "<g1>Torrents</g1> go through it on Windows too (<g2>#143</g2>): every torrent connection goes out from the adapter's address, with the same kill switch as downloads: peers, trackers, the DHT and the listening port. When the adapter disconnects, torrents stop, nothing goes out another way, and they start again when it is back.",
    "text": "<g1>トレントも</g1> Windows でこれに対応します (<g2>#143</g2>): すべてのトレント接続はアダプターのアドレスから送信され、ダウンロードと同じキル スイッチが適用されます。ピア、トラッカー、DHT、およびリスニング ポートが含まれます。アダプターが切断されると、トレントは停止し、他の方法で何も送信されなくなり、アダプターが復旧すると再開されます。"
+  },
+  "651c32694dce0833": {
+   "source": "<g1>the server answered 403 Forbidden</g1>: the server won't give this file to this address any more. Most often the link has expired (many sites give links that work for a few hours, or only while you are signed in). Get a fresh link with <g2>Refresh download address</g2>, as <g3>Resume a broken download</g3> shows.",
+   "text": "<g1>サーバーが「403 Forbidden」を返しました</g1>: サーバーがこのアドレスへのファイルの提供を終了しました。多くの場合、リンクの期限切れです (多くのサイトは数時間、またはログイン中のみ有効なリンクを提供します)。<g3>破損したダウンロードの再開</g3>の手順に従い、<g2>ダウンロード アドレスの更新</g2>で新しいリンクを取得してください。"
   },
   "651cf6fa2ef369ab": {
    "source": "Many sites publish a checksum next to a download. Paste it into MDM and it tells you in plain words whether the file you got is the one they meant.",
@@ -13381,6 +13489,10 @@
   "6687c22337b780e7": {
    "source": "MDM sends the service only the links you download through it, and your account's token or key (on Mega-Debrid, or its user name and password). Nothing else. Mega-Debrid's documentation puts them in the address; MDM sends them in the request's body instead, where no proxy or server log keeps them.",
    "text": "MDM は、サービスを通じてダウンロードするリンクと、アカウントのトークンまたはキー (Mega-Debrid の場合、またはユーザー名とパスワード) のみをサービスに送信します。それ以外は何も送信しません。Mega-Debrid のドキュメントではそれらをアドレスに含めていますが、MDM は代わりにリクエストの本文で送信するため、プロキシやサーバーのログには残りません。"
+  },
+  "66935d2a965fbd8c": {
+   "source": "Which sites can MDM download videos from? (Instagram, Facebook, TikTok, X...)",
+   "text": "MDM はどのサイトから動画をダウンロードできますか? (Instagram、Facebook、TikTok、X など)"
   },
   "66987ab567339aa6": {
    "source": "Free IDM alternative",
@@ -13549,6 +13661,10 @@
   "67f71066401d978a": {
    "source": "<g1>No breaking of copy protection.</g1> MDM doesn't remove or get around DRM, and isn't meant to. Protected content stays protected.",
    "text": "<g1>コピーガードの解除はありません。</g1> MDM は DRM を削除したり回避したりするものではなく、その目的もありません。保護されたコンテンツは保護されたままです。"
+  },
+  "680c02724a39e539": {
+   "source": "<g1>Download File Info</g1> and <g2>Add URL</g2>: Left and Right in the <g3>Save As</g3> and <g4>Address</g4> boxes move the caret along the text. They moved the keyboard focus to the button beside the box instead (<g5>...</g5> in Save As, <g6>OK</g6> in Add URL) (<g7>#812</g7>; thanks to <g8>@void-lawliet</g8> for the fix).",
+   "text": "<g1>ダウンロード ファイル情報</g1> および <g2>URL を追加</g2>: <g3>名前を付けて保存</g3> と <g4>アドレス</g4> の各入力欄で、左右の矢印キーを押した際にテキスト内のカーソルが移動するようになりました。以前は入力欄の横にあるボタン (「名前を付けて保存」の <g5>...</g5>、「URL を追加」の <g6>OK</g6>) にキーボード フォーカスが移動していました (<g7>#812</g7>。修正を提供してくださった <g8>@void-lawliet</g8> 氏に感謝します)。"
   },
   "681d0b7c714c93a1": {
    "source": "Passwords (Sites Logins, the proxy, debrid accounts) are in the system's keychain, not in <x1/>; see <g2>Options → Sites Logins</g2>.",
@@ -13770,6 +13886,10 @@
    "source": "is next to the app:",
    "text": "アプリの隣にあります。"
   },
+  "69df2591e4ed679e": {
+   "source": "<g1>Moddb downloads from the browser no longer fail with \"this site lets only browsers through\"</g1> (<g2>#2614</g2>, part of <g3>#668</g3>; thanks to <g4>@sad2350</g4>): a link the browser hands over whose site's bot check refuses MDM, while the browser's own download of it ended somewhere without that check (Moddb's mirror link, its file on another server), now goes on from where the browser's download ended, as a link refused with an error already did. When that address refuses too, MDM tries the link the way a browser connects, as before.",
+   "text": "<g1>ブラウザーからの Moddb のダウンロードが「このサイトはブラウザーのみアクセス可能です」で失敗しないよう修正</g1> (<g2>#2614</g2>、<g3>#668</g3> の一部、<g4>@sad2350</g4> 氏に感謝): ブラウザーから引き渡されたリンクのサイト側ボット チェックによって MDM が拒否された際、ブラウザー自身のダウンロードがそのチェックのない場所 (Moddb のミラー リンク、別サーバー上のファイル) で完了していた場合、エラーで拒否されたリンクと同様に、ブラウザーのダウンロードが完了した場所から処理を続行するようになりました。そのアドレスでも拒否された場合、MDM は以前と同様にブラウザーの接続方法でリンクを試行します。"
+  },
   "69dff2ae5283c920": {
    "source": "Help and tutorials",
    "text": "ヘルプとチュートリアル"
@@ -13977,6 +14097,10 @@
   "6b2dba3e1570784d": {
    "source": "<g1>Proxy auto-config: <x2/> follows the rules</g1> (<g3>#2757</g3>; thanks to <g4>@Sinfinal</g4>): in a proxy auto-config (PAC) script, <x5/> and other single dates were read as a range and matched most days of the year, a range with years that ended before it started matched today, and calls with nothing or nonsense in them matched too. Single dates now match only that date, ranges with years are read in order, and a call that makes no sense is false.",
    "text": "<g1>プロキシ自動設定: <x2/> が仕様どおりに動作するようになりました</g1> (<g3>#2757</g3>、<g4>@Sinfinal</g4> 氏に感謝します): プロキシ自動設定 (PAC) スクリプトにおいて、<x5/> などの単一の日付が範囲として解釈されて一年の大半の日に一致してしまったり、開始年より終了年が前の範囲が今日の日付に一致したり、空または無効な呼び出しまで一致と判定されていました。単一の日付はその日付のみに一致させ、年を含む範囲は順序どおりに読み込み、無効な呼び出しは偽 (false) を返すように修正しました。"
+  },
+  "6b2e8776b99e88ef": {
+   "source": "How do I download every file in a folder (an FTP folder, an \"Index of\" page)?",
+   "text": "フォルダー内のすべてのファイル (FTP フォルダーや「Index of」ページ) をダウンロードするにはどうすればよいですか?"
   },
   "6b4da849d7465ea3": {
    "source": "Options, File types: the file types MDM takes from the browser, and the sites it leaves alone",
@@ -14597,6 +14721,10 @@
   "6fe48196c8363a7e": {
    "source": "<g1>macOS dates and times follow the system region</g1> (<g2>#2154</g2>): <g3>Options → Regional</g3> uses the Mac’s date order, clock format and first day of the week when set to follow the system.",
    "text": "<g1>macOS の日時がシステムの地域設定に従うようになりました</g1> (<g2>#2154</g2>): システムに従う設定のとき、<g3>オプション → 地域</g3> で Mac の日付の順序、時刻形式、週の始まりの曜日が使われます。"
+  },
+  "6fea19f25dd28cf3": {
+   "source": "What does a download's error mean? (403 Forbidden, 404, link expired...) — Mister Download Manager help",
+   "text": "ダウンロードのエラーの意味 (403 Forbidden、404、リンク期限切れなど) — Mister Download Manager ヘルプ"
   },
   "6febbb1a934abd66": {
    "source": "Usually the browser add-on isn't installed or turned on, the file's type isn't on MDM's list, or the site is on the list MDM leaves to the browser. Click…",
@@ -15338,6 +15466,10 @@
    "source": "<g1>Mirrors for a download</g1> (part of <g2>#2066</g2>; started by <g3>@msnfull</g3> in <g4>#1693</g4>): a stopped download's <g5>Properties → Connection...</g5> has a <g6>Mirrors</g6> box for other addresses of the same file, one a line (and the command line's <x7/> takes <x8/>). As it starts or resumes, parts of the file come from them too, beside its own address. A mirror is used only once it takes ranges, its file is the same size and its bytes at the file's start, middle and end are the very same as the download's own; it gets none of the site's cookies, login, Referer or headers, and goes through the same proxy, network adapter and DNS. One that refuses, sends another file or keeps failing is dropped, and the download goes on from the others. The progress window's <g9>Connections</g9> table shows which mirror each connection takes its part from, and the download's log how much came from each. A download without mirrors works as before. Metalink files and the mirrors a server announces come later.",
    "text": "<g1>ダウンロードのミラー</g1> (<g2>#2066</g2> の一部、<g4>#1693</g4> で <g3>@msnfull</g3> 氏が着手): 停止中のダウンロードの <g5>プロパティ → 接続...</g5> に <g6>ミラー</g6> 欄が追加され、同じファイルの別のアドレスを 1 行に 1 つずつ指定できるようになりました (コマンドラインの <x7/> には <x8/> を指定)。ダウンロードの開始時や再開時に、元のアドレスに加えてミラーからもファイルの一部を取得します。ミラーが使用されるのは、範囲指定リクエストに対応しており、ファイルサイズが同一で、ファイルの先頭、中間、末尾のバイトデータが元のダウンロードと完全に一致する場合に限られます。サイトの Cookie、ログイン情報、Referer、ヘッダーはミラーには送信されず、元の接続と同じプロキシ、ネットワーク アダプター、DNS を経由します。接続を拒否したり、別のファイルを送信したり、エラーが続くミラーは除外され、残りのミラーからダウンロードを続行します。進行状況ウィンドウの <g9>接続数</g9> テーブルには各接続がどのミラーから取得しているかが表示され、ダウンロード ログには各ミラーから取得した容量が記録されます。ミラーのないダウンロードは従来どおり動作します。Metalink ファイルおよびサーバーから通知されるミラーへの対応は今後の予定です。"
   },
+  "75746ee3a85d032c": {
+   "source": "<g1>the server answered 401 Unauthorized</g1>: the server wants a user name and password. Type them in <g2>Options → Sites Logins</g2> for that site, or tick <g3>Use authorization</g3> when you add the address (<g4>Adding downloads</g4>), then <g5>Resume</g5>.",
+   "text": "<g1>サーバーが「401 Unauthorized」を返しました</g1>: サーバーがユーザー名とパスワードを要求しています。<g2>オプション → サイトのログイン</g2>でそのサイトのアカウント情報を入力するか、アドレスを追加するときに<g3>認証を使用する</g3>をオンにして (<g4>ダウンロードの追加</g4>)、<g5>再開</g5>してください。"
+  },
   "757bdf6ec707e08a": {
    "source": "The setup's Video helpers step: yt-dlp and ffmpeg, each with its Install button, and Yes, download them (recommended)",
    "text": "セットアップのビデオ ヘルパー ステップ: yt-dlp と ffmpeg がそれぞれインストール ボタンと「はい、ダウンロードします (推奨)」とともに表示されます"
@@ -15393,6 +15525,10 @@
   "75c5e88776534271": {
    "source": "Adding a link again after its finished file was moved or deleted starts a new download, instead of asking about a duplicate that isn't there (<g1>#342</g1>).",
    "text": "完了したファイルが移動または削除された後にリンクを再度追加すると、存在しない重複について尋ねるのではなく、新しいダウンロードが開始されるようになりました (<g1>#342</g1>)。"
+  },
+  "75c77022fd5e5fc4": {
+   "source": "<g1>How do I stop MDM's windows from sliding and animating?</g1> Windows' Animation effects, followed.",
+   "text": "<g1>MDM のウィンドウのスライドやアニメーションを無効にするにはどうすればよいですか?</g1> Windows の「アニメーション効果」の設定に従います。"
   },
   "75d11e79303ec689": {
    "source": "A network adapter",
@@ -15798,6 +15934,10 @@
    "source": "You need your own paid account with one of these services: MDM doesn't sell or include one. Sharing an account or its links breaks the services' terms and can get the account suspended.",
    "text": "これらのサービスのいずれかで、ご自身の有料アカウントが必要です。MDM はアカウントを販売したり、含めたりすることはありません。アカウントやそのリンクを共有すると、サービスの利用規約に違反し、アカウントが停止される可能性があります。"
   },
+  "793209af3d7b3de3": {
+   "source": "<g1>not enough disk space: 4.20 GB needed, 1.10 GB free</g1>, or <g2>the disk is full</g2>: free some space on that drive, or move the download to another drive, then <g3>Resume</g3>.",
+   "text": "<g1>ディスク領域が不足しています: 4.20 GB 必要ですが、空き容量は 1.10 GB です</g1>、または<g2>ディスクがいっぱいです</g2>: そのドライブの空き容量を増やすか、ダウンロードを別のドライブに移動して、<g3>再開</g3>してください。"
+  },
   "79476d07f41a7435": {
    "source": "<g1>Internet Archive downloads that need an account:</g1> archive.org hands its downloads to its storage servers (<x2/>, …), and MDM dropped the browser's sign-in for archive.org at that step, so a file only signed-in people may download answered <g3>403 Forbidden</g3>. The sign-in now goes on to Internet Archive's own servers, as the browser's does, and to nothing else (<g4>#1298</g4>).",
    "text": "<g1>アカウントが必要な Internet Archive からのダウンロード:</g1> archive.org はダウンロード処理をストレージ サーバー (<x2/> など) に渡しますが、MDM はその段階でブラウザーの archive.org へのサインイン情報を破棄していたため、ログイン中のユーザーのみがダウンロードできるファイルで <g3>403 Forbidden</g3> が返されていました。ブラウザーと同様に、Internet Archive 自身のサーバーに対してサインイン情報を維持して送信するようにしました。他のサーバーには送信しません (<g4>#1298</g4>)。"
@@ -16042,10 +16182,6 @@
    "source": "<g1>Browser video quality picks follow Show start download dialog:</g1> with the option on in <g2>Options → Downloads</g2>, choosing a quality opens <g3>Download video</g3> with that quality already selected, so the name and folder can be checked before <g4>Download Now</g4>, <g5>Later</g5> or <g6>Cancel</g6>. With it off, the pick goes straight in using the existing start or queue preference (<g7>#1114</g7>).",
    "text": "<g1>ブラウザーでの動画画質選択が「ダウンロード開始ダイアログを表示」に連動:</g1> <g2>オプション → ダウンロード</g2> で設定を有効にしている場合、画質を選択するとその画質が選択された状態で <g3>動画をダウンロード</g3> が開くため、<g4>今すぐダウンロード</g4>、<g5>後で</g5>、<g6>キャンセル</g6> を押す前に名前とフォルダーを確認できます。無効にしている場合は、既存の開始設定やキュー設定に従ってそのまま追加されます (<g7>#1114</g7>)。"
   },
-  "7b3ee8f26db49a30": {
-   "source": "Ahmed Nefzaoui on LinkedIn",
-   "text": "LinkedIn の Ahmed Nefzaoui"
-  },
   "7b41ec6610a88942": {
    "source": "How do I uninstall it?",
    "text": "アンインストールするにはどうすればよいですか？"
@@ -16234,6 +16370,10 @@
    "source": "The preview pane",
    "text": "プレビュー ウィンドウ"
   },
+  "7cd59da611898625": {
+   "source": "<g1>the site sent a web page instead of the file (a waiting page, a captcha or a sign-in)</g1>: the link leads to the site's own page, not the file. Open the link in your browser and finish there; when the real download starts, the browser extension hands it to MDM. See <g2>Troubleshooting</g2>.",
+   "text": "<g1>サイトがファイルの代わりに Web ページを送信しました (待機ページ、キャプチャ、ログインなど)</g1>: リンク先がファイルではなくサイト自体のページになっています。ブラウザーでリンクを開いて操作を完了してください。実際のダウンロードが開始されると、ブラウザー拡張機能がそれを MDM に渡します。<g2>トラブルシューティング</g2>をご覧ください。"
+  },
   "7cdfc545bc2fdad8": {
    "source": "The <g1>Accounts</g1> page of <g2>Options</g2> holds your debrid service accounts: Real-Debrid, AllDebrid, Premiumize, TorBox and Mega-Debrid. A debrid service downloads a file host's link with your own paid account and gives MDM a direct link, without the host's waits and speed caps. Open <g3>Downloads → Options</g3> and click the <g4>Accounts</g4> tab (on the second row of tabs). The page itself says it: this support is experimental, built from the services' public API documentation and not yet confirmed with real accounts.",
    "text": "<g2>オプション</g2>の <g1>アカウント</g1> ページでは、Real-Debrid、AllDebrid、Premiumize、TorBox、Mega-Debrid といった Debrid サービスのアカウントを管理できます。Debrid サービスは、お使いの有料アカウントを使用してファイルホストのリンクをダウンロードし、ホスト側の待機時間や速度制限のないダイレクトリンクを MDM に渡します。<g3>ダウンロード → オプション</g3>を開き、<g4>アカウント</g4> タブ (2 段目のタブ列) をクリックしてください。なお、画面に表示されているとおり、このサポートは実験的なものであり、各サービスの公開 API 仕様書に基づいて構築されており、実アカウントでの完全な動作確認はまだ行われていません。"
@@ -16354,10 +16494,6 @@
    "source": "MDM checks its own downloads too",
    "text": "MDM は自身のダウンロードもチェックする"
   },
-  "7da919c64c689428": {
-   "source": "Windows on ARM",
-   "text": "Windows on ARM"
-  },
   "7daa6a019dcf6138": {
    "source": "<g1>Stop and save a live stream:</g1> a live stream being recorded now shows <g2>Recording...</g2> in its progress window, with <g3>Downloaded</g3> and <g4>Transfer rate</g4> following the size of what has been recorded (they stayed at 0 KB, with no rate, while yt-dlp recorded). Stopping it keeps it: the window's pause button reads <g5>Stop and save</g5>, and it, <g6>Stop</g6> and <g7>Stop All</g7>, a queue's stop (by hand, at its stop time, through the API) and the phone page's pause end the recording and make it an MP4 (streams copied as they are, <g8>Saving...</g8> meanwhile), so the download is <g9>Complete</g9>, as when a live stream ends by itself. At most the last 1 MiB the recorder hadn't written yet may be missing. The recording is removed only once the MP4 is as long as it, picture and sound each, to within a second (else 90 % of its size); otherwise it is kept beside the MP4 as <x10/>. If no MP4 can be made, it is kept as <x11/>; a recording in picture and sound parts becomes one MP4, or stays as its parts if they can't be joined. Not covered: closing MDM while it records, and the command line. See <g12>Recording a live stream</g12>. (<g13>#1450</g13>)",
    "text": "<g1>ライブ配信の停止と保存:</g1> 録画中のライブ配信の進捗ウィンドウに <g2>録画中...</g2> が表示され、<g3>ダウンロード済み</g3> と <g4>転送速度</g4> に録画済みサイズが反映されるようになりました (以前は yt-dlp の録画中に 0 KB のままで、速度も表示されませんでした)。停止してもファイルは保持されます。ウィンドウの一時停止ボタンの表示は <g5>停止して保存</g5> になり、このボタンや <g6>停止</g6>、<g7>すべて停止</g7>、キューの停止 (手動、停止時刻の到達、API 経由)、スマートフォン向け画面での一時停止によって録画が終了し、MP4 形式に変換されます (ストリームはそのままコピーされ、処理中は <g8>保存中...</g8> と表示)。ライブ配信が自然に終了したときと同様に、ダウンロードは <g9>完了</g9> になります。欠落するのは最大でもレコーダーがまだ書き込んでいなかった末尾の 1 MiB 程度です。映像と音声がそれぞれ MP4 と 1 秒以内の長さの一致 (または 90% 以上のサイズ) を確認できた場合にのみ元の録画ファイルが削除され、それ以外の場合は <x10/> として MP4 と並んで保持されます。MP4 を作成できない場合は <x11/> として保持されます。映像と音声に分かれた録画は 1 つの MP4 に結合されますが、結合できない場合は分割されたまま保持されます。録画中の MDM 終了およびコマンド ラインは対象外です。<g12>ライブ配信の録画</g12> を参照してください。(<g13>#1450</g13>)"
@@ -16397,6 +16533,10 @@
   "7de0ee28024da88e": {
    "source": "<g1>Tasks → Torrent settings → Open magnet links and .torrent files with Mister Download Manager</g1> does write to the registry, for your Windows account only. Leave it off to keep the portable copy registry-free.",
    "text": "<g1>タスク → トレント設定 → マグネットリンクと .torrent ファイルを Mister Download Manager で開く</g1> を有効にすると、現在の Windows アカウントのレジストリに書き込みます。ポータブル版でレジストリを使用しないようにするには、無効のままにしてください。"
+  },
+  "7de72762e86ae5ee": {
+   "source": "<g1>Bilibili videos download again</g1> (<g2>#2996</g2>): Bilibili's video servers send a file only in pieces of limited size, and refused MDM's request for the whole file with a bot-check page (\"the site's bot check refused the download\"). MDM now asks a server that refuses the whole file for its first piece, and when that comes, downloads the rest in pieces too, on several connections, also after a pause or a restart.",
+   "text": "<g1>Bilibili の動画が再びダウンロードできるようになりました</g1> (<g2>#2996</g2>): Bilibili の動画サーバーはファイルを制限されたサイズのピース単位でのみ送信するため、ファイル全体を要求する MDM のリクエストを bot 確認ページで拒否していました (「サイトの bot チェックによりダウンロードが拒否されました」)。ファイル全体のリクエストが拒否された場合、MDM はまず先頭のピースを要求し、それが届いた後は残りの部分も複数の接続を使ってピース単位でダウンロードするようになりました。この処理は一時停止や再開後も機能します。"
   },
   "7df323245c8cc9b5": {
    "source": "Video downloads — Mister Download Manager help",
@@ -16822,10 +16962,6 @@
    "source": "Some servers allow only a few connections. MDM notices this and stops asking that server for more. What it has learned shows in <g1>Options → Connection</g1> under <g2>Exceptions</g2>, marked <g3>(auto)</g3>.",
    "text": "一部のサーバーは少数の接続しか許可しません。MDMはこれを検出し、そのサーバーにそれ以上要求するのを停止します。学習した内容は「<g1>オプション → 接続</g1>」の「<g2>例外</g2>」の下に<g3>(auto)</g3>とマークされて表示されます。"
   },
-  "80d53760a463b512": {
-   "source": "Facebook",
-   "text": "Facebook"
-  },
   "80dedeb5151d62e8": {
    "source": "In any app, <g1>Share</g1> a link and choose MDM: its <g2>Add link</g2> sheet opens with the address filled in. MDM can also be the phone's browser (see <g3>The browser on Android</g3>).",
    "text": "任意のアプリでリンクを<g1>共有</g1>して MDM を選択すると、アドレスが入力された状態で <g2>リンクを追加</g2>画面が開きます。MDM をスマートフォンの標準ブラウザーに設定することもできます (<g3>Android 版ブラウザー</g3>を参照)。"
@@ -16897,10 +17033,6 @@
   "81647a730b4e341b": {
    "source": "Measured, not claimed",
    "text": "主張ではなく測定"
-  },
-  "81732a2d34b7d7a1": {
-   "source": "X",
-   "text": "X"
   },
   "81750d1f6af5701b": {
    "source": "Tick <g1>Extract archives when their download completes</g1> in <g2>Options → Archives</g2> (it is off by default), and every archive is extracted as soon as it is in. Or right-click a finished archive and choose <g3>Extract</g3>. A split archive, such as <x4/> and the parts after it, is extracted once, when its last volume arrives.",
@@ -17170,10 +17302,6 @@
    "source": "0.00 s",
    "text": "0.00 秒"
   },
-  "83b9bd3a42998d8b": {
-   "source": "Windows 7 SP1, 64-bit",
-   "text": "Windows 7 SP1 (64 ビット)"
-  },
   "83c2fa9b07b68fce": {
    "source": "The connection to MDM failed",
    "text": "MDMへの接続に失敗した"
@@ -17430,10 +17558,6 @@
    "source": "A download that fails because of the network or a busy server starts again, as many times as you choose. A server that is down is waited out for up to ten minutes.",
    "text": "ネットワークやサーバーの混雑が原因で失敗したダウンロードを、指定した回数まで自動で再試行します。サーバーがダウンしている場合は、最大 10 分間待機します。"
   },
-  "85791424e0f85c3d": {
-   "source": "<g1>Windows 7 SP1</g1> with its updates and a graphics driver with OpenGL 2.1: the Windows 7 files above (<g2>what differs there</g2>).",
-   "text": "<g1>Windows 7 SP1</g1> (更新プログラム適用済み、OpenGL 2.1 対応のグラフィックス ドライバーが必要): 上記の Windows 7 用ファイル (<g2>違いについて</g2>)。"
-  },
   "857a2c8f99d2b676": {
    "source": "links that go straight to a picture, such as a thumbnail linking to its full size.",
    "text": "サムネイルがフルサイズにリンクしているなど、画像に直接移動するリンク。"
@@ -17553,6 +17677,10 @@
   "86924bf8861bc5fa": {
    "source": "<g1><g2>Yes</g2></g1><g3>through add-ons</g3>",
    "text": "<g1><g2>はい</g2></g1><g3>アドオン経由</g3>"
+  },
+  "869bfdd8a28d8cae": {
+   "source": "Linux and macOS: <g1>Options → General → Launch Mister Download Manager on startup</g1> says whether MDM really starts with the session. It was ticked whenever MDM's autostart file (the LaunchAgent on macOS) was there, even one that started nothing: one turned off in the desktop's own startup settings (Cinnamon's <g2>Startup Applications</g2>, GNOME's), or one naming a program that is no longer there, an AppImage moved since, or MDM's own path as Linux gives it while an upgrade has replaced the program under the running copy (<x3/>), which ticking the option at such a time wrote into the file. Such an entry is now written again for this copy as MDM starts, so the next login starts it; one turned off in the desktop's settings stays off and shows unticked, until ticked again; another copy's (an AppImage elsewhere) is left to it (<g4>#1484</g4>).",
+   "text": "Linux および macOS: <g1>［オプション］>［一般］>［Mister Download Manager をスタートアップ時に起動する］</g1>で、MDM がセッション開始時に実際に起動するかどうかが正しく示されるようになりました。以前は、MDM の自動起動ファイル (macOS の LaunchAgent) が存在しさえすれば、何も起動しない場合でもチェックが付いていました。デスクトップ自体の起動設定 (Cinnamon や GNOME の<g2>自動起動するアプリ</g2>) で無効化されている場合や、すでに存在しないプログラムや移動された AppImage が指定されている場合、また実行中のアプリがアップグレードで置き換えられた際に Linux が報告する MDM 自身のパス (<x3/>) が、そのタイミングで設定にチェックを入れたことでファイルに書き込まれてしまった場合などです。現在はこのコピー用の項目が MDM の起動時に書き直されるため、次回のログイン時に起動します。デスクトップ設定で無効化されているものは無効のままチェックが外れた状態で表示され、再度チェックを入れるまで維持されます。別のコピー (別の場所にある AppImage) の設定には影響しません (<g4>#1484</g4>)。"
   },
   "86a359f23272ca73": {
    "source": "Download video from a page: the qualities on offer, from 2160p 60fps down, with their sizes",
@@ -17746,10 +17874,6 @@
    "source": "Copy a forum post or a list, in any shape, and MDM finds every link and opens them in Link grabber, ticked and sorted. Magnet links are added as torrents.",
    "text": "フォーラムの投稿やリストなどの形式を問わず、テキストをコピーするだけで、MDM がすべてのリンクを検出して「リンク グラバー」で開きます。リンクはチェックが入った状態で整理されて表示されます。マグネット リンクはトレントとして追加されます。"
   },
-  "87ec0292c767d057": {
-   "source": "Ahmed Nefzaoui on Facebook",
-   "text": "Facebook の Ahmed Nefzaoui"
-  },
   "87ecc72a271f3fe6": {
    "source": "A server that changes the file's date breaks resuming",
    "text": "ファイルの更新日時を変更するサーバーで再開できない問題"
@@ -17809,6 +17933,14 @@
   "886265d0b60e8070": {
    "source": "<g1>How pairing proves who's who.</g1> The code is never sent over the network. Both MDMs run SPAKE2, a password-authenticated key exchange, over it: each side gets the same key only if it used the same code, and each proves it holds that key with a check over the whole exchange, which names the certificate the receiving MDM serves and the one the sending MDM saw. So someone else on the network who doesn't know the code gets one guess per try (and the tries are limited as for a typed code), and someone relaying between the two, with a certificate of its own, is found out: the check names the wrong certificate, and nothing is paired. Once paired, the sending MDM keeps the other's certificate and checks it on every connection: if it ever changes, nothing is sent and MDM says so; pair again only if you trust it. A device that moved to another address (a new DHCP lease) is found again on the network by itself, recognised by that certificate.",
    "text": "<g1>ペアリングによる認証の仕組み。</g1> コードはネットワーク経由で送信されることはありません。両方の MDM は、SPAKE2 (パスワード認証鍵交換) を使用して通信します。両側が同じコードを使用した場合にのみ同じ鍵を取得し、各側は交換全体に対するチェックによってその鍵を保持していることを証明します。このチェックでは、受信側 MDM が提供する証明書と送信側 MDM が確認した証明書が指定されます。したがって、コードを知らないネットワーク上の他のユーザーは、試行ごとに 1 回しか推測できません (試行回数は入力されたコードと同様に制限されます)。また、独自の証明書を持つ中継者が両者の間で中継している場合、チェックによって誤った証明書が指定され、ペアリングは行われません。一度ペアリングされると、送信側 MDM は相手の証明書を保持し、すべての接続でそれをチェックします。証明書が変更された場合、何も送信されず、MDM はその旨を通知します。信頼できる場合にのみ再度ペアリングしてください。別のアドレスに移動したデバイス (新しい DHCP リース) は、その証明書によって認識され、ネットワーク上で自動的に再検出されます。"
+  },
+  "8866540703a4bda4": {
+   "source": "<g1>The command line's <x2/> folder is used when Download File Info shows</g1> (<g3>#2633</g3>): <x4/> without <x5/> opened <g6>Download File Info</g6> with the category's folder in <g7>Save As</g7> (<x8/>), and the file was saved there; the folder given was used only with <x9/> or <x10/>, which don't show the window. <g11>Save As</g11> now starts in that folder, and keeps it when MDM learns the file's name from the server, as <g12>the command line's help</g12> says. <g13>Remember this path</g13> starts unticked then, so a script's folder doesn't become the category's folder unless you tick it (<x14/> never changed it either). A category you pick in the window still moves <g15>Save As</g15> to that category's folder.",
+   "text": "<g1>ダウンロード ファイル情報が表示された際、コマンドラインの <x2/> フォルダーを適用</g1> (<g3>#2633</g3>): <x5/> を伴わない <x4/> では、<g6>ダウンロード ファイル情報</g6> の <g7>名前を付けて保存</g7> (<x8/>) にカテゴリのフォルダーが設定され、ファイルはそこに保存されていました。指定されたフォルダーは、ウィンドウを表示しない <x9/> または <x10/> でのみ使用されていました。<g12>コマンドラインのヘルプ</g12> にあるとおり、<g11>名前を付けて保存</g11> は指定されたフォルダーで開始され、MDM がサーバーからファイル名を取得した後もそのフォルダーが維持されるようになりました。<g13>このパスを記憶する</g13> のチェックは外れた状態で開始されるため、チェックを入れない限り、スクリプトのフォルダーがカテゴリのフォルダーになることはありません (<x14/> もこれを変更することはありませんでした)。ウィンドウ内で別のカテゴリを選択した場合は、これまで通り <g15>名前を付けて保存</g15> はそのカテゴリのフォルダーに切り替わります。"
+  },
+  "886f4901b735f55b": {
+   "source": "The server is busy or down for now",
+   "text": "サーバーが混雑しているか一時的に停止している"
   },
   "887417a3d46d42f9": {
    "source": "The same list is in MDM under <g1>Help → Keyboard shortcuts</g1>, and the menus show each command's keys beside it. On a Mac, <g2>⌘</g2> (Command) takes the place of <g3>Ctrl</g3>: <g4>⌘N</g4> adds a download.",
@@ -18326,6 +18458,10 @@
    "source": "<g1>Leave magnet links to another program</g1> is off by default. Tick it when you use another torrent program (qBittorrent, Transmission...) for magnet links:",
    "text": "<g1>magnet リンクを別のプログラムに任せる</g1> は既定でオフです。magnet リンクに別のトレント プログラム (qBittorrent、Transmission など) を使う場合はチェックを入れます。"
   },
+  "8c3a079465fa0d36": {
+   "source": "A problem on your computer",
+   "text": "お使いのコンピューター側の問題"
+  },
   "8c43b8d6cb89dfc8": {
    "source": "Keep the passwords you use again and again; MDM tries them on an encrypted archive before asking.",
    "text": "よく使うパスワードを保存しておくと、MDM がパスワードの入力を求める前に、暗号化されたアーカイブで自動的に試行します。"
@@ -18550,6 +18686,10 @@
    "source": "Proxy / Socks",
    "text": "プロキシ / SOCKS"
   },
+  "8e089374ae8a781e": {
+   "source": "<g1>Members-only YouTube videos of another signed-in Google account:</g1> with several Google accounts signed in to the browser, a members-only video the YouTube tab plays for one of them (or for a brand channel) failed in MDM with \"This video is available to this channel's members… Join this channel\", because yt-dlp always looked it up as the browser's first account. The browser add-on now tells MDM which account the tab uses, and the Download video button and its menu look the video up as that one. Update the add-on with the app.",
+   "text": "<g1>ログイン中の別 Google アカウントによる YouTube メンバー限定動画:</g1> ブラウザーで複数の Google アカウントにログインしている場合、YouTube タブがそのうちの 1 つ (またはブランド アカウント) で再生しているメンバー限定動画が、yt-dlp が常にブラウザーの最初のアカウントを参照していたため、MDM で「この動画はチャンネル メンバー向けです… チャンネルに参加」と表示されて失敗していました。タブがどのアカウントを使用しているかをブラウザー拡張機能が MDM に伝えるようになり、［動画をダウンロード］ボタンとそのメニューはそのアカウントとして動画を参照します。アプリとともに拡張機能を更新してください。"
+  },
   "8e12c185ccf34fa4": {
    "source": "<g1>Controls that didn't react to the mouse</g1>: the ▾ of Address and Save As (Add URL, Download File Info), the drop-down lists, check boxes, radio buttons, the Categories pane's ×, the Scheduler's date button and calendar, scroll bars and the list's column headers now show when the pointer is over them and when they're pressed, as Windows' own controls do; an arrow stays pressed while its list is open.",
    "text": "<g1>マウスに反応しないコントロール</g1>を修正しました。［アドレス］と［名前を付けて保存］の ▾（［URL を追加］、［ダウンロード ファイル情報］）、ドロップダウンリスト、チェックボックス、ラジオボタン、カテゴリペインの ×、スケジューラの日付ボタンとカレンダー、スクロールバー、リストの列見出しが、Windows 標準のコントロールと同様に、ポインターを重ねたときと押したときの状態を表示するようになりました。リストを開いている間は、矢印ボタンが押された状態になります。"
@@ -18621,6 +18761,10 @@
   "8eb2929f09075835": {
    "source": "Download your first file →",
    "text": "最初のファイルをダウンロード →"
+  },
+  "8eb70a97448e7fa2": {
+   "source": "The file itself",
+   "text": "ファイル自体の問題"
   },
   "8ebacedce5c28ec5": {
    "source": "Add URL sends these to the gallery window: - Wikimedia Commons categories; - Flickr photographers and albums; - DeviantArt and ArtStation galleries; - Imgur albums; - Pixiv artists and works; - Pinterest boards and pins; - Danbooru and Gelbooru searches; - Tumblr blogs; - Bluesky profiles.",
@@ -18721,6 +18865,10 @@
   "8f9dd2b40a83e02d": {
    "source": "Change a priority any time: while the torrent downloads (the next pieces asked for follow it), while it is stopped, or once it has finished (giving a skipped file a priority downloads it, as ticking it does). MDM keeps each torrent's priorities with it, through restarts and when it is added again (<g1>Add trackers</g1>, <g2>Recheck</g2>).",
    "text": "優先度はいつでも変更できます。トレントのダウンロード中 (次に要求するピースから反映されます)、停止中、またはダウンロード完了後 (スキップしたファイルに優先度を設定すると、チェックを入れた場合と同様にダウンロードされます) でも可能です。MDM は再起動時や再追加時 (<g1>トラッカーの追加</g1>、<g2>再チェック</g2>) でも、各トレントの優先度を保持します。"
+  },
+  "8fa0d01a001c3bc6": {
+   "source": "Tutorial: resume a broken download →",
+   "text": "チュートリアル: 中断されたダウンロードを再開する →"
   },
   "8fa78218ce170266": {
    "source": "For developers, Firefox can also load the add-on by hand: in <x1/>, <g2>This Firefox → Load Temporary Add-on...</g2>, choose <x3/>, which comes with MDM: in the <x4/> folder where it is installed on Windows (as below), in <x5/> from the Linux packages. Firefox keeps that copy only until it restarts, and it doesn't update itself; its toolbar button's popup says so. The add-on from addons.mozilla.org is the one to use.",
@@ -18921,6 +19069,10 @@
   "91413c8d067f6992": {
    "source": "<g1>All Downloads</g1> — everything, with a node per category below it.",
    "text": "<g1>すべてのダウンロード</g1> — すべてのダウンロードが表示され、その下にカテゴリごとの項目があります。"
+  },
+  "9149d2dd3f6b4aa8": {
+   "source": "<g1>Android: a scheduled queue starts while MDM is closed</g1> (<g2>#2515</g2>): a queue's start time came and went with MDM swiped away or in the background: closing MDM took its alarm away, and when the alarm stayed, Android 14 and later didn't let it open MDM from the background. The alarm now starts MDM without its screen, in its downloads' service with its notification, and the queue starts at its start time, with the screen off and while the phone dozes too; its stop time stops it, and MDM ends once nothing runs. Opened meanwhile, MDM shows the queue running; it never starts twice. A restart of the phone sets the alarm again. Without <g3>Alarms &amp; reminders</g3>, Android doesn't let MDM do this: a notice at the start time (or up to ten minutes later, as Android delivers it) starts the queue with a tap, and the queue's page and the question asked when a start time is set now say so. See <g4>On Android</g4>.",
+   "text": "<g1>Android: MDM が終了していてもスケジュールされたキューを開始</g1> (<g2>#2515</g2>): MDM がスワイプで終了されていたりバックグラウンドにあったりすると、キューの開始時刻を過ぎてしまうことがありました。MDM を終了するとアラームが解除され、アラームが残っていても Android 14 以降ではバックグラウンドから MDM を開くことが許可されていませんでした。今回の変更により、アラームは画面を表示せず、ダウンロード サービスと通知のみで MDM を起動するようになり、画面がオフのときや端末のスリープ中 (Doze) でもスケジュール時刻にキューが開始されます。停止時刻になるとキューは停止し、処理がなくなると MDM も終了します。その間に MDM を開くと、キューが実行中であることが表示されます (二重起動はしません)。端末を再起動すると、アラームは再設定されます。<g3>アラームとリマインダー</g3> の権限がない場合、Android は MDM によるこの動作を許可しません。その際は開始時刻 (または Android の配信仕様により最大 10 分後) に通知が表示され、タップすることでキューを開始できます。キューの画面や開始時刻の設定時に表示される確認メッセージにもその旨が記載されています。<g4>On Android</g4> を参照してください。"
   },
   "9150e03d3866934e": {
    "source": "For the best qualities and MP3, MDM needs ffmpeg, which joins the picture and the sound, and makes the MP3. On Windows it comes with MDM, so there is nothing to install. On Linux and macOS, MDM offers to install its own (about 7 MB, 8 MB on Linux) when your system has none: click Install ffmpeg if you want them. An ffmpeg your system already has is used as it is. Without it, you get the qualities that come with their sound.",
@@ -20310,10 +20462,6 @@
    "source": "How MDM knows:",
    "text": "MDM の判定方法:"
   },
-  "9b196ea50fd857a7": {
-   "source": "<g1>setup-win7-x86.exe</g1> · <g2>portable-win7-x86.zip</g2> · <g3>win7-x86.zip</g3>",
-   "text": "<g1>setup-win7-x86.exe</g1> · <g2>portable-win7-x86.zip</g2> · <g3>win7-x86.zip</g3>"
-  },
   "9b203388c669c5cd": {
    "source": "<g1>Less memory on Windows: the system's fonts are read from the disk, not copied</g1> (<g2>#2448</g2>, from <g3>discussion #2441</g3>, thanks to <g4>@abdazez01</g4>): MDM copied Segoe UI, Tahoma, Arial Bold and Segoe UI Symbol into its own memory as it started, some 6 MB, and a language's own fonts (Chinese, Japanese, Korean...) with them, many MB more. It now draws from the font files themselves, which Windows keeps in memory once for every program. A font file can't be changed while MDM uses it this way; one an update replaces is taken at the next change of language or font. Linux and macOS read their fonts as before.",
    "text": "<g1>Windows でのメモリ使用量を削減: システムのフォントをコピーせず、ディスクから直接読み込むように変更</g1> (<g2>#2448</g2>、<g3>ディスカッション #2441</g3> の <g4>@abdazez01</g4> 氏の報告による): MDM は起動時に Segoe UI、Tahoma、Arial Bold、Segoe UI Symbol (約 6 MB) に加え、言語ごとのフォント (日本語、中国語、韓国語など、さらに数 MB) を自身のメモリにコピーしていました。これをフォント ファイルから直接描画するよう変更しました。フォント ファイルは Windows が全プログラム向けに 1 つだけメモリに保持します。MDM の使用中はフォント ファイルを変更できず、アップデートで置き換えられたフォントは次回言語やフォントを変更した際に読み込まれます。Linux と macOS では従来どおりフォントを読み込みます。"
@@ -20730,10 +20878,6 @@
    "source": "<g1>Update now finds the Linux and macOS files by either name</g1>: a release's AppImage, .deb, .rpm, .tar.gz and .dmg were named <x2/>; MDM now looks for the name without it first and still takes the older one, so Update now keeps working whichever a release uses.",
    "text": "<g1>今すぐ更新は、Linux および macOS のファイルをどちらの名前でも見つけるようになりました</g1>: リリースの AppImage、.deb、.rpm、.tar.gz、.dmg は <x2/> という名前でした。MDM は最初にそれなしの名前を探し、古い名前も引き続き受け入れるため、今すぐ更新は、リリースがどちらを使用しても機能し続けます。"
   },
-  "9e5d5af3ede9886f": {
-   "source": "<g1>0.6.0</g1> <g2>33.6 MB</g2>",
-   "text": "<g1>0.6.0</g1> <g2>33.6 MB</g2>"
-  },
   "9e5d8a0e755a745b": {
    "source": "Torrents through the proxy",
    "text": "プロキシ経由の Torrent"
@@ -20862,10 +21006,6 @@
    "source": "<g1>This page</g1> in the toolbar button's popup lists the qualities of the video playing in the tab, with the same filters and the same lines as the button's menu: it is the menu's own list, so a filter you pick in one is the filter of the other. Pick a line to download it; the button over the video says how it goes. MDM looks the video up only when you open <g2>This page</g2>, never just because the popup opened.",
    "text": "ツールバー ボタンのポップアップにある<g1>このページ</g1>には、タブで再生中の動画の画質が、ボタンのメニューと同じフィルターおよび同じ行構成で一覧表示されます。メニュー自体のリストと同じであるため、一方で行ったフィルターの選択はもう一方にも反映されます。行を選択するとダウンロードが始まります。進行状況は動画上のボタンに表示されます。MDM が動画の情報を取得するのは<g2>このページ</g2>を開いたときだけであり、ポップアップを開いただけでは取得されません。"
   },
-  "9f454a669acb7535": {
-   "source": "<g1>Linux</g1> on x86-64 and ARM64 with a desktop session, X11 or Wayland.",
-   "text": "<g1>Linux</g1> (x86-64 および ARM64、デスクトップ セッション、X11 または Wayland)。"
-  },
   "9f478902968ca400": {
    "source": "Install in three steps",
    "text": "3つのステップでインストール"
@@ -20941,10 +21081,6 @@
   "9fed4ee943ba5a3f": {
    "source": "Tooltips' background",
    "text": "ツールヒントの背景"
-  },
-  "9ff0eca5f1c78d03": {
-   "source": "Windows 7 SP1, 32-bit",
-   "text": "Windows 7 SP1 (32 ビット)"
   },
   "9ffeb160957ef3a6": {
    "source": "Show speeds in Mbit/s",
@@ -21082,6 +21218,10 @@
    "source": "<g1>Linux: Show in folder opens your file manager</g1> (<g2>#2673</g2>): when you chose another file manager for folders than the one that answers the desktop's \"show this file\" request (Nemo or Thunar on GNOME, Nautilus on KDE Plasma), <g3>Show in folder</g3> and <g4>Open folder</g4> open the folder in the one you chose. It opens without the file selected, as there is no way to ask for that which every file manager understands. Nothing to set: MDM reads the same choice your desktop does.",
    "text": "<g1>Linux: ［フォルダーに表示］で設定したファイル マネージャーが起動</g1> (<g2>#2673</g2>): デスクトップの「ファイルを表示」要求に応答するアプリとは別のファイル マネージャーをフォルダー用に選択している場合 (GNOME 上の Nemo や Thunar、KDE Plasma 上の Nautilus など)、<g3>［フォルダーに表示］</g3> と <g4>［フォルダーを開く］</g4> では選択したアプリでフォルダーが開きます。すべてのファイル マネージャーが解釈できる共通のファイル選択指定方法がないため、ファイルが選択されていない状態で開きます。設定の変更は不要で、MDM はデスクトップと同じ設定を自動で読み込みます。"
   },
+  "a111ff2e536e8112": {
+   "source": "Linux <g1>x86-64</g1>",
+   "text": "Linux <g1>x86-64</g1>"
+  },
   "a11cc15d105630dc": {
    "source": "Luna looks more like Windows XP",
    "text": "Luna がさらに Windows XP らしく"
@@ -21129,6 +21269,10 @@
   "a16824942383eb7f": {
    "source": "A theme is one small text file, in <g1>TOML</g1> (or JSON). It names only what it changes; everything else comes from the theme it builds on. You don't need to build MDM or know how to program.",
    "text": "テーマは <g1>TOML</g1> (または JSON) 形式の小さなテキスト ファイルです。変更する項目のみを記述し、それ以外の項目は基になるテーマから継承されます。MDM をビルドしたり、プログラミングの知識は必要ありません。"
+  },
+  "a16d720954382a1d": {
+   "source": "For example, a download from a site that hands out links for a few hours stops the next day with <g1>the server answered 403 Forbidden</g1>: its link expired. Right-click it, choose <g2>Refresh download address</g2>, start the download again on the site, and it goes on from where it stopped.",
+   "text": "たとえば、数時間のみリンクが有効なサイトからのダウンロードが翌日に<g1>サーバーが「403 Forbidden」を返しました</g1>で停止した場合、リンクの有効期限が切れています。右クリックして<g2>ダウンロード アドレスの更新</g2>を選び、サイト上でダウンロードを再開すれば、停止した箇所から続行されます。"
   },
   "a16dfb056190fb26": {
    "source": "The same goes for any download whose server sends no size and takes no ranges, a file a site makes as you ask for it among them: <g1>Stop and keep</g1> keeps what arrived so far as its file, not the whole file. To get such a file whole, let it finish.",
@@ -21650,6 +21794,10 @@
    "source": "<g1>Send to device</g1>: discovery only lists devices, sending needs a pairing, the paired device's certificate is pinned when paired, and only local network addresses (and this computer's) are paired with or sent to, never through a proxy.",
    "text": "<g1>デバイスに送信:</g1> 検出はデバイスを一覧表示するだけであり、送信にはペアリングが必要です。ペアリングされたデバイスの証明書はペアリング時にピン留めされ、ローカル ネットワーク アドレス (およびこのコンピューターのアドレス) のみがペアリングまたは送信の対象となり、プロキシ経由では行われません。"
   },
+  "a55bbe3c3a8d3c3b": {
+   "source": "To have nothing download until you click <g1>Start Download</g1>, untick that setting. For example, on a metered connection: untick it, and a link you clicked by mistake downloads nothing; <g2>Cancel</g2> just closes the window.",
+   "text": "<g1>ダウンロード開始</g1> をクリックするまでダウンロードを開始しないようにするには、その設定のチェックを外します。たとえば従量制課金接続をご利用の場合、チェックを外しておけば誤ってリンクをクリックしても何もダウンロードされず、<g2>キャンセル</g2> を押してもウィンドウが閉じるだけになります。"
+  },
   "a56423dfadd577c2": {
    "source": "pieces are announced to peers as they finish, also to a peer that already has them (some trackers' anti-leech tools banned clients that didn't);",
    "text": "ピースの完了時にピアへ通知されるようになり、すでにそのピースを保持しているピアにも通知されます (通知しないクライアントを BAN する一部トラッカーの不正利用防止ツールに対応)。"
@@ -21718,6 +21866,10 @@
    "source": "<g1>Use the one in the list</g1>: opens it if it's finished, resumes it if not.",
    "text": "<g1>リストにあるものを使用する</g1>: 完了していればファイルを開き、未完了ならダウンロードを再開します。"
   },
+  "a5e55d7817bdb197": {
+   "source": "<g1>Browser integration on Windows:</g1> Edge (or another browser) could say \"Specified native messaging host not found\" though MDM's registry entry was right (<g2>#1688</g2>; thanks to <g3>@Priest6969</g3>). On 64-bit Windows the browsers read the registry's 32-bit part (<x4/>) first, and an older entry there for MDM's helper, leading to a copy that was gone, was read instead of the right one, which MDM never looked at. <g5>Test browser integration</g5> now reads both parts in the browsers' order and says when such an entry is in the way, with <g6>Set it up</g6> to fix it; MDM gives your account an entry of its own at its start when that entry leads nowhere, and its setup for everyone removes it.",
+   "text": "<g1>Windows でのブラウザー統合:</g1> MDM のレジストリ エントリが正しいにもかかわらず、Edge などのブラウザーで「指定されたネイティブ メッセージング ホストが見つかりません」と表示されることがありました (<g2>#1688</g2>、<g3>@Priest6969</g3> 氏に感謝)。64 ビット版 Windows ではブラウザーがレジストリの 32 ビット部分 (<x4/>) を先に読み取りますが、MDM のヘルパーに関する古いエントリがすでに存在しないコピーを指しており、MDM が参照していなかった正しいエントリの代わりに読み取られていました。<g5>ブラウザー統合のテスト</g5>でブラウザーの読み取り順に合わせて両方の部分を確認し、邪魔なエントリがある場合に通知して、<g6>セットアップ</g6>で修復できるようになりました。存在しない場所を指している場合、MDM は起動時にユーザー アカウント専用のエントリを作成し、全ユーザー向けセットアップで不要なエントリを削除します。"
+  },
   "a5e6456893fd36d2": {
    "source": "A crash or a freeze doesn't go unnoticed",
    "text": "クラッシュやフリーズを見逃しません"
@@ -21749,6 +21901,10 @@
   "a61e186132bdafc0": {
    "source": "If the browser doesn't hand downloads over →",
    "text": "ブラウザーからダウンロードが引き渡されない場合 →"
+  },
+  "a638ae0fc4a66eb6": {
+   "source": "Windows: <g1>Open</g1> starts the program Windows has for the file's type, as a double-click in Explorer does: a <x2/> opens in 7-Zip when 7-Zip opens <x3/> files there. It handed the file to <x4/>, which failed (\"Launcher \"explorer.exe\" ... failed with ExitStatus(1)\") and showed the file's folder instead (<g5>#811</g5>; thanks to <g6>@arifrhm</g6> for the fix, <g7>#854</g7>).",
+   "text": "Windows: エクスプローラーでダブルクリックした際と同様に、<g1>開く</g1> でそのファイルの種類に関連付けられた Windows のプログラムが起動するようになりました。たとえば 7-Zip が <x3/> ファイルに関連付けられている環境では、<x2/> が 7-Zip で開きます。以前はファイルを <x4/> に渡していたためエラーとなり (「Launcher \"explorer.exe\" ... failed with ExitStatus(1)」)、代わりにファイルの保存先フォルダーが表示されていました (<g5>#811</g5>。修正を提供してくださった <g6>@arifrhm</g6> 氏に感謝します: <g7>#854</g7>)。"
   },
   "a63bbdbd5ff5c54f": {
    "source": "The easiest way is in your browser, on <g1>Weblate</g1>: pick your language and go through the texts that aren't approved yet, with the notes on where each one appears. A machine translation shows there as <g2>Translated</g2>, waiting for review; a translation a person checked shows as <g3>Approved</g3>. A text you change comes back to the app by itself. Approving a machine translation without changing it is kept on Weblate but doesn't reach the app's files yet. The rules below hold there too, and Weblate warns when a <x4/> slot or the <x5/> letter goes missing.",
@@ -21878,6 +22034,10 @@
    "source": "Choosing files on a phone",
    "text": "スマートフォンでのファイルの選択"
   },
+  "a7272615d551b182": {
+   "source": "How do I make MDM retry failed downloads by itself? →",
+   "text": "失敗したダウンロードを MDM が自動で再試行するように設定するにはどうすればよいですか? →"
+  },
   "a73a27470dadf3f9": {
    "source": "A debrid service, such as Real-Debrid, AllDebrid, Premiumize, TorBox or Mega-Debrid, is a paid account that downloads files from file hosts on its own servers. It hands back a plain direct link, without the host's waits, speed caps and captchas. With your account in MDM, a link from a host your service supports is unlocked through the service, then downloaded by MDM like any file: all its connections, pause and resume.",
    "text": "Real-Debrid、AllDebrid、Premiumize、TorBox、Mega-Debrid などのデブリット サービスは、ファイル ホストから自身のサーバーにファイルをダウンロードする有料アカウントです。ホストの待機時間、速度制限、CAPTCHA なしで、直接リンクを返します。MDM でアカウントを設定すると、サービスがサポートするホストからのリンクがサービスを通じてロック解除され、MDM によって他のファイルと同様にダウンロードされます。すべての接続、一時停止、再開が可能です。"
@@ -21961,6 +22121,10 @@
   "a7a3f7c6b7a38022": {
    "source": "<g1>The download list's file icons</g1> were drawn over the Categories pane when the list was scrolled sideways (the Categories tree and the Scheduler had the same fault).",
    "text": "<g1>ダウンロードリストのファイルアイコン</g1>は、リストを横にスクロールするとカテゴリペインの上に描画されていました（カテゴリツリーとスケジューラも同じ欠陥がありました）。"
+  },
+  "a7a4598fa8630381": {
+   "source": "<g1>MDM's window is black, blank, flickers or freezes</g1>: draw it another way, with <g2>View → Draw with</g2>.",
+   "text": "<g1>MDM のウィンドウが黒い、真っ白、ちらつく、またはフリーズする場合</g1>: <g2>［表示］>［描画方法］</g2>で別の描画方法に切り替えてください。"
   },
   "a7a7c03fa5bb9b0f": {
    "source": "<g1>Batch downloads</g1><g2>One address with an asterisk fetches a numbered series; a text file of links adds them all.</g2>",
@@ -22078,6 +22242,10 @@
    "source": "Open Windows Settings → Apps, find Mister Download Manager and choose Uninstall. The uninstaller asks whether to delete your download list and settings as well. Files you downloaded are never touched. For the portable copy, delete its folder. On Linux, remove the package with your package manager, or delete the AppImage; Uninstall on Linux says what stays in your home folder and how to remove it.",
    "text": "Windows の設定を開き、アプリを見つけて、Mister Download Manager を選択し、アンインストールを選びます。アンインストーラーは、ダウンロード リストと設定も削除するかどうかを尋ねます。ダウンロードしたファイルは一切変更されません。ポータブル版の場合は、フォルダーを削除してください。Linux では、パッケージ マネージャーでパッケージを削除するか、AppImage を削除してください。Linux でのアンインストール方法には、ホーム フォルダーに残るものと、その削除方法が記載されています。"
   },
+  "a866110c8f1fd492": {
+   "source": "The server refused the file",
+   "text": "サーバーがファイルを拒否した"
+  },
   "a8690f8c8735524e": {
    "source": "Click <g1>Add Torrent</g1> on the toolbar to choose a <x2/> file. Or click the arrow next to it and choose <g3>Open torrent file...</g3> or <g4>Add magnet link...</g4> (also under <g5>Tasks</g5>). You can pick several <x6/> files at once: their <g7>Add torrent</g7> windows open one after the other.",
    "text": "ツールバーの <g1>Torrent を追加</g1> をクリックして <x2/> ファイルを選択します。または、その横の矢印をクリックして <g3>torrent ファイルを開く...</g3> か <g4>マグネット リンクの追加...</g4> を選択します (<g5>タスク</g5> にもあります)。複数の <x6/> ファイルを一度に選択することもできます。その場合、<g7>トレントを追加</g7> ウィンドウが順に開きます。"
@@ -22162,6 +22330,10 @@
    "source": "On one test machine (Windows 11, MDM 0.5.2, IDM 6.42, release builds), memory in use in the tray was 6–9 MB for MDM and about 6 MB for IDM. With its window open, MDM uses about 70 MB right after it starts, and about 10 MB once the window has been hidden in the tray, which gives memory back to Windows. Committed memory was 130–160 MB for MDM and about 10 MB for IDM. While MDM downloads fast, its memory in use can rise to a few hundred MB for a moment (it holds data in memory while the disk catches up); it drops back within seconds of the download ending, and in the tray it hands the rest back to Windows within about ten minutes.",
    "text": "テスト マシン (Windows 11、MDM 0.5.2、IDM 6.42、リリース ビルド) では、トレイでの使用中のメモリは MDM で 6～9 MB、IDM で約 6 MB でした。MDM はウィンドウを開いた直後には約 70 MB を使用し、ウィンドウがトレイに隠れると約 10 MB になり、メモリを Windows に返します。コミット済みメモリは MDM で 130～160 MB、IDM で約 10 MB でした。MDM が高速にダウンロードしている間、使用中のメモリは一時的に数百 MB に上昇することがありますが (ディスクが追いつく間、データをメモリに保持するため)、ダウンロード終了後数秒以内に元に戻り、トレイでは約 10 分以内に残りのメモリを Windows に返します。"
   },
+  "a8ddccc0c1648c2f": {
+   "source": "<g1>the download link has expired (refresh the download address)</g1>: the same, said plainly. MDM says it when the address it downloads from was one it was sent on to (most download buttons send you on to another address) or a site's link known to expire, and asking the first address again gave no fresh link. Use <g2>Refresh download address</g2>.",
+   "text": "<g1>ダウンロード リンクの有効期限が切れました (ダウンロード アドレスを更新してください)</g1>: 上記と同じ内容の明確な表示です。ダウンロード元のアドレスがリダイレクト先のアドレス (多くのダウンロード ボタンは別のアドレスにリダイレクトします) である場合や、期限切れが起きやすいサイトのリンクで、最初のアドレスに再要求しても新しいリンクが得られなかったときに MDM が表示します。<g2>ダウンロード アドレスの更新</g2>を使用してください。"
+  },
   "a8e296926efbf0e1": {
    "source": "<g1>Main download queue</g1> — where <g2>Download Later</g2>, batch downloads and imported lists go. A download leaves it when it is finished.",
    "text": "<g1>メインダウンロードキュー</g1> — <g2>後でダウンロード</g2>、バッチダウンロード、インポートしたリストが追加されます。ダウンロードが完了すると、キューから削除されます。"
@@ -22189,6 +22361,10 @@
   "a942f5e7930add98": {
    "source": "Only a part, chapters, and live streams",
    "text": "一部のみの切り出し、チャプター、ライブ配信"
+  },
+  "a94ab5770efe5e54": {
+   "source": "<g1>the file changed on the server</g1>: the site replaced the file since the download started, so the parts MDM has don't fit. Right-click → <g2>Redownload</g2> to start again from the beginning.",
+   "text": "<g1>サーバー上のファイルが変更されました</g1>: ダウンロード開始後にサイト側でファイルが置き換えられたため、MDM が取得済みのデータと一致しません。右クリック → <g2>再ダウンロード</g2>を選び、最初からやり直してください。"
   },
   "a9698d3e1afee666": {
    "source": "<g1>This video needs you to be signed in</g1>, or the site wants you signed in: see <g2>Sites that want you signed in</g2>.",
@@ -22466,6 +22642,14 @@
    "source": "Fake releases often carry a <x1/>, <x2/> or <x3/> beside the video. <g4>Excluded names...</g4>, beside <g5>Select none</g5> in <g6>Add torrent</g6> (on a phone: <g7>Excluded file names</g7>, under <g8>Choose files</g8>), lists file names that start unticked in every torrent you add, one a line: <x9/>, <x10/>, <x11/>. Each line is read as the search box reads it: a pattern, part of a name or folder, or a <x12/>; a line starting with <x13/> or <x14/> isn't taken. OK unticks the files it names in the torrent you are adding at once, and keeps the list for the next ones. You can still tick such a file by hand. RSS rules leave these files out, and skip a torrent made only of them.",
    "text": "偽のリリースには、動画の横に <x1/>、<x2/>、<x3/> などが含まれていることがよくあります。<g6>トレントを追加</g6> の <g5>選択解除</g5> の横にある <g4>除外する名前...</g4> (スマートフォンでは <g8>ファイルの選択</g8> の下にある <g7>除外するファイル名</g7>) を使用すると、追加するすべてのトレントで最初からチェックを外すファイル名を 1 行に 1 つずつ登録できます: <x9/>、<x10/>、<x11/>。各行は検索ボックスと同様に読み取られ、パターン、名前やフォルダーの一部、または <x12/> として扱われます。<x13/> や <x14/> で始まる行は適用されません。［OK］をクリックすると、現在追加中のトレント内の一致するファイルのチェックが即座に外れ、次回以降のトレントにもこの一覧が保持されます。手動でチェックを入れ直すことも可能です。RSS ルールでもこれらのファイルは除外され、除外対象のファイルのみで構成されるトレントはスキップされます。"
   },
+  "ab2df837ac9787dc": {
+   "source": "The site's bot check (Cloudflare's, for one) turned MDM away, even after MDM asked again the way your browser connects, with your browser's cookies for that site. Hold <g1>Alt</g1> (<g2>Option</g2> on a Mac) and click the link in the browser: the browser opens it, runs the site's check, and keeps the download that comes after it. For a site where this happens every time, switch on <g3>Pause on</g3> the site in the add-on's popup.",
+   "text": "ブラウザーと同じ接続方法と Cookie を使って MDM が再試行しても、サイトの bot 確認 (Cloudflare など) によって MDM が拒否されました。<g1>Alt</g1> キー (Mac では <g2>Option</g2>) を押しながらブラウザーでリンクをクリックしてください。ブラウザーでリンクが開き、サイトの確認が実行され、その後のダウンロードがブラウザーで行われます。毎回この現象が発生するサイトでは、アドオンのポップアップで「<g3>このサイトで一時停止</g3>」をオンにしてください。"
+  },
+  "ab2f70cad7d6ee12": {
+   "source": "To have MDM start a failed download again by itself, a few times, set <g1>Retries when a download fails</g1> in <g2>Options → Connection</g2>.",
+   "text": "ダウンロードが失敗したときに MDM に自動で数回再試行させるには、<g2>オプション → 接続</g2>で<g1>ダウンロード失敗時の再試行回数</g1>を設定します。"
+  },
   "ab2feddf2b69d97b": {
    "source": "A PDF, a song or a video that the browser would open itself also goes to MDM when its type is on the list. To leave those to the browser, untick <g1>Also take files the browser would open</g1> in <g2>Options → General → Keys...</g2>.",
    "text": "PDF、音楽、動画など、通常はブラウザーで直接開くファイルも、その種類がリストにあると MDM が取得します。これらをブラウザーに任せるには、<g2>［オプション］→［一般］→［キー...］</g2>で<g1>［ブラウザーが開くファイルも取得する］</g1>のチェックを外します。"
@@ -22593,6 +22777,10 @@
   "ac4b27cd07db9df5": {
    "source": "shows every option. A command that fails (the app isn't running, it answers with an error, a download breaks) exits with code 1. For example:",
    "text": "すべてのオプションを表示します。コマンドが失敗した場合（アプリが実行されていない、エラーが返される、ダウンロードが中断するなど）、コード1で終了します。例："
+  },
+  "ac4f94018774b8c5": {
+   "source": "MDM reads the clipboard only when you choose the command. If what you copied holds no link, MDM says so. More in <g1>Adding downloads</g1>.",
+   "text": "MDM はコマンドを選択したときにのみクリップボードを読み取ります。コピーした内容にリンクが含まれていない場合、MDM はその旨を表示します。詳しくは<g1>ダウンロードの追加</g1>をご覧ください。"
   },
   "ac528af78ad89adc": {
    "source": "<g1>A picture and a sound yt-dlp joined itself</g1> once the stream ended stay beside the video, as yt-dlp left them, when the video doesn't hold all of both; otherwise they go.",
@@ -22854,6 +23042,10 @@
    "source": "<g1>Unpairing:</g1> select the device in <g2>Send to devices...</g2> and click <g3>Remove</g3>: it is unpaired on both sides (on the other one as soon as it answers). On the other device, removing this computer from its <g4>Paired devices</g4> does the same: the next send says it was unpaired, and it leaves the list.",
    "text": "<g1>ペアリング解除:</g1> <g2>［デバイスに送信...］</g2> でデバイスを選択し、<g3>［削除］</g3> をクリックします。両側でペアリングが解除されます (相手側では応答があり次第)。他のデバイスで、このコンピューターを <g4>［ペアリング済みデバイス］</g4> から削除しても同じ結果になります。次回の送信時にペアリングが解除されたことが通知され、リストから削除されます。"
   },
+  "ae4c644e29f5b4ec": {
+   "source": "What does a download's error mean? (403 Forbidden, 404, link expired...)",
+   "text": "ダウンロードのエラーの意味 (403 Forbidden、404、リンク期限切れなど)"
+  },
   "ae548eacf42be7b6": {
    "source": "<g1>Preview of a video from a page</g1> (<g2>#2541</g2>): a video that comes in pieces (an HLS <x3/> stream, or DASH) plays while it downloads too. MDM joins its pieces in order into one file as they arrive, so the start is there first and the disk holds each piece once; encrypted (AES-128) pieces are decrypted as they come. The player opens it by what the pieces hold (<x4/> for MPEG-TS, <x5/> for fMP4). A video whose sound comes as a stream of its own plays without sound until its download ends, when MDM joins the two. Preview says why when it can't play one: a live stream being recorded, a protected stream, a video that comes as one file rather than in pieces, or nothing of it here yet. The finished file is the same as without Preview.",
    "text": "<g1>Web ページ上の動画のプレビュー</g1> (<g2>#2541</g2>): 分割して配信される動画 (HLS <x3/> ストリームまたは DASH) は、ダウンロード中にも再生できます。MDM は届いた順に分割データを 1 つのファイルへ結合していくため、先頭から順に揃い、ディスク上でも各データは 1 重にしか保存されません。暗号化された (AES-128) データは受信時に復号されます。プレイヤーは分割データの内容に応じてファイルを開きます (MPEG-TS の場合は <x4/>、fMP4 の場合は <x5/>)。音声が別のストリームとして配信されている動画は、ダウンロード完了時に MDM が両者を結合するまで、音声なしで再生されます。再生できない場合は「プレビュー」に理由が表示されます (録画中のライブ配信、保護されたストリーム、分割配信ではなく単一ファイル形式の動画、またはデータがまだ受信されていないなど)。ダウンロード完了後のファイルは、プレビューを行わなかった場合とまったく同じです。"
@@ -22869,10 +23061,6 @@
   "ae638f2b20e61d3c": {
    "source": "<g1>Download progress on the Linux dock and the macOS Dock</g1> (<g2>#1777</g2>): the bar MDM's taskbar button shows on Windows, the progress of every running download together, is now drawn on MDM's icon in Linux docks that can show it (Ubuntu Dock, Dash to Dock, KDE Plasma's task manager and others) and on its icon in the macOS Dock. It goes away when nothing is downloading; where a dock can't show progress, nothing changes.",
    "text": "<g1>Linux の dock および macOS の Dock でのダウンロード進行状況の表示</g1> (<g2>#1777</g2>): Windows で MDM のタスクバー ボタンに表示されていた、実行中の全ダウンロードを合わせた進行状況バーが、対応する Linux の dock (Ubuntu Dock、Dash to Dock、KDE Plasma のタスク マネージャーなど) や macOS の Dock の MDM アイコン上にも描画されるようになりました。ダウンロードが行われていないときは非表示になり、進行状況の表示に対応していない dock では動作に変化はありません。"
-  },
-  "ae70092fa5e80f46": {
-   "source": "<g1>Download in order</g1> gets a file's start first instead, so you can watch a video while it downloads: open it in your player once the first part is in. Tick it in <g2>Add torrent</g2>, or choose <g3>Torrent → Download in order</g3> in the list's right-click menu, any time, even while it runs. The next pieces asked for follow the new order.",
-   "text": "<g1>順番にダウンロード</g1>は、代わりにファイルの先頭を最初に取得するため、ダウンロード中に動画を視聴できます。最初の部分がダウンロードされたら、プレーヤーで開いてください。<g2>トレントを追加</g2>でチェックを入れるか、リストの右クリックメニューで<g3>トレント → 順番にダウンロード</g3>をいつでも、実行中でも選択できます。次に要求されるピースは新しい順序に従います。"
   },
   "ae7d25df03a82361": {
    "source": "The site's content is provided for information. We try to keep it accurate, including the comparisons and benchmark figures, which are documented with their methods and raw data, but we can't guarantee it is always complete or up to date. Tell us about mistakes and we'll fix them. Links to other sites are for convenience; we don't control them.",
@@ -23197,6 +23385,10 @@
   "b0d8548db0bf6165": {
    "source": "On a phone, a file that fails with HTTP 401 now offers <g1>Sign in</g1> on its row. Enter the server’s user name and password and tap <g2>Retry</g2> to continue the same download (<g3>#2207</g3>).",
    "text": "スマートフォン版で、HTTP 401 エラーとなったファイルの行に<g1>［サインイン］</g1>が表示されるようになりました。サーバーのユーザー名とパスワードを入力して<g2>［再試行］</g2>をタップすると、同じダウンロードを続行できます (<g3>#2207</g3>)。"
+  },
+  "b0dbd5ffdf216b10": {
+   "source": "<g1>Less motion.</g1> On Windows, MDM follows <g2>Animation effects</g2> (<g3>Settings → Accessibility → Visual effects</g3>; in Control Panel, <g4>Animate controls and elements inside windows</g4>): turn it off and MDM's own motion stops too, so a section folding open and a scroll come at once instead of sliding. Turn it back on and they slide again within 2 seconds, without restarting MDM.",
+   "text": "<g1>視覚効果を減らす。</g1> Windows では、MDM は<g2>アニメーション効果</g2> (<g3>設定 → アクセシビリティ → 視覚効果</g3>、コントロール パネルでは<g4>ウィンドウ内のコントロールと要素をアニメーション化する</g4>) の設定に従います。これをオフにすると MDM 独自のアニメーションも停止し、セクションの展開やスクロールがスライドせず瞬時に切り替わります。再度オンにすると、MDM を再起動することなく 2 秒以内に再びスライド表示に戻ります。"
   },
   "b0e2b5364539b188": {
    "source": "<g1>Each file as a single Drive file.</g1> Every file downloads the way a Drive file's own link does (<g2>Google Drive links</g2>): from Google's own servers, through MDM's connections, speed limits and proxy, past the <g3>can't scan this file for viruses</g3> page as <g4>Download anyway</g4> does. When Drive refuses one (too many downloads lately, a sign-in needed, no access), that file says so in its row, and the others go on.",
@@ -23546,6 +23738,10 @@
    "source": "<g1>Playlists and channels</g1>: paste a playlist's or a channel's address and the window lists its videos, all ticked. One quality applies to all of them, and they go into a folder named after the list. A channel is listed 50 videos at a time, with <g2>Load more</g2>.",
    "text": "<g1>プレイリストとチャンネル</g1>: プレイリストまたはチャンネルのアドレスを貼り付けると、ウィンドウにその動画がすべてチェックされた状態でリスト表示されます。1 つの品質がすべての動画に適用され、リストの名前が付いたフォルダーに保存されます。チャンネルは 1 回に 50 本の動画がリスト表示され、<g2>さらに読み込む</g2>で追加できます。"
   },
+  "b341fdcf1d551282": {
+   "source": "Pull requests",
+   "text": "プルリクエスト"
+  },
   "b343b04e1a8cbf41": {
    "source": "<g1>The whole window</g1> at 1x (100 % scale), not a crop of the part you changed; a close-up may come after it. For the website: desktop and phone width.",
    "text": "変更箇所だけの切り抜きではなく、等倍 (100% スケール) の<g1>ウィンドウ全体</g1>。その後に拡大図を添えるのは構いません。Web サイトの場合はデスクトップ幅とスマートフォン幅の両方が必要です。"
@@ -23677,6 +23873,10 @@
   "b43709818a581c9e": {
    "source": "Mister Download Manager keeps the layout IDM users know, brings your IDM list over, and costs nothing: free and open source, with no trial, no ads and no sign-up. Below it, nine other free download managers people use instead of IDM, compared honestly.",
    "text": "Mister Download Managerは、IDMユーザーになじみのあるレイアウトを採用し、IDMのダウンロードリストを引き継げます。無料のオープンソースソフトウェアで、試用期間も広告も登録も必要ありません。以下では、IDMの代わりに使われている他の無料ダウンロードマネージャー9製品を、公平に比較します。"
+  },
+  "b4395f65399d81cf": {
+   "source": "Two windows open when a download starts",
+   "text": "ダウンロード開始時にウィンドウが 2 つ開きます"
   },
   "b43d099ebe687e60": {
    "source": "Dependencies point inward: <x1/>, <x2/>, <x3/>, <x4/> and <x5/> use <x6/> and <x7/>; the engine knows nothing of the UI. The app sees the engine only through its events (progress, segment table snapshots, finished, failed).",
@@ -24222,6 +24422,10 @@
    "source": "<g1>Two columns for torrents in the download list</g1> (<g2>#357</g2>): <g3>Peers</g3> (those a torrent has connected while it runs, seeders and leechers alike) and <g4>Share ratio</g4> (what it has sent against what it took), after <g5>Transfer rate</g5>. A layout saved before them gets them there.",
    "text": "<g1>ダウンロード リストにトレント用の 2 つの列を追加</g1> (<g2>#357</g2>): <g3>ピア</g3> (トレントが実行中に接続したシーダーとリーチャーの両方) と <g4>共有比率</g4> (取得したデータに対して送信したデータの比率) が、<g5>転送速度</g5> の後に表示されます。これより前に保存されたレイアウトには、これらの列が追加されます。"
   },
+  "b8444fd441cdf4dc": {
+   "source": "These come back at once: MDM doesn't try the same address again, since a new try would get the same answer.",
+   "text": "これらはすぐに返されるため、再試行しても同じ結果になることから、MDM は同じアドレスへの再試行を行いません。"
+  },
   "b84ada2c25ba9d3b": {
    "source": "Install with the setup",
    "text": "セットアップによるインストール"
@@ -24394,10 +24598,6 @@
    "source": "AI assistants (MCP) — Mister Download Manager help",
    "text": "AIアシスタント (MCP) — Mister Download Manager ヘルプ"
   },
-  "b963a0456bdff97d": {
-   "source": "<g1>Start downloads without windows</g1> — no Download File Info, progress or Download complete window.",
-   "text": "<g1>ウィンドウを表示せずにダウンロードを開始する</g1> — ［ダウンロード ファイル情報］、進行状況、［ダウンロード完了］ウィンドウを表示しない設定。"
-  },
   "b964a143712af7e9": {
    "source": "And the rest of the box.",
    "text": "その他の充実した機能"
@@ -24541,6 +24741,10 @@
   "ba7398fafefc4533": {
    "source": "Peak memory",
    "text": "ピークメモリ"
+  },
+  "ba74a1e43695fd46": {
+   "source": "The site's bot check (Cloudflare's, for one) turned MDM away, even after MDM asked again the way your browser connects, with your browser's cookies for that…",
+   "text": "ブラウザーと同じ接続方法と Cookie を使って MDM が再試行しても、サイトの bot 確認 (Cloudflare など) によって MDM が拒否されました…"
   },
   "ba7b83cc91b778ee": {
    "source": "<g1>Add to list</g1> puts them in the <g2>Links</g2> tab instead, as one package (named after the pattern, saved to the folder you chose): there they are looked up like any link, a missing number shows as not found and comes unticked, and you tick the ones you want before adding them with the other links.",
@@ -24850,6 +25054,10 @@
    "source": "MDM lists at most 20,000 videos of one list.",
    "text": "MDMは、1つのリストにつき最大20,000本の動画を一覧表示します。"
   },
+  "bca015d9ccdad3c3": {
+   "source": "On Linux, why does Open folder use another file manager, without the file selected?",
+   "text": "Linux で［フォルダーを開く］を使用すると、ファイルが選択されずに別のファイル マネージャーが開くのはなぜですか?"
+  },
   "bca27cddfbc788f5": {
    "source": "<g1>Customize MDM menu items in context menu of browsers → Edit...</g1> is greyed. The extension's right-click menu items (<g2>Download with MDM</g2> and the others) are set in the browser itself: see <g3>Browser integration</g3>.",
    "text": "「<g1>ブラウザーのコンテキスト メニューの MDM メニュー項目をカスタマイズ → 編集...</g1>」は淡色表示されています。拡張機能の右クリック メニュー項目 (<g2>Download with MDM</g2> など) はブラウザー側で設定します。「<g3>ブラウザー統合</g3>」をご覧ください。"
@@ -25098,6 +25306,10 @@
    "source": "<g1>macOS 11</g1> or later on Apple Silicon or Intel.",
    "text": "Apple Silicon または Intel 搭載の <g1>macOS 11</g1> 以降。"
   },
+  "be9668367d13fb65": {
+   "source": "The progress window's Minimize hides it instead of putting it on the taskbar",
+   "text": "進行状況ウィンドウの［最小化］を押すと、タスクバーに入らず非表示になります"
+  },
   "be977a71e686a263": {
    "source": "Questions and answers",
    "text": "よくある質問"
@@ -25206,9 +25418,17 @@
    "source": "<g1>Settings</g1>: <g2>Take downloads from this browser</g2> (off pauses: every download stays with the browser until you turn it on again), the browser's proxy (see below), <g3>Hide the download button in full screen</g3>, <g4>Show the download button over YouTube's miniplayer</g4> (off as installed, see <g5>below</g5>), <g6>Send downloads to</g6> (this computer or another MDM, see <g7>Remote control</g7>), <g8>Options...</g8> and <g9>Open Mister Download Manager</g9>.",
    "text": "<g1>設定</g1>: <g2>このブラウザーからのダウンロードを取得する</g2> (オフにすると一時停止し、再度オンにするまですべてのダウンロードがブラウザーのままになります)、ブラウザーのプロキシ (下記参照)、<g3>全画面表示時にダウンロード ボタンを非表示にする</g3>、<g4>YouTube のミニプレーヤーにもダウンロード ボタンを表示する</g4> (初期状態はオフ、<g5>下記</g5>参照)、<g6>ダウンロードの送信先</g6> (このコンピューターまたは別の MDM、<g7>リモート コントロール</g7>参照)、<g8>オプション...</g8>、<g9>Mister Download Manager を開く</g9>。"
   },
+  "bfb2fe01401cc130": {
+   "source": "<g1>Don't show this dialog again</g1>, ticked before you close either window, unticks <g2>Show download complete dialog</g2> for you, for every download. Tick the setting again to have them back.",
+   "text": "いずれかのウィンドウを閉じる前に <g1>今後このダイアログを表示しない</g1> にチェックを入れると、すべてのダウンロードで <g2>ダウンロード完了ダイアログを表示</g2> のチェックが自動的に外れます。再び表示したい場合は、この設定に再度チェックを入れてください。"
+  },
   "bfb5be5f11fb070f": {
    "source": "Your browsers hand it their downloads, and proven open-source tools do the specialist work. <g1>Set up the extension</g1>.",
    "text": "お使いのブラウザがダウンロードを渡し、実績のあるオープンソースツールが専門的な作業を行います。<g1>拡張機能をセットアップ</g1>。"
+  },
+  "bfd5d6819710b154": {
+   "source": "The message names the server, never the rest of the address:",
+   "text": "メッセージにはサーバー名のみが表示され、アドレスの残りの部分は表示されません:"
   },
   "bfd9e614f4714695": {
    "source": "The people who made Mister Download Manager possible: everyone who sent a pull request, opened an issue or joined a conversation on GitHub.",
@@ -25345,10 +25565,6 @@
   "c0b9244cb0415e3a": {
    "source": "Chromebooks and emulators",
    "text": "Chromebook およびエミュレーター"
-  },
-  "c0d6d6e3a3a3eba9": {
-   "source": "<g1>Windows 10 or 11</g1>, x64, ARM64 and 32-bit; about 100 MB of disk space.",
-   "text": "<g1>Windows 10 または 11</g1> (x64、ARM64、32 ビット)。約 100 MB のディスク空き容量。"
   },
   "c0e72bb1ef9bbd74": {
    "source": "<g1>Mister Download Manager</g1> <g2>Open source · GPL-3.0</g2>",
@@ -25546,10 +25762,6 @@
    "source": "<g1>No proxy/socks</g1> connects directly. This is the default. Chosen here (clicked, or with <g2>Use proxy/socks from a browser's request…</g2> unticked while it's on), video pages and image galleries connect directly too: yt-dlp and gallery-dl are kept off Windows' proxy and the <x3/> / <x4/> / <x5/> variables. Left at the default, they follow the system's settings, as downloads do (below). When the browser used no proxy for a download, and <g6>No proxy/socks</g6> is chosen, MDM uses Windows' proxy settings, as browsers do.",
    "text": "<g1>プロキシ/SOCKS なし</g1>は直接接続します。これが既定の設定です。ここを選択した場合 (クリックするか、有効時に<g2>ブラウザーの要求からプロキシ/SOCKS を使用する…</g2>のチェックを外した場合)、動画ページや画像ギャラリーも直接接続されます。yt-dlp と gallery-dl は Windows のプロキシや <x3/> / <x4/> / <x5/> 変数を使用しません。既定のままにした場合、通常のダウンロードと同様にシステムの設定に従います (下記参照)。ブラウザーがダウンロードにプロキシを使用せず、<g6>プロキシ/SOCKS なし</g6>が選択されている場合、MDM はブラウザーと同様に Windows のプロキシ設定を使用します。"
   },
-  "c27c225c710cb53f": {
-   "source": "Windows <g1>10 and 11 · x64, ARM64 and 32-bit</g1>",
-   "text": "Windows <g1>10 / 11 · x64、ARM64、32 ビット</g1>"
-  },
   "c281dc13eb22554f": {
    "source": "Brave",
    "text": "Brave"
@@ -25637,6 +25849,10 @@
   "c2f9f028b62fb971": {
    "source": "A public, repeatable benchmark against IDM 6.42 for seven scenarios.",
    "text": "IDM 6.42 を対象に 7 つのシナリオで実施された、公開の再現可能なベンチマークです。"
+  },
+  "c303a5fd75286ef5": {
+   "source": "<g1>Snooze</g1>, in either window, keeps them away <g2>For 30 minutes</g2>, <g3>For 1 hour</g3>, <g4>For 8 hours</g4> or <g5>Until MDM restarts</g5>. The <g6>Downloads</g6> page says until when, with <g7>Resume now</g7>.",
+   "text": "いずれかのウィンドウにある <g1>スヌーズ</g1> を使うと、<g2>30 分</g2>、<g3>1 時間</g3>、<g4>8 時間</g4>、または <g5>MDM を再起動するまで</g5> ダイアログを非表示にできます。<g6>ダウンロード</g6> ページにスヌーズの期限が表示され、<g7>今すぐ表示</g7> で元に戻せます。"
   },
   "c31622b1a542c888": {
    "source": "<g1>.dmg</g1> for Intel Macs",
@@ -26406,6 +26622,10 @@
    "source": "For a pasted address or a playlist",
    "text": "貼り付けたアドレスやプレイリストの場合"
   },
+  "c89431e8ecf9e432": {
+   "source": "<g1>Why does a download start before I click Start Download?</g1> Also: <g2>two windows open when a download starts</g2>, <g3>the progress window won't minimize to the taskbar</g3>, <g4>one Download complete window for a playlist or a batch</g4>.",
+   "text": "<g1>［ダウンロード開始］をクリックする前にダウンロードが始まるのはなぜですか?</g1> 関連: <g2>ダウンロード開始時にウィンドウが 2 つ開く</g2>、<g3>進行状況ウィンドウがタスクバーに最小化されない</g3>、<g4>再生リストや一括ダウンロードで「ダウンロード完了」ウィンドウが 1 つだけ表示される</g4>。"
+  },
   "c8a8225b539d8ef3": {
    "source": "arm64.dmg",
    "text": "arm64.dmg"
@@ -26646,6 +26866,10 @@
    "source": "The folder (a whole path) and the file's name (a plain name: a folder in it is left out).",
    "text": "フォルダー (完全なパス) とファイル名 (プレーンな名前: その中のフォルダーは除外されます)。"
   },
+  "ca4bb7381e970057": {
+   "source": "To see fewer of them:",
+   "text": "ダイアログの表示を減らすには:"
+  },
   "ca51b88f9b7e7ec0": {
    "source": "Every menu shows each command's keys beside it, and <g1>Help → Keyboard shortcuts</g1> lists them all. The <g2>keyboard shortcuts</g2> page has the same list, window by window. Focus rings appear when you use the keyboard, and the focus moves on, or comes back, when a button greys itself or Escape closes a drop-down, so <g3>Tab</g3> never starts over at the top.",
    "text": "すべてのメニューには各コマンドのキーが横に表示され、<g1>ヘルプ → キーボード ショートカット</g1>にはすべてがリストされています。<g2>キーボード ショートカット</g2>ページには、ウィンドウごとに同じリストがあります。キーボードを使用するとフォーカス リングが表示され、ボタンがグレー表示されたり、Escape キーでドロップダウンが閉じたりすると、フォーカスが移動または戻るため、<g3>Tab</g3> が常に最初からやり直すことはありません。"
@@ -26729,6 +26953,10 @@
   "cabaa45b32745841": {
    "source": "A button's bottom edge",
    "text": "ボタンの下端"
+  },
+  "cabb90f552b1852f": {
+   "source": "The two are, one after the other:",
+   "text": "開く 2 つのウィンドウは、順に次のとおりです。"
   },
   "cac8a17eb56d4b3a": {
    "source": "<g1>Only the same file.</g1> Before any part comes from a mirror, MDM asks it and the download's own address for the same few pieces of the file (its start, its middle and its end): the mirror is used only if it takes ranges, its file is the same size, and those bytes are the very same. A whole-file checksum a server sends (a <x2/>, a storage service's hash) must match too. For full certainty, give the file's checksum when you add it: MDM checks the finished file against it.",
@@ -27053,10 +27281,6 @@
   "cce4b744dcc264df": {
    "source": "Optionally, type a number in <g1>Files at most</g1> to download only the first ones the site lists. On most sites those are the newest. Leave it empty for all of them.",
    "text": "必要に応じて、<g1>最大ファイル数</g1> に数値を入力すると、サイトに表示されている最初の画像だけをダウンロードできます。ほとんどのサイトでは、最初の画像が最新のものです。すべてダウンロードする場合は空欄のままにします。"
-  },
-  "cced1e5e2207a272": {
-   "source": "<x1/> commits",
-   "text": "<x1/> 件のコミット"
   },
   "ccf432f5c2c618e6": {
    "source": "Want subtitles? Pick a language in <g1>Subtitles</g1>. They're saved beside the video, or inside it if you tick <g2>Put them into the video</g2> (see <g3>Subtitles</g3>).",
@@ -27814,6 +28038,10 @@
    "source": "<g1>Copy as text</g1> puts the same settings on the clipboard as text, to paste in a chat, a mail or a note, and <g2>Paste text</g2> reads them back in the other MDM: no file needed to move a home setup to a work PC. A pasted message with words around the settings is fine.",
    "text": "<g1>テキストとしてコピー</g1> は同じ設定内容をテキストとしてクリップボードにコピーします。チャットやメール、メモに貼り付けて共有でき、移行先の MDM で <g2>テキストを貼り付け</g2> を実行すれば読み込めます。自宅の環境を職場の PC に移す際にもファイルを用意する必要はありません。設定テキストの前後にメッセージなどの文章が含まれていても正常に読み取れます。"
   },
+  "d2ac13f231c1c442": {
+   "source": "On Windows, MDM draws its windows with Direct3D 12; on Linux and macOS, with OpenGL, or with Vulkan (Linux) or Metal (macOS) when you choose them. A graphics driver can still misbehave: a window that holds still for seconds, stays black or blank, flickers, or shows wrong colours or blocks. Try the other one: choose <g1>View → Draw with → OpenGL</g1> (or <g2>Direct3D</g2>, <g3>Vulkan</g3>, <g4>Metal</g4>), then quit MDM (<g5>Tasks → Exit</g5>) and start it again. Choosing the first one goes back the same way.",
+   "text": "Windows では、MDM は Direct3D 12 でウィンドウを描画します。Linux と macOS では OpenGL、または選択時に Vulkan (Linux) や Metal (macOS) を使用します。それでもグラフィックス ドライバーが正常に動作しない場合、ウィンドウが数秒間静止したり、黒または空白のままになったり、ちらついたり、誤った色やブロックが表示されたりすることがあります。別の描画方法をお試しください。<g1>表示 → 描画方法 → OpenGL</g1> (または <g2>Direct3D</g2>、<g3>Vulkan</g3>、<g4>Metal</g4>) を選択し、MDM を終了して (<g5>タスク → 終了</g5>) から再起動します。元に戻す場合も同様の手順で最初の描画方法を選択してください。"
+  },
   "d2b05da663e00172": {
    "source": "<g1>Quick cut, at keyframes</g1>, the first choice: the picture and the sound are copied as they are, nothing is encoded again, so it's fast and loses nothing. A picture can only start cleanly at a keyframe, so the part starts at the last one before your start: a few seconds early at most, never late. A sound alone in an M4A starts where you say; in a WebM (Opus) at the last seek point before it, which can be ten seconds early.",
    "text": "最初の選択肢である<g1>キーフレームで素早くカットする</g1>では、画像と音声がそのままコピーされ、再エンコードは行われないため、高速で品質の劣化もありません。画像はキーフレームからしかきれいに開始できないため、指定した開始位置の直前のキーフレームから始まります。最大で数秒早くなることはあっても、遅れることはありません。M4A の音声のみの場合は指定した位置から始まります。WebM (Opus) の場合は、指定した位置の直前のシークポイントから始まり、最大で 10 秒早くなることがあります。"
@@ -27829,6 +28057,10 @@
   "d2c7f74b36e0276f": {
    "source": "Options → Connection → Site rules... → New: one site's settings.",
    "text": "［オプション］→［接続］→［サイト ルール…］→［新規］: 個別のサイトの設定画面。"
+  },
+  "d2c89ce7d7288628": {
+   "source": "<g1>Windows 10 or 11</g1>, 64-bit; about 100 MB of disk space.",
+   "text": "<g1>Windows 10 または 11</g1> (64 ビット)、約 100 MB の空きディスク領域。"
   },
   "d2cf6aef8c423667": {
    "source": "A sound-only choice (<g1>Audio only</g1>, MP3, Opus, FLAC) has no subtitles.",
@@ -28994,6 +29226,10 @@
    "source": "Request sent",
    "text": "リクエストを送信しました"
   },
+  "db2716cb677fca88": {
+   "source": "<g1>Start downloading immediately while displaying \"Download File Info\" dialog</g1>, on the same page, is on by default: as soon as <g2>Download File Info</g2> opens, the download is already under way into the folder it shows, so no time is lost while you choose. Its row in the list says <g3>Downloading</g3> meanwhile.",
+   "text": "同じページにある <g1>「ダウンロード ファイル情報」ダイアログの表示中にダウンロードをすぐに開始</g1> は、初期状態で有効になっています。そのため <g2>ダウンロード ファイル情報</g2> が開くと同時に、そこに表示されたフォルダーへのダウンロードがすでに進行しており、保存先などを選んでいる間も時間が無駄になりません。その間、リスト内の行には <g3>ダウンロード中</g3> と表示されます。"
+  },
   "db2ddcfc7e327586": {
    "source": "Remote Control and Headless Mode Support",
    "text": "リモート コントロールとヘッドレス モードのサポート"
@@ -29518,10 +29754,6 @@
    "source": "The sort chevron",
    "text": "ソートの山形記号"
   },
-  "df805ef6a110c232": {
-   "source": "Read the reason (hover over <g1>Status</g1>).",
-   "text": "理由を読みます（<g1>状態</g1>にカーソルを合わせます）。"
-  },
   "df80d3a3096f0b75": {
    "source": "<g1>You picked another folder once.</g1> With <g2>Remember this path for \"…\" category</g2> ticked in <g3>Download File Info</g3>, the folder you picked became that category's folder. Look at the category on the <g4>Save to</g4> page and type the folder you want.",
    "text": "<g1>以前に別のフォルダーを選択しました。</g1><g3>ダウンロード ファイル情報</g3>で<g2>このパスを「…」カテゴリ用に記憶する</g2>にチェックを入れると、選択したフォルダーがそのカテゴリの保存先になります。<g4>保存先</g4>ページで該当のカテゴリを確認し、指定したいフォルダーを入力してください。"
@@ -29537,6 +29769,10 @@
   "dfa6fbc5cd413bbb": {
    "source": "Menus and windows",
    "text": "メニューとウィンドウ"
+  },
+  "dfb7801d282b3192": {
+   "source": "<g1>Show download complete dialog</g1> shows <g2>Download complete</g2> when a file finishes, with <g3>Open</g3>, <g4>Open with...</g4> and <g5>Open folder</g5>. On by default. Untick it and finished downloads only change their status in the list. Downloads added together (a playlist, a batch, Link grabber's links) show one <g6>Downloads complete</g6> window when all are done instead of one each (<g7>more</g7>).",
+   "text": "<g1>ダウンロード完了ダイアログを表示</g1>をオンにしておくと、ファイルのダウンロード完了時に<g2>ダウンロード完了</g2>画面が表示され、<g3>開く</g3>、<g4>プログラムから開く...</g4>、<g5>フォルダーを開く</g5>が利用できます。初期設定ではオンです。チェックを外すと、完了したダウンロードは一覧内の状態のみが変わるようになります。まとめて追加されたダウンロード (プレイリスト、バッチ、リンク グラバーのリンクなど) では、個別にではなく、すべてが完了したときに<g6>ダウンロードが完了しました</g6>画面が 1 つだけ表示されます (<g7>詳細</g7>)。"
   },
   "dfbcfc262aaa259b": {
    "source": "<g1>Download speeds in bits per second, if you like</g1> (<g2>#2674</g2>): <g3>Options → Regional → Show download speeds in bits per second (Mbit/s)</g3> shows every speed in Kbit/s, Mbit/s or Gbit/s, the way internet providers sell their lines (a megabit is a million bits): the list, the progress window, the status bar and tray tip, the phone and the remote control page. Sizes and speed limits stay in bytes (the Speed Limiter takes KBytes/sec either way). Off by default.",
@@ -29565,10 +29801,6 @@
   "dfd70af5511d2abd": {
    "source": "Acceleration and resume",
    "text": "高速化と再開"
-  },
-  "dfe77503dfcb4041": {
-   "source": "<g1>setup-win7-x64.exe</g1> · <g2>portable-win7-x64.zip</g2> · <g3>win7-x64.zip</g3>",
-   "text": "<g1>setup-win7-x64.exe</g1> · <g2>portable-win7-x64.zip</g2> · <g3>win7-x64.zip</g3>"
   },
   "dfec523ecc92d893": {
    "source": "In MDM, open Tasks → Download video from a page, paste the address into Page address and click Look up. Pasting it into Add URL (Ctrl+N) works too.",
@@ -29942,6 +30174,10 @@
    "source": "What it does for you",
    "text": "できること"
   },
+  "e2b3c589d493540a": {
+   "source": "<g1>Files a server sends compressed are saved as the file itself</g1> (<g2>#2643</g2>; thanks to <g3>@w1169458134-art</g3>): some servers store a file compressed and send it with <x4/> (an S3 or CloudFront object with that in its metadata). Browsers uncompress such an answer; MDM saved the compressed stream under the file's name (an installer that started with <x5/> instead of <x6/>, \"not a valid Win32 application\") and marked it Complete, its size the compressed one. MDM now downloads the bytes as the server counts them, on as many connections as usual and resumable as before, and uncompresses them once they have all arrived, before the file takes its name: gzip, deflate, Brotli (<x7/>) and Zstandard (<x8/>). The size the list shows is then the file's. As in browsers, a file that is itself compressed and only labelled so (a <x9/>, <x10/> or <x11/>, or one sent as <x12/>) stays as it came. Data that doesn't uncompress (damaged on the way) fails the download instead of completing, the part file kept; a compression MDM doesn't know is saved as it came, and the download's log says so. A checksum you give is checked on the uncompressed file; the server's own, which is of the bytes it sent, before.",
+   "text": "<g1>サーバーから圧縮されて送信されたファイルを伸張後の状態で保存</g1> (<g2>#2643</g2>、<g3>@w1169458134-art</g3> 氏に感謝): 一部のサーバーはファイルを圧縮して保存し、<x4/> を付与して送信します (メタデータにその情報が含まれる S3 や CloudFront のオブジェクト)。ブラウザーはこの応答を伸張しますが、MDM は圧縮されたストリームをそのままのファイル名で保存し (<x6/> ではなく <x5/> で始まる「有効な Win32 アプリケーションではありません」となるインストーラー)、圧縮されたサイズで「完了」としていました。今回の変更により、MDM はサーバーのカウントどおりのバイト数をダウンロードし (接続数や再開機能は従来通り)、すべてのデータを受信した後にファイルを本来の名前にする前に伸張します: gzip、deflate、Brotli (<x7/>)、Zstandard (<x8/>)。これにより、一覧に表示されるサイズは伸張後のファイル サイズになります。ブラウザーと同様に、ファイル自体が圧縮形式であり単にそのラベルが付いているもの (<x9/>、<x10/>、<x11/>、または <x12/> として送信されたもの) はそのまま保存されます。伸張できないデータ (転送中に破損したもの) は完了とせずダウンロードを失敗扱いとし、不完全なファイルは保持されます。MDM が対応していない圧縮形式はそのまま保存され、ダウンロード ログにその旨が記録されます。指定されたチェックサムは伸張後のファイルに対して検証されます (送信バイト数に基づくサーバー自身のチェックサムは伸張前に検証されます)。"
+  },
   "e2b96614efaa036c": {
    "source": "The drop target's edge at rest",
    "text": "ドロップ ターゲットの静止時のエッジ"
@@ -29969,6 +30205,10 @@
   "e2f8f5ff3dc9999c": {
    "source": "<g1>Example</g1> shows the result as you choose.",
    "text": "<g1>プレビュー</g1>に、選択した設定の結果が表示されます。"
+  },
+  "e2fd0caab888deaf": {
+   "source": "<g1>No more crash when MDM draws with OpenGL and the graphics driver can't switch between its windows for a moment.</g1> Some drivers (an Intel HD Graphics 520 under Windows 11) now and then refuse to let MDM draw in one of its windows, often while a dialog opens or closes, and MDM closed with an error (<x2/>, or <x3/>). That window's frame is now skipped and drawn again a moment later, and the other windows go on. A window that still can't be drawn after a few seconds counts as a lost graphics card: MDM starts again, and if that happens twice within 10 minutes, MDM on Windows draws with Direct3D 12 for a while instead, as when OpenGL fails as MDM starts (<g4>#1448</g4>).",
+   "text": "<g1>MDM が OpenGL で描画中に、グラフィック ドライバーがウィンドウ間の切り替えを一瞬行えない場合のクラッシュを解消しました。</g1>一部のドライバー (Windows 11 上の Intel HD Graphics 520 など) は、ダイアログの開閉時などに MDM のウィンドウへの描画を一時的に拒否することがあり、エラー (<x2/>、または <x3/>) で MDM が終了していました。そのウィンドウのフレームをスキップして直後に再描画するようになり、他のウィンドウの動作も継続します。数秒経過しても描画できないウィンドウはグラフィック カードの消失として処理されます。MDM を再起動し、10 分以内にそれが 2 回発生した場合は、MDM の起動時に OpenGL が失敗したときと同様に、Windows 上の MDM は一時的に Direct3D 12 で描画を行います (<g4>#1448</g4>)。"
   },
   "e300155917e63d97": {
    "source": "<g1>Choose the DNS</g1> (<g2>#36</g2>): <g3>Options → Connection → DNS</g3> picks who turns names into addresses for downloads, FTP, MDM's own downloads and the update check. The system's (the default), Cloudflare, Google, Quad9, AdGuard, NextDNS (with your configuration ID) or your own, asked over HTTPS (the default), TLS, or plain over TCP. <g4>Test</g4> shows how long it takes to answer. When it can't be reached, the download stops with a message naming it, unless you allow falling back to the system's DNS; your hosts file and local names stay with the system's. The command line's <x5/> takes <x6/>. Torrent trackers still use the system's DNS, and so do video pages and galleries unless a network adapter is chosen.",
@@ -30269,6 +30509,10 @@
   "e5429d48f7dbe990": {
    "source": "<g1>Add torrent</g1>: a <g2>Rename</g2> row under <g3>Save to</g3> with separate boxes for the main name and the file extension (for a single-file torrent, both the stem and the extension can be edited before the download starts; for a multi-file torrent, the main box renames the torrent's folder and the extension box is disabled) (<g4>#517</g4>).",
    "text": "<g1>トレントを追加</g1>: <g3>保存先</g3>の下に<g2>名前の変更</g2>行を追加し、ファイル名と拡張子の入力欄を分けました (単一ファイルのトレントでは、ダウンロード開始前にファイル名と拡張子の両方を編集できます。複数ファイルのトレントでは、メインの入力欄でトレントのフォルダー名を変更でき、拡張子欄は無効になります) (<g4>#517</g4>)。"
+  },
+  "e545860ef42591dd": {
+   "source": "<g1>Download in order</g1> (what other programs call sequential download) gets a file's start first instead, so you can watch a video while it downloads: open it in your player once the first part is in. Tick it in <g2>Add torrent</g2>, or choose <g3>Torrent → Download in order</g3> in the list's right-click menu, any time, even while it runs. The next pieces asked for follow the new order.",
+   "text": "<g1>順番にダウンロード</g1> (他のプログラムではシーケンシャル ダウンロードと呼ばれる機能) は、ファイルの先頭から順に取得するため、ダウンロードしながら動画を視聴できます。最初の部分を受信したら、プレーヤーで開いて再生してください。<g2>トレントを追加</g2> でオンにするか、一覧の右クリック メニューでいつでも (ダウンロード中であっても) <g3>トレント → 順番にダウンロード</g3> を選択します。次に要求されるピースから新しい順序が適用されます。"
   },
   "e54802a7c836aa84": {
    "source": "A download added this way is like any other in MDM: its category and folder, its place in the list, the speed limits and queues, the notice when it's done. The options programs send come along: the folder and file name, the headers and cookies, the Referer and User-Agent, the number of connections, a proxy, a speed limit, a torrent's files, a checksum to check.",
@@ -30722,6 +30966,10 @@
    "source": "In <g1>Download File Info</g1>, click <g2>Download Later</g2> and pick the queue.",
    "text": "<g1>ダウンロード ファイル情報</g1>で、<g2>後でダウンロード</g2>をクリックし、キューを選択します。"
   },
+  "e85a8f4d790fac10": {
+   "source": "<g1>cdn.example.com did not answer in time</g1>, <g2>the connection to cdn.example.com was reset</g2> or <g3>was lost while receiving data</g3>: the network or the server dropped the connection.",
+   "text": "<g1>cdn.example.com が時間内に応答しませんでした</g1>、<g2>cdn.example.com への接続がリセットされました</g2>、または<g3>データ受信中に接続が切断されました</g3>: ネットワークまたはサーバーによって接続が切断されました。"
+  },
   "e863d12876954f55": {
    "source": "Now you can change Mister Download Manager's look and feel, and even its icons, with themes, and you can write your own.",
    "text": "Mister Download Manager の外観やアイコンをテーマで変更できるようになりました。独自のテーマを作成することもできます。"
@@ -30817,6 +31065,10 @@
   "e8e7f7d2a428ada0": {
    "source": "(From the AppImage: <x1/>.) Already uninstalled? This removes the same files:",
    "text": "(AppImage から: <x1/>。) すでにアンインストールしましたか? これで同じファイルが削除されます。"
+  },
+  "e8f962a30776fdc7": {
+   "source": "MDM asks GitHub for the newest version, and GitHub answers a limited number of such questions an hour for each internet address. On a network many people share, others can use them up; MDM then reads GitHub's release pages instead. If GitHub refuses those too, try again in an hour, or from another network.",
+   "text": "MDM は GitHub に最新バージョンを問い合わせますが、GitHub が各 IP アドレスから 1 時間あたりに受け付ける問い合わせの回数には制限があります。多くの人が共有するネットワークでは、他の人が上限まで使ってしまうことがあります。その場合、MDM は代わりに GitHub のリリースページを確認します。GitHub がそれも拒絶した場合は、1 時間後に再試行するか、別のネットワークからお試しください。"
   },
   "e8fcdb97b8351882": {
    "source": "<g1>Aqua</g1>: Mac OS X's look: gel buttons round at the ends (the default one blue), glossy check boxes, a blue focus ring, a blue gel progress bar, a grey title bar with small round buttons (on Windows), and icons drawn for MDM in that manner.",
@@ -30917,6 +31169,10 @@
   "e9c4ec07831fb849": {
    "source": "Your phone, too<x1/>",
    "text": "スマートフォンにも対応<x1/>"
+  },
+  "e9cb3af19d1591d9": {
+   "source": "Commits",
+   "text": "コミット"
   },
   "e9cb93b41503bd76": {
    "source": "A helper you can check",
@@ -31070,6 +31326,10 @@
    "source": "Choose and order columns (including Save To and Download duration) in a Columns window that works with a keyboard and screen readers.",
    "text": "キーボードやスクリーン リーダーに対応した「列」ウィンドウで、列 (「保存先」や「ダウンロード所要時間」を含む) の選択や並べ替えができます。"
   },
+  "eb195160cc2294ad": {
+   "source": "<g1>the file's SHA-256 checksum doesn't match (the data is kept; redownload it)</g1>: the file that arrived isn't the one the checksum you gave describes. Right-click → <g2>Redownload</g2>.",
+   "text": "<g1>ファイルの SHA-256 チェックサムが一致しません (データは保持されます。再ダウンロードしてください)</g1>: 受信したファイルが、指定されたチェックサムの説明と一致しません。右クリックして <g2>再ダウンロード</g2> を選択してください。"
+  },
   "eb1be33b4d67a5a9": {
    "source": "The tray menu also has <g1>Add new download</g1>, <g2>Add batch download</g2>, <g3>Add batch download from clipboard</g3>, the <g4>Speed Limiter</g4>, the <g5>Scheduler</g5>, the main download queue and <g6>Options</g6>.",
    "text": "タスク バーのメニューには、<g1>新しいダウンロードを追加</g1>、<g2>バッチ ダウンロードを追加</g2>、<g3>クリップボードからバッチ ダウンロードを追加</g3>、<g4>速度制限</g4>、<g5>スケジューラ</g5>、メインのダウンロード キュー、<g6>オプション</g6>もあります。"
@@ -31117,6 +31377,10 @@
   "eb60c8445dc63cf3": {
    "source": "<g1>Button size</g1>: <g2>Automatic</g2> (the default: only the logo, the arrow and ✕ in a feed and over a small player, its words over a big one), <g3>Full</g3> (its words wherever they fit) or <g4>Compact</g4> (only the logo, the arrow and ✕ on every video), and how large it is: <g5>80%</g5>, <g6>100%</g6> or <g7>120%</g7>.",
    "text": "<g1>ボタンのサイズ</g1>: <g2>自動</g2> (初期設定: フィードや小さいプレーヤー上ではロゴ、矢印、✕ のみ、大きいプレーヤー上では文字も表示)、<g3>全体</g3> (収まる場所なら常に文字を表示)、または <g4>コンパクト</g4> (すべての動画でロゴ、矢印、✕ のみ表示)。さらにサイズを <g5>80%</g5>、<g6>100%</g6>、<g7>120%</g7> から選択できます。"
+  },
+  "eb63581947a14c86": {
+   "source": "The progress window's Minimize hides it next to the clock while <g1>Options → General → Minimize to the notification area</g1> is on (the default); untick that to keep it on the taskbar (<g2>more</g2>).",
+   "text": "<g1>オプション → 一般 → 通知領域に最小化する</g1>がオンの場合 (初期設定)、進捗状況ウィンドウの最小化ボタンを押すと時計の横に隠れます。タスク バーに残すにはチェックを外してください (<g2>詳細</g2>)。"
   },
   "eb64410db7e7e970": {
    "source": "The download list's column lines run in one straight line from the header down: each line between the rows sat one pixel to the right of the header's divider above it (one or two at 125 % and 150 % interface sizes, to the left in Arabic and Hebrew), on the next column's first pixel instead of the column's last (<g1>#924</g1>).",
@@ -31814,6 +32078,10 @@
    "source": "Yes. MDM comes with an MCP server, misterdownloadmanager-mcp: add it to Claude Desktop, Claude Code, Cursor, VS Code or another assistant that supports MCP, and you can ask it in your own words to list, add, pause, resume or remove downloads. It works with the MDM on your computer only, and needs the automation API on. See AI assistants.",
    "text": "はい。MDMにはMCPサーバーのmisterdownloadmanager-mcpが付属しています。Claude Desktop、Claude Code、Cursor、VS Code、またはMCPに対応した他のアシスタントに追加すると、普段の言葉でダウンロードの一覧表示、追加、一時停止、再開、削除を依頼できます。お使いのコンピューター上のMDMでのみ動作し、自動化APIを有効にする必要があります。AIアシスタントをご覧ください。"
   },
+  "f0143e734d205ca6": {
+   "source": "Read the reason (hover over <g1>Status</g1>). <g2>What does a download's error mean?</g2> explains the common ones: 403 Forbidden, 404 Not Found, the link expired, the server is busy, a missing drive.",
+   "text": "理由を確認します (<g1>状態</g1>にカーソルを合わせます)。よくある原因 (403 Forbidden、404 Not Found、リンクの期限切れ、サーバーの混雑、ドライブが見つからないなど) については、<g2>ダウンロードのエラーの意味</g2>で解説しています。"
+  },
   "f0158ad929a46bdf": {
    "source": "<g1>System keychain support:</g1> passwords and account sign-ins are now kept in your system's keychain, not in MDM's settings.",
    "text": "<g1>システム キーチェーンのサポート:</g1> パスワードとアカウントのサインインは、MDM の設定ではなく、システムのキーチェーンに保存されるようになりました。"
@@ -31906,10 +32174,6 @@
    "source": "The computer has to be asleep, not shut down. On Windows the power plan must allow wake timers: the Scheduler says when it doesn't, and <g1>Change</g1> opens the setting. On Linux an administrator allows it once. On macOS only an administrator can schedule a wake, so the option is greyed there. MDM never asks for an administrator's password.",
    "text": "コンピューターはシャットダウンではなく、スリープ状態である必要があります。Windows では、電源プランでウェイク タイマーが許可されている必要があります。スケジューラは許可されていない場合にその旨を伝え、<g1>変更</g1>で設定を開きます。Linux では、管理者が一度許可します。macOS では、管理者のみがウェイクをスケジュールできるため、オプションはグレー表示されます。MDM は管理者のパスワードを要求することはありません。"
   },
-  "f0af16f8827248d2": {
-   "source": "<g1>.AppImage</g1> · <g2>.deb</g2> · <g3>.rpm</g3> · <g4>.tar.gz</g4>",
-   "text": "<g1>.AppImage</g1> · <g2>.deb</g2> · <g3>.rpm</g3> · <g4>.tar.gz</g4>"
-  },
   "f0b76ef96c87284c": {
    "source": "<g1>The end of a download no longer waits on a quiet connection</g1> (<g2>#2334</g2>): one that went quiet without dropping (a Wi-Fi hiccup, a busy route, a server slow to answer) held the last part for up to 30 seconds. It now opens again after about 2 seconds, and a connection that has finished its own part takes over the rest. A connection waiting for a busy disk isn't quiet: it is never reopened for that.",
    "text": "<g1>ダウンロード終了時に応答のない接続を待機しなくなりました</g1> (<g2>#2334</g2>): 切断されずに応答が止まった接続 (Wi-Fi の瞬断、混雑した経路、サーバーの応答遅延など) があると、最後のパーツが最大 30 秒間待たされていました。約 2 秒後にその接続が再度開き、自身のパーツを完了した接続が残りを引き継ぐようになりました。混雑したディスクの書き込みを待機している接続は応答停止とはみなされず、この目的で再接続されることはありません。"
@@ -31957,6 +32221,10 @@
   "f1049590a0018070": {
    "source": "<g1>Started with the computer, MDM waits in the notification area</g1> (<g2>#226</g2>): with <g3>Options → General → Launch Mister Download Manager on startup</g3>, MDM no longer opens its window in front at every sign-in. It starts hidden, its icon in the notification area, with its downloads, queues, Scheduler and browser hand-overs running; its icon, or starting MDM again, shows the window as before. The same on Linux and macOS; where no notification area shows MDM's icon (some Linux desktops), it starts minimized, and the option's tooltip says so (it waits for one up to 30 seconds after its icon is made, its window hidden: a desktop's can come up after MDM at sign-in). The startup entry now passes <x4/> (new on the <g5>command line</g5>); an entry written by an earlier version or its installer is written again at the next start, and the installer writes the new one.",
    "text": "<g1>コンピューター起動時に MDM を通知領域で待機</g1> (<g2>#226</g2>): <g3>オプション → 一般 → Mister Download Manager をスタートアップ時に起動する</g3> を使用すると、MDM はサインインのたびに前面にウィンドウを開かなくなります。非表示で起動し、通知領域にアイコンが表示され、ダウンロード、キュー、スケジューラ、ブラウザーからの引き渡しが実行されます。アイコンをクリックするか、MDM を再度起動すると、以前と同様にウィンドウが表示されます。Linux および macOS でも同様です。通知領域に MDM のアイコンが表示されない場合 (一部の Linux デスクトップ)、最小化されて起動し、オプションのツールチップにその旨が表示されます (アイコンが作成されてから最大 30 秒間、ウィンドウを非表示にして待機します。デスクトップはサインイン時に MDM の後に起動する場合があります)。スタートアップ エントリは <x4/> (新しい<g5>コマンド ライン</g5>オプション) を渡すようになりました。以前のバージョンまたはそのインストーラーによって作成されたエントリは、次回の起動時に再度作成され、インストーラーは新しいエントリを作成します。"
+  },
+  "f109e2c3ec662a3d": {
+   "source": "<g1>the folder D:\\Downloads is not available (drive removed or network share offline?)</g1>: the download's folder is on a drive or network share that isn't there. Plug the drive back in (or connect the share), then <g2>Resume</g2>; or move the download to another folder: right-click it → <g3>Move/Rename (Ctrl-M)</g3>.",
+   "text": "<g1>フォルダー D:\\Downloads を利用できません (ドライブが取り外されたか、ネットワーク共有がオフラインですか?)</g1>: ダウンロード先のフォルダーが存在しないドライブまたはネットワーク共有上にあります。ドライブを再接続 (またはネットワーク共有に接続) してから<g2>再開</g2>するか、ダウンロードを別のフォルダーに移動してください: 項目を右クリック → <g3>移動/名前の変更 (Ctrl+M)</g3>。"
   },
   "f1198b0bddc112e0": {
    "source": "<g1>Save to</g1>: the folder its files go to. When a package holds several kinds of files, the box says <g2>Each file's category folder</g2>: each file goes to its category's folder (<g3>Options → Save to</g3>), as Import always did.",
@@ -32522,6 +32790,10 @@
    "source": "<g1><g2>Options: Connection</g2></g1> — connections per download, site rules, retries, Download limits and the DNS.",
    "text": "<g1><g2>オプション: 接続</g2></g1> — ダウンロードあたりの接続数、サイト ルール、再試行回数、ダウンロード制限、DNS。"
   },
+  "f5e34a84c7dab98f": {
+   "source": "How do I watch a torrent's video while it downloads (sequential download)?",
+   "text": "トレントの動画をダウンロードしながら再生 (シーケンシャル ダウンロード) するにはどうすればよいですか?"
+  },
   "f5f8406b2c2c09c9": {
    "source": "Choose <g1>Tasks → Import → From text file...</g1> and pick the file.",
    "text": "<g1>［タスク］→［インポート］→［テキスト ファイルから...］</g1>を選択し、対象のファイルを選びます。"
@@ -32637,6 +32909,10 @@
   "f6b7864ba24c1964": {
    "source": "In MDM, tick <g1>Answer aria2 RPC calls</g1> and <g2>Let web pages use it</g2>, and click <g3>OK</g3>.",
    "text": "MDM で、<g1>aria2 RPC 呼び出しに応答する</g1>と<g2>Web ページでの使用を許可する</g2>をオンにし、<g3>OK</g3>をクリックします。"
+  },
+  "f6bc0ee4fec8c789": {
+   "source": "MDM can't reach the server",
+   "text": "MDM がサーバーに接続できない"
   },
   "f6e7d3e76b5dcc8e": {
    "source": "What is sent:",
@@ -32785,6 +33061,10 @@
   "f8190080776ad0bd": {
    "source": "<g1>Add the trackers of this public list to public torrents</g1> is off by default. While it is on, every public torrent also asks the trackers of a public tracker list, so it finds peers sooner, above all an old torrent whose own trackers have gone quiet. The list is <g2>ngosang/trackerslist</g2>'s best trackers unless you type another address in the box. MDM fetches it once a day. A private torrent never gets them, and turning it off doesn't take away the trackers already added.",
    "text": "<g1>この公開リストのトラッカーを公開トレントに追加する</g1> は既定でオフです。有効にすると、すべての公開トレントが公開トラッカー リストのトラッカーにも問い合わせるため、ピアをより早く見つけられます。特に元のトラッカーが応答しなくなった古いトレントに有効です。入力欄に別のアドレスを入力しない限り、リストには <g2>ngosang/trackerslist</g2> のベスト トラッカーが使われます。MDM はこれを 1 日に 1 回取得します。プライベート トレントに追加されることはなく、オフにしても既に追加されたトラッカーは削除されません。"
+  },
+  "f8222c1fde43a980": {
+   "source": "Downloads added together, such as a playlist, a batch or the links you start from <g1>Link grabber</g1> (the browser's <g2>Download all links</g2> too), open no <g3>Download complete</g3> each: one <g4>Downloads complete</g4> window comes when all of them are done, saying how many finished and listing those that failed, with <g5>Open folder</g5> and <g6>Show in list</g6>. Downloads you add one by one each show their own <g7>Download complete</g7>, also when a queue starts them. For example, three links started together from Link grabber end with one <g8>Downloads complete</g8>; the same three added one after the other end with three <g9>Download complete</g9> windows.",
+   "text": "再生リストや一括ダウンロード、<g1>リンク グラバー</g1> (ブラウザーの <g2>すべてのリンクをダウンロード</g2> を含む) からまとめて追加したダウンロードでは、完了時に 1 件ずつ <g3>ダウンロード完了</g3> が開くことはありません。すべて完了した時点で 1 つの <g4>ダウンロードが完了しました</g4> ウィンドウが開き、完了した件数や失敗した項目が一覧表示され、<g5>フォルダーを開く</g5> や <g6>リストに表示</g6> を利用できます。1 件ずつ追加したダウンロードは、キューによって開始された場合でも個別に <g7>ダウンロード完了</g7> が表示されます。たとえば、リンク グラバーから 3 つのリンクをまとめて開始した場合は 1 つの <g8>ダウンロードが完了しました</g8> で終わりますが、同じ 3 つを 1 つずつ順に追加した場合は 3 つの <g9>ダウンロード完了</g9> ウィンドウが表示されます。"
   },
   "f82dc8051d1faab0": {
    "source": "names besides its addresses the page may be opened by",
@@ -32962,10 +33242,6 @@
    "source": "Coming from another download manager",
    "text": "他のダウンロード マネージャーから移行する"
   },
-  "f9a8db1326e07676": {
-   "source": "<x1/> issues",
-   "text": "<x1/> 件の issue"
-  },
   "f9b1393934105e30": {
    "source": "Yes. The portable download is a zip: unzip it anywhere, a USB stick included, and run it. Your downloads list and settings stay in its own <x1/> folder, so nothing is written to the computer. See <g2>Portable mode</g2>.",
    "text": "はい。ポータブル版は zip ファイルです。USB メモリを含め、好きな場所に展開して実行できます。ダウンロード一覧と設定は専用の<x1/>フォルダーに保存されるため、コンピューターには何も書き込まれません。<g2>ポータブルモード</g2>をご覧ください。"
@@ -32989,6 +33265,10 @@
   "f9e75ef49f5dbf6d": {
    "source": "Options, Regional: As the system's region writes them, or My own way with the date order, the clock and the first day of the week",
    "text": "オプション、地域: システムの地域設定に従う、または日付の順序、時刻の形式、週の始まりを指定するカスタム"
+  },
+  "f9ed936f806e7fb6": {
+   "source": "<g1>Start downloads without windows</g1> — no Download File Info, progress or Download complete window; why one starts before Start Download.",
+   "text": "<g1>ウィンドウを表示せずにダウンロードを開始する</g1> — 「ダウンロード ファイル情報」や進行状況、「ダウンロード完了」のウィンドウを表示しない設定と、「ダウンロード開始」をクリックする前にダウンロードが始まる理由。"
   },
   "f9fc95028964f92c": {
    "source": "Options → Accounts → Add...",
@@ -33130,6 +33410,10 @@
    "source": "Grabbing the videos its browser extension finds on a page",
    "text": "ブラウザ拡張機能がページで見つけた動画をダウンロード"
   },
+  "fac7d5479e5da45e": {
+   "source": "<g1>Download File Info</g1>, where you choose the folder and click <g2>Start Download</g2>. Untick <g3>Show start download dialog</g3> to skip it, as <g4>above</g4>.",
+   "text": "<g1>ダウンロード ファイル情報</g1>: 保存先フォルダーを選び、<g2>ダウンロード開始</g2> をクリックする画面です。<g4>上記</g4>のとおり、<g3>ダウンロード開始ダイアログを表示</g3> のチェックを外すと省略できます。"
+  },
   "fac8fd8ff0bcb5f7": {
    "source": "Where reports are kept",
    "text": "レポートの保存場所"
@@ -33213,6 +33497,10 @@
   "fb30ae50512d0240": {
    "source": "Why isn't it faster?",
    "text": "速度が上がらない理由"
+  },
+  "fb3c9c39e28341b8": {
+   "source": "<g1>Cancel</g1> stops it, deletes what it fetched and takes it off the list, even when it finished while the window was open.",
+   "text": "<g1>キャンセル</g1> をクリックすると処理が停止し、取得済みのデータが削除されてリストからも除外されます。ウィンドウを開いている間にダウンロードが完了していた場合も同様です。"
   },
   "fb3cc6240014e2b2": {
    "source": "Install MDM with the setup and keep Set up browser integration ticked. In Firefox, then open the add-on's page on addons.mozilla.org and click Add to Firefox. In Chrome, Edge, Brave, Opera and Vivaldi, open its page in the Chrome Web Store and click Add to Chrome (Edge shows Get, and first asks to allow extensions from other stores). Can't use a store? Open the browser's extensions page, turn on Developer mode, choose Load unpacked and pick the extension\\chromium folder in MDM's folder. The tutorial walks through it.",
@@ -33325,6 +33613,10 @@
   "fbd686332ec24abe": {
    "source": "<g1>Select all</g1>, <g2>Select none</g2> and <g3>Invert</g3> act on every file.",
    "text": "<g1>すべて選択</g1>、<g2>選択解除</g2>、<g3>反転</g3>はすべてのファイルに適用されます。"
+  },
+  "fbdb7d4e61cbc44b": {
+   "source": "<g1>the server can't send parts of the file, so it can't be resumed</g1>: this server sends a file only whole. See <g2>When resuming isn't possible</g2>.",
+   "text": "<g1>サーバーがファイルの分割送信に対応していないため、再開できません</g1>: このサーバーはファイルの一括送信にしか対応していません。<g2>再開できない場合</g2>をご覧ください。"
   },
   "fbdbf3a4f2f97a44": {
    "source": "MDM's, on X11 with a compositor",
