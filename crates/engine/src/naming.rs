@@ -1086,17 +1086,27 @@ pub fn part_path(dest: &Path) -> PathBuf {
     PathBuf::from(s)
 }
 
+/// Whether something is at the download place `p`: a file, its part file or its resume state
+/// ([`crate::state::place_has_state`]), another download's or anyone's.
+pub fn place_taken(p: &Path) -> bool {
+    p.exists() || part_path(p).exists() || crate::state::place_has_state(p)
+}
+
+/// A download's files gone, whatever is left of them: the file at `dest`, its part file and its
+/// resume state (both slots, a file of someone else's named like the second staying). One that
+/// isn't there, or can't go, is left as it is.
+pub fn discard(dest: &Path) {
+    let _ = std::fs::remove_file(dest);
+    let _ = std::fs::remove_file(part_path(dest));
+    crate::state::remove_state(&crate::state::state_path(dest));
+}
+
 /// `dir/name`, or `dir/stem (N).ext` with the lowest N that is free — IDM's default for a
 /// duplicate link is "add the duplicate with a numbered file name" (notes/ENGINE.md §6).
 pub fn unique_path(dir: &Path, name: &str) -> PathBuf {
     // A resume state beside the name is data too: another row's unfinished download, or one a
     // plain Delete kept. Starting there would resume that link instead of this one (#597).
-    let taken = |p: &Path| {
-        p.exists()
-            || part_path(p).exists()
-            || crate::state::state_path(p).exists()
-            || is_reserved(p)
-    };
+    let taken = |p: &Path| place_taken(p) || is_reserved(p);
     let first = dir.join(name);
     if !taken(&first) {
         return first;
@@ -1119,7 +1129,7 @@ pub fn replacing_path(dir: &Path, name: &str) -> PathBuf {
     let first = dir.join(name);
     if first.is_dir()
         || part_path(&first).exists()
-        || crate::state::state_path(&first).exists()
+        || crate::state::place_has_state(&first)
         || is_reserved(&first)
     {
         unique_path(dir, name)
@@ -2305,6 +2315,19 @@ mod tests {
         assert_eq!(
             destination(d.path(), "song.mp3"),
             d.path().join("song (1).mp3")
+        );
+    }
+
+    /// The second resume state slot alone also holds the name.
+    #[test]
+    fn a_place_with_only_an_alt_slot_is_taken() {
+        let d = tempfile::tempdir().unwrap();
+        let alt = crate::state::alt_of(&crate::state::state_path(&d.path().join("x.bin")));
+        std::fs::write(&alt, b"{}").unwrap();
+        assert_eq!(destination(d.path(), "x.bin"), d.path().join("x (1).bin"));
+        assert_eq!(
+            replacing_path(d.path(), "x.bin"),
+            d.path().join("x (1).bin")
         );
     }
 

@@ -104,14 +104,18 @@ impl Doomed {
     /// What goes, in order: its resume state and part file, what it left beside them, then its
     /// finished file (last: its name stays taken on the disk as long as anything of it is
     /// there), never a spared one. Its leftovers are looked for here, so this is in its turn.
-    fn files(&mut self) -> (Vec<PathBuf>, Option<PathBuf>) {
+    /// `state` is its resume state's first slot (`state_path(&self.place)`).
+    fn files(&mut self, state: &Path) -> (Vec<PathBuf>, Option<PathBuf>) {
         let low = |p: &Path| p.to_string_lossy().to_lowercase();
         let spare: Vec<String> = self.spare.iter().map(|p| low(p)).collect();
         let kept = |f: &PathBuf| !spare.contains(&low(f));
-        let mut working = vec![
-            mdm_engine::state::state_path(&self.place),
-            naming::part_path(&self.place),
-        ];
+        let mut working = vec![state.to_owned()];
+        // Its state's second slot only when MDM made it: a file of someone else's of that name
+        // stays.
+        if mdm_engine::state::alt_is_ours(state) {
+            working.push(mdm_engine::state::alt_of(state));
+        }
+        working.push(naming::part_path(&self.place));
         for f in self.later.take().map(|l| l()).unwrap_or_default() {
             if !working.contains(&f) && !(self.finished && f == self.place) {
                 working.push(f);
@@ -125,7 +129,8 @@ impl Doomed {
     /// [`Doomed::files`], all of them in order (tests).
     #[cfg(test)]
     pub fn all_files(mut self) -> Vec<PathBuf> {
-        let (mut all, finished) = self.files();
+        let state = mdm_engine::state::state_path(&self.place);
+        let (mut all, finished) = self.files(&state);
         all.extend(finished);
         all
     }
@@ -169,9 +174,16 @@ fn delete_one(mut d: Doomed, remove: &Remove, bin: &Bin) -> Option<Failure> {
         );
         return None;
     };
-    let (working, finished) = d.files();
+    let state = mdm_engine::state::state_path(&d.place);
+    let (working, finished) = d.files(&state);
+    let forget = working.contains(&state);
     for f in working {
         let _ = remove(&f);
+    }
+    // Which of its state's slots held the newest save is forgotten once neither of MDM's is
+    // there: a download there later starts afresh.
+    if forget && !state.exists() && !mdm_engine::state::alt_is_ours(&state) {
+        mdm_engine::state::forget_cached(&state);
     }
     // The finished file to the bin, where it can be had back (#2661); for good where the
     // delete question said so. Nothing is decided again here: one the bin refuses stays,
@@ -533,8 +545,8 @@ mod tests {
         assert_eq!(failures_text(&[]), None);
     }
 
-    /// #2661: a binned download's finished file goes to the bin, its state and part file for
-    /// good; one the bin refuses stays on the disk and is said, never deleted for good instead
+    /// #2661: a binned download's finished file goes to the bin, its state (both slots) and part
+    /// file for good; one the bin refuses stays on the disk and is said, never deleted for good instead
     /// (#2946: the question promised the bin from the list's size, and the file on the disk
     /// turned out too big for it); one the question said goes for good (a drive with no bin)
     /// never reaches the bin.
@@ -560,6 +572,11 @@ mod tests {
         ] {
             std::fs::write(f, b"x").unwrap();
         }
+        // Its state's second slot, MDM's (cut short); beside another, someone else's file of
+        // that name, never a slot.
+        let alt = |f: &Path| mdm_engine::state::alt_of(&mdm_engine::state::state_path(f));
+        std::fs::write(alt(&film), b"{\n  \"seq\": 2").unwrap();
+        std::fs::write(alt(&plain), b"someone's").unwrap();
         let removed: Arc<Mutex<Vec<PathBuf>>> = Arc::default();
         let binned: Arc<Mutex<Vec<PathBuf>>> = Arc::default();
         let (tx, failures) = mpsc::channel();
@@ -608,6 +625,8 @@ mod tests {
         assert!(bin_dir.join("film.mkv").exists());
         assert!(!naming::part_path(&film).exists());
         assert!(!mdm_engine::state::state_path(&film).exists());
+        assert!(!alt(&film).exists());
+        assert_eq!(std::fs::read(alt(&plain)).unwrap(), b"someone's");
         // Refused: still on the disk, never removed.
         assert!(refused.exists());
         let removed = removed.lock().unwrap().clone();

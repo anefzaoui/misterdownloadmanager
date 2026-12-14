@@ -201,10 +201,12 @@ async fn damaged_compressed_data_fails_the_download() {
         "{err}"
     );
     assert_eq!(snap.state, State::Failed);
-    // The part as it came and its resume state, as a checksum that doesn't match leaves them.
+    // The part as it came and its resume state (its first slot; a save may have used the
+    // second, `.mdm.alt`, as well), as a checksum that doesn't match leaves them.
     let mut names: Vec<String> = std::fs::read_dir(dir.path())
         .unwrap()
         .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .filter(|n| !n.ends_with(".mdm.alt"))
         .collect();
     names.sort();
     assert_eq!(names, ["Setup.exe.mdm.json", "Setup.exe.mdm.part"]);

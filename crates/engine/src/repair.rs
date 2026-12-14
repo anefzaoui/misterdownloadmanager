@@ -11,7 +11,7 @@ use std::time::SystemTime;
 
 use crate::naming;
 use crate::planner::SavedSegment;
-use crate::state::{ResumeState, state_path};
+use crate::state::{ResumeState, place_has_state, remove_state, state_path};
 
 /// Bytes before each damaged part counted as on disk, so the worker that fetches it compares
 /// them first (the resume overlap check, `Options::verify_overlap`'s default): a server without
@@ -90,7 +90,7 @@ pub fn reopen(
     }
     let part = naming::part_path(dest);
     let saved = state_path(dest);
-    if part.exists() || saved.exists() {
+    if part.exists() || place_has_state(dest) {
         return Err(io::Error::new(
             io::ErrorKind::AlreadyExists,
             "a part file or resume state is already there",
@@ -109,7 +109,7 @@ pub fn reopen(
         std::fs::rename(dest, &part)
     });
     if let Err(e) = renamed {
-        let _ = std::fs::remove_file(&saved);
+        remove_state(&saved);
         return Err(e);
     }
     Ok(missing)
@@ -193,6 +193,19 @@ mod tests {
             io::ErrorKind::AlreadyExists
         );
         assert!(dest.exists() && part.exists());
+        // A second slot's name taken (an earlier download's, or someone else's file): the same.
+        let other = t.path().join("b.zip");
+        std::fs::write(&other, vec![7u8; 1000]).unwrap();
+        let alt = crate::state::alt_of(&state_path(&other));
+        std::fs::write(&alt, b"someone's").unwrap();
+        assert_eq!(
+            reopen(&state_of(&other, 1000), &[(0, 10)], None)
+                .unwrap_err()
+                .kind(),
+            io::ErrorKind::AlreadyExists
+        );
+        assert!(other.exists() && !naming::part_path(&other).exists());
+        assert_eq!(std::fs::read(&alt).unwrap(), b"someone's");
     }
 
     #[test]
