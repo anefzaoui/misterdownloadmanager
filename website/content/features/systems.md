@@ -1,8 +1,8 @@
 ---
 name: Windows, Mac and Linux
-title: Download manager for Windows and Linux, with macOS builds
-headline: Made for Windows and Linux. On a Mac too.
-line: Stable on Windows 10 and 11, installed or portable, and on Linux; macOS builds to try with every release.
+title: Download manager for Windows, Linux and macOS
+headline: Made for Windows, Linux and the Mac.
+line: Runs on Windows 10 and 11, installed or portable, on Linux, and on macOS (Apple Silicon and Intel).
 lede: MDM is built for 64-bit Windows 10 and 11, as an installer, a portable copy or a plain zip, and for Linux, checked on four desktops. Builds for macOS come with every release too.
 description: Mister Download Manager runs on Windows 10 and 11, installed or portable, with Linux (AppImage, .deb, .rpm, .tar.gz) and macOS (.dmg) builds.
 group: app
@@ -34,10 +34,9 @@ From version 0.6.0, the three files come for two more kinds of PC, with the proc
 in their names: **Windows on ARM** (`setup-arm64.exe`, `portable-arm64.zip`, `arm64.zip`), for
 PCs with a Snapdragon or another ARM processor, which then run MDM without Windows translating it;
 and **32-bit Windows 10** (`setup-x86.exe`, `portable-x86.zip`, `x86.zip`). **Update now** keeps
-each copy on its own processor's files. MDM downloads yt-dlp's own build for each, and ffmpeg's
-for Windows on ARM; no ffmpeg is built for 32-bit Windows that MDM can check, so there you choose
-your own in **Helpers...** for the best video qualities. Linux gets its four files for 64-bit
-ARM computers too (`linux-arm64`).
+each copy on its own processor's files. MDM downloads yt-dlp's own build for each, and every Windows download, ARM64 and 32-bit
+included, brings MDM's own ffmpeg for its processor. Linux gets its
+four files for 64-bit ARM computers too (`linux-arm64`).
 
 ## Portable: everything in one folder
 
@@ -122,7 +121,7 @@ Windows and Linux, from the next start. When the window can't be read at all, st
 
 On macOS, MDM can wait in the Mac's menu bar, where a right-click lists
 downloads with their percentage, and the Dock shows their progress. Linux docks that can draw
-progress show it too. We haven't tried the macOS builds on a real Mac.
+progress show it too.
 
 ## A setup that checks MDM can run
 
