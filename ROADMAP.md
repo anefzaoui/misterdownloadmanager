@@ -615,6 +615,14 @@ Released on 2026-12-14: everything below is in version 0.6.0.
   addons.mozilla.org counts as sent; macOS and Windows 7 are no longer called experimental, and
   the macOS files are named without "-experimental" (Update now finds either name)
   ([#3147](https://github.com/anefzaoui/misterdownloadmanager/issues/3147))
+- ✅ 32-bit Windows 10 and 11 without a graphics driver: MDM offers to download Mesa's software
+  drawing and starts again with it, as Windows 7's build does, instead of only saying it can't
+  open its windows
+  ([#2728](https://github.com/anefzaoui/misterdownloadmanager/issues/2728))
+- ✅ Uninstalling right after MDM quits removes the whole program: setup and the uninstaller now
+  wait for every copy of MDM's program to end, its crash-report helper included, before they
+  replace or remove its files
+  ([#2728](https://github.com/anefzaoui/misterdownloadmanager/issues/2728))
 - ✅ Dialogs: Enter on a focused check box, radio button or tab presses OK only, as in Windows;
   Space ticks the box (it ticked the box and pressed OK, so Options closed and lost the tick)
   (in [#2728](https://github.com/anefzaoui/misterdownloadmanager/issues/2728))
