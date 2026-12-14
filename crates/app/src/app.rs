@@ -6248,7 +6248,7 @@ impl App {
                     "regional" => 9,
                     "remote" | "pair" | "sendto" | "aria2" => 11,
                     // Downloads → Customize "Download progress" dialog → Edit... (#1041).
-                    "progress" => 3,
+                    "progress" | "virus" => 3,
                     _ => 0,
                 };
                 self.run(Cmd::Options, None, ctx);
@@ -14871,6 +14871,48 @@ impl App {
         }
     }
 
+    /// Virus checking (Options → Downloads → Virus checking settings): when a finished download
+    /// is a Windows program (`.exe`) and a scanner is configured, start the scanner with the
+    /// file's path and the configured arguments. It runs on its own thread and never holds up
+    /// the download or the window.
+    fn start_virus_check(&mut self, id: u64) {
+        #[cfg(not(windows))]
+        {
+            let _ = id;
+        }
+        #[cfg(windows)]
+        {
+            let Some(item) = self.items.iter().find(|i| i.id == id) else {
+                return;
+            };
+            if item.status != Status::Complete {
+                return;
+            }
+            let is_exe = item
+                .dest
+                .extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| e.eq_ignore_ascii_case("exe"));
+            if !is_exe {
+                return;
+            }
+            let exe = self.settings.virus_check_exe.trim().to_owned();
+            if exe.is_empty() {
+                return;
+            }
+            let args = self.settings.virus_check_args.trim().to_owned();
+            let path = item.dest.clone();
+            let name = item.file_name.clone();
+            tracing::info!(
+                "virus check: {exe} on {} (args: {args:?})",
+                path.display()
+            );
+            crate::launch::spawn("virus-check", move || {
+                crate::viruscheck::run(&exe, &args, &path, &name);
+            });
+        }
+    }
+
     /// Archive tests (#1661): `finished`'s downloads whose archive is to be tested wait for it
     /// (taken out); those whose test is over are put in. A damaged ZIP whose damage is placed has
     /// its file made a part file again beside the window, then those parts downloaded again.
@@ -15249,6 +15291,7 @@ impl App {
     /// Download complete for `id`, unless it is snoozed (#741): then the tray icon's tip counts
     /// it instead.
     fn complete_window(&mut self, id: u64) {
+        self.start_virus_check(id);
         // Not on Android: its notification says so, with Open (android.rs `Notices`); a page
         // over the app for each finished download isn't how Android's apps tell it.
         if cfg!(target_os = "android") {

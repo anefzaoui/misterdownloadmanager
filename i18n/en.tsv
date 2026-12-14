@@ -1119,6 +1119,9 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Argentina	Argentina
+#. text in the Options window
+#. label before the arguments given to the scanner program
+	Arguments:	Arguments:
 #. window title in the Options window
 #. window title: Options → Remote → aria2 RPC... (aria2 is a program's name: keep it)
 	aria2 RPC	aria2 RPC
@@ -1339,6 +1342,7 @@
 #. the phone's first start: a way to download
 	Browse with the built-in browser	Browse with the built-in browser
 #. button in categories.rs; button in the Options window; button in partpack.rs
+#. button: choose a file
 #. the trailing ... means it opens a window: keep it
 	Browse...	Browse...
 #. text in the Options window; text in phone.rs; text in phonesettings.rs
@@ -1655,6 +1659,12 @@
 #. text in the Options window
 #. Options → Sites Logins → Cookies for video sites: the title of the window, and the tooltip of the button, that pick a browser profile's folder
 	Choose the profile's folder	Choose the profile's folder
+#. text in the Options window
+#. Virus checking settings window: what the scanner program is for and how it is run
+	Choose the program that scans a downloaded .exe file. When a download finishes, MDM runs it as: <program> <file path> <arguments>. Windows only.	Choose the program that scans a downloaded .exe file. When a download finishes, MDM runs it as: <program> <file path> <arguments>. Windows only.
+#. text in the Options window
+#. file picker title: choose the scanner program
+	Choose the scanner program	Choose the scanner program
 #. text in the Download video window
 #. why Download Now is greyed in Download video: "Subtitles only" is chosen, and no subtitles are chosen in the Subtitles list
 	Choose the subtitles to save	Choose the subtitles to save
@@ -1753,6 +1763,8 @@
 #. window title in a dialog box; text in a dialog box
 #. what a screen reader calls the Columns dialog's list of the download list's columns
 	Columns	Columns
+#. text in the Options window
+	Command: {program} <file path> {arguments}	Command: {program} <file path> {arguments}
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Comoros	Comoros
@@ -5525,6 +5537,9 @@
 #. text in the Options window
 #. Options → Sites Logins → Cookies for video sites: label before the browser profile's name or folder (may stay empty)
 	Profile (optional):	Profile (optional):
+#. text in the Options window
+#. label before the scanner program's path
+	Program:	Program:
 #. text in the download list (sizes, speeds, status)
 #. category name: programs and installers (exe, msi)
 	Programs	Programs
@@ -8575,8 +8590,14 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Virgin Islands (U.S.)	Virgin Islands (U.S.)
-#. text in the Options window
+#. text in the Options window; window title in the Options window
+#. window title: Options → Downloads → Virus checking settings
 	Virus checking settings	Virus checking settings
+#. text in settingsnames.rs
+	Virus scanner arguments	Virus scanner arguments
+#. text in settingsnames.rs
+#. Import settings: the program that scans a downloaded .exe (Options → Downloads → Virus checking settings)
+	Virus scanner program	Virus scanner program
 #. text in archtest.rs
 #. why a split archive (in several files, its volumes) isn't tested yet, in "{name} isn't complete ({why})"; {n} is the number of the volume not downloaded yet
 #. {n} = a number (keep the braces as they are)

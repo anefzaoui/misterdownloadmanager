@@ -105,6 +105,12 @@ enum Sub {
     SendTo(Box<SendToEdit>),
     /// Remote → aria2 RPC... (#2171): the server aria2's programs hand downloads to.
     Aria2,
+    /// Downloads → Virus checking settings: the scanner program, its arguments, and the file
+    /// picker's answer (when one was chosen).
+    Virus {
+        exe: String,
+        args: String,
+    },
     /// Archives → Archive passwords...: one password per line (#37).
     Passwords(String),
     /// Connection → Site rules... (#1778): the rules, and the one being edited.
@@ -595,6 +601,13 @@ impl OptionsDialog {
                 )))
             }
             "account" => self.sub = Some(Sub::Account(AccountEdit::default())),
+            "virus" => {
+                self.page = 3;
+                self.sub = Some(Sub::Virus {
+                    exe: self.s.virus_check_exe.clone(),
+                    args: self.s.virus_check_args.clone(),
+                });
+            }
             "progress" => {
                 self.sub = Some(Sub::Progress {
                     show: self.s.show_progress,
@@ -2636,16 +2649,23 @@ impl OptionsDialog {
             o.x + edit_x - 17.0,
             o.y + 451.0,
             crate::i18n::t("Virus checking settings"),
-            LIGHT_DISABLED(),
+            LIGHT_TEXT(),
         );
-        winui::button_light(
+        if winui::button_light(
             ui,
             r(o, edit_x, 436.0, edit_w, 21.0),
             // i18n: verb: edit the item
             "Edit...",
-            ButtonKind::Disabled,
+            ButtonKind::Normal,
             false,
-        );
+        )
+        .clicked()
+        {
+            self.sub = Some(Sub::Virus {
+                exe: self.s.virus_check_exe.clone(),
+                args: self.s.virus_check_args.clone(),
+            });
+        }
     }
 
     /// "User-Agent for manually added downloads" (#668): Automatic, the default browser's (the
@@ -6721,6 +6741,114 @@ impl OptionsDialog {
                 );
                 if matches!(out, Outcome::Open) {
                     self.sub = Some(Sub::Certs(list));
+                }
+            }
+            Sub::Virus { mut exe, mut args } => {
+                let out = window(
+                    ctx,
+                    "opt-virus",
+                    // i18n: window title: Options → Downloads → Virus checking settings
+                    "Virus checking settings",
+                    [
+                        420.0,
+                        286.0 + crate::app::phone::phone_buttons_extra(ctx, 1),
+                    ],
+                    false,
+                    LIGHT_BG(),
+                    |ui, o| {
+                        let p = ui.painter().clone();
+                        winui::paragraph(
+                            &p,
+                            o.x + 14.0,
+                            o.y + 20.0,
+                            // i18n: Virus checking settings window: what the scanner program is for and how it is run
+                            crate::i18n::t(
+                                "Choose the program that scans a downloaded .exe file. When a download finishes, MDM runs it as: <program> <file path> <arguments>. Windows only.",
+                            ),
+                            LIGHT_TEXT(),
+                            o.x + 406.0,
+                            14.0,
+                        );
+                        winui::text(
+                            &p,
+                            o.x + 14.0,
+                            o.y + 78.0,
+                            // i18n: label before the scanner program's path
+                            crate::i18n::t("Program:"),
+                            LIGHT_TEXT(),
+                        );
+                        winui::edit_light(
+                            ui,
+                            r(o, 14.0, 86.0, 322.0, 23.0),
+                            &mut exe,
+                            true,
+                            false,
+                        );
+                        if winui::button_light(
+                            ui,
+                            r(o, 342.0, 86.0, 64.0, 23.0),
+                            // i18n: button: choose a file
+                            "Browse...",
+                            ButtonKind::Normal,
+                            false,
+                        )
+                        .clicked()
+                        {
+                            // i18n: file picker title: choose the scanner program
+                            let title = crate::i18n::t("Choose the scanner program").to_owned();
+                            winui::start_pick(ui.ctx(), "opt-virus-exe", move || {
+                                crate::winui::file_dialog(&title)
+                                    .add_filter("Programs", &["exe"])
+                                    .add_filter(crate::i18n::t("All files"), &["*"])
+                                    .pick_file()
+                            });
+                        }
+                        if let Some(path) = winui::picked(ui.ctx(), "opt-virus-exe") {
+                            exe = path.display().to_string();
+                        }
+                        winui::text(
+                            &p,
+                            o.x + 14.0,
+                            o.y + 128.0,
+                            // i18n: label before the arguments given to the scanner program
+                            crate::i18n::t("Arguments:"),
+                            LIGHT_TEXT(),
+                        );
+                        winui::edit_light(
+                            ui,
+                            r(o, 14.0, 136.0, 392.0, 23.0),
+                            &mut args,
+                            true,
+                            false,
+                        );
+                        winui::paragraph(
+                            &p,
+                            o.x + 14.0,
+                            o.y + 176.0,
+                            // i18n: Virus checking settings window: the command line MDM runs; {program} and {arguments} are the two boxes above
+                            &crate::i18n::fmt(
+                                crate::i18n::t(
+                                    "Command: {program} <file path> {arguments}",
+                                ),
+                                &[
+                                    ("program", if exe.trim().is_empty() { "(program)" } else { exe.trim() }),
+                                    ("arguments", if args.trim().is_empty() { "(arguments)" } else { args.trim() }),
+                                ],
+                            ),
+                            winui::MUTED(),
+                            o.x + 406.0,
+                            14.0,
+                        );
+                        ok_cancel(ui, o, 252.0, 248.0, true)
+                    },
+                );
+                match out {
+                    Outcome::Open => self.sub = Some(Sub::Virus { exe, args }),
+                    Outcome::Done(()) => {
+                        self.s.virus_check_exe = exe.trim().to_owned();
+                        self.s.virus_check_args = args.trim().to_owned();
+                    }
+                    Outcome::Closed => {}
                 }
             }
             Sub::Passwords(mut list) => {

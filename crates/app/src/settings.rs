@@ -750,6 +750,11 @@ pub struct Settings {
     /// file, and MDM's arguments still win over it. Off; a settings file from before has none:
     /// off.
     pub ytdlp_config: bool,
+    /// Options → Downloads → Virus checking settings: the scanner program (a Windows `.exe`) run
+    /// when a downloaded `.exe` finishes. Empty: off.
+    pub virus_check_exe: String,
+    /// Arguments given to the scanner after the downloaded file's path (Windows only).
+    pub virus_check_args: String,
     /// Options → Archives (#37): extract an archive when its download completes (a Link grabber
     /// package says so itself). Off, as a browser leaves archives alone.
     pub extract_auto: bool,
@@ -1068,6 +1073,8 @@ impl Default for Settings {
             video_cookies_profile: String::new(),
             video_cookies_file: String::new(),
             ytdlp_config: false,
+            virus_check_exe: String::new(),
+            virus_check_args: String::new(),
             extract_auto: false,
             hide_auto_7zip_notice: false,
             extract_delete: false,

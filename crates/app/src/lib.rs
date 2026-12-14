@@ -149,6 +149,7 @@ mod signin;
 #[cfg(unix)]
 mod unix;
 mod update;
+mod viruscheck;
 mod videodlg;
 mod videolookup;
 mod videoplace;

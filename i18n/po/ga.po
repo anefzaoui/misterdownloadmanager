@@ -2319,6 +2319,11 @@ msgstr "An bhfuil tú cinnte gur mian leat \"{name}\" a scriosadh ó liosta íos
 msgid "Argentina"
 msgstr "An Airgintín"
 
+#. text in the Options window
+#. label before the arguments given to the scanner program
+msgid "Arguments:"
+msgstr ""
+
 #. window title in the Options window
 #. window title: Options → Remote → aria2 RPC... (aria2 is a program's name: keep it)
 msgid "aria2 RPC"
@@ -2683,6 +2688,7 @@ msgid "Browse with the built-in browser"
 msgstr "Brabhsáil leis an mbrabhsálaí ionsuite"
 
 #. button in categories.rs; button in the Options window; button in partpack.rs
+#. button: choose a file
 #. the trailing ... means it opens a window: keep it
 msgid "Browse..."
 msgstr "Brabhsáil..."
@@ -3205,6 +3211,16 @@ msgstr "Roghnaigh an teanga ina dtaispeánann Mister Download Manager a fhuinneo
 msgid "Choose the profile's folder"
 msgstr "Roghnaigh fillteán na próifíle"
 
+#. text in the Options window
+#. Virus checking settings window: what the scanner program is for and how it is run
+msgid "Choose the program that scans a downloaded .exe file. When a download finishes, MDM runs it as: <program> <file path> <arguments>. Windows only."
+msgstr ""
+
+#. text in the Options window
+#. file picker title: choose the scanner program
+msgid "Choose the scanner program"
+msgstr ""
+
 #. text in the Download video window
 #. why Download Now is greyed in Download video: "Subtitles only" is chosen, and no subtitles are chosen in the Subtitles list
 msgid "Choose the subtitles to save"
@@ -3362,6 +3378,10 @@ msgstr "An Cholóim"
 #. what a screen reader calls the Columns dialog's list of the download list's columns
 msgid "Columns"
 msgstr "Colúin"
+
+#. text in the Options window
+msgid "Command: {program} <file path> {arguments}"
+msgstr ""
 
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -9675,6 +9695,11 @@ msgstr "Ní úsáideann íoslódálacha fuinneoige príobháidí Fianáin do shu
 msgid "Profile (optional):"
 msgstr "Próifíl (roghnach):"
 
+#. text in the Options window
+#. label before the scanner program's path
+msgid "Program:"
+msgstr ""
+
 #. text in the download list (sizes, speeds, status)
 #. category name: programs and installers (exe, msi)
 msgid "Programs"
@@ -14753,9 +14778,19 @@ msgstr "Oileáin na Maighdean (RA)"
 msgid "Virgin Islands (U.S.)"
 msgstr "Oileáin na Maighdean (S.A.M.)"
 
-#. text in the Options window
+#. text in the Options window; window title in the Options window
+#. window title: Options → Downloads → Virus checking settings
 msgid "Virus checking settings"
 msgstr "Socruithe seiceála víreas"
+
+#. text in settingsnames.rs
+msgid "Virus scanner arguments"
+msgstr ""
+
+#. text in settingsnames.rs
+#. Import settings: the program that scans a downloaded .exe (Options → Downloads → Virus checking settings)
+msgid "Virus scanner program"
+msgstr ""
 
 #. text in archtest.rs
 #. why a split archive (in several files, its volumes) isn't tested yet, in "{name} isn't complete ({why})"; {n} is the number of the volume not downloaded yet

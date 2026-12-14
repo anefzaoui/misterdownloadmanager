@@ -2064,6 +2064,11 @@ msgstr "Möchten Sie „{name}“ wirklich aus der Mister Download Manager-Liste
 msgid "Argentina"
 msgstr "Argentinien"
 
+#. text in the Options window
+#. label before the arguments given to the scanner program
+msgid "Arguments:"
+msgstr ""
+
 #. window title in the Options window
 #. window title: Options → Remote → aria2 RPC... (aria2 is a program's name: keep it)
 msgid "aria2 RPC"
@@ -2428,6 +2433,7 @@ msgid "Browse with the built-in browser"
 msgstr "Mit dem integrierten Browser surfen"
 
 #. button in categories.rs; button in the Options window; button in partpack.rs
+#. button: choose a file
 #. the trailing ... means it opens a window: keep it
 msgid "Browse..."
 msgstr "Durchsuchen..."
@@ -2950,6 +2956,16 @@ msgstr "Wählen Sie die Sprache aus, in der Mister Download Manager seine Fenste
 msgid "Choose the profile's folder"
 msgstr "Ordner des Profils auswählen"
 
+#. text in the Options window
+#. Virus checking settings window: what the scanner program is for and how it is run
+msgid "Choose the program that scans a downloaded .exe file. When a download finishes, MDM runs it as: <program> <file path> <arguments>. Windows only."
+msgstr ""
+
+#. text in the Options window
+#. file picker title: choose the scanner program
+msgid "Choose the scanner program"
+msgstr ""
+
 #. text in the Download video window
 #. why Download Now is greyed in Download video: "Subtitles only" is chosen, and no subtitles are chosen in the Subtitles list
 msgid "Choose the subtitles to save"
@@ -3107,6 +3123,10 @@ msgstr "Kolumbien"
 #. what a screen reader calls the Columns dialog's list of the download list's columns
 msgid "Columns"
 msgstr "Spalten"
+
+#. text in the Options window
+msgid "Command: {program} <file path> {arguments}"
+msgstr ""
 
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -9420,6 +9440,11 @@ msgstr "Downloads aus privaten Fenstern verwenden keine Cookies für Videoseiten
 msgid "Profile (optional):"
 msgstr "Profil (optional):"
 
+#. text in the Options window
+#. label before the scanner program's path
+msgid "Program:"
+msgstr ""
+
 #. text in the download list (sizes, speeds, status)
 #. category name: programs and installers (exe, msi)
 msgid "Programs"
@@ -14498,9 +14523,19 @@ msgstr "Britische Jungferninseln"
 msgid "Virgin Islands (U.S.)"
 msgstr "Amerikanische Jungferninseln"
 
-#. text in the Options window
+#. text in the Options window; window title in the Options window
+#. window title: Options → Downloads → Virus checking settings
 msgid "Virus checking settings"
 msgstr "Einstellungen der Virenprüfung"
+
+#. text in settingsnames.rs
+msgid "Virus scanner arguments"
+msgstr ""
+
+#. text in settingsnames.rs
+#. Import settings: the program that scans a downloaded .exe (Options → Downloads → Virus checking settings)
+msgid "Virus scanner program"
+msgstr ""
 
 #. text in archtest.rs
 #. why a split archive (in several files, its volumes) isn't tested yet, in "{name} isn't complete ({why})"; {n} is the number of the volume not downloaded yet

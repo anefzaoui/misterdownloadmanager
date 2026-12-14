@@ -1085,6 +1085,17 @@ pub const NAMES: &[(&str, &str, How)] = &[
         How::Plain,
     ),
     (
+        "virus_check_exe",
+        // i18n: Import settings: the program that scans a downloaded .exe (Options → Downloads → Virus checking settings)
+        crate::i18n::mark("Virus scanner program"),
+        How::Text(crate::i18n::mark("(none)")),
+    ),
+    (
+        "virus_check_args",
+        crate::i18n::mark("Virus scanner arguments"),
+        How::Text(crate::i18n::mark("(none)")),
+    ),
+    (
         "extract_auto",
         crate::i18n::mark("Extract archives when their download completes"),
         How::Plain,
