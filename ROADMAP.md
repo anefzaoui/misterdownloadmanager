@@ -3523,9 +3523,15 @@ These ship in a later version, when they're ready.
 
 ### Being built
 
+- ✅ Help: what a download's error means and what to do (403 Forbidden, 404, an expired link, a
+  busy server, a missing drive), why a download starts before Start Download, the two windows a
+  download opens, and one Download complete window for many downloads
+  ([the guides](docs/how-to.md), [#3154](https://github.com/anefzaoui/misterdownloadmanager/issues/3154))
 - ✅ Website: the home page shows every system MDM runs on, in one row above "Created and
   maintained by", the same logos as the README's strip
   ([#3218](https://github.com/anefzaoui/misterdownloadmanager/issues/3218))
+- ✅ Website: the What's new page's links to the project's own files (contributing, releasing,
+  the Android notes) open their page on the site or the file on GitHub
 - ✅ Help: how-to guides that answer the questions people ask, each step by step with a picture of
   the window and the control to use ringed: catching or leaving downloads, magnet links and
   seeding, videos and playlists, connections, proxies and retries, queues, folders and archives,
@@ -3539,6 +3545,10 @@ These ship in a later version, when they're ready.
 - 🔄 Linux: MDM as a Flatpak. Its description for software centres and its desktop entry are
   ready, and a copy running as a Flatpak leaves its updates to Flatpak; the Flathub listing comes
   next ([#2742](https://github.com/anefzaoui/misterdownloadmanager/issues/2742))
+- ✅ Help: more questions in the words people search with: sequential torrent downloads, a black
+  or blank window, Google Drive, a whole FTP folder or "Index of" page, Instagram and Facebook
+  videos, Open folder's file manager on Linux, and less motion with Windows' Animation effects off
+  ([the guides](docs/how-to.md), [#3154](https://github.com/anefzaoui/misterdownloadmanager/issues/3154))
 - 🔄 Automatic crash, freeze and error reports, for those who agree: a relay files each problem
   as one GitHub issue, kept up to date, with nothing personal in it; the relay and the report MDM
   would send, with its checks, are done; the crash report window's **Send automatically** and
