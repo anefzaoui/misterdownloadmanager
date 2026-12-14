@@ -14871,10 +14871,9 @@ impl App {
         }
     }
 
-    /// Virus checking (Options → Downloads → Virus checking settings): when a finished download
-    /// is a Windows program (`.exe`) and a scanner is configured, start the scanner with the
-    /// file's path and the configured arguments. It runs on its own thread and never holds up
-    /// the download or the window.
+    /// Virus checking (Options → Downloads → Virus checking settings): when a download finishes
+    /// and a scanner is configured, start the scanner with the file's path and the configured
+    /// arguments. It runs on its own thread and never holds up the download or the window.
     fn start_virus_check(&mut self, id: u64) {
         #[cfg(not(windows))]
         {
@@ -14886,14 +14885,6 @@ impl App {
                 return;
             };
             if item.status != Status::Complete {
-                return;
-            }
-            let is_exe = item
-                .dest
-                .extension()
-                .and_then(|e| e.to_str())
-                .is_some_and(|e| e.eq_ignore_ascii_case("exe"));
-            if !is_exe {
                 return;
             }
             let exe = self.settings.virus_check_exe.trim().to_owned();

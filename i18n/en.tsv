@@ -1661,7 +1661,7 @@
 	Choose the profile's folder	Choose the profile's folder
 #. text in the Options window
 #. Virus checking settings window: what the scanner program is for and how it is run
-	Choose the program that scans a downloaded .exe file. When a download finishes, MDM runs it as: <program> <file path> <arguments>. Windows only.	Choose the program that scans a downloaded .exe file. When a download finishes, MDM runs it as: <program> <file path> <arguments>. Windows only.
+	Choose the program that scans a downloaded file. When a download finishes, MDM runs it as: <program> <file path> <arguments>. Windows only.	Choose the program that scans a downloaded file. When a download finishes, MDM runs it as: <program> <file path> <arguments>. Windows only.
 #. text in the Options window
 #. file picker title: choose the scanner program
 	Choose the scanner program	Choose the scanner program
@@ -8596,7 +8596,7 @@
 #. text in settingsnames.rs
 	Virus scanner arguments	Virus scanner arguments
 #. text in settingsnames.rs
-#. Import settings: the program that scans a downloaded .exe (Options → Downloads → Virus checking settings)
+#. Import settings: the program that scans a downloaded file (Options → Downloads → Virus checking settings)
 	Virus scanner program	Virus scanner program
 #. text in archtest.rs
 #. why a split archive (in several files, its volumes) isn't tested yet, in "{name} isn't complete ({why})"; {n} is the number of the volume not downloaded yet

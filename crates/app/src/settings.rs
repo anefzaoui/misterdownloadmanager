@@ -750,8 +750,8 @@ pub struct Settings {
     /// file, and MDM's arguments still win over it. Off; a settings file from before has none:
     /// off.
     pub ytdlp_config: bool,
-    /// Options → Downloads → Virus checking settings: the scanner program (a Windows `.exe`) run
-    /// when a downloaded `.exe` finishes. Empty: off.
+    /// Options → Downloads → Virus checking settings: the scanner program run when a download
+    /// finishes. Empty: off.
     pub virus_check_exe: String,
     /// Arguments given to the scanner after the downloaded file's path (Windows only).
     pub virus_check_args: String,

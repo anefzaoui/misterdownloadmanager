@@ -6763,7 +6763,7 @@ impl OptionsDialog {
                             o.y + 20.0,
                             // i18n: Virus checking settings window: what the scanner program is for and how it is run
                             crate::i18n::t(
-                                "Choose the program that scans a downloaded .exe file. When a download finishes, MDM runs it as: <program> <file path> <arguments>. Windows only.",
+                                "Choose the program that scans a downloaded file. When a download finishes, MDM runs it as: <program> <file path> <arguments>. Windows only.",
                             ),
                             LIGHT_TEXT(),
                             o.x + 406.0,

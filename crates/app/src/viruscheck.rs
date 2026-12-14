@@ -1,6 +1,6 @@
-//! Virus checking (Options → Downloads → Virus checking settings): when a downloaded Windows
-//! program (`.exe`) finishes, MDM runs the scanner program the user chose with the file's path
-//! and the configured arguments: `<program> <file path> <arguments>`. Windows only.
+//! Virus checking (Options → Downloads → Virus checking settings): when a download finishes,
+//! MDM runs the scanner program the user chose with the file's path and the configured
+//! arguments: `<program> <file path> <arguments>`. Windows only.
 
 use std::path::Path;
 #[cfg(windows)]

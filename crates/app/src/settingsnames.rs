@@ -1086,7 +1086,7 @@ pub const NAMES: &[(&str, &str, How)] = &[
     ),
     (
         "virus_check_exe",
-        // i18n: Import settings: the program that scans a downloaded .exe (Options → Downloads → Virus checking settings)
+        // i18n: Import settings: the program that scans a downloaded file (Options → Downloads → Virus checking settings)
         crate::i18n::mark("Virus scanner program"),
         How::Text(crate::i18n::mark("(none)")),
     ),
