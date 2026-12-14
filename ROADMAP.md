@@ -1,6 +1,6 @@
 # Roadmap
 
-What's in version 0.5.2, what's done for version 0.6.0, what's being built, and what's
+What's in version 0.6.0, released on 2026-12-14, what's being built, and what's
 planned. Each item links to its issue, where the details and the discussion are. Released
 changes are in [CHANGELOG.md](CHANGELOG.md). Bug reports are welcome in
 [Issues](https://github.com/anefzaoui/misterdownloadmanager/issues), ideas in
@@ -263,7 +263,7 @@ Everything below ships together, in version 0.5.0.
 - ✅ Themes compared with the real systems: Aero's title bar one smooth glass gradient (no step
   across its middle) with Windows 7's joined caption buttons, Metro's red Close at rest, Aqua's
   red, amber and green buttons ([#45](https://github.com/anefzaoui/misterdownloadmanager/issues/45))
-- ✅ macOS (experimental): the style themes draw their own title bar in the main window, as on
+- ✅ macOS: the style themes draw their own title bar in the main window, as on
   Windows, in place of macOS's own; it moves the window, resizes from the edges, and a
   double-click does what System Settings says
   ([#45](https://github.com/anefzaoui/misterdownloadmanager/issues/45))
@@ -607,8 +607,18 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 ## Version 0.6.0
 
-Everything below ships together, in version 0.6.0, the next release.
+Released on 2026-12-14: everything below is in version 0.6.0.
 
+- ✅ Version 0.6.0 released: every program, package and the browser add-on say `0.6.0`, the
+  changelog has its section, and the release workflow builds a release without code signing only
+  when the maintainer chooses it, never by accident; an add-on version already sent to
+  addons.mozilla.org counts as sent; macOS and Windows 7 are no longer called experimental, and
+  the macOS files are named without "-experimental" (Update now finds either name)
+  ([#3147](https://github.com/anefzaoui/misterdownloadmanager/issues/3147))
+- ✅ 32-bit Windows 10 and 11 without a graphics driver: MDM offers to download Mesa's software
+  drawing and starts again with it, as Windows 7's build does, instead of only saying it can't
+  open its windows
+  ([#2728](https://github.com/anefzaoui/misterdownloadmanager/issues/2728))
 - ✅ Uninstalling right after MDM quits removes the whole program: setup and the uninstaller now
   wait for every copy of MDM's program to end, its crash-report helper included, before they
   replace or remove its files
@@ -872,6 +882,10 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ Why MDM can't connect while the browser can: the cause found on the computer (an antivirus
   or firewall, a Windows Firewall rule, a proxy, the DNS, a VPN) and the steps for that program,
   once ([#2545](https://github.com/anefzaoui/misterdownloadmanager/issues/2545))
+- ✅ Big downloads no longer frozen by anti-ransomware protection: the download list is backed up
+  from the copy MDM last saved, without the read-then-replace pattern that tools such as Acronis
+  Active Protection take for ransomware
+  ([#2606](https://github.com/anefzaoui/misterdownloadmanager/issues/2606))
 - ✅ Windows 7 without a graphics driver: Mesa's software renderer (llvmpipe) offered, installed
   and drawn with, as on Windows 10 and 11, on 64-bit and 32-bit Windows 7
   ([#2651](https://github.com/anefzaoui/misterdownloadmanager/issues/2651))
@@ -3509,6 +3523,9 @@ These ship in a later version, when they're ready.
 
 ### Being built
 
+- ✅ Website: the home page shows every system MDM runs on, in one row above "Created and
+  maintained by", the same logos as the README's strip
+  ([#3218](https://github.com/anefzaoui/misterdownloadmanager/issues/3218))
 - ✅ Help: how-to guides that answer the questions people ask, each step by step with a picture of
   the window and the control to use ringed: catching or leaving downloads, magnet links and
   seeding, videos and playlists, connections, proxies and retries, queues, folders and archives,
@@ -3617,7 +3634,7 @@ These ship in a later version, when they're ready.
   releases. With
   it, Send to device from and to the phone
   ([#2141](https://github.com/anefzaoui/misterdownloadmanager/issues/2141))
-- 🔄 Windows 7 SP1, 64-bit and 32-bit (experimental): a build of its own (Rust's Windows 7
+- 🔄 Windows 7 SP1, 64-bit and 32-bit: a build of its own (Rust's Windows 7
   targets), OpenGL only, its own update files, and a check on every build that Windows 7 has each
   function the programs use; tried on Windows 7 SP1 virtual machines, 64-bit and 32-bit, and a
   Windows 7 copy on Windows 10 or 11 offers the regular one. Still to do: real Windows 7 PCs; the
