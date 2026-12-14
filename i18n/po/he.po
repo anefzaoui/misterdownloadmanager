@@ -6226,7 +6226,7 @@ msgstr "איטליה"
 #. text in partpack.rs
 #. Import unfinished download refuses the file: its address isn't http, https or ftp (a file: or javascript: address, for example)
 msgid "Its address isn't a web or FTP address (http, https, ftp), so it isn't imported."
-msgstr ""
+msgstr "הכתובת שלו אינה כתובת אינטרנט או FTP (http, https, ftp), ולכן הוא לא מיובא."
 
 #. text in rssdlg.rs
 #. RSS feeds window: in the empty list of articles of a feed not read yet
@@ -7364,7 +7364,7 @@ msgstr "ל-Mister Download Manager אין אפשרות לפתוח את החלו�
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
 #. \\n starts a new line: break lines where they fit the translation
 msgid "Mister Download Manager can't open its windows: this computer has no graphics driver it can draw them with, and on 32-bit Windows, Windows' own software renderer can't draw them either.\n\nMesa's software renderer (llvmpipe) can draw them without one. Download it now ({size}, from Mesa's builds on GitHub)? Mister Download Manager then starts again and draws with it.\n\nOr choose No, install your graphics card's driver (from its maker or Windows Update), and start Mister Download Manager again.\n\n{details}"
-msgstr ""
+msgstr "Mister Download Manager לא יכול לפתוח את החלונות שלו: במחשב הזה אין מנהל התקן גרפי שאפשר לצייר איתו אותם, וב-Windows של 32 סיביות גם מעבד התצוגה התוכנתי של Windows לא יכול לצייר אותם.\n\nמעבד התצוגה התוכנתי של Mesa (llvmpipe) יכול לצייר אותם גם בלי מנהל התקן. להוריד אותו עכשיו ({size}, מגרסאות Mesa ב-GitHub)? אחרי ההורדה Mister Download Manager יופעל מחדש ויצייר איתו.\n\nאו בחר לא, התקן את מנהל ההתקן של כרטיס המסך (מהיצרן או מ-Windows Update), והפעל שוב את Mister Download Manager.\n\n{details}"
 
 #. text in crashui.rs
 #. crash report window heading: MDM crashed and is gone

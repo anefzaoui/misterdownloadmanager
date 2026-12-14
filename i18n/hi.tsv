@@ -8003,6 +8003,11 @@
 #. title of the window that says a download went to another folder than its own
 #, machine
 	Saved to another folder	अन्य फ़ोल्डर में सहेजा गया
+#. text in partpack.rs
+#. Export unfinished download is done; {file} = the package's name; {so_far} = like "1.20 GB of 2.00 GB (60%)"
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Saved to {file}, with {so_far} downloaded. Import it on the other computer with Tasks → Import → Unfinished download...	{file} में सहेजा गया, {so_far} डाउनलोड हुआ है। दूसरे कंप्यूटर पर आयात करने के लिए: कार्य → आयात करें → अधूरा डाउनलोड...
 #. text in settingsio.rs
 #. Options → Export / Import settings: Export to a file saved them; {file} is the file's name
 #, machine
