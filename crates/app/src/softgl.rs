@@ -400,6 +400,7 @@ pub fn offer_without_windows(rt: &tokio::runtime::Runtime, details: &str) -> NoW
     };
     let net = crate::settings::own_net();
     // The list says the build and its size before anything is asked (two small files).
+    let asked = std::time::Instant::now();
     let looked = rt.block_on(async {
         tokio::time::timeout(
             std::time::Duration::from_secs(30),
@@ -407,9 +408,14 @@ pub fn offer_without_windows(rt: &tokio::runtime::Runtime, details: &str) -> NoW
         )
         .await
     });
+    // How long the list took, for the log (#3175: a stalled runtime held it past 30 s).
+    let took = format!("{} ms", asked.elapsed().as_millis());
     let offered = match looked {
-        Ok(Ok(b)) => b,
-        Ok(Err(e)) => return NoWindows::NotOffered(e.to_string()),
+        Ok(Ok(b)) => {
+            tracing::info!("Mesa {}: offered by the list ({took})", b.version);
+            b
+        }
+        Ok(Err(e)) => return NoWindows::NotOffered(format!("{e} ({took})")),
         Err(_) => return NoWindows::NotOffered("the list took more than 30 s".into()),
     };
     let size = crate::model::size(offered.size);

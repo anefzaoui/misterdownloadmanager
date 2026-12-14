@@ -1026,7 +1026,12 @@ fn app() -> eframe::Result {
         // this message says that failed too).
         #[cfg(any(not(gpu), all(windows, target_arch = "x86")))]
         if renderer::mesa_dll().is_none() {
-            match softgl::offer_without_windows(&rt, &details) {
+            // A runtime of its own for the list and the download (#3175): on the app's, after its
+            // window failed, the list's two small requests waited past 30 s in a 32-bit Windows 10
+            // VM where the same build's command line fetched it in 1 s. The app's runtime if a new
+            // one can't be made.
+            let fresh = runtime().ok();
+            match softgl::offer_without_windows(fresh.as_ref().unwrap_or(&rt), &details) {
                 softgl::NoWindows::Installed => renderer::start_again("Mesa's llvmpipe installed"),
                 softgl::NoWindows::Done => {
                     crash::clean_exit();
