@@ -1,6 +1,6 @@
 # Mister Download Manager — documentation
 
-Mister Download Manager (MDM) is a free download manager for Windows, Linux and Android (and, still experimental, macOS). It is laid out the way Internet Download Manager users expect: a toolbar, categories on the left, one list of downloads and a browser extension that hands downloads to it.
+Mister Download Manager (MDM) is a free download manager for Windows, Linux, macOS and Android. It is laid out the way Internet Download Manager users expect: a toolbar, categories on the left, one list of downloads and a browser extension that hands downloads to it.
 
 These pages explain each part of the program. The tutorials walk through the things people do most, one task each.
 
@@ -56,7 +56,7 @@ These pages explain each part of the program. The tutorials walk through the thi
 - **[Themes](themes.md)** — the built-in looks (Classic, Native, High contrast, Metro, Adwaita, Breeze, Luna, Aero, Aqua, Emerald), and how to make your own in a text file.
 - **[Languages](languages.md)** — the 87 interface languages, numbers and dates, right-to-left layouts, and how to help translate.
 - **[Portable mode](portable.md)** — run MDM from a folder or a USB stick without installing it.
-- **[Windows 7](windows-7.md)** — the experimental build for Windows 7 SP1: its files, what it needs and what differs there.
+- **[Windows 7](windows-7.md)** — the build for Windows 7 SP1: its files, what it needs and what differs there.
 - **[Keyboard shortcuts](keyboard-shortcuts.md)** — every key the main window answers, and screen readers.
 - **[Command line and automation](command-line.md)** — IDM's command-line switches, the `misterdownloadmanager-cli` tool, and the automation API other programs can use.
 - **[Use MDM as an aria2 RPC server](aria2-rpc.md)** — AriaNg, browser add-ons made for aria2, NAS tools and scripts send their downloads to MDM over aria2's JSON-RPC.
@@ -92,6 +92,9 @@ These pages explain each part of the program. The tutorials walk through the thi
   - [Shut down when downloads finish](guide-shut-down-when-done.md) — turn the computer off, or close MDM, when done.
   - [One download at a time](guide-one-download-at-a-time.md) — a queue that runs one file after the other.
   - [Change the download folder](guide-change-download-folder.md) — each category's folder, one folder for all, your own categories.
+  - [Every category inside one folder](guide-change-download-folder.md#one-parent-folder) — set General's folder; the categories' folders follow it.
+  - [Rename or move a download](guide-rename-or-move-download.md) — before it starts, after it finishes, or stopped part-way.
+  - [Download many links at once](guide-download-many-links.md) — copied links, a text file, a whole page, numbered files.
   - [Duplicate downloads](guide-duplicate-downloads.md) — what MDM does with a link it already has.
   - [Delete a download and its file](guide-delete-download-and-file.md) — with the file, or only from the list.
   - [Stop MDM starting with Windows](guide-start-with-windows.md) — or start it with Windows.
