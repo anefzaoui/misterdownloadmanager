@@ -3525,6 +3525,10 @@ These ship in a later version, when they're ready.
 
 ### Being built
 
+- ✅ Clipboard: a copied link on a site or at an address that Options → File types leaves to the
+  browser is no longer offered for download; the clipboard's check looked at the file type only
+  ([#3245](https://github.com/anefzaoui/misterdownloadmanager/issues/3245), in
+  [#3043](https://github.com/anefzaoui/misterdownloadmanager/issues/3043))
 - ✅ YouTube: `"The page needs to be reloaded"` is recognised as an out-of-date yt-dlp failure, and
   a Look up that fails on a system yt-dlp says so, offers **Use MDM's own copy** and looks the page
   up again once it is in; the browser's video menu shows the same note
