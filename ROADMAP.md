@@ -3525,6 +3525,11 @@ These ship in a later version, when they're ready.
 
 ### Being built
 
+- ✅ aria2 RPC: a `User-Agent` or `Referer` given as a header is the one sent when the
+  `user-agent` or `referer` option is given too, as aria2 does; MDM sent the option's, and a site
+  that wanted the header's answered 403 Forbidden
+  ([#3278](https://github.com/anefzaoui/misterdownloadmanager/issues/3278), in
+  [#2730](https://github.com/anefzaoui/misterdownloadmanager/issues/2730))
 - ✅ YouTube: `"The page needs to be reloaded"` is recognised as an out-of-date yt-dlp failure, and
   a Look up that fails on a system yt-dlp says so, offers **Use MDM's own copy** and looks the page
   up again once it is in; the browser's video menu shows the same note
