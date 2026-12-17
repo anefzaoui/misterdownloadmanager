@@ -186,7 +186,13 @@
     "message": "Proširenje ne smije čitati ovu stranicu (pristup stranici preglednika)."
   },
   "popup_alt": {
-    "message": "Držite Alt dok kliknete vezu kako bi je preglednik preuzeo."
+    "message": "Držite $key$ dok kliknete vezu kako bi je preglednik preuzeo.",
+    "placeholders": {
+      "key": {
+        "content": "$1",
+        "example": "Alt"
+      }
+    }
   },
   "popup_media": {
     "message": "Mediji na ovoj stranici"

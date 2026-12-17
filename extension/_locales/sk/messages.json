@@ -186,7 +186,13 @@
     "message": "Rozšírenie nemá povolené čítať túto stránku (prístup prehliadača k stránke)."
   },
   "popup_alt": {
-    "message": "Podržte kláves Alt a kliknite na odkaz, aby ho stiahol prehliadač."
+    "message": "Podržte kláves $key$ a kliknite na odkaz, aby ho stiahol prehliadač.",
+    "placeholders": {
+      "key": {
+        "content": "$1",
+        "example": "Alt"
+      }
+    }
   },
   "popup_media": {
     "message": "Médiá na tejto stránke"

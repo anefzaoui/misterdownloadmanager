@@ -186,7 +186,13 @@
     "message": "Udvidelsen har ikke tilladelse til at læse dette websted (browserens webstedsadgang)."
   },
   "popup_alt": {
-    "message": "Hold Alt nede, mens du klikker på et link, for at lade browseren hente det."
+    "message": "Hold $key$ nede, mens du klikker på et link, for at lade browseren hente det.",
+    "placeholders": {
+      "key": {
+        "content": "$1",
+        "example": "Alt"
+      }
+    }
   },
   "popup_media": {
     "message": "Medier på denne side"

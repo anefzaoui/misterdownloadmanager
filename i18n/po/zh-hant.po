@@ -1770,10 +1770,10 @@ msgstr "也在計量付費連線上檢查並更新"
 msgid "Also take files the browser would open (PDF, music, video)"
 msgstr "同時擷取瀏覽器會開啟的檔案 (PDF、音樂、視訊)"
 
-#. text in the Link grabber window
-#. Link grabber, a link's status: the remedy from the failure's sentence, for a site whose bot check lets only browsers through. The sentence, with the same advice, is the cell's hover tip
-msgid "Alt+click the link"
-msgstr "Alt 鍵 + 按一下連結"
+#. text in the settings
+#. Options → General → Keys: the Alt key (Option on a Mac), held while clicking a link to leave its download to the browser
+msgid "Alt"
+msgstr ""
 
 #. text in requestedit.rs
 #. Site rule: check box; on, MDM connects the way a browser does from the first request to these sites, instead of only after a site turned it away ("this site lets only browsers through")
@@ -3368,6 +3368,11 @@ msgstr "建立資料夾"
 msgid "Croatia"
 msgstr "克羅埃西亞"
 
+#. text in the settings
+#. Options → General → Keys: the Ctrl key, held while clicking a link to leave its download to the browser
+msgid "Ctrl"
+msgstr ""
+
 #. text in countries.rs
 #. a country's name (where a download's server is)
 msgid "Cuba"
@@ -3506,6 +3511,11 @@ msgstr "預設下載設定"
 #. text in the Options window
 msgid "Default max. conn. number"
 msgstr "預設最大連線數"
+
+#. text in the settings
+#. Options → General → Keys: the Delete key (Del on some keyboards), held while clicking a link to leave its download to the browser
+msgid "Del/Delete"
+msgstr ""
 
 #. text in the main window's messages (deleting downloads' files); text in a dialog box; button in a dialog box; button in the Options window; text in phonedl.rs; text in phonekit.rs; text in phoneoptions.rs; text in phonesystem.rs; button in rssdlg.rs; text in torrent downloads
 #. button: deletes the category
@@ -5506,8 +5516,10 @@ msgid "History"
 msgstr "瀏覽記錄"
 
 #. text in the Options window
-msgid "Hold Alt while clicking a link to let the browser download it instead of Mister Download Manager."
-msgstr "按住 Alt 鍵並點擊連結，讓瀏覽器下載，而不是 Mister Download Manager。"
+#. Options → General → Keys: the key named by {key} (Alt, Ctrl, Shift or Delete) is held while clicking a link to leave its download to the browser
+#. {key} = a key name such as "Alt" (keep the braces as they are)
+msgid "Hold {key} while clicking a link to let the browser download it instead of Mister Download Manager."
+msgstr ""
 
 #. text in phone.rs; text in phonebrowser.rs
 #. the phone's bottom bar: the dashboard page (the speed, the counts, the storage)
@@ -6249,6 +6261,15 @@ msgstr "與種子一起保留，在它已有的追蹤器之後。"
 #. Edit tracker: under the box
 msgid "Kept with the torrent, in the tracker's place. Empty, it is removed."
 msgstr "與種子一起保留，代替原追蹤器。留空則將其移除。"
+
+#. text in settingsnames.rs
+#. Import settings: Options → General → Keys: the key held while clicking a link to leave its download to the browser
+msgid "Key held while clicking a link to leave it to the browser"
+msgstr ""
+
+#. text in the Options window
+msgid "Key to hold:"
+msgstr ""
 
 #. window title in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 msgid "Keyboard shortcuts"
@@ -10628,6 +10649,11 @@ msgstr "此網站的防護已關閉"
 msgid "Shield up: {n} blocked on this page"
 msgstr "防護已開啟：此頁面已封鎖 {n} 個項目"
 
+#. text in the settings
+#. Options → General → Keys: the Shift key, held while clicking a link to leave its download to the browser
+msgid "Shift"
+msgstr ""
+
 #. text in the Options window; text in settingsnames.rs
 #. Options → General: label for the global keyboard shortcut that shows or hides MDM's main window (#558)
 msgid "Shortcut to show or hide window:"
@@ -12566,10 +12592,10 @@ msgid "the server sent an unexpected part of the file ({detail})"
 msgstr "伺服器傳送了非預期的檔案部分（{detail}）"
 
 #. text in errors.rs
-#. why a download failed (#1460): the browser's own download of the link was a file of {size} (such as 117.65 MB), but when MDM asked the server for it, it sent only {sent} (such as 4.65 KB): an error or a notice, not the file. Some links work only once, or only in the browser. Alt+click: the link clicked with the Alt key held, which leaves the download to the browser
-#. {size} = a file size such as "4.2 MB" (keep the braces as they are)
-msgid "the server sent only {sent} where the browser's file is {size} (a link that works once, or only in the browser): Alt+click the link to let the browser download it"
-msgstr "伺服器只傳送了 {sent}，而瀏覽器下載的檔案大小為 {size}（此連結只能使用一次，或只能在瀏覽器中使用）：按住 Alt 並按一下連結，讓瀏覽器下載。"
+#. why a download failed (#1460): the browser's own download of the link was a file of {size} (such as 117.65 MB), but when MDM asked the server for it, it sent only {sent} (such as 4.65 KB): an error or a notice, not the file. Some links work only once, or only in the browser. {key}: the key held while clicking the link (Alt by default), which leaves the download to the browser
+#. {size} = a file size such as "4.2 MB"; {key} = a key name such as "Alt" (keep the braces as they are)
+msgid "the server sent only {sent} where the browser's file is {size} (a link that works once, or only in the browser): {key}+click the link to let the browser download it"
+msgstr ""
 
 #. text in errors.rs
 #. why a download failed (#2643): the server sent the file compressed for the way ({coding} is the compression's name, such as gzip, left as is) and what arrived doesn't uncompress: it was damaged or cut short on the way
@@ -13240,9 +13266,9 @@ msgid "This shortcut is already in use"
 msgstr "此捷徑已在使用中"
 
 #. text in errors.rs
-#. why a download failed: the site's bot check (Cloudflare) lets browsers through, not programs. Alt+click: the link clicked with the Alt key held, which leaves the download to the browser
-msgid "this site lets only browsers through; Alt+click the link"
-msgstr "此網站僅允許瀏覽器通過；請按住 Alt 鍵並點擊連結"
+#. {key} = a key name such as "Alt" (keep the braces as they are)
+msgid "this site lets only browsers through; {key}+click the link"
+msgstr ""
 
 #. text in the Download video window
 #. the Download video window on a phone: the site lets only signed-in viewers have this video; the button under it opens the site in MDM's browser to sign in
@@ -15461,6 +15487,12 @@ msgstr "未安裝 {kb}：在 Windows 提示視窗中選取了「否」。"
 msgid "{kb} wasn't installed: {error}"
 msgstr "未安裝 {kb}：{error}"
 
+#. text in the Link grabber window
+#. Link grabber, a link's status: the remedy from the failure's sentence, for a site whose bot check lets only browsers through; {key} is the key held while clicking the link (Alt by default)
+#. {key} = a key name such as "Alt" (keep the braces as they are)
+msgid "{key}+click the link"
+msgstr ""
+
 #. text in the Download video window
 #. in Download video's Sound list: a language's sound track that describes the picture for people who can't see it; {language} is the language's name
 msgid "{language}, audio description"
@@ -16476,10 +16508,11 @@ msgid "Hide the download button in full screen"
 msgstr "全螢幕時隱藏下載按鈕"
 
 #. text in the browser extension
-#. hint in the toolbar button's popup; Alt is the keyboard key
+#. hint in the toolbar button's popup; $key$ is the keyboard key held while clicking a link (Alt by default, set in the app's Options → General → Keys)
+#. {key} = a key name such as "Alt" (keep the braces as they are)
 msgctxt "extension"
-msgid "Hold Alt while clicking a link to let the browser download it."
-msgstr "按住 Alt 鍵並按一下連結，讓瀏覽器下載。"
+msgid "Hold {key} while clicking a link to let the browser download it."
+msgstr "按住 {key} 鍵並按一下連結，讓瀏覽器下載。"
 
 #. text in the browser extension
 #. link under a connection problem in the toolbar button's popup, to the help page's section for it

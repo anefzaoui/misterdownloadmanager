@@ -794,6 +794,72 @@ const ok = (what) => {
   ok("the popup: state, pause, never this site");
 }
 
+// Options → General → Keys: the host tells the extension which key leaves a download to the
+// browser, and the popup's `state` answer gives it to the hint. An older host that doesn't say
+// (or says an unknown key) keeps Alt, as before the choice.
+{
+  const asked = async (bypassKey) => {
+    const opts = bypassKey === undefined ? {} : { rules: { bypassKey } };
+    const { api, listeners, store } = fakeApi(opts);
+    load(api, false);
+    const send = (m) => new Promise((r) => listeners.message(m, { id: "ours" }, (v) => r(JSON.parse(JSON.stringify(v)))));
+    const state = await send({ type: "state" });
+    return { state, stored: store.rules };
+  };
+  let got = await asked("Delete");
+  assert.equal(got.stored.bypassKey, "Delete", "the host's key is kept with the rules");
+  assert.equal(got.state.bypassKey, "Delete", "and sent to the popup");
+  got = await asked("Del");
+  assert.equal(got.stored.bypassKey, "Delete", "the key's other label is normalised");
+  assert.equal(got.state.bypassKey, "Delete");
+  got = await asked("Cmd");
+  assert.equal(got.stored.bypassKey, "Alt", "the old Cmd key falls back to Alt");
+  assert.equal(got.state.bypassKey, "Alt");
+  got = await asked("bogus");
+  assert.equal(got.stored.bypassKey, "Alt", "an unknown key falls back to Alt");
+  assert.equal(got.state.bypassKey, "Alt");
+  got = await asked();
+  assert.equal(got.stored.bypassKey, "Alt", "a host before the setting says Alt");
+  assert.equal(got.state.bypassKey, "Alt");
+  ok("Options' bypass key reaches the stored rules and the popup; an older host means Alt");
+}
+
+// The popup's hint uses the key the background gives it (Options → General → Keys), not always
+// Alt: `popup_alt` has a $key$ placeholder filled from `state`.
+{
+  const en = JSON.parse(readText("../../extension/_locales/en/messages.json"));
+  const getMessage = (key, subs = []) => {
+    const m = en[key];
+    if (!m) return "";
+    let text = m.message;
+    for (const [name, ph] of Object.entries(m.placeholders || {})) text = text.replaceAll(`$${name}$`, subs[Number(ph.content.slice(1)) - 1] ?? "");
+    return text;
+  };
+  const t = (key, ...subs) => getMessage(key, subs) || key;
+  const popup = readText("../../extension/popup.js");
+  const at = popup.indexOf("async function show()");
+  const body = popup.slice(at, popup.indexOf("\n}\n", at) + 2);
+  assert.ok(body.includes('$("popup-alt").textContent = t("popup_alt", s.bypassKey || "Alt")'), "the hint is filled from the state");
+  const hint = async (bypassKey) => {
+    const els = new Proxy({}, { get: (o, k) => (o[k] ??= { hidden: true, textContent: "", title: "", href: "", checked: false, disabled: false, classList: { add() {}, remove() {} }, dataset: {} }) });
+    const run = new Function("t", "$", "ask", "HELP", "showDeclined", "renderRemotes", "currentTab", "showSitePause", "showExcluded", "showMedia", "showImages", "showQualities", "document", `${body}\nreturn show();`);
+    await run(
+      t,
+      (id) => els[id],
+      async () => ({ connected: true, app: "0.2.5", paused: false, declined: null, remotes: [], remote: null, bypassKey }),
+      "https://help.test/browser-help.html",
+      () => {}, () => {}, async () => null, async () => {}, async () => {}, async () => {}, () => {}, () => {},
+      { body: { dataset: { tab: "downloads" } } },
+    );
+    return els["popup-alt"].textContent;
+  };
+  assert.equal(await hint("Ctrl"), "Hold Ctrl while clicking a link to let the browser download it.");
+  assert.equal(await hint("Delete"), "Hold Delete while clicking a link to let the browser download it.");
+  assert.equal(await hint("Shift"), "Hold Shift while clicking a link to let the browser download it.");
+  assert.equal(await hint(undefined), "Hold Alt while clicking a link to let the browser download it.");
+  ok("the popup's Alt hint names the key chosen in Options");
+}
+
 // #404: "Never take downloads from <site>" says it worked, and its Undo takes the site off the
 // excluded sites again; the popup opened later on that site knows it is excluded. A site excluded
 // by a pattern of Options' own is said excluded, without Undo (the app would keep the pattern).
@@ -6636,18 +6702,26 @@ for (const here of [true, false]) {
       removeEventListener() {},
     });
     await settle();
+    // Delete isn't on mouse events: page.js hears the keys themselves. `blur` and a hidden tab
+    // clear it when no keyup reaches the page.
+    const keyDown = (which = "Delete") => { if (handlers.keydown) handlers.keydown({ key: which }); };
+    const keyUp = (which = "Delete") => { if (handlers.keyup) handlers.keyup({ key: which }); };
     // A person's click: the button pressed, then the click going down to the link (capture) and
     // back up to the window (`page`: what the page's own listener does with it on the way).
     const click = (href, extra = {}, attrs, page = () => {}) => {
+      const { deleteKey, ...keys } = extra;
+      if (deleteKey) keyDown(deleteKey === true ? "Delete" : deleteKey);
       const a = new Element(href, attrs);
-      const e = { type: "click", button: 0, isTrusted: true, altKey: false, target: a, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...extra };
+      const e = { type: "click", button: 0, isTrusted: true, altKey: false, target: a, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...keys };
       handlers.pointerdown({ ...e, type: "pointerdown" });
       handlers.click(e);
       page(e);
       handlers["click:bubble"](e);
+      if (deleteKey) keyUp(deleteKey === true ? "Delete" : deleteKey);
       return { a, e };
     };
-    return { click, sent, settle };
+    const blur = () => { if (handlers.blur) handlers.blur({}); };
+    return { blur, click, keyDown, keyUp, sent, settle };
   };
   let t = await run({ safari: true, taken: true });
   let { a, e } = t.click("https://x.test/f/a.zip");
@@ -6727,6 +6801,70 @@ for (const here of [true, false]) {
     assert.ok(!e.defaultPrevented && a.clicks === 0 && t.sent.length === said, `${who}: a plain click`);
   }
   ok("Safari: page.js holds a click on a listed file type, never Alt or other types; #332, #1494: Alt said at the press, the link followed in every browser");
+
+  // Options → General → Keys: another key is the one that leaves a link's download to the
+  // browser; Alt is then the browser's own, like any other modifier.
+  t = await run({ firefox: false, taken: true, rules: { types: "ZIP ISO R0*", capture: true, torrents: true, bypassKey: "Ctrl" } });
+  ({ a, e } = t.click("https://x.test/go?f=k", { ctrlKey: true }));
+  assert.ok(e.defaultPrevented && a.clicks === 0, "Ctrl: not before the background has it");
+  await t.settle();
+  assert.ok(a.clicks === 1 && !a.again.ctrlKey && a.again.isTrusted !== true, "Ctrl: followed as a plain click");
+  assert.deepEqual(t.sent.slice(0, 2), [{ type: "bypass", url: "https://x.test/go?f=k" }, { type: "bypass", url: "https://x.test/go?f=k" }], "said at the press and the click");
+  // Ctrl with another modifier opens a tab or window: that is the browser's own, but said.
+  for (const keys of [{ shiftKey: true }, { metaKey: true }, { altKey: true }, { button: 1 }]) {
+    ({ a, e } = t.click("https://x.test/go?f=m", { ctrlKey: true, ...keys }));
+    await t.settle();
+    assert.ok(!e.defaultPrevented && a.clicks === 0, `Ctrl with ${JSON.stringify(keys)}`);
+    assert.deepEqual(t.sent.at(-1), { type: "bypass", url: "https://x.test/go?f=m" });
+  }
+  // Alt on its own is now one of the browser's modifiers: no bypass is said.
+  const said = t.sent.length;
+  ({ a, e } = t.click("https://x.test/f/a.zip", { altKey: true }));
+  await t.settle();
+  assert.ok(!e.defaultPrevented && a.clicks === 0 && t.sent.length === said, "Alt is no longer the bypass key");
+  // A magnet link clicked with Ctrl is the browser's, as one clicked with Alt is by default.
+  const magnet = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=Show";
+  t = await run({ firefox: false, taken: true, torrents: true, rules: { types: "ZIP ISO R0*", capture: true, torrents: true, bypassKey: "Ctrl" } });
+  ({ a, e } = t.click(magnet, { ctrlKey: true }));
+  await t.settle();
+  assert.ok(!e.defaultPrevented && a.clicks === 0 && !t.sent.some((m) => m.type === "magnet"), "Ctrl + magnet is left to the browser");
+  ({ a, e } = t.click(magnet));
+  await t.settle();
+  assert.deepEqual(t.sent.at(-1), { type: "magnet", url: magnet }, "a plain click still goes to MDM");
+  ok("Options' bypass key: Ctrl leaves the link to the browser, Alt no longer does; magnets follow it");
+
+  // Delete is not a mouse-event modifier: page.js hears it on keydown, keeps it until keyup or a
+  // lost focus, and uses it in place of the old Cmd choice.
+  t = await run({ firefox: false, taken: true, rules: { types: "ZIP ISO R0*", capture: true, torrents: true, bypassKey: "Delete" } });
+  ({ a, e } = t.click("https://x.test/go?f=d", { deleteKey: true }));
+  assert.ok(e.defaultPrevented && a.clicks === 0, "Delete: not before the background has it");
+  await t.settle();
+  assert.ok(a.clicks === 1 && a.again.isTrusted !== true && !("deleteKey" in a.again), "Delete: followed as a plain click");
+  assert.deepEqual(t.sent.slice(0, 2), [{ type: "bypass", url: "https://x.test/go?f=d" }, { type: "bypass", url: "https://x.test/go?f=d" }], "said at the press and the click");
+  // `Del` (the key's other label) works too.
+  ({ a, e } = t.click("https://x.test/go?f=del", { deleteKey: "Del" }));
+  await t.settle();
+  assert.ok(a.clicks === 1 && t.sent.filter((m) => m.url === "https://x.test/go?f=del").length >= 2, "Del: the same key");
+  // Delete with Ctrl (a new tab) is the browser's own, but still said.
+  for (const keys of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }, { shiftKey: true }, { button: 1 }]) {
+    ({ a, e } = t.click("https://x.test/go?f=o", { deleteKey: true, ...keys }));
+    await t.settle();
+    assert.ok(!e.defaultPrevented && a.clicks === 0, `Delete with ${JSON.stringify(keys)}`);
+    assert.deepEqual(t.sent.at(-1), { type: "bypass", url: "https://x.test/go?f=o" });
+  }
+  // Losing focus while Delete is down clears it: no stuck bypass on the next click.
+  const beforeHold = t.sent.length;
+  t.keyDown("Delete");
+  t.blur();
+  ({ a, e } = t.click("https://x.test/go?f=blur"));
+  await t.settle();
+  assert.ok(!e.defaultPrevented && a.clicks === 0 && t.sent.length === beforeHold, "blur clears Delete");
+  // A magnet link clicked with Delete is left to the browser.
+  const deleteMagnet = "magnet:?xt=urn:btih:89abcdef0123456789abcdef0123456789abcdef01&dn=Show";
+  ({ a, e } = t.click(deleteMagnet, { deleteKey: true }));
+  await t.settle();
+  assert.ok(!e.defaultPrevented && a.clicks === 0 && !t.sent.some((m) => m.type === "magnet"), "Delete + magnet is left to the browser");
+  ok("Options' bypass key: held Delete (or Del) leaves the link to the browser, clears on blur; magnets follow it");
 
   // #2025: plain clicks on magnet:? links in every browser while rules take torrents; modifier
   // clicks and pages that preventDefault stay the browser's; background `magnet` checks rules.

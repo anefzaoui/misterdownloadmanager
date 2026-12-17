@@ -186,7 +186,13 @@
     "message": "Rozšíření nemá povoleno číst tento web (přístup prohlížeče k webu)."
   },
   "popup_alt": {
-    "message": "Při kliknutí na odkaz podržte Alt, aby ho stáhl prohlížeč."
+    "message": "Při kliknutí na odkaz podržte $key$, aby ho stáhl prohlížeč.",
+    "placeholders": {
+      "key": {
+        "content": "$1",
+        "example": "Alt"
+      }
+    }
   },
   "popup_media": {
     "message": "Média na této stránce"

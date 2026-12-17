@@ -186,7 +186,13 @@
     "message": "L'extensió no té permís per llegir aquest lloc (accés al lloc del navegador)."
   },
   "popup_alt": {
-    "message": "Mantén premuda la tecla Alt mentre fas clic en un enllaç perquè el navegador el baixi."
+    "message": "Mantén premuda la tecla $key$ mentre fas clic en un enllaç perquè el navegador el baixi.",
+    "placeholders": {
+      "key": {
+        "content": "$1",
+        "example": "Alt"
+      }
+    }
   },
   "popup_media": {
     "message": "Contingut multimèdia en aquesta pàgina"

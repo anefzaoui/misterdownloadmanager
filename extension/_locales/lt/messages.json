@@ -186,7 +186,13 @@
     "message": "Plėtiniui neleidžiama skaityti šios svetainės (naršyklės prieiga prie svetainės)."
   },
   "popup_alt": {
-    "message": "Laikykite nuspaudę Alt ir spustelėkite nuorodą, kad ją atsisiųstų naršyklė."
+    "message": "Laikykite nuspaudę $key$ ir spustelėkite nuorodą, kad ją atsisiųstų naršyklė.",
+    "placeholders": {
+      "key": {
+        "content": "$1",
+        "example": "Alt"
+      }
+    }
   },
   "popup_media": {
     "message": "Medija šiame puslapyje"

@@ -172,6 +172,7 @@ async function show() {
   fix.hidden = s.connected && s.why !== "update-app";
   fix.href = `${HELP}#${s.why || "not-installed"}`;
   $("take").checked = !s.paused;
+  $("popup-alt").textContent = t("popup_alt", s.bypassKey || "Alt");
   showDeclined(s.connected && s.declined);
   $("take").disabled = !s.connected;
   $("open").disabled = $("options").disabled = $("gear").disabled = !s.connected || Boolean(s.remote);

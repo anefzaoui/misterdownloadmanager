@@ -186,7 +186,13 @@
     "message": "Laajennuksella ei ole lupaa lukea tätä sivustoa (selaimen sivustokäyttö)."
   },
   "popup_alt": {
-    "message": "Pidä Alt-näppäintä painettuna napsauttaessasi linkkiä, jotta selain lataa sen."
+    "message": "Pidä $key$-näppäintä painettuna napsauttaessasi linkkiä, jotta selain lataa sen.",
+    "placeholders": {
+      "key": {
+        "content": "$1",
+        "example": "Alt"
+      }
+    }
   },
   "popup_media": {
     "message": "Sivun media"

@@ -186,7 +186,13 @@
     "message": "Tillägget får inte läsa den här webbplatsen (webbläsarens webbplatsåtkomst)."
   },
   "popup_alt": {
-    "message": "Håll Alt nedtryckt när du klickar på en länk för att låta webbläsaren ladda ner den."
+    "message": "Håll $key$ nedtryckt när du klickar på en länk för att låta webbläsaren ladda ner den.",
+    "placeholders": {
+      "key": {
+        "content": "$1",
+        "example": "Alt"
+      }
+    }
   },
   "popup_media": {
     "message": "Media på den här sidan"

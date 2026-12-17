@@ -68,6 +68,9 @@ pub struct CaptureRules {
     /// Options → General: also take the listed types the browser would open itself (a PDF in
     /// its viewer, an MP3 in its player), not only what it downloads.
     pub capture_opened: bool,
+    /// Options → General → Keys: the key held while clicking a link to leave its download to
+    /// the browser instead of MDM: one of [`BYPASS_KEYS`] (`bypass_key`).
+    pub capture_bypass_key: String,
     /// Options → File types: files smaller than this (KB) stay with the browser (a receipt, an
     /// icon); 0 takes any size. Only when the browser knows the size.
     pub capture_min_kb: u64,
@@ -84,6 +87,22 @@ pub struct CaptureRules {
     /// Torrent settings → "Leave magnet links to another program" (#2669): on, the add-on
     /// leaves magnet links to the browser whatever `torrent_handler` says.
     pub torrent_no_magnets: bool,
+}
+
+/// Options → General → Keys: the keys that may be held while clicking a link to leave its
+/// download to the browser, as the extension hears them (`bypassKey`). The first is the default.
+pub const BYPASS_KEYS: [&str; 4] = ["Alt", "Ctrl", "Shift", "Delete"];
+
+/// The bypass key a name means: `Del` (the key's other label) reads as `Delete`, and anything
+/// else, including the old Cmd choice, reads as [`BYPASS_KEYS`]' default.
+pub fn clean_bypass_key(key: &str) -> &'static str {
+    match key {
+        "Alt" => "Alt",
+        "Ctrl" => "Ctrl",
+        "Shift" => "Shift",
+        "Delete" | "Del" => "Delete",
+        _ => BYPASS_KEYS[0],
+    }
 }
 
 /// Options → Download panels → Button size's scale steps (#1923), in percent.
@@ -112,6 +131,7 @@ impl Default for CaptureRules {
             video_panel_full: false,
             video_panel_scale: 100,
             capture_opened: true,
+            capture_bypass_key: BYPASS_KEYS[0].into(),
             capture_min_kb: 0,
             torrent_handler: None,
             torrent_save_file: false,
@@ -225,6 +245,12 @@ impl CaptureRules {
     /// program" (#2669).
     pub fn takes_magnets(&self) -> bool {
         self.torrent_handler != Some(false) && !self.torrent_no_magnets
+    }
+
+    /// The key held while clicking a link to leave its download to the browser: one of
+    /// [`BYPASS_KEYS`], Alt when unset or not one of them.
+    pub fn bypass_key(&self) -> &'static str {
+        clean_bypass_key(&self.capture_bypass_key)
     }
 
     /// Is a file of `size` bytes (the browser's figure, when it has one) too small to take?
@@ -1320,5 +1346,23 @@ mod tests {
         r.advanced_integration = false;
         assert_eq!(r.capture_off(CHROME), Some(Declined::IntegrationOff));
         assert!(!r.captures(CHROME));
+    }
+
+    /// Options → General → Keys: the bypass key is one of `BYPASS_KEYS`; unset or unknown reads
+    /// as Alt, as before the choice.
+    #[test]
+    fn the_bypass_key_is_one_of_the_known_keys_or_alt() {
+        let mut r = CaptureRules::default();
+        assert_eq!(r.bypass_key(), "Alt");
+        for key in BYPASS_KEYS {
+            r.capture_bypass_key = key.into();
+            assert_eq!(r.bypass_key(), key);
+        }
+        r.capture_bypass_key = "Del".into();
+        assert_eq!(r.bypass_key(), "Delete", "the key's other label");
+        for bad in ["", "Control", "Meta", "Cmd", "alt", "A"] {
+            r.capture_bypass_key = bad.into();
+            assert_eq!(r.bypass_key(), "Alt", "{bad:?}");
+        }
     }
 }

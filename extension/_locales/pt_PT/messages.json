@@ -186,7 +186,13 @@
     "message": "A extensão não tem permissão para ler este site (acesso ao site do navegador)."
   },
   "popup_alt": {
-    "message": "Mantenha Alt premido enquanto clica num link para deixar o navegador descarregá-lo."
+    "message": "Mantenha $key$ premido enquanto clica num link para deixar o navegador descarregá-lo.",
+    "placeholders": {
+      "key": {
+        "content": "$1",
+        "example": "Alt"
+      }
+    }
   },
   "popup_media": {
     "message": "Multimédia nesta página"

@@ -186,7 +186,13 @@
     "message": "Laiendil pole lubatud seda saiti lugeda (brauseri saidi juurdepääs)."
   },
   "popup_alt": {
-    "message": "Hoia all Alt-klahvi ja klõpsa lingil, et brauser selle alla laadiks."
+    "message": "Hoia all $key$-klahvi ja klõpsa lingil, et brauser selle alla laadiks.",
+    "placeholders": {
+      "key": {
+        "content": "$1",
+        "example": "Alt"
+      }
+    }
   },
   "popup_media": {
     "message": "Meedia sellel lehel"

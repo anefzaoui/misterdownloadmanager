@@ -186,7 +186,13 @@
     "message": "Razširitvi ni dovoljeno brati tega spletnega mesta (dostop brskalnika do spletnega mesta)."
   },
   "popup_alt": {
-    "message": "Držite Alt med klikanjem povezave, da jo prenese brskalnik."
+    "message": "Držite $key$ med klikanjem povezave, da jo prenese brskalnik.",
+    "placeholders": {
+      "key": {
+        "content": "$1",
+        "example": "Alt"
+      }
+    }
   },
   "popup_media": {
     "message": "Predstavnost na tej strani"

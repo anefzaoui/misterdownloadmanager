@@ -3696,6 +3696,10 @@ These ship in a later version, when they're ready.
   passwords or sign-ins; nothing imported starts by itself or saves into a system or startup
   folder
   ([#2723](https://github.com/anefzaoui/misterdownloadmanager/issues/2723))
+- ✅ Options → General → **Keys...**: the key held while clicking a link to leave its download to
+  the browser can be chosen (**Alt**, **Ctrl**, **Shift** or **Del/Delete**; Alt by default). The browser
+  extension follows the choice, the add-on's hint names it, and MDM's failure advice and Link
+  grabber say the chosen key too
 - ✅ Take an unfinished download to another computer: right-click a stopped download → **Export
   unfinished download...** saves its data so far, its address, referrer and file name in one
   `.mdmpart` file, and **Tasks → Import → Unfinished download...** on the other computer goes on

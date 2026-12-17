@@ -236,8 +236,14 @@
     "description": "why a download stayed with the browser: the user limited the extension's access to web sites in the browser, so it can't pass the sign-in on"
   },
   "popup_alt": {
-    "message": "Hold Alt while clicking a link to let the browser download it.",
-    "description": "hint in the toolbar button's popup; Alt is the keyboard key"
+    "message": "Hold $key$ while clicking a link to let the browser download it.",
+    "description": "hint in the toolbar button's popup; $key$ is the keyboard key held while clicking a link (Alt by default, set in the app's Options → General → Keys)",
+    "placeholders": {
+      "key": {
+        "content": "$1",
+        "example": "Alt"
+      }
+    }
   },
   "popup_media": {
     "message": "Media on this page",

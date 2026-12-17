@@ -186,7 +186,13 @@
     "message": "Utvidelsen har ikke tillatelse til å lese dette nettstedet (nettleserens nettstedstilgang)."
   },
   "popup_alt": {
-    "message": "Hold Alt mens du klikker på en kobling for å la nettleseren laste den ned."
+    "message": "Hold $key$ mens du klikker på en kobling for å la nettleseren laste den ned.",
+    "placeholders": {
+      "key": {
+        "content": "$1",
+        "example": "Alt"
+      }
+    }
   },
   "popup_media": {
     "message": "Medier på denne siden"

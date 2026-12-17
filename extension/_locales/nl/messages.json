@@ -186,7 +186,13 @@
     "message": "De extensie mag deze site niet lezen (site-toegang van de browser)."
   },
   "popup_alt": {
-    "message": "Houd Alt ingedrukt terwijl u op een koppeling klikt om de browser deze te laten downloaden."
+    "message": "Houd $key$ ingedrukt terwijl u op een koppeling klikt om de browser deze te laten downloaden.",
+    "placeholders": {
+      "key": {
+        "content": "$1",
+        "example": "Alt"
+      }
+    }
   },
   "popup_media": {
     "message": "Media op deze pagina"

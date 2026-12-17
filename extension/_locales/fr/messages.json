@@ -186,7 +186,13 @@
     "message": "L’extension n’est pas autorisée à lire ce site (accès au site du navigateur)."
   },
   "popup_alt": {
-    "message": "Maintenez la touche Alt enfoncée en cliquant sur un lien pour laisser le navigateur le télécharger."
+    "message": "Maintenez la touche $key$ enfoncée en cliquant sur un lien pour laisser le navigateur le télécharger.",
+    "placeholders": {
+      "key": {
+        "content": "$1",
+        "example": "Alt"
+      }
+    }
   },
   "popup_media": {
     "message": "Contenu multimédia sur cette page"

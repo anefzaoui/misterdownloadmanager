@@ -186,7 +186,13 @@
     "message": "Rozszerzenie nie ma uprawnień do odczytu tej witryny (dostęp rozszerzenia do witryny w przeglądarce)."
   },
   "popup_alt": {
-    "message": "Przytrzymaj klawisz Alt, klikając łącze, aby przeglądarka je pobrała."
+    "message": "Przytrzymaj klawisz $key$, klikając łącze, aby przeglądarka je pobrała.",
+    "placeholders": {
+      "key": {
+        "content": "$1",
+        "example": "Alt"
+      }
+    }
   },
   "popup_media": {
     "message": "Multimedia na tej stronie"

@@ -186,7 +186,13 @@
     "message": "Uzantının bu siteyi okumasına izin verilmiyor (tarayıcının site erişimi)."
   },
   "popup_alt": {
-    "message": "Tarayıcının bir bağlantıyı indirmesini sağlamak için tıklarken Alt tuşunu basılı tutun."
+    "message": "Tarayıcının bir bağlantıyı indirmesini sağlamak için tıklarken $key$ tuşunu basılı tutun.",
+    "placeholders": {
+      "key": {
+        "content": "$1",
+        "example": "Alt"
+      }
+    }
   },
   "popup_media": {
     "message": "Bu sayfadaki medya"

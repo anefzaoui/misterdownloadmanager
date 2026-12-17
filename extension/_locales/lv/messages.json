@@ -186,7 +186,13 @@
     "message": "Paplašinājumam nav atļauts lasīt šo vietni (pārlūkprogrammas vietnes piekļuve)."
   },
   "popup_alt": {
-    "message": "Turiet nospiestu Alt un noklikšķiniet uz saites, lai ļautu pārlūkprogrammai to lejupielādēt."
+    "message": "Turiet nospiestu $key$ un noklikšķiniet uz saites, lai ļautu pārlūkprogrammai to lejupielādēt.",
+    "placeholders": {
+      "key": {
+        "content": "$1",
+        "example": "Alt"
+      }
+    }
   },
   "popup_media": {
     "message": "Multivide šajā lapā"

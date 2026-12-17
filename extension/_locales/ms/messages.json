@@ -186,7 +186,13 @@
     "message": "Sambungan tidak dibenarkan membaca tapak ini (akses tapak penyemak imbas)."
   },
   "popup_alt": {
-    "message": "Pegang Alt sambil mengklik pautan untuk membiarkan penyemak imbas memuat turunnya."
+    "message": "Pegang $key$ sambil mengklik pautan untuk membiarkan penyemak imbas memuat turunnya.",
+    "placeholders": {
+      "key": {
+        "content": "$1",
+        "example": "Alt"
+      }
+    }
   },
   "popup_media": {
     "message": "Media pada halaman ini"

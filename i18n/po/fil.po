@@ -1855,10 +1855,10 @@ msgstr "Pati sa metered na koneksyon"
 msgid "Also take files the browser would open (PDF, music, video)"
 msgstr "Kunin din ang mga file na bubuksan ng browser (PDF, musika, video)"
 
-#. text in the Link grabber window
-#. Link grabber, a link's status: the remedy from the failure's sentence, for a site whose bot check lets only browsers through. The sentence, with the same advice, is the cell's hover tip
-msgid "Alt+click the link"
-msgstr "Alt+i-click ang link"
+#. text in the settings
+#. Options → General → Keys: the Alt key (Option on a Mac), held while clicking a link to leave its download to the browser
+msgid "Alt"
+msgstr ""
 
 #. text in requestedit.rs
 #. Site rule: check box; on, MDM connects the way a browser does from the first request to these sites, instead of only after a site turned it away ("this site lets only browsers through")
@@ -3453,6 +3453,11 @@ msgstr "Gumawa ng folder"
 msgid "Croatia"
 msgstr "Croatia"
 
+#. text in the settings
+#. Options → General → Keys: the Ctrl key, held while clicking a link to leave its download to the browser
+msgid "Ctrl"
+msgstr ""
+
 #. text in countries.rs
 #. a country's name (where a download's server is)
 msgid "Cuba"
@@ -3591,6 +3596,11 @@ msgstr "Mga default na setting ng pag-download"
 #. text in the Options window
 msgid "Default max. conn. number"
 msgstr "Default na maximum na bilang ng koneksyon"
+
+#. text in the settings
+#. Options → General → Keys: the Delete key (Del on some keyboards), held while clicking a link to leave its download to the browser
+msgid "Del/Delete"
+msgstr ""
 
 #. text in the main window's messages (deleting downloads' files); text in a dialog box; button in a dialog box; button in the Options window; text in phonedl.rs; text in phonekit.rs; text in phoneoptions.rs; text in phonesystem.rs; button in rssdlg.rs; text in torrent downloads
 #. button: deletes the category
@@ -5591,8 +5601,10 @@ msgid "History"
 msgstr "History"
 
 #. text in the Options window
-msgid "Hold Alt while clicking a link to let the browser download it instead of Mister Download Manager."
-msgstr "Pindutin ang Alt habang nagki-click ng link para hayaang i-download ito ng browser sa halip na Mister Download Manager."
+#. Options → General → Keys: the key named by {key} (Alt, Ctrl, Shift or Delete) is held while clicking a link to leave its download to the browser
+#. {key} = a key name such as "Alt" (keep the braces as they are)
+msgid "Hold {key} while clicking a link to let the browser download it instead of Mister Download Manager."
+msgstr ""
 
 #. text in phone.rs; text in phonebrowser.rs
 #. the phone's bottom bar: the dashboard page (the speed, the counts, the storage)
@@ -6334,6 +6346,15 @@ msgstr "Pinananatili sa torrent, pagkatapos ng mga tracker na mayroon ito."
 #. Edit tracker: under the box
 msgid "Kept with the torrent, in the tracker's place. Empty, it is removed."
 msgstr "Pinapanatili kasama ng torrent, sa lugar ng tracker. Kapag walang laman, aalisin ito."
+
+#. text in settingsnames.rs
+#. Import settings: Options → General → Keys: the key held while clicking a link to leave its download to the browser
+msgid "Key held while clicking a link to leave it to the browser"
+msgstr ""
+
+#. text in the Options window
+msgid "Key to hold:"
+msgstr ""
 
 #. window title in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 msgid "Keyboard shortcuts"
@@ -10713,6 +10734,11 @@ msgstr "Naka-off ang shield para sa site na ito"
 msgid "Shield up: {n} blocked on this page"
 msgstr "Naka-on ang shield: {n} ang na-block sa page na ito"
 
+#. text in the settings
+#. Options → General → Keys: the Shift key, held while clicking a link to leave its download to the browser
+msgid "Shift"
+msgstr ""
+
 #. text in the Options window; text in settingsnames.rs
 #. Options → General: label for the global keyboard shortcut that shows or hides MDM's main window (#558)
 msgid "Shortcut to show or hide window:"
@@ -12651,10 +12677,10 @@ msgid "the server sent an unexpected part of the file ({detail})"
 msgstr "nagpadala ang server ng hindi inaasahang bahagi ng file ({detail})"
 
 #. text in errors.rs
-#. why a download failed (#1460): the browser's own download of the link was a file of {size} (such as 117.65 MB), but when MDM asked the server for it, it sent only {sent} (such as 4.65 KB): an error or a notice, not the file. Some links work only once, or only in the browser. Alt+click: the link clicked with the Alt key held, which leaves the download to the browser
-#. {size} = a file size such as "4.2 MB" (keep the braces as they are)
-msgid "the server sent only {sent} where the browser's file is {size} (a link that works once, or only in the browser): Alt+click the link to let the browser download it"
-msgstr "nagpadala lang ang server ng {sent}, samantalang ang file na na-download ng browser ay {size} (link na gumagana nang isang beses lang o sa browser lang): pindutin ang Alt at i-click ang link para i-download ito gamit ang browser"
+#. why a download failed (#1460): the browser's own download of the link was a file of {size} (such as 117.65 MB), but when MDM asked the server for it, it sent only {sent} (such as 4.65 KB): an error or a notice, not the file. Some links work only once, or only in the browser. {key}: the key held while clicking the link (Alt by default), which leaves the download to the browser
+#. {size} = a file size such as "4.2 MB"; {key} = a key name such as "Alt" (keep the braces as they are)
+msgid "the server sent only {sent} where the browser's file is {size} (a link that works once, or only in the browser): {key}+click the link to let the browser download it"
+msgstr ""
 
 #. text in errors.rs
 #. why a download failed (#2643): the server sent the file compressed for the way ({coding} is the compression's name, such as gzip, left as is) and what arrived doesn't uncompress: it was damaged or cut short on the way
@@ -13325,9 +13351,9 @@ msgid "This shortcut is already in use"
 msgstr "Ginagamit na ang shortcut na ito"
 
 #. text in errors.rs
-#. why a download failed: the site's bot check (Cloudflare) lets browsers through, not programs. Alt+click: the link clicked with the Alt key held, which leaves the download to the browser
-msgid "this site lets only browsers through; Alt+click the link"
-msgstr "Pinapayagan lang ng site na ito ang mga browser; pindutin ang Alt at i-click ang link"
+#. {key} = a key name such as "Alt" (keep the braces as they are)
+msgid "this site lets only browsers through; {key}+click the link"
+msgstr ""
 
 #. text in the Download video window
 #. the Download video window on a phone: the site lets only signed-in viewers have this video; the button under it opens the site in MDM's browser to sign in
@@ -15546,6 +15572,12 @@ msgstr "Hindi na-install ang {kb}: hindi ang isinagot sa prompt ng Windows."
 msgid "{kb} wasn't installed: {error}"
 msgstr "Hindi na-install ang {kb}: {error}"
 
+#. text in the Link grabber window
+#. Link grabber, a link's status: the remedy from the failure's sentence, for a site whose bot check lets only browsers through; {key} is the key held while clicking the link (Alt by default)
+#. {key} = a key name such as "Alt" (keep the braces as they are)
+msgid "{key}+click the link"
+msgstr ""
+
 #. text in the Download video window
 #. in Download video's Sound list: a language's sound track that describes the picture for people who can't see it; {language} is the language's name
 msgid "{language}, audio description"
@@ -16561,10 +16593,11 @@ msgid "Hide the download button in full screen"
 msgstr "Itago ang download button sa full screen"
 
 #. text in the browser extension
-#. hint in the toolbar button's popup; Alt is the keyboard key
+#. hint in the toolbar button's popup; $key$ is the keyboard key held while clicking a link (Alt by default, set in the app's Options → General → Keys)
+#. {key} = a key name such as "Alt" (keep the braces as they are)
 msgctxt "extension"
-msgid "Hold Alt while clicking a link to let the browser download it."
-msgstr "Pindutin nang matagal ang Alt habang nagki-click ng link para i-download ito gamit ang browser."
+msgid "Hold {key} while clicking a link to let the browser download it."
+msgstr "Pindutin nang matagal ang {key} habang nagki-click ng link para i-download ito gamit ang browser."
 
 #. text in the browser extension
 #. link under a connection problem in the toolbar button's popup, to the help page's section for it

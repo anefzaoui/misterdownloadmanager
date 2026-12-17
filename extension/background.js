@@ -948,11 +948,15 @@ ext.tabs.onRemoved.addListener((id) => {
 
 // ---- the rules: Options in the app, kept here between the browser's stops ------------------
 
-// {types, capture, captureOff, excludedSites, excludedAddresses, opened, minKb, torrents, magnets, at};
-// null until first asked. `captureOff`: why `capture` is false (a host before #208 doesn't say).
-// `torrents`: false while the app's Torrent settings leave .torrent files to the browser (#1058;
-// a host before it doesn't say, and takes them as listed). `magnets`: false while they leave
-// magnet links to it (#1958: saving .torrent links as files takes no magnet link).
+// {types, capture, captureOff, excludedSites, excludedAddresses, opened, minKb, torrents, magnets,
+// bypassKey, at}; null until first asked. `captureOff`: why `capture` is false (a host before #208
+// doesn't say). `torrents`: false while the app's Torrent settings leave .torrent files to the
+// browser (#1058; a host before it doesn't say, and takes them as listed). `magnets`: false while
+// they leave magnet links to it (#1958: saving .torrent links as files takes no magnet link).
+// `bypassKey`: the key held while clicking a link to leave its download to the browser (Options →
+// General → Keys): Alt, Ctrl, Shift or Delete; Alt from a host before it says.
+const BYPASS_KEYS = ["Alt", "Ctrl", "Shift", "Delete"];
+const cleanBypassKey = (key) => (key === "Del" ? "Delete" : BYPASS_KEYS.includes(key) ? key : "Alt");
 let rules = null;
 
 async function storedRules() {
@@ -983,6 +987,8 @@ async function askRules() {
       torrents: reply.torrents !== false,
       // A host before #1958 doesn't say: magnet links follow `torrents`, as they did.
       magnets: typeof reply.magnets === "boolean" ? reply.magnets : reply.torrents !== false,
+      // A host before the Keys setting doesn't say: Alt, as it was.
+      bypassKey: cleanBypassKey(reply.bypassKey),
       at: Date.now(),
     };
     await ext.storage.local.set({ rules });
@@ -992,7 +998,7 @@ async function askRules() {
   // No MDM on this computer, another one chosen: the app's default file types (the browser
   // keeps the files it would open).
   if (await remoteTarget()) {
-    rules = { types: DEFAULT_TYPES, capture: true, excludedSites: "", excludedAddresses: [], opened: false, minKb: 0, torrents: true, magnets: true, at: Date.now() };
+    rules = { types: DEFAULT_TYPES, capture: true, excludedSites: "", excludedAddresses: [], opened: false, minKb: 0, torrents: true, magnets: true, bypassKey: "Alt", at: Date.now() };
     // Kept as the app's are: Safari's page.js holds links by the stored copy.
     await ext.storage.local.set({ rules });
     return rules;
@@ -1131,7 +1137,7 @@ async function noteLeft(why, name, url, incognito, told) {
   await native({ declined: { why, name: declined.name, site: declined.site }, ...(incognito ? { private: true } : {}) });
 }
 
-// ---- what the page told us: forms posted, links clicked with Alt -------------------------
+// ---- what the page told us: forms posted, links clicked with the bypass key ---------------
 
 // Forms posted in a page or frame, by address: a download they lead to is posted again by the
 // app, with the same body (it can't be sent as a GET). Kept two minutes.
@@ -1299,7 +1305,8 @@ function firstUrl(item) {
   return r && Date.now() - r.at < 120000 ? r.from : item.url;
 }
 
-// Links clicked with Alt (Option on a Mac) held (page.js): the browser keeps their download. By
+// Links clicked with the bypass key held (page.js; Options → General → Keys, Alt by default): the
+// browser keeps their download. By
 // the link's address (the click's own download, the start of a redirect), and once per click the
 // download that follows it under another address (#332): one whose referrer is the link's own
 // page (a bot check's page that sends to the file once its script ran, #1494), or, in the next
@@ -1312,12 +1319,12 @@ const bypass = new Map(); // address -> {at, tab, page, used}
 // download its page starts, stay the browser's that long; anything else only BYPASS_MS.
 const BYPASS_CHECK_MS = 60000;
 const BYPASS_MS = 10000;
-// The press and the click that follow it: page.js says the same Alt+click twice this close
+// The press and the click that follow it: page.js says the same bypass-key click twice this close
 // together, and only the first lets the browser's download through.
 const BYPASS_PRESS_MS = 2000;
 
-// `clicked`: the download is a link the user just clicked without Alt (Safari's `link`), never
-// one that follows an Alt+click.
+// `clicked`: the download is a link the user just clicked without the bypass key (Safari's `link`),
+// never one that follows a bypass-key click.
 function altClicked(item, url, first, clicked = false) {
   forget(bypass, BYPASS_CHECK_MS);
   const exact = [item.url, url, first].map((u) => u && bypass.get(u)).find(Boolean);
@@ -3247,15 +3254,15 @@ function weTransferWorkerOnly(...urls) {
 
 // The file name to offer the app the download under (`{name}`), or why Options leave it to
 // the browser (`{left, name}`), or null: the browser keeps it and there is nothing to say (not a
-// web address, paused, Alt held, a form that can't be posted again, MDM not reached).
-// `clicked`: a link just clicked without Alt (Safari's `link`, see `altClicked`).
+// web address, paused, the bypass key held, a form that can't be posted again, MDM not reached).
+// `clicked`: a link just clicked without the bypass key (Safari's `link`, see `altClicked`).
 async function candidate(item, url, clicked = false) {
   if (!/^https?:/i.test(url)) return null; // blob:, data:, file: stay the browser's
   const { paused } = await ext.storage.local.get({ paused: false });
   if (paused) return null;
   if (await onPausedSite(item, url)) return null; // the popup's "Pause on this site" (#2741)
   const first = firstUrl(item);
-  if (altClicked(item, url, first, clicked) || postOf(first) === null) return null; // Alt; a form not to post again
+  if (altClicked(item, url, first, clicked) || postOf(first) === null) return null; // the bypass key; a form not to post again
   if (DRIVE_PRINT_PDF.test(first) || DRIVE_PRINT_PDF.test(url)) return null;
   if (colabRuntimeProxy(first, url)) return null;
   if (telegramWebStream(first, url)) return null;
@@ -3319,7 +3326,7 @@ async function offer(item, url, name, nameGuessed = false) {
 }
 
 // Safari: a link clicked in a page (page.js) that may be a download, offered as the browser's own
-// downloads are: through `candidate` (Options' rules, Alt, pause) then `offer`. `{taken: true}`
+// downloads are: through `candidate` (Options' rules, the bypass key, pause) then `offer`. `{taken: true}`
 // when the app took it; else page.js lets the click go on, so nothing is lost. The link's file
 // name is its `download` attribute's (`name`), else its address's (Safari names a download only
 // when it starts, which is too late).
@@ -3546,7 +3553,7 @@ if (SAFARI) {
 // Options → General in the app: also take the listed types the browser shows or plays when a
 // link leads to one, or a page shows one in a frame, an <embed> or an <object> (a course's PDF,
 // #1087). Chromium: a session rule marks such answers as attachments, so they come down the
-// download path above (where the rules and Alt apply). Firefox: taken from the answer as a
+// download path above (where the rules and the bypass key apply). Firefox: taken from the answer as a
 // download is (`headersReceived`), else it opens. A file a page's script fetches (its own PDF
 // viewer reading it, then showing what it read) stays the page's: taken, the page would get
 // nothing and say the file failed to load.
@@ -4763,10 +4770,10 @@ async function pageMessage(m, sender) {
     }
     return { ok: true };
   }
-  // Alt held on a link: as the button went down, and at the click (page.js).
+  // The bypass key held on a link: as the button went down, and at the click (page.js).
   if (m.type === "bypass" && typeof m.url === "string") {
-    // The same press says itself twice (button down, then click); a later Alt+click on the
-    // same link is a new one, and lets its own download through.
+    // The same press says itself twice (button down, then click); a later bypass-key click on
+    // the same link is a new one, and lets its own download through.
     const was = bypass.get(m.url);
     const samePress = was && Date.now() - was.at < BYPASS_PRESS_MS;
     bypass.set(m.url, { at: Date.now(), tab: tab.id, page: page || "", used: Boolean(samePress && was.used) });
@@ -4844,8 +4851,9 @@ async function popupMessage(m) {
     const { declined } = await ext.storage.local.get({ declined: null });
     const remote = await remoteTarget();
     const remotes = (await readRemotes()).map((x) => x.url);
-    if (remote) return { connected: true, why: null, remote: remote.url, remotes, version: VERSION, paused, declined };
-    return { connected: Boolean(r) && (!s.why || s.why === "update-app"), why: s.why, app: s.app, remote: null, remotes, version: VERSION, paused, declined };
+    const bypassKey = cleanBypassKey(r && r.bypassKey);
+    if (remote) return { connected: true, why: null, remote: remote.url, remotes, version: VERSION, paused, declined, bypassKey };
+    return { connected: Boolean(r) && (!s.why || s.why === "update-app"), why: s.why, app: s.app, remote: null, remotes, version: VERSION, paused, declined, bypassKey };
   }
   if (m.type === "remote-pair" && typeof m.url === "string" && typeof m.code === "string") return remotePair(m.url, m.code);
   if (m.type === "remote-select" && typeof m.url === "string") return remoteSelect(m.url);

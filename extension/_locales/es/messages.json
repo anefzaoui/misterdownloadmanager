@@ -186,7 +186,13 @@
     "message": "La extensión no tiene permiso para leer este sitio (acceso al sitio del navegador)."
   },
   "popup_alt": {
-    "message": "Mantén pulsado Alt mientras haces clic en un enlace para que lo descargue el navegador."
+    "message": "Mantén pulsado $key$ mientras haces clic en un enlace para que lo descargue el navegador.",
+    "placeholders": {
+      "key": {
+        "content": "$1",
+        "example": "Alt"
+      }
+    }
   },
   "popup_media": {
     "message": "Contenido multimedia en esta página"

@@ -186,7 +186,13 @@
     "message": "Die Erweiterung darf diese Website nicht lesen (Websitezugriff des Browsers)."
   },
   "popup_alt": {
-    "message": "Halten Sie Alt gedrückt, während Sie auf einen Link klicken, damit der Browser ihn herunterlädt."
+    "message": "Halten Sie $key$ gedrückt, während Sie auf einen Link klicken, damit der Browser ihn herunterlädt.",
+    "placeholders": {
+      "key": {
+        "content": "$1",
+        "example": "Alt"
+      }
+    }
   },
   "popup_media": {
     "message": "Medien auf dieser Seite"

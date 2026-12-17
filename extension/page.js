@@ -1,9 +1,10 @@
 // Mister Download Manager's link watcher (a content script, in every page and frame):
-//  - a link clicked with Alt held (Option on a Mac) is the browser's to download (background.js
-//    leaves its download alone), the key the app's help names for it. The background hears of
-//    it as the button goes down, before the browser can start a download. The link is then
-//    followed as a plain click follows it, once the background knows, in every browser (#332,
-//    #1494): the browser's own Alt+click is stopped. Chromium and Safari would save the link
+//  - a link clicked with the bypass key held (Options → General → Keys; Alt, or Option on a Mac,
+//    unless the app chose another) is the browser's to download (background.js leaves its
+//    download alone), the key the app's help names for it. The background hears of it as the
+//    button goes down, before the browser can start a download. The link is then followed as a
+//    plain click follows it, once the background knows, in every browser (#332, #1494): the
+//    browser's own handling of that click is stopped. Chromium and Safari would save the link
 //    without opening it ("download link"), which saves a bot check's page ("Just a moment...")
 //    instead of letting its script run; followed, the check runs in the tab and the download
 //    that comes after it stays the browser's. Firefox does nothing with that click (it saves
@@ -30,13 +31,42 @@
     }
   };
 
-  // ---- stored rules: magnet links (#2025) and Safari's file types ---------------------------
+  // ---- stored rules: the bypass key, magnet links (#2025) and Safari's file types ------------
 
   let patterns = [];
   // The app's Torrent settings leave .torrent files to the browser (#1058).
   let noTorrents = false;
   let takesMagnets = false;
+  // The key held while clicking a link to leave its download to the browser (Options → General
+  // → Keys: Alt, Ctrl, Shift or Delete/Del; Alt for an older background or none). Mouse events
+  // carry the modifiers, but not Delete: this hears Delete on the keys themselves.
+  const MODIFIERS = ["ctrlKey", "altKey", "shiftKey", "metaKey"];
+  const modOf = (key) =>
+    key === "Ctrl"
+      ? "ctrlKey"
+      : key === "Shift"
+        ? "shiftKey"
+        : key === "Delete" || key === "Del"
+          ? null
+          : "altKey";
+  let deleteHeld = false;
+  let bypassMod = "altKey";
+  const heldDelete = (e) => e.key === "Delete" || e.key === "Del";
+  const onKeyDown = (e) => {
+    if (heldDelete(e)) deleteHeld = true;
+  };
+  const onKeyUp = (e) => {
+    if (heldDelete(e)) deleteHeld = false;
+  };
+  const clearKeys = () => {
+    deleteHeld = false;
+  };
+  // Delete leaves every mouse modifier to the browser (Ctrl+click opens a new tab, and so on).
+  const bypassHeld = (e) => (bypassMod ? Boolean(e[bypassMod]) : deleteHeld);
+  const otherHeld = (e) => MODIFIERS.some((m) => m !== bypassMod && e[m]);
   const learn = (rules) => {
+    bypassMod = modOf(rules && rules.bypassKey);
+    if (bypassMod) deleteHeld = false;
     noTorrents = Boolean(rules && rules.torrents === false);
     // Only the switch that opens magnet links with MDM (`magnets`, #1958); rules stored before
     // it follow `torrents`, as background.js takesMagnets does.
@@ -86,7 +116,7 @@
     tell({ type: "link", url: a.href, ...(name ? { name } : {}) }).then((reply) => {
       if (reply && reply.taken) return;
       // Not the app's (Options, an excluded site, MDM not running): the click as it was, its
-      // Cmd/Shift/Ctrl too (a new tab or window stays one). This one isn't trusted, so `note`
+      // other modifiers too (a new tab or window stays one). This one isn't trusted, so `note`
       // leaves it alone.
       const keys = { ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey };
       try {
@@ -111,24 +141,25 @@
     return a && /^magnet:\?/i.test(a.href) ? a : null;
   };
 
-  // Alt held as the button goes down on a link: said before the click starts any download.
+  // The bypass key held as the button goes down on a link: said before the click starts any
+  // download.
   const press = (e) => {
-    if (!e.altKey || e.button > 1) return;
+    if (!bypassHeld(e) || e.button > 1) return;
     const a = linkOf(e);
     if (a) tell({ type: "bypass", url: a.href });
   };
 
-  // An Alt+click on a link the page left alone (no script of its own took it) is followed as a
-  // plain click once the background has it; the browser's own handling of it (Chromium's and
-  // Safari's save of the link, Firefox's nothing, or its save with browser.altClickSave) is
-  // stopped, so it happens once. Alt with Ctrl, Cmd or Shift (a new tab or window), the middle
-  // button: the browser's own, as they are. A `download` link is followed as such (the browser
-  // downloads it, under its name).
+  // A click with the bypass key on a link the page left alone (no script of its own took it) is
+  // followed as a plain click once the background has it; the browser's own handling of it
+  // (Chromium's and Safari's save of the link, Firefox's nothing, or its save with
+  // browser.altClickSave) is stopped, so it happens once. The bypass key with another modifier
+  // (a new tab or window), the middle button: the browser's own, as they are. A `download` link
+  // is followed as such (the browser downloads it, under its name).
   // A plain click on a magnet:? link is offered to MDM while Torrent settings take torrents (#2025).
   const follow = (e) => {
     if (e.button !== 0 || e.defaultPrevented) return;
-    if (e.altKey) {
-      if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (bypassHeld(e)) {
+      if (otherHeld(e)) return;
       const a = linkOf(e);
       if (!a) return;
       e.preventDefault();
@@ -136,7 +167,7 @@
       tell({ type: "bypass", url: a.href }).then(() => a.click());
       return;
     }
-    if (!takesMagnets || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (!takesMagnets || MODIFIERS.some((m) => e[m])) return;
     const a = magnetOf(e);
     if (!a) return;
     e.preventDefault();
@@ -153,7 +184,7 @@
   const note = (e) => {
     const a = linkOf(e);
     if (!a) return;
-    if (e.altKey) {
+    if (bypassHeld(e)) {
       tell({ type: "bypass", url: a.href });
       return;
     }
@@ -163,6 +194,11 @@
       if (type && !(noTorrents && /^torrent$/i.test(type)) && patterns.some((p) => p.test(type))) hold(e, a);
     }
   };
+  addEventListener("keydown", onKeyDown, true);
+  addEventListener("keyup", onKeyUp, true);
+  // A key held while the page loses focus never sends its keyup here.
+  addEventListener("blur", clearKeys, true);
+  addEventListener("visibilitychange", clearKeys, true);
   addEventListener("pointerdown", press, true);
   addEventListener("click", note, true);
   addEventListener("auxclick", note, true);
@@ -172,6 +208,10 @@
   globalThis.__mdmPage = {
     alive: () => Boolean(ext.runtime?.id),
     stop: () => {
+      removeEventListener("keydown", onKeyDown, true);
+      removeEventListener("keyup", onKeyUp, true);
+      removeEventListener("blur", clearKeys, true);
+      removeEventListener("visibilitychange", clearKeys, true);
       removeEventListener("pointerdown", press, true);
       removeEventListener("click", note, true);
       removeEventListener("auxclick", note, true);
