@@ -6062,6 +6062,44 @@ const ask = (listeners) => (m, sender) => new Promise((r) => listeners.message(m
   }
   ok("#332: Alt / Option+click: the link, its redirect, a script's download after it, once; Chrome, Firefox, Safari orders");
 }
+// One bypass click leaves one download to the browser: once that download has gone through, the
+// same link is MDM's again. A plain click on a link cancels a bypass still waiting on a bot
+// check, so a normal click on the same link is MDM's too.
+{
+  const clock = { t: Date.now() };
+  class FakeDate extends Date {
+    static now() {
+      return clock.t;
+    }
+  }
+  const page = { id: "ours", url: "https://site.test/files", frameId: 0, tab: { id: 3, url: "https://site.test/files" } };
+  const { api, calls, listeners } = fakeApi({ firefox: false });
+  load(api, false, { Date: FakeDate });
+  const send = (m) => new Promise((r) => listeners.message(m, page, (v) => r(JSON.parse(JSON.stringify(v)))));
+  const kept = async (item) => {
+    let suggested = false;
+    listeners.determining(item, () => (suggested = true));
+    await settle();
+    return suggested;
+  };
+  // One bypass click, one bypassed download: the same link again is MDM's, even inside the minute.
+  await send({ type: "bypass", url: "https://site.test/one.zip" });
+  assert.ok(await kept({ id: 80, url: "https://site.test/one.zip", referrer: "https://site.test/files", filename: "one.zip" }), "the bypassed download");
+  clock.t += 3000;
+  assert.ok(!(await kept({ id: 81, url: "https://site.test/one.zip", referrer: "https://site.test/files", filename: "one.zip" })), "the same link again, still inside the minute");
+  assert.equal(natives(calls).length, 1, "MDM took the second");
+  // A new bypass click on it is a new leave.
+  calls.length = 0;
+  await send({ type: "bypass", url: "https://site.test/one.zip" });
+  assert.ok(await kept({ id: 82, url: "https://site.test/one.zip", referrer: "https://site.test/files", filename: "one.zip" }), "a new bypass click");
+  // A pending bypass (a bot check still running) is cancelled by a plain click on the link.
+  calls.length = 0;
+  await send({ type: "bypass", url: "https://site.test/check" });
+  await send({ type: "plain-click", url: "https://site.test/check" });
+  assert.ok(!(await kept({ id: 83, url: "https://site.test/check", referrer: "https://site.test/files", filename: "check.zip" })), "a plain click cancels the pending bypass");
+  assert.equal(natives(calls).length, 1, "MDM took it");
+  ok("one bypass click leaves one download to the browser; a plain click cancels a pending bypass");
+}
 // A private window's download goes as one; a tab opened only for it closes with it.
 {
   const { api, calls, listeners } = fakeApi({ firefox: true });
@@ -6913,6 +6951,10 @@ for (const here of [true, false]) {
   await t.settle();
   assert.ok(a.clicks === 1 && !a.again.ctrlKey && a.again.isTrusted !== true, "Ctrl: followed as a plain click");
   assert.deepEqual(t.sent.slice(0, 2), [{ type: "bypass", url: "https://x.test/go?f=k" }, { type: "bypass", url: "https://x.test/go?f=k" }], "said at the press and the click");
+  // A plain click on the same link cancels the bypass still pending on it.
+  ({ a, e } = t.click("https://x.test/go?f=k"));
+  await t.settle();
+  assert.deepEqual(t.sent.at(-1), { type: "plain-click", url: "https://x.test/go?f=k" }, "a plain click cancels the pending bypass");
   // Ctrl with another modifier opens a tab or window: that is the browser's own, but said.
   for (const keys of [{ shiftKey: true }, { metaKey: true }, { altKey: true }, { button: 1 }]) {
     ({ a, e } = t.click("https://x.test/go?f=m", { ctrlKey: true, ...keys }));

@@ -1404,7 +1404,9 @@ const BYPASS_PRESS_MS = 2000;
 // never one that follows a bypass-key click.
 function altClicked(item, url, first, clicked = false) {
   forget(bypass, BYPASS_CHECK_MS);
-  const exact = [item.url, url, first].map((u) => u && bypass.get(u)).find(Boolean);
+  // One bypass click leaves one download to the browser: a used entry doesn't match again, so a
+  // normal click on the same link later is MDM's until the bypass key is held once more.
+  const exact = [item.url, url, first].map((u) => u && bypass.get(u)).find((b) => b && !b.used);
   if (exact) {
     exact.used = true;
     dbg("download-left", { why: "exact-url", url, ageMs: Date.now() - exact.at });
@@ -4857,6 +4859,13 @@ async function pageMessage(m, sender) {
     const samePress = was && Date.now() - was.at < BYPASS_PRESS_MS;
     bypass.set(m.url, { at: Date.now(), tab: tab.id, page: page || "", used: Boolean(samePress && was.used) });
     dbg("bypass-message", { url: m.url, samePress: Boolean(samePress), tab: tab.id });
+    return { ok: true };
+  }
+  // A plain click on a link supersedes a pending bypass on it: the link is MDM's again, so a
+  // bypass still waiting on a bot check doesn't take the download a normal click starts.
+  if (m.type === "plain-click" && typeof m.url === "string") {
+    bypass.delete(m.url);
+    dbg("bypass-cancel", { url: m.url });
     return { ok: true };
   }
   if (m.type === "video" && page) {

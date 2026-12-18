@@ -7,6 +7,8 @@
   names it, and MDM's failure advice and Link grabber use it too. A change applies without
   reopening the browser extension's popup or reloading the extension: the extension asks MDM
   for the current settings when the browser regains focus after being away (with a minute's
-  fallback). Downloads the
+  fallback). One click with the chosen key leaves one download to the browser; once it has gone
+  through the same link is MDM's again, and a plain click cancels a leave still pending.
+  Downloads the
   browser would show or play itself are still left to it with the "Also take files the browser
   would open" box off.

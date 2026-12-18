@@ -38,6 +38,15 @@
       return Promise.resolve(null);
     }
   };
+  // Links this page told the background were bypass-clicked, still within the bypass window: a
+  // plain click on one cancels that pending bypass, so the download it starts is MDM's.
+  const bypassed = new Map();
+  const bypassSent = (url) => {
+    const now = Date.now();
+    for (const [u, at] of bypassed) if (now - at > 60000) bypassed.delete(u);
+    bypassed.set(url, now);
+    return tell({ type: "bypass", url });
+  };
 
   // ---- stored rules: the bypass key, magnet links (#2025) and Safari's file types ------------
 
@@ -215,7 +224,7 @@
     const a = linkOf(e);
     if (a) {
       dbg("press", { url: a.href, ...keysOf(e) });
-      tell({ type: "bypass", url: a.href });
+      bypassSent(a.href);
     }
   };
 
@@ -236,7 +245,7 @@
       if (!a) return;
       e.preventDefault();
       // Not trusted: `note` and `follow` leave this click alone.
-      tell({ type: "bypass", url: a.href }).then(() => a.click());
+      bypassSent(a.href).then(() => a.click());
       return;
     }
     if (!takesMagnets || MODIFIERS.some((m) => e[m])) return;
@@ -258,8 +267,14 @@
     if (!a) return;
     dbg("click", { phase: "note", url: a.href, type: e.type, defaultPrevented: e.defaultPrevented, ...keysOf(e) });
     if (bypassHeld(e)) {
-      tell({ type: "bypass", url: a.href });
+      bypassSent(a.href);
       return;
+    }
+    // A plain left click on a link cancels a pending bypass on it (a bot check's, still waiting):
+    // the download this click starts is MDM's.
+    if (e.type === "click" && e.button === 0 && !MODIFIERS.some((m) => e[m]) && bypassed.has(a.href)) {
+      bypassed.delete(a.href);
+      tell({ type: "plain-click", url: a.href });
     }
     // Safari: a plain click (or Cmd/Shift: a link opened elsewhere is held the same).
     if (SAFARI && e.type === "click" && e.button === 0 && patterns.length) {
