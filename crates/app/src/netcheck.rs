@@ -1026,6 +1026,13 @@ impl Watch {
         if let Some(h) = url.host_str() {
             self.hosts.insert(h.to_owned());
         }
+        if id.is_none() {
+            // #3335: said in the log, and kept for the next download that fails (no notice).
+            tracing::info!(
+                "network check: MDM's own request to {} failed ({symptom:?}); kept for the next download that fails",
+                url.host_str().unwrap_or_default()
+            );
+        }
         self.own_failed |= id.is_none();
         self.waiting.push((id, symptom, url.clone()));
         if self.waiting.len() > MOST_WAITING {
