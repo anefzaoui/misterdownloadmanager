@@ -246,7 +246,8 @@ impl Deleter {
     /// (`dialogs::tell`), which `wake` has drawn.
     pub fn new(wake: impl Fn() + Send + Sync + 'static) -> Deleter {
         Deleter::with_bin(
-            |p| std::fs::remove_file(p),
+            // Through a folder's grant on a removable drive (#3243), else by path.
+            |p| mdm_engine::docs::remove_file(p),
             crate::trash::to_bin,
             move |failures| {
                 if let Some(text) = failures_text(&failures) {

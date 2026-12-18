@@ -3525,6 +3525,11 @@ These ship in a later version, when they're ready.
 
 ### Being built
 
+- ✅ Android: downloads into a folder picked on an SD card or a USB drive work on Android 11 and
+  later: MDM writes there through the access the folder picker grants (and keeps it across
+  restarts) instead of the folder's path, which Android refuses; a file already there is never
+  overwritten ([#3243](https://github.com/anefzaoui/misterdownloadmanager/issues/3243), in
+  [#2736](https://github.com/anefzaoui/misterdownloadmanager/issues/2736))
 - ✅ Android: a downloaded .apk installs from MDM: the full edition hands it to Android's installer
   (which asks once to allow MDM under "Install unknown apps"); the Google Play edition, which may
   not install apps, opens its folder in Files instead
