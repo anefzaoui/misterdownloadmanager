@@ -3530,6 +3530,10 @@ These ship in a later version, when they're ready.
   link or shared to MDM goes to Download video, not downloaded as a file
   ([discussion #3269](https://github.com/anefzaoui/misterdownloadmanager/discussions/3269),
   [#3277](https://github.com/anefzaoui/misterdownloadmanager/issues/3277), in
+- ✅ Android: a downloaded .apk installs from MDM: the full edition hands it to Android's installer
+  (which asks once to allow MDM under "Install unknown apps"); the Google Play edition, which may
+  not install apps, opens its folder in Files instead
+  ([#3248](https://github.com/anefzaoui/misterdownloadmanager/issues/3248), in
   [#2736](https://github.com/anefzaoui/misterdownloadmanager/issues/2736))
 - ✅ YouTube: `"The page needs to be reloaded"` is recognised as an out-of-date yt-dlp failure, and
   a Look up that fails on a system yt-dlp says so, offers **Use MDM's own copy** and looks the page
