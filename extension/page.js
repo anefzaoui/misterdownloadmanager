@@ -71,19 +71,15 @@
   let learnedKey = null;
   let learnedAt = 0;
   let rulesAskedAt = 0;
-  // The page was left (window lost focus or hidden): a key pressed after coming back asks for
-  // the rules even if the last learned ones are recent, so a change made in Options applies.
+  // The page was left (window lost focus or hidden): returning to it asks for the rules even if
+  // the last learned ones are recent, so a change made in Options applies to the next click.
   let pageAway = false;
-  // Keys that may be Options' bypass key: pressing one before a click asks the background for
-  // the rules as they are now, so a change in Options applies to that click without the popup.
-  const BYPASS_KEYS_DOWN = new Set(["Alt", "Control", "Shift", "Delete", "Del"]);
   const heldDelete = (e) => e.key === "Delete" || e.key === "Del";
   const onKeyDown = (e) => {
     if (heldDelete(e)) {
       deleteHeld = true;
       dbg("delete-key", { event: "down", key: e.key, code: e.code, held: deleteHeld, bypassMod });
     }
-    if (!e.repeat && BYPASS_KEYS_DOWN.has(e.key)) askRulesSoon();
   };
   const onKeyUp = (e) => {
     if (heldDelete(e)) {
@@ -146,13 +142,13 @@
   };
   // Ask the background for the rules as they are now (it refreshes from the host when stale),
   // at most once a second and only when the last learned ones are not fresh — unless the page
-  // was left, when a key press must ask regardless. The reply carries them too, so a page that
-  // missed a storage change catches up.
+  // was left, when returning to it must ask regardless. The reply carries them too, so a page
+  // that missed a storage change catches up.
   const askRulesSoon = () => {
     const now = Date.now();
     if (!pageAway && (now - learnedAt < 1500 || now - rulesAskedAt < 1000)) return;
     rulesAskedAt = now;
-    dbg("key-ask-rules", { key: learnedKey, learnedAt, at: now, away: pageAway });
+    dbg("page-ask-rules", { key: learnedKey, learnedAt, at: now, away: pageAway });
     tell({ type: "rules" }).then((reply) => {
       if (reply && reply.rules) {
         pageAway = false;

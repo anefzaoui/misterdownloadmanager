@@ -6895,6 +6895,7 @@ for (const here of [true, false]) {
       return { a, e };
     };
     const blur = () => { if (handlers.blur) handlers.blur({}); };
+    const focus = () => { if (handlers["focus:bubble"]) handlers["focus:bubble"]({}); };
     const changeRules = (next) => {
       const old = stored.rules;
       stored.rules = next;
@@ -6904,7 +6905,7 @@ for (const here of [true, false]) {
     const setRules = (next) => {
       stored.rules = next;
     };
-    return { blur, changeRules, click, keyDown, keyUp, sent, setRules, settle };
+    return { blur, changeRules, click, focus, keyDown, keyUp, sent, setRules, settle };
   };
   let t = await run({ safari: true, taken: true });
   let { a, e } = t.click("https://x.test/f/a.zip");
@@ -7066,55 +7067,27 @@ for (const here of [true, false]) {
   assert.ok(!e.defaultPrevented && t.sent.length === afterHeld, "a lost keyup does not bypass the next click");
   ok("Delete: a trusted click ends the press, so a lost keyup cannot bypass every later click");
 
-  // A bypass-key keydown asks the background for the rules when the last learned ones are old,
-  // so Options' change applies to the click that follows. The answer's rules are learned, and a
-  // held Delete is not cleared by them; changing the key away from Delete ends the held press.
-  {
-    const clock = { t: Date.now() };
-    class FakeDate extends Date {
-      static now() {
-        return clock.t;
-      }
-    }
-    t = await run({
-      firefox: false,
-      taken: true,
-      Date: FakeDate,
-      rules: { types: "ZIP", capture: true, torrents: true, bypassKey: "Delete" },
-    });
-    const rulesSent = () => t.sent.filter((m) => m.type === "rules").length;
-    t.keyDown("Delete");
-    await t.settle();
-    assert.equal(rulesSent(), 0, "fresh rules: the key asks nothing");
-    t.keyUp("Delete");
-    clock.t += 5000;
-    t.keyDown("Delete");
-    await t.settle();
-    assert.equal(rulesSent(), 1, "an old key press asks for the rules");
-    ({ a, e } = t.click("https://x.test/go?f=held"));
-    await t.settle();
-    assert.ok(e.defaultPrevented && a.clicks === 1, "the held Delete still bypasses after the refresh");
-    t.keyUp("Delete");
-    // Ctrl is a candidate key too; a key that cannot be the bypass key is not asked for.
-    clock.t += 5000;
-    t.keyDown("a");
-    await t.settle();
-    assert.equal(rulesSent(), 1, "an ordinary key asks nothing");
-    t.keyDown("Control");
-    await t.settle();
-    assert.equal(rulesSent(), 2, "Ctrl asks for the rules");
-    // Changing the key away from Delete ends a held Delete.
-    t.keyDown("Delete");
-    t.changeRules({ types: "ZIP", capture: true, torrents: true, bypassKey: "Alt" });
-    ({ a, e } = t.click("https://x.test/go?f=switched"));
-    await t.settle();
-    assert.ok(!e.defaultPrevented && a.clicks === 0, "a changed key no longer uses the held Delete");
-    ok("Options' bypass key is asked for on a keydown before the click, when stale");
-  }
+  // A rules refresh reaching the page while Delete is held must not clear it (the keydown that
+  // asked for the refresh is often the Delete press of the click about to happen); changing the
+  // key away from Delete ends the held press.
+  t = await run({ firefox: false, taken: true, rules: { types: "ZIP", capture: true, torrents: true, bypassKey: "Delete" } });
+  t.keyDown("Delete");
+  t.changeRules({ types: "ZIP", capture: true, torrents: true, bypassKey: "Delete" });
+  ({ a, e } = t.click("https://x.test/go?f=held"));
+  await t.settle();
+  assert.ok(e.defaultPrevented && a.clicks === 1, "a same-key refresh keeps the held Delete");
+  t.keyUp("Delete");
+  t.keyDown("Delete");
+  t.changeRules({ types: "ZIP", capture: true, torrents: true, bypassKey: "Alt" });
+  ({ a, e } = t.click("https://x.test/go?f=switched"));
+  await t.settle();
+  assert.ok(!e.defaultPrevented && a.clicks === 0, "a changed key no longer uses the held Delete");
+  ok("a rules refresh keeps a held Delete when the key stays Delete, and clears it when the key changes");
 
   // The scenario: the key was Delete and link A was bypassed; the page is left, Options changes
-  // the key to Alt, and back in the page a key press asks for the rules at once (even if the last
-  // learned ones were fresh), so Alt+click bypasses and a Delete+click does not.
+  // the key to Alt, and returning to the page (focus) asks for the rules at once (even if the
+  // last learned ones were fresh), so Alt+click bypasses and a Delete+click does not. A keydown
+  // after leaving asks nothing by itself: the focus return is the trigger.
   {
     t = await run({
       firefox: false,
@@ -7129,7 +7102,10 @@ for (const here of [true, false]) {
     const beforeAsk = t.sent.filter((m) => m.type === "rules").length;
     t.keyDown("Alt");
     await t.settle();
-    assert.equal(t.sent.filter((m) => m.type === "rules").length, beforeAsk + 1, "a key press after leaving asks for the rules");
+    assert.equal(t.sent.filter((m) => m.type === "rules").length, beforeAsk, "a key press alone asks nothing");
+    t.focus();
+    await t.settle();
+    assert.equal(t.sent.filter((m) => m.type === "rules").length, beforeAsk + 1, "returning to the page asks for the rules");
     ({ a, e } = t.click("https://x.test/b.zip", { altKey: true }));
     await t.settle();
     assert.ok(e.defaultPrevented && a.clicks === 1, "Alt+click B bypasses with the new key");
@@ -7140,7 +7116,7 @@ for (const here of [true, false]) {
       !e.defaultPrevented && a.clicks === 0 && t.sent.filter((m) => m.type === "bypass" && m.url === "https://x.test/c.zip").length === bypassForC,
       "Delete+click C does not bypass",
     );
-    ok("after leaving the page, a key press asks for the changed bypass key before the click");
+    ok("after leaving the page, returning to it asks for the changed bypass key before the click");
   }
 
   // #2025: plain clicks on magnet:? links in every browser while rules take torrents; modifier
