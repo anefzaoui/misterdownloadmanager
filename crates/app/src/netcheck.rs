@@ -1891,7 +1891,10 @@ mod tests {
         let mut w = Watch::default();
         w.failed(None, &feed, Symptom::NoName);
         w.poll(&ctx);
-        assert!(w.job.is_none(), "a check started for the update check alone");
+        assert!(
+            w.job.is_none(),
+            "a check started for the update check alone"
+        );
     }
 
     /// The real queries, read-only, on this computer: `cargo test -p mdm-app --lib
