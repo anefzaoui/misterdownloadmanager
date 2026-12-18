@@ -51,6 +51,7 @@ fn wait_until(app: &mut Child, data: &Path, what: &str, wait: Duration, done: im
             panic!("the app closed ({status}) before {what}:\n{text}");
         }
         assert!(Instant::now() < until, "no {what} after {wait:?}:\n{text}");
+        // sleep-ok: the pause between two looks at the log
         std::thread::sleep(Duration::from_millis(100));
     }
 }
@@ -142,8 +143,7 @@ fn download_complete_does_not_wait_for_the_graphics_card() {
             || log(&data).contains("window opened: complete-1"),
         );
         let opened = queued.elapsed();
-        // Long enough for the frames after it to be logged too.
-        std::thread::sleep(Duration::from_secs(3));
+        // The window thread logs a slow frame as the frame ends, before the windows it opened.
         let text = log(&data);
         let after = &text[text.find("gpu busy:").unwrap()..];
         let slow = slow_frames(after);
@@ -173,6 +173,7 @@ fn download_complete_does_not_wait_for_the_graphics_card() {
     second_launch(&data, &["/exit"]);
     let until = Instant::now() + Duration::from_secs(60);
     while app.try_wait().unwrap().is_none() && Instant::now() < until {
+        // sleep-ok: the pause between two looks at the app's exit
         std::thread::sleep(Duration::from_millis(250));
     }
     let _ = app.kill();
