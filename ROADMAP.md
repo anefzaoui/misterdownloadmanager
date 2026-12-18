@@ -3525,11 +3525,23 @@ These ship in a later version, when they're ready.
 
 ### Being built
 
+- ✅ Android: Helpers no longer lists Node.js, which has no build for Android and so could only
+  fail to install; video pages run their JavaScript with the app's own QuickJS
+  ([#3359](https://github.com/anefzaoui/misterdownloadmanager/issues/3359), in
+- ✅ Android and computers: downloads paused by hand stay paused when a playlist, Batch download's
+  or Link grabber's links are started in the same queue; only the new ones start
+  ([#3241](https://github.com/anefzaoui/misterdownloadmanager/issues/3241), in
 - ✅ Android and computers: a TikTok short link (`vm.tiktok.com`, `vt.tiktok.com`, `tiktok.com/t/`)
   or a Facebook reel's or video's share link (`facebook.com/share/r/`, `share/v/`) given to Add a
   link or shared to MDM goes to Download video, not downloaded as a file
   ([discussion #3269](https://github.com/anefzaoui/misterdownloadmanager/discussions/3269),
   [#3277](https://github.com/anefzaoui/misterdownloadmanager/issues/3277), in
+- ✅ Android: the APKs carry a v1 (JAR) signature too, for package installers that read only
+  that kind; the release check requires v1, v2 and v3
+  (in [#2736](https://github.com/anefzaoui/misterdownloadmanager/issues/2736))
+- ✅ Android browser: a page's "open in app" link that MDM itself would take opens in the
+  tab, its file downloaded with the page's cookies and back to the page, instead of reaching
+  MDM as if another app had shared it (in [#2736](https://github.com/anefzaoui/misterdownloadmanager/issues/2736))
 - ✅ Android browser: the shield counts each page from its first request, an app-like site's
   pages too, and the address bar follows them; Close private tabs leaves the shown page's
   address in the bar
@@ -3539,6 +3551,13 @@ These ship in a later version, when they're ready.
   not install apps, opens its folder in Files instead
   ([#3248](https://github.com/anefzaoui/misterdownloadmanager/issues/3248), in
   [#2736](https://github.com/anefzaoui/misterdownloadmanager/issues/2736))
+- ✅ Android and computers: downloads started together (a playlist's videos, a queue's files) no
+  longer start beyond the free space: each one's check counts what the others on the same drive
+  still need ([#3228](https://github.com/anefzaoui/misterdownloadmanager/issues/3228), in
+  [#2736](https://github.com/anefzaoui/misterdownloadmanager/issues/2736))
+- ✅ Android: a download added with Later isn't listed (or counted on Home) while the Download later
+  sheet asks for its queue; Back cancels the add, so it no longer shows and then vanishes
+  ([#2736](https://github.com/anefzaoui/misterdownloadmanager/issues/2736))
 - ✅ YouTube: `"The page needs to be reloaded"` is recognised as an out-of-date yt-dlp failure, and
   a Look up that fails on a system yt-dlp says so, offers **Use MDM's own copy** and looks the page
   up again once it is in; the browser's video menu shows the same note
