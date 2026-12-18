@@ -6100,6 +6100,44 @@ const ask = (listeners) => (m, sender) => new Promise((r) => listeners.message(m
   assert.equal(natives(calls).length, 1, "MDM took it");
   ok("one bypass click leaves one download to the browser; a plain click cancels a pending bypass");
 }
+// The scenario: Delete bypassed link A; the user leaves for the app, changes the key to Alt and
+// returns. A key press asks for the rules and gets Alt: Alt+click B bypasses, a Delete click C
+// is MDM's. Link A's bypass entry doesn't affect them.
+{
+  const clock = { t: Date.now() };
+  class FakeDate extends Date {
+    static now() {
+      return clock.t;
+    }
+  }
+  const page = { id: "ours", url: "https://site.test/files", frameId: 0, tab: { id: 3, url: "https://site.test/files" } };
+  const rules = { types: "ZIP", capture: true, opened: true, bypassKey: "Delete" };
+  const { api, listeners } = fakeApi({ firefox: false, rules });
+  const ctx = load(api, false, { Date: FakeDate });
+  await settle();
+  const send = (m) => new Promise((r) => listeners.message(m, page, (v) => r(JSON.parse(JSON.stringify(v)))));
+  const kept = async (item) => {
+    let suggested = false;
+    listeners.determining(item, () => (suggested = true));
+    await settle();
+    return suggested;
+  };
+  await send({ type: "bypass", url: "https://site.test/a.zip" });
+  assert.ok(await kept({ id: 90, url: "https://site.test/a.zip", referrer: "https://site.test/files", filename: "a.zip" }), "Delete+click A bypassed");
+  clock.t += 5000;
+  listeners.focusChanged(-1);
+  await settle();
+  rules.bypassKey = "Alt";
+  listeners.focusChanged(1);
+  await settle();
+  assert.equal(ctx.__mdmDebugState().rules.bypassKey, "Alt", "returning to the browser refreshed the key");
+  const asked = await send({ type: "rules" });
+  assert.equal(asked.rules.bypassKey, "Alt", "a key press's rules question gets Alt");
+  await send({ type: "bypass", url: "https://site.test/b.zip" });
+  assert.ok(await kept({ id: 91, url: "https://site.test/b.zip", referrer: "https://site.test/files", filename: "b.zip" }), "Alt+click B bypassed");
+  assert.ok(!(await kept({ id: 92, url: "https://site.test/c.zip", referrer: "https://site.test/files", filename: "c.zip" })), "Delete+click C is MDM's");
+  ok("changing the key while away applies on return: Alt+click B bypasses, Delete+click C doesn't");
+}
 // A private window's download goes as one; a tab opened only for it closes with it.
 {
   const { api, calls, listeners } = fakeApi({ firefox: true });
@@ -6862,7 +6900,11 @@ for (const here of [true, false]) {
       stored.rules = next;
       if (onStorage) onStorage({ rules: { oldValue: old, newValue: next } }, "local");
     };
-    return { blur, changeRules, click, keyDown, keyUp, sent, settle };
+    // The rules the background would answer with, changed without a storage event.
+    const setRules = (next) => {
+      stored.rules = next;
+    };
+    return { blur, changeRules, click, keyDown, keyUp, sent, setRules, settle };
   };
   let t = await run({ safari: true, taken: true });
   let { a, e } = t.click("https://x.test/f/a.zip");
@@ -7068,6 +7110,37 @@ for (const here of [true, false]) {
     await t.settle();
     assert.ok(!e.defaultPrevented && a.clicks === 0, "a changed key no longer uses the held Delete");
     ok("Options' bypass key is asked for on a keydown before the click, when stale");
+  }
+
+  // The scenario: the key was Delete and link A was bypassed; the page is left, Options changes
+  // the key to Alt, and back in the page a key press asks for the rules at once (even if the last
+  // learned ones were fresh), so Alt+click bypasses and a Delete+click does not.
+  {
+    t = await run({
+      firefox: false,
+      taken: true,
+      rules: { types: "ZIP", capture: true, torrents: true, bypassKey: "Delete" },
+    });
+    ({ a, e } = t.click("https://x.test/a.zip", { deleteKey: true }));
+    await t.settle();
+    assert.ok(e.defaultPrevented && a.clicks === 1, "Delete+click A bypasses");
+    t.blur();
+    t.setRules({ types: "ZIP", capture: true, torrents: true, bypassKey: "Alt" });
+    const beforeAsk = t.sent.filter((m) => m.type === "rules").length;
+    t.keyDown("Alt");
+    await t.settle();
+    assert.equal(t.sent.filter((m) => m.type === "rules").length, beforeAsk + 1, "a key press after leaving asks for the rules");
+    ({ a, e } = t.click("https://x.test/b.zip", { altKey: true }));
+    await t.settle();
+    assert.ok(e.defaultPrevented && a.clicks === 1, "Alt+click B bypasses with the new key");
+    const bypassForC = t.sent.filter((m) => m.type === "bypass" && m.url === "https://x.test/c.zip").length;
+    ({ a, e } = t.click("https://x.test/c.zip", { deleteKey: true }));
+    await t.settle();
+    assert.ok(
+      !e.defaultPrevented && a.clicks === 0 && t.sent.filter((m) => m.type === "bypass" && m.url === "https://x.test/c.zip").length === bypassForC,
+      "Delete+click C does not bypass",
+    );
+    ok("after leaving the page, a key press asks for the changed bypass key before the click");
   }
 
   // #2025: plain clicks on magnet:? links in every browser while rules take torrents; modifier

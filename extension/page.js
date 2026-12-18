@@ -71,6 +71,9 @@
   let learnedKey = null;
   let learnedAt = 0;
   let rulesAskedAt = 0;
+  // The page was left (window lost focus or hidden): a key pressed after coming back asks for
+  // the rules even if the last learned ones are recent, so a change made in Options applies.
+  let pageAway = false;
   // Keys that may be Options' bypass key: pressing one before a click asks the background for
   // the rules as they are now, so a change in Options applies to that click without the popup.
   const BYPASS_KEYS_DOWN = new Set(["Alt", "Control", "Shift", "Delete", "Del"]);
@@ -92,10 +95,14 @@
     if (deleteHeld) dbg("delete-clear", { why, held: false });
     deleteHeld = false;
   };
-  const onBlur = () => clearKeys("blur");
+  const onBlur = () => {
+    pageAway = true;
+    clearKeys("blur");
+  };
   const onVisibility = () => {
     clearKeys("visibilitychange");
     if (globalThis.document?.visibilityState === "visible") askRulesSoon();
+    else if (globalThis.document?.visibilityState === "hidden") pageAway = true;
   };
   const onFocus = () => askRulesSoon();
   // Delete leaves every mouse modifier to the browser (Ctrl+click opens a new tab, and so on).
@@ -138,15 +145,19 @@
         : [];
   };
   // Ask the background for the rules as they are now (it refreshes from the host when stale),
-  // at most once a second and only when the last learned ones are not fresh. The reply carries
-  // them too, so a page that missed a storage change catches up.
+  // at most once a second and only when the last learned ones are not fresh — unless the page
+  // was left, when a key press must ask regardless. The reply carries them too, so a page that
+  // missed a storage change catches up.
   const askRulesSoon = () => {
     const now = Date.now();
-    if (now - learnedAt < 1500 || now - rulesAskedAt < 1000) return;
+    if (!pageAway && (now - learnedAt < 1500 || now - rulesAskedAt < 1000)) return;
     rulesAskedAt = now;
-    dbg("key-ask-rules", { key: learnedKey, learnedAt, at: now });
+    dbg("key-ask-rules", { key: learnedKey, learnedAt, at: now, away: pageAway });
     tell({ type: "rules" }).then((reply) => {
-      if (reply && reply.rules) learn(reply.rules);
+      if (reply && reply.rules) {
+        pageAway = false;
+        learn(reply.rules);
+      }
     });
   };
   const onStorage = (changes, area) => {
