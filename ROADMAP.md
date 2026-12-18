@@ -1135,6 +1135,7 @@ Released on 2026-12-14: everything below is in version 0.6.0.
   or the site's automatic captions), without the video
   ([#2542](https://github.com/anefzaoui/misterdownloadmanager/issues/2542), from
   [discussion #2521](https://github.com/anefzaoui/misterdownloadmanager/discussions/2521), in
+  [#2737](https://github.com/anefzaoui/misterdownloadmanager/issues/2737))
 - ✅ MDM's own ffmpeg on Linux (x64, ARM64, any distribution) and macOS 11 and later (Intel and
   Apple silicon), installed and kept up to date as on Windows, checked against MDM's signed list
   of builds; a system's ffmpeg is still used as it is, and a Flatpak keeps its runtime's (from
@@ -3511,6 +3512,7 @@ Released on 2026-12-14: everything below is in version 0.6.0.
 - ✅ Torrents: web seeds (a `.torrent` file's `url-list`, a magnet link's `ws=`): pieces come from
   the web servers a torrent names too, checked like any peer's, and a web seed that sends bad
   data is dropped ([#2155](https://github.com/anefzaoui/misterdownloadmanager/issues/2155), in
+  [#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
 - ✅ Torrents: **Stop sharing once other seeds reach** a number, counted from the trackers and the
   peers ([discussion #2746](https://github.com/anefzaoui/misterdownloadmanager/discussions/2746))
 - ✅ **Preview** plays a streamed video (HLS `.m3u8`, DASH) while it downloads: its pieces are
@@ -3528,19 +3530,22 @@ These ship in a later version, when they're ready.
 - ✅ Android: Helpers no longer lists Node.js, which has no build for Android and so could only
   fail to install; video pages run their JavaScript with the app's own QuickJS
   ([#3359](https://github.com/anefzaoui/misterdownloadmanager/issues/3359), in
+  [#2736](https://github.com/anefzaoui/misterdownloadmanager/issues/2736))
 - ✅ Android and computers: downloads paused by hand stay paused when a playlist, Batch download's
   or Link grabber's links are started in the same queue; only the new ones start
   ([#3241](https://github.com/anefzaoui/misterdownloadmanager/issues/3241), in
-- ✅ Android: downloads into a folder picked on an SD card or a USB drive work on Android 11 and
-  later: MDM writes there through the access the folder picker grants (and keeps it across
-  restarts) instead of the folder's path, which Android refuses; a file already there is never
-  overwritten ([#3243](https://github.com/anefzaoui/misterdownloadmanager/issues/3243), in
   [#2736](https://github.com/anefzaoui/misterdownloadmanager/issues/2736))
 - ✅ Android and computers: a TikTok short link (`vm.tiktok.com`, `vt.tiktok.com`, `tiktok.com/t/`)
   or a Facebook reel's or video's share link (`facebook.com/share/r/`, `share/v/`) given to Add a
   link or shared to MDM goes to Download video, not downloaded as a file
   ([discussion #3269](https://github.com/anefzaoui/misterdownloadmanager/discussions/3269),
   [#3277](https://github.com/anefzaoui/misterdownloadmanager/issues/3277), in
+  [#2736](https://github.com/anefzaoui/misterdownloadmanager/issues/2736))
+- ✅ Android: downloads into a folder picked on an SD card or a USB drive work on Android 11 and
+  later: MDM writes there through the access the folder picker grants (and keeps it across
+  restarts) instead of the folder's path, which Android refuses; a file already there is never
+  overwritten ([#3243](https://github.com/anefzaoui/misterdownloadmanager/issues/3243), in
+  [#2736](https://github.com/anefzaoui/misterdownloadmanager/issues/2736))
 - ✅ Android: the APKs carry a v1 (JAR) signature too, for package installers that read only
   that kind; the release check requires v1, v2 and v3
   (in [#2736](https://github.com/anefzaoui/misterdownloadmanager/issues/2736))
@@ -3570,6 +3575,16 @@ These ship in a later version, when they're ready.
 - ✅ Android: a download added with Later isn't listed (or counted on Home) while the Download later
   sheet asks for its queue; Back cancels the add, so it no longer shows and then vanishes
   ([#2736](https://github.com/anefzaoui/misterdownloadmanager/issues/2736))
+- ✅ Android: tapping or typing in a search box (Settings → Language → Find, for one) no longer
+  risks closing the app ([#2736](https://github.com/anefzaoui/misterdownloadmanager/issues/2736))
+- ✅ Android browser: the bottom bars and the page no longer flicker near the end of a page a
+  little taller than the screen, such as Google's home page
+  ([#3248](https://github.com/anefzaoui/misterdownloadmanager/issues/3248), in
+  [#2736](https://github.com/anefzaoui/misterdownloadmanager/issues/2736))
+- ✅ Android 8 and 9: the app starts again; 0.6.0 stopped before its first screen there, while
+  it set up what screen readers read
+  ([discussion #3281](https://github.com/anefzaoui/misterdownloadmanager/discussions/3281), in
+  [#2736](https://github.com/anefzaoui/misterdownloadmanager/issues/2736))
 - ✅ YouTube: `"The page needs to be reloaded"` is recognised as an out-of-date yt-dlp failure, and
   a Look up that fails on a system yt-dlp says so, offers **Use MDM's own copy** and looks the page
   up again once it is in; the browser's video menu shows the same note
