@@ -994,20 +994,34 @@ function refreshRules() {
 }
 
 // Options changed in the app reach the extension without opening the popup: the host reads
-// downloads.json fresh on every question, so a refresh when the browser regains focus, a tab
-// becomes active or a page gets a key press is enough. None while the stored rules are fresh.
-const RULES_FRESH_MS = 1500;
+// downloads.json fresh on every question. The local app's settings can only change while the
+// browser is not focused (server mode and the remote API have no settings route), so losing
+// focus marks the rules possibly changed and regaining it asks the host once. Tab switches ask
+// nothing; a minute's fallback covers a file edited by hand or a future API.
 const RULES_ASK_EVERY_MS = 1000;
-// A download's decision refreshes rules older than this, so a change in Options applies to the
-// very next download even without a focus change.
-const RULES_STALE_MS = 2000;
-async function refreshRulesSoon(maxAgeMs = RULES_FRESH_MS) {
+const RULES_MAX_AGE_MS = 60000;
+let rulesMayHaveChanged = false;
+// Kept in storage too: the worker may sleep while the browser is away.
+async function rulesAway() {
+  if (!rulesMayHaveChanged) {
+    const v = await ext.storage.local.get({ rulesMayHaveChanged: false });
+    if (v.rulesMayHaveChanged) rulesMayHaveChanged = true;
+  }
+  return rulesMayHaveChanged;
+}
+function rulesFreshNow() {
+  if (!rulesMayHaveChanged) return;
+  rulesMayHaveChanged = false;
+  ext.storage.local.set({ rulesMayHaveChanged: false }).catch(() => {});
+}
+async function refreshRulesSoon(maxAgeMs = RULES_MAX_AGE_MS, force = false) {
   const r = await storedRules();
   const now = Date.now();
-  if (r && now - r.at <= maxAgeMs) return r;
-  if (now - rulesAskedAt < RULES_ASK_EVERY_MS) return r;
+  const away = await rulesAway();
+  if (r && !away && now - r.at <= maxAgeMs) return r;
+  if (!force && now - rulesAskedAt < RULES_ASK_EVERY_MS) return asking || r;
   rulesAskedAt = now;
-  return refreshRules().catch(() => null);
+  return (await refreshRules().catch(() => null)) || r;
 }
 
 async function askRules() {
@@ -1029,6 +1043,7 @@ async function askRules() {
       at: Date.now(),
     };
     await ext.storage.local.set({ rules });
+    rulesFreshNow();
     dbg("host-rules", { ok: reply.ok, bypassKey: reply.bypassKey, storedKey: rules.bypassKey, capture: rules.capture, opened: rules.opened, minKb: rules.minKb, magnets: rules.magnets, at: rules.at });
     await syncOpenedRule();
     return rules;
@@ -1039,6 +1054,7 @@ async function askRules() {
     rules = { types: DEFAULT_TYPES, capture: true, excludedSites: "", excludedAddresses: [], opened: false, minKb: 0, torrents: true, magnets: true, bypassKey: "Alt", at: Date.now() };
     // Kept as the app's are: Safari's page.js holds links by the stored copy.
     await ext.storage.local.set({ rules });
+    rulesFreshNow();
     dbg("host-rules-fallback", { why: "no-host", bypassKey: rules.bypassKey, at: rules.at });
     return rules;
   }
@@ -1054,21 +1070,29 @@ async function currentRules() {
   const { why } = await readStatus();
   const age = r ? Date.now() - r.at : null;
   const broken = Boolean(why && why !== "update-app");
-  const refresh = !r || broken || age > RULES_STALE_MS;
-  dbg("rules-cache", { at: r && r.at, ageMs: age, key: r && r.bypassKey, capture: r && r.capture, why, refresh });
+  const away = await rulesAway();
+  const refresh = !r || broken || away || age > RULES_MAX_AGE_MS;
+  dbg("rules-cache", { at: r && r.at, ageMs: age, key: r && r.bypassKey, capture: r && r.capture, why, away, refresh });
   if (!refresh) return r;
   const fresh = await refreshRules().catch(() => null);
   return broken ? fresh : fresh || r;
 }
 
-// Options changed while the browser was away: returning to the browser (a window gains focus, a
-// tab becomes active) refreshes the rules, so the next click uses them without the popup.
+// Options changed while the browser was away: losing focus marks the rules possibly changed (the
+// local app could have been used), and regaining focus asks the host once. Switching tabs or
+// windows within the browser changes nothing.
 if (ext.windows?.onFocusChanged?.addListener) {
   ext.windows.onFocusChanged.addListener((id) => {
-    if (id !== (ext.windows.WINDOW_ID_NONE ?? -1)) refreshRulesSoon().catch(() => {});
+    if (id === (ext.windows.WINDOW_ID_NONE ?? -1)) {
+      rulesMayHaveChanged = true;
+      ext.storage.local.set({ rulesMayHaveChanged: true }).catch(() => {});
+    } else {
+      rulesAway()
+        .then((away) => (away ? refreshRulesSoon(RULES_MAX_AGE_MS, true) : null))
+        .catch(() => {});
+    }
   });
 }
-ext.tabs?.onActivated?.addListener(() => refreshRulesSoon().catch(() => {}));
 
 function typePatterns(list) {
   return list

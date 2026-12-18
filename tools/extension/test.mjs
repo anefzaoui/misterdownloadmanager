@@ -653,9 +653,10 @@ const ok = (what) => {
   ok("the app's file types decide, asked once");
 }
 
-// Options changed in the app reach the extension without opening the popup: returning to the
-// browser (a window gains focus, a tab becomes active) refreshes the rules when stale, and a
-// download after a stale moment asks for them first. Fresh rules are not asked again.
+// Options changed in the app reach the extension without opening the popup: the local app can
+// only change them while the browser is not focused, so losing focus marks the rules possibly
+// changed and regaining it asks once. Tab switches and downloads within the fresh window ask
+// nothing; a minute's fallback refreshes for a file edited by hand.
 {
   const clock = { t: Date.now() };
   class FakeDate extends Date {
@@ -664,42 +665,51 @@ const ok = (what) => {
     }
   }
   const rules = { types: "PNG", capture: true, opened: true, bypassKey: "Alt" };
-  const { api, calls, listeners } = fakeApi({ firefox: true, rules });
+  const { api, calls, listeners, store } = fakeApi({ firefox: true, rules });
   const ctx = load(api, false, { Date: FakeDate });
   await settle();
   const asked = () => calls.filter((c) => c[0] === "rules").length;
   assert.equal(asked(), 1, "asked at startup");
-  clock.t += 500;
+  clock.t += 5000;
   listeners.focusChanged(1);
   await settle();
-  assert.equal(asked(), 1, "fresh rules are not asked again on focus");
-  clock.t += 5000;
+  assert.equal(asked(), 1, "focus without losing it asks nothing");
+  assert.equal(listeners.tabActivated, undefined, "no tab-switch listener: switching tabs changes no settings");
   listeners.focusChanged(-1);
   await settle();
   assert.equal(asked(), 1, "losing focus asks nothing");
+  assert.equal(store.rulesMayHaveChanged, true, "the away flag is kept for a sleeping worker");
   rules.bypassKey = "Delete";
   listeners.focusChanged(1);
   await settle();
   assert.equal(asked(), 2, "regaining focus refreshes");
   assert.equal(ctx.__mdmDebugState().rules.bypassKey, "Delete", "the change is stored");
-  listeners.tabActivated();
-  await settle();
-  assert.equal(asked(), 2, "a fresh tab switch asks nothing");
+  assert.equal(store.rulesMayHaveChanged, false, "and the away flag is cleared");
+  // Within the fallback minute, page questions and downloads use the stored rules.
   clock.t += 3000;
   rules.bypassKey = "Ctrl";
-  listeners.tabActivated();
-  await settle();
-  assert.equal(asked(), 3, "a later tab switch refreshes");
-  assert.equal(ctx.__mdmDebugState().rules.bypassKey, "Ctrl");
-  // A download after a stale moment asks the host before deciding: Options' change applies to it.
-  clock.t += 3000;
-  rules.types = "ZIP";
   calls.length = 0;
+  const pageRules = await new Promise((r) =>
+    listeners.message(
+      { type: "rules" },
+      { id: "ours", frameId: 0, url: "https://x.test/", tab: { id: 3, url: "https://x.test/" } },
+      (v) => r(JSON.parse(JSON.stringify(v))),
+    ),
+  );
+  assert.equal(pageRules.rules.bypassKey, "Delete", "a page's question within the minute is answered from storage");
+  assert.equal(asked(), 0, "no host question for it");
   listeners.created({ id: 30, url: "https://x/pic.png", filename: "C:\\dl\\pic.png" });
   await settle();
-  assert.equal(asked(), 1, "the download refreshed the stale rules first");
+  assert.equal(asked(), 0, "a download within the minute asks nothing");
+  // After the fallback minute, the next download asks and applies the change.
+  clock.t += 61000;
+  rules.types = "ZIP";
+  calls.length = 0;
+  listeners.created({ id: 31, url: "https://x/pic2.png", filename: "C:\\dl\\pic2.png" });
+  await settle();
+  assert.equal(asked(), 1, "the download refreshed the stale rules");
   assert.equal(natives(calls).length, 0, "a file type no longer listed is left to the browser");
-  ok("Options changes reach the extension on focus, tab activation and the next download");
+  ok("Options changes reach the extension on returning to the browser, with a minute's fallback");
 }
 
 // Mister Download Manager not installed (no host): everything stays with the browser, and the
