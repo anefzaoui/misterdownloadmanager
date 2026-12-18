@@ -308,18 +308,23 @@ fn same_download(a: &Item, b: &Item) -> bool {
 /// are still brought back: a copy older than that is left where it is.
 const ASIDE_RECENT: u64 = 30 * 24 * 3600;
 
+/// How many lists of an older MDM's ([`older_path`]) are kept: the newest ones.
+const OLDER_KEPT: usize = 3;
+
 /// The list as this version last saved it, when an older MDM couldn't read it and started a list
-/// of its own (#3043): back, with the downloads the older one has that it hasn't. The older
-/// MDM's list is kept beside it (`.older-<unix time>.bak`).
+/// of its own (#3043): back, with the downloads the older one added. The older MDM's list is kept
+/// beside it at the first save (`.older-<unix time>.bak`, [`write`]).
 ///
 /// The copy is this version's ([`newest_path`]). An older MDM couldn't read the list when it put
-/// one aside after the copy was saved, or when there is no list now. Otherwise `list` is the
-/// latest, as it is: one the older MDM read and went on with (its deletions stay), or one this
-/// version or a newer one saved, which is all that is read then.
+/// one aside after the copy was saved, or when there is no list now: then the copy comes back,
+/// settings included, whatever it holds. Otherwise `list` is the latest, as it is: one the older
+/// MDM read and went on with (its deletions stay), or one this version or a newer one saved,
+/// which is all that is read then. A copy that doesn't read here (a newer MDM's) leaves `list` as
+/// it is.
 ///
-/// A list 0.6.0 saved has no copy: the newest one an older MDM put aside as
-/// `.corrupt-<unix time>.bak` in the last [`ASIDE_RECENT`], and that reads here, gives its
-/// downloads back to the list as it is (whose settings stay).
+/// A list 0.6.0 saved has no copy: when there is none, the newest one an older MDM put aside as
+/// `.corrupt-<unix time>.bak` in the last [`ASIDE_RECENT`] that no 0.6.1 or later saved, and that
+/// reads here, gives its downloads back to the list as it is (whose settings stay).
 fn restore_newer(p: &Path, list: Option<ListFile>) -> Option<ListFile> {
     let ours = env!("CARGO_PKG_VERSION");
     let newest = newest_path(p);
@@ -334,57 +339,84 @@ fn restore_newer(p: &Path, list: Option<ListFile>) -> Option<ListFile> {
     {
         return list;
     }
-    let aside = newest_aside(p);
-    let (copy, from, ours_copy) = match copy_bytes.as_deref().and_then(parse_bytes) {
-        Some(copy) => {
+    let (copy, from, ours_copy) = match copy_bytes {
+        Some(bytes) => {
+            let Some(copy) = parse_bytes(&bytes) else {
+                return list;
+            };
             // Saved (to the second) before the older MDM put a list aside.
             let saved = std::fs::metadata(&newest)
                 .and_then(|m| m.modified())
                 .ok()
                 .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
                 .map_or(u64::MAX, |d| d.as_secs());
-            let unread = aside.as_ref().is_some_and(|(stamp, _, _)| *stamp >= saved);
+            let unread = aside_stamps(p).iter().any(|(stamp, _)| *stamp >= saved);
             if !(unread || list.is_none()) {
                 return list;
             }
             (copy, newest, true)
         }
-        None => match aside {
-            Some((stamp, copy, at)) if now_stamp().saturating_sub(stamp) <= ASIDE_RECENT => {
+        None => match newest_aside(p) {
+            Some((stamp, copy, at))
+                if now_stamp().saturating_sub(stamp) <= ASIDE_RECENT
+                    && copy.saved_by.is_none()
+                    && !copy.items.is_empty() =>
+            {
                 (copy, at, false)
             }
             _ => return list,
         },
     };
-    if copy.items.is_empty() {
-        return list;
-    }
-    let older = list.unwrap_or_default();
-    if p.exists() {
-        let kept = p.with_extension(format!("json.older-{}.bak", now_stamp()));
-        if let Err(e) = std::fs::copy(p, &kept) {
-            tracing::warn!("the list: the older version's list can't be kept aside ({e})");
+    let (back, kept, added) = merge(list.unwrap_or_default(), copy, ours_copy);
+    tracing::warn!(
+        "the list: an older MDM couldn't read it and started its own; {kept} downloads kept, \
+         {added} brought back from {}",
+        from.file_name()
+            .map_or(String::new(), |n| n.to_string_lossy().into_owned()),
+    );
+    restored().lock().unwrap().insert(p.to_owned());
+    Some(back)
+}
+
+/// The list an older MDM saved (`older`) and this version's copy of it, as one: what it gives back,
+/// how many downloads were in the first, and how many came from the second.
+///
+/// The older MDM went on from a generation of this version's list that it could read when more
+/// than one download is in both under the same id (the same address and file): its state of those
+/// stays, as do its deletions, and the copy brings only the downloads saved after that generation
+/// (an id above every one they share). Else the copy's list, and what the older one added.
+/// `copy_settings` false (0.6.0's list put aside): the older list stays as it is, and only gets
+/// the copy's downloads.
+fn merge(older: ListFile, copy: ListFile, copy_settings: bool) -> (ListFile, usize, usize) {
+    let shared: Vec<u64> = older
+        .items
+        .iter()
+        .filter(|i| {
+            copy.items
+                .iter()
+                .any(|c| c.id == i.id && same_download(c, i))
+        })
+        .map(|i| i.id)
+        .collect();
+    let (mut back, extra) = if shared.len() > 1 {
+        let top = shared.iter().copied().max().unwrap_or(0);
+        let mut back = older;
+        if copy_settings {
+            back.settings = copy.settings;
         }
-    }
-    // The older MDM went on from a generation it could read (the same downloads, by id): its
-    // state of those is the latest, and the copy brings what that generation lacked; and 0.6.0's
-    // list only gives its downloads back. Else the copy's list, and what the older one added.
-    let went_on = older.items.iter().any(|i| {
-        copy.items
-            .iter()
-            .any(|c| c.id == i.id && same_download(c, i))
-    });
-    let (mut back, extra) = if went_on || !ours_copy {
-        let items = copy.items;
-        (older, items)
-    } else {
+        let extra: Vec<Item> = copy.items.into_iter().filter(|c| c.id > top).collect();
+        (back, extra)
+    } else if copy_settings {
         let items = older.items;
         (copy, items)
+    } else {
+        let items = copy.items;
+        (older, items)
     };
     let mut next = back
         .next_id
         .max(back.items.iter().map(|i| i.id + 1).max().unwrap_or(1));
-    let (mut added, before) = (0, back.items.len());
+    let (mut added, kept) = (0, back.items.len());
     for mut i in extra {
         if back.items.iter().any(|c| same_download(c, &i)) {
             continue;
@@ -395,18 +427,12 @@ fn restore_newer(p: &Path, list: Option<ListFile>) -> Option<ListFile> {
         back.items.push(i);
     }
     back.next_id = next;
-    tracing::warn!(
-        "the list: an older MDM couldn't read it and started its own; {before} downloads kept, \
-         {added} brought back from {}",
-        from.file_name()
-            .map_or(String::new(), |n| n.to_string_lossy().into_owned()),
-    );
-    restored().lock().unwrap().insert(p.to_owned());
-    Some(back)
+    (back, kept, added)
 }
 
 /// Lists brought back by [`restore_newer`] at this start: saved at once ([`restored_at_load`]),
-/// so the next start finds them as this version left them.
+/// and the list the older MDM saved is kept beside it then ([`write`]). A load that saves nothing
+/// (the crash window's) leaves the files as they are.
 fn restored() -> &'static Mutex<HashSet<PathBuf>> {
     static RESTORED: std::sync::OnceLock<Mutex<HashSet<PathBuf>>> = std::sync::OnceLock::new();
     RESTORED.get_or_init(Default::default)
@@ -417,25 +443,67 @@ pub fn restored_at_load() -> bool {
     path().is_some_and(|p| restored().lock().unwrap().contains(&p))
 }
 
+/// Where the list an older MDM saved is kept when this version's comes back in its place.
+fn older_path(p: &Path, stamp: u64) -> PathBuf {
+    p.with_extension(format!("json.older-{stamp}.bak"))
+}
+
+/// Before the first save of a list brought back ([`restored`]): the older MDM's list, still at
+/// `p`, is kept beside it, and only the newest [`OLDER_KEPT`] of those stay.
+fn keep_older(p: &Path) {
+    if !restored().lock().unwrap().remove(p) || !p.exists() {
+        return;
+    }
+    if let Err(e) = std::fs::copy(p, older_path(p, now_stamp())) {
+        tracing::warn!("the list: the older version's list can't be kept aside ({e})");
+    }
+    let mut kept = older_lists(p);
+    kept.sort_by_key(|(stamp, _)| std::cmp::Reverse(*stamp));
+    for (_, f) in kept.into_iter().skip(OLDER_KEPT) {
+        let _ = std::fs::remove_file(f);
+    }
+}
+
+/// The files beside `p` named `<its name>.<mark><unix time>.bak`, with their times.
+fn stamped(p: &Path, mark: &str) -> Vec<(u64, PathBuf)> {
+    let (Some(dir), Some(name)) = (p.parent(), p.file_name()) else {
+        return Vec::new();
+    };
+    let prefix = format!("{}.{mark}", name.to_string_lossy());
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    entries
+        .flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
+        .filter_map(|e| {
+            let name = e.file_name().to_string_lossy().into_owned();
+            let stamp = name
+                .strip_prefix(&prefix)?
+                .strip_suffix(".bak")?
+                .parse()
+                .ok()?;
+            Some((stamp, e.path()))
+        })
+        .collect()
+}
+
+/// The older MDMs' lists kept beside `p` ([`older_path`]).
+fn older_lists(p: &Path) -> Vec<(u64, PathBuf)> {
+    stamped(p, "older-")
+}
+
+/// The copies an older MDM put aside as `.corrupt-<unix time>.bak`, with their times.
+fn aside_stamps(p: &Path) -> Vec<(u64, PathBuf)> {
+    stamped(p, "corrupt-")
+}
+
 /// The newest copy an older MDM put aside as `.corrupt-<unix time>.bak` (it couldn't read it) that
 /// reads here: its time, the list, and where it is. A copy this version put aside (damaged)
 /// doesn't read here either.
 fn newest_aside(p: &Path) -> Option<(u64, ListFile, PathBuf)> {
-    let mut found: Vec<(u64, PathBuf)> = put_aside(p)
-        .ok()?
-        .into_iter()
-        .filter_map(|f| {
-            let name = f.file_name()?.to_string_lossy().into_owned();
-            let stamp = name
-                .rsplit_once(".corrupt-")?
-                .1
-                .strip_suffix(".bak")?
-                .parse()
-                .ok()?;
-            Some((stamp, f))
-        })
-        .collect();
-    found.sort_by_key(|a| std::cmp::Reverse(a.0));
+    let mut found = aside_stamps(p);
+    found.sort_by_key(|(stamp, _)| std::cmp::Reverse(*stamp));
     found.into_iter().find_map(|(stamp, f)| {
         let bytes = std::fs::read(&f).ok()?;
         // Whether it reads, without asking the keychain; then read for real.
@@ -476,8 +544,9 @@ fn keep_aside(file: &Path, to: &Path) -> bool {
     kept.is_ok()
 }
 
-/// The copies of the list at `p` put aside because they didn't read ([`aside_path`]). Their
-/// sign-ins stay in the keychain while they are there (secrets.rs).
+/// The copies of the list at `p` put aside because they didn't read ([`aside_path`]), this
+/// version's copy for older versions ([`newest_path`]) and the older versions' lists kept beside
+/// it ([`older_path`]). Their sign-ins stay in the keychain while they are there (secrets.rs).
 pub(crate) fn put_aside(p: &Path) -> std::io::Result<Vec<PathBuf>> {
     let (Some(dir), Some(name)) = (
         p.parent(),
@@ -494,11 +563,13 @@ pub(crate) fn put_aside(p: &Path) -> std::io::Result<Vec<PathBuf>> {
         }
     }
     // The copy for going back to an older MDM and forward again (#3043): a newer version's may
-    // name sign-ins this list doesn't.
+    // name sign-ins this list doesn't; and the older MDMs' lists kept when it came back, whose
+    // settings may name some too.
     let newest = newest_path(p);
     if newest.is_file() {
         found.push(newest);
     }
+    found.extend(older_lists(p).into_iter().map(|(_, f)| f));
     Ok(found)
 }
 
@@ -663,16 +734,20 @@ fn write(p: &Path, json: &[u8]) -> std::io::Result<()> {
     if let Some(dir) = p.parent() {
         mdm_ipc::private_dir(dir)?;
     }
+    // A list brought back after an older MDM couldn't read it (#3043): the older one's list,
+    // still in its place, is kept beside it first.
+    keep_older(p);
     keep_generations(p, remembered(p).as_deref());
-    // The list holds the saved logins: its owner's only (the folder too).
-    mdm_ipc::private_write(p, json)?;
-    remember(p, json);
-    // Its copy for going back to an older MDM (#3043), unless a newer MDM's is there.
+    // Its copy for going back to an older MDM (#3043), first: a save cut short leaves the copy
+    // newer than the list, never older. Unless a newer MDM's copy is there.
     if !newer_copy_held().lock().unwrap().contains(p)
         && let Err(e) = mdm_ipc::private_write(&newest_path(p), json)
     {
         tracing::warn!("the list: its copy for older versions can't be written ({e})");
     }
+    // The list holds the saved logins: its owner's only (the folder too).
+    mdm_ipc::private_write(p, json)?;
+    remember(p, json);
     // On the disk now: keychain entries it no longer names can go, but those a copy of it put
     // aside still names.
     crate::secrets::vault().after_write_of(p);
@@ -1244,6 +1319,102 @@ mod tests {
         }
     }
 
+    /// #3043 review: a list with no downloads but settings 0.5.2 couldn't read (a debrid
+    /// account) comes back too, settings and all: 0.5.2's defaults don't replace them.
+    #[test]
+    fn a_list_without_downloads_comes_back_with_its_settings() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("downloads.json");
+        let layout = crate::list::ListState::default().layout();
+        let settings = Settings {
+            language: Some("de".into()),
+            ..Settings::default()
+        };
+        save_to(&p, 1, &[], &layout, &settings, &[]).unwrap();
+        older_mdm_cant_read(&p, &[]);
+        let back = load_from(&p, empty());
+        assert_eq!(back.settings.language.as_deref(), Some("de"));
+    }
+
+    /// The older MDM went on from a generation and deleted a download there: it stays deleted,
+    /// the one saved after that generation comes back, and this version's settings stay.
+    #[test]
+    fn going_on_from_a_generation_keeps_what_was_deleted_there() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("downloads.json");
+        let layout = crate::list::ListState::default().layout();
+        let settings = Settings {
+            language: Some("de".into()),
+            ..Settings::default()
+        };
+        let ours = downloads(dir.path(), &["a.zip", "b.zip", "c.zip", "e.zip"], 1);
+        save_to(&p, 5, &ours, &layout, &settings, &[]).unwrap();
+        // Its generation held a, b and c; b deleted there, d added.
+        let mut theirs = downloads(dir.path(), &["a.zip", "b.zip", "c.zip"], 1);
+        theirs.retain(|i| i.file_name != "b.zip");
+        theirs.extend(downloads(dir.path(), &["d.zip"], 4));
+        older_mdm_cant_read(&p, &theirs);
+        let back = load_from(&p, empty());
+        assert_eq!(names(&back.items), ["a.zip", "c.zip", "d.zip", "e.zip"]);
+        assert_eq!(back.settings.language.as_deref(), Some("de"));
+    }
+
+    /// A `.corrupt` copy is taken only for a list 0.6.0 saved: not when this version's copy is
+    /// there (even one that doesn't read here, a newer MDM's), nor one a later version saved.
+    #[test]
+    fn a_corrupt_copy_is_taken_only_for_0_6_0s_list() {
+        // A newer MDM's copy that doesn't read here, and an old copy put aside.
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("downloads.json");
+        std::fs::write(
+            newest_path(&p),
+            br#"{ "saved_by": "99.0.0", "next_id": "x" }"#,
+        )
+        .unwrap();
+        older_list(&p, &downloads(dir.path(), &["a.zip", "b.zip"], 1));
+        older_mdm_cant_read(&p, &downloads(dir.path(), &["d.zip"], 1));
+        assert_eq!(names(&load_from(&p, empty()).items), ["d.zip"]);
+        // A copy put aside that this version (or a later one) saved, and no copy of its own.
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("downloads.json");
+        let layout = crate::list::ListState::default().layout();
+        let ours = downloads(dir.path(), &["a.zip", "b.zip"], 1);
+        save_to(&p, 3, &ours, &layout, &Settings::default(), &[]).unwrap();
+        std::fs::remove_file(newest_path(&p)).unwrap();
+        older_mdm_cant_read(&p, &downloads(dir.path(), &["d.zip"], 1));
+        assert_eq!(names(&load_from(&p, empty()).items), ["d.zip"]);
+    }
+
+    /// The older MDM's list is kept at the first save of the list brought back, not at a load
+    /// that saves nothing (the crash window's), and only the newest few of those stay. The
+    /// keychain keeps what they name.
+    #[test]
+    fn the_older_list_is_kept_once_and_only_the_newest_few() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("downloads.json");
+        let layout = crate::list::ListState::default().layout();
+        let ours = downloads(dir.path(), &["a.zip", "b.zip"], 1);
+        save_to(&p, 3, &ours, &layout, &Settings::default(), &[]).unwrap();
+        for stamp in [100, 200, 300, 400] {
+            std::fs::write(older_path(&p, stamp), b"{}").unwrap();
+        }
+        older_mdm_cant_read(&p, &downloads(dir.path(), &["d.zip"], 1));
+        let _ = load_from(&p, empty());
+        restored().lock().unwrap().remove(&p);
+        let back = load_from(&p, empty());
+        assert_eq!(older_lists(&p).len(), 4, "loads alone keep nothing more");
+        save_to(&p, back.next_id, &back.items, &layout, &back.settings, &[]).unwrap();
+        let mut kept: Vec<u64> = older_lists(&p).into_iter().map(|(s, _)| s).collect();
+        kept.sort();
+        assert_eq!(kept.len(), OLDER_KEPT);
+        assert!(kept[..2] == [300, 400], "the newest stay: {kept:?}");
+        let held = put_aside(&p).unwrap();
+        assert!(
+            older_lists(&p).iter().all(|(_, f)| held.contains(f)),
+            "the keychain keeps what they name"
+        );
+    }
+
     /// A newer MDM's copy (one this version may not read) is never written over: going forward
     /// to it again finds it.
     #[test]
@@ -1678,6 +1849,14 @@ mod tests {
         let p = dir.path().join("downloads.json");
         let mem = Arc::new(Memory::default());
         let originals = a_days_saves(&p, &mem).map(|f| made_unreadable(&f));
+        // The newer MDM that wrote them wrote its copy for older versions too (#3043): it doesn't
+        // read here either, and is never written over.
+        let newest = newest_path(&p);
+        made_unreadable(&newest);
+        let mut newer: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&newest).unwrap()).unwrap();
+        newer["saved_by"] = "99.0.0".into();
+        std::fs::write(&newest, serde_json::to_vec_pretty(&newer).unwrap()).unwrap();
 
         for start in 0..3 {
             let v = vault_on(&mem);
@@ -1710,10 +1889,12 @@ mod tests {
             assert!(s.debrid_accounts[0].secret.contains("rd-s3cret"));
         });
 
-        // The copies put aside deleted: the next save that names none takes them.
-        for f in &aside {
+        // The copies put aside deleted (and the newer MDM's copy): the next save that names none
+        // takes them.
+        for f in aside.iter().chain([&newest]) {
             std::fs::remove_file(f).unwrap();
         }
+        newer_copy_held().lock().unwrap().remove(&p);
         let v = vault_on(&mem);
         with_vault(&v, || saves(&p, &v, &Settings::default(), 50..51));
         assert_eq!(kept(&mem), 0);
