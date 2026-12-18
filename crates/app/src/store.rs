@@ -317,10 +317,11 @@ const OLDER_KEPT: usize = 3;
 ///
 /// The copy is this version's ([`newest_path`]). An older MDM couldn't read the list when it put
 /// one aside after the copy was saved, or when there is no list now: then the copy comes back,
-/// settings included, whatever it holds. Otherwise `list` is the latest, as it is: one the older
+/// settings included, whatever it holds; or, when the list put aside reads here, that list (an
+/// MDM between, 0.6.0 say, went on with it after the copy was saved). Otherwise `list` is the latest, as it is: one the older
 /// MDM read and went on with (its deletions stay), or one this version or a newer one saved,
 /// which is all that is read then. A copy that doesn't read here (a newer MDM's) leaves `list` as
-/// it is.
+/// it is, unless the list put aside after it reads here.
 ///
 /// A list 0.6.0 saved has no copy: when there is none, the newest one an older MDM put aside as
 /// `.corrupt-<unix time>.bak` in the last [`ASIDE_RECENT`] that no 0.6.1 or later saved, and that
@@ -341,9 +342,6 @@ fn restore_newer(p: &Path, list: Option<ListFile>) -> Option<ListFile> {
     }
     let (copy, from, ours_copy) = match copy_bytes {
         Some(bytes) => {
-            let Some(copy) = parse_bytes(&bytes) else {
-                return list;
-            };
             // Saved (to the second) before the older MDM put a list aside.
             let saved = std::fs::metadata(&newest)
                 .and_then(|m| m.modified())
@@ -354,7 +352,16 @@ fn restore_newer(p: &Path, list: Option<ListFile>) -> Option<ListFile> {
             if !(unread || list.is_none()) {
                 return list;
             }
-            (copy, newest, true)
+            // The list put aside is newer than the copy when it reads here: an MDM between this
+            // one and the older one (0.6.0, or this version itself) went on with it after the copy
+            // was saved. That list comes back, not the copy.
+            match newest_aside(p) {
+                Some((stamp, aside, at)) if stamp >= saved => (aside, at, true),
+                _ => match parse_bytes(&bytes) {
+                    Some(copy) => (copy, newest, true),
+                    None => return list,
+                },
+            }
         }
         None => match newest_aside(p) {
             Some((stamp, copy, at))
@@ -1363,7 +1370,23 @@ mod tests {
     /// there (even one that doesn't read here, a newer MDM's), nor one a later version saved.
     #[test]
     fn a_corrupt_copy_is_taken_only_for_0_6_0s_list() {
-        // A newer MDM's copy that doesn't read here, and an old copy put aside.
+        // A newer MDM's copy that doesn't read here, and a copy put aside before it was saved
+        // (one already brought back, say): not taken.
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("downloads.json");
+        std::fs::write(
+            newest_path(&p),
+            br#"{ "saved_by": "99.0.0", "next_id": "x" }"#,
+        )
+        .unwrap();
+        older_list(&p, &downloads(dir.path(), &["a.zip", "b.zip"], 1));
+        let before = now_stamp() - 3600;
+        std::fs::rename(&p, aside_path(&p, &format!("{before}.bak"))).unwrap();
+        older_list(&p, &downloads(dir.path(), &["d.zip"], 1));
+        assert_eq!(names(&load_from(&p, empty()).items), ["d.zip"]);
+        // Review N2: the newer MDM's copy, then this version for a while (a, b), then 0.5.2
+        // couldn't read that list and put it aside after the copy: the list this version left
+        // comes back.
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path().join("downloads.json");
         std::fs::write(
@@ -1373,7 +1396,10 @@ mod tests {
         .unwrap();
         older_list(&p, &downloads(dir.path(), &["a.zip", "b.zip"], 1));
         older_mdm_cant_read(&p, &downloads(dir.path(), &["d.zip"], 1));
-        assert_eq!(names(&load_from(&p, empty()).items), ["d.zip"]);
+        assert_eq!(
+            names(&load_from(&p, empty()).items),
+            ["a.zip", "b.zip", "d.zip"]
+        );
         // A copy put aside that this version (or a later one) saved, and no copy of its own.
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path().join("downloads.json");
@@ -1413,6 +1439,44 @@ mod tests {
             older_lists(&p).iter().all(|(_, f)| held.contains(f)),
             "the keychain keeps what they name"
         );
+    }
+
+    /// #3043 review N1: 0.6.1 saved its copy, then 0.6.0 went on with the list for a while (x
+    /// added, y deleted), then 0.5.2 couldn't read it and put it aside. The list 0.6.0 left (put
+    /// aside after the copy, and it reads here) comes back, not the older copy: x stays, y
+    /// stays deleted, and 0.5.2's download is added.
+    #[test]
+    fn a_list_put_aside_after_the_copy_comes_back_instead_of_the_copy() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("downloads.json");
+        let layout = crate::list::ListState::default().layout();
+        let ours = downloads(dir.path(), &["a.zip", "b.zip", "y.zip"], 1);
+        save_to(&p, 4, &ours, &layout, &Settings::default(), &[]).unwrap();
+        // 0.6.0 (no `saved_by`, no copy written): y deleted, x added.
+        let mut theirs = downloads(dir.path(), &["a.zip", "b.zip"], 1);
+        theirs.extend(downloads(dir.path(), &["x.zip"], 4));
+        older_list(&p, &theirs);
+        forget(&p);
+        older_mdm_cant_read(&p, &downloads(dir.path(), &["d.zip"], 1));
+        let back = load_from(&p, empty());
+        assert_eq!(names(&back.items), ["a.zip", "b.zip", "d.zip", "x.zip"]);
+    }
+
+    /// A list that doesn't read here, with no copy of this version's and no generation: put
+    /// aside as it is, and MDM starts with an empty list (nothing is made up from elsewhere).
+    #[test]
+    fn a_list_that_doesnt_read_with_no_copy_at_all_starts_empty() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("downloads.json");
+        let bytes = br#"{ "next_id": 2, "version": 2, "items": "not a list" }"#;
+        std::fs::write(&p, bytes).unwrap();
+        let loaded = load_from(&p, empty());
+        assert!(loaded.items.is_empty());
+        assert!(!restored().lock().unwrap().contains(&p));
+        let aside: Vec<_> = aside_stamps(&p);
+        assert_eq!(aside.len(), 1, "put aside once: {aside:?}");
+        assert_eq!(std::fs::read(&aside[0].1).unwrap(), bytes);
+        assert!(!newest_path(&p).exists());
     }
 
     /// A newer MDM's copy (one this version may not read) is never written over: going forward
