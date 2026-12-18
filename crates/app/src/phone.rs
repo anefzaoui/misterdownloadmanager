@@ -1616,6 +1616,7 @@ impl App {
             .iter()
             .filter(|i| i.live.is_none() && i.status == model::Status::Queued)
             .filter(|i| !(self.phone_trash.is_some() && self.in_trash(i.id)))
+            .filter(|i| !self.awaiting_queue(i.id))
             .count() as u64;
         let stats: [(u64, &str, View); 4] = [
             // i18n: the phone's Home page: the count of the downloads running now
@@ -1937,6 +1938,7 @@ impl App {
             && self.items.iter().all(|i| {
                 (i.live.is_none() && i.status == model::Status::Complete)
                     || (self.phone_trash.is_some() && self.in_trash(i.id))
+                    || self.awaiting_queue(i.id)
             })
         {
             return (None, 0.0);
@@ -1947,6 +1949,7 @@ impl App {
         // ago while Undo is offered (#2481).
         let mine = |i: &&Item| {
             !(self.phone_trash.is_some() && self.in_trash(i.id))
+                && !self.awaiting_queue(i.id)
                 && (!queues || self.in_view(self.view, i))
         };
         let live: Vec<&Item> = self
