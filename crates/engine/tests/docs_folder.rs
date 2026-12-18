@@ -10,10 +10,9 @@ use std::fs::File;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use mdm_engine::docs::{Entry, Folders};
-use mdm_engine::download::State;
 use mdm_engine::{Destination, Download, Error, Options, Request};
 use mdm_labserver::{Config, LabServer, content};
 
@@ -177,16 +176,9 @@ fn opts() -> Options {
 }
 
 async fn to_the_end(dl: Download) -> Result<mdm_engine::Outcome, Error> {
-    let deadline = Instant::now() + Duration::from_secs(60);
-    loop {
-        let snap = dl.snapshot();
-        if matches!(snap.state, State::Done | State::Failed | State::Cancelled) {
-            break;
-        }
-        assert!(Instant::now() < deadline, "never ended");
-        tokio::time::sleep(Duration::from_millis(20)).await;
-    }
-    dl.wait().await
+    tokio::time::timeout(Duration::from_secs(60), dl.wait())
+        .await
+        .expect("never ended")
 }
 
 fn same_content(path: &Path, seed: u64, len: usize) {
