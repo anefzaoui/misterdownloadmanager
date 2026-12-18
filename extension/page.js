@@ -101,7 +101,9 @@
     learnedAt = Date.now();
     bypassMod = modOf(learnedKey);
     dbg("page-learn", { key: learnedKey, bypassMod, at: learnedAt, capture: rules && rules.capture, opened: rules && rules.opened });
-    if (bypassMod) deleteHeld = false;
+    // A refresh reaches every page: a Delete held before it must not survive as a stuck bypass.
+    // `bypassMod` is null for Delete, so this cannot depend on it.
+    deleteHeld = false;
     noTorrents = Boolean(rules && rules.torrents === false);
     // Only the switch that opens magnet links with MDM (`magnets`, #1958); rules stored before
     // it follow `torrents`, as background.js takesMagnets does.
@@ -252,7 +254,13 @@
   addEventListener("auxclick", note, true);
   // After the page's own listeners on the link and its document: a click bubbles to the window
   // last.
-  addEventListener("click", follow, false);
+  // Every trusted click ends a held Delete. A keyup can be lost when a download or navigation
+  // takes focus, which would otherwise leave Delete down and bypass every later click on the page.
+  const bubbleClick = (e) => {
+    follow(e);
+    if (e.isTrusted) clearKeys("click");
+  };
+  addEventListener("click", bubbleClick, false);
   globalThis.__mdmPage = {
     alive: () => Boolean(ext.runtime?.id),
     debugState: () => ({ mdmDebug, learnedKey, learnedAt, bypassMod, deleteHeld }),
@@ -264,7 +272,7 @@
       removeEventListener("pointerdown", press, true);
       removeEventListener("click", note, true);
       removeEventListener("auxclick", note, true);
-      removeEventListener("click", follow, false);
+      removeEventListener("click", bubbleClick, false);
       ext.storage.onChanged.removeListener(onStorage);
     },
   };

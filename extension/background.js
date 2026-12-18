@@ -1354,6 +1354,7 @@ function altClicked(item, url, first, clicked = false) {
   const exact = [item.url, url, first].map((u) => u && bypass.get(u)).find(Boolean);
   if (exact) {
     exact.used = true;
+    dbg("download-left", { why: "exact-url", url, ageMs: Date.now() - exact.at });
     return true;
   }
   if (clicked) return false;
@@ -1363,8 +1364,11 @@ function altClicked(item, url, first, clicked = false) {
     if (b.used) continue;
     const soon = now - b.at <= BYPASS_MS;
     const tab = soon && Number.isInteger(item.tabId) && item.tabId >= 0 && item.tabId === b.tab;
-    if (tab || linkPage(ref, link) || (soon && (fromPage(ref, link) || fromPage(ref, b.page)))) {
+    const onLink = linkPage(ref, link);
+    const onPage = soon && (fromPage(ref, link) || fromPage(ref, b.page));
+    if (tab || onLink || onPage) {
       b.used = true;
+      dbg("download-left", { why: tab ? "same-tab" : onLink ? "link-page" : "from-page", url, link, ageMs: now - b.at });
       return true;
     }
   }

@@ -6893,6 +6893,19 @@ for (const here of [true, false]) {
   assert.ok(!e.defaultPrevented && a.clicks === 0 && !t.sent.some((m) => m.type === "magnet"), "Delete + magnet is left to the browser");
   ok("Options' bypass key: held Delete (or Del) leaves the link to the browser, clears on blur; magnets follow it");
 
+  // A download or navigation can take focus before Delete's keyup reaches the page. The trusted
+  // click still ends the press, or every later click on the page would be bypassed too.
+  t = await run({ firefox: false, taken: true, rules: { types: "ZIP", capture: true, torrents: true, bypassKey: "Delete" } });
+  t.keyDown("Delete");
+  ({ a, e } = t.click("https://x.test/held.zip"));
+  await t.settle();
+  assert.ok(e.defaultPrevented && a.clicks === 1, "the first click is bypassed with Delete held");
+  const afterHeld = t.sent.length;
+  ({ a, e } = t.click("https://x.test/next.zip"));
+  await t.settle();
+  assert.ok(!e.defaultPrevented && t.sent.length === afterHeld, "a lost keyup does not bypass the next click");
+  ok("Delete: a trusted click ends the press, so a lost keyup cannot bypass every later click");
+
   // #2025: plain clicks on magnet:? links in every browser while rules take torrents; modifier
   // clicks and pages that preventDefault stay the browser's; background `magnet` checks rules.
   const magnetUrl = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=Show";
