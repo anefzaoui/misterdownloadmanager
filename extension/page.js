@@ -91,16 +91,28 @@
     if (deleteHeld) dbg("delete-clear", { why, held: false });
     deleteHeld = false;
   };
-  const onBlur = () => {
-    pageAway = true;
+  // The page's own focus/blur, not an element's (an input losing focus is not leaving the page).
+  const windowEvent = (e) => !e || !e.target || e.target === globalThis || e.target === globalThis.document;
+  const onBlur = (e) => {
+    if (windowEvent(e)) {
+      pageAway = true;
+      dbg("page-away", { event: "blur" });
+    }
     clearKeys("blur");
   };
   const onVisibility = () => {
     clearKeys("visibilitychange");
     if (globalThis.document?.visibilityState === "visible") askRulesSoon();
-    else if (globalThis.document?.visibilityState === "hidden") pageAway = true;
+    else if (globalThis.document?.visibilityState === "hidden") {
+      pageAway = true;
+      dbg("page-away", { event: "hidden" });
+    }
   };
-  const onFocus = () => askRulesSoon();
+  const onFocus = (e) => {
+    if (!windowEvent(e)) return;
+    dbg("page-away", { event: "focus" });
+    askRulesSoon();
+  };
   // Delete leaves every mouse modifier to the browser (Ctrl+click opens a new tab, and so on).
   const bypassHeld = (e) => (bypassMod ? Boolean(e[bypassMod]) : deleteHeld);
   const otherHeld = (e) => MODIFIERS.some((m) => m !== bypassMod && e[m]);
@@ -149,7 +161,9 @@
     if (!pageAway && (now - learnedAt < 1500 || now - rulesAskedAt < 1000)) return;
     rulesAskedAt = now;
     dbg("page-ask-rules", { key: learnedKey, learnedAt, at: now, away: pageAway });
-    tell({ type: "rules" }).then((reply) => {
+    // `away` tells the background to refresh even if its own window-focus event didn't fire
+    // (a sleeping worker, or a browser without it): returning to the page is enough.
+    tell({ type: "rules", ...(pageAway ? { away: true } : {}) }).then((reply) => {
       if (reply && reply.rules) {
         pageAway = false;
         learn(reply.rules);
@@ -294,7 +308,7 @@
   // A key held while the page loses focus never sends its keyup here.
   addEventListener("blur", onBlur, true);
   addEventListener("visibilitychange", onVisibility, true);
-  addEventListener("focus", onFocus);
+  addEventListener("focus", onFocus, true);
   addEventListener("pointerdown", press, true);
   addEventListener("click", note, true);
   addEventListener("auxclick", note, true);
@@ -315,7 +329,7 @@
       removeEventListener("keyup", onKeyUp, true);
       removeEventListener("blur", onBlur, true);
       removeEventListener("visibilitychange", onVisibility, true);
-      removeEventListener("focus", onFocus);
+      removeEventListener("focus", onFocus, true);
       removeEventListener("pointerdown", press, true);
       removeEventListener("click", note, true);
       removeEventListener("auxclick", note, true);

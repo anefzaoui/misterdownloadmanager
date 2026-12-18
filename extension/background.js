@@ -999,6 +999,7 @@ function refreshRules() {
 // focus marks the rules possibly changed and regaining it asks the host once. Tab switches ask
 // nothing; a minute's fallback covers a file edited by hand or a future API.
 const RULES_ASK_EVERY_MS = 1000;
+const RULES_FRESH_MS = 1500;
 const RULES_MAX_AGE_MS = 60000;
 let rulesMayHaveChanged = false;
 // Kept in storage too: the worker may sleep while the browser is away.
@@ -1083,7 +1084,9 @@ async function currentRules() {
 // windows within the browser changes nothing.
 if (ext.windows?.onFocusChanged?.addListener) {
   ext.windows.onFocusChanged.addListener((id) => {
-    if (id === (ext.windows.WINDOW_ID_NONE ?? -1)) {
+    const none = id === (ext.windows.WINDOW_ID_NONE ?? -1);
+    dbg("focus-change", { id, none });
+    if (none) {
       rulesMayHaveChanged = true;
       ext.storage.local.set({ rulesMayHaveChanged: true }).catch(() => {});
     } else {
@@ -4848,7 +4851,9 @@ async function pageMessage(m, sender) {
   // Options changed in the app apply to the click that follows. The answer carries the rules so
   // the page learns them at once, not only through storage.
   if (m.type === "rules") {
-    const r = await refreshRulesSoon();
+    // A page returning from being away forces a refresh even if the window-focus event didn't
+    // fire; otherwise the minute's fallback applies.
+    const r = await refreshRulesSoon(m.away === true ? RULES_FRESH_MS : RULES_MAX_AGE_MS);
     return r ? { ok: true, rules: r } : { ok: true };
   }
   // The bypass key held on a link: as the button went down, and at the click (page.js).

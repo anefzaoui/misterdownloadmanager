@@ -6138,6 +6138,35 @@ const ask = (listeners) => (m, sender) => new Promise((r) => listeners.message(m
   assert.ok(!(await kept({ id: 92, url: "https://site.test/c.zip", referrer: "https://site.test/files", filename: "c.zip" })), "Delete+click C is MDM's");
   ok("changing the key while away applies on return: Alt+click B bypasses, Delete+click C doesn't");
 }
+// A page returning from being away refreshes even if the browser's focus event was missed (a
+// sleeping worker, a browser without it): the page's `away` question is enough.
+{
+  const clock = { t: Date.now() };
+  class FakeDate extends Date {
+    static now() {
+      return clock.t;
+    }
+  }
+  const rules = { types: "PNG", capture: true, opened: true, bypassKey: "Alt" };
+  const { api, calls, listeners } = fakeApi({ firefox: true, rules });
+  const ctx = load(api, false, { Date: FakeDate });
+  await settle();
+  assert.equal(calls.filter((c) => c[0] === "rules").length, 1, "asked at startup");
+  clock.t += 5000;
+  rules.bypassKey = "Delete";
+  calls.length = 0;
+  const reply = await new Promise((r) =>
+    listeners.message(
+      { type: "rules", away: true },
+      { id: "ours", frameId: 0, url: "https://x.test/", tab: { id: 3, url: "https://x.test/" } },
+      (v) => r(JSON.parse(JSON.stringify(v))),
+    ),
+  );
+  assert.equal(reply.rules.bypassKey, "Delete", "the away page got the new key");
+  assert.equal(calls.filter((c) => c[0] === "rules").length, 1, "the host was asked once");
+  assert.equal(ctx.__mdmDebugState().rules.bypassKey, "Delete");
+  ok("a page returning from away refreshes the rules even without the window-focus event");
+}
 // A private window's download goes as one; a tab opened only for it closes with it.
 {
   const { api, calls, listeners } = fakeApi({ firefox: true });
@@ -6895,7 +6924,10 @@ for (const here of [true, false]) {
       return { a, e };
     };
     const blur = () => { if (handlers.blur) handlers.blur({}); };
-    const focus = () => { if (handlers["focus:bubble"]) handlers["focus:bubble"]({}); };
+    const focus = () => {
+      const f = handlers.focus || handlers["focus:bubble"];
+      if (f) f({});
+    };
     const changeRules = (next) => {
       const old = stored.rules;
       stored.rules = next;
@@ -7106,6 +7138,7 @@ for (const here of [true, false]) {
     t.focus();
     await t.settle();
     assert.equal(t.sent.filter((m) => m.type === "rules").length, beforeAsk + 1, "returning to the page asks for the rules");
+    assert.equal(t.sent.at(-1).away, true, "the question says the page was away");
     ({ a, e } = t.click("https://x.test/b.zip", { altKey: true }));
     await t.settle();
     assert.ok(e.defaultPrevented && a.clicks === 1, "Alt+click B bypasses with the new key");
