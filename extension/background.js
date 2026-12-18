@@ -4854,7 +4854,9 @@ async function pageMessage(m, sender) {
   // the page learns them at once, not only through storage.
   if (m.type === "rules") {
     // A page returning from being away forces a refresh even if the window-focus event didn't
-    // fire; otherwise the minute's fallback applies.
+    // fire; otherwise the minute's fallback applies. Traced here so the page's request is visible
+    // in the worker console too (page.js's own logs go to the web page's DevTools console).
+    dbg("rules-question", { away: m.away === true });
     const r = await refreshRulesSoon(m.away === true ? RULES_FRESH_MS : RULES_MAX_AGE_MS);
     return r ? { ok: true, rules: r } : { ok: true };
   }

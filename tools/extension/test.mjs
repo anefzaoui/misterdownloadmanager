@@ -941,6 +941,10 @@ const ok = (what) => {
   await new Promise((r) => listeners.message({ type: "state" }, { id: "ours" }, (v) => r(JSON.parse(JSON.stringify(v)))));
   assert.ok(logs.some((l) => l.startsWith("[mdm:host-rules]")), "the host's rules reply is traced");
   assert.ok(logs.some((l) => l.startsWith("[mdm:rules-stored]")), "the stored rules are traced");
+  await new Promise((r) =>
+    listeners.message({ type: "rules", away: true }, { id: "ours", frameId: 0, url: "https://x.test/", tab: { id: 3 } }, (v) => r(JSON.parse(JSON.stringify(v)))),
+  );
+  assert.ok(logs.some((l) => l.startsWith("[mdm:rules-question]")), "a page's rules question is traced in the worker too");
   assert.equal(ctx.__mdmDebugState().rules.bypassKey, "Delete", "tracing doesn't change the rules");
   const quiet = [];
   const quietApi = fakeApi({ rules: { types: "ZIP", capture: true, opened: true, bypassKey: "Delete" } }).api;
