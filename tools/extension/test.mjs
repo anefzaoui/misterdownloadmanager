@@ -673,16 +673,16 @@ const ok = (what) => {
   clock.t += 5000;
   listeners.focusChanged(1);
   await settle();
-  assert.equal(asked(), 1, "focus without losing it asks nothing");
+  assert.equal(asked(), 2, "a focus gain with stale rules refreshes (the loss event may have been missed)");
   assert.equal(listeners.tabActivated, undefined, "no tab-switch listener: switching tabs changes no settings");
   listeners.focusChanged(-1);
   await settle();
-  assert.equal(asked(), 1, "losing focus asks nothing");
+  assert.equal(asked(), 2, "losing focus asks nothing");
   assert.equal(store.rulesMayHaveChanged, true, "the away flag is kept for a sleeping worker");
   rules.bypassKey = "Delete";
   listeners.focusChanged(1);
   await settle();
-  assert.equal(asked(), 2, "regaining focus refreshes");
+  assert.equal(asked(), 3, "regaining focus refreshes");
   assert.equal(ctx.__mdmDebugState().rules.bypassKey, "Delete", "the change is stored");
   assert.equal(store.rulesMayHaveChanged, false, "and the away flag is cleared");
   // Within the fallback minute, page questions and downloads use the stored rules.
@@ -6882,6 +6882,8 @@ for (const here of [true, false]) {
       }
     }
     const stored = { rules: customRules === undefined ? { types, capture, torrents } : customRules };
+    const focusState = { focused: true };
+    let pollFocus = null;
     const api = {
       runtime: {
         id: "ours",
@@ -6900,6 +6902,9 @@ for (const here of [true, false]) {
       URL,
       Promise,
       ...(FakeDate ? { Date: FakeDate } : {}),
+      document: { visibilityState: "visible", hasFocus: () => focusState.focused },
+      setInterval: (f) => ((pollFocus = f), 1),
+      clearInterval() {},
       // The capture listeners by the event's name, the bubbling ones as "name:bubble".
       addEventListener: (n, f, capture) => (handlers[capture ? n : `${n}:bubble`] = f),
       removeEventListener() {},
@@ -6937,7 +6942,13 @@ for (const here of [true, false]) {
     const setRules = (next) => {
       stored.rules = next;
     };
-    return { blur, changeRules, click, focus, keyDown, keyUp, sent, setRules, settle };
+    const setFocus = (focused) => {
+      focusState.focused = focused;
+    };
+    const poll = () => {
+      if (pollFocus) pollFocus();
+    };
+    return { blur, changeRules, click, focus, keyDown, keyUp, poll, sent, setFocus, setRules, settle };
   };
   let t = await run({ safari: true, taken: true });
   let { a, e } = t.click("https://x.test/f/a.zip");
@@ -7073,12 +7084,15 @@ for (const here of [true, false]) {
     assert.deepEqual(t.sent.at(-1), { type: "bypass", url: "https://x.test/go?f=o" });
   }
   // Losing focus while Delete is down clears it: no stuck bypass on the next click.
-  const beforeHold = t.sent.length;
+  const beforeHold = t.sent.filter((m) => m.type === "bypass").length;
   t.keyDown("Delete");
   t.blur();
   ({ a, e } = t.click("https://x.test/go?f=blur"));
   await t.settle();
-  assert.ok(!e.defaultPrevented && a.clicks === 0 && t.sent.length === beforeHold, "blur clears Delete");
+  assert.ok(
+    !e.defaultPrevented && a.clicks === 0 && t.sent.filter((m) => m.type === "bypass").length === beforeHold,
+    "blur clears Delete",
+  );
   // A magnet link clicked with Delete is left to the browser.
   const deleteMagnet = "magnet:?xt=urn:btih:89abcdef0123456789abcdef0123456789abcdef01&dn=Show";
   ({ a, e } = t.click(deleteMagnet, { deleteKey: true }));
@@ -7117,9 +7131,9 @@ for (const here of [true, false]) {
   ok("a rules refresh keeps a held Delete when the key stays Delete, and clears it when the key changes");
 
   // The scenario: the key was Delete and link A was bypassed; the page is left, Options changes
-  // the key to Alt, and returning to the page (focus) asks for the rules at once (even if the
-  // last learned ones were fresh), so Alt+click bypasses and a Delete+click does not. A keydown
-  // after leaving asks nothing by itself: the focus return is the trigger.
+  // the key to Alt, and returning to the page asks for the rules at once (even if the last
+  // learned ones were fresh): a key press after leaving, or focus returning, so Alt+click
+  // bypasses and a Delete+click does not.
   {
     t = await run({
       firefox: false,
@@ -7134,10 +7148,7 @@ for (const here of [true, false]) {
     const beforeAsk = t.sent.filter((m) => m.type === "rules").length;
     t.keyDown("Alt");
     await t.settle();
-    assert.equal(t.sent.filter((m) => m.type === "rules").length, beforeAsk, "a key press alone asks nothing");
-    t.focus();
-    await t.settle();
-    assert.equal(t.sent.filter((m) => m.type === "rules").length, beforeAsk + 1, "returning to the page asks for the rules");
+    assert.equal(t.sent.filter((m) => m.type === "rules").length, beforeAsk + 1, "a key press after leaving asks for the rules");
     assert.equal(t.sent.at(-1).away, true, "the question says the page was away");
     ({ a, e } = t.click("https://x.test/b.zip", { altKey: true }));
     await t.settle();
@@ -7149,7 +7160,40 @@ for (const here of [true, false]) {
       !e.defaultPrevented && a.clicks === 0 && t.sent.filter((m) => m.type === "bypass" && m.url === "https://x.test/c.zip").length === bypassForC,
       "Delete+click C does not bypass",
     );
+    // Returning by focus (no key press) asks too.
+    t.blur();
+    t.setRules({ types: "ZIP", capture: true, torrents: true, bypassKey: "Delete" });
+    const beforeFocus = t.sent.filter((m) => m.type === "rules").length;
+    t.focus();
+    await t.settle();
+    assert.equal(t.sent.filter((m) => m.type === "rules").length, beforeFocus + 1, "focus return asks for the rules");
+    assert.equal(t.sent.at(-1).away, true, "the question says the page was away");
     ok("after leaving the page, returning to it asks for the changed bypass key before the click");
+  }
+
+  // Switching to another application can miss the page's blur/focus events: polling hasFocus()
+  // catches the loss and the return, and the return asks for the rules with away.
+  {
+    t = await run({
+      firefox: false,
+      taken: true,
+      rules: { types: "ZIP", capture: true, torrents: true, bypassKey: "Delete" },
+    });
+    t.setFocus(false);
+    t.poll();
+    t.setRules({ types: "ZIP", capture: true, torrents: true, bypassKey: "Alt" });
+    const before = t.sent.filter((m) => m.type === "rules").length;
+    t.poll();
+    assert.equal(t.sent.filter((m) => m.type === "rules").length, before, "still unfocused: no question");
+    t.setFocus(true);
+    t.poll();
+    await t.settle();
+    assert.equal(t.sent.filter((m) => m.type === "rules").length, before + 1, "focus return by polling asks for the rules");
+    assert.equal(t.sent.at(-1).away, true);
+    ({ a, e } = t.click("https://x.test/p.zip", { altKey: true }));
+    await t.settle();
+    assert.ok(e.defaultPrevented && a.clicks === 1, "Alt+click bypasses after the polled return");
+    ok("polling focus catches a switch to another application and back");
   }
 
   // #2025: plain clicks on magnet:? links in every browser while rules take torrents; modifier

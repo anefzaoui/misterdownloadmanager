@@ -1090,8 +1090,10 @@ if (ext.windows?.onFocusChanged?.addListener) {
       rulesMayHaveChanged = true;
       ext.storage.local.set({ rulesMayHaveChanged: true }).catch(() => {});
     } else {
+      // Gaining focus implies the window lost it before: if that loss event was missed (a
+      // sleeping worker), still refresh when the stored rules aren't fresh.
       rulesAway()
-        .then((away) => (away ? refreshRulesSoon(RULES_MAX_AGE_MS, true) : null))
+        .then((away) => refreshRulesSoon(away ? RULES_MAX_AGE_MS : RULES_FRESH_MS, away))
         .catch(() => {});
     }
   });

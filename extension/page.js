@@ -74,12 +74,15 @@
   // The page was left (window lost focus or hidden): returning to it asks for the rules even if
   // the last learned ones are recent, so a change made in Options applies to the next click.
   let pageAway = false;
+  let pageFocused = globalThis.document?.hasFocus?.() ?? true;
   const heldDelete = (e) => e.key === "Delete" || e.key === "Del";
   const onKeyDown = (e) => {
     if (heldDelete(e)) {
       deleteHeld = true;
       dbg("delete-key", { event: "down", key: e.key, code: e.code, held: deleteHeld, bypassMod });
     }
+    // Back in the page after leaving: a key pressed before the click catches the new rules.
+    if (!e.repeat && pageAway) askRulesSoon();
   };
   const onKeyUp = (e) => {
     if (heldDelete(e)) {
@@ -92,10 +95,13 @@
     deleteHeld = false;
   };
   // The page's own focus/blur, not an element's (an input losing focus is not leaving the page).
-  const windowEvent = (e) => !e || !e.target || e.target === globalThis || e.target === globalThis.document;
+  // Element targets have `closest`; window and document targets don't (and in an isolated world
+  // they needn't be identity-equal to this script's `globalThis`).
+  const windowEvent = (e) => !e || !e.target || typeof e.target.closest !== "function";
   const onBlur = (e) => {
     if (windowEvent(e)) {
       pageAway = true;
+      pageFocused = false;
       dbg("page-away", { event: "blur" });
     }
     clearKeys("blur");
@@ -110,8 +116,24 @@
   };
   const onFocus = (e) => {
     if (!windowEvent(e)) return;
+    pageFocused = true;
     dbg("page-away", { event: "focus" });
     askRulesSoon();
+  };
+  // Switching to another application window does not always deliver the page's blur/focus (or
+  // a browser's window-focus event); polling hasFocus() catches it in the top frame.
+  const checkFocus = () => {
+    if (typeof globalThis.document?.hasFocus !== "function") return;
+    const focused = globalThis.document.hasFocus();
+    if (focused === pageFocused) return;
+    pageFocused = focused;
+    if (!focused) {
+      pageAway = true;
+      dbg("page-away", { event: "poll-blur" });
+    } else {
+      dbg("page-away", { event: "poll-focus" });
+      askRulesSoon();
+    }
   };
   // Delete leaves every mouse modifier to the browser (Ctrl+click opens a new tab, and so on).
   const bypassHeld = (e) => (bypassMod ? Boolean(e[bypassMod]) : deleteHeld);
@@ -241,6 +263,9 @@
   // The bypass key held as the button goes down on a link: said before the click starts any
   // download.
   const press = (e) => {
+    // Back in the page after leaving: the button going down also asks for the rules, before the
+    // click that follows.
+    if (pageAway) askRulesSoon();
     if (!bypassHeld(e) || e.button > 1) return;
     const a = linkOf(e);
     if (a) {
@@ -321,10 +346,23 @@
     if (e.isTrusted) clearKeys("click");
   };
   addEventListener("click", bubbleClick, false);
+  // Poll focus in the top frame only: 500ms catches a switch to another application and back
+  // even when the page's own focus events don't arrive.
+  let focusTimer = null;
+  if (typeof setInterval === "function" && typeof globalThis.document?.hasFocus === "function") {
+    let top = true;
+    try {
+      top = !globalThis.top || globalThis.top === globalThis;
+    } catch {
+      top = false;
+    }
+    if (top) focusTimer = setInterval(checkFocus, 500);
+  }
   globalThis.__mdmPage = {
     alive: () => Boolean(ext.runtime?.id),
-    debugState: () => ({ mdmDebug, learnedKey, learnedAt, bypassMod, deleteHeld }),
+    debugState: () => ({ mdmDebug, learnedKey, learnedAt, bypassMod, deleteHeld, pageAway, pageFocused }),
     stop: () => {
+      if (focusTimer != null) clearInterval(focusTimer);
       removeEventListener("keydown", onKeyDown, true);
       removeEventListener("keyup", onKeyUp, true);
       removeEventListener("blur", onBlur, true);
