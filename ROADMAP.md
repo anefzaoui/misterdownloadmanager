@@ -3525,6 +3525,16 @@ These ship in a later version, when they're ready.
 
 ### Being built
 
+- ✅ Android and computers: a TikTok short link (`vm.tiktok.com`, `vt.tiktok.com`, `tiktok.com/t/`)
+  or a Facebook reel's or video's share link (`facebook.com/share/r/`, `share/v/`) given to Add a
+  link or shared to MDM goes to Download video, not downloaded as a file
+  ([discussion #3269](https://github.com/anefzaoui/misterdownloadmanager/discussions/3269),
+  [#3277](https://github.com/anefzaoui/misterdownloadmanager/issues/3277), in
+- ✅ Android: a downloaded .apk installs from MDM: the full edition hands it to Android's installer
+  (which asks once to allow MDM under "Install unknown apps"); the Google Play edition, which may
+  not install apps, opens its folder in Files instead
+  ([#3248](https://github.com/anefzaoui/misterdownloadmanager/issues/3248), in
+  [#2736](https://github.com/anefzaoui/misterdownloadmanager/issues/2736))
 - ✅ Android and computers: downloads started together (a playlist's videos, a queue's files) no
   longer start beyond the free space: each one's check counts what the others on the same drive
   still need ([#3228](https://github.com/anefzaoui/misterdownloadmanager/issues/3228), in
