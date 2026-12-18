@@ -3551,6 +3551,8 @@ These ship in a later version, when they're ready.
 - ✅ Android: Firefox for Android offers MDM for its downloads again (its Download Settings →
   Manage downloads with another app), as it did before MDM had a browser of its own
   ([#3233](https://github.com/anefzaoui/misterdownloadmanager/issues/3233))
+- ✅ Android: a download deleted just before leaving MDM stays deleted, instead of coming back
+  when MDM is closed from the recent apps while its Undo is still offered
 - ✅ Android: a downloaded .apk installs from MDM: the full edition hands it to Android's installer
   (which asks once to allow MDM under "Install unknown apps"); the Google Play edition, which may
   not install apps, opens its folder in Files instead
@@ -3563,6 +3565,8 @@ These ship in a later version, when they're ready.
 - ✅ Android: a download added with Later isn't listed (or counted on Home) while the Download later
   sheet asks for its queue; Back cancels the add, so it no longer shows and then vanishes
   ([#2736](https://github.com/anefzaoui/misterdownloadmanager/issues/2736))
+- ✅ Android: tapping or typing in a search box (Settings → Language → Find, for one) no longer
+  risks closing the app ([#2736](https://github.com/anefzaoui/misterdownloadmanager/issues/2736))
 - ✅ Android browser: the bottom bars and the page no longer flicker near the end of a page a
   little taller than the screen, such as Google's home page
   ([#3248](https://github.com/anefzaoui/misterdownloadmanager/issues/3248), in
