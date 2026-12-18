@@ -4551,7 +4551,13 @@ async fn decode_part(
         crate::docs::replace_own(&temp, &part)
     });
     if let Err(e) = renamed {
-        let _ = crate::docs::remove_file(&temp);
+        // Through a folder's granted access the part file went first: the uncompressed file is
+        // then all there is of the download, kept (#3243).
+        if crate::docs::exists(&part) {
+            let _ = crate::docs::remove_file(&temp);
+        } else {
+            shared.event(format!("Kept the uncompressed file at {}", temp.display()));
+        }
         return Err(e.into());
     }
     let file = crate::docs::open_rw(&part)?;

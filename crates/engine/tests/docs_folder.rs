@@ -14,12 +14,14 @@ use std::time::Duration;
 
 use mdm_engine::docs::{Entry, Folders};
 use mdm_engine::{Destination, Download, Error, Options, Request};
-use mdm_labserver::{Config, LabServer, content};
+use mdm_labserver::{Config, Faults, LabServer, content};
 
 /// One granted folder per test: its path (never made on the disk) and where its files are.
 struct Grant {
     path: PathBuf,
     backing: PathBuf,
+    /// Renames of a half-uncompressed file (`....decoding`) refused, as by a drive pulled then.
+    refuse_decoded: bool,
 }
 
 /// The fake provider: every granted folder, and each call it answered.
@@ -116,6 +118,15 @@ impl Folders for &'static Fake {
     }
     fn rename(&self, from: &Path, to: &Path) -> io::Result<PathBuf> {
         self.log("rename", from);
+        let refused = self
+            .grants
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|g| g.refuse_decoded && from.starts_with(&g.path));
+        if refused && from.to_string_lossy().ends_with(".decoding") {
+            return Err(io::Error::other("refused"));
+        }
         let (f, t) = (self.backing(from)?, self.backing(to)?);
         let at = Fake::unique(
             t.parent().unwrap(),
@@ -136,8 +147,10 @@ fn fake() -> &'static Fake {
         let f: &'static Fake = Box::leak(Box::default());
         assert!(mdm_engine::docs::set(Box::new(f)));
         // As on Android, where these folders are: the resume states in the app's own storage
-        // (`state::keep_states_in`), not beside the files.
-        let states = std::env::temp_dir().join(format!("mdm-docs-states-{}", std::process::id()));
+        // (`state::keep_states_in`), not beside the files; in the build's own temp folder, which
+        // goes with the build.
+        let states = Path::new(env!("CARGO_TARGET_TMPDIR"))
+            .join(format!("mdm-docs-states-{}", std::process::id()));
         mdm_engine::state::keep_states_in(states).unwrap();
         f
     })
@@ -145,13 +158,29 @@ fn fake() -> &'static Fake {
 
 /// A new granted folder in `tmp`: (its path, its backing folder).
 fn grant(tmp: &Path) -> (PathBuf, PathBuf) {
+    grant_with(tmp, false)
+}
+
+/// [`grant`], its half-uncompressed files' renames refused with `refuse_decoded`.
+fn grant_with(tmp: &Path, refuse_decoded: bool) -> (PathBuf, PathBuf) {
     let (path, backing) = (tmp.join("granted").join("Films"), tmp.join("backing"));
     std::fs::create_dir_all(&backing).unwrap();
     fake().grants.lock().unwrap().push(Grant {
         path: path.clone(),
         backing: backing.clone(),
+        refuse_decoded,
     });
     (path, backing)
+}
+
+/// The names of the files in `dir`, sorted.
+fn names(dir: &Path) -> Vec<String> {
+    let mut v: Vec<String> = std::fs::read_dir(dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    v.sort();
+    v
 }
 
 fn calls(what: &str, under: &Path) -> usize {
@@ -299,4 +328,111 @@ async fn a_named_place_that_is_taken_finishes_numbered_beside_it() {
     );
     same_content(&backing.join("notes (1).txt"), 5, 200 << 10);
     assert!(!tmp.path().join("granted").exists());
+}
+
+/// Paused (stopped with its part file kept) and resumed: the resume opens the part file through
+/// the provider and finishes it, the bytes it had kept included.
+#[tokio::test]
+async fn a_paused_download_resumes_through_the_provider() {
+    let s = server().await;
+    let tmp = tempfile::tempdir().unwrap();
+    let (granted, backing) = grant(tmp.path());
+    // The server holds the byte at 4 MiB back, so the download can't end before it is stopped.
+    let faults = s.faults();
+    s.set_faults(Faults {
+        stall_at: Some(4 << 20),
+        ..faults.clone()
+    });
+    let dl = Download::start(
+        Request {
+            url: s.url("/gen/8M/show.mp4?seed=77").parse().unwrap(),
+            headers: Default::default(),
+            dest: Destination::Dir(granted.clone()),
+        },
+        Options {
+            save_interval: Duration::from_millis(100),
+            ..opts()
+        },
+    );
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    let file = loop {
+        // sleep-ok: the pause between looks at the download's progress, under a deadline.
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        let snap = dl.snapshot();
+        if let Some(f) = snap.file.filter(|_| snap.downloaded >= 1 << 20) {
+            break f;
+        }
+        assert!(std::time::Instant::now() < deadline, "never started");
+    };
+    dl.cancel();
+    assert!(matches!(dl.wait().await, Err(Error::Cancelled)));
+    s.set_faults(faults);
+    tokio::time::timeout(Duration::from_secs(30), s.settled())
+        .await
+        .expect("the stopped download's requests end");
+    assert_eq!(names(&backing), ["show.mp4.mdm.part"], "the part file kept");
+    let opens = calls("open", &granted);
+    let state = mdm_engine::state::state_path(&file);
+    let dl = Download::resume(state, Default::default(), opts()).expect("a resume state");
+    let out = to_the_end(dl).await.expect("the resume finishes");
+    assert_eq!(out.path, granted.join("show.mp4"));
+    same_content(&backing.join("show.mp4"), 77, 8 << 20);
+    assert_eq!(names(&backing), ["show.mp4"]);
+    assert!(
+        calls("open", &granted) > opens,
+        "the part file opened through the provider"
+    );
+    assert!(!tmp.path().join("granted").exists());
+}
+
+/// A file the server sends gzip-coded (#2643): uncompressed through the provider, the file
+/// itself saved under its name, nothing else left.
+#[tokio::test]
+async fn a_gzip_coded_download_is_uncompressed_through_the_provider() {
+    let s = server().await;
+    let tmp = tempfile::tempdir().unwrap();
+    let (granted, backing) = grant(tmp.path());
+    let out = to_the_end(start(
+        &s,
+        "/gen/2M/Setup.exe?seed=41&coding=gzip",
+        Destination::Dir(granted.clone()),
+    ))
+    .await
+    .expect("the download finishes");
+    assert_eq!(out.path, granted.join("Setup.exe"));
+    assert_eq!(out.size, 2 << 20);
+    same_content(&backing.join("Setup.exe"), 41, 2 << 20);
+    assert_eq!(names(&backing), ["Setup.exe"]);
+    assert!(!tmp.path().join("granted").exists());
+}
+
+/// The uncompressed file can't be put in the part file's place (the drive pulled meanwhile):
+/// the download fails, and the uncompressed file is kept, never deleted with the data.
+#[tokio::test]
+async fn an_uncompressed_file_that_cant_take_its_place_is_kept() {
+    let s = server().await;
+    let tmp = tempfile::tempdir().unwrap();
+    let (granted, backing) = grant_with(tmp.path(), true);
+    let out = to_the_end(start(
+        &s,
+        "/gen/2M/Setup.exe?seed=43&coding=gzip",
+        Destination::Dir(granted.clone()),
+    ))
+    .await;
+    assert!(
+        out.is_err(),
+        "the download fails: {:?}",
+        out.map(|o| o.path)
+    );
+    let kept: Vec<_> = names(&backing)
+        .into_iter()
+        .filter(|n| n.ends_with(".decoding"))
+        .collect();
+    assert_eq!(
+        kept.len(),
+        1,
+        "the uncompressed file kept: {:?}",
+        names(&backing)
+    );
+    same_content(&backing.join(&kept[0]), 43, 2 << 20);
 }

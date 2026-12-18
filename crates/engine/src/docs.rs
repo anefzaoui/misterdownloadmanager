@@ -90,14 +90,24 @@ pub fn len(path: &Path) -> io::Result<u64> {
     }
 }
 
-/// `dir` made, with any missing folder above it (`std::fs::create_dir_all`).
+/// `dir` made, with any missing folder above it (`std::fs::create_dir_all`). A folder another
+/// download made meanwhile (two starting together into a folder not there yet) is taken, as
+/// `std::fs::create_dir_all` takes it; a file there is not.
 pub fn create_dir_all(dir: &Path) -> io::Result<()> {
     match route(dir) {
         Some(f) => {
             if matches!(f.stat(dir)?, Some(Entry::Dir)) {
-                Ok(())
-            } else {
-                f.make_dirs(dir)
+                return Ok(());
+            }
+            match f.make_dirs(dir) {
+                Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
+                    if matches!(f.stat(dir)?, Some(Entry::Dir)) {
+                        Ok(())
+                    } else {
+                        Err(e)
+                    }
+                }
+                done => done,
             }
         }
         None => std::fs::create_dir_all(dir),
@@ -170,7 +180,9 @@ pub fn rename_new(from: &Path, to: &Path) -> Option<io::Result<PathBuf>> {
 
 /// A download's own file `from` put in the place of its own file `to` (the uncompressed part
 /// file in the place of the part file it was made from): `to` deleted first, as a provider
-/// renames over nothing. Both are the download's; no other file is touched.
+/// renames over nothing. Both are the download's; no other file is touched. When it fails,
+/// `from` is still there (under its own name), holding the data: the caller keeps it whenever
+/// `to` is gone.
 pub fn replace_own(from: &Path, to: &Path) -> io::Result<()> {
     match route(from) {
         Some(f) => {
@@ -180,13 +192,15 @@ pub fn replace_own(from: &Path, to: &Path) -> io::Result<()> {
             }
             let at = f.rename(from, to)?;
             if at == to {
-                Ok(())
-            } else {
-                Err(io::Error::other(format!(
-                    "the uncompressed file was named {} instead",
-                    at.display()
-                )))
+                return Ok(());
             }
+            // Named otherwise by the provider (something took `to` meanwhile): back under its
+            // own name, so no numbered part file is left behind.
+            let back = f.rename(&at, from);
+            Err(io::Error::other(match back {
+                Ok(_) => format!("the uncompressed file couldn't be named {}", to.display()),
+                Err(e) => format!("the uncompressed file is at {} ({e})", at.display()),
+            }))
         }
         None => std::fs::rename(from, to),
     }
@@ -262,7 +276,16 @@ pub mod test {
         }
         fn make_dirs(&self, dir: &Path) -> io::Result<()> {
             log("make_dirs", dir);
-            std::fs::create_dir_all(dir)
+            std::fs::create_dir_all(dir)?;
+            // A folder named `race...` was made meanwhile by another download: the provider
+            // numbers the one asked for, which `Docs.kt` deletes and reports as taken.
+            if dir
+                .file_name()
+                .is_some_and(|n| n.to_string_lossy().starts_with("race"))
+            {
+                return Err(io::ErrorKind::AlreadyExists.into());
+            }
+            Ok(())
         }
         fn create_new(&self, path: &Path) -> io::Result<File> {
             log("create_new", path);
@@ -292,6 +315,18 @@ pub mod test {
         }
         fn rename(&self, from: &Path, to: &Path) -> io::Result<PathBuf> {
             log("rename", from);
+            let name = from.file_name().unwrap().to_string_lossy();
+            // A file named `....refuse` the provider won't rename (the drive pulled meanwhile);
+            // one named `....elsewhere` it renames to another name than the one asked for.
+            if name.ends_with(".refuse") {
+                return Err(io::Error::other("refused"));
+            }
+            if name.ends_with(".elsewhere") {
+                let at =
+                    to.with_file_name(format!("{} (1)", to.file_name().unwrap().to_string_lossy()));
+                std::fs::rename(from, &at)?;
+                return Ok(at);
+            }
             let at = unique(
                 to.parent().unwrap(),
                 &to.file_name().unwrap().to_string_lossy(),
@@ -345,6 +380,47 @@ pub mod test {
         // Nothing the provider numbered is left behind.
         assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 2);
         assert!(calls("create_new", dir.path()) >= 1);
+    }
+
+    /// Two downloads into a folder that isn't there yet, at once: the second finds it made by
+    /// the first between its look and its make, and takes it (as `std::fs::create_dir_all`).
+    #[test]
+    fn a_folder_made_meanwhile_by_another_download_is_taken() {
+        let dir = folder();
+        let sub = dir.path().join("race-Video");
+        super::create_dir_all(&sub).expect("the folder is there");
+        assert!(super::is_dir(&sub));
+    }
+
+    /// The uncompressed file can't take the part file's place: it is kept (the part file went
+    /// first), never deleted with the download's data.
+    #[test]
+    fn a_failed_replace_keeps_the_uncompressed_file() {
+        let dir = folder();
+        let part = dir.path().join("a.bin.mdm.part");
+        let temp = dir.path().join("a.bin.mdm.part.refuse");
+        std::fs::write(&part, b"gzip").unwrap();
+        std::fs::write(&temp, b"plain").unwrap();
+        assert!(super::replace_own(&temp, &part).is_err());
+        assert_eq!(std::fs::read(&temp).unwrap(), b"plain");
+    }
+
+    /// The provider renames the uncompressed file to another name than the part file's: it goes
+    /// back under its own name, and no numbered part file is left behind.
+    #[test]
+    fn a_replace_named_otherwise_leaves_no_stray_file() {
+        let dir = folder();
+        let part = dir.path().join("b.bin.mdm.part");
+        let temp = dir.path().join("b.bin.mdm.part.elsewhere");
+        std::fs::write(&part, b"gzip").unwrap();
+        std::fs::write(&temp, b"plain").unwrap();
+        assert!(super::replace_own(&temp, &part).is_err());
+        assert_eq!(std::fs::read(&temp).unwrap(), b"plain");
+        let names: Vec<_> = std::fs::read_dir(dir.path())
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        assert_eq!(names, [temp.file_name().unwrap()]);
     }
 
     #[test]
