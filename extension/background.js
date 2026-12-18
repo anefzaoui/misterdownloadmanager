@@ -985,11 +985,29 @@ async function storedRules() {
 
 // One question at a time: callers meanwhile get its answer.
 let asking = null;
-// When Safari's page.js last had them asked for (once a minute at most, from every page).
+// When the rules were last asked for (the popup, a focus change, a page's key press): at most
+// once a second.
 let rulesAskedAt = 0;
 function refreshRules() {
   asking = asking || askRules().finally(() => (asking = null));
   return asking;
+}
+
+// Options changed in the app reach the extension without opening the popup: the host reads
+// downloads.json fresh on every question, so a refresh when the browser regains focus, a tab
+// becomes active or a page gets a key press is enough. None while the stored rules are fresh.
+const RULES_FRESH_MS = 1500;
+const RULES_ASK_EVERY_MS = 1000;
+// A download's decision refreshes rules older than this, so a change in Options applies to the
+// very next download even without a focus change.
+const RULES_STALE_MS = 2000;
+async function refreshRulesSoon(maxAgeMs = RULES_FRESH_MS) {
+  const r = await storedRules();
+  const now = Date.now();
+  if (r && now - r.at <= maxAgeMs) return r;
+  if (now - rulesAskedAt < RULES_ASK_EVERY_MS) return r;
+  rulesAskedAt = now;
+  return refreshRules().catch(() => null);
 }
 
 async function askRules() {
@@ -1028,18 +1046,29 @@ async function askRules() {
   return null;
 }
 
-// The rules to decide by now: the stored ones at once (refreshed meanwhile once a minute old;
-// the host checks every offer again), else asked. None while the host can't be reached: then
-// the browser keeps everything.
+// The rules to decide by now: the stored ones while fresh, else the fresh ones asked for (the
+// host checks every offer again). None while the host can't be reached: then the browser keeps
+// everything.
 async function currentRules() {
   const r = await storedRules();
   const { why } = await readStatus();
   const age = r ? Date.now() - r.at : null;
-  dbg("rules-cache", { at: r && r.at, ageMs: age, key: r && r.bypassKey, capture: r && r.capture, why, refresh: !r || Boolean(why && why !== "update-app") || age > 60000 });
-  if (!r || (why && why !== "update-app")) return refreshRules();
-  if (age > 60000) refreshRules();
-  return r;
+  const broken = Boolean(why && why !== "update-app");
+  const refresh = !r || broken || age > RULES_STALE_MS;
+  dbg("rules-cache", { at: r && r.at, ageMs: age, key: r && r.bypassKey, capture: r && r.capture, why, refresh });
+  if (!refresh) return r;
+  const fresh = await refreshRules().catch(() => null);
+  return broken ? fresh : fresh || r;
 }
+
+// Options changed while the browser was away: returning to the browser (a window gains focus, a
+// tab becomes active) refreshes the rules, so the next click uses them without the popup.
+if (ext.windows?.onFocusChanged?.addListener) {
+  ext.windows.onFocusChanged.addListener((id) => {
+    if (id !== (ext.windows.WINDOW_ID_NONE ?? -1)) refreshRulesSoon().catch(() => {});
+  });
+}
+ext.tabs?.onActivated?.addListener(() => refreshRulesSoon().catch(() => {}));
 
 function typePatterns(list) {
   return list
@@ -4789,14 +4818,12 @@ async function pageMessage(m, sender) {
   if (m.type === "magnet" && typeof m.url === "string") {
     return magnet(m.url, page || "", Boolean(tab.incognito));
   }
-  // Safari's page.js, at each page: the rules it holds links by, refreshed when old (see `link`).
+  // page.js asks when a key that may be the bypass key goes down (and Safari's at each page):
+  // Options changed in the app apply to the click that follows. The answer carries the rules so
+  // the page learns them at once, not only through storage.
   if (m.type === "rules") {
-    const r = await storedRules();
-    if ((!r || Date.now() - r.at > 60000) && Date.now() - rulesAskedAt > 60000) {
-      rulesAskedAt = Date.now();
-      refreshRules().catch(() => {});
-    }
-    return { ok: true };
+    const r = await refreshRulesSoon();
+    return r ? { ok: true, rules: r } : { ok: true };
   }
   // The bypass key held on a link: as the button went down, and at the click (page.js).
   if (m.type === "bypass" && typeof m.url === "string") {

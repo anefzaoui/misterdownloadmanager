@@ -215,11 +215,16 @@ function fakeApi({
       onCreated: event("tabCreated"),
       onRemoved: event("tabRemoved"),
       onUpdated: event("tabUpdated"),
+      onActivated: event("tabActivated"),
       get: async (id) => tabs[id] || { id, url: "about:blank", status: "complete" },
       remove: async (id) => calls.push(["closeTab", id]),
       query: async (q) => (q && q.active ? (activeTab ? [activeTab] : []) : allTabs),
       create: async (t) => calls.push(["openTab", t.url]),
       sendMessage: async (id, m, opts) => calls.push(["tabMessage", id, m, opts]),
+    },
+    windows: {
+      WINDOW_ID_NONE: -1,
+      onFocusChanged: event("focusChanged"),
     },
     webRequest: {
       onBeforeRequest: event("beforeRequest"),
@@ -646,6 +651,55 @@ const ok = (what) => {
   assert.deepEqual(natives(calls).map((m) => m.filename), ["pic.png"], "PNG is the app's, ZIP is not listed there");
   assert.equal(calls.filter((c) => c[0] === "rules").length, 1, "the rules kept, not asked per download");
   ok("the app's file types decide, asked once");
+}
+
+// Options changed in the app reach the extension without opening the popup: returning to the
+// browser (a window gains focus, a tab becomes active) refreshes the rules when stale, and a
+// download after a stale moment asks for them first. Fresh rules are not asked again.
+{
+  const clock = { t: Date.now() };
+  class FakeDate extends Date {
+    static now() {
+      return clock.t;
+    }
+  }
+  const rules = { types: "PNG", capture: true, opened: true, bypassKey: "Alt" };
+  const { api, calls, listeners } = fakeApi({ firefox: true, rules });
+  const ctx = load(api, false, { Date: FakeDate });
+  await settle();
+  const asked = () => calls.filter((c) => c[0] === "rules").length;
+  assert.equal(asked(), 1, "asked at startup");
+  clock.t += 500;
+  listeners.focusChanged(1);
+  await settle();
+  assert.equal(asked(), 1, "fresh rules are not asked again on focus");
+  clock.t += 5000;
+  listeners.focusChanged(-1);
+  await settle();
+  assert.equal(asked(), 1, "losing focus asks nothing");
+  rules.bypassKey = "Delete";
+  listeners.focusChanged(1);
+  await settle();
+  assert.equal(asked(), 2, "regaining focus refreshes");
+  assert.equal(ctx.__mdmDebugState().rules.bypassKey, "Delete", "the change is stored");
+  listeners.tabActivated();
+  await settle();
+  assert.equal(asked(), 2, "a fresh tab switch asks nothing");
+  clock.t += 3000;
+  rules.bypassKey = "Ctrl";
+  listeners.tabActivated();
+  await settle();
+  assert.equal(asked(), 3, "a later tab switch refreshes");
+  assert.equal(ctx.__mdmDebugState().rules.bypassKey, "Ctrl");
+  // A download after a stale moment asks the host before deciding: Options' change applies to it.
+  clock.t += 3000;
+  rules.types = "ZIP";
+  calls.length = 0;
+  listeners.created({ id: 30, url: "https://x/pic.png", filename: "C:\\dl\\pic.png" });
+  await settle();
+  assert.equal(asked(), 1, "the download refreshed the stale rules first");
+  assert.equal(natives(calls).length, 0, "a file type no longer listed is left to the browser");
+  ok("Options changes reach the extension on focus, tab activation and the next download");
 }
 
 // Mister Download Manager not installed (no host): everything stays with the browser, and the
@@ -6652,9 +6706,12 @@ for (const here of [true, false]) {
   calls.length = 0;
   assert.deepEqual(await send({ type: "link", url: "https://x.test/f/bad%ZZ.zip" }, sender), { taken: true });
   assert.equal(natives(calls)[0].filename, "bad%ZZ.zip", "not percent-encoding: left as it is");
-  // page.js's "rules" at a page's start: fresh ones aren't asked for again.
+  // page.js's "rules" at a page's start: fresh ones aren't asked for again, and the answer
+  // carries them so the page can learn them directly.
   calls.length = 0;
-  assert.deepEqual(await send({ type: "rules" }, sender), { ok: true });
+  const freshRules = await send({ type: "rules" }, sender);
+  assert.equal(freshRules.ok, true);
+  assert.equal(freshRules.rules.bypassKey, "Alt");
   await settle();
   assert.deepEqual(natives(calls), []);
   // A PDF is the browser's own to open unless Options say to take such files too.
@@ -6678,9 +6735,10 @@ for (const here of [true, false]) {
 // and (when it isn't taken) clicks again; Alt and other types are never held.
 {
   const pageCode = readText("../../extension/page.js");
-  const run = async ({ safari, firefox, taken, types = "ZIP ISO R0*", capture = true, torrents = true, rules: customRules } = {}) => {
+  const run = async ({ safari, firefox, taken, types = "ZIP ISO R0*", capture = true, torrents = true, rules: customRules, Date: FakeDate } = {}) => {
     const sent = [];
     const handlers = {};
+    let onStorage = null;
     class Element {
       constructor(href, attrs = {}) {
         Object.assign(this, { href, attrs });
@@ -6714,9 +6772,11 @@ for (const here of [true, false]) {
         id: "ours",
         getManifest: () => (safari ? { browser_specific_settings: { safari: {} } } : {}),
         getURL: (p) => (firefox ? "moz-extension://5d0c/" : safari ? "safari-web-extension://5d0c/" : "chrome-extension://ours/") + p,
-        sendMessage: async (m) => (sent.push(JSON.parse(JSON.stringify(m))), m.type === "link" || m.type === "magnet" ? { taken } : { ok: true }),
+        sendMessage: async (m) =>
+          (sent.push(JSON.parse(JSON.stringify(m))),
+          m.type === "link" || m.type === "magnet" ? { taken } : m.type === "rules" ? { ok: true, rules: stored.rules } : { ok: true }),
       },
-      storage: { local: { get: async () => stored }, onChanged: { addListener() {}, removeListener() {} } },
+      storage: { local: { get: async () => stored }, onChanged: { addListener: (f) => (onStorage = f), removeListener() {} } },
     };
     vm.runInNewContext(pageCode, {
       browser: api,
@@ -6724,6 +6784,7 @@ for (const here of [true, false]) {
       MouseEvent,
       URL,
       Promise,
+      ...(FakeDate ? { Date: FakeDate } : {}),
       // The capture listeners by the event's name, the bubbling ones as "name:bubble".
       addEventListener: (n, f, capture) => (handlers[capture ? n : `${n}:bubble`] = f),
       removeEventListener() {},
@@ -6748,7 +6809,12 @@ for (const here of [true, false]) {
       return { a, e };
     };
     const blur = () => { if (handlers.blur) handlers.blur({}); };
-    return { blur, click, keyDown, keyUp, sent, settle };
+    const changeRules = (next) => {
+      const old = stored.rules;
+      stored.rules = next;
+      if (onStorage) onStorage({ rules: { oldValue: old, newValue: next } }, "local");
+    };
+    return { blur, changeRules, click, keyDown, keyUp, sent, settle };
   };
   let t = await run({ safari: true, taken: true });
   let { a, e } = t.click("https://x.test/f/a.zip");
@@ -6905,6 +6971,52 @@ for (const here of [true, false]) {
   await t.settle();
   assert.ok(!e.defaultPrevented && t.sent.length === afterHeld, "a lost keyup does not bypass the next click");
   ok("Delete: a trusted click ends the press, so a lost keyup cannot bypass every later click");
+
+  // A bypass-key keydown asks the background for the rules when the last learned ones are old,
+  // so Options' change applies to the click that follows. The answer's rules are learned, and a
+  // held Delete is not cleared by them; changing the key away from Delete ends the held press.
+  {
+    const clock = { t: Date.now() };
+    class FakeDate extends Date {
+      static now() {
+        return clock.t;
+      }
+    }
+    t = await run({
+      firefox: false,
+      taken: true,
+      Date: FakeDate,
+      rules: { types: "ZIP", capture: true, torrents: true, bypassKey: "Delete" },
+    });
+    const rulesSent = () => t.sent.filter((m) => m.type === "rules").length;
+    t.keyDown("Delete");
+    await t.settle();
+    assert.equal(rulesSent(), 0, "fresh rules: the key asks nothing");
+    t.keyUp("Delete");
+    clock.t += 5000;
+    t.keyDown("Delete");
+    await t.settle();
+    assert.equal(rulesSent(), 1, "an old key press asks for the rules");
+    ({ a, e } = t.click("https://x.test/go?f=held"));
+    await t.settle();
+    assert.ok(e.defaultPrevented && a.clicks === 1, "the held Delete still bypasses after the refresh");
+    t.keyUp("Delete");
+    // Ctrl is a candidate key too; a key that cannot be the bypass key is not asked for.
+    clock.t += 5000;
+    t.keyDown("a");
+    await t.settle();
+    assert.equal(rulesSent(), 1, "an ordinary key asks nothing");
+    t.keyDown("Control");
+    await t.settle();
+    assert.equal(rulesSent(), 2, "Ctrl asks for the rules");
+    // Changing the key away from Delete ends a held Delete.
+    t.keyDown("Delete");
+    t.changeRules({ types: "ZIP", capture: true, torrents: true, bypassKey: "Alt" });
+    ({ a, e } = t.click("https://x.test/go?f=switched"));
+    await t.settle();
+    assert.ok(!e.defaultPrevented && a.clicks === 0, "a changed key no longer uses the held Delete");
+    ok("Options' bypass key is asked for on a keydown before the click, when stale");
+  }
 
   // #2025: plain clicks on magnet:? links in every browser while rules take torrents; modifier
   // clicks and pages that preventDefault stay the browser's; background `magnet` checks rules.

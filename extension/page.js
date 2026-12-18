@@ -61,12 +61,17 @@
   let bypassMod = "altKey";
   let learnedKey = null;
   let learnedAt = 0;
+  let rulesAskedAt = 0;
+  // Keys that may be Options' bypass key: pressing one before a click asks the background for
+  // the rules as they are now, so a change in Options applies to that click without the popup.
+  const BYPASS_KEYS_DOWN = new Set(["Alt", "Control", "Shift", "Delete", "Del"]);
   const heldDelete = (e) => e.key === "Delete" || e.key === "Del";
   const onKeyDown = (e) => {
     if (heldDelete(e)) {
       deleteHeld = true;
       dbg("delete-key", { event: "down", key: e.key, code: e.code, held: deleteHeld, bypassMod });
     }
+    if (!e.repeat && BYPASS_KEYS_DOWN.has(e.key)) askRulesSoon();
   };
   const onKeyUp = (e) => {
     if (heldDelete(e)) {
@@ -79,7 +84,11 @@
     deleteHeld = false;
   };
   const onBlur = () => clearKeys("blur");
-  const onVisibility = () => clearKeys("visibilitychange");
+  const onVisibility = () => {
+    clearKeys("visibilitychange");
+    if (globalThis.document?.visibilityState === "visible") askRulesSoon();
+  };
+  const onFocus = () => askRulesSoon();
   // Delete leaves every mouse modifier to the browser (Ctrl+click opens a new tab, and so on).
   const bypassHeld = (e) => (bypassMod ? Boolean(e[bypassMod]) : deleteHeld);
   const otherHeld = (e) => MODIFIERS.some((m) => m !== bypassMod && e[m]);
@@ -101,9 +110,9 @@
     learnedAt = Date.now();
     bypassMod = modOf(learnedKey);
     dbg("page-learn", { key: learnedKey, bypassMod, at: learnedAt, capture: rules && rules.capture, opened: rules && rules.opened });
-    // A refresh reaches every page: a Delete held before it must not survive as a stuck bypass.
-    // `bypassMod` is null for Delete, so this cannot depend on it.
-    deleteHeld = false;
+    // A refresh asked for by Delete's own keydown must not clear the Delete about to be clicked.
+    // When the key is no longer Delete, the held flag isn't used; a trusted click ends it too.
+    if (bypassMod) deleteHeld = false;
     noTorrents = Boolean(rules && rules.torrents === false);
     // Only the switch that opens magnet links with MDM (`magnets`, #1958); rules stored before
     // it follow `torrents`, as background.js takesMagnets does.
@@ -118,6 +127,18 @@
             .filter(Boolean)
             .map((t) => new RegExp("^" + t.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*") + "$", "i"))
         : [];
+  };
+  // Ask the background for the rules as they are now (it refreshes from the host when stale),
+  // at most once a second and only when the last learned ones are not fresh. The reply carries
+  // them too, so a page that missed a storage change catches up.
+  const askRulesSoon = () => {
+    const now = Date.now();
+    if (now - learnedAt < 1500 || now - rulesAskedAt < 1000) return;
+    rulesAskedAt = now;
+    dbg("key-ask-rules", { key: learnedKey, learnedAt, at: now });
+    tell({ type: "rules" }).then((reply) => {
+      if (reply && reply.rules) learn(reply.rules);
+    });
   };
   const onStorage = (changes, area) => {
     if (area !== "local") return;
@@ -135,7 +156,9 @@
     // Safari's background script sees no downloads, so nothing else would ask the app for
     // Options' rules once they are old: changed types, or capture turned back on, would never
     // reach the stored copy this reads. Asked here, it refreshes them when stale (onStorage).
-    tell({ type: "rules" });
+    tell({ type: "rules" }).then((reply) => {
+      if (reply && reply.rules) learn(reply.rules);
+    });
   }
 
   // The file type a link leads to: its `download` name's, else its path's last name's.
@@ -249,6 +272,7 @@
   // A key held while the page loses focus never sends its keyup here.
   addEventListener("blur", onBlur, true);
   addEventListener("visibilitychange", onVisibility, true);
+  addEventListener("focus", onFocus);
   addEventListener("pointerdown", press, true);
   addEventListener("click", note, true);
   addEventListener("auxclick", note, true);
@@ -269,6 +293,7 @@
       removeEventListener("keyup", onKeyUp, true);
       removeEventListener("blur", onBlur, true);
       removeEventListener("visibilitychange", onVisibility, true);
+      removeEventListener("focus", onFocus);
       removeEventListener("pointerdown", press, true);
       removeEventListener("click", note, true);
       removeEventListener("auxclick", note, true);
