@@ -36,6 +36,23 @@ const APP_NAME = ext.runtime.getBrowserInfo
 
 const t = (key, ...subs) => ext.i18n.getMessage(key, subs) || key;
 
+// Developer tracing, off by default: set `mdmDebug` to true in the extension's local storage
+// (`chrome.storage.local.set({mdmDebug: true})` in this service worker's console). Logs can
+// include addresses, so turn it off again with `{mdmDebug: false}` before sharing a console.
+let mdmDebug = false;
+ext.storage.local.get({ mdmDebug: false }).then((v) => (mdmDebug = Boolean(v.mdmDebug)), () => {});
+ext.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && changes.mdmDebug) mdmDebug = Boolean(changes.mdmDebug.newValue);
+  if (area === "local" && changes.rules) {
+    const old = changes.rules.oldValue || {};
+    const next = changes.rules.newValue || {};
+    dbg("rules-stored", { oldAt: old.at, newAt: next.at, oldKey: old.bypassKey, newKey: next.bypassKey, oldCapture: old.capture, newCapture: next.capture });
+  }
+});
+const dbg = (tag, data) => {
+  if (mdmDebug) console.log(`[mdm:${tag}]`, data);
+};
+
 // ---- the native host ---------------------------------------------------------------------
 
 // How long an answer may take: the host starts Mister Download Manager when it isn't running
@@ -958,6 +975,8 @@ ext.tabs.onRemoved.addListener((id) => {
 const BYPASS_KEYS = ["Alt", "Ctrl", "Shift", "Delete"];
 const cleanBypassKey = (key) => (key === "Del" ? "Delete" : BYPASS_KEYS.includes(key) ? key : "Alt");
 let rules = null;
+// A console handle: `__mdmDebugState()` in the service worker shows what is cached right now.
+globalThis.__mdmDebugState = () => ({ mdmDebug, rules, rulesAskedAt, status });
 
 async function storedRules() {
   if (!rules) rules = (await ext.storage.local.get({ rules: null })).rules;
@@ -992,6 +1011,7 @@ async function askRules() {
       at: Date.now(),
     };
     await ext.storage.local.set({ rules });
+    dbg("host-rules", { ok: reply.ok, bypassKey: reply.bypassKey, storedKey: rules.bypassKey, capture: rules.capture, opened: rules.opened, minKb: rules.minKb, magnets: rules.magnets, at: rules.at });
     await syncOpenedRule();
     return rules;
   }
@@ -1001,8 +1021,10 @@ async function askRules() {
     rules = { types: DEFAULT_TYPES, capture: true, excludedSites: "", excludedAddresses: [], opened: false, minKb: 0, torrents: true, magnets: true, bypassKey: "Alt", at: Date.now() };
     // Kept as the app's are: Safari's page.js holds links by the stored copy.
     await ext.storage.local.set({ rules });
+    dbg("host-rules-fallback", { why: "no-host", bypassKey: rules.bypassKey, at: rules.at });
     return rules;
   }
+  dbg("host-rules", { ok: false, why: "no-rules" });
   return null;
 }
 
@@ -1012,8 +1034,10 @@ async function askRules() {
 async function currentRules() {
   const r = await storedRules();
   const { why } = await readStatus();
+  const age = r ? Date.now() - r.at : null;
+  dbg("rules-cache", { at: r && r.at, ageMs: age, key: r && r.bypassKey, capture: r && r.capture, why, refresh: !r || Boolean(why && why !== "update-app") || age > 60000 });
   if (!r || (why && why !== "update-app")) return refreshRules();
-  if (Date.now() - r.at > 60000) refreshRules();
+  if (age > 60000) refreshRules();
   return r;
 }
 
@@ -4777,6 +4801,7 @@ async function pageMessage(m, sender) {
     const was = bypass.get(m.url);
     const samePress = was && Date.now() - was.at < BYPASS_PRESS_MS;
     bypass.set(m.url, { at: Date.now(), tab: tab.id, page: page || "", used: Boolean(samePress && was.used) });
+    dbg("bypass-message", { url: m.url, samePress: Boolean(samePress), tab: tab.id });
     return { ok: true };
   }
   if (m.type === "video" && page) {

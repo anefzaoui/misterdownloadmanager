@@ -22,6 +22,14 @@
   const ext = globalThis.browser ?? globalThis.chrome;
   const SAFARI = Boolean(ext.runtime.getManifest?.().browser_specific_settings?.safari);
 
+  // Developer tracing, off by default: set `mdmDebug` in extension storage to true. Logs can
+  // include addresses, so turn it off again before sharing a console.
+  let mdmDebug = false;
+  ext.storage.local.get({ mdmDebug: false }).then((v) => (mdmDebug = Boolean(v.mdmDebug)), () => {});
+  const dbg = (tag, data) => {
+    if (mdmDebug) console.log(`[mdm:${tag}]`, data);
+  };
+
   const tell = (message) => {
     try {
       return ext.runtime.sendMessage(message).catch(() => null);
@@ -51,21 +59,48 @@
           : "altKey";
   let deleteHeld = false;
   let bypassMod = "altKey";
+  let learnedKey = null;
+  let learnedAt = 0;
   const heldDelete = (e) => e.key === "Delete" || e.key === "Del";
   const onKeyDown = (e) => {
-    if (heldDelete(e)) deleteHeld = true;
+    if (heldDelete(e)) {
+      deleteHeld = true;
+      dbg("delete-key", { event: "down", key: e.key, code: e.code, held: deleteHeld, bypassMod });
+    }
   };
   const onKeyUp = (e) => {
-    if (heldDelete(e)) deleteHeld = false;
+    if (heldDelete(e)) {
+      deleteHeld = false;
+      dbg("delete-key", { event: "up", key: e.key, code: e.code, held: deleteHeld, bypassMod });
+    }
   };
-  const clearKeys = () => {
+  const clearKeys = (why) => {
+    if (deleteHeld) dbg("delete-clear", { why, held: false });
     deleteHeld = false;
   };
+  const onBlur = () => clearKeys("blur");
+  const onVisibility = () => clearKeys("visibilitychange");
   // Delete leaves every mouse modifier to the browser (Ctrl+click opens a new tab, and so on).
   const bypassHeld = (e) => (bypassMod ? Boolean(e[bypassMod]) : deleteHeld);
   const otherHeld = (e) => MODIFIERS.some((m) => m !== bypassMod && e[m]);
+  const keysOf = (e) => ({
+    button: e.button,
+    ctrlKey: Boolean(e.ctrlKey),
+    altKey: Boolean(e.altKey),
+    shiftKey: Boolean(e.shiftKey),
+    metaKey: Boolean(e.metaKey),
+    deleteHeld,
+    bypassMod,
+    learnedKey,
+    learnedAt,
+    bypass: bypassHeld(e),
+    other: otherHeld(e),
+  });
   const learn = (rules) => {
-    bypassMod = modOf(rules && rules.bypassKey);
+    learnedKey = rules && rules.bypassKey;
+    learnedAt = Date.now();
+    bypassMod = modOf(learnedKey);
+    dbg("page-learn", { key: learnedKey, bypassMod, at: learnedAt, capture: rules && rules.capture, opened: rules && rules.opened });
     if (bypassMod) deleteHeld = false;
     noTorrents = Boolean(rules && rules.torrents === false);
     // Only the switch that opens magnet links with MDM (`magnets`, #1958); rules stored before
@@ -83,7 +118,14 @@
         : [];
   };
   const onStorage = (changes, area) => {
-    if (area === "local" && changes.rules) learn(changes.rules.newValue);
+    if (area !== "local") return;
+    if (changes.mdmDebug) mdmDebug = Boolean(changes.mdmDebug.newValue);
+    if (changes.rules) {
+      const old = changes.rules.oldValue || {};
+      const next = changes.rules.newValue || {};
+      dbg("page-rules-change", { oldKey: old.bypassKey, newKey: next.bypassKey, oldAt: old.at, newAt: next.at });
+      learn(next);
+    }
   };
   ext.storage.local.get({ rules: null }).then((v) => learn(v.rules), () => {});
   ext.storage.onChanged.addListener(onStorage);
@@ -146,7 +188,10 @@
   const press = (e) => {
     if (!bypassHeld(e) || e.button > 1) return;
     const a = linkOf(e);
-    if (a) tell({ type: "bypass", url: a.href });
+    if (a) {
+      dbg("press", { url: a.href, ...keysOf(e) });
+      tell({ type: "bypass", url: a.href });
+    }
   };
 
   // A click with the bypass key on a link the page left alone (no script of its own took it) is
@@ -158,6 +203,8 @@
   // A plain click on a magnet:? link is offered to MDM while Torrent settings take torrents (#2025).
   const follow = (e) => {
     if (e.button !== 0 || e.defaultPrevented) return;
+    const target = linkOf(e) || magnetOf(e);
+    dbg("click", { phase: "follow", url: target && target.href, type: e.type, defaultPrevented: e.defaultPrevented, ...keysOf(e) });
     if (bypassHeld(e)) {
       if (otherHeld(e)) return;
       const a = linkOf(e);
@@ -184,6 +231,7 @@
   const note = (e) => {
     const a = linkOf(e);
     if (!a) return;
+    dbg("click", { phase: "note", url: a.href, type: e.type, defaultPrevented: e.defaultPrevented, ...keysOf(e) });
     if (bypassHeld(e)) {
       tell({ type: "bypass", url: a.href });
       return;
@@ -197,8 +245,8 @@
   addEventListener("keydown", onKeyDown, true);
   addEventListener("keyup", onKeyUp, true);
   // A key held while the page loses focus never sends its keyup here.
-  addEventListener("blur", clearKeys, true);
-  addEventListener("visibilitychange", clearKeys, true);
+  addEventListener("blur", onBlur, true);
+  addEventListener("visibilitychange", onVisibility, true);
   addEventListener("pointerdown", press, true);
   addEventListener("click", note, true);
   addEventListener("auxclick", note, true);
@@ -207,11 +255,12 @@
   addEventListener("click", follow, false);
   globalThis.__mdmPage = {
     alive: () => Boolean(ext.runtime?.id),
+    debugState: () => ({ mdmDebug, learnedKey, learnedAt, bypassMod, deleteHeld }),
     stop: () => {
       removeEventListener("keydown", onKeyDown, true);
       removeEventListener("keyup", onKeyUp, true);
-      removeEventListener("blur", clearKeys, true);
-      removeEventListener("visibilitychange", clearKeys, true);
+      removeEventListener("blur", onBlur, true);
+      removeEventListener("visibilitychange", onVisibility, true);
       removeEventListener("pointerdown", press, true);
       removeEventListener("click", note, true);
       removeEventListener("auxclick", note, true);

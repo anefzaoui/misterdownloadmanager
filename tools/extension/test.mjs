@@ -860,6 +860,33 @@ const ok = (what) => {
   ok("the popup's Alt hint names the key chosen in Options");
 }
 
+// Developer tracing: `mdmDebug` is off by default; when set in storage, the rules pass and the
+// console handle are logged without changing what the extension decides.
+{
+  const logs = [];
+  const loggingConsole = {
+    log: (...a) => logs.push(a.map(String).join(" ")),
+    warn: quietConsole.warn,
+    error: quietConsole.error,
+  };
+  const { api, listeners } = fakeApi({ rules: { types: "ZIP", capture: true, opened: true, bypassKey: "Delete" } });
+  await api.storage.local.set({ mdmDebug: true });
+  const ctx = load(api, false, { console: loggingConsole });
+  await settle();
+  assert.equal(ctx.__mdmDebugState().mdmDebug, true, "the flag is read from storage");
+  await new Promise((r) => listeners.message({ type: "state" }, { id: "ours" }, (v) => r(JSON.parse(JSON.stringify(v)))));
+  assert.ok(logs.some((l) => l.startsWith("[mdm:host-rules]")), "the host's rules reply is traced");
+  assert.ok(logs.some((l) => l.startsWith("[mdm:rules-stored]")), "the stored rules are traced");
+  assert.equal(ctx.__mdmDebugState().rules.bypassKey, "Delete", "tracing doesn't change the rules");
+  const quiet = [];
+  const quietApi = fakeApi({ rules: { types: "ZIP", capture: true, opened: true, bypassKey: "Delete" } }).api;
+  const quietCtx = load(quietApi, false, { console: { ...loggingConsole, log: (...a) => quiet.push(a.join(" ")) } });
+  await settle();
+  assert.equal(quietCtx.__mdmDebugState().mdmDebug, false, "the flag defaults off");
+  assert.equal(quiet.length, 0, "no trace without the flag");
+  ok("opt-in tracing shows the rules pass without changing it");
+}
+
 // #404: "Never take downloads from <site>" says it worked, and its Undo takes the site off the
 // excluded sites again; the popup opened later on that site knows it is excluded. A site excluded
 // by a pattern of Options' own is said excluded, without Undo (the app would keep the pattern).
