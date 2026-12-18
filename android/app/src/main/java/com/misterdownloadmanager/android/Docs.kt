@@ -126,6 +126,12 @@ object Docs {
     /** The provider made no document. */
     private class Refused : Exception()
 
+    /** The document to change isn't there (any more): a drive pulled, a file deleted. */
+    private class Gone : Exception()
+
+    /** A file is where a folder is asked for. */
+    private class NotAFolder : Exception()
+
     /** `uri` opened in `mode`, its descriptor handed over (the caller closes it). */
     private fun open(context: Context, uri: Uri, mode: String): Int {
         val pfd: ParcelFileDescriptor = context.contentResolver.openFileDescriptor(uri, mode)
@@ -138,7 +144,9 @@ object Docs {
      * a file, `none`), `mkdirs`, `create` (a new file's descriptor), `open` (a descriptor,
      * `arg` `r` or `rw`), `rename` (to the name `arg`; the name it has now), `delete`. `err:exists`
      * when a name is taken, `err:name` for a name the drive doesn't allow, `err:refused` when
-     * nothing was made, `err:no access` without a grant, `err:<why>` for the rest.
+     * nothing was made, `err:gone` when what a change is asked of isn't there (any more),
+     * `err:not a folder` for a file where a folder is asked for, `err:no access` without a grant,
+     * `err:<why>` for the rest.
      */
     fun call(context: Context, op: String, path: String, arg: String?): String = try {
         if (op == "covers") {
@@ -153,14 +161,38 @@ object Docs {
                     mkdirs(context, path)
                     "ok:"
                 }
-                "create" -> "ok:" + open(context, create(context, path, "application/octet-stream"), "rw")
+                "create" -> {
+                    val made = create(context, path, "application/octet-stream")
+                    val fd = try {
+                        open(context, made, "rw")
+                    } catch (e: Exception) {
+                        // Nothing of an empty file left behind.
+                        try {
+                            DocumentsContract.deleteDocument(context.contentResolver, made)
+                        } catch (ignored: Exception) {
+                        }
+                        throw e
+                    }
+                    "ok:$fd"
+                }
                 "open" -> if (stat(context, uri) == null) "none" else "ok:" + open(context, uri, if (arg == "rw") "rw" else "r")
                 "rename" -> {
                     val to = arg.orEmpty()
                     if (to.isEmpty() || to.contains('/')) throw BadName()
-                    if (uriFor(context, parent(path) + "/" + to)?.let { stat(context, it) } != null) throw Taken()
-                    val now = DocumentsContract.renameDocument(context.contentResolver, uri, to) ?: uri
-                    "ok:" + (displayName(context, now) ?: to)
+                    if (stat(context, uri) == null) throw Gone()
+                    val target = uriFor(context, parent(path) + "/" + to)
+                    if (target?.let { stat(context, it) } != null) throw Taken()
+                    val now = try {
+                        DocumentsContract.renameDocument(context.contentResolver, uri, to) ?: uri
+                    } catch (e: FileNotFoundException) {
+                        throw Gone()
+                    }
+                    // The name it has now; the one asked for only when a file is there by it (it
+                    // was free just before), never claimed blind.
+                    val named = displayName(context, now)
+                        ?: to.takeIf { target?.let { t -> stat(context, t) } != null }
+                        ?: throw Gone()
+                    "ok:$named"
                 }
                 "delete" -> if (stat(context, uri) == null) {
                     "none"
@@ -177,19 +209,35 @@ object Docs {
         "err:name"
     } catch (e: Refused) {
         "err:refused"
+    } catch (e: Gone) {
+        "err:gone"
+    } catch (e: NotAFolder) {
+        "err:not a folder"
     } catch (e: FileNotFoundException) {
-        "none"
+        // Nothing there: an answer for a look (stat, open, delete); a failure for a change.
+        if (op == "stat" || op == "open" || op == "delete") "none" else "err:gone"
     } catch (e: Exception) {
         Log.w("mdm", "doc $op", e)
         "err:${e.message ?: e.javaClass.simpleName}"
     }
 
-    /** `path` and the folders above it inside its tree made, those missing. */
+    /**
+     * `path` and the folders above it inside its tree made, those missing. A folder another
+     * download made meanwhile (the provider numbered ours, [create] took it back) is taken.
+     */
     private fun mkdirs(context: Context, path: String) {
         val uri = uriFor(context, path) ?: throw SecurityException("no access")
-        if (stat(context, uri) != null) return
+        when (stat(context, uri)?.first) {
+            null -> {}
+            DocumentsContract.Document.MIME_TYPE_DIR -> return
+            else -> throw NotAFolder()
+        }
         mkdirs(context, parent(path))
-        create(context, path, DocumentsContract.Document.MIME_TYPE_DIR)
+        try {
+            create(context, path, DocumentsContract.Document.MIME_TYPE_DIR)
+        } catch (e: Taken) {
+            if (stat(context, uri)?.first != DocumentsContract.Document.MIME_TYPE_DIR) throw NotAFolder()
+        }
     }
 
     /** The folder at `path` as Files opens it; null for a path not on a removable volume. */

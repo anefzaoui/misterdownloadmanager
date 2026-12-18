@@ -388,14 +388,32 @@ pub fn removable(path: &std::path::Path) -> bool {
 }
 
 /// `Docs.kt`'s reason as an I/O error: `exists` a taken name, `name` one the drive doesn't allow,
-/// `no access` a grant gone, `refused` nothing made.
+/// `no access` a grant gone, `refused` nothing made, `gone` nothing there to change, `not a
+/// folder` a file where a folder was asked for.
 fn doc_error(why: String) -> std::io::Error {
     match why.as_str() {
         "exists" => std::io::ErrorKind::AlreadyExists.into(),
+        "gone" => std::io::ErrorKind::NotFound.into(),
+        "not a folder" => std::io::ErrorKind::NotADirectory.into(),
         "name" => std::io::ErrorKind::InvalidFilename.into(),
         "no access" | "refused" => std::io::ErrorKind::PermissionDenied.into(),
         _ => std::io::Error::other(why),
     }
+}
+
+/// `Docs.kt`'s answer to `mkdirs`: the folder is there.
+fn made(answer: Option<String>) -> std::io::Result<()> {
+    answer
+        .map(|_| ())
+        .ok_or_else(|| std::io::ErrorKind::NotFound.into())
+}
+
+/// `Docs.kt`'s answer to `rename` (the name the file has now) as where the file renamed to
+/// `to`'s name is. No answer: nothing was there to rename (a drive pulled, a part file deleted),
+/// never a rename done under the name asked for.
+fn renamed_to(to: &std::path::Path, answer: Option<String>) -> std::io::Result<std::path::PathBuf> {
+    let now = answer.ok_or_else(|| std::io::Error::from(std::io::ErrorKind::NotFound))?;
+    Ok(to.with_file_name(now))
 }
 
 /// `Docs.kt`'s `stat`: `d` a folder, `f<size>` a file.
@@ -422,7 +440,7 @@ impl mdm_engine::docs::Folders for DocFolders {
             .transpose()
     }
     fn make_dirs(&self, dir: &std::path::Path) -> std::io::Result<()> {
-        Self::ask("mkdirs", dir, None).map(|_| ())
+        made(Self::ask("mkdirs", dir, None)?)
     }
     fn create_new(&self, path: &std::path::Path) -> std::io::Result<std::fs::File> {
         Self::file("create", path, true)
@@ -439,8 +457,7 @@ impl mdm_engine::docs::Folders for DocFolders {
             .file_name()
             .and_then(|n| n.to_str())
             .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::InvalidInput))?;
-        let now = Self::ask("rename", from, Some(name))?.unwrap_or_else(|| name.to_owned());
-        Ok(to.with_file_name(now))
+        renamed_to(to, Self::ask("rename", from, Some(name))?)
     }
     fn remove(&self, path: &std::path::Path) -> std::io::Result<()> {
         match Self::ask("delete", path, None)? {
@@ -2891,6 +2908,32 @@ mod tests {
         assert_eq!(
             doc_error("no access".into()).kind(),
             std::io::ErrorKind::PermissionDenied
+        );
+    }
+
+    /// A part file gone before its rename (the drive pulled, the file deleted): the rename
+    /// fails, never reported done under the name asked for (the row would show Complete with
+    /// its bytes left in the part file); a folder that couldn't be made fails too.
+    #[test]
+    fn a_rename_or_folder_of_nothing_fails() {
+        let to = std::path::Path::new("/storage/2A05-1508/Cinema/film.mkv");
+        assert_eq!(
+            renamed_to(to, None).unwrap_err().kind(),
+            std::io::ErrorKind::NotFound
+        );
+        assert_eq!(
+            renamed_to(to, Some("film (1).mkv".into())).unwrap(),
+            to.with_file_name("film (1).mkv")
+        );
+        assert_eq!(made(None).unwrap_err().kind(), std::io::ErrorKind::NotFound);
+        assert!(made(Some(String::new())).is_ok());
+        assert_eq!(
+            doc_error("gone".into()).kind(),
+            std::io::ErrorKind::NotFound
+        );
+        assert_eq!(
+            doc_error("not a folder".into()).kind(),
+            std::io::ErrorKind::NotADirectory
         );
     }
 }
