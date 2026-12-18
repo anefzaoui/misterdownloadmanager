@@ -247,7 +247,7 @@ impl Deleter {
     pub fn new(wake: impl Fn() + Send + Sync + 'static) -> Deleter {
         Deleter::with_bin(
             // Through a folder's grant on a removable drive (#3243), else by path.
-            |p| mdm_engine::docs::remove_file(p),
+            mdm_engine::docs::remove_file,
             crate::trash::to_bin,
             move |failures| {
                 if let Some(text) = failures_text(&failures) {

@@ -9225,9 +9225,7 @@ pub fn ensure_folder<T>(
     folder: &Path,
 ) -> Outcome<T> {
     // A folder picked on a removable drive is looked at through its grant (#3243).
-    ensure_folder_with(ctx, gate, out, folder, Nth::FIRST, |f| {
-        mdm_engine::docs::is_dir(f)
-    })
+    ensure_folder_with(ctx, gate, out, folder, Nth::FIRST, mdm_engine::docs::is_dir)
 }
 
 /// [`ensure_folder`] for window `nth` of its kind (#1741): its question numbered as it is.
@@ -9238,7 +9236,7 @@ pub fn ensure_folder_for<T>(
     folder: &Path,
     nth: Nth,
 ) -> Outcome<T> {
-    ensure_folder_with(ctx, gate, out, folder, nth, |f| mdm_engine::docs::is_dir(f))
+    ensure_folder_with(ctx, gate, out, folder, nth, mdm_engine::docs::is_dir)
 }
 
 /// [`ensure_folder`], the folder looked at with `is_dir` (a test's).
