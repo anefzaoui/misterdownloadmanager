@@ -223,7 +223,7 @@ object Docs {
 
     /**
      * `path` and the folders above it inside its tree made, those missing. A folder another
-     * download made meanwhile (the provider numbered ours, [create] took it back) is taken.
+     * download made meanwhile is taken.
      */
     private fun mkdirs(context: Context, path: String) {
         val uri = uriFor(context, path) ?: throw SecurityException("no access")
@@ -235,8 +235,14 @@ object Docs {
         mkdirs(context, parent(path))
         try {
             create(context, path, DocumentsContract.Document.MIME_TYPE_DIR)
-        } catch (e: Taken) {
-            if (stat(context, uri)?.first != DocumentsContract.Document.MIME_TYPE_DIR) throw NotAFolder()
+        } catch (e: Exception) {
+            // Made meanwhile by another download: the provider numbered ours ([Taken]) or, on
+            // newer Androids, failed its mkdir ("Failed to mkdir"). The folder there is taken.
+            when (stat(context, uri)?.first) {
+                DocumentsContract.Document.MIME_TYPE_DIR -> return
+                null -> throw e
+                else -> throw NotAFolder()
+            }
         }
     }
 

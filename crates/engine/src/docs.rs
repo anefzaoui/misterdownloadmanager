@@ -99,16 +99,12 @@ pub fn create_dir_all(dir: &Path) -> io::Result<()> {
             if matches!(f.stat(dir)?, Some(Entry::Dir)) {
                 return Ok(());
             }
-            match f.make_dirs(dir) {
-                Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
-                    if matches!(f.stat(dir)?, Some(Entry::Dir)) {
-                        Ok(())
-                    } else {
-                        Err(e)
-                    }
-                }
-                done => done,
-            }
+            // Made meanwhile, whatever the provider said of ours (numbered: `AlreadyExists`;
+            // Android 17's "Failed to mkdir"): the folder there is taken.
+            f.make_dirs(dir).or_else(|e| match f.stat(dir) {
+                Ok(Some(Entry::Dir)) => Ok(()),
+                _ => Err(e),
+            })
         }
         None => std::fs::create_dir_all(dir),
     }
@@ -278,12 +274,14 @@ pub mod test {
             log("make_dirs", dir);
             std::fs::create_dir_all(dir)?;
             // A folder named `race...` was made meanwhile by another download: the provider
-            // numbers the one asked for, which `Docs.kt` deletes and reports as taken.
-            if dir
-                .file_name()
-                .is_some_and(|n| n.to_string_lossy().starts_with("race"))
-            {
+            // numbers the one asked for, which `Docs.kt` deletes and reports as taken; one named
+            // `mkdir-race...` fails as Android 17's provider does ("Failed to mkdir").
+            let name = dir.file_name().unwrap().to_string_lossy();
+            if name.starts_with("race") {
                 return Err(io::ErrorKind::AlreadyExists.into());
+            }
+            if name.starts_with("mkdir-race") {
+                return Err(io::Error::other("Failed to mkdir"));
             }
             Ok(())
         }
@@ -390,6 +388,14 @@ pub mod test {
         let sub = dir.path().join("race-Video");
         super::create_dir_all(&sub).expect("the folder is there");
         assert!(super::is_dir(&sub));
+        // Android 17's provider fails the second mkdir instead of numbering it.
+        let sub = dir.path().join("mkdir-race-Compressed");
+        super::create_dir_all(&sub).expect("the folder is there");
+        assert!(super::is_dir(&sub));
+        // A file where the folder is asked for is no folder.
+        let file = dir.path().join("race-file");
+        std::fs::write(&file, b"x").unwrap();
+        assert!(super::create_dir_all(&file.join("sub")).is_err());
     }
 
     /// The uncompressed file can't take the part file's place: it is kept (the part file went
