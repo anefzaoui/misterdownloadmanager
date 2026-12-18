@@ -3525,6 +3525,11 @@ These ship in a later version, when they're ready.
 
 ### Being built
 
+- ✅ Android and computers: a TikTok short link (`vm.tiktok.com`, `vt.tiktok.com`, `tiktok.com/t/`)
+  or a Facebook reel's or video's share link (`facebook.com/share/r/`, `share/v/`) given to Add a
+  link or shared to MDM goes to Download video, not downloaded as a file
+  ([discussion #3269](https://github.com/anefzaoui/misterdownloadmanager/discussions/3269),
+  [#3277](https://github.com/anefzaoui/misterdownloadmanager/issues/3277), in
 - ✅ Android browser: the shield counts each page from its first request, an app-like site's
   pages too, and the address bar follows them; Close private tabs leaves the shown page's
   address in the bar
