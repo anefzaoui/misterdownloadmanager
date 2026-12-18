@@ -3763,6 +3763,12 @@ These ship in a later version, when they're ready.
   the server since starts again from the beginning, and a damaged or wrong file is refused with
   the reason
   ([#2698](https://github.com/anefzaoui/misterdownloadmanager/issues/2698))
+- ✅ Videos in pieces (HLS, DASH): a piece gone for good from the site (404 or 410, in a new list
+  too, or with no new list to be had) is skipped as yt-dlp skips it, and the download's log says
+  which; the video finishes without those few seconds instead of failing at that piece. The first
+  piece, or several gone one after another, still fail the download
+  ([#3285](https://github.com/anefzaoui/misterdownloadmanager/issues/3285), in
+  [#2731](https://github.com/anefzaoui/misterdownloadmanager/issues/2731))
 
 ### Bugs being looked into
 
