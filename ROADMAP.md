@@ -3527,6 +3527,11 @@ These ship in a later version, when they're ready.
 
 ### Being built
 
+- ✅ "Why MDM can't connect" no longer opens at start when nothing is downloading: an update
+  check that fails before the internet is up stays in MDM's log, and the notice opens only when
+  one of your downloads can't connect
+  ([#3335](https://github.com/anefzaoui/misterdownloadmanager/issues/3335), in
+  [#2730](https://github.com/anefzaoui/misterdownloadmanager/issues/2730))
 - ✅ Windows, Linux and macOS: a new window (Download complete, a progress window, a dialog)
   opens once the graphics card has finished MDM's earlier work, instead of holding MDM's window
   until then: a busy or held-up card no longer freezes MDM as a download finishes
@@ -3551,6 +3556,11 @@ These ship in a later version, when they're ready.
   restarts) instead of the folder's path, which Android refuses; a file already there is never
   overwritten ([#3243](https://github.com/anefzaoui/misterdownloadmanager/issues/3243), in
   [#2736](https://github.com/anefzaoui/misterdownloadmanager/issues/2736))
+- ✅ Torrents: a finished torrent whose files were deleted no longer downloads them again by itself
+  when it is shared (Recheck, then Resume, does); one that finds pieces missing while shared stops
+  and says so, and Resume downloads them
+  ([#3308](https://github.com/anefzaoui/misterdownloadmanager/issues/3308), in
+  [#2732](https://github.com/anefzaoui/misterdownloadmanager/issues/2732))
 - ✅ Android: the APKs carry a v1 (JAR) signature too, for package installers that read only
   that kind; the release check requires v1, v2 and v3
   (in [#2736](https://github.com/anefzaoui/misterdownloadmanager/issues/2736))
@@ -3768,6 +3778,10 @@ These ship in a later version, when they're ready.
   the server since starts again from the beginning, and a damaged or wrong file is refused with
   the reason
   ([#2698](https://github.com/anefzaoui/misterdownloadmanager/issues/2698))
+- ✅ Video helpers: MDM uses the yt-dlp, ffmpeg and gallery-dl it downloads and keeps up to date
+  wherever it has a copy of its own for the system; one found on the computer is used only when
+  picked in Helpers, or where MDM has none (an old yt-dlp on the `PATH` made every look-up fail)
+  (in [#2731](https://github.com/anefzaoui/misterdownloadmanager/issues/2731))
 
 ### Bugs being looked into
 
