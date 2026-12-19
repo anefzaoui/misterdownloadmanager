@@ -3678,6 +3678,7 @@ These ship in a later version, when they're ready.
   would send, with its checks, are done; the crash report window's **Send automatically** and
   "See what's sent", the Options switch and sending with retries are in review; putting the relay
   online comes next ([#2707](https://github.com/anefzaoui/misterdownloadmanager/issues/2707))
+- ✅ The website checker identifies a broken sitemap and still reports on the remaining files.
 - ✅ Website: the build reports impossible dates and times in the sitemap and structured data alongside the other page checks
 - ✅ Tests: `tools/extension/e2e.mjs` writes a marker file when creating its `E2E_WORK` folder, refuses to delete a non-empty folder without it, and rejects drive roots, the repository and user folders ([#2639](https://github.com/anefzaoui/misterdownloadmanager/issues/2639))
 - ✅ Lab: the screenshot script waits for the requested menu and submenu to appear and for the popup to close before the next shot ([#2916](https://github.com/anefzaoui/misterdownloadmanager/issues/2916))
