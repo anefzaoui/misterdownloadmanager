@@ -24,7 +24,9 @@
 //! The messages are minidumper's (its `Header`: a kind and a length, then the body; a dump
 //! request is the crashed thread's `EXCEPTION_POINTERS` address, process, thread and exception
 //! code, and the monitor writes the dump with minidump-writer as minidumper's server does), so
-//! the two connections behave alike: a connection that asked for a dump is closed after it.
+//! the two connections read alike. A connection that asked for a dump stays open here (minidumper's
+//! server closes it, and the app connects again): the app may live on after it (a freeze), and
+//! what it says next comes over it (#3407).
 
 use std::io::{IoSlice, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
@@ -408,8 +410,9 @@ fn connection(mut stream: TcpStream, shared: &Shared) {
                     shared.exit();
                     return;
                 }
-                // As minidumper's server: the connection that asked for a dump is done.
-                break;
+                // The connection goes on (minidumper's server closes it): a frozen app that
+                // asked for its dump lives on, and its recovery, a later crash and its clean
+                // close still come over it (#3407). A crashed app's closes as its process ends.
             }
             PING => {
                 if stream.write_all(&header(PONG, 0)).is_err() {

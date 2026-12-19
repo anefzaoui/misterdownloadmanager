@@ -3,9 +3,10 @@
 //! outside (a crashed process can't be trusted to do it), and hands the report window an event.
 
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use crate::protocol::{Kind, Notes};
 
@@ -51,12 +52,44 @@ pub fn stem(kind: Kind) -> String {
     )
 }
 
+/// How long an app that lived through its dump (a freeze, a panic off the window thread) has to
+/// connect again where the server closed the connection the dump was asked over. It does so
+/// at once ([`crate::client::Reporter::after_dump`]); one that hasn't by then crashed, and is gone.
+const BACK_WITHIN: Duration = Duration::from_secs(30);
+
 struct Handler {
     dir: PathBuf,
-    notes: Mutex<Notes>,
+    notes: Arc<Mutex<Notes>>,
     events: Mutex<Sender<Event>>,
     /// The app has said something: a connection gone before that was no app leaving.
     heard: AtomicBool,
+    /// Set where the server closes a connection once it has written the dump asked over it
+    /// (minidumper's does; `loopback`'s keeps it): that closing is the server's, not the app
+    /// leaving (#3407).
+    back: Option<Arc<Back>>,
+}
+
+/// The app's next connection, awaited after a dump where the server closed the one it had.
+#[derive(Default)]
+struct Back {
+    /// A dump was just written: the connection that closes next is the one the server closes.
+    dumped: AtomicBool,
+    /// Since when the app's next connection is awaited.
+    since: Mutex<Option<Instant>>,
+}
+
+impl Back {
+    fn await_from(&self, when: Option<Instant>) {
+        *self.since.lock().unwrap_or_else(|e| e.into_inner()) = when;
+    }
+
+    /// Awaited for longer than `limit`?
+    fn overdue(&self, limit: Duration) -> bool {
+        self.since
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .is_some_and(|since| since.elapsed() >= limit)
+    }
 }
 
 impl Handler {
@@ -88,6 +121,9 @@ impl minidumper::ServerHandler for Handler {
         let kind = notes.dump_kind();
         if let Ok(mut n) = self.notes.lock() {
             n.dump_done();
+        }
+        if let Some(back) = &self.back {
+            back.dumped.store(true, Ordering::Release);
         }
         match result {
             Ok(mut bin) => {
@@ -139,7 +175,28 @@ impl minidumper::ServerHandler for Handler {
         }
     }
 
+    fn on_client_connected(&self, _num_clients: usize) -> minidumper::LoopAction {
+        // The app is back after its dump (or this is its first connection).
+        if let Some(back) = &self.back {
+            back.dumped.store(false, Ordering::Release);
+            back.await_from(None);
+        }
+        minidumper::LoopAction::Continue
+    }
+
     fn on_client_disconnected(&self, num_clients: usize) -> minidumper::LoopAction {
+        // The server closed the connection it wrote a dump for. A frozen app lives on, and so
+        // does one whose panic was on another thread than the window's: it connects again, and
+        // its recovery, a later crash and its clean close come over that connection. Taking
+        // this for the app leaving ended the watch with the first dump the app lived through
+        // (#3407). An app that crashed doesn't come back: `serve` sees that.
+        if let Some(back) = &self.back
+            && num_clients == 0
+            && back.dumped.swap(false, Ordering::AcqRel)
+        {
+            back.await_from(Some(Instant::now()));
+            return minidumper::LoopAction::Continue;
+        }
         // A connection that went before saying anything is a try that didn't finish, not the
         // app leaving: on macOS a connection is a socket, then a Mach port, and a try that came
         // between the two (the monitor still starting) leaves a socket that closes at once. The
@@ -167,11 +224,25 @@ impl minidumper::ServerHandler for Handler {
 /// (Windows 7 and 8.x, Windows 10 before 1803: #2649), the app is served on 127.0.0.1 instead
 /// (`loopback`), with the same messages.
 pub fn serve(socket: &Path, data: &Path, parent: u32, events: Sender<Event>) -> Result<(), String> {
-    let handler = Handler {
+    serve_for(socket, data, parent, events, BACK_WITHIN)
+}
+
+/// [`serve`], an app that lived through its dump given `back_within` to connect again.
+fn serve_for(
+    socket: &Path,
+    data: &Path,
+    parent: u32,
+    events: Sender<Event>,
+    back_within: Duration,
+) -> Result<(), String> {
+    let notes = Arc::new(Mutex::new(Notes::default()));
+    let gone = events.clone();
+    let mut handler = Handler {
         dir: crashes_dir(data),
-        notes: Mutex::new(Notes::default()),
+        notes: notes.clone(),
         events: Mutex::new(events),
         heard: AtomicBool::new(false),
+        back: None,
     };
     #[cfg(windows)]
     if crate::loopback::forced() {
@@ -189,18 +260,92 @@ pub fn serve(socket: &Path, data: &Path, parent: u32, events: Sender<Event>) -> 
         }
         Err(e) => return Err(e.to_string()),
     };
-    let shutdown = AtomicBool::new(false);
+    let back = Arc::new(Back::default());
+    let shutdown = Arc::new(AtomicBool::new(false));
+    let served = Arc::new(AtomicBool::new(false));
+    // An app that doesn't connect again after its dump has crashed (the dump was the crash's):
+    // the server closed its connection before the app went, so this is where its leaving is
+    // seen.
+    let watch = {
+        let (back, shutdown, served) = (back.clone(), shutdown.clone(), served.clone());
+        std::thread::Builder::new()
+            .name("crash monitor watch".into())
+            .spawn(move || {
+                while !served.load(Ordering::Acquire) {
+                    if back.overdue(back_within) {
+                        let notes = notes.lock().map(|n| n.clone()).unwrap_or_default();
+                        let _ = gone.send(Event::Gone {
+                            clean: notes.clean,
+                            notes,
+                        });
+                        shutdown.store(true, Ordering::Release);
+                        return;
+                    }
+                    std::thread::sleep(WATCH_EVERY.min(back_within));
+                }
+            })
+    };
+    match watch {
+        Ok(_) => handler.back = Some(back),
+        // Without the watch nothing would see a crashed app go: the monitor leaves with the
+        // dump's connection, as it did before.
+        Err(e) => tracing::warn!("crash monitor: no thread to wait for the app after a dump ({e})"),
+    }
     let result = server
         .run(Box::new(handler), &shutdown, None)
         .map_err(|e| e.to_string());
+    served.store(true, Ordering::Release);
     let _ = std::fs::remove_file(socket);
     result
 }
+
+/// How often the wait for an app's next connection is looked at.
+const WATCH_EVERY: Duration = Duration::from_millis(250);
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::time::{Duration, Instant};
+
+    /// The connection minidumper's server closes after a dump is not the app leaving (#3407):
+    /// the watch goes on, the app's next connection is awaited, and its closing is the one
+    /// that ends it. (The dump's closing was taken for the app's, and the monitor left.)
+    #[test]
+    fn the_connection_closed_after_a_dump_is_not_the_app_leaving() {
+        use minidumper::{LoopAction, ServerHandler};
+        let (tx, rx) = std::sync::mpsc::channel();
+        let back = Arc::new(Back::default());
+        let handler = Handler {
+            dir: PathBuf::new(),
+            notes: Arc::default(),
+            events: Mutex::new(tx),
+            heard: AtomicBool::new(false),
+            back: Some(back.clone()),
+        };
+        assert!(handler.on_client_connected(1) == LoopAction::Continue);
+        handler.on_message(crate::protocol::kind::FREEZE, b"{}".to_vec());
+        let dumped = handler.on_minidump_created(Err(minidumper::Error::ProtocolError("test")));
+        assert!(dumped == LoopAction::Continue);
+        assert!(matches!(rx.try_recv(), Ok(Event::DumpFailed { .. })));
+        // The server closes the dump's connection: the app is awaited, not gone.
+        assert!(handler.on_client_disconnected(0) == LoopAction::Continue);
+        assert!(
+            rx.try_recv().is_err(),
+            "the dump's closing was taken for the app's"
+        );
+        assert!(
+            back.overdue(Duration::ZERO),
+            "the app's next connection isn't awaited"
+        );
+        // It connects again: nothing is awaited, and its own closing ends the watch.
+        assert!(handler.on_client_connected(1) == LoopAction::Continue);
+        assert!(!back.overdue(Duration::ZERO));
+        assert!(handler.on_client_disconnected(0) == LoopAction::Exit);
+        assert!(matches!(
+            rx.try_recv(),
+            Ok(Event::Gone { clean: false, .. })
+        ));
+    }
 
     /// A connection that goes before it says anything (a try caught halfway, as on macOS while
     /// the monitor starts) doesn't end the monitor: the app's next connection is served, and its

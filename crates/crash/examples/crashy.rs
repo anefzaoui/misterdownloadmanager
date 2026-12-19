@@ -1,4 +1,4 @@
-//! The end-to-end test's program (tests/e2e.rs): `crashy <freeze|panic|crash|thread-crash> <data
+//! The end-to-end test's program (tests/e2e.rs): `crashy <freeze|freeze-crash|panic|crash|thread-crash> <data
 //! dir>` starts its monitor (itself with `--crash-monitor`), attaches the crash handler as MDM
 //! does, and then freezes its main thread, panics, or crashes (on a thread of its own with
 //! `thread-crash`). The monitor writes the dump and the report
@@ -99,6 +99,7 @@ fn main() {
                     });
                     simulate(&h);
                     // The dump is written while this thread waits for the answer: done.
+                    rep.after_dump();
                     rep.clean();
                     std::thread::sleep(Duration::from_millis(200));
                     std::process::exit(0);
@@ -106,6 +107,37 @@ fn main() {
                 .unwrap();
             rx.recv().unwrap();
             crashy_frozen_here(&lock);
+        }
+        "freeze-crash" => {
+            // A freeze the app lives through, then a crash (#3407): the window answers again,
+            // and what comes after is still reported.
+            let lock = Arc::new(Mutex::new(()));
+            let ui = os_thread_id();
+            let (l, h, rep) = (lock.clone(), handler.clone(), reporter.clone());
+            let (tx, rx) = std::sync::mpsc::channel();
+            std::thread::Builder::new()
+                .name("watchdog".into())
+                .spawn(move || {
+                    let held = l.lock().unwrap();
+                    tx.send(()).unwrap();
+                    std::thread::sleep(Duration::from_millis(500));
+                    rep.freeze(&Freeze {
+                        ui_thread: ui,
+                        main: true,
+                        seconds: 1,
+                        busy: None,
+                        step: String::new(),
+                    });
+                    simulate(&h);
+                    rep.after_dump();
+                    // The window answers again.
+                    drop(held);
+                })
+                .unwrap();
+            rx.recv().unwrap();
+            crashy_frozen_a_while(&lock);
+            reporter.recovered();
+            crashy_crashes_here();
         }
         "panic" => {
             let (h, rep) = (handler.clone(), reporter.clone());
@@ -136,6 +168,11 @@ fn main() {
 fn crashy_frozen_here(lock: &Mutex<()>) {
     let _never = lock.lock();
     unreachable!();
+}
+
+#[inline(never)]
+fn crashy_frozen_a_while(lock: &Mutex<()>) {
+    drop(lock.lock());
 }
 
 #[inline(never)]
@@ -207,7 +244,33 @@ fn run_monitor(m: mdm_crash::MonitorArgs) {
             });
         });
     }
-    #[cfg(not(unix))]
+    // On Windows too: the server closes the connection it wrote a dump for, and waits for an
+    // app that lived through it to connect again (#3407); a crashed one is seen gone here first.
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::Foundation::CloseHandle;
+        use windows_sys::Win32::System::Threading::{
+            INFINITE, OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject,
+        };
+        let parent = m.parent;
+        std::thread::spawn(move || {
+            // SAFETY: the handle is opened here, only waited on, and closed here.
+            unsafe {
+                let process = OpenProcess(PROCESS_SYNCHRONIZE, 0, parent);
+                if !process.is_null() {
+                    WaitForSingleObject(process, INFINITE);
+                    CloseHandle(process);
+                }
+            }
+            // What the monitor wrote for it is in the queue before this.
+            std::thread::sleep(Duration::from_millis(500));
+            let _ = gone.send(Event::Gone {
+                clean: true,
+                notes: Default::default(),
+            });
+        });
+    }
+    #[cfg(not(any(unix, windows)))]
     drop(gone);
     while let Ok(e) = rx.recv() {
         match e {

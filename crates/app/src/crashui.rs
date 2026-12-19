@@ -13,8 +13,8 @@
 //! every report after it goes by itself when its window closes. The monitor sends what waits in
 //! the outbox at each start.
 
-use std::path::PathBuf;
-use std::sync::mpsc::{Receiver, channel};
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -96,6 +96,13 @@ pub fn monitor_main(m: MonitorArgs) -> eframe::Result {
         }
     };
     tracing::warn!("crash monitor: {} report", kind.word());
+    // MDM may live through this one (a freeze it recovers from, a panic off the window thread):
+    // what it reports afterwards is still taken, beside the window and after it (#3407).
+    let (to_window, events) = channel();
+    let later = {
+        let data = m.data.clone();
+        std::thread::spawn(move || later_reports(&rx, &to_window, &data))
+    };
 
     // The window speaks MDM's language and follows its theme. The language first: the title
     // below is translated before the window exists, and Windows' caption is found by it
@@ -184,7 +191,7 @@ pub fn monitor_main(m: MonitorArgs) -> eframe::Result {
                 consent,
                 after_close: to_send,
             },
-            rx,
+            events,
         )
     });
     // The window is gone: its automatic report goes now, for a few seconds at most (what isn't
@@ -194,7 +201,49 @@ pub fn monitor_main(m: MonitorArgs) -> eframe::Result {
         let outcome = crashsend::send_after_close(&m.data, &p);
         tracing::info!("automatic report after the window: {outcome:?}");
     }
+    // The window is closed and MDM runs on: its monitor stays until it leaves, without a window.
+    while !later.is_finished() && alive(m.parent) {
+        std::thread::sleep(Duration::from_millis(500));
+    }
     shown
+}
+
+/// What the app reports after its first report, whose window is open or was closed: the window
+/// is told that MDM answers again, and a later crash, panic or freeze is written to the crashes
+/// folder for a later look, without a second window (as an exit nothing caught is). Until the
+/// app is gone. (Each was dropped unread, and nothing after a freeze MDM lived through was
+/// reported: #3407.)
+fn later_reports(events: &Receiver<Event>, window: &Sender<Event>, data: &Path) {
+    loop {
+        match events.recv() {
+            Ok(Event::Recovered) => {
+                let _ = window.send(Event::Recovered);
+            }
+            Ok(Event::Dump { path, kind, notes }) => {
+                // The release's symbols where an earlier report fetched them; none are fetched
+                // for this one.
+                let stores: Vec<PathBuf> = notes
+                    .session
+                    .as_ref()
+                    .map(|s| mdm_crash::symbols::store(data, &s.version))
+                    .into_iter()
+                    .collect();
+                let made = report::make(Some(&path), kind, notes, data, &stores);
+                tracing::warn!(
+                    "crash monitor: a later {} report: {}",
+                    kind.word(),
+                    made.path.display()
+                );
+            }
+            Ok(Event::DumpFailed { kind, error, .. }) => {
+                tracing::error!(
+                    "crash monitor: no dump of a later {} ({error})",
+                    kind.word()
+                );
+            }
+            Ok(Event::Gone { .. } | Event::ServeFailed(_)) | Err(_) => return,
+        }
+    }
 }
 
 fn alive(pid: u32) -> bool {

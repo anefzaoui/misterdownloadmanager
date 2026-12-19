@@ -226,9 +226,15 @@ pub fn renderer(detail: &str) {
 /// Ask the monitor for a dump of every thread now.
 fn dump_now() -> bool {
     #[cfg(windows)]
-    return crate::win32::dump_now();
+    let written = crate::win32::dump_now();
     #[cfg(unix)]
-    return crate::unix::dump_now();
+    let written = crate::unix::dump_now();
+    // MDM lives on after this dump (a freeze, a panic off the window thread): what comes next
+    // still reaches the monitor (#3407).
+    if let Some(r) = REPORTER.get() {
+        r.after_dump();
+    }
+    written
 }
 
 /// A panic: its message and Rust's backtrace to the monitor, then a dump; then the default hook

@@ -4,7 +4,7 @@
 
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -29,12 +29,22 @@ const LOG_BYTES: usize = 24 * 1024;
 /// system's answer about this socket, not a slow monitor: the try is given up instead of ending
 /// the same way a minute later.
 const SAME_REFUSALS: u32 = 20;
+/// How long an app that lived through a dump tries to connect again (the monitor is listening
+/// already: it answers at once). The thread that asked for the dump waits no longer.
+const AGAIN_FOR: Duration = Duration::from_secs(5);
+/// The connections one session can make: the first, and one more after each dump the app lived
+/// through. Past it the last one stays, and what comes after its dump goes unreported.
+const LINKS: usize = 64;
 
 /// The app's connection to its monitor.
 pub struct Reporter {
     /// The connection, published once it is made. Read without a lock, so a crash handler can
     /// ask for its dump while any other thread holds any other lock.
-    client: OnceLock<Link>,
+    links: Links,
+    /// A dump was written over the connection, and the monitor's server closed it after (as
+    /// minidumper's does): nothing more goes over it, until [`Reporter::after_dump`] has
+    /// connected again (#3407).
+    closed: AtomicBool,
     monitor: Mutex<Option<Child>>,
     /// What was sent before the connection, and whether the app has quit normally. This lock
     /// keeps the order of what reaches the monitor: the connection's first sends go out under
@@ -45,6 +55,40 @@ pub struct Reporter {
     off: AtomicBool,
 }
 
+/// The connections made so far, the last of them the one in use: a new one is added after a dump
+/// the app lived through, where the monitor's server closed the one before. Each is published
+/// once and never taken away, so the last is read without a lock, as a crash handler must.
+struct Links {
+    made: [OnceLock<Link>; LINKS],
+    count: AtomicUsize,
+}
+
+impl Links {
+    fn new() -> Links {
+        Links {
+            made: [const { OnceLock::new() }; LINKS],
+            count: AtomicUsize::new(0),
+        }
+    }
+
+    /// The connection in use.
+    fn get(&self) -> Option<&Link> {
+        let last = self.count.load(Ordering::Acquire).checked_sub(1)?;
+        self.made.get(last)?.get()
+    }
+
+    /// Publish `link` as the one in use; false when the session has made all it can. One
+    /// thread at a time (under the kept lock).
+    fn add(&self, link: Link) -> bool {
+        let n = self.count.load(Ordering::Acquire);
+        let added = self.made.get(n).is_some_and(|slot| slot.set(link).is_ok());
+        if added {
+            self.count.store(n + 1, Ordering::Release);
+        }
+        added
+    }
+}
+
 /// What was sent before the connection (sent again when it is made), and whether the app quit
 /// normally.
 #[derive(Default)]
@@ -52,6 +96,9 @@ struct Kept {
     session: Option<Session>,
     state: Option<AppState>,
     clean: bool,
+    /// The window answered again while the connection was closed after the freeze's dump: said
+    /// over the next one.
+    recovered: bool,
 }
 
 /// How the tries to connect have gone so far, carried from the window thread's first try to
@@ -99,7 +146,8 @@ impl Reporter {
             }
         };
         let reporter = Arc::new(Reporter {
-            client: OnceLock::new(),
+            links: Links::new(),
+            closed: AtomicBool::new(false),
             monitor: Mutex::new(Some(child)),
             kept: Mutex::new(Kept::default()),
             off: AtomicBool::new(false),
@@ -158,7 +206,7 @@ impl Reporter {
                     // before the client is published: a `session` or `state` arriving while this
                     // runs waits for the lock, so what reaches the monitor keeps its order, and
                     // the newer of two sessions is the one sent last.
-                    let kept = self.lock_kept();
+                    let mut kept = self.lock_kept();
                     if kept.clean {
                         // The app quit as we connected: a connection now would look to the
                         // monitor like a fresh app that is about to die.
@@ -170,7 +218,16 @@ impl Reporter {
                     if let Some(s) = &kept.state {
                         Self::send_json(&client, kind::STATE, s);
                     }
-                    let _ = self.client.set(client);
+                    if std::mem::take(&mut kept.recovered) {
+                        Self::send_json(&client, kind::RECOVERED, &());
+                    }
+                    if self.links.add(client) {
+                        self.closed.store(false, Ordering::Release);
+                    } else {
+                        tracing::warn!(
+                            "crash monitor: no more connections this session ({LINKS} made)"
+                        );
+                    }
                     drop(kept);
                     tracing::info!(
                         "crash monitor {} listening, {} ms after start",
@@ -231,7 +288,14 @@ impl Reporter {
     /// Connected to the monitor? (The connection is made first on the window thread, then from
     /// a thread of its own.)
     pub fn connected(&self) -> bool {
-        self.client.get().is_some()
+        self.links.get().is_some()
+    }
+
+    /// The connection, while something can still be sent over it.
+    fn open(&self) -> Option<&Link> {
+        self.links
+            .get()
+            .filter(|_| !self.closed.load(Ordering::Acquire))
     }
 
     /// The app has quit normally: nothing more is sent, so a connection made after this can't
@@ -239,10 +303,13 @@ impl Reporter {
     /// lingering beside a closed app.
     pub fn clean(&self) {
         self.lock_kept().clean = true;
-        if let Some(client) = self.client.get() {
+        if let Some(client) = self.open() {
             Self::send_json(client, kind::CLEAN, &());
             let _ = client.ping();
-        } else if let Some(mut child) = self.lock_monitor().take() {
+        } else if !self.connected()
+            && let Some(mut child) = self.lock_monitor().take()
+        {
+            // (A monitor whose connection closed after a dump stays: it may be showing it.)
             let _ = child.kill();
             let _ = child.wait();
         }
@@ -251,7 +318,7 @@ impl Reporter {
     pub fn session(&self, s: &Session) {
         let mut kept = self.lock_kept();
         kept.session = Some(s.clone());
-        if let Some(client) = self.client.get() {
+        if let Some(client) = self.open() {
             Self::send_json(client, kind::SESSION, s);
         }
     }
@@ -261,14 +328,14 @@ impl Reporter {
         let mut kept = self.lock_kept();
         if kept.state.as_ref() != Some(s) {
             kept.state = Some(s.clone());
-            if let Some(client) = self.client.get() {
+            if let Some(client) = self.open() {
                 Self::send_json(client, kind::STATE, s);
             }
         }
     }
 
     pub fn panic(&self, p: &Panic) {
-        if let Some(client) = self.client.get() {
+        if let Some(client) = self.open() {
             Self::send_json(client, kind::PANIC, p);
             Self::send_log(client);
             // The messages are in before the dump request (on macOS they travel separately).
@@ -277,7 +344,7 @@ impl Reporter {
     }
 
     pub fn freeze(&self, f: &Freeze) {
-        if let Some(client) = self.client.get() {
+        if let Some(client) = self.open() {
             Self::send_json(client, kind::FREEZE, f);
             Self::send_log(client);
             let _ = client.ping();
@@ -304,8 +371,12 @@ impl Reporter {
     }
 
     pub fn recovered(&self) {
-        if let Some(client) = self.client.get() {
-            Self::send_json(client, kind::RECOVERED, &());
+        // Under the kept lock, as a new connection is published: said now, or kept for the
+        // connection being made after the freeze's dump.
+        let mut kept = self.lock_kept();
+        match self.open() {
+            Some(client) => Self::send_json(client, kind::RECOVERED, &()),
+            None => kept.recovered = self.connected(),
         }
     }
 
@@ -313,9 +384,37 @@ impl Reporter {
     /// crash-handler). True when it was written. Takes no lock: a fault can come while any
     /// other thread is anywhere else.
     pub fn dump(&self, context: &crash_handler::CrashContext) -> bool {
-        self.client
-            .get()
-            .is_some_and(|client| client.request_dump(context).is_ok())
+        let Some(client) = self.links.get() else {
+            return false;
+        };
+        let written = client.request_dump(context).is_ok();
+        if client.closes_after_dump() {
+            self.closed.store(true, Ordering::Release);
+        }
+        written
+    }
+
+    /// The app lived through a dump it asked for (a freeze, a panic off the window thread):
+    /// connect again where the monitor's server closed the connection the dump was asked over,
+    /// so the window answering again, a later crash and the app's clean close still reach the
+    /// monitor (#3407). Called by the thread that asked, once the dump is done, never from a
+    /// crash handler; it waits [`AGAIN_FOR`] at most, and a monitor that doesn't answer is left alone. Nothing to do where the connection was
+    /// kept, or no dump was asked.
+    pub fn after_dump(&self) {
+        if !self.closed.load(Ordering::Acquire) {
+            return;
+        }
+        let socket = crate::monitor::socket_path(std::process::id());
+        let mut tries = Tries::new();
+        if self.connect_until(&socket, tries.started + AGAIN_FOR, &mut tries) {
+            // The monitor is left as it is (it may be showing this very dump's report): only
+            // what comes after goes unreported.
+            tracing::warn!(
+                "crash monitor didn't answer again after a dump ({}): nothing more is reported \
+                 this session",
+                tries.error
+            );
+        }
     }
 
     fn send_json(client: &Link, kind: u32, body: &impl serde::Serialize) {
@@ -389,6 +488,16 @@ impl Link {
             Link::Socket(c) => c.request_dump(context),
             #[cfg(windows)]
             Link::Loopback(c) => c.request_dump(context),
+        }
+    }
+
+    /// Does the monitor's server close this connection once it has written a dump asked over
+    /// it? minidumper's does; `loopback`'s keeps it.
+    fn closes_after_dump(&self) -> bool {
+        match self {
+            Link::Socket(_) => true,
+            #[cfg(windows)]
+            Link::Loopback(_) => false,
         }
     }
 }
@@ -548,7 +657,8 @@ mod tests {
         // session and the state are sent while nothing is listening, the way they are when the
         // monitor is slow.
         let reporter = Arc::new(Reporter {
-            client: OnceLock::new(),
+            links: Links::new(),
+            closed: AtomicBool::new(false),
             monitor: Mutex::new(None),
             kept: Mutex::new(Kept::default()),
             off: AtomicBool::new(false),
@@ -627,7 +737,8 @@ mod tests {
             .spawn()
             .expect("the stand-in monitor starts");
         let reporter = Arc::new(Reporter {
-            client: OnceLock::new(),
+            links: Links::new(),
+            closed: AtomicBool::new(false),
             monitor: Mutex::new(Some(child)),
             kept: Mutex::new(Kept::default()),
             off: AtomicBool::new(false),
@@ -669,7 +780,8 @@ mod tests {
             .spawn()
             .expect("the stand-in monitor starts");
         let reporter = Arc::new(Reporter {
-            client: OnceLock::new(),
+            links: Links::new(),
+            closed: AtomicBool::new(false),
             monitor: Mutex::new(Some(child)),
             kept: Mutex::new(Kept::default()),
             off: AtomicBool::new(false),
@@ -775,7 +887,8 @@ mod tests {
             .spawn()
             .expect("the stand-in monitor starts");
         let reporter = Arc::new(Reporter {
-            client: OnceLock::new(),
+            links: Links::new(),
+            closed: AtomicBool::new(false),
             monitor: Mutex::new(Some(child)),
             kept: Mutex::new(Kept::default()),
             off: AtomicBool::new(false),

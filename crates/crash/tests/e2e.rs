@@ -98,6 +98,16 @@ fn report_with(mode: &str, late: Option<Duration>) -> String {
 
 /// [`report_with`], crashy and its monitor started with `env`.
 fn report_env(mode: &str, late: Option<Duration>, env: &[(&str, &str)]) -> String {
+    reports_env(mode, late, env, 1).remove(0)
+}
+
+/// Run crashy in `mode` and wait (up to 90 s) for `count` reports, oldest first.
+fn reports_env(
+    mode: &str,
+    late: Option<Duration>,
+    env: &[(&str, &str)],
+    count: usize,
+) -> Vec<String> {
     let data = tempfile::tempdir().unwrap();
     /// The program, ended and reaped however the test leaves (a failed assert too).
     struct Running(std::process::Child);
@@ -120,18 +130,30 @@ fn report_env(mode: &str, late: Option<Duration>, env: &[(&str, &str)]) -> Strin
     let crashes = data.path().join("crashes");
     let deadline = Instant::now() + Duration::from_secs(90);
     loop {
-        let txt = std::fs::read_dir(&crashes).ok().and_then(|rd| {
-            rd.flatten()
-                .map(|e| e.path())
-                .find(|p| p.extension().is_some_and(|x| x == "txt"))
-        });
-        if let Some(t) = txt {
+        let mut txt: Vec<PathBuf> = std::fs::read_dir(&crashes)
+            .map(|rd| {
+                rd.flatten()
+                    .map(|e| e.path())
+                    .filter(|p| p.extension().is_some_and(|x| x == "txt"))
+                    .collect()
+            })
+            .unwrap_or_default();
+        if txt.len() >= count {
             // Written in one go after the dump was read; give the write a moment.
             std::thread::sleep(Duration::from_millis(300));
-            return std::fs::read_to_string(&t).unwrap();
+            // Named by their time: the oldest first.
+            txt.sort();
+            return txt
+                .iter()
+                .map(|t| std::fs::read_to_string(t).unwrap())
+                .collect();
         }
         if Instant::now() > deadline {
-            panic!("no report for {mode} in {}", crashes.display());
+            panic!(
+                "{} of {count} reports for {mode} in {}",
+                txt.len(),
+                crashes.display()
+            );
         }
         std::thread::sleep(Duration::from_millis(200));
     }
@@ -208,6 +230,31 @@ fn a_panic_is_reported_when_the_monitor_is_slow_to_start() {
     );
 }
 
+/// A freeze the app lives through doesn't end the watch (#3407): the window answers again, and
+/// the crash that comes later is reported too. (The monitor left with the freeze's dump, and
+/// nothing after it was reported for the rest of the session.)
+#[test]
+fn a_crash_after_a_freeze_the_app_lived_through_is_reported() {
+    freeze_then_crash(&[]);
+}
+
+fn freeze_then_crash(env: &[(&str, &str)]) {
+    let all = reports_env("freeze-crash", None, env, 2);
+    let of = |what: &str| {
+        all.iter()
+            .find(|r| r.contains(what))
+            .unwrap_or_else(|| panic!("no report with {what:?}: {all:#?}"))
+    };
+    let freeze = of("Signature: freeze");
+    assert!(freeze.contains("The window stopped responding"), "{freeze}");
+    let crash = of("Signature: crash");
+    assert!(crash.contains("Description: MDM crashed"), "{crash}");
+    assert!(
+        signed(crash, "Signature: crash in crashy::crashy_crashes_here"),
+        "{crash}"
+    );
+}
+
 /// Where Windows has no Unix domain sockets (Windows 7 and 8.x, Windows 10 before 1803: #2649)
 /// the app and its monitor meet on 127.0.0.1: a crash, a panic and a freeze are reported over it
 /// as over the socket. (`MDM_TEST_CRASH_LOOPBACK=1` takes that way here; the Windows 7 build
@@ -246,4 +293,10 @@ fn a_freeze_is_reported_over_loopback() {
         signed(&r, "Signature: freeze in crashy::crashy_frozen_here"),
         "{r}"
     );
+}
+
+#[cfg(windows)]
+#[test]
+fn a_crash_after_a_freeze_the_app_lived_through_is_reported_over_loopback() {
+    freeze_then_crash(LOOPBACK);
 }
