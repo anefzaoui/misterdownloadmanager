@@ -381,6 +381,9 @@ def load_crew() -> None:
         print("warning: the contributors couldn't be read from GitHub; the site is built without "
               "them (set GITHUB_TOKEN if the rate limit ran out)", file=sys.stderr)
         GAPS.append("the contributors")
+    elif CREW_RELEASES is None:
+        # The people read but not the releases: the News page's thanks and "since version" go.
+        GAPS.append("the releases list")
     if LEAD is None:
         GAPS.append("the maintainer's profile")
 
@@ -1454,12 +1457,15 @@ def cta_band(text: str = "Free, open source, no ads, no trial.") -> str:
 def waybill_fields() -> str:
     """The release's facts in the label's field grammar (the home page's waybill and the
     download page): what the visitor gets, for what, at what postage."""
-    size = f' <small>{SETUP_SIZE}</small>' if SETUP_SIZE else ""
+    # The version and the size's figure are kept whole (translate="no"); the unit is the text
+    # translated ("MB", "МБ", "ميغابايت"), so the sentence is the same from one release to the next.
+    figure, _, unit = SETUP_SIZE.partition(" ")
+    size = f' <small><span translate="no">{figure}</span> {unit}</small>' if SETUP_SIZE else ""
     return (f'<dl class="fields">'
             f'<div><dt>Postage</dt><dd>Free</dd></div>'
             f'<div><dt>Delivery</dt><dd><a href="/benchmark.html">1 GiB in 1.0 s</a> <small>IDM: 5.5 s</small> <small class="wb-note">local test server</small></dd></div>'
             f'<div><dt>System</dt><dd>Windows 10 and 11</dd></div>'
-            f'<div><dt>Version</dt><dd translate="no"><a href="/news.html">{VERSION}</a>{size}</dd></div></dl>')
+            f'<div><dt>Version</dt><dd><a href="/news.html" translate="no">{VERSION}</a>{size}</dd></div></dl>')
 
 
 SOFTWARE_LD = {

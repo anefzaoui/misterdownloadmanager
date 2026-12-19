@@ -52,7 +52,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{len(result)} language(s) lack texts of the site: run "
               "`python tools/website/translate_site.py --all` on main and commit i18n/site "
               "(RELEASING.md).")
-    if result or gaps:
+    if not rows:
+        print("the English site has no texts: target/site holds no pages (a failed build?)")
+    if result or gaps or not rows:
         return 1
     print(f"every language has every text of the site ({len(rows)} texts, {len(si.LANGS)} languages)")
     return 0

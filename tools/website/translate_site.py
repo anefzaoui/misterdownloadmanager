@@ -320,22 +320,21 @@ LOOKALIKE = str.maketrans("АВЕКМНОРСТХаеорсхіІјЈѕЅΑΒΕ�
                           "ABEKMHOPCTXaeopcxiIjJsSABEHIKMNOPTXYZoa")
 
 
-# Kept names that are also English words: one that starts a sentence and goes on with a small
-# letter ("Windows now open centred", "Windows that stack in a corner") may be the word, which a
-# translation rightly translates; anywhere else it is the name.
-WORD_NAMES = {"Windows", "Edge", "Brave", "Opera", "Metal", "Metro", "Emerald", "Aqua", "Luna", "Prism",
-              "Safari"}
+# Kept names that are also English words, where the site's English means the word: these phrases,
+# one by one (a guess from the sentence's shape let real names through: "Windows may ask", "Safari
+# lets"). A new one is refused once, and a person adds its phrase here.
+WORD_USES = {
+    "Windows": ("Windows that stack in a corner", "Windows now open centred on the main window"),
+}
 
 
 def names_in(name: str, src: str) -> int:
-    """How many times `src` names `name` for sure (WORD_NAMES: not as a sentence's first word)."""
-    hits = list(re.finditer(r"(?<![0-9A-Za-zÀ-ɏ])" + re.escape(name), src))
-    if name not in WORD_NAMES:
-        return len(hits)
-    bare = PH.sub("", src)
-    hits = list(re.finditer(r"(?<![0-9A-Za-zÀ-ɏ])" + re.escape(name), bare))
-    return sum(1 for m in hits if not (re.search(r"(?:^|[.:;!?]\s)\s*$", bare[:m.start()])
-                                       and re.match(r"\s+[a-z]", bare[m.end():])))
+    """How many times `src` names `name` (WORD_USES' phrases are the word, not the name)."""
+    # Tags as spaces: "<g1>macOS</g1><g2>Windows" holds two names, not "macOSWindows".
+    bare = PH.sub(" ", src)
+    for phrase in WORD_USES.get(name, ()):
+        bare = bare.replace(phrase, " ")
+    return len(re.findall(r"(?<![0-9A-Za-zÀ-ɏ])" + re.escape(name), bare))
 
 
 def names_kept(code: str, src: str, text: str) -> str | None:

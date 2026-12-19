@@ -47,6 +47,26 @@ class BuildSaysWhatItLeftOut(unittest.TestCase):
                          f"build.py's GAPS: {gaps!r}")
 
 
+class ReleasesListGap(unittest.TestCase):
+    """build.py: the people read but the releases list not (a failed page mid-read) is a gap too:
+    the News page's thanks and "since version <x1/>" go from that build."""
+
+    def test_releases_alone(self):
+        env = {k: v for k, v in os.environ.items()
+               if k not in ("MDM_SITE_RELEASED", "GITHUB_TOKEN", "GH_TOKEN", "GITHUB_ACTIONS")}
+        env.update(HTTPS_PROXY="http://127.0.0.1:9", HTTP_PROXY="http://127.0.0.1:9",
+                   https_proxy="http://127.0.0.1:9", http_proxy="http://127.0.0.1:9")
+        code = ("import json, build, contributors\n"
+                "contributors.maintainer = lambda: {'login': 'm', 'name': 'M', 'avatar': '', 'profile': ''}\n"
+                "contributors.everyone = lambda: [{'login': 'someone'}]\n"
+                "contributors.releases = lambda: None\n"
+                "build.GAPS.clear(); build.load_crew(); print(json.dumps(build.GAPS))")
+        r = subprocess.run([sys.executable, "-c", code], cwd=HERE, env=env, capture_output=True,
+                           text=True, encoding="utf-8", timeout=300)
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+        self.assertEqual(json.loads(r.stdout.strip().splitlines()[-1]), ["the releases list"])
+
+
 class DroppedConnectionIsRetried(unittest.TestCase):
     """tools/contributors.py: GitHub closing one connection of the many pages a build reads (as it
     did in this pull request's first run) is asked again, instead of a build without the
@@ -172,8 +192,18 @@ class NamesCheck(unittest.TestCase):
             ("ko", "Open it in Firefox.", "Firefox(파이어폭스)에서 여세요.", "Firefox"),
             # Cyrillic letters that look Latin.
             ("ru", "MDM runs on Windows and macOS.", "MDM и МDМ работает в Windows и macOS.", "MDM"),
-            # "Windows" the name, first in a sentence too.
+            # "Windows" the name, first in a sentence too (the review of #3489: a guess from the
+            # sentence's shape let these through).
             ("de", "Windows 11 and Linux are supported.", "Linux und Fenster 11 werden unterstützt.", "Windows"),
+            ("de", "Windows and Linux are supported.", "Fenster und Linux werden unterstützt.", "Windows"),
+            ("de", "Windows asks whether to run the file.", "Das System fragt, ob die Datei laufen soll.", "Windows"),
+            ("fr", "Safari opens the file.", "Le navigateur ouvre le fichier.", "Safari"),
+            ("de", "Download setup.exe above and run it. Windows may ask whether to allow it.",
+             "Laden Sie setup.exe oben herunter und starten Sie sie. Das System fragt vielleicht nach.", "Windows"),
+            ("uk", "<g1>Emerald</g1> among the built-in looks", "<g1>Смарагд</g1> серед вбудованих тем", "Emerald"),
+            # Names in tags side by side: "<g1>macOS</g1><g2>Windows" is two names.
+            ("de", "<g1>macOS</g1><g2>Windows, Mac and Linux</g2>", "<g1>macOS</g1><g2>Fenster, Mac und Linux</g2>",
+             "Windows"),
             # macOS only as a transliteration.
             ("ja", "MDM runs on macOS.", "MDMはマックOSで動作します。", "macOS"),
         ]
@@ -200,7 +230,17 @@ class CompleteCheck(unittest.TestCase):
         import site_complete_check as complete_check
         with mock.patch.object(complete_check.ts, "english_rows", lambda build=True: ({}, ["the contributors"])):
             self.assertEqual(complete_check.main([]), 1)
+        # No texts at all (no pages where collect() looks): nothing was checked, so it fails.
         with mock.patch.object(complete_check.ts, "english_rows", lambda build=True: ({}, [])):
+            self.assertEqual(complete_check.main([]), 1)
+        # One text, in every language's catalog: it passes.
+        seg = si.Segment("A text on the page.", {}, "p")
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(si, "CATALOGS", Path(tmp)), \
+                mock.patch.object(complete_check.ts, "english_rows",
+                                  lambda build=True: ({seg.key: {"seg": seg}}, [])):
+            for code, *_ in si.LANGS:
+                (Path(tmp) / f"{code}.json").write_text(json.dumps({"segments": {
+                    seg.key: {"source": seg.text, "text": "x " + seg.text}}}), "utf-8")
             self.assertEqual(complete_check.main([]), 0)
 
 
