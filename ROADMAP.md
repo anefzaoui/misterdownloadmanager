@@ -3527,6 +3527,10 @@ These ship in a later version, when they're ready.
 
 ### Being built
 
+- ✅ Download video: a playlist that lists only part of its videos (yt-dlp gave up on the site's
+  next page without an error) says after how many it stopped and shows yt-dlp's warning, and
+  **List the rest** stays offered; before, it stopped short with nothing said (in
+  [#2731](https://github.com/anefzaoui/misterdownloadmanager/issues/2731))
 - ✅ Options → Proxy / Socks: **No proxy/socks** connects directly for everything (downloads, look-ups,
   MDM's own requests and crash reports, torrents' HTTP trackers, yt-dlp and gallery-dl), never
   through the system's proxy or the proxy variables, whatever **Use proxy/socks from a browser's
