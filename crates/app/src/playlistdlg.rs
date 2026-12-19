@@ -433,9 +433,13 @@ impl PlaylistView {
         let page_full = self.taken as u64 >= PAGE && self.total.is_none_or(|t| (n as u64) < t);
         // yt-dlp ended by itself short of what was asked (a playlist short of the size the site
         // says, a channel's page that came short): its last warning says why, as an error would
-        // (#2731: "Giving up after 3 retries" on YouTube's next page, else never told).
+        // (#2731: "Giving up after 3 retries" on YouTube's next page, else never told). A page
+        // that brought nothing ends the channel, whatever yt-dlp warned: Load more would bring
+        // the same empty page again.
         let came_short = if self.paged {
-            (self.taken as u64) < PAGE
+            0 < self.taken
+                && (self.taken as u64) < PAGE
+                && self.total.is_none_or(|t| (n as u64) < t)
         } else {
             self.short()
         };
@@ -1059,5 +1063,15 @@ mod tests {
         let mut v = list(20, None);
         v.ended(ended(None));
         assert_eq!((v.error.as_deref(), v.more), (None, false));
+        // Load more that brought nothing, with a warning (a harmless one on a channel that has
+        // ended): no note and no Load more, or it would offer the same empty page forever.
+        let mut v = list(20, None);
+        v.taken = 0;
+        v.ended(ended(Some(GAVE_UP)));
+        assert_eq!(
+            (v.error.as_deref(), v.more),
+            (None, false),
+            "an empty page ends the channel"
+        );
     }
 }
