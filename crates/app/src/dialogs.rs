@@ -10176,6 +10176,15 @@ mod tests {
         let main = egui::Rect::from_min_size(egui::pos2(100.0, 100.0), vec2(800.0, 600.0));
         let fresh = |stack: bool| {
             let ctx = egui::Context::default();
+            // The main window's screen, as the system says it: where no work area is known
+            // (macOS, a test without a desktop), a remembered place is used only on that screen.
+            let mut input = egui::RawInput::default();
+            input
+                .viewports
+                .entry(ViewportId::ROOT)
+                .or_default()
+                .monitor_size = Some(vec2(1920.0, 1080.0));
+            ctx.run_ui(input, |_| {}).textures_delta.clear();
             ctx.data_mut(|d| d.insert_temp(egui::Id::unique(MAIN_RECT), (main, 1.0_f32)));
             publish_stacking(&ctx, stack);
             ctx
