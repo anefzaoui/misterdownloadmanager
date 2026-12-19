@@ -9,8 +9,9 @@
 #   MisterDownloadManager-<version>-linux-<arch>.rpm             Fedora, RHEL, openSUSE
 # Update now (crates/tools/src/update.rs), the website (tools/website/build.py) and the docs
 # look for these names, and still for the "-experimental" ones of older releases.
-# Needs: cargo, pwsh (the extension), python3 with Pillow (the icon), dpkg-deb, rpmbuild, network access (appimagetool is fetched),
-# and zsyncmake if the appimagetool fetched doesn't write the .zsync itself.
+# Needs: cargo, pwsh (the extension), python3 with Pillow (the icon), dpkg-deb, rpmbuild, network access
+# (quick-sharun, which fetches its own appimagetool, is fetched), and zsyncmake if that tool
+# doesn't write the .zsync itself.
 # Build on the oldest Ubuntu you want to support: the programs need its glibc or newer.
 #   tools/installer/build-linux.sh [--no-build]
 set -euo pipefail
@@ -79,6 +80,9 @@ EOF
 # tray looks for icons (hicolor, any size). The AppImage carries the same file in its tree.
 install -D -m 644 "$root/crates/app/assets/icons/app/mdm-symbolic.svg" \
   "$tree/usr/share/icons/hicolor/scalable/apps/misterdownloadmanager-symbolic.svg"
+# The full-colour scalable icon the AppImage carries as its .DirIcon (#2742).
+install -D -m 644 "$root/data/linux/misterdownloadmanager.svg" \
+  "$tree/usr/share/icons/hicolor/scalable/apps/misterdownloadmanager.svg"
 # StartupWMClass: the class every window of MDM carries (lib.rs APP_ID), so a window pinned to
 # the taskbar or the dock is this entry's, whatever name an AppImage manager gives the entry (#940).
 cat > "$tree/usr/share/applications/misterdownloadmanager.desktop" <<EOF
@@ -167,6 +171,7 @@ cp -a "$system/." %{buildroot}/
 /usr/bin/misterdownloadmanager-mcp
 /usr/share/applications/misterdownloadmanager.desktop
 /usr/share/icons/hicolor/256x256/apps/misterdownloadmanager.png
+/usr/share/icons/hicolor/scalable/apps/misterdownloadmanager.svg
 /usr/share/icons/hicolor/scalable/apps/misterdownloadmanager-symbolic.svg
 /usr/share/misterdownloadmanager
 /usr/share/doc/misterdownloadmanager
@@ -176,46 +181,61 @@ EOF
 rpmbuild --define "_topdir $rpm" --define "_build_id_links none" -bb "$rpm/SPECS/mdm.spec"
 cp "$rpm"/RPMS/$pkg_arch/*.rpm "$dist/$name.rpm"
 
-# AppImage: the same tree as an AppDir.
+# AppImage: the same tree as an AppDir, bundled by quick-sharun for portability (#2742).
 appdir="$stage/AppDir"
 cp -r "$tree" "$appdir"
-ln -s usr/bin/misterdownloadmanager "$appdir/AppRun"
-cp "$tree/usr/share/applications/misterdownloadmanager.desktop" "$appdir/"
-cp "$tree/usr/share/icons/hicolor/256x256/apps/misterdownloadmanager.png" "$appdir/"
-# appimagetool and the runtime it puts at the front of every AppImage, each at a fixed release and
-# checked by its sha256: their `continuous` tags move with every upstream commit, so the same MDM
-# tag could otherwise be packaged with a different tool. A new version is a new pair of hashes here
-# (GitHub shows each file's sha256 on its release page).
-appimagetool_tag=1.9.1
-runtime_tag=20251108
-case "$pkg_arch" in
-  x86_64)
-    appimagetool_sha=ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
-    runtime_sha=2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d ;;
-  aarch64)
-    appimagetool_sha=f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46c71c126a9158
-    runtime_sha=00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444 ;;
-esac
-tool="$stage/appimagetool"
-runtime="$stage/runtime"
-python3 "$root/tools/installer/fetch_release.py" AppImage/appimagetool "$appimagetool_tag" \
-  "appimagetool-$pkg_arch.AppImage" "$tool" "$appimagetool_sha"
-python3 "$root/tools/installer/fetch_release.py" AppImage/type2-runtime "$runtime_tag" \
-  "runtime-$pkg_arch" "$runtime" "$runtime_sha"
-chmod +x "$tool"
+rm -f "$dist"/*.AppImage "$dist"/*.AppImage.zsync
+# quick-sharun at a fixed commit, checked by sha256 before it runs.
+quick_sharun_commit="fe3fd90c8199206bec3e83ab154928835cb56930"
+quick_sharun_sha256="8018db1f62c661c54be2aedef58af0573190ad6c96595ab1d48a57b49537fc87"
+quick_sharun="$stage/quick-sharun"
+python3 - "$quick_sharun" "$quick_sharun_commit" "$quick_sharun_sha256" <<'PY'
+import hashlib, pathlib, sys, urllib.request
+dst, commit, want = sys.argv[1], sys.argv[2], sys.argv[3]
+url = f"https://raw.githubusercontent.com/pkgforge-dev/Anylinux-AppImages/{commit}/useful-tools/quick-sharun.sh"
+data = urllib.request.urlopen(url).read()
+got = hashlib.sha256(data).hexdigest()
+if got != want:
+    raise SystemExit(f"quick-sharun sha256 {got}, expected {want}")
+pathlib.Path(dst).write_bytes(data)
+PY
+chmod +x "$quick_sharun"
 # Update information (#24): AppImageLauncher, Gear Lever and AppImageUpdate read it from the
 # AppImage, find the latest release's .zsync and download only the parts that changed. MDM's own
 # Update now doesn't need it. The pattern also matches the names up to 0.2.4, with "-experimental".
 update="gh-releases-zsync|anefzaoui|misterdownloadmanager|latest|MisterDownloadManager-*-linux-$arch*.AppImage.zsync"
-# No FUSE on CI runners: the tool runs from its own extracted copy.
-# zstd at its strongest level (#25; unpacking is as fast): the tool's 128K blocks stay, as 1M
-# blocks make the AppImage start slower (AppImage/appimagetool#64).
-APPIMAGE_EXTRACT_AND_RUN=1 ARCH=$pkg_arch "$tool" -u "$update" --runtime-file "$runtime" \
-  --mksquashfs-opt -Xcompression-level --mksquashfs-opt 22 "$appdir" "$dist/$name.AppImage"
-# appimagetool writes the .zsync itself (beside the AppImage, or in the current folder); with
-# one that doesn't, zsyncmake makes it.
-[ -f "$name.AppImage.zsync" ] && mv "$name.AppImage.zsync" "$dist/"
+# MDM has no /usr/share datadir of its own; quick-sharun's string-scan datadir
+# auto-detection can match unrelated system dirs and abort the build.
+appimage_env=(
+  APPDIR="$appdir"
+  OUTPATH="$dist"
+  OUTNAME="$name.AppImage"
+  VERSION="$version"
+  APPIMAGE_ARCH="$pkg_arch"
+  ARCH="$pkg_arch"
+  UPINFO="$update"
+  ICON="$appdir/usr/share/icons/hicolor/scalable/apps/misterdownloadmanager.svg"
+  DESKTOP="$appdir/usr/share/applications/misterdownloadmanager.desktop"
+  DEPLOY_DATADIR=0
+)
+(
+  cd "$stage"
+  env "${appimage_env[@]}" "$quick_sharun" \
+    "$appdir/usr/bin/misterdownloadmanager" \
+    "$appdir/usr/bin/misterdownloadmanager-cli" \
+    "$appdir/usr/bin/misterdownloadmanager-mcp" \
+    "$appdir/usr/bin/misterdownloadmanager-nmhost"
+  env "${appimage_env[@]}" "$quick_sharun" --make-appimage
+)
+[ -f "$dist/$name.AppImage" ] || { echo "no AppImage was produced" >&2; exit 1; }
 if [ ! -f "$dist/$name.AppImage.zsync" ]; then
+  for zsync in "$dist"/*.AppImage.zsync; do
+    [ -f "$zsync" ] || continue
+    mv "$zsync" "$dist/$name.AppImage.zsync"
+    break
+  done
+fi
+if [ ! -f "$dist/$name.AppImage.zsync" ] && command -v zsyncmake >/dev/null 2>&1; then
   (cd "$dist" && zsyncmake -u "$name.AppImage" -o "$name.AppImage.zsync" "$name.AppImage")
 fi
 

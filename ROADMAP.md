@@ -3667,6 +3667,8 @@ These ship in a later version, when they're ready.
   folder (General's), why a download went to another folder or the folder box is greyed,
   renaming or moving a download, and many links at once
   ([the guides](docs/how-to.md), [#556](https://github.com/anefzaoui/misterdownloadmanager/issues/556))
+- 🔄 Linux: the AppImage is built with sharun, carrying MDM's own libraries so it starts on more
+  distributions ([#2742](https://github.com/anefzaoui/misterdownloadmanager/issues/2742))
 - 🔄 Linux: MDM as a Flatpak. Its description for software centres and its desktop entry are
   ready, and a copy running as a Flatpak leaves its updates to Flatpak; the Flathub listing comes
   next ([#2742](https://github.com/anefzaoui/misterdownloadmanager/issues/2742))
