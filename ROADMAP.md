@@ -3706,6 +3706,7 @@ These ship in a later version, when they're ready.
 - 🔄 **Add torrent**: choose whether a multi-file torrent gets an outer folder, with shared-destination ownership and deletion safeguards ([discussion #965](https://github.com/anefzaoui/misterdownloadmanager/discussions/965), [PR #1121](https://github.com/anefzaoui/misterdownloadmanager/pull/1121)): in review
 - 🔄 **Add torrent**: a **Rename** row (main name and extension) to rename a single-file torrent or a multi-file torrent's folder before the download starts ([#517](https://github.com/anefzaoui/misterdownloadmanager/issues/517)): in review
 - ✅ Release tools: a failed Cargo update restores the previous version in `Cargo.toml` unless the file changed while Cargo ran
+- ✅ The release tool stops when the workspace version is missing, leaving dependency versions alone.
 - 🔄 Windows builds signed through SignPath when its token is set: the programs, the installers
   and their uninstallers, in two signing requests per release, each in a job of its own before
   anything is published; in review
