@@ -355,8 +355,10 @@ fn prepare(job: &Job, shared: Arc<Mutex<Shared>>, ctx: egui::Context) {
         };
         // The certificates MDM's own connections trust (the system's, Mozilla's where it lacks a
         // root: mdm_engine::tls, #1546).
-        let Ok(http) = mdm_engine::tls::configure(mdm_engine::net::with_system_proxy(
+        // Options → Proxy / Socks: "No proxy/socks" goes straight to GitHub (#2730).
+        let Ok(http) = mdm_engine::tls::configure(mdm_engine::net::own_proxy(
             reqwest::Client::builder(),
+            &crate::settings::own_net().proxy,
         ))
         .user_agent(concat!("MisterDownloadManager/", env!("CARGO_PKG_VERSION")))
         .timeout(Duration::from_secs(120))

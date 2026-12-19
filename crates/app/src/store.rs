@@ -1871,6 +1871,56 @@ mod tests {
         assert_eq!(loaded.items[1].size, Some(100));
     }
 
+    /// #2730, once on upgrade: "No proxy/socks" with "Use proxy/socks from a browser's request if
+    /// there are download errors" ticked, in a list saved before #2730, went through the system's
+    /// proxy: it loads as "Use system settings", which it was, chosen by a click or not. With the
+    /// box unticked it went direct, and stays "No proxy/socks"; another mode stays as it is. A
+    /// list this version saved keeps "No proxy/socks" (chosen again after the upgrade).
+    #[test]
+    fn no_proxy_from_before_2730_loads_as_the_systems_settings_once() {
+        let mode = |version: Option<u32>, settings: serde_json::Value| {
+            let dir = tempfile::tempdir().unwrap();
+            let p = dir.path().join("downloads.json");
+            let mut list = serde_json::json!({ "next_id": 1, "items": [], "settings": settings });
+            if let Some(v) = version {
+                list["version"] = v.into();
+            }
+            std::fs::write(&p, list.to_string()).unwrap();
+            load_from(&p, empty()).settings.proxy_mode
+        };
+        for version in [None, Some(1), Some(2)] {
+            for chosen in [false, true] {
+                let old = serde_json::json!({
+                    "proxy_mode": 0, "proxy_from_browser": true, "proxy_none_chosen": chosen,
+                });
+                assert_eq!(mode(version, old), 1, "list {version:?}, chosen {chosen}");
+            }
+            let unticked = serde_json::json!({
+                "proxy_mode": 0, "proxy_from_browser": false, "proxy_none_chosen": true,
+            });
+            assert_eq!(mode(version, unticked), 0, "list {version:?}, box unticked");
+            let manual = serde_json::json!({ "proxy_mode": 3, "proxy_from_browser": true });
+            assert_eq!(mode(version, manual), 3, "list {version:?}, manual");
+        }
+        // Saved by this version, "No proxy/socks" stays, read back again and again.
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("downloads.json");
+        let chosen = Settings {
+            proxy_mode: 0,
+            proxy_none_chosen: true,
+            ..Settings::default()
+        };
+        assert!(chosen.proxy_from_browser);
+        let layout = crate::list::ListState::default().layout();
+        let mut saved = chosen;
+        for _ in 0..2 {
+            save_to(&p, 1, &[], &layout, &saved, &[]).unwrap();
+            saved = load_from(&p, empty()).settings;
+            assert_eq!(saved.proxy_mode, 0, "No proxy/socks kept");
+            assert_eq!(saved.proxy(), mdm_engine::Proxy::Direct);
+        }
+    }
+
     #[test]
     fn old_lists_get_four_files_at_once() {
         let dir = tempfile::tempdir().unwrap();

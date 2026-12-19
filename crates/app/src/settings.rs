@@ -2651,6 +2651,36 @@ mod tests {
         assert!(!r.takes_magnets());
     }
 
+    /// #2730: "No proxy/socks" is direct for everything (`Proxy::Direct`: the downloads, MDM's own
+    /// requests, and yt-dlp and gallery-dl kept off the system's and the environment's proxy),
+    /// with "Use proxy/socks from a browser's request if there are download errors" ticked or
+    /// not, clicked or not; the system's script isn't watched for. Before, with the box ticked
+    /// (the default) it was the system's proxy. The default is "Use system settings".
+    #[test]
+    fn no_proxy_is_direct_and_the_default_is_the_systems_settings() {
+        use mdm_engine::Proxy;
+        let new = Settings::default();
+        assert_eq!(new.proxy_mode, 1, "the default: Use system settings");
+        assert_eq!(new.proxy(), Proxy::System);
+        assert!(new.follows_system());
+        for from_browser in [true, false] {
+            for chosen in [true, false] {
+                let s = Settings {
+                    proxy_mode: 0,
+                    proxy_from_browser: from_browser,
+                    proxy_none_chosen: chosen,
+                    ..Settings::default()
+                };
+                assert_eq!(
+                    s.proxy(),
+                    Proxy::Direct,
+                    "box {from_browser}, chosen {chosen}"
+                );
+                assert!(!s.follows_system(), "box {from_browser}, chosen {chosen}");
+            }
+        }
+    }
+
     /// #1616: "No proxy/socks" chosen on purpose is told apart from the untouched default: only
     /// the choice keeps yt-dlp and gallery-dl direct (`Proxy::Direct`). A list from before (no
     /// such key) reads as before, and the choice is kept across a save.
