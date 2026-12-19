@@ -6648,7 +6648,7 @@ thumb.addEventListener("mouseleave", () => { preview.classList.add("off"); docum
   // #2731: the button's menu offers "Subtitles only" once its look-up found subtitles (the lab's
   // HLS stream with a German WebVTT rendition, /page?hlssubs=1), never for the same stream
   // without them (/page?hls=1); chosen, MDM saves the subtitles alone (an .srt, no video) in the
-  // Video folder, with no window. E2E_SHOTS: <lang>-subs-only-menu.png (the menu).
+  // Video folder, with no window. E2E_SHOTS (Chromium): <lang>-<scheme>-subs-only-menu.png.
   async subsonly(t) {
     if (!ytdlp) throw new Skip("no yt-dlp (E2E_YTDLP or PATH)");
     await stopApp();
@@ -6662,7 +6662,9 @@ thumb.addEventListener("mouseleave", () => { preview.classList.add("off"); docum
         await s.navigate(`${LAB}/page?${query}`);
         const state = await until("the stream player", 15000, () => s.evaluate("document.body.dataset.stream || ''"));
         if (state !== "done") throw new Error(`the page's player: ${state}`);
-        const v = await rect(s, "#player");
+        // The player's box once the page answers for it: a browser's first page can answer
+        // nothing for a moment after the player said it was done.
+        const v = await until("the player's box", 10000, () => rect(s, "#player"));
         if (!(await hover(s, v))) throw new Error(`no button over the stream's player (${query})`);
         await clickArrow(s);
         return until(`the menu, its look-up ended (${query})`, 60000, async () => {
@@ -6676,7 +6678,13 @@ thumb.addEventListener("mouseleave", () => { preview.classList.add("off"); docum
       if (!m.subs || !m.subs.text) throw new Error(`no "Subtitles only" in the menu of the stream with subtitles (${m.open.text})`);
       if (m.subs.y <= m.part.y) throw new Error("Subtitles only isn't under Download a part from here...");
       const shots = process.env.E2E_SHOTS && s.shot ? path.resolve(process.env.E2E_SHOTS) : "";
-      if (shots) await s.shot(path.join(shots, `${process.env.E2E_LANG || "en"}-subs-only-menu.png`));
+      const tag = `${process.env.E2E_LANG || "en"}-${process.env.E2E_COLOR_SCHEME || "system"}`;
+      if (shots) await s.shot(path.join(shots, `${tag}-subs-only-menu.png`), { l: Math.max(0, m.box.l - 8), t: Math.max(0, m.box.t - 8), r: m.box.r + 8, b: m.box.b + 8 });
+      // An earlier browser's subtitles off the list, with their files: this one's are a new
+      // download, not a duplicate of those.
+      const earlier = (await mdmList()).filter((d) => d.url.startsWith(`${LAB}/hls/subs`));
+      if (earlier.length) await ipc({ action: "delete", ids: earlier.map((d) => d.id) });
+      for (const d of earlier) fs.rmSync(d.path, { force: true });
       const before = new Set((await mdmList()).map((d) => d.id));
       await s.mouse(m.subs.x, m.subs.y, "click");
       const item = await until("the subtitles in Mister Download Manager", 60000, async () => {
