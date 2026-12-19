@@ -97,7 +97,7 @@ pub struct Extracts {
 /// folder their files went to: Open on such an archive opens that folder (#3391).
 static GONE_TO: Mutex<Vec<(PathBuf, PathBuf)>> = Mutex::new(Vec::new());
 
-fn remember_gone(files: &[PathBuf], folder: &Path) {
+pub(crate) fn remember_gone(files: &[PathBuf], folder: &Path) {
     let mut gone = GONE_TO.lock().unwrap_or_else(|e| e.into_inner());
     for f in files {
         gone.push((f.clone(), folder.to_path_buf()));
