@@ -63,7 +63,7 @@ On the command line, `update-helpers` checks and updates them all and prints the
 
 ### Use your own copies
 
-On Linux and macOS, MDM finds yt-dlp, ffmpeg and gallery-dl on your `PATH` and in the usual package-manager folders, including Homebrew's. A program you selected yourself takes priority, followed by MDM's own installed copy. The system copy is used when neither is present, and your package manager keeps it up to date: MDM never downloads over it on its own. If your distribution's yt-dlp or ffmpeg is old, **Use MDM's own copy** in Helpers downloads MDM's, which keeps itself current and is used from then on. In a Flatpak, ffmpeg comes with its runtime and MDM offers no copy of its own.
+MDM uses the yt-dlp, ffmpeg and gallery-dl it downloads and keeps up to date, on every system where it has a copy of its own to offer. A copy that happens to be on your computer (on your `PATH`, from pip, a package manager or Homebrew) is not used on its own: an old one there would make every video fail, and MDM couldn't update it. To use yours anyway, pick it with **Use another program...** (below). Only where MDM has no copy of its own for your system or processor (gallery-dl on macOS and on Linux on ARM, ffmpeg in a Flatpak, which comes with its runtime) does it use the one it finds on your `PATH` and in the usual package-manager folders, which your package manager keeps up to date.
 
 Already have yt-dlp or ffmpeg for another program? Use those instead of a second copy: in **Download video from a page**, click **Helpers...**, then **Use another program...** beside yt-dlp or ffmpeg, and choose the program. MDM runs it once to check that it is that program, and uses it from then on, the command line too. MDM doesn't update a program you chose: keep it up to date yourself (yt-dlp: `yt-dlp -U`, or your package manager). **Use MDM's own copy** goes back to the one MDM downloads and checks.
 
@@ -137,7 +137,8 @@ Some videos yt-dlp still downloads by itself, over its own connection, and the p
 
 - a live stream still being recorded ([Recording a live stream](#recording-a-live-stream));
 - a stream sent over RTMP, RTSP, MMS or FTP;
-- the rare streams in pieces of other kinds (Adobe's HDS, Microsoft's Smooth Streaming), and one whose key the site hands yt-dlp directly.
+- the rare streams in pieces of other kinds (Adobe's HDS, Microsoft's Smooth Streaming), and one whose key the site hands yt-dlp directly;
+- a stream whose site refuses MDM's own connection (its bot check answers its playlist with 403 or with a web page, or its first pieces with 403) and then the [browser-like connection](guide-site-lets-only-browsers-through.md) too. MDM first asks again the way a browser connects, without any setting; only if that is refused as well does yt-dlp take the video, and the download's log says why. When yt-dlp's own look-up meets Cloudflare's check and suggests impersonating a browser, MDM looks the page up once more that way.
 
 For those, a new speed limit starts the download again with it, from where it was ([Speed limits](#speed-limits)); a live stream that is recording takes it the next time it starts.
 
@@ -252,7 +253,7 @@ Paste the address of a playlist (`youtube.com/playlist?list=…`) or a channel's
 ![The video window listing a playlist's videos, each with its length and a box to tick, and one quality for all](images/help/video-playlist.webp)
 *A playlist: every video ticked, one quality for all.*
 
-- A playlist is listed whole, as its videos come in: the line above the list says how far it is ("Listing the videos: 1,200 of 6,000"). **Stop listing** keeps the ones listed so far, and **List the rest** carries on from there. If the site stops answering part-way (YouTube may, when it's asked too often), the window says after how many videos and why, and **List the rest** tries again from there.
+- A playlist is listed whole, as its videos come in: the line above the list says how far it is ("Listing the videos: 1,200 of 6,000"). **Stop listing** keeps the ones listed so far, and **List the rest** carries on from there. If the site stops answering part-way (YouTube may, when it's asked too often), the window says after how many videos and why, and **List the rest** tries again from there. That includes a list yt-dlp ends early without an error: its warning is shown (for example "Incomplete data received. Giving up after 3 retries", when the site's next page never came).
 - A channel is listed 50 videos at a time, newest first. **Load more** lists the next 50.
 - Every video starts ticked. Untick the ones you don't want, or use **Select all** and **Select none**. Private and deleted videos are greyed out and can't be ticked.
 - **The sound's language**: every video of the list downloads with **Options → Regional → Videos' sound**'s language when it has it, else its original ([The sound's language](#sound-language)).
