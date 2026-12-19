@@ -3527,6 +3527,11 @@ These ship in a later version, when they're ready.
 
 ### Being built
 
+- ✅ Videos: an encrypted HLS stream whose server sends its key compressed (gzip or deflate) no
+  longer stops with "the key is 36 bytes, not 16"; a playlist or pieces sent compressed are
+  uncompressed too, as browsers and yt-dlp do
+  ([#3430](https://github.com/anefzaoui/misterdownloadmanager/issues/3430), in
+  [#2731](https://github.com/anefzaoui/misterdownloadmanager/issues/2731))
 - ✅ macOS: Download status, Check for updates and the other dialogs have macOS's own title bar
   again; on macOS 26 and later their title and buttons floated over what was behind them and
   the bar didn't respond properly (in
@@ -3568,6 +3573,10 @@ These ship in a later version, when they're ready.
 - ✅ Android: the APKs carry a v1 (JAR) signature too, for package installers that read only
   that kind; the release check requires v1, v2 and v3
   (in [#2736](https://github.com/anefzaoui/misterdownloadmanager/issues/2736))
+- ✅ The download list survives going back to an older MDM: one that can't read it no longer
+  costs it, as the next start of this version brings it back with what was added meanwhile
+  ([#3370](https://github.com/anefzaoui/misterdownloadmanager/issues/3370), in
+  [#3043](https://github.com/anefzaoui/misterdownloadmanager/issues/3043))
 - ✅ Android browser: a page's "open in app" link that MDM itself would take opens in the
   tab, its file downloaded with the page's cookies and back to the page, instead of reaching
   MDM as if another app had shared it (in [#2736](https://github.com/anefzaoui/misterdownloadmanager/issues/2736))
@@ -3624,6 +3633,11 @@ These ship in a later version, when they're ready.
   the Android notes) open their page on the site or the file on GitHub
 - ✅ Website: 0.6.0's pages and the new help pages translated into all 21 languages (each 99.5% or
   more; the few texts left come with the next run)
+- ✅ AI assistants (MCP): `add_download` given a video's page (YouTube, Vimeo, ...) opens the
+  Download video window, with the folder, file name and sign-in it was given, for you to pick the
+  quality, instead of saving the page as a file; MDM started without its window says it can't.
+  MCP tools that look a video up and download it come next
+  ([#3163](https://github.com/anefzaoui/misterdownloadmanager/issues/3163))
 - ✅ Help: how-to guides that answer the questions people ask, each step by step with a picture of
   the window and the control to use ringed: catching or leaving downloads, magnet links and
   seeding, videos and playlists, connections, proxies and retries, queues, folders and archives,
