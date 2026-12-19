@@ -1408,7 +1408,7 @@
           ]
         },
         "subs_only": {
-          "description": "The menu's \"Subtitles only\" (#2731): the video's subtitles alone, as the Download video\nwindow's choice saves them, instead of the choice at `choice`; in `sub_lang` when one\nwas picked, else the language the window would pick. Sent only when the look-up's answer\noffered it ([`api::VideoLookupAnswer::subs_only`]).",
+          "description": "The menu's \"Subtitles only\" (#2731): the video's subtitles alone, as the Download video\nwindow's choice saves them, instead of a quality; in `sub_lang` when one was picked, else\nthe language the window would pick. Sent only when the look-up's answer offered it\n([`api::VideoLookupAnswer::subs_only`]), with `choice` [`SUBS_ONLY_CHOICE`].",
           "type": "boolean"
         },
         "token": {
