@@ -38,6 +38,10 @@
    "source": "After a few months the list can hold hundreds of downloads. Here are four ways to get to the one you want.",
    "text": "몇 달이 지나면 목록에 다운로드가 수백 개 쌓일 수 있습니다. 원하는 다운로드를 찾는 방법 네 가지를 소개합니다."
   },
+  "0047e9c9d60888a2": {
+   "source": "32-bit Windows",
+   "text": "32비트 Windows"
+  },
   "004e6bd330d2ff80": {
    "source": "More peers for old torrents",
    "text": "오래된 토렌트를 위한 추가 피어 검색"
@@ -117,6 +121,10 @@
   "0151a370a3fb8f94": {
    "source": "<g1>Subtitles</g1> applies to every video, as for a single one (<g2>Subtitles</g2>): saved beside each video, or put into it with <g3>Put them into the video</g3> (ffmpeg). The videos aren't looked up one by one, so the list offers <g4>All the uploader's</g4>, the language you chose last time, your interface language and English, each from the uploader or the site's automatic captions. A video that doesn't have the language chosen is saved without subtitles. A sound-only quality has none.",
    "text": "<g1>자막</g1> 설정은 단일 비디오 다운로드와 마찬가지로 모든 비디오에 일괄 적용됩니다(<g2>자막</g2> 참조). 각 비디오 파일 옆에 별도로 저장하거나 <g3>비디오에 포함</g3>(ffmpeg 필요)할 수 있습니다. 비디오 정보를 사전에 하나씩 전부 조회하지 않으므로, 선택 목록에는 <g4>업로더의 모든 자막</g4>, 지난번에 선택한 언어, 사용 중인 인터페이스 언어, 영어가 표시되며 각각 업로더 원본 또는 사이트 자동 생성 자막 중에서 선택할 수 있습니다. 선택한 언어가 없는 비디오는 자막 없이 저장됩니다. 오디오만 다운로드할 때는 자막이 다운로드되지 않습니다."
+  },
+  "01579d403b821195": {
+   "source": "<x1/> pull requests",
+   "text": "<x1/> 풀 리퀘스트"
   },
   "0162b4768337d981": {
    "source": "<g1>A fresh link refused with 403 because of the IP family:</g1> some file hosts sign a download link for the address that loaded its page. When the browser loaded the page over IPv4 and MDM connected to the host over IPv6 (or the other way round), the host answered <g2>403 Forbidden</g2> and the fresh link looked broken or expired. MDM now asks once more over the other family when a download's first request gets 403 from a host that has addresses of both, in the file's information window too and on the connection it makes the way a browser does; if that works, the download's log says so (\"… refused over IPv6, downloading over IPv4\") and that download keeps to that family, when it is resumed too (after a restart as well). The choice is that download's alone: other downloads of the same host aren't touched. A link that both families refuse fails as before, other errors aren't asked again this way, and nothing changes through a proxy (the host sees the proxy's address).",
@@ -410,6 +418,10 @@
    "source": "<g1>Help → About Mister Download Manager</g1> shows the version you have.",
    "text": "<g1>도움말 → Mister Download Manager 정보</g1>에서 현재 버전을 확인할 수 있습니다."
   },
+  "030e42728ee6a418": {
+   "source": "<g1>Pull requests</g1><g2><x3/> people</g2>",
+   "text": "<g1>풀 리퀘스트</g1><g2><x3/>명</g2>"
+  },
   "031da5c20d1881e4": {
    "source": "Everything the Scheduler can do →",
    "text": "예약 관리자의 모든 기능 →"
@@ -586,6 +598,10 @@
    "source": "What Update now does, by how you installed MDM",
    "text": "MDM 설치 방식에 따른 지금 업데이트 동작"
   },
+  "0447f01e03e916bc": {
+   "source": "As an APK now; Google Play later",
+   "text": "현재 APK로 제공 중, Google Play는 출시 예정"
+  },
   "04530be238b8a35b": {
    "source": "More in The app",
    "text": "앱에서 더 보기"
@@ -685,10 +701,6 @@
   "04fca60787a71402": {
    "source": "Don't make MDM reachable from the internet (a router's port forwarding): the remote control is made for your home network. To reach it while away, use a VPN to your home network instead (WireGuard, Tailscale): with Tailscale, choose its address in <g1>Listen on</g1>.",
    "text": "MDM이 인터넷에서 연결할 수 있도록 설정하지 마세요(라우터의 포트 포워딩). 원격 제어는 홈 네트워크용으로 만들어졌습니다. 외부에 있을 때 연결하려면 대신 홈 네트워크로 VPN(WireGuard, Tailscale)을 사용하세요. Tailscale을 사용하는 경우 <g1>수신 위치</g1>에서 해당 주소를 선택하세요."
-  },
-  "0505d808fc05b1d6": {
-   "source": "a stream whose site refuses MDM's own connection (its bot check answers its playlist with 403 or with a web page, or its first pieces with 403) and then the <g1>browser-like connection</g1> too. MDM first asks again the way a browser connects, without any setting; only if that is refused as well does yt-dlp take the video, and the download's log says why. When yt-dlp's own look-up meets Cloudflare's check and suggests impersonating a browser, MDM looks the page up once more that way.",
-   "text": "사이트가 MDM 자체 연결을 거부하고(봇 확인 메커니즘이 재생목록에 403이나 웹 페이지로 응답하거나 첫 조각에 403으로 응답함) 이어서 <g1>브라우저 형태 연결</g1>까지 거부하는 스트림. MDM은 별도의 설정 없이 브라우저 연결 방식으로 먼저 다시 요청합니다. 이마저도 거부되는 경우에만 yt-dlp가 비디오 다운로드를 넘겨받으며, 다운로드 로그에 그 이유가 기록됩니다. yt-dlp 자체 조회가 Cloudflare 확인과 마주쳐 브라우저 가장을 제안하면, MDM은 해당 방식으로 페이지를 한 번 더 조회합니다."
   },
   "050988a5d66f5eb1": {
    "source": "A big fixes release: YouTube and video downloads, crashes and freezes, downloads on slow disks, the Mac helper, plus a Safari extension, far more file types and a few new columns and options.",
@@ -813,6 +825,10 @@
   "05caddc26d59bc29": {
    "source": "A mirror that fails is dropped",
    "text": "실패한 미러는 제외됩니다"
+  },
+  "05d0611e4ee4c2f2": {
+   "source": "LinkedIn",
+   "text": "LinkedIn"
   },
   "05d0b33779393664": {
    "source": "<g1>Links a page sent aren't looked up</g1>: Link grabber shows them as <g2>Not looked up</g2>, and no request leaves for them, with or without your Sites Logins or debrid accounts, until you add them to the queue. Nothing is downloaded before that.",
@@ -1129,10 +1145,6 @@
   "080e246e0c7ce98d": {
    "source": "Turn it off on one video, or for a site, from its menu. <g1>Options → General</g1> has the rest.",
    "text": "메뉴에서 특정 동영상이나 사이트에 대해 버튼을 끌 수 있습니다. 추가 설정은 <g1>옵션 → 일반</g1>에 있습니다."
-  },
-  "081866a25dcaf366": {
-   "source": "The free, open-source download manager on your phone: background downloads that resume, video in the quality you pick, torrents, queues and an ad-blocking browser. The APK comes with version 0.6; Google Play later.",
-   "text": "스마트폰에서 사용하는 무료 오픈 소스 다운로드 관리자: 이어받기가 지원되는 백그라운드 다운로드, 원하는 화질의 동영상 다운로드, 토렌트, 대기열 및 광고 차단 브라우저. 버전 0.6에서 APK로 제공되며, Google Play에는 추후 출시됩니다."
   },
   "082e70b18ec8ba0a": {
    "source": "Use the system's proxy",
@@ -1734,6 +1746,10 @@
    "source": "flat, luna",
    "text": "플랫, Luna"
   },
+  "0bb8d70e0277b2c5": {
+   "source": "Windows 10/11, Linux and macOS; <g1>Android (APK)</g1>",
+   "text": "Windows 10/11, Linux, macOS, <g1>Android (APK)</g1>"
+  },
   "0bc5fc7eb49e15cd": {
    "source": "<g1>Streams served as plain text, from addresses without .m3u8 or .mpd</g1> (<g2>#171</g2>): some players load their stream from such an address, and the extension didn't know it as one. The button over the video, the right-click menu and <g3>Media on this page</g3> then sent the page alone, which yt-dlp answered \"Unsupported URL\". Now, when one of them is used and no stream is known, the extension reads the start of what the player fetched (a few kilobytes, never on sight) and recognises an HLS playlist or a DASH manifest.",
    "text": "<g1>.m3u8 또는 .mpd 확장자가 없는 주소에서 일반 텍스트로 제공되는 스트림</g1> (<g2>#171</g2>): 일부 플레이어는 이러한 주소에서 스트림을 로드하며, 확장 프로그램은 이를 스트림으로 인식하지 못했습니다. 동영상 위의 버튼, 오른쪽 클릭 메뉴 및 <g3>이 페이지의 미디어</g3>는 페이지만 보냈고, yt-dlp는 \"지원되지 않는 URL\"로 응답했습니다. 이제 이 중 하나가 사용되고 알려진 스트림이 없을 때, 확장 프로그램은 플레이어가 가져온 것의 시작 부분(몇 킬로바이트, 시각적으로는 아님)을 읽고 HLS 재생 목록 또는 DASH 매니페스트를 인식합니다."
@@ -1814,10 +1830,6 @@
    "source": "For an internet plan with a data cap, select <g1>Download limits</g1> on the left:",
    "text": "데이터 사용량이 제한된 인터넷 요금제를 사용하는 경우 왼쪽에서 <g1>다운로드 제한</g1>을 선택하세요:"
   },
-  "0c709d5f50542a3f": {
-   "source": "As an APK with version 0.6; Google Play later",
-   "text": "버전 0.6에서 APK로 제공, 추후 Google Play 출시"
-  },
   "0c71a5a40b232062": {
    "source": "Torrents use a SOCKS5 proxy only when <g1>Use the proxy</g1> is on in Torrent settings (see <g2>Torrents and your security</g2>). A SOCKS4 or HTTP proxy doesn't carry them.",
    "text": "토렌트는 토렌트 설정에서 <g1>프록시 사용</g1>이 켜져 있을 때만 SOCKS5 프록시를 사용합니다(<g2>토렌트 및 보안</g2> 참조). SOCKS4 또는 HTTP 프록시는 토렌트를 처리하지 않습니다."
@@ -1845,10 +1857,6 @@
   "0c921703fe0b8b9f": {
    "source": "A browser that hands you the video.",
    "text": "동영상을 바로 찾아주는 브라우저"
-  },
-  "0c96701a74776107": {
-   "source": "<g1>Linux</g1> on x86-64 with a desktop session, X11 or Wayland.",
-   "text": "데스크톱 세션(X11 또는 Wayland)이 있는 x86-64 기반 <g1>Linux</g1>."
   },
   "0c9bfa704b26c7a2": {
    "source": "<g1>Proxy auto-config scripts (PAC) run in QuickJS</g1>, a much smaller JavaScript engine, with limits on memory and running time: a script that loops or grows forever now fails, as a broken script does (the download goes on with the default proxy settings), instead of holding it.",
@@ -1978,6 +1986,10 @@
    "source": "Portable: the <x1/> folder next to <x2/>.",
    "text": "포터블 버전: <x1/> 폴더는 <x2/> 옆에 있습니다."
   },
+  "0d8306faa7edacd7": {
+   "source": "<g1>setup-x86.exe</g1> · <g2>portable-x86.zip</g2> · <g3>x86.zip</g3>",
+   "text": "<g1>setup-x86.exe</g1> · <g2>portable-x86.zip</g2> · <g3>x86.zip</g3>"
+  },
   "0d8352dbb0168c05": {
    "source": "<g1>The browser add-on's button over sound players a page draws itself</g1> (<g2>#2324</g2>): a page that plays a sound from its own waveform and buttons and keeps its <x3/> out of sight showed no button. The button now shows over that player and downloads the sound's file, as it already did over a browser's own sound player: the file the <x4/> plays (Freesound's), or, when the page fetched the sound itself and plays it from memory (a player behind a sign-in may), the sound the tab loaded for it.",
    "text": "<g1>웹 페이지가 직접 표시하는 사운드 플레이어 위에 브라우저 확장 프로그램 버튼 지원</g1>(<g2>#2324</g2>): 웹 페이지가 자체 파형과 버튼으로 사운드를 재생하고 <x3/> 태그를 숨겨 놓은 경우 버튼이 표시되지 않았습니다. 이제 브라우저 기본 사운드 플레이어와 마찬가지로 해당 플레이어 위에도 버튼이 표시되어 사운드 파일을 다운로드할 수 있습니다. <x4/>가 재생하는 파일(Freesound 등)을 다운로드하거나, 페이지가 사운드를 직접 가져와 메모리에서 재생하는 경우(로그인이 필요한 플레이어 등)에는 탭이 이를 위해 불러온 사운드를 다운로드합니다."
@@ -2041,6 +2053,10 @@
   "0df1d34e66b3c915": {
    "source": "MDM lists every setting the import would change, its value now and the new one. Untick what you want to keep, and click <g1>Apply</g1>.",
    "text": "MDM에 변경될 모든 설정과 현재 값, 새로운 값이 나열됩니다. 유지하려는 항목의 선택을 해제하고 <g1>적용</g1>을 클릭합니다."
+  },
+  "0df367957ad76d12": {
+   "source": "Ahmed Nefzaoui on X",
+   "text": "Ahmed Nefzaoui X 프로필"
   },
   "0dff98c1e1a52cc2": {
    "source": "Mini mode",
@@ -2269,6 +2285,10 @@
   "0f98cf8d544ee2cc": {
    "source": "How do I make MDM download faster with more connections? →",
    "text": "MDM에서 연결 수를 늘려 더 빠르게 다운로드하려면 어떻게 하나요? →"
+  },
+  "0fa4b3148d5af8f9": {
+   "source": "It builds from source too: <g1>android/README.md</g1> says how.",
+   "text": "소스 코드에서 직접 빌드할 수도 있습니다. 방법은 <g1>android/README.md</g1>를 참조하세요."
   },
   "0fbb4d566c0e2a7a": {
    "source": "Open Options → Archives and tick Extract archives when their download completes. Every archive MDM downloads (ZIP, 7z, RAR, tar, gz, xz) is then extracted as soon as it is in, a split archive once its last volume is. 7z and RAR archives need 7-Zip, which MDM finds by itself when it is installed. Then move the archives to the Recycle Bin clears the archive away after a good extraction.",
@@ -2522,10 +2542,6 @@
    "source": "Torrents and magnet links",
    "text": "토렌트 및 마그넷 링크"
   },
-  "119d37f7893ae8a8": {
-   "source": "Last updated 2026-12-19 · applies to the app, the browser extension and misterdownloadmanager.com",
-   "text": "최종 업데이트: 2026-12-19 · 앱, 브라우저 확장 프로그램 및 misterdownloadmanager.com에 적용됩니다"
-  },
   "119fa2b9fd65dcb2": {
    "source": "Passwords and sign-ins stay in the system's keychain and are never in the file: not the proxy's, not the sites' logins, not the debrid accounts'. A sign-in written in an address is left out too. A file saved by a newer MDM is read as far as this version understands it, or it says which version to update to.",
    "text": "비밀번호와 로그인 정보는 시스템 키체인에만 보관되며 백업 파일에는 절대 저장되지 않습니다. 프록시, 사이트 로그인, 디브리드 계정 정보 모두 마찬가지입니다. 주소 안에 적힌 로그인 정보도 제외됩니다. 더 최신 버전의 MDM에서 저장한 파일은 현재 버전이 이해할 수 있는 범위까지만 읽거나, 업데이트가 필요한 버전을 안내합니다."
@@ -2737,10 +2753,6 @@
   "1307464a5a579c9a": {
    "source": "Paste a shared Drive folder, a Hugging Face model or a GitHub release and pick the files you want from one list.",
    "text": "공유된 Drive 폴더나 Hugging Face 모델, GitHub 릴리스 링크를 붙여넣으면 한 목록에서 원하는 파일을 골라받을 수 있습니다."
-  },
-  "130dc8dfccf84727": {
-   "source": "Free, open-source download manager for Windows, Linux and macOS, with an Android APK coming with version 0.6. The IDM layout you know, 5× faster in our local benchmark: every connection at once, crash-safe resume, torrents, video from web pages, browser integration, 87 languages.",
-   "text": "Windows, Linux 및 macOS용 무료 오픈 소스 다운로드 관리자이며, 버전 0.6에서 Android APK가 제공될 예정입니다. 익숙한 IDM 레이아웃, 자체 로컬 벤치마크 기준 5배 더 빠른 속도: 모든 연결 동시 사용, 충돌 안전 이어받기, 토렌트, 웹 페이지 동영상 다운로드, 브라우저 연동, 87개 언어 지원."
   },
   "131a8317e3a6419f": {
    "source": "Site rules: settings for every download from a site.",
@@ -4146,10 +4158,6 @@
    "source": "A torrent: what it sends to peers, while it runs.",
    "text": "토렌트: 실행 중 피어에게 보내는 데이터."
   },
-  "1d52856a77709b19": {
-   "source": "<g1>Your system's copy:</g1> where MDM has a gallery-dl of its own (Windows and Linux x86-64), it uses that one, and a gallery-dl on your computer only if you pick it with <g2>Use another program...</g2> in <g3>Helpers...</g3>. On macOS and Linux on ARM, where it has none, MDM finds one on your <x4/> and in the usual package-manager folders, including Homebrew's, and your package manager keeps it up to date.",
-   "text": "<g1>시스템 복사본:</g1> MDM 자체 gallery-dl이 포함된 환경(Windows 및 Linux x86-64)에서는 해당 버전을 사용하며, <g3>도우미...</g3>에서 <g2>다른 프로그램 사용...</g2>으로 직접 선택한 경우에만 컴퓨터에 설치된 gallery-dl을 사용합니다. 자체 버전이 없는 macOS 및 ARM 기반 Linux에서는 MDM이 <x4/> 및 Homebrew를 포함한 일반적인 패키지 관리자 폴더에서 gallery-dl을 찾으며, 패키지 관리자가 최신 상태로 유지해 줍니다."
-  },
   "1d553552662b145f": {
    "source": "<g1>Import from clipboard and Export to clipboard in Tasks</g1>: <g2>Tasks → Import → From clipboard</g2> reads copied download links or <x3/> blocks straight into <g4>Link grabber</g4> without saving a text file first, and <g5>Tasks → Export → To clipboard</g5> copies every download address in the list (one per line) to the clipboard.",
    "text": "<g1>작업 메뉴의 클립보드에서 가져오기 및 클립보드로 내보내기</g1>: <g2>작업 > 가져오기 > 클립보드에서</g2>를 선택하면 텍스트 파일로 따로 저장할 필요 없이 복사된 다운로드 링크나 <x3/> 블록을 <g4>링크 그래버</g4>로 바로 불러옵니다. <g5>작업 > 내보내기 > 클립보드로</g5>를 누르면 목록의 모든 다운로드 주소가 한 줄에 하나씩 클립보드에 복사됩니다."
@@ -4678,6 +4686,10 @@
    "source": "On macOS only an administrator can schedule a wake, so the option is greyed. MDM doesn't ask for an administrator's password. An administrator can have the Mac wake every day a minute before the queue starts, for example at 10:59 PM for a queue that starts at 11:00 PM:",
    "text": "macOS에서는 관리자만 절전 모드 해제를 예약할 수 있으므로 옵션이 비활성화됩니다. MDM은 관리자 암호를 요청하지 않습니다. 관리자는 큐가 시작되기 1분 전, 예를 들어 오후 11시에 시작하는 큐라면 매일 오후 10시 59분에 Mac이 깨어나도록 설정할 수 있습니다."
   },
+  "216eae12c95fa610": {
+   "source": "Everyone who sent a pull request, opened an issue or commented on GitHub since version <x1/>.",
+   "text": "<x1/> 버전 이후 GitHub에서 풀 리퀘스트를 보내주셨거나, 이슈를 등록해 주셨거나, 의견을 남겨주신 모든 분께 감사드립니다."
+  },
   "2171be975f40efe2": {
    "source": "<g1>Moving from IDM</g1><g2>Your IDM list comes over in one file, each download with its address, referrer and cookies.</g2>",
    "text": "<g1>IDM에서 이동</g1><g2>IDM 목록이 하나의 파일로 가져와지며, 각 다운로드에는 주소, 리퍼러 및 쿠키가 포함됩니다.</g2>"
@@ -5198,6 +5210,10 @@
    "source": "Closed",
    "text": "클로즈드"
   },
+  "25178dc9fdce05ab": {
+   "source": "On Linux and macOS, MDM finds yt-dlp, ffmpeg and gallery-dl on your <x1/> and in the usual package-manager folders, including Homebrew's. A program you selected yourself takes priority, followed by MDM's own installed copy. The system copy is used when neither is present, and your package manager keeps it up to date: MDM never downloads over it on its own. If your distribution's yt-dlp or ffmpeg is old, <g2>Use MDM's own copy</g2> in Helpers downloads MDM's, which keeps itself current and is used from then on. In a Flatpak, ffmpeg comes with its runtime and MDM offers no copy of its own.",
+   "text": "Linux 및 macOS에서 MDM은 <x1/> 및 Homebrew를 포함한 일반 패키지 관리자 폴더에서 yt-dlp, ffmpeg, gallery-dl을 찾습니다. 직접 선택한 프로그램이 가장 우선순위를 가지며, 그다음으로 MDM의 자체 설치 복사본이 적용됩니다. 둘 다 없을 때만 시스템 복사본이 사용되며, 패키지 관리자가 이를 최신 상태로 유지하므로 MDM이 임의로 덮어쓰지 않습니다. 배포판의 yt-dlp 또는 ffmpeg 버전이 오래되었다면 도우미에서 <g2>MDM 자체 복사본 사용</g2>을 선택해 MDM 전용 복사본을 다운로드할 수 있습니다. 이는 항상 최신 상태로 자동 유지되며 이후 우선적으로 사용됩니다. Flatpak 환경에서는 ffmpeg가 런타임에 포함되어 제공되므로 MDM 자체 복사본을 별도로 제공하지 않습니다."
+  },
   "251d114981dfc785": {
    "source": "Right-click it in the list and choose <g1>Move/Rename</g1>. See <g2>How do I rename a download, or move it to another folder?</g2>",
    "text": "목록에서 해당 항목을 마우스 오른쪽 단추로 클릭하고 <g1>이동/이름 바꾸기</g1>를 선택합니다. <g2>다운로드 이름을 바꾸거나 다른 폴더로 이동하려면 어떻게 하나요?</g2>를 참조하세요."
@@ -5470,6 +5486,10 @@
    "source": "The main window in the Breeze theme",
    "text": "Breeze 테마의 메인 창"
   },
+  "26ed333856818aa7": {
+   "source": "<g1>setup-arm64.exe</g1> · <g2>portable-arm64.zip</g2> · <g3>arm64.zip</g3>",
+   "text": "<g1>setup-arm64.exe</g1> · <g2>portable-arm64.zip</g2> · <g3>arm64.zip</g3>"
+  },
   "26ee23631d3f7d09": {
    "source": "If an error message quotes something you typed, that text is in the report, so read it before sending.",
    "text": "오류 메시지에 입력한 내용이 인용된 경우, 해당 내용은 보고서에 포함됩니다. 보내기 전에 확인하세요."
@@ -5577,6 +5597,10 @@
   "278b137e16d025a9": {
    "source": "What the page does",
    "text": "페이지 기능"
+  },
+  "278efae7472c5c89": {
+   "source": "the rare streams in pieces of other kinds (Adobe's HDS, Microsoft's Smooth Streaming), and one whose key the site hands yt-dlp directly.",
+   "text": "다른 종류의 조각으로 된 드문 스트림(Adobe의 HDS, Microsoft의 Smooth Streaming)과 사이트가 yt-dlp에 직접 키를 전달하는 스트림."
   },
   "279917f920570b70": {
    "source": "Point at the video and click <g1>Download video</g1> on MDM's button above it.",
@@ -6450,6 +6474,10 @@
    "source": "Your own proxy: its address, port, type and login.",
    "text": "수동 프록시 설정: 주소, 포트, 유형, 로그인 정보."
   },
+  "2e3a431f26690425": {
+   "source": "x64, ARM64 and 32-bit Windows 10 or 11, about 100 MB",
+   "text": "x64, ARM64 및 32비트 Windows 10 또는 11, 약 100 MB"
+  },
   "2e4461d08feb9f35": {
    "source": "Torrents: magnet links without trackers find peers through the DHT again where its first nodes didn't answer. MDM asked only two public routers to join the DHT; where neither answered (one name pointing at an old address, or a network blocking one), the DHT stayed empty and the log said \"error in bootstrap\" every minute or two. It now asks four together (<x1/>, <x2/>, <x3/>, <x4/>), any one that answers is enough, and the others are asked no more once one has. The nodes it knows are kept for the next start, the IPv6 ones too (<g5>#650</g5>).",
    "text": "토렌트: 트래커가 없는 마그넷 링크에서 초기 노드가 응답하지 않더라도 DHT를 통해 피드를 다시 정상적으로 찾습니다. 이전에는 MDM이 DHT 참여를 위해 공개 라우터 두 곳에만 요청했기 때문에, 두 곳 모두 응답하지 않으면(주소가 바뀌었거나 네트워크에서 차단한 경우) DHT가 비어 있는 상태로 유지되고 로그에 1~2분마다 \"error in bootstrap\"이 기록되었습니다. 이제 4곳(<x1/>, <x2/>, <x3/>, <x4/>)에 동시 요청하여 하나만 응답해도 연결되며, 응답을 받으면 다른 곳에는 더 이상 요청하지 않습니다. 확인된 노드는 IPv6 노드를 포함해 다음 시작 시까지 유지됩니다(<g5>#650</g5>)."
@@ -6553,10 +6581,6 @@
   "2f137c4056af7dc2": {
    "source": "<g1>A failed download says why in MDM's log too</g1> (<x2/>), not only in its progress window: the site's name and the reason, such as yt-dlp's for a video (<g3>HTTP Error 414: URI Too Long</g3>). Addresses in the reason keep no query (<x4/>), as those often carry a sign-in token, so the log can be attached to a report as it is (<g5>#1262</g5>).",
    "text": "<g1>다운로드 실패 시 진행 창뿐만 아니라 MDM 로그에도 원인이 표시됩니다</g1>(<x2/>). 사이트 이름과 함께 비디오 다운로드 시 yt-dlp의 오류(<g3>HTTP Error 414: URI Too Long</g3> 등)와 같은 상세 이유가 기록됩니다. 로그인 토큰이 포함될 수 있으므로 원인 메시지의 주소에서 쿼리 문자열은 제외되어(<x4/>), 로그를 문제 보고서에 그대로 첨부할 수 있습니다(<g5>#1262</g5>)."
-  },
-  "2f1433ed4d4be279": {
-   "source": "<g1>Use system settings</g1>, the default, takes the proxy set in Windows. <g2>No proxy/socks</g2> connects directly, around any proxy of the system's, for video pages too. <g3>Manual proxy/socks configuration</g3> takes the proxy's address and <g4>Port</g4>, a <g5>UserName</g5> and <g6>Password</g6> if it needs them, and the protocols it is for. Write a SOCKS proxy as <x7/>. <g8>Get System</g8> fills the fields in from Windows' settings, to adjust from there.",
-   "text": "기본값인 <g1>시스템 설정 사용</g1>은 Windows에 설정된 프록시를 가져옵니다. <g2>프록시/SOCKS 없음</g2>은 시스템 프록시를 우회하여 비디오 페이지를 포함해 항상 직접 연결합니다. <g3>수동 프록시/SOCKS 구성</g3>은 프록시 주소와 <g4>포트</g4>, 필요한 경우 <g5>사용자 이름</g5>과 <g6>암호</g6>, 그리고 대상 프로토콜을 직접 입력받습니다. SOCKS 프록시는 <x7/> 형식으로 입력하세요. <g8>시스템 가져오기</g8>를 누르면 Windows 설정의 값을 불러와 간편하게 수정할 수 있습니다."
   },
   "2f165cd363bc55e2": {
    "source": "<g1>AI assistants</g1>: <x2/>, an MCP server that comes with MDM, lets Claude, Cursor, VS Code and other MCP assistants list, add, pause, resume and remove the running app's downloads and start its queue, through the automation API (<g3>how to set it up</g3>).",
@@ -7454,10 +7478,6 @@
    "source": "Open <g1>Downloads → Options</g1> (or <g2>Options</g2> on the toolbar) and go to the <g3>Save to</g3> page.",
    "text": "<g1>다운로드 → 옵션</g1>(또는 도구 모음의 <g2>옵션</g2>)을 열고 <g3>저장 위치</g3> 탭으로 이동하세요."
   },
-  "36b3c77dc595f487": {
-   "source": "<g1>No proxy/socks</g1> connects directly, and nothing else: no proxy of the system's (Windows' settings, macOS' settings, a proxy program such as Clash or v2rayN that sets itself as the system's proxy), and none from the <x2/> / <x3/> / <x4/> variables. That holds for downloads, MDM's own requests (looking a link up, the update check, crash reports, the network check), torrents' HTTP trackers (unless Torrent settings send torrents through a SOCKS5 proxy), and video pages and image galleries: yt-dlp, gallery-dl and the ffmpeg they start are kept off every proxy too. <g5>Use proxy/socks from a browser's request…</g5> doesn't change it; it only hands over a proxy the browser really used for a download (a VPN or proxy extension's, <g6>below</g6>).",
-   "text": "<g1>프록시/SOCKS 없음</g1>은 어떠한 프록시도 거치지 않고 직접 연결합니다. 시스템 프록시(Windows 설정, macOS 설정, 자체적으로 시스템 프록시를 설정하는 Clash나 v2rayN 같은 프록시 프로그램)는 물론 <x2/> / <x3/> / <x4/> 환경 변수도 전혀 사용하지 않습니다. 이는 다운로드, MDM 자체 요청(링크 조회, 업데이트 확인, 충돌 보고, 네트워크 확인), 토렌트의 HTTP 트래커(토렌트 설정에서 토렌트를 SOCKS5 프록시로 보내도록 설정하지 않은 경우), 비디오 페이지 및 이미지 갤러리에도 모두 적용됩니다. yt-dlp, gallery-dl 및 이들이 실행하는 ffmpeg도 모든 프록시에서 제외됩니다. <g5>브라우저 요청의 프록시/SOCKS 사용…</g5>을 켜 두어도 이 동작은 바뀌지 않으며, 브라우저가 해당 다운로드에 실제로 사용한 프록시(VPN이나 프록시 확장 프로그램의 프록시, <g6>아래 참조</g6>)만 전달받습니다."
-  },
   "36b50b082aa81155": {
    "source": "Add a download from your phone, or from another computer at home, and watch it run on the computer where MDM is: paste a link or a magnet link, send a…",
    "text": "휴대폰이나 집의 다른 컴퓨터에서 다운로드를 추가하고 MDM이 설치된 컴퓨터에서 실행되는 것을 확인하세요. 링크 또는 마그넷 링크를 붙여넣거나, 다음을 보내세요…"
@@ -7758,10 +7778,6 @@
    "source": "Sinhala: about a hundred of MDM's texts read better (clearer wording, the same word for the same thing throughout, the installer's too), and the ones still missing are translated (thanks to <g1>@ShammiSandaruwan</g1>).",
    "text": "싱할라어: 약 100개의 MDM 문구를 더 읽기 쉽게 개선(명확한 어휘 사용, 전체 및 설치 프로그램에서 동일한 대상을 일관된 단어로 통일)하고, 아직 누락되었던 번역을 추가했습니다(<g1>@ShammiSandaruwan</g1> 님께 감사드립니다)."
   },
-  "3917c18af6a18a11": {
-   "source": "The Android app comes with version 0.6 as an APK from GitHub. A Google Play edition follows when its listing is public. Star the project on GitHub to stay tuned; on GitHub, <g1>Watch → Custom → Releases</g1> tells you the day it's out.",
-   "text": "Android 앱은 버전 0.6부터 GitHub에서 APK로 제공됩니다. Google Play 등록이 완료되면 Play 스토어 버전도 출시됩니다. 최신 소식을 확인하려면 GitHub에서 프로젝트에 Star를 누르세요. GitHub에서 <g1>Watch → Custom → Releases</g1>를 설정하면 출시 당일 알림을 받을 수 있습니다."
-  },
   "391a6b0e422e6b00": {
    "source": "Through your VPN, or not at all.",
    "text": "VPN을 통해서만, 또는 전혀 안 함"
@@ -7834,10 +7850,6 @@
    "source": "Yes. Copy a link to a file and MDM offers to download it at once (Options → General → Offer to download links copied to the clipboard, on by default). You…",
    "text": "예. 파일 링크를 복사하면 MDM에서 바로 다운로드를 제안합니다(옵션 → 일반 → 클립보드에 복사된 링크 다운로드 제안, 기본적으로 켜져 있음). 또…"
   },
-  "3992ff9e045cf418": {
-   "source": "With version 0.6",
-   "text": "버전 0.6부터 제공"
-  },
   "3993a0b06c3d30ae": {
    "source": "On a phone, a queue with a start time starts at that time whether MDM is open, in the background or closed (swiped away from the recent apps), with the screen off too. A minute before the start, an alarm starts MDM without its screen, with its downloads' notification (\"Starting the queue … at its start time\"); at the start time the queue starts, its downloads go on with their notifications, the stop time stops them if one is set, and MDM ends once nothing runs. Open MDM meanwhile and it shows the queue running. A queue never starts twice, however MDM is open. After the phone restarts, MDM sets the alarm again; a start that came while the phone was off waits for the queue's next start.",
    "text": "스마트폰에서는 MDM이 열려 있든, 백그라운드에 있든, 닫혀 있든(최근 앱 목록에서 스와이프하여 종료한 경우 포함), 화면이 꺼져 있어도 시작 시간이 설정된 큐는 해당 시간에 시작됩니다. 시작 1분 전에 알람이 화면을 켜지 않고 MDM을 실행하며, 다운로드 알림(\"시작 시간에 큐 … 시작 중\")을 표시합니다. 시작 시간이 되면 큐가 시작되고 알림과 함께 다운로드가 진행되며, 중지 시간이 설정되어 있으면 다운로드가 중지되고 실행 중인 작업이 없으면 MDM이 종료됩니다. 그동안 MDM을 열면 큐가 실행 중인 상태로 표시됩니다. MDM의 실행 상태와 관계없이 큐가 두 번 시작되는 일은 없습니다. 휴대전화를 다시 시작하면 MDM이 알람을 다시 설정합니다. 휴대전화가 꺼져 있는 동안 지나간 시작 시간은 다음 큐 시작 시간까지 대기합니다."
@@ -7873,6 +7885,10 @@
   "39e936acc967898a": {
    "source": "Torrent settings — Mister Download Manager help",
    "text": "토렌트 설정 — Mister Download Manager 도움말"
+  },
+  "39f69afa6e85f9d1": {
+   "source": "<g1>Issues</g1><g2><x3/> people</g2>",
+   "text": "<g1>이슈</g1><g2><x3/>명</g2>"
   },
   "3a14e0e8b14737d7": {
    "source": "Choose <g1>Downloads → Speed Limiter → Turn on</g1>.",
@@ -8214,6 +8230,10 @@
    "source": "Steps",
    "text": "단계"
   },
+  "3ccaf5a331b1edd2": {
+   "source": "A stopped torrent keeps none of its files open: you can move, rename or delete them, or open them in another program, while it waits. When you start it again, MDM opens them where they are; a file that was moved away or deleted meanwhile is made again and its pieces downloaded again. A finished torrent that is shared (<g1>Keep sharing torrents after they finish</g1>, in Torrent settings) keeps its files open only to read them: other programs can open, copy, run, move or rename them meanwhile.",
+   "text": "중지된 토렌트는 파일을 열어두지 않습니다. 대기 중인 동안 파일을 이동하거나, 이름을 바꾸거나, 삭제하거나, 다른 프로그램에서 열 수 있습니다. 다시 시작하면 MDM은 해당 위치에서 파일을 엽니다. 그동안 이동되거나 삭제된 파일은 다시 생성되고 조각이 다시 다운로드됩니다. <g1>토렌트 완료 후 계속 공유</g1>(토렌트 설정)로 공유되는 완료된 토렌트는 파일을 읽기 위해서만 열어둡니다. 그동안 다른 프로그램에서 파일을 열거나, 복사하거나, 실행하거나, 이동하거나, 이름을 바꿀 수 있습니다."
+  },
   "3cd06de0c90d3e8f": {
    "source": "Open Tasks → Torrent settings... and tick Leave magnet links to another program, then click OK. Magnet links you click in the browser, or that other programs open, then go to your other torrent program. MDM still opens .torrent files as before, and a magnet link you paste into Add URL yourself still opens in MDM.",
    "text": "작업 > 토렌트 설정...을 열고 '마그넷 링크는 다른 프로그램에 맡기기'를 선택한 다음 확인을 클릭합니다. 브라우저에서 클릭하거나 다른 프로그램에서 여는 마그넷 링크가 기존 토렌트 프로그램으로 전달됩니다. .torrent 파일은 이전처럼 MDM에서 열리며, URL 추가에 직접 붙여넣은 마그넷 링크도 MDM에서 열립니다."
@@ -8493,6 +8513,10 @@
   "3f02a6a8bbcc5128": {
    "source": "Here: <g1>Options → Remote → Send to devices...</g1> (or right-click a download → <g2>Send to ▸ Pair a device...</g2>). The MDMs on this network are listed under <g3>Found on this network</g3>: click one, or type its address. Type the code it shows and click <g4>Pair</g4>.",
    "text": "현재 장치에서 <g1>옵션 → 원격 → 장치로 보내기...</g1>를 선택하거나(또는 다운로드를 마우스 오른쪽 버튼으로 클릭 → <g2>보내기 ▸ 장치 페어링...</g2>) 이 네트워크에서 발견된 MDM 목록이 <g3>이 네트워크에서 발견됨</g3> 아래에 표시됩니다. 장치를 클릭하거나 주소를 입력하세요. 표시된 코드를 입력하고 <g4>페어링</g4>을 클릭하세요."
+  },
+  "3f11ebeb619b7f7f": {
+   "source": "ARM64",
+   "text": "ARM64"
   },
   "3f2b96cbf359bd4a": {
    "source": "The volumes of one split archive (<x1/>, <x2/> and so on) form one package, the other links of a page another, and the rest go into <g3>Various files</g3>. Tick a package to take all its links. Each package has its own folder, an archive password, and <g4>Extract when done</g4>.",
@@ -8946,6 +8970,10 @@
    "source": "<g1>Language and dark mode</g1> — the language, dark mode, the theme and the size.",
    "text": "<g1>언어 및 다크 모드</g1> — 언어, 다크 모드, 테마 및 크기 설정."
   },
+  "42f13ba00e15c0ff": {
+   "source": "<g1>No proxy/socks</g1> connects directly; it is the default. <g2>Use system settings</g2> takes the proxy set in Windows. <g3>Manual proxy/socks configuration</g3> takes the proxy's address and <g4>Port</g4>, a <g5>UserName</g5> and <g6>Password</g6> if it needs them, and the protocols it is for. Write a SOCKS proxy as <x7/>. <g8>Get System</g8> fills the fields in from Windows' settings, to adjust from there.",
+   "text": "<g1>프록시/SOCKS 없음</g1>은 직접 연결하며 기본값입니다. <g2>시스템 설정 사용</g2>은 Windows에 설정된 프록시를 사용합니다. <g3>수동 프록시/SOCKS 구성</g3>은 프록시 주소와 <g4>포트</g4>를 입력하고, 필요한 경우 <g5>사용자 이름</g5>과 <g6>암호</g6>를 입력하며, 사용할 프로토콜을 지정합니다. SOCKS 프록시는 <x7/>와 같이 작성합니다. <g8>시스템 가져오기</g8>는 Windows 설정에서 필드를 채워 넣으므로, 거기서부터 조정할 수 있습니다."
+  },
   "42f4f0619ff54504": {
    "source": "Tick <g1>Save every download in \"General\" category's folder</g1> and click <g2>OK</g2>.",
    "text": "<g1>모든 다운로드를 \"일반\" 범주 폴더에 저장</g1>을 선택하고 <g2>확인</g2>을 클릭합니다."
@@ -9261,6 +9289,10 @@
   "4521ccf5390656f1": {
    "source": "IDM's switches, unchanged",
    "text": "IDM 스위치, 변경 없음"
+  },
+  "4521ce09a22ab3b1": {
+   "source": "Linux <g1>x86-64 and ARM64</g1>",
+   "text": "Linux <g1>x86-64 및 ARM64</g1>"
   },
   "453c036948f0cacb": {
    "source": "The technical policy, with the code each point refers to, is in <g1>SECURITY.md</g1>.",
@@ -9766,10 +9798,6 @@
    "source": "<g1>Text</g1> finds every file whose name, or one of whose folders' names, holds it, in any case: <x2/>, <x3/>.",
    "text": "<g1>텍스트</g1>는 대소문자 구분 없이 파일 이름이나 해당 파일이 속한 폴더 이름 중 하나에 해당 텍스트가 포함된 모든 파일을 찾습니다: <x2/>, <x3/>."
   },
-  "492128ce9efb4686": {
-   "source": "<g1>Android · APK</g1><g2>Full version · works on any phone · with version 0.6</g2>",
-   "text": "<g1>Android · APK</g1><g2>정식 버전 · 모든 스마트폰 지원 · 버전 0.6부터</g2>"
-  },
   "492c16c1bfe5a3c4": {
    "source": "<g1>File size</g1>, <g2>Downloaded</g2> and <g3>Transfer rate</g3>.",
    "text": "<g1>파일 크기</g1>, <g2>다운로드됨</g2> 및 <g3>전송률</g3>."
@@ -9781,10 +9809,6 @@
   "493bb781cd8c1462": {
    "source": "An editable drop-down's arrow zone under the pointer",
    "text": "포인터 아래 편집 가능한 드롭다운 화살표 영역"
-  },
-  "495fc31d3efbd9c0": {
-   "source": "Windows <g1>10 and 11 · 64-bit</g1>",
-   "text": "Windows <g1>10 및 11 · 64비트</g1>"
   },
   "496824c1c724a940": {
    "source": "is <x1/>, <x2/> or <x3/>. A theme in a folder of its own (<x4/>) can bring its icons in <x5/> and <x6/>, each named for what it shows (<x7/>, <x8/>); <x9/> ones take the theme's text colour.",
@@ -10830,10 +10854,6 @@
    "source": "<g1>The toolbar's buttons work again</g1>: Add URL, Add Torrent, Delete Completed, Options, Scheduler, Start Queue and the others did nothing when clicked in 0.2.3; their drop-down arrows did.",
    "text": "<g1>도구 모음 버튼이 다시 작동합니다</g1>: 0.2.3에서는 URL 추가, 토렌트 추가, 완료된 항목 삭제, 옵션, 예약 관리자, 대기열 시작 등의 버튼을 클릭해도 아무 일도 일어나지 않았고, 드롭다운 화살표만 작동했습니다."
   },
-  "5169978b1a773564": {
-   "source": "The assistant can list your downloads with their status, size, progress and speed, and filter them by status or by name. It can add an http, https, ftp or ftps address and start it or only queue it, in the folder and under the name you say. A magnet link opens <g1>Add torrent</g1> in MDM, for you to choose the files. A video's page, such as a YouTube or Vimeo video, opens MDM's <g2>Download video</g2> window instead, in the folder you said, for you to pick the quality and start it. It can pause, resume and remove downloads, deleting the files only when asked, and start the main download queue.",
-   "text": "어시스턴트는 상태, 크기, 진행률, 속도와 함께 다운로드 목록을 표시하고, 상태나 이름별로 필터링할 수 있습니다. HTTP, HTTPS, FTP, FTPS 주소를 추가하여 지정한 폴더와 이름으로 바로 시작하거나 대기열에만 넣을 수도 있습니다. 마그넷 링크는 사용자가 파일을 선택할 수 있도록 MDM의 <g1>토렌트 추가</g1>를 엽니다. YouTube나 Vimeo 같은 비디오 페이지는 대신 지정한 폴더로 MDM의 <g2>비디오 다운로드</g2> 창을 열어, 화질을 선택하고 시작할 수 있게 해 줍니다. 또한 다운로드를 일시 정지, 재개, 삭제할 수 있으며(요청한 경우에만 파일 삭제), 메인 다운로드 대기열을 시작할 수도 있습니다."
-  },
   "516c64704a14b921": {
    "source": "Type",
    "text": "유형"
@@ -10861,10 +10881,6 @@
   "519e690334d8adec": {
    "source": "Give a download extra places to get the same file, and MDM takes parts from all of them at once. It checks first that each one holds the very same file, and drops any that fail. See <g1>Mirrors</g1>.",
    "text": "다운로드 시 같은 파일을 가져올 수 있는 추가 위치를 지정하면 MDM이 이 모든 곳에서 한 번에 조각들을 가져옵니다. 먼저 각 위치에 완전히 동일한 파일이 있는지 확인하고, 일치하지 않는 곳은 제외합니다. <g1>미러</g1> 항목을 참고하세요."
-  },
-  "51a27458c25ed5a6": {
-   "source": "64-bit Windows 10 or 11, about 100 MB",
-   "text": "64비트 Windows 10 또는 11, 약 100 MB"
   },
   "51a9156ec9109466": {
    "source": "IDM takes about three seconds to accept a download from its command line before it sends anything; downloads caught by its browser extension skip that step. That is why \"Transfer\" is the fair engine-to-engine view. \"End to end\" is here too.",
@@ -11350,6 +11366,10 @@
    "source": "A small file",
    "text": "작은 파일"
   },
+  "55a523d7ca4b905f": {
+   "source": "Thanks to",
+   "text": "감사의 말"
+  },
   "55bb97dd62bec640": {
    "source": "<g1>Torrents: MDM asks about Windows Firewall</g1> (<g2>#1663</g2>): the first time a torrent starts with incoming connections on, MDM asks whether other peers may connect. <g3>Allow</g3> adds a Windows Firewall rule for MDM's own program only (incoming, TCP and UDP, named \"Mister Download Manager\") after one administrator prompt; a portable copy's rule names its own path. <g4>Not now</g4> is remembered. <g5>Torrent settings</g5> shows whether the rule is there, with <g6>Allow...</g6> or <g7>Remove rule</g7>, and uninstalling MDM removes it. Windows only.",
    "text": "<g1>토렌트: MDM의 Windows 방화벽 설정 확인</g1>(<g2>#1663</g2>): 수신 연결이 켜진 상태에서 토렌트가 처음 시작될 때 MDM이 다른 피어의 연결을 허용할지 묻습니다. <g3>허용</g3>을 선택하면 관리자 권한 확인을 거친 후 MDM 프로그램 전용 Windows 방화벽 규칙(수신, TCP 및 UDP, 이름: \"Mister Download Manager\")이 추가됩니다. 무설치 버전의 규칙에는 자체 경로가 지정됩니다. <g4>나중에</g4>를 선택하면 해당 설정이 저장됩니다. <g5>토렌트 설정</g5>에서 규칙 등록 여부를 확인할 수 있으며 <g6>허용...</g6> 또는 <g7>규칙 제거</g7>를 사용할 수 있습니다. MDM을 제거하면 해당 규칙도 삭제됩니다. Windows 전용입니다."
@@ -11657,6 +11677,10 @@
   "57d2407744e8e3d6": {
    "source": "<g1>Share limits...</g1> — gives this torrent limits of its own for sharing it once finished, in place of Torrent settings' limits for all torrents: <g2>Stop at a share ratio of</g2>, <g3>Stop after sharing for … minutes</g3> and <g4>Stop after sending nothing for … minutes</g4> (shared without anyone taking anything from it), whichever comes first. <g5>When a limit is reached</g5> says what happens then: <g6>Stop sharing</g6> (it stays in the list, as with Torrent settings' limits), <g7>Remove it from the list</g7> (its files stay) or <g8>Remove it and its files</g8> (it goes, with the files MDM made for it; files that were already there stay). That last one is asked about once, in a confirmation window, when you choose it. <g9>Use the limits in Torrent settings</g9> goes back to those. Its event log says which limit stopped it. On a phone: select the torrent, then <g10>Share limits</g10> in its menu, the same choices on a page.",
    "text": "<g1>공유 제한...</g1> — 모든 토렌트에 적용되는 토렌트 설정의 제한 대신, 완료 후 공유에 대해 이 토렌트만의 개별 제한을 설정합니다. <g2>공유 비율 도달 시 중지:</g2>, <g3>공유 시간 경과 시 중지: …분</g3>, <g4>전송 없이 경과 시 중지: …분</g4>(누구도 다운로드해 가지 않고 공유만 된 상태) 중 먼저 도달하는 조건이 적용됩니다. <g5>제한 도달 시</g5>에는 그 후 수행할 동작을 지정합니다. <g6>공유 중지</g6>(토렌트 설정의 제한과 마찬가지로 목록에 유지됨), <g7>목록에서 제거</g7>(파일은 유지됨), <g8>토렌트 및 파일 삭제</g8>(토렌트가 MDM에서 생성한 파일과 함께 삭제되며, 기존에 있던 파일은 유지됨) 중에서 선택할 수 있습니다. 마지막 옵션을 선택하면 확인 창이 한 번 표시됩니다. <g9>토렌트 설정의 제한 사용</g9>을 누르면 기본 설정으로 돌아갑니다. 이벤트 로그에 어떤 제한으로 인해 중지되었는지 기록됩니다. 휴대폰의 경우 토렌트를 선택한 후 메뉴에서 <g10>공유 제한</g10>을 누르면 동일한 옵션이 페이지에 표시됩니다."
+  },
+  "57df30288a29fe94": {
+   "source": "Made possible by these amazing humans",
+   "text": "이 멋진 분들 덕분에 만들 수 있었습니다"
   },
   "57e101e4403fd046": {
    "source": "Command",
@@ -12229,10 +12253,6 @@
   "5c4e6e0ab78713c3": {
    "source": "The button over a video names its best quality. Click it and it downloads. Open its menu to pick another quality, with its size, and only a small progress window shows: MDM's main window stays where it is. On many sites it works before you press play, and it can be smaller, moved or switched off for chosen sites. See <g1>The video button</g1>.",
    "text": "동영상 위에 표시되는 버튼에 최고 화질이 나타납니다. 버튼을 클릭하면 바로 다운로드됩니다. 메뉴를 열어 파일 크기를 확인하며 다른 화질을 선택할 수 있고, 작은 진행 창만 나타나므로 MDM 기본 창은 그대로 유지됩니다. 여러 사이트에서 재생을 누르기 전에도 동작하며, 크기를 줄이거나 위치를 이동하고 특정 사이트에서 끌 수도 있습니다. <g1>동영상 버튼</g1>을 참고하세요."
-  },
-  "5c52df35c34c2358": {
-   "source": "\"Download this YouTube video to D:\\Videos.\" (MDM opens <g1>Download video</g1> for you to pick the quality.)",
-   "text": "\"이 YouTube 동영상을 D:\\Videos에 다운로드해 줘.\" (MDM에서 <g1>비디오 다운로드</g1> 창이 열려 화질을 선택할 수 있습니다.)"
   },
   "5c5347c29ed999a9": {
    "source": "The download list, settings, helpers for video and galleries (yt-dlp, ffmpeg, gallery-dl; the zip's own ffmpeg, in its <x1/> folder, is put there at the first start), torrent data, your <g2>theme files</g2> (<x3/>) and the logs are kept in <x4/>, not in your Windows profile.",
@@ -14014,6 +14034,10 @@
    "source": "A freeze whose report shows the window thread inside the graphics driver as it shows a frame (<x1/> or <x2/> for Intel, <x3/> for NVIDIA, <x4/> for AMD, under <x5/>) is the driver's OpenGL stuck, not MDM: on Windows, choose <g6>View → Draw with → Direct3D</g6> (the default) and restart MDM, and update the graphics driver. If <g7>Draw with</g7> says Direct3D didn't start there, the line under it says why; MDM then remembers the freeze and draws with WARP from the next start.",
    "text": "보고서에 그래픽 드라이버 내의 창 스레드가 프레임을 표시하는 동안 멈춘 것으로 나타나면(<x1/> 또는 Intel의 경우 <x2/>, NVIDIA의 경우 <x3/>, AMD의 경우 <x4/>, <x5/> 아래) MDM이 아닌 드라이버의 OpenGL이 멈춘 것입니다. Windows에서는 <g6>보기 → 다음으로 그리기 → Direct3D</g6>(기본값)를 선택하고 MDM을 다시 시작한 다음 그래픽 드라이버를 업데이트하세요. <g7>다음으로 그리기</g7>에 Direct3D가 시작되지 않았다고 표시되면 그 아래 줄에 이유가 표시됩니다. 그러면 MDM은 멈춤을 기억하고 다음 시작부터 WARP로 그립니다."
   },
+  "6a5c1d16daf5c036": {
+   "source": "A free, open-source download manager for Android: downloads that keep going and resume, videos in the quality you pick, torrents file by file, queues and a browser that blocks ads. Download the APK; Google Play comes later.",
+   "text": "Android용 무료 오픈 소스 다운로드 관리자: 끊김 없는 이어받기, 원하는 화질의 동영상 다운로드, 파일별 토렌트 다운로드, 대기열, 광고 차단 브라우저를 제공합니다. APK를 다운로드하세요. Google Play 버전은 출시 예정입니다."
+  },
   "6a658020a3c19e30": {
    "source": "Other systems and files",
    "text": "다른 시스템 및 파일"
@@ -15038,10 +15062,6 @@
    "source": "Download whole image galleries from Flickr, DeviantArt, Imgur, Wikimedia Commons and more with Mister Download Manager and gallery-dl.",
    "text": "Mister Download Manager와 gallery-dl로 Flickr, DeviantArt, Imgur, Wikimedia Commons 등에서 전체 이미지 갤러리를 다운로드하세요."
   },
-  "719e0ad38cba35a8": {
-   "source": "Mister Download Manager for Android — free download manager app, the APK with version 0.6, Google Play later",
-   "text": "Android용 Mister Download Manager — 무료 다운로드 관리자 앱, 버전 0.6 APK 제공, 추후 Google Play 출시"
-  },
   "71a052911de963c1": {
    "source": "<g1>macOS, Windows, Linux</g1><g2>Browser extension<x3/></g2>",
    "text": "<g1>macOS, Windows, Linux</g1><g2>브라우저 확장<x3/></g2>"
@@ -15069,10 +15089,6 @@
   "71bce119b6cb49f9": {
    "source": "Each download keeps its file name, and its folder when that folder is on this computer: finished downloads point at their files there. A download whose folder isn't on this computer saves to its category's folder here instead (put finished files there to find them again). So does one whose folder in the file isn't one downloads may go to: a system folder, a startup folder, a network share, a name Windows keeps for devices such as <x1/>, or a path with <x2/> in it. The import window says how many go to their category's folder. The backup holds the list, not the downloaded data.",
    "text": "각 다운로드는 파일 이름을 유지하며, 해당 폴더가 이 컴퓨터에 있는 경우 해당 폴더도 유지합니다. 완료된 다운로드는 그곳에 있는 파일을 가리킵니다. 해당 폴더가 이 컴퓨터에 없는 다운로드는 대신 이 컴퓨터의 해당 범주 폴더에 저장됩니다(완료된 파일을 다시 찾으려면 해당 위치에 두세요). 파일에 지정된 폴더가 다운로드를 저장할 수 없는 폴더(시스템 폴더, 시작프로그램 폴더, 네트워크 공유, <x1/>과 같은 Windows 예약 장치 이름, <x2/>가 포함된 경로)인 경우에도 마찬가지입니다. 가져오기 창에 해당 범주 폴더로 이동하는 파일 수가 표시됩니다. 백업에는 다운로드된 데이터가 아닌 목록만 보관됩니다."
-  },
-  "71bea452fe73580c": {
-   "source": "The default is <g1>Use system settings</g1> (<g2>below</g2>). In versions before 0.6.1, <g3>No proxy/socks</g3> with <g4>Use proxy/socks from a browser's request…</g4> ticked (the default) went through the system's proxy all the same; updating keeps that: such a setting is switched to <g5>Use system settings</g5> once, so nothing changes for you. Settings exported from those versions, and their download list backups, come in switched the same way. If you want direct connections, choose <g6>No proxy/socks</g6> again: it now really goes direct. The command line's <x7/> is direct the same way.",
-   "text": "기본값은 <g1>시스템 설정 사용</g1>입니다(<g2>아래 참조</g2>). 0.6.1 이전 버전에서는 <g3>프록시/SOCKS 없음</g3>을 선택하고 <g4>브라우저 요청의 프록시/SOCKS 사용…</g4>을 선택한 경우(기본값)에도 시스템 프록시를 그대로 거쳤습니다. 업데이트 시에도 이 동작을 유지하기 위해 해당 설정은 <g5>시스템 설정 사용</g5>으로 한 번 자동 변경되므로 기존과 다름없이 작동합니다. 이전 버전에서 내보낸 설정이나 다운로드 목록 백업을 가져올 때도 마찬가지로 변경되어 적용됩니다. 직접 연결을 원하시면 <g6>프록시/SOCKS 없음</g6>을 다시 선택하세요. 이제 실제로 직접 연결됩니다. 명령줄의 <x7/> 옵션도 마찬가지로 직접 연결합니다."
   },
   "71cdb318bbd7d713": {
    "source": "<g1>Google Drive support:</g1> links now download the actual file instead of Drive's web page.",
@@ -15161,10 +15177,6 @@
   "72868ebd51255cfa": {
    "source": "Send a download to another device",
    "text": "다른 장치로 다운로드 보내기"
-  },
-  "7297ca101de5145e": {
-   "source": "The list couldn't be read from GitHub when this page was built. Everyone is on GitHub meanwhile, in the project's <g1>pull requests</g1> and <g2>issues</g2>.",
-   "text": "이 페이지를 생성할 때 GitHub에서 목록을 불러오지 못했습니다. 기여자 목록은 GitHub 프로젝트의 <g1>풀 리퀘스트</g1> 및 <g2>이슈</g2>에서 확인할 수 있습니다."
   },
   "729a19fc6ce418f9": {
    "source": "Reporting problems",
@@ -15393,6 +15405,10 @@
   "742c050cadf52aa8": {
    "source": "Send to",
    "text": "보내기"
+  },
+  "743483ed1a2011f3": {
+   "source": "The assistant can list your downloads with their status, size, progress and speed, and filter them by status or by name. It can add an http, https, ftp or ftps address and start it or only queue it, in the folder and under the name you say. A magnet link opens <g1>Add torrent</g1> in MDM, for you to choose the files. It can pause, resume and remove downloads, deleting the files only when asked, and start the main download queue.",
+   "text": "비서는 다운로드의 상태, 크기, 진행률, 속도를 포함한 목록을 보여주고, 상태나 이름으로 필터링할 수 있습니다. http, https, ftp 또는 ftps 주소를 추가하고, 지정한 폴더와 이름으로 즉시 시작하거나 대기열에 추가할 수 있습니다. 마그넷 링크는 MDM에서 <g1>토렌트 추가</g1>를 열어 사용자가 파일을 선택할 수 있게 합니다. 비서는 다운로드를 일시 중지, 재개, 제거할 수 있으며, 요청 시에만 파일을 삭제하고, 메인 다운로드 대기열을 시작할 수 있습니다."
   },
   "743dc22192909507": {
    "source": "Click Apply, then Close. Leave MDM running. Closing the main window is fine: MDM keeps going in the tray. Don't use Tasks → Exit. Make sure the computer doesn't go to sleep before the start time. Once the downloads are running, MDM keeps the computer from going to sleep by itself until they're done; the screen still turns off as usual. At the start time the queue starts on its own. In the morning, the finished files are under Finished in the categories.",
@@ -15910,6 +15926,10 @@
    "source": "<g1>Redownload</g1> downloads a file again from the start, one download at a time. A finished file stays as it is while the new copy comes in, and the new copy takes its place, under the same name, only once it is complete: if the new download fails or you stop it, you still have your file. If another program has the file open at that moment (on Windows), MDM keeps both, saves the new copy beside it with a number (<x2/>) and tells you. Torrents, videos and image galleries don't have it: a torrent's <g3>Recheck files</g3> finds and fetches its damaged pieces, and a finished gallery's <g4>Resume Download</g4> fetches the files it is missing.",
    "text": "<g1>다시 다운로드</g1>는 파일을 처음부터 다시 다운로드합니다. 한 번에 하나의 파일만 다시 다운로드할 수 있습니다. 새 복사본이 다운로드되는 동안 완료된 파일은 그대로 유지되며, 새 복사본이 완료된 후에만 동일한 이름으로 그 자리를 대체합니다. 새 다운로드가 실패하거나 중지하면 기존 파일은 그대로 남아 있습니다. 다른 프로그램이 해당 파일을 열고 있는 경우(Windows에서), MDM은 두 파일을 모두 유지하고 새 복사본을 옆에 번호를 붙여 저장하며(<x2/>) 사용자에게 알립니다. 토렌트, 동영상 및 이미지 갤러리에는 이 기능이 없습니다. 토렌트의 <g3>파일 다시 확인</g3>은 손상된 조각을 찾아 가져오고, 완료된 갤러리의 <g4>다운로드 다시 시작</g4>은 누락된 파일을 가져옵니다."
   },
+  "78569f9aba7d6a53": {
+   "source": "Last updated 2026-12-14 · applies to the app, the browser extension and misterdownloadmanager.com",
+   "text": "마지막 업데이트: 2026-12-14 · 앱, 브라우저 확장 프로그램 및 misterdownloadmanager.com에 적용됩니다."
+  },
   "785864276f8d6c6e": {
    "source": "<g1>No more reconnecting in waves:</g1> connections that share your line are no longer dropped as \"much slower than the other connections\" and reconnected together every few seconds. A connection was measured against the speed the first one reached while it had the line to itself, before the others opened; once the line was shared, every one of them fell under that bar. Now it is measured against its share of what the connections bring together, and one that crawls on a bad path is still replaced. Downloading a GitHub release (352 MB) on a 50 Mbit/s line, 56 to 72 reconnects became none; against a test server whose line 8 connections share, 20 became none (<g2>#896</g2>, found by <g3>@mhmdeve</g3>).",
    "text": "<g1>주기적인 재연결 현상 수정:</g1> 인터넷 회선을 나눠 쓰는 연결들이 \"다른 연결보다 훨씬 느리다\"는 이유로 끊기며 몇 초마다 함께 재연결되던 문제가 해결되었습니다. 이전에는 다른 연결이 열리기 전 첫 번째 연결이 회선을 혼자 쓰며 낸 속도를 기준으로 삼았기 때문에, 회선을 나눠 쓰기 시작하면 모든 연결이 기준 미달로 처리되었습니다. 이제는 전체 속도에서 각 연결이 차지하는 비율을 기준으로 측정하며, 상태가 나쁜 경로로 느리게 작동하는 연결은 여전히 새로 바꿉니다. 50 Mbit/s 회선에서 GitHub 릴리스(352 MB)를 다운로드할 때 56~72회 발생하던 재연결이 0회로 줄었고, 8개 연결이 회선을 공유하는 테스트 서버에서도 20회에서 0회로 줄었습니다(<g2>#896</g2>, 발견: <g3>@mhmdeve</g3>)."
@@ -15997,6 +16017,10 @@
   "79298af691e8bdd2": {
    "source": "You need your own paid account with one of these services: MDM doesn't sell or include one. Sharing an account or its links breaks the services' terms and can get the account suspended.",
    "text": "이러한 서비스 중 하나에 유료 계정이 있어야 합니다. MDM은 계정을 판매하거나 포함하지 않습니다. 계정 또는 링크를 공유하는 것은 서비스 약관을 위반하며 계정이 정지될 수 있습니다."
+  },
+  "7931468b8d7d517a": {
+   "source": "<x1/> <g2>Everyone who helped</g2>",
+   "text": "<x1/> <g2>도움 주신 모든 분</g2>"
   },
   "793209af3d7b3de3": {
    "source": "<g1>not enough disk space: 4.20 GB needed, 1.10 GB free</g1>, or <g2>the disk is full</g2>: free some space on that drive, or move the download to another drive, then <g3>Resume</g3>.",
@@ -16246,6 +16270,10 @@
    "source": "<g1>Browser video quality picks follow Show start download dialog:</g1> with the option on in <g2>Options → Downloads</g2>, choosing a quality opens <g3>Download video</g3> with that quality already selected, so the name and folder can be checked before <g4>Download Now</g4>, <g5>Later</g5> or <g6>Cancel</g6>. With it off, the pick goes straight in using the existing start or queue preference (<g7>#1114</g7>).",
    "text": "<g1>브라우저 비디오 화질 선택 시 다운로드 시작 대화 상자 표시 설정 반영:</g1> <g2>옵션 → 다운로드</g2>에서 이 옵션이 켜져 있으면, 화질을 선택할 때 해당 화질이 미리 지정된 상태로 <g3>비디오 다운로드</g3> 창이 열립니다. 따라서 <g4>지금 다운로드</g4>, <g5>나중에</g5>, <g6>취소</g6>를 누르기 전에 파일 이름과 폴더를 확인할 수 있습니다. 옵션이 꺼져 있으면 기존의 시작 또는 대기열 설정에 따라 바로 추가됩니다(<g7>#1114</g7>)."
   },
+  "7b3ee8f26db49a30": {
+   "source": "Ahmed Nefzaoui on LinkedIn",
+   "text": "Ahmed Nefzaoui LinkedIn 프로필"
+  },
   "7b41ec6610a88942": {
    "source": "How do I uninstall it?",
    "text": "어떻게 제거하나요?"
@@ -16349,6 +16377,10 @@
   "7c11fce14bd94d6a": {
    "source": "Sign in one of these ways: - <g1>Sign in in the browser</g1> (Real-Debrid, AllDebrid and TorBox): MDM shows a code (<g2>Copy code</g2> copies it) and <g3>Open the page</g3> opens the service's page. Type the code there and allow MDM; the window notices on its own. - <g4>User name</g4> and <g5>Password</g5>, then <g6>Sign in</g6> (Mega-Debrid). After a few wrong passwords the service blocks the connection for some minutes. - Or paste your API token or key, then <g7>Use the token</g7>. <g8>Find my token</g8> opens the service's page that shows it. Premiumize signs in this way only.",
    "text": "다음 방법 중 하나로 로그인합니다: - <g1>브라우저에서 로그인</g1>(Real-Debrid, AllDebrid, TorBox): MDM에 코드가 표시되고(<g2>코드 복사</g2>로 복사), <g3>페이지 열기</g3>를 누르면 해당 서비스 페이지가 열립니다. 사이트에 코드를 입력하고 MDM을 승인하면 창에서 자동으로 인식합니다. - <g4>사용자 이름</g4> 및 <g5>암호</g5> 입력 후 <g6>로그인</g6>(Mega-Debrid). 암호를 여러 번 잘못 입력하면 서비스에서 몇 분 동안 접속을 차단합니다. - 또는 API 토큰이나 키를 붙여넣은 뒤 <g7>토큰 사용</g7>을 누릅니다. <g8>내 토큰 찾기</g8>를 누르면 토큰이 표시되는 서비스 페이지가 열립니다. Premiumize는 이 방식으로만 로그인할 수 있습니다."
+  },
+  "7c13b99aeb6bd7c5": {
+   "source": "A playlist is listed whole, as its videos come in: the line above the list says how far it is (\"Listing the videos: 1,200 of 6,000\"). <g1>Stop listing</g1> keeps the ones listed so far, and <g2>List the rest</g2> carries on from there. If the site stops answering part-way (YouTube may, when it's asked too often), the window says after how many videos and why, and <g3>List the rest</g3> tries again from there.",
+   "text": "재생 목록의 비디오는 가져오는 대로 목록에 표시됩니다. 목록 위의 줄에 진행 상황이 표시됩니다(\"동영상 나열 중: 1,200개/6,000개\"). <g1>나열 중지</g1>를 클릭하면 지금까지 나열된 항목이 유지되고, <g2>나머지 나열</g2>을 클릭하면 이어서 진행됩니다. 사이트가 중간에 응답을 멈추면(YouTube는 요청이 너무 많을 때 그럴 수 있습니다) 창에 몇 개의 비디오를 나열한 후 중단되었는지와 이유가 표시됩니다. <g3>나머지 나열</g3>을 클릭하면 이어서 다시 시도합니다."
   },
   "7c1d1b5172af3e2c": {
    "source": "Delete",
@@ -16553,6 +16585,10 @@
   "7d9ceeedcf5266a6": {
    "source": "MDM checks its own downloads too",
    "text": "MDM은 자체 다운로드도 확인합니다"
+  },
+  "7da919c64c689428": {
+   "source": "Windows on ARM",
+   "text": "Windows on ARM"
   },
   "7daa6a019dcf6138": {
    "source": "<g1>Stop and save a live stream:</g1> a live stream being recorded now shows <g2>Recording...</g2> in its progress window, with <g3>Downloaded</g3> and <g4>Transfer rate</g4> following the size of what has been recorded (they stayed at 0 KB, with no rate, while yt-dlp recorded). Stopping it keeps it: the window's pause button reads <g5>Stop and save</g5>, and it, <g6>Stop</g6> and <g7>Stop All</g7>, a queue's stop (by hand, at its stop time, through the API) and the phone page's pause end the recording and make it an MP4 (streams copied as they are, <g8>Saving...</g8> meanwhile), so the download is <g9>Complete</g9>, as when a live stream ends by itself. At most the last 1 MiB the recorder hadn't written yet may be missing. The recording is removed only once the MP4 is as long as it, picture and sound each, to within a second (else 90 % of its size); otherwise it is kept beside the MP4 as <x10/>. If no MP4 can be made, it is kept as <x11/>; a recording in picture and sound parts becomes one MP4, or stays as its parts if they can't be joined. Not covered: closing MDM while it records, and the command line. See <g12>Recording a live stream</g12>. (<g13>#1450</g13>)",
@@ -17022,6 +17058,10 @@
    "source": "Some servers allow only a few connections. MDM notices this and stops asking that server for more. What it has learned shows in <g1>Options → Connection</g1> under <g2>Exceptions</g2>, marked <g3>(auto)</g3>.",
    "text": "일부 서버는 연결을 몇 개만 허용합니다. MDM은 이를 감지하고 해당 서버에 더 많은 연결을 요청하지 않습니다. MDM이 확인한 내용은 <g1>옵션 → 연결</g1>의 <g2>예외</g2> 아래에 <g3>(자동)</g3>으로 표시됩니다."
   },
+  "80d53760a463b512": {
+   "source": "Facebook",
+   "text": "Facebook"
+  },
   "80dedeb5151d62e8": {
    "source": "In any app, <g1>Share</g1> a link and choose MDM: its <g2>Add link</g2> sheet opens with the address filled in. MDM can also be the phone's browser (see <g3>The browser on Android</g3>).",
    "text": "어느 앱에서든 링크를 <g1>공유</g1>하고 MDM을 선택하면 주소가 입력된 <g2>링크 추가</g2> 창이 열립니다. MDM을 휴대폰의 기본 브라우저로 설정할 수도 있습니다(<g3>Android 브라우저</g3> 참고)."
@@ -17093,6 +17133,10 @@
   "81647a730b4e341b": {
    "source": "Measured, not claimed",
    "text": "주장이 아닌 측정된 결과"
+  },
+  "81732a2d34b7d7a1": {
+   "source": "X",
+   "text": "X"
   },
   "81750d1f6af5701b": {
    "source": "Tick <g1>Extract archives when their download completes</g1> in <g2>Options → Archives</g2> (it is off by default), and every archive is extracted as soon as it is in. Or right-click a finished archive and choose <g3>Extract</g3>. A split archive, such as <x4/> and the parts after it, is extracted once, when its last volume arrives.",
@@ -17362,6 +17406,10 @@
    "source": "0.00 s",
    "text": "0.00 초"
   },
+  "83b9bd3a42998d8b": {
+   "source": "Windows 7 SP1, 64-bit",
+   "text": "Windows 7 SP1, 64비트"
+  },
   "83c2fa9b07b68fce": {
    "source": "The connection to MDM failed",
    "text": "MDM 연결에 실패했습니다"
@@ -17617,6 +17665,10 @@
   "85721278f9a51fe0": {
    "source": "A download that fails because of the network or a busy server starts again, as many times as you choose. A server that is down is waited out for up to ten minutes.",
    "text": "네트워크 문제나 서버 사용량 폭주로 실패한 다운로드를 원하는 횟수만큼 다시 시작합니다. 응답이 없는 서버는 최대 10분 동안 대기합니다."
+  },
+  "85791424e0f85c3d": {
+   "source": "<g1>Windows 7 SP1</g1> with its updates and a graphics driver with OpenGL 2.1: the Windows 7 files above (<g2>what differs there</g2>).",
+   "text": "최신 업데이트가 적용된 <g1>Windows 7 SP1</g1> 및 OpenGL 2.1을 지원하는 그래픽 드라이버: 위의 Windows 7용 파일(<g2>차이점 안내</g2>)."
   },
   "857a2c8f99d2b676": {
    "source": "links that go straight to a picture, such as a thumbnail linking to its full size.",
@@ -17934,6 +17986,10 @@
    "source": "Copy a forum post or a list, in any shape, and MDM finds every link and opens them in Link grabber, ticked and sorted. Magnet links are added as torrents.",
    "text": "포럼 게시글이나 목록의 형태와 관계없이 복사하면 MDM이 모든 링크를 찾아 정렬하고 선택한 상태로 링크 그래버에 엽니다. 마그넷 링크는 토렌트로 추가됩니다."
   },
+  "87ec0292c767d057": {
+   "source": "Ahmed Nefzaoui on Facebook",
+   "text": "Ahmed Nefzaoui Facebook 프로필"
+  },
   "87ecc72a271f3fe6": {
    "source": "A server that changes the file's date breaks resuming",
    "text": "서버가 파일 날짜를 변경하여 이어받기가 중단되는 경우"
@@ -17989,10 +18045,6 @@
   "8854151459f022ea": {
    "source": "The Scheduler: the queues on the left with Download limits, the selected queue's Schedule tab on the right",
    "text": "예약 관리자: 왼쪽에 다운로드 제한이 있는 대기열, 오른쪽에 선택한 대기열의 예약 탭"
-  },
-  "8858d08f0cee41a4": {
-   "source": "A stopped torrent keeps none of its files open: you can move, rename or delete them, or open them in another program, while it waits. When you start it again (<g1>Resume</g1>), MDM opens them where they are; a file that was moved away or deleted meanwhile is made again and its pieces downloaded again. A finished torrent that is shared (<g2>Keep sharing torrents after they finish</g2>, in Torrent settings) keeps its files open only to read them: other programs can open, copy, run, move or rename them meanwhile.",
-   "text": "중지된 토렌트는 파일을 열어 두지 않습니다. 대기 상태인 동안에는 파일을 이동, 이름 변경, 삭제하거나 다른 프로그램에서 열 수 있습니다. 토렌트를 다시 시작(<g1>다시 시작</g1>)하면 MDM은 파일이 있는 위치에서 파일을 엽니다. 그사이에 이동되었거나 삭제된 파일은 다시 생성되고 해당 조각이 다시 다운로드됩니다. 공유 중인 완료된 토렌트(토렌트 설정의 <g2>토렌트 완료 후 계속 공유</g2>)는 읽기 전용으로만 파일을 열어 두므로, 그동안 다른 프로그램에서 파일을 열거나 복사, 실행, 이동, 이름 변경을 할 수 있습니다."
   },
   "886265d0b60e8070": {
    "source": "<g1>How pairing proves who's who.</g1> The code is never sent over the network. Both MDMs run SPAKE2, a password-authenticated key exchange, over it: each side gets the same key only if it used the same code, and each proves it holds that key with a check over the whole exchange, which names the certificate the receiving MDM serves and the one the sending MDM saw. So someone else on the network who doesn't know the code gets one guess per try (and the tries are limited as for a typed code), and someone relaying between the two, with a certificate of its own, is found out: the check names the wrong certificate, and nothing is paired. Once paired, the sending MDM keeps the other's certificate and checks it on every connection: if it ever changes, nothing is sent and MDM says so; pair again only if you trust it. A device that moved to another address (a new DHCP lease) is found again on the network by itself, recognised by that certificate.",
@@ -18326,10 +18378,6 @@
    "source": "Use MDM as an aria2 RPC server",
    "text": "MDM을 aria2 RPC 서버로 사용"
   },
-  "8a9f96979a0278a8": {
-   "source": "A free, open-source download manager for Android: downloads that keep going and resume, videos in the quality you pick, torrents file by file, queues and a browser that blocks ads. The APK comes with version 0.6; Google Play later.",
-   "text": "Android용 무료 오픈 소스 다운로드 관리자: 중단 없이 이어받는 다운로드, 원하는 화질의 동영상 다운로드, 토렌트 파일별 선택 다운로드, 대기열 및 광고 차단 브라우저. 버전 0.6에서 APK로 제공되며, Google Play에는 추후 출시됩니다."
-  },
   "8aa8085a4b6b5ba8": {
    "source": "Add the download as usual (<g1>Add URL</g1>, or from the browser).",
    "text": "평소처럼 다운로드를 추가합니다(<g1>URL 추가</g1> 또는 브라우저에서)."
@@ -18509,6 +18557,10 @@
   "8c06f3799df32951": {
    "source": "Click'n'Load is checked more carefully (thanks to <g1>@riyazalsodie</g1>).",
    "text": "Click'n'Load를 더 꼼꼼하게 검사합니다(<g1>@riyazalsodie</g1> 님께 감사드립니다)."
+  },
+  "8c2c58c14609cb47": {
+   "source": "The free, open-source download manager on your phone: background downloads that resume, video in the quality you pick, torrents, queues and an ad-blocking browser. Download the APK; Google Play comes later.",
+   "text": "스마트폰에서 사용하는 무료 오픈 소스 다운로드 관리자: 이어받기가 가능한 백그라운드 다운로드, 원하는 화질의 동영상 다운로드, 토렌트, 대기열, 광고 차단 브라우저를 지원합니다. APK를 다운로드하세요. Google Play 버전은 출시 예정입니다."
   },
   "8c3034c70156f726": {
    "source": "On Unraid",
@@ -19238,6 +19290,10 @@
    "source": "<g1>Acceleration and resume</g1><g2>A file split over up to 32 connections, re-split until the last byte, and resumed after any crash.</g2>",
    "text": "<g1>가속 및 재개</g1><g2>최대 32개 연결로 파일을 분할하고, 마지막 바이트까지 재분할하며, 충돌 후에도 재개합니다.</g2>"
   },
+  "92055d4da1d101c5": {
+   "source": "<x1/> people who sent a pull request, reported a problem or joined a conversation on GitHub. <g2>Meet them all</g2>",
+   "text": "GitHub에서 풀 리퀘스트를 보내거나 문제를 보고하고 대화에 참여해 주신 <x1/>명의 기여자입니다. <g2>모두 만나보기</g2>"
+  },
   "92078a4a178bf949": {
    "source": "A title bar MDM draws, while its window isn't the active one (transparent: as when active)",
    "text": "MDM이 그리는 제목 표시줄 (창이 활성화되지 않았을 때; 활성화되었을 때처럼 투명함)"
@@ -19285,10 +19341,6 @@
   "924459f1594756a8": {
    "source": "Pick another folder in <g1>Download File Info</g1> and, by default, it becomes the category's folder from then on. <g2>Options → Save to</g2> shows each category's file types and folder in one place.",
    "text": "<g1>파일 정보 다운로드</g1>에서 다른 폴더를 선택하면 기본적으로 해당 폴더가 이후부터 해당 범주의 폴더가 됩니다. <g2>옵션 → 저장 위치</g2>에서 각 범주의 파일 형식과 폴더를 한곳에서 확인할 수 있습니다."
-  },
-  "92607f0bb5847077": {
-   "source": "Going back to an older version: MDM 0.5.2 and older can't read a list that holds something added after them (a debrid account of a service they don't know, for one). They put it aside (<x1/>) and start an empty list. This version keeps a copy of its own list that older versions never touch (<x2/>). When it starts again after an older one that couldn't read its list, it brings that list back, settings included (or, if a version in between such as 0.6.0 went on with the list after that, the list that version left), adds the downloads the older version added meanwhile, and keeps the older version's list beside it (<x3/>, the newest three). If the older version went on from an earlier copy of the list it could read, the downloads you removed there stay removed. A list from 0.6.0 had no such copy: its downloads come back from the copy the older version put aside, if that was in the last 30 days (the settings stay as they are now). A list the older version could read and went on with is kept as that version left it, with the downloads it removed still gone.",
-   "text": "이전 버전으로 되돌리기: MDM 0.5.2 및 그 이전 버전은 자신보다 나중에 추가된 항목(예: 알 수 없는 서비스의 디브리드 계정)이 포함된 목록을 읽을 수 없습니다. 해당 버전들은 이를 따로 보관하고(<x1/>) 빈 목록으로 시작합니다. 현재 버전은 이전 버전이 건드리지 않는 자체 목록 사본을 보관합니다(<x2/>). 목록을 읽지 못한 이전 버전 다음에 현재 버전이 다시 시작되면, 설정이 포함된 해당 목록(또는 0.6.0 등 중간 버전이 이후 목록 작업을 계속했다면 해당 버전이 남긴 목록)을 복원하고, 그동안 이전 버전이 추가한 다운로드를 덧붙이며, 이전 버전의 목록도 함께 보관합니다(<x3/>, 최근 3개). 이전 버전이 읽을 수 있었던 이전 사본을 바탕으로 작업을 계속한 경우, 거기서 제거한 다운로드는 제거된 상태로 유지됩니다. 0.6.0의 목록에는 이러한 사본이 없었습니다. 지난 30일 이내인 경우 이전 버전이 따로 보관해 둔 사본에서 다운로드가 복원됩니다(설정은 현재 상태로 유지됨). 이전 버전이 읽을 수 있어서 작업을 계속 진행한 목록은 해당 버전이 남긴 상태 그대로 유지되며, 거기서 제거된 다운로드는 복원되지 않습니다."
   },
   "92670ed7435746ae": {
    "source": "You can also paste a magnet link into <g1>Add URL</g1>, or drop a magnet link or a <x2/> file on the drop target (<g3>Tasks → Show drop target</g3>). If a torrent is already in the list (finished ones too), MDM says so instead of adding it twice. When the new <x4/> file or magnet link lists trackers the list's torrent doesn't have, <g5>Add torrent</g5> asks whether to add them: <g6>Add trackers</g6> gives them to the torrent in the list (its <g7>Trackers</g7> tab shows them and its event log says how many), <g8>Cancel</g8> leaves it as it is. A magnet link of a torrent in the list is recognised at once, without asking peers for its files. Trackers on your computer or your local network are never offered (<g9>why</g9>).",
@@ -19589,10 +19641,6 @@
   "9477ed80cbf9fa78": {
    "source": "Forum post on <g1><x2/></g1>, <x3/>",
    "text": "<g1><x2/></g1> 포럼 게시물, <x3/>"
-  },
-  "947def9267fecd77": {
-   "source": "the rare streams in pieces of other kinds (Adobe's HDS, Microsoft's Smooth Streaming), and one whose key the site hands yt-dlp directly;",
-   "text": "다른 유형의 조각으로 구성된 드문 스트림(Adobe의 HDS, Microsoft의 Smooth Streaming) 및 사이트가 yt-dlp에 키를 직접 전달하는 스트림"
   },
   "948b3826142be87f": {
    "source": "<g1>Ctrl+A</g1> selects all.",
@@ -20550,6 +20598,10 @@
    "source": "How MDM knows:",
    "text": "MDM이 확인하는 방법:"
   },
+  "9b196ea50fd857a7": {
+   "source": "<g1>setup-win7-x86.exe</g1> · <g2>portable-win7-x86.zip</g2> · <g3>win7-x86.zip</g3>",
+   "text": "<g1>setup-win7-x86.exe</g1> · <g2>portable-win7-x86.zip</g2> · <g3>win7-x86.zip</g3>"
+  },
   "9b203388c669c5cd": {
    "source": "<g1>Less memory on Windows: the system's fonts are read from the disk, not copied</g1> (<g2>#2448</g2>, from <g3>discussion #2441</g3>, thanks to <g4>@abdazez01</g4>): MDM copied Segoe UI, Tahoma, Arial Bold and Segoe UI Symbol into its own memory as it started, some 6 MB, and a language's own fonts (Chinese, Japanese, Korean...) with them, many MB more. It now draws from the font files themselves, which Windows keeps in memory once for every program. A font file can't be changed while MDM uses it this way; one an update replaces is taken at the next change of language or font. Linux and macOS read their fonts as before.",
    "text": "<g1>Windows에서 메모리 사용량 감소: 시스템 글꼴을 복사하지 않고 디스크에서 직접 읽음</g1>(<g2>#2448</g2>, <g3>토론 #2441</g3> 참조, <g4>@abdazez01</g4> 님께 감사드립니다): 이전에는 MDM이 시작할 때 Segoe UI, Tahoma, Arial Bold, Segoe UI Symbol 등의 글꼴 약 6 MB와 해당 언어 고유의 글꼴(중국어, 일본어, 한국어 등) 수십 MB를 자체 메모리에 복사했습니다. 이제는 Windows가 모든 프로그램에 대해 메모리에 한 번만 올려두는 글꼴 파일 자체에서 직접 가져와 표시합니다. 글꼴 파일은 MDM이 이 방식으로 사용하는 동안 변경할 수 없으며, 업데이트로 바뀐 글꼴은 다음에 언어나 글꼴을 변경할 때 적용됩니다. Linux 및 macOS는 이전과 동일하게 글꼴을 읽습니다."
@@ -20926,6 +20978,10 @@
    "source": "Why did a download go to another folder?",
    "text": "다운로드가 다른 폴더에 저장된 이유는 무엇인가요?"
   },
+  "9e23173a22cf615a": {
+   "source": "<x1/> comment",
+   "text": "<x1/> 댓글"
+  },
   "9e2414e7eb93b062": {
    "source": "Windows 7's feel: glossy buttons, a glassy title bar and a glossy green progress bar.",
    "text": "Windows 7의 느낌: 광택 버튼, 유리 같은 제목 표시줄, 광택 녹색 진행률 표시줄."
@@ -20969,6 +21025,10 @@
   "9e583f3f6cc8d5af": {
    "source": "<g1>Update now finds the Linux and macOS files by either name</g1>: a release's AppImage, .deb, .rpm, .tar.gz and .dmg were named <x2/>; MDM now looks for the name without it first and still takes the older one, so Update now keeps working whichever a release uses.",
    "text": "<g1>지금 업데이트는 Linux 및 macOS 파일을 두 이름 중 하나로 찾습니다</g1>: 릴리스의 AppImage, .deb, .rpm, .tar.gz 및 .dmg는 <x2/>로 이름 지어졌습니다. 이제 MDM은 먼저 이름 없이 찾고 여전히 이전 이름을 사용하므로, 릴리스가 어떤 것을 사용하든 지금 업데이트는 계속 작동합니다."
+  },
+  "9e5d5af3ede9886f": {
+   "source": "<g1>0.6.0</g1> <g2>33.6 MB</g2>",
+   "text": "<g1>0.6.0</g1> <g2>33.6 MB</g2>"
   },
   "9e5d8a0e755a745b": {
    "source": "Torrents through the proxy",
@@ -21098,6 +21158,10 @@
    "source": "<g1>This page</g1> in the toolbar button's popup lists the qualities of the video playing in the tab, with the same filters and the same lines as the button's menu: it is the menu's own list, so a filter you pick in one is the filter of the other. Pick a line to download it; the button over the video says how it goes. MDM looks the video up only when you open <g2>This page</g2>, never just because the popup opened.",
    "text": "도구 모음 단추 팝업의 <g1>이 페이지</g1>에는 현재 탭에서 재생 중인 비디오의 화질이 단추 메뉴와 동일한 필터 및 항목으로 나열됩니다. 메뉴와 같은 목록이므로 한쪽에서 필터를 선택하면 다른 쪽에도 동일하게 적용됩니다. 항목을 선택하면 다운로드가 시작되며, 진행 상태는 비디오 위의 단추에 표시됩니다. MDM은 팝업을 열었을 때가 아니라 <g2>이 페이지</g2>를 열었을 때만 비디오를 검색합니다."
   },
+  "9f454a669acb7535": {
+   "source": "<g1>Linux</g1> on x86-64 and ARM64 with a desktop session, X11 or Wayland.",
+   "text": "데스크톱 세션, X11 또는 Wayland 환경의 x86-64 및 ARM64 <g1>Linux</g1>."
+  },
   "9f478902968ca400": {
    "source": "Install in three steps",
    "text": "세 단계로 설치"
@@ -21173,6 +21237,10 @@
   "9fed4ee943ba5a3f": {
    "source": "Tooltips' background",
    "text": "도구 설명 배경"
+  },
+  "9ff0eca5f1c78d03": {
+   "source": "Windows 7 SP1, 32-bit",
+   "text": "Windows 7 SP1, 32비트"
   },
   "9ffeb160957ef3a6": {
    "source": "Show speeds in Mbit/s",
@@ -21309,10 +21377,6 @@
   "a0fc4ea5f2a8e2cc": {
    "source": "<g1>Linux: Show in folder opens your file manager</g1> (<g2>#2673</g2>): when you chose another file manager for folders than the one that answers the desktop's \"show this file\" request (Nemo or Thunar on GNOME, Nautilus on KDE Plasma), <g3>Show in folder</g3> and <g4>Open folder</g4> open the folder in the one you chose. It opens without the file selected, as there is no way to ask for that which every file manager understands. Nothing to set: MDM reads the same choice your desktop does.",
    "text": "<g1>Linux: 폴더에 표시 기능이 기본 파일 관리자를 엽니다</g1> (<g2>#2673</g2>): 데스크톱의 \"이 파일 표시\" 요청을 처리하는 파일 관리자 대신 폴더용으로 다른 파일 관리자를 선택한 경우(예: GNOME의 Nemo 또는 Thunar, KDE Plasma의 Nautilus), <g3>폴더에 표시</g3> 및 <g4>폴더 열기</g4>를 누르면 선택한 파일 관리자로 폴더가 열립니다. 모든 파일 관리자가 공통으로 지원하는 파일 선택 방식이 없으므로 파일이 선택되지 않은 상태로 열립니다. 별도로 설정할 필요는 없으며, MDM은 데스크톱에 설정된 기본 설정을 그대로 따릅니다."
-  },
-  "a111ff2e536e8112": {
-   "source": "Linux <g1>x86-64</g1>",
-   "text": "Linux <g1>x86-64</g1>"
   },
   "a11cc15d105630dc": {
    "source": "Luna looks more like Windows XP",
@@ -21846,10 +21910,6 @@
    "source": "Mister Download Manager for Android",
    "text": "Android용 Mister Download Manager"
   },
-  "a51131df34d3cb90": {
-   "source": "Opens MDM's <g1>Download video</g1> window for the video on any web page, also one <x2/> doesn't know as a video's page, where you pick the quality and start it.",
-   "text": "웹 페이지에 있는 동영상에 대해 MDM의 <g1>비디오 다운로드</g1> 창을 엽니다. <x2/>에서 동영상 페이지로 인식하지 못하는 페이지에서도 열리며, 여기서 화질을 선택하고 다운로드를 시작할 수 있습니다."
-  },
   "a51b37558abe6a60": {
    "source": "The app talks to <g1>the servers you download from</g1>, to <g2>GitHub</g2> to check for updates when it starts (you can turn that off), and to GitHub again for <g3>yt-dlp and ffmpeg</g3> if you download videos.",
    "text": "앱은 <g1>다운로드하는 서버</g1>와 통신하며, 시작할 때 업데이트를 확인하기 위해 <g2>GitHub</g2>와 통신합니다(이 기능은 끌 수 있습니다). 비디오를 다운로드하는 경우 <g3>yt-dlp 및 ffmpeg</g3>를 위해 다시 GitHub와 통신합니다."
@@ -22162,10 +22222,6 @@
    "source": "MDM uses your browser's cookies for that site, or a cookies.txt you exported. They never leave your computer.",
    "text": "MDM은 해당 사이트에 대한 브라우저의 쿠키나 사용자가 내보낸 cookies.txt 파일을 사용합니다. 이 정보는 컴퓨터 외부로 절대 전송되지 않습니다."
   },
-  "a7593643017cdeb3": {
-   "source": "To start over with an empty list, quit MDM and remove <x1/> and every <x2/> beside it, <x3/> included: with any of them there, MDM brings the list back from it.",
-   "text": "빈 목록으로 처음부터 다시 시작하려면 MDM을 종료하고 <x1/> 및 그 주변의 모든 <x2/>(<x3/> 포함)를 삭제하세요. 해당 파일이 하나라도 남아 있으면 MDM이 이를 통해 목록을 복원합니다."
-  },
   "a75b7714fd1e69a2": {
    "source": "Files for Windows on ARM, 32-bit Windows 10 and Linux on ARM come with version 0.6.0. They are new files, not yet proven on every kind of computer, so please <g1>tell us how they go</g1>. See <g2>Windows, Mac and Linux</g2>.",
    "text": "ARM 기반 Windows, 32비트 Windows 10, ARM 기반 Linux용 파일은 0.6.0 버전부터 제공됩니다. 새로 추가된 파일이라 모든 기기에서 검증된 것은 아니므로, <g1>사용 결과를 알려주세요</g1>. 자세한 내용은 <g2>Windows, Mac 및 Linux</g2>를 참조하세요."
@@ -22405,10 +22461,6 @@
   "a8ac0d4c3c90cee1": {
    "source": "<g1>YouTube's JavaScript runtime: MDM installs Node.js instead of Deno, and uses yours first.</g1> YouTube makes yt-dlp solve a small JavaScript puzzle before it lists a video's qualities, and MDM installed Deno for that. Its own runtime is now <g2>Node.js</g2>: the newest long-term support (LTS) release from nodejs.org's official builds, for Windows (x64, ARM64, and 32-bit, which gets Node.js 22, the newest LTS line still built for it, supported until April 2027), macOS and Linux (x64, ARM64); never one older than the LTS line current when this MDM was made. Its checksum list must carry a valid signature by one of Node.js's releasers, whose keys are built into MDM, and the download must match it; only the <x3/> program is kept, in its version's folder in the <x4/> folder, kept up to date like the other helpers (daily), with the previous version to go back to and never an older one. A runtime already on the computer comes first, in yt-dlp's order: Deno, Node.js 22 or newer (one installed with nvm too), QuickJS, Bun; one too old for yt-dlp, or a Node.js past its end of life, is passed over (MDM's own is used then). A supported Node.js of your computer's is used as it is, kept up to date by you. yt-dlp is told exactly which one to use (<x5/>). <g6>Helpers...</g6> has a <g7>JavaScript runtime (for YouTube)</g7> row that says which one is used and where it comes from (<g8>your system's</g8>, <g9>your own program</g9>, <g10>Mister Download Manager's own copy</g10>), with <g11>Use another program...</g11> to choose any runtime yt-dlp supports (MDM asks it for its version first), and <g12>Use MDM's own copy</g12>. The first start's helpers window offers Node.js too, only when the computer has no runtime. <g13>Install Node.js</g13> replaces <g14>Install Deno</g14> in the Download video window. A Deno an earlier version of MDM installed keeps working until Node.js is in place (the next update check brings it), then MDM removes it, once no download is using it; a Deno you installed yourself is never touched. The command line's <x15/> is now <x16/> (the old name still works). Choosing your own runtime and the first-start offer were <g17>YairDies</g17>' ideas (<g18>#1541</g18>) (<g19>#1570</g19>).",
    "text": "<g1>YouTube JavaScript 런타임: MDM이 Deno 대신 Node.js를 설치하며, 시스템에 설치된 런타임을 우선 사용합니다.</g1> YouTube는 동영상의 화질 목록을 제공하기 전에 yt-dlp가 간단한 JavaScript 퍼즐을 풀도록 요구하며, MDM은 이를 위해 Deno를 설치해 사용해 왔습니다. 이제 자체 런타임으로 <g2>Node.js</g2>를 사용합니다. nodejs.org의 공식 빌드 중 최신 장기 지원(LTS) 버전이며, Windows(x64, ARM64 및 32비트, 32비트에는 여전히 지원되는 최신 LTS 제품군이자 2027년 4월까지 지원되는 Node.js 22 제공), macOS 및 Linux(x64, ARM64)를 지원합니다. 이 MDM 빌드 시점의 최신 LTS 제품군보다 오래된 버전은 사용되지 않습니다. 체크섬 목록에는 MDM에 내장된 Node.js 릴리스 담당자의 유효한 서명이 있어야 하며, 다운로드된 파일이 이와 일치해야 합니다. <x4/> 폴더 내의 해당 버전 폴더에는 <x3/> 프로그램만 보관되며, 다른 도우미와 마찬가지로 매일 최신 상태로 유지됩니다. 문제가 생기면 이전 버전으로 되돌릴 수 있으며 더 오래된 버전은 보관되지 않습니다. 컴퓨터에 이미 설치된 런타임이 yt-dlp의 우선순위 순서대로 먼저 사용됩니다: Deno, Node.js 22 이상(nvm으로 설치된 항목 포함), QuickJS, Bun 순입니다. yt-dlp가 지원하지 않는 구버전이나 지원이 종료된 Node.js는 건너뛰고 MDM 자체 런타임을 사용합니다. 컴퓨터에 설치된 지원되는 Node.js는 그대로 사용되며, 사용자가 직접 최신 상태로 유지합니다. yt-dlp에는 사용할 런타임이 정확히 지정됩니다(<x5/>). <g6>도우미...</g6> 창에 <g7>JavaScript 런타임 (YouTube용)</g7> 행이 추가되어 현재 사용 중인 런타임과 그 출처(<g8>시스템</g8>, <g9>사용자 지정 프로그램</g9>, <g10>Mister Download Manager 자체 복사본</g10>)를 보여주며, <g11>다른 프로그램 사용...</g11>을 통해 yt-dlp가 지원하는 임의의 런타임을 선택하거나(MDM이 먼저 버전을 확인함), <g12>MDM 자체 복사본 사용</g12>을 선택할 수 있습니다. 처음 시작할 때 나타나는 도우미 창에서도 컴퓨터에 런타임이 없을 때만 Node.js 설치를 제안합니다. 비디오 다운로드 창에서는 <g13>Node.js 설치</g13>가 기존의 <g14>Deno 설치</g14>를 대체합니다. 이전 버전의 MDM이 설치했던 Deno는 Node.js가 준비될 때까지 계속 작동하며(다음 업데이트 확인 시 설치됨), 다운로드에서 더 이상 사용하지 않게 되면 MDM이 삭제합니다. 사용자가 직접 설치한 Deno는 변경되지 않습니다. 명령줄의 <x15/> 옵션은 이제 <x16/>로 변경되었습니다(이전 이름도 계속 작동함). 사용자 지정 런타임 선택 기능과 첫 실행 시의 안내는 <g17>YairDies</g17>의 아이디어였습니다(<g18>#1541</g18>)(<g19>#1570</g19>)."
-  },
-  "a8ad35bec966a784": {
-   "source": "Can't wait? It builds from source today: <g1>android/README.md</g1> says how.",
-   "text": "기다리기 힘드신가요? 지금도 소스 코드에서 직접 빌드할 수 있습니다. 자세한 방법은 <g1>android/README.md</g1>에서 확인하세요."
   },
   "a8b65ed9a2e906de": {
    "source": "Choose <g1>Tasks → Show drop target</g1>. A small box with the MDM icon appears and stays on top of other windows.",
@@ -23210,10 +23262,6 @@
    "source": "<g1>Pause sharing on metered connections (mobile data, hotspots)</g1> is on by default. While your connection is metered, finished torrents pause their sharing (<g2>Paused (metered)</g2> in the list), and go on once it isn't. Windows counts a phone's hotspot, mobile broadband, and a Wi-Fi or Ethernet you set as metered in its settings; Linux goes by NetworkManager; on Android, anything but Wi-Fi or Ethernet. macOS doesn't tell MDM, so nothing counts as metered there.",
    "text": "<g1>데이터 통신 연결 시 공유 일시 중지(모바일 데이터, 핫스팟)</g1>는 기본적으로 켜져 있습니다. 데이터 통신 연결 중에는 완료된 토렌트의 공유가 일시 중지되며(목록에 <g2>일시 중지(종량제)</g2>로 표시됨), 일반 연결로 전환되면 다시 시작됩니다. Windows에서는 휴대폰 핫스팟, 모바일 광대역, 설정에서 데이터 통신 연결로 지정한 Wi-Fi나 이더넷이 해당됩니다. Linux는 NetworkManager를 따르며, Android에서는 Wi-Fi나 이더넷을 제외한 모든 연결이 해당됩니다. macOS는 MDM에 정보를 제공하지 않으므로 데이터 통신 연결로 간주되지 않습니다."
   },
-  "aeb7550b3421eb61": {
-   "source": "A playlist is listed whole, as its videos come in: the line above the list says how far it is (\"Listing the videos: 1,200 of 6,000\"). <g1>Stop listing</g1> keeps the ones listed so far, and <g2>List the rest</g2> carries on from there. If the site stops answering part-way (YouTube may, when it's asked too often), the window says after how many videos and why, and <g3>List the rest</g3> tries again from there. That includes a list yt-dlp ends early without an error: its warning is shown (for example \"Incomplete data received. Giving up after 3 retries\", when the site's next page never came).",
-   "text": "재생목록은 비디오 정보가 수신되는 대로 전체가 나열됩니다. 목록 위의 줄에 진행 상황이 표시됩니다(\"비디오 나열 중: 6,000개 중 1,200개\"). <g1>나열 중지</g1>를 누르면 지금까지 나열된 항목이 유지되며, <g2>나머지 나열</g2>을 누르면 해당 지점부터 계속 진행합니다. 도중에 사이트가 응답을 중단하면(YouTube의 경우 요청이 너무 잦으면 발생할 수 있음) 창에 비디오 개수와 중단 이유가 표시되며, <g3>나머지 나열</g3>을 통해 해당 지점부터 다시 시도할 수 있습니다. 여기에는 오류 없이 yt-dlp가 조기 종료한 목록도 포함되며, 경고 메시지가 표시됩니다(예: 사이트의 다음 페이지가 로드되지 않을 때 \"Incomplete data received. Giving up after 3 retries\")."
-  },
   "aeb93f94d6804680": {
    "source": "Downloads that wait their turn",
    "text": "차례를 기다리는 다운로드"
@@ -23466,6 +23514,10 @@
    "source": "— FTP secured with TLS from the start of the session (explicit FTPS, <x1/>, usually port 21). Use it when the server says it supports TLS.",
    "text": "— 세션 시작부터 TLS로 보호되는 FTP(명시적 FTPS, <x1/>, 일반적으로 포트 21). 서버가 TLS를 지원한다고 표시할 때 사용하세요."
   },
+  "b0c48cfa88a9866d": {
+   "source": "<g1>Your system's copy:</g1> on Linux and macOS, MDM finds a gallery-dl on your <x2/> and in the usual package-manager folders, including Homebrew's, as it does yt-dlp. A program you chose yourself comes first, then MDM's own copy; the system's is used when neither is there, and your package manager keeps it up to date. If yours is too old for a site, <g3>Use MDM's own copy</g3> in <g4>Helpers...</g4> downloads MDM's (Windows and Linux x86-64), used from then on.",
+   "text": "<g1>시스템 복사본:</g1> Linux 및 macOS에서 MDM은 yt-dlp와 마찬가지로 <x2/> 및 Homebrew를 포함한 일반 패키지 관리자 폴더에서 gallery-dl을 찾습니다. 사용자가 직접 선택한 프로그램이 먼저 사용되고, 그 다음 MDM 자체 복사본이 사용됩니다. 둘 다 없는 경우 시스템 복사본이 사용되며, 패키지 관리자가 이를 최신 상태로 유지합니다. 사용 중인 버전이 특정 사이트에 너무 오래된 경우, <g4>도우미...</g4>에서 <g3>MDM 자체 복사본 사용</g3>을 선택하면 MDM의 복사본(Windows 및 Linux x86-64)이 다운로드되어 이후부터 사용됩니다."
+  },
   "b0c69399ed328758": {
    "source": "<g1>Claude Desktop</g1>: <g2>Settings → Developer → Edit Config</g2> opens <x3/>. Add the server, then restart Claude Desktop:",
    "text": "<g1>Claude Desktop</g1>: <g2>설정 → 개발자 → 구성 편집</g2>을 열면 <x3/>이 나타납니다. 서버를 추가한 다음 Claude Desktop을 다시 시작하세요:"
@@ -23678,10 +23730,6 @@
    "source": "Before it starts, change the name or the folder in Download File Info. Afterwards, right-click the download in the list and choose Move/Rename (Ctrl-M): a finished file is moved or renamed on disk, and a download that is stopped part-way takes its unfinished part along.",
    "text": "시작하기 전에 파일 정보 다운로드 창에서 이름이나 폴더를 변경하세요. 추가된 후에는 목록에서 다운로드를 마우스 오른쪽 버튼으로 클릭하고 이동/이름 바꾸기(Ctrl+M)를 선택하세요. 완료된 파일은 디스크에서 이동되거나 이름이 바뀌며, 도중에 중지된 다운로드는 미완성 파일도 함께 이동합니다."
   },
-  "b2391cedd4944f89": {
-   "source": "The APK first, Google Play later.",
-   "text": "APK 우선 제공, 추후 Google Play 출시"
-  },
   "b23baab9a4561a1d": {
    "source": "Pauses running downloads.",
    "text": "실행 중인 다운로드를 일시 중지합니다."
@@ -23837,10 +23885,6 @@
   "b340bb4047d61e6f": {
    "source": "<g1>Playlists and channels</g1>: paste a playlist's or a channel's address and the window lists its videos, all ticked. One quality applies to all of them, and they go into a folder named after the list. A channel is listed 50 videos at a time, with <g2>Load more</g2>.",
    "text": "<g1>재생 목록 및 채널</g1>: 재생 목록 또는 채널 주소를 붙여넣으면 창에 해당 비디오 목록이 모두 선택된 상태로 표시됩니다. 하나의 화질이 모든 비디오에 적용되며, 목록 이름으로 된 폴더에 저장됩니다. 채널은 한 번에 50개의 비디오가 나열되며, <g2>더 로드</g2>를 통해 추가로 로드할 수 있습니다."
-  },
-  "b341fdcf1d551282": {
-   "source": "Pull requests",
-   "text": "풀 리퀘스트"
   },
   "b343b04e1a8cbf41": {
    "source": "<g1>The whole window</g1> at 1x (100 % scale), not a crop of the part you changed; a close-up may come after it. For the website: desktop and phone width.",
@@ -24225,6 +24269,10 @@
   "b606eebc2a909071": {
    "source": "Video pieces: a server's announced size is handled more carefully (thanks to <g1>@riyazalsodie</g1>).",
    "text": "비디오 조각: 서버가 알린 크기를 더 신중하게 처리합니다(<g1>@riyazalsodie</g1> 님께 감사드립니다)."
+  },
+  "b60cace4ec7a623c": {
+   "source": "Free, open-source download manager for Windows, Linux and macOS, with an Android APK. The IDM layout you know, 5× faster in our local benchmark: every connection at once, crash-safe resume, torrents, video from web pages, browser integration, 87 languages.",
+   "text": "Windows, Linux, macOS 및 Android APK를 지원하는 무료 오픈 소스 다운로드 관리자입니다. 익숙한 IDM 레이아웃에 자체 로컬 벤치마크 기준 5배 더 빠릅니다. 동시 다중 연결, 비정상 종료 시 안전한 이어받기, 토렌트, 웹 페이지 동영상 다운로드, 브라우저 연동, 87개 언어를 지원합니다."
   },
   "b6149d04af86226a": {
    "source": "The next / previous tab (also <g1>Ctrl+Page Down</g1> / <g2>Page Up</g2>)",
@@ -25674,6 +25722,10 @@
    "source": "Chromebooks and emulators",
    "text": "ChromeOS 기기 및 에뮬레이터"
   },
+  "c0d6d6e3a3a3eba9": {
+   "source": "<g1>Windows 10 or 11</g1>, x64, ARM64 and 32-bit; about 100 MB of disk space.",
+   "text": "<g1>Windows 10 또는 11</g1>, x64, ARM64 및 32비트, 약 100 MB의 디스크 여유 공간."
+  },
   "c0e72bb1ef9bbd74": {
    "source": "<g1>Mister Download Manager</g1> <g2>Open source · GPL-3.0</g2>",
    "text": "<g1>Mister Download Manager</g1> <g2>오픈 소스 · GPL-3.0</g2>"
@@ -25865,6 +25917,14 @@
   "c27329c2429bd994": {
    "source": "<g1>A file name you type that is too long for its folder is caught as you type it</g1> (<g2>#1102</g2>): in <g3>Download video</g3>'s File name, <g4>Download File Info</g4>'s Save As and a download's <g5>Rename</g5>, the box turns red and says how much to shorten, and Download Now or Start Download waits until it fits, instead of the download failing at 0%. A download that already failed at 0% that way takes its new name from <g6>Rename</g6> when it is resumed. Thanks to <g7>@LiemFrans</g7>.",
    "text": "<g1>폴더 경로에 비해 너무 긴 파일 이름을 입력하면 실시간으로 감지합니다</g1>(<g2>#1102</g2>): <g3>비디오 다운로드</g3>의 파일 이름, <g4>파일 정보 다운로드</g4>의 다른 이름으로 저장, 다운로드 항목의 <g5>이름 바꾸기</g5>에서 입력창이 빨간색으로 바뀌며 줄여야 할 글자 수를 안내합니다. 다운로드가 0%에서 실패하는 대신 길이 제한에 맞출 때까지 지금 다운로드 또는 다운로드 시작 동작을 대기합니다. 이 문제로 이미 0%에서 실패한 다운로드는 이어받기 시 <g6>이름 바꾸기</g6>에서 새 이름을 적용합니다. <g7>@LiemFrans</g7> 님께 감사드립니다."
+  },
+  "c279eeb475517cdc": {
+   "source": "<g1>No proxy/socks</g1> connects directly. This is the default. Chosen here (clicked, or with <g2>Use proxy/socks from a browser's request…</g2> unticked while it's on), video pages and image galleries connect directly too: yt-dlp and gallery-dl are kept off Windows' proxy and the <x3/> / <x4/> / <x5/> variables. Left at the default, they follow the system's settings, as downloads do (below). When the browser used no proxy for a download, and <g6>No proxy/socks</g6> is chosen, MDM uses Windows' proxy settings, as browsers do.",
+   "text": "<g1>프록시/SOCKS 없음</g1>은 직접 연결합니다. 기본값입니다. 여기서 이 항목을 선택하면(클릭하거나 활성화된 상태에서 <g2>브라우저 요청의 프록시/SOCKS 사용…</g2>을 선택 해제) 동영상 페이지와 이미지 갤러리도 직접 연결됩니다. yt-dlp와 gallery-dl이 Windows 프록시 및 <x3/> / <x4/> / <x5/> 변수를 사용하지 않습니다. 기본값으로 두면 아래의 일반 다운로드처럼 시스템 설정을 따릅니다. 브라우저가 프록시 없이 다운로드했고 <g6>프록시/SOCKS 없음</g6>이 선택된 경우, MDM은 브라우저처럼 Windows 프록시 설정을 사용합니다."
+  },
+  "c27c225c710cb53f": {
+   "source": "Windows <g1>10 and 11 · x64, ARM64 and 32-bit</g1>",
+   "text": "Windows <g1>10 및 11 · x64, ARM64, 32비트</g1>"
   },
   "c281dc13eb22554f": {
    "source": "Brave",
@@ -26245,6 +26305,10 @@
   "c54d7fc80e548284": {
    "source": "The tray icon's menu on Ubuntu's GNOME.",
    "text": "Ubuntu의 GNOME에 있는 트레이 아이콘 메뉴입니다."
+  },
+  "c554cbe9919e2e7f": {
+   "source": "Get the APK. Google Play comes later.",
+   "text": "APK 다운로드. Google Play 버전은 출시 예정입니다."
   },
   "c555d24ed268bd57": {
    "source": "<g1><g2></g2>Listed on its site or in its code</g1><g3><g4></g4>Its site says so; no public code found</g3><g5><g6></g6>Not among the features it lists</g5><g7><g8>Windows</g8> released, <g9>Linux</g9> in beta or experimental</g7>",
@@ -26926,10 +26990,6 @@
    "source": "Zip preview listing the files inside a ZIP on its server, with their file name, packed size, size and date, the first three ticked, and OK and Cancel buttons",
    "text": "ZIP 서버 내 ZIP 파일 목록을 보여주는 ZIP 미리 보기. 파일 이름, 압축 크기, 크기 및 날짜가 표시되며, 처음 세 개가 선택되어 있고 확인 및 취소 버튼이 있습니다."
   },
-  "c9dab58ac51595e6": {
-   "source": "Adds an http, https, ftp or ftps address and starts it, or only queues it (into the main queue by default, or a designated queue). It can say which folder, file name and category to use, the checksum the finished file must have, in the same form as the command line's <x1/> (hex MD5, SHA-1, SHA-256, SHA-512 or CRC32, optionally named, e.g. <x2/>), and a custom Referer, User-Agent, or Cookie header. A magnet link opens <g3>Add torrent</g3> in MDM, for you to choose the files. A video's page (a YouTube, Vimeo, Dailymotion, TikTok, X, Instagram or other video, the ones the <g4>Add URL</g4> window sends to <g5>Download video</g5>) isn't saved as a file: it opens MDM's <g6><g7>Download video</g7></g6> window with the folder, file name and Referer, User-Agent or Cookie given, for you to pick the quality and start it. MDM has to run with its window for that: started with <x8/>, it says it can't.",
-   "text": "http, https, ftp 또는 ftps 주소를 추가하여 바로 시작하거나 대기열에만 넣습니다(기본값은 기본 대기열, 또는 지정한 대기열). 사용할 폴더, 파일 이름, 카테고리를 지정할 수 있고, 명령줄의 <x1/>와 동일한 형식(16진수 MD5, SHA-1, SHA-256, SHA-512 또는 CRC32, 선택적으로 이름 지정 가능, 예: <x2/>)으로 완료된 파일의 체크섬을 지정할 수 있으며, 사용자 지정 Referer, User-Agent 또는 Cookie 헤더도 설정할 수 있습니다. 마그넷 링크는 MDM에서 <g3>토렌트 추가</g3> 창을 열어 다운로드할 파일을 선택할 수 있게 합니다. 동영상 페이지(YouTube, Vimeo, Dailymotion, TikTok, X, Instagram 등 <g4>URL 추가</g4> 창에서 <g5>비디오 다운로드</g5>로 보내는 동영상)는 파일로 직접 저장되지 않으며, 지정한 폴더, 파일 이름 및 Referer, User-Agent, Cookie가 적용된 상태로 MDM의 <g6><g7>비디오 다운로드</g7></g6> 창을 열어 화질을 선택하고 시작할 수 있게 합니다. 이를 위해서는 MDM 창이 실행 중이어야 합니다. <x8/> 옵션으로 시작한 경우에는 실행할 수 없다는 메시지가 표시됩니다."
-  },
   "c9de754399e8b628": {
    "source": "Found a security problem? Please tell us privately first, so it can be fixed before it's public.",
    "text": "보안 문제를 발견하셨나요? 공개되기 전에 해결할 수 있도록 먼저 비공개로 알려주세요."
@@ -27398,6 +27458,10 @@
    "source": "Optionally, type a number in <g1>Files at most</g1> to download only the first ones the site lists. On most sites those are the newest. Leave it empty for all of them.",
    "text": "선택적으로, <g1>최대 파일 수</g1>에 숫자를 입력하여 사이트에 나열된 첫 번째 사진만 다운로드할 수 있습니다. 대부분의 사이트에서는 이것이 최신 사진입니다. 모든 사진을 다운로드하려면 비워두세요."
   },
+  "cced1e5e2207a272": {
+   "source": "<x1/> commits",
+   "text": "<x1/> 커밋"
+  },
   "ccf432f5c2c618e6": {
    "source": "Want subtitles? Pick a language in <g1>Subtitles</g1>. They're saved beside the video, or inside it if you tick <g2>Put them into the video</g2> (see <g3>Subtitles</g3>).",
    "text": "자막을 받으려면 <g1>자막</g1>에서 언어를 선택하세요. 자막은 비디오와 같은 위치에 저장됩니다. <g2>비디오에 포함</g2>을 선택하면 비디오 안에 저장됩니다(<g3>자막</g3> 참조)."
@@ -27610,6 +27674,10 @@
    "source": "If MDM was installed for every account on the computer (the setup run for all users), that registration needs an administrator to change. Your other program, chosen in Windows' <g1>Default apps</g1>, still comes first.",
    "text": "MDM이 컴퓨터의 모든 계정(모든 사용자 대상 설치)용으로 설치된 경우, 해당 설정을 변경하려면 관리자 권한이 필요합니다. Windows <g1>기본 앱</g1>에서 선택한 다른 프로그램이 계속 우선 적용됩니다."
   },
+  "ce5bf471e6fccfb8": {
+   "source": "<g1>Comments</g1><g2><x3/> people</g2>",
+   "text": "<g1>댓글</g1><g2><x3/>명</g2>"
+  },
   "ce6720d5953dad4f": {
    "source": "The previous / next button (greyed ones too: a screen reader says they are unavailable)",
    "text": "이전/다음 버튼 (회색으로 비활성화된 버튼도 포함: 화면 판독기는 사용 불가라고 알림)"
@@ -27653,6 +27721,10 @@
   "ce8618d4437420dc": {
    "source": "To load it by hand instead (a browser that can't use the store, or a build of your own): its files are in the <x1/> folder where MDM is installed: <x2/> if you installed it for yourself, or <x3/> if you installed it for everyone. Every release also has them as their own download, <x4/> (unzip it first).",
    "text": "수동으로 로드하려면(스토어를 사용할 수 없는 브라우저 또는 직접 빌드한 경우): 확장 프로그램 파일은 MDM이 설치된 <x1/> 폴더에 있습니다. 자신을 위해 설치했다면 <x2/>에, 모든 사용자를 위해 설치했다면 <x3/>에 있습니다. 모든 릴리스에는 자체 다운로드 파일인 <x4/>도 있습니다(먼저 압축을 풀어야 합니다)."
+  },
+  "ce88fb7256bd77af": {
+   "source": "The Android app is out as an APK from GitHub, the full edition. A Google Play edition follows when its listing is public. Star the project on GitHub, and <g1>Watch → Custom → Releases</g1> there tells you when it is.",
+   "text": "Android 앱 전체 기능 버전이 GitHub에서 APK로 출시되었습니다. 등록이 공개되면 Google Play 버전도 출시될 예정입니다. GitHub에서 프로젝트에 스타를 누르고 <g1>Watch → Custom → Releases</g1>를 설정하면 출시 소식을 받아보실 수 있습니다."
   },
   "ce9727469527dc7e": {
    "source": "Control your downloads from your phone — Mister Download Manager",
@@ -28173,10 +28245,6 @@
   "d2c7f74b36e0276f": {
    "source": "Options → Connection → Site rules... → New: one site's settings.",
    "text": "옵션 → 연결 → 사이트 규칙... → 새로 만들기: 특정 사이트의 설정입니다."
-  },
-  "d2c89ce7d7288628": {
-   "source": "<g1>Windows 10 or 11</g1>, 64-bit; about 100 MB of disk space.",
-   "text": "<g1>Windows 10 또는 11</g1>, 64비트, 디스크 여유 공간 약 100 MB."
   },
   "d2cf6aef8c423667": {
    "source": "A sound-only choice (<g1>Audio only</g1>, MP3, Opus, FLAC) has no subtitles.",
@@ -28730,6 +28798,10 @@
    "source": "Only the subtitle files are saved, as they would be beside the video: SRT with ffmpeg, the site's own format (often WebVTT, <x1/>) without it. The video and its sound aren't downloaded.",
    "text": "비디오와 함께 저장될 때와 마찬가지로 자막 파일만 저장됩니다. ffmpeg가 있으면 SRT 형식으로, 없으면 사이트 자체 형식(주로 WebVTT, <x1/>)으로 저장됩니다. 비디오 영상과 음성은 다운로드되지 않습니다."
   },
+  "d65efc937a364b03": {
+   "source": "<x1/> issue",
+   "text": "<x1/> 이슈"
+  },
   "d663f408764b1150": {
    "source": "Replay",
    "text": "재생"
@@ -28797,10 +28869,6 @@
   "d6e8e0aa63b8b40e": {
    "source": "<g1>The download list's progress moves at one steady pace.</g1> While a download ran, the list redrew four times a second on its own, but every movement of the mouse over the window drew a frame too: the downloaded bytes and the % raced while the pointer moved and slowed down again when it stopped, so the list looked stuck next to it. They now change on a steady clock, four times a second, whatever the mouse does, and the list redraws as that clock ticks. The speed still changes twice a second, so it can be read (<g2>#1441</g2>; thanks to <g3>@rohan-rusho</g3>).",
    "text": "<g1>다운로드 목록의 진행률이 일정한 속도로 표시됩니다.</g1> 다운로드 진행 중에 목록이 초당 4회 자체적으로 새로고침되었으나, 창 위에서 마우스를 움직일 때마다 프레임이 추가로 그려져 포인터가 움직이면 다운로드된 바이트와 %가 빠르게 바뀌고 멈추면 느려져 목록이 멈춘 것처럼 보였습니다. 이제 마우스 동작과 무관하게 초당 4회 일정하게 바뀌며 목록도 이에 맞춰 새로고침됩니다. 속도는 알아보기 쉽도록 이전처럼 초당 2회 바뀝니다(<g2>#1441</g2>, <g3>@rohan-rusho</g3> 님께 감사드립니다)."
-  },
-  "d6f5360e73386195": {
-   "source": "A playlist's or channel's videos, one line each as they're listed: its place, length, title and address. Then how many were listed, and yt-dlp's last warning when it gave one (a list that came short says why there: yt-dlp gave up on the site's next page).",
-   "text": "재생목록이나 채널의 비디오 목록입니다. 나열된 순서대로 순번, 길이, 제목, 주소가 한 줄씩 표시됩니다. 그 뒤에 나열된 총 개수가 나오고, 경고가 발생한 경우 yt-dlp의 마지막 경고가 표시됩니다(목록을 끝까지 가져오지 못한 경우 여기에 이유가 표시되며, 대개 yt-dlp가 사이트의 다음 페이지 처리를 중단한 경우입니다)."
   },
   "d6f7e49bf7283d95": {
    "source": "It's for computers and Android phones: open this page on your computer to download it.",
@@ -29426,6 +29494,10 @@
    "source": "Your system's accent colour and contrast setting, followed as you change them, on Windows, Linux and macOS.",
    "text": "Windows, Linux, macOS에서 시스템의 강조 색상과 대비 설정을 변경하면 그에 따라 MDM도 변경됩니다."
   },
+  "dbab8b4481017dcc": {
+   "source": "Mister Download Manager for Android — free download manager app, the APK to download, Google Play later",
+   "text": "Android용 Mister Download Manager — 무료 다운로드 관리자 앱, APK 다운로드, Google Play 출시 예정"
+  },
   "dbb6b970d325294a": {
    "source": "Errors",
    "text": "오류"
@@ -29929,6 +30001,10 @@
   "dfd70af5511d2abd": {
    "source": "Acceleration and resume",
    "text": "가속 및 다시 시작"
+  },
+  "dfe77503dfcb4041": {
+   "source": "<g1>setup-win7-x64.exe</g1> · <g2>portable-win7-x64.zip</g2> · <g3>win7-x64.zip</g3>",
+   "text": "<g1>setup-win7-x64.exe</g1> · <g2>portable-win7-x64.zip</g2> · <g3>win7-x64.zip</g3>"
   },
   "dfec523ecc92d893": {
    "source": "In MDM, open Tasks → Download video from a page, paste the address into Page address and click Look up. Pasting it into Add URL (Ctrl+N) works too.",
@@ -30478,10 +30554,6 @@
    "source": "Every other option of aria2's own is accepted and left to MDM's settings; a name aria2 doesn't know is refused, as aria2 refuses it.",
    "text": "aria2 자체의 다른 모든 옵션은 허용되며 MDM 설정에 맡겨집니다; aria2가 알지 못하는 이름은 aria2가 거부하는 것처럼 거부됩니다."
   },
-  "e3ead98b57025441": {
-   "source": "The older version removes from the system's keychain the passwords and keys its own list doesn't name, so after going back to it, the passwords of Sites Logins, the proxy and debrid accounts may need typing again.",
-   "text": "이전 버전은 자체 목록에 없는 암호와 키를 시스템 키체인에서 제거하므로, 이전 버전으로 되돌린 후에는 사이트 로그인, 프록시, 디브리드 계정의 암호를 다시 입력해야 할 수 있습니다."
-  },
   "e3eba271b7c54f2e": {
    "source": "Options → Accounts",
    "text": "옵션 → 계정"
@@ -30881,6 +30953,10 @@
   "e6d677c76529ac72": {
    "source": "<g1>#1</g1><g2>Rust</g2>",
    "text": "<g1>#1</g1><g2>Rust</g2>"
+  },
+  "e6e4ffbd1a17c7e8": {
+   "source": "<x1/> pull request",
+   "text": "<x1/> 풀 리퀘스트"
   },
   "e6e9f590b183bea4": {
    "source": "Link grabber: paste many links, MDM groups them, checks which are online, and extracts archives when they arrive.",
@@ -31310,10 +31386,6 @@
    "source": "Your phone, too<x1/>",
    "text": "스마트폰에서도 사용 가능<x1/>"
   },
-  "e9cb3af19d1591d9": {
-   "source": "Commits",
-   "text": "커밋"
-  },
   "e9cb93b41503bd76": {
    "source": "A helper you can check",
    "text": "확인할 수 있는 도우미"
@@ -31678,10 +31750,6 @@
    "source": "A theme is one small text file in <g1>TOML</g1> (or JSON, <x2/>; or a <g3>colour scheme</g3>, <x4/>). It names only what it changes; everything else comes from the theme it <x5/>:",
    "text": "테마는 <g1>TOML</g1>(또는 JSON, <x2/>; 또는 <g3>색 구성표</g3>, <x4/>) 형식의 작은 텍스트 파일입니다. 변경하는 내용만 명시하며, 나머지 모든 것은 <x5/>하는 테마에서 가져옵니다."
   },
-  "ec93af593b77695c": {
-   "source": "Last updated 2026-12-19",
-   "text": "마지막 업데이트: 2026-12-19"
-  },
   "ec99486fc82e0b86": {
    "source": "Options",
    "text": "옵션"
@@ -31737,6 +31805,10 @@
   "ece3601cb88a5ef9": {
    "source": "Safari lets an extension neither see nor stop the browser's downloads, so what works differs from the other browsers:",
    "text": "Safari는 확장 프로그램이 브라우저의 다운로드를 보거나 중지하도록 허용하지 않으므로 다른 브라우저와 작동 방식이 다릅니다."
+  },
+  "ece98002476bc0b7": {
+   "source": "Last updated 2026-12-14",
+   "text": "마지막 업데이트: 2026-12-14"
   },
   "ece9fd24c79f10c2": {
    "source": "The windows are the ones described in this help, with the desktop's fonts, file icons and title bars:",
@@ -32322,6 +32394,10 @@
    "source": "The computer has to be asleep, not shut down. On Windows the power plan must allow wake timers: the Scheduler says when it doesn't, and <g1>Change</g1> opens the setting. On Linux an administrator allows it once. On macOS only an administrator can schedule a wake, so the option is greyed there. MDM never asks for an administrator's password.",
    "text": "컴퓨터는 종료된 상태가 아니라 절전 모드 상태여야 합니다. Windows에서는 전원 관리 옵션에서 절전 모드 해제 타이머를 허용해야 합니다. 예약 관리자는 허용되지 않을 때 이를 알려주며, <g1>변경</g1>을 클릭하면 설정이 열립니다. Linux에서는 관리자가 한 번 허용해야 합니다. macOS에서는 관리자만 절전 모드 해제를 예약할 수 있으므로, 해당 옵션은 비활성화됩니다. MDM은 관리자 암호를 요청하지 않습니다."
   },
+  "f0af16f8827248d2": {
+   "source": "<g1>.AppImage</g1> · <g2>.deb</g2> · <g3>.rpm</g3> · <g4>.tar.gz</g4>",
+   "text": "<g1>.AppImage</g1> · <g2>.deb</g2> · <g3>.rpm</g3> · <g4>.tar.gz</g4>"
+  },
   "f0b76ef96c87284c": {
    "source": "<g1>The end of a download no longer waits on a quiet connection</g1> (<g2>#2334</g2>): one that went quiet without dropping (a Wi-Fi hiccup, a busy route, a server slow to answer) held the last part for up to 30 seconds. It now opens again after about 2 seconds, and a connection that has finished its own part takes over the rest. A connection waiting for a busy disk isn't quiet: it is never reopened for that.",
    "text": "<g1>다운로드 완료 시 응답이 없는 연결을 기다리지 않음</g1>(<g2>#2334</g2>): 연결이 완전히 끊어지지 않은 채 응답이 멈춘 경우(Wi-Fi 일시 끊김, 혼잡한 네트워크 경로, 서버 응답 지연 등) 마지막 부분이 최대 30초 동안 멈춰 있던 문제를 수정했습니다. 이제 약 2초 후에 연결을 다시 열고, 자신의 분량을 마친 다른 연결이 남은 부분을 이어받습니다. 디스크 사용량이 많아 대기 중인 연결은 응답 없음 상태가 아니므로 다시 열지 않습니다."
@@ -32361,6 +32437,10 @@
   "f0ff5ae3081fa8a5": {
    "source": "<g1>Proxy</g1> — <g2>As in Options</g2> (the default: <g3>Options → Proxy / Socks</g3> decides), <g4>No proxy</g4> (straight to the site, whatever Options says), or <g5>This proxy:</g5> one of its own, typed as a download's own proxy is, <x6/>, <x7/>, <x8/>, <x9/> (<x10/> to have the proxy look the site's name up). <g11>Proxy user</g11> and <g12>Password</g12> are its login, if it needs one; the password is kept with MDM's other passwords (in the system's keychain), never in the settings file as it is. This replaces switching Options back and forth, or writing a proxy auto-config script, when only some sites need a proxy.",
    "text": "<g1>프록시</g1> — <g2>옵션에서와 같이</g2>(기본값: <g3>옵션 → 프록시/SOCKS</g3>에서 결정), <g4>프록시 없음</g4>(옵션 설정과 관계없이 사이트로 직접 연결), 또는 <g5>이 프록시:</g5> 다운로드 자체 프록시와 같이 입력된 자체 프록시 중 하나 <x6/>, <x7/>, <x8/>, <x9/>(<x10/>는 프록시가 사이트 이름을 조회하도록 함). <g11>프록시 사용자</g11> 및 <g12>암호</g12>는 필요한 경우 로그인 정보입니다. 암호는 MDM의 다른 암호와 함께(시스템 키체인에) 보관되며, 설정 파일에는 그대로 저장되지 않습니다. 이는 일부 사이트만 프록시가 필요할 때 옵션을 계속 변경하거나 프록시 자동 구성 스크립트를 작성하는 대신 사용됩니다."
+  },
+  "f10113695e758efd": {
+   "source": "A playlist's or channel's videos, one line each as they're listed: its place, length, title and address.",
+   "text": "재생목록이나 채널의 동영상 정보를 사이트에 표시된 순서대로 한 줄씩 표시합니다. 항목 위치, 길이, 제목, 주소가 포함됩니다."
   },
   "f1049590a0018070": {
    "source": "<g1>Started with the computer, MDM waits in the notification area</g1> (<g2>#226</g2>): with <g3>Options → General → Launch Mister Download Manager on startup</g3>, MDM no longer opens its window in front at every sign-in. It starts hidden, its icon in the notification area, with its downloads, queues, Scheduler and browser hand-overs running; its icon, or starting MDM again, shows the window as before. The same on Linux and macOS; where no notification area shows MDM's icon (some Linux desktops), it starts minimized, and the option's tooltip says so (it waits for one up to 30 seconds after its icon is made, its window hidden: a desktop's can come up after MDM at sign-in). The startup entry now passes <x4/> (new on the <g5>command line</g5>); an entry written by an earlier version or its installer is written again at the next start, and the installer writes the new one.",
@@ -32478,6 +32558,10 @@
    "source": "Dark mode no longer draws a bright white line under the menu bar, across the whole window, in the Classic and Native themes (<g1>#379</g1>).",
    "text": "클래식 및 기본 테마의 다크 모드에서 메뉴 모음 아래 창 전체를 가로지르는 밝은 흰색 선이 더 이상 표시되지 않습니다(<g1>#379</g1>)."
   },
+  "f1e5fd56626cd5d4": {
+   "source": "The torrent can only write into files MDM has checked, however it starts (<g1>Download Now</g1>, <g2>Resume</g2>, the Files tab, <g3>Recheck</g3>, or when MDM opens). If a file is at one of its paths and MDM did not make it (saved there after the torrent was added, replaced while the torrent was stopped, or moved to another drive by something other than MDM), MDM asks before using it. <g4>Yes</g4> lets the torrent use the file and write into it, and MDM never deletes it; <g5>No</g5> leaves it as it is and the torrent does not start. Starting it again asks again. An empty file is asked about too (a <x6/>, or a file another program has just made and is about to write). If you replace a file while its torrent is stopped, starting the torrent adds it again on the file that is there now, so what you agreed to is what it writes to. When MDM opens, finished torrents are shared again only if their files are as MDM left them; one with a file that would need your permission is left stopped, and MDM asks nothing then.",
+   "text": "토렌트는 MDM이 확인한 파일에만 쓸 수 있습니다. 시작 방식에 관계없이(<g1>지금 다운로드</g1>, <g2>다시 시작</g2>, 파일 탭, <g3>다시 확인</g3>, 또는 MDM이 열릴 때). 파일이 해당 경로 중 하나에 있고 MDM이 만들지 않은 경우(토렌트 추가 후 저장되었거나, 토렌트가 중지된 동안 교체되었거나, MDM이 아닌 다른 것에 의해 다른 드라이브로 이동된 경우), MDM은 사용하기 전에 묻습니다. <g4>예</g4>를 선택하면 토렌트가 파일을 사용하고 쓸 수 있으며 MDM은 절대 삭제하지 않습니다. <g5>아니요</g5>를 선택하면 파일은 그대로 유지되고 토렌트는 시작되지 않습니다. 다시 시작하면 다시 묻습니다. 빈 파일도 묻습니다(<x6/> 또는 다른 프로그램이 방금 만들고 쓰려고 하는 파일). 토렌트가 중지된 동안 파일을 교체하면 토렌트를 시작할 때 현재 있는 파일에 다시 추가되므로, 동의한 파일에 쓰게 됩니다. MDM이 열릴 때, 완료된 토렌트는 MDM이 남겨둔 파일과 동일한 경우에만 다시 공유됩니다. 사용자의 허가가 필요한 파일이 있는 토렌트는 중지된 상태로 남겨지며, MDM은 그때 아무것도 묻지 않습니다."
+  },
   "f1ee92efff9ac821": {
    "source": "<g1>Menus on macOS and Linux</g1>: clicking a menu item did nothing (the click moved the focus to the menu's own window, which closed it first). The list's right-click menu and the toolbar's drop-downs had the same fault.",
    "text": "<g1>macOS 및 Linux의 메뉴</g1>: 메뉴 항목을 클릭해도 작동하지 않았습니다. 클릭하면 포커스가 메뉴 자체 창으로 이동하면서 메뉴가 먼저 닫혔기 때문입니다. 목록의 마우스 오른쪽 버튼 메뉴와 도구 모음의 드롭다운에도 같은 문제가 있었습니다."
@@ -32513,6 +32597,10 @@
   "f2488c7393eeb6e4": {
    "source": "<g1>Confirm before deleting downloads</g1> asks before taking downloads off the list. On by default. <g2>Don't show this dialog again</g2> in that question turns it off; ticking it here turns it back on.",
    "text": "<g1>다운로드 삭제 전 확인</g1>을 켜면 목록에서 다운로드를 제거하기 전에 확인 메시지를 표시합니다. 기본값은 켜짐입니다. 확인 창에서 <g2>이 대화 상자를 다시 표시 안 함</g2>을 선택하면 꺼지며, 여기서 다시 선택하면 켤 수 있습니다."
+  },
+  "f24eab831e3ae6ec": {
+   "source": "<g1>Android · APK</g1><g2>Full version · works on any phone</g2>",
+   "text": "<g1>Android · APK</g1><g2>정식 버전 · 모든 스마트폰 지원</g2>"
   },
   "f25612dbbaabbb5b": {
    "source": "Videos protected with DRM (most paid streaming services) can't be downloaded, and MDM doesn't try. The browser extension's <g1>Media on this page</g1> shows such a stream as <g2>Protected</g2> and doesn't send it.",
@@ -33206,6 +33294,10 @@
    "source": "<g1>Add the trackers of this public list to public torrents</g1> is off by default. While it is on, every public torrent also asks the trackers of a public tracker list, so it finds peers sooner, above all an old torrent whose own trackers have gone quiet. The list is <g2>ngosang/trackerslist</g2>'s best trackers unless you type another address in the box. MDM fetches it once a day. A private torrent never gets them, and turning it off doesn't take away the trackers already added.",
    "text": "<g1>공개 토렌트에 이 공개 목록의 트래커 추가</g1>는 기본적으로 꺼져 있습니다. 이 옵션을 켜면 모든 공개 토렌트가 공개 트래커 목록의 트래커에도 접속하여 피어를 더 빨리 찾습니다. 특히 자체 트래커가 비활성화된 오래된 토렌트에 유용합니다. 입력 상자에 다른 주소를 적지 않으면 <g2>ngosang/trackerslist</g2>의 추천 트래커 목록을 사용합니다. MDM은 목록을 하루에 한 번 가져옵니다. 비공개 토렌트에는 적용되지 않으며, 옵션을 꺼도 이미 추가된 트래커는 삭제되지 않습니다."
   },
+  "f821c9c149c3e050": {
+   "source": "<x1/> comments",
+   "text": "<x1/> 댓글"
+  },
   "f8222c1fde43a980": {
    "source": "Downloads added together, such as a playlist, a batch or the links you start from <g1>Link grabber</g1> (the browser's <g2>Download all links</g2> too), open no <g3>Download complete</g3> each: one <g4>Downloads complete</g4> window comes when all of them are done, saying how many finished and listing those that failed, with <g5>Open folder</g5> and <g6>Show in list</g6>. Downloads you add one by one each show their own <g7>Download complete</g7>, also when a queue starts them. For example, three links started together from Link grabber end with one <g8>Downloads complete</g8>; the same three added one after the other end with three <g9>Download complete</g9> windows.",
    "text": "재생목록, 일괄 다운로드, <g1>링크 그래버</g1>에서 시작한 링크(브라우저의 <g2>모든 링크 다운로드</g2> 포함)처럼 한꺼번에 추가된 다운로드는 <g3>다운로드 완료</g3> 창이 각각 열리지 않습니다. 모든 작업이 끝나면 완료된 개수와 실패한 항목 목록, <g5>폴더 열기</g5> 및 <g6>목록에 표시</g6> 버튼이 포함된 <g4>다운로드 완료</g4> 창 하나만 나타납니다. 하나씩 추가한 다운로드는 대기열에서 시작되더라도 각각 개별 <g7>다운로드 완료</g7> 창이 표시됩니다. 예를 들어 링크 그래버에서 링크 3개를 한꺼번에 시작하면 <g8>다운로드 완료</g8> 창 1개로 끝나지만, 동일한 링크 3개를 차례대로 추가하면 <g9>다운로드 완료</g9> 창이 3개 열립니다."
@@ -33281,10 +33373,6 @@
   "f8c444517ab946e2": {
    "source": "From the plain zip",
    "text": "일반 zip 파일에서"
-  },
-  "f8c4cbcd0e6ec49d": {
-   "source": "The torrent can only write into files MDM has checked, however it starts (<g1>Download Now</g1>, <g2>Resume</g2>, the Files tab, <g3>Recheck</g3>, or when MDM opens). If a file is at one of its paths and MDM did not make it (saved there after the torrent was added, replaced while the torrent was stopped, or moved to another drive by something other than MDM), MDM asks before using it. <g4>Yes</g4> lets the torrent use the file and write into it, and MDM never deletes it; <g5>No</g5> leaves it as it is and the torrent does not start. Starting it again asks again. An empty file is asked about too (a <x6/>, or a file another program has just made and is about to write). If you replace a file while its torrent is stopped, starting the torrent adds it again on the file that is there now, so what you agreed to is what it writes to. When MDM opens, finished torrents are shared again only if their files are as MDM left them; one with a file that would need your permission, or a file that is gone (deleted, or moved away by something other than MDM), is not shared, and MDM asks nothing then: sharing never downloads anything. <g7>Recheck</g7> shows what is missing, and <g8>Resume</g8> then downloads it. If a finished torrent finds pieces missing while it is shared, it stops and says so in its event log; <g9>Resume</g9> downloads them again.",
-   "text": "어떤 방식으로 시작되든(<g1>지금 다운로드</g1>, <g2>다시 시작</g2>, 파일 탭, <g3>Recheck</g3>, 또는 MDM 실행 시) 토렌트는 MDM이 확인한 파일에만 쓸 수 있습니다. 해당 경로에 파일이 이미 있고 MDM이 생성한 것이 아니라면(토렌트 추가 후 해당 위치에 저장되었거나, 토렌트가 중지된 동안 교체되었거나, MDM 외부 프로그램에 의해 다른 드라이브로 이동된 경우), MDM은 해당 파일을 사용하기 전에 확인을 요청합니다. <g4>예</g4>를 선택하면 토렌트가 파일을 사용하고 그 안에 쓰기를 진행하며, MDM은 해당 파일을 절대 삭제하지 않습니다. <g5>No</g5>를 선택하면 파일을 그대로 유지하고 토렌트는 시작되지 않습니다. 토렌트를 다시 시작하면 확인 창이 다시 나타납니다. 빈 파일(<x6/> 또는 다른 프로그램이 방금 생성하여 쓰기를 시작하려는 파일)의 경우에도 확인을 요청합니다. 토렌트가 중지된 동안 파일을 교체하면, 토렌트를 시작할 때 현재 존재하는 파일에 다시 추가되므로 동의한 파일에만 쓰기가 적용됩니다. MDM이 열릴 때 완료된 토렌트는 파일이 MDM이 남겨둔 상태 그대로일 때만 다시 공유됩니다. 사용자의 권한이 필요한 파일이 있거나 파일이 사라진(삭제되었거나 MDM 외부 프로그램에 의해 이동된) 토렌트는 공유되지 않으며, 이때 MDM은 아무것도 묻지 않습니다. 공유 작업 중에는 아무것도 다운로드되지 않습니다. <g7>Recheck</g7>를 누르면 누락된 부분이 표시되며, 이후 <g8>다시 시작</g8>을 누르면 해당 부분을 다운로드합니다. 완료된 토렌트가 공유 중에 누락된 조각을 발견하면 중지되고 이벤트 로그에 이를 기록합니다. 이때 <g9>다시 시작</g9>을 누르면 해당 조각을 다시 다운로드합니다."
   },
   "f8e0a9e7ee529ff0": {
    "source": "Select <g1>Main download queue</g1> on the left. The <g2>Schedule</g2> tab opens.",
@@ -33394,6 +33482,10 @@
    "source": "Coming from another download manager",
    "text": "다른 다운로드 관리자에서 가져오기"
   },
+  "f9a8db1326e07676": {
+   "source": "<x1/> issues",
+   "text": "<x1/> 이슈"
+  },
   "f9b1393934105e30": {
    "source": "Yes. The portable download is a zip: unzip it anywhere, a USB stick included, and run it. Your downloads list and settings stay in its own <x1/> folder, so nothing is written to the computer. See <g2>Portable mode</g2>.",
    "text": "네. 휴대용 다운로드는 zip 파일입니다. USB 스틱을 포함하여 어디든 압축을 풀고 실행하십시오. 다운로드 목록과 설정은 자체 <x1/> 폴더에 유지되므로 컴퓨터에 아무것도 기록되지 않습니다. <g2>휴대용 모드</g2>를 참조하십시오."
@@ -33473,6 +33565,10 @@
   "fa55ccb9217efbb9": {
    "source": "Replaces the programs in their folder (a portable copy's <x1/> folder is kept).",
    "text": "해당 폴더의 프로그램을 교체합니다(포터블 복사본의 <x1/> 폴더는 유지됩니다)."
+  },
+  "fa576192df4bf13c": {
+   "source": "Adds an http, https, ftp or ftps address and starts it, or only queues it (into the main queue by default, or a designated queue). It can say which folder, file name and category to use, the checksum the finished file must have, in the same form as the command line's <x1/> (hex MD5, SHA-1, SHA-256, SHA-512 or CRC32, optionally named, e.g. <x2/>), and a custom Referer, User-Agent, or Cookie header. A magnet link opens <g3>Add torrent</g3> in MDM, for you to choose the files.",
+   "text": "http, https, ftp 또는 ftps 주소를 추가하고 다운로드를 시작하거나, 대기열에 추가합니다(기본적으로 메인 대기열 또는 지정된 대기열). 사용할 폴더, 파일 이름, 카테고리, 완료된 파일이 가져야 할 체크섬(명령줄의 <x1/>과 동일한 형식, 예: <x2/>와 같이 선택적으로 이름이 지정된 16진수 MD5, SHA-1, SHA-256, SHA-512 또는 CRC32), 그리고 사용자 지정 Referer, User-Agent 또는 Cookie 헤더를 지정할 수 있습니다. 마그넷 링크는 MDM에서 <g3>토렌트 추가</g3>를 열어 파일을 선택할 수 있게 합니다."
   },
   "fa5983ecf8199d6b": {
    "source": "<g1>macOS</g1>: open the <g2>.dmg</g2> and drag Mister Download Manager to Applications, then right-click it and choose <g3>Open</g3> the first time.",
@@ -34117,10 +34213,6 @@
   "fe5f5f847ef5514f": {
    "source": "<g1>Browser integration needs the installer.</g1> The browser finds MDM's helper through the registry, so a portable copy can't take downloads from the browser. Use <g2>Add URL</g2>, the clipboard or the drop target instead (see <g3>Adding downloads</g3>).",
    "text": "<g1>브라우저 통합에는 설치 프로그램이 필요합니다.</g1> 브라우저는 레지스트리를 통해 MDM 도우미를 찾으므로 휴대용 버전은 브라우저에서 다운로드를 가져올 수 없습니다. 대신 <g2>URL 추가</g2>, 클립보드 또는 드롭 대상을 사용하세요(<g3>다운로드 추가</g3> 참조)."
-  },
-  "fe60e0f88902a944": {
-   "source": "Windows 10/11, Linux and macOS; <g1>Android (APK, with version 0.6)</g1>",
-   "text": "Windows 10/11, Linux, macOS, <g1>Android(APK, 버전 0.6부터)</g1>"
   },
   "fe6f23571043ef42": {
    "source": "a file's progress counts every piece: a file after an empty one in the same piece never reached 100 %;",
