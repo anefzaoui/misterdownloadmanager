@@ -3160,6 +3160,15 @@ impl App {
             start,
         );
         app.zoom = zoom;
+        // A list brought back after an older MDM couldn't read it (#3043) is saved at once: the
+        // next start finds it as this version left it. (Read before the log opened: said here.)
+        if store::restored_at_load() {
+            tracing::warn!(
+                "the list: an older MDM couldn't read it and started its own: brought back, with \
+                 the downloads it added (the older one's list kept as downloads.json.older-*.bak)"
+            );
+            app.dirty = true;
+        }
         // The chosen network adapter (#35) before the first frame's commands, which run before
         // the clock's `network_adapter_tick`: a torrent session a magnet link started then was
         // held to no adapter.
@@ -3182,6 +3191,14 @@ impl App {
         if let Err(why) = app.cnl.listen(app.settings.cnl_on) {
             // i18n: title of the notice when Click'n'Load couldn't start
             app.notice = Some((crate::i18n::mark("Click'n'Load"), why));
+        }
+        // The list wasn't read as it stood (damaged, or unreadable): said once, not left for
+        // the person to find downloads missing.
+        if app.notice.is_none()
+            && let Some(trouble) = crate::store::take_trouble()
+        {
+            // i18n: title of the notice at the start when the download list was damaged
+            app.notice = Some((crate::i18n::mark("Download list"), trouble.said()));
         }
         app.rss = crate::rss::Store::path()
             .map(|p| crate::rss::Store::load(&p))
@@ -5612,6 +5629,12 @@ impl App {
             // starts again (renderer.rs).
             #[cfg(gpu)]
             "renderer-lost" if crate::offscreen() => crate::renderer::test_device_lost(),
+            // `gpu-busy:<ms>`: that much work queued on the graphics card, as a card held up by
+            // its driver does (#3345's checks: a new window doesn't wait for it).
+            #[cfg(gpu)]
+            "gpu-busy" if crate::offscreen() => {
+                crate::renderer::test_gpu_busy(tab.parse().unwrap_or(5000));
+            }
             // The first start's setup, at its first step or at the one named (setup:helpers);
             // `helpers` is its helpers' step (the window that offered them before #1839).
             // The phone: its own first start, the Welcome page (setup.rs's window is the desktop's).
@@ -10308,8 +10331,11 @@ impl App {
         // while it is first read: a browser's look-up is then not shared, the window looks up).
         let merge = crate::helperstatus::latest().is_some_and(|s| s.found.ffmpeg.is_some());
         let (dialog, shared) = match page {
+            // The folder and file name an automation request gave (#3163); the browser's
+            // button gives neither.
             Some((page, cmd)) => (
-                crate::videodlg::VideoDialog::for_page(dir, page, cmd.clone()),
+                crate::videodlg::VideoDialog::for_page(dir, page, cmd.clone())
+                    .with_given(cmd.dir.as_deref(), cmd.name.as_deref()),
                 self.lookups
                     .lock()
                     .for_dialog(page, &cmd, merge, std::time::Instant::now()),
@@ -12326,6 +12352,11 @@ impl App {
             self.dirty = true;
             return line(&ApiAnswer { api: on });
         }
+        // A video's page from the MCP server's add_download (#3163), asking whether Download
+        // video opened: whatever the automation API's switch, as an add.
+        if !cmd.remote && cmd.video_page.is_some() && cmd.video_page_answer {
+            return self.answer_video_page(cmd, ctx);
+        }
         // An add carrying the checksum its finished file must have (the command line's
         // `--checksum`): read before the automation API's switch, as an add itself is — the
         // command line's `/d` adds with the switch off. One that can't be read is answered
@@ -12618,6 +12649,37 @@ impl App {
             });
         }
         self.handle_command(cmd.clone(), ctx);
+        line(&AddAnswer::default())
+    }
+
+    /// A video's page sent with `video_page_answer` (the MCP server's add_download, #3163): the
+    /// Download video window opens for it as for the browser's button, and the answer says it
+    /// did. Without a window (`--headless`), or in an edition that doesn't download from the
+    /// site, nothing opens and the answer says why.
+    fn answer_video_page(&mut self, cmd: &ipc::Command, ctx: &egui::Context) -> String {
+        use ipc::api::{AddAnswer, ErrorAnswer, line};
+        let page = cmd.video_page.as_deref().unwrap_or_default();
+        if let Some(why) = crate::edition::refused(page) {
+            return line(&ErrorAnswer {
+                error: why,
+                code: None,
+            });
+        }
+        if self.headless {
+            return line(&ErrorAnswer {
+                error: "MDM runs without a window (headless), so the Download video window can't \
+                        open"
+                    .into(),
+                code: Some(ipc::api::NO_WINDOW.into()),
+            });
+        }
+        self.handle_command(cmd.clone(), ctx);
+        // An answered command skips the frame's unhide for commands that open a window (macOS:
+        // a hidden app draws none), as the quality menu's choice does.
+        #[cfg(all(target_os = "macos", not(test)))]
+        if !crate::offscreen() {
+            crate::unix::macos_unhide_app();
+        }
         line(&AddAnswer::default())
     }
 
@@ -25163,6 +25225,42 @@ mod add_checksum_tests {
         let error: ipc::api::ErrorAnswer = serde_json::from_str(&answer).unwrap();
         assert_eq!(error.code.as_deref(), Some("bad-request"));
         assert!(again.items.is_empty());
+    }
+
+    /// A video's page from the MCP server's add_download (#3163): Download video opens for it,
+    /// with the folder and file name given, the API's switch off all the same, and nothing is
+    /// added before the user picks a quality. Without a window, nothing opens and the answer
+    /// says `no-window`.
+    #[test]
+    fn a_video_page_that_asks_opens_download_video_or_says_why_not() {
+        let page = "https://www.youtube.com/watch?v=Tg6byXUo8RU";
+        let folder = std::env::temp_dir().join("mdm-3163").join("Clips");
+        let cmd = ipc::Command {
+            video_page: Some(page.into()),
+            video_page_answer: true,
+            dir: Some(folder.display().to_string()),
+            name: Some("Talk.mp4".into()),
+            ..Default::default()
+        };
+        assert!(cmd.wants_reply());
+        let mut shown = app();
+        assert!(!shown.settings.automation_api);
+        let answer = shown.answer(&cmd, &egui::Context::default());
+        let _: ipc::api::AddAnswer = serde_json::from_str(&answer).unwrap();
+        let dialog = shown.video_dlg.as_ref().expect("Download video opened");
+        assert_eq!(dialog.test_page(), page);
+        assert_eq!(dialog.save_folder(), folder);
+        assert!(
+            shown.items.is_empty(),
+            "nothing added before a quality is picked"
+        );
+
+        let mut headless = app();
+        headless.headless = true;
+        let answer = headless.answer(&cmd, &egui::Context::default());
+        let error: ipc::api::ErrorAnswer = serde_json::from_str(&answer).unwrap();
+        assert_eq!(error.code.as_deref(), Some(ipc::api::NO_WINDOW));
+        assert!(headless.video_dlg.is_none() && headless.items.is_empty());
     }
 
     /// Unreadable, the add fails in the API's error shape (`bad-request`) and nothing is listed.

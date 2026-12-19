@@ -3527,6 +3527,15 @@ These ship in a later version, when they're ready.
 
 ### Being built
 
+- ✅ Videos: an encrypted HLS stream whose server sends its key compressed (gzip or deflate) no
+  longer stops with "the key is 36 bytes, not 16"; a playlist or pieces sent compressed are
+  uncompressed too, as browsers and yt-dlp do
+  ([#3430](https://github.com/anefzaoui/misterdownloadmanager/issues/3430), in
+  [#2731](https://github.com/anefzaoui/misterdownloadmanager/issues/2731))
+- ✅ macOS: Download status, Check for updates and the other dialogs have macOS's own title bar
+  again; on macOS 26 and later their title and buttons floated over what was behind them and
+  the bar didn't respond properly (in
+  [#2735](https://github.com/anefzaoui/misterdownloadmanager/issues/2735))
 - ✅ Progress and Download complete windows open where you last moved one of their kind (inside
   the screen, a step further for each one already there), with the stack of download windows on
   or off and after a restart too; a kind never moved still opens in the stack
@@ -3536,6 +3545,11 @@ These ship in a later version, when they're ready.
   one of your downloads can't connect
   ([#3335](https://github.com/anefzaoui/misterdownloadmanager/issues/3335), in
   [#2730](https://github.com/anefzaoui/misterdownloadmanager/issues/2730))
+- ✅ Windows, Linux and macOS: a new window (Download complete, a progress window, a dialog)
+  opens once the graphics card has finished MDM's earlier work, instead of holding MDM's window
+  until then: a busy or held-up card no longer freezes MDM as a download finishes
+  ([#3345](https://github.com/anefzaoui/misterdownloadmanager/issues/3345), in
+  [#2729](https://github.com/anefzaoui/misterdownloadmanager/issues/2729))
 - ✅ Android: Helpers no longer lists Node.js, which has no build for Android and so could only
   fail to install; video pages run their JavaScript with the app's own QuickJS
   ([#3359](https://github.com/anefzaoui/misterdownloadmanager/issues/3359), in
@@ -3563,6 +3577,10 @@ These ship in a later version, when they're ready.
 - ✅ Android: the APKs carry a v1 (JAR) signature too, for package installers that read only
   that kind; the release check requires v1, v2 and v3
   (in [#2736](https://github.com/anefzaoui/misterdownloadmanager/issues/2736))
+- ✅ The download list survives going back to an older MDM: one that can't read it no longer
+  costs it, as the next start of this version brings it back with what was added meanwhile
+  ([#3370](https://github.com/anefzaoui/misterdownloadmanager/issues/3370), in
+  [#3043](https://github.com/anefzaoui/misterdownloadmanager/issues/3043))
 - ✅ Android browser: a page's "open in app" link that MDM itself would take opens in the
   tab, its file downloaded with the page's cookies and back to the page, instead of reaching
   MDM as if another app had shared it (in [#2736](https://github.com/anefzaoui/misterdownloadmanager/issues/2736))
@@ -3619,6 +3637,11 @@ These ship in a later version, when they're ready.
   the Android notes) open their page on the site or the file on GitHub
 - ✅ Website: 0.6.0's pages and the new help pages translated into all 21 languages (each 99.5% or
   more; the few texts left come with the next run)
+- ✅ AI assistants (MCP): `add_download` given a video's page (YouTube, Vimeo, ...) opens the
+  Download video window, with the folder, file name and sign-in it was given, for you to pick the
+  quality, instead of saving the page as a file; MDM started without its window says it can't.
+  MCP tools that look a video up and download it come next
+  ([#3163](https://github.com/anefzaoui/misterdownloadmanager/issues/3163))
 - ✅ Help: how-to guides that answer the questions people ask, each step by step with a picture of
   the window and the control to use ringed: catching or leaving downloads, magnet links and
   seeding, videos and playlists, connections, proxies and retries, queues, folders and archives,
@@ -3642,6 +3665,7 @@ These ship in a later version, when they're ready.
   "See what's sent", the Options switch and sending with retries are in review; putting the relay
   online comes next ([#2707](https://github.com/anefzaoui/misterdownloadmanager/issues/2707))
 - ✅ Tests: `tools/extension/e2e.mjs` writes a marker file when creating its `E2E_WORK` folder, refuses to delete a non-empty folder without it, and rejects drive roots, the repository and user folders ([#2639](https://github.com/anefzaoui/misterdownloadmanager/issues/2639))
+- ✅ Lab: the screenshot script waits for the requested menu and submenu to appear and for the popup to close before the next shot ([#2916](https://github.com/anefzaoui/misterdownloadmanager/issues/2916))
 - ✅ Tests: the Android emulator test installs the next edition only once Android has let go of the last one's files in the Download folder, so its first download is no longer refused at the end ("Operation not permitted") when Android gets to that late
 - ✅ Tests: the check that selectable read-only lines are named by their row compares the lines, not the order the accessibility update lists them in, which differs on 32-bit Windows
 - 🔄 A file name typed too long for its folder (with the files saved beside it while it
@@ -3781,6 +3805,12 @@ These ship in a later version, when they're ready.
   wherever it has a copy of its own for the system; one found on the computer is used only when
   picked in Helpers, or where MDM has none (an old yt-dlp on the `PATH` made every look-up fail)
   (in [#2731](https://github.com/anefzaoui/misterdownloadmanager/issues/2731))
+- ✅ Videos in pieces (HLS, DASH): a piece gone for good from the site (404 or 410, in a new list
+  too, or with no new list to be had) is skipped as yt-dlp skips it, and the download's log says
+  which; the video finishes without those few seconds instead of failing at that piece. The first
+  piece, or several gone one after another, still fail the download
+  ([#3285](https://github.com/anefzaoui/misterdownloadmanager/issues/3285), in
+  [#2731](https://github.com/anefzaoui/misterdownloadmanager/issues/2731))
 
 ### Bugs being looked into
 
