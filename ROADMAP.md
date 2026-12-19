@@ -3633,6 +3633,7 @@ These ship in a later version, when they're ready.
   up again once it is in; the browser's video menu shows the same note
   ([#2973](https://github.com/anefzaoui/misterdownloadmanager/issues/2973), in
   [#2731](https://github.com/anefzaoui/misterdownloadmanager/issues/2731))
+- ✅ The release check flags missing language files, empty translations and blank plural forms.
 - ✅ The texts added for 0.6 (Statistics, torrents, the link grabber, delete options) translated
   into every language, 250 to 300 per language (machine translations, marked for review); the
   release workflow now stops when any language lacks a text
