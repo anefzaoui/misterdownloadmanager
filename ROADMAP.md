@@ -3580,6 +3580,7 @@ These ship in a later version, when they're ready.
   restarts) instead of the folder's path, which Android refuses; a file already there is never
   overwritten ([#3243](https://github.com/anefzaoui/misterdownloadmanager/issues/3243), in
   [#2736](https://github.com/anefzaoui/misterdownloadmanager/issues/2736))
+- ✅ Torrent downloads stay in the browser when requested even if the link encodes the extension and the server supplies a different name.
 - ✅ Torrents: a finished torrent whose files were deleted no longer downloads them again by itself
   when it is shared (Recheck, then Resume, does); one that finds pieces missing while shared stops
   and says so, and Resume downloads them
