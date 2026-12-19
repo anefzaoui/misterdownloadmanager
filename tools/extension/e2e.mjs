@@ -6686,6 +6686,10 @@ thumb.addEventListener("mouseleave", () => { preview.classList.add("off"); docum
       if (earlier.length) await ipc({ action: "delete", ids: earlier.map((d) => d.id) });
       for (const d of earlier) fs.rmSync(d.path, { force: true });
       const before = new Set((await mdmList()).map((d) => d.id));
+      // The Video folder's videos so far (other cases' downloads, a stopped one's pieces): only a
+      // video new after the click would be this one's.
+      const videosIn = () => (fs.existsSync(path.join(downloads, "Video")) ? fs.readdirSync(path.join(downloads, "Video")).filter((f) => /\.(mp4|mkv|ts|webm)$/i.test(f)) : []);
+      const hadVideos = new Set(videosIn());
       await s.mouse(m.subs.x, m.subs.y, "click");
       const item = await until("the subtitles in Mister Download Manager", 60000, async () => {
         const d = (await mdmList()).find((x) => !before.has(x.id));
@@ -6696,7 +6700,7 @@ thumb.addEventListener("mouseleave", () => { preview.classList.add("off"); docum
       if (!/\.srt$/i.test(item.path)) throw new Error(`saved as ${item.path}, not subtitles`);
       const text = fs.readFileSync(item.path, "utf8");
       if (!text.includes("Hallo aus dem Labor.")) throw new Error(`${item.file} isn't the stream's subtitles: ${JSON.stringify(text.slice(0, 120))}`);
-      const videos = fs.readdirSync(path.join(downloads, "Video")).filter((f) => /\.(mp4|mkv|ts|webm)$/i.test(f));
+      const videos = videosIn().filter((f) => !hadVideos.has(f));
       if (videos.length) throw new Error(`a video was saved too: ${videos.join(", ")}`);
       if (WIN && appWindows(pid).includes(VIDEO_WINDOW)) throw new Error("the Download video window opened");
       return `"${m.subs.text}" for the stream with subtitles only; chosen: ${item.file} (${text.split(/\r?\n/).filter(Boolean).length} lines), no video, no window`;
