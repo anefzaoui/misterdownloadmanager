@@ -1504,6 +1504,14 @@ mod tests {
             got.starts_with("yt-dlp's: Refused(\"the playlist: the server answered 403 Forbidden"),
             "{got}"
         );
+        // The lab's refusal kept to one client's address (the Linux test machine's yt-dlp is let
+        // through): MDM's, here 127.0.0.1, is refused only when it is that address.
+        let got = list("/hls/720p/index.m3u8?refuse=403&refuse_from=127.0.0.1");
+        assert!(got.starts_with("yt-dlp's: Refused("), "{got}");
+        assert_eq!(
+            list("/hls/720p/index.m3u8?refuse=403&refuse_from=127.0.0.2"),
+            "3 pieces, browser-like false"
+        );
         assert_eq!(
             list("/hls/720p/gone.m3u8"),
             "failed: the playlist: the server answered 404 Not Found"

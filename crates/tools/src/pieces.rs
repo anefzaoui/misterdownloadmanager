@@ -1097,6 +1097,13 @@ pub async fn download(
         Some(PieceError::Stopped) => return Ended::Stopped,
         // Refused both ways before any piece came (#3370): yt-dlp's to download.
         Some(PieceError::Refused(e)) if !run.came.load(Ordering::SeqCst) => {
+            // Nothing of it in the user's folder then: no empty part file, no pieces' folder
+            // (yt-dlp makes the file its own way).
+            if let (Some(path), Some(joiner), 0) = (&path, &run.joiner, had) {
+                joiner.lock().unwrap().out = None;
+                let _ = std::fs::remove_file(mdm_engine::naming::part_path(path));
+                let _ = std::fs::remove_dir_all(&dir);
+            }
             return Ended::Refused(e);
         }
         Some(
@@ -1311,14 +1318,25 @@ async fn connection(run: Arc<Run>, c: usize) -> Result<(), PieceError> {
                     run.shared.note(format!("Piece {}: {e}", i + 1));
                     let listed_again = forbidden_in.is_some_and(|g| generation > g);
                     forbidden_in.get_or_insert(generation);
-                    if listed_again && run.first_refused(on_browser, &piece.url, &e) {
-                        continue;
+                    // Refused before any piece came, not on the browser-like connection: a bot
+                    // check (#3370) rather than an address that expired, once a new list didn't
+                    // help. Asked the way a browser connects; with no such connection (a build
+                    // without it, Windows 7), yt-dlp's to download.
+                    let first = !on_browser && !run.came.load(Ordering::SeqCst);
+                    if listed_again && first {
+                        if run.first_refused(on_browser, &piece.url, &e) {
+                            continue;
+                        }
+                        return Err(PieceError::Refused(format!("piece {}: {e}", i + 1)));
                     }
                     if relist(&run, generation).await {
                         continue;
                     }
-                    if !listed_again && run.first_refused(on_browser, &piece.url, &e) {
-                        continue;
+                    if first {
+                        if run.first_refused(on_browser, &piece.url, &e) {
+                            continue;
+                        }
+                        return Err(PieceError::Refused(format!("piece {}: {e}", i + 1)));
                     }
                     return Err(PieceError::Dead(e));
                 }
@@ -2816,14 +2834,28 @@ mod tests {
     /// before any piece came, they are yt-dlp's to download (`Ended::Refused`).
     #[test]
     fn first_pieces_refused_come_the_way_a_browser_connects_or_go_to_yt_dlp() {
-        if !browserlike::AVAILABLE {
-            eprintln!("skipped: this build of the engine has no browser-like connection");
-            return;
-        }
         let rt = tokio::runtime::Runtime::new().unwrap();
         let lab = rt
             .block_on(mdm_labserver::LabServer::start(Default::default()))
             .unwrap();
+        // Handed to yt-dlp, nothing of the stream is left in the folder: no empty part file, no
+        // pieces' folder.
+        let left = |dir: &Path| -> Vec<String> {
+            std::fs::read_dir(dir)
+                .unwrap()
+                .filter_map(Result::ok)
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .collect()
+        };
+        if !browserlike::AVAILABLE {
+            // No browser-like connection in this build (Windows 7): yt-dlp's at once.
+            let (list, _) = lab_playlist(&lab, 4, "refuse_programs=403");
+            let dir = tempfile::tempdir().unwrap();
+            let (ended, notes, _) = pieces_of(list.clone(), dir.path(), 2, Some(list));
+            assert!(matches!(ended, Ended::Refused(_)), "{ended:?} {notes:?}");
+            assert_eq!(left(dir.path()), Vec::<String>::new(), "{notes:?}");
+            return;
+        }
         // In a new list too.
         let (list, whole) = lab_playlist(&lab, 4, "refuse_programs=403");
         let dir = tempfile::tempdir().unwrap();
@@ -2855,6 +2887,7 @@ mod tests {
             Ended::Refused(e) => assert!(e.contains("the way a browser connects too"), "{e}"),
             other => panic!("{other:?} {notes:?}"),
         }
+        assert_eq!(left(dir.path()), Vec::<String>::new(), "{notes:?}");
     }
 
     /// `list`'s piece `i` (of [`lab_playlist`]) gone for good: the lab answers it with `status`.

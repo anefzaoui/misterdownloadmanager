@@ -4654,7 +4654,7 @@ fn bot_check_checks(
         )
         .expect("started");
         let end = Instant::now() + Duration::from_secs(180);
-        loop {
+        let p = loop {
             let p = job.progress();
             if p.state != State::Running {
                 break p;
@@ -4662,7 +4662,22 @@ fn bot_check_checks(
             assert!(Instant::now() < end, "still running: {:?}", log_of(&p));
             // sleep-ok: a poll interval; the loop waits for the job's state, with a deadline.
             std::thread::sleep(Duration::from_millis(50));
+        };
+        // The folder holds the video only, the engine's or yt-dlp's after a hand-over: no
+        // empty part file, no pieces' folder left behind (the fake's own notes aside).
+        let notes = ["format.txt", "loaded.txt", "tries.txt"];
+        if let State::Done(file) = &p.state {
+            let mut held: Vec<String> = std::fs::read_dir(out.path())
+                .unwrap()
+                .filter_map(Result::ok)
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .filter(|n| !notes.contains(&n.as_str()))
+                .collect();
+            held.sort();
+            let video = file.file_name().unwrap().to_string_lossy().into_owned();
+            assert!(held == [video], "left behind: {held:?}: {:?}", log_of(&p));
         }
+        p
     };
     let run = |video: String| run_as(video, false);
     let hls = |playlist: &str| {
