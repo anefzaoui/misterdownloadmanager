@@ -503,6 +503,13 @@ pub struct Settings {
     /// kept for an older MDM reading the list, which sends yt-dlp and gallery-dl direct only when
     /// it is on.
     pub proxy_none_chosen: bool,
+    /// Saved by a version where "No proxy/socks" is direct (#2730): a list or a settings text
+    /// without it is switched once ([`Settings::proxy_from_before_2730`]), one with it never
+    /// again, even after 0.6.0 saved the list (an older version keeps the keys it doesn't know,
+    /// #1891) or after an export went back and forth. A new setup has it; a file without it,
+    /// not.
+    #[serde(default)]
+    pub proxy_2730: bool,
     pub proxy_script: String,
     pub proxy_host: String,
     pub proxy_port: String,
@@ -982,6 +989,7 @@ impl Default for Settings {
             // box ticked always did.
             proxy_mode: 1,
             proxy_none_chosen: false,
+            proxy_2730: true,
             proxy_script: String::new(),
             proxy_host: String::new(),
             proxy_port: String::new(),
@@ -1517,6 +1525,8 @@ impl Settings {
             dht: self.torrent_dht,
             lsd: self.torrent_lsd,
             proxy,
+            // "No proxy/socks": the HTTP trackers too, directly (#2730).
+            direct: self.proxy() == mdm_engine::Proxy::Direct,
             blocklist,
             banned: self.banned_peers(),
             // The chosen network adapter (#35, #143); the session takes it again when it starts.
@@ -1583,12 +1593,14 @@ impl Settings {
     /// A list saved before #2730, once as it is loaded: "No proxy/socks" with "Use proxy/socks
     /// from a browser's request if there are download errors" ticked went through the system's
     /// proxy, so it becomes "Use system settings" and goes on as it did (clicked or not). With
-    /// the box unticked it went direct, and stays. Whether it changed.
+    /// the box unticked it went direct, and stays. Never again once [`Settings::proxy_2730`]
+    /// says a version with #2730 had it. Whether it changed.
     pub fn proxy_from_before_2730(&mut self) -> bool {
-        let systems = self.proxy_mode == 0 && self.proxy_from_browser;
+        let systems = !self.proxy_2730 && self.proxy_mode == 0 && self.proxy_from_browser;
         if systems {
             self.proxy_mode = 1;
         }
+        self.proxy_2730 = true;
         systems
     }
 
@@ -1921,8 +1933,8 @@ pub fn dns_choice(
 }
 
 /// The proxy MDM's own downloads go through (its helpers, its updates, a crash report's
-/// symbols): Options → Proxy / Socks, kept in step by the app ([`share_proxy`]); Windows' own
-/// settings in a process without them (the crash monitor).
+/// symbols): Options → Proxy / Socks, kept in step by the app ([`share_proxy`]); the system's
+/// settings in a process that hasn't read them (the crash monitor reads them itself, #2730).
 static OWN_PROXY: std::sync::RwLock<Option<mdm_engine::Proxy>> = std::sync::RwLock::new(None);
 /// The same for Options → Connection → DNS ([`share_dns`]).
 static OWN_DNS: std::sync::RwLock<Option<mdm_engine::DnsChoice>> = std::sync::RwLock::new(None);

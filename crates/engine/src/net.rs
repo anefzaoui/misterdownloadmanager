@@ -218,9 +218,8 @@ pub fn system_proxy(url: &url::Url) -> Option<String> {
 
 /// The system's proxy as a test sets it instead of the system's own settings, so a test never
 /// changes the computer's settings (#2730): [`set_test_system_proxy`] in a test, or
-/// `MDM_TEST_SYSTEM_PROXY=http://127.0.0.1:PORT` (read once; `none`: no proxy at all) for a test
-/// copy of MDM.
-#[derive(Clone)]
+/// `MDM_TEST_SYSTEM_PROXY=http://127.0.0.1:PORT` (read once) for a test copy of MDM.
+#[derive(Clone, Debug, PartialEq)]
 enum TestProxy {
     Unread,
     /// The system's own settings.
@@ -236,13 +235,29 @@ fn test_system_proxy() -> TestProxy {
     if !matches!(now, TestProxy::Unread) {
         return now;
     }
-    let read = match std::env::var("MDM_TEST_SYSTEM_PROXY") {
-        Ok(s) if s.trim().eq_ignore_ascii_case("none") => TestProxy::Set(None),
-        Ok(s) if !s.trim().is_empty() => TestProxy::Set(Some(s.trim().to_owned())),
-        _ => TestProxy::Systems,
-    };
+    let read = test_proxy_from(std::env::var("MDM_TEST_SYSTEM_PROXY").ok().as_deref());
     *TEST_SYSTEM_PROXY.write().unwrap() = read.clone();
     read
+}
+
+/// `MDM_TEST_SYSTEM_PROXY`'s value as the system's proxy: a test's proxy on this computer
+/// (`http://127.0.0.1:PORT`, `http://[::1]:PORT`) and nothing else. Read in every build, it
+/// must never send MDM somewhere else, or around the system's proxy: any other value is the
+/// system's own settings.
+fn test_proxy_from(value: Option<&str>) -> TestProxy {
+    let loopback = value.map(str::trim).and_then(|v| {
+        let u = url::Url::parse(v).ok()?;
+        let here = match u.host()? {
+            url::Host::Ipv4(ip) => ip == std::net::Ipv4Addr::LOCALHOST,
+            url::Host::Ipv6(ip) => ip == std::net::Ipv6Addr::LOCALHOST,
+            url::Host::Domain(_) => false,
+        };
+        (here && u.scheme() == "http" && u.port().is_some()).then(|| v.to_owned())
+    });
+    match loopback {
+        Some(v) => TestProxy::Set(Some(v)),
+        None => TestProxy::Systems,
+    }
 }
 
 /// Tests: the system's proxy is `server` (None: none at all), whatever the computer's settings.
@@ -661,6 +676,38 @@ pub(crate) const CONNECT: Duration = Duration::from_secs(10);
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// #2730: `MDM_TEST_SYSTEM_PROXY` is read in every build, so only a proxy on this computer
+    /// is taken from it; a proxy elsewhere, `none` or anything else leaves the system's own
+    /// settings, never sending MDM somewhere else or around them.
+    #[test]
+    fn the_test_system_proxy_is_on_this_computer_only() {
+        let set = |v: &str| TestProxy::Set(Some(v.to_owned()));
+        for here in ["http://127.0.0.1:3128", "http://[::1]:8080"] {
+            assert_eq!(test_proxy_from(Some(here)), set(here), "{here}");
+        }
+        assert_eq!(
+            test_proxy_from(Some(" http://127.0.0.1:3128 ")),
+            set("http://127.0.0.1:3128")
+        );
+        for elsewhere in [
+            "http://proxy.example.com:8080",
+            "http://192.0.2.7:3128",
+            "http://localhost:3128",
+            "http://127.0.0.1.example.com:3128",
+            "socks5://127.0.0.1:1080",
+            "http://127.0.0.1",
+            "none",
+            "",
+        ] {
+            assert_eq!(
+                test_proxy_from(Some(elsewhere)),
+                TestProxy::Systems,
+                "{elsewhere}"
+            );
+        }
+        assert_eq!(test_proxy_from(None), TestProxy::Systems);
+    }
 
     /// #2228: Windows' manual proxy and the addresses it skips, as Windows writes them; nothing
     /// when it is off.

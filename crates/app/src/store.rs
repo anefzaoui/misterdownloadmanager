@@ -63,9 +63,10 @@ fn upgraded(mut settings: Settings, version: u32) -> Settings {
     if version < 3 {
         // "No proxy/socks" with the browser's box ticked went through the system's proxy before
         // #2730: "Use system settings", once. A list saved since keeps a "No proxy/socks"
-        // chosen again.
+        // chosen again, even saved by 0.6.0 in between (format 2, `proxy_2730` kept).
         settings.proxy_from_before_2730();
     }
+    settings.proxy_2730 = true;
     settings
 }
 
@@ -1933,6 +1934,38 @@ mod tests {
             assert_eq!(saved.proxy_mode, 0, "No proxy/socks kept");
             assert_eq!(saved.proxy(), mdm_engine::Proxy::Direct);
         }
+    }
+
+    /// #2730: "No proxy/socks" chosen in this version, the list then saved by 0.6.0 (format 2,
+    /// with the settings' keys it doesn't know kept, #1891) and read here again: still "No
+    /// proxy/socks", never switched a second time.
+    #[test]
+    fn no_proxy_chosen_stays_after_0_6_0_saved_the_list() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("downloads.json");
+        let chosen = Settings {
+            proxy_mode: 0,
+            proxy_none_chosen: true,
+            ..Settings::default()
+        };
+        let layout = crate::list::ListState::default().layout();
+        save_to(&p, 1, &[], &layout, &chosen, &[]).unwrap();
+        // As 0.6.0 saves it again: format 2, every setting it was given kept.
+        let mut list: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&p).unwrap()).unwrap();
+        assert_eq!(list["settings"]["proxy_2730"], true);
+        list["version"] = 2.into();
+        std::fs::write(&p, list.to_string()).unwrap();
+        let back = load_from(&p, empty()).settings;
+        assert_eq!(back.proxy_mode, 0, "No proxy/socks kept");
+        assert_eq!(back.proxy(), mdm_engine::Proxy::Direct);
+        // Without the key (0.6.0's own list): switched, once.
+        list["settings"]
+            .as_object_mut()
+            .unwrap()
+            .remove("proxy_2730");
+        std::fs::write(&p, list.to_string()).unwrap();
+        assert_eq!(load_from(&p, empty()).settings.proxy_mode, 1);
     }
 
     #[test]
