@@ -5,7 +5,7 @@
 //!
 //! ```json
 //! { "mdm_list_backup": 1, "mdm_version": "0.6.0", "saved": "Dec 11 23:10:00 2026",
-//!   "list_version": 2, "items": [...], "queues": [...], "categories": [...],
+//!   "list_version": 3, "items": [...], "queues": [...], "categories": [...],
 //!   "settings": { "mdm_settings": 1, ... } }
 //! ```
 //!

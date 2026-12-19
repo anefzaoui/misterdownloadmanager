@@ -38,7 +38,8 @@ struct ListFile {
     settings: Settings,
     #[serde(default)]
     queues: Vec<Queue>,
-    /// The list format: 2 since queues default to 4 files at once (D-012).
+    /// The list format: 2 since queues default to 4 files at once (D-012), 3 since "No
+    /// proxy/socks" is direct whatever the browser box says (#2730).
     #[serde(default)]
     version: u32,
     /// The MDM that saved it (its version, `0.6.1`); none before 0.6.1 (#3043).
@@ -55,7 +56,18 @@ fn earlier_settings() -> Settings {
 }
 
 /// The list format written now (a list backup says it too, listbackup.rs).
-pub(crate) const VERSION: u32 = 2;
+pub(crate) const VERSION: u32 = 3;
+
+/// The settings of a list saved in format `version`, as this version reads them.
+fn upgraded(mut settings: Settings, version: u32) -> Settings {
+    if version < 3 {
+        // "No proxy/socks" with the browser's box ticked went through the system's proxy before
+        // #2730: "Use system settings", once. A list saved since keeps a "No proxy/socks"
+        // chosen again.
+        settings.proxy_from_before_2730();
+    }
+    settings
+}
 
 pub struct Loaded {
     pub next_id: u64,
@@ -111,6 +123,8 @@ pub fn settings_only() -> Option<Settings> {
     struct Only {
         #[serde(default)]
         settings: Settings,
+        #[serde(default)]
+        version: u32,
     }
     let p = path()?;
     let read = |p: &Path| {
@@ -118,7 +132,7 @@ pub fn settings_only() -> Option<Settings> {
         let json = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&bytes);
         serde_json::from_slice::<Only>(json)
             .ok()
-            .map(|o| o.settings)
+            .map(|o| upgraded(o.settings, o.version))
     };
     read(&p).or_else(|| {
         [
@@ -328,7 +342,7 @@ fn load_from_noted(p: &Path, mut empty: Loaded) -> (Loaded, Option<Trouble>) {
                     q.files_at_once = 4;
                 }
             }
-            let mut settings = f.settings;
+            let mut settings = upgraded(f.settings, f.version);
             settings.list_known_browsers();
             // An earlier version's default File types, untouched, become today's (#208); a list
             // the user edited stays as it is.
