@@ -2805,6 +2805,15 @@ mod tests {
                 subs_only: false,
             })
         );
+        // The menu's Subtitles only (#2731): passed on as asked, its place beyond every list.
+        let subs_only: Message = serde_json::from_str(
+            r#"{"videoPick":{"token":"abc","choice":1048576,"subsOnly":true}}"#,
+        )
+        .unwrap();
+        let cmd = menu_command(MenuAsk::Pick, &subs_only, &rules, "").unwrap();
+        assert!(cmd.video_pick.is_some_and(|p| p.subs_only
+            && p.sub_lang.is_none()
+            && p.choice == mdm_ipc::SUBS_ONLY_CHOICE));
         // No token: answered without asking the app.
         let blank: Message = serde_json::from_str(r#"{"videoPoll":{"token":" "}}"#).unwrap();
         assert_eq!(

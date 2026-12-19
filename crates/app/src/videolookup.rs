@@ -557,7 +557,8 @@ impl Lookups {
         if s.context.private != private || s.store_id != store(&pick.store_id) {
             return None;
         }
-        if pick.choice >= CHOICES {
+        // Subtitles only (#2731) names no place in the list (`SUBS_ONLY_CHOICE`, beyond it).
+        if !pick.subs_only && pick.choice >= CHOICES {
             return None;
         }
         let merge = s.merge.get().copied().unwrap_or(false);
@@ -2563,7 +2564,7 @@ mod tests {
         let mut l = Lookups::default();
         let now = Instant::now();
         let without = STREAM.replace(r#""subtitles": {"de": [{"name": "German"}]}"#, r#""x": 0"#);
-        let mut ask = |json: &str, idx: usize, sub_lang: Option<&str>| {
+        let mut ask = |json: &str, idx: usize, pick: serde_json::Value| {
             let job = l
                 .begin(
                     &look(SRC, None, None),
@@ -2575,18 +2576,23 @@ mod tests {
             let v = mdm_tools::resolve::parse(json.as_bytes()).unwrap();
             *lock(&job.found) = Found::of(Ok(Looked::Video(v)), false);
             let polled = serde_json::to_value(l.poll(&job.token, now)).unwrap();
-            let pick: VideoPick = serde_json::from_value(serde_json::json!({
-                "token": job.token, "choice": 0, "subs_only": true, "sub_lang": sub_lang,
-            }))
-            .unwrap();
+            let mut pick = pick;
+            pick["token"] = job.token.into();
+            let pick: VideoPick = serde_json::from_value(pick).unwrap();
             let add = l.pick(&pick, false, now).map(|p| {
                 let folder = PathBuf::from("Downloads");
                 video_add(p, &folder, None, true, &Subs::default(), Default::default()).unwrap()
             });
-            (polled["subs_only"] == true, add)
+            (polled, add)
+        };
+        let subs_only = |sub_lang: Option<&str>| {
+            serde_json::json!({
+                "choice": mdm_ipc::SUBS_ONLY_CHOICE, "subs_only": true, "sub_lang": sub_lang,
+            })
         };
         for (idx, sub_lang) in [(1, None), (2, Some("")), (3, Some("de"))] {
-            let (offered, add) = ask(STREAM, idx, sub_lang);
+            let (polled, add) = ask(STREAM, idx, subs_only(sub_lang));
+            let offered = polled["subs_only"] == true;
             assert!(offered, "offered: the video has subtitles");
             let add = add.expect("picked");
             assert_eq!(add.selector, mdm_tools::resolve::SUBS_ONLY, "{sub_lang:?}");
@@ -2595,8 +2601,37 @@ mod tests {
             assert_eq!(add.category, crate::model::Category::Video);
             assert_eq!(add.dest, PathBuf::from("Downloads").join("master.srt"));
         }
-        let (offered, add) = ask(&without, 4, None);
-        assert!(!offered, "no subtitles: not offered");
+        let (polled, add) = ask(&without, 4, subs_only(None));
+        assert!(
+            polled.get("subs_only").is_none(),
+            "no subtitles: not offered"
+        );
         assert!(add.is_none(), "nor taken");
+        // An app that doesn't know `subs_only` (0.6.0): the place the pick names is past its
+        // list, so it refuses it (`use-window`) and never downloads a quality instead.
+        let (_, add) = ask(
+            STREAM,
+            5,
+            serde_json::json!({ "choice": mdm_ipc::SUBS_ONLY_CHOICE }),
+        );
+        assert!(add.is_none(), "refused, not a video");
+        // An add-on that doesn't know it (0.6.0) with this app: the same qualities in the same
+        // places, Subtitles only not among them, and a quality picked as before.
+        let (polled, add) = ask(STREAM, 6, serde_json::json!({ "choice": 0 }));
+        let labels: Vec<&str> = polled["choices"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| c["label"].as_str().unwrap())
+            .collect();
+        assert_eq!(labels.len(), 2, "{labels:?}");
+        assert!(
+            !labels.iter().any(|l| l.contains("Subtitles")),
+            "{labels:?}"
+        );
+        let add = add.expect("a quality picked");
+        assert_ne!(add.selector, mdm_tools::resolve::SUBS_ONLY);
+        assert!(add.subs.langs.is_empty(), "Options' subtitles: none");
+        assert_eq!(add.dest.extension().unwrap(), "mp4");
     }
 }

@@ -3102,8 +3102,12 @@ button:focus-visible { outline: none; }
       // the post is the user's step ("Open post"; the menu's "All qualities…" still has the window).
       if (a.act !== "offer" && l.post && l.state === "failed") return showFlash({ kind: "warn", text: t("video_open_post") }, l);
       if (a.act !== "offer") return await useWindow(playedJob(j, l));
-      // Subtitles only (#2731): the video's subtitles alone, as the window's choice saves them.
-      if (row && row.subsOnly) return await pick(j, l, 0, true);
+      // Subtitles only (#2731): the video's subtitles alone, as the window's choice saves them;
+      // only from a look-up whose app said it can (an older MDM's never does).
+      if (row && row.subsOnly) {
+        if (!subsOnlyOffered(l)) return setStatus({ state: "warn", text: t("video_choice_expired") }, 9000);
+        return await pick(j, l, SUBS_ONLY_CHOICE, true);
+      }
       const choices = l.choices;
       const i = row ? row.choice : choices.indexOf(bestOf(l));
       if (!Number.isInteger(i) || i < 0 || i >= Math.min(choices.length, 100)) return setStatus({ state: "err", text: t("video_no_answer") });
@@ -3120,6 +3124,10 @@ button:focus-visible { outline: none; }
     return { ...j, asked: { ...j.asked, ...(l.file ? { src: l.played } : {}), played: l.played } };
   }
 
+  // The place a Subtitles only pick names (#2731, mdm_ipc::SUBS_ONLY_CHOICE): beyond every menu's
+  // list, so an MDM that doesn't know `subsOnly` refuses it rather than download a quality.
+  const SUBS_ONLY_CHOICE = 1048576;
+
   // The menu's "Subtitles only" (#2731): once the look-up found subtitles to save alone, as the
   // app says (`subs_only`; an older app never says so, and before the look-up ends it isn't
   // known), never for a plain file the tab played.
@@ -3131,7 +3139,8 @@ button:focus-visible { outline: none; }
   // `subsOnly` (#2731): the video's subtitles alone instead, in the language picked among the
   // menu's subtitles, else the one MDM picks (the interface's, the video's own, the first).
   async function pick(j, l, i, subsOnly = false) {
-    if (!l.token || l.picked || !(i >= 0 && i < Math.min(l.choices.length, 100))) return;
+    if (subsOnly ? !subsOnlyOffered(l) : !l.token || l.picked || !(i >= 0 && i < Math.min(l.choices.length, 100))) return;
+    if (l.picked) return;
     l.picked = true;
     const subs = Array.isArray(l.subtitles) && l.subtitles.length;
     const subMsg = subsOnly
