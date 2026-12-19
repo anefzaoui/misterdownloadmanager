@@ -3431,6 +3431,14 @@ mod tests {
                 other => panic!("{e:?} is not a failure: {other:?}"),
             })
             .collect();
+        // `state_of` and `remedies` both call `bypass_remedy` for a bot check, so comparing them
+        // alone could not catch a wrong phrase. Check the phrase without calling that helper.
+        let held = crate::settings::bypass_key_label(&crate::settings::bypass_key());
+        assert_eq!(
+            shown[0],
+            format!("{held}+click the link"),
+            "BotCheck's short changed"
+        );
         let mut listed: Vec<String> = remedies();
         use mdm_engine::hub::{HubError, Site};
         for e in [

@@ -903,7 +903,9 @@ const ok = (what) => {
   const popup = readText("../../extension/popup.js");
   const at = popup.indexOf("async function show()");
   const body = popup.slice(at, popup.indexOf("\n}\n", at) + 2);
-  assert.ok(body.includes('$("popup-alt").textContent = t("popup_alt", s.bypassKey || "Alt")'), "the hint is filled from the state");
+  assert.ok(body.includes('$("popup-alt").textContent = t("popup_alt"'), "the hint is filled from the state");
+  assert.ok(body.includes("bypass_key_delete"), "the key name comes from this extension's locales");
+  for (const key of ["Alt", "Ctrl", "Shift", "Delete"]) assert.ok(en[`bypass_key_${key.toLowerCase()}`], `a name for ${key}`);
   const hint = async (bypassKey) => {
     const els = new Proxy({}, { get: (o, k) => (o[k] ??= { hidden: true, textContent: "", title: "", href: "", checked: false, disabled: false, classList: { add() {}, remove() {} }, dataset: {} }) });
     const run = new Function("t", "$", "ask", "HELP", "showDeclined", "renderRemotes", "currentTab", "showSitePause", "showExcluded", "showMedia", "showImages", "showQualities", "document", `${body}\nreturn show();`);
@@ -918,7 +920,7 @@ const ok = (what) => {
     return els["popup-alt"].textContent;
   };
   assert.equal(await hint("Ctrl"), "Hold Ctrl while clicking a link to let the browser download it.");
-  assert.equal(await hint("Delete"), "Hold Delete while clicking a link to let the browser download it.");
+  assert.equal(await hint("Delete"), "Hold Del/Delete while clicking a link to let the browser download it.");
   assert.equal(await hint("Shift"), "Hold Shift while clicking a link to let the browser download it.");
   assert.equal(await hint(undefined), "Hold Alt while clicking a link to let the browser download it.");
   ok("the popup's Alt hint names the key chosen in Options");
@@ -6169,6 +6171,20 @@ const ask = (listeners) => (m, sender) => new Promise((r) => listeners.message(m
   assert.equal(reply.rules.bypassKey, "Delete", "the away page got the new key");
   assert.equal(calls.filter((c) => c[0] === "rules").length, 1, "the host was asked once");
   assert.equal(ctx.__mdmDebugState().rules.bypassKey, "Delete");
+  // Staleness is bounded, not zero: a page question within RULES_FRESH_MS of that refresh uses
+  // the stored copy, so returning to a tab cannot spawn a host request per frame.
+  clock.t += 1200;
+  rules.bypassKey = "Ctrl";
+  calls.length = 0;
+  const fresh = await new Promise((r) =>
+    listeners.message(
+      { type: "rules", away: true },
+      { id: "ours", frameId: 0, url: "https://x.test/", tab: { id: 3, url: "https://x.test/" } },
+      (v) => r(JSON.parse(JSON.stringify(v))),
+    ),
+  );
+  assert.equal(fresh.rules.bypassKey, "Delete", "a freshly refreshed copy stands");
+  assert.equal(calls.filter((c) => c[0] === "rules").length, 0, "no host ask within the fresh window");
   ok("a page returning from away refreshes the rules even without the window-focus event");
 }
 // A private window's download goes as one; a tab opened only for it closes with it.

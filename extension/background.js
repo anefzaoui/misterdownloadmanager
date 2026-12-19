@@ -4853,9 +4853,10 @@ async function pageMessage(m, sender) {
   // Options changed in the app apply to the click that follows. The answer carries the rules so
   // the page learns them at once, not only through storage.
   if (m.type === "rules") {
-    // A page returning from being away forces a refresh even if the window-focus event didn't
-    // fire; otherwise the minute's fallback applies. Traced here so the page's request is visible
-    // in the worker console too (page.js's own logs go to the web page's DevTools console).
+    // A page returning from being away is answered from the host if the stored copy is older than
+    // RULES_FRESH_MS (or the background's away flag is set); a recently refreshed copy stands.
+    // Traced here so the page's request is visible in the worker console too (page.js's logs go
+    // to the web page's DevTools console).
     dbg("rules-question", { away: m.away === true });
     const r = await refreshRulesSoon(m.away === true ? RULES_FRESH_MS : RULES_MAX_AGE_MS);
     return r ? { ok: true, rules: r } : { ok: true };
