@@ -304,6 +304,22 @@ class WeblateEdits(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "msgstr"):
                     po.import_one(EN, incomplete, po.Catalog(catalog_text(code)))
 
+    def test_a_duplicate_translation_never_clears_a_reviewed_row(self):
+        row = 'msgctxt "menu"\nmsgid "Close"\nmsgstr "Fermer"\n'
+        en = [(("menu", "Close"), ["menu", "Close", "Close"], [])]
+        catalog = po.Catalog("menu\tClose\tFermer\n")
+        for extra in ('msgstr ""\n', '\nmsgctxt "menu"\nmsgid "Close"\nmsgstr ""\n'):
+            with self.subTest(extra=extra), self.assertRaisesRegex(ValueError, "duplicate"):
+                po.import_one(en, row + extra, catalog)
+        other = '\nmsgctxt "button"\nmsgid "Close"\nmsgstr "Fermez"\n'
+        obsolete = '\n#~ msgctxt "menu"\n#~ msgid "Close"\n#~ msgstr ""\n'
+        self.assertIsNone(po.import_one(en, row + other + obsolete, catalog)[0])
+
+    def test_a_duplicate_plural_index_is_an_error_even_if_empty(self):
+        text = 'msgid "File"\nmsgid_plural "Files"\nmsgstr[0] ""\nmsgstr[1] "Fichiers"\n'
+        with self.assertRaisesRegex(ValueError, "duplicate msgstr"):
+            po.parse_po(text + 'msgstr[0] "Fichier"\n')
+
     def test_emptying_a_machine_row_drops_it_with_its_notes(self):
         code = "fr"
         key, row = pick(code, "machine")

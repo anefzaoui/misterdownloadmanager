@@ -222,6 +222,8 @@ def parse_po(text):
             n = int(index or 0)
             while len(cur["strs"]) <= n:
                 cur["strs"].append(None)
+            if cur["strs"][n] is not None:
+                raise ValueError(f"duplicate msgstr at index {n} for {cur['id']!r}")
             cur["strs"][n] = value
             field = ("str", n)
         else:
@@ -468,8 +470,13 @@ def import_one(en, po_text, catalog):
     """Patch `catalog` with the PO file's edits; returns (new text or None, report lines)."""
     header, entries = parse_po(po_text)
     forms = nplurals(header)
-    got = {((e["ctx"] or ""), (e["id"] + "|" + e["plural"]) if e["plural"] is not None else e["id"]):
-           e for e in entries}
+    got = {}
+    for e in entries:
+        source = e["id"] + "|" + e["plural"] if e["plural"] is not None else e["id"]
+        key = (e["ctx"] or "", source)
+        if key in got:
+            raise ValueError(f"duplicate PO entry for {key[0]!r}, {source[:60]!r}")
+        got[key] = e
     lines = catalog.lines
     replace, drop, before, end = {}, set(), {}, []
     order = [k for k, _, _ in en]

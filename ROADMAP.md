@@ -3684,6 +3684,7 @@ These ship in a later version, when they're ready.
 - ✅ Tests: the Android emulator test installs the next edition only once Android has let go of the last one's files in the Download folder, so its first download is no longer refused at the end ("Operation not permitted") when Android gets to that late
 - ✅ Website: a local build checks for Git history once, even in a shallow checkout or without Git
 - ✅ Tests: the check that selectable read-only lines are named by their row compares the lines, not the order the accessibility update lists them in, which differs on 32-bit Windows
+- ✅ An ambiguous translation import stops before a duplicate entry can erase a reviewed translation.
 - ✅ Weblate imports stop before rewriting a catalog if a translation field or plural form is missing from an entry
 - 🔄 A file name typed too long for its folder (with the files saved beside it while it
   downloads), of any file type, is caught as it is typed, instead of the download failing at 0%
