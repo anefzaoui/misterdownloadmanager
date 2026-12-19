@@ -93,8 +93,6 @@ pub struct Extracts {
     to_vault: Vec<String>,
 }
 
-/// Is this file name an archive's (or one volume of one)? By name only: the first bytes decide
-/// once it is extracted.
 /// Archives extracted and then removed this session (to the Recycle Bin, or in place), with the
 /// folder their files went to: Open on such an archive opens that folder (#3391).
 static GONE_TO: Mutex<Vec<(PathBuf, PathBuf)>> = Mutex::new(Vec::new());
@@ -117,6 +115,8 @@ pub fn extracted_to(archive: &Path) -> Option<PathBuf> {
         .map(|(_, folder)| folder.clone())
 }
 
+/// Is this file name an archive's (or one volume of one)? By name only: the first bytes decide
+/// once it is extracted.
 pub fn archive_name(name: &str) -> bool {
     let lower = name.to_lowercase();
     volume_key(&lower).is_some()
