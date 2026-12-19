@@ -3527,6 +3527,9 @@ These ship in a later version, when they're ready.
 
 ### Being built
 
+- 🔄 macOS: the menu bar icon follows the menu text colour, with the full-colour icon in the Dock
+  ([#2741](https://github.com/anefzaoui/misterdownloadmanager/issues/2741))
+
 - ✅ Videos: an encrypted HLS stream whose server sends its key compressed (gzip or deflate) no
   longer stops with "the key is 36 bytes, not 16"; a playlist or pieces sent compressed are
   uncompressed too, as browsers and yt-dlp do

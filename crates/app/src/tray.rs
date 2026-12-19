@@ -571,8 +571,12 @@ impl Native {
         let builder = TrayIconBuilder::new()
             .with_menu(Box::new(menu))
             .with_menu_on_left_click(false)
-            .with_tooltip(crate::MAIN_TITLE)
-            .with_icon(icon);
+            .with_tooltip(crate::MAIN_TITLE);
+        // 由 macOS 按菜单栏文字颜色绘制模板，浅色和深色背景下均保持可辨。
+        #[cfg(target_os = "macos")]
+        let builder = builder.with_icon_templated(icon);
+        #[cfg(not(target_os = "macos"))]
+        let builder = builder.with_icon(icon);
         // Linux and the BSDs (StatusNotifierItem): the item's title is its name in the shell's
         // lists, KDE's notification area among them, which showed MDM's icon with no name (#1305).
         // Not on macOS, where a title is text beside the icon in the menu bar; Windows has none.
