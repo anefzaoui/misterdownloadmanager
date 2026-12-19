@@ -179,12 +179,15 @@ def published(tail: str) -> bool:
 
 
 def mac_file(arch: str) -> str:
-    """The .dmg for a Mac with `arch` (arm64, x86_64): one per processor (#25), or the one
-    universal .dmg of a release from before."""
-    universal = f"MisterDownloadManager-{VERSION}-macos-universal-experimental.dmg"
-    if any(a.get("name") == universal for a in LATEST.get("assets", [])):
-        return f"{RELEASE}-macos-universal-experimental.dmg"
-    return f"{RELEASE}-macos-{arch}-experimental.dmg"
+    """The .dmg for a Mac with `arch` (arm64, x86_64): one per processor (#25), named without
+    "-experimental" from version 0.6.0 (tools/installer/build-macos.sh), with it in a release from
+    before, or the one universal .dmg of a release from before that."""
+    names = {a.get("name") for a in LATEST.get("assets", [])}
+    for tail in (f"macos-{arch}.dmg", f"macos-{arch}-experimental.dmg", "macos-universal-experimental.dmg"):
+        if f"MisterDownloadManager-{VERSION}-{tail}" in names:
+            return f"{RELEASE}-{tail}"
+    # The release's list isn't known (offline): the name its version had.
+    return f"{RELEASE}-macos-{arch}" + ("-experimental" if contributors.vparts(VERSION) < contributors.vparts("0.6.0") else "") + ".dmg"
 
 
 def linux_file(ext: str) -> str:
@@ -408,13 +411,32 @@ def crew_lead() -> str:
             f'<svg aria-hidden="true"><use href="#i-github"/></svg><span class="sr-only">{esc(lead["name"])} on GitHub</span></a></p></div>')
 
 
+def platforms_strip() -> str:
+    """The systems MDM runs on, above the maker on the home page: the README's strip
+    (docs/images/platforms.svg, the one source for both), straight on the board in one row, each
+    logo in board text (styles.css .runs-on) with its name under it; on a phone the names are the
+    hover title and screen-reader text. A field: "Runs on" over the row. The names are the
+    systems' own, never translated."""
+    svg = (ROOT / "docs" / "images" / "platforms.svg").read_text(encoding="utf-8")
+    items = re.findall(r'<g transform="translate\([\d.]+,[\d.]+\) scale\([\d.]+\)">(.*?)</g>'
+                       r'<text[^>]*>([^<]+)</text>', svg, re.S)
+    if not items:
+        sys.exit("error: docs/images/platforms.svg: no logo and name pairs found")
+    li = "".join(f'<li title="{esc(name)}"><svg viewBox="0 0 24 24" aria-hidden="true">{paths}</svg>'
+                 f'<span>{esc(name)}</span></li>' for paths, name in items)
+    # translate="no" on the list, a block: sitei18n skips inline elements' (an Arabic "Android"
+    # came through on the name's own span) and their title attributes.
+    return (f'<dl class="runs-on"><div><dt>Runs on</dt>'
+            f'<dd><ul class="runs-on-list" role="list" translate="no">{li}</ul></dd></div></dl>')
+
+
 def crew_pile() -> str:
     """The home page's thanks, on the board beside the hero's label (under the window; after the
     label on a phone): "Made possible by these amazing humans", a row of round photos, overlapping,
     and "+N" for the ones the row has no room for; then the tallies (what they made)."""
     if not CREW:
         board = tallies_board()
-        return f'<div class="parcel-crew">\n          {crew_lead()}\n          {board}\n        </div>'
+        return f'<div class="parcel-crew">\n          {platforms_strip()}\n          {crew_lead()}\n          {board}\n        </div>'
     n = len(CREW)
     shown = max(cap for _, cap in PILE_TIERS)
     # "+N" for each width where the row is full: its count there, and only there.
@@ -423,6 +445,7 @@ def crew_pile() -> str:
                f'<span class="sr-only">Everyone who helped</span></a></li>' if more else "")
     full = " ".join(f"pile-full-{cap}" for _, cap in PILE_TIERS if n > cap)
     return f"""<div class="parcel-crew">
+          {platforms_strip()}
           {crew_lead()}
           <p class="crew-title" id="crew-title">Made possible by these amazing humans</p>
           <ul class="faces pile {full}" style="--face: 44px" role="list" aria-labelledby="crew-title">{"".join(face(p, 44, "/contributors.html") for p in CREW[:shown])}{more_li}</ul>
@@ -1642,6 +1665,75 @@ def on_this_page(body: str) -> str:
     return f'<nav class="on-page" aria-label="On this page"><p>On this page</p><ol>{items}</ol></nav>'
 
 
+# A question as people type it into a search box, the way the how-to guides' titles ask it
+# (docs/how-to.md): "How do I ...?", "Why doesn't MDM ...?", "What does ... mean?". A heading
+# that leans on the one before it ("Is the file damaged?", "Still not working?") isn't one.
+SEARCH_QUESTION = re.compile(r"(?:How do I|Why (?:does|doesn't|can't)|What does)\b.*\?")
+
+
+def section_text(part: str) -> str:
+    """Part of a help page's HTML as one line of plain text, without its pictures and their
+    captions (a figure's paragraph, a step strip's items) or comments. A table reads a row at a
+    time, its cells joined by colons, without its header row."""
+    part = re.sub(r"<!--.*?-->", "", part, flags=re.S)
+    part = re.sub(r"<p>\s*<img\b.*?</p>", "", part, flags=re.S)
+    part = re.sub(r"<li>\s*(?:<p>)?\s*<img\b.*?</li>", "", part, flags=re.S)
+    part = re.sub(r"<thead>.*?</thead>", "", part, flags=re.S)
+
+    def row(m: re.Match) -> str:
+        line = ": ".join(c for c in (plain(x) for x in re.findall(r"<t[dh]\b[^>]*>(.*?)</t[dh]>", m.group(1), re.S)) if c)
+        return f" {line}{'' if line[-1:] in '.?!' else '.'} " if line else " "
+
+    part = re.sub(r"<tr>(.*?)</tr>", row, part, flags=re.S)
+    return plain(part)
+
+
+def guide_ld(heading: str, desc: str, path: str, body: str, first_para: str) -> list[dict]:
+    """A help page's structured data besides its TechArticle, made from its own words (`body`,
+    the page's HTML before help_figures):
+
+    - HowTo, when the page is a procedure: its "Steps" list (a step for each item), or its
+      numbered sections from 1 on ("## 1. Put the downloads in a queue": a step for each,
+      named by its heading);
+    - FAQPage, when its title is a question people search for (SEARCH_QUESTION), as the how-to
+      guides' are: the title, answered by the first paragraph (the guide's short answer), and
+      each later heading that is such a question, answered by its section."""
+    out: list[dict] = []
+    # [before the first heading, heading 1, section 1, heading 2, section 2, ...]
+    parts = re.split(r'<h2 id="[^"]*">(.*?)</h2>', body, flags=re.S)
+    sections = [(plain(parts[i]), parts[i + 1]) for i in range(1, len(parts) - 1, 2)]
+    listed = re.search(r'<h2 id="steps">Steps</h2>\s*<ol>(.*?)</ol>', body, re.S)
+    steps: list[dict] = []
+    if listed:
+        items = [t for t in (plain(x) for x in re.findall(r"<li>(.*?)</li>", listed.group(1), re.S)) if t]
+        steps = [{"@type": "HowToStep", "position": i + 1, "text": t} for i, t in enumerate(items)]
+    else:
+        for h, part in sections:
+            m = re.fullmatch(r"(\d+)\.\s+(.+)", h)
+            if not m or int(m.group(1)) != len(steps) + 1:
+                if steps:
+                    break
+                continue
+            text = section_text(part)
+            if text:
+                steps.append({"@type": "HowToStep", "position": len(steps) + 1, "name": m.group(2),
+                              "text": text})
+        if len(steps) < 2:
+            steps = []
+    if steps:
+        out.append({"@context": "https://schema.org", "@type": "HowTo", "name": heading,
+                    "description": desc, "inLanguage": "en", "url": SITE + path, "step": steps})
+    if SEARCH_QUESTION.fullmatch(heading):
+        qa = [(heading, plain(md(first_para)))]
+        qa += [(h, section_text(part)) for h, part in sections if SEARCH_QUESTION.fullmatch(h)]
+        out.append({"@context": "https://schema.org", "@type": "FAQPage", "inLanguage": "en",
+                    "url": SITE + path,
+                    "mainEntity": [{"@type": "Question", "name": q,
+                                    "acceptedAnswer": {"@type": "Answer", "text": a}}
+                                   for q, a in qa if a]})
+    return out
+
+
 def build_help() -> None:
     sections = doc_sections()
     docs = sorted((ROOT / "docs").glob("*.md"))
@@ -1710,14 +1802,9 @@ def build_help() -> None:
                        "image": pics or [SITE + "/assets/social.png"],
                        "about": {"@type": "SoftwareApplication", "name": NAME},
                        "author": {"@type": "Person", "name": "Ahmed Nefzaoui", "url": "https://github.com/anefzaoui"}})
-            # A tutorial (docs/guide-*.md) is a HowTo too: its "Steps" list, each step's words.
-            steps = re.search(r'<h2 id="steps">Steps</h2>\s*<ol>(.*?)</ol>', md(rest), re.S)
-            if steps:
-                items = [t for t in (plain(x) for x in re.findall(r"<li>(.*?)</li>", steps.group(1), re.S)) if t]
-                ld.append({"@context": "https://schema.org", "@type": "HowTo", "name": heading,
-                           "description": desc, "inLanguage": "en", "url": SITE + path,
-                           "step": [{"@type": "HowToStep", "position": i + 1, "text": t}
-                                    for i, t in enumerate(items)]})
+            # A tutorial or how-to guide (docs/guide-*.md) is a HowTo too, and one whose title is
+            # a question an FAQPage.
+            ld += guide_ld(heading, desc, path, md(rest), first_para)
         write(path, title, desc, body, section="help", jsonld=ld, og_type="article", src=[f"docs/{f.name}"],
               priority="0.7" if f.stem.startswith("guide-") or is_index else "0.6",
               extra=f'\n  <link rel="alternate" type="text/markdown" href="{md_path}">')
@@ -1824,6 +1911,10 @@ def build_news() -> None:
         if ver.lower() == "unreleased" or (re.fullmatch(r"[\d.]+", ver) and vparts(ver) > vparts(VERSION)):
             continue
         body = re.sub(r"\]\((docs/[^)]+)\)", lambda x: "](" + doc_link(x.group(1).split("/", 1)[1], ROOT / "docs" / "x.md") + ")", body)
+        # Every other link to a file of the repository (CONTRIBUTING.md, android/README.md...)
+        # goes to its page here when it has one, else to the file on GitHub: the changelog's
+        # relative links have no page of their own on the site.
+        body = re.sub(r"\]\((?![a-z]+:|#|/)([^)\s]+)\)", lambda x: "](" + doc_link(x.group(1), ROOT / "CHANGELOG.md") + ")", body)
         releases.append((ver, date, body))
     trail = [("Home", "/"), ("News", "/news.html")]
     parts = []
