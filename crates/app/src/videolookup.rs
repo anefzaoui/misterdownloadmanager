@@ -562,6 +562,10 @@ impl Lookups {
         }
         let merge = s.merge.get().copied().unwrap_or(false);
         let (video, choice) = match &*lock(&s.found) {
+            // The menu's Subtitles only (#2731): the window's choice, whatever `choice` says.
+            Found::Video(v, choices) if pick.subs_only => {
+                (v.clone(), subs_only_choice(v, choices)?)
+            }
             Found::Video(v, choices) => (
                 v.clone(),
                 offered(v, choices, merge, s.silent)
@@ -757,6 +761,18 @@ pub(crate) fn merge_external_subs(v: &mut Video, subs: &[mdm_ipc::ExternalSub]) 
     }
 }
 
+/// The Download video window's "Subtitles only" choice for video `v` (#2731,
+/// [`mdm_tools::resolve::with_subtitles_only`]), which the menu offers apart from `choices`
+/// when the video has subtitles it lists ([`menu_subtitles`]); None for one without.
+fn subs_only_choice(v: &Video, choices: &[Choice]) -> Option<Choice> {
+    if mdm_tools::resolve::sub_choices(v, crate::i18n::code()).is_empty() {
+        return None;
+    }
+    mdm_tools::resolve::with_subtitles_only(choices.to_vec(), v)
+        .pop()
+        .filter(|c| mdm_tools::resolve::subtitles_only(&c.selector))
+}
+
 /// Map `v`'s manual + automatic subtitle tracks (plus any default selection) for the overlay menu.
 fn menu_subtitles(
     v: &Video,
@@ -911,6 +927,7 @@ fn answer(token: &str, s: &Search, sub_pref: &Subs) -> VideoLookupAnswer {
                 .collect(),
                 subtitles,
                 default_sub,
+                subs_only: subs_only_choice(v, choices).is_some(),
                 notice: notice(v),
                 ..VideoLookupAnswer::of(lookup::READY)
             }
@@ -968,7 +985,10 @@ pub fn video_add(
         _ => (crate::model::Category::Video, folder),
     };
     let offered = menu_subtitles(&p.video, std::slice::from_ref(&p.choice), pref).0;
+    // Subtitles only (#2731) with no language picked in the menu: the one the window would pick.
+    let subs_only = mdm_tools::resolve::subtitles_only(&p.choice.selector);
     let subs = match p.sub_lang.as_deref() {
+        Some("") | None if subs_only => crate::videodlg::subs_only_default(&p.video, pref),
         Some("") => Subs {
             embed: pref.embed,
             ..Default::default()
@@ -2499,6 +2519,7 @@ mod tests {
                             store_id: None,
                             sub_lang: sub_lang.map(str::to_owned),
                             sub_auto,
+                            subs_only: false,
                         },
                         false,
                         now,
@@ -2531,5 +2552,51 @@ mod tests {
         // Explicit empty sub_lang chooses no subtitles even with a default preference.
         let none_add = pick_sub(Some(""), None, &pref_de, 3);
         assert!(none_add.subs.langs.is_empty());
+    }
+
+    /// #2731: the menu's Subtitles only. Offered for a video with subtitles, never for one
+    /// without; picked whatever `choice` says, it adds the window's Subtitles only download
+    /// (its selector, no video), named as the video would be, with the language picked in the
+    /// menu, else the one the window picks (here the only one, German).
+    #[test]
+    fn subtitles_only_from_the_menu() {
+        let mut l = Lookups::default();
+        let now = Instant::now();
+        let without = STREAM.replace(r#""subtitles": {"de": [{"name": "German"}]}"#, r#""x": 0"#);
+        let mut ask = |json: &str, idx: usize, sub_lang: Option<&str>| {
+            let job = l
+                .begin(
+                    &look(SRC, None, None),
+                    &sent(false, &format!("a={idx}")),
+                    false,
+                    now,
+                )
+                .unwrap();
+            let v = mdm_tools::resolve::parse(json.as_bytes()).unwrap();
+            *lock(&job.found) = Found::of(Ok(Looked::Video(v)), false);
+            let polled = serde_json::to_value(l.poll(&job.token, now)).unwrap();
+            let pick: VideoPick = serde_json::from_value(serde_json::json!({
+                "token": job.token, "choice": 0, "subs_only": true, "sub_lang": sub_lang,
+            }))
+            .unwrap();
+            let add = l.pick(&pick, false, now).map(|p| {
+                let folder = PathBuf::from("Downloads");
+                video_add(p, &folder, None, true, &Subs::default(), Default::default()).unwrap()
+            });
+            (polled["subs_only"] == true, add)
+        };
+        for (idx, sub_lang) in [(1, None), (2, Some("")), (3, Some("de"))] {
+            let (offered, add) = ask(STREAM, idx, sub_lang);
+            assert!(offered, "offered: the video has subtitles");
+            let add = add.expect("picked");
+            assert_eq!(add.selector, mdm_tools::resolve::SUBS_ONLY, "{sub_lang:?}");
+            assert_eq!(add.subs.langs, ["de"], "{sub_lang:?}");
+            assert!(!add.subs.embed);
+            assert_eq!(add.category, crate::model::Category::Video);
+            assert_eq!(add.dest, PathBuf::from("Downloads").join("master.srt"));
+        }
+        let (offered, add) = ask(&without, 4, None);
+        assert!(!offered, "no subtitles: not offered");
+        assert!(add.is_none(), "nor taken");
     }
 }

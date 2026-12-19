@@ -4013,6 +4013,39 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
     const look = { token: "lookup-one", picked: false, choices: [{ label: "720p MP4" }] };
     await context.pick({}, look, 0);
     assert.deepEqual(messages, [{ type: "video-pick", token: "lookup-one", choice: 0 }]);
+    // #2731: the menu's Subtitles only: the window's choice instead of the row's, with the
+    // subtitles picked among the menu's chips, else none named (MDM picks the language).
+    {
+      const subsLook = (token) => ({ token, picked: false, choices: [{ label: "720p MP4" }], subtitles: [{ code: "de", label: "German" }, { code: "en", label: "English", automatic: true }] });
+      const sent = [];
+      const said = [];
+      const c2 = { ...context, subPick: undefined, subPickAuto: false, showFlash: (a, l, words) => said.push(words), send: async (m) => { sent.push({ ...m }); return { lookup: { state: "sent" } }; } };
+      vm.createContext(c2);
+      vm.runInContext(["qualityName", "replyState", "lookupAction", "playedJob", "pick", "subsOnlyOffered"].map(fn).join("\n"), c2);
+      await c2.pick({}, subsLook("s1"), 0, true);
+      assert.deepEqual(sent.at(-1), { type: "video-pick", token: "s1", choice: 0, subsOnly: true }, "no language named: MDM picks");
+      c2.subPick = "";
+      await c2.pick({}, subsLook("s2"), 0, true);
+      assert.deepEqual(sent.at(-1), { type: "video-pick", token: "s2", choice: 0, subsOnly: true }, "None among the chips: MDM picks too");
+      c2.subPick = "en";
+      c2.subPickAuto = true;
+      await c2.pick({}, subsLook("s3"), 0, true);
+      assert.deepEqual(sent.at(-1), { type: "video-pick", token: "s3", choice: 0, subsOnly: true, subLang: "en", subAuto: true }, "the chip picked");
+      assert.deepEqual(said, ["video_subs_only", "video_subs_only", "video_subs_only"], "the button says what it saved");
+      // Offered once the look-up says so, never before it ends, from an older app or for a file.
+      const offered = c2.subsOnlyOffered;
+      assert.equal(offered({ state: "ready", token: "t", subs_only: true }), true);
+      for (const l of [null, { state: "pending", token: "t", subs_only: true }, { state: "ready", token: "t" }, { state: "ready", token: "t", subs_only: false }, { state: "ready", token: "", subs_only: true }, { state: "ready", token: "t", subs_only: true, file: "a.mp4" }]) {
+        assert.equal(offered(l), false, JSON.stringify(l));
+      }
+      // The menu's item: hidden until then, under "Download a part from here...", and its click
+      // picks the window's choice from the same look-up.
+      assert.ok(/data-act="part">[\s\S]*?<\/button>\s*<button role="menuitem" data-act="subs" hidden>/.test(source), "its item, hidden, under the part's");
+      assert.ok(source.includes('item("subs").hidden = !subsOnlyOffered(look);'), "shown as the look-up says");
+      assert.ok(/if \(act === "subs"\) return download\(\{ subsOnly: true, token:/.test(source), "its click downloads from the look-up");
+      assert.ok(/if \(row && row\.subsOnly\) return await pick\(j, l, 0, true\);/.test(fn("download")), "as the window's Subtitles only");
+      ok("#2731: the video button's menu offers Subtitles only when its look-up found subtitles, and sends it with the language picked, else none");
+    }
     assert.equal(statuses.at(-1).text, "video_sent");
     const busyLook = { token: "lookup-two", picked: false, choices: [{}] };
     context.send = async () => ({ lookup: { state: "busy" } });
@@ -8035,6 +8068,11 @@ const until = async (what, ms, check) => {
   await askMsg(listeners, { type: "video-pick", token: "t-sub", choice: 0, subLang: "ext:0", subAuto: true }, from);
   const pk = natives(calls).find((x) => x.videoPick);
   assert.deepEqual(pk.videoPick, { token: "t-sub", choice: 0, subLang: "ext:0", subAuto: true });
+  // #2731: the menu's Subtitles only goes to the host as asked; nothing else turns it on.
+  await askMsg(listeners, { type: "video-pick", token: "t-sub", choice: 0, subsOnly: true }, from);
+  assert.deepEqual(natives(calls).filter((x) => x.videoPick).at(-1).videoPick, { token: "t-sub", choice: 0, subsOnly: true });
+  await askMsg(listeners, { type: "video-pick", token: "t-sub", choice: 0, subsOnly: "yes" }, from);
+  assert.deepEqual(natives(calls).filter((x) => x.videoPick).at(-1).videoPick, { token: "t-sub", choice: 0 });
 }
 // #2639: e2e.mjs refuses to wipe an E2E_WORK folder it didn't create, and rejects roots, the
 // repository and user folders.
