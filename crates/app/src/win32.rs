@@ -2452,25 +2452,101 @@ fn frame_active(hwnd: HWND) -> bool {
 /// # Safety
 /// `hwnd` is our own window, on its thread.
 unsafe fn paint_frame_rings(hwnd: HWND) -> bool {
-    use windows_sys::Win32::Graphics::Gdi::{CreateSolidBrush, FillRect, GetWindowDC, ReleaseDC};
     use windows_sys::Win32::UI::WindowsAndMessaging::GetWindowRect;
     let Some(f) = mdm_frame(hwnd) else {
         return false;
     };
     let active = frame_active(hwnd);
-    // SAFETY: (the caller's) our own window; its DC is released and each brush deleted below;
-    // the rectangles are locals.
+    // SAFETY: (the caller's) our own window; the rectangle is a local.
     unsafe {
         let mut window: RECT = zeroed();
         if GetWindowRect(hwnd, &mut window) == 0 {
             return false;
         }
+        let (w, h) = (window.right - window.left, window.bottom - window.top);
+        fill_window_strips(hwnd, &f.strips(w, h, active))
+    }
+}
+
+/// Whether DWM's own frame is off our window `hwnd` framed by [`caption_less`] for an animation
+/// or a fade ([`dwm_frame_off`]): Windows 10, and Windows 7 with composition, while it has the
+/// caption style of one.
+fn dwm_frame_is_off(hwnd: HWND) -> bool {
+    !windows_11() && (animating(hwnd) || fading(hwnd))
+}
+
+/// The frame of a window `w` × `h` pixels big whose client is the box `client` (left, top,
+/// right, bottom, in the window's own coordinates) for the frames of an animation or a fade with
+/// DWM's frame off ([`dwm_frame_off`]): every pixel round the client in the theme's frame `f`
+/// ([`crate::chromeapply::FrameApply::strips`], its rings as wide as that frame is), where the
+/// system would paint its own frame white on Windows 10, whatever the theme (#874).
+fn animation_frame_strips(
+    f: &crate::chromeapply::FrameApply,
+    w: i32,
+    h: i32,
+    client: [i32; 4],
+    active: bool,
+) -> Vec<([i32; 4], egui::Color32)> {
+    let [l, t, r, b] = client;
+    let widths = [l, t, w - r, h - b].map(|e| e.clamp(0, i32::from(u16::MAX)) as u16);
+    crate::chromeapply::FrameApply {
+        widths,
+        ..f.clone()
+    }
+    .strips(w, h, active)
+}
+
+/// WM_NCPAINT for our window `hwnd` framed by [`caption_less`] while DWM's frame is off for an
+/// animation or a fade ([`dwm_frame_is_off`]): its frame in the theme's colours
+/// ([`animation_frame_strips`]). False when no theme's frame is known for it (the system's
+/// painting then).
+///
+/// # Safety
+/// `hwnd` is our own window, on its thread.
+unsafe fn paint_animation_frame(hwnd: HWND) -> bool {
+    use windows_sys::Win32::Foundation::POINT;
+    use windows_sys::Win32::Graphics::Gdi::ClientToScreen;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetClientRect, GetWindowRect};
+    let Some(f) = FRAMES.with(|m| {
+        m.try_borrow()
+            .ok()
+            .and_then(|m| m.get(&(hwnd as isize)).filter(|f| f.drawn).cloned())
+    }) else {
+        return false;
+    };
+    let active = frame_active(hwnd);
+    // SAFETY: (the caller's) our own window; the rectangles are locals.
+    unsafe {
+        let (mut window, mut client): (RECT, RECT) = (zeroed(), zeroed());
+        let mut at = POINT { x: 0, y: 0 };
+        if GetWindowRect(hwnd, &mut window) == 0
+            || GetClientRect(hwnd, &mut client) == 0
+            || ClientToScreen(hwnd, &mut at) == 0
+        {
+            return false;
+        }
+        let (w, h) = (window.right - window.left, window.bottom - window.top);
+        let (l, t) = (at.x - window.left, at.y - window.top);
+        let inside = [l, t, l + client.right, t + client.bottom];
+        fill_window_strips(hwnd, &animation_frame_strips(&f, w, h, inside, active))
+    }
+}
+
+/// Fill each box (left, top, right, bottom, in the window's own coordinates) with its colour in
+/// our window `hwnd`'s DC. False when it has no DC.
+///
+/// # Safety
+/// `hwnd` is our own window, on its thread.
+unsafe fn fill_window_strips(hwnd: HWND, strips: &[([i32; 4], egui::Color32)]) -> bool {
+    use windows_sys::Win32::Graphics::Gdi::{CreateSolidBrush, FillRect, GetWindowDC, ReleaseDC};
+    // SAFETY: (the caller's) our own window; its DC is released and each brush deleted below;
+    // the rectangles are locals.
+    unsafe {
         let dc = GetWindowDC(hwnd);
         if dc.is_null() {
             return false;
         }
-        let (w, h) = (window.right - window.left, window.bottom - window.top);
-        for ([left, top, right, bottom], c) in f.strips(w, h, active) {
+        for &([left, top, right, bottom], c) in strips {
             let brush = CreateSolidBrush(u32::from_le_bytes([c.r(), c.g(), c.b(), 0]));
             if !brush.is_null() {
                 let r = RECT {
@@ -2960,6 +3036,16 @@ unsafe extern "system" fn caption_less_proc(
         // Where MDM draws the frame (its theme's, [`frame_apply`]): its rings, round every
         // window whose title bar is ours, the dialogs' one-pixel border too (Windows paints
         // that in the window frame colour, black in Classic).
+        // While DWM's frame is off for an animation or a fade (Windows 10, Windows 7 with
+        // composition), the window's own frame shows in it: the system paints it white, a bright
+        // edge round the window for those frames whatever the theme (#874). Painted in the
+        // theme's colours instead.
+        // SAFETY: our own window, on its thread.
+        WM_NCPAINT
+            if composed() && dwm_frame_is_off(hwnd) && unsafe { paint_animation_frame(hwnd) } =>
+        {
+            return 0;
+        }
         // SAFETY: our own window, on its thread.
         WM_NCPAINT if !composed() && unsafe { paint_frame_rings(hwnd) } => return 0,
         WM_NCPAINT if sizable && !composed() => {
@@ -3190,6 +3276,77 @@ fn maximized_to_work_area(hwnd: HWND) -> Option<(RECT, windows_sys::Win32::Found
 #[cfg(test)]
 mod frame_tests {
     use super::*;
+
+    /// #874: while DWM's frame is off for an animation on Windows 10, every pixel of the window's
+    /// frame round its client is painted in the theme's rings, however wide the frame (the
+    /// sizing frame, with no top on the main window; a dialog's), and nothing inside the client.
+    /// What the system painted there was white, whatever the theme.
+    #[test]
+    fn the_frame_of_an_animation_is_the_theme_s_all_round_the_client() {
+        use crate::chromeapply::{Capabilities, DoubleClick, FrameApply, Shadow, Shape};
+        // Windows 10 with composition: DWM frames the window, MDM gives it no frame widths.
+        let dwm = Capabilities {
+            csd: true,
+            draws_frame: true,
+            border_over_client: [false; 4],
+            shape: Shape::None,
+            shadow: Shadow::System,
+            system_resizes: true,
+            double_click: DoubleClick::Maximize,
+        };
+        let (w, h) = (60, 40);
+        for (name, look) in crate::chromespec::PRESETS {
+            let chrome = crate::chromespec::Chrome::preset(look);
+            for pal in [
+                &crate::palette::CLASSIC.light,
+                &crate::palette::CLASSIC.dark,
+            ] {
+                for resizable in [true, false] {
+                    let f = FrameApply::new(chrome, pal, &dwm, 1.25, true, resizable);
+                    assert_eq!(f.widths, [0; 4], "{name}");
+                    // The main window's sizing frame (its top the client's), a dialog's.
+                    let client = if resizable {
+                        [8, 0, w - 8, h - 8]
+                    } else {
+                        [3, 3, w - 3, h - 3]
+                    };
+                    for active in [true, false] {
+                        let rings = f.rings(active);
+                        let mut px = vec![None; (w * h) as usize];
+                        for ([l, t, r, b], c) in animation_frame_strips(&f, w, h, client, active) {
+                            for y in t.max(0)..b.min(h) {
+                                for x in l.max(0)..r.min(w) {
+                                    px[(y * w + x) as usize] = Some(c);
+                                }
+                            }
+                        }
+                        for y in 0..h {
+                            for x in 0..w {
+                                let inside = x >= client[0]
+                                    && y >= client[1]
+                                    && x < client[2]
+                                    && y < client[3];
+                                let got = px[(y * w + x) as usize];
+                                if inside {
+                                    assert_eq!(got, None, "{name} {resizable} ({x}, {y})");
+                                } else {
+                                    let c = got.unwrap_or_else(|| {
+                                        panic!("{name} {resizable}: ({x}, {y}) left unpainted")
+                                    });
+                                    assert!(
+                                        rings.contains(&c),
+                                        "{name} {resizable}: ({x}, {y}) is {c:?}, not a ring of {rings:?}"
+                                    );
+                                }
+                            }
+                        }
+                        // The outermost pixel is the outer ring's.
+                        assert_eq!(px[(h - 1) as usize * w as usize], Some(rings[0]), "{name}");
+                    }
+                }
+            }
+        }
+    }
 
     #[test]
     fn the_drawn_title_bar_hits_as_caption_icon_and_buttons() {
