@@ -7627,7 +7627,7 @@ fn open_file_platform(path: &Path) -> Result<(), std::io::Error> {
 pub fn open_download_in_front(path: &Path, moved_away: bool) {
     let path = path.to_owned();
     crate::launch::spawn("open file", move || {
-        hand_over(&path, moved_away, |p| {
+        hand_over(&opens_as(&path), moved_away, |p| {
             #[cfg(windows)]
             let opened = crate::win32::open_file_in_front(p);
             #[cfg(not(windows))]
@@ -7641,14 +7641,20 @@ pub fn open_download_in_front(path: &Path, moved_away: bool) {
 /// other than the window's (Download complete asks it through `launch::Asked`: whether it
 /// failed decides whether the box stays open).
 pub fn open_download_now(path: &Path, moved_away: bool) -> bool {
-    // An archive extracted and then removed (#3391): the folder its files went to.
-    let extracted = (!path.exists())
-        .then(|| crate::extractq::extracted_to(path))
-        .flatten();
-    let path = extracted.as_deref().unwrap_or(path);
-    hand_over(path, moved_away, |p| {
+    hand_over(&opens_as(path), moved_away, |p| {
         open_file_platform(p).map_err(|e| e.to_string())
     })
+}
+
+/// What Open opens for the download saved at `path`: its file; or, for an archive MDM extracted
+/// and then removed this session (#3391), the folder its files went to. Open in the list, in
+/// Download complete and in the browser popup's list all ask it. Looks at the disk: never on
+/// the window's thread.
+fn opens_as(path: &Path) -> PathBuf {
+    (!path.exists())
+        .then(|| crate::extractq::extracted_to(path))
+        .flatten()
+        .unwrap_or_else(|| path.to_owned())
 }
 
 /// Why a download's file isn't where MDM saved it, when it was dragged out of Download complete
