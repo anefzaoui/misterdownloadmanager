@@ -1148,6 +1148,22 @@ ok("a pre-release add-on nudges only an app older than the latest release");
 
 // A page's links past what the host takes in one message (1 MB, crates/ipc MAX_MESSAGE): sent in
 // parts, each under it as every browser writes it, in order, each with the page's referrer and
+// Inline SVG links expose an animated href object. Resolve its value against the element's base.
+{
+  const baseURI = "https://site.test/maps/";
+  const svg = (baseVal) => ({ href: { baseVal }, baseURI });
+  const a = svg("../map.zip");
+  const b = svg("cover.png");
+  const links = [a, b, { href: "https://site.test/map.zip" }, svg("mailto:me@example.org"), svg("http://[")];
+  const document = { baseURI, querySelectorAll: (q) => q === "a[href]" ? links : [] };
+  const getSelection = () => ({ rangeCount: 1, containsNode: (el) => el === a });
+  const g = load(fakeApi({ firefox: false }).api, false, { document, getSelection });
+  assert.deepEqual([...g.pageLinks(false)], ["https://site.test/map.zip", baseURI + "cover.png"]);
+  assert.deepEqual([...g.pageLinks(true)], ["https://site.test/map.zip"]);
+  assert.deepEqual([...g.pageImages()].map((i) => i.url), [baseURI + "cover.png"]);
+  ok("#2676, #1781: inline SVG links resolve like HTML links in the page and selection");
+}
+
 // Download all links (#2676): the page's script collects its web links and its magnet links
 // (Link grabber lists both), each once, and leaves out the rest (mailto:, javascript:).
 {

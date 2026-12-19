@@ -3954,9 +3954,18 @@ function pageLinks(selectedOnly) {
   const seen = new Set();
   const links = [];
   for (const a of anchors) {
-    if (ok(a.href) && !seen.has(a.href)) {
-      seen.add(a.href);
-      links.push(a.href);
+    // An SVG anchor's href is an SVGAnimatedString, not an absolute URL.
+    let href = a.href;
+    if (typeof href !== "string") {
+      try {
+        href = new URL(href.baseVal, a.baseURI).href;
+      } catch {
+        continue;
+      }
+    }
+    if (ok(href) && !seen.has(href)) {
+      seen.add(href);
+      links.push(href);
     }
   }
   for (const m of document.querySelectorAll("video[src], audio[src], source[src]")) {
@@ -4060,14 +4069,14 @@ function pageImages(selectedOnly = false) {
   const IMAGE = /\.(jpe?g|jfif|pjpeg|png|apng|gif|webp|avif|bmp|svg|tiff?|ico|heic|heif|jxl)$/i;
   for (const a of document.querySelectorAll("a[href]")) {
     if (!picked(a)) continue;
-    let path = "";
+    let link;
     try {
-      path = new URL(a.href).pathname;
+      link = new URL(typeof a.href === "string" ? a.href : a.href.baseVal, a.baseURI);
     } catch {
       continue;
     }
-    if (!IMAGE.test(path)) continue;
-    const u = abs(a.href);
+    if (!IMAGE.test(link.pathname)) continue;
+    const u = abs(link.href);
     if (u && web(u) && !found.has(u)) found.set(u, { url: u, w: 0, h: 0, type: "", link: true });
   }
   return [...found.values()];
