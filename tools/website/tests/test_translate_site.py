@@ -233,6 +233,13 @@ class CompleteCheck(unittest.TestCase):
         # No texts at all (no pages where collect() looks): nothing was checked, so it fails.
         with mock.patch.object(complete_check.ts, "english_rows", lambda build=True: ({}, [])):
             self.assertEqual(complete_check.main([]), 1)
+        # An empty target/site: collect() still gives the site's own words and the script's texts,
+        # but no page text, so it fails too (it passed with 50 texts before).
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(complete_check.ts, "OUT", Path(tmp)), \
+                mock.patch.object(complete_check.ts, "english_rows",
+                                  lambda build=True: (complete_check.ts.collect(), [])):
+            self.assertTrue(complete_check.ts.collect())
+            self.assertEqual(complete_check.main([]), 1)
         # One text, in every language's catalog: it passes.
         seg = si.Segment("A text on the page.", {}, "p")
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(si, "CATALOGS", Path(tmp)), \

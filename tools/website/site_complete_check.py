@@ -52,9 +52,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{len(result)} language(s) lack texts of the site: run "
               "`python tools/website/translate_site.py --all` on main and commit i18n/site "
               "(RELEASING.md).")
-    if not rows:
-        print("the English site has no texts: target/site holds no pages (a failed build?)")
-    if result or gaps or not rows:
+    # collect() always adds the site's own words and the script's texts, so "no pages" shows as no
+    # row that came from a page (review of #3489: an empty target/site passed with 50 texts).
+    no_pages = not any(r.get("page") != "every page" for r in rows.values())
+    if no_pages:
+        print("the English site has no page texts: target/site holds no pages (a failed build?)")
+    if result or gaps or no_pages:
         return 1
     print(f"every language has every text of the site ({len(rows)} texts, {len(si.LANGS)} languages)")
     return 0
