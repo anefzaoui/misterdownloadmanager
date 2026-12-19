@@ -1,0 +1,3 @@
+### Added
+
+- **Every language's sound in one file** ([#1961](https://github.com/anefzaoui/misterdownloadmanager/issues/1961)): in **Download video**, the **Sound** list has **Every language (one file)** after the languages when the video's sound comes in several. The picture downloads once and each language's sound goes into the same file as a track of its own, which the player switches between (its **Audio → Track** menu), and the size is the sum of them all. It needs ffmpeg; without it each language stays a file of its own, as before. On the command line, a selector that names more than one sound (`-f 'bv*+ba[language=en]+ba[language=tr]'`) keeps every one of them.

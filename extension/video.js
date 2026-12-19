@@ -1823,7 +1823,7 @@ button:focus-visible { outline: none; }
     return feedSeen.feed;
   }
   // External <track> subtitles of a video (not sprite, thumbnail or chapter tracks).
-  const SUB_NOISE_TRACK = /(?:thumb|thumbnail|sprite|storyboard|trickplay|preview|chapter)s?(?:[-_.\d]|$)/i;
+  const SUB_NOISE_TRACK = /(?:thumb|thumbnail|sprite|storyboard|trickplay|preview|chapter)s?(?:[-_./\d]|$)/i;
   function domSubtitles(v) {
     if (!v || typeof v.querySelectorAll !== "function") return [];
     const out = [];

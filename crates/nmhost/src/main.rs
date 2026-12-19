@@ -203,6 +203,9 @@ struct Message {
 struct FetchedWith {
     referer: Option<String>,
     origin: Option<String>,
+    /// Custom headers the page's script sent with the stream (a player's proof of play, a
+    /// token): name -> value.
+    headers: Option<std::collections::BTreeMap<String, String>>,
 }
 
 impl FetchedWith {
@@ -221,6 +224,88 @@ impl FetchedWith {
     fn origin(&self, src: Option<&str>) -> Option<String> {
         src?;
         web_header(self.origin.as_deref()).map(str::to_owned)
+    }
+
+    /// The page's custom headers sent with `src` (a player's proof header, a token), cleaned:
+    /// an ASCII header name, a value without line breaks, at most 12 of them; the headers MDM
+    /// sets itself (Referer, Origin, Cookie, User-Agent, the browser's own) left out.
+    fn headers(&self, src: Option<&str>) -> Vec<(String, String)> {
+        if src.is_none() {
+            return Vec::new();
+        }
+        const MANAGED: [&str; 26] = [
+            "referer",
+            "origin",
+            "cookie",
+            "user-agent",
+            "host",
+            "connection",
+            "accept",
+            "accept-encoding",
+            "accept-language",
+            "sec-fetch-site",
+            "sec-fetch-mode",
+            "sec-fetch-dest",
+            "sec-fetch-user",
+            "range",
+            "if-none-match",
+            "if-modified-since",
+            "cache-control",
+            "pragma",
+            "upgrade-insecure-requests",
+            "content-length",
+            "content-type",
+            "te",
+            "priority",
+            "dnt",
+            "sec-ch-ua",
+            "x-requested-with",
+        ];
+        let Some(map) = &self.headers else {
+            return Vec::new();
+        };
+        map.iter()
+            .filter_map(|(name, value)| {
+                let name = name.trim();
+                let lname = name.to_ascii_lowercase();
+                let value = value.trim();
+                if name.is_empty()
+                    || name.len() > 64
+                    || value.is_empty()
+                    || value.len() > 2048
+                    || MANAGED.contains(&lname.as_str())
+                    || lname.starts_with("sec-ch-ua")
+                    || lname.starts_with("sec-fetch-")
+                    || lname == "proxy-authorization"
+                    || lname == "authorization"
+                    || !name.bytes().all(|b| {
+                        b.is_ascii_alphanumeric()
+                            || matches!(
+                                b,
+                                b'!' | b'#'
+                                    | b'$'
+                                    | b'%'
+                                    | b'&'
+                                    | b'\''
+                                    | b'*'
+                                    | b'+'
+                                    | b'-'
+                                    | b'.'
+                                    | b'^'
+                                    | b'_'
+                                    | b'`'
+                                    | b'|'
+                                    | b'~'
+                            )
+                    })
+                    || value.chars().any(|c| c.is_control())
+                {
+                    return None;
+                }
+                Some((lname, value.to_owned()))
+            })
+            .take(12)
+            .collect()
     }
 }
 
@@ -247,7 +332,7 @@ struct SubIn {
 }
 
 /// Validates and bounds browser-captured external subtitles (`http(s)` URLs only, keeping
-/// local/network addresses allowed only when the page itself is local, capped at 32 entries).
+/// local/network addresses allowed only when the page itself is local, capped at 128 entries).
 fn clean_subs(subs: &[SubIn], page: &str) -> Vec<mdm_ipc::ExternalSub> {
     let field = |s: &Option<String>, max: usize| {
         s.as_deref()
@@ -270,7 +355,7 @@ fn clean_subs(subs: &[SubIn], page: &str) -> Vec<mdm_ipc::ExternalSub> {
                 origin: web_header(s.origin.as_deref()).map(str::to_owned),
             })
         })
-        .take(32)
+        .take(128)
         .collect()
 }
 
@@ -736,6 +821,7 @@ fn video_command(
         None => m.referrer.clone().filter(|r| !r.is_empty()),
     };
     let origin = m.fetched_with.origin(src.as_deref());
+    let extra_headers = m.fetched_with.headers(src.as_deref());
     // The button over a plain file (#703): that file, as a file.
     let direct = m.direct && src.is_some();
     Ok(mdm_ipc::Command {
@@ -747,6 +833,7 @@ fn video_command(
         video_part_from: m.part.filter(|_| !direct),
         referer,
         origin,
+        extra_headers,
         cookies: m.cookies.clone().filter(|c| !c.is_empty()),
         cookie_jar: m.cookie_jar.clone(),
         google_account: google_account(&m.google_account),
@@ -818,6 +905,7 @@ fn menu_command(
                 None => l.referrer.clone().filter(|r| !r.is_empty()),
             };
             let origin = m.fetched_with.origin(src.as_deref());
+            let extra_headers = m.fetched_with.headers(src.as_deref());
             let title = l
                 .title
                 .as_deref()
@@ -836,6 +924,7 @@ fn menu_command(
                 page_url: Some(l.page.clone()).filter(|p| p.len() <= PAGE_MAX),
                 referer,
                 origin,
+                extra_headers,
                 cookies: m.cookies.clone().filter(|c| !c.is_empty()),
                 cookie_jar: m.cookie_jar.clone(),
                 google_account: google_account(&m.google_account),
@@ -2769,7 +2858,7 @@ mod tests {
             "http://127.0.0.1:8765/tr.vtt"
         );
         let mut many_subs = Vec::new();
-        for i in 0..40 {
+        for i in 0..140 {
             many_subs.push(SubIn {
                 url: format!("https://cdn.test/{i}.vtt"),
                 ..Default::default()
@@ -2784,7 +2873,7 @@ mod tests {
             ..Default::default()
         };
         let cap_cmd = menu_command(MenuAsk::Lookup, &capped, &rules, "").unwrap();
-        assert_eq!(cap_cmd.external_subs.len(), 32);
+        assert_eq!(cap_cmd.external_subs.len(), 128);
         let pick_sub: Message = serde_json::from_str(
             r#"{"videoPick":{"token":"abc","choice":0,"subLang":"ext:0","subAuto":false}}"#,
         )

@@ -42,6 +42,7 @@ impl Declared {
             origin: None,
             user_agent: from.user_agent.clone(),
             cookies: None,
+            headers: Vec::new(),
             jar: from.jar.clone(),
             google: from.google.clone(),
             agent: from.agent.clone(),
@@ -181,6 +182,16 @@ fn settle(
         }
         Ok((Looked::List(_), _)) => first.map(|(l, o)| (l, o, None)),
         Err(e) if e.to_string().contains("Unsupported URL") => first.map(|(l, o)| (l, o, None)),
+        // What the page declared is gone (a stale player or a made-up address in its metadata):
+        // the page's own find stands when it found a video. A refusal (a sign-in, a region) or a
+        // server error keeps the declared video's error, as the page means that one.
+        Err(e)
+            if (e.to_string().contains("HTTP Error 404")
+                || e.to_string().contains("HTTP Error 410"))
+                && matches!(&first, Ok((Looked::Video(_), _))) =>
+        {
+            first.map(|(l, o)| (l, o, None))
+        }
         Err(e) => Err(e),
     }
 }
@@ -453,6 +464,7 @@ mod tests {
             origin: Some("https://www.shortverse.com".into()),
             user_agent: Some("UA".into()),
             cookies: Some("session=1".into()),
+            headers: Vec::new(),
             jar: Vec::new(),
             google: None,
             agent: Default::default(),
@@ -533,6 +545,13 @@ mod tests {
             failed("ERROR: [vimeo] 1244858801: Unable to download webpage: HTTP Error 401"),
         );
         assert!(title(&got).contains("HTTP Error 401"), "{}", title(&got));
+        // Gone (a stale or made-up declared address, HTTP 404/410): the page's own find stands.
+        let got = settle(
+            looked(&[], r#"{"title": "The film", "formats": []}"#),
+            film(),
+            failed("ERROR: [generic] x: Unable to download webpage: HTTP Error 404: Not Found"),
+        );
+        assert_eq!(title(&got), "The film false");
         // Nothing yt-dlp knows there, or a list: the page's own find stands.
         let got = settle(
             looked(&[], WELCOME),

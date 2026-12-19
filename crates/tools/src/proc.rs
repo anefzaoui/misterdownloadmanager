@@ -875,6 +875,9 @@ pub struct FromBrowser {
     pub origin: Option<String>,
     pub user_agent: Option<String>,
     pub cookies: Option<String>,
+    /// Custom headers the page's script sent with the stream (a player's proof header, a token),
+    /// sent again with the page, its playlists and each of its pieces.
+    pub headers: Vec<(String, String)>,
     pub jar: Vec<mdm_ipc::BrowserCookie>,
     /// The signed-in Google account a YouTube page used, when not the browser's first one
     /// ([`google_account_args`]).
@@ -909,6 +912,42 @@ impl Drop for CookieFile {
 
 fn given(s: &Option<String>) -> Option<&str> {
     s.as_deref().map(str::trim).filter(|s| !s.is_empty())
+}
+
+/// An HTTP header name fit for `--add-header`: an ASCII token, at most 64 bytes.
+pub fn valid_header_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= 64
+        && name.bytes().all(|b| {
+            b.is_ascii_alphanumeric()
+                || matches!(
+                    b,
+                    b'!' | b'#'
+                        | b'$'
+                        | b'%'
+                        | b'&'
+                        | b'\''
+                        | b'*'
+                        | b'+'
+                        | b'-'
+                        | b'.'
+                        | b'^'
+                        | b'_'
+                        | b'`'
+                        | b'|'
+                        | b'~'
+                )
+        })
+}
+
+/// A header value as a header can hold it: no line break or other control character, at most
+/// 2048 bytes.
+pub fn valid_header_value(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 2048
+        && !value
+            .chars()
+            .any(|c| c.is_control() || c == '\r' || c == '\n')
 }
 
 impl FromBrowser {
@@ -960,6 +999,20 @@ impl FromBrowser {
             args.extend([
                 "--add-header".to_owned(),
                 format!("Origin:{}", safe(origin)?),
+            ]);
+        }
+        // The page's own script sent these with its stream (a player's proof of play, a token):
+        // yt-dlp sends them with the page and keeps them in each format's headers, which MDM's
+        // engine sends with the stream's playlists and each of its pieces (#769).
+        for (name, value) in &self.headers {
+            let name = name.trim();
+            let value = value.trim();
+            if !valid_header_name(name) || !valid_header_value(value) {
+                continue;
+            }
+            args.extend([
+                "--add-header".to_owned(),
+                format!("{name}:{}", safe(value)?),
             ]);
         }
         let host = url::Url::parse(url)

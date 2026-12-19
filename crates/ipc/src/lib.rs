@@ -53,6 +53,11 @@ pub struct Command {
     /// pieces, as a site's video server may serve its own pages' players only.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub origin: Option<String>,
+    /// From the browser: custom headers the page's own script sent with a video's stream (a
+    /// player's proof of play, a token such as `X-Sp`), sent again with it, its playlists and
+    /// each of its pieces. None from an older extension.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub extra_headers: Vec<(String, String)>,
     pub cookies: Option<String>,
     /// From the browser: its cookies, each with the domain, path and flags the browser keeps
     /// for it. For a video, yt-dlp's cookie file: yt-dlp may ask another host than the page's (a

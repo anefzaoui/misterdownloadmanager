@@ -4515,6 +4515,11 @@ msgstr "Har kuni"
 msgid "Every download in this file is in your list already."
 msgstr "Ushbu fayldagi barcha yuklab olishlar ro‘yxatingizda allaqachon mavjud."
 
+#. text in the Download video window
+#. in Download video's Sound list, after the languages' names: every language the video's sound comes in, all in one file, the player switching between them
+msgid "Every language (one file)"
+msgstr ""
+
 #. text in the Options window; text in settingsnames.rs
 #. Options → Remote → Listen on: the default: each of the computer's private local network addresses (never one the internet reaches)
 msgid "Every local network address"
@@ -8982,6 +8987,11 @@ msgstr "Asl sifat"
 #. the phone's quality sheet, under its "Audio only" header: the site's own sound file as it is; {type} is WEBM, M4A…
 msgid "Original {type}"
 msgstr "Asl {type}"
+
+#. text in the Download video window
+#. the phone's quality sheet, under its "Audio only" header: the site's own sound file as it is; {type} is WEBM, M4A…; {language} is the sound's language (Türkçe)
+msgid "Original {type} · {language}"
+msgstr ""
 
 #. text in the Options window; text in phonefiletree.rs; text in phoneoptions.rs
 #. the phone's torrent files: a filter chip that shows the files of no other kind
@@ -15236,6 +15246,11 @@ msgstr "{algorithm} nazorat summasi"
 #. {algorithm} = a checksum algorithm such as "SHA-256" (keep the braces as they are)
 msgid "{algorithm}: checked when the download finishes"
 msgstr "{algorithm}: yuklab olish tugagach tekshiriladi"
+
+#. text in the Download video window
+#. a choice in the Download video window: the sound alone, the site's own file as it is; {audio} is "Audio only, original M4A" and {language} the sound's language (Deutsch · German)
+msgid "{audio} ({language})"
+msgstr ""
 
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phoneoptions.rs
 #. About on Android: who makes MDM; {author} is the maintainer's name and {contributors} the word "contributors", both shown as links (keep both placeholders)

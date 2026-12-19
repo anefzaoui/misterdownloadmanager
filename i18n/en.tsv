@@ -2588,6 +2588,9 @@
 #. text in listbackup.rs
 #. Import download list: every download of the file is in the list already (same address, same file), so there is nothing to add
 	Every download in this file is in your list already.	Every download in this file is in your list already.
+#. text in the Download video window
+#. in Download video's Sound list, after the languages' names: every language the video's sound comes in, all in one file, the player switching between them
+	Every language (one file)	Every language (one file)
 #. text in the Options window; text in settingsnames.rs
 #. Options → Remote → Listen on: the default: each of the computer's private local network addresses (never one the internet reaches)
 	Every local network address	Every local network address
@@ -5260,6 +5263,9 @@
 #. text in the Download video window
 #. the phone's quality sheet, under its "Audio only" header: the site's own sound file as it is; {type} is WEBM, M4A…
 	Original {type}	Original {type}
+#. text in the Download video window
+#. the phone's quality sheet, under its "Audio only" header: the site's own sound file as it is; {type} is WEBM, M4A…; {language} is the sound's language (Türkçe)
+	Original {type} · {language}	Original {type} · {language}
 #. text in the Options window; text in phonefiletree.rs; text in phoneoptions.rs
 #. the phone's torrent files: a filter chip that shows the files of no other kind
 	Other	Other
@@ -9024,6 +9030,9 @@
 #. text in the Checksum window
 #. {algorithm} = a checksum algorithm such as "SHA-256" (keep the braces as they are)
 	{algorithm}: checked when the download finishes	{algorithm}: checked when the download finishes
+#. text in the Download video window
+#. a choice in the Download video window: the sound alone, the site's own file as it is; {audio} is "Audio only, original M4A" and {language} the sound's language (Deutsch · German)
+	{audio} ({language})	{audio} ({language})
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phoneoptions.rs
 #. About on Android: who makes MDM; {author} is the maintainer's name and {contributors} the word "contributors", both shown as links (keep both placeholders)
 	{author} and {contributors}	{author} and {contributors}

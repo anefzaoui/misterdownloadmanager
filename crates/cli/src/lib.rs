@@ -1970,7 +1970,9 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
                 None,
                 &browser,
                 &subs,
-                Vec::new(),
+                // The subtitles the stream itself names (an HLS playlist's renditions), which
+                // yt-dlp may not list.
+                mdm_tools::resolve::own_external_subs(&v),
                 None,
                 Some(video_engine(connections, &address)),
                 None,
@@ -2224,9 +2226,72 @@ fn look_up_page(
         opts,
     };
     tokio::task::block_in_place(|| {
-        mdm_tools::declared::look_up(exe, url, &Default::default(), &reader)
-            .map(|(looked, _, declared)| (looked, declared))
+        let (looked, declared) =
+            mdm_tools::declared::look_up(exe, url, &Default::default(), &reader)
+                .map(|(looked, _, declared)| (looked, declared))?;
+        // A stream's own playlists say what yt-dlp often doesn't: its audio renditions'
+        // languages, and each subtitle rendition and where its file is (so `--subs` can bring
+        // it in, [`mdm_tools::resolve::own_external_subs`]).
+        let looked = match looked {
+            mdm_tools::resolve::Looked::Video(mut v) => {
+                let opts = reader.opts.clone();
+                if let Some(own) = tokio::runtime::Handle::current()
+                    .block_on(mdm_tools::manifest::fetch(url, &Default::default(), &opts))
+                {
+                    merge_stream_details(&mut v, own);
+                }
+                mdm_tools::resolve::Looked::Video(v)
+            }
+            other => other,
+        };
+        Ok((looked, declared))
     })
+}
+
+/// What a stream's own playlists say that yt-dlp's answer lacks: each audio rendition's
+/// language, and its subtitle renditions (their names, and where their files are).
+fn merge_stream_details(v: &mut mdm_tools::resolve::Video, own: mdm_tools::resolve::Video) {
+    // A rendition's language: the one whose name or ID says that code (`aud-tr`, `aac-Türkçe`
+    // beside `tr`), else the same place among the sounds (both lists keep the playlist's order).
+    let own_sounds: Vec<&mdm_tools::resolve::Format> = own
+        .formats
+        .iter()
+        .filter(|o| o.audio && !o.video && o.language.is_some())
+        .collect();
+    let mut next = 0;
+    for f in v.formats.iter_mut().filter(|f| f.audio && !f.video) {
+        if f.language.is_some() {
+            continue;
+        }
+        let by_name = own_sounds.iter().find(|o| {
+            let code = o.language.as_deref().unwrap_or_default();
+            !code.is_empty()
+                && (o.id.eq_ignore_ascii_case(&f.id) || f.id.to_ascii_lowercase().ends_with(code))
+        });
+        let picked = by_name.or_else(|| {
+            let o = own_sounds.get(next);
+            next += 1;
+            o
+        });
+        if let Some(o) = picked {
+            f.language = o.language.clone();
+        }
+    }
+    for t in own.subtitles {
+        match v.subtitles.iter_mut().find(|s| s.code == t.code) {
+            Some(s) => {
+                for url in t.urls {
+                    if !s.urls.contains(&url) {
+                        s.urls.push(url);
+                    }
+                }
+                if (s.name.is_empty() || s.name == s.code) && !t.name.is_empty() {
+                    s.name = t.name;
+                }
+            }
+            None => v.subtitles.push(t),
+        }
+    }
 }
 
 /// What `video-info` and `video-get` say when the page's declared video is the one looked up.

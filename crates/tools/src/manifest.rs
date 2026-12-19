@@ -66,7 +66,7 @@ pub struct Master {
     title: String,
     /// In the order yt-dlp makes them (renditions, then variants).
     formats: Vec<Fmt>,
-    subtitles: Vec<String>,
+    subtitles: Vec<crate::resolve::Track>,
 }
 
 /// One format as yt-dlp makes it of a rendition or a variant.
@@ -82,6 +82,9 @@ struct Fmt {
     acodec: Option<String>,
     /// Kbit/s.
     tbr: Option<f64>,
+    /// An audio rendition's own language (`#EXT-X-MEDIA`'s `LANGUAGE`: `tr`, `en`), when it
+    /// says one: what lets a player pick a track by name, and the list name each.
+    language: Option<String>,
 }
 
 impl Fmt {
@@ -115,7 +118,9 @@ impl Master {
         // The renditions first, all of them, then the variants, as yt-dlp reads them.
         let mut groups: HashMap<String, Vec<HashMap<String, String>>> = HashMap::new();
         let mut formats: Vec<Fmt> = Vec::new();
-        let mut subtitles: Vec<String> = Vec::new();
+        // Each subtitle rendition: its language, the site's name for it, and where its file is
+        // (a playlist of VTT), so MDM brings it in itself — yt-dlp needn't list the stream.
+        let mut subtitles: Vec<crate::resolve::Track> = Vec::new();
         for line in lines.iter().filter(|l| l.starts_with("#EXT-X-MEDIA:")) {
             let media = attributes(line)?;
             let (Some(kind), Some(group), Some(name)) =
@@ -126,12 +131,33 @@ impl Master {
             let (kind, group, name) = (kind.clone(), group.clone(), name.clone());
             let uri = media.get("URI").cloned();
             let language = media.get("LANGUAGE").cloned();
+            let forced = media.get("FORCED").is_some_and(|f| f == "YES");
             groups.entry(group.clone()).or_default().push(media);
             match (kind.as_str(), uri) {
-                ("SUBTITLES", Some(_)) => {
-                    let code = language.unwrap_or_else(|| "und".into());
-                    if !subtitles.contains(&code) {
-                        subtitles.push(code);
+                ("SUBTITLES", Some(uri)) => {
+                    // A playlist that names its track but not its language (`Türkçe`): its
+                    // name says it.
+                    let by_name = crate::resolve::language_from_name(&name);
+                    let code = language
+                        .as_deref()
+                        .and_then(crate::resolve::language_code)
+                        .or(by_name)
+                        .unwrap_or_else(|| "und".into());
+                    // A forced rendition (only the lines the picture doesn't say) is a track of
+                    // its own beside the language's full one: they must not collapse into one.
+                    let code = match forced {
+                        true => format!("{code}-forced"),
+                        false => code,
+                    };
+                    if !subtitles.iter().any(|t| t.code == code) {
+                        subtitles.push(crate::resolve::Track {
+                            name: name.clone(),
+                            code,
+                            urls: address_in(url, &uri)
+                                .map(|u| u.to_string())
+                                .into_iter()
+                                .collect(),
+                        });
                     }
                 }
                 // Another camera's picture: not mirrored.
@@ -145,6 +171,10 @@ impl Master {
                     vcodec: Some("none".into()),
                     acodec: None,
                     tbr: None,
+                    language: language
+                        .as_deref()
+                        .and_then(crate::resolve::language_code)
+                        .or_else(|| crate::resolve::language_from_name(&name)),
                 }),
                 _ => {}
             }
@@ -195,8 +225,10 @@ impl Master {
             };
             let codecs = codecs(inf.get("CODECS").map(String::as_str)).ok()?;
             let (vcodec, mut acodec) = codecs.clone().unzip();
-            // Its sound in another playlist (yt-dlp merges the two): the variant has none.
-            if let (Some(group), Some(_)) = (inf.get("AUDIO"), &codecs)
+            // Its sound in another playlist (merged with it): the variant has none. Even when
+            // the master names no CODECS at all, an AUDIO group with its own playlist is where
+            // the sound is.
+            if let Some(group) = inf.get("AUDIO")
                 && vcodec.as_deref() != Some("none")
                 && groups
                     .get(group)
@@ -215,6 +247,7 @@ impl Master {
                 vcodec,
                 acodec,
                 tbr: Some(rate),
+                language: None,
             });
             if formats.len() > MAX_FORMATS {
                 return None;
@@ -296,6 +329,7 @@ impl Master {
                 hls: true,
                 vcodec: f.vcodec.clone(),
                 acodec: f.acodec.clone(),
+                language: f.language.clone(),
                 // SDR, as yt-dlp says of a picture of no HDR codec (the ones it reads as HDR
                 // are refused: `codecs`).
                 ..Default::default()
@@ -308,7 +342,7 @@ impl Master {
             title: self.title.clone(),
             duration: Some(duration),
             formats,
-            subtitles: crate::resolve::unnamed_tracks(self.subtitles.iter().cloned()),
+            subtitles: self.subtitles.clone(),
             automatic: Vec::new(),
             language: None,
             direct: false,
@@ -834,22 +868,44 @@ impl Hops<'_> {
             }
             // A client for this hop's server: its proxy and network adapter are this server's.
             let client = mdm_engine::hop_client(self.opts, &url).ok()?;
-            let mut req = client.get(url.clone());
-            if self.credentials {
-                // The Cookie header the browser sent for this address: never a cookie jar
-                // (a whole site's cookies) made into one.
-                if let Some(c) = given(&self.from.cookies) {
-                    req = req.header(COOKIE, c);
+            let build = |plain_agent: bool| {
+                let mut req = client.get(url.clone());
+                if self.credentials {
+                    // The Cookie header the browser sent for this address: never a cookie jar
+                    // (a whole site's cookies) made into one.
+                    if let Some(c) = given(&self.from.cookies) {
+                        req = req.header(COOKIE, c);
+                    }
+                    if let Some(r) = given(&self.from.referer) {
+                        req = req.header(REFERER, r);
+                    }
+                    // The page's Origin, as its player sent it (#900).
+                    if let Some(o) = given(&self.from.origin) {
+                        req = req.header(ORIGIN, o);
+                    }
+                    // The page's own script sent these with its stream (a player's proof of play,
+                    // a token): sent again with it, or the server refuses the playlist.
+                    for (name, value) in &self.from.headers {
+                        if let (Ok(n), Ok(v)) = (
+                            reqwest::header::HeaderName::from_bytes(name.as_bytes()),
+                            reqwest::header::HeaderValue::from_str(value),
+                        ) {
+                            req = req.header(n, v);
+                        }
+                    }
                 }
-                if let Some(r) = given(&self.from.referer) {
-                    req = req.header(REFERER, r);
+                if plain_agent {
+                    req = req.header(reqwest::header::USER_AGENT, "Mozilla/5.0");
                 }
-                // The page's Origin, as its player sent it (#900).
-                if let Some(o) = given(&self.from.origin) {
-                    req = req.header(ORIGIN, o);
-                }
+                req
+            };
+            let mut resp = build(false).send().await.ok()?;
+            // A server that refuses a browser's full User-Agent to a non-browser connection (the
+            // stream needs a player's proof header, say) often serves a plain one: asked once
+            // more so, as the yt-dlp look-up does on a 404.
+            if resp.status().as_u16() == 404 && self.credentials && self.from.user_agent.is_some() {
+                resp = build(true).send().await.ok()?;
             }
-            let mut resp = req.send().await.ok()?;
             match resp.status().as_u16() {
                 301 | 302 | 303 | 307 | 308 => {
                     let to = resp.headers().get(LOCATION)?.to_str().ok()?;
@@ -1009,6 +1065,19 @@ mod tests {
             let theirs = crate::resolve::parse(fixture(case, "ytdlp.json").as_bytes()).unwrap();
             let ids = |v: &Video| v.formats.iter().map(|f| f.id.clone()).collect::<Vec<_>>();
             assert_eq!(ids(&ours), ids(&theirs), "{case}: order");
+            // The audio renditions' own `LANGUAGE` (which the fixture's yt-dlp JSON doesn't
+            // carry, and which names each language's sound: [`audio_languages_are_named`]), and
+            // a subtitle rendition's own site name and file (which the fixture loses, and which
+            // MDM brings in itself: [`own_external_subs`]), are left out here, so the rest is
+            // compared exactly.
+            let mut ours = ours;
+            for f in &mut ours.formats {
+                f.language = None;
+            }
+            for t in &mut ours.subtitles {
+                t.urls.clear();
+                t.name = t.code.clone();
+            }
             assert_eq!(
                 ours,
                 Video {
@@ -1052,6 +1121,58 @@ mod tests {
         assert_eq!(v.duration, Some(20.0));
         let labels: Vec<String> = choices(&v, false).into_iter().map(|c| c.label).collect();
         assert_eq!(labels, ["720p MP4 · H.264", "360p MP4 · H.264"]);
+    }
+
+    /// A playlist that names its tracks but not their languages (`NAME="Türkçe"`, no
+    /// `LANGUAGE`): the name says the language, for the sound and for the subtitles, so the
+    /// Sound and Subtitles lists still know them (as a player's own list does).
+    #[test]
+    fn names_without_languages_are_understood() {
+        let master = MASTER.replace(
+            "#EXT-X-STREAM-INF:BANDWIDTH=2000000",
+            "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"a\",NAME=\"Türkçe\",URI=\"a_tr.m3u8\"\n\
+             #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"a\",NAME=\"English\",URI=\"a_en.m3u8\"\n\
+             #EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID=\"s\",NAME=\"Almanca\",URI=\"s_de.m3u8\"\n\
+             #EXT-X-STREAM-INF:BANDWIDTH=2000000,AUDIO=\"a\",SUBTITLES=\"s\"",
+        );
+        let v = read(&master, MEDIA).unwrap();
+        let named = crate::resolve::sound_languages(&v);
+        let mut langs: Vec<&str> = named.iter().map(|l| l.code.as_str()).collect();
+        langs.sort();
+        assert_eq!(langs, ["en", "tr"], "the sounds are named by their names");
+        assert_eq!(
+            v.subtitles
+                .iter()
+                .map(|t| t.code.as_str())
+                .collect::<Vec<_>>(),
+            ["de"],
+            "and so are the subtitles"
+        );
+    }
+
+    /// A master whose sound comes in two languages (`#EXT-X-MEDIA` with `LANGUAGE`): each
+    /// rendition keeps its own, so the Sound list names each language's sound (with one file
+    /// per language, and "Every language (one file)" when they can be merged).
+    #[test]
+    fn audio_languages_are_named() {
+        let master = MASTER.replace(
+            "#EXT-X-STREAM-INF:BANDWIDTH=2000000",
+            "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"a\",NAME=\"Türkçe\",LANGUAGE=\"tr\",URI=\"a_tr.m3u8\"\n\
+             #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"a\",NAME=\"English\",LANGUAGE=\"en\",URI=\"a_en.m3u8\"\n\
+             #EXT-X-STREAM-INF:BANDWIDTH=2000000,AUDIO=\"a\"",
+        );
+        let v = read(&master, MEDIA).unwrap();
+        let named = crate::resolve::sound_languages(&v);
+        let mut langs: Vec<&str> = named.iter().map(|l| l.code.as_str()).collect();
+        langs.sort();
+        assert_eq!(langs, ["en", "tr"]);
+        let all = choices(&v, true);
+        let sounds: Vec<Option<&str>> = all
+            .iter()
+            .filter(|c| c.label == "Audio only original MP4")
+            .map(|c| c.language.as_deref())
+            .collect();
+        assert_eq!(sounds, [Some("en"), Some("tr")], "each says its language");
     }
 
     /// DRM, a live stream, a picture without its resolution, a playlist on another server, a
@@ -1495,6 +1616,7 @@ mod tests {
             origin: Some("https://videos.test".into()),
             user_agent: Some("UA/1".into()),
             cookies: Some("sid=secret".into()),
+            headers: Vec::new(),
             jar: vec![mdm_ipc::BrowserCookie {
                 name: "jar".into(),
                 value: "never".into(),
@@ -1777,14 +1899,29 @@ mod tests {
         let video = parsed
             .video("#EXTM3U\n#EXTINF:20.0,\nseg0.ts\n#EXT-X-ENDLIST\n")
             .unwrap();
+        let found: Vec<(&str, &str, Option<&str>)> = video
+            .subtitles
+            .iter()
+            .map(|t| {
+                (
+                    t.code.as_str(),
+                    t.name.as_str(),
+                    t.urls.first().map(String::as_str),
+                )
+            })
+            .collect();
         assert_eq!(
-            video
-                .subtitles
-                .iter()
-                .map(|t| t.code.as_str())
-                .collect::<Vec<_>>(),
-            ["en", "tr"]
+            found,
+            [
+                ("tr", "Turkish", Some("https://cdn.test/v/sub_tr.m3u8")),
+                ("en", "English", Some("https://cdn.test/v/sub_en.m3u8")),
+            ],
+            "each rendition keeps its name and where its file is"
         );
+        // What MDM brings in itself when yt-dlp lists no subtitle (any site's stream).
+        let own = crate::resolve::own_external_subs(&video);
+        assert_eq!(own.len(), 2);
+        assert_eq!(own[0].lang.as_deref(), Some("tr"));
     }
 
     #[test]
@@ -1903,8 +2040,11 @@ mod tests {
                 ..ok("")
             },
         }));
-        let v = fetch_now(&s.url("/v/basic.mpd"), BUDGET).unwrap();
+        let mut v = fetch_now(&s.url("/v/basic.mpd"), BUDGET).unwrap();
         let theirs = crate::resolve::parse(dash_fixture("basic", "ytdlp.json").as_bytes()).unwrap();
+        for t in &mut v.subtitles {
+            t.urls.clear();
+        }
         assert_eq!(
             v,
             Video {
@@ -1939,9 +2079,12 @@ mod tests {
                 ..ok("")
             },
         }));
-        let v = fetch_now(&origin_srv.url("/redirect/start.mpd"), BUDGET).unwrap();
+        let mut v = fetch_now(&origin_srv.url("/redirect/start.mpd"), BUDGET).unwrap();
         let theirs =
             crate::resolve::parse(dash_fixture("redirect", "ytdlp.json").as_bytes()).unwrap();
+        for t in &mut v.subtitles {
+            t.urls.clear();
+        }
         assert_eq!(
             v,
             Video {

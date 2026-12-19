@@ -1283,6 +1283,12 @@ Released on 2026-12-14: everything below is in version 0.6.0.
   it ([#1961](https://github.com/anefzaoui/misterdownloadmanager/issues/1961); thanks to
   [@toji2002](https://github.com/toji2002), [@Hanif-afzal](https://github.com/Hanif-afzal) and
   [@twistedwolfyt00](https://github.com/twistedwolfyt00))
+- ✅ Download video: **Every language (one file)** after the languages of a video whose sound
+  comes in several: the picture downloads once and each language's sound goes into the same
+  file as a track of its own, which the player switches between (its audio-track menu), sized
+  as all of them; each language's sound alone is a line of its own in **Audio only**. Needs
+  ffmpeg; on a stream, MDM's own read of the master playlist keeps each sound's language
+  ([#1961](https://github.com/anefzaoui/misterdownloadmanager/issues/1961))
 - ✅ Audio only downloads: the video's thumbnail as the cover of an MP3, M4A, Opus or FLAC file,
   put in by ffmpeg without encoding the sound again; a box in Download video, kept as you leave
   it ([#1962](https://github.com/anefzaoui/misterdownloadmanager/issues/1962); thanks to

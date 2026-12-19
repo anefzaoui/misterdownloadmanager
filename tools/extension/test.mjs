@@ -7981,6 +7981,14 @@ const until = async (what, ms, check) => {
     tabId: 91,
     frameId: 0,
     type: "xmlhttprequest",
+    url: "https://cdn.hls.lol/thumbnails/providers/1/693134",
+    statusCode: 200,
+    responseHeaders: [{ name: "Content-Type", value: "text/vtt" }],
+  });
+  listeners.responseStarted({
+    tabId: 91,
+    frameId: 0,
+    type: "xmlhttprequest",
     url: "https://www.youtube.com/api/timedtext?v=abc&lang=en",
     statusCode: 200,
     responseHeaders: [{ name: "Content-Type", value: "text/vtt" }],
@@ -8007,6 +8015,12 @@ const until = async (what, ms, check) => {
     tabs: { 92: tab },
     lookup: (m) => (m.videoPick ? { ok: true, lookup: { state: "started" } } : { ok: true, lookup: ready }),
   });
+  served["https://api.example/subs"] = {
+    body: JSON.stringify([
+      { label: "Bengali2", file: "https://cache.example/Bengali2.vtt" },
+      { label: "Greek2", file: "https://cache.example/Greek2.vtt" },
+    ]),
+  };
   load(api, false);
   listeners.tabUpdated(92, { url: tab.url });
   await settle();
@@ -8015,9 +8029,25 @@ const until = async (what, ms, check) => {
     tabId: 92,
     frameId: 0,
     type: "xmlhttprequest",
+    url: "https://api.example/subs",
+    statusCode: 200,
+    responseHeaders: [{ name: "Content-Type", value: "application/json; charset=utf-8" }],
+  });
+  listeners.responseStarted({
+    tabId: 92,
+    frameId: 0,
+    type: "xmlhttprequest",
     url: "https://cdn.example/subs/en.srt",
     statusCode: 200,
     responseHeaders: [{ name: "Content-Type", value: "application/x-subrip" }],
+  });
+  listeners.responseStarted({
+    tabId: 92,
+    frameId: 0,
+    type: "xmlhttprequest",
+    url: "https://cache.vdrk.site/v1/vtt/movie/693134/Bengali2.vtt",
+    statusCode: 200,
+    responseHeaders: [{ name: "Content-Type", value: "text/vtt" }],
   });
   await settle();
   await askMsg(listeners, {
@@ -8028,8 +8058,17 @@ const until = async (what, ms, check) => {
     subs: [{ url: "https://cdn.example/subs/tr.vtt", ext: "vtt", lang: "tr", label: "Turkish" }],
   }, from);
   const lk = natives(calls).find((x) => x.videoLookup);
-  assert.equal(lk.subs.length, 2, "merges DOM <track> and network subtitles");
-  assert.deepEqual(lk.subs.map((s) => s.url), ["https://cdn.example/subs/tr.vtt", "https://cdn.example/subs/en.srt"]);
+  assert.equal(lk.subs.length, 5, "merges DOM <track>, network subtitles and a subtitle list");
+  assert.deepEqual(lk.subs.map((s) => s.url), [
+    "https://cdn.example/subs/tr.vtt",
+    "https://cdn.example/subs/en.srt",
+    "https://cache.vdrk.site/v1/vtt/movie/693134/Bengali2.vtt",
+    "https://cache.example/Bengali2.vtt",
+    "https://cache.example/Greek2.vtt",
+  ]);
+  assert.equal(lk.subs[2].name, "Bengali2", "a subtitle named by its file");
+  assert.equal(lk.subs[4].name, "Greek2", "a subtitle named by its caption list");
+  assert.equal(lk.subs[4].referer, tab.url, "the list's page is its Referer");
   assert.equal("subs" in lk.videoLookup, false, "subs stays top-level, not inside videoLookup");
 
   await askMsg(listeners, { type: "video-pick", token: "t-sub", choice: 0, subLang: "ext:0", subAuto: true }, from);

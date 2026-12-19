@@ -1856,8 +1856,26 @@ fn menu_viewport(kind: MenuKind, id: &str, depth: usize, bar_shared: bool) -> eg
 
 /// The entry under `p` in a menu drawn at `o`, `w` wide: its index, none on a separator or the
 /// padding (the slots as `popup_level` lays them out).
+#[cfg(test)]
 fn item_at<C>(entries: &[MenuEntry<C>], o: Pos2, w: f32, inset: f32, p: Pos2) -> Option<usize> {
-    let mut y = o.y + 3.0;
+    item_at_scrolled(entries, o, w, inset, p, 0.0, None)
+}
+
+/// [`item_at`] for a list scrolled down by `scroll` inside `view` (`p` outside the list's
+/// visible rect hits nothing).
+fn item_at_scrolled<C>(
+    entries: &[MenuEntry<C>],
+    o: Pos2,
+    w: f32,
+    inset: f32,
+    p: Pos2,
+    scroll: f32,
+    view: Option<Rect>,
+) -> Option<usize> {
+    if view.is_some_and(|v| !v.contains(p)) {
+        return None;
+    }
+    let mut y = o.y + 3.0 - scroll;
     for (i, e) in entries.iter().enumerate() {
         if matches!(e, MenuEntry::Sep) {
             y += SEP;
@@ -1870,6 +1888,43 @@ fn item_at<C>(entries: &[MenuEntry<C>], o: Pos2, w: f32, inset: f32, p: Pos2) ->
         y += SLOT;
     }
     None
+}
+
+/// The vertical span (top, height) of entry `i` in a menu's content, from its top.
+fn entry_span<C>(entries: &[MenuEntry<C>], i: usize) -> (f32, f32) {
+    let mut y = 3.0;
+    for (j, e) in entries.iter().enumerate() {
+        let h = if matches!(e, MenuEntry::Sep) {
+            SEP
+        } else {
+            SLOT
+        };
+        if j == i {
+            return (y, h);
+        }
+        y += h;
+    }
+    (y, 0.0)
+}
+
+/// A drop-down list's height, kept inside the monitor's work area (or the window on native
+/// Wayland): taller lists scroll inside it rather than running off the screen.
+fn capped_list_size(ctx: &egui::Context, anchor: Option<Rect>, size: egui::Vec2) -> egui::Vec2 {
+    let Some(_) = anchor else {
+        return size;
+    };
+    let room = if wayland_menus() {
+        Some(ctx.content_rect().height())
+    } else {
+        anchor
+            .and_then(|a| crate::scale::work_area(ctx, winui::lead_bottom(a)))
+            .map(|a| a.height())
+    };
+    let Some(room) = room else {
+        return size;
+    };
+    let cap = (room - 8.0).max(SLOT * 2.0 + 6.0);
+    egui::vec2(size.x, size.y.min(cap))
 }
 
 /// Whether the pointer at `p`, having left an open submenu's entry at `from`, is on its way into
@@ -1959,11 +2014,31 @@ fn popup_level_in<C: Clone>(
     // A row's highlight: in from the edges by a menu's padding, or by a list's (its icon is
     // LIST_LEAD in, as the box's).
     let inset = if anchor.is_some() { LIST_INSET } else { 6.0 };
-    let size = level_size(ctx, anchor, entries, hint, font, icon);
+    let full_size = level_size(ctx, anchor, entries, hint, font, icon);
+    let size = capped_list_size(ctx, anchor, full_size);
+    let scrollable = anchor.is_some() && full_size.y > size.y;
+    let content_h = full_size.y;
+    let scroll_key = sub_key.with(("scroll", depth));
     let kb_key = sub_key.with("kb");
     let kb: Option<usize> = ctx
         .data(|d| d.get_temp::<(Option<usize>, Option<usize>)>(kb_key))
         .and_then(|(a, b)| if depth == 0 { a } else { b });
+    let mut scroll = if scrollable {
+        ctx.data(|d| d.get_temp::<f32>(scroll_key).unwrap_or(0.0))
+    } else {
+        0.0
+    };
+    if scrollable {
+        if let Some(k) = kb {
+            let (top, h) = entry_span(entries, k);
+            if top < scroll {
+                scroll = top;
+            } else if top + h > scroll + size.y - 6.0 {
+                scroll = top + h - (size.y - 6.0);
+            }
+        }
+        scroll = scroll.clamp(0.0, (content_h - size.y).max(0.0));
+    }
     let screen = Rect::from_min_size(
         match anchor {
             Some(a) if wayland_menus() => place_list_within(
@@ -2053,8 +2128,21 @@ fn popup_level_in<C: Clone>(
             ui.ctx().request_repaint_of(parent_vid);
         }
         let w = size.x;
-        let painter = ui.painter().clone();
         let o = ui.max_rect().min;
+        let view_rect = Rect::from_min_size(o, size);
+        // Where the pointer is, or was on this pass: a tap on a touch screen ends with the pointer
+        // gone (egui-winit lets go of it as the finger lifts, so nothing stays lit), in the very
+        // pass that releases it, where the hover position is none and no item was chosen (#733).
+        let pointer = ui.input(|i| i.pointer.hover_pos().or(i.pointer.interact_pos()));
+        if scrollable {
+            let wheel = ui.input(|i| i.smooth_scroll_delta.y);
+            if wheel != 0.0 && pointer.is_some_and(|p| view_rect.contains(p)) {
+                scroll = (scroll - wheel).clamp(0.0, (content_h - size.y).max(0.0));
+                ui.ctx().data_mut(|d| d.insert_temp(scroll_key, scroll));
+            }
+        }
+        let painter = ui.painter().clone();
+        let painter = painter.with_clip_rect(view_rect);
         // Where the items are, for the tests that point at them.
         #[cfg(test)]
         ui.ctx()
@@ -2072,13 +2160,19 @@ fn popup_level_in<C: Clone>(
             o.y + size.y - 1.0,
             POPUP_BG(),
         );
-        // Where the pointer is, or was on this pass: a tap on a touch screen ends with the pointer
-        // gone (egui-winit lets go of it as the finger lifts, so nothing stays lit), in the very
-        // pass that releases it, where the hover position is none and no item was chosen (#733).
-        let pointer = ui.input(|i| i.pointer.hover_pos().or(i.pointer.interact_pos()));
         // The item under the pointer (none on a separator or the padding): one item is lit at a
         // time, so an open submenu's entry gives up its light to it (#579).
-        let under = pointer.and_then(|p| item_at(entries, o, w, inset, p));
+        let under = pointer.and_then(|p| {
+            item_at_scrolled(
+                entries,
+                o,
+                w,
+                inset,
+                p,
+                scroll,
+                scrollable.then_some(view_rect),
+            )
+        });
         // An open submenu stays open while the pointer is on another item only as long as it
         // heads into the submenu (#579): from where it left the submenu's entry, inside the
         // triangle to the submenu's near edge. Its screen rect, from the pass that drew it, in
@@ -2104,17 +2198,19 @@ fn popup_level_in<C: Clone>(
         );
         winui::expose(&menu_node, egui::Role::Menu, "", true, None);
         let items_ui = ui.new_child(egui::UiBuilder::new().accessibility_parent(menu_node.id));
-        let mut y = o.y + 3.0;
+        let mut y = o.y + 3.0 - scroll;
         for (i, e) in entries.iter().enumerate() {
             if matches!(e, MenuEntry::Sep) {
-                winui::fill_l(
-                    &painter,
-                    o.x + 9.0,
-                    y + 4.0,
-                    o.x + w - 10.0,
-                    y + 4.0,
-                    POPUP_SEP(),
-                );
+                if y + SEP > o.y && y < o.y + size.y {
+                    winui::fill_l(
+                        &painter,
+                        o.x + 9.0,
+                        y + 4.0,
+                        o.x + w - 10.0,
+                        y + 4.0,
+                        POPUP_SEP(),
+                    );
+                }
                 y += SEP;
                 continue;
             }
@@ -2124,7 +2220,11 @@ fn popup_level_in<C: Clone>(
                 MenuEntry::Sep => unreachable!(),
             };
             let slot = Rect::from_min_max(pos2(o.x + inset, y), pos2(o.x + w - inset, y + SLOT));
-            let hovered = pointer.is_some_and(|p| slot.contains(p));
+            if slot.bottom() <= o.y || slot.top() >= o.y + size.y {
+                y += SLOT;
+                continue;
+            }
+            let hovered = pointer.is_some_and(|p| view_rect.contains(p) && slot.contains(p));
             if hovered && moving && kb.is_some() && kb != Some(i) {
                 ui.ctx().data_mut(|d| {
                     let (a, b) = d
@@ -2395,6 +2495,27 @@ fn popup_level_in<C: Clone>(
             }
             y += SLOT;
         }
+        if scrollable {
+            let track = Rect::from_min_max(
+                pos2(o.x + w - 5.0, o.y + 3.0),
+                pos2(o.x + w - 2.0, o.y + size.y - 3.0),
+            );
+            painter.rect_filled(track, 1.0, POPUP_ITEM());
+            let frac = (size.y / content_h).clamp(0.0, 1.0);
+            let thumb_h = (track.height() * frac).max(18.0).min(track.height());
+            let max_scroll = (content_h - size.y).max(0.0);
+            let at = if max_scroll > 0.0 {
+                scroll / max_scroll
+            } else {
+                0.0
+            };
+            let thumb = Rect::from_min_size(
+                pos2(track.left(), track.top() + (track.height() - thumb_h) * at),
+                vec2(track.width(), thumb_h),
+            );
+            painter.rect_filled(thumb, 1.0, POPUP_HOVER());
+        }
+        ui.ctx().data_mut(|d| d.insert_temp(scroll_key, scroll));
         #[cfg(windows)]
         if !in_window && !crate::win32::windows_11() {
             // Before Windows 11 the system draws no border around this popup (DWMWA_BORDER_COLOR

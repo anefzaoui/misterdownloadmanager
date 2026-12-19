@@ -22,7 +22,7 @@ use std::collections::{HashMap, HashSet};
 use url::Url;
 
 use super::{Doubt, MAX_ATTRIBUTE_LINE, MAX_ATTRIBUTES, codecs, py_float, title_of, unique_ids};
-use crate::resolve::{Format, Video, language_code, picture_rank, sound_rank, unnamed_tracks};
+use crate::resolve::{Format, Track, Video, language_code, picture_rank, sound_rank};
 
 const MAX_ELEMENTS: usize = 10_000;
 const MAX_DEPTH: usize = 32;
@@ -76,8 +76,8 @@ impl Dash {
 
         let mut budget = Budget::default();
         let mut formats: Vec<DashFmt> = Vec::new();
-        let mut subtitles: Vec<String> = Vec::new();
-        let mut subtitles_seen: HashSet<&str> = HashSet::new();
+        let mut subtitles: Vec<Track> = Vec::new();
+        let mut subtitles_seen: HashSet<String> = HashSet::new();
         let mut seen_keys: HashMap<DedupKey, Vec<String>> = HashMap::new();
 
         for adaptation in period.children_named("AdaptationSet", mpd_ns) {
@@ -168,8 +168,34 @@ impl Dash {
 
                 if content_type == "text" {
                     let code = raw_lang.filter(|l| !l.is_empty()).unwrap_or("und");
-                    if subtitles_seen.insert(code) {
-                        subtitles.push(code.to_owned());
+                    if subtitles_seen.insert(code.to_owned()) {
+                        // A subtitle a DASH manifest serves as one file (`<BaseURL>`): MDM can
+                        // bring it in itself, keeping the biggest file of its language. One made
+                        // of segments is left to yt-dlp's own subtitle downloader (no address).
+                        let repr_base = first_base(repr, mpd_ns).ok()?;
+                        let base = base_url([repr_base, adaptation_base, period_base, doc_base]);
+                        let address = if base.starts_with("http://") || base.starts_with("https://")
+                        {
+                            Url::parse(&base).ok().map(|u| u.to_string())
+                        } else if base.starts_with('/') {
+                            url.join(&base).ok().map(|u| u.to_string())
+                        } else if !base.is_empty() {
+                            url.join(&format!("{mpd_dir}/{base}"))
+                                .ok()
+                                .map(|u| u.to_string())
+                        } else {
+                            None
+                        };
+                        let name = attrs
+                            .get("Label")
+                            .filter(|l| !l.trim().is_empty())
+                            .map(|l| (*l).to_owned())
+                            .unwrap_or_else(|| code.to_owned());
+                        subtitles.push(Track {
+                            name,
+                            code: code.to_owned(),
+                            urls: address.into_iter().collect(),
+                        });
                     }
                     continue;
                 }
@@ -304,7 +330,7 @@ impl Dash {
             title,
             duration: None,
             formats: out_formats,
-            subtitles: unnamed_tracks(subtitles),
+            subtitles,
             automatic: Vec::new(),
             language,
             direct: false,
@@ -1625,6 +1651,7 @@ fn unescape_xml(s: &str, work: &mut u64) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::resolve::unnamed_tracks;
     use crate::resolve::{choices, choices_by_language, sub_choices};
     use std::path::PathBuf;
 
@@ -1662,6 +1689,12 @@ mod tests {
             let theirs = crate::resolve::parse(fixture(case, "ytdlp.json").as_bytes()).unwrap();
             let ids = |v: &Video| v.formats.iter().map(|f| f.id.clone()).collect::<Vec<_>>();
             assert_eq!(ids(&ours), ids(&theirs), "{case}: order");
+            // A subtitle's own file URL (which yt-dlp's fixture loses, and which MDM brings in
+            // itself: `own_external_subs`) is left out here, so the rest is compared exactly.
+            let mut ours = ours;
+            for t in &mut ours.subtitles {
+                t.urls.clear();
+            }
             assert_eq!(
                 ours,
                 Video {
@@ -2059,9 +2092,12 @@ mod tests {
         };
         let extra = [text("s1", "de"), text("s2", "fr"), text("s3", "de")].concat();
         let v = read_mpd(&video_mpd(V720, NUMBERED, &extra)).unwrap();
+        let codes: Vec<&str> = v.subtitles.iter().map(|t| t.code.as_str()).collect();
+        assert_eq!(codes, ["de", "fr"]);
         assert_eq!(
-            v.subtitles,
-            unnamed_tracks(["de".to_owned(), "fr".to_owned()])
+            v.subtitles[0].urls,
+            ["https://cdn.test/v/s1.vtt"],
+            "the first file of a language is the one read"
         );
     }
 

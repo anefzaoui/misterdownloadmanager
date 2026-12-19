@@ -727,7 +727,15 @@ impl VideoDialog {
         }
         // Its sound's languages (#1961): the one Options prefers when it has it, else the
         // original; a language chosen here for an earlier look-up of it stays.
-        let langs = mdm_tools::resolve::sound_languages(&v);
+        let mut langs = mdm_tools::resolve::sound_languages(&v);
+        // Every language in one file: after the languages, when the page has several,
+        // for a player to switch between them. A list picks one language for every video.
+        if self.list.is_none() && langs.len() > 1 {
+            langs.push(SoundLanguage {
+                code: mdm_tools::resolve::ALL_LANGUAGES.to_owned(),
+                original: false,
+            });
+        }
         let kept = self
             .sound_langs
             .get(self.sound_pick)
@@ -1284,10 +1292,16 @@ impl VideoDialog {
             .as_ref()
             .filter(|_| self.looked_up == self.page.trim())
             .and_then(|d| Some((url::Url::parse(&d.address).ok()?, d)));
-        let (page, context) = match declared {
+        let (page, mut context) = match declared {
             Some((address, d)) => (address, declared_context(&self.context(), d)),
             None => (page, self.context()),
         };
+        // The subtitles the stream itself names go with it, beside the browser's: the
+        // Subtitles list offered them by their place in that same list.
+        if let Some((v, _)) = &self.video {
+            context.external_subs =
+                crate::videolookup::all_external_subs(v, &context.external_subs);
+        }
         Some(VideoOut::One(Box::new(VideoAdd {
             page,
             selector: c.selector.clone(),
@@ -1891,7 +1905,7 @@ impl VideoDialog {
                         pos2(row.left() + 4.0, row.top()),
                         16.0,
                     );
-                    let label = choice_label(&c.label);
+                    let label = choice_language_label(&c.label, c.language.as_deref());
                     let x = row.left() + 4.0 + crate::fileicons::INDENT;
                     text(clip, x, row.top() + 12.0, &label, look.ink);
                     let (size, said) = choice_size(c);
@@ -2353,6 +2367,16 @@ fn phone_quality(c: &Choice) -> String {
 fn phone_choice_title(c: &Choice) -> String {
     if mdm_tools::resolve::is_audio(c) {
         if let Some(kind) = c.label.strip_prefix(mdm_tools::resolve::AUDIO_ORIGINAL) {
+            if let Some(code) = c.language.as_deref() {
+                return crate::i18n::fmt(
+                    // i18n: the phone's quality sheet, under its "Audio only" header: the site's own sound file as it is; {type} is WEBM, M4A…; {language} is the sound's language (Türkçe)
+                    crate::i18n::t("Original {type} · {language}"),
+                    &[
+                        ("type", &crate::i18n::ltr(kind.trim())),
+                        ("language", &sound_language_name(code, false)),
+                    ],
+                );
+            }
             return crate::i18n::fmt(
                 // i18n: the phone's quality sheet, under its "Audio only" header: the site's own sound file as it is; {type} is WEBM, M4A…
                 crate::i18n::t("Original {type}"),
@@ -3749,7 +3773,15 @@ pub(crate) fn file_name(title: &str, c: &Choice) -> String {
 /// [`file_name`] for a video saved in `container` (#2667, as [`container_for`] gives it): an MKV's
 /// `.mkv`, else the choice's own type.
 pub(crate) fn file_name_in(title: &str, c: &Choice, container: Container) -> String {
-    let stem = mdm_engine::naming::sanitize(title);
+    let mut stem = mdm_engine::naming::sanitize(title);
+    // A sound alone, from a video whose sound comes in several languages, says which one
+    // ("Talk (Türkçe).m4a"): each language's file keeps its own name, and the name says what
+    // plays. One language's video names its sound as before.
+    if mdm_tools::resolve::is_audio(c)
+        && let Some(code) = c.language.as_deref()
+    {
+        stem = format!("{stem} ({})", sound_language_short(code));
+    }
     format!("{stem}.{}", saved_ext(c, container))
 }
 
@@ -3769,6 +3801,17 @@ fn given_stem(name: &str) -> String {
         }
         _ => name,
     }
+}
+
+/// A language's own name, short: what a file name holds ("Türkçe", not "Türkçe · Turkish"),
+/// and a code MDM's table doesn't know as it is.
+pub(crate) fn sound_language_short(code: &str) -> String {
+    sound_language_name(code, false)
+        .split(" · ")
+        .next()
+        .unwrap_or_default()
+        .trim()
+        .to_owned()
 }
 
 /// The type of the file choice `c` is saved as in `container` (#2667): `mkv`, else its own.
@@ -3908,6 +3951,7 @@ pub fn from_browser(c: &mdm_ipc::Command) -> mdm_tools::proc::FromBrowser {
         origin: c.origin.clone(),
         user_agent: c.user_agent.clone(),
         cookies: c.cookies.clone(),
+        headers: c.extra_headers.clone(),
         jar: c.cookie_jar.clone(),
         google: c.google_account.clone(),
         agent: Default::default(),
@@ -4259,6 +4303,10 @@ pub(crate) fn choice_size(c: &Choice) -> (String, String) {
 /// original marked, and an audio description said. A code MDM's table of languages doesn't know
 /// is shown as it is.
 pub(crate) fn sound_language_name(code: &str, original: bool) -> String {
+    if code == mdm_tools::resolve::ALL_LANGUAGES {
+        // i18n: in Download video's Sound list, after the languages' names: every language the video's sound comes in, all in one file, the player switching between them
+        return crate::i18n::t("Every language (one file)").to_owned();
+    }
     let lower = code.trim().to_ascii_lowercase();
     // YouTube's audio description is its language's code with `-desc`.
     let (lang, described) = match lower.strip_suffix("-desc") {
@@ -4370,6 +4418,28 @@ pub(crate) fn choice_label(label: &str) -> String {
         ),
         None => crate::i18n::ltr(label),
     }
+}
+
+/// [`choice_label`], with the language of `language` (a sound's own, [`Choice::language`]) after
+/// it when the page's sound comes in several: "Audio only, original M4A · Türkçe", as a player's
+/// download sheet names each track. A video line, and a video in one language, as
+/// [`choice_label`] has them.
+pub(crate) fn choice_language_label(label: &str, language: Option<&str>) -> String {
+    let spoken = choice_label(label);
+    let Some(code) = language else {
+        return spoken;
+    };
+    if !label.starts_with(mdm_tools::resolve::AUDIO_ORIGINAL) {
+        return spoken;
+    }
+    crate::i18n::fmt(
+        // i18n: a choice in the Download video window: the sound alone, the site's own file as it is; {audio} is "Audio only, original M4A" and {language} the sound's language (Deutsch · German)
+        crate::i18n::t("{audio} ({language})"),
+        &[
+            ("audio", &spoken),
+            ("language", &sound_language_name(code, false)),
+        ],
+    )
 }
 
 #[cfg(test)]
@@ -6242,6 +6312,10 @@ mod tests {
         assert_eq!(sound_language_name("iw", false), "עברית · Hebrew");
         assert_eq!(sound_language_name("zh", false), "简体中文 · Chinese");
         assert_eq!(sound_language_name("xx-yy", false), "xx-yy");
+        assert_eq!(
+            sound_language_name(mdm_tools::resolve::ALL_LANGUAGES, false),
+            "Every language (one file)"
+        );
         // Every language Options offers has a name.
         let offered = sound_language_choices("");
         assert!(offered.len() >= 31);
@@ -6271,7 +6345,7 @@ mod tests {
         d.tools = Some((None, None, Some(ffmpeg), None));
         d.show_sample_dubbed();
         let codes: Vec<&str> = d.sound_langs.iter().map(|l| l.code.as_str()).collect();
-        assert_eq!(codes, ["en", "ar", "de", "es"]);
+        assert_eq!(codes, ["en", "ar", "de", "es", "all"]);
         assert_eq!(d.sound_row(), SOUND_ROW);
         assert_eq!(d.sound_code(), Some("en"));
         d.pick("audio only original m4a");
@@ -6286,6 +6360,48 @@ mod tests {
             panic!("one video")
         };
         assert_eq!(add.selector, "140-1/ba[language=de]/ba");
+        // Every language in one file: a video line names each language's sound, which yt-dlp
+        // merges with `--audio-multistreams` (VideoJob).
+        d.pick_sound("all");
+        assert_eq!(d.sound_code(), Some("all"));
+        let (_, choices) = d.video.as_ref().unwrap();
+        let line = choices
+            .iter()
+            .find(|c| c.label.starts_with("1080p"))
+            .expect("the 1080p line");
+        assert_eq!(
+            line.selector,
+            concat!(
+                "bv*[height=1080][vcodec^=avc1]+ba[language=en]+ba[language=ar]",
+                "+ba[language=de]+ba[language=es]/bv*[height=1080]+ba[language=en]",
+                "+ba[language=ar]+ba[language=de]+ba[language=es]/",
+                // The way out when a page's language codes don't match: its best sound.
+                "bv*[height=1080][vcodec^=avc1]+ba/bv*[height=1080]+ba/b[height=1080]"
+            )
+        );
+        // Each language's sound alone says whose it is, in the list and in the file's name
+        // ("Audio only, original M4A · Deutsch", "… (Deutsch).m4a"), so two languages' files sit
+        // side by side.
+        let title = d.video.as_ref().unwrap().0.title.clone();
+        let listed = d.video.as_ref().unwrap().1.clone();
+        let sound = listed
+            .iter()
+            .find(|c| c.label == "Audio only original M4A" && c.language.as_deref() == Some("de"))
+            .expect("German's sound alone");
+        let shown = crate::videodlg::choice_language_label(&sound.label, sound.language.as_deref());
+        assert_eq!(
+            shown, "Audio only, original M4A (Deutsch · German)",
+            "as the Sound list names it: in its own words, then in English"
+        );
+        let named = crate::videodlg::file_name(&title, sound);
+        assert!(named.contains("(Deutsch)"), "{named}");
+        // A video line says nothing of a language.
+        let video = crate::videodlg::file_name(&title, &listed[0]);
+        assert!(!video.contains("(Deutsch)"), "{video}");
+        assert_eq!(
+            crate::videodlg::choice_language_label(&listed[0].label, listed[0].language.as_deref()),
+            crate::videodlg::choice_label(&listed[0].label)
+        );
         // A video in one language: no Sound row, as before.
         d.show_sample();
         assert!(d.sound_langs.is_empty());

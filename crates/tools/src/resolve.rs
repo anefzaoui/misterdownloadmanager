@@ -78,6 +78,11 @@ pub struct Track {
     pub code: String,
     /// The site's name for it, else the code.
     pub name: String,
+    /// Where its file is, when it is known: a stream's own rendition (`#EXT-X-MEDIA`'s `URI`),
+    /// which yt-dlp may not list at all, or the page's player (which may name one track twice,
+    /// one file whole and one a stub). MDM brings them in itself ([`own_external_subs`]), and
+    /// keeps the biggest of them for the language ([`mdm_ipc::ExternalSub`]).
+    pub urls: Vec<String>,
 }
 
 /// The HTTP headers yt-dlp sends for a format (name, value).
@@ -186,6 +191,8 @@ struct RawVideo {
 #[derive(Deserialize)]
 struct RawSub {
     name: Option<String>,
+    /// Where the file is, when yt-dlp says (a stream's rendition does).
+    url: Option<String>,
 }
 
 /// Not subtitles, though yt-dlp lists them with them: a live stream's chat replay, comments
@@ -206,19 +213,122 @@ fn tracks(raw: Option<std::collections::BTreeMap<String, Vec<RawSub>>>) -> Vec<T
                 .filter(|n| !n.is_empty())
                 .unwrap_or_else(|| code.clone()),
             code,
+            urls: files.iter().filter_map(|f| f.url.clone()).collect(),
         })
         .collect();
     out.sort_by_key(|t| t.name.to_lowercase());
     out
 }
 
+/// The subtitles a video's own stream names, as subtitle files MDM brings in itself
+/// (`mdm_ipc::ExternalSub`): each [`Track`] with a [`Track::url`] — an HLS playlist's
+/// `#EXT-X-MEDIA` rendition, which yt-dlp may not list at all. Their place is their language,
+/// so the Subtitles list offers them by it like any other.
+pub fn own_external_subs(v: &Video) -> Vec<mdm_ipc::ExternalSub> {
+    v.subtitles
+        .iter()
+        .flat_map(|t| {
+            t.urls.iter().filter_map(|url| {
+                Some(mdm_ipc::ExternalSub {
+                    url: url.clone(),
+                    lang: Some(t.code.clone()),
+                    name: Some(t.name.clone()),
+                    // A rendition is a playlist of VTT, or the VTT itself; anything else
+                    // (YouTube's own caption addresses carry no extension) is left to yt-dlp.
+                    ext: Some(sub_ext_of(url)?.to_owned()),
+                    referer: None,
+                    origin: None,
+                })
+            })
+        })
+        .collect()
+}
+
+/// The subtitle file `url` is, by its extension: `vtt`, `srt`, `ass`, `ttml`, and `vtt` for a
+/// playlist of VTT pieces (an HLS subtitle rendition). None for an address that doesn't say —
+/// yt-dlp's own way of fetching it is kept for those.
+fn sub_ext_of(url: &str) -> Option<&'static str> {
+    let path = url.split(['?', '#']).next().unwrap_or(url);
+    let ext = path.rsplit('.').next()?.to_ascii_lowercase();
+    match ext.as_str() {
+        "vtt" => Some("vtt"),
+        "srt" => Some("srt"),
+        "ass" | "ssa" => Some("ass"),
+        "ttml" | "dfxp" => Some("ttml"),
+        "m3u8" => Some("vtt"),
+        _ => None,
+    }
+}
+
+/// The subtitles left to yt-dlp: the languages MDM can't fetch itself. One whose files MDM knows
+/// ([`own_external_subs`]) is brought in by MDM, which keeps the biggest of them
+/// ([`crate::video`]'s `finish_external_subs`) — yt-dlp takes the last file a page listed, which
+/// can be a stub holding the title where the dialogue should be.
+pub fn subs_left_to_ytdlp(
+    subs: &crate::video::Subs,
+    external: &[mdm_ipc::ExternalSub],
+) -> crate::video::Subs {
+    if subs.langs.iter().any(|l| l == crate::video::ALL_UPLOADERS) {
+        // When MDM itself brings in a page's subtitle files, yt-dlp's "all" is not asked too:
+        // the same languages would come in twice, embedded twice.
+        if external.is_empty() {
+            return subs.clone();
+        }
+        return crate::video::Subs {
+            langs: Vec::new(),
+            ..subs.clone()
+        };
+    }
+    let mut out = subs.clone();
+    out.langs.retain(|lang| {
+        lang.starts_with("ext:")
+            || !external.iter().any(|s| {
+                s.lang
+                    .as_deref()
+                    .is_some_and(|l| l.eq_ignore_ascii_case(lang.trim()))
+            })
+    });
+    out
+}
+
+/// What makes two subtitle files one track: its language, and whether it is the forced one (only
+/// the lines the picture doesn't say). A site can serve one track more than once — its own
+/// rendition and the player's capture of it, or the player naming it twice — and the files
+/// needn't be alike: one whole, one a stub with the title where the dialogue should be.
+pub fn sub_group_key(sub: &mdm_ipc::ExternalSub) -> String {
+    let text = |s: Option<&str>| {
+        s.map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_ascii_lowercase)
+    };
+    let lang = text(sub.lang.as_deref())
+        .or_else(|| text(sub.name.as_deref()))
+        .unwrap_or_else(|| sub.url.clone());
+    let forced =
+        text(sub.name.as_deref()).is_some_and(|n| n.contains("forced") || n.contains("zorunlu"));
+    if forced {
+        format!("{lang}#forced")
+    } else {
+        lang
+    }
+}
+
 /// Subtitle languages that come without names, as yt-dlp lists an HLS stream's (`de`, `und`):
 /// what [`tracks`] makes of them (`crate::manifest`).
+#[cfg(test)]
 pub(crate) fn unnamed_tracks(codes: impl IntoIterator<Item = String>) -> Vec<Track> {
     tracks(Some(
         codes
             .into_iter()
-            .map(|code| (code, vec![RawSub { name: None }]))
+            .map(|code| {
+                (
+                    code,
+                    vec![RawSub {
+                        name: None,
+                        url: None,
+                    }],
+                )
+            })
             .collect(),
     ))
 }
@@ -471,51 +581,64 @@ pub fn parse(json: &[u8]) -> Option<Video> {
         let tbr = tbr.filter(|t| t.is_finite() && *t > 0.0)?;
         Some(estimate(duration?, tbr))
     };
+    let mut parsed: Vec<Format> = formats
+        .into_iter()
+        // yt-dlp never chooses a DRM format (`has_drm` true; "maybe" it still tries).
+        .filter(|f| f.has_drm.as_ref().and_then(serde_json::Value::as_bool) != Some(true))
+        .map(|f| {
+            let size = f.filesize.or(f.filesize_approx).or_else(|| estimate(f.tbr));
+            // A plain file yt-dlp gave no size for: its server can say (#2199).
+            let plain = matches!(f.protocol.as_deref(), None | Some("http" | "https"));
+            let address = f
+                .url
+                .filter(|u| {
+                    size.is_none()
+                        && plain
+                        && url::Url::parse(u).is_ok_and(|u| matches!(u.scheme(), "http" | "https"))
+                })
+                .map(|u| (u, f.http_headers.unwrap_or_default().into_iter().collect()));
+            Format {
+                video: has(&f.vcodec),
+                audio: has(&f.acodec),
+                id: f.format_id,
+                ext: f.ext.unwrap_or_default(),
+                height: f.height,
+                width: f.width,
+                fps: f.fps.filter(|x| x.is_finite() && *x > 0.0),
+                approx: f.filesize.is_none(),
+                size,
+                address,
+                tbr: f.tbr,
+                hls: f.protocol.as_deref().is_some_and(|p| p.contains("m3u8")),
+                vcodec: f.vcodec,
+                acodec: f.acodec,
+                // SDR is none: what a stream's own playlist (`crate::manifest`) says too.
+                range: f.dynamic_range.filter(|r| !r.eq_ignore_ascii_case("SDR")),
+                language_preference: f.language_preference,
+                quality: f.quality,
+                channels: f.audio_channels,
+                preference: f.preference,
+                language: f.language.as_deref().and_then(language_code),
+            }
+        })
+        .collect();
+    // An HLS master whose variants name no CODECS leaves yt-dlp unsure whether a variant
+    // carries sound (acodec unknown), though its sound is a separate rendition it also lists
+    // (an audio-only format with no codec named): the variant is a picture alone, merged with
+    // the sound of the language chosen, never taken as a file with sound of its own.
+    let sound_renditions = parsed.iter().any(|f| f.hls && !f.video && f.audio);
+    if sound_renditions {
+        for f in &mut parsed {
+            if f.hls && f.video && f.audio && f.acodec.is_none() {
+                f.audio = false;
+                f.acodec = Some("none".into());
+            }
+        }
+    }
     Some(Video {
         title: raw.title.unwrap_or_else(|| "video".into()),
         duration: raw.duration,
-        formats: formats
-            .into_iter()
-            // yt-dlp never chooses a DRM format (`has_drm` true; "maybe" it still tries).
-            .filter(|f| f.has_drm.as_ref().and_then(serde_json::Value::as_bool) != Some(true))
-            .map(|f| {
-                let size = f.filesize.or(f.filesize_approx).or_else(|| estimate(f.tbr));
-                // A plain file yt-dlp gave no size for: its server can say (#2199).
-                let plain = matches!(f.protocol.as_deref(), None | Some("http" | "https"));
-                let address = f
-                    .url
-                    .filter(|u| {
-                        size.is_none()
-                            && plain
-                            && url::Url::parse(u)
-                                .is_ok_and(|u| matches!(u.scheme(), "http" | "https"))
-                    })
-                    .map(|u| (u, f.http_headers.unwrap_or_default().into_iter().collect()));
-                Format {
-                    video: has(&f.vcodec),
-                    audio: has(&f.acodec),
-                    id: f.format_id,
-                    ext: f.ext.unwrap_or_default(),
-                    height: f.height,
-                    width: f.width,
-                    fps: f.fps.filter(|x| x.is_finite() && *x > 0.0),
-                    approx: f.filesize.is_none(),
-                    size,
-                    address,
-                    tbr: f.tbr,
-                    hls: f.protocol.as_deref().is_some_and(|p| p.contains("m3u8")),
-                    vcodec: f.vcodec,
-                    acodec: f.acodec,
-                    // SDR is none: what a stream's own playlist (`crate::manifest`) says too.
-                    range: f.dynamic_range.filter(|r| !r.eq_ignore_ascii_case("SDR")),
-                    language_preference: f.language_preference,
-                    quality: f.quality,
-                    channels: f.audio_channels,
-                    preference: f.preference,
-                    language: f.language.as_deref().and_then(language_code),
-                }
-            })
-            .collect(),
+        formats: parsed,
         subtitles: tracks(raw.subtitles),
         automatic: tracks(raw.automatic_captions),
         language: raw.language,
@@ -700,6 +823,50 @@ fn look_up_as(
     args.extend(theirs);
     let out = match proc::look_up(exe, &args, url, time) {
         Ok(out) => out,
+        Err(ProcError::Failed { message, .. }) if is_bot_check(&message) => {
+            // A site's bot check (Cloudflare and its kin) let a browser through a challenge
+            // yt-dlp's plain requests can't answer: asked again as a browser, its TLS and HTTP
+            // greeting copied (`curl_cffi`), which turns many of them away unconvinced.
+            let mut as_browser = args.clone();
+            as_browser.extend(impersonate_args());
+            match proc::look_up(exe, &as_browser, url, time) {
+                Ok(out) => out,
+                Err(_) => {
+                    return Err(ProcError::Failed {
+                        tool: "yt-dlp".into(),
+                        message,
+                    });
+                }
+            }
+        }
+        // A media playlist or file that a server only serves with a browser's own `Accept: */*`
+        // (a player's script/XHR asks that way): yt-dlp's page request sends `text/html, ...`
+        // and is answered 404. Asked once more as its player would.
+        Err(ProcError::Failed { message, .. }) if message.contains("HTTP Error 404") => {
+            let mut as_media = args.clone();
+            as_media.push("--add-header".to_owned());
+            as_media.push("Accept:*/*".to_owned());
+            match proc::look_up(exe, &as_media, url, time) {
+                Ok(out) => out,
+                // A server can refuse a browser's full User-Agent to a non-browser connection (a
+                // player's own script adds a proof header, say) while serving a plain one: asked
+                // once more with "Mozilla/5.0", the headers included.
+                Err(_) => {
+                    let mut plain = without_user_agent(&as_media);
+                    plain.push("--user-agent".to_owned());
+                    plain.push("Mozilla/5.0".to_owned());
+                    match proc::look_up(exe, &plain, url, time) {
+                        Ok(out) => out,
+                        Err(_) => {
+                            return Err(ProcError::Failed {
+                                tool: "yt-dlp".into(),
+                                message,
+                            });
+                        }
+                    }
+                }
+            }
+        }
         Err(ProcError::Failed { message, .. })
             if is_forbidden_lookup(&message) && browser.referer.is_some() =>
         {
@@ -724,6 +891,40 @@ fn look_up_as(
         v.needs_js_runtime = proc::missing_js_runtime(&out.warnings, proc::js_runtime_here(exe));
     }
     Ok((looked, out))
+}
+
+/// `args` without a `--user-agent` (and its value), so another one can be given.
+fn without_user_agent(args: &[String]) -> Vec<String> {
+    let mut out = Vec::with_capacity(args.len());
+    let mut i = 0;
+    while i < args.len() {
+        if args[i] == "--user-agent" {
+            i += 2;
+            continue;
+        }
+        out.push(args[i].clone());
+        i += 1;
+    }
+    out
+}
+
+/// yt-dlp's words for a site's bot check: an HTTP 403 it names as a challenge, or the "Just a
+/// moment" page Cloudflare answers with (`generic:impersonate` is its own advice for it).
+fn is_bot_check(message: &str) -> bool {
+    message.contains("Cloudflare")
+        || message.contains("anti-bot")
+        || message.contains("challenge")
+        || message.contains("Just a moment")
+}
+
+/// yt-dlp asked as a browser: its generic extractor copies one's `curl_cffi` fingerprint, which
+/// a site's bot check often accepts where a plain request is refused. A build without it says so
+/// and the first answer stands (mdm-app's words say what to try then).
+fn impersonate_args() -> Vec<String> {
+    vec![
+        "--extractor-args".to_owned(),
+        "generic:impersonate".to_owned(),
+    ]
 }
 
 /// yt-dlp's own words for a refusal ("HTTP Error 403: Forbidden"), not any "403" in a message
@@ -875,6 +1076,78 @@ pub fn language_code(code: &str) -> Option<String> {
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'))
     .then(|| code.to_owned())
+}
+
+/// A language's code from the name a stream gives its track (`Türkçe`, `English`, `Deutsch`,
+/// `Almanca`, `Türkçe Altyazı`): some playlists name their renditions without a `LANGUAGE`,
+/// and a player lists them by that name all the same. None when the name says no language.
+pub fn language_from_name(name: &str) -> Option<String> {
+    // Names as sites write them: the language in its own words, in English, and in Turkish
+    // (the sites that dubs into it), each with what a playlist may put around it.
+    const NAMES: [(&str, &str); 47] = [
+        ("türkçe", "tr"),
+        ("turkce", "tr"),
+        ("turkish", "tr"),
+        ("türk", "tr"),
+        ("turk", "tr"),
+        ("ingilizce", "en"),
+        ("i̇ngilizce", "en"),
+        ("english", "en"),
+        ("ingiliz", "en"),
+        ("almanca", "de"),
+        ("german", "de"),
+        ("deutsch", "de"),
+        ("fransızca", "fr"),
+        ("fransizca", "fr"),
+        ("french", "fr"),
+        ("français", "fr"),
+        ("francais", "fr"),
+        ("ispanyolca", "es"),
+        ("spanish", "es"),
+        ("español", "es"),
+        ("espanyol", "es"),
+        ("italyanca", "it"),
+        ("italian", "it"),
+        ("italiano", "it"),
+        ("rusça", "ru"),
+        ("rusca", "ru"),
+        ("russian", "ru"),
+        ("русский", "ru"),
+        ("arapça", "ar"),
+        ("arapca", "ar"),
+        ("arabic", "ar"),
+        ("العربية", "ar"),
+        ("farsça", "fa"),
+        ("farsca", "fa"),
+        ("persian", "fa"),
+        ("almanca altyazı", "de"),
+        ("hintçe", "hi"),
+        ("hintce", "hi"),
+        ("hindi", "hi"),
+        ("japonca", "ja"),
+        ("japanese", "ja"),
+        ("korece", "ko"),
+        ("korean", "ko"),
+        ("portekizce", "pt"),
+        ("portuguese", "pt"),
+        ("lehçe", "pl"),
+        ("lehce", "pl"),
+    ];
+    let lower = name.trim().to_lowercase();
+    if lower.is_empty() {
+        return None;
+    }
+    // `Türkçe (Dublaj)`, `English Stereo`, `Almanca Altyazı`: the language is one of the words.
+    for word in lower.split(|c: char| {
+        !c.is_alphanumeric() && c != 'ü' && c != 'ç' && c != 'ş' && c != 'ğ' && c != 'ı' && c != 'ö'
+    }) {
+        for (name, code) in NAMES {
+            if word == name || lower == name {
+                return Some((*code).to_owned());
+            }
+        }
+    }
+    None
 }
 
 /// The filter that picks a sound in `code` (#1961): that very track (`[language=pt-BR]`), or,
@@ -1550,26 +1823,74 @@ pub fn choices(v: &Video, can_merge: bool) -> Vec<Choice> {
     // none has one (YouTube's HLS sounds beside its files).
     let files = !can_merge && sounds.iter().any(|a| !a.hls);
     let sized = sounds.iter().any(|a| a.size.is_some());
+    // A page whose sound comes in several languages (#1961) lists each language's own file,
+    // as a player's download sheet does, the original first: "Audio only, original M4A · tr".
+    // Each type the site offers (WEBM, M4A) once, each language's under it.
+    let dubbed = sound_languages(v);
+    let mut each: Vec<(&Format, Option<String>)> = Vec::new();
+    if dubbed.len() > 1 {
+        let mut exts: Vec<String> = Vec::new();
+        for a in &sounds {
+            let ext = a.ext.to_ascii_lowercase();
+            if !exts.contains(&ext) {
+                exts.push(ext);
+            }
+        }
+        for ext in &exts {
+            for l in &dubbed {
+                if let Some(a) = sounds.iter().find(|a| {
+                    a.ext.eq_ignore_ascii_case(ext)
+                        && a.language.as_deref() == Some(l.code.as_str())
+                }) {
+                    each.push((*a, Some(l.code.clone())));
+                }
+            }
+        }
+        // A sound the page's languages don't name (no `language` code): beside them, once.
+        for ext in &exts {
+            if let Some(a) = sounds
+                .iter()
+                .find(|a| a.ext.eq_ignore_ascii_case(ext) && a.language.is_none())
+            {
+                each.push((*a, None));
+            }
+        }
+    } else {
+        each = sounds.iter().map(|a| (*a, None)).collect();
+    }
     let mut types = std::collections::HashSet::new();
-    for a in sounds
-        .iter()
-        .filter(|a| !(files && a.hls) && !(sized && a.size.is_none()))
+    for (a, language) in each
+        .into_iter()
+        .filter(|(a, _)| !(files && a.hls) && !(sized && a.size.is_none()))
     {
-        if !types.insert(a.ext.to_ascii_lowercase()) {
+        let key = (a.ext.to_ascii_lowercase(), language.clone());
+        if !types.insert(key) {
             continue;
         }
+        // Its own file; when the site has dropped it, the best sound in that language, never
+        // another language's (#1961).
+        let filter = language
+            .as_deref()
+            .and_then(|c| language_filter(c, false))
+            .unwrap_or_default();
         out.push(Choice {
-            // The app shows it in its language (videodlg::choice_label): the site's own file,
-            // not converted (#70).
+            // The app shows it in its language (videodlg::choice_label), and says whose sound
+            // it is from [`Choice::language`]: the site's own file, not converted (#70).
             label: format!("{AUDIO_ORIGINAL} {}", a.ext.to_uppercase()),
             selector: if plain_id(&a.id) {
-                format!("{}/ba", a.id)
-            } else {
+                match filter.is_empty() {
+                    true => format!("{}/ba", a.id),
+                    false => format!("{}/ba{filter}/ba", a.id),
+                }
+            } else if filter.is_empty() {
                 "ba".into()
+            } else {
+                format!("ba{filter}/ba")
             },
             ext: a.ext.clone(),
             size: a.size,
             approx: a.approx || !plain_id(&a.id),
+            language,
             kbps: a
                 .tbr
                 .filter(|t| t.is_finite() && *t > 0.0)
@@ -1742,6 +2063,9 @@ pub fn pick_language<'a>(
 /// downloading it, merged with the picture; a video carrying a sound of another language is left
 /// out. Each says its language ([`Choice::language`]). A page with one language: its [`choices`].
 pub fn choices_in(v: &Video, can_merge: bool, language: Option<&str>) -> Vec<Choice> {
+    if language == Some(ALL_LANGUAGES) {
+        return choices_all_sounds(v, can_merge);
+    }
     let languages = sound_languages(v);
     let Some(lang) = language
         .and_then(|l| languages.iter().find(|s| s.code == l))
@@ -1764,6 +2088,132 @@ pub fn choices_in(v: &Video, can_merge: bool, language: Option<&str>) -> Vec<Cho
             c
         })
         .collect()
+}
+
+/// Download video's Sound list entry for every language in one file: not a language
+/// code, and no selector can name it ([`choices_all_sounds`]).
+pub const ALL_LANGUAGES: &str = "all";
+
+/// [`choices`] with every language's sound in the same file: each video line downloads
+/// the picture once and each language of [`sound_languages`] as a sound track of its own, which
+/// the player switches between (yt-dlp's `--audio-multistreams`, `VideoJob`), its size the sum
+/// of those sounds. The most compatible line, the sound alone and the subtitles alone stay as
+/// they are, in one language. A page with one language, or without ffmpeg to merge: its
+/// [`choices`].
+pub fn choices_all_sounds(v: &Video, can_merge: bool) -> Vec<Choice> {
+    let languages = sound_languages(v);
+    // Only the languages a selector can name: one left out would have no sound track.
+    let named: Vec<(String, String)> = languages
+        .iter()
+        .filter_map(|l| language_filter(&l.code, false).map(|f| (l.code.clone(), f)))
+        .collect();
+    if named.len() < 2 || named.len() != languages.len() || !can_merge {
+        return choices(v, can_merge);
+    }
+    let filters: Vec<String> = named.iter().map(|(_, f)| f.clone()).collect();
+    // What every language's sound comes to, and whether the page says all their sizes: the
+    // line `choices` sized holds the best sound alone, which this many replace.
+    let sounds = sounds(v, can_merge);
+    let best = |code: &str| sounds.iter().find(|s| s.language.as_deref() == Some(code));
+    let counted = sounds.first().and_then(|s| s.size);
+    let all: Vec<Option<u64>> = named
+        .iter()
+        .map(|(code, _)| best(code).and_then(|s| s.size))
+        .collect();
+    let total: Option<u64> = all
+        .iter()
+        .copied()
+        .collect::<Option<Vec<u64>>>()
+        .map(|sizes| sizes.into_iter().sum());
+    choices(v, can_merge)
+        .into_iter()
+        .map(|mut c| {
+            if c.height.is_none() || is_compatible(&c) {
+                return c;
+            }
+            // A file named by its own ID carries at most one language's sound, and a page's
+            // pre-muxed file may carry none at all: every language's is named instead, and a
+            // sound is still there when the page's languages don't match.
+            c.selector = all_languages_selector(&c.selector, &filters);
+            // The sounds all in: each language's own, none counted twice.
+            if let Some(all) = total {
+                let counted = counted.unwrap_or(0);
+                c.size = c
+                    .size
+                    .map(|s| s.saturating_sub(counted).saturating_add(all));
+            }
+            c.approx = c.approx || total.is_none();
+            c
+        })
+        .collect()
+}
+
+/// `selector` with every language's sound in one file: each alternative that names the best
+/// sound (`bv*+ba`, `+ba[acodec^=mp4a]`) names it once per filter
+/// (`bv*+ba[language=en]+ba[language=tr]`), and those come first, so every track is asked for.
+/// The alternatives that name one sound as they were follow them, and last every other
+/// alternative: a page whose language codes don't match still comes with its best sound, and
+/// never with none. An alternative that names a file by its own ID is dropped: it carries at
+/// most one language's sound, and a page's pre-muxed file may carry none.
+fn all_languages_selector(selector: &str, filters: &[String]) -> String {
+    let mut all: Vec<String> = Vec::new();
+    let mut single: Vec<String> = Vec::new();
+    let mut rest: Vec<String> = Vec::new();
+    for alt in selector.split('/') {
+        let parts: Vec<&str> = alt.split('+').collect();
+        let sounds: Vec<&&str> = parts.iter().filter(|p| sound_part(p)).collect();
+        match sounds.len() {
+            1 => {
+                let mut rebuilt: Vec<String> = Vec::new();
+                for part in parts {
+                    // The picture, and a sound that already names a language: kept as it is.
+                    if !sound_part(part) || part.contains("[language") {
+                        rebuilt.push(part.to_owned());
+                    } else {
+                        // The sound's own filters stay (`[acodec^=mp4a]`), each language added.
+                        rebuilt.extend(filters.iter().map(|f| format!("{part}{f}")));
+                    }
+                }
+                all.push(rebuilt.join("+"));
+                single.push(alt.to_owned());
+            }
+            // Already one sound per language: taken as it is, first.
+            n if n > 1 => all.push(alt.to_owned()),
+            // A file and the sound it was sized from, named by their IDs: neither's language
+            // is known, and the alternatives that name the sounds do the work.
+            _ if parts.len() > 1 => {}
+            // A file of both, or a picture alone: kept last, as the way out.
+            _ => rest.push(alt.to_owned()),
+        }
+    }
+    let mut out: Vec<String> = Vec::new();
+    for alt in all.into_iter().chain(single).chain(rest) {
+        if !out.contains(&alt) {
+            out.push(alt);
+        }
+    }
+    match out.is_empty() {
+        true => selector.to_owned(),
+        false => out.join("/"),
+    }
+}
+
+/// Whether `part` is one of yt-dlp's best sound selector parts (`ba`, `ba*`, `bestaudio`,
+/// `bestaudio*`), with or without filters (`ba[language=de]`).
+fn sound_part(part: &str) -> bool {
+    let base = part.split('[').next().unwrap_or(part).trim();
+    matches!(base, "ba" | "ba*" | "bestaudio" | "bestaudio*")
+}
+
+/// How many sounds one alternative of `selector` names together: 2 for
+/// `bv*+ba[language=en]+ba[language=tr]`, 1 for `bv*+ba`, 0 for `b` (a file with its own
+/// sound). What tells a multi-language file to keep every track (`VideoJob`).
+pub fn sounds_in_selector(selector: &str) -> usize {
+    selector
+        .split('/')
+        .map(|alt| alt.split('+').filter(|p| sound_part(p)).count())
+        .max()
+        .unwrap_or(0)
 }
 
 /// The choices of one list for every language (#1961: the browser's quality menu): those in
@@ -1843,6 +2293,39 @@ pub fn pick(choices: &[Choice], height: Option<u32>) -> Option<Picked<'_>> {
 
 #[cfg(test)]
 mod tests {
+    /// An HLS master whose variants name no CODECS: yt-dlp leaves the variant's sound unknown
+    /// and lists the separate sound renditions beside it. The picture is a picture alone, merged
+    /// with the chosen language's sound, not a file thought to carry its own sound (which lost
+    /// every video line once the site offered more than one sound language).
+    #[test]
+    fn an_hls_picture_of_unknown_codecs_merges_with_its_sound_rendition() {
+        let v = parse(
+            br#"{"title":"master","duration":600,"formats":[
+            {"format_id":"aud-eng","ext":"mp4","vcodec":"none","acodec":null,"protocol":"m3u8_native","language":"eng","url":"https://x/a.m3u8"},
+            {"format_id":"aud-tur","ext":"mp4","vcodec":"none","acodec":null,"protocol":"m3u8_native","language":"tur","url":"https://x/b.m3u8"},
+            {"format_id":"5000","ext":"mp4","vcodec":null,"acodec":null,"protocol":"m3u8_native","height":1080,"width":1920,"tbr":5000,"url":"https://x/v.m3u8"}]}"#,
+        )
+        .unwrap();
+        let video = v.formats.iter().find(|f| f.id == "5000").unwrap();
+        assert!(video.video && !video.audio, "the picture alone");
+        let c = choices_by_language(&v, true, Some("eng"));
+        let line = c
+            .iter()
+            .find(|c| c.height == Some(1080))
+            .expect("a video line");
+        assert!(line.selector.contains("5000+"), "{}", line.selector);
+        assert!(
+            line.selector.contains("ba[language=eng]"),
+            "{}",
+            line.selector
+        );
+        assert!(
+            !c.iter()
+                .any(|c| c.label.starts_with(AUDIO_ORIGINAL) && c.selector == "5000"),
+            "no sound choice of the picture: {c:?}"
+        );
+    }
+
     #[test]
     fn a_title_that_is_only_the_address() {
         let hash = "SFp1NUcrZFRkRUVrUWlqM3paMitkakJIUW9JSFhOeEZkd0ZMNEc5UHpnZm5hRkY4Vis5MjlJU00xdDVqTk1vaw";
@@ -2324,8 +2807,217 @@ mod tests {
         );
     }
 
-    /// #1735: the picture without its sound. Only the pictures that come alone (360p carries its
-    /// sound: taking it out would be a conversion), each that very format, in its own file, sized
+    /// Every language's sound in one file: each video line names every language's sound
+    /// (`--audio-multistreams`), sized with all of them; a page with one language, without
+    /// ffmpeg, or a muxed file stays as it was.
+    #[test]
+    fn every_language_in_one_file() {
+        const DUBBED: &str = r#"{"title": "Dubbed", "language": "en", "formats": [
+            {"format_id": "aen", "ext": "m4a", "vcodec": "none", "acodec": "mp4a", "filesize": 1000000, "language": "en"},
+            {"format_id": "atr", "ext": "m4a", "vcodec": "none", "acodec": "mp4a", "filesize": 2000000, "language": "tr"},
+            {"format_id": "v1080", "ext": "mp4", "height": 1080, "vcodec": "avc1", "acodec": "none", "filesize": 60000000},
+            {"format_id": "18", "ext": "mp4", "height": 360, "vcodec": "avc1", "acodec": "mp4a", "filesize": 5000000}]}"#;
+        let v = parse(DUBBED.as_bytes()).unwrap();
+        let named = sound_languages(&v);
+        let langs: Vec<&str> = named.iter().map(|l| l.code.as_str()).collect();
+        assert_eq!(langs, ["en", "tr"], "the original first");
+        let all = choices_all_sounds(&v, true);
+        let line = all
+            .iter()
+            .find(|c| c.label.starts_with("1080p"))
+            .expect("a 1080p line");
+        assert_eq!(
+            line.selector,
+            concat!(
+                "bv*[height=1080][vcodec^=avc1]+ba[language=en]+ba[language=tr]/",
+                "bv*[height=1080]+ba[language=en]+ba[language=tr]/",
+                // A page whose language codes don't match comes with its best sound, never
+                // with none.
+                "bv*[height=1080][vcodec^=avc1]+ba/bv*[height=1080]+ba/b[height=1080]"
+            )
+        );
+        assert_eq!(line.size, Some(63_000_000), "the picture and both sounds");
+        assert!(!line.approx);
+        assert_eq!(sounds_in_selector(&line.selector), 2);
+        // The sound alone lists each language's own file, as a player's download sheet does.
+        let sounds: Vec<&str> = all
+            .iter()
+            .map(|c| c.label.as_str())
+            .filter(|l| l.starts_with("Audio only original"))
+            .collect();
+        assert_eq!(
+            sounds,
+            ["Audio only original M4A", "Audio only original M4A"],
+            "each language's file, once"
+        );
+        let named: Vec<Option<&str>> = all
+            .iter()
+            .filter(|c| c.label == "Audio only original M4A")
+            .map(|c| c.language.as_deref())
+            .collect();
+        assert_eq!(named, [Some("en"), Some("tr")], "each says its language");
+        assert!(all.iter().any(|c| c.label == "Audio only OPUS"));
+        // Without ffmpeg there is no merge, and one language has nothing to merge.
+        let plain = choices_all_sounds(&v, false);
+        assert_eq!(plain, choices(&v, false));
+        let one = parse(SAMPLE.as_bytes()).unwrap();
+        assert_eq!(choices_all_sounds(&one, true), choices(&one, true));
+    }
+
+    /// The bug a page's pre-muxed file caused (a film site's episode): the file carries the
+    /// picture alone, though the playlist's CODECS names an audio codec, so taking it by its ID
+    /// gave a download with no sound. Every language's sound is named first, and a plain
+    /// fallback keeps one sound for a page whose language codes don't match.
+    #[test]
+    fn a_premuxed_file_never_silences_the_download() {
+        const EPISODE: &str = r#"{"title": "An episode", "formats": [
+            {"format_id": "aud-tr", "ext": "m4a", "vcodec": "none", "acodec": "mp4a", "language": "tr", "protocol": "m3u8_native"},
+            {"format_id": "aud-en", "ext": "m4a", "vcodec": "none", "acodec": "mp4a", "language": "en", "protocol": "m3u8_native"},
+            {"format_id": "hls-1080p", "ext": "mp4", "height": 1080, "vcodec": "avc1", "acodec": "aac", "protocol": "m3u8_native"}]}"#;
+        let v = parse(EPISODE.as_bytes()).unwrap();
+        let line = choices_all_sounds(&v, true)
+            .into_iter()
+            .find(|c| c.label.starts_with("1080p"))
+            .expect("a 1080p line");
+        // Not the muxed file's ID: it may carry no sound at all.
+        assert!(
+            !line.selector.split('/').next().unwrap().eq("hls-1080p"),
+            "{}",
+            line.selector
+        );
+        // A sound is named for every language, and one is left unnamed as the way out.
+        assert_eq!(sounds_in_selector(&line.selector), 2);
+        assert!(
+            line.selector
+                .split('/')
+                .any(|alt| alt.contains("+ba") && !alt.contains("[language")),
+            "a plain sound fallback: {}",
+            line.selector
+        );
+        assert!(
+            line.selector
+                .split('/')
+                .any(|alt| alt.starts_with("b[height=1080]"))
+        );
+    }
+
+    /// Every language's sound in one file, for a page that keeps its pictures apart from its
+    /// sounds (a stream whose each language is a rendition of its own): the picture is joined
+    /// with each language's sound, never downloaded alone by its own file's ID.
+    #[test]
+    fn every_language_with_the_sounds_apart() {
+        const APART: &str = r#"{"title": "Apart", "duration": 60, "formats": [
+            {"format_id": "aud-en", "ext": "m4a", "vcodec": "none", "acodec": "mp4a", "language": "en", "filesize": 1000000, "protocol": "m3u8_native"},
+            {"format_id": "aud-tr", "ext": "m4a", "vcodec": "none", "acodec": "mp4a", "language": "tr", "filesize": 2000000, "protocol": "m3u8_native"},
+            {"format_id": "hls-360p", "ext": "mp4", "height": 360, "vcodec": "avc1", "acodec": "none", "filesize": 5000000, "protocol": "m3u8_native"}]}"#;
+        let v = parse(APART.as_bytes()).unwrap();
+        let all = choices_all_sounds(&v, true);
+        let line = all
+            .iter()
+            .find(|c| c.label.starts_with("360p"))
+            .expect("a 360p line");
+        assert_eq!(
+            line.selector,
+            concat!(
+                "bv*[height=360][vcodec^=avc1]+ba[language=en]+ba[language=tr]/",
+                "bv*[height=360]+ba[language=en]+ba[language=tr]/",
+                "bv*[height=360][vcodec^=avc1]+ba/bv*[height=360]+ba/b[height=360]"
+            ),
+            "the picture alone is never taken by its ID"
+        );
+        assert_eq!(sounds_in_selector(&line.selector), 2);
+    }
+
+    /// A subtitle language MDM can fetch itself is not asked of yt-dlp, which takes the last
+    /// file a page listed: a stub with only the title, where MDM keeps the biggest.
+    #[test]
+    fn a_language_mdm_fetches_is_not_asked_of_yt_dlp() {
+        let sub = |lang: &str, url: &str| mdm_ipc::ExternalSub {
+            url: url.into(),
+            lang: Some(lang.into()),
+            name: None,
+            ext: Some("vtt".into()),
+            referer: None,
+            origin: None,
+        };
+        let external = vec![
+            sub("tr", "https://cdn.test/tr.vtt"),
+            sub("en", "https://cdn.test/en.vtt"),
+        ];
+        let subs = crate::video::Subs {
+            langs: vec!["tr".into(), "de".into()],
+            automatic: false,
+            embed: false,
+        };
+        assert_eq!(
+            subs_left_to_ytdlp(&subs, &external).langs,
+            ["de"],
+            "Turkish is MDM's, German yt-dlp's"
+        );
+        // Every language asked for: with no page files of its own, yt-dlp's list is left as it
+        // is; when MDM brings the page's files in itself, yt-dlp isn't asked too (no twins).
+        let all = crate::video::Subs {
+            langs: vec![crate::video::ALL_UPLOADERS.into()],
+            automatic: false,
+            embed: false,
+        };
+        assert_eq!(
+            subs_left_to_ytdlp(&all, &[]).langs,
+            [crate::video::ALL_UPLOADERS]
+        );
+        assert!(
+            subs_left_to_ytdlp(&all, &external).langs.is_empty(),
+            "the page's own files cover it"
+        );
+        // What a URL says it is: a rendition, a playlist of pieces, or nothing (yt-dlp's way).
+        assert_eq!(sub_ext_of("https://cdn.test/a.vtt?x=1"), Some("vtt"));
+        assert_eq!(sub_ext_of("https://cdn.test/subs/index.m3u8"), Some("vtt"));
+        assert_eq!(sub_ext_of("https://cdn.test/a.srt"), Some("srt"));
+        assert_eq!(
+            sub_ext_of("https://www.youtube.com/api/timedtext?v=1&fmt=vtt"),
+            None,
+            "no extension: left to yt-dlp"
+        );
+    }
+
+    /// A track's name gives its language when the playlist writes none: as sites name them,
+    /// in their own words, in English, and in Turkish.
+    #[test]
+    fn a_tracks_name_says_its_language() {
+        for (name, code) in [
+            ("Türkçe", "tr"),
+            ("TURKCE", "tr"),
+            ("Turkish", "tr"),
+            ("Türkçe (Dublaj)", "tr"),
+            ("İngilizce", "en"),
+            ("English Stereo", "en"),
+            ("Almanca Altyazı", "de"),
+            ("Deutsch", "de"),
+            ("العربية", "ar"),
+            ("Español", "es"),
+        ] {
+            assert_eq!(language_from_name(name).as_deref(), Some(code), "{name}");
+        }
+        assert_eq!(language_from_name("Ses 2"), None);
+        assert_eq!(language_from_name(""), None);
+    }
+
+    /// How many sounds a selector names in one file: what tells `VideoJob` to keep them all.
+    #[test]
+    fn sounds_named_in_a_selector() {
+        for (selector, n) in [
+            ("bv*+ba[language=en]+ba[language=tr]", 2),
+            ("bv*+ba[language=en]+ba[language=tr]/b[height=1080]", 2),
+            ("bv*+ba/b[height=1080]", 1),
+            ("bv*+ba[acodec^=mp4a]", 1),
+            ("b[height=360]", 0),
+            ("1894+140", 0),
+        ] {
+            assert_eq!(sounds_in_selector(selector), n, "{selector}");
+        }
+    }
+
+    /// #1735: the picture without its sound. Only the pictures that come alone (360p carries its    /// sound: taking it out would be a conversion), each that very format, in its own file, sized
     /// without any sound, and never a selector that could bring one (`bv`, never `+ba` or `b`).
     #[test]
     fn the_picture_alone() {

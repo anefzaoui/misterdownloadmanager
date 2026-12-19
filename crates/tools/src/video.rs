@@ -379,6 +379,10 @@ struct ExternalSubsRun {
     enabled: bool,
 }
 
+/// The group a subtitle file belongs to (its language, and whether it is the forced one):
+/// [`crate::resolve::sub_group_key`], so the list and the download agree on what is one track.
+use crate::resolve::sub_group_key;
+
 fn wanted_external_subs<'a>(
     subs: &Subs,
     external: &'a [mdm_ipc::ExternalSub],
@@ -386,21 +390,124 @@ fn wanted_external_subs<'a>(
     if subs.langs.iter().any(|l| l == ALL_UPLOADERS) {
         return external.iter().enumerate().collect();
     }
-    let mut picked = Vec::new();
+    let mut picked: Vec<(usize, &'a mdm_ipc::ExternalSub)> = Vec::new();
     for lang in &subs.langs {
-        let Some(idx) = lang
+        // Which files answer this choice: the whole group of the place a line names
+        // (`ext:<n>`, a page's rendition or a player's capture of it), or every file that speaks
+        // the language. The download then keeps the group's biggest ([`finish_external_subs`]):
+        // a site's stub is smaller than the file that has the dialogue.
+        let group = lang
             .strip_prefix("ext:")
             .and_then(|s| s.parse::<usize>().ok())
-        else {
-            continue;
+            .and_then(|i| external.get(i))
+            .map(sub_group_key);
+        let speaks = |s: &mdm_ipc::ExternalSub| {
+            s.lang
+                .as_deref()
+                .is_some_and(|l| l.eq_ignore_ascii_case(lang.trim()))
         };
-        if let Some(sub) = external.get(idx)
-            && !picked.iter().any(|(i, _)| *i == idx)
-        {
-            picked.push((idx, sub));
+        let answers: Vec<usize> = match &group {
+            Some(key) => external
+                .iter()
+                .enumerate()
+                .filter(|(_, s)| sub_group_key(s) == *key)
+                .map(|(i, _)| i)
+                .collect(),
+            None => {
+                // A language's whole track, not the forced one that shares its name: the forced
+                // one is its own line in the list, and only when it is all the site has.
+                let plain: Vec<usize> = external
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, s)| speaks(s) && !sub_group_key(s).ends_with("#forced"))
+                    .map(|(i, _)| i)
+                    .collect();
+                if plain.is_empty() {
+                    external
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, s)| speaks(s))
+                        .map(|(i, _)| i)
+                        .collect()
+                } else {
+                    plain
+                }
+            }
+        };
+        for idx in answers {
+            if let Some(sub) = external.get(idx)
+                && !picked.iter().any(|(i, _)| *i == idx)
+            {
+                picked.push((idx, sub));
+            }
         }
     }
     picked
+}
+
+/// Whether `bytes` hold captions: a cue's arrow (WebVTT, SRT), a styled line (ASS/SSA), or a
+/// timed paragraph (TTML). A file with none carries only its header — a site's title card, which
+/// is no subtitle at all.
+fn has_captions(bytes: &[u8]) -> bool {
+    let text = String::from_utf8_lossy(bytes);
+    text.contains("-->") || text.contains("Dialogue:") || text.contains("<p ")
+}
+
+/// A language code as MP4's and MKV's track metadata keep it: three-letter ISO 639-2 when
+/// given an ISO 639-1 two-letter code (ffmpeg drops a two-letter code from an MP4's subtitle
+/// track, leaving the track "und"), else as written.
+fn track_language(code: &str) -> String {
+    let c = code.trim().to_ascii_lowercase();
+    if c.len() == 3 {
+        return c;
+    }
+    let three = match c.as_str() {
+        "ar" => "ara",
+        "bn" => "ben",
+        "bs" => "bos",
+        "bg" => "bul",
+        "zh" => "zho",
+        "hr" => "hrv",
+        "cs" => "ces",
+        "da" => "dan",
+        "nl" => "nld",
+        "en" => "eng",
+        "et" => "est",
+        "fa" => "fas",
+        "fi" => "fin",
+        "fr" => "fra",
+        "de" => "deu",
+        "el" => "ell",
+        "he" => "heb",
+        "hi" => "hin",
+        "hu" => "hun",
+        "id" => "ind",
+        "it" => "ita",
+        "ja" => "jpn",
+        "ko" => "kor",
+        "lv" => "lav",
+        "lt" => "lit",
+        "ms" => "msa",
+        "no" => "nor",
+        "pl" => "pol",
+        "pt" => "por",
+        "ro" => "ron",
+        "ru" => "rus",
+        "sr" => "srp",
+        "sk" => "slk",
+        "sl" => "slv",
+        "es" => "spa",
+        "sv" => "swe",
+        "ta" => "tam",
+        "te" => "tel",
+        "th" => "tha",
+        "tr" => "tur",
+        "uk" => "ukr",
+        "ur" => "urd",
+        "vi" => "vie",
+        _ => return c,
+    };
+    three.to_owned()
 }
 
 fn normalized_sub_ext(raw: &str) -> &'static str {
@@ -593,6 +700,16 @@ async fn fetch_external_sub_bytes(
     if let Some(c) = sub_cookie_header(&url, browser) {
         req = req.header(COOKIE, c);
     }
+    // A page player's own request headers (a proof header, a token): sent again with its
+    // subtitle files too.
+    for (name, value) in &browser.headers {
+        if let (Ok(n), Ok(v)) = (
+            reqwest::header::HeaderName::from_bytes(name.as_bytes()),
+            reqwest::header::HeaderValue::from_str(value),
+        ) {
+            req = req.header(n, v);
+        }
+    }
     let mut resp = tokio::time::timeout(Duration::from_secs(15), req.send())
         .await
         .ok()?
@@ -612,7 +729,106 @@ async fn fetch_external_sub_bytes(
         }
         out.extend_from_slice(&chunk);
     }
+    // A subtitle rendition is often a playlist of VTT segments (an HLS `#EXT-X-MEDIA`
+    // subtitle): its pieces are the captions, joined as one file.
+    if out.starts_with(b"#EXTM3U") {
+        out = join_sub_playlist(&client, &url, &out, browser).await?;
+    }
     (!out.is_empty() && !is_sprite_or_html(&out)).then_some(out)
+}
+
+/// The captions of a subtitle playlist: each of its segments fetched and joined, the repeated
+/// `WEBVTT` header kept once (the first).
+async fn join_sub_playlist(
+    client: &reqwest::Client,
+    base: &url::Url,
+    playlist: &[u8],
+    browser: &proc::FromBrowser,
+) -> Option<Vec<u8>> {
+    use reqwest::header::{COOKIE, REFERER};
+    let text = String::from_utf8_lossy(playlist);
+    let dir = base.as_str().rsplit_once('/').map_or("", |(d, _)| d);
+    let mut joined: Vec<u8> = Vec::new();
+    let mut segments = 0;
+    for line in text.lines().map(str::trim) {
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let Some(segment) = sub_segment_url(dir, base.as_str(), line) else {
+            continue;
+        };
+        let mut req = client.get(segment.clone());
+        if let Some(r) = browser
+            .referer
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            req = req.header(REFERER, r);
+        }
+        let Ok(segment_url) = url::Url::parse(&segment) else {
+            return None;
+        };
+        if let Some(or) = browser
+            .origin
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            req = req.header(reqwest::header::ORIGIN, or);
+        }
+        if let Some(c) = sub_cookie_header(&segment_url, browser) {
+            req = req.header(COOKIE, c);
+        }
+        for (name, value) in &browser.headers {
+            if let (Ok(n), Ok(v)) = (
+                reqwest::header::HeaderName::from_bytes(name.as_bytes()),
+                reqwest::header::HeaderValue::from_str(value),
+            ) {
+                req = req.header(n, v);
+            }
+        }
+        let resp = tokio::time::timeout(Duration::from_secs(15), req.send())
+            .await
+            .ok()?
+            .ok()?;
+        // A piece refused is no whole subtitle: a truncated WebVTT would silently lose cues.
+        if !resp.status().is_success() {
+            return None;
+        }
+        let body = tokio::time::timeout(Duration::from_secs(15), resp.bytes())
+            .await
+            .ok()?
+            .ok()?;
+        if body.len() + joined.len() > 10 * 1024 * 1024 {
+            return None;
+        }
+        let piece = String::from_utf8_lossy(&body);
+        let piece = match segments {
+            0 => piece.into_owned(),
+            _ => match piece.find("\n\n") {
+                Some(at) => piece[at..].to_owned(),
+                None => piece.replace("WEBVTT", ""),
+            },
+        };
+        joined.extend_from_slice(piece.as_bytes());
+        segments += 1;
+    }
+    (segments > 0).then_some(joined)
+}
+
+/// A subtitle playlist's segment address: absolute, or relative to the playlist's folder.
+fn sub_segment_url(dir: &str, base: &str, line: &str) -> Option<String> {
+    if line.starts_with("http://") || line.starts_with("https://") {
+        return Some(line.to_owned());
+    }
+    // `..` and `./` as the URL reader takes them.
+    Some(
+        url::Url::parse(base)
+            .ok()
+            .and_then(|b| b.join(line).ok())
+            .map_or_else(|| format!("{dir}/{line}"), |u| u.to_string()),
+    )
 }
 
 fn convert_sub_to_srt(
@@ -675,7 +891,7 @@ fn subtitle_streams(ffprobe: &Path, file: &Path) -> usize {
 
 fn mux_sidecars(
     f: &Path,
-    sidecars: &[(PathBuf, String)],
+    sidecars: &[(PathBuf, String, String)],
     ffmpeg: Option<&Path>,
     progress: &Mutex<Progress>,
 ) -> bool {
@@ -718,7 +934,7 @@ fn mux_sidecars(
     let mut cmd = crate::proc::program(ff);
     cmd.args(["-nostdin", "-y", "-v", "error", "-i"])
         .arg(ff_file(f));
-    for (p, _) in sidecars {
+    for (p, _, _) in sidecars {
         cmd.arg("-i").arg(ff_file(p));
     }
     cmd.args(["-map", "0"]);
@@ -726,23 +942,43 @@ fn mux_sidecars(
         cmd.args(["-map", &format!("{}", i + 1)]);
     }
     cmd.args(["-c", "copy", "-c:s", codec]);
-    for (i, (_, lang)) in sidecars.iter().enumerate() {
+    for (i, (_, lang, title)) in sidecars.iter().enumerate() {
+        let stream_idx = existing_subs + i;
         if !lang.is_empty() {
-            let l: String = lang.chars().take(16).collect();
-            let stream_idx = existing_subs + i;
+            let l: String = track_language(lang).chars().take(16).collect();
             cmd.args([
                 &format!("-metadata:s:s:{stream_idx}"),
                 &format!("language={l}"),
             ]);
         }
+        // The track's name, so a player (its Subtitle menu) names each one instead of
+        // showing every stream by its codec (`mov_text`): MP4 keeps it as handler_name, MKV
+        // as title.
+        if !title.is_empty() {
+            let t: String = title.chars().take(120).collect();
+            cmd.args([
+                &format!("-metadata:s:s:{stream_idx}"),
+                &format!("title={t}"),
+            ]);
+            if matches!(vext.as_str(), "mp4" | "m4v" | "mov") {
+                cmd.args([
+                    &format!("-metadata:s:s:{stream_idx}"),
+                    &format!("handler_name={t}"),
+                ]);
+            }
+        }
     }
     cmd.arg(ff_file(&temp));
     // A copy runs at the disk's speed: a minute, and a second for every 2 MB (as cover::embed).
     let timeout = Duration::from_secs(60 + in_len / (2 << 20));
+    // A remux can come out a little smaller than what it came from (another muxer's overhead):
+    // an exact "no smaller than before" threw away every subtitle put into an MKV. A fifth off
+    // is a run that went wrong. (`existing_subs` still says where each track's metadata goes.)
+    let floor = in_len - in_len / 5;
     let ok = crate::proc::output(cmd, "ffmpeg", timeout).is_ok()
-        && std::fs::metadata(&temp).is_ok_and(|m| m.len() > 0 && m.len() >= in_len);
+        && std::fs::metadata(&temp).is_ok_and(|m| m.len() > 0 && m.len() >= floor);
     if ok && crate::cover::replace(&temp, f).is_ok() {
-        for (p, _) in sidecars {
+        for (p, _, _) in sidecars {
             let _ = std::fs::remove_file(p);
         }
         note(progress, "Embedded subtitles into the video".into());
@@ -772,14 +1008,40 @@ fn finish_external_subs(
         .map(|s| s.to_string_lossy().into_owned())
         .unwrap_or_else(|| "video".into());
 
-    let mut sidecars: Vec<(PathBuf, String)> = Vec::new();
+    // One track can come as several files (a page's own rendition and the player's capture of
+    // it, or two captures): each group is fetched and compared, and its biggest kept — the
+    // whole one, where a stub has a title and no dialogue.
+    let mut groups: Vec<(String, Vec<(usize, &mdm_ipc::ExternalSub)>)> = Vec::new();
     for (idx, sub) in selected {
-        let Some(bytes) = by.engine.handle.block_on(fetch_external_sub_bytes(
-            sub,
-            &ext_subs.page,
-            &ext_subs.browser,
-            &by.engine.opts,
-        )) else {
+        let key = sub_group_key(sub);
+        match groups.iter_mut().find(|(k, _)| *k == key) {
+            Some((_, files)) => files.push((idx, sub)),
+            None => groups.push((key, vec![(idx, sub)])),
+        }
+    }
+
+    let mut sidecars: Vec<(PathBuf, String, String)> = Vec::new();
+    for (_, files) in groups {
+        let mut best: Option<(usize, &mdm_ipc::ExternalSub, Vec<u8>)> = None;
+        for (idx, sub) in files {
+            let Some(bytes) = by.engine.handle.block_on(fetch_external_sub_bytes(
+                sub,
+                &ext_subs.page,
+                &ext_subs.browser,
+                &by.engine.opts,
+            )) else {
+                continue;
+            };
+            // A file with no cue in it (a title card) is no subtitle to keep.
+            if !has_captions(&bytes) {
+                tracing::info!(url = %sub.url, "a subtitle file with no captions, skipped");
+                continue;
+            }
+            if best.as_ref().is_none_or(|(_, _, b)| bytes.len() > b.len()) {
+                best = Some((idx, sub, bytes));
+            }
+        }
+        let Some((idx, sub, bytes)) = best else {
             continue;
         };
         let tag = sanitize_sub_tag(sub, idx);
@@ -789,10 +1051,14 @@ fn finish_external_subs(
             continue;
         }
         let final_path = convert_sub_to_srt(&raw_path, dir, &stem, &tag, idx, ffmpeg);
-        sidecars.push((
-            final_path,
-            sub.lang.as_deref().map(str::trim).unwrap_or("").to_owned(),
-        ));
+        let name = sub.name.as_deref().map(str::trim).filter(|s| !s.is_empty());
+        let code = sub.lang.as_deref().map(str::trim).filter(|s| !s.is_empty());
+        let title = name.or(code).unwrap_or(&tag).to_owned();
+        let language = code
+            .map(|c| c.strip_suffix("-forced").unwrap_or(c).to_owned())
+            .or_else(|| crate::resolve::language_from_name(&title))
+            .unwrap_or_default();
+        sidecars.push((final_path, language, title));
     }
 
     if sidecars.is_empty() {
@@ -4681,6 +4947,24 @@ impl VideoJob {
         // What comes down is the sound as the site has it, not the file the choice's size
         // estimated: the progress follows yt-dlp's own total.
         let expected = if convert.is_some() { None } else { expected };
+        // Every language's sound in one file: the choice names each one ([`crate::
+        // resolve::choices_all_sounds`]), and yt-dlp keeps every sound it downloads then
+        // (`--audio-multistreams`, below). Also any merge (`+`): a picture whose codecs the
+        // playlist left unknown is otherwise taken as carrying its own sound, and the sound
+        // asked beside it dropped.
+        let many_sounds = crate::resolve::sounds_in_selector(&format) > 1;
+        let merge_requested = many_sounds || format.contains('+');
+        // The person's choice, for the subtitle files MDM brings in itself below: a language
+        // whose files are known is fetched by MDM, which keeps the biggest of them, and yt-dlp
+        // is asked for the rest ([`crate::resolve::subs_left_to_ytdlp`]).
+        let asked = subs;
+        let for_ytdlp;
+        let subs = if asked.automatic || subs_only {
+            asked
+        } else {
+            for_ytdlp = crate::resolve::subs_left_to_ytdlp(asked, &external_subs);
+            &for_ytdlp
+        };
         // Subtitles go with a picture only (none for a sound), and with the whole video only: a
         // part's would be the whole's, their times out of step with it (#1662).
         let with_subs = convert.is_none()
@@ -4720,6 +5004,12 @@ impl VideoJob {
             "--print".into(),
             MERGE.into(),
         ]);
+        // Every language's sound in one file: a merge keeps only the first sound unless
+        // yt-dlp is told to keep each one the selector names.
+        if merge_requested {
+            ours.push("--audio-multistreams".into());
+            choose.push("--audio-multistreams".into());
+        }
         ours.extend(limit_args(rate));
         // A subtitles-only second run, for the ones a site refuses (#68): the same output name.
         let mut retry_base: Vec<String> = vec![
@@ -4881,7 +5171,7 @@ impl VideoJob {
         let ext_subs = ExternalSubsRun {
             page: browser.referer.clone().unwrap_or_else(|| url.to_owned()),
             browser: browser.clone(),
-            subs: subs.clone(),
+            subs: asked.clone(),
             external: external_subs,
             enabled: !converted && part.is_none(),
         };
@@ -5930,6 +6220,54 @@ mod tests {
         }
     }
 
+    /// One language served as several files: the download takes them all and keeps the biggest
+    /// (`finish_external_subs`), so a site's title card never stands in for the dialogue.
+    #[test]
+    fn a_languages_subtitle_files_are_compared_by_size() {
+        let sub = |lang: &str, name: &str, url: &str| mdm_ipc::ExternalSub {
+            url: url.into(),
+            lang: Some(lang.into()),
+            name: Some(name.into()),
+            ext: Some("vtt".into()),
+            referer: None,
+            origin: None,
+        };
+        let files = vec![
+            sub("tr", "Türkçe", "https://cdn.test/stub.vtt"),
+            sub("tr", "Türkçe", "https://cdn.test/full.vtt"),
+            sub("en", "English", "https://cdn.test/en.vtt"),
+            sub("tr", "Türkçe (Forced)", "https://cdn.test/forced.vtt"),
+        ];
+        let chosen = |langs: &[&str]| {
+            let subs = Subs {
+                langs: langs.iter().map(|l| (*l).to_owned()).collect(),
+                automatic: false,
+                embed: false,
+            };
+            wanted_external_subs(&subs, &files)
+                .iter()
+                .map(|(i, _)| *i)
+                .collect::<Vec<_>>()
+        };
+        // Every Turkish file, so the download can compare them and keep the whole one.
+        assert_eq!(chosen(&["tr"]), [0, 1]);
+        assert_eq!(chosen(&["en"]), [2]);
+        // A line in the list stands for its language too (it may be either file).
+        assert_eq!(chosen(&["ext:0"]), [0, 1]);
+        assert_eq!(chosen(&["ext:1"]), [0, 1]);
+        // A forced track is its own: the picture's few lines, not the whole dialogue.
+        assert_eq!(chosen(&["ext:3"]), [3]);
+        assert_ne!(sub_group_key(&files[0]), sub_group_key(&files[3]));
+        // A file that carries a title and no cue is no subtitle.
+        assert!(!has_captions(b"WEBVTT\n\nNOTE Cinnet (2018)\n"));
+        assert!(has_captions(
+            b"WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nMerhaba\n"
+        ));
+        assert!(has_captions(
+            b"[Events]\nFormat: Layer, Start, End, Style, Text\nDialogue: 0,0:00:01.00,0:00:02.00,Default,Merhaba\n"
+        ));
+    }
+
     #[test]
     fn external_subtitle_ffmpeg_conversion_and_mux() {
         let dir = tempfile::tempdir().unwrap();
@@ -6002,7 +6340,7 @@ mod tests {
         let progress = Mutex::new(Progress::default());
         assert!(mux_sidecars(
             &video,
-            &[(converted.clone(), "tr".into())],
+            &[(converted.clone(), "tr".into(), "Turkish".into())],
             Some(&ffmpeg),
             &progress
         ));
@@ -6018,7 +6356,14 @@ mod tests {
         );
         assert_eq!(std::fs::read(&theirs).unwrap(), b"THEIRS");
         let mux_log = std::fs::read_to_string(&log).unwrap();
-        for flag in ["-map", "mov_text", "-metadata:s:s:2", "language=tr"] {
+        for flag in [
+            "-map",
+            "mov_text",
+            "-metadata:s:s:2",
+            "language=tur",
+            "title=Turkish",
+            "handler_name=Turkish",
+        ] {
             assert!(mux_log.contains(flag), "missing {flag} in:\n{mux_log}");
         }
         assert!(
@@ -6039,7 +6384,7 @@ mod tests {
         std::fs::write(&extra_sub, b"1\n00:00:01,000 --> 00:00:02,000\nHi\n").unwrap();
         assert!(!mux_sidecars(
             &big_video,
-            &[(extra_sub.clone(), "en".into())],
+            &[(extra_sub.clone(), "en".into(), "English".into())],
             Some(&ffmpeg),
             &progress
         ));

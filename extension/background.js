@@ -1429,7 +1429,7 @@ const SUB_TYPE_EXT = {
   "application/x-ass": "ass",
   "text/x-ssa": "ssa",
 };
-const SUB_NOISE = /(?:^|[/._-])(?:thumbs?|thumbnails?|sprites?|storyboards?|trickplay|preview|chapters?)(?:[-_.\d]|$)|(?:[-_./](?:seg|segment|chunk|frag|part)[-_.]?\d+|\/\d+)\.(?:vtt|ttml)$/i;
+const SUB_NOISE = /(?:^|[/._-])(?:thumbs?|thumbnails?|sprites?|storyboards?|trickplay|preview|chapters?)(?:[-_./\d]|$)|(?:[-_./](?:seg|segment|chunk|frag|part)[-_.]?\d+|\/\d+)\.(?:vtt|ttml)$/i;
 // The types a manifest is sometimes served as, besides its own (#171): plain text, no type, a
 // file's, XML. Such an answer is only noted (`maybe`, MAYBE_MAX a tab), never listed unread.
 const MAYBE_TYPE = /^(text\/plain|(application|binary)\/octet-stream|(application|text)\/xml|)$/;
@@ -1441,10 +1441,33 @@ const MANIFEST_MAX = 2 << 20;
 const pathOf = (url) => url.split(/[?#]/)[0];
 const headerOf = (d, name) => ((d.responseHeaders || []).find((h) => h.name.toLowerCase() === name) || {}).value || "";
 
+// The subtitle file's last path part, with a trailing slash and percent-encoding handled
+// (`.../mt9dksrc6pzx_English.vtt/` -> `mt9dksrc6pzx_English.vtt`).
+function subPathName(url) {
+  const p = pathOf(url).replace(/\/+$/, "");
+  const last = p.split("/").pop() || "";
+  try {
+    return decodeURIComponent(last);
+  } catch {
+    return last;
+  }
+}
+
+// Language names sites put in subtitle file names, for the name a track shows by.
+const SUB_LANG_WORDS = new Set([
+  "arabic", "bengali", "bosnian", "bulgarian", "chinese", "croatian", "czech", "danish",
+  "dutch", "english", "estonian", "farsi", "persian", "finnish", "french", "german", "greek",
+  "hebrew", "hindi", "hungarian", "indonesian", "italian", "japanese", "korean", "malay",
+  "norwegian", "polish", "portuguese", "romanian", "russian", "serbian", "slovak", "slovenian",
+  "spanish", "swedish", "tamil", "telugu", "thai", "turkish", "türkçe", "turkce", "ukrainian",
+  "urdu", "vietnamese",
+]);
+
 // Infer extension and language code from a subtitle URL and its Content-Type.
 function subMeta(url, mime) {
   const cleanMime = String(mime || "").split(";")[0].trim().toLowerCase();
-  const extMatch = /\.([a-z0-9]{2,5})$/i.exec(pathOf(url));
+  const base = subPathName(url);
+  const extMatch = /\.([a-z0-9]{2,5})$/i.exec(base);
   const ext = (extMatch ? extMatch[1].toLowerCase() : SUB_TYPE_EXT[cleanMime] || "vtt").slice(0, 8);
   let lang = "";
   try {
@@ -1457,7 +1480,6 @@ function subMeta(url, mime) {
       }
     }
     if (!lang) {
-      const base = u.pathname.split("/").pop() || "";
       const m = /(?:^|[._-])([a-z]{2}(?:-[a-z]{2,4})?)\.(?:vtt|srt|ass|ssa|ttml|dfxp)$/i.exec(base);
       if (m && !/^(?:sub|srt|vtt|ass|ssa|cc|hd|sd|ts|ad|ok)$/i.test(m[1])) lang = m[1];
     }
@@ -1465,6 +1487,22 @@ function subMeta(url, mime) {
     // Ignore malformed URLs.
   }
   return { ext, lang };
+}
+
+// The name a subtitle file gives itself (`Bengali2.vtt` -> `Bengali2`; `abc_English.vtt/` ->
+// `English`), when its address has no language code to name it by.
+function subNameOf(url) {
+  const base = subPathName(url);
+  const [stem, ext] = splitExtension(base);
+  const s = stem.trim();
+  if (!s || !ext) return "";
+  if (/^(?:sub|subs|subtitle|subtitles|caption|captions|track|vtt|srt|index|file)$/i.test(s) || looksHashed(s)) return "";
+  const parts = s.split(/[_.\-\s]+/).filter(Boolean);
+  const last = (parts[parts.length - 1] || "").replace(/\d+$/, "");
+  if (parts.length > 1 && SUB_LANG_WORDS.has(last.toLowerCase())) {
+    return (last[0].toUpperCase() + last.slice(1).toLowerCase()).slice(0, 80);
+  }
+  return s.slice(0, 80);
 }
 
 // What a response the tab got is, for the list: {kind: "hls" | "dash" | "video" | "audio" | "sub", mime,
@@ -1612,6 +1650,114 @@ function noteMaybe(d, found, sent) {
   keepMedia();
 }
 
+// A JSON answer in a tab that may name the video's subtitle files (a site's caption list): kept
+// until the video is looked up, then read by `subsFromLists`. A player often loads its caption
+// list but fetches a subtitle file only once it is switched on; the list names all of them.
+const SUB_JSON_MAX = 2 << 20;
+const SUB_LIST_MAX = 24;
+function noteJsonList(d, sent) {
+  const tab = media.get(d.tabId) || { page: null, items: [] };
+  tab.lists = (tab.lists || []).filter((m) => m.url !== d.url);
+  tab.lists.push({ url: d.url, frameId: d.frameId || 0, ...(sent ? { sent } : {}) });
+  if (tab.lists.length > SUB_LIST_MAX) tab.lists.splice(0, tab.lists.length - SUB_LIST_MAX);
+  if (!media.has(d.tabId)) {
+    media.set(d.tabId, tab);
+    for (const id of media.keys()) {
+      if (media.size <= MEDIA_TABS) break;
+      media.delete(id);
+    }
+  }
+  keepMedia();
+}
+
+const SUB_URL_KEYS = ["file", "src", "url", "vtt", "srt", "path", "href", "link"];
+const isSubAddress = (s) => typeof s === "string" && (SUB_EXT.test(pathOf(s).toLowerCase()) || /\.(vtt|srt|ass|ssa|ttml|dfxp|webvtt)(?:[?#]|$)/i.test(s));
+// Subtitle files named in a parsed JSON value: objects with a subtitle address and a label
+// (`{label: "Bengali2", file: "https://…/Bengali2.vtt"}`), maps of name to address, and bare
+// lists of addresses.
+function subUrlsOfJson(value, base) {
+  const out = [];
+  const seen = new Set();
+  const add = (raw, label, lang, relative = false) => {
+    if (out.length >= 128 || typeof raw !== "string" || raw.length > URL_MAX) return;
+    if (!/^https?:\/\//i.test(raw.trim()) && !(relative && /^\.{0,2}\//.test(raw.trim()))) return;
+    let u;
+    try {
+      u = new URL(raw.trim(), base);
+    } catch {
+      return;
+    }
+    if ((u.protocol !== "http:" && u.protocol !== "https:") || !isSubAddress(u.pathname) || SUB_NOISE.test(u.pathname.toLowerCase())) return;
+    if (seen.has(u.href)) return;
+    seen.add(u.href);
+    const name = typeof label === "string" ? label.trim().slice(0, 80) : "";
+    const code = typeof lang === "string" ? lang.trim().slice(0, 32) : "";
+    out.push({ url: u.href, ...(name ? { name } : {}), ...(code ? { lang: code } : {}) });
+  };
+  let nodes = 0;
+  const walk = (v, keyLabel, depth) => {
+    if (nodes++ > 8000 || out.length >= 128 || depth > 8) return;
+    if (typeof v === "string") {
+      add(v, keyLabel, "");
+      return;
+    }
+    if (Array.isArray(v)) {
+      for (const x of v) walk(x, "", depth + 1);
+      return;
+    }
+    if (!v || typeof v !== "object") return;
+    const direct = SUB_URL_KEYS.map((k) => v[k]).find((x) => isSubAddress(x));
+    if (direct) {
+      const label = [v.label, v.name, v.title, v.display].find((x) => typeof x === "string" && x.trim());
+      const lang = [v.lang, v.language, v.code, v.srclang, v.srclang].find((x) => typeof x === "string" && x.trim());
+      add(direct, label || keyLabel, lang || "", true);
+    }
+    for (const [k, x] of Object.entries(v)) {
+      if (SUB_URL_KEYS.includes(k) && typeof x === "string") continue;
+      if (typeof x === "string") add(x, k, "", true);
+      else walk(x, k, depth + 1);
+    }
+  };
+  walk(value, "", 0);
+  return out;
+}
+
+// The subtitle files a tab's JSON answers name, read when the video is looked up.
+async function subsFromLists(tabId, frameId, pageUrl) {
+  const tab = Number.isInteger(tabId) ? media.get(tabId) : null;
+  const lists = tab && Array.isArray(tab.lists) ? tab.lists : [];
+  if (!lists.length) return [];
+  const same = lists.filter((m) => m.frameId === frameId);
+  const read = (item) =>
+    (async () => {
+      try {
+        const r = await withTimeout(fetch(item.url, { credentials: "include" }), 4000);
+        if (!r.ok) return [];
+        const text = await withTimeout(r.text(), 4000);
+        if (!text || text.length > SUB_JSON_MAX) return [];
+        const referer = (item.sent && item.sent.referer) || pageUrl || "";
+        const origin = (item.sent && item.sent.origin) || "";
+        return subUrlsOfJson(JSON.parse(text), item.url).map((s) => ({
+          ...s,
+          ...(referer ? { referer } : {}),
+          ...(origin ? { origin } : {}),
+        }));
+      } catch {
+        // Not a caption list (or refused): nothing from it.
+        return [];
+      }
+    })();
+  const found = await Promise.all((same.length ? same : lists).map(read));
+  const out = [];
+  for (const list of found) {
+    for (const s of list) {
+      out.push(s);
+      if (out.length >= 128) return out;
+    }
+  }
+  return out;
+}
+
 // What a text starts as: an HLS playlist ("hls"), a DASH manifest ("dash"), or neither ("").
 function manifestKind(text) {
   const t = String(text).replace(/^﻿/, "").trimStart();
@@ -1690,6 +1836,14 @@ function sniffTab(tabId, frames) {
 // Referer), and a player in another site's frame may have cookies no store lists (a browser that
 // keeps a frame's cookies apart, for that page only). In memory only, as long as `media`.
 const SENT_HEADERS = ["referer", "origin", "cookie"];
+// Request headers a page's own script adds to a stream (a player's proof of play, a token such as
+// `X-Sp`): sent again with the stream, its playlists and its pieces, or the server refuses them.
+const SENT_EXTRA_SKIP = new Set([
+  "accept", "accept-encoding", "accept-language", "connection", "host", "content-length",
+  "content-type", "cookie", "origin", "referer", "user-agent", "range", "if-none-match",
+  "if-modified-since", "cache-control", "pragma", "te", "priority", "dnt", "upgrade-insecure-requests",
+  "x-requested-with", "sec-fetch-site", "sec-fetch-mode", "sec-fetch-dest", "sec-fetch-user",
+]);
 const sentWith = new Map();
 const SENT_MAX = 512;
 const SENT_TYPES = { urls: ["<all_urls>"], types: ["xmlhttprequest", "media", "other"] };
@@ -1700,10 +1854,26 @@ if (ext.webRequest && ext.webRequest.onSendHeaders) {
         if (d.tabId < 0) return;
         noteGoogleAccount(d);
         const sent = {};
+        const extra = {};
         for (const h of d.requestHeaders || []) {
           const name = String(h.name).toLowerCase();
-          if (SENT_HEADERS.includes(name) && typeof h.value === "string" && h.value) sent[name] = h.value;
+          if (typeof h.value !== "string" || !h.value) continue;
+          if (SENT_HEADERS.includes(name)) sent[name] = h.value;
+          else if (
+            !SENT_EXTRA_SKIP.has(name) &&
+            !name.startsWith("sec-ch-") &&
+            !name.startsWith("sec-fetch-") &&
+            name !== "authorization" &&
+            name !== "proxy-authorization" &&
+            name.length <= 64 &&
+            h.value.length <= 2048 &&
+            !/[\r\n]/.test(h.value) &&
+            Object.keys(extra).length < 12
+          ) {
+            extra[name] = h.value;
+          }
         }
+        if (Object.keys(extra).length) sent.extra = extra;
         // A redirect's next request is the one answered.
         sentWith.delete(d.requestId);
         if (Object.keys(sent).length) sentWith.set(d.requestId, sent);
@@ -1711,8 +1881,9 @@ if (ext.webRequest && ext.webRequest.onSendHeaders) {
         while (sentWith.size > SENT_MAX) sentWith.delete(sentWith.keys().next().value);
       },
       SENT_TYPES,
-      // Chromium shows a request's Referer, Origin and Cookie to extensions that ask for its
-      // extra headers only; Firefox shows them all and knows no such option.
+      // Chromium shows a request's Referer, Origin, Cookie and the page's own custom headers to
+      // extensions that ask for its extra headers only; Firefox shows them all and knows no such
+      // option.
       FIREFOX ? ["requestHeaders"] : ["requestHeaders", "extraHeaders"],
     );
   } catch {
@@ -1789,7 +1960,15 @@ if (ext.webRequest && ext.webRequest.onResponseStarted) {
       }
       const sent = takeSent(d.requestId);
       const found = mediaKind(d);
-      if (found) mediaBack.then(() => (found.kind === "maybe" ? noteMaybe(d, found, sent) : noteMedia(d, found, sent)));
+      if (found) {
+        mediaBack.then(() => (found.kind === "maybe" ? noteMaybe(d, found, sent) : noteMedia(d, found, sent)));
+      } else if (d.statusCode >= 200 && d.statusCode <= 299 && /^https?:/i.test(d.url) && !isYouTube(d.url)) {
+        const mime = headerOf(d, "content-type").split(";")[0].trim().toLowerCase();
+        const len = Number(headerOf(d, "content-length")) || 0;
+        if (/^application\/(?:[\w.-]+\+)?json$/.test(mime) && len <= SUB_JSON_MAX) {
+          mediaBack.then(() => noteJsonList(d, sent));
+        }
+      }
     },
     { urls: ["<all_urls>"], types: ["main_frame", "sub_frame", "xmlhttprequest", "media", "other"] },
     ["responseHeaders"],
@@ -1853,9 +2032,15 @@ const mediaBack = session
 
 // The stream a frame's player loaded first (its master playlist), else the tab's.
 function streamOf(sender) {
-  const list = ((sender.tab && media.get(sender.tab.id)) || { items: [] }).items.filter(isStream);
-  const mine = list.find((s) => s.frameId === sender.frameId);
-  return (mine || list[0] || {}).url || "";
+  const all = ((sender.tab && media.get(sender.tab.id)) || { items: [] }).items.filter(isStream);
+  // A trick-play (I-frames only) playlist is a player's hover preview, never the video.
+  const list = all.filter((s) => !(s.info && s.info.frames));
+  const pool = list.length ? list : all;
+  // A master playlist names every quality: it stands for its variants and sound playlists.
+  const master = (arr) => arr.find((s) => s.info && !s.info.failed && s.info.children && s.info.children.length);
+  const mine = pool.filter((s) => s.frameId === sender.frameId);
+  const pick = mine.length ? master(mine) || mine[0] : master(pool) || pool[0];
+  return (pick || {}).url || "";
 }
 
 // The same for a player that plays from a blob: (asked by the button over it or the right-click
@@ -1905,7 +2090,10 @@ function parseHls(text, base) {
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
     const value = l.slice(l.indexOf(":") + 1);
-    if (l.startsWith("#EXT-X-STREAM-INF:")) {
+    if (l.startsWith("#EXT-X-I-FRAMES-ONLY")) {
+      // A trick-play playlist (the player's hover preview): frames only, never the video.
+      info.frames = true;
+    } else if (l.startsWith("#EXT-X-STREAM-INF:")) {
       const h = Number((/x(\d+)$/.exec(hlsAttrs(value).RESOLUTION || "") || [])[1]);
       if (h) info.heights.push(h);
       const uri = lines.slice(i + 1).find((x) => x && !x.startsWith("#"));
@@ -2250,6 +2438,7 @@ function playedCandidates(tab, frameId) {
       live,
       tracks: null,
       height: info && info.heights.length ? Math.max(...info.heights) : 0,
+      master: Boolean(info && info.children.length),
       drm: Boolean(info && info.drm),
     });
   }
@@ -2364,7 +2553,16 @@ function playedChoice(cands, v) {
     const pool = streams.length ? streams : list;
     if (pool.length === 1) return pool[0];
     const tall = pool.filter((c) => c.height && c.height === v.height);
-    return tall.length === 1 ? tall[0] : null;
+    if (tall.length === 1) return tall[0];
+    // One stream load: a master playlist and its variants or sound playlists the probe couldn't
+    // join (refused or unread) are one video's, the master (loaded first) standing for them.
+    if (streams.length > 1) {
+      const at = streams.map((c) => c.at).filter((t) => t > 0);
+      if (at.length === streams.length && Math.max(...at) - Math.min(...at) <= 1500) {
+        return [...streams].sort((a, b) => a.at - b.at || Number(b.master) - Number(a.master))[0];
+      }
+    }
+    return null;
   };
   const ok = newestLoads(cands.filter(kindFits), v);
   const sure = ok.filter((c) => lengthFits(c) === "yes");
@@ -2635,7 +2833,7 @@ async function mediaDownload(tabId, url) {
   const page = frame && /^https?:/i.test(frame) ? frame : tab.url || "";
   const ctx = { incognito: Boolean(tab.incognito), storeId: tab.cookieStoreId };
   if (isStream(it)) {
-    const subs = subsForTab(tabId, it.frameId || 0, [], page);
+    const subs = await subsForTab(tabId, it.frameId || 0, [], page);
     return download("video", {
       video: true,
       // Asked for: whether the button over videos shows on this site doesn't matter.
@@ -2816,6 +3014,7 @@ async function streamContext(tabId, url, ctx) {
   const fetchedWith = {
     ...(web(sent.referer) ? { referer: sent.referer } : {}),
     ...(web(sent.origin) ? { origin: sent.origin } : {}),
+    ...(sent.extra && Object.keys(sent.extra).length ? { headers: sent.extra } : {}),
   };
   if (typeof sent.cookie === "string" && sent.cookie) {
     let host = "";
@@ -4607,7 +4806,7 @@ async function videoTarget(m, page, sender) {
 // the rule for PDFs and music that follows it) is the host's, not a video's.
 
 // Merge DOM <track> subtitles with network-captured subtitles for this frame/tab.
-function subsForTab(tabId, frameId, domSubs, pageUrl) {
+async function subsForTab(tabId, frameId, domSubs, pageUrl) {
   const tab = Number.isInteger(tabId) ? media.get(tabId) : null;
   const children = new Set();
   const netSubs = [];
@@ -4628,7 +4827,7 @@ function subsForTab(tabId, frameId, domSubs, pageUrl) {
     const prev = byUrl.get(entry.url);
     const meta = subMeta(entry.url, entry.mime || "");
     const lang = (entry.lang || (prev && prev.lang) || meta.lang || "").trim().slice(0, 32);
-    const name = (entry.name || entry.label || (prev && prev.name) || "").trim().slice(0, 120);
+    const name = (entry.name || entry.label || (prev && prev.name) || (!lang ? subNameOf(entry.url) : "") || "").trim().slice(0, 120);
     const ext = (entry.ext || (prev && prev.ext) || meta.ext || "vtt").trim().toLowerCase().slice(0, 12);
     const referer = entry.referer || (prev && prev.referer) || pageUrl || "";
     const origin = entry.origin || (prev && prev.origin) || "";
@@ -4647,7 +4846,8 @@ function subsForTab(tabId, frameId, domSubs, pageUrl) {
   for (const it of netSubs) {
     put({ url: it.url, mime: it.mime, referer: it.sent && it.sent.referer, origin: it.sent && it.sent.origin });
   }
-  return [...byUrl.values()].slice(0, 32);
+  for (const s of await subsFromLists(tabId, frameId, pageUrl)) put(s);
+  return [...byUrl.values()].slice(0, 128);
 }
 
 async function videoLookup(m, page, sender) {
@@ -4662,7 +4862,7 @@ async function videoLookup(m, page, sender) {
   const tab = sender.tab || {};
   const v = await videoTarget(m, page, sender);
   if (!v) return { ok: false, why: isYouTube(page) ? "unnamed" : "feed" };
-  const subs = subsForTab(tab.id, sender.frameId || 0, m.subs, page);
+  const subs = await subsForTab(tab.id, sender.frameId || 0, m.subs, page);
   const reply = await native({
     videoLookup: {
       page: v.own,
@@ -4808,7 +5008,7 @@ async function pageMessage(m, sender) {
     const direct = Boolean(m.direct) && Boolean(v.file) && v.file === v.src;
     // A file a player fetched in ranges (#1092) as one it plays itself.
     const loaded = direct && playedItem(tab.id, v.src);
-    const subs = direct ? [] : subsForTab(tab.id, sender.frameId || 0, m.subs, page);
+    const subs = direct ? [] : await subsForTab(tab.id, sender.frameId || 0, m.subs, page);
     const reply = await download("video", {
       video: true,
       url: v.own,
