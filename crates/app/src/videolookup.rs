@@ -1008,7 +1008,15 @@ pub fn video_add(
                     },
                 )
             })
-            .unwrap_or_else(|| crate::videodlg::default_subs(&p.video, &p.choice, pref)),
+            // A language the video doesn't list: Subtitles only still saves one (the window's
+            // rule), never a job with none.
+            .unwrap_or_else(|| {
+                if subs_only {
+                    crate::videodlg::subs_only_default(&p.video, pref)
+                } else {
+                    crate::videodlg::default_subs(&p.video, &p.choice, pref)
+                }
+            }),
         None => crate::videodlg::default_subs(&p.video, &p.choice, pref),
     };
     Some(VideoAdd {
@@ -2558,7 +2566,8 @@ mod tests {
     /// #2731: the menu's Subtitles only. Offered for a video with subtitles, never for one
     /// without; picked whatever `choice` says, it adds the window's Subtitles only download
     /// (its selector, no video), named as the video would be, with the language picked in the
-    /// menu, else the one the window picks (here the only one, German).
+    /// menu, else (none, or one the video doesn't list) the one the window picks (here the only
+    /// one, German).
     #[test]
     fn subtitles_only_from_the_menu() {
         let mut l = Lookups::default();
@@ -2590,7 +2599,9 @@ mod tests {
                 "choice": mdm_ipc::SUBS_ONLY_CHOICE, "subs_only": true, "sub_lang": sub_lang,
             })
         };
-        for (idx, sub_lang) in [(1, None), (2, Some("")), (3, Some("de"))] {
+        // A language the video doesn't list (only another client could send one): still the
+        // window's pick, never a Subtitles only job without a language.
+        for (idx, sub_lang) in [(1, None), (2, Some("")), (3, Some("de")), (7, Some("xx"))] {
             let (polled, add) = ask(STREAM, idx, subs_only(sub_lang));
             let offered = polled["subs_only"] == true;
             assert!(offered, "offered: the video has subtitles");
