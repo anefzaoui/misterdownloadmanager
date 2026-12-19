@@ -411,9 +411,9 @@ impl PlaylistView {
             self.total = p.total;
         }
         if self.title.trim().is_empty()
-            && let Some(t) = p.title
+            && let Some(t) = &p.title
         {
-            self.title = t;
+            self.title = t.clone();
         }
         if p.done {
             self.ended(p);
