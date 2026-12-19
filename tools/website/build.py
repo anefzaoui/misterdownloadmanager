@@ -1457,10 +1457,11 @@ def cta_band(text: str = "Free, open source, no ads, no trial.") -> str:
 def waybill_fields() -> str:
     """The release's facts in the label's field grammar (the home page's waybill and the
     download page): what the visitor gets, for what, at what postage."""
-    # The version and the size's figure are kept whole (translate="no"); the unit is the text
-    # translated ("MB", "МБ", "ميغابايت"), so the sentence is the same from one release to the next.
+    # The version and the size's figure are kept whole (translate="no"), so the sentence is the
+    # same from one release to the next; the unit is translated ("MB", "МБ", "Mo") and the figure
+    # written the page language's way (num(): "33,6" in German).
     figure, _, unit = SETUP_SIZE.partition(" ")
-    size = f' <small><span translate="no">{figure}</span> {unit}</small>' if SETUP_SIZE else ""
+    size = f' <small>{num(float(figure), 1)} {unit}</small>' if SETUP_SIZE else ""
     return (f'<dl class="fields">'
             f'<div><dt>Postage</dt><dd>Free</dd></div>'
             f'<div><dt>Delivery</dt><dd><a href="/benchmark.html">1 GiB in 1.0 s</a> <small>IDM: 5.5 s</small> <small class="wb-note">local test server</small></dd></div>'

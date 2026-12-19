@@ -244,5 +244,28 @@ class CompleteCheck(unittest.TestCase):
             self.assertEqual(complete_check.main([]), 0)
 
 
+class WaybillSize(unittest.TestCase):
+    """build.py's waybill: the version kept whole, the size's unit translated, its figure kept whole
+    and written the page language's way (num(), main.js): one row for every release, "33,6 МБ" in
+    Russian. Before, the whole field was translate="no": "33.6 MB" in every language."""
+
+    def test_the_row_holds_the_unit_not_the_figure(self):
+        env = {k: v for k, v in os.environ.items()
+               if k not in ("MDM_SITE_RELEASED", "GITHUB_TOKEN", "GH_TOKEN", "GITHUB_ACTIONS")}
+        env.update(HTTPS_PROXY="http://127.0.0.1:9", HTTP_PROXY="http://127.0.0.1:9",
+                   https_proxy="http://127.0.0.1:9", http_proxy="http://127.0.0.1:9")
+        code = ("import build\n"
+                "build.SETUP_SIZE = '33.6 MB'; build.VERSION = '0.6.1'\n"
+                "print(build.waybill_fields())")
+        r = subprocess.run([sys.executable, "-c", code], cwd=HERE, env=env, capture_output=True,
+                           text=True, encoding="utf-8", timeout=300)
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+        html = r.stdout.strip().splitlines()[-1]
+        self.assertIn('data-num="33.6" data-dec="1"', html)  # main.js writes it the language's way
+        texts = [seg.text for seg in si.page_segments(PAGE.format(body=html))]
+        self.assertIn("<x1/> <g2><x3/> MB</g2>", texts)
+        self.assertFalse([t for t in texts if "33" in t or "0.6.1" in t], texts)
+
+
 if __name__ == "__main__":
     unittest.main()
