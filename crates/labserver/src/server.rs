@@ -907,6 +907,8 @@ GET|HEAD /gen/{size}[/{name}]?seed=N&<file params>&<faults>   size: 12345, 64K, 
     refuse_browsers=1  a bot check that refuses whatever claims to be a browser (a User-Agent with
                    Mozilla/) on any connection, the browser-like one too, and lets programs that
                    say what they are through: 403 with cf-mitigated: challenge (SourceForge's, #1422)
+    drop_browsers=1    the connection of a request whose User-Agent has Mozilla/ closes before any
+                   answer (Hetzner's speed test files, #3470)
     js_challenge=MS  a bot check passed by running its script (Cloudflare's "Just a moment...",
                    #1494): 403 with cf-mitigated: challenge and a page whose script, after MS ms,
                    sets the cookie mdm_lab_clearance=1 and loads the address again; with that
@@ -2051,13 +2053,18 @@ pub(crate) async fn serve(
         shared.record(entry, 403, "fault:browser_only");
         return challenge();
     }
+    let a_browsers_name = entry
+        .user_agent
+        .as_deref()
+        .is_some_and(|ua| ua.contains("Mozilla/"));
+    if f.drop_browsers == Some(true) && a_browsers_name {
+        shared.record(entry, 0, "fault:drop_browsers");
+        // A body that fails at once: hyper closes the connection before it sends the headers.
+        let cut = Err::<Bytes, _>(io::Error::other("fault: drop_browsers"));
+        return Response::new(Body::from_stream(futures::stream::iter([cut])));
+    }
     // SourceForge's (#1422): a browser's name on whatever connection, refused.
-    if f.refuse_browsers == Some(true)
-        && entry
-            .user_agent
-            .as_deref()
-            .is_some_and(|ua| ua.contains("Mozilla/"))
-    {
+    if f.refuse_browsers == Some(true) && a_browsers_name {
         shared.record(entry, 403, "fault:refuse_browsers");
         return challenge();
     }

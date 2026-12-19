@@ -12,7 +12,7 @@ use std::collections::HashSet;
 use std::fs::File;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -150,9 +150,11 @@ pub struct Options {
     /// (`agent::OWN_USER_AGENT`): SourceForge's check lets programs that say what they are
     /// through, and refuses whatever claims to be a browser without connecting like one. The
     /// site is then remembered for the session (`agent::own_for`): its next downloads ask this
-    /// way at once. None: no such try (the download's User-Agent is one the user chose, or a
-    /// stream's that must stay its resolver's); a User-Agent in the request's own headers is
-    /// the caller's choice too, never replaced.
+    /// way at once. Asked with too when the server closes the connection on the download's
+    /// User-Agent twice without any answer (Hetzner's speed test files, #3470). None: no such
+    /// try (the download's User-Agent is one the user chose, or a stream's that must stay its
+    /// resolver's); a User-Agent in the request's own headers is the caller's choice too, never
+    /// replaced.
     pub own_agent: Option<String>,
     /// From the browser: the address its own download of this file ended at, its redirects
     /// followed. When the address asked for is refused before any byte (`link_refused`: a
@@ -1630,17 +1632,25 @@ async fn probe_kept_with(
         let (head, body, headers, took) = answer;
         (head, body, Some(b), headers, took)
     } else {
-        let (asked, by) = noting_refuser(get(
-            &client,
-            target.clone(),
-            headers.clone(),
-            opts.post.as_ref(),
-            first_opts.site_agent(),
-            expects,
-            opts.cookie_jar.as_deref(),
-            cancel,
-        ))
-        .await;
+        let own_name = match unlocked.is_none() {
+            true => OwnName::new(first_opts, &target, &headers, &as_get, &seen, None)?,
+            false => None,
+        };
+        let ask = || {
+            let own = own_name.as_ref();
+            let get = get_or_as_own(&client, &target, &headers, first_opts, expects, cancel, own);
+            noting_refuser(get)
+        };
+        let (mut asked, mut by) = ask().await;
+        // #3470: cut off without an answer, a look asks again too: only the second time tells a
+        // server that closes on browsers from a network that lost a connection.
+        if own_name.is_some() && matches!(&asked, Err(e) if cut_off(e)) {
+            (asked, by) = ask().await;
+        }
+        if let Some((_, through)) = own_name.and_then(OwnName::through) {
+            client = through;
+            own_agent = own.clone();
+        }
         // #1660: a 403 that may be this IP family's is asked once over the other one, as the
         // download's first request is (`FirstAsk::at`).
         let look = Look {
@@ -3378,6 +3388,7 @@ async fn run_fresh(
                 as_get: &as_get,
                 seen: &seen,
                 expects,
+                unlocked: unlocked.is_some(),
                 shared,
                 cancel,
             };
@@ -3511,6 +3522,8 @@ async fn run_fresh(
                     Ok((_, Err(e), _)) | Err(e) => shared.event(format!("{host}: {e}")),
                 }
             }
+            // #3470: cut off as a browser, answered under MDM's own name (`OwnName`).
+            asked_own |= own.as_deref() == Some(opts.user_agent.as_str());
             // #668: the site refused MDM's connection as a program's (its bot check, or a 412):
             // asked once more, the way a browser connects, at the same address with the same
             // headers. Its refusal stays the one told if that fails too.
@@ -5465,6 +5478,8 @@ struct FirstAsk<'a> {
     as_get: &'a AsGet,
     seen: &'a Arc<crate::server::ServerSeen>,
     expects: bool,
+    /// The link is a service's (`unlock_origin`): MDM's own name isn't tried there.
+    unlocked: bool,
     shared: &'a Shared,
     cancel: &'a CancellationToken,
 }
@@ -5486,11 +5501,26 @@ impl FirstAsk<'_> {
         headers: &HeaderMap,
     ) -> Result<FirstAnswer, Error> {
         let (shared, cancel, expects) = (self.shared, self.cancel, self.expects);
-        let client0 = client(opts, url, self.as_get, self.seen)?;
+        let mut client0 = client(opts, url, self.as_get, self.seen)?;
+        let own = match self.unlocked {
+            true => None,
+            false => OwnName::new(opts, url, headers, self.as_get, self.seen, Some(shared))?,
+        };
         let (first, by) = noting_refuser(first_get(
-            &client0, url, headers, opts, expects, shared, cancel,
+            &client0,
+            url,
+            headers,
+            opts,
+            expects,
+            shared,
+            cancel,
+            own.as_ref(),
         ))
         .await;
+        // #3470: the rest of the download goes under the name that was answered.
+        if let Some(through) = own.and_then(OwnName::through) {
+            (*opts, client0) = through;
+        }
         // #1660: a 403 may be the link's signature refusing this IP family; the other one is
         // asked first, since it changes nothing else about the download (its User-Agent stays).
         let (client0, first) = self
@@ -5505,7 +5535,7 @@ impl FirstAsk<'_> {
                 );
                 let client1 = client(opts, url, self.as_get, self.seen)?;
                 let (first, by) = noting_refuser(first_get(
-                    &client1, url, headers, opts, expects, shared, cancel,
+                    &client1, url, headers, opts, expects, shared, cancel, None,
                 ))
                 .await;
                 // Refused so again: a site that refuses the browser's User-Agent and this
@@ -5580,7 +5610,18 @@ impl FirstAsk<'_> {
         ));
         let opts = speaking_own(opts, own);
         let client = client(&opts, url, self.as_get, self.seen)?;
-        match first_get(&client, url, headers, &opts, self.expects, shared, cancel).await {
+        match first_get(
+            &client,
+            url,
+            headers,
+            &opts,
+            self.expects,
+            shared,
+            cancel,
+            None,
+        )
+        .await
+        {
             Ok(answer) => {
                 crate::agent::remember_own(url);
                 shared.event(format!(
@@ -5617,6 +5658,21 @@ fn agent_refused(e: &Error) -> bool {
 /// (FileHippo's, #630).
 fn refused_as_a_program(e: &Error) -> bool {
     matches!(e, Error::BotCheck) || matches!(e, Error::Status(s) if s.as_u16() == 412)
+}
+
+/// The server took the request and closed the connection without any answer (#3470): not a
+/// connection that never opened, a silence, or a body cut short.
+fn cut_off(e: &Error) -> bool {
+    use crate::fault::{HttpWhat, http_failure};
+    let Error::Http(h) = e else {
+        return false;
+    };
+    let failure = http_failure(h);
+    h.is_request()
+        && !h.is_connect()
+        && (matches!(failure.what, HttpWhat::Lost | HttpWhat::Reset)
+            // hyper's own words (not translated) for a connection closed in good order.
+            || failure.cause.as_deref() == Some("connection closed before message completed"))
 }
 
 /// The piece a server that serves its file only in bounded ranges is asked for at a time
@@ -6344,6 +6400,7 @@ pub(crate) fn add_cookies(headers: &mut HeaderMap, cookies: &[String]) {
 /// in a way a later try may not: a server busy at the moment the download starts no longer
 /// fails the whole download. With the answer (and the headers to go on with, `get`), how long its
 /// last request waited for it: a waiting page's delay isn't the server's time to first byte.
+#[allow(clippy::too_many_arguments)]
 async fn first_get(
     client: &Client,
     url: &Url,
@@ -6352,9 +6409,84 @@ async fn first_get(
     expects: bool,
     shared: &Shared,
     cancel: &CancellationToken,
+    own: Option<&OwnName<'_>>,
 ) -> Result<((Response, HeaderMap), Duration), Error> {
     let server = crate::hosts::server_of(url);
     let ((resp, headers, took), _) = first_try(opts, shared, cancel, &server, || {
+        get_or_as_own(client, url, headers, opts, expects, cancel, own)
+    })
+    .await?;
+    // #1460: an answer no larger than a page where the browser's file is larger than any, told
+    // here so the address the browser's download ended at is asked instead (#630).
+    if let Some(sent) = answer_size(resp.status(), resp.headers(), resp.content_length()) {
+        not_the_file(opts.expected_size, sent)?;
+    }
+    Ok(((resp, headers), took))
+}
+
+/// MDM's own name, ready for a server that closes the connection of whatever claims to be a
+/// browser without any answer (#3470, Hetzner's speed test files): asked with once, when the
+/// first request was cut off (`cut_off`) for the second time, since a network may lose one
+/// connection by itself.
+struct OwnName<'a> {
+    opts: Options,
+    client: Client,
+    /// The download's event log; none for a look.
+    shared: Option<&'a Shared>,
+    cuts: AtomicU32,
+    through: AtomicBool,
+}
+
+impl<'a> OwnName<'a> {
+    /// None when `opts` speaks under MDM's own name already or under one the user chose
+    /// (`own_agent`), and for a form, which isn't sent once more than it was.
+    fn new(
+        opts: &Options,
+        url: &Url,
+        headers: &HeaderMap,
+        as_get: &AsGet,
+        seen: &Arc<crate::server::ServerSeen>,
+        shared: Option<&'a Shared>,
+    ) -> Result<Option<Self>, Error> {
+        let Some(own) = own_agent(opts, headers).filter(|_| opts.post.is_none()) else {
+            return Ok(None);
+        };
+        let opts = speaking_own(opts, own);
+        Ok(Some(OwnName {
+            client: client(&opts, url, as_get, seen)?,
+            opts,
+            shared,
+            cuts: AtomicU32::new(0),
+            through: AtomicBool::new(false),
+        }))
+    }
+
+    /// The options and client to go on with, when the server answered MDM's own name.
+    fn through(self) -> Option<(Options, Client)> {
+        self.through
+            .load(Ordering::Relaxed)
+            .then_some((self.opts, self.client))
+    }
+
+    fn event(&self, said: String) {
+        if let Some(shared) = self.shared {
+            shared.event(said);
+        }
+    }
+}
+
+/// `get` at `url` as `opts` say, and once as `own` when that is cut off the second time. The
+/// cut-off stays the error told when its own name fails too.
+async fn get_or_as_own(
+    client: &Client,
+    url: &Url,
+    headers: &HeaderMap,
+    opts: &Options,
+    expects: bool,
+    cancel: &CancellationToken,
+    own: Option<&OwnName<'_>>,
+) -> Result<(Response, HeaderMap, Duration), Error> {
+    let ask = async |client: &Client, opts: &Options| {
         get(
             client,
             url.clone(),
@@ -6365,14 +6497,37 @@ async fn first_get(
             opts.cookie_jar.as_deref(),
             cancel,
         )
-    })
-    .await?;
-    // #1460: an answer no larger than a page where the browser's file is larger than any, told
-    // here so the address the browser's download ended at is asked instead (#630).
-    if let Some(sent) = answer_size(resp.status(), resp.headers(), resp.content_length()) {
-        not_the_file(opts.expected_size, sent)?;
+        .await
+    };
+    let asked = ask(client, opts).await;
+    let (Err(e), Some(own)) = (&asked, own) else {
+        return asked;
+    };
+    if !cut_off(e) || own.cuts.fetch_add(1, Ordering::Relaxed) != 1 {
+        return asked;
     }
-    Ok(((resp, headers), took))
+    let host = url.host_str().unwrap_or("?");
+    own.event(format!(
+        "{host}: closed the connection twice without an answer; asking once as Mister Download \
+         Manager itself ({})",
+        own.opts.user_agent
+    ));
+    match ask(&own.client, &own.opts).await {
+        Ok(answer) => {
+            own.through.store(true, Ordering::Relaxed);
+            crate::agent::remember_own(url);
+            own.event(format!(
+                "{host}: answered Mister Download Manager under its own name; downloading so \
+                 (remembered for this session)"
+            ));
+            Ok(answer)
+        }
+        Err(other @ (Error::Cancelled | Error::Adapter(_))) => Err(other),
+        Err(other) => {
+            own.event(format!("{host}, asked as Mister Download Manager: {other}"));
+            asked
+        }
+    }
 }
 
 /// The whole file's size an answer gives: a 200's length, a 206's total; None when it doesn't

@@ -145,6 +145,10 @@ pub struct Faults {
     /// `cf-mitigated: challenge` and a challenge page, as `browser_only`'s.
     #[serde(deserialize_with = "flag_opt")]
     pub refuse_browsers: Option<bool>,
+    /// The same names turned away without a word (Hetzner's speed test files, #3470): the
+    /// connection of a request whose `User-Agent` has `Mozilla/` closes before any answer.
+    #[serde(deserialize_with = "flag_opt")]
+    pub drop_browsers: Option<bool>,
     /// A bot check whose challenge a browser passes by running its script (Cloudflare's "Just a
     /// moment...", #1494): every file request without the cookie [`CLEARANCE`] gets 403 with
     /// `cf-mitigated: challenge` and a page whose script, after this many milliseconds, sets
@@ -237,6 +241,7 @@ impl Faults {
             refuse: over.refuse.or(self.refuse),
             browser_only: over.browser_only.or(self.browser_only),
             refuse_browsers: over.refuse_browsers.or(self.refuse_browsers),
+            drop_browsers: over.drop_browsers.or(self.drop_browsers),
             js_challenge: over.js_challenge.or(self.js_challenge),
             refuse_programs: over.refuse_programs.or(self.refuse_programs),
             refuse_ranges: over.refuse_ranges.or(self.refuse_ranges),
@@ -339,7 +344,7 @@ mod tests {
     #[test]
     fn flags_and_refusals() {
         let f = Faults::parse(
-            "once=1&html=0&no_range=true&require_cookie=sid=1&browser_only=1&refuse_browsers=1",
+            "once=1&html=0&no_range=true&require_cookie=sid=1&browser_only=1&refuse_browsers=1&drop_browsers=1",
         )
         .unwrap();
         let page = Faults::parse("html_type=none&html_cd=1&html_after=2").unwrap();
@@ -352,6 +357,7 @@ mod tests {
         assert_eq!(f.once, Some(true));
         assert_eq!(f.browser_only, Some(true));
         assert_eq!(f.refuse_browsers, Some(true));
+        assert_eq!(f.drop_browsers, Some(true));
         assert_eq!(f.html, Some(false));
         assert_eq!(f.no_range, Some(true));
         assert_eq!(f.require_cookie.as_deref(), Some("sid=1"));
