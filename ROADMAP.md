@@ -3768,6 +3768,13 @@ These ship in a later version, when they're ready.
 
 ### Being built
 
+- ✅ **Torrent settings** in tabs, as Options has them, instead of one long page: **General**
+  (what opens magnet links and `.torrent` files, the watched folder), **Sharing** (where sharing
+  stops, the upload speed), **Connection** (incoming connections, the port, the proxy),
+  **Peers** (the DHT, local peers, encryption, the blocklist, Banned peers) and **Trackers** (the
+  public tracker list, Own trackers); every setting kept, with the same defaults. On a phone the
+  page has the same groups as sections
+  ([#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
 - 🔄 Linux: MDM as a Flatpak. Its description for software centres and its desktop entry are
   ready, and a copy running as a Flatpak leaves its updates to Flatpak; the Flathub listing comes
   next ([#2742](https://github.com/anefzaoui/misterdownloadmanager/issues/2742))

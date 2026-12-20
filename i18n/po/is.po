@@ -3192,10 +3192,11 @@ msgstr "Tengist spegli {host}..."
 msgid "Connecting..."
 msgstr "Tengist..."
 
-#. text in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonesettings.rs
+#. text in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonesettings.rs; text in the Add torrent window
 #. tab title: connection settings
 #. the phone's Home page: the network the phone is on
 #. the phone's browser, the lock's sheet: the connection's protocol and cipher ("TLSv1.3 · TLS_AES_128_GCM_SHA256")
+#. Torrent settings: tab title: how other peers reach MDM (incoming connections, port, proxy)
 msgid "Connection"
 msgstr "Tenging"
 
@@ -5343,10 +5344,11 @@ msgstr "gallery-dl {version}, innbyggt í forritið"
 msgid "Gambia"
 msgstr "Gambía"
 
-#. message or event log entry in the main window; text in the download list (sizes, speeds, status); text in the Options window; text in phonesettings.rs; text in phonetorrent.rs; text in a download's progress window
+#. message or event log entry in the main window; text in the download list (sizes, speeds, status); text in the Options window; text in phonesettings.rs; text in phonetorrent.rs; text in a download's progress window; text in the Add torrent window
 #. category name: files of no particular kind
 #. tab title: general settings
 #. tab title: general information
+#. Torrent settings: tab title: what opens magnet links and .torrent files, and a watched folder
 msgid "General"
 msgstr "Almennt"
 
@@ -9227,8 +9229,9 @@ msgstr "Í bið á meðan tengingin er gagnamæld"
 msgid "Paused, waiting and failed downloads show here."
 msgstr "Niðurhal í hléi, í bið og sem mistókst birtist hér."
 
-#. text in phonetorrent.rs; text in a download's progress window
+#. text in phonetorrent.rs; text in a download's progress window; text in the Add torrent window
 #. tab title: the other computers sharing the torrent
+#. Torrent settings: tab title: finding peers, encryption, blocked and banned peers
 msgid "Peers"
 msgstr "Jafningjar"
 
@@ -10642,8 +10645,9 @@ msgstr "Deildu tenglinum (eða síðunni) og veldu Mister Download Manager. Eða
 msgid "Shared for"
 msgstr "Deilt í"
 
-#. text in phonetorrent.rs; text in a download's progress window; text in torrent downloads
+#. text in phonetorrent.rs; text in a download's progress window; text in the Add torrent window; text in torrent downloads
 #. noun: sharing the torrent with others after it is downloaded
+#. Torrent settings: tab title: sharing finished torrents, where it stops, and the upload speed
 #. a finished torrent's status in the list: it is being shared (uploaded) to other people now
 msgid "Sharing"
 msgstr "Deiling"
@@ -13723,8 +13727,9 @@ msgstr "Rekjari {from} breytt í {to}"
 msgid "Tracker {tracker} removed"
 msgstr "Rekjari {tracker} fjarlægður"
 
-#. text in phonetorrent.rs; text in a download's progress window
+#. text in phonetorrent.rs; text in a download's progress window; text in the Add torrent window
 #. tab title: the servers that list the peers
+#. Torrent settings: tab title: the public tracker list and the user's own trackers
 msgid "Trackers"
 msgstr "Rekjarar"
 
