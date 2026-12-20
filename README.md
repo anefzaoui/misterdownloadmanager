@@ -207,8 +207,8 @@ on in the background with their notifications, and links shared to it from other
 its own web browser, with tabs, private tabs and an ad and tracker blocker that is on to begin
 with (Brave's adblock-rust over EasyList and EasyPrivacy, a shield per site to turn it off),
 whose downloads and videos go straight to MDM ([docs/android-browser.md](docs/android-browser.md)).
-From version 0.6.0 the download page has its APKs, named `...-android-<processor>.apk`; the
-`-android-universal.apk` fits any phone or tablet (Android 8.0 or later). It's coming soon to Google
+From version 0.6.0 the download page has its APK, `...-android-universal.apk`, one file for any
+phone or tablet (Android 8.0 or later). It's coming soon to Google
 Play too. [MDM on Android](docs/android.md) says what is in it; to build it yourself, see
 [android/README.md](android/README.md).
 
@@ -363,7 +363,8 @@ right-to-left window.
 
 - **Downloads videos** from web pages: pick the quality, the sound language, the subtitles (or
   only the subtitles, in one click, from the window or the browser's button), a part of the
-  video, MP4 or MKV; playlists named from a template; a thumbnail as the cover
+  video, MP4 or MKV; playlists named from a template (a video opened from a playlist asks: this
+  video or the whole playlist); a thumbnail as the cover
   ([how](docs/video.md)). Videos that need you signed in use your browser's cookies or a
   `cookies.txt`, which never leave your computer. **Image galleries** come with gallery-dl.
 - **Stops and keeps a live stream**, and **plays a video or song while it downloads**: right-click
