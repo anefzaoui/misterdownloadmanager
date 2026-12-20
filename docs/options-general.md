@@ -123,7 +123,7 @@ Use it when a click on a download link in the browser doesn't reach MDM.
 
 **Customize keys to prevent or force downloading with MDM → Keys...** opens a small window:
 
-- **Key to hold:** the key held while clicking a link to let the browser download it instead of MDM: **Alt** (**Option** on a Mac) by default, or **Ctrl**, **Shift** or **Del/Delete**. The window reminds you of the choice, and the browser extension follows it; a change applies when you return to the browser, without reopening the extension's popup. The Delete key replaces the Windows key here, which triggers system shortcuts when held on Windows 11.
+- **Key to hold:** the key held while clicking a link to let the browser download it instead of MDM: **Alt** (**Option** on a Mac) by default, or **Ctrl**, **Shift** or **Del/Delete**. With Ctrl or Shift chosen, Ctrl+click and Shift+click also leave the download to the browser, as well as opening a new tab or window. The window reminds you of the choice, and the browser extension follows it; a change applies when you return to the browser, without reopening the extension's popup. The Delete key replaces the Windows key here, which triggers system shortcuts when held on Windows 11.
 - **Also take files the browser would open (PDF, music, video)**: on by default. A PDF, a song or a video the browser would show in a tab comes to MDM as a download. Untick it to let the browser open them in a tab, as it would without MDM; a link whose file the browser saves still comes to MDM.
 
 ![The Keys window: the key to hold while clicking a link to let the browser download it, and Also take files the browser would open](images/help/general-keys.webp)
