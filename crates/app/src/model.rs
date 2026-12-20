@@ -1213,6 +1213,8 @@ fn without_queries(text: &str) -> String {
 fn tool_snapshot(p: mdm_tools::video::Progress, url: &Url) -> mdm_engine::Snapshot {
     use mdm_engine::download::{ConnStatus, ConnView};
     use mdm_tools::video::State as V;
+    // Its streams being chosen from the page in hand (read below, before `p.state` is taken).
+    let choosing = p.stage() == mdm_tools::video::Stage::Starting;
     let (state, file, error) = match p.state {
         // Every stream in, their file being joined (#736).
         V::Running if p.merging.is_some() => (State::Merging, None, None),
@@ -1241,9 +1243,9 @@ fn tool_snapshot(p: mdm_tools::video::Progress, url: &Url) -> mdm_engine::Snapsh
     // connection, not an empty list (#793); receiving once a live stream's recorder has opened
     // its file (it is connected: `recording`, its file still 0 bytes until its first block) or
     // its recording grows, though yt-dlp gives it no speed. None while its streams are chosen
-    // from the page in hand (`starting`): nothing connects then, the engine's connections come
-    // next.
-    let choosing = p.starting && downloaded == 0;
+    // from the page in hand (`Stage::Starting`): nothing connects then, the engine's connections
+    // come next. The stage, not `starting` alone: that stays true for the whole run, and a
+    // recorder that opened its file has begun though nothing is written yet.
     let own = (p.engine.is_none() && state == State::Downloading && !choosing).then(|| ConnView {
         id: 0,
         downloaded,
@@ -4305,8 +4307,9 @@ mod helper_connection_tests {
     }
 
     /// A live stream whose recorder has opened its file is receiving, though nothing is written
-    /// yet (the file stays 0 bytes until its first block): not "Connecting". Before that, it is
-    /// connecting.
+    /// yet (the file stays 0 bytes until its first block): not "Connecting", and not left out as
+    /// a run still choosing its streams (#2731: its run has the page, `starting`, all along).
+    /// While its page is read, it is connecting.
     #[test]
     fn a_recorder_that_opened_its_file_is_receiving() {
         let page: Url = "https://www.example.com/live".parse().unwrap();
@@ -4314,6 +4317,8 @@ mod helper_connection_tests {
         p.helper = Some(mdm_tools::streams::Helper::Live);
         let s = tool_snapshot(p.clone(), &page);
         assert!(matches!(s.connections[0].status, ConnStatus::Connecting));
+        // The page in hand: `starting` stays true for the rest of the run.
+        p.starting = true;
         p.recording = true;
         let s = tool_snapshot(p, &page);
         assert_eq!((s.downloaded, s.connections[0].downloaded), (0, 0));

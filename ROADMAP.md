@@ -3769,8 +3769,8 @@ These ship in a later version, when they're ready.
 ### Being built
 
 - ✅ Download video: once Download is pressed, the download's window says "Starting the video's
-  download…" beside a turning ring (the list says "Starting..."), instead of 0 bytes and 0 speed
-  with nothing said until the first byte. The start still takes the look-up the qualities were
+  download…" beside a turning ring (the list says "Starting..."), instead of 0 % in its title,
+  0 bytes and 0 speed with nothing said until the first byte. The start still takes the look-up the qualities were
   listed from, and no longer waits for a media server's alternative that doesn't answer while
   the server itself does. The same on Linux, macOS and Android
   ([#2731](https://github.com/anefzaoui/misterdownloadmanager/issues/2731))

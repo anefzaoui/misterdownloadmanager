@@ -2434,10 +2434,6 @@ fn checks(me: &Path) {
     assert_eq!(p.sub_problems.len(), 1);
 }
 
-/// #769: MDM's engine downloads what yt-dlp chose, from a lab server: each stream over several
-/// connections, within yt-dlp's `http_chunk_size`, into the files yt-dlp then merges; a stopped
-/// one goes on from where it stopped; an address that expires is asked of yt-dlp again; a new
-/// speed limit applies at once; and a stream in pieces stays yt-dlp's to download, said so.
 /// Download pressed once the qualities are listed: the run takes the look-up it was chosen
 /// from and starts. Until the first byte it says so (`Stage::Starting`, "Starting the video's
 /// download…"), never a row of zeros with nothing said; while it reads the page itself, that
@@ -2563,6 +2559,10 @@ fn start_stage_checks(me: &Path) {
     );
 }
 
+/// #769: MDM's engine downloads what yt-dlp chose, from a lab server: each stream over several
+/// connections, within yt-dlp's `http_chunk_size`, into the files yt-dlp then merges; a stopped
+/// one goes on from where it stopped; an address that expires is asked of yt-dlp again; a new
+/// speed limit applies at once; and a stream in pieces stays yt-dlp's to download, said so.
 fn engine_checks(me: &Path) {
     use mdm_labserver::{Config, LabServer, content};
     let rt = tokio::runtime::Runtime::new().unwrap();

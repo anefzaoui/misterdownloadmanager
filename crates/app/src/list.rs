@@ -1246,7 +1246,7 @@ pub fn show(
                         winui::status_mark(ui, &clip, crate::icons::Mark::Warn, pos2(x, top), sel);
                     } else if row.busy {
                         let at = screen(Rect::from_min_size(pos2(x, top), egui::vec2(16.0, 16.0)));
-                        crate::torrentdlg::spinner_on(&clip, at.center(), 5.0);
+                        crate::torrentdlg::spinner_on(&clip, at.center(), 5.0, sel);
                     } else {
                         winui::status_icon(ui, &clip, row.status_icon, pos2(x, top), sel);
                     }

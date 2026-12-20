@@ -36,13 +36,14 @@ pub fn place_key(id: u64) -> egui::Id {
 }
 
 /// The window's title: IDM truncates the percentage in it (44.51 % → "44%"); without a size to
-/// take a share of, only the name. The name keeps its own direction (an Arabic one doesn't pull
-/// the percentage after it).
-fn window_title(frac: Option<f64>, name: &str) -> String {
+/// take a share of, only the name; nor while a video starts (`starting`: its page read, its
+/// streams chosen, no byte yet, #2731), where a "0%" would be one more zero. The name keeps its
+/// own direction (an Arabic one doesn't pull the percentage after it).
+fn window_title(frac: Option<f64>, starting: bool, name: &str) -> String {
     let name = crate::i18n::isolate(name);
     match frac {
-        Some(f) => format!("{}% {name}", (f * 100.0).floor() as u32),
-        None => name,
+        Some(f) if !starting => format!("{}% {name}", (f * 100.0).floor() as u32),
+        _ => name,
     }
 }
 
@@ -619,7 +620,7 @@ impl Progress {
     pub fn show(&mut self, ctx: &egui::Context, item: &Item, snap: Option<&Snapshot>) -> Action {
         crate::crash::window("progress");
         let frac = item.fraction();
-        let title = window_title(frac, &item.file_name);
+        let title = window_title(frac, item.video_start().is_some(), &item.file_name);
         // The bar and the segment map glide between the figures (the text shows them as they
         // are): frames come faster for that only while the download runs and its figures move.
         let segments: Vec<(u64, u64)> = match snap {
@@ -3604,8 +3605,18 @@ mod tests {
     /// A download of unknown size has no percentage in its title (from #384).
     #[test]
     fn the_title_has_a_percentage_only_with_a_size() {
-        assert!(!window_title(None, "clip.mp4").contains('%'));
-        assert!(window_title(Some(0.445), "clip.mp4").starts_with("44% "));
+        assert!(!window_title(None, false, "clip.mp4").contains('%'));
+        assert!(window_title(Some(0.445), false, "clip.mp4").starts_with("44% "));
+    }
+
+    /// A video starting (#2731: its page read, its streams chosen, no byte yet) has no "0%" in
+    /// its title, though its size is known from the look-up; once its bytes come, it has.
+    #[test]
+    fn a_starting_videos_title_has_no_percentage() {
+        let title = window_title(Some(0.0), true, "clip.mp4");
+        assert!(!title.contains('%'), "{title}");
+        assert!(title.contains("clip.mp4"), "{title}");
+        assert!(window_title(Some(0.0), false, "clip.mp4").starts_with("0% "));
     }
 
     #[test]
