@@ -1075,6 +1075,12 @@ jobs:
       # release certificate), and the website rebuilt again. Whichever of the two comes second
       # attaches them (tools/android/attach-release.mjs). Never stops the release: the Docker
       # image waits for this job.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        continue-on-error: true
+        with:
+          distribution: temurin
+          java-version: "21"
+
       - name: Android APKs
         continue-on-error: true
         env:
