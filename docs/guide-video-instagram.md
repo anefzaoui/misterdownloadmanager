@@ -2,7 +2,7 @@
 
 [← Back to docs index](README.md)
 
-Open the reel or the post in your browser, signed in to Instagram, and click MDM's **Download video** button over the video. Instagram often gives its videos only to a signed-in viewer, and the button passes your sign-in on. Without the extension, copy the reel's or the post's link into **Tasks → Download video from a page**, with your browser chosen in **Options → Sites Logins → Cookies for video sites**.
+Open the reel or the post in your browser, signed in to Instagram, and click MDM's **Download video** button over the video. Instagram often gives its videos only to a signed-in viewer, and the button passes your sign-in on. Without the extension, copy the reel's or the post's link into **Tasks → Download video from a page**, with your browser (or **From a file**, a `cookies.txt` you exported) chosen in **Options → Sites Logins → Cookies for video sites**.
 
 ## With the button over the video
 
@@ -18,7 +18,7 @@ If the button turns amber and says **Open the post to download it**, open the po
 2. In MDM, choose **Tasks → Download video from a page**, paste it into **Page address** and click **Look up**.
 3. Pick a quality and click **Download Now**.
 
-If MDM says *This video needs you to be signed in*, choose your browser in **Options → Sites Logins → Cookies for video sites** (Firefox on Windows: Chrome, Edge and Brave keep their cookies locked there), sign in to Instagram in it, and look the video up again. See [How do I download a video that needs me signed in?](guide-video-signed-in.md)
+If MDM says *This video needs you to be signed in*, choose your browser in **Options → Sites Logins → Cookies for video sites** (Firefox on Windows: Chrome, Edge and Brave keep their cookies locked there) or **From a file** with a `cookies.txt` you exported, sign in to Instagram in it, and look the video up again. See [How do I download a video that needs me signed in?](guide-video-signed-in.md)
 
 ## On a phone
 

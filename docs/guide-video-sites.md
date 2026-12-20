@@ -11,7 +11,7 @@ Whether a video downloads, and in which qualities, depends on what the site give
 Private, members-only, age-restricted and friends-only videos, and some whole sites (Instagram, often), give their video only to a signed-in viewer. MDM then says *This video needs you to be signed in*.
 
 - **Use the Download video button over the video in your browser.** It passes your sign-in for that page on, from the window you're in. Nothing to set up.
-- **For a pasted address** (Add URL, **Tasks → Download video from a page**, a playlist), choose your browser in **Options → Sites Logins → Cookies for video sites**: yt-dlp then reads that browser's cookies. Sign in to the site in that browser first. On Windows, choose Firefox: Chrome, Edge and Brave keep their cookies locked there, and yt-dlp can't read them.
+- **For a pasted address** (Add URL, **Tasks → Download video from a page**, a playlist), choose your browser in **Options → Sites Logins → Cookies for video sites**: yt-dlp then reads that browser's cookies. Sign in to the site in that browser first. On Windows, choose Firefox: Chrome, Edge and Brave keep their cookies locked there, and yt-dlp can't read them. Or choose **From a file** and a `cookies.txt` (or JSON) file you exported from your browser: each site gets only its own cookies from it ([Cookies for video sites](options-sites-logins.md#cookies-for-video-sites)).
 
 Step by step: [How do I download a video that needs me signed in?](guide-video-signed-in.md)
 
@@ -19,7 +19,7 @@ Step by step: [How do I download a video that needs me signed in?](guide-video-s
 
 MDM lists every quality yt-dlp finds for the page, with its size. When your browser plays a higher one than MDM lists:
 
-1. **Look it up signed in.** Some sites give a visitor who isn't signed in fewer qualities than a signed-in one. A Facebook video looked up from a pasted address, without your sign-in, may list 720p at most where the site's player offers more. Use the **Download video** button, which passes your sign-in, or set **Cookies for video sites** as above, and look it up again.
+1. **Look it up signed in.** A site may give a viewer who isn't signed in fewer or lower qualities than a signed-in one, or none; a pasted address looked up with **Cookies for video sites** off is such a viewer. Use the **Download video** button, which passes your sign-in, or set **Cookies for video sites** as above, and look it up again.
 2. **YouTube: a JavaScript runtime.** Without one, YouTube's list is short: sometimes only the sound and a low quality. MDM says *YouTube needs a JavaScript runtime to list its video qualities*: click **Install Node.js**. See [A JavaScript runtime for YouTube](video.md#javascript-runtime).
 3. **Update yt-dlp.** In **Download video from a page**, click **Helpers...**, then **Check for updates**. Sites change how they serve their qualities, and a newer yt-dlp follows them.
 4. **The site's own limit.** A site may keep its best qualities for its own app, its paid plan or its own player. Then no program gets them, and MDM can't either.

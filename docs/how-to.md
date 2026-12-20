@@ -39,8 +39,8 @@ Short answers to the questions people ask about Mister Download Manager, each wi
 - [How do I make MDM use my own yt-dlp settings (my config file)?](options-sites-logins.md#ytdlp-config)
 - [How do I record a live stream, then stop and save it?](video.md#recording-a-live-stream)
 - [Tutorial: download a video from a page](guide-video-from-page.md)
-- [Which sites can MDM download videos from, and why does one fail or stop at a lower quality?](guide-video-sites.md) Also: signing in, 720p at most, DRM.
-- [How do I download a video from Facebook?](guide-video-facebook.md) Also: reels, and only 720p.
+- [Which sites can MDM download videos from, and why does one fail or stop at a lower quality?](guide-video-sites.md) Also: signing in, a lower quality, DRM.
+- [How do I download a video from Facebook?](guide-video-facebook.md) Also: reels, and a lower quality than in the browser.
 - [How do I download a video from Instagram?](guide-video-instagram.md) Reels and posts, signed in.
 
 ## Speed and connections

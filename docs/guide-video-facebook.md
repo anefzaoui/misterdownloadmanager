@@ -19,11 +19,11 @@ If the button turns amber and says **Open the post to download it**, the feed di
 2. In MDM, choose **Tasks → Download video from a page**, paste it into **Page address** and click **Look up**.
 3. Pick a quality and click **Download Now**.
 
-A video that isn't public needs your sign-in with a pasted link: choose your browser in **Options → Sites Logins → Cookies for video sites** (Firefox on Windows). See [How do I download a video that needs me signed in?](guide-video-signed-in.md)
+A video that isn't public needs your sign-in with a pasted link: choose your browser in **Options → Sites Logins → Cookies for video sites** (Firefox on Windows), or **From a file** with a `cookies.txt` you exported from your browser. See [How do I download a video that needs me signed in?](guide-video-signed-in.md)
 
-## Only 720p?
+## A lower quality than in your browser? {#lower-quality}
 
-MDM lists the qualities Facebook gives for the video. Looked up without your sign-in (a pasted link with no **Cookies for video sites**), a video may list 720p at most where Facebook's player offers more. Use the button over the video, which passes your sign-in, or set **Cookies for video sites**, and look it up again. If the higher quality still isn't listed, Facebook isn't giving it to programs, and MDM can't get it. More in [The quality is lower than in the browser](guide-video-sites.md#lower-quality).
+MDM lists the qualities Facebook gives for the video. To a viewer who isn't signed in (a pasted link with **Cookies for video sites** off), a site may give fewer or lower qualities, or none. Use the button over the video, which passes your sign-in, or set **Cookies for video sites** (your browser, or **From a file**), and look it up again. If the higher quality still isn't listed, Facebook isn't giving it to programs, and MDM can't get it. More in [The quality is lower than in the browser](guide-video-sites.md#lower-quality).
 
 ## Still failing?
 
