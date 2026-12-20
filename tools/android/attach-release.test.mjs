@@ -3,17 +3,13 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { assetNames, layoutProblems, makeAssets, sumsName, sumsText, tagVersion } from "./attach-release.mjs";
-import { sha256 } from "./release-files.mjs";
+import { assetApks, assetNames, layoutProblems, makeAssets, sumsName, sumsText, tagVersion } from "./attach-release.mjs";
+import { releasePackages, sha256 } from "./release-files.mjs";
+import { ABIS } from "./toolchain.mjs";
 
-// The Android files 0.6.1's GitHub release has (attached by hand): the names the website links.
-const V061 = [
-  "MisterDownloadManager-0.6.1-android-SHA256SUMS.txt",
-  "MisterDownloadManager-0.6.1-android-arm64-v8a.apk",
-  "MisterDownloadManager-0.6.1-android-armeabi-v7a.apk",
-  "MisterDownloadManager-0.6.1-android-universal.apk",
-  "MisterDownloadManager-0.6.1-android-x86_64.apk",
-];
+// The Android files a release attaches from now on: the universal APK (0.6.1's name for it, the
+// one the website links) and its sums file. 0.6.0 and 0.6.1 also had an APK per ABI; no longer.
+const V062 = ["MisterDownloadManager-0.6.2-android-SHA256SUMS.txt", "MisterDownloadManager-0.6.2-android-universal.apk"];
 
 function tempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "mdm-attach-test-"));
@@ -24,7 +20,7 @@ function signedRelease(version) {
   const dir = tempDir();
   const names = [
     `MisterDownloadManager-${version}-android-play.aab`,
-    ...["arm64-v8a", "armeabi-v7a", "x86_64", "universal"].map((p) => `MisterDownloadManager-${version}-android-${p}.apk`),
+    `MisterDownloadManager-${version}-android-universal.apk`,
     "release-name.txt",
     "release-notes.txt",
     "SHA256SUMS.txt",
@@ -33,9 +29,23 @@ function signedRelease(version) {
   return dir;
 }
 
-test("the files are named as 0.6.1's release has them", () => {
-  assert.deepEqual(assetNames("0.6.1"), V061);
-  assert.equal(sumsName("0.6.1"), V061[0]);
+test("one APK, the universal one, named as 0.6.1's release named it", () => {
+  assert.deepEqual(assetNames("0.6.2"), V062);
+  assert.deepEqual(assetApks("0.6.2"), [V062[1]]);
+  assert.equal(sumsName("0.6.2"), V062[0]);
+});
+
+test("a release build makes the AAB and one APK: universal for every ABI, else named for its one ABI", () => {
+  const all = Object.keys(ABIS);
+  assert.ok(all.length > 1);
+  assert.deepEqual(releasePackages({ versionName: "0.6.2", abis: all, unsigned: false }), [
+    { name: "MisterDownloadManager-0.6.2-android-play.aab", kind: "aab", part: "play" },
+    { name: "MisterDownloadManager-0.6.2-android-universal.apk", kind: "apk", part: "universal" },
+  ]);
+  assert.deepEqual(
+    releasePackages({ versionName: "0.6.2", abis: ["x86_64"], unsigned: true }).map((p) => p.name),
+    ["MisterDownloadManager-0.6.2-android-play-unsigned.aab", "MisterDownloadManager-0.6.2-android-x86_64-unsigned.apk"],
+  );
 });
 
 test("the sums file: sorted `<sha256>  <name>` lines, LF", () => {
@@ -55,16 +65,20 @@ test("a signed release makes the release's files, and only those", () => {
     assert.deepEqual(fs.readdirSync(out).sort(), assetNames("0.7.0"));
     assert.deepEqual(layoutProblems(out, "0.7.0"), []);
     const sums = fs.readFileSync(path.join(out, sumsName("0.7.0")), "utf8");
-    assert.match(sums, new RegExp(`^${sha256(path.join(out, "MisterDownloadManager-0.7.0-android-arm64-v8a.apk"))}  MisterDownloadManager-0\\.7\\.0-android-arm64-v8a\\.apk$`, "m"));
-    assert.equal(sums.split("\n").filter(Boolean).length, 4);
-    // Another version's names, a changed APK, a missing file, a file too many: each refused.
+    assert.equal(sums, `${sha256(path.join(out, "MisterDownloadManager-0.7.0-android-universal.apk"))}  MisterDownloadManager-0.7.0-android-universal.apk\n`);
+    // Another version's names, a changed APK, a missing file, a file too many (an APK per ABI,
+    // as 0.6.1 had, or the AAB): each refused.
     assert.notDeepEqual(layoutProblems(out, "0.7.1"), []);
-    const apk = path.join(out, "MisterDownloadManager-0.7.0-android-x86_64.apk");
+    const apk = path.join(out, "MisterDownloadManager-0.7.0-android-universal.apk");
     fs.appendFileSync(apk, "!");
-    assert.match(layoutProblems(out, "0.7.0").join(), /doesn't list the APKs' SHA-256/);
+    assert.match(layoutProblems(out, "0.7.0").join(), /doesn't list the APK's SHA-256/);
     fs.rmSync(apk);
     assert.match(layoutProblems(out, "0.7.0").join(), /the release's files are/);
     fs.writeFileSync(apk, "x");
+    const perAbi = path.join(out, "MisterDownloadManager-0.7.0-android-arm64-v8a.apk");
+    fs.writeFileSync(perAbi, "x");
+    assert.match(layoutProblems(out, "0.7.0").join(), /the release's files are/);
+    fs.rmSync(perAbi);
     fs.writeFileSync(path.join(out, "MisterDownloadManager-0.7.0-android-play.aab"), "x");
     assert.match(layoutProblems(out, "0.7.0").join(), /the release's files are/);
     // Never into a folder that holds something.

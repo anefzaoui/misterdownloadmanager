@@ -3705,6 +3705,9 @@ Released on 2026-12-20: everything below is in version 0.6.1.
 - ✅ Release: each release tag signs the Android app on GitHub's runners and puts its APKs and
   their checksums on the GitHub release by itself (the website's APK button follows), the Google
   Play bundle kept for its upload; the maintainer's computer signs only as a fallback
+- ✅ Android: one APK to download, the universal one for any phone or tablet (no more APK per
+  processor; Google Play still gets its bundle with every processor), and the website rebuilds
+  itself as soon as a release's APK is attached, so its Android button links it at once
 - ✅ Website: the build follows relative links from each page and checks links to the site that omit the scheme
 - ✅ Safari: links with a percent-encoded file extension follow the same file type settings as ordinary links
 - ✅ Windows 7: the first secure connection no longer waits 20 seconds to over a minute (Check for
