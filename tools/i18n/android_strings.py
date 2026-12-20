@@ -127,7 +127,9 @@ def unescape(text):
 def escape(text, formatted):
     """`text` as an Android string resource writes it (the XML escapes are ElementTree-free: the
     file is written as text)."""
-    s = text.replace("\\", "\\\\").replace("'", "\\'").replace('"', '\\"').replace("\n", "\\n")
+    # Android breaks Khmer, Lao and Thai lines by its own dictionary: no zero-width spaces.
+    s = text.replace("​", "")
+    s = s.replace("\\", "\\\\").replace("'", "\\'").replace('"', '\\"').replace("\n", "\\n")
     s = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
     if formatted:
         # A % that isn't one of the arguments is a literal one in a formatted string.
