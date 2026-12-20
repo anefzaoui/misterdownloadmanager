@@ -6839,12 +6839,19 @@ impl OptionsDialog {
                     |ui, o| {
                         let p = ui.painter().clone();
                         let key = crate::settings::bypass_key_label(&bypass);
-                        let text = crate::i18n::fmt(
-                            // i18n: Options → General → Keys: the key named by {key} (Alt, Ctrl, Shift or Delete) is held while clicking a link to leave its download to the browser
-                            crate::i18n::t(
-                                "Hold {key} while clicking a link to let the browser download it instead of Mister Download Manager.",
+                        let text = format!(
+                            "{}\n\n{}",
+                            crate::i18n::fmt(
+                                // i18n: Options → General → Keys: the key named by {key} (Alt, Ctrl, Shift or Delete) is held while clicking a link to leave its download to the browser
+                                crate::i18n::t(
+                                    "Hold {key} while clicking a link to let the browser download it instead of Mister Download Manager.",
+                                ),
+                                &[("key", &crate::i18n::ltr(key))],
                             ),
-                            &[("key", &crate::i18n::ltr(key))],
+                            // i18n: Options → General → Keys, under the key list: Ctrl+click and Shift+click open a new tab or window in a browser; with either chosen here, such a click also leaves the download to the browser
+                            crate::i18n::t(
+                                "With Ctrl or Shift chosen, Ctrl+click and Shift+click also leave the download to the browser, as well as opening a new tab or window.",
+                            ),
                         );
                         let lines = winui::paragraph(
                             &p,
