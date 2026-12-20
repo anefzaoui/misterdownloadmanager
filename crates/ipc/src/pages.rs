@@ -102,10 +102,13 @@ pub struct VideoInPlaylist {
 
 /// [`VideoInPlaylist`] for `url`, when it is a video's page ([`is_video_page`]) that names a
 /// playlist too. None for any other address: a playlist's own page, which is the playlist and
-/// asks nothing, a video alone, another site; and a video in one of YouTube's automatic mixes
+/// asks nothing, a video alone, another site; a video in one of YouTube's automatic mixes
 /// (`list=RD…`, "Mix"), whose own page YouTube doesn't show ("This playlist type is
-/// unviewable", yt-dlp says), so it can't be listed as a playlist is: such a link stays the one
-/// video, as before.
+/// unviewable", yt-dlp says), so it can't be listed as a playlist is; and a video in one of the
+/// signed-in viewer's own lists (`WL` Watch later, `LL` Liked videos, `LM` YouTube Music's
+/// likes), which YouTube lists only with the account's cookies ("The playlist does not exist",
+/// yt-dlp says without them). Such a link stays the one video, as before. YouTube Music's own
+/// curated lists (`RDCLAK5uy_…`) start with `RD` too but are listed like any playlist: those ask.
 pub fn video_in_playlist(url: &Url) -> Option<VideoInPlaylist> {
     if !is_video_page(url) {
         return None;
@@ -122,8 +125,11 @@ pub fn video_in_playlist(url: &Url) -> Option<VideoInPlaylist> {
         _ => false,
     };
     let list = query("list").filter(|_| video)?;
+    let mix = list.starts_with("RD") && !list.starts_with("RDCLAK");
+    let private = matches!(list.as_str(), "WL" | "LL" | "LM");
     // A playlist's id is letters, digits, `-` and `_`; anything else isn't one to ask about.
-    if list.starts_with("RD")
+    if mix
+        || private
         || !list
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
@@ -380,6 +386,16 @@ mod tests {
                 "https://music.youtube.com/watch?v=Tg6byXUo8RU&list=OLAK5uy_kVz-x",
                 "https://music.youtube.com/playlist?list=OLAK5uy_kVz-x",
             ),
+            // YouTube Music's curated lists start with RD but are no mix: yt-dlp lists them
+            // (checked 2026-12-20: "The Hit List", 50 videos, signed in nowhere).
+            (
+                "https://music.youtube.com/watch?v=oIv_Y2RPQ_A&list=RDCLAK5uy_kmPRjHDECIcuVwnKsx2Ng7fyNgFKWNJFs",
+                "https://music.youtube.com/playlist?list=RDCLAK5uy_kmPRjHDECIcuVwnKsx2Ng7fyNgFKWNJFs",
+            ),
+            (
+                "https://www.youtube.com/watch?v=oIv_Y2RPQ_A&list=RDCLAK5uy_kmPRjHDECIcuVwnKsx2Ng7fyNgFKWNJFs",
+                "https://www.youtube.com/playlist?list=RDCLAK5uy_kmPRjHDECIcuVwnKsx2Ng7fyNgFKWNJFs",
+            ),
         ] {
             let found = in_playlist(link).unwrap_or_else(|| panic!("{link}: no playlist"));
             assert_eq!(found.playlist, playlist, "{link}");
@@ -389,8 +405,10 @@ mod tests {
         }
     }
 
-    /// Nothing to ask: one video, a playlist alone, a list that isn't one, another site, and a
-    /// video in a mix (its page can't be listed: it stays the one video, as reported 2026-10-29).
+    /// Nothing to ask: one video, a playlist alone, a list that isn't one, another site, a video
+    /// in a mix (its page can't be listed: it stays the one video, as reported 2026-10-29), and a
+    /// video in the viewer's own Watch later, Liked videos or YouTube Music likes, which yt-dlp
+    /// can't list without the account's cookies ("The playlist does not exist").
     #[test]
     fn other_links_name_no_playlist_to_ask_about() {
         for link in [
@@ -406,6 +424,12 @@ mod tests {
             "https://www.youtube.com/watch?v=Tg6byXUo8RU&list=RDTg6byXUo8RU&start_radio=1",
             "https://youtu.be/Tg6byXUo8RU?list=RDMMTg6byXUo8RU",
             "https://music.youtube.com/watch?v=Tg6byXUo8RU&list=RDAMVMTg6byXUo8RU",
+            "https://www.youtube.com/watch?v=Tg6byXUo8RU&list=WL&index=2",
+            "https://youtu.be/Tg6byXUo8RU?list=WL",
+            "https://www.youtube.com/watch?v=Tg6byXUo8RU&list=LL",
+            "https://m.youtube.com/watch?list=LL&v=Tg6byXUo8RU",
+            "https://music.youtube.com/watch?v=Tg6byXUo8RU&list=LM",
+            "https://www.youtube.com/watch?v=Tg6byXUo8RU&list=LM",
             "https://vimeo.com/76979871?list=PLS37ZBSRa46",
             "https://example.com/watch?v=Tg6byXUo8RU&list=PLS37ZBSRa46",
             "ftp://youtube.com/watch?v=Tg6byXUo8RU&list=PLS37ZBSRa46",
