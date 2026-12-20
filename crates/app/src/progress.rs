@@ -1896,6 +1896,16 @@ impl Progress {
             if label == "Status" {
                 self.texts.keep(ui, (label, item.id));
                 select(ui, label, vx, base, &value, vc, false);
+                // A video before its first byte: turning beside what it does, so a wait reads
+                // as work under way.
+                if item.video_start().is_some() {
+                    let after = vx + winui::text_width(p, &value).ceil() + 12.0;
+                    let at = egui::Rect::from_center_size(
+                        egui::pos2(o.x + after.min(PAGE_TEXT_RIGHT - 6.0), o.y + base - 4.0),
+                        egui::vec2(10.0, 10.0),
+                    );
+                    crate::torrentdlg::spinner(ui, winui::rect(at).center(), 5.0);
+                }
             } else {
                 fit(ui, label, vx, base, &value, vc);
                 spoken(ui, label, base, &value);
@@ -1970,6 +1980,8 @@ impl Progress {
         // the sizes and times, which say nothing then (a site's page, #701; an answer far smaller
         // than the browser's file, #1460; a video's failed merge, what stays for Resume).
         let explained = web_page || item.got_other_answer() || item.merge_failed();
+        // A video before its first byte: nothing measured yet, so no 0 to show for it.
+        let starting = item.video_start().is_some();
         let status = match item.status {
             // A live stream being recorded or saved shows no progress of its own: said first.
             _ if let Some(live) = live_status(item.live_state()) => live.to_owned(),
@@ -1982,6 +1994,9 @@ impl Progress {
             Status::Downloading if item.at_service().is_some() => {
                 item.at_service().unwrap_or_default()
             }
+            // A video before its first byte: what it does (its page read, its streams chosen),
+            // not "Connecting..." over figures that all say 0 (`Item::video_start`).
+            Status::Downloading if let Some(starting) = item.video_start() => starting.to_owned(),
             Status::Downloading => {
                 // A video (yt-dlp) has no engine connections: data arriving is the sign.
                 let receiving = snap.is_some_and(|s| {
@@ -2054,6 +2069,7 @@ impl Progress {
                 // i18n: label before the amount received so far
                 crate::i18n::mark("Downloaded"),
                 match frac {
+                    _ if starting && item.downloaded == 0 => String::new(),
                     // No size: only how much has come, no 0 % that never moves.
                     None => size3(item.downloaded),
                     // A phone: its share without IDM's parentheses, two decimals under 10 %
@@ -2074,7 +2090,7 @@ impl Progress {
             (
                 crate::i18n::mark("Transfer rate"),
                 // Every byte in (#736): nothing comes in while the file is checked or joined.
-                if item.status == Status::Downloading && !item.past_last_byte() {
+                if item.status == Status::Downloading && !item.past_last_byte() && !starting {
                     // The limit holding it back beside the speed (#1191). A phone writes the
                     // speed as its list and notifications do ("487 KB/s").
                     let rate = if phone {
