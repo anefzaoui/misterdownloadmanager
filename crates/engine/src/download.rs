@@ -6867,6 +6867,7 @@ async fn worker(ctx: Arc<Ctx>, id: WorkerId, mut first: Option<Body>) -> Result<
     // Bytes this connection had received at its last failure: progress since resets the budget.
     let mut at_last_failure = 0u64;
     let mut since = None;
+    let mut adaptive = crate::adaptive::AdaptiveSizer::new();
     loop {
         if ctx.cancel.is_cancelled() {
             return Err(Error::Cancelled);
@@ -6947,14 +6948,36 @@ async fn worker(ctx: Arc<Ctx>, id: WorkerId, mut first: Option<Body>) -> Result<
         let result = match first.take() {
             Some(body) if a.from == 0 => {
                 let to = request_end(&ctx, id, 0).unwrap_or(a.to);
-                receive_all(&ctx, id, &mut target, Some(body), 0, to, 0, whole).await
+                receive_all(
+                    &ctx,
+                    id,
+                    &mut target,
+                    Some(body),
+                    0,
+                    to,
+                    0,
+                    whole,
+                    &mut adaptive,
+                )
+                .await
             }
             Some(_) => Err(Error::BadRange(
                 "probe segment no longer starts at 0".into(),
             )),
             None => {
                 let to = request_end(&ctx, id, a.from).unwrap_or(a.to);
-                receive_all(&ctx, id, &mut target, None, a.from, to, overlap, false).await
+                receive_all(
+                    &ctx,
+                    id,
+                    &mut target,
+                    None,
+                    a.from,
+                    to,
+                    overlap,
+                    false,
+                    &mut adaptive,
+                )
+                .await
             }
         };
         let mirror = target.mirror;
@@ -7075,6 +7098,8 @@ async fn worker(ctx: Arc<Ctx>, id: WorkerId, mut first: Option<Body>) -> Result<
                 // A busy server (#2730): waited for while it may be busy with our own
                 // connections, this download's or others'; its part went back to them above.
                 if let Error::Throttled(_, wait_after) = e {
+                    // Stop chunking requests once the server throttles us (429/503).
+                    adaptive.disable();
                     let Some(wait) = busy.next(&ctx.opts, &server, wait_after) else {
                         let others = ctx.shared.with_planner(|p| p.active_workers()) > 0;
                         ctx.shared
@@ -7088,6 +7113,7 @@ async fn worker(ctx: Arc<Ctx>, id: WorkerId, mut first: Option<Body>) -> Result<
                     continue;
                 }
                 failures += 1;
+                adaptive.on_failure(); // + Reset co request ve 4 MiB khi gap loi mang / reconnect
                 since.get_or_insert_with(std::time::Instant::now);
                 if !keep_trying(&ctx.opts, failures, &e, since) {
                     let others = ctx.shared.with_planner(|p| p.active_workers()) > 0;
@@ -7144,6 +7170,7 @@ async fn receive_all(
     to: u64,
     overlap: u64,
     whole: bool,
+    adaptive: &mut crate::adaptive::AdaptiveSizer,
 ) -> Result<Option<u64>, Error> {
     let (mut from, mut to, mut overlap, mut whole) = (from, to, overlap, whole);
     let mut body = body;
@@ -7160,9 +7187,16 @@ async fn receive_all(
                 // The bytes re-read to check the resume (`overlap`) count in the cap too.
                 if let Some(cap) = ctx.opts.cap().filter(|c| overlap < *c && ctx.ftp.is_none()) {
                     to = to.min(from - overlap + cap);
+                } else if ctx.ftp.is_none() && !ctx.shared.with_planner(|p| p.is_sequential()) {
+                    // Bound HTTP range requests adaptively without touching `opts.cap()`,
+                    // so `minds_slowness()` (stall detection and slow-worker shedding) stays active.
+                    to = adaptive.bound(from, to, overlap, 64 * 1024);
                 }
+                ctx.shared.with_planner(|p| p.set_request_end(id, Some(to)));
                 let asked = std::time::Instant::now();
                 let b = request(ctx, target, from - overlap, to).await?;
+                // Expose the active request boundary so work-stealing can split behind it
+                // and let this worker return its HTTP/1.1 socket to the keep-alive pool.
                 ctx.answered_in(asked.elapsed());
                 b
             }
@@ -7170,11 +7204,17 @@ async fn receive_all(
         // One of our connections to the server until its body ends: a busy server's refused
         // connections wait for it (#2730, `Busy`).
         let _ours = crate::hosts::OwnConnection::open(&crate::hosts::server_of(&target.url));
+        let chunk_started = std::time::Instant::now(); // +
         match receive(ctx, id, b, from, to, overlap, whole).await? {
-            Received::Complete(end) => return Ok(Some(end)),
+            Received::Complete(end) => {
+                adaptive.on_chunk_done(end.saturating_sub(from), chunk_started.elapsed()); // +
+                ctx.shared.with_planner(|p| p.set_request_end(id, None)); // +
+                return Ok(Some(end));
+            }
             Received::Lost => return Ok(None),
             // The capped request came whole, its segment goes on: the next piece of it.
             Received::More(pos) => {
+                adaptive.on_chunk_done(pos.saturating_sub(from), chunk_started.elapsed()); // +
                 let Some(end) = request_end(ctx, id, pos) else {
                     return Ok(None);
                 };

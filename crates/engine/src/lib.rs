@@ -1,5 +1,6 @@
 //! Mister Download Manager download engine. See notes/ENGINE.md.
 
+mod adaptive;
 pub mod agent;
 pub mod browserlike;
 pub mod coding;
