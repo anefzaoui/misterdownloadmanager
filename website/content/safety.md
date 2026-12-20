@@ -11,7 +11,7 @@ Yes, when it comes from [this site](/download.html) or the project's [GitHub Rel
 
 ## What is in MDM, and what isn't {#what-is-in-it}
 
-- **No adware, spyware, bundled offers or tracking.** The installer installs MDM and nothing else. MDM has no accounts, no analytics and no telemetry: see the [privacy policy](/privacy.html).
+- **No adware, spyware, bundled offers or tracking.** The Windows installer installs MDM and nothing else, except that when the PC lacks Microsoft's Visual C++ runtime (or has a damaged one) it offers to download it from Microsoft and install it, and Windows asks your permission first. MDM has no accounts, no analytics and no telemetry: see the [privacy policy](/privacy.html).
 - **Open source.** The whole source code is [on GitHub]({{REPO}}) under the GNU GPL, version 3, so anyone can read what MDM does.
 - **Built in public.** Every release is built from that source code by GitHub Actions, on GitHub's servers, never on a personal computer, with [every build's log]({{REPO}}/actions) there to see.
 - **Its helpers are checked before they run.** The yt-dlp that MDM downloads for videos is checked against its developers' signing key, and ffmpeg against its published checksums.
@@ -25,7 +25,7 @@ Download MDM only from [misterdownloadmanager.com](/download.html) or the projec
 
 ## Check that your copy is ours {#check}
 
-1. From the release, download `SHA256SUMS.txt`, the SHA-256 checksum of every file.
+1. From the release, download `SHA256SUMS.txt`, the SHA-256 checksum of every file (for the Android APKs, `MisterDownloadManager-<version>-android-SHA256SUMS.txt`).
 2. Get your file's checksum, with the downloaded file's name in place of `<file>`: on Windows, in PowerShell, `Get-FileHash <file>` (or `certutil -hashfile <file> SHA256`); on Linux, `sha256sum <file>`; on macOS, `shasum -a 256 <file>`.
 3. Compare it with the same file's line in `SHA256SUMS.txt` (capital or small letters don't matter).
 

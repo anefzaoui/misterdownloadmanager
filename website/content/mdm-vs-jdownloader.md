@@ -22,13 +22,13 @@ compare: yes
 | Layout | IDM's: toolbar, categories, one list | Its own |
 | File hosts | Links through a debrid account (Real-Debrid, AllDebrid, Premiumize, TorBox, Mega-Debrid); no captcha solving: a host's captcha page opens in your browser | Plugins for many hosts, premium accounts, captchas, reconnect to get a new IP address ([FAQ](https://jdownloader.org/knowledge/wiki/faq), [support](https://support.jdownloader.org/en/knowledgebase)) |
 | Many links at once | [Link grabber](/help/link-grabber.html), in packages; Click'n'Load (off by default) | Linkgrabber, Click'n'Load |
-| Archives | zip, 7z and rar extracted when they finish | Extracted by itself ([home page](https://jdownloader.org/)), with a password list ([features](https://jdownloader.org/home/features)) |
+| Archives | zip, 7z and rar can be extracted when they finish (an option) | Extracted by itself ([home page](https://jdownloader.org/)), with a password list ([features](https://jdownloader.org/home/features)) |
 | Torrents and magnet links | Yes, in the same list ([Torrents](/help/torrents.html)) | Not on its site |
 | Video from pages | Yes, with yt-dlp: YouTube and over a thousand sites ([Video downloads](/help/video.html)) | Through plugins for some sites; an article for streaming sites it doesn't support ([support](https://support.jdownloader.org/en/knowledgebase)) |
 | Browser extension | Firefox, Chrome, Edge, Brave, Opera, Vivaldi, and Safari on a Mac | MyJDownloader; its support site says Chrome's Manifest V3 change affects the Chrome add-on ([article](https://support.jdownloader.org/en/knowledgebase/article/unable-to-install-myjdownloader-browser-extension-due-to-the-forced-switch-to-manifestv3)) |
 | Several connections per file | Yes: 8 by default, up to 128 | Yes ([features](https://jdownloader.org/home/features)) |
 | Speed limit | Yes | Yes ([home page](https://jdownloader.org/)) |
-| Scheduler | Yes, and turn the computer off when done | Not described on its main pages |
+| Scheduler | Yes, and turn the computer off when done | A scheduler add-on, and a shutdown add-on ([add-ons](https://jdownloader.org/knowledge/wiki/addons)) |
 | Remote control | From a phone or computer on your network, aria2 RPC, a command line, AI assistants (MCP) | My.JDownloader: a web interface and phone apps ([my.jdownloader.org](https://my.jdownloader.org/)) |
 | Extending it | Themes in a text file; scripts through the command line and the automation API | Plugins, extensions, Event Scripter, Packagizer ([support](https://support.jdownloader.org/en/knowledgebase)) |
 | Installer | The program alone, no offers | The Windows installer on its main page can contain optional offers you can decline; an offers-free installer is on [its site](https://jdownloader.org/jdownloader2) ([article](https://support.jdownloader.org/knowledgebase/article/software-offers-during-installation)) |

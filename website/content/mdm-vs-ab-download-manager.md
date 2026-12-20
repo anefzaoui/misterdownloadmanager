@@ -24,15 +24,15 @@ compare: yes
 | Browser extension | Firefox, Chrome, Edge, Brave, Opera, Vivaldi, and Safari on a Mac | Firefox and Chrome ([README](https://github.com/amir1376/ab-download-manager)); on Android it catches downloads from browsers through the extension since 1.12.0 ([release](https://github.com/amir1376/ab-download-manager/releases/latest)) |
 | Several connections per file | Yes: 8 by default, up to 128 | "Faster download speed", its README says |
 | Queues and scheduler | Both, and turn the computer off when done | Both ([README](https://github.com/amir1376/ab-download-manager)) |
-| Speed limit | Yes | Not in its README |
-| Torrents and magnet links | Yes, in the same list ([Torrents](/help/torrents.html)) | Not in its README |
-| Video from pages | Yes, with yt-dlp: YouTube and over a thousand sites ([Video downloads](/help/video.html)) | Not in its README |
-| Many links at once | [Link grabber](/help/link-grabber.html), archives extracted when they finish | Not in its README |
+| Speed limit | Yes | Yes ([its site](https://abdownloadmanager.com/)) |
+| Torrents and magnet links | Yes, in the same list ([Torrents](/help/torrents.html)) | Not in its README or on its site |
+| Video from pages | Yes, with yt-dlp: YouTube and over a thousand sites ([Video downloads](/help/video.html)) | Not in its README or on its site |
+| Many links at once | [Link grabber](/help/link-grabber.html); archives can be extracted when they finish (an option) | Not in its README or on its site |
 | Themes | Classic, Native, Metro, Luna, Aero, Aqua and more, and your own in a text file ([Themes](/help/themes.html)) | Dark, Light, Black and more ([README](https://github.com/amir1376/ab-download-manager)) |
-| Remote control | From a phone or computer on your network, aria2 RPC, a command line, AI assistants (MCP) | Not in its README |
+| Remote control | From a phone or computer on your network, aria2 RPC, a command line, AI assistants (MCP) | Not in its README or on its site |
 | Languages | 87 | Translated on Crowdin ([README](https://github.com/amir1376/ab-download-manager)) |
 
-"Not in its README" means the feature isn't listed there; check [its site](https://abdownloadmanager.com/) for anything newer.
+"Not in its README or on its site" means neither its [README](https://github.com/amir1376/ab-download-manager) nor [its site](https://abdownloadmanager.com/) lists the feature (checked December 2026); check them for anything newer.
 
 ## Pick AB Download Manager if {#pick-ab}
 

@@ -9,7 +9,7 @@ compare: yes
 
 ## In short {#in-short}
 
-**Xtreme Download Manager (XDM)** is a free, open-source download manager, rebuilt in 2026 as XDM 9, known for saving the videos its browser extension finds as they play, with its own stream handling and no ffmpeg needed ([its site](https://xtremedownloadmanager.com/)). **Mister Download Manager (MDM)** is laid out like Internet Download Manager, finds a page's videos with yt-dlp, and runs on Android too. Both download torrents and magnet links. If you want a light program that saves the streams a page plays, XDM is made for that. If you want IDM's layout, YouTube and the other sites yt-dlp reads, or MDM's languages and remote control, MDM fits better.
+**Xtreme Download Manager (XDM)** is a free, open-source download manager, rebuilt in 2026 as XDM 9, known for saving the videos its browser extension finds as they play, with its own stream handling and no ffmpeg needed ([its site](https://xtremedownloadmanager.com/)). **Mister Download Manager (MDM)** is laid out like Internet Download Manager, finds a page's videos with yt-dlp, including YouTube, and runs on Android too. Both download torrents and magnet links. If you want a light program that saves the streams a page plays, XDM is made for that. If you want IDM's layout, YouTube downloads, or MDM's languages and remote control, MDM fits better.
 
 ## Side by side {#table}
 
@@ -21,7 +21,7 @@ compare: yes
 | Built with | Rust | Kotlin with a Swing interface; Java is included, nothing else to install ([its site](https://xtremedownloadmanager.com/)) |
 | Layout | IDM's: toolbar, categories, one list | Its own |
 | Browser extension | Firefox, Chrome, Edge, Brave, Opera, Vivaldi, and Safari on a Mac | Chrome, Edge, Firefox, Brave, Opera, Vivaldi ([its site](https://xtremedownloadmanager.com/)) |
-| Video from pages | yt-dlp: YouTube and over a thousand sites; the extension's **Download video** button ([Video downloads](/help/video.html)) | Its own: the extension finds the video as it plays (HLS and DASH too) and saves it as MP4 without ffmpeg ([its site](https://xtremedownloadmanager.com/)); its extensions leave YouTube alone ([9.0.11 notes](https://github.com/subhra74/xdm/releases)) |
+| Video from pages | yt-dlp: YouTube and over a thousand sites; the extension's **Download video** button ([Video downloads](/help/video.html)) | Its own: the extension finds the video as it plays (HLS and DASH too) and saves it as MP4 without ffmpeg ([its site](https://xtremedownloadmanager.com/)). XDM 9 also resolves a page's link through yt-dlp, with whole playlists and a format choice per video since 9.0.13 ([source](https://github.com/subhra74/xdm/blob/9.0.13/xdm-app/src/main/java/xdm/app/ytdlp/YtDlp.kt), [9.0.13 notes](https://github.com/subhra74/xdm/releases/tag/9.0.13)), but it never captures YouTube ([source](https://github.com/subhra74/xdm/blob/9.0.13/xdm-capture/src/main/java/xdm/capture/BlockedSites.kt)) |
 | Torrents and magnet links | Yes, in the same list ([Torrents](/help/torrents.html)) | Yes ([README](https://github.com/subhra74/xdm)) |
 | Several connections per file | Yes: 8 by default, up to 128 | Yes, splitting the biggest piece left ([its site](https://xtremedownloadmanager.com/)) |
 | Speed limit | For everything and per download | For everything, and per download since 9.0.13 ([releases](https://github.com/subhra74/xdm/releases)) |
@@ -29,7 +29,7 @@ compare: yes
 | Command line | `misterdownloadmanager-cli`, IDM's switches, an automation API | A headless mode ([README](https://github.com/subhra74/xdm)) |
 | Remote control | From a phone or computer on your network, aria2 RPC, AI assistants (MCP) | Not in its README |
 | File hosts | Links through a debrid account (Real-Debrid, AllDebrid and others) | Not in its README |
-| Languages | 87 | About 25 ([README](https://github.com/subhra74/xdm)) |
+| Languages | 87 | Over 25 ([its site](https://xtremedownloadmanager.com/)) |
 
 "Not in its README" means the feature isn't listed there; check [its site](https://xtremedownloadmanager.com/) for anything newer.
 
@@ -41,7 +41,7 @@ compare: yes
 ## Pick Mister Download Manager if {#pick-mdm}
 
 - You know Internet Download Manager and want its layout, or your IDM list brought over ([how](/faq/import-from-idm.html)).
-- You download from YouTube or the other sites yt-dlp reads.
+- You download from YouTube: XDM never captures it, MDM does.
 - You want MDM on your Android phone too, or to control your downloads from your phone or other programs.
 
 Both are free; you can try both side by side. Download MDM from [the download page](/download.html), XDM from [xtremedownloadmanager.com](https://xtremedownloadmanager.com/).

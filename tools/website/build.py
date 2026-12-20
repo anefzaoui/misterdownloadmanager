@@ -32,6 +32,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+from html import unescape
 from pathlib import Path
 
 import markdown
@@ -2555,15 +2556,16 @@ def pair_tables(html: str) -> str:
     (styles.css, .side-pair)."""
     def one(m: re.Match) -> str:
         table = m.group(0)
-        heads = [re.sub(r"<[^>]+>", "", h).strip()
-                 for h in re.findall(r"<th[^>]*>(.*?)</th>", table.split("</thead>")[0], flags=re.S)]
+        heads = [unescape(re.sub(r"<[^>]+>", "", h)).strip()
+                 for h in re.findall(r"<th\b[^>]*>(.*?)</th>", table.split("</thead>")[0], flags=re.S)]
         def row(r: re.Match) -> str:
-            cells = re.findall(r"<td[^>]*>(.*?)</td>", r.group(1), flags=re.S)
+            cells = re.findall(r"<td\b([^>]*)>(.*?)</td>", r.group(1), flags=re.S)
             if not cells:
                 return r.group(0)
-            out = f'<th scope="row">{cells[0]}</th>' + "".join(
-                f'<td data-label="{esc(heads[i + 1]) if i + 1 < len(heads) else ""}">{c}</td>'
-                for i, c in enumerate(cells[1:]))
+            # A column's alignment (style="text-align: ...") stays on its cell.
+            out = f'<th scope="row"{cells[0][0]}>{cells[0][1]}</th>' + "".join(
+                f'<td{a} data-label="{esc(heads[i + 1]) if i + 1 < len(heads) else ""}">{c}</td>'
+                for i, (a, c) in enumerate(cells[1:]))
             return f"<tr>{out}</tr>"
         head, _, rest = table.partition("</thead>")
         head = head.replace("<table>", '<table class="side-pair">', 1)
