@@ -1544,11 +1544,9 @@ pub const TABS: [(&str, &str); 5] = [
         // i18n: Torrent settings: tab title: what opens magnet links and .torrent files, and a watched folder
         crate::i18n::mark("General"),
     ),
-    (
-        "sharing",
-        // i18n: Torrent settings: tab title: sharing finished torrents, where it stops, and the upload speed
-        crate::i18n::mark("Sharing"),
-    ),
+    // Translated in its own context ([`tab_title`]): the row without one is a torrent's status,
+    // "sharing now", which several languages word as a verb.
+    ("sharing", "Sharing"),
     (
         "connection",
         // i18n: Torrent settings: tab title: how other peers reach MDM (incoming connections, port, proxy)
@@ -1570,6 +1568,17 @@ const TAB_SHARING: usize = 1;
 const TAB_CONNECTION: usize = 2;
 const TAB_PEERS: usize = 3;
 const TAB_TRACKERS: usize = 4;
+
+/// Tab `i`'s title as translated ([`TABS`]). Sharing has a row of its own, context "tab": the
+/// title of the settings about sharing, never the status of a torrent being shared.
+fn tab_title(i: usize) -> &'static str {
+    if i == TAB_SHARING {
+        // i18n: Torrent settings: tab title: settings about sharing/seeding (sharing finished torrents, where it stops, and the upload speed); a noun or heading, not the status "sharing now"
+        crate::i18n::tc("tab", "Sharing")
+    } else {
+        crate::i18n::t(TABS[i].1)
+    }
+}
 
 /// The desktop's Torrent settings window: its width, the tab control's pane (x 10, y 8) and the
 /// OK and Cancel row under it. A page's controls are placed from `PAGE` (English, from the
@@ -1916,7 +1925,8 @@ impl TorrentSettings {
     /// and Ctrl+Tab / Ctrl+Page Down through the tabs: the tab chosen.
     fn tab_strip(&self, ui: &mut egui::Ui, o: egui::Pos2) -> Option<usize> {
         let p = ui.painter().clone();
-        let labels = TABS.map(|(_, label)| label);
+        // Translated here (tabs_light's own translation knows no context: Sharing has one).
+        let labels: [&str; TABS.len()] = std::array::from_fn(tab_title);
         let light: Vec<winui::LightTab> = winui::tab_row(&p, &labels, 12.0, WIDTH - 12.0, 2.0, 8.0)
             .into_iter()
             .zip(labels)
@@ -4030,7 +4040,8 @@ mod tests {
 
     /// #2738: Torrent settings in tabs lost nothing. Every setting OK gives (each field of
     /// `TorrentChoice`, named by its control as a screen reader reads it) is on exactly one tab,
-    /// every control of every tab is inside the tab's page, and Ctrl+Tab's order is the tabs'.
+    /// every control of every tab is inside the tab's page, and `/show torrent-settings:<name>`
+    /// opens each tab (and the windows over their tabs).
     #[test]
     fn every_setting_is_on_exactly_one_tab() {
         use egui::accesskit::Role::{Button, CheckBox, ComboBox, TextInput};
