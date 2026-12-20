@@ -20,7 +20,7 @@ Without access, the extension can't pass your sign-in for that site on, which is
 3. Open the **Permissions and data** tab.
 4. Under **Optional**, turn on **Access your data for all websites**.
 
-![Firefox's add-ons page, Mister Download Manager's Permissions and data tab: Access your data for all websites turned on](images/help/browser-firefox-permissions.webp)
+![Firefox's add-ons page, Mister Download Manager's Permissions and data tab: Access your data for all websites turned on](images/browsers/firefox-permissions.webp)
 *Access your data for all websites: on.*
 
 The other two switches aren't needed: Firefox asks for **Control browser proxy settings** only when you turn on **Send downloads through this browser's proxy or VPN extension** in the extension's popup.
@@ -34,7 +34,7 @@ Firefox runs an add-on in private windows only when you allow it, so by default 
 1. On `about:addons`, click **Mister Download Manager**.
 2. On the **Details** tab, set **Run in Private Windows** to **Allow**.
 
-![Firefox's add-ons page, Mister Download Manager's Details tab: Run in Private Windows, Allow or Don't Allow](images/help/browser-firefox-private.webp)
+![Firefox's add-ons page, Mister Download Manager's Details tab: Run in Private Windows, Allow or Don't Allow](images/browsers/firefox-private.webp)
 *Run in Private Windows: choose Allow.*
 
 **Run on sites with restrictions** can stay at **Don't Allow**: it is about the few sites Mozilla restricts.
@@ -48,7 +48,7 @@ What MDM does with a private window's download: its cookies are never saved, and
 3. Under **Site access**, choose **On all sites** (the other choices are **On click** and **On specific sites**, which keep it from the other sites' downloads).
 4. For private windows, turn on **Allow in Incognito** (in Edge, **Allow in InPrivate**).
 
-![Chrome's extensions page, Mister Download Manager's details: Site access set to On all sites, and Allow in Incognito](images/help/browser-chrome-site-access.webp)
+![Chrome's extensions page, Mister Download Manager's details: Site access set to On all sites, and Allow in Incognito](images/browsers/chrome-site-access.webp)
 *Site access: On all sites. Allow in Incognito: on if you want private windows too.*
 
 The warning under **Allow in Incognito** is the browser's own, shown for every extension. A private window's downloads are handled in MDM as in Firefox (above).
