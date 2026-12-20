@@ -112,6 +112,8 @@ class AndroidTexts(unittest.TestCase):
             xml = f"<string>{android_strings.escape(text, formatted)}</string>"
             got = android_strings.unescape(ET.fromstring(xml).text)
             self.assertEqual(got.replace("%%", "%"), text, xml)
+        # Android breaks Khmer lines itself: the zero-width spaces of the catalogs are left out.
+        self.assertEqual(android_strings.escape("\u1780\u200b\u1781", False), "\u1780\u1781")
 
     def test_real_android_texts_are_complete(self):
         # Every language the app offers has the Android app's own texts (complete_check.py gates releases on it).
