@@ -28,8 +28,9 @@ RES = ROOT / "android" / "app" / "src" / "main" / "res"
 # Android's resource folder for a catalog code, where it isn't values-<code>. Android's Java
 # Locale still reports Hebrew and Indonesian by their old codes (iw, in), and resources are looked
 # up by those; a region is -r<REGION>; a script or a variant needs the b+ form (API 21+). A wrong
-# name is no build error: Android shows the English instead, so every code here is checked
-# against Android's own lookup (the PR that added these files says how).
+# name is no build error: Android shows the English instead. Each was checked with Android's own
+# lookup (Resources on API 26 and 36, a phone locale per language): Valencian names no region,
+# or a Catalan phone (ca-ES) would get it; es-US and es-419 phones get es-MX's texts.
 FOLDERS = {
     "he": "values-iw",
     "id": "values-in",
@@ -39,7 +40,7 @@ FOLDERS = {
     "zh-hans": "values-b+zh+Hans",
     "zh-hant": "values-b+zh+Hant",
     "sr-latn": "values-b+sr+Latn",
-    "ca-es-valencia": "values-b+ca+ES+valencia",
+    "ca-es-valencia": "values-b+ca+valencia",
 }
 
 # What the model is told about each text (it sees "{stage}" where the file has "%1$s").

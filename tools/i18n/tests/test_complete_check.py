@@ -102,7 +102,7 @@ class AndroidTexts(unittest.TestCase):
         want = {"de": "values-de", "he": "values-iw", "id": "values-in", "pt-br": "values-pt-rBR",
                 "es-mx": "values-es-rMX", "fr-ca": "values-fr-rCA", "zh-hans": "values-b+zh+Hans",
                 "zh-hant": "values-b+zh+Hant", "sr": "values-sr", "sr-latn": "values-b+sr+Latn",
-                "ca-es-valencia": "values-b+ca+ES+valencia", "fil": "values-b+fil", "chr": "values-b+chr"}
+                "ca-es-valencia": "values-b+ca+valencia", "fil": "values-b+fil", "chr": "values-b+chr"}
         self.assertEqual({c: android_strings.folder(c) for c in want}, want)
 
     def test_escapes_read_back_as_written(self):
