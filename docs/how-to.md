@@ -39,7 +39,9 @@ Short answers to the questions people ask about Mister Download Manager, each wi
 - [How do I make MDM use my own yt-dlp settings (my config file)?](options-sites-logins.md#ytdlp-config)
 - [How do I record a live stream, then stop and save it?](video.md#recording-a-live-stream)
 - [Tutorial: download a video from a page](guide-video-from-page.md)
-- [Which sites can MDM download videos from? (Instagram, Facebook, TikTok, X...)](video.md)
+- [Which sites can MDM download videos from, and why does one fail or stop at a lower quality?](guide-video-sites.md) Also: signing in, 720p at most, DRM.
+- [How do I download a video from Facebook?](guide-video-facebook.md) Also: reels, and only 720p.
+- [How do I download a video from Instagram?](guide-video-instagram.md) Reels and posts, signed in.
 
 ## Speed and connections
 
@@ -77,6 +79,10 @@ Short answers to the questions people ask about Mister Download Manager, each wi
 ## Scripts and the command line
 
 - [How do I add a download from a script or the command line?](command-line.md#misterdownloadmanager-cli) Also: `--private` for a private window's download, starting and stopping a queue.
+
+## Installing on Linux
+
+- [Which Linux file do I take for my distribution?](linux.md) Then: [Ubuntu, Mint and Debian](linux-ubuntu-debian.md), [Fedora and openSUSE](linux-fedora-opensuse.md), [Arch, Manjaro and CachyOS](linux-arch.md), [the AppImage](linux-appimage.md); each with connecting your browser.
 
 ## Starting, updating and closing MDM
 
