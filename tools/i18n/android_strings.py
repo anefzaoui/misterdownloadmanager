@@ -27,10 +27,12 @@ RES = ROOT / "android" / "app" / "src" / "main" / "res"
 
 # Android's resource folder for a catalog code, where it isn't values-<code>. Android's Java
 # Locale still reports Hebrew and Indonesian by their old codes (iw, in), and resources are looked
-# up by those; a region is -r<REGION>; a script or a variant needs the b+ form (API 21+). A wrong
-# name is no build error: Android shows the English instead. Each was checked with Android's own
-# lookup (Resources on API 26 and 36, a phone locale per language): Valencian names no region,
-# or a Catalan phone (ca-ES) would get it; es-US and es-419 phones get es-MX's texts.
+# up by those; a region is -r<REGION>; a script needs the b+ form (API 21+). A wrong name is no
+# build error: Android shows the English instead. Each was checked with Android's own lookup
+# (Resources on API 26 and 36, a phone locale per language); es-US and es-419 phones get es-MX's
+# texts. Valencian shares Catalan's file: a variant folder (b+ca+valencia) breaks the Android
+# Gradle plugin's resource build ("invalid locale 'ca-'"), and with the region too
+# (b+ca+ES+valencia) Android gave every Catalan phone (ca-ES) the Valencian texts.
 FOLDERS = {
     "he": "values-iw",
     "id": "values-in",
@@ -40,8 +42,10 @@ FOLDERS = {
     "zh-hans": "values-b+zh+Hans",
     "zh-hant": "values-b+zh+Hant",
     "sr-latn": "values-b+sr+Latn",
-    "ca-es-valencia": "values-b+ca+valencia",
+    "ca-es-valencia": "values-ca",
 }
+# Languages whose texts are another language's file (above): checked through it, never written.
+SHARED = {"ca-es-valencia"}
 
 # What the model is told about each text (it sees "{stage}" where the file has "%1$s").
 NOTES = {
@@ -254,7 +258,7 @@ def main():
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
 
-    langs = [lang for lang in tr.languages() if lang["code"] != "en"]
+    langs = [lang for lang in tr.languages() if lang["code"] != "en" and lang["code"] not in SHARED]
     if not args.all:
         want = set((args.langs or "").split(","))
         langs = [lang for lang in langs if lang["code"] in want]
