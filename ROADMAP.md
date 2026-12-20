@@ -3887,6 +3887,10 @@ These ship in a later version, when they're ready.
   alarms, Windows' and macOS's warnings); installing on a Mac, step by step with macOS's own
   messages; Mister Download Manager compared with JDownloader 2, AB Download Manager and Xtreme
   Download Manager ([#3154](https://github.com/anefzaoui/misterdownloadmanager/issues/3154)): in review
+- 🔄 Help: installing on Linux by distribution (Ubuntu, Mint and Debian; Fedora and openSUSE; Arch;
+  the AppImage), each with connecting the browser; which video sites work and why a video fails or
+  lists a lower quality than the browser plays; downloading from Facebook and Instagram
+  ([#3154](https://github.com/anefzaoui/misterdownloadmanager/issues/3154)): in review
 
 ### Bugs being looked into
 
