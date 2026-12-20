@@ -200,8 +200,9 @@ beside the desktop release:
    for the Windows signing's approval: if it isn't there yet, the job ends quietly, and
    `release.yml`'s publish job attaches the files from `android-release-signed` right after it
    publishes. Whichever comes second attaches them, so neither waits for the other. Before
-   uploading, the files are checked again (names for the tag's version, the sums, every APK's
-   signature and the release certificate); a file already on the release is left as it is when
+   uploading, the files are checked again (names for the tag's version, the sums, the APK's
+   `lib/<abi>/libmdm.so` for each of the three ABIs, every APK's signature and the release
+   certificate); a file already on the release is left as it is when
    it has the same contents, and one with other contents stops the job (never replaced).
 
 If the files are missing from a release anyway (both jobs failed, or the artifact expired), run
@@ -211,7 +212,10 @@ computer below: the universal APK and the SHA256SUMS file, as `--assets-from <si
 <folder>` makes them). Whenever it adds a file it starts the website's rebuild too, wherever it
 runs (`--no-pages` to skip it); never attach the APK by hand with `gh release upload`, which
 leaves the site linking the releases page until its next build. `--dry-run` checks and says
-what it would upload.
+what it would upload. If the files went up but starting `pages.yml` was refused (the job's log
+says "rebuilding the website"), a rerun adds nothing and so starts nothing: start it by hand with
+`gh workflow run pages.yml --repo anefzaoui/misterdownloadmanager --ref main` (or **Actions →
+Website → Run workflow** on `main`).
 
 To try the workflow, run it by hand (**Actions → Android release → Run workflow**, on a branch)
 or push the commit to a branch `android-release/<name>`: it builds and tests the same way, and
@@ -283,7 +287,8 @@ fastest `libmdm.so`), `--unsigned` (no key: CI's; it adds `build-info.json`), `-
 more Gradle options
 (`-- --max-workers=2`). It runs Gradle twice with the same version, `bundlePlayRelease` then
 `assembleFullRelease` (one APK with every ABI's libraries: the build splits nothing per ABI;
-with `--abis` naming one ABI, the APK is named for it); each edition's Rust is built into its own folder
+it is named `universal` only when it holds all three; with `--abis` naming fewer, the APK is named
+for the ABIs it holds, e.g. `x86_64` or `arm64-v8a+x86_64`, so it is never attached); each edition's Rust is built into its own folder
 under `CARGO_TARGET_DIR` (else the repository's `target/`). A release build of all three ABIs
 takes a few hours with two build jobs, as `libmdm.so` is optimised as one unit for each ABI
 and edition. When it is done, it checks every file's signature (`apksigner`, `jarsigner`) and

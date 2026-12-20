@@ -3,9 +3,47 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { assetApks, assetNames, layoutProblems, makeAssets, sumsName, sumsText, tagVersion } from "./attach-release.mjs";
-import { releasePackages, sha256 } from "./release-files.mjs";
+import { abiProblems, assetApks, assetNames, layoutProblems, makeAssets, sumsName, sumsText, tagVersion } from "./attach-release.mjs";
+import { apkPart, missingAbis, releasePackages, sha256 } from "./release-files.mjs";
 import { ABIS } from "./toolchain.mjs";
+
+/** A zip (stored, no compression) holding the named entries, each with a few bytes. */
+function writeZip(file, names) {
+  const locals = [];
+  const central = [];
+  let offset = 0;
+  for (const n of names) {
+    const name = Buffer.from(n, "utf8");
+    const data = Buffer.from(`contents of ${n}`);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt32LE(data.length, 18);
+    local.writeUInt32LE(data.length, 22);
+    local.writeUInt16LE(name.length, 26);
+    const cd = Buffer.alloc(46);
+    cd.writeUInt32LE(0x02014b50, 0);
+    cd.writeUInt16LE(20, 4);
+    cd.writeUInt16LE(20, 6);
+    cd.writeUInt32LE(data.length, 20);
+    cd.writeUInt32LE(data.length, 24);
+    cd.writeUInt16LE(name.length, 28);
+    cd.writeUInt32LE(offset, 42);
+    locals.push(local, name, data);
+    central.push(cd, name);
+    offset += local.length + name.length + data.length;
+  }
+  const cdBuf = Buffer.concat(central);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(names.length, 8);
+  end.writeUInt16LE(names.length, 10);
+  end.writeUInt32LE(cdBuf.length, 12);
+  end.writeUInt32LE(offset, 16);
+  fs.writeFileSync(file, Buffer.concat([...locals, cdBuf, end]));
+}
+
+const libs = (abis) => abis.map((a) => `lib/${a}/libmdm.so`);
 
 // The Android files a release attaches from now on: the universal APK (0.6.1's name for it, the
 // one the website links) and its sums file. 0.6.0 and 0.6.1 also had an APK per ABI; no longer.
@@ -46,6 +84,38 @@ test("a release build makes the AAB and one APK: universal for every ABI, else n
     releasePackages({ versionName: "0.6.2", abis: ["x86_64"], unsigned: true }).map((p) => p.name),
     ["MisterDownloadManager-0.6.2-android-play-unsigned.aab", "MisterDownloadManager-0.6.2-android-x86_64-unsigned.apk"],
   );
+});
+
+test("a build missing an ABI is never named universal: it is named for the ABIs it holds", () => {
+  const all = Object.keys(ABIS);
+  assert.equal(apkPart(all), "universal");
+  assert.equal(apkPart([...all].reverse()), "universal");
+  assert.equal(apkPart(["x86_64"]), "x86_64");
+  // Two of three (and one ABI twice) hold fewer than every ABI: not the release's APK.
+  assert.equal(apkPart(["x86_64", "arm64-v8a"]), "arm64-v8a+x86_64");
+  assert.equal(apkPart(["x86_64", "x86_64"]), "x86_64");
+  const two = releasePackages({ versionName: "0.6.2", abis: ["arm64-v8a", "armeabi-v7a"], unsigned: false });
+  assert.equal(two[1].name, "MisterDownloadManager-0.6.2-android-arm64-v8a+armeabi-v7a.apk");
+  assert.ok(!assetApks("0.6.2").includes(two[1].name));
+  for (const bad of [[], ["mips"], [...all, "x86"]]) assert.throws(() => apkPart(bad), /each must be one of/, String(bad));
+});
+
+test("the universal APK is checked for every ABI's libmdm.so, whatever its name says", () => {
+  const dir = tempDir();
+  const apk = path.join(dir, assetApks("0.7.0")[0]);
+  try {
+    writeZip(apk, ["AndroidManifest.xml", "classes.dex", ...libs(Object.keys(ABIS))]);
+    assert.deepEqual(missingAbis(apk), []);
+    assert.deepEqual(abiProblems(dir, "0.7.0"), []);
+    // An arm64-v8a + x86_64 build renamed universal: refused, naming what it lacks.
+    writeZip(apk, ["AndroidManifest.xml", ...libs(["arm64-v8a", "x86_64"]), "lib/armeabi-v7a/libother.so"]);
+    assert.deepEqual(missingAbis(apk), ["armeabi-v7a"]);
+    assert.match(abiProblems(dir, "0.7.0").join(), /has no lib\/armeabi-v7a\/libmdm\.so: not a universal APK/);
+    writeZip(apk, ["AndroidManifest.xml"]);
+    assert.deepEqual(missingAbis(apk), Object.keys(ABIS));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("the sums file: sorted `<sha256>  <name>` lines, LF", () => {

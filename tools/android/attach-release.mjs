@@ -25,7 +25,8 @@
 // publishes before it looks for the artifact, so one of the two always finds the other's part.
 //
 // Before anything is uploaded, the files are checked: exactly the APK and the sums file, named
-// for the tag's version, the sums matching, the APK's signature verifying (apksigner) and
+// for the tag's version, the sums matching, the APK holding lib/<abi>/libmdm.so for every ABI
+// (toolchain.mjs's ABIS), the APK's signature verifying (apksigner) and
 // carrying the release certificate (RELEASE_CERT_SHA256, or --expect-cert). A file already on
 // the release with the same contents is left as it is; one with other contents stops it (never
 // replaced: deleting a published file is the maintainer's decision). Once a file was added, the
@@ -38,7 +39,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { RELEASE_CERT_SHA256, checkSignatures, releasePackages, sha256 } from "./release-files.mjs";
+import { RELEASE_CERT_SHA256, checkSignatures, missingAbis, releasePackages, sha256 } from "./release-files.mjs";
 import { ABIS, apksignerCommand, buildTools, resolveJdk, resolveSdk, run } from "./toolchain.mjs";
 
 const WORKFLOW = "android-release.yml";
@@ -109,10 +110,24 @@ function signingTools() {
   return { jdk, apksigner };
 }
 
-/** Checks an assets folder whole: names, sums, and every APK signed with expectCert. */
+/**
+ * Problems with what the APK carries; [] when it holds libmdm.so for every ABI of ABIS, as the
+ * universal APK must. Its name alone (releasePackages names a build "universal" only for every
+ * ABI) is checked again from its contents: a renamed or hand-made file can't pass.
+ */
+export function abiProblems(dir, version) {
+  return assetApks(version).flatMap((n) => {
+    const missing = missingAbis(path.join(dir, n));
+    return missing.length ? [`${n} has no ${missing.map((a) => `lib/${a}/libmdm.so`).join(", ")}: not a universal APK`] : [];
+  });
+}
+
+/** Checks an assets folder whole: names, sums, every ABI's library, and every APK signed with expectCert. */
 export function checkAssets(dir, version, expectCert) {
   const problems = layoutProblems(dir, version);
   if (problems.length) throw new Error(problems.join("\n"));
+  const abis = abiProblems(dir, version);
+  if (abis.length) throw new Error(abis.join("\n"));
   const cert = checkSignatures(signingTools(), assetApks(version).map((n) => path.join(dir, n)));
   if (cert !== expectCert) throw new Error(`the APK is signed with ${cert}, not the expected ${expectCert}`);
   console.log(`${dir}: ${assetNames(version).length} files, the sums match, the APK signed with ${cert}`);
