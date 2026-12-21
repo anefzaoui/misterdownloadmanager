@@ -3770,6 +3770,9 @@ These ship in the next version.
   processor; Google Play still gets its bundle with every processor), and the website rebuilds
   itself as soon as a release's APK is attached, so its Android button links it at once
 - ✅ Website: the new help guides, the **Is it safe?** page, installing on a Mac and the three comparisons translated into all 21 other languages
+- ✅ Videos: a download whose saved file holds no picture, though a video's quality was chosen
+  (only its sound came), is no longer marked Complete: it says the file has no picture and keeps
+  the file as it is ([#2731](https://github.com/anefzaoui/misterdownloadmanager/issues/2731))
 
 ## Being worked on
 
