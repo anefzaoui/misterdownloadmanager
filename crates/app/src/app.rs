@@ -2048,9 +2048,9 @@ pub struct App {
     /// Add URL's web pages being read for their files (`crate::pagefiles`), each with what
     /// Add URL gave.
     page_files: Vec<(dialogs::NewUrl, PageFilesSlot)>,
-    /// The sign-in typed in Add URL for a web page whose files went to Link grabber
-    /// (`crate::pagefiles`), by each file's address: their look-ups and downloads go with it.
-    /// Only while MDM runs, never written to the disk.
+    /// The sign-in typed in Add URL for a web page whose files went to Link grabber, by the
+    /// address of each file on the page's own site (`crate::pagefiles::same_site`): their
+    /// look-ups and downloads go with it. Only while MDM runs, never written to the disk.
     grab_logins: std::collections::HashMap<String, (String, String)>,
     /// A page's links from the browser that came in parts, until the last one is in.
     link_parts: crate::linkparts::LinkParts,
@@ -19888,8 +19888,8 @@ impl App {
             }
             self.add_url = None;
             if let Some(login) = &new.login {
-                for f in &files {
-                    self.grab_logins.insert(f.url.clone(), login.clone());
+                for address in crate::pagefiles::same_site(&files, &new.url) {
+                    self.grab_logins.insert(address.to_owned(), login.clone());
                 }
             }
             self.grab_typed(files, ctx);
@@ -19974,7 +19974,8 @@ impl App {
                     private: d.private,
                     ..Default::default()
                 };
-                // A web page's file from Add URL keeps the sign-in typed there (pagefiles.rs).
+                // A file on the site of the web page Add URL gave keeps the sign-in typed there
+                // (pagefiles.rs).
                 let login = self.grab_logins.remove(url.as_str());
                 let id = self.push_item(
                     url,
