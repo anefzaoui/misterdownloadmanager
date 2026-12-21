@@ -63,15 +63,22 @@ pub struct Progress {
     /// the recording has started whatever `recorded` says. False otherwise, and again once a run
     /// ends.
     pub recording: bool,
+    /// The run has the page (the look-up it was chosen from, or its own) and starts from it:
+    /// yt-dlp chooses the formats, the media servers are checked, the first connection is made.
+    /// No byte can have come yet ([`Stage::Starting`]). False while the page is being read.
+    pub starting: bool,
 }
 
 /// What a video download does now ([`Progress::stage`], #2201): what a status line names while
 /// the bytes alone say nothing (none yet, or all of them in).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Stage {
-    /// yt-dlp reads the page (or the look-up it was chosen from is waited for) and starts: no
-    /// byte can come yet.
+    /// yt-dlp reads the page (or the look-up it was chosen from is waited for): no byte can
+    /// come yet.
     GettingVideo,
+    /// The page is in hand ([`Progress::starting`]): yt-dlp chooses the formats and the first
+    /// connection is made. No byte yet.
+    Starting,
     /// The streams come down.
     Downloading,
     /// Every stream is in: their file being joined into one (`Progress::merging`).
@@ -89,7 +96,11 @@ impl Progress {
         }
         let begun = self.downloaded > 0 || self.recorded > 0 || self.recording;
         if !begun && self.engine.is_none() {
-            return Stage::GettingVideo;
+            return if self.starting {
+                Stage::Starting
+            } else {
+                Stage::GettingVideo
+            };
         }
         match self.total {
             // A live recording has no end to reach.
@@ -2533,13 +2544,26 @@ fn info_file() -> PathBuf {
 /// asked for the page (`browser`: its Referer, User-Agent and cookies, `FromBrowser::args`).
 /// Without them (#229) a page that wants a sign-in, YouTube's "confirm you're not a bot", was
 /// refused here although the video window's look-up, which had them, had listed its qualities.
-fn look_up(exe: &Path, url: &str, browser: &[String]) -> Result<(serde_json::Value, bool), String> {
+fn look_up(
+    exe: &Path,
+    url: &str,
+    browser: &[String],
+    progress: Option<&Mutex<Progress>>,
+) -> Result<(serde_json::Value, bool), String> {
     let mut args: Vec<String> = ["-J", "--no-playlist", "--no-warnings"]
         .map(String::from)
         .to_vec();
     args.extend(browser.iter().cloned());
     let out = proc::look_up(exe, &args, url, std::time::Duration::from_secs(90))
         .map_err(|e| e.to_string())?;
+    if out.impersonated
+        && let Some(progress) = progress
+    {
+        note(
+            progress,
+            "The site's bot check (Cloudflare) refused yt-dlp's look-up: looked the page up again impersonating a browser, as yt-dlp suggests".into(),
+        );
+    }
     let info = serde_json::from_slice(&out.json)
         .map_err(|_| "yt-dlp gave no video information".to_owned())?;
     Ok((info, out.without_cookies))
@@ -3482,6 +3506,62 @@ fn saved_by_name(ours: &[String]) -> Option<PathBuf> {
         .max_by_key(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok())
 }
 
+/// The formats yt-dlp chose and left apart instead of joining them (#3540): it said it wouldn't
+/// merge them (it couldn't start the ffmpeg it was given, or found none), or the chosen formats'
+/// files (`quality`, `MDMQ`'s `137+140`) lie in the folder apart (`<stem>.f<id>.<ext>`). None
+/// when it chose one stream or joined them.
+fn left_apart(warnings: &[String], ours: &[String], quality: Option<&str>) -> Option<Vec<String>> {
+    let ids = chosen_ids(quality);
+    let said = warnings.iter().any(|w| w.contains("won't be merged"));
+    let (dir, stem) = template_of(ours)?;
+    let apart = ids.len() > 1
+        && ids.iter().all(|id| {
+            let prefix = format!("{stem}.f{id}.").to_lowercase();
+            std::fs::read_dir(&dir).is_ok_and(|rd| {
+                rd.filter_map(Result::ok).any(|e| {
+                    e.file_name()
+                        .to_string_lossy()
+                        .to_lowercase()
+                        .strip_prefix(prefix.as_str())
+                        .is_some_and(|ext| MEDIA.contains(&ext))
+                })
+            })
+        });
+    (said || apart).then_some(ids)
+}
+
+/// The format ids yt-dlp chose, from what it printed (`MDMQ`'s `137+140 1920x1080`).
+fn chosen_ids(quality: Option<&str>) -> Vec<String> {
+    quality
+        .and_then(|q| q.split_whitespace().next())
+        .map(|ids| ids.split('+').map(str::to_owned).collect())
+        .unwrap_or_default()
+}
+
+/// The ffmpeg MDM named to yt-dlp (`--ffmpeg-location`).
+fn ffmpeg_of(ours: &[String]) -> Option<PathBuf> {
+    ours.iter()
+        .position(|a| a == "--ffmpeg-location")
+        .and_then(|i| ours.get(i + 1))
+        .map(PathBuf::from)
+}
+
+/// Why yt-dlp couldn't use `ffmpeg` (#3540), asked of it again (`-version`, as yt-dlp asks):
+/// none named, not there, the system's reason it can't be started, or how it ended at once.
+fn unusable_ffmpeg(ffmpeg: Option<&Path>) -> String {
+    let Some(ffmpeg) = ffmpeg else {
+        return "none was found to join the picture and the sound".into();
+    };
+    let shown = ffmpeg.display();
+    if !ffmpeg.is_file() {
+        return format!("{shown} isn't there");
+    }
+    match proc::starts(ffmpeg, "-version", Duration::from_secs(20)) {
+        Ok(()) => format!("{shown} starts, but yt-dlp didn't take it"),
+        Err(why) => format!("{shown} can't be started: {why}"),
+    }
+}
+
 /// What a failed merge left in `dir` for `<stem>.%(ext)s`: what [`own_files`] tells (unfinished
 /// files, streams named by a numbered or `hls-` id), and each stream of format `ids` by its name,
 /// `<stem>.f<id>.<ext>`, however yt-dlp named it (`Talk.faud-English.mp4`, an HLS sound's).
@@ -3638,6 +3718,8 @@ fn attempt(
 ) -> Attempt {
     let failed = |error: String, rerouted: bool| Attempt::Failed { error, rerouted };
     cookies.droppable.set(false);
+    // Each run reads its page first (or waits for the look-up it was chosen from).
+    progress.lock().unwrap().starting = false;
     let page = match preloaded.and_then(|p| preloaded_page(p, progress)) {
         Some(page) => {
             tracing::info!("a video download starts from the look-up it was chosen from");
@@ -3650,10 +3732,12 @@ fn attempt(
         }
         // Stopped while waiting for it: nothing more to do.
         None if progress.lock().unwrap().state == State::Stopped => return Attempt::Stopped,
-        None => look_up(exe, url, &cookies.args(browser)),
+        None => look_up(exe, url, &cookies.args(browser), Some(progress)),
     };
     let mut info = match page {
         Ok((v, without_cookies)) => {
+            // From here to the first byte: the formats chosen, the first connection made.
+            progress.lock().unwrap().starting = true;
             // The look-up worked only without them (#352, #686). On YouTube, so does the rest of
             // this video's download: the streams it gave are a visitor's.
             if without_cookies && !cookies.without.get() {
@@ -3848,6 +3932,19 @@ fn attempt(
         (Ok(s), _) if s.success() && saved_by_name(ours).is_some() => {
             saved_by_name(ours).expect("just found")
         }
+        // Its streams left apart (#3540, #3212 before it): yt-dlp couldn't start the ffmpeg it
+        // was given (a library of it missing or blocked) or found none, so it only warned, ended
+        // well and named the joined file it never made; "said it saved the file, but it isn't
+        // there", every time again. A merge that failed: the streams stay for Resume, and why
+        // ffmpeg couldn't join them is said.
+        (Ok(s), _)
+            if s.success()
+                && let Some(ids) = left_apart(&ran.warnings, ours, quality.as_deref()) =>
+        {
+            let why = unusable_ffmpeg(ffmpeg_of(ours).as_deref());
+            tracing::warn!("video: yt-dlp left the streams apart: {why}");
+            return Attempt::MergeFailed(format!("yt-dlp couldn't use ffmpeg: {why}"), ids);
+        }
         (Ok(s), Some(_)) if s.success() => {
             return failed(
                 "yt-dlp said it saved the file, but it isn't there".into(),
@@ -3861,13 +3958,7 @@ fn attempt(
         // was done): what ffmpeg left half written goes.
         _ if let Some(temp) = &ran.merging => {
             let _ = std::fs::remove_file(temp);
-            let ids = ran
-                .quality
-                .as_deref()
-                .and_then(|q| q.split_whitespace().next())
-                .map(|ids| ids.split('+').map(str::to_owned).collect())
-                .unwrap_or_default();
-            return Attempt::MergeFailed(ran.failure, ids);
+            return Attempt::MergeFailed(ran.failure, chosen_ids(ran.quality.as_deref()));
         }
         // The engine's one stream, joined whole, that yt-dlp's fix-up couldn't make an MP4:
         // one of its streams can't go into an MP4 as it is (AAC in LATM, as DVB carries it).
@@ -4444,7 +4535,7 @@ fn relink(
     reroute: bool,
     id: &str,
 ) -> Result<serde_json::Value, String> {
-    let (mut info, _) = look_up(exe, url, browser)?;
+    let (mut info, _) = look_up(exe, url, browser, None)?;
     moved(&mut info, dead, reroute);
     let file = info_file();
     std::fs::write(&file, info.to_string())
@@ -4768,12 +4859,14 @@ impl VideoJob {
         retry_base.extend(theirs.iter().cloned());
         ours.extend(theirs.iter().cloned());
         choose.extend(theirs.iter().cloned());
-        if let Some(dir) = ffmpeg.and_then(Path::parent) {
-            // The file the video goes into (#2667): an MP4, or an MKV that copies every stream
-            // as it is; a sound alone and the subtitles alone keep their own.
+        if let Some(program) = ffmpeg {
+            // The program itself, not its folder (#3540): in a folder yt-dlp looks only for
+            // `ffmpeg(.exe)`, and one the person chose under another name was never found, the
+            // streams left apart. The file the video goes into (#2667): an MP4, or an MKV that
+            // copies every stream as it is; a sound alone and the subtitles alone keep their own.
             let mut merge = vec![
                 "--ffmpeg-location".to_owned(),
-                dir.to_string_lossy().into_owned(),
+                program.to_string_lossy().into_owned(),
             ];
             let video = !converted && !subs_only && !crate::resolve::sound_only(selector, "");
             merge.extend(container_args(container, video));
@@ -4781,7 +4874,7 @@ impl VideoJob {
             choose.extend(merge);
             retry_base.extend([
                 "--ffmpeg-location".into(),
-                dir.to_string_lossy().into_owned(),
+                program.to_string_lossy().into_owned(),
             ]);
         }
         // With the engine, every HLS stream is yt-dlp's hlsnative's (`--hls-prefer-native`): the
@@ -4837,6 +4930,7 @@ impl VideoJob {
             chapter_files: Vec::new(),
             recorded: 0,
             recording: false,
+            starting: false,
         }));
         let recorder = Arc::new(Recorder {
             saving: std::sync::atomic::AtomicBool::new(false),
@@ -5037,6 +5131,51 @@ impl VideoJob {
 mod tests {
     use super::*;
 
+    /// #3540: streams yt-dlp left apart are told by its warning or by their files in the folder
+    /// (any case, a media extension only); one stream, or streams joined, are not; the ffmpeg
+    /// MDM named is read back from its arguments.
+    #[test]
+    fn streams_left_apart_are_told() {
+        let dir = tempfile::tempdir().unwrap();
+        let ours: Vec<String> = [
+            "--ffmpeg-location",
+            "C:/x/ffmpeg-9.1.exe",
+            "-o",
+            &format!("{}/Talk.%(ext)s", dir.path().display()),
+        ]
+        .map(str::to_owned)
+        .to_vec();
+        let warned = [
+            "You have requested merging of multiple formats but ffmpeg is not installed. \
+                       The formats won't be merged"
+                .to_owned(),
+        ];
+        let q = Some("137+140 1920x1080");
+        assert_eq!(chosen_ids(q), ["137", "140"]);
+        assert_eq!(chosen_ids(None), Vec::<String>::new());
+        assert_eq!(ffmpeg_of(&ours), Some(PathBuf::from("C:/x/ffmpeg-9.1.exe")));
+        assert_eq!(
+            left_apart(&[], &ours, q),
+            None,
+            "nothing in the folder, nothing said"
+        );
+        assert_eq!(left_apart(&warned, &ours, q).unwrap(), ["137", "140"]);
+        std::fs::write(dir.path().join("Talk.f137.mp4"), b"v").unwrap();
+        std::fs::write(dir.path().join("Talk.f140.part"), b"a").unwrap();
+        assert_eq!(
+            left_apart(&[], &ours, q),
+            None,
+            "one stream unfinished: not left apart"
+        );
+        std::fs::write(dir.path().join("talk.F140.M4A"), b"a").unwrap();
+        assert_eq!(left_apart(&[], &ours, q).unwrap(), ["137", "140"]);
+        assert_eq!(
+            left_apart(&[], &ours, Some("18 640x360")),
+            None,
+            "one stream"
+        );
+    }
+
     /// #2667: an MKV video is merged into one and a single file moved into one; a sound alone
     /// or the subtitles alone keep their files (an MP4 merge, as before); a saved list without
     /// the field reads as MP4.
@@ -5088,6 +5227,7 @@ mod tests {
             chapter_files: Vec::new(),
             recorded: 0,
             recording: false,
+            starting: false,
         };
         assert_eq!(preview_of(&p), Err(NoPreview::NotYet), "the page is read");
         let growing = |bytes, container| View {
@@ -5143,9 +5283,13 @@ mod tests {
             chapter_files: Vec::new(),
             recorded: 0,
             recording: false,
+            starting: false,
         };
         // Its size known from the look-up, not a byte yet: the page is still being read.
         assert_eq!(p.stage(), Stage::GettingVideo);
+        // The page in hand: the formats are chosen, the first connection made.
+        p.starting = true;
+        assert_eq!(p.stage(), Stage::Starting);
         p.downloaded = 10;
         assert_eq!(p.stage(), Stage::Downloading);
         p.downloaded = 1000;
@@ -5458,6 +5602,7 @@ mod tests {
             chapter_files: Vec::new(),
             recorded: 0,
             recording: false,
+            starting: false,
         };
         // `MDMQ …` as yt-dlp prints it before it downloads; every other line is an `MDMP` one's.
         lines
