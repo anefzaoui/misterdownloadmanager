@@ -3775,6 +3775,9 @@ These ship in the next version.
   freeze watchdog rests between frames, and the crash monitor waits for the app instead of
   looking a hundred times a second (part of [#2729](https://github.com/anefzaoui/misterdownloadmanager/issues/2729)
   and [#2735](https://github.com/anefzaoui/misterdownloadmanager/issues/2735))
+- ✅ Videos: a download whose saved file holds no picture, though a video's quality was chosen
+  (only its sound came), is no longer marked Complete: it says the file has no picture and keeps
+  the file as it is ([#2731](https://github.com/anefzaoui/misterdownloadmanager/issues/2731))
 - ✅ Videos: when yt-dlp couldn't start the ffmpeg it was given (a library of it missing or
   blocked) and left the picture and the sound apart, the download says so and keeps both for
   Resume, instead of "yt-dlp said it saved the file, but it isn't there" at 99.9 % every time;
@@ -3785,6 +3788,11 @@ These ship in the next version.
   software: setup, **Set it up** and the repair at each start no longer go through them
   ([#2730](https://github.com/anefzaoui/misterdownloadmanager/issues/2730),
   [#2731](https://github.com/anefzaoui/misterdownloadmanager/issues/2731))
+- ✅ A CDN whose servers each keep their own copy of a file, each under its own ETag and date, no
+  longer stops a download with "the file changed on the server" part way through or on every
+  Resume: the other copy's bytes are compared with the download's, as for copies without an ETag
+  ([#3486](https://github.com/anefzaoui/misterdownloadmanager/issues/3486),
+  [#3535](https://github.com/anefzaoui/misterdownloadmanager/issues/3535))
 
 ## Being worked on
 
