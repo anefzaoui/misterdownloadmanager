@@ -13,6 +13,7 @@ advapi32.dll	ImpersonateAnonymousToken	5.1	docs: sdk-api-src/content/securitybas
 advapi32.dll	RegCloseKey	5.0	docs: sdk-api-src/content/winreg/nf-winreg-regclosekey.md (Windows 2000 Professional [desktop apps only])
 advapi32.dll	RegCreateKeyExW	5.0	docs: sdk-api-src/content/winreg/nf-winreg-regcreatekeyexa.md (Windows 2000 Professional [desktop apps only])
 advapi32.dll	RegCreateKeyTransactedW	6.0	docs: sdk-api-src/content/winreg/nf-winreg-regcreatekeytransacteda.md (Windows Vista [desktop apps only])
+advapi32.dll	RegDeleteKeyExW	5.1	docs: sdk-api-src/content/winreg/nf-winreg-regdeletekeyexa.md (Windows Vista, Windows XP Professional x64 Edition [desktop apps only])
 advapi32.dll	RegDeleteKeyValueW	6.0	docs: sdk-api-src/content/winreg/nf-winreg-regdeletekeyvaluea.md (Windows Vista [desktop apps only])
 advapi32.dll	RegDeleteTreeW	6.0	docs: sdk-api-src/content/winreg/nf-winreg-regdeletetreea.md (Windows Vista [desktop apps only])
 advapi32.dll	RegEnumKeyExW	5.0	docs: sdk-api-src/content/winreg/nf-winreg-regenumkeyexa.md (Windows 2000 Professional [desktop apps only])
@@ -22,6 +23,7 @@ advapi32.dll	RegOpenKeyExW	5.0	docs: sdk-api-src/content/winreg/nf-winreg-regope
 advapi32.dll	RegOpenKeyTransactedW	6.0	docs: sdk-api-src/content/winreg/nf-winreg-regopenkeytransacteda.md (Windows Vista [desktop apps only])
 advapi32.dll	RegQueryValueExW	5.0	docs: sdk-api-src/content/winreg/nf-winreg-regqueryvalueexa.md (Windows 2000 Professional [desktop apps only])
 advapi32.dll	RegSetKeyValueW	6.0	docs: sdk-api-src/content/winreg/nf-winreg-regsetkeyvaluea.md (Windows Vista [desktop apps only])
+advapi32.dll	RegSetValueExW	5.0	docs: sdk-api-src/content/winreg/nf-winreg-regsetvalueexa.md (Windows 2000 Professional [desktop apps only])
 advapi32.dll	RevertToSelf	5.1	docs: sdk-api-src/content/securitybaseapi/nf-securitybaseapi-reverttoself.md (Windows XP [desktop apps only])
 advapi32.dll	SystemFunction036	5.1	RtlGenRandom's export name: docs: sdk-api ntsecapi/nf-ntsecapi-rtlgenrandom.md (Windows XP). Rust's std for the win7 targets imports it (tested on Windows 7 by the target's maintainer: doc.rust-lang.org/nightly/rustc/platform-support/win7-windows-msvc.html)
 bcrypt.dll	*	6.0	exports BCryptGenRandom since Windows 6.0 (docs)
@@ -138,6 +140,7 @@ kernel32.dll	FreeLibrary	5.1	docs: sdk-api-src/content/libloaderapi/nf-libloader
 kernel32.dll	GetACP	5.0	docs: sdk-api-src/content/winnls/nf-winnls-getacp.md (Windows 2000 Professional [desktop apps | UWP apps])
 kernel32.dll	GetCommandLineA	5.1	docs: sdk-api-src/content/processenv/nf-processenv-getcommandlinea.md (Windows XP [desktop apps | UWP apps])
 kernel32.dll	GetCommandLineW	5.1	docs: sdk-api-src/content/processenv/nf-processenv-getcommandlinea.md (Windows XP [desktop apps | UWP apps])
+kernel32.dll	GetCompressedFileSizeW	5.1	docs: sdk-api-src/content/fileapi/nf-fileapi-getcompressedfilesizew.md (Windows XP [desktop apps only])
 kernel32.dll	GetConsoleMode	5.0	the Console docs (learn.microsoft.com/windows/console/getconsolemode): Windows 2000 Professional
 kernel32.dll	GetConsoleOutputCP	5.0	the Console docs (learn.microsoft.com/windows/console/getconsoleoutputcp): Windows 2000 Professional
 kernel32.dll	GetConsoleScreenBufferInfo	5.0	the Console docs (learn.microsoft.com/windows/console/getconsolescreenbufferinfo): Windows 2000 Professional
