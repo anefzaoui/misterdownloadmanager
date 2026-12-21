@@ -40,14 +40,17 @@ The pane on the left has four branches. **All Downloads** holds everything, **Un
 isn't complete yet and **Finished** what is, each by category. **Queues** lists each queue. The
 top branches show how many downloads they hold, and right-click → **Browse** opens a category's
 folder. Drag finished downloads out of the list onto a folder, the desktop or another app, one or
-several at once, on Windows, Linux and macOS. Right-click a download → **Copy address** to copy its
-link, one per line when several are selected.
+several at once, on Windows, Linux and macOS.
 
 ![The Categories pane: All Downloads with a category per file type, Unfinished, Finished and Queues](images/help/list-categories.webp)
 *All Downloads, Unfinished, Finished and Queues, each by category.*
 
 MDM opens where you left it, with the same branches open and the same category shown. **View →
 Hide categories** gives the list the whole window.
+
+<!--@coming 0.6.2-->
+
+Right-click a download → **Copy address** to copy its link, one per line when several are selected.
 
 ## See where each one went
 
