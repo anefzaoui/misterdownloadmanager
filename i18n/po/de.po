@@ -1858,7 +1858,7 @@ msgstr "Auch Dateien übernehmen, die der Browser öffnen würde (PDF, Musik, Vi
 #. text in the settings
 #. Options → General → Keys: the Alt key (Option on a Mac), held while clicking a link to leave its download to the browser
 msgid "Alt"
-msgstr ""
+msgstr "Alt"
 
 #. text in requestedit.rs
 #. Site rule: check box; on, MDM connects the way a browser does from the first request to these sites, instead of only after a site turned it away ("this site lets only browsers through")
@@ -3456,7 +3456,12 @@ msgstr "Kroatien"
 #. text in the settings
 #. Options → General → Keys: the Ctrl key, held while clicking a link to leave its download to the browser
 msgid "Ctrl"
-msgstr ""
+msgstr "Strg"
+
+#. text in the Options window
+#. Options → General → Keys, under the key list: Ctrl+click and Shift+click still open a new tab or window; with Ctrl or Shift chosen here, a download that starts stays with the browser
+msgid "Ctrl+click and Shift+click still open a new tab or window; with Ctrl or Shift chosen, the download stays with the browser."
+msgstr "Strg+Klicken und Umschalt+Klicken öffnen weiterhin eine neue Registerkarte oder ein neues Fenster; ist hier Strg oder Umschalt gewählt, bleibt der Download beim Browser."
 
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -3600,7 +3605,7 @@ msgstr "Standard max. Verbindungsanzahl"
 #. text in the settings
 #. Options → General → Keys: the Delete key (Del on some keyboards), held while clicking a link to leave its download to the browser
 msgid "Del/Delete"
-msgstr ""
+msgstr "Entf"
 
 #. text in the main window's messages (deleting downloads' files); text in a dialog box; button in a dialog box; button in the Options window; text in phonedl.rs; text in phonekit.rs; text in phoneoptions.rs; text in phonesystem.rs; button in rssdlg.rs; text in torrent downloads
 #. button: deletes the category
@@ -5609,7 +5614,7 @@ msgstr "Verlauf"
 #. Options → General → Keys: the key named by {key} (Alt, Ctrl, Shift or Delete) is held while clicking a link to leave its download to the browser
 #. {key} = a key name such as "Alt" (keep the braces as they are)
 msgid "Hold {key} while clicking a link to let the browser download it instead of Mister Download Manager."
-msgstr ""
+msgstr "Halten Sie {key} gedrückt, während Sie auf einen Link klicken, damit der Browser ihn statt Mister Download Manager herunterlädt."
 
 #. text in phone.rs; text in phonebrowser.rs
 #. the phone's bottom bar: the dashboard page (the speed, the counts, the storage)
@@ -6355,11 +6360,11 @@ msgstr "Wird beim Torrent anstelle des Trackers gespeichert. Leer gelassen wird 
 #. text in settingsnames.rs
 #. Import settings: Options → General → Keys: the key held while clicking a link to leave its download to the browser
 msgid "Key held while clicking a link to leave it to the browser"
-msgstr ""
+msgstr "Taste, die beim Klicken auf einen Link gedrückt wird, um ihn dem Browser zu überlassen"
 
 #. text in the Options window
 msgid "Key to hold:"
-msgstr ""
+msgstr "Festhalten:"
 
 #. window title in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 msgid "Keyboard shortcuts"
@@ -10742,7 +10747,12 @@ msgstr "Schutz aktiv: {n} auf dieser Seite blockiert"
 #. text in the settings
 #. Options → General → Keys: the Shift key, held while clicking a link to leave its download to the browser
 msgid "Shift"
-msgstr ""
+msgstr "Umschalt"
+
+#. text in the Options window
+#. Options → General → Keys, under the key list (Mac): Shift+click still opens a new window; with Shift chosen here, a download that starts stays with the browser
+msgid "Shift+click still opens a new window; with Shift chosen, the download stays with the browser."
+msgstr "Umschalt+Klicken öffnet weiterhin ein neues Fenster; ist hier Umschalt gewählt, bleibt der Download beim Browser."
 
 #. text in the Options window; text in settingsnames.rs
 #. Options → General: label for the global keyboard shortcut that shows or hides MDM's main window (#558)
@@ -12706,7 +12716,7 @@ msgstr "Der Server hat einen unerwarteten Teil der Datei gesendet ({detail})."
 #. why a download failed (#1460): the browser's own download of the link was a file of {size} (such as 117.65 MB), but when MDM asked the server for it, it sent only {sent} (such as 4.65 KB): an error or a notice, not the file. Some links work only once, or only in the browser. {key}: the key held while clicking the link (Alt by default), which leaves the download to the browser
 #. {size} = a file size such as "4.2 MB"; {key} = a key name such as "Alt" (keep the braces as they are)
 msgid "the server sent only {sent} where the browser's file is {size} (a link that works once, or only in the browser): {key}+click the link to let the browser download it"
-msgstr ""
+msgstr "Der Server hat nur {sent} gesendet, obwohl die Browserdatei {size} groß ist (ein Link, der nur einmal oder nur im Browser funktioniert): {key}+Klick auf den Link, um ihn vom Browser herunterladen zu lassen"
 
 #. text in errors.rs
 #. why a download failed (#2643): the server sent the file compressed for the way ({coding} is the compression's name, such as gzip, left as is) and what arrived doesn't uncompress: it was damaged or cut short on the way
@@ -13379,7 +13389,7 @@ msgstr "Dieses Tastenkürzel wird bereits verwendet"
 #. text in errors.rs
 #. {key} = a key name such as "Alt" (keep the braces as they are)
 msgid "this site lets only browsers through; {key}+click the link"
-msgstr ""
+msgstr "Diese Website lässt nur Browser zu; {key}+Klick auf den Link"
 
 #. text in the Download video window
 #. the Download video window on a phone: the site lets only signed-in viewers have this video; the button under it opens the site in MDM's browser to sign in
@@ -14941,11 +14951,6 @@ msgstr "Die Energieoptionen von Windows erlauben keine Weck-Timer"
 msgid "with Add URL"
 msgstr "mit „URL hinzufügen“"
 
-#. text in the Options window
-#. Options → General → Keys, under the key list: Ctrl+click and Shift+click open a new tab or window in a browser; with either chosen here, such a click also leaves the download to the browser
-msgid "With Ctrl or Shift chosen, Ctrl+click and Shift+click also leave the download to the browser, as well as opening a new tab or window."
-msgstr "Wenn Strg oder Umschalt gewählt ist, lassen Strg+Klicken und Umschalt+Klicken den Download ebenfalls dem Browser über und öffnen außerdem eine neue Registerkarte oder ein neues Fenster."
-
 #. text in the Add torrent window
 #. Torrent settings, under "Use the proxy"
 msgid "With it, incoming connections, the DHT and local peers are off."
@@ -15612,7 +15617,7 @@ msgstr "{kb} wurde nicht installiert: {error}"
 #. Link grabber, a link's status: the remedy from the failure's sentence, for a site whose bot check lets only browsers through; {key} is the key held while clicking the link (Alt by default)
 #. {key} = a key name such as "Alt" (keep the braces as they are)
 msgid "{key}+click the link"
-msgstr ""
+msgstr "{key}+Klick auf den Link"
 
 #. text in the Download video window
 #. in Download video's Sound list: a language's sound track that describes the picture for people who can't see it; {language} is the language's name
@@ -16422,13 +16427,13 @@ msgstr "Abfrage nicht möglich"
 #. name of the Ctrl key in the popup's hint; the app's Options → General → Keys chooses it
 msgctxt "extension"
 msgid "Ctrl"
-msgstr "Ctrl"
+msgstr "Strg"
 
 #. text in the browser extension
 #. name of the Delete key (Del on some keyboards) in the popup's hint; the app's Options → General → Keys chooses it
 msgctxt "extension"
 msgid "Del/Delete"
-msgstr "Del/Delete"
+msgstr "Entf"
 
 #. text in the browser extension
 #. button of the question in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads): deletes the file; verb
@@ -17269,7 +17274,7 @@ msgstr "Teilen..."
 #. name of the Shift key in the popup's hint; the app's Options → General → Keys chooses it
 msgctxt "extension"
 msgid "Shift"
-msgstr "Shift"
+msgstr "Umschalt"
 
 #. text in the browser extension
 #. button on the download button over a video after a download was added: shows that download in the app's window; verb; very short

@@ -184,12 +184,12 @@
     rulesAskedAt = now;
     dbg("page-ask-rules", { key: learnedKey, learnedAt, at: now, away: pageAway });
     // `away` tells the background to refresh even if its own window-focus event didn't fire
-    // (a sleeping worker, or a browser without it): returning to the page is enough.
+    // (a sleeping worker, or a browser without it): returning to the page is enough. Any reply
+    // ends the away state: a host that can't be reached leaves nothing to ask for, so every key
+    // press needn't send another question until the next focus or visibility change.
     tell({ type: "rules", ...(pageAway ? { away: true } : {}) }).then((reply) => {
-      if (reply && reply.rules) {
-        pageAway = false;
-        learn(reply.rules);
-      }
+      pageAway = false;
+      if (reply && reply.rules) learn(reply.rules);
     });
   };
   const onStorage = (changes, area) => {
@@ -280,12 +280,14 @@
     }
   };
 
-  // A click with the bypass key on a link the page left alone (no script of its own took it) is
-  // followed as a plain click once the background has it; the browser's own handling of it
-  // (Chromium's and Safari's save of the link, Firefox's nothing, or its save with
-  // browser.altClickSave) is stopped, so it happens once. The bypass key with another modifier
-  // (a new tab or window), the middle button: the browser's own, as they are. A `download` link
-  // is followed as such (the browser downloads it, under its name).
+  // A click with the bypass key on a link the page left alone (no script of its own took it): the
+  // bypass is said at the press and the click, so a download the click starts stays with the
+  // browser. With Alt, the browser's own handling of it (Chromium's and Safari's save of the link,
+  // Firefox's nothing, or its save with browser.altClickSave) is stopped and the link followed as
+  // a plain click once the background has it, so it happens once. With Ctrl, Shift or Delete the
+  // browser's own click is kept (a new tab, a new window, a plain click). The bypass key with
+  // another modifier (a new tab or window), the middle button: the browser's own, as they are. A
+  // `download` link is followed as such (the browser downloads it, under its name).
   // A plain click on a magnet:? link is offered to MDM while Torrent settings take torrents (#2025).
   const follow = (e) => {
     if (e.button !== 0 || e.defaultPrevented) return;
@@ -295,6 +297,12 @@
       if (otherHeld(e)) return;
       const a = linkOf(e);
       if (!a) return;
+      // Ctrl+click (a new tab), Shift+click (a new window) and a held Delete (a plain click) are
+      // the browser's own to follow: the bypass was said at the press and the click, so a
+      // download they start stays with the browser and an ordinary link keeps its new tab or
+      // window. Only Alt+click needs the browser's own save (or nothing) stopped and the link
+      // followed as a plain click, so a bot check's page opens in the tab first (#332, #1494).
+      if (bypassMod !== "altKey") return;
       e.preventDefault();
       // Not trusted: `note` and `follow` leave this click alone.
       bypassSent(a.href).then(() => a.click());

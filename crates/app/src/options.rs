@@ -6839,6 +6839,19 @@ impl OptionsDialog {
                     |ui, o| {
                         let p = ui.painter().clone();
                         let key = crate::settings::bypass_key_label(&bypass);
+                        // On a Mac Ctrl isn't in the list (Ctrl+click is the context menu), so the
+                        // note under the list speaks of Shift only there.
+                        let hint = if cfg!(target_os = "macos") {
+                            // i18n: Options → General → Keys, under the key list (Mac): Shift+click still opens a new window; with Shift chosen here, a download that starts stays with the browser
+                            crate::i18n::t(
+                                "Shift+click still opens a new window; with Shift chosen, the download stays with the browser.",
+                            )
+                        } else {
+                            // i18n: Options → General → Keys, under the key list: Ctrl+click and Shift+click still open a new tab or window; with Ctrl or Shift chosen here, a download that starts stays with the browser
+                            crate::i18n::t(
+                                "Ctrl+click and Shift+click still open a new tab or window; with Ctrl or Shift chosen, the download stays with the browser.",
+                            )
+                        };
                         let text = format!(
                             "{}\n\n{}",
                             crate::i18n::fmt(
@@ -6848,10 +6861,7 @@ impl OptionsDialog {
                                 ),
                                 &[("key", &crate::i18n::ltr(key))],
                             ),
-                            // i18n: Options → General → Keys, under the key list: Ctrl+click and Shift+click open a new tab or window in a browser; with either chosen here, such a click also leaves the download to the browser
-                            crate::i18n::t(
-                                "With Ctrl or Shift chosen, Ctrl+click and Shift+click also leave the download to the browser, as well as opening a new tab or window.",
-                            ),
+                            hint,
                         );
                         let lines = winui::paragraph(
                             &p,
@@ -6867,12 +6877,9 @@ impl OptionsDialog {
                         let dy = lines.saturating_sub(2) as f32 * 14.0;
                         crate::dialogs::grow_px(ui.ctx(), "opt-keys", dy);
                         let label = crate::i18n::t("Key to hold:");
-                        let combo_w = winui::combo_fit_width(
-                            &p,
-                            &crate::settings::BYPASS_KEY_LABELS,
-                            80.0,
-                            140.0,
-                        );
+                        let keys = mdm_ipc::capture::OFFERED_BYPASS_KEYS;
+                        let labels = crate::settings::offered_bypass_key_labels();
+                        let combo_w = winui::combo_fit_width(&p, &labels, 80.0, 140.0);
                         let combo_x = (14.0 + winui::text_width(&p, label) + 10.0)
                             .clamp(110.0, 386.0 - combo_w);
                         let (rc, cut) = winui::label_into(
@@ -6887,19 +6894,19 @@ impl OptionsDialog {
                         if cut {
                             winui::full_on_hover(ui, rc, "opt-keys-label", label);
                         }
-                        let at = mdm_ipc::capture::BYPASS_KEYS
+                        let at = keys
                             .iter()
-                            .position(|k| *k == bypass)
+                            .position(|k| *k == mdm_ipc::capture::clean_bypass_key(&bypass))
                             .unwrap_or(0);
                         if let Some(i) = winui::combo_light(
                             ui,
                             r(o, combo_x, 54.0 + dy, combo_w, 21.0),
-                            &crate::settings::BYPASS_KEY_LABELS,
+                            &labels,
                             at,
                             true,
                             "opt-keys-bypass",
                         ) {
-                            bypass = mdm_ipc::capture::BYPASS_KEYS[i].to_owned();
+                            bypass = keys[i].to_owned();
                         }
                         winui::checkbox_light(
                             ui,

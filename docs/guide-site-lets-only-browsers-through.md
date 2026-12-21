@@ -1,4 +1,4 @@
-# What does "this site lets only browsers through; <key>+click the link" mean?
+# What does "this site lets only browsers through; &lt;key&gt;+click the link" mean?
 
 [← Back to docs index](README.md)
 

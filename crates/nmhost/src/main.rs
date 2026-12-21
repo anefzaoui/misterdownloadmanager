@@ -347,8 +347,8 @@ struct Reply {
     #[serde(skip_serializing_if = "Option::is_none")]
     opened: Option<bool>,
     /// For `rules`: the key held while clicking a link to leave its download to the browser
-    /// ("Alt", "Ctrl", "Shift" or "Delete"; `CaptureRules::bypass_key`). A host before it doesn't
-    /// say: the extension takes Alt.
+    /// ("Alt", "Ctrl", "Shift" or "Delete"; `CaptureRules::bypass_key`, no Ctrl on a Mac). A host
+    /// before it doesn't say: the extension takes Alt.
     #[serde(skip_serializing_if = "Option::is_none")]
     bypass_key: Option<String>,
     /// For `rules`: files smaller than this (KB) stay with the browser.

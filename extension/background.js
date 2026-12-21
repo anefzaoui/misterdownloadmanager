@@ -1022,7 +1022,11 @@ async function refreshRulesSoon(maxAgeMs = RULES_MAX_AGE_MS, force = false) {
   const now = Date.now();
   const away = await rulesAway();
   if (r && !away && now - r.at <= maxAgeMs) return r;
-  if (!force && now - rulesAskedAt < RULES_ASK_EVERY_MS) return asking || r;
+  // Throttled: share the question in flight, or the stored rules when it brings none (a host
+  // that can't be reached must not hide the rules already known).
+  if (!force && now - rulesAskedAt < RULES_ASK_EVERY_MS) {
+    return (asking ? await asking.catch(() => null) : null) || r;
+  }
   rulesAskedAt = now;
   return (await refreshRules().catch(() => null)) || r;
 }

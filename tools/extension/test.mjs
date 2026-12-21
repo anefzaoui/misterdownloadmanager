@@ -7179,9 +7179,8 @@ for (const here of [true, false]) {
   // browser; Alt is then the browser's own, like any other modifier.
   t = await run({ firefox: false, taken: true, rules: { types: "ZIP ISO R0*", capture: true, torrents: true, bypassKey: "Ctrl" } });
   ({ a, e } = t.click("https://x.test/go?f=k", { ctrlKey: true }));
-  assert.ok(e.defaultPrevented && a.clicks === 0, "Ctrl: not before the background has it");
+  assert.ok(!e.defaultPrevented && a.clicks === 0, "Ctrl: the browser's own click (a new tab), not stopped");
   await t.settle();
-  assert.ok(a.clicks === 1 && !a.again.ctrlKey && a.again.isTrusted !== true, "Ctrl: followed as a plain click");
   assert.deepEqual(t.sent.slice(0, 2), [{ type: "bypass", url: "https://x.test/go?f=k" }, { type: "bypass", url: "https://x.test/go?f=k" }], "said at the press and the click");
   // A plain click on the same link cancels the bypass still pending on it.
   ({ a, e } = t.click("https://x.test/go?f=k"));
@@ -7208,20 +7207,19 @@ for (const here of [true, false]) {
   ({ a, e } = t.click(magnet));
   await t.settle();
   assert.deepEqual(t.sent.at(-1), { type: "magnet", url: magnet }, "a plain click still goes to MDM");
-  ok("Options' bypass key: Ctrl leaves the link to the browser, Alt no longer does; magnets follow it");
+  ok("Options' bypass key: Ctrl leaves the link to the browser and keeps the browser's own click; Alt no longer does; magnets follow it");
 
   // Delete is not a mouse-event modifier: page.js hears it on keydown, keeps it until keyup or a
   // lost focus, and uses it in place of the old Cmd choice.
   t = await run({ firefox: false, taken: true, rules: { types: "ZIP ISO R0*", capture: true, torrents: true, bypassKey: "Delete" } });
   ({ a, e } = t.click("https://x.test/go?f=d", { deleteKey: true }));
-  assert.ok(e.defaultPrevented && a.clicks === 0, "Delete: not before the background has it");
+  assert.ok(!e.defaultPrevented && a.clicks === 0, "Delete: the browser's own click, not stopped");
   await t.settle();
-  assert.ok(a.clicks === 1 && a.again.isTrusted !== true && !("deleteKey" in a.again), "Delete: followed as a plain click");
   assert.deepEqual(t.sent.slice(0, 2), [{ type: "bypass", url: "https://x.test/go?f=d" }, { type: "bypass", url: "https://x.test/go?f=d" }], "said at the press and the click");
   // `Del` (the key's other label) works too.
   ({ a, e } = t.click("https://x.test/go?f=del", { deleteKey: "Del" }));
   await t.settle();
-  assert.ok(a.clicks === 1 && t.sent.filter((m) => m.url === "https://x.test/go?f=del").length >= 2, "Del: the same key");
+  assert.ok(!e.defaultPrevented && t.sent.filter((m) => m.url === "https://x.test/go?f=del").length >= 2, "Del: the same key");
   // Delete with Ctrl (a new tab) is the browser's own, but still said.
   for (const keys of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }, { shiftKey: true }, { button: 1 }]) {
     ({ a, e } = t.click("https://x.test/go?f=o", { deleteKey: true, ...keys }));
@@ -7252,7 +7250,7 @@ for (const here of [true, false]) {
   t.keyDown("Delete");
   ({ a, e } = t.click("https://x.test/held.zip"));
   await t.settle();
-  assert.ok(e.defaultPrevented && a.clicks === 1, "the first click is bypassed with Delete held");
+  assert.ok(!e.defaultPrevented && t.sent.some((m) => m.type === "bypass" && m.url === "https://x.test/held.zip"), "the first click is bypassed with Delete held");
   const afterHeld = t.sent.length;
   ({ a, e } = t.click("https://x.test/next.zip"));
   await t.settle();
@@ -7267,13 +7265,16 @@ for (const here of [true, false]) {
   t.changeRules({ types: "ZIP", capture: true, torrents: true, bypassKey: "Delete" });
   ({ a, e } = t.click("https://x.test/go?f=held"));
   await t.settle();
-  assert.ok(e.defaultPrevented && a.clicks === 1, "a same-key refresh keeps the held Delete");
+  assert.ok(!e.defaultPrevented && t.sent.some((m) => m.type === "bypass" && m.url === "https://x.test/go?f=held"), "a same-key refresh keeps the held Delete");
   t.keyUp("Delete");
   t.keyDown("Delete");
   t.changeRules({ types: "ZIP", capture: true, torrents: true, bypassKey: "Alt" });
   ({ a, e } = t.click("https://x.test/go?f=switched"));
   await t.settle();
-  assert.ok(!e.defaultPrevented && a.clicks === 0, "a changed key no longer uses the held Delete");
+  assert.ok(
+    !e.defaultPrevented && !t.sent.some((m) => m.type === "bypass" && m.url === "https://x.test/go?f=switched"),
+    "a changed key no longer uses the held Delete",
+  );
   ok("a rules refresh keeps a held Delete when the key stays Delete, and clears it when the key changes");
 
   // The scenario: the key was Delete and link A was bypassed; the page is left, Options changes
@@ -7288,7 +7289,7 @@ for (const here of [true, false]) {
     });
     ({ a, e } = t.click("https://x.test/a.zip", { deleteKey: true }));
     await t.settle();
-    assert.ok(e.defaultPrevented && a.clicks === 1, "Delete+click A bypasses");
+    assert.ok(!e.defaultPrevented && t.sent.some((m) => m.type === "bypass" && m.url === "https://x.test/a.zip"), "Delete+click A bypasses");
     t.blur();
     t.setRules({ types: "ZIP", capture: true, torrents: true, bypassKey: "Alt" });
     const beforeAsk = t.sent.filter((m) => m.type === "rules").length;

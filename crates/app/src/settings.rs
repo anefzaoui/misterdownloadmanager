@@ -1973,7 +1973,8 @@ static OWN_ROUTE: std::sync::RwLock<mdm_engine::Route> =
     std::sync::RwLock::new(mdm_engine::Route::Any);
 
 /// Options → General → Keys: the key names as the Options, the errors and the Link grabber show
-/// them, in the order of `mdm_ipc::capture::BYPASS_KEYS`.
+/// them, in the order of `mdm_ipc::capture::BYPASS_KEYS` (the Key to hold list offers
+/// [`offered_bypass_key_labels`], without Ctrl on a Mac).
 pub const BYPASS_KEY_LABELS: [&str; 4] = [
     // i18n: Options → General → Keys: the Alt key (Option on a Mac), held while clicking a link to leave its download to the browser
     crate::i18n::mark("Alt"),
@@ -1986,13 +1987,23 @@ pub const BYPASS_KEY_LABELS: [&str; 4] = [
 ];
 
 /// The key's name as the interface shows it ("Alt", "Ctrl", "Shift" or "Del/Delete"), translated
-/// as the keyboard shows key names; Alt for anything else.
+/// as the keyboard shows key names; Alt for anything else (Ctrl on a Mac too).
 pub fn bypass_key_label(key: &str) -> &'static str {
     let at = mdm_ipc::capture::BYPASS_KEYS
         .iter()
         .position(|k| *k == mdm_ipc::capture::clean_bypass_key(key))
         .unwrap_or(0);
     crate::i18n::t(BYPASS_KEY_LABELS[at])
+}
+
+/// The keys Options → General → Keys lists on this platform, as its list shows them, in the
+/// order of `mdm_ipc::capture::OFFERED_BYPASS_KEYS` (no Ctrl on a Mac, where Ctrl+click is the
+/// context menu).
+pub fn offered_bypass_key_labels() -> Vec<&'static str> {
+    mdm_ipc::capture::OFFERED_BYPASS_KEYS
+        .iter()
+        .map(|k| bypass_key_label(k))
+        .collect()
 }
 
 /// The bypass key the errors' and the Link grabber's advice name (Options → General → Keys),
@@ -2724,7 +2735,15 @@ mod tests {
             capture_bypass_key: "Ctrl".into(),
             ..Settings::default()
         };
-        assert_eq!(read(&ctrl).bypass_key(), "Ctrl");
+        assert_eq!(
+            read(&ctrl).bypass_key(),
+            if cfg!(target_os = "macos") {
+                "Alt"
+            } else {
+                "Ctrl"
+            },
+            "Ctrl is not offered on a Mac, where Ctrl+click is the context menu"
+        );
         let del = Settings {
             capture_bypass_key: "Del".into(),
             ..Settings::default()

@@ -2198,7 +2198,7 @@ msgstr "أخذ الملفات التي يفتحها المستعرض أيضا (P
 #. text in the settings
 #. Options → General → Keys: the Alt key (Option on a Mac), held while clicking a link to leave its download to the browser
 msgid "Alt"
-msgstr ""
+msgstr "Alt"
 
 #. text in requestedit.rs
 #. Site rule: check box; on, MDM connects the way a browser does from the first request to these sites, instead of only after a site turned it away ("this site lets only browsers through")
@@ -3796,7 +3796,12 @@ msgstr "كرواتيا"
 #. text in the settings
 #. Options → General → Keys: the Ctrl key, held while clicking a link to leave its download to the browser
 msgid "Ctrl"
-msgstr ""
+msgstr "Ctrl"
+
+#. text in the Options window
+#. Options → General → Keys, under the key list: Ctrl+click and Shift+click still open a new tab or window; with Ctrl or Shift chosen here, a download that starts stays with the browser
+msgid "Ctrl+click and Shift+click still open a new tab or window; with Ctrl or Shift chosen, the download stays with the browser."
+msgstr "لا يزال النقر باستخدام Ctrl أو Shift يفتح علامة تبويب أو نافذة جديدة؛ وعند اختيار Ctrl أو Shift هنا، يبقى التنزيل لدى المستعرض."
 
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -3940,7 +3945,7 @@ msgstr "الحد الأقصى الافتراضي لعدد الاتصالات"
 #. text in the settings
 #. Options → General → Keys: the Delete key (Del on some keyboards), held while clicking a link to leave its download to the browser
 msgid "Del/Delete"
-msgstr ""
+msgstr "Del/Delete"
 
 #. text in the main window's messages (deleting downloads' files); text in a dialog box; button in a dialog box; button in the Options window; text in phonedl.rs; text in phonekit.rs; text in phoneoptions.rs; text in phonesystem.rs; button in rssdlg.rs; text in torrent downloads
 #. button: deletes the category
@@ -5949,7 +5954,7 @@ msgstr "المحفوظات"
 #. Options → General → Keys: the key named by {key} (Alt, Ctrl, Shift or Delete) is held while clicking a link to leave its download to the browser
 #. {key} = a key name such as "Alt" (keep the braces as they are)
 msgid "Hold {key} while clicking a link to let the browser download it instead of Mister Download Manager."
-msgstr ""
+msgstr "اضغط على {key} أثناء النقر فوق ارتباط للسماح للمستعرض بتنزيله بدلاً من Mister Download Manager."
 
 #. text in phone.rs; text in phonebrowser.rs
 #. the phone's bottom bar: the dashboard page (the speed, the counts, the storage)
@@ -6695,11 +6700,11 @@ msgstr "يتم حفظه مع التورنت، في مكان المتتبع. إذ
 #. text in settingsnames.rs
 #. Import settings: Options → General → Keys: the key held while clicking a link to leave its download to the browser
 msgid "Key held while clicking a link to leave it to the browser"
-msgstr ""
+msgstr "المفتاح الذي يُضغط أثناء النقر فوق ارتباط لتركه للمستعرض"
 
 #. text in the Options window
 msgid "Key to hold:"
-msgstr ""
+msgstr "المفتاح:"
 
 #. window title in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 msgid "Keyboard shortcuts"
@@ -11082,7 +11087,12 @@ msgstr "الدرع قيد التشغيل: تم حظر {n} على هذه الصف
 #. text in the settings
 #. Options → General → Keys: the Shift key, held while clicking a link to leave its download to the browser
 msgid "Shift"
-msgstr ""
+msgstr "Shift"
+
+#. text in the Options window
+#. Options → General → Keys, under the key list (Mac): Shift+click still opens a new window; with Shift chosen here, a download that starts stays with the browser
+msgid "Shift+click still opens a new window; with Shift chosen, the download stays with the browser."
+msgstr "لا يزال النقر باستخدام Shift يفتح نافذة جديدة؛ وعند اختيار Shift هنا، يبقى التنزيل لدى المستعرض."
 
 #. text in the Options window; text in settingsnames.rs
 #. Options → General: label for the global keyboard shortcut that shows or hides MDM's main window (#558)
@@ -13046,7 +13056,7 @@ msgstr "أرسل الخادم جزءا غير متوقع من الملف ({detai
 #. why a download failed (#1460): the browser's own download of the link was a file of {size} (such as 117.65 MB), but when MDM asked the server for it, it sent only {sent} (such as 4.65 KB): an error or a notice, not the file. Some links work only once, or only in the browser. {key}: the key held while clicking the link (Alt by default), which leaves the download to the browser
 #. {size} = a file size such as "4.2 MB"; {key} = a key name such as "Alt" (keep the braces as they are)
 msgid "the server sent only {sent} where the browser's file is {size} (a link that works once, or only in the browser): {key}+click the link to let the browser download it"
-msgstr ""
+msgstr "أرسل الخادم {sent} فقط بينما ملف المستعرض هو {size} (رابط يعمل مرة واحدة، أو في المستعرض فقط): انقر فوق الرابط مع الضغط على {key} للسماح للمستعرض بتنزيله"
 
 #. text in errors.rs
 #. why a download failed (#2643): the server sent the file compressed for the way ({coding} is the compression's name, such as gzip, left as is) and what arrived doesn't uncompress: it was damaged or cut short on the way
@@ -13719,7 +13729,7 @@ msgstr "هذا الاختصار قيد الاستخدام بالفعل"
 #. text in errors.rs
 #. {key} = a key name such as "Alt" (keep the braces as they are)
 msgid "this site lets only browsers through; {key}+click the link"
-msgstr ""
+msgstr "يسمح هذا الموقع للمستعرضات فقط بالمرور؛ انقر فوق الرابط مع الضغط على {key}"
 
 #. text in the Download video window
 #. the Download video window on a phone: the site lets only signed-in viewers have this video; the button under it opens the site in MDM's browser to sign in
@@ -15281,11 +15291,6 @@ msgstr "لا تسمح خيارات طاقة Windows بمؤقتات الإيقا�
 msgid "with Add URL"
 msgstr "مع إضافة عنوان URL"
 
-#. text in the Options window
-#. Options → General → Keys, under the key list: Ctrl+click and Shift+click open a new tab or window in a browser; with either chosen here, such a click also leaves the download to the browser
-msgid "With Ctrl or Shift chosen, Ctrl+click and Shift+click also leave the download to the browser, as well as opening a new tab or window."
-msgstr "عند اختيار Ctrl أو Shift، فإن النقر باستخدام Ctrl أو Shift يترك التنزيل أيضًا للمتصفح، كما يفتح علامة تبويب أو نافذة جديدة."
-
 #. text in the Add torrent window
 #. Torrent settings, under "Use the proxy"
 msgid "With it, incoming connections, the DHT and local peers are off."
@@ -15952,7 +15957,7 @@ msgstr "لم يتم تثبيت {kb}: {error}"
 #. Link grabber, a link's status: the remedy from the failure's sentence, for a site whose bot check lets only browsers through; {key} is the key held while clicking the link (Alt by default)
 #. {key} = a key name such as "Alt" (keep the braces as they are)
 msgid "{key}+click the link"
-msgstr ""
+msgstr "انقر على الرابط مع الضغط على {key}"
 
 #. text in the Download video window
 #. in Download video's Sound list: a language's sound track that describes the picture for people who can't see it; {language} is the language's name
