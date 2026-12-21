@@ -2195,6 +2195,7 @@ async fn resume_without_a_digest_learns_it_while_the_other_copy_answers() {
             .is_empty()
     );
     s.set_faults(Faults::parse("rate=1M&digest=1&nodes=2").unwrap());
+    s.clear_log();
     let out = Download::resume(state, Default::default(), fast_opts())
         .unwrap()
         .wait()
@@ -2203,6 +2204,17 @@ async fn resume_without_a_digest_learns_it_while_the_other_copy_answers() {
     let mut want = vec![0; 8 << 20];
     content::fill(30, 0, &mut want);
     assert!(std::fs::read(&out.path).unwrap() == want);
+    // By the digest, not by comparing the copies' bytes (#3486's way, which would ask the other
+    // copy by its own ETag and never learn the digest).
+    tokio::time::timeout(SETTLE, s.settled()).await.unwrap();
+    let log = s.log();
+    assert!(
+        log.iter()
+            .all(|e| !e.if_range.as_deref().is_some_and(|v| v.contains("-n1"))),
+        "{:?}",
+        log.iter().map(|e| e.if_range.clone()).collect::<Vec<_>>()
+    );
+    assert!(log.iter().any(|e| e.status == 206 && e.if_range.is_none()));
 }
 
 /// ... and when no part of its version comes (the file changed on every copy), the wait ends and
@@ -2344,6 +2356,65 @@ async fn copies_with_their_own_etags_whose_bytes_differ_stop_the_download() {
         );
     }
     tokio::time::timeout(SETTLE, s.settled()).await.unwrap();
+}
+
+/// Once the copies are found the same and the ranges go without `If-Range`, a part from a copy
+/// that sends nothing to tell it by (no ETag and no date, or a weak ETag and a date of its own,
+/// its bytes another version's) is refused: the download stops as a changed file, and none of
+/// that copy's bytes are on the disk.
+#[tokio::test]
+async fn a_part_from_an_unknown_copy_is_refused_once_going_by_copies() {
+    for odd in ["none", "weak"] {
+        let s = server("rate=1M").await;
+        let (dir, state) = paused(&s, "/gen/32M/model.gguf?seed=32").await;
+        let part = mdm_engine::naming::part_path(&dir.path().join("model.gguf"));
+        let before = std::fs::read(&part).unwrap();
+        s.set_faults(Faults::parse("rate=1M&nodes=2").unwrap());
+        let dl = Download::resume(state, Default::default(), fast_opts()).unwrap();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        while !dl
+            .snapshot()
+            .events
+            .iter()
+            .any(|e| e.text.contains("going on with both"))
+        {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "{odd}: never compared"
+            );
+            assert!(
+                dl.snapshot().state != mdm_engine::download::State::Failed,
+                "{odd}"
+            );
+            // sleep-ok: the pause between polls of the condition, under a deadline.
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        // Then the CDN adds copies of another version that send nothing to tell them by.
+        s.set_faults(
+            Faults::parse(&format!(
+                "rate=1M&nodes=3&node_bytes=1&node_validators={odd}"
+            ))
+            .unwrap(),
+        );
+        let err = tokio::time::timeout(std::time::Duration::from_secs(60), dl.wait())
+            .await
+            .expect("it ends")
+            .unwrap_err();
+        assert!(
+            matches!(err, mdm_engine::Error::FileChanged),
+            "{odd}: {err}"
+        );
+        let after = std::fs::read(&part).unwrap();
+        let mut own = vec![0; after.len()];
+        content::fill(32, 0, &mut own);
+        for (i, (a, b)) in after.iter().zip(&before).enumerate() {
+            assert!(
+                a == b || *a == own[i],
+                "{odd}: byte {i} is neither the old one nor its copy's"
+            );
+        }
+        tokio::time::timeout(SETTLE, s.settled()).await.unwrap();
+    }
 }
 
 /// A file that really changed on every copy (each answer another ETag and date) leaves no copy of

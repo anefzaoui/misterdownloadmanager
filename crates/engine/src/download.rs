@@ -7274,21 +7274,35 @@ async fn request(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Result<Body,
     if head.status.is_success() && !ctx.web_page_ok && is_web_page(&head.headers) {
         return Err(Error::GotWebPage);
     }
+    // Another copy's whole answer, with a digest, where the download has none yet to compare it
+    // with: another connection's validated part may teach it in a moment (#1577), and the answer
+    // is then judged by it (`copy_by_digest`). Before the copies' bytes are compared
+    // (`other_copy`), which would leave the download without the digest; that comparison is for
+    // when none comes.
+    if head.status == StatusCode::OK && unproven_copy(ctx, if_range.as_ref(), &head) {
+        await_digest(ctx).await?;
+    }
     // #2730, #3486: another copy of the file under validators of its own (a CDN's origins or
     // edge servers, each with its own date, and ETag if any): its bytes are compared with the
     // download's copy's before any of it is taken. The same, the ranges go on with both; else it
     // is another version, as before.
-    if let Some(theirs) = other_copy(ctx, target, &head) {
-        drop(body);
-        return match vet_copy(ctx, target, &theirs).await? {
-            true => Err(Error::RangesUnavailable),
-            false => Err(Error::FileChanged),
-        };
-    }
-    // Another copy's whole answer, with a digest, where the download has none yet to compare it
-    // with: another connection's validated part may teach it in a moment (#1577).
-    if head.status == StatusCode::OK && unproven_copy(ctx, if_range.as_ref(), &head) {
-        await_digest(ctx).await?;
+    match other_copy(ctx, target, &head) {
+        Some(OtherCopy::Vet(theirs)) => {
+            drop(body);
+            return match vet_copy(ctx, target, &theirs).await? {
+                true => Err(Error::RangesUnavailable),
+                false => Err(Error::FileChanged),
+            };
+        }
+        Some(OtherCopy::Unknown) => {
+            drop(body);
+            ctx.shared.event(format!(
+                "{} sent a part of the file from a copy that can't be compared with the download's",
+                target.url.host_str().unwrap_or("?")
+            ));
+            return Err(Error::FileChanged);
+        }
+        None => {}
     }
     match head.status {
         // A part of another file: its whole file's digest isn't the download's (#1577).
@@ -7531,60 +7545,79 @@ async fn take_bytes(ctx: &Ctx, mut body: Body, want: usize) -> Result<Vec<u8>, E
 /// copy answers is the CDN's choice, connection by connection.
 const COPY_TRIES: usize = 8;
 
-/// The validator of the copy an answer comes from, when it is another copy than the download's
-/// under validators of its own: its strong ETag, else its date. #2730: gedown.360safe.com's CDN
-/// keeps one copy of an upload on each of its origins, written a minute apart, sends no ETag, and
-/// answers an `If-Range` by one copy's date from the other with the whole file. #3486, #3535: a
-/// CDN whose edge servers each keep their own copy, each with an ETag and a date of its own (a
+/// What [`other_copy`] makes of an answer.
+#[derive(Debug, PartialEq, Eq)]
+enum OtherCopy {
+    /// Another copy of the file under this validator of its own (its strong ETag, else its
+    /// date): its bytes are compared with the download's copy's (`vet_copy`).
+    Vet(String),
+    /// A part from a copy that can't be told for the download's: it carries no validator to ask
+    /// it by (none, or a weak ETag without a date) while the ranges go without `If-Range`.
+    Unknown,
+}
+
+/// Whether an answer comes from another copy than the download's. #2730: gedown.360safe.com's
+/// CDN keeps one copy of an upload on each of its origins, written a minute apart, sends no ETag,
+/// and answers an `If-Range` by one copy's date from the other with the whole file. #3486, #3535:
+/// a CDN whose edge servers each keep their own copy, each with an ETag and a date of its own (a
 /// file server's ETag is often made of the file's date and size), does the same with ETags.
-/// Once ranges are known to work, the whole file (200) at its length from a copy the download
-/// doesn't know (`Validators::knows_etag`, `knows_date`); once ranges go without `If-Range`
-/// (`Validators::by_copies`), a part (206) of the file from such a copy too. None: not that,
-/// judged as before (an answer under the download's date with another ETag is `per_node_etag`'s;
-/// a download with a digest has its own rules, #1577; an ETag from another host is
-/// `other_server_copy`'s; the browser-like connection and a form's POST are asked as they were).
-fn other_copy(ctx: &Ctx, target: &Target, head: &Head) -> Option<String> {
+/// - Once ranges are known to work, the whole file (200) at its length from a copy the download
+///   doesn't know (`Validators::knows_etag`, `knows_date`) is compared.
+/// - Once ranges go without `If-Range` (`Validators::by_copies`), nothing vouches for a part
+///   (206) but the copy it comes from: it is taken only under a known strong ETag or a known
+///   date, whatever its host; any other is compared, or refused when it carries nothing to ask
+///   it by (or no total length that is the file's).
+///
+/// None: not that, judged as before (an answer under the download's date with another ETag is
+/// `per_node_etag`'s; a download with a digest has #1577's rules, and one without meets this only
+/// after waiting for it, `await_digest`; an
+/// ETag from another host is `other_server_copy`'s; the browser-like connection and a form's
+/// POST are asked as they were).
+fn other_copy(ctx: &Ctx, target: &Target, head: &Head) -> Option<OtherCopy> {
     if ctx.browser.is_some() || target.post.is_some() || target.mirror.is_some() {
         return None;
     }
-    let etag = header_str(&head.headers, header::ETAG).map(str::trim);
+    let host = target.url.host_str();
+    let etag = header_str(&head.headers, header::ETAG)
+        .map(str::trim)
+        .filter(|e| crate::state::is_strong_etag(e));
     let date = header_str(&head.headers, header::LAST_MODIFIED)
         .map(str::trim)
         .filter(|d| httpdate::parse_http_date(d).is_ok());
-    let (theirs, by_copies) = {
-        let v = ctx.validators.lock().unwrap();
-        if v.by_digest
-            || !v.digests.is_empty()
-            || v.etag
-                .as_ref()
-                .is_some_and(|_| v.etag_host.as_deref() != target.url.host_str())
-            || v.own_validator(target.url.host_str()).is_none()
-            || etag.is_some_and(|e| v.knows_etag(e))
-            || date.is_some_and(|d| v.knows_date(d))
-        {
-            return None;
-        }
-        let theirs = match etag {
-            Some(e) if crate::state::is_strong_etag(e) => e,
-            // A weak ETag: the server says its copies' bytes may differ; nothing to ask it by.
-            Some(_) => return None,
-            None => date?,
-        };
-        (theirs.to_owned(), v.by_copies())
-    };
-    let the_file = match head.status {
-        // Asked with `If-Range`, a part is the server's to vouch for, as before; asked without
-        // one (copies found the same, `by_copies`), it must come from one of them.
+    let v = ctx.validators.lock().unwrap();
+    if v.by_digest || !v.digests.is_empty() {
+        return None;
+    }
+    let known = etag.is_some_and(|e| v.knows_etag(e)) || date.is_some_and(|d| v.knows_date(d));
+    let theirs = etag.or(date).map(str::to_owned);
+    match head.status {
+        // Asked with `If-Range`, a part is the server's to vouch for, as before.
+        StatusCode::PARTIAL_CONTENT if !v.by_copies() || known => None,
         StatusCode::PARTIAL_CONTENT => {
-            by_copies
-                && matches!(parse_content_range(&head.headers), Ok((.., Some(t))) if t == ctx.size)
+            let whole =
+                matches!(parse_content_range(&head.headers), Ok((.., Some(t))) if t == ctx.size);
+            Some(match theirs.filter(|_| whole) {
+                Some(t) => OtherCopy::Vet(t),
+                None => OtherCopy::Unknown,
+            })
         }
         StatusCode::OK => {
-            ctx.ranges.load(Ordering::SeqCst) == RANGES_YES && head.len == Some(ctx.size)
+            // A weak ETag: the server says its copies' bytes may differ.
+            if known
+                || (header_str(&head.headers, header::ETAG).is_some() && etag.is_none())
+                || v.etag
+                    .as_ref()
+                    .is_some_and(|_| v.etag_host.as_deref() != host)
+                || v.own_validator(host).is_none()
+                || ctx.ranges.load(Ordering::SeqCst) != RANGES_YES
+                || head.len != Some(ctx.size)
+            {
+                return None;
+            }
+            theirs.map(OtherCopy::Vet)
         }
-        _ => false,
-    };
-    the_file.then_some(theirs)
+        _ => None,
+    }
 }
 
 /// Whether a validator is an ETag (`"…"`), not a date.
