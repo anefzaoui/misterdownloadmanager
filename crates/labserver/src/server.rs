@@ -472,6 +472,7 @@ impl LabServer {
             .route("/dl/{token}", get(spent_once))
             .route("/assets/{file}", get(pages::asset))
             .route("/hls/master.m3u8", get(streams::hls_master))
+            .route("/hls/subs.m3u8", get(streams::hls_subs_master))
             .route("/hls/broken-audio.m3u8", get(streams::hls_broken_master))
             .route("/hls/{track}/{file}", get(streams::hls_file))
             .route("/hlsg/{site}/master.m3u8", get(streams::hlsg_master))
@@ -872,6 +873,8 @@ GET|HEAD /gen/{size}[/{name}]?seed=N&<file params>&<faults>   size: 12345, 64K, 
     nodes=N        a CDN in front of N copies (as node=): request n gets copy (n-1) mod N
     node_bytes=1   with node= or nodes=: each copy but the first has bytes of its own (another
                    version at the same size), not the same bytes
+    node_validators=weak|none  with node= or nodes=: each copy but the first sends a weak ETag,
+                   or neither ETag nor Last-Modified
     digest=1       x-oss-hash-crc64ecma on every answer: the file's version, the same on every
                    copy (a stand-in value, not the bytes' CRC; etag_change_every changes it)
     content_md5=wrong|BASE64  a whole file's answer (200) carries that Content-MD5: wrong is the
@@ -1005,6 +1008,7 @@ GET /page?<any of>
                    #player3), which fetches /hls/master.m3u8, /dash/manifest.mpd or
                    /dash/protected.mpd, the first variant's and the audio's playlists and every
                    segment, then sets <body data-stream=done> once all are (or error)
+    hlssubs=1      a player for /hls/subs.m3u8, the HLS stream with German subtitles (#2731)
     hlsg=SITE      a player for http://SITE/hlsg/<this page's host>/master.m3u8 (another site's
                    address for this page's stream: localhost:PORT for a page on 127.0.0.1, and
                    back), which serves it only to this page's Origin and Referer (#900)
@@ -1040,6 +1044,8 @@ STREAMS  3 segments of 4 s per track. HLS: real MPEG-TS, a grey H.264 picture (2
 GET /hls/master.m3u8   two variants (720p: 1280x720, 1280000 b/s; 360p: 640x360, 640000 b/s)
     and an audio rendition (GROUP-ID="aud"): /hls/{720p,360p,audio}/index.m3u8 -> seg0..2.ts
     of 48128, 24064, 6016 bytes (application/vnd.apple.mpegurl, video/mp2t)
+GET /hls/subs.m3u8     the same with German subtitles, a WebVTT rendition (GROUP-ID="subs"):
+    /hls/subs/de.m3u8 -> de.vtt (text/vtt, two cues), as a video site lists its subtitles (#2731)
 GET /hls/{720p,360p,audio}/long.m3u8  one track five minutes long (seg0..74.ts), to watch with
     Preview while it downloads under a rate limit (#2541); longenc.m3u8 the same, AES-128
     (enc.m3u8: the three pieces so, with key.bin). Any of these files with coding=gzip|deflate
@@ -2207,10 +2213,15 @@ pub(crate) async fn serve(
         Some(k) => (n - 1) % k,
         None => f.node.unwrap_or(0),
     };
-    let etag = etag.map(|e| match node {
-        0 => e,
-        n => format!("{}-n{n}\"", e.trim_end_matches('"')),
+    // `node_validators`: another copy's weak ETag, or no validators at all.
+    let node_validators = f.node_validators.as_deref().filter(|_| node != 0);
+    let etag = etag.and_then(|e| match (node, node_validators) {
+        (0, _) => Some(e),
+        (_, Some("none")) => None,
+        (n, Some("weak")) => Some(format!("W/{}-n{n}\"", e.trim_end_matches('"'))),
+        (n, _) => Some(format!("{}-n{n}\"", e.trim_end_matches('"'))),
     });
+    let dated = node_validators != Some("none");
     let last_modified = httpdate::fmt_http_date(
         UNIX_EPOCH + Duration::from_secs(1_790_000_000 + generation * 60 + node * 12),
     );
@@ -2219,7 +2230,7 @@ pub(crate) async fn serve(
     let if_range_ok = entry
         .if_range
         .as_deref()
-        .is_none_or(|v| Some(v) == etag.as_deref() || v == last_modified);
+        .is_none_or(|v| Some(v) == etag.as_deref() || (dated && v == last_modified));
     let mut range = None;
     // A syntactically invalid Range is ignored (RFC 9110 §14.2), as is a multi-range request.
     if f.no_range != Some(true)
@@ -2280,7 +2291,9 @@ pub(crate) async fn serve(
         if no_length.is_none() {
             builder = builder.header(header::CONTENT_LENGTH, end - start);
         }
-        builder = builder.header(header::LAST_MODIFIED, &last_modified);
+        if dated {
+            builder = builder.header(header::LAST_MODIFIED, &last_modified);
+        }
     }
     if f.no_range != Some(true) && !q.endless {
         builder = builder.header(header::ACCEPT_RANGES, "bytes");

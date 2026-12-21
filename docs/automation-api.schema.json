@@ -916,7 +916,7 @@
         },
         "show": {
           "default": null,
-          "description": "`/show <window>` (beyond IDM): the running app opens one of its windows by name, for\nscreenshots and scripted checks (tools/lab/docs-shots.ps1): `addurl`, `batch`, `find`,\n`scheduler`, `about`, `language`, `shortcuts`, `speedlimit`, `properties`, `delete`,\n`progress`, `existing-files`, `video-page`, `video-helpers`, `video-subs`,\n`torrent-settings`, `add-trackers`, `menu` (the first download's right-click menu),\n`options[:general|types|saveto|downloads|connection|proxy|logins|sounds|regional|panels]`.",
+          "description": "`/show <window>` (beyond IDM): the running app opens one of its windows by name, for\nscreenshots and scripted checks (tools/lab/docs-shots.ps1): `addurl`, `batch`, `find`,\n`scheduler`, `about`, `language`, `shortcuts`, `speedlimit`, `properties`, `delete`,\n`progress`, `existing-files`, `video-page`, `video-helpers`, `video-subs`,\n`torrent-settings[:general|sharing|connection|peers|trackers|own-trackers|banned]`,\n`add-trackers`, `menu` (the first download's right-click menu),\n`options[:general|types|saveto|downloads|connection|proxy|logins|sounds|regional|panels]`.",
           "type": [
             "string",
             "null"
@@ -1326,6 +1326,10 @@
           "description": "One of [`lookup`]'s states.",
           "type": "string"
         },
+        "subs_only": {
+          "description": "`ready`: the video has subtitles to save alone, so the menu may offer \"Subtitles only\"\n(#2731, [`crate::VideoPick::subs_only`]). False from an app older than the field.",
+          "type": "boolean"
+        },
         "subtitles": {
           "description": "`ready`: subtitle tracks offered for this video (uploader, browser-captured external,\nand automatic captions).",
           "items": {
@@ -1402,6 +1406,10 @@
             "string",
             "null"
           ]
+        },
+        "subs_only": {
+          "description": "The menu's \"Subtitles only\" (#2731): the video's subtitles alone, as the Download video\nwindow's choice saves them, instead of a quality; in `sub_lang` when one was picked, else\nthe language the window would pick. Sent only when the look-up's answer offered it\n([`api::VideoLookupAnswer::subs_only`]), with `choice` [`SUBS_ONLY_CHOICE`].",
+          "type": "boolean"
         },
         "token": {
           "default": "",

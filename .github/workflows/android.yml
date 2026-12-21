@@ -275,10 +275,11 @@ jobs:
 
       # The Play release notes built from CHANGELOG.md (release-meta.mjs): Play's limit, whole
       # entries only, nothing the Play edition doesn't do (#2552); the coming release's entries
-      # read from changes/ as tools/release/changelog.py reads them (changelog-cases.json).
-      - name: Play release notes
+      # read from changes/ as tools/release/changelog.py reads them (changelog-cases.json). And
+      # the GitHub release's Android files (attach-release.mjs): their names and SHA256SUMS.
+      - name: Play release notes, release files
         if: matrix.edition == 'full'
-        run: node --test tools/android/release-meta.test.mjs
+        run: node --test tools/android/release-meta.test.mjs tools/android/attach-release.test.mjs
 
       - name: Rust for Android
         run: |
@@ -565,7 +566,7 @@ jobs:
           if-no-files-found: warn
 
   # The release pipeline the maintainer signs with (android/RELEASING.md), run here without the
-  # key: the Play edition's AAB and the full edition's APKs, unsigned, through the same script
+  # key: the Play edition's AAB and the full edition's APK, unsigned, through the same script
   # (tools/android/build-android.mjs release --unsigned), then checked as the stores read them
   # (tools/android/verify-release.mjs: bundletool validate, API 36, no REQUEST_INSTALL_PACKAGES,
   # no locked orientation, no updater in the Play edition). The signing key never comes here: no
@@ -576,7 +577,8 @@ jobs:
   # emulator's ABI only, and its libmdm.so is the `apk` job's (`--native`): the same cargo-ndk
   # build (crates/android, each edition's features, the android-ci profile, x86_64, API 26) that
   # job's Gradle run made for the debug APKs, so it is compiled once. Everything after it (the
-  # Gradle release runs, the AAB, the APKs, their checks) is as before.
+  # Gradle release runs, the AAB, the APK, their checks) is as before. (Main's APK is the
+  # universal one a release publishes; a pull request's, for x86_64 alone, is named for it.)
   release:
     name: Release build (unsigned)
     needs: [plan, apk]

@@ -3018,17 +3018,32 @@ const videoPageOn = (() => {
     const off = await message(listeners, { type: "media", tab: 2 }, popup);
     assert.deepEqual([off.keptOff, off.streamed], [false, true], "elsewhere it isn't kept off");
   }
-  // A page's short sound isn't listed as its media (a click, a voice-search chime), a real file is.
+  // #3572: the sounds a page played are listed from MDM's Options → File types → "Don't take
+  // files smaller than", even 0 (a 50 KB sound effect); while MDM hasn't answered, from 64 KB (a
+  // click, a voice-search chime).
   {
-    const { api, listeners } = fakeApi({ firefox: false });
-    load(api, false);
-    const sound = (url, length) => listeners.responseStarted({ tabId: 3, frameId: 0, type: "media", url, statusCode: 200, responseHeaders: [{ name: "content-type", value: "audio/mpeg" }, { name: "content-length", value: String(length) }] });
-    sound("https://x.test/open.mp3", 6000);
-    sound("https://x.test/song.mp3", 5 << 20);
-    await settle();
-    const popup = { id: "ours", url: api.runtime.getURL("popup.html") };
-    const list = await message(listeners, { type: "media", tab: 3 }, popup);
-    assert.deepEqual(list.media.map((m) => m.url), ["https://x.test/song.mp3"]);
+    const listed = async (opts, remote = null) => {
+      const { api, listeners } = fakeApi({ firefox: false, ...opts });
+      if (remote) await api.storage.local.set({ remote });
+      load(api, false);
+      const sound = (url, length) => listeners.responseStarted({ tabId: 3, frameId: 0, type: "media", url, statusCode: 200, responseHeaders: [{ name: "content-type", value: "audio/mpeg" }, { name: "content-length", value: String(length) }] });
+      sound("https://x.test/open.mp3", 6000);
+      sound("https://x.test/sfx50.mp3", 50 << 10);
+      sound("https://x.test/sfx101.mp3", 101 << 10);
+      sound("https://x.test/song.mp3", 5 << 20);
+      await settle();
+      const popup = { id: "ours", url: api.runtime.getURL("popup.html") };
+      const list = await message(listeners, { type: "media", tab: 3 }, popup);
+      return list.media.map((m) => m.url.replace("https://x.test/", ""));
+    };
+    assert.deepEqual(await listed({}), ["open.mp3", "sfx50.mp3", "sfx101.mp3", "song.mp3"], "MDM's minimum at 0: every sound the page played");
+    assert.deepEqual(await listed({ rules: { minKb: 100 } }), ["sfx101.mp3", "song.mp3"], "MDM's minimum at 100 KB");
+    assert.deepEqual(await listed({ rules: { minKb: 200 } }), ["song.mp3"], "MDM's minimum at 200 KB: a 101 KB sound too");
+    assert.deepEqual(await listed({ host: false }), ["sfx101.mp3", "song.mp3"], "MDM not reached: from 64 KB");
+    // Another computer's MDM chosen (Send downloads to): its minimum isn't known here.
+    assert.deepEqual(await listed({ host: false }, { url: "https://other.test:8463/", token: "t" }), ["sfx101.mp3", "song.mp3"], "another MDM: from 64 KB");
+    // The same with this computer's rules (at 0) stored from before: they aren't the other MDM's.
+    assert.deepEqual(await listed({}, { url: "https://other.test:8463/", token: "t" }), ["sfx101.mp3", "song.mp3"], "another MDM, this one's rules stored: from 64 KB");
   }
   ok("in-place navigation and YouTube's player: the video playing now, or nothing");
 }
@@ -4176,6 +4191,51 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
     const look = { token: "lookup-one", picked: false, choices: [{ label: "720p MP4" }] };
     await context.pick({}, look, 0);
     assert.deepEqual(messages, [{ type: "video-pick", token: "lookup-one", choice: 0 }]);
+    // #2731: the menu's Subtitles only: the window's choice instead of the row's, with the
+    // subtitles picked among the menu's chips, else none named (MDM picks the language).
+    {
+      const subsLook = (token) => ({ state: "ready", subs_only: true, token, picked: false, choices: [{ label: "720p MP4" }], subtitles: [{ code: "de", label: "German" }, { code: "en", label: "English", automatic: true }] });
+      const SUBS = 1048576;
+      const sent = [];
+      const said = [];
+      const c2 = { ...context, subPick: undefined, subPickAuto: false, showFlash: (a, l, words) => said.push(words), send: async (m) => { sent.push({ ...m }); return { lookup: { state: "sent" } }; } };
+      vm.createContext(c2);
+      vm.runInContext(["qualityName", "replyState", "lookupAction", "playedJob", "pick", "subsOnlyOffered"].map(fn).join("\n"), c2);
+      await c2.pick({}, subsLook("s1"), SUBS, true);
+      assert.deepEqual(sent.at(-1), { type: "video-pick", token: "s1", choice: SUBS, subsOnly: true }, "no language named: MDM picks");
+      c2.subPick = "";
+      await c2.pick({}, subsLook("s2"), SUBS, true);
+      assert.deepEqual(sent.at(-1), { type: "video-pick", token: "s2", choice: SUBS, subsOnly: true }, "None among the chips: MDM picks too");
+      c2.subPick = "en";
+      c2.subPickAuto = true;
+      await c2.pick({}, subsLook("s3"), SUBS, true);
+      assert.deepEqual(sent.at(-1), { type: "video-pick", token: "s3", choice: SUBS, subsOnly: true, subLang: "en", subAuto: true }, "the chip picked");
+      assert.deepEqual(said, ["video_subs_only", "video_subs_only", "video_subs_only"], "the button says what it saved");
+      // This add-on with an older MDM (0.6.0's look-ups never say subs_only): nothing is sent,
+      // not even a quality; and the place it names is past every menu's (0.6.0 takes < 96 and
+      // refuses the rest), so no MDM can read it as a quality.
+      const older = { ...subsLook("old"), subs_only: undefined };
+      const before = sent.length;
+      await c2.pick({}, older, SUBS, true);
+      assert.equal(sent.length, before, "an older MDM's look-up: no Subtitles only pick");
+      assert.equal(older.picked, false);
+      assert.ok(source.includes("const SUBS_ONLY_CHOICE = 1048576;") && SUBS >= 96, "the place no menu has");
+      // An older add-on with this MDM: it never sends subsOnly, and its quality picks are as
+      // before (the app's side: videolookup's subtitles_only_from_the_menu).
+      // Offered once the look-up says so, never before it ends, from an older app or for a file.
+      const offered = c2.subsOnlyOffered;
+      assert.equal(offered({ state: "ready", token: "t", subs_only: true }), true);
+      for (const l of [null, { state: "pending", token: "t", subs_only: true }, { state: "ready", token: "t" }, { state: "ready", token: "t", subs_only: false }, { state: "ready", token: "", subs_only: true }, { state: "ready", token: "t", subs_only: true, file: "a.mp4" }]) {
+        assert.equal(offered(l), false, JSON.stringify(l));
+      }
+      // The menu's item: hidden until then, under "Download a part from here...", and its click
+      // picks the window's choice from the same look-up.
+      assert.ok(/data-act="part">[\s\S]*?<\/button>\s*<button role="menuitem" data-act="subs" hidden>/.test(source), "its item, hidden, under the part's");
+      assert.ok(source.includes('item("subs").hidden = !subsOnlyOffered(look);'), "shown as the look-up says");
+      assert.ok(/if \(act === "subs"\) return download\(\{ subsOnly: true, token:/.test(source), "its click downloads from the look-up");
+      assert.ok(/if \(row && row\.subsOnly\) \{\s*if \(!subsOnlyOffered\(l\)\) return setStatus\([^;]*;\s*return await pick\(j, l, SUBS_ONLY_CHOICE, true\);/.test(fn("download")), "as the window's Subtitles only, only where the app offered it");
+      ok("#2731: the video button's menu offers Subtitles only when its look-up found subtitles, and sends it with the language picked, else none");
+    }
     assert.equal(statuses.at(-1).text, "video_sent");
     const busyLook = { token: "lookup-two", picked: false, choices: [{}] };
     context.send = async () => ({ lookup: { state: "busy" } });
@@ -4557,6 +4617,73 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
   const pickSource = fn("pick");
   assert.ok(/type: "video-pick", token: l\.token, choice: i/.test(pickSource), "a pick: the token and the row's number");
   assert.ok(/subLang: subPick/.test(pickSource) && /subAuto: true/.test(pickSource), "a chosen subtitle goes with the pick");
+  // The menu's subtitle chips: fillFilters is given the video's look-up. The page's own look()
+  // (the pointer's scan, a function) has no subtitles, which left the chips out (0.6.0). The chip
+  // shown checked is the app's `default_sub` (snake_case, as the app sends it), else "None".
+  // Only from an app that says `subs_only` (0.6.1 on): 0.6.0's host turns "None" into Options'
+  // subtitles, so with it the menu stays as in 0.6.0, without chips.
+  {
+    const el = (tag) => ({
+      localName: tag, children: [], dataset: {}, attrs: {}, className: "", textContent: "", hidden: false,
+      setAttribute(k, v) { this.attrs[k] = String(v); },
+      append(...c) { this.children.push(...c); },
+    });
+    const filters = { hidden: true, children: [], replaceChildren(...c) { this.children = c; } };
+    const context = { document: { createElement: el }, filters, t: (k) => k, subPick: undefined, look: null };
+    vm.createContext(context);
+    // As on the page: a top-level look() beside fillFilters.
+    vm.runInContext(`function look() {}\nconst span = (cls, text) => Object.assign(document.createElement("span"), { className: cls, textContent: text });\nfunction filterGroups() { return []; }\n${fn("fillFilters")}\nglobalThis.fill = (l) => fillFilters({}, l);`, context);
+    const chips = (l) => {
+      context.fill(l);
+      const g = filters.children.find((x) => x.attrs["aria-label"] === "video_subs");
+      return g ? g.children.filter((b) => b.localName === "button").map((b) => [b.dataset.sub, b.attrs["aria-checked"] === "true", b.dataset.auto === "1"]) : null;
+    };
+    const subtitles = [{ code: "de", label: "German" }, { code: "en", label: "English", automatic: true }];
+    assert.equal(chips({ subtitles, default_sub: "de" }), null, "an app without subs_only (0.6.0): no chips");
+    assert.equal(filters.hidden, true, "nothing shown");
+    const flag = { subs_only: true };
+    assert.deepEqual(chips({ ...flag, subtitles, default_sub: "de" }), [["", false, false], ["de", true, false], ["en", false, true]], "the chips, the app's choice checked");
+    assert.equal(filters.hidden, false, "shown");
+    assert.deepEqual(chips({ ...flag, subtitles }), [["", true, false], ["de", false, false], ["en", false, true]], "no choice from the app: None");
+    assert.deepEqual(chips({ ...flag, subtitles, defaultSub: "de" }).map((c) => c[1]), [true, false, false], "the field is default_sub");
+    context.subPick = "en";
+    assert.deepEqual(chips({ ...flag, subtitles, default_sub: "de" }).map((c) => c[1]), [false, false, true], "the chip clicked stays checked");
+    context.subPick = undefined;
+    assert.equal(chips({ ...flag, choices: [{}] }), null, "no subtitles: no chips");
+    assert.ok(fn("fillMenu").includes("fillFilters(m.kept, look)"), "fillMenu gives fillFilters the video's look-up");
+  }
+  // Each version mix, as the pick sends it: no chip clicked sends what an add-on without chips
+  // always sent (no subLang: the app's Options choice, the chip shown checked); a chip clicked
+  // adds subLang (and subAuto for automatic captions); "None" sends an empty one, which the
+  // host passes on as none. To an app without subs_only (0.6.0: no chips) nothing new is sent,
+  // even with a chip's choice left over.
+  {
+    const messages = [];
+    const context = {
+      LOOKUP_MS: 60000, t: (key) => key, endStatus() {}, within: (promise) => promise,
+      setStatus() {}, showFlash() {}, useWindow() {}, subPick: undefined, subPickAuto: false,
+      send: async (message) => { messages.push({ ...message }); return { lookup: { state: "sent" } }; },
+    };
+    vm.createContext(context);
+    vm.runInContext(["qualityName", "replyState", "lookupAction", "playedJob", "pick"].map(fn).join("\n"), context);
+    const lk = (token, subsOnly = true) => ({ token, picked: false, choices: [{ label: "720p MP4" }], subtitles: [{ code: "de", label: "German" }, { code: "en", label: "English", automatic: true }], default_sub: "de", ...(subsOnly ? { subs_only: true } : {}) });
+    await context.pick({}, lk("c1"), 0);
+    assert.deepEqual(messages.at(-1), { type: "video-pick", token: "c1", choice: 0 }, "no chip clicked: as before");
+    context.subPick = "de";
+    await context.pick({}, lk("c2"), 0);
+    assert.deepEqual(messages.at(-1), { type: "video-pick", token: "c2", choice: 0, subLang: "de" });
+    context.subPick = "en";
+    context.subPickAuto = true;
+    await context.pick({}, lk("c3"), 0);
+    assert.deepEqual(messages.at(-1), { type: "video-pick", token: "c3", choice: 0, subLang: "en", subAuto: true });
+    context.subPick = "";
+    await context.pick({}, lk("c4"), 0);
+    assert.deepEqual(messages.at(-1), { type: "video-pick", token: "c4", choice: 0, subLang: "" }, "None: none");
+    context.subPick = "de";
+    context.subPickAuto = false;
+    await context.pick({}, lk("c5", false), 0);
+    assert.deepEqual(messages.at(-1), { type: "video-pick", token: "c5", choice: 0 }, "an app without subs_only (0.6.0): as before");
+  }
   assert.equal(source.split('"video-lookup"').length, 2, "one lookup message");
   // #703: asked as the button shows, once it stayed a moment over the same video (previews the
   // pointer only crosses aren't), one per video for the page's life; a plain file never.
@@ -7726,6 +7853,56 @@ const MP4 = (() => {
   ok("#2324: a sound the page fetched and plays from memory goes as its sound player's own file, never listed");
 }
 
+// #3572: a page's own short sound (an <audio>'s 6 KB chime) is listed while MDM's minimum is 0,
+// but the button never offers it as what the tab played, and a page whose player streams still
+// says so beside it.
+{
+  const page = "https://tube.test/watch";
+  const tabs = { 6: { id: 6, url: page, title: "Watch", incognito: false } };
+  const frames = { 0: { href: page, players: [{ src: "blob:https://tube.test/1" }] } };
+  const { api, listeners } = fakeApi({ firefox: false, tabs, frames });
+  load(api, false);
+  listeners.tabUpdated(6, { url: page });
+  await settle();
+  listeners.responseStarted(res("https://tube.test/s/chime.mp3", "media", H("audio/mpeg", { "Content-Length": "6000" }), { tabId: 6 }));
+  await settle();
+  const listed = await popupAsk(listeners, { type: "media", tab: 6 });
+  assert.deepEqual([listed.media.map((m) => m.url), listed.streamed], [["https://tube.test/s/chime.mp3"], true], "listed, and the streamed player still said");
+  const message = (m) => new Promise((r) => listeners.message(m, { id: "ours", url: page, frameId: 0, tab: tabs[6] }, (x) => r(JSON.parse(JSON.stringify(x)))));
+  assert.deepEqual(await message({ type: "video-played", duration: 1, height: 0, audio: true, began: 0, nextBegan: 0, alone: true }), {}, "never the button's sound");
+  ok("#3572: a page's chime listed at MDM's minimum 0, never the button's, the streamed player still said");
+}
+
+// #3572: a page's short sounds never push its video out of the tab's media (a dictionary's page
+// playing 61 different 10 KB pronunciations after its lesson video): the video is still listed,
+// sent from the list and read by the button as what the tab played; a short file's header is
+// never read for the button.
+{
+  const page = "https://words.test/entry";
+  const tabs = { 7: { id: 7, url: page, title: "Entry", incognito: false } };
+  const { api, listeners } = fakeApi({ firefox: false, tabs });
+  load(api, false);
+  listeners.tabUpdated(7, { url: page });
+  await settle();
+  const V = "https://words.test/v/lesson.mp4";
+  const T = "https://words.test/v/tick.mp4";
+  listeners.responseStarted(res(V, "media", H("video/mp4", { "Content-Length": String(5 << 20) }), { tabId: 7 }));
+  for (let i = 0; i < 61; i++) listeners.responseStarted(res(`https://words.test/say/${i}.mp3`, "media", H("audio/mpeg", { "Content-Length": "10240" }), { tabId: 7 }));
+  listeners.responseStarted(res(T, "media", H("video/mp4", { "Content-Length": "6000" }), { tabId: 7 }));
+  await settle();
+  const listed = (await popupAsk(listeners, { type: "media", tab: 7 })).media.map((m) => m.url);
+  assert.ok(listed.includes(V), `the video still listed (${listed.length} listed, first ${listed[0]})`);
+  assert.ok(listed.includes(T) && listed.length <= 60, `the newest short files listed, within the cap (${listed.length})`);
+  const message = (m) => new Promise((r) => listeners.message(m, { id: "ours", url: page, frameId: 0, tab: tabs[7] }, (x) => r(JSON.parse(JSON.stringify(x)))));
+  fetched.length = 0;
+  await message({ type: "video-played", duration: 30, height: 720, audio: false, alone: true });
+  const read = fetched.map(([u]) => u);
+  assert.ok(read.includes(V), `the video read as the button's candidate (read: ${JSON.stringify(read)})`);
+  assert.ok(!read.includes(T), "a short file's header never read");
+  assert.equal((await popupAsk(listeners, { type: "media-download", tab: 7, url: V })).ok, true, "sent from the list");
+  ok("#3572: a page's short sounds never push its video out of the list or the button's files");
+}
+
 // #1092: Douyin names its posts (a slide's data-e2e-vid, ?modal_id=), and the button asks what the
 // tab played only after a look-up found nothing.
 {
@@ -8524,6 +8701,11 @@ const until = async (what, ms, check) => {
   await askMsg(listeners, { type: "video-pick", token: "t-sub", choice: 0, subLang: "ext:0", subAuto: true }, from);
   const pk = natives(calls).find((x) => x.videoPick);
   assert.deepEqual(pk.videoPick, { token: "t-sub", choice: 0, subLang: "ext:0", subAuto: true });
+  // #2731: the menu's Subtitles only goes to the host as asked; nothing else turns it on.
+  await askMsg(listeners, { type: "video-pick", token: "t-sub", choice: 1048576, subsOnly: true }, from);
+  assert.deepEqual(natives(calls).filter((x) => x.videoPick).at(-1).videoPick, { token: "t-sub", choice: 1048576, subsOnly: true });
+  await askMsg(listeners, { type: "video-pick", token: "t-sub", choice: 0, subsOnly: "yes" }, from);
+  assert.deepEqual(natives(calls).filter((x) => x.videoPick).at(-1).videoPick, { token: "t-sub", choice: 0 });
 }
 // #2639: e2e.mjs refuses to wipe an E2E_WORK folder it didn't create, and rejects roots, the
 // repository and user folders.
