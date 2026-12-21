@@ -394,6 +394,8 @@ right-to-left window.
   speed**), a preview pane, drag finished files out, greyed-out downloads whose file is gone
   ([how](docs/download-list.md)). Deleted files go to the **Recycle Bin** (the Trash on macOS and
   Linux), or for good if you ask.
+- **Copies links back out**: right-click a download → **Copy address**, one link per line when
+  several are selected.
 - **Mini mode**: a small window of the running downloads that stays on top
   ([how](docs/getting-started.md#mini-mode)).
 - **Downloads overnight** with queues and a scheduler that can wake the computer, then shut it

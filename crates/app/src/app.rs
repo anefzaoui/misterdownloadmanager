@@ -27084,11 +27084,37 @@ mod start_disk_tests {
     fn copy_address_takes_every_address_not_kept_hidden() {
         let mut through_debrid = row(3, PathBuf::from("c.bin"), Status::Stopped);
         through_debrid.remote = Some(Default::default());
+        let mut hosted = row(4, PathBuf::from("d.bin"), Status::Stopped);
+        hosted.url = url::Url::parse("http://hoster2.test/d.bin").unwrap();
         let mut app = app_with(vec![
             row(1, PathBuf::from("a.bin"), Status::Complete),
             row(2, PathBuf::from("b.bin"), Status::Stopped),
             through_debrid,
+            hosted,
         ]);
+        // An account that takes the last one's host, its list read from the lab server.
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        rt.block_on(async {
+            let lab = mdm_labserver::LabServer::start(mdm_labserver::Config::default())
+                .await
+                .unwrap();
+            let base = url::Url::parse(&lab.url("/")).unwrap();
+            let services = mdm_debrid::Services::at(&base);
+            let http = mdm_debrid::Http::new(&mdm_engine::Options::default(), services).unwrap();
+            let account = mdm_debrid::Account {
+                id: 1,
+                service: mdm_debrid::ServiceKind::AllDebrid,
+                credential: mdm_debrid::Credential::Token {
+                    token: "good".into(),
+                },
+            };
+            app.debrid
+                .set_accounts(vec![account], std::sync::Arc::new(http));
+            app.debrid.refresh_hosts().await.unwrap();
+        });
         let entry = |app: &App, id| {
             app.item_entries(Some(id))
                 .into_iter()
@@ -27099,6 +27125,10 @@ mod start_disk_tests {
         };
         assert_eq!(entry(&app, 1), Some(true));
         assert_eq!(entry(&app, 3), Some(false));
+        // A plain file the account's unlocker takes, until it is downloaded directly.
+        assert_eq!(entry(&app, 4), Some(false));
+        app.items[3].direct = true;
+        assert_eq!(entry(&app, 4), Some(true));
         app.selection.set_many(&[3, 2, 1]);
         assert_eq!(entry(&app, 1), Some(true));
         assert_eq!(
