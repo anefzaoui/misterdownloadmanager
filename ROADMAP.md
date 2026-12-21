@@ -871,6 +871,9 @@ Released on 2026-12-14: everything below is in version 0.6.0.
 - ✅ Windows 7: the first start no longer offers the browser extension, which Windows 7's
   last browsers (Chrome 109, Firefox ESR 115) can't add yet
   ([#2733](https://github.com/anefzaoui/misterdownloadmanager/issues/2733))
+- 🔄 Adaptive HTTP range request sizing (4–64 MiB) and split hints to keep connections warm and
+  reduce re-requests on fast or mixed-speed servers
+  ([#2739](https://github.com/anefzaoui/misterdownloadmanager/issues/2739))
 - ✅ Alt+Tab to another program no longer opens MDM's Tasks menu and leaves it on screen
   ([#2658](https://github.com/anefzaoui/misterdownloadmanager/issues/2658))
 

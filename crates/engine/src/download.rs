@@ -7113,7 +7113,7 @@ async fn worker(ctx: Arc<Ctx>, id: WorkerId, mut first: Option<Body>) -> Result<
                     continue;
                 }
                 failures += 1;
-                adaptive.on_failure(); // + Reset co request ve 4 MiB khi gap loi mang / reconnect
+                adaptive.on_failure(); //Reset request size to 4 MiB on network error / reconnect
                 since.get_or_insert_with(std::time::Instant::now);
                 if !keep_trying(&ctx.opts, failures, &e, since) {
                     let others = ctx.shared.with_planner(|p| p.active_workers()) > 0;
@@ -7174,9 +7174,15 @@ async fn receive_all(
 ) -> Result<Option<u64>, Error> {
     let (mut from, mut to, mut overlap, mut whole) = (from, to, overlap, whole);
     let mut body = body;
+    // Keep one Pace across bounded requests of the same segment so short chunks
+    // still accumulate into the 2 s slow-connection shedding window.
+    let mut pace = match ctx.probe_answered.filter(|_| whole) {
+        Some(answered) => Pace::since(answered),
+        None => Pace::new(),
+    };
     loop {
-        let b = match body.take() {
-            Some(b) => b,
+        let (b, bounded) = match body.take() {
+            Some(b) => (b, ctx.opts.cap().is_some()),
             None => {
                 // Another connection may have dropped this mirror while we read the last piece
                 // (#2532): switch to a live source before sending the segment's next request.
@@ -7184,37 +7190,41 @@ async fn receive_all(
                     *target = ctx.target_for(id);
                     ctx.shared.conn(id, |c| c.mirror = target.mirror);
                 }
+                let seg_end = to;
                 // The bytes re-read to check the resume (`overlap`) count in the cap too.
                 if let Some(cap) = ctx.opts.cap().filter(|c| overlap < *c && ctx.ftp.is_none()) {
                     to = to.min(from - overlap + cap);
-                } else if ctx.ftp.is_none() && !ctx.shared.with_planner(|p| p.is_sequential()) {
+                } else if ctx.ftp.is_none()
+                    && ctx.opts.post.is_none()
+                    && !ctx.shared.with_planner(|p| p.is_sequential())
+                {
                     // Bound HTTP range requests adaptively without touching `opts.cap()`,
                     // so `minds_slowness()` (stall detection and slow-worker shedding) stays active.
                     to = adaptive.bound(from, to, overlap, 64 * 1024);
                 }
+                let bounded = to < seg_end || ctx.opts.cap().is_some();
                 ctx.shared.with_planner(|p| p.set_request_end(id, Some(to)));
                 let asked = std::time::Instant::now();
                 let b = request(ctx, target, from - overlap, to).await?;
-                // Expose the active request boundary so work-stealing can split behind it
-                // and let this worker return its HTTP/1.1 socket to the keep-alive pool.
                 ctx.answered_in(asked.elapsed());
-                b
+                (b, bounded)
             }
         };
         // One of our connections to the server until its body ends: a busy server's refused
         // connections wait for it (#2730, `Busy`).
         let _ours = crate::hosts::OwnConnection::open(&crate::hosts::server_of(&target.url));
-        let chunk_started = std::time::Instant::now(); // +
-        match receive(ctx, id, b, from, to, overlap, whole).await? {
+        let chunk_started = std::time::Instant::now();
+        match receive(ctx, id, b, from, to, overlap, whole, bounded, pace).await? {
             Received::Complete(end) => {
-                adaptive.on_chunk_done(end.saturating_sub(from), chunk_started.elapsed()); // +
-                ctx.shared.with_planner(|p| p.set_request_end(id, None)); // +
+                adaptive.on_chunk_done(end.saturating_sub(from), chunk_started.elapsed());
+                ctx.shared.with_planner(|p| p.set_request_end(id, None));
                 return Ok(Some(end));
             }
             Received::Lost => return Ok(None),
-            // The capped request came whole, its segment goes on: the next piece of it.
-            Received::More(pos) => {
-                adaptive.on_chunk_done(pos.saturating_sub(from), chunk_started.elapsed()); // +
+            // The bounded request came whole, its segment goes on: the next piece of it.
+            Received::More(pos, p) => {
+                pace = p;
+                adaptive.on_chunk_done(pos.saturating_sub(from), chunk_started.elapsed());
                 let Some(end) = request_end(ctx, id, pos) else {
                     return Ok(None);
                 };
@@ -7230,8 +7240,8 @@ enum Received {
     Complete(u64),
     /// Another connection took the segment over.
     Lost,
-    /// All of a capped request (`request_cap`) came, up to here; the segment goes on.
-    More(u64),
+    /// All of a capped or adaptive bounded request came, up to here; the segment goes on.
+    More(u64, Pace),
 }
 
 /// `GET` bytes `[from, to)`; checks the server returned exactly that range of the same file.
@@ -8657,6 +8667,7 @@ mod web_page_tests {
 /// Writing runs beside receiving (`Writer`): while the disk takes one write, what arrives waits
 /// in memory, up to the connection's share of the download's budget (`hold_budget`), and only
 /// then does the connection stand still for the disk (#361, #782, #2449).
+#[allow(clippy::too_many_arguments)]
 async fn receive(
     ctx: &Ctx,
     id: WorkerId,
@@ -8665,18 +8676,11 @@ async fn receive(
     to: u64,
     mut verify: u64,
     whole: bool,
+    bounded: bool,
+    mut pace: Pace,
 ) -> Result<Received, Error> {
     ctx.shared.conn(id, |c| c.status = ConnStatus::Receiving);
     let mut out = Writer::new(ctx, id, from);
-    // The probe's body (`whole`) is read once its part file is ready, which a phone's shared
-    // storage took 2 s for: what the server sent meanwhile came in a burst, and counted from
-    // the first read it made one connection "able to do" five times the server's pace. Every
-    // connection at that pace was then slow and reconnected every 2 s, giving up the one
-    // connection a server allowed (#2547). Counted from the answer, as the bytes came.
-    let mut pace = match ctx.probe_answered.filter(|_| whole) {
-        Some(answered) => Pace::since(answered),
-        None => Pace::new(),
-    };
     let mut checked = std::time::Instant::now();
     let mut look_up = tokio::time::interval(LOOK_UP_EVERY);
     look_up.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
@@ -8865,15 +8869,14 @@ async fn receive(
                 return Ok(Received::Complete(end));
             }
             // A capped request (`request_cap`) answered in full: the next one goes on.
-            None if ended && err.is_none() && out.pos >= to && ctx.opts.cap().is_some() => {
-                return Ok(Received::More(out.pos));
+            None if ended && err.is_none() && out.pos >= to && bounded => {
+                return Ok(Received::More(out.pos, pace));
             }
             None if ended => return Err(err.unwrap_or(Error::ShortBody)),
             None => {}
         }
     }
 }
-
 /// A connection's received bytes on their way to the disk (`receive`): written and committed
 /// up to `pos`, then the write the disk is taking now (one at a time, in order), then the
 /// batches waiting in memory (`queue`), then `buf`, the batch still filling. Every byte claimed

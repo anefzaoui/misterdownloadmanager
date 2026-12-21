@@ -379,7 +379,7 @@ impl Planner {
         if aligned >= seg.reserved + self.min_split {
             mid = aligned;
         }
-        // Uu tien cat ngay sau goi bounded dang chay de giu HTTP/1.1 keep-alive
+        // Prefer splitting right after the active bounded request to preserve HTTP/1.1 keep-alive.
         if seg.receiving
             && let Some(req_end) = seg.req_end
         {

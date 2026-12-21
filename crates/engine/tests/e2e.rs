@@ -5436,3 +5436,52 @@ async fn check_fresh_address_verifies_size_validators_and_web_pages() {
     assert!(matches!(got, FreshCheck::Mismatch(FreshMismatch::WebPage)));
     drop(dir);
 }
+
+/// Without an explicit `request_cap`, ranged workers size HTTP range requests adaptively
+/// (starting at 4 MiB and growing on fast links), reuse the connection, and complete
+/// without spurious retries.
+#[tokio::test]
+async fn adaptive_range_requests_grow_without_retries() {
+    let s = server("rate=64M").await;
+    let opts = Options {
+        max_connections: 2,
+        ..fast_opts()
+    };
+    let (log, size) = fetch(&s, "/gen/32M/adaptive.bin?seed=3539", 3539, opts).await;
+    assert_eq!(size, 32 << 20);
+    let file: Vec<&LogEntry> = log.iter().filter(|e| e.path.starts_with("/gen/")).collect();
+    assert!(
+        file.iter().all(|e| e.status == 200 || e.status == 206),
+        "unexpected statuses: {file:?}"
+    );
+    let ranged: Vec<&LogEntry> = file.iter().copied().filter(|e| e.status == 206).collect();
+    let spans: Vec<u64> = ranged
+        .iter()
+        .map(|e| e.range.as_deref().and_then(asked_len).expect("a range"))
+        .collect();
+    const INIT: u64 = 4 << 20;
+    assert!(
+        spans.contains(&INIT),
+        "expected initial 4 MiB adaptive request, got {spans:?}"
+    );
+    assert!(
+        spans.iter().any(|&n| n > INIT),
+        "expected adaptive request size to grow above 4 MiB, got {spans:?}"
+    );
+    assert!(
+        ranged.iter().any(|e| e.conn_req > 1),
+        "expected keep-alive reuse across adaptive chunks"
+    );
+    let mut starts = std::collections::HashSet::new();
+    for entry in &ranged {
+        let range = entry.range.as_deref().expect("a range");
+        let start = range
+            .strip_prefix("bytes=")
+            .and_then(|s| s.split('-').next())
+            .expect("range start");
+        assert!(
+            starts.insert(start.to_owned()),
+            "unexpected duplicate range start {start} (retry): {ranged:?}"
+        );
+    }
+}
