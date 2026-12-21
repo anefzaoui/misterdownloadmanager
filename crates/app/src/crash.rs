@@ -95,6 +95,10 @@ static SESSION: std::sync::Mutex<Option<Session>> = std::sync::Mutex::new(None);
 static EPOCH: OnceLock<Instant> = OnceLock::new();
 /// When the current stretch of a frame started (ms since EPOCH, + 1); 0 between them.
 static FRAME_START: AtomicU64 = AtomicU64::new(0);
+/// The freeze watchdog's thread, and whether it is parked: between stretches it has nothing to
+/// watch, and waits for the next one instead of waking twice a second (#3538, #3542).
+static WATCHDOG: OnceLock<std::thread::Thread> = OnceLock::new();
+static WATCHDOG_PARKED: AtomicBool = AtomicBool::new(false);
 /// Which stretch that is ([`LOGIC`] or [`UI`]), for the log.
 static PART: AtomicU8 = AtomicU8::new(UI);
 const LOGIC: u8 = 0;
@@ -185,9 +189,12 @@ pub fn start(data: &Path, session: Session, at_login: bool) {
     }
     let _ = REPORTER.set(reporter);
     hook_panics();
-    let _ = std::thread::Builder::new()
+    if let Ok(thread) = std::thread::Builder::new()
         .name("freeze watchdog".into())
-        .spawn(move || watchdog(at_login));
+        .spawn(move || watchdog(at_login))
+    {
+        let _ = WATCHDOG.set(thread.thread().clone());
+    }
     // The computer's sleep, as it announces it (Windows): its clocks show it only after the wake.
     #[cfg(windows)]
     let told = crate::win32::watch_power(power);
@@ -286,7 +293,13 @@ fn stretch_begin(part: u8) {
     loop_woke();
     PART.store(part, Ordering::Relaxed);
     STEP.store(Step::Start as u8, Ordering::Relaxed);
-    FRAME_START.store(now_ms() + 1, Ordering::Release);
+    // SeqCst with the watchdog's park (`watchdog`): it sees this stretch, or is woken for it.
+    FRAME_START.store(now_ms() + 1, Ordering::SeqCst);
+    if WATCHDOG_PARKED.swap(false, Ordering::SeqCst)
+        && let Some(watchdog) = WATCHDOG.get()
+    {
+        watchdog.unpark();
+    }
 }
 
 /// macOS: the run loop's observers ([`loop_waits`], [`loop_seen`]), put on at the first frame,
@@ -979,6 +992,22 @@ fn watchdog(at_login: bool) {
     // count): asked only then, as counting them may take a few ms (Windows, [`disk_reads_now`]).
     let mut read_from: Option<(u64, Option<u64>)> = None;
     loop {
+        // No stretch open: nothing can freeze until the next one begins, which wakes this thread
+        // (`stretch_begin`). An idle MDM, hidden or not, ran this tick twice a second for nothing
+        // (#3538). The time parked is no tick: the clocks are read afresh after it.
+        if FRAME_START.load(Ordering::SeqCst) == 0 {
+            // Said parked before each look (a stretch that began and ended while this thread
+            // was on its way took the flag with it), SeqCst with `stretch_begin`'s.
+            loop {
+                WATCHDOG_PARKED.store(true, Ordering::SeqCst);
+                if FRAME_START.load(Ordering::SeqCst) != 0 {
+                    break;
+                }
+                std::thread::park();
+            }
+            WATCHDOG_PARKED.store(false, Ordering::SeqCst);
+            (last, last_wall) = (now_ms(), wall_ms());
+        }
         std::thread::sleep(tick);
         let (now, wall) = (now_ms(), wall_ms());
         if slept(now.saturating_sub(last), wall.saturating_sub(last_wall)) {

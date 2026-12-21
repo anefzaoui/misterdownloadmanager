@@ -3770,6 +3770,11 @@ These ship in the next version.
   processor; Google Play still gets its bundle with every processor), and the website rebuilds
   itself as soon as a release's APK is attached, so its Android button links it at once
 - ✅ Website: the new help guides, the **Is it safe?** page, installing on a Mac and the three comparisons translated into all 21 other languages
+- ✅ Idle: MDM hidden in the notification area with nothing to do stops waking the computer: its
+  clock looks every 10 s instead of twice a second (a queue's start time still on time), the
+  freeze watchdog rests between frames, and the crash monitor waits for the app instead of
+  looking a hundred times a second (part of [#2729](https://github.com/anefzaoui/misterdownloadmanager/issues/2729)
+  and [#2735](https://github.com/anefzaoui/misterdownloadmanager/issues/2735))
 - ✅ Videos: when yt-dlp couldn't start the ffmpeg it was given (a library of it missing or
   blocked) and left the picture and the sound apart, the download says so and keeps both for
   Resume, instead of "yt-dlp said it saved the file, but it isn't there" at 99.9 % every time;
