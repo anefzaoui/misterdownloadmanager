@@ -3795,8 +3795,8 @@ These ship in the next version.
   [#3535](https://github.com/anefzaoui/misterdownloadmanager/issues/3535))
 - ✅ Android: Browser settings opened from Settings → Browser (search engine, home page, clear
   browsing data) no longer load the home page under them, so they no longer freeze where the
-  browser's page does; Back returns to Settings
-  ([#3532](https://github.com/anefzaoui/misterdownloadmanager/issues/3532))
+  browser's page does (clearing the data itself still starts the browser's engine); Back returns
+  to Settings ([#3532](https://github.com/anefzaoui/misterdownloadmanager/issues/3532))
 
 ## Being worked on
 
