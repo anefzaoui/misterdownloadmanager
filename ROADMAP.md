@@ -3770,6 +3770,11 @@ These ship in the next version.
   processor; Google Play still gets its bundle with every processor), and the website rebuilds
   itself as soon as a release's APK is attached, so its Android button links it at once
 - ✅ Website: the new help guides, the **Is it safe?** page, installing on a Mac and the three comparisons translated into all 21 other languages
+- ✅ A CDN whose servers each keep their own copy of a file, each under its own ETag and date, no
+  longer stops a download with "the file changed on the server" part way through or on every
+  Resume: the other copy's bytes are compared with the download's, as for copies without an ETag
+  ([#3486](https://github.com/anefzaoui/misterdownloadmanager/issues/3486),
+  [#3535](https://github.com/anefzaoui/misterdownloadmanager/issues/3535))
 
 ## Being worked on
 

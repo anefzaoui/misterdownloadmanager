@@ -2227,19 +2227,145 @@ async fn resume_without_a_digest_stops_when_every_copy_changed() {
     assert!(std::fs::read(&part).unwrap() == before, "nothing written");
 }
 
-/// The same copies without a digest: nothing proves they are one file, so a resumed download
-/// that meets the other copy stops, as before (#1577: never two versions in one file).
+/// #3486, #3535: the same copies without a digest (a CDN whose edge servers each keep their own
+/// copy, under their own ETag and date): a resumed download that meets the other copy compares
+/// its bytes with its own copy's, finds them the same and goes on with both, asking its ranges
+/// without `If-Range` from then on, and the file is whole. It stopped as a changed file before,
+/// on every resume.
 #[tokio::test]
-async fn resume_across_copies_without_a_digest_stops() {
+async fn resume_across_copies_with_their_own_etags_goes_on_by_their_bytes() {
     let s = server("rate=1M").await;
     let (_dir, state) = paused(&s, "/gen/8M/model.gguf?seed=28").await;
+    let saved = mdm_engine::state::ResumeState::load(&state).unwrap();
+    assert!(saved.validators.etag.is_some() && saved.validators.digests.is_empty());
     s.set_faults(Faults::parse("rate=1M&nodes=2").unwrap());
-    let err = Download::resume(state, Default::default(), fast_opts())
-        .unwrap()
-        .wait()
+    s.clear_log();
+    let out = tokio::time::timeout(
+        std::time::Duration::from_secs(60),
+        Download::resume(state, Default::default(), fast_opts())
+            .unwrap()
+            .wait(),
+    )
+    .await
+    .expect("it ends")
+    .expect("the copies have the same bytes");
+    assert_eq!(content_len(&out.path, 28), Some(8 << 20));
+    tokio::time::timeout(SETTLE, s.settled()).await.unwrap();
+    let log = s.log();
+    // Compared: each copy asked for the same part by its own ETag.
+    let tags: std::collections::HashSet<_> = log
+        .iter()
+        .filter_map(|e| e.if_range.clone())
+        .filter(|v| v.starts_with('"'))
+        .collect();
+    assert!(tags.len() >= 2, "{tags:?}");
+    // Then the ranges went on without If-Range, on more than one connection.
+    assert!(
+        log.iter()
+            .filter(|e| e.status == 206 && e.if_range.is_none())
+            .count()
+            > 1
+    );
+}
+
+/// The same CDN met part way through a new download (#3486: it stopped at 50-80 % when a
+/// connection landed on another edge server, whose copy has its own ETag and date): it goes on,
+/// segmented, and the file is whole.
+#[tokio::test]
+async fn another_edge_copy_met_part_way_goes_on_by_its_bytes() {
+    // Each answer cut after 1 MiB: the connections reconnect as they go, as over a far, unsteady
+    // link.
+    let s = server("rate=1M&drop_after=1M").await;
+    let dir = tempfile::tempdir().unwrap();
+    let req = Request {
+        url: s.url("/gen/16M/part2.bin?seed=29").parse().unwrap(),
+        headers: Default::default(),
+        dest: Destination::Dir(dir.path().to_owned()),
+    };
+    let dl = Download::start(req, fast_opts());
+    // Part way: the ranges are known to work, then the CDN starts sending some requests to its
+    // other edge server.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while dl.snapshot().downloaded < 2 << 20 {
+        assert!(std::time::Instant::now() < deadline, "it never got going");
+        // sleep-ok: the pause between polls of the condition, under a deadline.
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    s.set_faults(Faults::parse("rate=1M&drop_after=1M&nodes=2").unwrap());
+    let out = tokio::time::timeout(std::time::Duration::from_secs(60), dl.wait())
         .await
-        .unwrap_err();
+        .expect("it ends")
+        .expect("the copies have the same bytes");
+    assert_eq!(content_len(&out.path, 29), Some(16 << 20));
+    tokio::time::timeout(SETTLE, s.settled()).await.unwrap();
+    let log = s.log();
+    assert!(
+        log.iter().any(|e| e.range.is_some() && e.status == 200),
+        "the other copy refused the If-Range"
+    );
+    assert!(
+        log.iter()
+            .filter(|e| e.status == 206 && e.if_range.is_none())
+            .count()
+            > 1,
+        "still segmented: {:?}",
+        log.iter()
+            .map(|e| (e.status, e.if_range.clone()))
+            .collect::<Vec<_>>()
+    );
+}
+
+/// ... and a copy under its own ETag whose bytes differ (another version at the same size) still
+/// stops it as a changed file, nothing of that copy written: never two versions in one file.
+#[tokio::test]
+async fn copies_with_their_own_etags_whose_bytes_differ_stop_the_download() {
+    let s = server("rate=1M").await;
+    let (dir, state) = paused(&s, "/gen/8M/model.gguf?seed=30").await;
+    let part = mdm_engine::naming::part_path(&dir.path().join("model.gguf"));
+    let before = std::fs::read(&part).unwrap();
+    s.set_faults(Faults::parse("rate=1M&nodes=2&node_bytes=1").unwrap());
+    let err = tokio::time::timeout(
+        std::time::Duration::from_secs(60),
+        Download::resume(state, Default::default(), fast_opts())
+            .unwrap()
+            .wait(),
+    )
+    .await
+    .expect("it ends")
+    .unwrap_err();
     assert!(matches!(err, mdm_engine::Error::FileChanged), "{err}");
+    let after = std::fs::read(&part).unwrap();
+    let mut own = vec![0; after.len()];
+    content::fill(30, 0, &mut own);
+    for (i, (a, b)) in after.iter().zip(&before).enumerate() {
+        assert!(
+            a == b || *a == own[i],
+            "byte {i} is neither the old one nor its copy's"
+        );
+    }
+    tokio::time::timeout(SETTLE, s.settled()).await.unwrap();
+}
+
+/// A file that really changed on every copy (each answer another ETag and date) leaves no copy of
+/// the download's own version to compare with: it stops, nothing written.
+#[tokio::test]
+async fn resume_stops_when_no_copy_of_its_version_is_left() {
+    let s = server("rate=1M").await;
+    let (dir, state) = paused(&s, "/gen/8M/model.gguf?seed=31").await;
+    let part = mdm_engine::naming::part_path(&dir.path().join("model.gguf"));
+    let before = std::fs::read(&part).unwrap();
+    s.set_faults(Faults::parse("rate=1M&nodes=2&etag_change_every=1").unwrap());
+    let err = tokio::time::timeout(
+        std::time::Duration::from_secs(60),
+        Download::resume(state, Default::default(), fast_opts())
+            .unwrap()
+            .wait(),
+    )
+    .await
+    .expect("it ends")
+    .unwrap_err();
+    assert!(matches!(err, mdm_engine::Error::FileChanged), "{err}");
+    assert!(std::fs::read(&part).unwrap() == before, "nothing written");
     tokio::time::timeout(SETTLE, s.settled()).await.unwrap();
 }
 
