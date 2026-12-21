@@ -203,6 +203,9 @@ fn refused_with_cookies(url: &str, message: &str) -> bool {
 pub struct LookedUp {
     pub json: Vec<u8>,
     pub without_cookies: bool,
+    /// It took looking the page up impersonating a browser, as yt-dlp suggested for Cloudflare's
+    /// bot check ([`impersonating`], #3370).
+    pub impersonated: bool,
     pub warnings: Vec<String>,
 }
 
@@ -216,7 +219,9 @@ pub struct LookedUp {
 /// configured browser store also gets one try without cookies (#2254). If the try fails,
 /// the first error is the one told.
 /// A look-up whose secure connection failed for a certificate yt-dlp doesn't trust is made once
-/// more with the system's certificates ([`with_system_certs`], #955).
+/// more with the system's certificates ([`with_system_certs`], #955). One that Cloudflare's bot
+/// check refused, yt-dlp saying to try its generic extractor's impersonation, is made once more
+/// so ([`impersonating`], #3370).
 ///
 /// Each try waits [`QUICK_SOCKET`] on a server first, then yt-dlp's own time ([`quick_first`]).
 pub fn look_up(
@@ -252,8 +257,30 @@ pub fn look_up(
         Ok((json, warnings)) => Ok(LookedUp {
             json,
             without_cookies: false,
+            impersonated: false,
             warnings,
         }),
+        Err(first) if impersonation_suggested(&first.to_string()) && !impersonates(ours) => {
+            match run(&impersonating(ours)) {
+                Ok((json, warnings)) => {
+                    tracing::info!(
+                        "yt-dlp's look-up met Cloudflare's bot check ({first}); impersonating a browser, it worked"
+                    );
+                    Ok(LookedUp {
+                        json,
+                        without_cookies: false,
+                        impersonated: true,
+                        warnings,
+                    })
+                }
+                Err(e) => {
+                    tracing::info!(
+                        "yt-dlp's look-up met Cloudflare's bot check ({first}), and impersonating a browser too ({e})"
+                    );
+                    Err(first)
+                }
+            }
+        }
         Err(first) if retry_without_cookies(&first) => match run(&without_cookies(ours)) {
             Ok((json, warnings)) => {
                 tracing::info!(
@@ -262,6 +289,7 @@ pub fn look_up(
                 Ok(LookedUp {
                     json,
                     without_cookies: true,
+                    impersonated: false,
                     warnings,
                 })
             }
@@ -274,6 +302,25 @@ pub fn look_up(
         },
         Err(e) => Err(e),
     }
+}
+
+/// yt-dlp's words when Cloudflare's bot check refused its generic extractor's look-up, which
+/// end in what to try: `--extractor-args "generic:impersonate"` (#3370).
+pub fn impersonation_suggested(error: &str) -> bool {
+    error.contains("generic:impersonate")
+}
+
+/// Whether `args` already have yt-dlp's generic extractor impersonate a browser.
+fn impersonates(args: &[String]) -> bool {
+    args.iter().any(|a| a == "generic:impersonate")
+}
+
+/// `args` with yt-dlp's generic extractor impersonating a browser (its TLS and HTTP/2, through
+/// curl_cffi, which yt-dlp's own builds carry), as its error suggests (#3370).
+pub fn impersonating(args: &[String]) -> Vec<String> {
+    let mut args = args.to_vec();
+    args.extend(["--extractor-args", "generic:impersonate"].map(String::from));
+    args
 }
 
 /// yt-dlp's error says the page came cut short or the connection dropped while it read it
@@ -458,6 +505,11 @@ pub fn cookie_trouble(line: &str) -> bool {
 /// as MDM's downloads. The app shares it as it changes ([`set_proxy`]).
 static PROXY: std::sync::RwLock<mdm_engine::Proxy> =
     std::sync::RwLock::new(mdm_engine::Proxy::None);
+
+/// The proxy setting the helpers' runs (and the checks made for them) follow.
+pub(crate) fn proxy() -> mdm_engine::Proxy {
+    PROXY.read().unwrap().clone()
+}
 
 /// The proxy every helper run goes through (the app's setting).
 pub fn set_proxy(proxy: mdm_engine::Proxy) {
@@ -1768,6 +1820,23 @@ impl Spawned {
         self.warnings.lock().unwrap().clone()
     }
 
+    /// Once it has ended: its last `WARNING:` line, without the word (its last lines waited for,
+    /// as [`Self::failure`] does). From the tail first: [`Self::warnings`] keeps only the first
+    /// [`WARNINGS_KEPT`], and the last one says how a run ended ("Giving up after 3 retries").
+    pub fn last_warning(&self) -> Option<String> {
+        self.settle();
+        let from_tail = self
+            .tail
+            .lock()
+            .unwrap()
+            .iter()
+            .rev()
+            .find_map(|l| l.strip_prefix("WARNING:").map(|w| w.trim().to_owned()));
+        from_tail
+            .or_else(|| self.warnings.lock().unwrap().last().cloned())
+            .filter(|w| !w.is_empty())
+    }
+
     /// Once it has ended: wait for its last stderr lines (the reader is another thread, and on
     /// a busy machine it comes after the exit was seen), up to two seconds, as something it
     /// started may keep stderr open.
@@ -1880,6 +1949,56 @@ pub fn runtime_missing_failure(message: &str) -> bool {
     message
         .to_ascii_lowercase()
         .contains(&NO_JS_RUNTIME.to_ascii_lowercase())
+}
+
+/// Whether the program `exe` starts and ends well asked `arg` (its version) within `wait`, run as
+/// a helper is ([`spawn`]); else why not, in words: the system's reason it can't be started, or
+/// how it ended. #3540: on Windows a program a library of which is missing or blocked ends at once
+/// with a status code (0xC0000135), and yt-dlp, finding its ffmpeg so, joins nothing.
+pub fn starts(exe: &Path, arg: &str, wait: Duration) -> Result<(), String> {
+    let mut cmd = program(exe);
+    cmd.arg(arg);
+    let mut s = match spawn(cmd, "the program") {
+        Ok(s) => s,
+        Err(ProcError::Start(_, e)) => return Err(e.to_string()),
+        Err(e) => return Err(e.to_string()),
+    };
+    // What it says is read to the end, so a long answer never holds it on a full pipe.
+    if let Some(mut out) = s.child.stdout.take() {
+        std::thread::spawn(move || std::io::copy(&mut out, &mut std::io::sink()));
+    }
+    let until = Instant::now() + wait;
+    let status = loop {
+        match s.child.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) if Instant::now() < until => std::thread::sleep(Duration::from_millis(20)),
+            Ok(None) => {
+                s.kill();
+                return Err(format!("it didn't answer within {} s", wait.as_secs()));
+            }
+            Err(e) => return Err(e.to_string()),
+        }
+    };
+    if status.success() {
+        return Ok(());
+    }
+    Err(match status.code() {
+        // Windows' status codes for a program that couldn't run (an NTSTATUS, as Windows ends
+        // it): the ones a program's own libraries cause, named.
+        Some(code) if code < 0 => {
+            let code = code as u32;
+            let what = match code {
+                0xC000_0135 => " (a library it needs is missing)",
+                0xC000_0142 => " (a library it needs couldn't start)",
+                0xC000_007B => " (a library it needs is for another processor)",
+                0xC000_0005 => " (it crashed)",
+                _ => "",
+            };
+            format!("it ended at once with status 0x{code:08X}{what}")
+        }
+        Some(code) => format!("it ended with code {code}"),
+        None => "it was ended by a signal".into(),
+    })
 }
 
 /// Start `cmd` supervised: no window, in the job, stdout piped for the caller, stderr kept as a

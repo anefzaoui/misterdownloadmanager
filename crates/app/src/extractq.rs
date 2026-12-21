@@ -169,14 +169,29 @@ impl Extracts {
             None => settings.extract_auto,
         };
         // Its test found it damaged (#1661): left as it is (Extract still tries it).
+        // A download that just finished is a new file, even at a path extracted before this
+        // session (the same name again, the first archive deleted after extracting, #3389).
         if wanted && !item.damaged {
-            self.offer(item, items, settings, false);
+            self.enqueue(item, items, settings, false, true);
         }
     }
 
     /// Right-click → Extract (or a download finishing): queue `item`'s archive. Extract
     /// (`by_hand`) tries again an archive already extracted.
     pub fn offer(&mut self, item: &Item, items: &[Item], settings: &Settings, by_hand: bool) {
+        self.enqueue(item, items, settings, by_hand, by_hand);
+    }
+
+    /// [`offer`](Self::offer): `again`, an archive already extracted is queued again (unless it
+    /// is waiting already).
+    fn enqueue(
+        &mut self,
+        item: &Item,
+        items: &[Item],
+        settings: &Settings,
+        by_hand: bool,
+        again: bool,
+    ) {
         if item.status != Status::Complete
             || item.torrent.is_some()
             || item.video.is_some()
@@ -199,7 +214,7 @@ impl Extracts {
                 .running
                 .as_ref()
                 .is_some_and(|r| r.job.archive == archive);
-        if by_hand && !waiting {
+        if again && !waiting {
             self.seen.remove(&archive);
         }
         if !self.seen.insert(archive.clone()) {
@@ -1332,6 +1347,24 @@ mod tests {
         assert_eq!(extracted_to(&archive), None);
         remember_gone(std::slice::from_ref(&archive), Path::new("dl/gone-3391"));
         assert_eq!(extracted_to(&archive), Some(PathBuf::from("dl/gone-3391")));
+    }
+
+    /// #3389: an archive downloaded again to the path of one extracted (and deleted) before is
+    /// extracted too, not skipped as done; once, while it waits.
+    #[test]
+    fn the_same_name_downloaded_again_is_extracted_again() {
+        let s = Settings {
+            extract_auto: true,
+            ..Default::default()
+        };
+        let items = vec![item(1, "archive.zip", Status::Complete, None)];
+        let mut q = Extracts::default();
+        q.finished(1, &items, &s);
+        q.finished(1, &items, &s);
+        assert_eq!(q.queue.len(), 1, "queued once while it waits");
+        q.queue.pop_front();
+        q.finished(1, &items, &s);
+        assert_eq!(q.queue.len(), 1, "the new download is extracted");
     }
 
     #[test]
