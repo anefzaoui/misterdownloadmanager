@@ -3763,6 +3763,9 @@ Released on 2026-12-20: everything below is in version 0.6.1.
 
 These ship in the next version.
 
+- ✅ Download list: **Copy address** in a download's right-click menu, one address per line for
+  several downloads, greyed out for downloads through a debrid account
+  ([#2739](https://github.com/anefzaoui/misterdownloadmanager/issues/2739))
 - ✅ Release: each release tag signs the Android app on GitHub's runners and puts its APKs and
   their checksums on the GitHub release by itself (the website's APK button follows), the Google
   Play bundle kept for its upload; the maintainer's computer signs only as a fallback
