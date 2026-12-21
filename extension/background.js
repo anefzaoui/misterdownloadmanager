@@ -1545,6 +1545,8 @@ const pageSound = (it) => it.played > 0 && it.played < SOUND_MIN;
 // SOUND_MIN while it hasn't (not installed, not reached yet, or another computer's MDM chosen,
 // whose minimum isn't known here), so a page's clicks and chimes stay out.
 async function listedFrom() {
+  // Another MDM chosen: rules stored before it (no `guessed` yet) aren't its own either.
+  if (await remoteTarget()) return SOUND_MIN;
   const r = await currentRules().catch(() => null);
   return r && !r.guessed ? Math.max(0, Number(r.minKb) || 0) * 1024 : SOUND_MIN;
 }
@@ -1556,6 +1558,27 @@ function folderOf(url) {
   const p = pathOf(url);
   const dir = p.slice(0, p.lastIndexOf("/") + 1);
   return /^https?:\/\/[^/]+\/.+/i.test(dir) ? dir : null;
+}
+
+// A tab's list over MEDIA_MAX, cut in place: a page's own short sounds go first, the oldest first
+// (#3572: 60 pronunciations played on a dictionary's page never push its video out); then the
+// oldest of the rest, but each frame's first stream stays (the button sends it).
+function capMedia(items) {
+  while (items.length > MEDIA_MAX) {
+    let i = items.findIndex(pageSound);
+    if (i < 0) {
+      const firsts = new Set();
+      i = items.findIndex((it) => {
+        if (!isStream(it) || firsts.has(it.frameId)) return true;
+        firsts.add(it.frameId);
+        return false;
+      });
+    }
+    // Nothing may go without taking a frame's first stream: the cap gives way.
+    if (i < 0) break;
+    items.splice(i, 1);
+  }
+  return items;
 }
 
 function noteMedia(d, found, sent) {
@@ -1591,18 +1614,7 @@ function noteMedia(d, found, sent) {
     return;
   }
   tab.items.push(item);
-  // Over the cap: the oldest go, but each frame's first stream stays (the button sends it).
-  while (tab.items.length > MEDIA_MAX) {
-    const firsts = new Set();
-    const i = tab.items.findIndex((it) => {
-      if (!isStream(it) || firsts.has(it.frameId)) return true;
-      firsts.add(it.frameId);
-      return false;
-    });
-    // Nothing may go without taking a frame's first stream: the cap gives way.
-    if (i < 0) break;
-    tab.items.splice(i, 1);
-  }
+  capMedia(tab.items);
   // The tab seen last goes last; the least recent ones go past MEDIA_TABS.
   media.delete(d.tabId);
   media.set(d.tabId, tab);
@@ -1860,7 +1872,7 @@ const mediaBack = session
           media.set(id, {
             ...kept,
             page: (now && now.page) || kept.page,
-            items: [...kept.items, ...fresh].slice(-MEDIA_MAX),
+            items: capMedia([...kept.items, ...fresh]),
             maybe: maybe.slice(-MAYBE_MAX),
             ranged: ranged.slice(-RANGED_MAX),
           });
