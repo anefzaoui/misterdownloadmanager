@@ -3817,11 +3817,8 @@ mod tests {
             ..Default::default()
         };
         let e = super::tool_snapshot(p, &url).error.unwrap();
-        assert!(
-            e.contains("no picture") && e.contains("2854 1920x1080"),
-            "{e}"
-        );
-        assert!(e.contains("Talk.mp4") && !e.contains("joined"), "{e}");
+        assert!(e.contains("no picture") && e.contains("2854 1920x1080"));
+        assert!(e.contains("Talk.mp4") && !e.contains("joined"));
     }
 
     /// #736: after the last byte the Status column says what is happening and how far.
