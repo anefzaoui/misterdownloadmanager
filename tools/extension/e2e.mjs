@@ -5514,7 +5514,12 @@ thumb.addEventListener("mouseleave", () => { preview.classList.add("off"); docum
           await until("the popup's media answer", 15000, () => popup.evaluate(`!document.getElementById("tab-media").hidden || !document.getElementById("media-none").hidden`));
           seen = JSON.stringify((await popup.evaluate(`[...document.querySelectorAll("#media-list li .name")].map((n) => n.textContent)`)).sort());
           if (seen === want || Date.now() > deadline) {
-            if (shot && popup.shot) await popup.shot(path.join(shots, `${tag}-${shot}.png`));
+            if (shot && popup.shot) {
+              // The list's end in sight (its rows sit below the page's video at this height).
+              await popup.evaluate(`(() => { document.getElementById("media").scrollIntoView({ block: "end" }); return true; })()`);
+              await sleep(300); // sleep-ok: the scroll painted before the picture.
+              await popup.shot(path.join(shots, `${tag}-${shot}.png`));
+            }
             break;
           }
         } finally {
