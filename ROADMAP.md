@@ -3770,6 +3770,11 @@ These ship in the next version.
   processor; Google Play still gets its bundle with every processor), and the website rebuilds
   itself as soon as a release's APK is attached, so its Android button links it at once
 - ✅ Website: the new help guides, the **Is it safe?** page, installing on a Mac and the three comparisons translated into all 21 other languages
+- ✅ Windows: browser integration is set up on PCs where Windows' registry tools are turned off
+  (an organization's or a school's policy, some tuned copies of Windows) or stopped by security
+  software: setup, **Set it up** and the repair at each start no longer go through them
+  ([#2730](https://github.com/anefzaoui/misterdownloadmanager/issues/2730),
+  [#2731](https://github.com/anefzaoui/misterdownloadmanager/issues/2731))
 
 ## Being worked on
 
