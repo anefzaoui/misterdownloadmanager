@@ -7948,13 +7948,15 @@ pub fn open_download_now(path: &Path, moved_away: bool) -> bool {
 }
 
 /// What Open opens for the download saved at `path`: its file; or, for an archive MDM extracted
-/// and then removed this session (#3391), the folder its files went to. Open in the list, in
-/// Download complete and in the browser popup's list all ask it. Looks at the disk: never on
-/// the window's thread.
+/// and then removed this session (#3391), the folder its files went to, while that folder is
+/// still there (moved or deleted since, the download is told missing, as any other). Open in the
+/// list, in Download complete and in the browser popup's list all ask it. Looks at the disk:
+/// never on the window's thread.
 fn opens_as(path: &Path) -> PathBuf {
     (!path.exists())
         .then(|| crate::extractq::extracted_to(path))
         .flatten()
+        .filter(|folder| folder.is_dir())
         .unwrap_or_else(|| path.to_owned())
 }
 
@@ -10212,6 +10214,28 @@ impl GroupDone {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// #3391: Open on an extracted and removed archive answers with the folder its files went
+    /// to only while that is a folder on the disk; else with the archive's own path, which is
+    /// then told missing.
+    #[test]
+    fn an_extracted_and_removed_archive_opens_only_a_folder_that_is_there() {
+        let d = tempfile::tempdir().unwrap();
+        // Never on the disk: as after its extraction removed it.
+        let archive = d.path().join("opens-as-3391.zip");
+        let folder = d.path().join("opens-as-3391");
+        assert_eq!(opens_as(&archive), archive, "nothing extracted");
+        crate::extractq::remember_gone(std::slice::from_ref(&archive), &folder);
+        assert_eq!(opens_as(&archive), archive, "the folder is missing");
+        std::fs::write(&folder, b"a file").unwrap();
+        assert_eq!(opens_as(&archive), archive, "a file has the folder's name");
+        std::fs::remove_file(&folder).unwrap();
+        std::fs::create_dir(&folder).unwrap();
+        assert_eq!(opens_as(&archive), folder, "the folder is there");
+        // The archive back at its place (downloaded again): itself, not the folder.
+        std::fs::write(&archive, b"an archive").unwrap();
+        assert_eq!(opens_as(&archive), archive, "the archive is there");
+    }
 
     /// Download complete's time line (#2433): none for a download whose time isn't known, the
     /// time alone without a speed, both when both are known, in the dialogs' own formats.
