@@ -162,6 +162,12 @@ impl Server {
     /// specified timeout, you can use [`crate::Client::ping`] to fill in any
     /// message gaps to indicate the client is still alive.
     ///
+    /// MDM: `shutdown` is read each time the loop wakes: every 10 ms with a
+    /// `stale_timeout`, without one only at the server's next event (a
+    /// connection, a client's message or its end, a crash context). Setting it
+    /// doesn't stop an idle server by itself; the handler's
+    /// [`crate::LoopAction::Exit`] does.
+    ///
     /// # Errors
     ///
     /// This method uses basic I/O event notification via [`polling`] which
@@ -240,7 +246,9 @@ impl Server {
         // that is: a connection, a client's message or its end, or (macOS) a crash context, whose
         // thread wakes the poller. Upstream woke every 10 ms to look, about a hundred times a
         // second for as long as the monitor ran, nothing happening (#3542). The shutdown flag is
-        // read at each wake.
+        // read at each wake, so without a stale timeout it is honoured only at the server's next
+        // event, not promptly as upstream's 10 ms wakes did. MDM never sets it: its monitor ends
+        // the loop from the handler (`LoopAction::Exit`, when the app's connection ends).
         let timeout = stale_timeout.map(|_| Duration::from_millis(10));
 
         loop {
