@@ -6492,7 +6492,7 @@ for (const key of ["Ctrl", "Shift"]) {
   const ctx = load(api, false, { Date: FakeDate });
   await settle();
   assert.equal(calls.filter((c) => c[0] === "rules").length, 1, "asked at startup");
-  clock.t += 5000;
+  clock.t += 10001;
   rules.bypassKey = "Delete";
   calls.length = 0;
   const reply = await new Promise((r) =>
@@ -6505,9 +6505,9 @@ for (const key of ["Ctrl", "Shift"]) {
   assert.equal(reply.rules.bypassKey, "Delete", "the away page got the new key");
   assert.equal(calls.filter((c) => c[0] === "rules").length, 1, "the host was asked once");
   assert.equal(ctx.__mdmDebugState().rules.bypassKey, "Delete");
-  // Staleness is bounded, not zero: a page question within RULES_FRESH_MS of that refresh uses
-  // the stored copy, so returning to a tab cannot spawn a host request per frame.
-  clock.t += 1200;
+  // Staleness is bounded, not zero: a page question within RULES_AWAY_MS of that refresh uses
+  // the stored copy, so going from tab to tab doesn't start the host's program each time.
+  clock.t += 9000;
   rules.bypassKey = "Ctrl";
   calls.length = 0;
   const fresh = await new Promise((r) =>
@@ -6519,6 +6519,13 @@ for (const key of ["Ctrl", "Shift"]) {
   );
   assert.equal(fresh.rules.bypassKey, "Delete", "a freshly refreshed copy stands");
   assert.equal(calls.filter((c) => c[0] === "rules").length, 0, "no host ask within the fresh window");
+  // The browser itself left and come back to: asked at once, however fresh the rules are.
+  listeners.focusChanged(-1);
+  await settle();
+  listeners.focusChanged(1);
+  await settle();
+  assert.equal(calls.filter((c) => c[0] === "rules").length, 1, "back in the browser: asked");
+  assert.equal(ctx.__mdmDebugState().rules.bypassKey, "Ctrl", "and the change applies");
   ok("a page returning from away refreshes the rules even without the window-focus event");
 }
 // A private window's download goes as one; a tab opened only for it closes with it.

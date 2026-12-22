@@ -1004,10 +1004,13 @@ function refreshRules() {
 // Options changed in the app reach the extension without opening the popup: the host reads
 // downloads.json fresh on every question. The local app's settings can only change while the
 // browser is not focused (server mode and the remote API have no settings route), so losing
-// focus marks the rules possibly changed and regaining it asks the host once. Tab switches ask
-// nothing; a minute's fallback covers a file edited by hand or a future API.
+// focus marks the rules possibly changed and regaining it asks the host once. A page shown again
+// (another tab chosen) says it was away too, in case the browser's own focus event was missed: that
+// asks the host only when the rules are older than RULES_AWAY_MS (each question starts the host's
+// program). A minute's fallback covers a file edited by hand or a future API.
 const RULES_ASK_EVERY_MS = 1000;
 const RULES_FRESH_MS = 1500;
+const RULES_AWAY_MS = 10000;
 const RULES_MAX_AGE_MS = 60000;
 let rulesMayHaveChanged = false;
 // Kept in storage too: the worker may sleep while the browser is away.
@@ -4939,11 +4942,11 @@ async function pageMessage(m, sender) {
   // the page learns them at once, not only through storage.
   if (m.type === "rules") {
     // A page returning from being away is answered from the host if the stored copy is older than
-    // RULES_FRESH_MS (or the background's away flag is set); a recently refreshed copy stands.
+    // RULES_AWAY_MS (or the background's away flag is set); a recently refreshed copy stands.
     // Traced here so the page's request is visible in the worker console too (page.js's logs go
     // to the web page's DevTools console).
     dbg("rules-question", { away: m.away === true });
-    const r = await refreshRulesSoon(m.away === true ? RULES_FRESH_MS : RULES_MAX_AGE_MS);
+    const r = await refreshRulesSoon(m.away === true ? RULES_AWAY_MS : RULES_MAX_AGE_MS);
     return r ? { ok: true, rules: r } : { ok: true };
   }
   // The bypass key held on a link: as the button went down, and at the click (page.js).
