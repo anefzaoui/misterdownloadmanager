@@ -6367,6 +6367,19 @@ const ask = (listeners) => (m, sender) => new Promise((r) => listeners.message(m
   calls.length = 0;
   await send({ type: "bypass", url: "https://site.test/one.zip" });
   assert.ok(await kept({ id: 82, url: "https://site.test/one.zip", referrer: "https://site.test/files", filename: "one.zip" }), "a new bypass click");
+  // A double-click with the key held: two presses, so both downloads are the browser's; the word
+  // of the second click, after its download, leaves nothing more.
+  calls.length = 0;
+  const twice = { url: "https://site.test/twice.zip", referrer: "https://site.test/files", filename: "twice.zip" };
+  await send({ type: "bypass", url: twice.url, press: true });
+  await send({ type: "bypass", url: twice.url });
+  assert.ok(await kept({ id: 84, ...twice }), "a double-click's first download");
+  clock.t += 200;
+  await send({ type: "bypass", url: twice.url, press: true });
+  assert.ok(await kept({ id: 85, ...twice }), "a double-click's second download");
+  await send({ type: "bypass", url: twice.url });
+  assert.ok(!(await kept({ id: 86, ...twice })), "nothing more is left to the browser");
+  assert.equal(natives(calls).length, 1, "MDM took the third");
   // A pending bypass (a bot check still running) is cancelled by a plain click on the link.
   calls.length = 0;
   await send({ type: "bypass", url: "https://site.test/check" });
@@ -7384,7 +7397,7 @@ for (const here of [true, false]) {
     assert.ok(e.defaultPrevented && a.clicks === 0, `${who}: not before the background has it`);
     await t.settle();
     assert.ok(a.clicks === 1 && !a.again.altKey && a.again.isTrusted !== true, `${who}: followed`);
-    assert.deepEqual(t.sent.slice(0, 2), [{ type: "bypass", url: "https://x.test/go?f=a" }, { type: "bypass", url: "https://x.test/go?f=a" }], `${who}: at the press, and the click`);
+    assert.deepEqual(t.sent.slice(0, 2), [{ type: "bypass", url: "https://x.test/go?f=a", press: true }, { type: "bypass", url: "https://x.test/go?f=a" }], `${who}: at the press, and the click`);
     assert.ok(t.sent.every((m) => m.type === "bypass" && m.url === "https://x.test/go?f=a"));
     // A link with a `download` name: followed the same way (the browser then downloads it under
     // that name, as a plain click does).
@@ -7417,7 +7430,7 @@ for (const here of [true, false]) {
   ({ a, e } = t.click("https://x.test/go?f=k", { ctrlKey: true }));
   assert.ok(!e.defaultPrevented && a.clicks === 0, "Ctrl: the browser's own click (a new tab), not stopped");
   await t.settle();
-  assert.deepEqual(t.sent.slice(0, 2), [{ type: "bypass", url: "https://x.test/go?f=k" }, { type: "bypass", url: "https://x.test/go?f=k" }], "said at the press and the click");
+  assert.deepEqual(t.sent.slice(0, 2), [{ type: "bypass", url: "https://x.test/go?f=k", press: true }, { type: "bypass", url: "https://x.test/go?f=k" }], "said at the press and the click");
   // A plain click on the same link cancels the bypass still pending on it.
   ({ a, e } = t.click("https://x.test/go?f=k"));
   await t.settle();
@@ -7451,7 +7464,7 @@ for (const here of [true, false]) {
   ({ a, e } = t.click("https://x.test/go?f=d", { deleteKey: true }));
   assert.ok(!e.defaultPrevented && a.clicks === 0, "Delete: the browser's own click, not stopped");
   await t.settle();
-  assert.deepEqual(t.sent.slice(0, 2), [{ type: "bypass", url: "https://x.test/go?f=d" }, { type: "bypass", url: "https://x.test/go?f=d" }], "said at the press and the click");
+  assert.deepEqual(t.sent.slice(0, 2), [{ type: "bypass", url: "https://x.test/go?f=d", press: true }, { type: "bypass", url: "https://x.test/go?f=d" }], "said at the press and the click");
   // `Del` (the key's other label) works too.
   ({ a, e } = t.click("https://x.test/go?f=del", { deleteKey: "Del" }));
   await t.settle();

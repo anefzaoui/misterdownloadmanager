@@ -293,7 +293,7 @@
     const a = linkOf(e);
     if (a) {
       dbg("press", keysOf(e));
-      tell({ type: "bypass", url: a.href });
+      tell({ type: "bypass", url: a.href, press: true });
     }
   };
 

@@ -4951,11 +4951,12 @@ async function pageMessage(m, sender) {
   }
   // The bypass key held on a link: as the button went down, and at the click (page.js).
   if (m.type === "bypass" && typeof m.url === "string") {
-    // The same press says itself twice (button down, then click); a later bypass-key click on
-    // the same link is a new one, and lets its own download through.
+    // The same press says itself twice (`press` as the button goes down, then the click, whose
+    // download may have come between them); another press on the same link, a double-click's
+    // second too, is a new one, and lets its own download through.
     const link = clickKey(m.url);
     const was = bypass.get(link);
-    const samePress = was && Date.now() - was.at < BYPASS_PRESS_MS;
+    const samePress = m.press !== true && was && Date.now() - was.at < BYPASS_PRESS_MS;
     plainClicks.delete(link);
     bypass.set(link, { at: Date.now(), tab: tab.id, page: page || "", used: Boolean(samePress && was.used) });
     dbg("bypass-message", { samePress: Boolean(samePress), tab: tab.id });
