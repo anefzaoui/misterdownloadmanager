@@ -3763,6 +3763,21 @@ Released on 2026-12-20: everything below is in version 0.6.1.
 
 These ship in the next version.
 
+- ✅ Translations live in the repository only: Weblate is no longer used, its gettext copies and the
+  tools for them are gone, and a translation is fixed in `i18n/<code>.tsv` with a pull request
+  ([#3319](https://github.com/anefzaoui/misterdownloadmanager/issues/3319))
+- ✅ Translations by native speakers: Arabic's word for the browser is المتصفح everywhere (it was
+  المستعرض), the progress window's last tab in Turkish is **Bitiş seçenekleri**, and the Persian and
+  Swedish suggestions waiting on Weblate are in the app
+  ([#3319](https://github.com/anefzaoui/misterdownloadmanager/issues/3319),
+  [#2594](https://github.com/anefzaoui/misterdownloadmanager/issues/2594))
+- ✅ Linux: the menu entry's search words name only MDM and "download manager"
+- ✅ macOS: downloads to a network share (SMB) save their progress and finish instead of stopping
+  after a few seconds with "Operation not supported"
+  ([#3252](https://github.com/anefzaoui/misterdownloadmanager/issues/3252))
+- ✅ macOS: the Delete key (⌫) removes the selected downloads, with Shift their files too (both ask
+  first), and the menus show that key
+  ([#3562](https://github.com/anefzaoui/misterdownloadmanager/issues/3562))
 - ✅ CI: the job that runs a pull request's new tests 10 times also builds the example programs
   those tests start, as a plain `cargo test` does (it failed a good test for the missing program)
 - ✅ Release: each release tag signs the Android app on GitHub's runners and puts its APKs and
@@ -3804,6 +3819,9 @@ These ship in the next version.
   browsing data) no longer load the home page under them, so they no longer freeze where the
   browser's page does (clearing the data itself still starts the browser's engine); Back returns
   to Settings ([#3532](https://github.com/anefzaoui/misterdownloadmanager/issues/3532))
+- ✅ Without a window (`--headless`), the browser's **Download video** button works: the quality
+  picked in its menu downloads, and a video sent without one downloads in the best quality; it
+  said "Sent" and nothing came (https://github.com/anefzaoui/misterdownloadmanager/discussions/3513)
 
 ## Being worked on
 
@@ -3959,6 +3977,10 @@ These ship in a later version, when they're ready.
   the AppImage), each with connecting the browser; which video sites work and why a video fails or
   lists a lower quality than the browser plays; downloading from Facebook and Instagram
   ([#3154](https://github.com/anefzaoui/misterdownloadmanager/issues/3154))
+- ✅ Video pieces: a site rule's headers and User-Agent reach a video's pieces and playlist on the
+  host the rule names, so a host that refuses the page's Referer takes the rule's (reported in
+  [#3285](https://github.com/anefzaoui/misterdownloadmanager/issues/3285), from
+  [#2731](https://github.com/anefzaoui/misterdownloadmanager/issues/2731))
 
 ### Bugs being looked into
 
@@ -4009,8 +4031,3 @@ These ship in a later version, when they're ready.
   ([#206](https://github.com/anefzaoui/misterdownloadmanager/issues/206))
 - 📋 Benchmarks against other download managers
   ([#71](https://github.com/anefzaoui/misterdownloadmanager/issues/71))
-
-### Translations
-
-- 📋 Approving a machine translation on Weblate without changing it reaches the app's catalogs
-  too, so the row counts as a person's
