@@ -3763,6 +3763,9 @@ Released on 2026-12-20: everything below is in version 0.6.1.
 
 These ship in the next version.
 
+- ✅ Files of deleted downloads no longer stay behind when MDM closes, or the computer shuts down,
+  in the middle of the delete: the next start finishes it, and keeps any file changed or replaced
+  meanwhile
 - ✅ Thousands of finished downloads deleted at once, with their files, no longer freeze or crash
   MDM ([#3368](https://github.com/anefzaoui/misterdownloadmanager/issues/3368))
 - ✅ Translations live in the repository only: Weblate is no longer used, its gettext copies and the
