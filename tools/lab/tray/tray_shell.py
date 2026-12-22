@@ -11,7 +11,7 @@ to it would be answered from inside its own wait for the shell).
 
     python tools/lab/tray/tray_shell.py <misterdownloadmanager.exe> <empty folder> [case ...]
 
-Cases: slow, refuse, login, late, restart, menu (default: all). MDM runs off the screens with a
+Cases: slow, silent, refuse, login, late, restart, menu (default: all). MDM runs off the screens with a
 data folder of its own inside <empty folder>. Windows only.
 """
 
@@ -108,6 +108,8 @@ class Shell:
 
     def __init__(self):
         self.accept, self.slow, self.adding = True, 0.0, False
+        self.going = threading.Event()  # cleared: it answers nothing, as a paused Explorer
+        self.going.set()
         self.icons, self.calls = set(), []  # calls: (start, end, what, id, answer)
         self.hwnd = None
         self.proc = WNDPROC(self.answer)
@@ -142,6 +144,7 @@ class Shell:
         self.icons.clear()
 
     def answer(self, hwnd, msg, wp, lp):
+        self.going.wait()
         if msg == 0x2:
             user32.PostQuitMessage(0)
             return 0
@@ -183,7 +186,7 @@ class App:
         self.data.mkdir(parents=True)
         (folder / "temp").mkdir()
         self.env = dict(os.environ, MDM_DATA_DIR=str(self.data), MDM_OFFSCREEN="1",
-                        MDM_TEST_TRAY="1", TEMP=str(folder / "temp"), TMP=str(folder / "temp"),
+                        MDM_TEST_TRAY="1", MDM_TEST_HOLD="1", TEMP=str(folder / "temp"), TMP=str(folder / "temp"),
                         MDM_TEST_RUN_VALUE=f"MdmTrayShell{os.getpid()}")
         chosen = {"update_check": False, "helpers_asked": True, "language_asked": True,
                   "extension_never_ask": True, "language": "en", "close_to_tray": True,
@@ -290,6 +293,35 @@ def case_slow(exe, folder):
     check("the shell has the icon", bool(shell.icons), f"asked {len(shell.adds())} times")
     time.sleep(3)
     check("still in the notification area", app.place() == "hidden", app.place())
+    return shell, app
+
+
+def case_silent(exe, folder):
+    """Explorer answers nothing at all for 30 s, as when it is paused; MDM's window is used."""
+    shell = Shell()
+    shell.start()
+    app = App(exe, folder)
+    drawn(app)
+    app.wait(lambda: "held by the shell true" in app.log(), 20)
+    shell.going.clear()
+    silent, took = time.perf_counter(), []
+    while time.perf_counter() - silent < 30:
+        closes = app.log().count("close: ")
+        since = time.perf_counter()
+        app.close()
+        app.wait(lambda: app.log().count("close: ") > closes, 20)
+        took.append(round(1000 * (time.perf_counter() - since)))
+        subprocess.run([exe], env=app.env, timeout=60)
+        shown = app.until("shown", 20)
+        took.append(20000 if shown is None else shown)
+        time.sleep(1.5)
+    check("each close and second start was taken in under 2 s", max(took) < 2000, f"{took} ms")
+    check("never Not responding", app.hung == 0, f"{app.hung:.1f} s")
+    shell.going.set()
+    time.sleep(3)
+    app.close()
+    app.wait(lambda: app.place() == "hidden", 20)
+    check("Explorer goes on: closed to the notification area", app.place() == "hidden", app.place())
     return shell, app
 
 

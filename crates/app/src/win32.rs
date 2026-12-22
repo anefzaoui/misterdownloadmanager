@@ -7492,18 +7492,29 @@ static SESSION_LOCKED: std::sync::atomic::AtomicBool = std::sync::atomic::Atomic
 
 /// Why MDM's pop-ups wait now: the session locked, what the shell says of the user (the state
 /// Windows holds its own notifications by: `SHQueryUserNotificationState`), or a frameless
-/// window in front filling its monitor (any monitor: [`foreground_full_screen`]). None when
-/// notifications are welcome, or when the shell can't say.
-pub fn pop_ups_wait() -> Option<crate::hold::Busy> {
-    use windows_sys::Win32::UI::Shell::SHQueryUserNotificationState;
+/// window in front filling its monitor (any monitor: [`foreground_full_screen`]). Free when
+/// notifications are welcome, or when the shell can't say. Never waits: only the shell can take
+/// long to answer, and it is asked beside the window ([`crate::hold::Question`]).
+pub fn pop_ups_wait() -> crate::hold::Says {
+    use crate::hold::{Busy, Question, Says};
+    static SHELL: Question<fn() -> Option<Busy>> = Question::new(shell_says);
     if SESSION_LOCKED.load(std::sync::atomic::Ordering::Relaxed) {
-        return Some(crate::hold::Busy::Away);
+        return Says::Busy(Busy::Away);
     }
+    match SHELL.look(std::time::Instant::now()) {
+        Says::Free | Says::NotYet if foreground_full_screen() => Says::Busy(Busy::FullScreen),
+        says => says,
+    }
+}
+
+/// What the shell says of the user. Waits for Explorer: 7 s when it doesn't answer (measured on
+/// Windows 7, 10 and 11), and then says "busy" (Windows 11). Never on the window's thread.
+fn shell_says() -> Option<crate::hold::Busy> {
+    use windows_sys::Win32::UI::Shell::SHQueryUserNotificationState;
     let mut state = 0;
     // SAFETY: a plain query writing one i32 we own.
     let hr = unsafe { SHQueryUserNotificationState(&mut state) };
-    let busy = if hr < 0 { None } else { busy_of(state) };
-    busy.or_else(|| foreground_full_screen().then_some(crate::hold::Busy::FullScreen))
+    if hr < 0 { None } else { busy_of(state) }
 }
 
 /// Whether the window in front fills its whole monitor without a frame: a game, a video or a
@@ -7771,7 +7782,7 @@ mod pop_ups_wait_tests {
             ON_LOCK.with(|c| *c.borrow_mut() = Some(Box::new(move || seen.set(seen.get() + 1))));
             SetWindowSubclass(hwnd, Some(lock_proc), LOCK_SUBCLASS, 0);
             SendMessageW(hwnd, WM_WTSSESSION_CHANGE, WTS_SESSION_LOCK as WPARAM, 0);
-            assert_eq!(pop_ups_wait(), Some(Busy::Away));
+            assert_eq!(pop_ups_wait(), crate::hold::Says::Busy(Busy::Away));
             assert_eq!(woke.get(), 1);
             SendMessageW(hwnd, WM_WTSSESSION_CHANGE, WTS_SESSION_UNLOCK as WPARAM, 0);
             assert!(!SESSION_LOCKED.load(std::sync::atomic::Ordering::Relaxed));
