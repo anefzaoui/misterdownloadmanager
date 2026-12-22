@@ -14493,6 +14493,7 @@ mod error_dialog_tests {
     };
 
     const SAY: &str = "MDM_TEST_SAY_ERROR_MODE";
+    const ALONE: &str = "MDM_TEST_ERROR_MODE_ALONE";
 
     /// The helper of the test below: this test program again, saying the mode it was given.
     #[test]
@@ -14503,10 +14504,29 @@ mod error_dialog_tests {
         }
     }
 
-    /// A helper is started with Windows' error dialogs off, and MDM's own mode is as it was.
+    /// A helper is started with Windows' error dialogs off, and MDM's own mode is as it was. In a
+    /// process of its own: the mode is the whole process', and other tests start helpers too.
     #[test]
     fn a_helper_that_cannot_start_shows_no_dialog() {
         use std::io::Read;
+        if std::env::var_os(ALONE).is_none() {
+            let out = std::process::Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "win32::error_dialog_tests::a_helper_that_cannot_start_shows_no_dialog",
+                    "--nocapture",
+                ])
+                .env(ALONE, "1")
+                .output()
+                .unwrap();
+            let said = String::from_utf8_lossy(&out.stdout);
+            assert!(
+                out.status.success() && said.contains("1 passed"),
+                "{said}{}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+            return;
+        }
         // A shell (Git's) may have started the tests with the dialogs off already.
         // SAFETY: plain flags.
         unsafe { SetErrorMode(0) };
