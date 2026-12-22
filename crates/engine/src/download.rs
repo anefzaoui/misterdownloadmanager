@@ -7228,7 +7228,21 @@ async fn receive_all(
             Received::Lost => return Ok(None),
             // The bounded request came whole, its segment goes on: the next piece of it.
             Received::More(pos, p) => {
-                pace = p;
+                // Keep accumulating `pace` across chunks only while it is still under `SHED_GRACE`
+                // and already below the slow-connection bar; otherwise start fresh so fast earlier
+                // chunks don't mask a newly throttled chunk.
+                let bar = shed_bar(
+                    ctx.shared.best_speed.load(Ordering::Relaxed),
+                    ctx.shared.link.lock().unwrap().best,
+                    ctx.shared.with_planner(|pl| pl.receiving_workers()),
+                );
+                pace = if p.on_net() < SHED_GRACE && p.net_speed().saturating_mul(SHED_RATIO) < bar
+                {
+                    p
+                } else {
+                    Pace::new()
+                };
+
                 adaptive.on_chunk_done(pos.saturating_sub(from), chunk_started.elapsed());
                 let Some(end) = request_end(ctx, id, pos) else {
                     return Ok(None);
