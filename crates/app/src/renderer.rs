@@ -43,6 +43,9 @@
 //! stack; the cards of #847 froze or crashed there while showing a frame, #1659's crashed).
 //! WARP draws right on those cards, but keeps the processor busier, so OpenGL comes
 //! first. WARP failing too is remembered apart (`direct3d-software-failed.txt`), and OpenGL draws.
+//! Direct3D 12 on a card is remembered the same way (`direct3d-failed.txt`) and OpenGL draws next:
+//! the window froze inside its driver ([`d3d_driver_frame`]) or in wgpu's wait for the card
+//! ([`d3d_wait_frame`]), or MDM crashed inside the card maker's driver ([`d3d_crash_frame`]).
 //!
 //! Windows without a graphics card's driver (#476: Windows Server, a virtual machine, Remote
 //! Desktop): WARP draws, and costs many times the processor Mesa's software OpenGL (llvmpipe)
@@ -818,9 +821,10 @@ pub enum Why {
     LostTwice,
     /// OpenGL older than MDM can draw with ([`gl_unfit`], #835).
     TooOld,
-    /// The window froze inside OpenGL's driver ([`gl_driver_frame`], #847).
+    /// The window froze inside the driver ([`gl_driver_frame`], [`d3d_driver_frame`], #847) or
+    /// waiting for the card ([`d3d_wait_frame`], #3345).
     FrozeInDriver,
-    /// MDM crashed inside OpenGL's driver ([`gl_crash_frame`], #1659).
+    /// MDM crashed inside the driver ([`gl_crash_frame`], #1659; [`d3d_crash_frame`], #3292).
     CrashedInDriver,
     /// Anything else (the log has eframe's error).
     Other,
@@ -960,7 +964,15 @@ fn failed_before(way: Way) -> bool {
         return false;
     };
     let name = way.name();
-    if starting.exists() {
+    let left = starting.exists();
+    if left
+        && already_noted(
+            read_failure(way, &failed).as_ref(),
+            modified(&starting).unwrap_or_else(unix_now),
+        )
+    {
+        let _ = std::fs::remove_file(&starting);
+    } else if left {
         let why = format!("the last start with {name} ended before its first frame");
         tracing::warn!("{name}: {why}; passed over");
         // What the marker knew of that start: when, on which adapter and driver.
@@ -1027,6 +1039,15 @@ fn failed_before(way: Way) -> bool {
             false
         }
     }
+}
+
+/// Is the start whose marker (written at `started`) was left behind the one that failure `f` is
+/// from? A crash or a freeze inside the driver before the first frame leaves the marker, and the
+/// crash report's window remembers it too, with its reason: one failure, counted once.
+fn already_noted(f: Option<&Failure>, started: u64) -> bool {
+    f.is_some_and(|f| {
+        matches!(f.why, Why::CrashedInDriver | Why::FrozeInDriver) && f.when >= started
+    })
 }
 
 /// When a file was last written (seconds since 1970).
@@ -1392,7 +1413,7 @@ fn day(secs: u64) -> String {
 ///   three months. These can be passing (a busy computer, #1205; a shutdown or a kill while MDM
 ///   started; a driver reset), and a try again costs one slow or failed start: once a week at
 ///   most, then rarer.
-/// - Can't start (no adapter, another error) and a freeze or a crash inside OpenGL's driver: a
+/// - Can't start (no adapter, another error) and a freeze or a crash inside the driver: a
 ///   month, up to half a year. A start that can't start costs nothing (the next way starts at
 ///   once, in the same start), but its cause rarely goes without a driver change; a freeze or a
 ///   crash inside the driver (#847's cards, #1659's) costs a frozen or lost window and its report
@@ -1739,12 +1760,7 @@ pub fn remember_gl_froze(module: &str, seconds: u64, llvmpipe: bool) {
 pub fn d3d_driver_frame<'a>(modules: impl IntoIterator<Item = Option<&'a str>>) -> Option<String> {
     let driver = |m: &str| {
         let m = m.to_ascii_lowercase();
-        m == "d3d12.dll"
-            || m == "d3d12core.dll"
-            || m == "dxgi.dll"
-            || m.starts_with("nvwgf2um")
-            || m.starts_with("amdxc")
-            || m.starts_with("igd12um")
+        m == "d3d12.dll" || m == "d3d12core.dll" || m == "dxgi.dll" || d3d_maker_driver(&m)
     };
     for m in modules.into_iter().flatten() {
         if driver(m) {
@@ -1757,32 +1773,145 @@ pub fn d3d_driver_frame<'a>(modules: impl IntoIterator<Item = Option<&'a str>>) 
     None
 }
 
-//STUBS
+/// Where a frozen window thread's stack (its frames' modules and functions, top first) shows it in
+/// wgpu's own wait for the graphics card, which leaves no driver module for [`d3d_driver_frame`]
+/// to see. #3345's window thread waited on a Direct3D 12 fence for the card to finish earlier
+/// work, #562's for the window's next image: only `ntdll.dll` and `KERNELBASE.dll` (Windows' wait
+/// functions) stood above the program's code. What tells such a wait from one of MDM's own (a
+/// lock, a sleep, a channel) is the program's function that called Windows: one of wgpu's Direct3D
+/// 12 waits ([`dx12_wait`]). So this needs the functions' names, which a release's report has once
+/// its symbols are fetched. Another module above the program's code (another program's hook), or
+/// another function first, isn't it. Said for the failure's details, if so.
 pub fn d3d_wait_frame<'a>(
     frames: impl IntoIterator<Item = (Option<&'a str>, Option<&'a str>)>,
 ) -> Option<String> {
-    let _ = frames.into_iter().count();
+    let mut waiting = false;
+    for (module, function) in frames {
+        let module = module?.to_ascii_lowercase();
+        if matches!(
+            module.as_str(),
+            "ntdll.dll" | "kernelbase.dll" | "kernel32.dll"
+        ) {
+            waiting = true;
+            continue;
+        }
+        if !waiting || !module.ends_with(".exe") {
+            return None;
+        }
+        let function = function?;
+        // Windows' function called through its Rust binding, where that isn't inlined.
+        if function.starts_with("windows::") || function.starts_with("windows_core::") {
+            continue;
+        }
+        return dx12_wait(function).then(|| "wgpu's wait for the graphics card".to_owned());
+    }
     None
 }
-pub fn d3d_crash_frame<'a>(modules: impl IntoIterator<Item = Option<&'a str>>) -> Option<String> {
-    let _ = modules.into_iter().count();
-    None
-}
-fn already_noted(_: Option<&Failure>, _: u64) -> bool {
-    false
-}
-//ENDSTUBS
 
-/// The window froze inside Direct3D 12's driver on a graphics card (the crash report's window
-/// read it from the freeze's stack, [`d3d_driver_frame`]): remembered as for OpenGL's
+/// Is `function` (as a report names it) one of wgpu-hal's Direct3D 12 functions that wait for the
+/// card? `Device::wait` (a fence), `SwapChain::wait` (the window's next image, inlined into
+/// `acquire_texture`), `wait_for_present_queue_idle` (inlined into `configure` and
+/// `unconfigure`) and the queue's `wait_for_idle`. A release's names are its generic callers':
+/// `wgpu_hal::dynamic::device::impl$0::wait<wgpu_hal::dx12::Device>` (#3345).
+fn dx12_wait(function: &str) -> bool {
+    if !(function.starts_with("wgpu_hal::") || function.starts_with("<wgpu_hal::dx12::"))
+        || !function.contains("wgpu_hal::dx12::")
+    {
+        return false;
+    }
+    // The name without its generic arguments, then its last part.
+    let name = match function.find('<') {
+        Some(at) if at > 0 => &function[..at],
+        _ => function,
+    };
+    matches!(
+        name.rsplit("::").next(),
+        Some(
+            "wait"
+                | "acquire_texture"
+                | "configure"
+                | "unconfigure"
+                | "wait_for_present_queue_idle"
+                | "wait_for_idle"
+        )
+    )
+}
+
+/// Where a crashed thread's stack (its frames' modules, top first; None: a frame of no known
+/// module) shows MDM crashed inside a card maker's Direct3D 12 driver (#3292: `nvwgf2umx.dll`
+/// under `D3D12Core.dll` and `dxgi.dll`, as a frame was shown): NVIDIA's `nvwgf2um*.dll`, AMD's
+/// `amdxc*.dll` or Intel's `igd12um*.dll` above the program's own code, or on a thread of the
+/// driver's own. Its module's name, if so.
+///
+/// Stricter than a freeze's ([`d3d_driver_frame`]), as other programs' hooks crash there too:
+/// overlays and recorders put their code between MDM, Direct3D and the driver (#2926: Bandicam's
+/// `bdcam64.dll`). Everything above the program's code must be the driver's, Direct3D's or
+/// Windows' own; any other module makes the crash that module's, and so may a frame of no known
+/// module, unless the driver itself jumped there. Direct3D's code alone, without the driver,
+/// doesn't count.
+pub fn d3d_crash_frame<'a>(modules: impl IntoIterator<Item = Option<&'a str>>) -> Option<String> {
+    let mut driver: Option<String> = None;
+    let mut unknown = false;
+    for m in modules {
+        let Some(m) = m else {
+            unknown = true;
+            continue;
+        };
+        let name = m.to_ascii_lowercase();
+        if d3d_maker_driver(&name) {
+            driver.get_or_insert_with(|| m.to_owned());
+        } else if name.ends_with(".exe") {
+            break;
+        } else if (unknown && driver.is_none()) || !beside_d3d_driver(&name) {
+            return None;
+        }
+    }
+    driver
+}
+
+/// Is `module` (lower case) a card maker's Direct3D 12 driver?
+fn d3d_maker_driver(module: &str) -> bool {
+    ["nvwgf2um", "amdxc", "igd12um"]
+        .iter()
+        .any(|d| module.starts_with(d))
+}
+
+/// Modules (lower case) that stand on a Direct3D 12 driver's stack without being another
+/// program's: Direct3D itself, Windows' runtime, and the makers' shader compilers and memory
+/// managers.
+fn beside_d3d_driver(module: &str) -> bool {
+    matches!(
+        module,
+        "d3d12.dll"
+            | "d3d12core.dll"
+            | "dxgi.dll"
+            | "ntdll.dll"
+            | "kernelbase.dll"
+            | "kernel32.dll"
+            | "ucrtbase.dll"
+            | "msvcrt.dll"
+            | "msvcp_win.dll"
+            | "win32u.dll"
+            | "gdi32.dll"
+            | "gdi32full.dll"
+            | "user32.dll"
+            | "nvgpucomp64.dll"
+            | "igc64.dll"
+            | "igdgmm64.dll"
+    )
+}
+
+/// The window froze inside Direct3D 12's driver on a graphics card, or waiting for the card (the
+/// crash report's window read it from the freeze's stack, [`d3d_driver_frame`],
+/// [`d3d_wait_frame`]): remembered as for OpenGL's
 /// ([`remember_gl_froze`]), so the next starts draw with OpenGL, and Direct3D 12 is tried again
 /// as [`wait`] says or after a driver update (#847). Windows only.
-pub fn remember_d3d_froze(module: &str, seconds: u64) {
+pub fn remember_d3d_froze(place: &str, seconds: u64) {
     if !cfg!(windows) {
         return;
     }
     let name = Way::Card.name();
-    let details = format!("the window froze for {seconds} s inside {module} as {name} drew");
+    let details = format!("the window froze for {seconds} s inside {place} as {name} drew");
     tracing::warn!("{name} can't draw MDM here: {details}; passed over from the next start");
     remember_failure(Way::Card, Why::FrozeInDriver, &details);
 }

@@ -461,7 +461,9 @@ fn note_gl_failure(made: &Made) -> bool {
         Some(DriverFailure::Froze(module, seconds)) => {
             crate::renderer::remember_gl_froze(&module, seconds, llvmpipe)
         }
-        Some(DriverFailure::Crashed(module)) => crate::renderer::remember_gl_crashed(&module, llvmpipe),
+        Some(DriverFailure::Crashed(module)) => {
+            crate::renderer::remember_gl_crashed(&module, llvmpipe)
+        }
         // The same for Direct3D 12 on a graphics card: OpenGL draws from the next start.
         None => match d3d_failure(made, crate::renderer::software_card_testing()) {
             Some(DriverFailure::Froze(place, seconds)) => {
