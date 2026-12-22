@@ -186,13 +186,14 @@ impl Ready {
             .filter(|f| f.there)
             .cloned()
             .collect();
-        (d.clearing.is_none() && !files.is_empty()).then(|| Entry {
+        let entry = d.clearing.is_none().then(|| Entry {
             name: d.name.clone(),
             place: d.place.clone(),
             finished: d.finished,
             to_bin: d.to_bin,
             files,
-        })
+        });
+        entry.and_then(Entry::checked)
     }
 
     /// One of an earlier run's record, its place held again.
@@ -1303,6 +1304,37 @@ mod tests {
             ]
         );
         assert_eq!(said, [""; 0], "it is in the list: nothing to say");
+    }
+
+    /// A video's kept part whose recorded path has other letters' case than its download's (the
+    /// look lets it go) is finished with the rest at the next start. One that isn't in the
+    /// folder at all stays out of the record, which holds the others all the same.
+    #[test]
+    fn a_part_with_another_letter_case_costs_the_batch_nothing() {
+        let (dir, d, records) = folders();
+        let (mut batch, ours) = several(&d);
+        let film = d.join("film.mp4");
+        let cased = |p: &Path| PathBuf::from(p.to_string_lossy().replace("Downloads", "downloads"));
+        let part = cased(&d.join("Film.faud-English.mp4"));
+        // Where letter case matters, another folder, which the look takes too.
+        std::fs::create_dir_all(part.parent().unwrap()).unwrap();
+        std::fs::write(&part, b"kept part").unwrap();
+        let elsewhere = dir.path().join("film.f1.mp4");
+        std::fs::write(&elsewhere, b"another folder's").unwrap();
+        let found = vec![part.clone(), elsewhere.clone(), ours[3].clone()];
+        batch[2] = {
+            // Its place is let go first: the new one holds it.
+            batch[2].hold = None;
+            let later: Later = Box::new(move |_| found.clone());
+            Doomed::new("film.mp4".into(), film, true, Some(later))
+        };
+        ends_after(0, &d, &records, batch);
+        let (said, _) = next_start(&d, &records, none_listed());
+        assert_eq!(names(&d), ["bin"]);
+        assert!(!part.exists());
+        assert!(elsewhere.exists());
+        assert_eq!(said, [""; 0]);
+        assert_eq!(names(&records), [""; 0]);
     }
 
     /// A file taken back out of the bin after MDM ended is the very file it was; it was dealt

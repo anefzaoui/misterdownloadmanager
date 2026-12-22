@@ -160,24 +160,38 @@ impl Entry {
         }
     }
 
-    /// Whether each file named is one such a download can have: in its folder, under its name.
-    /// A record that says otherwise isn't one MDM wrote.
-    fn sound(&self) -> bool {
-        let low = |s: Option<&std::ffi::OsStr>| s.map(|s| s.to_string_lossy().to_lowercase());
-        let Some(stem) = low(self.place.file_stem()).filter(|_| self.place.is_absolute()) else {
+    /// Whether `f` is a file such a download can have: its own, or one in its folder under its
+    /// name, letter case aside as when it was looked for. A record that names another isn't one
+    /// MDM wrote.
+    fn can_have(&self, f: &Doom) -> bool {
+        let low = |s: &std::ffi::OsStr| s.to_string_lossy().to_lowercase();
+        if !f.beside {
+            let own = Entry::new(String::new(), self.place.clone(), self.finished, false).files;
+            return own.iter().any(|o| o.path == f.path);
+        }
+        let (Some(dir), Some(stem)) = (self.place.parent(), self.place.file_stem()) else {
             return false;
         };
-        let own = Entry::new(String::new(), self.place.clone(), self.finished, false).files;
-        self.files.iter().all(|f| {
-            if !f.beside {
-                return own.iter().any(|o| o.path == f.path);
-            }
-            f.path.parent() == self.place.parent()
-                && f.path != self.place
-                && low(f.path.file_name())
-                    .and_then(|n| n.strip_prefix(&stem).map(str::to_owned))
-                    .is_some_and(|rest| rest.starts_with('.') || rest.starts_with(" - "))
-        })
+        let (there, name) = (f.path.parent(), f.path.file_name());
+        there.is_some_and(|d| low(d.as_os_str()) == low(dir.as_os_str()))
+            && low(f.path.as_os_str()) != low(self.place.as_os_str())
+            && name
+                .and_then(|n| low(n).strip_prefix(&low(stem)).map(str::to_owned))
+                .is_some_and(|rest| rest.starts_with('.') || rest.starts_with(" - "))
+    }
+
+    fn sound(&self) -> bool {
+        self.place.is_absolute() && self.files.iter().all(|f| self.can_have(f))
+    }
+
+    /// Without what a later start would refuse, or what can't be written: one odd file never
+    /// costs the batch its record.
+    pub fn checked(mut self) -> Option<Entry> {
+        let files = std::mem::take(&mut self.files);
+        self.files = (files.into_iter())
+            .filter(|f| f.path.to_str().is_some() && self.can_have(f))
+            .collect();
+        (self.place.is_absolute() && !self.files.is_empty()).then_some(self)
     }
 }
 
