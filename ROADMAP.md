@@ -3769,6 +3769,11 @@ These ship in the next version.
   ([#3091](https://github.com/anefzaoui/misterdownloadmanager/pull/3091))
 - ✅ Thousands of finished downloads deleted at once, with their files, no longer freeze or crash
   MDM ([#3368](https://github.com/anefzaoui/misterdownloadmanager/issues/3368))
+- ✅ The download window on high-resolution screens: its rows evenly spaced, its connections bar drawn
+  in the screen's own pixels, and MDM's logo sharp in the title bar of every window
+  ([#3646](https://github.com/anefzaoui/misterdownloadmanager/issues/3646),
+  [#3294](https://github.com/anefzaoui/misterdownloadmanager/issues/3294),
+  [#3521](https://github.com/anefzaoui/misterdownloadmanager/issues/3521))
 - ✅ Translations live in the repository only: Weblate is no longer used, its gettext copies and the
   tools for them are gone, and a translation is fixed in `i18n/<code>.tsv` with a pull request
   ([#3319](https://github.com/anefzaoui/misterdownloadmanager/issues/3319))
