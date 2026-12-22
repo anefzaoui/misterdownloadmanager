@@ -62,9 +62,9 @@ from (the Referer), the browser's User-Agent and its cookies, for that one downl
 opens filled in, and nothing downloads until you tap **Start download**, even with **Ask before each
 download** off.
 
-- **Kiwi Browser**: in its **Settings → Downloads**, turn on the external download manager and pick
+- **Kiwi Browser**: in its **Settings → Downloads**, turn on **External download manager** and pick
   MDM.
-- **Vivaldi**: **Settings → Downloads → External download manager**, when MDM is in its list.
+- **Vivaldi**: **Settings → Content Settings → Downloads → External download manager**, then pick MDM.
 - **Firefox**: turn on its external download manager setting, then pick MDM when it asks what to
   download a file with.
 
