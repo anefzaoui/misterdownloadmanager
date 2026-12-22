@@ -3765,6 +3765,15 @@ These ship in the next version.
 
 - ✅ Thousands of finished downloads deleted at once, with their files, no longer freeze or crash
   MDM ([#3368](https://github.com/anefzaoui/misterdownloadmanager/issues/3368))
+- ✅ Translations by native speakers: Arabic's word for the browser is المتصفح everywhere (it was
+  المستعرض), the progress window's last tab in Turkish is **Bitiş seçenekleri**, and the Persian and
+  Swedish suggestions waiting on Weblate are in the app
+  ([#3319](https://github.com/anefzaoui/misterdownloadmanager/issues/3319),
+  [#2594](https://github.com/anefzaoui/misterdownloadmanager/issues/2594))
+- ✅ Linux: the menu entry's search words name only MDM and "download manager"
+- ✅ macOS: downloads to a network share (SMB) save their progress and finish instead of stopping
+  after a few seconds with "Operation not supported"
+  ([#3252](https://github.com/anefzaoui/misterdownloadmanager/issues/3252))
 - ✅ Release: each release tag signs the Android app on GitHub's runners and puts its APKs and
   their checksums on the GitHub release by itself (the website's APK button follows), the Google
   Play bundle kept for its upload; the maintainer's computer signs only as a fallback
