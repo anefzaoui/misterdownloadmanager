@@ -311,7 +311,10 @@ const SEARCHED: &[(Option<Section>, &str)] = &[
     (Some(Section::Archives), "Archive passwords..."),
     (Some(Section::Grabber), "Link grabber"),
     (Some(Section::Grabber), "Hide web pages"),
-    (Some(Section::Grabber), crate::phoneoptions::CLICK_N_LOAD),
+    (
+        Some(Section::Grabber),
+        crate::app::phoneoptions::CLICK_N_LOAD,
+    ),
     (
         Some(Section::Notifications),
         "Android's notification settings",
@@ -441,7 +444,7 @@ impl App {
                 if let Some(n) = needle.as_deref().filter(|n| !n.is_empty()) {
                     let mut any = false;
                     for (k, (sec, words)) in SEARCHED.iter().enumerate() {
-                        if *words == crate::phoneoptions::CLICK_N_LOAD
+                        if *words == crate::app::phoneoptions::CLICK_N_LOAD
                             && !crate::edition::CLICK_N_LOAD
                         {
                             continue;

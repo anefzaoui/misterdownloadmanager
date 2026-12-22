@@ -3830,6 +3830,8 @@ These ship in the next version.
 - ✅ Android: a link site's **Click'n'Load** button works in MDM's own browser: its links open in
   Link grabber to tick, once you allow the site. Off by default (**Settings → Link grabber**); not
   in the Google Play version ([#2743](https://github.com/anefzaoui/misterdownloadmanager/issues/2743))
+- ✅ Click'n'Load: the last link of a package some sites encrypt no longer ends in stray characters
+  ([#2743](https://github.com/anefzaoui/misterdownloadmanager/issues/2743))
 
 ## Being worked on
 
