@@ -96,12 +96,10 @@ fn end_monitor(data: &Path) {
     }
 }
 
-#[test]
-#[ignore = "opens the app's windows (off-screen) with Direct3D 12's WARP; run with --ignored"]
-fn a_freeze_waiting_for_the_card_draws_with_opengl_at_the_next_start() {
-    let dir = tempfile::tempdir().unwrap();
-    let data = dir.path().join("data");
-    let files = dir.path().join("Downloads");
+/// A data folder and a download folder in `dir`, no first-start questions.
+fn data_folder(dir: &Path) -> std::path::PathBuf {
+    let data = dir.join("data");
+    let files = dir.join("Downloads");
     std::fs::create_dir_all(&data).unwrap();
     std::fs::create_dir_all(&files).unwrap();
     let settings = serde_json::json!({
@@ -117,6 +115,89 @@ fn a_freeze_waiting_for_the_card_draws_with_opengl_at_the_next_start() {
             .to_string(),
     )
     .unwrap();
+    data
+}
+
+/// Start the app on `data` as a user does, wait for its first frame, quit it: its log.
+fn start_and_quit(data: &Path) -> String {
+    let _ = std::fs::remove_dir_all(data.join("logs"));
+    let mut next = app(data).spawn().unwrap();
+    let drew = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        wait_until(
+            &mut next,
+            data,
+            "first frame",
+            Duration::from_secs(120),
+            || log(data).contains("first frame drawn"),
+        );
+    }));
+    second_launch(data, &["/exit"]);
+    let until = Instant::now() + Duration::from_secs(60);
+    while next.try_wait().unwrap().is_none() && Instant::now() < until {
+        // sleep-ok: the pause between two looks at the app's exit
+        std::thread::sleep(Duration::from_millis(250));
+    }
+    let _ = next.kill();
+    let _ = next.wait();
+    if let Err(e) = drew {
+        std::panic::resume_unwind(e);
+    }
+    let text = log(data);
+    for l in text.lines().filter(|l| l.contains("renderer:")) {
+        println!("{l}");
+    }
+    text
+}
+
+/// #2729: a display failure made Direct3D 12 and OpenGL fail on a good card the evening before,
+/// and MDM drew with WARP for a week and more. The next day's start tries the card again, once.
+#[test]
+#[ignore = "opens the app's windows (off-screen); needs a graphics card with Direct3D 12"]
+fn the_day_after_a_bad_evening_the_card_draws_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = data_folder(dir.path());
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    let (card, gl) = (
+        data.join("direct3d-failed.txt"),
+        data.join("opengl-unfit.txt"),
+    );
+    let evening = |early: &str| {
+        let when = now - 10 * 3_600;
+        std::fs::write(
+            &card,
+            format!("no-first-frame\nno first frame\nwhen={when}\ntries=2{early}"),
+        )
+        .unwrap();
+        std::fs::write(
+            &gl,
+            format!("no-first-frame\nno first frame\nwhen={when}\ntries=1"),
+        )
+        .unwrap();
+    };
+    // Its early try used up: software drawing, as before.
+    evening(&format!("\nearly={}", now - 60));
+    let text = start_and_quit(&data);
+    assert!(
+        text.contains("[software]"),
+        "the card was tried twice:\n{text}"
+    );
+    evening("");
+    let text = start_and_quit(&data);
+    assert!(
+        text.contains("drawing with Direct3D 12 on") && !text.contains("[software]"),
+        "the card didn't draw:\n{text}"
+    );
+    assert!(!card.exists(), "a card that drew is still passed over");
+}
+
+#[test]
+#[ignore = "opens the app's windows (off-screen) with Direct3D 12's WARP; run with --ignored"]
+fn a_freeze_waiting_for_the_card_draws_with_opengl_at_the_next_start() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = data_folder(dir.path());
     let failed = data.join("direct3d-failed.txt");
     let minute = Duration::from_secs(60);
 
@@ -173,31 +254,10 @@ fn a_freeze_waiting_for_the_card_draws_with_opengl_at_the_next_start() {
     }
 
     // The next start, as a user's: nothing overridden.
-    std::fs::remove_dir_all(data.join("logs")).unwrap();
-    let mut next = app(&data).spawn().unwrap();
-    let drew = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        wait_until(&mut next, &data, "first frame", 2 * minute, || {
-            log(&data).contains("first frame drawn")
-        });
-        let text = log(&data);
-        for l in text.lines().filter(|l| l.contains("renderer:")) {
-            println!("{l}");
-        }
-        assert!(
-            text.contains("failed here before (FrozeInDriver")
-                && text.contains("drawing with OpenGL on"),
-            "the next start didn't draw with OpenGL:\n{text}"
-        );
-    }));
-    second_launch(&data, &["/exit"]);
-    let until = Instant::now() + minute;
-    while next.try_wait().unwrap().is_none() && Instant::now() < until {
-        // sleep-ok: the pause between two looks at the app's exit
-        std::thread::sleep(Duration::from_millis(250));
-    }
-    let _ = next.kill();
-    let _ = next.wait();
-    if let Err(e) = drew {
-        std::panic::resume_unwind(e);
-    }
+    let text = start_and_quit(&data);
+    assert!(
+        text.contains("failed here before (FrozeInDriver")
+            && text.contains("drawing with OpenGL on"),
+        "the next start didn't draw with OpenGL:\n{text}"
+    );
 }
