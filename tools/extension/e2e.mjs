@@ -4451,6 +4451,7 @@ const CASES = {
     const site = "forum.example.test";
     await s.serve([site], async (url) => {
       const answer = new URL(url).pathname === "/login";
+      // sleep-ok: the slow server is the point of the test; the page waits for its answer, not for time.
       if (answer) await new Promise((r) => setTimeout(r, 1000));
       return { status: 200, type: "text/html", body: answer ? "<!doctype html><title>answer</title><p id=answer>signed in</p>" : "<!doctype html><title>forum</title><p>page</p>" };
     });
