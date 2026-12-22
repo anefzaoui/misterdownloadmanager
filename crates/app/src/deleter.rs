@@ -571,10 +571,11 @@ impl Core {
     }
 }
 
-/// The threads that delete, and the batches they have yet to finish.
+/// The threads that delete, and the batches they have yet to finish. They start with the first
+/// batch (most runs of MDM delete nothing), and end once this is dropped and their work done.
 pub struct Deleter {
-    /// None when no thread could be made: then each batch goes on the caller's.
-    tx: Option<mpsc::Sender<Work>>,
+    /// None inside when no thread could be made: then each batch goes on the caller's.
+    tx: std::cell::OnceCell<Option<mpsc::Sender<Work>>>,
     core: Arc<Core>,
     batches: std::cell::Cell<u64>,
 }
@@ -642,16 +643,25 @@ impl Deleter {
             unrecorded: Default::default(),
             writing: Default::default(),
         });
+        Deleter {
+            tx: Default::default(),
+            core,
+            batches: Default::default(),
+        }
+    }
+
+    /// The two threads, started: each ends when what hands it work is gone.
+    fn start(&self) -> Option<mpsc::Sender<Work>> {
         let (tx, rx) = mpsc::channel::<Work>();
         let (next_tx, next_rx) = mpsc::channel::<Next>();
         let deleting = std::thread::Builder::new()
             .name("delete files".into())
             .spawn({
-                let core = core.clone();
+                let core = self.core.clone();
                 move || next_rx.into_iter().for_each(|next| core.carry_out(next))
             });
         let looking = deleting.and_then(|_| {
-            let core = core.clone();
+            let core = self.core.clone();
             std::thread::Builder::new()
                 .name("files to delete".into())
                 .spawn(move || {
@@ -665,23 +675,17 @@ impl Deleter {
                     }
                 })
         });
-        let tx = match looking {
-            Ok(_) => Some(tx),
-            Err(e) => {
+        looking
+            .inspect_err(|e| {
                 tracing::warn!("delete: no thread to delete files on ({e}); they go at once");
-                None
-            }
-        };
-        Deleter {
-            tx,
-            core,
-            batches: Default::default(),
-        }
+            })
+            .ok()
+            .map(|_| tx)
     }
 
     fn hand_over(&self, work: Work) {
         *self.core.pending.0.lock().unwrap() += 1;
-        let work = match &self.tx {
+        let work = match self.tx.get_or_init(|| self.start()) {
             Some(tx) => match tx.send(work) {
                 Ok(()) => return,
                 Err(mpsc::SendError(work)) => work,
@@ -1036,6 +1040,29 @@ mod tests {
         assert_eq!(naming::unique_path(d, "slow.bin"), d.join("slow.bin"));
     }
 
+    /// No thread before there is something to delete; and none is left once the deleter is
+    /// dropped, what it was handed done first.
+    #[test]
+    fn its_threads_start_with_a_delete_and_end_with_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("a.zip");
+        std::fs::write(&file, b"x").unwrap();
+        let (deleter, _, _) = recorded(|p| std::fs::remove_file(p));
+        // Each thread holds one, the deleter another.
+        let core = Arc::downgrade(&deleter.core);
+        assert_eq!(core.strong_count(), 1, "none yet");
+        assert!(deleter.finish(Duration::ZERO));
+        deleter.delete(vec![doomed(&file, true)]);
+        drop(deleter);
+        let until = Instant::now() + Duration::from_secs(30);
+        while core.strong_count() > 0 {
+            assert!(Instant::now() < until, "a thread is left");
+            // sleep-ok: a poll interval
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(!file.exists());
+    }
+
     /// A rewrite waits for the deletes before it, beside the caller, and the downloads starting
     /// in its folder wait for it.
     #[test]
@@ -1301,7 +1328,7 @@ mod tests {
         let (said, removed) = next_start(&d, &records, none_listed());
         assert!(refused.exists());
         assert_eq!(said, ["refused.pdf"]);
-        assert_eq!(removed, [PathBuf::new(); 0]);
+        assert!(removed.is_empty());
     }
 
     /// A record that is damaged, a newer MDM's, old, dated ahead, or that names a file no such
@@ -1337,7 +1364,7 @@ mod tests {
             std::fs::write(&file, json).unwrap();
             let (said, removed) = next_start(&d, &records, none_listed());
             assert!(ours.iter().all(|f| f.exists()), "{what}: {:?}", names(&d));
-            assert_eq!(removed, [PathBuf::new(); 0], "{what}");
+            assert!(removed.is_empty(), "{what}");
             // An old one is known well enough to say what stays.
             let known = matches!(what, "old" | "ahead");
             assert_eq!(said.len(), if known { 5 } else { 0 }, "{what}: {said:?}");
@@ -1397,7 +1424,7 @@ mod tests {
             }
         }
         let (said, removed) = next_start(&d, &records, none_listed());
-        assert_eq!(removed, [PathBuf::new(); 0]);
+        assert!(removed.is_empty());
         assert_eq!(said.len(), 5, "{said:?}");
         assert_eq!(names(&records), [""; 0]);
     }
