@@ -6234,7 +6234,7 @@ const ask = (listeners) => (m, sender) => new Promise((r) => listeners.message(m
   for (const [doc, injectNow, closes] of [[{}, false, true], [{ tags: ["form"] }, false, false], ["silent", true, false]]) {
     const { api, calls, listeners } = fakeApi({ firefox: true, documents: { 12: doc }, injectNow });
     // The 3 seconds a tab has to answer pass at once here.
-    load(api, true, doc === "silent" ? { setTimeout: (f) => setTimeout(f, 0) } : {});
+    load(api, true, doc === "silent" ? { setTimeout: (f) => setImmediate(f) } : {});
     await settle();
     listeners.tabCreated({ id: 12 });
     await held(listeners, answer(file, { "Content-Type": "application/zip" }, { tabId: 12 }));
