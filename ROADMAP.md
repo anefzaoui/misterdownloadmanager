@@ -3730,6 +3730,10 @@ Released on 2026-12-20: everything below is in version 0.6.1.
   passwords or sign-ins; nothing imported starts by itself or saves into a system or startup
   folder
   ([#2723](https://github.com/anefzaoui/misterdownloadmanager/issues/2723))
+- ✅ Linux: **Download File Info** and the other dialogs that can be resized float again on tiling
+  window managers (Hyprland, sway, i3), and can still be resized
+  ([#3615](https://github.com/anefzaoui/misterdownloadmanager/issues/3615),
+  [#3341](https://github.com/anefzaoui/misterdownloadmanager/issues/3341))
 - ✅ Take an unfinished download to another computer: right-click a stopped download → **Export
   unfinished download...** saves its data so far, its address, referrer and file name in one
   `.mdmpart` file, and **Tasks → Import → Unfinished download...** on the other computer goes on
@@ -3753,6 +3757,11 @@ Released on 2026-12-20: everything below is in version 0.6.1.
   bot check refuses is made once more as yt-dlp suggests, impersonating a browser
   ([#3370](https://github.com/anefzaoui/misterdownloadmanager/issues/3370), in
   [#2731](https://github.com/anefzaoui/misterdownloadmanager/issues/2731))
+- ✅ Chinese and Japanese: a line no longer ends early, half empty, before a word that starts in
+  Latin letters and runs into the text ("XZ；拆分压缩包…" in Options → Archives); the word starts
+  on that line, and a file type in it such as .part1.rar is kept whole
+  ([#3485](https://github.com/anefzaoui/misterdownloadmanager/discussions/3485), in
+  [#2729](https://github.com/anefzaoui/misterdownloadmanager/issues/2729))
 - ✅ Website: every page in all 21 languages for 0.6.1, the download rows, the thanks to
   contributors and the Android page included; the pages no longer say the Android app is still
   to come, and a release now checks that every language has every text of the site (a reply
@@ -3763,6 +3772,9 @@ Released on 2026-12-20: everything below is in version 0.6.1.
 
 These ship in the next version.
 
+- ✅ Files of deleted downloads no longer stay behind when MDM closes, or the computer shuts down,
+  in the middle of the delete: the next start finishes it, and keeps any file changed or replaced
+  meanwhile
 - ✅ Add URL's page files: the window stays open while the page is read, a page without files
   adds nothing and says so there, a sign-in typed in Add URL goes with the page's files on the
   same site, and a file linked with different `#fragment`s is listed once
@@ -3780,6 +3792,10 @@ These ship in the next version.
 - ✅ Linux: the menu entry's search words name only MDM and "download manager"
 - ✅ Site rules: a rule's headers and User-Agent follow the rule more closely
   ([#1778](https://github.com/anefzaoui/misterdownloadmanager/issues/1778))
+- ✅ Help → Check for updates: the release notes' full list starts under its title (**All 806
+  changes** in 0.6.0's), without the `<details>` and `<summary>` tags that fold it on GitHub's
+  page ([#3246](https://github.com/anefzaoui/misterdownloadmanager/issues/3246), in
+  [#2728](https://github.com/anefzaoui/misterdownloadmanager/issues/2728))
 - ✅ macOS: downloads to a network share (SMB) save their progress and finish instead of stopping
   after a few seconds with "Operation not supported"
   ([#3252](https://github.com/anefzaoui/misterdownloadmanager/issues/3252))
@@ -3790,6 +3806,8 @@ These ship in the next version.
   those tests start, as a plain `cargo test` does (it failed a good test for the missing program)
 - ✅ The Download video button in Firefox: its ✕ is inside its frame again
   ([#3249](https://github.com/anefzaoui/misterdownloadmanager/issues/3249))
+- ✅ Tests: the Android emulator checks no longer take a crash of Android's own screen-reading tool for
+  a phone that hangs
 - ✅ macOS: every shortcut MDM shows uses the Mac's own signs (⌘, ⇧, ⌥, ↩) in every language; in
   German and others they read as on a PC's keyboard
 - ✅ Release: each release tag signs the Android app on GitHub's runners and puts its APKs and
@@ -3802,6 +3820,9 @@ These ship in the next version.
   start; a crash in another program's overlay or recorder doesn't. When OpenGL failed too and only
   software drawing is left, the card is tried once more after 6 hours
   ([#2729](https://github.com/anefzaoui/misterdownloadmanager/issues/2729))
+- ✅ Windows: a window frozen waiting for the graphics card moves MDM to OpenGL from the next start
+  too, once the crash report window has the release's symbols
+  ([#3345](https://github.com/anefzaoui/misterdownloadmanager/issues/3345))
 - ✅ Website: the new help guides, the **Is it safe?** page, installing on a Mac and the three comparisons translated into all 21 other languages
 - ✅ **A declared video that is gone (404, 410)** (a stale player or a made-up address in the page's
   metadata) leaves the page's own find standing, so the look-up offers the video yt-dlp found on the
@@ -3897,6 +3918,7 @@ These ship in the next version.
   ([#3601](https://github.com/anefzaoui/misterdownloadmanager/issues/3601))
 - ✅ Browser add-on: signing in works again on forums that send their form into a hidden frame
   ([#3638](https://github.com/anefzaoui/misterdownloadmanager/issues/3638))
+- ✅ Videos: a site rule's headers are handled more carefully when a video's server redirects
 
 ## Being worked on
 
