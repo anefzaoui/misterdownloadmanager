@@ -1954,17 +1954,52 @@ pub fn runtime_missing_failure(message: &str) -> bool {
         .contains(&NO_JS_RUNTIME.to_ascii_lowercase())
 }
 
+/// Why a program asked its version didn't answer well ([`starts`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NoStart {
+    /// In words: the system's reason it can't be started, or how it ended.
+    pub why: String,
+    /// The program's own files are at fault as far as can be told (one missing, damaged or
+    /// blocked), so a fresh copy may mend it. False for what the computer is short of just then
+    /// (time, memory), a program held for a moment ([`NoStart::busy`]), or MDM closing.
+    pub broken: bool,
+    /// Another program holds its file for a moment (Linux: "Text file busy").
+    pub busy: bool,
+}
+
+impl std::fmt::Display for NoStart {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.why)
+    }
+}
+
 /// Whether the program `exe` starts and ends well asked `arg` (its version) within `wait`, run as
-/// a helper is ([`spawn`]); else why not, in words: the system's reason it can't be started, or
-/// how it ended. #3540: on Windows a program a library of which is missing or blocked ends at once
-/// with a status code (0xC0000135), and yt-dlp, finding its ffmpeg so, joins nothing.
-pub fn starts(exe: &Path, arg: &str, wait: Duration) -> Result<(), String> {
+/// a helper is ([`spawn`]); else why not. #3540: on Windows a program a library of which is missing
+/// or blocked ends at once with a status code (0xC0000135), and yt-dlp, finding its ffmpeg so,
+/// joins nothing.
+pub fn starts(exe: &Path, arg: &str, wait: Duration) -> Result<(), NoStart> {
+    let passing = |why: String| NoStart {
+        why,
+        broken: false,
+        busy: false,
+    };
     let mut cmd = program(exe);
     cmd.arg(arg);
     let mut s = match spawn(cmd, "the program") {
         Ok(s) => s,
-        Err(ProcError::Start(_, e)) => return Err(e.to_string()),
-        Err(e) => return Err(e.to_string()),
+        Err(ProcError::Start(_, e)) => {
+            use std::io::ErrorKind as K;
+            let busy = e.kind() == K::ExecutableFileBusy;
+            return Err(NoStart {
+                // No system error: MDM is closing.
+                broken: e.raw_os_error().is_some()
+                    && !busy
+                    && !matches!(e.kind(), K::OutOfMemory | K::WouldBlock),
+                busy,
+                why: e.to_string(),
+            });
+        }
+        Err(e) => return Err(passing(e.to_string())),
     };
     // What it says is read to the end, so a long answer never holds it on a full pipe.
     if let Some(mut out) = s.child.stdout.take() {
@@ -1977,15 +2012,18 @@ pub fn starts(exe: &Path, arg: &str, wait: Duration) -> Result<(), String> {
             Ok(None) if Instant::now() < until => std::thread::sleep(Duration::from_millis(20)),
             Ok(None) => {
                 s.kill();
-                return Err(format!("it didn't answer within {} s", wait.as_secs()));
+                return Err(passing(format!(
+                    "it didn't answer within {} s",
+                    wait.as_secs()
+                )));
             }
-            Err(e) => return Err(e.to_string()),
+            Err(e) => return Err(passing(e.to_string())),
         }
     };
     if status.success() {
         return Ok(());
     }
-    Err(match status.code() {
+    let why = match status.code() {
         // Windows' status codes for a program that couldn't run (an NTSTATUS, as Windows ends
         // it): the ones a program's own libraries cause, named.
         Some(code) if code < 0 => {
@@ -2001,6 +2039,11 @@ pub fn starts(exe: &Path, arg: &str, wait: Duration) -> Result<(), String> {
         }
         Some(code) => format!("it ended with code {code}"),
         None => "it was ended by a signal".into(),
+    };
+    Err(NoStart {
+        why,
+        broken: true,
+        busy: false,
     })
 }
 

@@ -7034,10 +7034,21 @@ msgstr "এই ছিষ্টেমৰ বাবে MDM-ৰ কোনো কপ
 msgid "MDM has no data folder"
 msgstr "MDM-ৰ কোনো ডেটা ফোল্ডাৰ নাই"
 
+#. text in the download list (sizes, speeds, status)
+#. why a video download failed, after ffmpeg's own error: MDM's copy of ffmpeg stopped working, MDM installed it again, and it still doesn't work; {folder} = the folder ffmpeg is in; "there" = in the security program (antivirus); Resume = the button
+msgid "MDM installed its own ffmpeg again, but it still can't start: a security program may be removing or blocking its files. Allow the folder {folder} there, then press Resume after 10 minutes: MDM installs ffmpeg once more"
+msgstr ""
+
 #. text in remote.rs
 #. remote control page (on a phone): no pairing code is shown in MDM; "Pair a device" is MDM's button
 msgid "MDM shows no code now. Click Pair a device there first."
 msgstr "MDM-এ এতিয়া কোনো ক’ড দেখুওৱা নাই। প্ৰথমে তাত এটা ডিভাইচ যোৰ কৰক ক্লিক কৰক।"
+
+#. text in the download list (sizes, speeds, status)
+#. why a video download failed, after ffmpeg's own error: MDM's copy of ffmpeg stopped working and couldn't be installed again; {error} = why, in plain words; Resume = the button
+#. {error} = an error message (keep the braces as they are)
+msgid "MDM tried to install its own ffmpeg again, but couldn't: {error}. Resume tries once more"
+msgstr ""
 
 #. text in videophone.rs
 #. the phone's Download video page: "Signed in, try again" found no sign-in for the site in MDM's browser; {site} the site
@@ -15834,7 +15845,7 @@ msgstr "{problem} ({cause})"
 msgid "{problem}. Check the phone's connection, then try again."
 msgstr "{problem}। ফোনৰ সংযোগ পৰীক্ষা কৰক, তাৰ পিছত পুনৰ চেষ্টা কৰক।"
 
-#. text in errors.rs
+#. text in errors.rs; text in the download list (sizes, speeds, status)
 #. why a helper couldn't be downloaded ({problem}), then what to do about it ({advice}, whole sentences)
 msgid "{problem}. {advice}"
 msgstr "{problem}. {advice}"

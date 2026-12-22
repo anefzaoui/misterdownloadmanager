@@ -57,6 +57,8 @@ pub struct Progress {
     /// stays as it is, named in [`Progress::merge_failed`] (deleting the download with its files
     /// removes it).
     pub no_picture: Option<String>,
+    /// It failed for want of MDM's own ffmpeg, which can't start and couldn't be repaired (#3540).
+    pub ffmpeg: Option<FfmpegTrouble>,
     /// The chapter files yt-dlp wrote when split-chapters was used: exact paths, collected from
     /// its `MDMC` line after `--split-chapters`. Empty when the download was not split.
     pub chapter_files: Vec<PathBuf>,
@@ -93,7 +95,45 @@ pub enum Stage {
     Finishing,
 }
 
+/// Why MDM's own ffmpeg, which can't start, is still broken after its repair
+/// ([`Progress::ffmpeg`]).
+#[derive(Clone, Debug)]
+pub enum FfmpegTrouble {
+    /// It was installed again and can't start all the same: something on the computer (often a
+    /// security program) removes or blocks its files, in this folder.
+    Again(PathBuf),
+    /// It couldn't be installed again (why).
+    NotRepaired(Arc<crate::Error>),
+}
+
+impl FfmpegTrouble {
+    /// In English, for the command line.
+    pub fn english(&self) -> String {
+        match self {
+            FfmpegTrouble::Again(folder) => format!(
+                "MDM installed its own ffmpeg again, but it still can't start: a security program may be removing or blocking its files. Allow the folder {} there, then try again after 10 minutes: MDM installs ffmpeg once more",
+                folder.display()
+            ),
+            FfmpegTrouble::NotRepaired(e) => {
+                format!("MDM tried to install its own ffmpeg again, but couldn't: {e}")
+            }
+        }
+    }
+}
+
 impl Progress {
+    /// Why it failed, in English, with what is wrong with MDM's own ffmpeg when that is why (the
+    /// command line); None while it hasn't failed.
+    pub fn failure(&self) -> Option<String> {
+        let State::Failed(e) = &self.state else {
+            return None;
+        };
+        Some(match &self.ffmpeg {
+            Some(trouble) => format!("{e}. {}", trouble.english()),
+            None => e.clone(),
+        })
+    }
+
     /// What the run does now, from what it has said so far (meaningful while it runs).
     pub fn stage(&self) -> Stage {
         if self.merging.is_some() {
@@ -1429,7 +1469,7 @@ impl Recorder {
 const RETRY_FILES: Duration = Duration::from_secs(10);
 
 /// `f` until it works, for [`RETRY_FILES`] at most; its last error then.
-fn retrying<T>(mut f: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
+pub(crate) fn retrying<T>(mut f: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
     let end = Instant::now() + RETRY_FILES;
     loop {
         match f() {
@@ -5038,6 +5078,7 @@ impl VideoJob {
             merging: None,
             merge_failed: None,
             no_picture: None,
+            ffmpeg: None,
             chapter_files: Vec::new(),
             recorded: 0,
             recording: false,
@@ -5336,6 +5377,7 @@ mod tests {
             merging: None,
             merge_failed: None,
             no_picture: None,
+            ffmpeg: None,
             chapter_files: Vec::new(),
             recorded: 0,
             recording: false,
@@ -5393,6 +5435,7 @@ mod tests {
             merging: None,
             merge_failed: None,
             no_picture: None,
+            ffmpeg: None,
             chapter_files: Vec::new(),
             recorded: 0,
             recording: false,
@@ -5713,6 +5756,7 @@ mod tests {
             merging: None,
             merge_failed: None,
             no_picture: None,
+            ffmpeg: None,
             chapter_files: Vec::new(),
             recorded: 0,
             recording: false,

@@ -1176,6 +1176,32 @@ fn merge_failure(error: &str, kept: &[PathBuf]) -> String {
     )
 }
 
+/// Why MDM's own ffmpeg, which can't start, is still broken after MDM tried to repair it (#3540),
+/// after `why`, the download's own failure.
+fn with_ffmpeg_trouble(why: &str, trouble: &mdm_tools::video::FfmpegTrouble) -> String {
+    use mdm_tools::video::FfmpegTrouble as T;
+    let advice = match trouble {
+        T::Again(folder) => crate::i18n::fmt(
+            // i18n: why a video download failed, after ffmpeg's own error: MDM's copy of ffmpeg stopped working, MDM installed it again, and it still doesn't work; {folder} = the folder ffmpeg is in; "there" = in the security program (antivirus); Resume = the button
+            crate::i18n::t(
+                "MDM installed its own ffmpeg again, but it still can't start: a security program may be removing or blocking its files. Allow the folder {folder} there, then press Resume after 10 minutes: MDM installs ffmpeg once more",
+            ),
+            &[("folder", &crate::i18n::ltr(&folder.display().to_string()))],
+        ),
+        T::NotRepaired(e) => crate::i18n::fmt(
+            // i18n: why a video download failed, after ffmpeg's own error: MDM's copy of ffmpeg stopped working and couldn't be installed again; {error} = why, in plain words; Resume = the button
+            crate::i18n::t(
+                "MDM tried to install its own ffmpeg again, but couldn't: {error}. Resume tries once more",
+            ),
+            &[("error", &crate::errors::tools(e))],
+        ),
+    };
+    crate::i18n::fmt(
+        crate::i18n::t("{problem}. {advice}"),
+        &[("problem", why), ("advice", &advice)],
+    )
+}
+
 /// Why a video download failed when its saved file holds no picture, though the quality chosen
 /// (`quality`, yt-dlp's `2854 1920x1080`) is a video's (#3527): its file `kept` stays.
 fn no_picture(quality: &str, kept: &[PathBuf]) -> String {
@@ -1239,10 +1265,8 @@ fn tool_snapshot(p: mdm_tools::video::Progress, url: &Url) -> mdm_engine::Snapsh
         V::Running if p.merging.is_some() => (State::Merging, None, None),
         V::Running => (State::Downloading, None, None),
         V::Done(f) => (State::Done, Some(f), None),
-        V::Failed(e) => (
-            State::Failed,
-            None,
-            Some(match (&p.no_picture, &p.merge_failed) {
+        V::Failed(e) => {
+            let why = match (&p.no_picture, &p.merge_failed) {
                 // Its file holds no picture, though a video's quality was chosen (#3527).
                 (Some(quality), kept) => no_picture(quality, kept.as_deref().unwrap_or_default()),
                 (None, Some(kept)) => merge_failure(&e, kept),
@@ -1252,8 +1276,13 @@ fn tool_snapshot(p: mdm_tools::video::Progress, url: &Url) -> mdm_engine::Snapsh
                     Some(path) => crate::errors::describe(&mdm_engine::Error::PathTooLong(path)),
                     None => e,
                 },
-            }),
-        ),
+            };
+            let why = match &p.ffmpeg {
+                Some(trouble) => with_ffmpeg_trouble(&why, trouble),
+                None => why,
+            };
+            (State::Failed, None, Some(why))
+        }
         V::Stopped => (State::Cancelled, None, None),
     };
     let size = p.total;
@@ -3510,6 +3539,7 @@ mod file_address_tests {
             merging: None,
             merge_failed: None,
             no_picture: None,
+            ffmpeg: None,
             chapter_files: Vec::new(),
             recorded: 0,
             recording: false,
@@ -3803,6 +3833,39 @@ mod tests {
         p.merge_failed = None;
         let e = super::tool_snapshot(p, &url).error.unwrap();
         assert_eq!(e, "Postprocessing: Conversion failed!");
+    }
+
+    /// #3540: MDM's own ffmpeg, installed again and broken all the same, or not installed again:
+    /// the list says which, after why the video failed.
+    #[test]
+    fn a_failed_ffmpeg_repair_is_said() {
+        use mdm_tools::video::FfmpegTrouble;
+        let url = Url::parse("https://example.org/a.mp4").unwrap();
+        let mut p = mdm_tools::video::Progress {
+            state: mdm_tools::video::State::Failed("yt-dlp couldn't use ffmpeg".into()),
+            merge_failed: Some(vec![PathBuf::from("/v/Talk.f137.mp4")]),
+            ffmpeg: Some(FfmpegTrouble::Again(PathBuf::from("/tools/ffmpeg/9.1"))),
+            ..Default::default()
+        };
+        let e = super::tool_snapshot(p.clone(), &url).error.unwrap();
+        assert!(
+            e.contains("couldn't be joined") && e.contains("Talk.f137.mp4"),
+            "{e}"
+        );
+        assert!(
+            e.contains("installed its own ffmpeg again") && e.contains("/tools/ffmpeg/9.1"),
+            "{e}"
+        );
+        // A sound to convert: no stream kept.
+        p.merge_failed = None;
+        p.ffmpeg = Some(FfmpegTrouble::NotRepaired(std::sync::Arc::new(
+            mdm_tools::Error::BadChecksum,
+        )));
+        let e = super::tool_snapshot(p, &url).error.unwrap();
+        assert!(
+            e.starts_with("yt-dlp couldn't use ffmpeg. ") && e.contains("signed checksum"),
+            "{e}"
+        );
     }
 
     /// #3527: a video whose saved file holds no picture, though a video's quality was chosen,
@@ -4305,6 +4368,7 @@ mod helper_connection_tests {
             merging: None,
             merge_failed: None,
             no_picture: None,
+            ffmpeg: None,
             chapter_files: Vec::new(),
             recorded: 0,
             recording: false,
@@ -4973,6 +5037,7 @@ mod duration_tests {
             merging: None,
             merge_failed: None,
             no_picture: None,
+            ffmpeg: None,
             chapter_files: Vec::new(),
             recorded: 0,
             recording: false,
