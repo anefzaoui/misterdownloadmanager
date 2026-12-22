@@ -1894,14 +1894,17 @@ pub fn d3d_wait_frame<'a>(
 /// card? `Device::wait` (a fence), `SwapChain::wait` (the window's next image, inlined into
 /// `acquire_texture`), `wait_for_present_queue_idle` (inlined into `configure` and
 /// `unconfigure`) and the queue's `wait_for_idle`. A release's names are its generic callers':
-/// `wgpu_hal::dynamic::device::impl$0::wait<wgpu_hal::dx12::Device>` (#3345).
+/// `wgpu_hal::dynamic::device::impl$0::wait<wgpu_hal::dx12::Device>()` (#3345).
 fn dx12_wait(function: &str) -> bool {
+    // A report's names end in `()` or in their arguments, which say nothing of the function.
+    let function = function.split('(').next().unwrap_or(function);
     if !(function.starts_with("wgpu_hal::") || function.starts_with("<wgpu_hal::dx12::"))
         || !function.contains("wgpu_hal::dx12::")
     {
         return false;
     }
-    // The name without its generic arguments, then its last part.
+    // The name without its generic arguments, then its last part. A name that begins with `<`
+    // (`<wgpu_hal::dx12::Device as wgpu_hal::Device>::wait`) has its function after them.
     let name = match function.find('<') {
         Some(at) if at > 0 => &function[..at],
         _ => function,
