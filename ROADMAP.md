@@ -3763,6 +3763,9 @@ Released on 2026-12-20: everything below is in version 0.6.1.
 
 These ship in the next version.
 
+- ✅ Translations live in the repository only: Weblate is no longer used, its gettext copies and the
+  tools for them are gone, and a translation is fixed in `i18n/<code>.tsv` with a pull request
+  ([#3319](https://github.com/anefzaoui/misterdownloadmanager/issues/3319))
 - ✅ Translations by native speakers: Arabic's word for the browser is المتصفح everywhere (it was
   المستعرض), the progress window's last tab in Turkish is **Bitiş seçenekleri**, and the Persian and
   Swedish suggestions waiting on Weblate are in the app
@@ -3775,6 +3778,8 @@ These ship in the next version.
 - ✅ macOS: the Delete key (⌫) removes the selected downloads, with Shift their files too (both ask
   first), and the menus show that key
   ([#3562](https://github.com/anefzaoui/misterdownloadmanager/issues/3562))
+- ✅ CI: the job that runs a pull request's new tests 10 times also builds the example programs
+  those tests start, as a plain `cargo test` does (it failed a good test for the missing program)
 - ✅ The Download video button in Firefox: its ✕ is inside its frame again
   ([#3249](https://github.com/anefzaoui/misterdownloadmanager/issues/3249))
 - ✅ Release: each release tag signs the Android app on GitHub's runners and puts its APKs and
@@ -3819,6 +3824,11 @@ These ship in the next version.
 - ✅ Without a window (`--headless`), the browser's **Download video** button works: the quality
   picked in its menu downloads, and a video sent without one downloads in the best quality; it
   said "Sent" and nothing came (https://github.com/anefzaoui/misterdownloadmanager/discussions/3513)
+- ✅ Android: the built-in browser's screen shows at once when it first opens, with a spinner until
+  the page comes, instead of a black screen and the app freezing while Android's browser engine is
+  read from a slow or busy storage; in dark mode a slow site's page area is no longer plain black
+  ([#3532](https://github.com/anefzaoui/misterdownloadmanager/issues/3532),
+  [#3266](https://github.com/anefzaoui/misterdownloadmanager/issues/3266))
 
 ## Being worked on
 
@@ -3981,8 +3991,9 @@ These ship in a later version, when they're ready.
 
 ### Bugs being looked into
 
-- 🔍 Android: the built-in browser's page stays black, and Android may say MDM isn't responding,
-  on some Android 15 and 16 phones (one with a Mali graphics chip)
+- 🔍 Android: the built-in browser's page stays black on some Android 15 and 16 phones (one with a
+  Mali graphics chip); the black screen while the browser starts and while a page is on its way is
+  fixed, and whether that was all of it is to be checked on those phones
   ([#3266](https://github.com/anefzaoui/misterdownloadmanager/issues/3266),
   [#3532](https://github.com/anefzaoui/misterdownloadmanager/issues/3532))
 - 🔍 Options: page icons that came out crumpled at 125 % and 150 % in 0.5.2, and tab names cut
@@ -4028,8 +4039,3 @@ These ship in a later version, when they're ready.
   ([#206](https://github.com/anefzaoui/misterdownloadmanager/issues/206))
 - 📋 Benchmarks against other download managers
   ([#71](https://github.com/anefzaoui/misterdownloadmanager/issues/71))
-
-### Translations
-
-- 📋 Approving a machine translation on Weblate without changing it reaches the app's catalogs
-  too, so the row counts as a person's
