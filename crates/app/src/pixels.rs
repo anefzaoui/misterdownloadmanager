@@ -891,7 +891,7 @@ pub(crate) fn drawn(
         .iter()
         .filter(|m| m.texture_id == egui::TextureId::default())
     {
-        for q in m.vertices.chunks_exact(4) {
+        for q in m.vertices.as_chunks::<4>().0 {
             let r = Rect::from_points(&[q[0].pos, q[1].pos, q[2].pos, q[3].pos]);
             for y in whole(r.top())..whole(r.bottom()) {
                 for x in whole(r.left())..whole(r.right()) {

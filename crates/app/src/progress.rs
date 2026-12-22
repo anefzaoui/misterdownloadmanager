@@ -3836,7 +3836,7 @@ mod tests {
 
 #[cfg(test)]
 mod segment_tests {
-    use super::segment_columns;
+    use super::*;
 
     /// A context with the window's own fonts.
     fn lettered() -> egui::Context {
