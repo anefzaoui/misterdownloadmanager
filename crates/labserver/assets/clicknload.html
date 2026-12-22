@@ -39,10 +39,14 @@
     x.onerror = () => say("error");
     x.send(form("xhr").toString());
   });
-  // Also what no button sends: bytes, and text that is no post, to MDM's own channel.
+  // Also what no button sends: bytes, and text that is no post, to MDM's own channel. An older
+  // WebView (Android 14's own) can't send bytes there and throws: the rest still goes.
   on("broken", () => {
     const port = window.mdmClickNLoad;
-    if (port) { port.postMessage(new ArrayBuffer(8)); port.postMessage("not a post"); }
+    if (port) {
+      try { port.postMessage(new ArrayBuffer(8)); } catch (e) { console.log("clicknload: no bytes here: " + e); }
+      port.postMessage("not a post");
+    }
     fetch(add + "addcrypted2", { method: "POST", body: "crypted=AAAA&jk=none" }).then((r) => r.text()).then(say, (e) => say("error " + e));
   });
 </script>
