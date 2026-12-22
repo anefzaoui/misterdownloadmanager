@@ -361,9 +361,14 @@ pub fn single_folder(dir: &Path) -> PathBuf {
 const REPLACED: &str = ".mdm-replaced";
 
 /// Where the running program `exe` belongs. On Linux a running program's path follows its file:
-/// once an update has moved it into [`REPLACED`] (its window closed meanwhile, so the new one
-/// wasn't started), it is there, and its place is the folder above.
+/// once an update has replaced it (its window closed meanwhile, so the new one wasn't started), it
+/// reads `<path> (deleted)`, or after an earlier version's update it is in [`REPLACED`], and its
+/// place is the folder above.
 pub fn program_place(exe: PathBuf) -> PathBuf {
+    let exe = match exe.to_str().and_then(|e| e.strip_suffix(" (deleted)")) {
+        Some(was) if cfg!(target_os = "linux") && !exe.exists() => PathBuf::from(was),
+        _ => exe,
+    };
     match (exe.parent(), exe.file_name()) {
         (Some(dir), Some(name)) if dir.ends_with(REPLACED) => dir.with_file_name(name),
         _ => exe,
@@ -405,7 +410,47 @@ mod disk {
             std::fs::write(to, &whole[..whole.len() / 2])?;
             before("copy, half written", from, to)?;
         }
-        std::fs::copy(from, to).map(|_| ())
+        std::fs::copy(from, to)?;
+        flush(to)
+    }
+
+    pub fn write(path: &Path, text: &str) -> Result<()> {
+        before("write", path, path)?;
+        std::fs::write(path, text)?;
+        flush(path)
+    }
+
+    pub fn hard_link(from: &Path, to: &Path) -> Result<()> {
+        before("hard link", from, to)?;
+        std::fs::hard_link(from, to)
+    }
+
+    /// Have the file's content on the disk, not only in memory. A file that can't be opened for
+    /// it (an antivirus reads it) is left to the system.
+    pub fn flush(path: &Path) -> Result<()> {
+        before("flush", path, path)?;
+        // Windows flushes only what is open for writing.
+        match std::fs::OpenOptions::new()
+            .read(true)
+            .write(cfg!(windows))
+            .open(path)
+        {
+            Ok(file) => file.sync_all(),
+            Err(e) => {
+                tracing::debug!("update: {} isn't flushed ({e})", path.display());
+                Ok(())
+            }
+        }
+    }
+
+    /// Have the names in the folder on the disk, where the file system can: never a reason for an
+    /// update to fail. Windows has no such call, and NTFS keeps the order of its changes.
+    pub fn flush_folder(path: &Path) {
+        let _ = before("flush folder", path, path);
+        #[cfg(unix)]
+        if let Ok(folder) = std::fs::File::open(path) {
+            let _ = folder.sync_all();
+        }
     }
 
     pub fn remove_file(path: &Path) -> Result<()> {
@@ -417,68 +462,272 @@ mod disk {
         before("create folder", path, path)?;
         std::fs::create_dir_all(path)
     }
+
+    pub fn remove_dir_all(path: &Path) -> Result<()> {
+        before("remove folder", path, path)?;
+        std::fs::remove_dir_all(path)
+    }
 }
+
+/// The folder an update works in, in the program's own: the new files wait there, whole, until
+/// each takes its place. Only MDM makes it. In it:
+///
+/// - `new`: the new files not in their place yet;
+/// - `list`: every file of the update by its path, `=` before one that replaces a file and `+`
+///   before one that is only in the new version. Nothing in the program's folder changes before
+///   it is written;
+/// - `out`: files taken out of the way that still run.
+const UPDATE: &str = ".mdm-update";
 
 /// Put every file of folder `new` into `target` (the program's folder), keeping `keep` (a
-/// portable copy's `data`). A file already there (the running programs too, which Windows lets
-/// move on the same drive) is first moved into [`REPLACED`], by its path from `target`. When one
-/// can't be put in place, the folder is left as it was: the program in it has to start again.
+/// portable copy's `data`). The replaced files go into [`REPLACED`], by their path from `target`.
+///
+/// MDM or the computer can stop at any moment, and the program in `target` has to start again:
+///
+/// 1. The new files are first brought into [`UPDATE`], on the program's own drive (copied when
+///    they come from another one), and written out. A full disk ends the update here.
+/// 2. Each takes its place in one step ([`Update::put`]), MDM's program last. A stop before that
+///    one leaves the old program, which undoes the others at its start; a stop after it leaves
+///    the new version, complete ([`clear_replaced`]).
+///
+/// When a file can't be put in place, the folder is left as it was.
 pub fn replace_files(new: &Path, target: &Path, keep: &[&str]) -> Result<(), Error> {
-    let mut landed = Vec::new();
-    let done = replace_in(new, target, &target.join(REPLACED), keep, &mut landed);
-    if done.is_err() {
-        for (to, old) in landed.into_iter().rev() {
-            let undone = match old {
-                Some(old) => disk::rename(&old, &to),
-                None => disk::remove_file(&to),
-            };
-            if let Err(e) = undone
-                && e.kind() != std::io::ErrorKind::NotFound
-            {
-                tracing::warn!("update: {} couldn't be put back ({e})", to.display());
-            }
-        }
+    let update = Update::of(target);
+    if !update.settle() {
+        return Err(Error::Io(std::io::Error::other(
+            "the files of an update that was stopped are in use",
+        )));
     }
-    done
+    let done = update.bring(new, keep).and_then(|files| {
+        files
+            .iter()
+            .try_for_each(|(to, added)| update.put(to, *added))
+    });
+    disk::flush_folder(target);
+    update.settle();
+    Ok(done?)
 }
 
-/// `landed`: each place a new file goes to, with where the file it replaces was moved.
-fn replace_in(
-    new: &Path,
-    target: &Path,
-    replaced: &Path,
+/// An update of the program in the folder `target`, under way or stopped.
+struct Update<'a> {
+    target: &'a Path,
+    work: PathBuf,
+}
+
+/// A file, not a folder, is at `path` (a link is not followed).
+fn is_file(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_ok_and(|m| !m.is_dir())
+}
+
+impl Update<'_> {
+    fn of(target: &Path) -> Update<'_> {
+        Update {
+            target,
+            work: target.join(UPDATE),
+        }
+    }
+
+    /// The new file waiting to be put at `file`, a path from the program's folder.
+    fn waiting(&self, file: &Path) -> PathBuf {
+        self.work.join("new").join(file)
+    }
+
+    /// Where the file that was at `file` is kept.
+    fn replaced(&self, file: &Path) -> PathBuf {
+        self.target.join(REPLACED).join(file)
+    }
+
+    /// A name for a file to be taken out of the way.
+    fn out(&self) -> std::io::Result<PathBuf> {
+        let out = self.work.join("out");
+        disk::create_dir_all(&out)?;
+        let mut names = (0u32..).map(|n| out.join(n.to_string()));
+        Ok(names.find(|p| !p.exists()).expect("a free name"))
+    }
+
+    /// Bring the files of `new` onto the program's drive and write the list. The files in the
+    /// order they are put in place, each with whether only the new version has it.
+    fn bring(&self, new: &Path, keep: &[&str]) -> std::io::Result<Vec<(PathBuf, bool)>> {
+        let mut files = Vec::new();
+        files_in(new, Path::new(""), keep, &mut files)?;
+        files.sort_by_key(|f| (PROGRAMS.iter().any(|p| f == Path::new(p)), f.clone()));
+        let (mut list, mut order) = (String::new(), Vec::new());
+        for file in files {
+            let path: Option<Vec<&str>> = file.iter().map(|part| part.to_str()).collect();
+            let path = path
+                .map(|p| p.join("/"))
+                .filter(|p| !p.contains('\n'))
+                .ok_or(std::io::ErrorKind::InvalidFilename)?;
+            let (from, to) = (new.join(&file), self.waiting(&file));
+            disk::create_dir_all(to.parent().unwrap_or(&self.work))?;
+            // Another drive: copied.
+            if disk::rename(&from, &to).is_err() {
+                disk::copy(&from, &to)?;
+            }
+            // Written out before anything is replaced: after a power cut, a name can be there
+            // without the file's content.
+            disk::flush(&to)?;
+            let added = std::fs::symlink_metadata(self.target.join(&file)).is_err();
+            list += &format!("{}{path}\n", if added { '+' } else { '=' });
+            order.push((file, added));
+        }
+        let part = self.work.join("list.part");
+        disk::write(&part, &list)?;
+        disk::rename(&part, &self.work.join("list"))?;
+        disk::flush_folder(&self.work);
+        Ok(order)
+    }
+
+    /// Put the waiting `file` in its place. Its name always has a file, the old one or the new:
+    /// the old one gets a second name in [`REPLACED`] first, then the new one takes the first name
+    /// in one step. Windows refuses that step for a running program, except when the program has
+    /// such a second name (seen on Windows 11, NTFS).
+    ///
+    /// Where a file has one name only (FAT32, exFAT), its copy is kept instead, and a program
+    /// running on Windows has to be moved away before the new one is moved in: the one moment
+    /// with nothing at the name, between two renames.
+    fn put(&self, file: &Path, added: bool) -> std::io::Result<()> {
+        let (from, to) = (self.waiting(file), self.target.join(file));
+        disk::create_dir_all(to.parent().unwrap_or(self.target))?;
+        if added {
+            if is_file(&to) {
+                return Err(std::io::ErrorKind::AlreadyExists.into());
+            }
+            return disk::rename(&from, &to);
+        }
+        let old = self.replaced(file);
+        disk::create_dir_all(old.parent().unwrap_or(self.target))?;
+        // One an earlier update replaced, still running.
+        if is_file(&old) && disk::remove_file(&old).is_err() {
+            disk::rename(&old, &self.out()?)?;
+        }
+        let kept = disk::hard_link(&to, &old).is_ok()
+            || match disk::copy(&to, &old) {
+                Ok(()) => true,
+                Err(_) => {
+                    // The part of it that fitted.
+                    let _ = disk::remove_file(&old);
+                    false
+                }
+            };
+        if kept && disk::rename(&from, &to).is_ok() {
+            return Ok(());
+        }
+        let away = if kept { self.out()? } else { old };
+        disk::rename(&to, &away)?;
+        disk::rename(&from, &to).inspect_err(|_| {
+            let _ = disk::rename(&away, &to);
+        })
+    }
+
+    /// Finish what an update left, stopped or not. When one of its files still waits, those put
+    /// in place are undone: MDM's program is the last, so it is the old one. False when that
+    /// can't be done yet (a file in use): the next start tries again.
+    fn settle(&self) -> bool {
+        if !std::fs::symlink_metadata(&self.work).is_ok_and(|m| m.is_dir()) {
+            return true;
+        }
+        let path = self.work.join("list");
+        match std::fs::read_to_string(&path) {
+            Ok(list) => {
+                let files: Vec<(&Path, bool)> = list
+                    .lines()
+                    .filter_map(|l| {
+                        let (added, file) = match l.split_at_checked(1)? {
+                            ("+", file) => (true, file),
+                            ("=", file) => (false, file),
+                            _ => return None,
+                        };
+                        // Only ever a file in the program's folder.
+                        let inside = |c| matches!(c, std::path::Component::Normal(_));
+                        let file = Path::new(file);
+                        file.components().all(inside).then_some((file, added))
+                    })
+                    .collect();
+                if files.iter().any(|(file, _)| is_file(&self.waiting(file))) {
+                    let mut undone = true;
+                    for (file, added) in files {
+                        if let Err(e) = self.undo(file, added) {
+                            tracing::warn!("update: {} isn't put back ({e})", file.display());
+                            undone = false;
+                        }
+                    }
+                    if !undone {
+                        return false;
+                    }
+                }
+                // First: without it, what is left in the folder means nothing.
+                if let Err(e) = disk::remove_file(&path) {
+                    tracing::warn!("update: its list isn't removed ({e})");
+                    return false;
+                }
+            }
+            // Stopped before it replaced anything, or settled already.
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => {
+                tracing::warn!("update: its list can't be read ({e})");
+                return false;
+            }
+        }
+        // A program in `out` that still runs waits for the next start.
+        let _ = disk::remove_dir_all(&self.work);
+        true
+    }
+
+    /// Put back what was at `file` before the update. Done twice, it changes nothing more.
+    fn undo(&self, file: &Path, added: bool) -> std::io::Result<()> {
+        let (to, old) = (self.target.join(file), self.replaced(file));
+        let replaced = !is_file(&self.waiting(file));
+        if added {
+            if replaced && is_file(&to) && disk::remove_file(&to).is_err() {
+                disk::rename(&to, &self.out()?)?;
+            }
+            return Ok(());
+        }
+        // Not kept, or put back already.
+        if !is_file(&old) {
+            return Ok(());
+        }
+        if !replaced && is_file(&to) {
+            // Still in its place: this is only its second name. In use, the next start removes it.
+            let _ = disk::remove_file(&old);
+            return Ok(());
+        }
+        if disk::rename(&old, &to).is_err() {
+            // The new one runs already (the browser started its host).
+            disk::rename(&to, &self.out()?)?;
+            disk::rename(&old, &to)?;
+        }
+        Ok(())
+    }
+}
+
+/// Every file under `dir`/`sub`, by its path from `dir`, without the names in `keep`.
+fn files_in(
+    dir: &Path,
+    sub: &Path,
     keep: &[&str],
-    landed: &mut Vec<(PathBuf, Option<PathBuf>)>,
-) -> Result<(), Error> {
-    for entry in std::fs::read_dir(new)?.flatten() {
-        let name = entry.file_name();
+    files: &mut Vec<PathBuf>,
+) -> std::io::Result<()> {
+    for entry in std::fs::read_dir(dir.join(sub))? {
+        let name = entry?.file_name();
         if keep.iter().any(|k| name == *k) {
             continue;
         }
-        let (from, to, old) = (entry.path(), target.join(&name), replaced.join(&name));
-        if from.is_dir() {
-            disk::create_dir_all(&to)?;
-            replace_in(&from, &to, &old, &[], landed)?;
-            continue;
-        }
-        if to.exists() {
-            disk::create_dir_all(replaced)?;
-            let _ = disk::remove_file(&old);
-            disk::rename(&to, &old)?;
-            landed.push((to.clone(), Some(old)));
+        let file = sub.join(name);
+        if dir.join(&file).is_dir() {
+            files_in(dir, &file, &[], files)?;
         } else {
-            landed.push((to.clone(), None));
-        }
-        if disk::rename(&from, &to).is_err() {
-            disk::copy(&from, &to)?;
+            files.push(file);
         }
     }
     Ok(())
 }
 
-/// At a start of the program in `dir`: remove the files an update replaced ([`REPLACED`]). One
-/// still in use (the old program ending) waits for the next start, and one with nothing in its
-/// place (the update was ended there, by a power cut) goes back to it.
+/// At a start of the program in `dir`: an update that was stopped is undone, or finished when all
+/// its files are in place ([`Update::settle`]); then the files an update replaced ([`REPLACED`])
+/// are removed. One still in use (the old program ending) waits for the next start, and one with
+/// nothing in its place (an earlier version's update, ended there by a power cut) goes back to it.
 pub fn clear_replaced(dir: &Path) {
     fn clear(replaced: &Path, target: &Path) {
         for entry in std::fs::read_dir(replaced).into_iter().flatten().flatten() {
@@ -494,11 +743,18 @@ pub fn clear_replaced(dir: &Path) {
         // Only once it is empty.
         let _ = std::fs::remove_dir(replaced);
     }
+    // Not before: they are what a stopped update is undone with.
+    if !Update::of(dir).settle() {
+        return;
+    }
     let replaced = dir.join(REPLACED);
     if std::fs::symlink_metadata(&replaced).is_ok_and(|m| m.is_dir()) {
         clear(&replaced, dir);
     }
 }
+
+/// MDM's own program in the Windows zips and in the Linux tar.gz.
+const PROGRAMS: [&str; 2] = ["misterdownloadmanager.exe", "misterdownloadmanager"];
 
 /// The files an MDM package puts in the program's folder itself: the Windows zips'
 /// (tools/installer/build.ps1) and the Linux tar.gz's (build-linux.sh).
@@ -1192,9 +1448,6 @@ Connection: close
         (done.ok(), met)
     }
 
-    /// The program's name in the zips and in the tar.gz.
-    const PROGRAMS: [&str; 2] = ["misterdownloadmanager.exe", "misterdownloadmanager"];
-
     /// A portable copy in `app` and its update unpacked in `updates/new`, as the Windows zip's
     /// (`program` 0) or the Linux tar.gz's (1): the folder as it is, and as it is once updated.
     #[allow(clippy::type_complexity)]
@@ -1287,7 +1540,8 @@ Connection: close
                     if step.is_none() {
                         assert_eq!(files(&app), after, "{disk:?}: an update that isn't stopped");
                     }
-                    if repair.is_none() {
+                    // The repair is the same for the tar.gz.
+                    if repair.is_none() || program == 1 {
                         if step.is_none() {
                             break 'steps;
                         }
@@ -1327,6 +1581,39 @@ Connection: close
                 }
             }
         }
+    }
+
+    /// Windows on a drive without hard links (a USB stick): a running program's name can't be
+    /// given to the new one directly, so one step has nothing there. The old program is whole in
+    /// [`REPLACED`] then, and every other step leaves a program that starts.
+    #[test]
+    fn without_hard_links_a_running_program_is_away_for_one_step_only() {
+        let disk = Disk {
+            hard_links: false,
+            other_drive: true,
+            busy: true,
+        };
+        let mut away = Vec::new();
+        for at in 0.. {
+            let root = tempfile::tempdir().unwrap();
+            let (new, app, before, after) = portable_copy(root.path(), 0);
+            let (_, step) = until(disk, Meets::End, at, || {
+                replace_files(&new, &app, &["data"])
+            });
+            if let Err(e) = starts(&app, 0) {
+                let kept = std::fs::read_to_string(app.join(REPLACED).join(PROGRAMS[0]));
+                assert_eq!(kept.unwrap(), "the old file", "{step:?}: {e}");
+                away.push(step.clone());
+            }
+            clear_replaced(&app);
+            let now = files(&app);
+            assert!(now == before || now == after, "{step:?}: {now:?}");
+            if step.is_none() {
+                assert_eq!(now, after);
+                break;
+            }
+        }
+        assert_eq!(away.len(), 1, "{away:?}");
     }
 
     /// The same with real programs running from the folder, MDM's and the browser's host, which
@@ -1478,6 +1765,12 @@ Connection: close
         let moved = PathBuf::from("/opt/mdm/.mdm-replaced/misterdownloadmanager");
         assert_eq!(program_place(moved), place);
         assert_eq!(program_place(place.clone()), place);
+        let replaced = PathBuf::from("/opt/mdm/misterdownloadmanager (deleted)");
+        let linux = cfg!(target_os = "linux");
+        assert_eq!(
+            program_place(replaced.clone()),
+            if linux { place } else { replaced }
+        );
     }
 
     /// The package's own names are the build scripts'.
