@@ -27792,6 +27792,103 @@ mod start_disk_tests {
         }
     }
 
+    /// A finished video in the list, `name` in `dir`.
+    fn video(id: u64, dir: &Path, name: &str) -> Item {
+        let mut i = row(id, dir.join(name), Status::Complete);
+        i.video = Some(
+            serde_json::from_value(serde_json::json!({ "selector": "best" }))
+                .expect("a video of an older list"),
+        );
+        i
+    }
+
+    /// #3368: thousands of finished downloads deleted together, with their files. Each one kept
+    /// a list of every other download's names for its turn on the delete thread (gigabytes for
+    /// a few thousand videos), made on the window's thread, which froze meanwhile. The bound is
+    /// far from both: seconds past what it takes now, a fraction of what that took.
+    #[test]
+    fn thousands_of_downloads_are_deleted_at_once() {
+        const MANY: u64 = 3_000;
+        let dir = tempfile::tempdir().unwrap();
+        let name = |id: u64, ext: &str| format!("Lesson {id:05} of a long course.{ext}");
+        let videos = (1..=MANY).map(|id| video(id, dir.path(), &name(id, "mp4")));
+        let plain =
+            (1..=MANY).map(|id| row(id, dir.path().join(name(id, "zip")), Status::Complete));
+        for items in [videos.collect::<Vec<_>>(), plain.collect()] {
+            let mut app = app_with(items);
+            let ids: Vec<u64> = (1..=MANY).collect();
+            let at = Instant::now();
+            app.remove_downloads(&ids, true);
+            let took = at.elapsed();
+            assert!(app.items.is_empty());
+            assert!(took < AT_ONCE, "the window waited {took:?} for {MANY} rows");
+            assert!(app.deleter.finish(Duration::from_secs(60)));
+        }
+    }
+
+    /// Downloads deleted together take the same files with them as deleted one after the other,
+    /// whatever their names have in common: a video's leftovers go, never a file of a download
+    /// that stays, and what two of them could own goes with the last.
+    #[test]
+    fn deleted_together_takes_the_same_files_as_one_by_one() {
+        let rows = [
+            ("Clip.mp4", true),
+            ("Clip.mkv", true),
+            ("clip.zip", false),
+            ("Clip.f137.mp4", true),
+            ("Clip.f137.zip", false),
+            ("Clip.v2.mp4", true),
+            ("Other.mp4", true),
+        ];
+        let left_beside = [
+            "Clip.f140.m4a",
+            "Clip.mp4.part",
+            "Clip.en.srt",
+            "CLIP.F137.mp4.part-Frag2",
+            "Clip.f137.f251.webm",
+            "Clip.v2.f22.mp4",
+            "Other.temp.mp4",
+            "Other.txt",
+        ];
+        // The files left in the folder after `batches` are deleted, each batch together.
+        let after = |batches: &[Vec<u64>]| -> Vec<String> {
+            let dir = tempfile::tempdir().unwrap();
+            for name in rows.iter().map(|r| r.0).chain(left_beside) {
+                std::fs::write(dir.path().join(name), b"x").unwrap();
+            }
+            let items = (1..).zip(rows).map(|(id, (name, is_video))| {
+                if is_video {
+                    video(id, dir.path(), name)
+                } else {
+                    row(id, dir.path().join(name), Status::Complete)
+                }
+            });
+            let mut app = app_with(items.collect());
+            for batch in batches {
+                app.remove_downloads(batch, true);
+            }
+            assert!(app.deleter.finish(Duration::from_secs(60)));
+            let mut left: Vec<String> = std::fs::read_dir(dir.path())
+                .unwrap()
+                .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+                .collect();
+            left.sort();
+            left
+        };
+        // Every selection of the seven, in the list's order and in the reverse one.
+        for picked in 1u32..1 << rows.len() {
+            let mut ids: Vec<u64> = (0..rows.len() as u64)
+                .filter(|n| picked & (1 << n) != 0)
+                .map(|n| n + 1)
+                .collect();
+            for _ in 0..2 {
+                let singly: Vec<Vec<u64>> = ids.iter().map(|id| vec![*id]).collect();
+                assert_eq!(after(&[ids.clone()]), after(&singly), "deleted {ids:?}");
+                ids.reverse();
+            }
+        }
+    }
+
     #[test]
     fn browser_captures_distinguish_the_files_served_by_one_address() {
         let folder = tempfile::tempdir().unwrap();
