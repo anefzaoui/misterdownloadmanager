@@ -1356,7 +1356,7 @@ mod tests {
             frames[2].function = function.map(str::to_owned);
             r
         };
-        let wait = Some("wgpu_hal::dynamic::device::impl$0::wait<wgpu_hal::dx12::Device>");
+        let wait = Some("wgpu_hal::dynamic::device::impl$0::wait<wgpu_hal::dx12::Device>()");
         let noted = Some(DriverFailure::Froze(
             "wgpu's wait for the graphics card".into(),
             9,
@@ -1366,7 +1366,7 @@ mod tests {
         assert_eq!(d3d_failure(&froze(warp, wait), false), None);
         assert_eq!(d3d_failure(&froze(warp, wait), true), noted);
         assert_eq!(d3d_failure(&froze(NVIDIA_GL, wait), false), None);
-        let own = Some("std::thread::sleep");
+        let own = Some("std::thread::functions::sleep()");
         assert_eq!(d3d_failure(&froze(card, own), false), None);
     }
 

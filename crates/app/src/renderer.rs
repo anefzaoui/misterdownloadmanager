@@ -4212,19 +4212,20 @@ mod tests {
             above.chain(own).collect::<Vec<_>>()
         };
         let waits = ["ntdll.dll", "KERNELBASE.dll"];
-        let maintain = "wgpu_core::device::resource::Device::maintain";
+        let maintain = "wgpu_core::device::resource::Device::maintain()";
         for f in [
-            // #3345, #562.
-            "wgpu_hal::dynamic::device::impl$0::wait<wgpu_hal::dx12::Device>",
-            "wgpu_hal::dynamic::surface::impl$0::acquire_texture<wgpu_hal::dx12::Surface>",
-            // The same waits where the compiler kept their own functions (a build from source),
-            // and wgpu's other two (a surface configured again, a queue emptied).
-            "wgpu_hal::dx12::device::impl$3::wait",
-            "wgpu_hal::dx12::SwapChain::wait",
-            "<wgpu_hal::dx12::Device as wgpu_hal::Device>::wait",
-            "wgpu_hal::dx12::Device::wait_for_present_queue_idle",
-            "wgpu_hal::dynamic::surface::impl$0::configure<wgpu_hal::dx12::Surface>",
-            "wgpu_hal::dynamic::queue::impl$0::wait_for_idle<wgpu_hal::dx12::Queue>",
+            // #3345, #562: word for word, with their `()`.
+            "wgpu_hal::dynamic::device::impl$0::wait<wgpu_hal::dx12::Device>()",
+            "wgpu_hal::dynamic::surface::impl$0::acquire_texture<wgpu_hal::dx12::Surface>()",
+            // A build from source's report, word for word.
+            "wgpu_hal::dx12::device::impl$1::wait()",
+            // Not seen in a report: wgpu's other waits (the next image, a surface configured
+            // again, a queue emptied), and a name that lists its arguments, as others there do.
+            "wgpu_hal::dx12::SwapChain::wait()",
+            "wgpu_hal::dx12::Device::wait_for_present_queue_idle()",
+            "wgpu_hal::dynamic::surface::impl$0::configure<wgpu_hal::dx12::Surface>()",
+            "wgpu_hal::dynamic::queue::impl$0::wait_for_idle<wgpu_hal::dx12::Queue>()",
+            "wgpu_hal::dx12::device::impl$1::wait(wgpu_hal::dx12::Device*, wgpu_hal::dx12::Fence*)",
         ] {
             assert_eq!(
                 d3d_wait_frame(stack(&waits, &[f, maintain])).as_deref(),
@@ -4235,34 +4236,52 @@ mod tests {
         // Windows' wait function called through its Rust binding (a build from source).
         let bound = [
             // platform-calls-ok: a function's name as a report has it, not a call
-            "windows::Win32::System::Threading::WaitForSingleObject",
-            "wgpu_hal::dx12::device::impl$3::wait",
+            "windows::Win32::System::Threading::WaitForSingleObject()",
+            "wgpu_hal::dx12::device::impl$1::wait()",
         ];
         assert!(d3d_wait_frame(stack(&waits, &bound)).is_some());
 
-        let device_wait = "wgpu_hal::dynamic::device::impl$0::wait<wgpu_hal::dx12::Device>";
+        let device_wait = "wgpu_hal::dynamic::device::impl$0::wait<wgpu_hal::dx12::Device>()";
         for (above, functions) in [
             // MDM's own waits, wgpu's frames below them or not.
-            (&waits[..], &["std::thread::sleep", device_wait][..]),
-            (&waits, &["mdm_app::app::App::dialogs", device_wait]),
+            (
+                &waits[..],
+                &["std::thread::functions::sleep()", device_wait][..],
+            ),
             (
                 &waits,
-                &["std::sys::sync::mutex::futex::Mutex::lock_contended"],
+                &[
+                    "mdm_app::help::About::show(egui::context::Context*)",
+                    device_wait,
+                ],
+            ),
+            // Its arguments name the card's wait, not itself.
+            (
+                &waits,
+                &["mdm_app::app::App::wait(wgpu_hal::dx12::Device*)"],
+            ),
+            (
+                &waits,
+                &["wgpu_hal::vulkan::Queue::wait(wgpu_hal::dx12::Fence*)"],
+            ),
+            (
+                &waits,
+                &["std::sys::sync::mutex::futex::Mutex::lock_contended()"],
             ),
             // A lock of wgpu's, not the card.
             (
                 &waits,
                 &[
-                    "parking_lot::raw_rwlock::RawRwLock::lock_exclusive_slow",
-                    "wgpu_hal::dynamic::surface::impl$0::acquire_texture<wgpu_hal::dx12::Surface>",
+                    "parking_lot::raw_rwlock::RawRwLock::lock_exclusive_slow()",
+                    "wgpu_hal::dynamic::surface::impl$0::acquire_texture<wgpu_hal::dx12::Surface>()",
                 ],
             ),
             (&waits, &[maintain]),
             // Other work of wgpu's, and another API's wait.
-            (&waits, &["wgpu_hal::dx12::Device::create_buffer"]),
+            (&waits, &["wgpu_hal::dx12::Device::create_buffer()"]),
             (
                 &waits,
-                &["wgpu_hal::dynamic::device::impl$0::wait<wgpu_hal::vulkan::Device>"],
+                &["wgpu_hal::dynamic::device::impl$0::wait<wgpu_hal::vulkan::Device>()"],
             ),
             // Running in the function itself, not waiting in Windows.
             (&[], &[device_wait]),
@@ -4283,6 +4302,25 @@ mod tests {
         let bare = waits.iter().chain([&mdm]).map(|m| (Some(*m), None));
         assert_eq!(d3d_wait_frame(bare), None);
         assert_eq!(d3d_wait_frame([(None, None), (None, None)]), None);
+    }
+
+    /// The names of Rust's own style, whose type comes first in angle brackets (`<T as Trait>::f`):
+    /// the function is after them, with or without arguments.
+    #[test]
+    fn a_wait_for_the_card_named_by_its_trait() {
+        for f in [
+            "<wgpu_hal::dx12::Device as wgpu_hal::Device>::wait",
+            "<wgpu_hal::dx12::Device as wgpu_hal::Device>::wait()",
+            "<wgpu_hal::dx12::Device as wgpu_hal::Device>::wait(wgpu_hal::dx12::Fence*)",
+        ] {
+            assert!(dx12_wait(f), "{f}");
+        }
+        for f in [
+            "<wgpu_hal::dx12::Device as wgpu_hal::Device>::create_buffer()",
+            "<wgpu_hal::vulkan::Device as wgpu_hal::Device>::wait()",
+        ] {
+            assert!(!dx12_wait(f), "{f}");
+        }
     }
 
     /// A crashed thread inside a card maker's Direct3D 12 driver, as #3292's report has it, and
