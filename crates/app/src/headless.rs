@@ -119,7 +119,7 @@ pub fn main(args: Vec<String>) -> ExitCode {
     // No one to ask: the language is the system's, and nothing opens a window.
     s.language_asked = true;
     s.show_start_dialog = false;
-    s.show_complete = false;
+    s.set_announce(crate::finish::Announce::Nothing);
     let hosts = setting(&args, "hosts", "MDM_REMOTE_HOSTS");
     crate::remote::set_hosts(hosts.as_deref());
     if let Some(cats) = setting(&args, "categories", "MDM_CATEGORIES") {

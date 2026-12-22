@@ -64,7 +64,7 @@ Which windows a download opens, when it starts, what a duplicate link does, and 
 
 - [Hide the progress window when a download starts](options-downloads.md#progress-window)
 - [Start downloads without the Download File Info window](options-downloads.md#start-download-dialog)
-- [Turn off the Download complete window](options-downloads.md#download-complete-dialog)
+- [Choose how a finished download is announced: a window, a corner notification or nothing](options-downloads.md#download-complete-dialog)
 - [No pop-ups during games and presentations](options-downloads.md#full-screen)
 - [Start downloading while Download File Info is open](options-downloads.md#start-immediately)
 - [Choose a queue for Download Later](options-downloads.md#queue-panel)

@@ -3827,6 +3827,11 @@ These ship in the next version.
   read from a slow or busy storage; in dark mode a slow site's page area is no longer plain black
   ([#3532](https://github.com/anefzaoui/misterdownloadmanager/issues/3532),
   [#3266](https://github.com/anefzaoui/misterdownloadmanager/issues/3266))
+- ✅ **When a download finishes** (Options → Downloads): the Download complete window, as before, a
+  small notification in the corner (its name, size and folder; gone after a few seconds, kept
+  while the pointer is over it, a click opens the folder, never the keyboard's focus; downloads
+  that finish close together share one), or nothing. On Windows, macOS and Linux (X11 and
+  XWayland) ([#2739](https://github.com/anefzaoui/misterdownloadmanager/issues/2739))
 
 ## Being worked on
 

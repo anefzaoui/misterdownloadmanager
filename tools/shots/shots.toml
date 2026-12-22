@@ -1344,10 +1344,10 @@ id = "howto-skip-dialogs"
 page = "guide-skip-download-windows.md"
 under = "Skip Download File Info"
 take = "options:downloads"
-marks = [{ at = "Show start download dialog", side = "right" }, { at = "Show download complete dialog", side = "right" }]
-ring = ["Show start download dialog", "Show download complete dialog"]
-alt = "Options, Downloads, with Show start download dialog and Show download complete dialog ringed"
-caption = "1 untick to start downloads at once, 2 untick to finish without a window."
+marks = [{ at = "Show start download dialog", side = "right" }, { at = "When a download finishes:", side = "right" }]
+ring = ["Show start download dialog", "When a download finishes:"]
+alt = "Options, Downloads, with Show start download dialog and When a download finishes ringed"
+caption = "1 untick to start downloads at once, 2 choose how a finished download is announced."
 
 [[shot]]
 id = "howto-skip-progress"

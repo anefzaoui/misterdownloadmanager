@@ -20,7 +20,7 @@ MDM waits until no download is running or finishing any more, the ones outside t
 
 ## Turn the computer off after one download
 
-When **Show download complete dialog** is off in **Options → Downloads**, a download's progress window has an **Options on completion** tab with **Turn off computer when done** and **Exit Mister Download Manager when done** for that download alone.
+If **Options → Downloads → When a download finishes** shows a notification or nothing instead of the dialog, a download's progress window has an **Options on completion** tab with **Turn off computer when done** and **Exit Mister Download Manager when done** for that download alone.
 
 ## Close MDM when everything is done
 

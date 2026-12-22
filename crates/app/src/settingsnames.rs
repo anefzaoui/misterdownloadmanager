@@ -352,6 +352,11 @@ pub const NAMES: &[(&str, &str, How)] = &[
         How::Plain,
     ),
     (
+        "complete_notification",
+        crate::i18n::mark("Show a notification in the corner"),
+        How::Plain,
+    ),
+    (
         "hold_popups",
         crate::i18n::mark("Don't show pop-ups while a full-screen app or presentation is running"),
         How::Plain,

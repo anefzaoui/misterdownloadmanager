@@ -52,6 +52,8 @@ pub enum PopUp {
     Complete(u64),
     /// Downloads complete, for a group (its id).
     Summary(u64),
+    /// The corner notification of finished downloads (one at a time, finishnote.rs).
+    FinishNote,
     /// The automatic update check found a new version.
     Update,
     /// Scheduler → Download limits: the limit is reached, downloads stopped.

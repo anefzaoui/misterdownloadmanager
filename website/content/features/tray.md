@@ -94,8 +94,9 @@ it, at its size. **Open Mister Download Manager** at its bottom brings the main 
 ## One summary, not twenty pop-ups
 
 Downloads you add together end with one **Downloads complete** window, and **Snooze** silences
-it for a while. Progress windows can also open minimized, or not at all, and Windows'
-animation setting is followed.
+it for a while. For less still, **Options → Downloads → When a download finishes** shows a small
+notification in the corner instead, which goes away by itself, or nothing at all. Progress
+windows can also open minimized, or not at all, and Windows' animation setting is followed.
 
 ## A shortcut to show or hide MDM
 

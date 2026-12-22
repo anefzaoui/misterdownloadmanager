@@ -55,7 +55,7 @@ How MDM knows:
 Two more tabs:
 
 - **Speed Limiter** — a limit for this download only. See below.
-- **Options on completion** — shows where the file will be saved. Untick **Show download complete dialog** to skip the **Download complete** box for this file only. Then **Hang up modem when done**, **Exit Mister Download Manager when done** and **Turn off computer when done** can be ticked for this file. They wait for your other downloads too: when this file is done and others are still running or finishing (written, tested, extracted), MDM says **Waiting for 2 downloads to finish**, and the 30-second countdown to turning the computer off starts only after the last one. **Cancel** stops it. A download that fails or that you stop counts as done.
+- **Options on completion** — shows where the file will be saved. Untick **Show download complete dialog** to skip the **Download complete** box for this file only, or tick it to have the box for this file when Options shows a notification or nothing. Then **Hang up modem when done**, **Exit Mister Download Manager when done** and **Turn off computer when done** can be ticked for this file. They wait for your other downloads too: when this file is done and others are still running or finishing (written, tested, extracted), MDM says **Waiting for 2 downloads to finish**, and the 30-second countdown to turning the computer off starts only after the last one. **Cancel** stops it. A download that fails or that you stop counts as done.
 
 **Hide tab** takes a tab off this download's window and goes back to **Download status**. To bring the tabs back, right-click the tab row and choose **Show hidden tabs**; closing the window and opening it again brings them back too.
 
@@ -63,7 +63,7 @@ Two more tabs:
 
 **Download complete** shows the file's size, how long it took and its average speed ([time taken](download-list.md#time-taken-and-average-speed)), its address and where it was saved. Choose **Open**, **Open with...**, **Open folder** or **Close**. On Windows you can also drag the small box at the bottom right into Explorer, an email or a chat to drop the file there. As when you drag a file in Explorer, a folder on the same drive gets the file moved there and another drive gets a copy (hold **Shift** to move it, **Ctrl** to copy it). The download follows a moved file: the list and **Open** find it in its new place. The window shows above your other programs until you click it, without taking the keyboard from the one you're typing in.
 
-Tick **Don't show this dialog again** to stop seeing it. It can be turned back on in **Options → Downloads → Show download complete dialog**.
+Tick **Don't show this dialog again** to stop seeing it. It can be turned back on in **Options → Downloads → When a download finishes**, which can also show [a small notification in the corner](options-downloads.md#download-complete-dialog) instead.
 
 ## How MDM uses connections
 

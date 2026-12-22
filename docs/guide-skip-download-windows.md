@@ -2,7 +2,7 @@
 
 [← Back to docs index](README.md)
 
-Open **Options**, go to the **Downloads** page and untick **Show start download dialog**. New downloads then start at once, into their category's folder. On the same page, **Edit...** next to **Customize "Download progress" dialog** stops the progress window from opening, and **Show download complete dialog** turns off the window at the end.
+Open **Options**, go to the **Downloads** page and untick **Show start download dialog**. New downloads then start at once, into their category's folder. On the same page, **Edit...** next to **Customize "Download progress" dialog** stops the progress window from opening, and **When a download finishes** turns off the window at the end, or puts a small notification in its place.
 
 ## Skip Download File Info
 
@@ -14,8 +14,8 @@ A download from the browser or a link you copy now starts straight away. It is s
 
 To put new downloads in a queue instead of starting them, tick **Do not start downloading, only add files to the queue** on the same page.
 
-![Options, Downloads, with Show start download dialog and Show download complete dialog ringed](images/help/howto-skip-dialogs.webp)
-*1 untick to start downloads at once, 2 untick to finish without a window.*
+![Options, Downloads, with Show start download dialog and When a download finishes ringed](images/help/howto-skip-dialogs.webp)
+*1 untick to start downloads at once, 2 choose how a finished download is announced.*
 
 ## Why does a download start before I click Start Download? {#starts-before-start}
 
@@ -54,14 +54,16 @@ For example, untick **Show start download dialog** and choose **Don't show**: a 
 
 ## Turn off the Download complete window {#download-complete}
 
-Untick **Show download complete dialog** on the **Downloads** page and click **OK**. A finished download then only changes its status in the list.
+On the **Downloads** page, choose **Show nothing** under **When a download finishes** and click **OK**. A finished download then only changes its status in the list.
+
+For something quieter than the window, choose **Show a notification in the corner**: a small strip says the file's name, its size and its folder, and goes away after a few seconds. Click it to open the folder ([more](options-downloads.md#download-complete-dialog)).
 
 Downloads added together, such as a playlist, a batch or the links you start from **Link grabber** (the browser's **Download all links** too), open no **Download complete** each: one **Downloads complete** window comes when all of them are done, saying how many finished and listing those that failed, with **Open folder** and **Show in list**. Downloads you add one by one each show their own **Download complete**, also when a queue starts them. For example, three links started together from Link grabber end with one **Downloads complete**; the same three added one after the other end with three **Download complete** windows.
 
 To see fewer of them:
 
 - **Snooze**, in either window, keeps them away **For 30 minutes**, **For 1 hour**, **For 8 hours** or **Until MDM restarts**. The **Downloads** page says until when, with **Resume now**.
-- **Don't show this dialog again**, ticked before you close either window, unticks **Show download complete dialog** for you, for every download. Tick the setting again to have them back.
+- **Don't show this dialog again**, ticked before you close either window, chooses **Show nothing** for you, for every download. If the window came only because you ticked **Show download complete dialog** in that download's progress window, your choice in Options stays as it is. Choose **Show download complete dialog** again to have them back.
 
 ## Keep the windows from interrupting a game or a film
 

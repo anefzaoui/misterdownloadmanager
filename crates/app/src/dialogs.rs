@@ -341,6 +341,33 @@ pub fn place(
     Some(p)
 }
 
+/// Where the corner notification of a finished download, of `size` points, opens (points): the
+/// corner of the main window's screen the download windows stack in ([`Stack`]), over those open
+/// there rather than on them. It keeps no place in the stack: it is gone in a moment. Where the
+/// work area isn't known, where the tray icon's panel opens (`traypanel::place`: the top corner
+/// on macOS, as its own notifications); an off-screen test copy's beside its main window.
+pub(crate) fn corner_place(ctx: &egui::Context, size: egui::Vec2) -> Pos2 {
+    let main = main_rect(ctx);
+    if crate::offscreen() {
+        return main.map_or(Pos2::ZERO, |m| m.min + vec2(40.0, 40.0));
+    }
+    let near = main.map_or(Pos2::ZERO, |m| m.center());
+    let Some(area) = crate::scale::work_area(ctx, near) else {
+        let screen = ctx.input_for(ViewportId::ROOT, |i| i.viewport().monitor_size);
+        return crate::traypanel::place(None, size, None, screen);
+    };
+    let ppp = ctx.pixels_per_point();
+    let at = crate::scale::stacked(
+        egui::Rect::from_min_max(area.min * ppp, area.max * ppp),
+        size * ppp,
+        &Stack::others(ctx, egui::Id::unique("finish-note")),
+        (STACK_GAP * ppp).round(),
+        (CASCADE_STEP * ppp).round(),
+        crate::i18n::rtl(),
+    );
+    at / ppp
+}
+
 pub fn forget_place(ctx: &egui::Context, key: egui::Id) {
     ctx.data_mut(|d| {
         d.remove::<(Pos2, f32)>(key);
@@ -5796,6 +5823,15 @@ impl GroupDone {
         )
     }
 
+    /// The finished files' size together: "1.25 GB in all".
+    pub fn size_line(&self) -> String {
+        crate::i18n::fmt(
+            // i18n: under "12 downloads finished": {size} the finished files' size together, like "1.25 GB"
+            crate::i18n::t("{size} in all"),
+            &[("size", &crate::i18n::ltr(&dialog_size(self.size)))],
+        )
+    }
+
     /// The failed list's rows: the downloads named, and "and N more" when there are others.
     fn failed_rows(&self) -> usize {
         match self.failed.len() {
@@ -5859,12 +5895,7 @@ impl GroupDone {
                     );
                 }
                 if self.finished > 0 {
-                    let line = crate::i18n::fmt(
-                        // i18n: under "12 downloads finished": {size} the finished files' size together, like "1.25 GB"
-                        crate::i18n::t("{size} in all"),
-                        &[("size", &crate::i18n::ltr(&dialog_size(self.size)))],
-                    );
-                    winui::text(&p, o.x + 51.0, o.y + 34.0, &line, winui::TEXT());
+                    winui::text(&p, o.x + 51.0, o.y + 34.0, &self.size_line(), winui::TEXT());
                 }
                 winui::text(
                     &p,

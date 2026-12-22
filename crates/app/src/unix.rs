@@ -4466,6 +4466,17 @@ pub fn menu_window(
         .with_window_type(menu_window_type(kind))
 }
 
+/// Linux, X11 and XWayland: the corner notification's window (finishnote.rs), as the desktops'
+/// own notifications are: override-redirect, as [`menu_window`]'s, so that no window manager
+/// moves it, frames it or gives it the keyboard. Native Wayland has none
+/// (`finishnote::available`).
+#[cfg(target_os = "linux")]
+pub fn note_window(builder: egui::ViewportBuilder) -> egui::ViewportBuilder {
+    builder
+        .with_override_redirect(true)
+        .with_window_type(egui::X11WindowType::Notification)
+}
+
 /// The X11 window type (`_NET_WM_WINDOW_TYPE`) of a menu's window: the menu bar's are drop-down
 /// menus, context menus popup menus, a drop-down list's choices a combo's.
 #[cfg(target_os = "linux")]

@@ -28,15 +28,23 @@ Untick it and downloads start at once, into their category's folder. Tick **Do n
 ![Options, Downloads: Show start download dialog, and Do not start downloading, only add files to the queue](images/help/downloads-start-dialog.webp)
 *Untick Show start download dialog to start downloads at once.*
 
-## Turn off the Download complete window {#download-complete-dialog}
+## Choose how a finished download is announced {#download-complete-dialog}
 
-**Show download complete dialog** shows **Download complete** when a file finishes, with **Open**, **Open with...** and **Open folder**. On by default. Untick it and finished downloads only change their status in the list. Downloads added together (a playlist, a batch, Link grabber's links) show one **Downloads complete** window when all are done instead of one each ([more](guide-skip-download-windows.md#download-complete)).
+**When a download finishes** has three choices:
 
-To keep it away for a while instead, use **Snooze** in the Download complete window: **For 30 minutes**, **For 1 hour**, **For 8 hours** or **Until MDM restarts**. While it is snoozed, the line under this box says until when, and **Resume now** brings it back.
+- **Show download complete dialog** (the default) shows **Download complete** when a file finishes, with **Open**, **Open with...** and **Open folder**.
+- **Show a notification in the corner** shows a small strip in the corner of the screen instead, with the file's name, its size and the folder it was saved in. It goes away after a few seconds, stays while the pointer is over it, and never takes the keyboard from the program you're typing in. Click it to open the folder. Downloads that finish while it shows join it: it then says how many finished.
+- **Show nothing**: finished downloads only change their status in the list.
+
+The strip shows in the bottom right corner of the screen the main window is on (bottom left in right-to-left languages), above the taskbar; on macOS, and on Linux desktops that don't tell where their panels are, at the top. On Linux with MDM on native Wayland (**View → Window system → Wayland**), the notification isn't offered: a program can't place such a strip there or keep it from taking the keyboard. MDM's usual way on Wayland desktops, XWayland, has it.
+
+With the dialog, downloads added together (a playlist, a batch, Link grabber's links) show one **Downloads complete** window when all are done instead of one each ([more](guide-skip-download-windows.md#download-complete)).
+
+To keep it away for a while instead, use **Snooze** in the Download complete window: **For 30 minutes**, **For 1 hour**, **For 8 hours** or **Until MDM restarts**. The notification stays away too. While it is snoozed, a line under this choice says until when, and **Resume now** brings it back.
 
 ## No pop-ups during games and presentations {#full-screen}
 
-**Don't show pop-ups while a full-screen app or presentation is running** is on by default. While a full-screen game, app or video, a presentation or the locked screen is on, **Download complete** and the other windows MDM opens by itself wait, and show when you're back, one after the other in the order they came: Download complete, a new version found by the weekly check, the download limit's warning, an archive's test result, its password question or its call for 7-Zip, the browser extension's offer, a link copied to the clipboard, and the crash report. The downloads carry on as usual, and the tray icon's tip says how many windows wait.
+**Don't show pop-ups while a full-screen app or presentation is running** is on by default. While a full-screen game, app or video, a presentation or the locked screen is on, **Download complete** and the other windows MDM opens by itself wait, and show when you're back, one after the other in the order they came: Download complete (or the corner notification), a new version found by the weekly check, the download limit's warning, an archive's test result, its password question or its call for 7-Zip, the browser extension's offer, a link copied to the clipboard, and the crash report. The downloads carry on as usual, and the tray icon's tip says how many windows wait.
 
 The windows you open yourself, links you click in the browser and the **Turn off computer** countdown (so you can still cancel it) show at once. On Windows MDM goes by the state Windows holds its own notifications by (games, presentation mode, full-screen apps and videos), by a frameless window that fills its whole screen in front (on any of your screens), and by the screen's lock; on Linux by the session's lock, and by a full-screen window under X11 or XWayland (on Wayland, a native program's full screen can't be seen). On macOS a full-screen app has a Space of its own, which MDM's windows never open over. Untick it and the windows show at once.
 

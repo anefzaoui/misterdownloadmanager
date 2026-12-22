@@ -2520,13 +2520,40 @@ impl OptionsDialog {
             "Do not start downloading, only add files to the queue",
             !on,
         );
-        winui::checkbox_light(
-            ui,
-            o + vec2(24.0, 160.0),
-            &mut s.show_complete,
-            "Show download complete dialog",
-            true,
+        // How a finished download is announced: the list starts after its caption.
+        // i18n: Options → Downloads: caption of the list that says how a finished download is announced (its window, a notification in the corner, nothing)
+        let caption = crate::i18n::t("When a download finishes:");
+        let list_x = (24.0 + winui::text_width(&p, caption) + 8.0).clamp(160.0, 220.0);
+        let (rc, cut) = winui::text_fit(
+            &p,
+            o.x + 24.0,
+            o.y + 171.0,
+            caption,
+            LIGHT_TEXT(),
+            o.x + list_x - 6.0,
         );
+        if cut {
+            winui::full_on_hover(ui, rc, "opt-finished", caption);
+        }
+        let choices = crate::finish::Announce::offered(crate::finishnote::available());
+        let labels: Vec<&str> = choices.iter().map(|a| a.label()).collect();
+        let now = s.announce();
+        // The notification chosen where it can't show (native Wayland): nothing shows there.
+        let selected = choices
+            .iter()
+            .position(|a| *a == now)
+            .unwrap_or(choices.len() - 1);
+        if let Some(i) = winui::combo_light_named(
+            ui,
+            r(o, list_x, 156.0, 401.0 - list_x, 21.0),
+            &labels,
+            selected,
+            true,
+            "opt-finished",
+            "When a download finishes:",
+        ) {
+            s.set_announce(choices[i]);
+        }
         // MDM's (#1773): pop-ups wait while a full-screen app, a presentation or the locked
         // screen is on (hold.rs). A row under Download complete; the note and the separator 19
         // lower, the four rows after them 20 apart (were 29, 25, 24) to end where they did.
@@ -8868,7 +8895,7 @@ fn kept_text(kept: crate::secrets::Kept) -> Option<&'static str> {
 }
 
 /// "Download complete is snoozed until 14:30 · Resume now" (Options, Downloads, #741), on the
-/// note's row under "Show download complete dialog". True when Resume now is clicked.
+/// note's row under "When a download finishes:". True when Resume now is clicked.
 fn snooze_line(ui: &mut Ui, p: &egui::Painter, o: Pos2, until: crate::finish::Until) -> bool {
     let line = match until {
         crate::finish::Until::At(t) => {
@@ -8877,13 +8904,13 @@ fn snooze_line(ui: &mut Ui, p: &egui::Painter, o: Pos2, until: crate::finish::Un
                 .map(|t| crate::regional::clock_time(t.hour(), t.minute()))
                 .unwrap_or_default();
             crate::i18n::fmt(
-                // i18n: Options, Downloads, under "Show download complete dialog": {time} when the snooze ends, like "14:30"
+                // i18n: Options, Downloads, under "When a download finishes:": {time} when the snooze ends, like "14:30"
                 crate::i18n::t("Download complete is snoozed until {time}"),
                 &[("time", &crate::i18n::ltr(&at))],
             )
         }
         crate::finish::Until::Restart => {
-            // i18n: Options, Downloads, under "Show download complete dialog": snoozed with "Until MDM restarts"
+            // i18n: Options, Downloads, under "When a download finishes:": snoozed with "Until MDM restarts"
             crate::i18n::t("Download complete is snoozed until MDM restarts").to_owned()
         }
     };

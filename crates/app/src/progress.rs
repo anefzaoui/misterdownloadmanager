@@ -343,6 +343,8 @@ pub struct Progress {
     /// its Trackers tab, to report.
     pending_peer: Option<Action>,
     show_complete: bool,
+    /// `show_complete` as this window opened with it: other than that, the user chose.
+    show_complete_was: bool,
     /// What its sharing does, or will once it finishes (the General tab says so, #2577;
     /// `torrents::sharing_row`).
     pub sharing: String,
@@ -493,6 +495,7 @@ impl Progress {
             files_tab: Default::default(),
             pending_peer: None,
             show_complete,
+            show_complete_was: show_complete,
             sharing: String::new(),
             host: None,
             kept: Default::default(),
@@ -1642,9 +1645,16 @@ impl Progress {
         }
     }
 
-    /// Options on completion → "Show download complete dialog" for this file.
-    pub fn shows_complete(&self) -> bool {
-        self.show_complete
+    /// Options on completion → "Show download complete dialog" for this file, where the user
+    /// changed it: None follows Options → Downloads.
+    pub fn complete_choice(&self) -> Option<bool> {
+        (self.show_complete != self.show_complete_was).then_some(self.show_complete)
+    }
+
+    /// The box ticked or not, as a click on it does.
+    #[cfg(test)]
+    pub fn choose_complete(&mut self, on: bool) {
+        self.show_complete = on;
     }
 
     /// Options on completion's other settings, when they apply (the complete dialog is off).

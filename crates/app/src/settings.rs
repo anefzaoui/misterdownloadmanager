@@ -224,8 +224,12 @@ pub struct Settings {
     /// Beyond IDM (issue #12): "Allow more than 32 connections" raises the ceiling of that
     /// number and of the exceptions from `MAX_CONNECTIONS` to `MAX_CONNECTIONS_UNLOCKED`.
     pub many_connections: bool,
-    /// Show the "Download complete" dialog (Options → Downloads).
+    /// Options → Downloads → "When a download finishes" ([`Settings::announce`]): the
+    /// "Download complete" dialog.
     pub show_complete: bool,
+    /// The same choice's corner notification, while `show_complete` is off. A key of its own, so
+    /// that an MDM from before it reads the file as it always did: no dialog, and nothing else.
+    pub complete_notification: bool,
     /// Download complete snoozed until then (unix seconds; its window's Snooze menu, #741):
     /// `show_complete` stays as it is. A snooze until MDM restarts is not saved.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -874,6 +878,37 @@ pub const BROWSERS: [&str; 12] = [
     "Zen Browser",           // not translated: a product name
 ];
 
+/// Options → Downloads → "When a download finishes:" as the file keeps it: `show_complete`, which
+/// every MDM reads, and `complete_notification`, which one from before the corner notification
+/// passes over (it then shows nothing). The dialog goes first where both are on: an older MDM
+/// turned it back on.
+impl Settings {
+    pub fn announce(&self) -> crate::finish::Announce {
+        use crate::finish::Announce;
+        match (self.show_complete, self.complete_notification) {
+            (true, _) => Announce::Dialog,
+            (false, true) => Announce::Notification,
+            (false, false) => Announce::Nothing,
+        }
+    }
+
+    pub fn set_announce(&mut self, how: crate::finish::Announce) {
+        use crate::finish::Announce;
+        self.show_complete = how == Announce::Dialog;
+        self.complete_notification = how == Announce::Notification;
+    }
+
+    /// "Don't show this dialog again" in Download complete: nothing more, where the dialog is the
+    /// choice (also when an older MDM turned it back on beside the notification). A dialog that
+    /// came by one file's own box leaves the choice as it is: there is no other to turn off.
+    pub fn no_complete_dialog(&mut self) {
+        use crate::finish::Announce;
+        if self.announce() == Announce::Dialog {
+            self.set_announce(Announce::Nothing);
+        }
+    }
+}
+
 impl Settings {
     /// A list saved before a browser was known gets it, captured (as an unlisted browser
     /// already is, capture::CaptureRules::captures), so Options shows it.
@@ -903,6 +938,7 @@ impl Default for Settings {
             max_connections: 8,
             many_connections: false,
             show_complete: true,
+            complete_notification: false,
             complete_snoozed_until: None,
             hold_popups: true,
             double_click_open: false,
@@ -2131,6 +2167,56 @@ pub fn own_net() -> mdm_engine::Options {
 #[cfg(test)]
 mod tests {
     use std::path::Path;
+
+    /// The three ways a finished download is announced: a file from before them keeps its
+    /// meaning, and an older MDM reads one of theirs.
+    #[test]
+    fn how_a_finished_download_is_announced_is_kept_both_ways() {
+        use crate::finish::Announce;
+        let read = |v: serde_json::Value| serde_json::from_value::<Settings>(v).unwrap();
+        // Before: on is the dialog, off is nothing; never said, the dialog.
+        let from = |v| read(v).announce();
+        assert_eq!(from(serde_json::json!({})), Announce::Dialog);
+        let was = |on: bool| serde_json::json!({ "show_complete": on });
+        assert_eq!(from(was(true)), Announce::Dialog);
+        assert_eq!(from(was(false)), Announce::Nothing);
+        for how in Announce::ALL {
+            let mut s = Settings::default();
+            s.set_announce(how);
+            let mut file = serde_json::to_value(&s).unwrap();
+            assert_eq!(read(file.clone()).announce(), how, "kept across a restart");
+            // An older MDM knows `show_complete` alone: on for the dialog only.
+            assert_eq!(
+                file["show_complete"],
+                serde_json::json!(how == Announce::Dialog)
+            );
+            // It keeps the key it doesn't know; its box ticked there is the dialog here.
+            file["show_complete"] = serde_json::json!(true);
+            assert_eq!(read(file).announce(), Announce::Dialog);
+        }
+    }
+
+    /// "Don't show this dialog again" chooses "Show nothing" where the dialog was the choice,
+    /// and leaves another choice (the dialog came by the file's own box) as it is.
+    #[test]
+    fn no_more_complete_dialogs_is_nothing_and_keeps_another_choice() {
+        use crate::finish::Announce;
+        for (dialog, notification, then) in [
+            (true, false, Announce::Nothing),
+            // An older MDM turned the dialog back on beside the notification.
+            (true, true, Announce::Nothing),
+            (false, true, Announce::Notification),
+            (false, false, Announce::Nothing),
+        ] {
+            let mut s = Settings {
+                show_complete: dialog,
+                complete_notification: notification,
+                ..Settings::default()
+            };
+            s.no_complete_dialog();
+            assert_eq!(s.announce(), then, "{dialog}, {notification}");
+        }
+    }
 
     /// #2488: Download File Info's size kept for each display scale; a scale with none takes
     /// the nearest one's; an earlier version's width alone is read until a size is kept.

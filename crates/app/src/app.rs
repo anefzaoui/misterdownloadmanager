@@ -2014,6 +2014,8 @@ pub struct App {
     group_finished: std::collections::HashSet<u64>,
     /// Groups done: their summaries (Downloads complete).
     summaries: Vec<dialogs::GroupDone>,
+    /// The corner notification of finished downloads, where Options asks for it (finishnote.rs).
+    finish_note: Option<crate::finishnote::Note>,
     /// Download complete snoozed (#741), and how many finished meanwhile (the tray icon's tip).
     snooze: crate::finish::Snooze,
     snoozed_finished: u64,
@@ -3378,6 +3380,7 @@ impl App {
             groups_open: Default::default(),
             group_finished: Default::default(),
             summaries: Vec::new(),
+            finish_note: None,
             snooze: crate::finish::Snooze::from_saved(settings.complete_snoozed_until, unix_now()),
             snoozed_finished: 0,
             hold: crate::hold::Hold::new(settings.hold_popups),
@@ -4352,9 +4355,7 @@ impl App {
                 });
             if complete {
                 // It finished behind the dialog: its box now.
-                if self.settings.show_complete {
-                    self.complete_window(id);
-                }
+                self.announce(id, self.settings.announce());
             } else if !live {
                 self.start(id, true);
             } else if self.settings.show_progress && !self.progress.iter().any(|p| p.id == id) {
@@ -5727,6 +5728,21 @@ impl App {
             "complete" => {
                 if let Some(i) = self.items.iter().find(|i| i.status == Status::Complete) {
                     self.complete.push(Complete::of(i));
+                }
+            }
+            // Off-screen test copies: the corner notification of the list's first finished
+            // download, or (`finish-note:all`) of all of them and the failed ones.
+            "finish-note" if crate::offscreen() => {
+                let of = |s: Status| -> Vec<u64> {
+                    let ids = self.items.iter().filter(|i| i.status == s).map(|i| i.id);
+                    ids.collect()
+                };
+                let (done, failed) = (of(Status::Complete), of(Status::Error));
+                self.finish_note = None;
+                if tab == "all" {
+                    self.corner_note(&done, &failed);
+                } else {
+                    self.corner_note(&done[..done.len().min(1)], &[]);
                 }
             }
             "create-folder" => {
@@ -8496,6 +8512,12 @@ impl App {
         if self.settings.mini_mode && !self.mini.as_ref().is_some_and(|m| m.up(ctx)) {
             ctx.request_ui_pass(egui::ViewportId::ROOT);
         }
+        // The corner notification too, unless it waits for the user (then `hold` asks).
+        if self.finish_note.as_ref().is_some_and(|n| !n.up(ctx))
+            && !self.hold.is_waiting(&crate::hold::PopUp::FinishNote)
+        {
+            ctx.request_ui_pass(egui::ViewportId::ROOT);
+        }
         if let Some(t) = &self.tray {
             #[cfg(target_os = "macos")]
             t.set_panel(self.settings.tray_panel);
@@ -8764,6 +8786,7 @@ impl App {
             || self.queues.iter().any(|q| q.running)
             || !self.progress.is_empty()
             || self.notice.is_some()
+            || self.finish_note.is_some()
             || self.hold.next_pass(Instant::now()).is_some()
             || self.items.iter().any(|i| {
                 i.torrent
@@ -15512,7 +15535,7 @@ impl App {
         // This file's "Show download complete dialog" (its progress window's Options on
         // completion tab), read before the window closes.
         let window = self.progress.iter().find(|p| p.id == id);
-        let this_file = window.is_none_or(|p| p.shows_complete());
+        let this_file = window.and_then(Progress::complete_choice);
         if let Some(w) = window.and_then(Progress::when_done) {
             self.when_done(w);
         }
@@ -15524,9 +15547,59 @@ impl App {
         if self.group_finished.remove(&id) {
             return;
         }
-        if self.settings.show_complete && this_file {
-            self.complete_window(id);
+        self.announce(id, self.settings.announce().for_file(this_file));
+    }
+
+    /// The finished download `id` announced as `how` says (Options → Downloads, or its progress
+    /// window's own choice).
+    fn announce(&mut self, id: u64, how: crate::finish::Announce) {
+        use crate::finish::Announce;
+        match how {
+            Announce::Dialog => self.complete_window(id),
+            Announce::Notification => self.corner_note(&[id], &[]),
+            Announce::Nothing => {}
         }
+    }
+
+    /// The corner notification for these downloads (finishnote.rs), or for them and those it
+    /// tells of already; quiet while snoozed, as Download complete is (#741).
+    fn corner_note(&mut self, finished: &[u64], failed: &[u64]) {
+        // Not on Android, whose own notification says so (`complete_window`); nor where this
+        // session can't show it.
+        if cfg!(target_os = "android") || !crate::finishnote::available() {
+            return;
+        }
+        if self.snooze.active(unix_now()) {
+            self.snoozed_finished += finished.len() as u64;
+            return;
+        }
+        let before = self.finish_note.take();
+        self.finish_note = crate::finishnote::Note::new(before, finished, failed, &self.items);
+        #[cfg(target_os = "macos")]
+        self.wake_completion_window();
+    }
+
+    /// The corner notification while it shows: a click opens the folder; it goes by itself.
+    fn show_finish_note(&mut self, ctx: &egui::Context, now: Instant) {
+        // A phone's layout has no corner to show it in (Android has its own notifications).
+        if phone::active(ctx) {
+            self.finish_note = None;
+        }
+        let Some(note) = &mut self.finish_note else {
+            return;
+        };
+        if !self.hold.lets(crate::hold::PopUp::FinishNote, now) {
+            return;
+        }
+        match note.show(ctx, now) {
+            crate::finishnote::Event::Open => return,
+            crate::finishnote::Event::Folder => {
+                let (file, moved_away) = note.file(&self.items);
+                dialogs::show_download_in_folder(&file, moved_away);
+            }
+            crate::finishnote::Event::Closed => {}
+        }
+        self.finish_note = None;
     }
 
     /// Download complete for `id`, unless it is snoozed (#741): then the tray icon's tip counts
@@ -15625,8 +15698,13 @@ impl App {
                 self.snoozed_finished += done.finished.len() as u64;
                 continue;
             }
-            if !self.settings.show_complete {
-                continue;
+            match self.settings.announce() {
+                crate::finish::Announce::Dialog => {}
+                crate::finish::Announce::Notification => {
+                    self.corner_note(&done.finished, &done.failed);
+                    continue;
+                }
+                crate::finish::Announce::Nothing => continue,
             }
             match crate::finish::shown(done) {
                 crate::finish::Shown::One(id) => self.complete_window(id),
@@ -22306,7 +22384,7 @@ impl App {
                 Outcome::Open => keep.push(c),
                 Outcome::Done(()) | Outcome::Closed => {
                     if c.dont_show {
-                        self.settings.show_complete = false;
+                        self.settings.no_complete_dialog();
                         self.dirty = true;
                     }
                     if let Some(choice) = c.snooze {
@@ -22329,7 +22407,7 @@ impl App {
                 continue;
             }
             if g.dont_show {
-                self.settings.show_complete = false;
+                self.settings.no_complete_dialog();
                 self.dirty = true;
             }
             if let Some(choice) = g.snooze {
@@ -22340,6 +22418,7 @@ impl App {
             }
         }
         self.summaries = keep;
+        self.show_finish_note(ctx, now);
         self.hold.end();
     }
 }
@@ -28753,6 +28832,127 @@ mod start_disk_tests {
         let begun = app.items.iter().find(|i| i.id == 2).unwrap();
         assert_eq!(begun.file_name, "Begun.pdf");
         assert_eq!(begun.rename_on_complete.as_deref(), Some("Later"));
+    }
+}
+
+/// How a finished download is announced (Options → Downloads → "When a download finishes"):
+/// which of the window, the corner notification and nothing comes, for one download, for a
+/// file's own choice, snoozed, and for downloads added together.
+#[cfg(test)]
+mod announce_tests {
+    use super::*;
+    use crate::finish::{Announce, SnoozeFor};
+
+    fn app(how: Announce) -> std::mem::ManuallyDrop<App> {
+        let rt = Box::leak(Box::new(tokio::runtime::Runtime::new().unwrap()));
+        let mut settings = Settings::default();
+        settings.set_announce(how);
+        let items = (1..=3).map(|id| {
+            let mut i = Item::new(
+                id,
+                "http://127.0.0.1/a.bin".parse().unwrap(),
+                std::path::PathBuf::from("dl").join(format!("file{id}.bin")),
+                Category::General,
+            );
+            (i.size, i.downloaded, i.status) = (Some(1024), 1024, Status::Complete);
+            i
+        });
+        let loaded = store::Loaded {
+            next_id: 100,
+            items: items.collect(),
+            columns: None,
+            settings,
+            queues: Vec::new(),
+        };
+        let (_, commands) = std::sync::mpsc::channel();
+        // Never dropped: an App saves its list as it goes.
+        std::mem::ManuallyDrop::new(App::assemble(
+            &egui::Context::default(),
+            rt.handle().clone(),
+            commands,
+            loaded,
+            crate::Start::Shown,
+        ))
+    }
+
+    /// The windows, the summaries and the corner notification there are.
+    fn shows(a: &App) -> (usize, usize, bool) {
+        (a.complete.len(), a.summaries.len(), a.finish_note.is_some())
+    }
+
+    const WINDOW: (usize, usize, bool) = (1, 0, false);
+    const NOTE: (usize, usize, bool) = (0, 0, true);
+    const NOTHING: (usize, usize, bool) = (0, 0, false);
+
+    #[test]
+    fn a_finished_download_is_announced_as_options_says() {
+        for (how, want) in [
+            (Announce::Dialog, WINDOW),
+            (Announce::Notification, NOTE),
+            (Announce::Nothing, NOTHING),
+        ] {
+            let mut a = app(how);
+            a.close_finished(1, &[]);
+            assert_eq!(shows(&a), want, "{how:?}");
+            // Started early behind Download File Info: quiet either way.
+            let mut a = app(how);
+            a.close_finished(1, &[1]);
+            assert_eq!(shows(&a), NOTHING, "{how:?}");
+        }
+    }
+
+    #[test]
+    fn a_progress_windows_own_choice_goes_first() {
+        for (how, ticked, want) in [
+            (Announce::Dialog, true, WINDOW),
+            (Announce::Dialog, false, NOTHING),
+            (Announce::Notification, true, WINDOW),
+            (Announce::Notification, false, NOTE),
+            (Announce::Nothing, true, WINDOW),
+            (Announce::Nothing, false, NOTHING),
+        ] {
+            let mut a = app(how);
+            let mut p = Progress::new(1, a.settings.show_complete);
+            p.choose_complete(ticked);
+            a.progress.push(p);
+            a.close_finished(1, &[]);
+            assert_eq!(shows(&a), want, "{how:?}, ticked: {ticked}");
+        }
+        // The setting changed while the window was open, its box left alone: the setting.
+        let mut a = app(Announce::Dialog);
+        a.progress.push(Progress::new(1, true));
+        a.settings.set_announce(Announce::Notification);
+        a.close_finished(1, &[]);
+        assert_eq!(shows(&a), NOTE);
+    }
+
+    #[test]
+    fn a_snooze_quiets_the_notification_too() {
+        let mut a = app(Announce::Notification);
+        a.start_snooze(SnoozeFor::Hour);
+        a.close_finished(1, &[]);
+        assert_eq!(shows(&a), NOTHING);
+        assert_eq!(a.snoozed_finished, 1, "the tray icon's tip counts it");
+        a.resume_snooze();
+        a.close_finished(2, &[]);
+        assert_eq!(shows(&a), NOTE);
+    }
+
+    #[test]
+    fn downloads_added_together_have_one_notification() {
+        for (how, want) in [
+            (Announce::Dialog, (0, 1, false)),
+            (Announce::Notification, NOTE),
+            (Announce::Nothing, NOTHING),
+        ] {
+            let mut a = app(how);
+            for i in &mut a.items {
+                i.group = Some(1);
+            }
+            a.groups_open.insert(1);
+            a.settle_groups();
+            assert_eq!(shows(&a), want, "{how:?}");
+        }
     }
 }
 

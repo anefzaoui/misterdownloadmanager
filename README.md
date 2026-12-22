@@ -421,7 +421,9 @@ right-to-left window.
 - **Through your VPN only**, if you want: hold every download to one network adapter, with a kill
   switch, and choose an encrypted DNS.
 - **Stays out of your way**: pop-ups wait while a full-screen game, video or presentation is on;
-  a long list of 10,000 downloads still scrolls smoothly.
+  a finished download can say so in a small corner notification instead of a window
+  ([how](docs/options-downloads.md#download-complete-dialog)); a long list of 10,000 downloads
+  still scrolls smoothly.
 - **Day and dark mode, and themes**: Classic, Native, High contrast, Metro, Adwaita, Breeze, Luna,
   Aero, Aqua and Emerald, or your own in a text file ([how](docs/themes.md)). 87 languages, and a
   portable version for USB sticks.

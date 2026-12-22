@@ -1654,6 +1654,9 @@ pub enum PopupLook {
     Menu,
     /// A small floating window (the drop target): activated as any window, rounded corners.
     Floating,
+    /// A floating window that never takes the focus, a click on it included (the corner
+    /// notification of a finished download, finishnote.rs).
+    Quiet,
 }
 
 /// A borderless window's transparency (a menu, the drop target, the tray panel, mini mode): on
@@ -1705,6 +1708,7 @@ pub fn style_popup(title: &str, look: PopupLook) -> bool {
                 ]),
             },
             PopupLook::Floating => Popup::Floating,
+            PopupLook::Quiet => Popup::Quiet,
         };
         crate::win32::popup_window(title, kind)
     }

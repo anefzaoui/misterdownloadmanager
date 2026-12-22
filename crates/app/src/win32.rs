@@ -5145,6 +5145,8 @@ pub enum Popup {
     /// any window; Windows 11's rounded corners, border and shadow, as it had with its caption
     /// style.
     Floating,
+    /// As `Floating`, never activated, as a menu (the corner notification, finishnote.rs).
+    Quiet,
 }
 
 /// The subclass of every borderless window of ours ([`popup_proc`]): its id, and its data's
@@ -5272,6 +5274,7 @@ mod popup_style_tests {
         };
         for (n, kind) in [
             Popup::Floating,
+            Popup::Quiet,
             Popup::Menu {
                 border: 0x00ff_0000,
             },
@@ -5316,7 +5319,7 @@ mod popup_style_tests {
                 assert_eq!(GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32, ex);
                 assert_eq!(
                     ex & WS_EX_NOACTIVATE != 0,
-                    matches!(kind, Popup::Menu { .. })
+                    matches!(kind, Popup::Menu { .. } | Popup::Quiet)
                 );
                 // Its size as the drop target's (a window with a caption style can't be made
                 // that narrow: a popup can), then its client is the whole window.
@@ -5343,8 +5346,8 @@ mod popup_style_tests {
 /// Every borderless window of ours: it keeps its popup styles when winit sets the styles again
 /// (it does on every change of its window flags, showing the window included), and its client
 /// is the whole window, with no frame (winit's borderless frame moves the client a pixel down,
-/// for a shadow drawn round a caption style, which a popup has no need of). A menu's (`data`
-/// has [`POPUP_NO_ACTIVATE`]) answers mouse-activation with "don't activate": clicking an item
+/// for a shadow drawn round a caption style, which a popup has no need of). A menu's or the corner
+/// notification's (`data` has [`POPUP_NO_ACTIVATE`]) answers mouse-activation with "don't activate": clicking an item
 /// must not take focus from the main window (which would close the menu before the click
 /// completes).
 unsafe extern "system" fn popup_proc(
@@ -5397,7 +5400,7 @@ pub fn popup_window(title: &str, kind: Popup) -> bool {
     let Some(hwnd) = find_own_window(title) else {
         return false;
     };
-    let no_activate = matches!(kind, Popup::Menu { .. });
+    let no_activate = matches!(kind, Popup::Menu { .. } | Popup::Quiet);
     // SAFETY: our own window, on its thread; the subclass proc lives as long as the program;
     // the DWM attributes are read from locals during the calls.
     unsafe {
@@ -5436,7 +5439,7 @@ pub fn popup_window(title: &str, kind: Popup) -> bool {
         // Windows 11 rounds a window with a caption style by itself, not a popup: asked for.
         let corner = match kind {
             Popup::Menu { .. } => DWMWCP_ROUNDSMALL,
-            Popup::Floating => DWMWCP_ROUND,
+            Popup::Floating | Popup::Quiet => DWMWCP_ROUND,
         };
         DwmSetWindowAttribute(
             hwnd,

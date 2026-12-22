@@ -37,6 +37,7 @@ mod filematch;
 mod filetreeview;
 mod find;
 mod finish;
+mod finishnote;
 mod firewall;
 mod freshlink;
 mod gallerydlg;

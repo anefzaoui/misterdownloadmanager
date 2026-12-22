@@ -2223,13 +2223,13 @@
 #. text in settingsnames.rs
 #. Import settings: Download panels → Button size: always the button with its words
 	Download button: always full	Download button: always full
-#. text in android/notices.rs; window title in a dialog box; text in a dialog box; text in the Options window
+#. text in android/notices.rs; window title in a dialog box; text in a dialog box; text in finishnote.rs; text in the Options window
 	Download complete	Download complete
 #. text in the Options window
-#. Options, Downloads, under "Show download complete dialog": snoozed with "Until MDM restarts"
+#. Options, Downloads, under "When a download finishes:": snoozed with "Until MDM restarts"
 	Download complete is snoozed until MDM restarts	Download complete is snoozed until MDM restarts
 #. text in the Options window
-#. Options, Downloads, under "Show download complete dialog": {time} when the snooze ends, like "14:30"
+#. Options, Downloads, under "When a download finishes:": {time} when the snooze ends, like "14:30"
 #. {time} = a time of day (keep the braces as they are)
 	Download complete is snoozed until {time}	Download complete is snoozed until {time}
 #. text in android/notices.rs; text in the Options window
@@ -3344,6 +3344,9 @@
 #. text in netcheck.rs
 #. the network notice's steps (#2545) for OpenSnitch (Linux); {program} = MDM's program file
 	In OpenSnitch, allow {program}: answer Allow when it asks, or change its rule for this program to allow.	In OpenSnitch, allow {program}: answer Allow when it asks, or change its rule for this program to allow.
+#. text in finishnote.rs
+#. the corner notification of several finished downloads, where one download's folder would be: they were saved in different folders
+	In several folders	In several folders
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	In the categories: the selected category's menu	In the categories: the selected category's menu
 #. text in settingsio.rs
@@ -5145,7 +5148,7 @@
 #. text in netcheck.rs
 #. the network notice's steps (#2545) for ESET; Advanced setup, Protections, Network access protection, Firewall, Rules, Edit, Add, Allow, Out, Application are ESET's own names; {program} = MDM's program file
 	Open ESET and press F5 (Advanced setup) → Protections → Network access protection → Firewall → Rules → Edit → Add: Action Allow, Direction Out, Application {program}, then OK.	Open ESET and press F5 (Advanced setup) → Protections → Network access protection → Firewall → Rules → Edit → Add: Action Allow, Direction Out, Application {program}, then OK.
-#. text in crashui.rs; button in a dialog box; text in a dialog box; text in moved.rs; text in phonedl.rs; text in a download's progress window; text in startcheck.rs; button in torrentfiles.rs; text in torrentfiles.rs
+#. text in crashui.rs; button in a dialog box; text in a dialog box; text in finishnote.rs; text in moved.rs; text in phonedl.rs; text in a download's progress window; text in startcheck.rs; button in torrentfiles.rs; text in torrentfiles.rs
 #. crash report window button: show the report's file in its folder
 #. title of the message when the folder of a downloaded file can't be shown
 #. button that opens the torrent's containing folder in the file manager
@@ -6337,6 +6340,9 @@
 	Show a dialog and ask what to do.	Show a dialog and ask what to do.
 #. checkbox in the Options window; text in settingsnames.rs
 	Show a download button over videos in browsers	Show a download button over videos in browsers
+#. text in finish.rs; text in settingsnames.rs
+#. Options → Downloads, a choice of "When a download finishes:": a small strip in the corner of the screen says so for a few seconds, instead of the Download complete window
+	Show a notification in the corner	Show a notification in the corner
 #. button in the download list
 	Show all	Show all
 #. message or event log entry in the main window
@@ -6344,7 +6350,7 @@
 	Show all downloads	Show all downloads
 #. text in a download's progress window
 	Show details >>	Show details >>
-#. checkbox in the Options window; checkbox in a download's progress window; text in settingsnames.rs
+#. text in finish.rs; checkbox in a download's progress window; text in settingsnames.rs
 	Show download complete dialog	Show download complete dialog
 #. text in the Options window
 	Show download progress dialog when a download starts	Show download progress dialog when a download starts
@@ -6375,6 +6381,9 @@
 	Show more ({n})	Show more ({n})
 #. option (radio button) in the Options window
 	Show normally	Show normally
+#. text in finish.rs
+#. Options → Downloads, a choice of "When a download finishes:": no window and no notification
+	Show nothing	Show nothing
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Show or hide the preview pane	Show or hide the preview pane
 #. checkbox in the Options window; text in settingsnames.rs
@@ -8755,6 +8764,9 @@
 #. text in the Options window
 #. tooltip of "Exit MDM when all downloads finish"
 	When a download finishes and nothing else is downloading, waiting in a running queue or waiting for a queue's start time, MDM exits. Torrents that are only sharing don't keep it open, and exiting stops their sharing	When a download finishes and nothing else is downloading, waiting in a running queue or waiting for a queue's start time, MDM exits. Torrents that are only sharing don't keep it open, and exiting stops their sharing
+#. text in the Options window
+#. Options → Downloads: caption of the list that says how a finished download is announced (its window, a notification in the corner, nothing)
+	When a download finishes:	When a download finishes:
 #. text in sharelimits.rs
 #. Share limits: before the list of what happens once a limit is reached
 	When a limit is reached:	When a limit is reached:

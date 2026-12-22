@@ -1,9 +1,77 @@
 //! What a finished download shows (#766, #741): downloads added together (a playlist, a batch,
 //! Link grabber's links) share a group and show one summary once the whole group is done, not a
 //! Download complete window each; and Download complete can be snoozed for a while without
-//! touching its setting.
+//! touching its setting. Options → Downloads says how a finished download is announced
+//! ([`Announce`]): that window, a small notification in the corner (finishnote.rs), or nothing.
 
 use std::collections::BTreeSet;
+use std::time::{Duration, Instant};
+
+/// Options → Downloads → "When a download finishes:".
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Announce {
+    /// Download complete (Downloads complete for downloads added together).
+    Dialog,
+    /// The strip in the corner (finishnote.rs).
+    Notification,
+    /// Only its status in the list.
+    Nothing,
+}
+
+impl Announce {
+    pub const ALL: [Announce; 3] = [Announce::Dialog, Announce::Notification, Announce::Nothing];
+
+    /// Its words in Options' list.
+    pub fn label(self) -> &'static str {
+        match self {
+            Announce::Dialog => crate::i18n::mark("Show download complete dialog"),
+            // i18n: Options → Downloads, a choice of "When a download finishes:": a small strip in the corner of the screen says so for a few seconds, instead of the Download complete window
+            Announce::Notification => crate::i18n::mark("Show a notification in the corner"),
+            // i18n: Options → Downloads, a choice of "When a download finishes:": no window and no notification
+            Announce::Nothing => crate::i18n::mark("Show nothing"),
+        }
+    }
+
+    /// What Options offers: no notification where it can't show (`notes` false,
+    /// `finishnote::available`).
+    pub fn offered(notes: bool) -> Vec<Announce> {
+        Self::ALL
+            .into_iter()
+            .filter(|a| notes || *a != Announce::Notification)
+            .collect()
+    }
+
+    /// How one download is announced under this setting: `dialog` is its progress window's
+    /// "Show download complete dialog" where the user changed it there, for this file alone.
+    /// Ticked: the window, whatever the setting. Unticked: no window; the notification still
+    /// comes where it is the setting.
+    pub fn for_file(self, dialog: Option<bool>) -> Announce {
+        match (dialog, self) {
+            (Some(true), _) => Announce::Dialog,
+            (Some(false), Announce::Dialog) => Announce::Nothing,
+            _ => self,
+        }
+    }
+}
+
+/// How long the corner notification stays by itself: from when it shows, from the last
+/// download that joined it, and from when the pointer leaves it.
+pub const NOTE_STAYS: Duration = Duration::from_secs(6);
+
+/// The corner notification's time ([`NOTE_STAYS`]), held while the pointer is over it.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Linger(Option<Instant>);
+
+impl Linger {
+    /// What is left of its time in this pass, the pointer over it or not: None once over.
+    pub fn left(&mut self, now: Instant, over: bool) -> Option<Duration> {
+        let until = match self.0 {
+            Some(until) if !over => until,
+            _ => *self.0.insert(now + NOTE_STAYS),
+        };
+        Some(until.saturating_duration_since(now)).filter(|d| !d.is_zero())
+    }
+}
 
 /// How long Download complete stays away (its window's Snooze menu).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -217,6 +285,41 @@ mod tests {
 
     fn open(groups: &[u64]) -> BTreeSet<u64> {
         groups.iter().copied().collect()
+    }
+
+    #[test]
+    fn a_files_own_choice_goes_before_the_setting() {
+        use Announce::*;
+        for a in Announce::ALL {
+            assert_eq!(a.for_file(None), a, "nothing chosen for the file");
+            assert_eq!(a.for_file(Some(true)), Dialog);
+        }
+        assert_eq!(Dialog.for_file(Some(false)), Nothing);
+        assert_eq!(Notification.for_file(Some(false)), Notification);
+        assert_eq!(Nothing.for_file(Some(false)), Nothing);
+        assert_eq!(Announce::offered(true), Announce::ALL);
+        assert_eq!(Announce::offered(false), [Dialog, Nothing]);
+    }
+
+    #[test]
+    fn the_notification_goes_by_itself_and_stays_under_the_pointer() {
+        let t0 = Instant::now();
+        let at = |ms: u64| t0 + Duration::from_millis(ms);
+        let whole = NOTE_STAYS.as_millis() as u64;
+        let mut l = Linger::default();
+        assert_eq!(l.left(at(0), false), Some(NOTE_STAYS));
+        assert_eq!(l.left(at(whole - 1), false), Some(Duration::from_millis(1)));
+        // The pointer comes over it just in time: it stays as long as the pointer does...
+        assert!(l.left(at(whole - 1), true).is_some());
+        assert!(l.left(at(20 * whole), true).is_some());
+        // ... and its whole time after.
+        assert!(l.left(at(21 * whole - 1), false).is_some());
+        assert_eq!(l.left(at(21 * whole), false), None);
+        // Never under the pointer: over at its time, and it stays over.
+        let mut l = Linger::default();
+        l.left(at(0), false);
+        assert_eq!(l.left(at(whole), false), None);
+        assert_eq!(l.left(at(whole + 1), false), None);
     }
 
     #[test]
