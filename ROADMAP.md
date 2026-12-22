@@ -3766,6 +3766,10 @@ These ship in the next version.
 - ✅ Files of deleted downloads no longer stay behind when MDM closes, or the computer shuts down,
   in the middle of the delete: the next start finishes it, and keeps any file changed or replaced
   meanwhile
+- ✅ Add URL's page files: the window stays open while the page is read, a page without files
+  adds nothing and says so there, a sign-in typed in Add URL goes with the page's files on the
+  same site, and a file linked with different `#fragment`s is listed once
+  ([#3091](https://github.com/anefzaoui/misterdownloadmanager/pull/3091))
 - ✅ Thousands of finished downloads deleted at once, with their files, no longer freeze or crash
   MDM ([#3368](https://github.com/anefzaoui/misterdownloadmanager/issues/3368))
 - ✅ Translations live in the repository only: Weblate is no longer used, its gettext copies and the
@@ -3777,6 +3781,8 @@ These ship in the next version.
   ([#3319](https://github.com/anefzaoui/misterdownloadmanager/issues/3319),
   [#2594](https://github.com/anefzaoui/misterdownloadmanager/issues/2594))
 - ✅ Linux: the menu entry's search words name only MDM and "download manager"
+- ✅ Site rules: a rule's headers and User-Agent follow the rule more closely
+  ([#1778](https://github.com/anefzaoui/misterdownloadmanager/issues/1778))
 - ✅ macOS: downloads to a network share (SMB) save their progress and finish instead of stopping
   after a few seconds with "Operation not supported"
   ([#3252](https://github.com/anefzaoui/misterdownloadmanager/issues/3252))
@@ -3785,6 +3791,10 @@ These ship in the next version.
   ([#3562](https://github.com/anefzaoui/misterdownloadmanager/issues/3562))
 - ✅ CI: the job that runs a pull request's new tests 10 times also builds the example programs
   those tests start, as a plain `cargo test` does (it failed a good test for the missing program)
+- ✅ The Download video button in Firefox: its ✕ is inside its frame again
+  ([#3249](https://github.com/anefzaoui/misterdownloadmanager/issues/3249))
+- ✅ macOS: every shortcut MDM shows uses the Mac's own signs (⌘, ⇧, ⌥, ↩) in every language; in
+  German and others they read as on a PC's keyboard
 - ✅ Release: each release tag signs the Android app on GitHub's runners and puts its APKs and
   their checksums on the GitHub release by itself (the website's APK button follows), the Google
   Play bundle kept for its upload; the maintainer's computer signs only as a fallback
@@ -3810,6 +3820,10 @@ These ship in the next version.
 - ✅ Videos: a download whose saved file holds no picture, though a video's quality was chosen
   (only its sound came), is no longer marked Complete: it says the file has no picture and keeps
   the file as it is ([#2731](https://github.com/anefzaoui/misterdownloadmanager/issues/2731))
+- ✅ Clipboard: a copied link on a site or at an address that Options → File types leaves to the
+  browser is no longer offered for download; the clipboard's check looked at the file type only
+  ([#3245](https://github.com/anefzaoui/misterdownloadmanager/issues/3245), in
+  [#3043](https://github.com/anefzaoui/misterdownloadmanager/issues/3043))
 - ✅ Videos: when yt-dlp couldn't start the ffmpeg it was given (a library of it missing or
   blocked) and left the picture and the sound apart, the download says so and keeps both for
   Resume, instead of "yt-dlp said it saved the file, but it isn't there" at 99.9 % every time;
@@ -3820,6 +3834,11 @@ These ship in the next version.
   software: setup, **Set it up** and the repair at each start no longer go through them
   ([#2730](https://github.com/anefzaoui/misterdownloadmanager/issues/2730),
   [#2731](https://github.com/anefzaoui/misterdownloadmanager/issues/2731))
+- ✅ aria2 RPC: a `User-Agent` or `Referer` given as a header is the one sent when the
+  `user-agent` or `referer` option is given too, as aria2 does; MDM sent the option's, and a site
+  that wanted the header's answered 403 Forbidden
+  ([#3278](https://github.com/anefzaoui/misterdownloadmanager/issues/3278), in
+  [#2730](https://github.com/anefzaoui/misterdownloadmanager/issues/2730))
 - ✅ A CDN whose servers each keep their own copy of a file, each under its own ETag and date, no
   longer stops a download with "the file changed on the server" part way through or on every
   Resume: the other copy's bytes are compared with the download's, as for copies without an ETag
@@ -3837,6 +3856,9 @@ These ship in the next version.
   read from a slow or busy storage; in dark mode a slow site's page area is no longer plain black
   ([#3532](https://github.com/anefzaoui/misterdownloadmanager/issues/3532),
   [#3266](https://github.com/anefzaoui/misterdownloadmanager/issues/3266))
+- ✅ Browser add-on: a window a page fills or uses itself stays open when MDM takes the file its
+  form is answered with; only a tab opened just for the download closes
+  ([#3601](https://github.com/anefzaoui/misterdownloadmanager/issues/3601))
 
 ## Being worked on
 
@@ -3851,6 +3873,7 @@ These ship in a later version, when they're ready.
   public tracker list, Own trackers); every setting kept, with the same defaults. On a phone the
   page has the same groups as sections
   ([#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
+- ✅ Large form downloads stay with the browser when encoding the fields would exceed the handoff limit.
 - ✅ Videos: a YouTube link to a video opened from a playlist (`watch?v=…&list=…`,
   `youtu.be/…?list=…`, YouTube Music's), pasted into Add URL or shared with MDM on a phone, asks
   first, before anything is looked up: **This video** downloads it as before, **The whole

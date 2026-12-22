@@ -2034,6 +2034,9 @@ pub struct AddUrl {
     /// "Add the page's files instead of the page" (`crate::pagefiles`): OK reads a web page's
     /// address for its files, to pick from in Link grabber. As it was last left.
     pub page_files: bool,
+    /// The web page OK gave is being read for its files (`crate::pagefiles`): the window
+    /// stays, says so, and OK waits for the answer.
+    pub reading: bool,
 }
 
 pub struct NewUrl {
@@ -2042,6 +2045,13 @@ pub struct NewUrl {
 }
 
 impl AddUrl {
+    /// The web page OK gave was read and had no files (or wasn't a page): why, in the window,
+    /// which stays open to change the address or untick the box.
+    pub fn not_read(&mut self, why: String) {
+        self.reading = false;
+        self.error = Some(why);
+    }
+
     /// Opens like IDM's: pre-filled with the clipboard's text when it is an http(s) URL (or a
     /// magnet link: OK then opens Add torrent). The clipboard is read off the window's thread,
     /// and the address put in the box on the frame it comes ([`AddUrl::fill_from_clipboard`]).
@@ -2274,8 +2284,14 @@ impl AddUrl {
                         .clicked(),
                     )
                 };
-                if let Some(e) = &self.error {
-                    let red = winui::ERROR();
+                // i18n: Add URL window: shown while the web page at the address is read for its files ("Add the page's files instead of the page" ticked)
+                let reading = self.reading.then(|| crate::i18n::t("Reading the page..."));
+                if let Some(e) = reading.or(self.error.as_deref()) {
+                    let color = if self.reading {
+                        winui::TEXT()
+                    } else {
+                        winui::ERROR()
+                    };
                     let (x, y, right) = at.error;
                     // Ends before the OK / Cancel buttons; whole on hover when cut.
                     // On the group box's top line, over a strip of the dialog's colour (as a
@@ -2294,7 +2310,7 @@ impl AddUrl {
                         o.x + x,
                         o.y + y,
                         e,
-                        red,
+                        color,
                         o.x + right,
                         false,
                         "add-url-error",
@@ -2304,7 +2320,8 @@ impl AddUrl {
                 if cancel || (!list_was_open && winui::escape_pressed(ui)) {
                     return Outcome::Closed;
                 }
-                if ok || (enter && !list_was_open) {
+                // While the page is read, OK waits: pressed again, it would read it twice.
+                if !self.reading && (ok || (enter && !list_was_open)) {
                     match crate::model::parse_address(&self.address) {
                         // A site this edition doesn't download from (edition.rs): why, here.
                         Ok(url) if crate::edition::refused(url.as_str()).is_some() => {
@@ -7928,7 +7945,7 @@ fn open_file_platform(path: &Path) -> Result<(), std::io::Error> {
 pub fn open_download_in_front(path: &Path, moved_away: bool) {
     let path = path.to_owned();
     crate::launch::spawn("open file", move || {
-        hand_over(&path, moved_away, |p| {
+        hand_over(&opens_as(&path), moved_away, |p| {
             #[cfg(windows)]
             let opened = crate::win32::open_file_in_front(p);
             #[cfg(not(windows))]
@@ -7942,9 +7959,22 @@ pub fn open_download_in_front(path: &Path, moved_away: bool) {
 /// other than the window's (Download complete asks it through `launch::Asked`: whether it
 /// failed decides whether the box stays open).
 pub fn open_download_now(path: &Path, moved_away: bool) -> bool {
-    hand_over(path, moved_away, |p| {
+    hand_over(&opens_as(path), moved_away, |p| {
         open_file_platform(p).map_err(|e| e.to_string())
     })
+}
+
+/// What Open opens for the download saved at `path`: its file; or, for an archive MDM extracted
+/// and then removed this session (#3391), the folder its files went to, while that folder is
+/// still there (moved or deleted since, the download is told missing, as any other). Open in the
+/// list, in Download complete and in the browser popup's list all ask it. Looks at the disk:
+/// never on the window's thread.
+fn opens_as(path: &Path) -> PathBuf {
+    (!path.exists())
+        .then(|| crate::extractq::extracted_to(path))
+        .flatten()
+        .filter(|folder| folder.is_dir())
+        .unwrap_or_else(|| path.to_owned())
 }
 
 /// Why a download's file isn't where MDM saved it, when it was dragged out of Download complete
@@ -10201,6 +10231,28 @@ impl GroupDone {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// #3391: Open on an extracted and removed archive answers with the folder its files went
+    /// to only while that is a folder on the disk; else with the archive's own path, which is
+    /// then told missing.
+    #[test]
+    fn an_extracted_and_removed_archive_opens_only_a_folder_that_is_there() {
+        let d = tempfile::tempdir().unwrap();
+        // Never on the disk: as after its extraction removed it.
+        let archive = d.path().join("opens-as-3391.zip");
+        let folder = d.path().join("opens-as-3391");
+        assert_eq!(opens_as(&archive), archive, "nothing extracted");
+        crate::extractq::remember_gone(std::slice::from_ref(&archive), &folder);
+        assert_eq!(opens_as(&archive), archive, "the folder is missing");
+        std::fs::write(&folder, b"a file").unwrap();
+        assert_eq!(opens_as(&archive), archive, "a file has the folder's name");
+        std::fs::remove_file(&folder).unwrap();
+        std::fs::create_dir(&folder).unwrap();
+        assert_eq!(opens_as(&archive), folder, "the folder is there");
+        // The archive back at its place (downloaded again): itself, not the folder.
+        std::fs::write(&archive, b"an archive").unwrap();
+        assert_eq!(opens_as(&archive), archive, "the archive is there");
+    }
 
     /// Download complete's time line (#2433): none for a download whose time isn't known, the
     /// time alone without a speed, both when both are known, in the dialogs' own formats.
