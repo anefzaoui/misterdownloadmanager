@@ -482,7 +482,8 @@ struct Core {
     records: Option<PathBuf>,
     /// This run's records are named so, then the batch's number.
     run: String,
-    /// The batches handed over and not written down yet, as far as is known without a look.
+    /// The batches handed over and not written down yet, as far as is known without a look; none
+    /// of a batch's once that much of it is ([`Deleter::write_down`]).
     unrecorded: Mutex<BTreeMap<u64, (Instant, Vec<Entry>)>>,
     /// Held while one is written, so that a record with no look never replaces a full one.
     writing: Mutex<()>,
@@ -821,23 +822,49 @@ impl Deleter {
 
     /// MDM ends: a batch still not written down (the drive its files are on doesn't answer) is
     /// now, its files not looked at. The next start then can't tell them from others, so it
-    /// deletes none and says so. For at most `wait`.
-    pub fn write_down(&self, wait: Duration) {
-        if self.core.unrecorded.lock().unwrap().is_empty() {
-            return;
+    /// deletes none and says so. For at most `wait`; once for each batch. False when that wasn't
+    /// long enough.
+    pub fn write_down(&self, wait: Duration) -> bool {
+        if !self.unwritten() {
+            return true;
         }
         let (core, (tx, rx)) = (self.core.clone(), mpsc::channel::<()>());
         let written = std::thread::Builder::new().spawn(move || {
             let _writing = core.writing.lock().unwrap();
             let batches = core.unrecorded.lock().unwrap().clone();
             for (number, (_, entries)) in batches {
-                core.write(number, entries);
+                if core.write(number, entries).is_some()
+                    && let Some((_, entries)) = core.unrecorded.lock().unwrap().get_mut(&number)
+                {
+                    entries.clear();
+                }
             }
             let _ = tx.send(());
         });
-        if written.is_err() || rx.recv_timeout(wait).is_err() {
+        let in_time = written.is_ok() && rx.recv_timeout(wait).is_ok();
+        if !in_time {
             tracing::warn!("delete: what is still being deleted wasn't written down in time");
         }
+        in_time
+    }
+
+    /// Whether [`Deleter::write_down`] has something to write.
+    pub fn unwritten(&self) -> bool {
+        (self.core.unrecorded.lock().unwrap().values()).any(|(_, entries)| !entries.is_empty())
+    }
+
+    /// The records' disk doesn't answer until this is dropped (tests).
+    #[cfg(test)]
+    pub(crate) fn hold_records(&self) -> mpsc::Sender<()> {
+        let (core, (tx, rx), (held, is_held)) =
+            (self.core.clone(), mpsc::channel(), mpsc::channel());
+        std::thread::spawn(move || {
+            let _writing = core.writing.lock().unwrap();
+            held.send(()).unwrap();
+            let _: Result<(), _> = rx.recv();
+        });
+        is_held.recv().unwrap();
+        tx
     }
 }
 

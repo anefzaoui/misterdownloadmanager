@@ -950,9 +950,18 @@ impl StayedAtStart {
     }
 }
 
-/// The deletes not written down yet, by info hash: since when, and what (None: the torrent's
-/// files stay, so an older record of it goes).
-type Recording = HashMap<String, (std::time::Instant, Option<Record>)>;
+/// A delete not written down yet.
+#[derive(Clone)]
+struct Unrecorded {
+    since: std::time::Instant,
+    /// None: the torrent's files stay, so an older record of it goes.
+    record: Option<Record>,
+    /// Written down without a look at its files ([`Host::write_deletes_down`]).
+    bare: bool,
+}
+
+/// The deletes not written down yet, by info hash.
+type Recording = HashMap<String, Unrecorded>;
 
 /// How long the list's save waits for a delete to be written down: a drive that doesn't answer
 /// holds the look at its files, never the list for good.
@@ -1879,7 +1888,7 @@ impl Host {
     /// Whether a torrent's delete isn't written down yet: the list is saved without its row only
     /// after that ([`crate::deleter::Deleter::recording`]).
     pub fn recording_deletes(&self) -> bool {
-        (self.recording.lock().unwrap().values()).any(|(since, _)| since.elapsed() < RECORD_WAIT)
+        (self.recording.lock().unwrap().values()).any(|r| r.since.elapsed() < RECORD_WAIT)
     }
 
     /// Wait for the deletes under way, for at most `wait` (MDM's end). True when none is left.
@@ -1893,29 +1902,39 @@ impl Host {
 
     /// What isn't written down yet is now, its files not looked at: the next start then deletes
     /// none of them, and says so ([`crate::deleter::Deleter::write_down`]).
-    pub fn write_deletes_down(&self, wait: std::time::Duration) {
-        if self.recording.lock().unwrap().is_empty() {
-            return;
+    pub fn write_deletes_down(&self, wait: std::time::Duration) -> bool {
+        if !self.unwritten_deletes() {
+            return true;
         }
         let (host, (tx, rx)) = (self.clone(), mpsc::channel::<()>());
         let written = std::thread::Builder::new().spawn(move || {
             let _writing = host.writing.lock().unwrap();
             let recording = host.recording.lock().unwrap().clone();
             if let Some(dir) = crate::torrentsleft::folder() {
-                for (hash, (_, record)) in recording {
-                    write_record(&dir, &hash, record.as_ref());
+                for (hash, r) in recording.into_iter().filter(|(_, r)| !r.bare) {
+                    write_record(&dir, &hash, r.record.as_ref());
+                    if let Some(r) = host.recording.lock().unwrap().get_mut(&hash) {
+                        r.bare = true;
+                    }
                 }
             }
             let _ = tx.send(());
         });
-        if written.is_err() || rx.recv_timeout(wait).is_err() {
+        let in_time = written.is_ok() && rx.recv_timeout(wait).is_ok();
+        if !in_time {
             tracing::warn!("torrents: a delete under way wasn't written down in time");
         }
+        in_time
+    }
+
+    /// Whether [`Host::write_deletes_down`] has something to write.
+    pub fn unwritten_deletes(&self) -> bool {
+        self.recording.lock().unwrap().values().any(|r| !r.bare)
     }
 
     /// The delete of `hash` written down in `dir`, its files as they are now.
     fn record_delete(&self, dir: &Path, hash: &str, file: Option<&Path>) -> Option<Record> {
-        let mut record = self.recording.lock().unwrap().get(hash)?.1.clone();
+        let mut record = self.recording.lock().unwrap().get(hash)?.record.clone();
         if let Some(r) = &mut record {
             r.note(payload(&r.spec, &r.dest, file));
         }
@@ -1940,8 +1959,14 @@ impl Host {
         let claims = claimed(&spec, &dest);
         if records.is_some() && left.is_none() {
             let record = files.then(|| Record::new(spec.clone(), dest.clone(), name.clone()));
-            (self.recording.lock().unwrap())
-                .insert(spec.hash.clone(), (std::time::Instant::now(), record));
+            (self.recording.lock().unwrap()).insert(
+                spec.hash.clone(),
+                Unrecorded {
+                    since: std::time::Instant::now(),
+                    record,
+                    bare: false,
+                },
+            );
         }
         self.deleting
             .lock()
@@ -1952,6 +1977,7 @@ impl Host {
         let (left, stayed) = left.unzip();
         rt.spawn(async move {
             // Written down before anything of it goes; or an earlier run's record, looked at.
+            let mut broke = None;
             let (turn, record) = {
                 let (host, records, file) = (host.clone(), records.clone(), file.clone());
                 let hash = spec.hash.clone();
@@ -1967,13 +1993,22 @@ impl Host {
                     }
                 })
                 .await
-                .unwrap_or((Turn::Away, None))
+                .unwrap_or_else(|e| {
+                    // It broke (MDM's own fault): nothing goes, and that is said. Ended with MDM:
+                    // the next start's, by its record.
+                    if e.is_panic() && stayed.is_none() {
+                        broke = Some(e.to_string());
+                        (Turn::On(Vec::new()), None)
+                    } else {
+                        (Turn::Away, None)
+                    }
+                })
             };
             let (files, changed, given_up) = match turn {
                 Turn::On(changed) => (files, changed, false),
                 Turn::GivenUp(there) => (false, Vec::new(), there),
                 Turn::Away => {
-                    tracing::info!("torrents: a deleted torrent's drive is away: a later start's");
+                    tracing::info!("torrents: a deleted torrent's files can't be reached: a later start's");
                     host.deleting.lock().unwrap().remove(&spec.hash);
                     host.deleted.notify_all();
                     if let Some(s) = stayed {
@@ -1990,6 +2025,10 @@ impl Host {
             });
             let record = record.zip(records.clone());
             let result = async {
+                if let Some(e) = broke {
+                    host.recording.lock().unwrap().remove(&spec.hash);
+                    return Err(e);
+                }
                 // The saved renames, read once, beside the window (a removal by a share limit
                 // runs in its tick, #2738): its thread never reads a file.
                 let _ = tokio::task::spawn_blocking(crate::torrent_rename::ensure_loaded).await;
@@ -4067,6 +4106,47 @@ mod tests {
         t.next_start(&[], Vec::new()).await;
         assert_eq!(t.left(), ["a.bin", "b.bin", "sub/c.bin"]);
         assert!(!t.torrent().exists() && !t.recorded());
+    }
+
+    /// Writing it down breaks: no file goes, the person is told, and nothing waits for it.
+    #[tokio::test]
+    async fn a_torrents_delete_that_breaks_is_said_and_deletes_nothing() {
+        let t = OnDisk::new(true).await;
+        let host = Host::new(None);
+        let writing = host.writing.clone();
+        let broken = std::thread::spawn(move || {
+            let _writing = writing.lock().unwrap();
+            panic!("a lock left broken (the test's)");
+        });
+        assert!(broken.join().is_err());
+        host.start_delete(
+            &tokio::runtime::Handle::current(),
+            DeleteRequest {
+                spec: t.spec.clone(),
+                dest: t.folder.clone(),
+                files: true,
+                protected: Box::new(Vec::new),
+                name: "The one that broke".into(),
+                file: Some(t.torrent()),
+                data: Some(t.data.clone()),
+                records: Some(t.records.clone()),
+                left: None,
+            },
+        );
+        let over = host.clone();
+        let over = tokio::task::spawn_blocking(move || {
+            over.finish_deletes(std::time::Duration::from_secs(60))
+        });
+        assert!(over.await.unwrap());
+        assert_eq!(t.left(), ["a.bin", "b.bin", "sub/c.bin"]);
+        assert!(!host.recording_deletes() && !host.unwritten_deletes());
+        // Other tests' messages may be there too: they are put back.
+        let (ours, others): (Vec<_>, Vec<_>) = (crate::dialogs::told().into_iter())
+            .partition(|(_, text)| text.contains("The one that broke"));
+        others
+            .into_iter()
+            .for_each(|(t, text)| crate::dialogs::tell(t, text));
+        assert_eq!(ours.len(), 1);
     }
 
     /// A delete is written down before a file goes and its record goes at its end; one that

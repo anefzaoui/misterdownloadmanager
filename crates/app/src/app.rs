@@ -2230,6 +2230,9 @@ pub struct App {
     refetching: Vec<(u64, std::sync::mpsc::Receiver<std::io::Result<u64>>)>,
     /// Deleted downloads' files, deleted beside the window (#1170).
     deleter: crate::deleter::Deleter,
+    /// What is being deleted couldn't be written down in time by [`Self::save_now`]: the saves
+    /// after it don't wait until that is over.
+    deletes_late: bool,
     /// Finished files looked at beside the window for the duplicate check, the adds waiting.
     gone_looks: Vec<GoneLook>,
     /// How they are looked at.
@@ -3583,6 +3586,7 @@ impl App {
             tests: Default::default(),
             tests_resumed: false,
             refetching: Vec::new(),
+            deletes_late: false,
             deleter: {
                 // A file that couldn't go is said in the notice: drawn when it is told.
                 let ctx = ctx.clone();
@@ -9859,10 +9863,15 @@ impl App {
     /// the error returned). The handle waits for it on another thread.
     fn save_now(&mut self) -> Result<crate::store::Written, String> {
         // A delete handed over a moment before and not written down yet: at least which files,
-        // so that an end right after this leaves none the next start doesn't say.
-        self.deleter.write_down(Duration::from_millis(500));
-        self.torrent_host
-            .write_deletes_down(Duration::from_millis(500));
+        // so that an end right after this leaves none the next start doesn't say. Once each; and
+        // a data folder that doesn't answer holds the window for one save, not for every one.
+        let wait = Duration::from_millis(500);
+        if !self.deleter.unwritten() && !self.torrent_host.unwritten_deletes() {
+            self.deletes_late = false;
+        } else if !self.deletes_late {
+            self.deletes_late =
+                !(self.deleter.write_down(wait) && self.torrent_host.write_deletes_down(wait));
+        }
         let saved = self.saver.save(
             self.next_id,
             &self.items,
@@ -28446,10 +28455,50 @@ mod start_disk_tests {
             Some(look),
         )]);
         let _ = app.save_now();
-        let written = std::fs::read_dir(&records).map_or(0, |all| all.count());
+        let written = || std::fs::read_dir(&records).map_or(0, |all| all.count());
+        assert_eq!(written(), 1);
+        // Once: the saves after it have nothing to write.
+        for file in std::fs::read_dir(&records).unwrap() {
+            std::fs::remove_file(file.unwrap().path()).unwrap();
+        }
+        let _ = app.save_now();
+        assert_eq!(written(), 0);
         drop(free);
-        assert_eq!(written, 1);
         assert!(app.deleter.finish(Duration::from_secs(60)));
+    }
+
+    /// The data folder's disk doesn't answer: one save waits for the delete to be written down,
+    /// the ones after it don't.
+    #[test]
+    fn a_data_folder_that_doesnt_answer_holds_one_save_only() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = app_with(Vec::new());
+        app.deleter = crate::deleter::Deleter::recording_in(
+            Some(dir.path().join("deleting")),
+            |_| Ok(()),
+            |_| Ok(()),
+            |_| {},
+        );
+        let held = app.deleter.hold_records();
+        let place = dir.path().join("film.mp4");
+        app.deleter.delete(vec![crate::deleter::Doomed::new(
+            "film.mp4".into(),
+            place,
+            true,
+            None,
+        )]);
+        let began = Instant::now();
+        let _ = app.save_now();
+        assert!(app.deletes_late && app.deleter.unwritten());
+        for _ in 0..20 {
+            let _ = app.save_now();
+        }
+        // Half a second each would be ten.
+        assert!(began.elapsed() < Duration::from_secs(5));
+        drop(held);
+        assert!(app.deleter.finish(Duration::from_secs(60)));
+        let _ = app.save_now();
+        assert!(!app.deletes_late);
     }
 
     /// A place cleared for a download that starts there: held by the list once that download has
