@@ -856,12 +856,6 @@ Released on 2026-12-14: everything below is in version 0.6.0.
 - ✅ A freeze inside a Direct3D 12 graphics driver moves MDM to OpenGL from the next start, as
   a freeze inside OpenGL's driver already did
   ([#847](https://github.com/anefzaoui/misterdownloadmanager/issues/847))
-- ✅ A crash inside a graphics card's Direct3D 12 driver moves MDM to OpenGL from the next start
-  too; a crash in another program's overlay or recorder doesn't. When OpenGL failed as well and software drawing is all that's left, the card is tried
-  once more after 6 hours ([#2729](https://github.com/anefzaoui/misterdownloadmanager/issues/2729))
-- ✅ A window frozen waiting for the graphics card moves MDM to OpenGL from the next start too, once
-  the crash report window has the release's symbols
-  ([#3345](https://github.com/anefzaoui/misterdownloadmanager/issues/3345))
 - ✅ A start while other programs keep the processor saturated no longer turns Direct3D 12 (and
   then OpenGL) off for a week: the wait for the first window counts less then, and a late one is
   tried again at the next start ([#2729](https://github.com/anefzaoui/misterdownloadmanager/issues/2729))
@@ -3798,6 +3792,13 @@ These ship in the next version.
   sound effects were missing); while MDM can't be reached it keeps 64 KB, so a page's clicks and
   chimes stay out ([#3572](https://github.com/anefzaoui/misterdownloadmanager/issues/3572),
   part of [#2731](https://github.com/anefzaoui/misterdownloadmanager/issues/2731))
+- ✅ Windows: a crash inside a graphics card's Direct3D 12 driver moves MDM to OpenGL from the next
+  start; a crash in another program's overlay or recorder doesn't. When OpenGL failed too and only
+  software drawing is left, the card is tried once more after 6 hours
+  ([#2729](https://github.com/anefzaoui/misterdownloadmanager/issues/2729))
+- ✅ Windows: a window frozen waiting for the graphics card moves MDM to OpenGL from the next start
+  too, once the crash report window has the release's symbols
+  ([#3345](https://github.com/anefzaoui/misterdownloadmanager/issues/3345))
 - ✅ Idle: MDM hidden in the notification area with nothing to do stops waking the computer: its
   clock looks every 10 s instead of twice a second (a queue's start time still on time), the
   freeze watchdog rests between frames, and the crash monitor waits for the app instead of
