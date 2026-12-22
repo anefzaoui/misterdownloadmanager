@@ -10611,13 +10611,24 @@ impl App {
 
     /// Download video for `page`; with it open already, once that one is answered (a second
     /// video's button took the first one's window, and the first was lost). The open window
-    /// comes to the front, so the click is seen.
+    /// comes to the front, so the click is seen. One opened from the menu with nothing in it
+    /// yet takes the video; the video it already asks about doesn't wait behind itself.
     fn open_video_dialog(&mut self, page: String, context: mdm_ipc::Command) {
-        if self.video_dlg.is_none() {
+        let Some(open) = &self.video_dlg else {
+            self.video_dlg = Some(self.video_dialog(Some((&page, context))));
+            return;
+        };
+        let empty = open.is_empty();
+        // "Download a part from here..." asks for something else about the same video: it waits.
+        let same = context.video_part_from.is_none() && open.is_for(&page, &context);
+        dialogs::raise(&self.ui_ctx, dialogs::dialog_viewport("video-page"));
+        if empty {
             self.video_dlg = Some(self.video_dialog(Some((&page, context))));
             return;
         }
-        dialogs::raise(&self.ui_ctx, dialogs::dialog_viewport("video-page"));
+        if same {
+            return;
+        }
         if !self.video_waiting.iter().any(|(p, _)| *p == page) {
             self.video_waiting.push_back((page, context));
             tracing::info!(
@@ -32231,6 +32242,46 @@ mod torrent_save_file_tests {
         assert_eq!(app.video_dlg.as_ref().unwrap().test_page(), page(1));
         let waiting: Vec<&str> = app.video_waiting.iter().map(|(p, _)| p.as_str()).collect();
         assert_eq!(waiting, [page(2), page(3)]);
+    }
+
+    /// The button pressed again over the video Download video already asks about: its window
+    /// comes to the front, and the video isn't asked about a second time afterwards.
+    #[test]
+    fn the_video_already_asked_about_does_not_wait_behind_itself() {
+        let rt = &runtime();
+        let ctx = egui::Context::default();
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = test_app(rt, Settings::default(), &dir);
+        let press = ipc::Command {
+            video_page: Some("http://127.0.0.1:9/watch/1".into()),
+            ..Default::default()
+        };
+        app.handle_command(press.clone(), &ctx);
+        app.handle_command(press, &ctx);
+        assert!(app.video_dlg.is_some());
+        assert!(app.video_waiting.is_empty());
+    }
+
+    /// Download video opened from the menu, nothing in it yet: the button's video goes into it
+    /// at once, instead of waiting behind an empty window.
+    #[test]
+    fn an_empty_download_video_takes_the_buttons_video() {
+        let rt = &runtime();
+        let ctx = egui::Context::default();
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = test_app(rt, Settings::default(), &dir);
+        app.run(Cmd::VideoPage, None, &ctx);
+        assert_eq!(app.video_dlg.as_ref().unwrap().test_page(), "");
+        let page = "http://127.0.0.1:9/watch/1";
+        app.handle_command(
+            ipc::Command {
+                video_page: Some(page.into()),
+                ..Default::default()
+            },
+            &ctx,
+        );
+        assert_eq!(app.video_dlg.as_ref().unwrap().test_page(), page);
+        assert!(app.video_waiting.is_empty());
     }
 
     #[test]
