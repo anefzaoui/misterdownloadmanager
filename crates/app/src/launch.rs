@@ -99,6 +99,10 @@ fn open_folder_with(
 pub mod folders {
     use std::ffi::OsStr;
     use std::path::Path;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::mpsc::RecvTimeoutError;
+    use std::time::Duration;
 
     /// What Windows is asked for; the tests answer in its place.
     pub trait System {
@@ -113,9 +117,10 @@ pub mod folders {
         fn select(&self, file: &Path);
     }
 
-    /// Show `file` selected in its folder; only the folder when the file is gone, or when
-    /// another file manager opens folders (there is no way to name the file that all of them
-    /// read, #446).
+    /// Show `file` selected in its folder: in the window already open there, else in a new one
+    /// (#3627: `/select` alone opened one more window each time). Only the folder when the file
+    /// is gone, or when another file manager opens folders (there is no way to name the file that
+    /// all of them read, #446).
     pub fn show_file(file: &Path, system: &impl System) {
         let folder = file.parent().filter(|d| d.is_dir());
         if !file.exists() {
@@ -131,12 +136,57 @@ pub mod folders {
                 return;
             }
         }
-        system.select(file);
+        let shown = match (folder, file.file_name()) {
+            (Some(folder), Some(name)) => system.in_open_window(folder, Some(name)),
+            _ => false,
+        };
+        if !shown {
+            system.select(file);
+        }
     }
 
-    /// Show `folder`.
+    /// Show `folder`: in the window already open on it, else in a new one.
     pub fn show_folder(folder: &Path, system: &impl System) {
-        system.open(folder);
+        if system.other_manager().is_some() || !system.in_open_window(folder, None) {
+            system.open(folder);
+        }
+    }
+
+    /// How long Explorer's windows are looked through. Each answers from its own thread, so one
+    /// stuck on a network folder that doesn't answer would hold the look for as long.
+    pub const LOOK: Duration = Duration::from_secs(2);
+    /// How long the window found gets to come forward and select the file.
+    pub const ACT: Duration = Duration::from_secs(5);
+
+    /// Run `job` on a thread of its own and give its answer, or false when it is late. `job` calls
+    /// what it is given once it is about to do something: true, it may, and has `act` from then
+    /// on; false, `look` is over and another way was taken, so it must do nothing.
+    pub fn in_time(
+        look: Duration,
+        act: Duration,
+        job: impl FnOnce(&dyn Fn() -> bool) -> bool + Send + 'static,
+    ) -> bool {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let decided = Arc::new(AtomicBool::new(false));
+        let theirs = decided.clone();
+        super::spawn("open windows", move || {
+            let done = job(&|| !theirs.swap(true, Ordering::AcqRel));
+            let _ = tx.send(done);
+        });
+        match rx.recv_timeout(look) {
+            Ok(done) => done,
+            Err(RecvTimeoutError::Disconnected) => false,
+            Err(RecvTimeoutError::Timeout) => {
+                if !decided.swap(true, Ordering::AcqRel) {
+                    tracing::warn!("open folder: Explorer's windows didn't answer in {look:?}");
+                    return false;
+                }
+                rx.recv_timeout(act).unwrap_or_else(|_| {
+                    tracing::warn!("open folder: the open window didn't answer in {act:?}");
+                    false
+                })
+            }
+        }
     }
 
     /// The real one.
@@ -147,8 +197,8 @@ pub mod folders {
             crate::win32::folder_opener()
         }
 
-        fn in_open_window(&self, _folder: &Path, _file: Option<&OsStr>) -> bool {
-            false
+        fn in_open_window(&self, folder: &Path, file: Option<&OsStr>) -> bool {
+            crate::win32::show_in_open_window(folder, file)
         }
 
         fn open(&self, folder: &Path) {
@@ -278,6 +328,43 @@ pub mod folders {
             let system = fake();
             show_folder(dir.path(), &system);
             assert_eq!(system.asked(), ["open the folder"]);
+        }
+
+        /// Explorer's windows are asked beside the caller, and one that never answers costs the
+        /// look's limit, after which it does nothing more.
+        #[test]
+        fn a_window_that_never_answers_is_given_up() {
+            let (hold, held) = std::sync::mpsc::channel::<()>();
+            let (tx, rx) = std::sync::mpsc::channel();
+            let me = std::thread::current().id();
+            let shown = in_time(Duration::from_millis(50), super::ACT, move |go| {
+                let _ = held.recv();
+                let _ = tx.send((std::thread::current().id(), go()));
+                true
+            });
+            assert!(!shown);
+            drop(hold);
+            let (thread, may) = rx.recv().unwrap();
+            assert_ne!(thread, me);
+            assert!(!may, "it acts though another window was opened");
+        }
+
+        /// A window found in time and slow to come forward isn't given a second one.
+        #[test]
+        fn a_window_that_is_on_its_way_is_waited_for() {
+            let look = Duration::from_millis(50);
+            let (tx, rx) = std::sync::mpsc::channel();
+            let shown = in_time(look, Duration::from_secs(60), move |go| {
+                let may = go();
+                let _ = tx.send(may);
+                // sleep-ok: the point of the test, an answer later than the look's limit.
+                std::thread::sleep(look * 4);
+                may
+            });
+            // Allowed to act, its answer counts; refused (its thread started late), none does.
+            assert_eq!(shown, rx.recv().unwrap());
+            assert!(in_time(Duration::from_secs(60), look, |_| true));
+            assert!(!in_time(Duration::from_secs(60), look, |_| false));
         }
 
         /// A removed drive, a deleted folder: nothing to show, as before.

@@ -13196,6 +13196,378 @@ impl Drop for GlobalHotKeyOs {
 
 // ---- a downloaded file handed to other programs (#1496, fileclip.rs) ---------------------------
 
+/// Show `folder` in the Explorer window already open on it, in front (out of the taskbar when it
+/// was minimized), with `file` selected (#3627). False when no window shows it or one can't be
+/// used; nothing was changed then, and the caller opens a new window.
+///
+/// Not `SHOpenFolderAndSelectItems`: Microsoft doesn't say that it uses an open window, on
+/// Windows 11 it selects in a tab that stays behind another one, and opening a window it can
+/// leave the file unselected and still say it worked. Explorer's own list of its windows
+/// (`IShellWindows`) says which window shows what, and the window's view selects the file.
+///
+/// Waits for Explorer: called on a thread of its own, never the window's.
+pub fn show_in_open_window(folder: &std::path::Path, file: Option<&std::ffi::OsStr>) -> bool {
+    use crate::launch::folders::{ACT, LOOK, in_time};
+    let folder = std::path::absolute(folder).unwrap_or_else(|_| folder.to_owned());
+    let file = file.map(std::ffi::OsStr::to_owned);
+    in_time(LOOK, ACT, move |go| {
+        open_folders::show(&folder, file.as_deref(), go)
+    })
+}
+
+/// Explorer's open windows, and what each shows.
+mod open_folders {
+    use std::ffi::{OsStr, OsString};
+    use std::os::windows::ffi::{OsStrExt, OsStringExt};
+    use std::path::Path;
+
+    use windows::Win32::Foundation::{HWND, LPARAM};
+    use windows::Win32::System::Com::{
+        CLSCTX_LOCAL_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
+        CoTaskMemFree, CoUninitialize, IServiceProvider,
+    };
+    use windows::Win32::System::Variant::VARIANT;
+    use windows::Win32::UI::Shell::Common::ITEMIDLIST;
+    use windows::Win32::UI::Shell::{
+        GPFIDL_DEFAULT, IFolderView, IPersistFolder2, IShellBrowser, IShellFolder, IShellView,
+        IShellWindows, SHBindToObject, SHGetPathFromIDListEx, SID_STopLevelBrowser,
+        SVGIO_SELECTION, SVSI_DESELECTOTHERS, SVSI_ENSUREVISIBLE, SVSI_FOCUSED, SVSI_SELECT,
+        ShellWindows,
+    };
+    use windows::core::{Interface, PCWSTR, Result, w};
+
+    /// COM on this thread, until dropped.
+    struct Apartment;
+
+    impl Apartment {
+        fn enter() -> Result<Apartment> {
+            // SAFETY: this thread is ours alone (`in_time`); paired with the drop.
+            unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.ok()?;
+            Ok(Apartment)
+        }
+    }
+
+    impl Drop for Apartment {
+        fn drop(&mut self) {
+            // SAFETY: pairs the successful CoInitializeEx of `enter`, on the same thread.
+            unsafe { CoUninitialize() };
+        }
+    }
+
+    /// An item list the shell gave us, freed once.
+    pub(super) struct Items(pub(super) *mut ITEMIDLIST);
+
+    impl Drop for Items {
+        fn drop(&mut self) {
+            // SAFETY: allocated by the shell with COM's allocator, and ours; null is allowed.
+            unsafe { CoTaskMemFree(Some(self.0 as *const _)) };
+        }
+    }
+
+    /// A window showing the folder.
+    struct Window {
+        hwnd: windows_sys::Win32::Foundation::HWND,
+        shell_view: IShellView,
+        view: IFolderView,
+        /// The file to select, as its folder names it.
+        file: Option<(IShellFolder, Items)>,
+    }
+
+    /// `super::show_in_open_window`, on its thread; `go` is asked before anything is changed.
+    pub(super) fn show(folder: &Path, file: Option<&OsStr>, go: &dyn Fn() -> bool) -> bool {
+        let _com = match Apartment::enter() {
+            Ok(com) => com,
+            Err(e) => {
+                tracing::warn!("open folder: no COM: {e}");
+                return false;
+            }
+        };
+        match find(folder, file) {
+            Ok(Some(window)) => go() && window.show(),
+            Ok(None) => false,
+            Err(e) => {
+                tracing::warn!("open folder: Explorer's windows can't be read: {e}");
+                false
+            }
+        }
+    }
+
+    /// The window showing `folder`: one that isn't minimized if there is one.
+    fn find(folder: &Path, file: Option<&OsStr>) -> Result<Option<Window>> {
+        use windows_sys::Win32::UI::WindowsAndMessaging::IsIconic;
+        let mut minimized = None;
+        // SAFETY: COM objects made and used on this thread only, inside its apartment.
+        unsafe {
+            let all: IShellWindows = CoCreateInstance(&ShellWindows, None, CLSCTX_LOCAL_SERVER)?;
+            for i in 0..all.Count()? {
+                // A window closing meanwhile, or another program's in the list, is passed over.
+                let browser = all
+                    .Item(&VARIANT::from(i))
+                    .and_then(|w| w.cast::<IServiceProvider>())
+                    .and_then(|w| w.QueryService::<IShellBrowser>(&SID_STopLevelBrowser));
+                let Ok(browser) = browser else { continue };
+                let Ok(Some(window)) = showing(&browser, folder, file) else {
+                    continue;
+                };
+                if IsIconic(window.hwnd) == 0 {
+                    return Ok(Some(window));
+                }
+                minimized.get_or_insert(window);
+            }
+        }
+        Ok(minimized)
+    }
+
+    /// The window of `browser` (a window, or a tab of one) when it shows `folder` now.
+    ///
+    /// # Safety
+    /// On the thread, and inside the apartment, `browser` was made in.
+    unsafe fn showing(
+        browser: &IShellBrowser,
+        folder: &Path,
+        file: Option<&OsStr>,
+    ) -> Result<Option<Window>> {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            GA_ROOT, GetAncestor, IsHungAppWindow, IsWindowVisible,
+        };
+        // SAFETY: as this function's; the window handles are only asked about.
+        unsafe {
+            let own = browser.GetWindow()?;
+            let hwnd = GetAncestor(own.0, GA_ROOT);
+            // Explorer keeps windows ready that nobody has seen yet.
+            if hwnd.is_null() || IsWindowVisible(hwnd) == 0 || IsHungAppWindow(hwnd) != 0 {
+                return Ok(None);
+            }
+            let shell_view = browser.QueryActiveShellView()?;
+            let view: IFolderView = shell_view.cast()?;
+            let place = Items(view.GetFolder::<IPersistFolder2>()?.GetCurFolder()?);
+            if !path_of(&place).is_some_and(|p| same_folder(&p, folder)) {
+                return Ok(None);
+            }
+            if !in_front_tab(HWND(hwnd), own) {
+                tracing::info!("open folder: open in a tab behind another one, not used");
+                return Ok(None);
+            }
+            let file = match file {
+                Some(name) => Some(item_in(&place, name)?),
+                None => None,
+            };
+            Ok(Some(Window {
+                hwnd,
+                shell_view,
+                view,
+                file,
+            }))
+        }
+    }
+
+    /// Whether the tab `tab` is the one the window `window` shows. Windows 11's tabs are child
+    /// windows, the one shown above the others; there is no call to bring another one up, and a
+    /// window in front on another folder would be worse than a new one. Windows without tabs have
+    /// no such child.
+    fn in_front_tab(window: HWND, tab: HWND) -> bool {
+        use windows_sys::Win32::UI::WindowsAndMessaging::FindWindowExW;
+        let class = w!("ShellTabWindowClass");
+        // SAFETY: a query; the class name is a NUL-ended constant, and no title is asked for.
+        let first = unsafe {
+            FindWindowExW(
+                window.0,
+                std::ptr::null_mut(),
+                class.as_ptr(),
+                std::ptr::null(),
+            )
+        };
+        first.is_null() || first == tab.0
+    }
+
+    /// The path an item list stands for: the same for a folder reached through This PC or Quick
+    /// access. None for a place that is no folder of a disk (a library, a search).
+    pub(super) fn path_of(items: &Items) -> Option<OsString> {
+        // The longest path Windows has.
+        let mut path = vec![0u16; 32_768];
+        // SAFETY: a list the shell made, alive for the call, which writes at most `path`'s length.
+        let known = unsafe { SHGetPathFromIDListEx(items.0, &mut path, GPFIDL_DEFAULT) };
+        let end = path.iter().position(|&c| c == 0)?;
+        (known.as_bool() && end > 0).then(|| OsString::from_wide(&path[..end]))
+    }
+
+    /// Whether two paths name the same folder, as Windows compares names (any case), with or
+    /// without a last `\` and the long paths' `\\?\`.
+    pub(super) fn same_folder(a: &OsStr, b: &Path) -> bool {
+        use windows_sys::Win32::Globalization::{CSTR_EQUAL, CompareStringOrdinal};
+        let plain = |p: &OsStr| -> Vec<u16> {
+            let slash = u16::from(b'\\');
+            let mut p: Vec<u16> = p
+                .encode_wide()
+                .map(|c| if c == u16::from(b'/') { slash } else { c })
+                .collect();
+            let long: Vec<u16> = r"\\?\".encode_utf16().collect();
+            let long_share: Vec<u16> = r"\\?\UNC\".encode_utf16().collect();
+            if p.starts_with(&long_share) {
+                // `\\?\UNC\server` is `\\server`.
+                p.drain(2..long_share.len());
+            } else if p.starts_with(&long) {
+                p.drain(..long.len());
+            }
+            while p.last() == Some(&slash) {
+                p.pop();
+            }
+            p
+        };
+        let (a, b) = (plain(a), plain(b.as_os_str()));
+        // SAFETY: both buffers are read for the lengths given with them.
+        let order = unsafe {
+            CompareStringOrdinal(a.as_ptr(), a.len() as i32, b.as_ptr(), b.len() as i32, 1)
+        };
+        !a.is_empty() && order == CSTR_EQUAL
+    }
+
+    /// The file `name` as the folder `place` names it; an error when it isn't there.
+    pub(super) fn item_in(place: &Items, name: &OsStr) -> Result<(IShellFolder, Items)> {
+        let name: Vec<u16> = name.encode_wide().chain(Some(0)).collect();
+        let mut item = std::ptr::null_mut();
+        // SAFETY: a list the shell made and a NUL-ended name, alive for the calls; `item` receives
+        // a list that is ours to free.
+        unsafe {
+            let folder: IShellFolder = SHBindToObject(None, place.0, None)?;
+            folder.ParseDisplayName(
+                HWND::default(),
+                None,
+                PCWSTR(name.as_ptr()),
+                None,
+                &mut item,
+                std::ptr::null_mut(),
+            )?;
+            Ok((folder, Items(item)))
+        }
+    }
+
+    impl Window {
+        /// Bring it in front and select its file. False when it refused the file, so a new window
+        /// is needed after all.
+        fn show(self) -> bool {
+            // MDM's own right to the foreground: it is in front as its button is pressed, or was
+            // handed the browser's (`super::pass_foreground`).
+            let front = super::bring_forward(self.hwnd);
+            let selected = match &self.file {
+                None => true,
+                Some((folder, item)) => match self.select(folder, item) {
+                    Ok(selected) => selected,
+                    Err(e) => {
+                        tracing::warn!("open folder: the open window refused the file: {e}");
+                        return false;
+                    }
+                },
+            };
+            tracing::info!("open folder: already open (in front {front}, selected {selected})");
+            true
+        }
+
+        /// Select `item` alone, and look that it is. The view learns of a new file a moment after
+        /// it is there, so it is asked again for 2 s.
+        fn select(&self, folder: &IShellFolder, item: &Items) -> Result<bool> {
+            let how = SVSI_SELECT.0 | SVSI_DESELECTOTHERS.0 | SVSI_ENSUREVISIBLE.0 | SVSI_FOCUSED.0;
+            for _ in 0..20 {
+                // SAFETY: the view and the item are this thread's, alive for the call.
+                unsafe { self.shell_view.SelectItem(item.0, how as u32)? };
+                if self.selected(folder, item).unwrap_or(false) {
+                    return Ok(true);
+                }
+                // sleep-ok: a pause between two looks at the view, on this thread of its own.
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
+            Ok(false)
+        }
+
+        /// Whether `item` is the one selected.
+        fn selected(&self, folder: &IShellFolder, item: &Items) -> Result<bool> {
+            // SAFETY: the view, the folder and the lists are this thread's, alive for the calls.
+            unsafe {
+                if self.view.ItemCount(SVGIO_SELECTION)? != 1 {
+                    return Ok(false);
+                }
+                let focused = Items(self.view.Item(self.view.GetFocusedItem()?)?);
+                let order = folder.CompareIDs(LPARAM(0), focused.0, item.0);
+                // The order is the result's low word; 0, the same item.
+                Ok(order.is_ok() && order.0 & 0xFFFF == 0)
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod open_folders_tests {
+    use super::open_folders::{Items, item_in, path_of, same_folder};
+    use std::ffi::OsStr;
+    use std::path::Path;
+
+    #[test]
+    fn a_folder_is_known_however_its_path_is_written() {
+        let same = |a: &str, b: &str| same_folder(OsStr::new(a), Path::new(b));
+        for (a, b) in [
+            (r"C:\Users\Me\Downloads", r"c:\users\me\downloads\"),
+            (r"C:\Ünï\تنزيلات", r"C:\ÜNÏ\تنزيلات"),
+            (r"D:\", r"D:\"),
+            (r"C:\a b", r"C:/a b"),
+            (r"C:\long", r"\\?\C:\long"),
+            (r"\\nas\share\new", r"\\?\UNC\NAS\share\new"),
+        ] {
+            assert!(same(a, b), "{a} and {b}");
+            assert!(same(b, a), "{b} and {a}");
+        }
+        for (a, b) in [
+            (r"C:\Downloads", r"C:\Downloads\Video"),
+            (r"C:\Downloads", r"D:\Downloads"),
+            (r"C:\Downloads", r"C:\Downloads 2"),
+            ("", ""),
+        ] {
+            assert!(!same(a, b), "{a} and {b}");
+        }
+    }
+
+    /// The shell's own calls the look rests on, with names of several scripts and spaces; no
+    /// window is opened.
+    #[test]
+    fn a_folder_s_item_list_gives_its_path_and_its_files() {
+        use windows::Win32::UI::Shell::SHParseDisplayName;
+        super::com_on_this_thread();
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path().join("تنزيلات 日本語 a b");
+        std::fs::create_dir(&dir).unwrap();
+        let name = OsStr::new("ملف 第1話 (1).tar.gz");
+        std::fs::write(dir.join(name), b"x").unwrap();
+        let wide = super::open_with_file(&dir);
+        let mut items = std::ptr::null_mut();
+        // SAFETY: a NUL-ended path alive for the call; the list it gives is freed by `Items`.
+        unsafe {
+            SHParseDisplayName(
+                windows::core::PCWSTR(wide.as_ptr()),
+                None,
+                &mut items,
+                0,
+                None,
+            )
+        }
+        .unwrap();
+        let items = Items(items);
+        let path = path_of(&items).unwrap();
+        assert!(same_folder(&path, &dir), "{path:?} for {dir:?}");
+        assert!(item_in(&items, name).is_ok());
+        assert!(item_in(&items, OsStr::new("gone.zip")).is_err());
+    }
+
+    /// Explorer's list is read (or can't be, where Explorer doesn't run) and nothing changes: no
+    /// window shows a folder made just now.
+    #[test]
+    fn a_folder_no_window_shows_is_not_open() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("a.zip"), b"x").unwrap();
+        let file = Some(OsStr::new("a.zip"));
+        assert!(!super::show_in_open_window(dir.path(), file));
+        assert!(!super::show_in_open_window(dir.path(), None));
+    }
+}
+
 /// Let the program MDM starts now come to the front (#1496): the right the browser's native
 /// host passed to MDM (`AllowSetForegroundWindow` on MDM's process) is passed on to any, so a
 /// file opened, Explorer's window or the share sheet asked for from the browser popup's list
