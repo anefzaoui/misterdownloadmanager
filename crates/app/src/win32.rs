@@ -70,7 +70,6 @@ pub fn torrent_file_identity(file: &std::fs::File) -> std::io::Result<[u64; 5]> 
 /// [`keeps_file_ids`] lets through there (ReFS came with Windows 8), the index is the file's
 /// 64-bit reference number, `FileIdInfo`'s first 8 bytes on later Windows; the volume is the
 /// 32-bit serial number.
-#[cfg_attr(not(any(target_vendor = "win7", test)), allow(dead_code))]
 fn file_index(
     file: &std::fs::File,
 ) -> std::io::Result<windows_sys::Win32::Storage::FileSystem::FILE_ID_INFO> {
@@ -13292,8 +13291,23 @@ mod open_folders {
         }
     }
 
-    /// The window showing `folder`: one that isn't minimized if there is one.
+    /// The window showing `folder`. By its path first, which asks no disk; then by the folder
+    /// itself, for one written another way (a short name, a junction).
     fn find(folder: &Path, file: Option<&OsStr>) -> Result<Option<Window>> {
+        let written = find_where(file, |shown| same_folder(shown, folder))?;
+        if written.is_some() {
+            return Ok(written);
+        }
+        let Some(ours) = Place::of(folder) else {
+            return Ok(None);
+        };
+        find_where(file, |shown| {
+            Place::of(Path::new(shown)).is_some_and(|theirs| theirs == ours)
+        })
+    }
+
+    /// The window whose folder `wanted` accepts: one that isn't minimized if there is one.
+    fn find_where(file: Option<&OsStr>, wanted: impl Fn(&OsStr) -> bool) -> Result<Option<Window>> {
         use windows_sys::Win32::UI::WindowsAndMessaging::IsIconic;
         let mut minimized = None;
         // SAFETY: COM objects made and used on this thread only, inside its apartment.
@@ -13306,7 +13320,7 @@ mod open_folders {
                     .and_then(|w| w.cast::<IServiceProvider>())
                     .and_then(|w| w.QueryService::<IShellBrowser>(&SID_STopLevelBrowser));
                 let Ok(browser) = browser else { continue };
-                let Ok(Some(window)) = showing(&browser, folder, file) else {
+                let Ok(Some(window)) = showing(&browser, file, &wanted) else {
                     continue;
                 };
                 if IsIconic(window.hwnd) == 0 {
@@ -13318,14 +13332,15 @@ mod open_folders {
         Ok(minimized)
     }
 
-    /// The window of `browser` (a window, or a tab of one) when it shows `folder` now.
+    /// The window of `browser` (a window, or a tab of one) when `wanted` accepts the
+    /// folder it shows now.
     ///
     /// # Safety
     /// On the thread, and inside the apartment, `browser` was made in.
     unsafe fn showing(
         browser: &IShellBrowser,
-        folder: &Path,
         file: Option<&OsStr>,
+        wanted: &impl Fn(&OsStr) -> bool,
     ) -> Result<Option<Window>> {
         use windows_sys::Win32::UI::WindowsAndMessaging::{
             GA_ROOT, GetAncestor, IsHungAppWindow, IsWindowVisible,
@@ -13341,7 +13356,7 @@ mod open_folders {
             let shell_view = browser.QueryActiveShellView()?;
             let view: IFolderView = shell_view.cast()?;
             let place = Items(view.GetFolder::<IPersistFolder2>()?.GetCurFolder()?);
-            if !path_of(&place).is_some_and(|p| same_folder(&p, folder)) {
+            if !path_of(&place).is_some_and(|p| wanted(&p)) {
                 return Ok(None);
             }
             if !in_front_tab(HWND(hwnd), own) {
@@ -13391,35 +13406,162 @@ mod open_folders {
         (known.as_bool() && end > 0).then(|| OsString::from_wide(&path[..end]))
     }
 
-    /// Whether two paths name the same folder, as Windows compares names (any case), with or
-    /// without a last `\` and the long paths' `\\?\`.
+    /// Whether two paths are the same folder's as they are written: in any case, as Windows
+    /// compares names, with or without a last `\` and the long paths' `\\?\`, a drive letter given
+    /// by `subst` or to a network folder read as what it stands for. No disk or network is asked.
     pub(super) fn same_folder(a: &OsStr, b: &Path) -> bool {
         use windows_sys::Win32::Globalization::{CSTR_EQUAL, CompareStringOrdinal};
-        let plain = |p: &OsStr| -> Vec<u16> {
-            let slash = u16::from(b'\\');
-            let mut p: Vec<u16> = p
-                .encode_wide()
-                .map(|c| if c == u16::from(b'/') { slash } else { c })
-                .collect();
-            let long: Vec<u16> = r"\\?\".encode_utf16().collect();
-            let long_share: Vec<u16> = r"\\?\UNC\".encode_utf16().collect();
-            if p.starts_with(&long_share) {
-                // `\\?\UNC\server` is `\\server`.
-                p.drain(2..long_share.len());
-            } else if p.starts_with(&long) {
-                p.drain(..long.len());
-            }
-            while p.last() == Some(&slash) {
-                p.pop();
-            }
-            p
-        };
-        let (a, b) = (plain(a), plain(b.as_os_str()));
+        let (a, b) = (written(a), written(b.as_os_str()));
+        let a: Vec<u16> = a.encode_wide().collect();
+        let b: Vec<u16> = b.encode_wide().collect();
         // SAFETY: both buffers are read for the lengths given with them.
         let order = unsafe {
             CompareStringOrdinal(a.as_ptr(), a.len() as i32, b.as_ptr(), b.len() as i32, 1)
         };
         !a.is_empty() && order == CSTR_EQUAL
+    }
+
+    /// `path` in one way of writing it (see [`same_folder`]).
+    fn written(path: &OsStr) -> OsString {
+        let mut path = plain(path);
+        // `subst` may stand on another `subst`: a few steps, never round in circles.
+        for _ in 0..4 {
+            let Some(letter) = drive_letter(&path) else {
+                break;
+            };
+            let Some(place) = device_of(letter).and_then(|d| stands_for(&d)) else {
+                break;
+            };
+            let rest = path.encode_wide().skip(2);
+            path = OsString::from_wide(&place.encode_wide().chain(rest).collect::<Vec<u16>>());
+        }
+        path
+    }
+
+    /// `path` with `\` only, none at its end, and without the long paths' `\\?\`.
+    fn plain(path: &OsStr) -> OsString {
+        let slash = u16::from(b'\\');
+        let mut p: Vec<u16> = path
+            .encode_wide()
+            .map(|c| if c == u16::from(b'/') { slash } else { c })
+            .collect();
+        let long: Vec<u16> = r"\\?\".encode_utf16().collect();
+        let long_share: Vec<u16> = r"\\?\UNC\".encode_utf16().collect();
+        if p.starts_with(&long_share) {
+            // `\\?\UNC\server` is `\\server`.
+            p.drain(2..long_share.len());
+        } else if p.starts_with(&long) {
+            p.drain(..long.len());
+        }
+        while p.last() == Some(&slash) {
+            p.pop();
+        }
+        OsString::from_wide(&p)
+    }
+
+    /// The letter `path` starts with, `C:` and what follows.
+    fn drive_letter(path: &OsStr) -> Option<u8> {
+        let mut c = path.encode_wide();
+        let letter = u8::try_from(c.next()?).ok()?;
+        (letter.is_ascii_alphabetic() && c.next() == Some(u16::from(b':'))).then_some(letter)
+    }
+
+    /// What Windows has the drive `letter` stand for, from its own table: neither the disk nor a
+    /// server is asked.
+    fn device_of(letter: u8) -> Option<String> {
+        use windows_sys::Win32::Storage::FileSystem::QueryDosDeviceW;
+        let drive = [u16::from(letter), u16::from(b':'), 0];
+        let mut device = vec![0u16; 32_768];
+        // SAFETY: a NUL-ended name, and a writable buffer of the length given.
+        let n =
+            unsafe { QueryDosDeviceW(drive.as_ptr(), device.as_mut_ptr(), device.len() as u32) };
+        let end = device.iter().position(|&c| c == 0)?;
+        (n > 0 && end > 0).then(|| String::from_utf16_lossy(&device[..end]))
+    }
+
+    /// The folder a drive's `device` stands for: `\??\C:\a b` after `subst`, and for a network
+    /// folder's letter its server and share after the letter
+    /// (`\Device\LanmanRedirector\;Z:0000000000012345\server\share`). None for a disk of its own.
+    pub(super) fn stands_for(device: &str) -> Option<OsString> {
+        if let Some(folder) = device.strip_prefix(r"\??\") {
+            return Some(plain(OsStr::new(&format!(r"\\?\{folder}"))));
+        }
+        let (_, mut share) = device.split_once(r"\;")?;
+        // The network's own name can come before the letter, after a `;` too.
+        while let Some((_, rest)) = share.split_once('\\') {
+            share = rest;
+            if !share.starts_with(';') {
+                break;
+            }
+        }
+        Some(plain(OsStr::new(&format!(r"\\{share}"))))
+    }
+
+    /// Whether `path` is on a drive of this computer, so that opening it asks no server, which
+    /// may never answer.
+    pub(super) fn on_this_computer(path: &Path) -> bool {
+        drive_letter(&written(path.as_os_str())).is_some()
+    }
+
+    /// A folder itself, however its path is written: its volume and its number there, and where
+    /// Windows says it is (a copied disk keeps the numbers of the first).
+    pub(super) struct Place {
+        volume: u64,
+        number: [u8; 16],
+        path: Option<std::path::PathBuf>,
+        /// Held open while it is compared: a number is a folder's only as long as it is there.
+        _open: std::fs::File,
+    }
+
+    impl Place {
+        /// None for a folder on the network, one that is gone, or a disk that gives no numbers.
+        pub(super) fn of(folder: &Path) -> Option<Place> {
+            use std::os::windows::{fs::OpenOptionsExt, io::AsRawHandle};
+            use windows_sys::Win32::Storage::FileSystem::{
+                FILE_FLAG_BACKUP_SEMANTICS, FILE_ID_INFO, FILE_READ_ATTRIBUTES, FileIdInfo,
+                GetFileInformationByHandleEx,
+            };
+            if !on_this_computer(folder) {
+                return None;
+            }
+            // Links are followed: what they lead to is what a window shows.
+            let open = std::fs::OpenOptions::new()
+                .access_mode(FILE_READ_ATTRIBUTES)
+                .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+                .open(folder)
+                .ok()?;
+            // SAFETY: every field of this output structure admits zero.
+            let mut id: FILE_ID_INFO = unsafe { std::mem::zeroed() };
+            // SAFETY: a live handle, and a writable structure of the size given.
+            let known = unsafe {
+                GetFileInformationByHandleEx(
+                    open.as_raw_handle(),
+                    FileIdInfo,
+                    (&mut id as *mut FILE_ID_INFO).cast(),
+                    size_of::<FILE_ID_INFO>() as u32,
+                )
+            };
+            if known == 0 {
+                // Windows 7, and disks that only know the older question.
+                id = super::file_index(&open).ok()?;
+            }
+            (id.FileId.Identifier != [0; 16]).then(|| Place {
+                volume: id.VolumeSerialNumber,
+                number: id.FileId.Identifier,
+                path: super::torrent_file_path(&open).ok(),
+                _open: open,
+            })
+        }
+    }
+
+    impl PartialEq for Place {
+        fn eq(&self, other: &Place) -> bool {
+            let elsewhere = match (&self.path, &other.path) {
+                (Some(a), Some(b)) => a != b,
+                _ => false,
+            };
+            self.volume == other.volume && self.number == other.number && !elsewhere
+        }
     }
 
     /// The file `name` as the folder `place` names it; an error when it isn't there.
@@ -13497,9 +13639,15 @@ mod open_folders {
 
 #[cfg(test)]
 mod open_folders_tests {
-    use super::open_folders::{Items, item_in, path_of, same_folder};
+    use super::open_folders::{
+        Items, Place, item_in, on_this_computer, path_of, same_folder, stands_for,
+    };
     use std::ffi::OsStr;
-    use std::path::Path;
+    use std::path::{Path, PathBuf};
+
+    fn same_place(a: &Path, b: &Path) -> bool {
+        Place::of(a).unwrap() == Place::of(b).unwrap()
+    }
 
     #[test]
     fn a_folder_is_known_however_its_path_is_written() {
@@ -13523,6 +13671,95 @@ mod open_folders_tests {
         ] {
             assert!(!same(a, b), "{a} and {b}");
         }
+    }
+
+    /// Drives that stand for a folder: `subst`'s, and network folders' letters.
+    #[test]
+    fn a_drive_that_stands_for_a_folder_is_that_folder() {
+        let stands = |d: &str| stands_for(d).map(|p| p.to_string_lossy().into_owned());
+        for (device, folder) in [
+            (r"\??\C:\Users\a b\تنزيلات", Some(r"C:\Users\a b\تنزيلات")),
+            (r"\??\UNC\nas\share", Some(r"\\nas\share")),
+            (
+                r"\Device\LanmanRedirector\;Z:0000000000012345\nas\share\new",
+                Some(r"\\nas\share\new"),
+            ),
+            (
+                r"\Device\Mup\;LanmanRedirector\;Z:0000000000012345\nas\share",
+                Some(r"\\nas\share"),
+            ),
+            (r"\Device\HarddiskVolume3", None),
+            (r"\Device\CdRom0", None),
+        ] {
+            assert_eq!(stands(device).as_deref(), folder, "{device}");
+        }
+    }
+
+    /// A folder on the network is never opened to be compared: a server that is gone would hold
+    /// the look.
+    #[test]
+    fn a_network_folder_is_compared_by_its_path_only() {
+        for share in [r"\\nas\share\new", r"\\?\UNC\nas\share\new", "//nas/share"] {
+            assert!(!on_this_computer(Path::new(share)), "{share}");
+            assert!(Place::of(Path::new(share)).is_none(), "{share}");
+        }
+        assert!(on_this_computer(&std::env::temp_dir()));
+    }
+
+    /// The 8.3 name Windows keeps for `path`, where the disk keeps them.
+    fn short_name(path: &Path) -> Option<PathBuf> {
+        use std::os::windows::ffi::OsStringExt;
+        use windows_sys::Win32::Storage::FileSystem::GetShortPathNameW;
+        let long = super::open_with_file(path);
+        let mut short = [0u16; 1024];
+        // SAFETY: a NUL-ended path, and a writable buffer of the length given.
+        let n = unsafe { GetShortPathNameW(long.as_ptr(), short.as_mut_ptr(), short.len() as u32) };
+        assert!(
+            (1..1024).contains(&n),
+            "{}",
+            std::io::Error::last_os_error()
+        );
+        let short = PathBuf::from(std::ffi::OsString::from_wide(&short[..n as usize]));
+        (short.file_name() != path.file_name()).then_some(short)
+    }
+
+    /// The same folder by its short name and through a junction; two folders side by side are two.
+    #[test]
+    fn a_folder_is_itself_by_any_name() {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let root = tempfile::tempdir().unwrap();
+        let folder = root.path().join("A long download folder");
+        let other = root.path().join("A long download folder 2");
+        std::fs::create_dir(&folder).unwrap();
+        std::fs::create_dir(&other).unwrap();
+        assert!(same_place(&folder, &folder));
+        assert!(!same_place(&folder, &other));
+
+        let junction = root.path().join("junction");
+        let made = std::process::Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            .args([&junction, &folder])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+            .unwrap();
+        assert!(made.status.success(), "{made:?}");
+        assert!(!same_folder(junction.as_os_str(), &folder));
+        assert!(same_place(&junction, &folder));
+        assert!(!same_place(&junction, &other));
+
+        match short_name(&folder) {
+            Some(short) => {
+                assert!(!same_folder(short.as_os_str(), &folder), "{short:?}");
+                assert!(same_place(&short, &folder), "{short:?}");
+                assert!(!same_place(&short, &other), "{short:?}");
+            }
+            None => eprintln!("this disk keeps no short names: not tried"),
+        }
+        // The junction alone, before the folder it leads to.
+        std::fs::remove_dir(&junction).unwrap();
+        assert!(folder.is_dir());
+        assert!(Place::of(&root.path().join("gone")).is_none());
     }
 
     /// The shell's own calls the look rests on, with names of several scripts and spaces; no
@@ -13551,7 +13788,8 @@ mod open_folders_tests {
         .unwrap();
         let items = Items(items);
         let path = path_of(&items).unwrap();
-        assert!(same_folder(&path, &dir), "{path:?} for {dir:?}");
+        // The path itself may be written another way: the test's folder can hold a short name.
+        assert!(same_place(Path::new(&path), &dir), "{path:?} for {dir:?}");
         assert!(item_in(&items, name).is_ok());
         assert!(item_in(&items, OsStr::new("gone.zip")).is_err());
     }
