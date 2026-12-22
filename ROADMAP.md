@@ -3763,6 +3763,10 @@ Released on 2026-12-20: everything below is in version 0.6.1.
 
 These ship in the next version.
 
+- ✅ Linux: **Download File Info** and the other dialogs that can be resized float again on tiling
+  window managers (Hyprland, sway, i3), and can still be resized
+  ([#3615](https://github.com/anefzaoui/misterdownloadmanager/issues/3615),
+  [#3341](https://github.com/anefzaoui/misterdownloadmanager/issues/3341))
 - ✅ Thousands of finished downloads deleted at once, with their files, no longer freeze or crash
   MDM ([#3368](https://github.com/anefzaoui/misterdownloadmanager/issues/3368))
 - ✅ Translations live in the repository only: Weblate is no longer used, its gettext copies and the
