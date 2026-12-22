@@ -3892,6 +3892,10 @@ These ship in the next version.
   ([#3601](https://github.com/anefzaoui/misterdownloadmanager/issues/3601))
 - ✅ Browser add-on: signing in works again on forums that send their form into a hidden frame
   ([#3638](https://github.com/anefzaoui/misterdownloadmanager/issues/3638))
+- ✅ Windows: when Chrome and Edge can't start MDM's helper program while Firefox can, **Test
+  browser integration** finds it by starting the helper as they do and says what to do, and the
+  extension's popup shows the browser's own words
+  ([#3620](https://github.com/anefzaoui/misterdownloadmanager/issues/3620))
 
 ## Being worked on
 
