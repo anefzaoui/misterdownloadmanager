@@ -3401,7 +3401,18 @@ mod gpu {
                     per.as_millis(),
                     base.as_millis()
                 );
-                let _ = device.poll(wgpu::PollType::wait_indefinitely());
+                // Asked again and again, never waited for: wgpu holds a lock through such a wait
+                // (`Device::poll`, its snatch lock) that the main window's present needs too, so
+                // this thread, not the busy card, would stop the window until the work was done.
+                let (done, finished) = std::sync::mpsc::channel();
+                queue.on_submitted_work_done(move || {
+                    let _ = done.send(());
+                });
+                while let Err(std::sync::mpsc::RecvTimeoutError::Timeout) =
+                    finished.recv_timeout(Duration::from_millis(50))
+                {
+                    let _ = device.poll(wgpu::PollType::Poll);
+                }
                 tracing::info!(
                     "gpu busy: the work was done {} ms after it was queued",
                     queued.elapsed().as_millis()
