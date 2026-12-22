@@ -2257,6 +2257,8 @@ pub struct App {
     /// Magnet links and .torrents handed over while Add torrent was open (#507), oldest first:
     /// each opens in Add torrent when the one before it closes.
     torrent_waiting: std::collections::VecDeque<(String, Option<crate::torrents::Remote>)>,
+    /// Video pages handed over while Download video was open: each opens it in its turn.
+    video_waiting: std::collections::VecDeque<(String, ipc::Command)>,
     /// Add torrent closed this frame: the next waiting one opens after a frame without it.
     torrent_closed: bool,
     torrent_settings: Option<crate::torrentdlg::TorrentSettings>,
@@ -3599,6 +3601,7 @@ impl App {
             gallery_dlg: None,
             torrent_dlg: None,
             torrent_waiting: Default::default(),
+            video_waiting: Default::default(),
             torrent_closed: false,
             torrent_settings: None,
             phone_pages: Vec::new(),
@@ -6624,7 +6627,7 @@ impl App {
                 tracing::info!("browser integration: Download video, a part from {from} s");
             }
             let page = page.to_owned();
-            self.video_dlg = Some(self.video_dialog(Some((&page, cmd))));
+            self.open_video_dialog(page, cmd);
             return;
         }
         // Its menu: never on this site.
@@ -10603,7 +10606,25 @@ impl App {
             self.video_or_playlist = Some(dialogs::VideoOrPlaylist::new(page, found, context));
             return;
         }
-        self.video_dlg = Some(self.video_dialog(Some((page, context))));
+        self.open_video_dialog(page.to_owned(), context);
+    }
+
+    /// Download video for `page`; with it open already, once that one is answered (a second
+    /// video's button took the first one's window, and the first was lost). The open window
+    /// comes to the front, so the click is seen.
+    fn open_video_dialog(&mut self, page: String, context: mdm_ipc::Command) {
+        if self.video_dlg.is_none() {
+            self.video_dlg = Some(self.video_dialog(Some((&page, context))));
+            return;
+        }
+        dialogs::raise(&self.ui_ctx, dialogs::dialog_viewport("video-page"));
+        if !self.video_waiting.iter().any(|(p, _)| *p == page) {
+            self.video_waiting.push_back((page, context));
+            tracing::info!(
+                "Download video is open: a video waits ({} waiting)",
+                self.video_waiting.len()
+            );
+        }
     }
 
     /// [`App::open_video_page`]'s question answered: the video's link as it was given (looked
@@ -10619,7 +10640,7 @@ impl App {
             }
         );
         let page = if whole { d.playlist } else { d.page };
-        self.video_dlg = Some(self.video_dialog(Some((&page, d.context))));
+        self.open_video_dialog(page, d.context);
     }
 
     /// Download video from a page, opened for a page (looked up at once) or from the menu: Save
@@ -21967,6 +21988,9 @@ impl App {
             }
         }
         let peers = self.remote.as_ref().map(|r| r.peers()).unwrap_or_default();
+        // The next video waiting, a frame after Download video closed: opened in the same frame,
+        // the closed window would only change its contents (as Add torrent's, #507).
+        let video_was_open = self.video_dlg.is_some();
         if let Some(v) = &mut self.video_dlg {
             // Send to (#2141): the paired MDMs.
             v.peers = peers.iter().map(|p| p.name.clone()).collect();
@@ -22043,6 +22067,12 @@ impl App {
                     }
                 }
             }
+        }
+        if self.video_dlg.is_none() && !self.video_waiting.is_empty() {
+            if !video_was_open && let Some((page, cmd)) = self.video_waiting.pop_front() {
+                self.open_video_dialog(page, cmd);
+            }
+            ctx.request_repaint();
         }
         if let Some(got) = self.batch_clip.as_mut().and_then(|p| p.answer()) {
             self.batch_clip = None;
@@ -25378,8 +25408,13 @@ mod add_batch_tests {
         );
         assert_eq!(
             app.video_dlg.as_ref().unwrap().test_page(),
+            "https://videos.test/watch?v=1",
+            "the video asked about stays"
+        );
+        assert_eq!(
+            app.video_waiting.front().unwrap().0,
             "https://videos.test/watch?v=another",
-            "an ordinary page button opens the page it requested"
+            "an ordinary page button's page waits for its turn"
         );
 
         let (retry_token, retry_choice, _) = seed_video_lookup(&mut app);
@@ -25400,7 +25435,7 @@ mod add_batch_tests {
         assert_eq!(second.state, ipc::api::lookup::BUSY);
         assert_eq!(
             app.video_dlg.as_ref().unwrap().test_page(),
-            "https://videos.test/watch?v=another",
+            "https://videos.test/watch?v=1",
             "a busy quality-menu pick leaves the dialog alone"
         );
         let retry = app
@@ -32173,6 +32208,29 @@ mod torrent_save_file_tests {
         app.show_named(&format!("video-link:{link}"), &ctx);
         assert!(app.video_dlg.is_none());
         assert!(app.video_or_playlist.take().is_some());
+    }
+
+    /// Three videos' buttons pressed in a row: the first one's Download video stays, and the
+    /// other two wait for their turn, none lost. The same page twice waits once.
+    #[test]
+    fn videos_clicked_in_a_row_each_get_their_turn() {
+        let rt = &runtime();
+        let ctx = egui::Context::default();
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = test_app(rt, Settings::default(), &dir);
+        let page = |n: u8| format!("http://127.0.0.1:9/watch/{n}");
+        for n in [1, 2, 3, 3] {
+            app.handle_command(
+                ipc::Command {
+                    video_page: Some(page(n)),
+                    ..Default::default()
+                },
+                &ctx,
+            );
+        }
+        assert_eq!(app.video_dlg.as_ref().unwrap().test_page(), page(1));
+        let waiting: Vec<&str> = app.video_waiting.iter().map(|(p, _)| p.as_str()).collect();
+        assert_eq!(waiting, [page(2), page(3)]);
     }
 
     #[test]
