@@ -722,13 +722,16 @@ fn fake_ytdlp() -> ExitCode {
             } else {
                 named.to_owned()
             };
-            let runs = Command::new(&program)
-                .arg("-version")
-                .stdin(std::process::Stdio::null())
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .status()
-                .is_ok_and(|s| s.success());
+            // An empty program is none for yt-dlp (Python starts it without a shell), though on
+            // macOS Rust's Command has the shell run it as a script that ends well.
+            let runs = std::fs::metadata(&program).is_ok_and(|m| m.len() > 0)
+                && Command::new(&program)
+                    .arg("-version")
+                    .stdin(std::process::Stdio::null())
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
+                    .status()
+                    .is_ok_and(|s| s.success());
             if !runs {
                 println!("MDMQ {} 1920x1080", chosen["format_id"].as_str().unwrap());
                 eprintln!(

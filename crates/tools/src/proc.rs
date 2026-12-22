@@ -2010,6 +2010,15 @@ pub fn starts(exe: &Path, arg: &str, wait: Duration) -> Result<(), NoStart> {
         broken: false,
         busy: false,
     };
+    // An emptied program: macOS hands a file it can't run to the shell, for which an empty one is
+    // a script that ends well.
+    if std::fs::metadata(exe).is_ok_and(|m| m.is_file() && m.len() == 0) {
+        return Err(NoStart {
+            why: "its file is empty".into(),
+            broken: true,
+            busy: false,
+        });
+    }
     let mut cmd = program(exe);
     cmd.arg(arg);
     let mut s = match spawn(cmd, "the program") {
@@ -3319,6 +3328,24 @@ mod tests {
         // A look-up that had one says nothing of the kind.
         assert!(!missing_js_runtime(&node, false));
         assert!(!missing_js_runtime(&[], false));
+    }
+
+    /// #3540: an emptied program doesn't start, also on macOS, where the shell takes an empty file
+    /// that may be run for a script that ends well.
+    #[test]
+    fn an_emptied_program_does_not_start() {
+        let dir = tempfile::tempdir().unwrap();
+        let exe = dir
+            .path()
+            .join(format!("tool{}", std::env::consts::EXE_SUFFIX));
+        std::fs::write(&exe, b"").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let no = starts(&exe, "-version", Duration::from_secs(20)).unwrap_err();
+        assert!(no.broken && !no.busy, "{no:?}");
     }
 
     /// #508: a helper's PATH keeps its folders in their order and leaves out those that can't be
