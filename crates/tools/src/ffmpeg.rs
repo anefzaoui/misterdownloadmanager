@@ -908,7 +908,10 @@ async fn fresh_copy(
         let build = list.build_for(os, arch).map_err(Error::FfmpegList)?;
         if !older(&build.version) {
             match unpack_brought(zip, build, aside) {
-                Ok(exe) => return Ok((build.version.clone(), exe)),
+                Ok(exe) => {
+                    tracing::info!("ffmpeg {} that came with MDM is used again", build.version);
+                    return Ok((build.version.clone(), exe));
+                }
                 Err(e) => tracing::warn!(
                     "the ffmpeg that came with MDM wasn't used ({e}): it is downloaded instead"
                 ),
@@ -927,6 +930,7 @@ async fn fresh_copy(
         return Err(missing());
     }
     let exe = download_build(build, own_build, root, aside, net, None).await?;
+    tracing::info!("ffmpeg {} downloaded again", build.version);
     Ok((build.version.clone(), exe))
 }
 
