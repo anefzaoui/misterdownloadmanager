@@ -3693,18 +3693,20 @@ pub mod csd {
                 .is_some_and(|w| w.frame_extents)
     }
 
+    /// Whether X11's window manager has a window menu of its own (`_GTK_SHOW_WINDOW_MENU`):
+    /// Mutter, KWin, xfwm4, Muffin and Marco, the desktops' own. i3, sway and Hyprland have none.
+    pub fn has_window_menu() -> bool {
+        WM.get()
+            .and_then(Option::as_ref)
+            .is_some_and(|w| w.window_menu)
+    }
+
     /// Opens the window manager's own window menu for the main window at the pointer (X11:
     /// `_GTK_SHOW_WINDOW_MENU`, as GTK's client-side title bars ask for it); false where it has
     /// none (the caller shows MDM's own).
     pub fn show_window_menu() -> bool {
         let window = super::MAIN_X11_WINDOW.load(Ordering::Relaxed);
-        if window == 0
-            || super::on_wayland()
-            || !WM
-                .get()
-                .and_then(Option::as_ref)
-                .is_some_and(|w| w.window_menu)
-        {
+        if window == 0 || super::on_wayland() || !has_window_menu() {
             return false;
         }
         let guard = CONN.lock().unwrap_or_else(|e| e.into_inner());

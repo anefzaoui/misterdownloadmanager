@@ -1661,18 +1661,20 @@ enum Protocol {
     Wayland,
 }
 
-/// [`Protocol`] of this start; None elsewhere than on Linux.
+/// [`Protocol`] of this start; None elsewhere than on Linux, and on X11 with a desktop's own
+/// window manager (`unix::csd::has_window_menu`), which floats every window: GNOME takes minimize
+/// and maximize away from one that says it is a dialog.
 fn window_protocol() -> Option<Protocol> {
     #[cfg(test)]
     if let Some(p) = TEST_PROTOCOL.get() {
         return Some(p);
     }
     #[cfg(all(target_os = "linux", not(test)))]
-    return Some(if crate::unix::on_wayland() {
-        Protocol::Wayland
+    return if crate::unix::on_wayland() {
+        Some(Protocol::Wayland)
     } else {
-        Protocol::X11
-    });
+        (!crate::unix::csd::has_window_menu()).then_some(Protocol::X11)
+    };
     #[cfg(not(all(target_os = "linux", not(test))))]
     None
 }
