@@ -3763,6 +3763,10 @@ Released on 2026-12-20: everything below is in version 0.6.1.
 
 These ship in the next version.
 
+- ✅ Add URL's page files: the window stays open while the page is read, a page without files
+  adds nothing and says so there, a sign-in typed in Add URL goes with the page's files on the
+  same site, and a file linked with different `#fragment`s is listed once
+  ([#3091](https://github.com/anefzaoui/misterdownloadmanager/pull/3091))
 - ✅ Thousands of finished downloads deleted at once, with their files, no longer freeze or crash
   MDM ([#3368](https://github.com/anefzaoui/misterdownloadmanager/issues/3368))
 - ✅ Translations live in the repository only: Weblate is no longer used, its gettext copies and the
@@ -3822,6 +3826,11 @@ These ship in the next version.
   Resume, instead of "yt-dlp said it saved the file, but it isn't there" at 99.9 % every time;
   an ffmpeg picked in Helpers under another name than `ffmpeg` is used
   ([#3540](https://github.com/anefzaoui/misterdownloadmanager/issues/3540))
+- ✅ Android: a link site's **Click'n'Load** button works in MDM's own browser: its links open in
+  Link grabber to tick, once you allow the site. Off by default (**Settings → Link grabber**); not
+  in the Google Play version ([#2743](https://github.com/anefzaoui/misterdownloadmanager/issues/2743))
+- ✅ Click'n'Load: the last link of a package some sites encrypt no longer ends in stray characters
+  ([#2743](https://github.com/anefzaoui/misterdownloadmanager/issues/2743))
 - ✅ Windows: browser integration is set up on PCs where Windows' registry tools are turned off
   (an organization's or a school's policy, some tuned copies of Windows) or stopped by security
   software: setup, **Set it up** and the repair at each start no longer go through them
@@ -3849,11 +3858,9 @@ These ship in the next version.
   read from a slow or busy storage; in dark mode a slow site's page area is no longer plain black
   ([#3532](https://github.com/anefzaoui/misterdownloadmanager/issues/3532),
   [#3266](https://github.com/anefzaoui/misterdownloadmanager/issues/3266))
-- ✅ Android: a link site's **Click'n'Load** button works in MDM's own browser: its links open in
-  Link grabber to tick, once you allow the site. Off by default (**Settings → Link grabber**); not
-  in the Google Play version ([#2743](https://github.com/anefzaoui/misterdownloadmanager/issues/2743))
-- ✅ Click'n'Load: the last link of a package some sites encrypt no longer ends in stray characters
-  ([#2743](https://github.com/anefzaoui/misterdownloadmanager/issues/2743))
+- ✅ Browser add-on: a window a page fills or uses itself stays open when MDM takes the file its
+  form is answered with; only a tab opened just for the download closes
+  ([#3601](https://github.com/anefzaoui/misterdownloadmanager/issues/3601))
 
 ## Being worked on
 
@@ -3868,6 +3875,7 @@ These ship in a later version, when they're ready.
   public tracker list, Own trackers); every setting kept, with the same defaults. On a phone the
   page has the same groups as sections
   ([#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
+- ✅ Large form downloads stay with the browser when encoding the fields would exceed the handoff limit.
 - ✅ Videos: a YouTube link to a video opened from a playlist (`watch?v=…&list=…`,
   `youtu.be/…?list=…`, YouTube Music's), pasted into Add URL or shared with MDM on a phone, asks
   first, before anything is looked up: **This video** downloads it as before, **The whole
