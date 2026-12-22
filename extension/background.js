@@ -1433,14 +1433,24 @@ const BYPASS_MS = 10000;
 // The press and the click that follow it: page.js says the same bypass-key click twice this close
 // together, and only the first lets the browser's download through.
 const BYPASS_PRESS_MS = 2000;
+// Links clicked plainly, by address, kept as long as a bypass is: what such a click downloads is
+// MDM's, whatever bypass-key click on another link came before it (with Ctrl or Shift chosen,
+// every link opened in a new tab or window is one).
+const plainClicks = new Map(); // address -> {at}
+// The one form of a link's address `bypass` and `plainClicks` are kept and looked up by.
+const clickKey = (url) => url;
 
 // `clicked`: the download is a link the user just clicked without the bypass key (Safari's `link`),
 // never one that follows a bypass-key click.
 function altClicked(item, url, first, clicked = false) {
   forget(bypass, BYPASS_CHECK_MS);
+  forget(plainClicks, BYPASS_CHECK_MS);
+  const keys = [item.url, url, first].filter(Boolean).map(clickKey);
+  // When this download's link was last clicked plainly: only a bypass-key click after it counts.
+  const plainAt = Math.max(0, ...keys.map((k) => plainClicks.get(k)?.at || 0));
   // One bypass click leaves one download to the browser: a used entry doesn't match again, so a
   // normal click on the same link later is MDM's until the bypass key is held once more.
-  const exact = [item.url, url, first].map((u) => u && bypass.get(u)).find((b) => b && !b.used);
+  const exact = keys.map((k) => bypass.get(k)).find((b) => b && !b.used && b.at > plainAt);
   if (exact) {
     exact.used = true;
     dbg("download-left", { why: "exact-url", url, ageMs: Date.now() - exact.at });
@@ -1450,7 +1460,7 @@ function altClicked(item, url, first, clicked = false) {
   const ref = item.referrer || "";
   const now = Date.now();
   for (const [link, b] of bypass) {
-    if (b.used) continue;
+    if (b.used || b.at <= plainAt) continue;
     const soon = now - b.at <= BYPASS_MS;
     const tab = soon && Number.isInteger(item.tabId) && item.tabId >= 0 && item.tabId === b.tab;
     const onLink = linkPage(ref, link);
@@ -4934,16 +4944,20 @@ async function pageMessage(m, sender) {
   if (m.type === "bypass" && typeof m.url === "string") {
     // The same press says itself twice (button down, then click); a later bypass-key click on
     // the same link is a new one, and lets its own download through.
-    const was = bypass.get(m.url);
+    const link = clickKey(m.url);
+    const was = bypass.get(link);
     const samePress = was && Date.now() - was.at < BYPASS_PRESS_MS;
-    bypass.set(m.url, { at: Date.now(), tab: tab.id, page: page || "", used: Boolean(samePress && was.used) });
+    plainClicks.delete(link);
+    bypass.set(link, { at: Date.now(), tab: tab.id, page: page || "", used: Boolean(samePress && was.used) });
     dbg("bypass-message", { url: m.url, samePress: Boolean(samePress), tab: tab.id });
     return { ok: true };
   }
-  // A plain click on a link supersedes a pending bypass on it: the link is MDM's again, so a
-  // bypass still waiting on a bot check doesn't take the download a normal click starts.
+  // A plain click on a link: its download is MDM's. A bypass still pending on the link (a bot
+  // check's) ends, and one pending on another link doesn't take the download (`altClicked`).
   if (m.type === "plain-click" && typeof m.url === "string") {
-    bypass.delete(m.url);
+    const link = clickKey(m.url);
+    bypass.delete(link);
+    plainClicks.set(link, { at: Date.now() });
     dbg("bypass-cancel", { url: m.url });
     return { ok: true };
   }

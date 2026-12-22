@@ -6347,6 +6347,71 @@ const ask = (listeners) => (m, sender) => new Promise((r) => listeners.message(m
   assert.equal(natives(calls).length, 1, "MDM took it");
   ok("one bypass click leaves one download to the browser; a plain click cancels a pending bypass");
 }
+// With Ctrl or Shift chosen, every ordinary link opened in a new tab or window is a bypass-key
+// click. A plain click after it is MDM's all the same: on a file in the page that opened, and on
+// one in the page the link was on. What a bot check's script starts there stays the browser's.
+for (const key of ["Ctrl", "Shift"]) {
+  const clock = { t: Date.now() };
+  class FakeDate extends Date {
+    static now() {
+      return clock.t;
+    }
+  }
+  const list = "https://site.test/files";
+  const article = "https://site.test/article?id=1";
+  const from = (url, id) => ({ id: "ours", url, frameId: 0, tab: { id, url } });
+  const send = (listeners, m, sender) => new Promise((r) => listeners.message(m, sender, (v) => r(JSON.parse(JSON.stringify(v)))));
+  // Chromium: downloads by their referrer.
+  {
+    const { api, calls, listeners } = fakeApi({ firefox: false, rules: { types: "ZIP", capture: true, opened: true, bypassKey: key } });
+    load(api, false, { Date: FakeDate });
+    await settle();
+    const kept = async (item) => {
+      let suggested = false;
+      listeners.determining(item, () => (suggested = true));
+      await settle();
+      return suggested;
+    };
+    const taken = () => natives(calls).filter((m) => m.url).map((m) => m.url);
+    // The new page: the file is linked there, half a minute later.
+    await send(listeners, { type: "bypass", url: article }, from(list, 3));
+    clock.t += 30000;
+    await send(listeners, { type: "plain-click", url: "https://cdn.test/a.zip" }, from(article, 4));
+    clock.t += 100;
+    assert.ok(!(await kept({ id: 100, url: "https://cdn.test/a.zip", referrer: article, filename: "a.zip" })), `${key}: a plain click in the page that opened`);
+    // The page the link was on, seconds later; the file's link redirects.
+    clock.t += 61000;
+    await send(listeners, { type: "bypass", url: article }, from(list, 3));
+    clock.t += 3000;
+    await send(listeners, { type: "plain-click", url: "https://site.test/get?id=2" }, from(list, 3));
+    clock.t += 100;
+    assert.ok(!(await kept({ id: 101, url: "https://site.test/get?id=2", finalUrl: "https://cdn.test/b.zip", referrer: list, filename: "b.zip" })), `${key}: a plain click in the page the link was on`);
+    assert.deepEqual(taken(), ["https://cdn.test/a.zip", "https://site.test/get?id=2"], `${key}: both are MDM's`);
+    // The page that opened is a bot check: its script goes to the file, no click on it.
+    clock.t += 20000;
+    assert.ok(await kept({ id: 102, url: "https://cdn.test/c.zip", referrer: `${article}&__cf_chl_rt_tk=abc`, filename: "c.zip" }), `${key}: a bot check's download`);
+    // The key held on a link clicked plainly before: that download is the browser's.
+    clock.t += 1000;
+    await send(listeners, { type: "bypass", url: "https://site.test/get?id=2" }, from(list, 3));
+    clock.t += 100;
+    assert.ok(await kept({ id: 103, url: "https://site.test/get?id=2", finalUrl: "https://cdn.test/b.zip", referrer: list, filename: "b.zip" }), `${key}: the key held after a plain click`);
+    assert.equal(taken().length, 2, `${key}: MDM got neither`);
+  }
+  // Firefox: the page load's answer, by its tab too.
+  {
+    const { api, listeners } = fakeApi({ firefox: true, rules: { types: "ZIP", capture: true, opened: true, bypassKey: key } });
+    load(api, true, { Date: FakeDate });
+    await settle();
+    const zip = { "Content-Type": "application/zip" };
+    await send(listeners, { type: "bypass", url: article }, from(list, 3));
+    clock.t += 3000;
+    await send(listeners, { type: "plain-click", url: "https://cdn.test/d.zip" }, from(list, 3));
+    clock.t += 100;
+    assert.deepEqual(await held(listeners, answer("https://cdn.test/d.zip", zip)), { cancel: true }, `${key}: Firefox, a plain click in the same tab`);
+    assert.deepEqual(await held(listeners, answer("https://cdn.test/e.zip", zip, { requestId: "r2" })), {}, `${key}: Firefox, a script's download`);
+  }
+  ok(`${key} chosen: a plain click after a link opened with it is MDM's, there and here; a bot check's download stays the browser's`);
+}
 // The scenario: Delete bypassed link A; the user leaves for the app, changes the key to Alt and
 // returns. A key press asks for the rules and gets Alt: Alt+click B bypasses, a Delete click C
 // is MDM's. Link A's bypass entry doesn't affect them.
@@ -7220,7 +7285,7 @@ for (const here of [true, false]) {
   await t.settle();
   assert.ok(e.defaultPrevented && a.clicks === 0);
   // At the page's start it has the rules refreshed when old (Safari's background sees no downloads).
-  assert.deepEqual(t.sent, [{ type: "rules" }, { type: "link", url: "https://x.test/f/a.zip" }]);
+  assert.deepEqual(t.sent, [{ type: "rules" }, { type: "plain-click", url: "https://x.test/f/a.zip" }, { type: "link", url: "https://x.test/f/a.zip" }]);
   // The address's last name is decoded once for the type. The request keeps the exact link.
   const encoded = "https://x.test/f/Report%2Ez%69p?file=page.html#part";
   assert.ok(t.click(encoded).e.defaultPrevented, "encoded dot and extension");
@@ -7294,11 +7359,12 @@ for (const here of [true, false]) {
       assert.ok(!e.defaultPrevented && a.clicks === 0, `${who}: ${JSON.stringify(keys)}`);
       assert.deepEqual(t.sent.at(-1), { type: "bypass", url: "https://x.test/go?f=c" });
     }
-    // Without Alt nothing changes.
+    // Without Alt the click is the browser's own, and said to be a plain one.
     const said = t.sent.length;
     ({ a, e } = t.click("https://x.test/f/a.zip"));
     await t.settle();
-    assert.ok(!e.defaultPrevented && a.clicks === 0 && t.sent.length === said, `${who}: a plain click`);
+    assert.ok(!e.defaultPrevented && a.clicks === 0, `${who}: a plain click`);
+    assert.deepEqual(t.sent.slice(said), [{ type: "plain-click", url: "https://x.test/f/a.zip" }], `${who}: said once, as plain`);
   }
   ok("Safari: page.js holds a click on a listed file type, never Alt or other types; #332, #1494: Alt said at the press, the link followed in every browser");
 
@@ -7381,7 +7447,8 @@ for (const here of [true, false]) {
   const afterHeld = t.sent.length;
   ({ a, e } = t.click("https://x.test/next.zip"));
   await t.settle();
-  assert.ok(!e.defaultPrevented && t.sent.length === afterHeld, "a lost keyup does not bypass the next click");
+  assert.ok(!e.defaultPrevented, "the next click is the browser's own");
+  assert.deepEqual(t.sent.slice(afterHeld), [{ type: "plain-click", url: "https://x.test/next.zip" }], "a lost keyup does not bypass the next click");
   ok("Delete: a trusted click ends the press, so a lost keyup cannot bypass every later click");
 
   // A rules refresh reaching the page while Delete is held must not clear it (the keydown that
