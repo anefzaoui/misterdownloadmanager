@@ -370,6 +370,55 @@ pub fn program_place(exe: PathBuf) -> PathBuf {
     }
 }
 
+/// The file operations of an update's replacing and of its repair: each is one step, before which
+/// the tests stop it or make it fail (`tests::Disk`).
+mod disk {
+    use std::io::Result;
+    use std::path::Path;
+
+    #[cfg(test)]
+    type Before = Box<dyn FnMut(&'static str, &Path, &Path) -> Result<()>>;
+    #[cfg(test)]
+    thread_local! {
+        pub static BEFORE: std::cell::RefCell<Option<Before>> = const { std::cell::RefCell::new(None) };
+    }
+
+    #[cfg_attr(not(test), allow(unused_variables, clippy::unnecessary_wraps))]
+    fn before(step: &'static str, from: &Path, to: &Path) -> Result<()> {
+        #[cfg(test)]
+        if let Some(before) = BEFORE.with_borrow_mut(|b| b.as_mut().map(|b| b(step, from, to))) {
+            return before;
+        }
+        Ok(())
+    }
+
+    pub fn rename(from: &Path, to: &Path) -> Result<()> {
+        before("rename", from, to)?;
+        std::fs::rename(from, to)
+    }
+
+    pub fn copy(from: &Path, to: &Path) -> Result<()> {
+        before("copy", from, to)?;
+        #[cfg(test)]
+        {
+            let whole = std::fs::read(from)?;
+            std::fs::write(to, &whole[..whole.len() / 2])?;
+            before("copy, half written", from, to)?;
+        }
+        std::fs::copy(from, to).map(|_| ())
+    }
+
+    pub fn remove_file(path: &Path) -> Result<()> {
+        before("remove", path, path)?;
+        std::fs::remove_file(path)
+    }
+
+    pub fn create_dir_all(path: &Path) -> Result<()> {
+        before("create folder", path, path)?;
+        std::fs::create_dir_all(path)
+    }
+}
+
 /// Put every file of folder `new` into `target` (the program's folder), keeping `keep` (a
 /// portable copy's `data`). A file already there (the running programs too, which Windows lets
 /// move on the same drive) is first moved into [`REPLACED`], by its path from `target`. When one
@@ -380,8 +429,8 @@ pub fn replace_files(new: &Path, target: &Path, keep: &[&str]) -> Result<(), Err
     if done.is_err() {
         for (to, old) in landed.into_iter().rev() {
             let undone = match old {
-                Some(old) => std::fs::rename(old, &to),
-                None => std::fs::remove_file(&to),
+                Some(old) => disk::rename(&old, &to),
+                None => disk::remove_file(&to),
             };
             if let Err(e) = undone
                 && e.kind() != std::io::ErrorKind::NotFound
@@ -408,20 +457,20 @@ fn replace_in(
         }
         let (from, to, old) = (entry.path(), target.join(&name), replaced.join(&name));
         if from.is_dir() {
-            std::fs::create_dir_all(&to)?;
+            disk::create_dir_all(&to)?;
             replace_in(&from, &to, &old, &[], landed)?;
             continue;
         }
         if to.exists() {
-            std::fs::create_dir_all(replaced)?;
-            let _ = std::fs::remove_file(&old);
-            std::fs::rename(&to, &old)?;
+            disk::create_dir_all(replaced)?;
+            let _ = disk::remove_file(&old);
+            disk::rename(&to, &old)?;
             landed.push((to.clone(), Some(old)));
         } else {
             landed.push((to.clone(), None));
         }
-        if std::fs::rename(&from, &to).is_err() {
-            std::fs::copy(&from, &to)?;
+        if disk::rename(&from, &to).is_err() {
+            disk::copy(&from, &to)?;
         }
     }
     Ok(())
@@ -437,9 +486,9 @@ pub fn clear_replaced(dir: &Path) {
             if entry.file_type().is_ok_and(|t| t.is_dir()) {
                 clear(&old, &new);
             } else if std::fs::symlink_metadata(&new).is_ok() {
-                let _ = std::fs::remove_file(&old);
+                let _ = disk::remove_file(&old);
             } else {
-                let _ = std::fs::rename(&old, &new);
+                let _ = disk::rename(&old, &new);
             }
         }
         // Only once it is empty.
@@ -1055,6 +1104,311 @@ Connection: close
             ])
         );
         assert!(!target.join(REPLACED).exists());
+    }
+
+    /// The disk a test's update runs on.
+    #[derive(Clone, Copy, Debug)]
+    struct Disk {
+        /// False: FAT32 and exFAT, where a file has one name only.
+        hard_links: bool,
+        /// The update's folder is on another drive: its files are copied, not moved.
+        other_drive: bool,
+        /// The program's name can't be given to another file while it runs (Windows, for a file
+        /// with one name).
+        busy: bool,
+    }
+
+    const NTFS: Disk = Disk {
+        hard_links: true,
+        other_drive: false,
+        busy: false,
+    };
+    const DISKS: [Disk; 3] = [
+        NTFS,
+        Disk {
+            other_drive: true,
+            ..NTFS
+        },
+        Disk {
+            hard_links: false,
+            other_drive: true,
+            busy: false,
+        },
+    ];
+
+    /// What a step met: nothing, the computer's end (nothing after it runs), or an error.
+    #[derive(Clone, Copy, PartialEq, Debug)]
+    enum Meets {
+        End,
+        Error,
+        /// From this step on nothing more fits.
+        FullDisk,
+    }
+
+    /// Run `work` on `disk` until step number `at` (from 0), which meets `what`. The result, or
+    /// None when it was ended there; and the step met, None when there are fewer.
+    fn until<T>(
+        disk: Disk,
+        what: Meets,
+        at: usize,
+        work: impl FnOnce() -> T,
+    ) -> (Option<T>, Option<String>) {
+        let met = std::rc::Rc::new(std::cell::RefCell::new(None));
+        let (seen, mut step) = (met.clone(), 0);
+        disk::BEFORE.set(Some(Box::new(move |name, from, to| {
+            let here = step == at;
+            let after = step >= at;
+            step += 1;
+            if here {
+                *seen.borrow_mut() = Some(format!("{at}: {name} {}", to.display()));
+            }
+            match what {
+                Meets::End if here => std::panic::resume_unwind(Box::new("ended")),
+                Meets::Error if here => return Err(std::io::ErrorKind::PermissionDenied.into()),
+                Meets::FullDisk if after && (name.starts_with("copy") || name == "write") => {
+                    return Err(std::io::ErrorKind::StorageFull.into());
+                }
+                _ => {}
+            }
+            if name == "hard link" && !disk.hard_links {
+                return Err(std::io::ErrorKind::Unsupported.into());
+            }
+            if name == "rename" {
+                if disk.other_drive && from.components().any(|c| c.as_os_str() == "updates") {
+                    return Err(std::io::ErrorKind::CrossesDevices.into());
+                }
+                let program = to
+                    .file_name()
+                    .is_some_and(|n| PROGRAMS.iter().any(|p| n == *p));
+                if disk.busy && program && to.parent().unwrap().ends_with("app") && to.exists() {
+                    return Err(std::io::ErrorKind::PermissionDenied.into());
+                }
+            }
+            Ok(())
+        })));
+        let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(work));
+        disk::BEFORE.set(None);
+        let met = met.borrow_mut().take();
+        (done.ok(), met)
+    }
+
+    /// The program's name in the zips and in the tar.gz.
+    const PROGRAMS: [&str; 2] = ["misterdownloadmanager.exe", "misterdownloadmanager"];
+
+    /// A portable copy in `app` and its update unpacked in `updates/new`, as the Windows zip's
+    /// (`program` 0) or the Linux tar.gz's (1): the folder as it is, and as it is once updated.
+    #[allow(clippy::type_complexity)]
+    fn portable_copy(
+        root: &Path,
+        program: usize,
+    ) -> (
+        PathBuf,
+        PathBuf,
+        Vec<(String, String)>,
+        Vec<(String, String)>,
+    ) {
+        let (new, app) = (root.join("updates/new"), root.join("app"));
+        let both: &[&str] = if program == 0 {
+            &[
+                "misterdownloadmanager-nmhost.exe",
+                "LICENSE.txt",
+                "extension/chromium/background.js",
+            ]
+        } else {
+            &[
+                "misterdownloadmanager-nmhost",
+                "mdm-firefox.xpi",
+                "extension-chromium/background.js",
+            ]
+        };
+        for name in both.iter().chain([&PROGRAMS[program]]) {
+            write(&app, &[(name, "the old file")]);
+            write(&new, &[(name, "the new file")]);
+        }
+        write(&app, &THEIRS);
+        // Only in the new version: one before the program's name and one after it.
+        let added = [("ffmpeg/ffmpeg.zip", "added"), ("zz-added.txt", "added")];
+        write(&new, &added);
+        let before = files(&app);
+        let mut after = before.clone();
+        for (_, text) in after.iter_mut().filter(|(_, t)| t == "the old file") {
+            *text = "the new file".into();
+        }
+        after.extend(expect(&added));
+        after.sort();
+        (new, app, before, after)
+    }
+
+    /// The program is there and whole, as it was or as the update brings it: MDM starts.
+    fn starts(app: &Path, program: usize) -> Result<(), String> {
+        match std::fs::read_to_string(app.join(PROGRAMS[program])) {
+            Ok(t) if t == "the old file" || t == "the new file" => Ok(()),
+            Ok(t) => Err(format!("the program is {t:?}")),
+            Err(e) => Err(format!("no program ({e})")),
+        }
+    }
+
+    /// The computer stops (a power cut, MDM ended) at any step of a portable copy's update, or at
+    /// any step of the repair that follows: the program is there and whole, and the next start
+    /// leaves one version's files, never some of each, and nothing of the person's touched.
+    #[test]
+    fn an_update_stopped_at_any_step_leaves_a_program_that_starts() {
+        let mut wrong = Vec::new();
+        for (disk, program) in DISKS.into_iter().flat_map(|d| [(d, 0), (d, 1)]) {
+            'steps: for at in 0.. {
+                for again in 0.. {
+                    let root = tempfile::tempdir().unwrap();
+                    let (new, app, before, after) = portable_copy(root.path(), program);
+                    let (_, step) = until(disk, Meets::End, at, || {
+                        replace_files(&new, &app, &["data"])
+                    });
+                    let mut check = |when: &str, whole: bool| {
+                        let now = files(&app);
+                        let what = match starts(&app, program) {
+                            Err(e) => e,
+                            Ok(()) if whole && now != before && now != after => {
+                                format!("files of both versions: {now:?}")
+                            }
+                            Ok(()) => return,
+                        };
+                        let step = step.as_deref().unwrap_or("none").replace('\\', "/");
+                        let step =
+                            step.replace(&root.path().display().to_string().replace('\\', "/"), "");
+                        wrong.push(format!(
+                            "{} on {disk:?}, stopped before step {step}{when}: {what}",
+                            PROGRAMS[program]
+                        ));
+                    };
+                    check("", false);
+                    let (_, repair) = until(disk, Meets::End, again, || clear_replaced(&app));
+                    check(", and the next start's repair too", false);
+                    clear_replaced(&app);
+                    check(", then started", true);
+                    if step.is_none() {
+                        assert_eq!(files(&app), after, "{disk:?}: an update that isn't stopped");
+                    }
+                    if repair.is_none() {
+                        if step.is_none() {
+                            break 'steps;
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+        wrong.dedup();
+        assert!(
+            wrong.is_empty(),
+            "{} stops:\n{}",
+            wrong.len(),
+            wrong.join("\n")
+        );
+    }
+
+    /// Any one step fails (an antivirus holds a file), or the disk is full from a step on: the
+    /// update is in place whole, or it says it failed and the folder is as it was.
+    #[test]
+    fn an_update_with_a_failing_step_or_a_full_disk_leaves_one_version() {
+        for (disk, program) in DISKS.into_iter().flat_map(|d| [(d, 0), (d, 1)]) {
+            for what in [Meets::Error, Meets::FullDisk] {
+                for at in 0.. {
+                    let root = tempfile::tempdir().unwrap();
+                    let (new, app, before, after) = portable_copy(root.path(), program);
+                    let (done, step) =
+                        until(disk, what, at, || replace_files(&new, &app, &["data"]));
+                    let at = format!("{what:?} on {disk:?} at step {step:?}: {done:?}");
+                    starts(&app, program).unwrap_or_else(|e| panic!("{at}: {e}"));
+                    let want = if done.unwrap().is_ok() { after } else { before };
+                    clear_replaced(&app);
+                    assert_eq!(files(&app), want, "{at}");
+                    if step.is_none() {
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    /// The same with real programs running from the folder, MDM's and the browser's host, which
+    /// is what Windows lets be moved but not replaced: MDM ended at any step, what is left starts.
+    #[cfg(any(windows, target_os = "linux"))]
+    #[test]
+    fn a_running_copys_update_stopped_at_any_step_leaves_a_program_that_starts() {
+        use std::process::{Command, Stdio};
+        let (program, host) = if cfg!(windows) {
+            (PROGRAMS[0], "misterdownloadmanager-nmhost.exe")
+        } else {
+            (PROGRAMS[1], "misterdownloadmanager-nmhost")
+        };
+        // A shell: it waits while its input is open, and `exit 7` says that it started.
+        let shell = if cfg!(windows) {
+            let system = std::env::var_os("SystemRoot").unwrap();
+            std::fs::read(Path::new(&system).join("System32").join("cmd.exe")).unwrap()
+        } else {
+            std::fs::read("/bin/sh").unwrap()
+        };
+        let new_shell = [&shell[..], b"the new version"].concat();
+        let put = |path: &Path, bytes: &[u8]| {
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, bytes).unwrap();
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+            }
+        };
+        let run = |path: &Path| {
+            Command::new(path)
+                .stdin(Stdio::piped())
+                .stdout(Stdio::null())
+                .spawn()
+                .unwrap()
+        };
+        let mut wrong = Vec::new();
+        for at in 0.. {
+            let root = tempfile::tempdir().unwrap();
+            let (new, app) = (root.path().join("updates/new"), root.path().join("app"));
+            for name in [program, host] {
+                put(&app.join(name), &shell);
+                put(&new.join(name), &new_shell);
+            }
+            let (mut mdm, mut browsers) = (run(&app.join(program)), run(&app.join(host)));
+            let (_, step) = until(NTFS, Meets::End, at, || replace_files(&new, &app, &[]));
+            mdm.kill().unwrap();
+            mdm.wait().unwrap();
+            let started = Command::new(app.join(program))
+                .args([if cfg!(windows) { "/c" } else { "-c" }, "exit 7"])
+                .status()
+                .map(|s| s.code());
+            // The browser still runs its host at the next start, and has ended by the one after.
+            clear_replaced(&app);
+            let first = [program, host].map(|n| std::fs::read(app.join(n)).ok());
+            browsers.kill().unwrap();
+            browsers.wait().unwrap();
+            clear_replaced(&app);
+            let left = std::fs::read_dir(&app).unwrap().count();
+            let whole = first[0] == first[1]
+                && (first[0].as_ref() == Some(&shell) || first[0].as_ref() == Some(&new_shell));
+            if !matches!(started, Ok(Some(7))) || !whole || left != 2 {
+                let sizes = first.each_ref().map(|f| f.as_ref().map(Vec::len));
+                wrong.push(format!(
+                    "stopped before step {step:?}: started {started:?}; the program and the host \
+                     after the next start: {sizes:?} bytes of {} or {}; {left} names left",
+                    shell.len(),
+                    new_shell.len()
+                ));
+            }
+            if step.is_none() {
+                assert_eq!(first[0].as_ref(), Some(&new_shell));
+                break;
+            }
+        }
+        assert!(
+            wrong.is_empty(),
+            "{} stops:\n{}",
+            wrong.len(),
+            wrong.join("\n")
+        );
     }
 
     /// Earlier versions' updates left `<name>.old` files: only the package's own go, beside what replaced
