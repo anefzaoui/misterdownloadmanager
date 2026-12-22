@@ -7174,6 +7174,11 @@ async fn receive_all(
 ) -> Result<Option<u64>, Error> {
     let (mut from, mut to, mut overlap, mut whole) = (from, to, overlap, whole);
     let mut body = body;
+    // The probe's body (`whole`) is read once its part file is ready, which a phone's shared
+    // storage took 2 s for: what the server sent meanwhile came in a burst, and counted from
+    // the first read it made one connection "able to do" five times the server's pace. Every
+    // connection at that pace was then slow and reconnected every 2 s, giving up the one
+    // connection a server allowed (#2547). Counted from the answer, as the bytes came.
     // Keep one Pace across bounded requests of the same segment so short chunks
     // still accumulate into the 2 s slow-connection shedding window.
     let mut pace = match ctx.probe_answered.filter(|_| whole) {
