@@ -1579,6 +1579,9 @@ Released on 2026-12-14: everything below is in version 0.6.0.
   ([#2207](https://github.com/anefzaoui/misterdownloadmanager/issues/2207))
 - ✅ Scheduler: a clock that goes back no longer runs every schedule time at once
 - ✅ Browser add-on: each Alt+click on the same link leaves its download to the browser
+- ✅ Browser add-on: a window a page fills or uses itself stays open when MDM takes the file its
+  form is answered with; only a tab opened just for the download closes
+  ([#3601](https://github.com/anefzaoui/misterdownloadmanager/issues/3601))
 - ✅ Browser add-on: a media row whose page changed says it is gone
 - ✅ Browser add-on: Hide on this video follows the video in a reused feed player
 - ✅ Browser add-on: a full list of streams keeps each frame's first one
