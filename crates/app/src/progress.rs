@@ -107,6 +107,8 @@ struct Strip {
     top: f32,
     /// How many pixels wide it is.
     cols: usize,
+    /// Its first column is the right one (a right-to-left interface).
+    rtl: bool,
     ppp: f32,
     /// Each row of pixels' colours: not here yet, here, a connection's start.
     rows: Vec<[Color32; 3]>,
@@ -132,14 +134,19 @@ impl Strip {
         fill(p, x0 + 512.0, y0, x0 + 512.0, y0 + 14.0, border);
         let ppp = p.pixels_per_point();
         let px = |v: f32| (v * ppp).round();
-        let (left, top) = (px(x0 + 1.0), px(y0 + 1.0));
-        let cols = (px(x0 + 512.0) - left).max(1.0) as usize;
-        let rows = (px(y0 + 14.0) - top).max(1.0) as usize;
+        let inside = winui::rect(Rect::from_min_max(
+            pos2(x0 + 1.0, y0 + 1.0),
+            pos2(x0 + 512.0, y0 + 14.0),
+        ));
+        let (left, top) = (px(inside.left()), px(inside.top()));
+        let cols = (px(inside.right()) - left).max(1.0) as usize;
+        let rows = (px(inside.bottom()) - top).max(1.0) as usize;
         let s = &crate::theme::colors().segments;
         let mut strip = Strip {
             left,
             top,
             cols,
+            rtl: winui::rtl(),
             ppp,
             rows: (0..rows)
                 .map(|y| [&s.missing, &s.done, &s.start].map(|c| shade(c, y, rows)))
@@ -161,6 +168,11 @@ impl Strip {
         if b < a {
             return;
         }
+        let (a, b) = if self.rtl {
+            (self.cols - 1 - b, self.cols - 1 - a)
+        } else {
+            (a, b)
+        };
         let at =
             |x: usize, y: usize| egui::pos2(self.left + x as f32, self.top + y as f32) / self.ppp;
         for (y, colours) in self.rows.iter().enumerate() {
@@ -3898,10 +3910,15 @@ mod segment_tests {
     }
 
     /// #3646: the connections bar is drawn in the screen's own pixels: a connection's fill ends
-    /// at the pixel its bytes reach, and the shading has a colour for each row of pixels.
+    /// at the pixel its bytes reach, and the shading has a colour for each row of pixels. It runs
+    /// from the right in a right-to-left language.
     #[test]
     fn the_connections_bar_uses_every_pixel_of_the_screen() {
-        for scale in [1.0f32, 1.25, 1.5, 2.0] {
+        for (scale, rtl) in [1.0f32, 1.25, 1.5, 2.0]
+            .into_iter()
+            .flat_map(|s| [(s, false), (s, true)])
+        {
+            let _surface = winui::Surface::enter_if(rtl, 0.0, 548.0);
             let ctx = lettered();
             let item = receiving();
             // One connection from the start, a little past a fifth of the file.
@@ -3911,15 +3928,21 @@ mod segment_tests {
             });
             let drawn = crate::pixels::drawn(&shapes, scale);
             let px = |v: f32| (v * scale).round() as i32;
-            let (left, right) = (px(18.0), px(529.0));
-            let (top, bottom) = (px(250.0), px(263.0));
+            let inside = winui::rect(Rect::from_min_max(pos2(18.0, 250.0), pos2(529.0, 263.0)));
+            let (top, bottom) = (px(inside.top()), px(inside.bottom()));
             let row = top + (bottom - top) / 2;
-            let empty = drawn[&(right - 1, row)];
-            let end = (left..right).find(|x| drawn[&(*x, row)] == empty).unwrap();
-            let reach = (done / 5110.0 * f64::from(right - left)).floor() as i32;
-            assert_eq!(end - left, reach, "{scale}: where the fill ends");
+            // Its columns from the file's first byte to its last.
+            let mut along: Vec<i32> = (px(inside.left())..px(inside.right())).collect();
+            if rtl {
+                along.reverse();
+            }
+            let empty = drawn.get(&(along[along.len() - 1], row));
+            let end = along.iter().position(|x| drawn.get(&(*x, row)) == empty);
+            let reach = (done / 5110.0 * along.len() as f64).floor() as usize;
+            assert_eq!(end, Some(reach), "{scale}, rtl {rtl}: where the fill ends");
             // The shading down a filled column: as many steps as rows of pixels.
-            let column: Vec<Color32> = (top..bottom).map(|y| drawn[&(end - 1, y)]).collect();
+            let filled = along[reach - 1];
+            let column: Vec<Color32> = (top..bottom).map(|y| drawn[&(filled, y)]).collect();
             let doubled = column.windows(2).filter(|w| w[0] == w[1]).count();
             assert_eq!(doubled, 0, "{scale}: rows drawn twice in {column:?}");
         }
