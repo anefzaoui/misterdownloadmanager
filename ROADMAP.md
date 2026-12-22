@@ -1326,8 +1326,6 @@ Released on 2026-12-14: everything below is in version 0.6.0.
   and the grip holds still as the button's quality arrives
   ([#2635](https://github.com/anefzaoui/misterdownloadmanager/pull/2635); thanks to
   [@Loukious](https://github.com/Loukious)!)
-- ✅ The Download video button in Firefox: its ✕ is inside its frame again
-  ([#3249](https://github.com/anefzaoui/misterdownloadmanager/issues/3249))
 - ✅ Every pull request and every change to main is scanned for signs of a tampered commit: code
   hidden at the end of long lines, scripts that run on install or when a folder opens, files that
   aren't what their name says and known indicators; main's whole history once a week
@@ -3777,6 +3775,8 @@ These ship in the next version.
 - ✅ macOS: the Delete key (⌫) removes the selected downloads, with Shift their files too (both ask
   first), and the menus show that key
   ([#3562](https://github.com/anefzaoui/misterdownloadmanager/issues/3562))
+- ✅ The Download video button in Firefox: its ✕ is inside its frame again
+  ([#3249](https://github.com/anefzaoui/misterdownloadmanager/issues/3249))
 - ✅ Release: each release tag signs the Android app on GitHub's runners and puts its APKs and
   their checksums on the GitHub release by itself (the website's APK button follows), the Google
   Play bundle kept for its upload; the maintainer's computer signs only as a fallback
