@@ -1391,7 +1391,11 @@ fn chromium_line(
         // i18n: a check of Test browser integration (Windows): Chrome and Edge can't start MDM's small helper program (misterdownloadmanager-nmhost); what happened shows on the line under it
         text: crate::i18n::t("Chrome and Edge can't start the helper program").to_owned(),
         why: Some("host-failed"),
-        detail: Some(error),
+        // One short line: what ComSpec says when that is what's wrong (the log has the error).
+        detail: Some(match comspec.filter(|c| !c.is_empty()) {
+            Some(c) if !is_prompt => format!("ComSpec = {}", c.to_string_lossy()),
+            _ => error,
+        }),
         how: Some(how),
         browser: None,
     }
@@ -1432,8 +1436,11 @@ mod tests {
         let answers = script("answers", "type answer.bin");
         let ends = script("ends", "exit 3");
         let words = script("words", "echo Welcome to this computer");
-        // Waits for a line that never comes: it ends once its input closes.
-        let silent = script("silent", "set /p line=");
+        // Takes the question and says nothing: it ends once its input closes.
+        let silent = script(
+            "silent",
+            ":again\r\nset /p line=\r\nif not errorlevel 1 goto again",
+        );
         let prompt = crate::win32::command_prompt();
         let started = |comspec: Option<&str>, program: &std::path::Path, secs| {
             crate::win32::try_host_as_chromium(
@@ -1496,6 +1503,11 @@ mod tests {
         }
         for wrong in [None, Some(""), Some(r"C:\Windows\System32\cmd.exe;")] {
             let c = line(Err("not found"), wrong);
+            let said = match wrong {
+                Some(w) if !w.is_empty() => format!("ComSpec = {w}"),
+                _ => "not found".to_owned(),
+            };
+            assert_eq!(c.detail, Some(said));
             let how = c.how.as_ref().unwrap();
             assert!(
                 how.contains(r"Set ComSpec to C:\Windows\System32\cmd.exe,"),

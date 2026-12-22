@@ -11694,7 +11694,6 @@ pub fn try_host_as_chromium(
     let comspec = comspec
         .filter(|c| !c.is_empty())
         .ok_or("ComSpec is not set")?;
-    let said_as = |e: String| format!("{}: {e}", comspec.to_string_lossy());
     let answers_at = format!(r"\\.\pipe\mdm.hosttry.out.{id}");
     let questions_at = format!(r"\\.\pipe\mdm.hosttry.in.{id}");
     let mut answers = pipe(&answers_at, PIPE_ACCESS_INBOUND)?;
@@ -11711,7 +11710,9 @@ pub fn try_host_as_chromium(
         cmd.current_dir(folder);
     }
     no_console(&mut cmd);
-    let mut child = cmd.spawn().map_err(|e| said_as(e.to_string()))?;
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| format!("{}: {e}", comspec.to_string_lossy()))?;
 
     let until = std::time::Instant::now() + limit;
     let question = mdm_ipc::extension::HOST_CHECK.as_bytes();
@@ -11762,7 +11763,7 @@ pub fn try_host_as_chromium(
         let _ = child.kill();
         let _ = child.wait();
     }
-    result.map_err(said_as)
+    result
 }
 
 /// What `heard`, the native host's output so far, amounts to: None while its first message isn't
