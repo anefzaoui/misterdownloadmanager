@@ -873,6 +873,8 @@ GET|HEAD /gen/{size}[/{name}]?seed=N&<file params>&<faults>   size: 12345, 64K, 
     nodes=N        a CDN in front of N copies (as node=): request n gets copy (n-1) mod N
     node_bytes=1   with node= or nodes=: each copy but the first has bytes of its own (another
                    version at the same size), not the same bytes
+    node_validators=weak|none  with node= or nodes=: each copy but the first sends a weak ETag,
+                   or neither ETag nor Last-Modified
     digest=1       x-oss-hash-crc64ecma on every answer: the file's version, the same on every
                    copy (a stand-in value, not the bytes' CRC; etag_change_every changes it)
     content_md5=wrong|BASE64  a whole file's answer (200) carries that Content-MD5: wrong is the
@@ -908,6 +910,9 @@ GET|HEAD /gen/{size}[/{name}]?seed=N&<file params>&<faults>   size: 12345, 64K, 
     refuse_browsers=1  a bot check that refuses whatever claims to be a browser (a User-Agent with
                    Mozilla/) on any connection, the browser-like one too, and lets programs that
                    say what they are through: 403 with cf-mitigated: challenge (SourceForge's, #1422)
+    drop_browsers=1    the connection of a request whose User-Agent has Mozilla/ closes before any
+                   answer (Hetzner's speed test files, #3470)
+    drop_agent=TEXT    the same when the User-Agent contains TEXT
     js_challenge=MS  a bot check passed by running its script (Cloudflare's "Just a moment...",
                    #1494): 403 with cf-mitigated: challenge and a page whose script, after MS ms,
                    sets the cookie mdm_lab_clearance=1 and loads the address again; with that
@@ -2055,13 +2060,26 @@ pub(crate) async fn serve(
         shared.record(entry, 403, "fault:browser_only");
         return challenge();
     }
+    let a_browsers_name = entry
+        .user_agent
+        .as_deref()
+        .is_some_and(|ua| ua.contains("Mozilla/"));
+    let drop_agent = f.drop_agent.as_deref().is_some_and(|text| {
+        let agent = entry.user_agent.as_deref();
+        agent.is_some_and(|ua| ua.contains(text))
+    });
+    let dropped = match f.drop_browsers == Some(true) && a_browsers_name {
+        true => Some("fault:drop_browsers"),
+        false => drop_agent.then_some("fault:drop_agent"),
+    };
+    if let Some(fault) = dropped {
+        shared.record(entry, 0, fault);
+        // A body that fails at once: hyper closes the connection before it sends the headers.
+        let cut = Err::<Bytes, _>(io::Error::other(fault));
+        return Response::new(Body::from_stream(futures::stream::iter([cut])));
+    }
     // SourceForge's (#1422): a browser's name on whatever connection, refused.
-    if f.refuse_browsers == Some(true)
-        && entry
-            .user_agent
-            .as_deref()
-            .is_some_and(|ua| ua.contains("Mozilla/"))
-    {
+    if f.refuse_browsers == Some(true) && a_browsers_name {
         shared.record(entry, 403, "fault:refuse_browsers");
         return challenge();
     }
@@ -2211,10 +2229,15 @@ pub(crate) async fn serve(
         Some(k) => (n - 1) % k,
         None => f.node.unwrap_or(0),
     };
-    let etag = etag.map(|e| match node {
-        0 => e,
-        n => format!("{}-n{n}\"", e.trim_end_matches('"')),
+    // `node_validators`: another copy's weak ETag, or no validators at all.
+    let node_validators = f.node_validators.as_deref().filter(|_| node != 0);
+    let etag = etag.and_then(|e| match (node, node_validators) {
+        (0, _) => Some(e),
+        (_, Some("none")) => None,
+        (n, Some("weak")) => Some(format!("W/{}-n{n}\"", e.trim_end_matches('"'))),
+        (n, _) => Some(format!("{}-n{n}\"", e.trim_end_matches('"'))),
     });
+    let dated = node_validators != Some("none");
     let last_modified = httpdate::fmt_http_date(
         UNIX_EPOCH + Duration::from_secs(1_790_000_000 + generation * 60 + node * 12),
     );
@@ -2223,7 +2246,7 @@ pub(crate) async fn serve(
     let if_range_ok = entry
         .if_range
         .as_deref()
-        .is_none_or(|v| Some(v) == etag.as_deref() || v == last_modified);
+        .is_none_or(|v| Some(v) == etag.as_deref() || (dated && v == last_modified));
     let mut range = None;
     // A syntactically invalid Range is ignored (RFC 9110 §14.2), as is a multi-range request.
     if f.no_range != Some(true)
@@ -2284,7 +2307,9 @@ pub(crate) async fn serve(
         if no_length.is_none() {
             builder = builder.header(header::CONTENT_LENGTH, end - start);
         }
-        builder = builder.header(header::LAST_MODIFIED, &last_modified);
+        if dated {
+            builder = builder.header(header::LAST_MODIFIED, &last_modified);
+        }
     }
     if f.no_range != Some(true) && !q.endless {
         builder = builder.header(header::ACCEPT_RANGES, "bytes");

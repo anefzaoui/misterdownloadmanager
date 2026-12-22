@@ -413,9 +413,10 @@ class MainActivity : GameActivity() {
                 return
             }
             intent?.getStringExtra(TEST_DOWNLOAD)?.let {
-                // The browser's every icon on one page, for the review of their pictures.
-                if (it == "show:browser-icons") {
-                    startActivity(Intent(this, BrowserActivity::class.java).putExtra(Browser.EXTRA_SHOW, "icons"))
+                // The browser's every icon on one page, for the review of their pictures; its
+                // settings page as Settings → Browser opens it (the smoke test: no page under it).
+                if (it == "show:browser-icons" || it == "show:browser-settings") {
+                    startActivity(Intent(this, BrowserActivity::class.java).putExtra(Browser.EXTRA_SHOW, it.removePrefix("show:browser-")))
                     return
                 }
                 nativeTestDownload(it)
@@ -532,12 +533,15 @@ class MainActivity : GameActivity() {
 
     /**
      * The app's first frame is drawn ([Platform]'s `ready`, and libmdm.so's own report): the
-     * launch screen goes, or the error screen it replaced does.
+     * launch screen goes, or the error screen it replaced does. Two seconds later, out of the
+     * launch's way, the part of WebView's start that needs no main thread runs in the background
+     * (BrowserStart), so the browser's first page waits less.
      */
     fun firstFrame() {
         runOnUiThread {
             Startup.firstFrame()
             findViewById<View>(android.R.id.content)?.invalidate()
+            window.decorView.postDelayed({ BrowserStart.prepare(applicationContext) }, 2000)
         }
     }
 
