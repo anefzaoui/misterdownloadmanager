@@ -869,6 +869,9 @@ GET|HEAD /gen/{size}[/{name}]?seed=N&<file params>&<faults>   size: 12345, 64K, 
                    (text/html), a JSON error (application/json) or a line of text (text/plain)
                    instead of the waiting page: a one-time link asked a second time (#1460)
     html_chunked=1 with html=1 or html_after=N: the page chunked, without a Content-Length
+    picture=1      a 1x1 PNG (200, image/png) instead of the file, every time (#3146)
+    picture_first=1  the first request for this path and query gets that picture, every
+                   later one the file (#3146)
     node=N        another server's copy of the same file: its own ETag and date
     nodes=N        a CDN in front of N copies (as node=): request n gets copy (n-1) mod N
     node_bytes=1   with node= or nodes=: each copy but the first has bytes of its own (another
@@ -910,6 +913,9 @@ GET|HEAD /gen/{size}[/{name}]?seed=N&<file params>&<faults>   size: 12345, 64K, 
     refuse_browsers=1  a bot check that refuses whatever claims to be a browser (a User-Agent with
                    Mozilla/) on any connection, the browser-like one too, and lets programs that
                    say what they are through: 403 with cf-mitigated: challenge (SourceForge's, #1422)
+    drop_browsers=1    the connection of a request whose User-Agent has Mozilla/ closes before any
+                   answer (Hetzner's speed test files, #3470)
+    drop_agent=TEXT    the same when the User-Agent contains TEXT
     js_challenge=MS  a bot check passed by running its script (Cloudflare's "Just a moment...",
                    #1494): 403 with cf-mitigated: challenge and a page whose script, after MS ms,
                    sets the cookie mdm_lab_clearance=1 and loads the address again; with that
@@ -2057,13 +2063,26 @@ pub(crate) async fn serve(
         shared.record(entry, 403, "fault:browser_only");
         return challenge();
     }
+    let a_browsers_name = entry
+        .user_agent
+        .as_deref()
+        .is_some_and(|ua| ua.contains("Mozilla/"));
+    let drop_agent = f.drop_agent.as_deref().is_some_and(|text| {
+        let agent = entry.user_agent.as_deref();
+        agent.is_some_and(|ua| ua.contains(text))
+    });
+    let dropped = match f.drop_browsers == Some(true) && a_browsers_name {
+        true => Some("fault:drop_browsers"),
+        false => drop_agent.then_some("fault:drop_agent"),
+    };
+    if let Some(fault) = dropped {
+        shared.record(entry, 0, fault);
+        // A body that fails at once: hyper closes the connection before it sends the headers.
+        let cut = Err::<Bytes, _>(io::Error::other(fault));
+        return Response::new(Body::from_stream(futures::stream::iter([cut])));
+    }
     // SourceForge's (#1422): a browser's name on whatever connection, refused.
-    if f.refuse_browsers == Some(true)
-        && entry
-            .user_agent
-            .as_deref()
-            .is_some_and(|ua| ua.contains("Mozilla/"))
-    {
+    if f.refuse_browsers == Some(true) && a_browsers_name {
         shared.record(entry, 403, "fault:refuse_browsers");
         return challenge();
     }
@@ -2165,6 +2184,22 @@ pub(crate) async fn serve(
     if f.html == Some(true) || page_now {
         shared.record(entry, 200, "fault:html");
         return web_page(&f, name, size);
+    }
+    let picture_now = f.picture_first == Some(true) && {
+        let key = format!("picture_first:{}?{query}", entry.path);
+        let mut served = shared.link_uses.lock().unwrap();
+        let n = served.entry(key).or_insert(0);
+        *n += 1;
+        *n == 1
+    };
+    if f.picture == Some(true) || picture_now {
+        let outcome = if f.picture == Some(true) {
+            "fault:picture"
+        } else {
+            "fault:picture_first"
+        };
+        shared.record(entry, 200, outcome);
+        return picture();
     }
     let slot = {
         let mut active = shared.active.lock().unwrap();
@@ -2450,6 +2485,16 @@ fn retry_after_value(v: &str) -> Option<HeaderValue> {
         None => v.trim().parse::<u64>().ok()?.to_string(),
     };
     HeaderValue::from_str(&text).ok()
+}
+
+/// A 1x1 PNG (#3146): the picture a server answered a stream piece with, on its own.
+fn picture() -> Response {
+    const PNG: &[u8] = &[
+        137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6,
+        0, 0, 0, 31, 21, 196, 137, 0, 0, 0, 12, 73, 68, 65, 84, 120, 156, 99, 96, 96, 96, 0, 0, 0,
+        4, 0, 1, 246, 23, 56, 85, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
+    ];
+    ([(header::CONTENT_TYPE, "image/png")], PNG).into_response()
 }
 
 /// `html=1`'s page: a sign-in wall, or (with `html_type` or `html_cd`) a file host's waiting page
