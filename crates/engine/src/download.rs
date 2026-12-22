@@ -1180,6 +1180,8 @@ impl Ask<'_> {
                 return Ok(resp);
             };
             let from = resp.url().clone();
+            // An address the client came through by itself counts too.
+            secure |= from.scheme() == "https";
             let mut as_get = matches!(resp.status().as_u16(), 301..=303) || self.post.is_none();
             if let Some(seen) = &self.client.as_get {
                 as_get |= from != asked && seen.contains(&from);

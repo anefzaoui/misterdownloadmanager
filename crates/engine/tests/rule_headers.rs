@@ -186,6 +186,35 @@ async fn from_https_down_to_http() {
     all_carried(&plain, [true, true, true, false, false], "http").await;
 }
 
+/// The same where the only HTTPS address on the way is one no rule names, for a request without
+/// the download's cookie jar (a ZIP's list of files).
+#[tokio::test]
+async fn through_https_and_down_to_http() {
+    let (first, ruled) = (lab().await, lab().await);
+    let secure = LabServer::start(Config {
+        tls: true,
+        ..Config::default()
+    })
+    .await
+    .unwrap();
+    let zip = ruled.url("/zip/files.zip");
+    let then = secure.url(&format!("/logged/redirect?to={}", enc(&zip)));
+    let url = first.url(&format!("/logged/redirect?to={}", enc(&then)));
+    let opts = Options {
+        extra_roots: vec![secure.ca_der().unwrap()],
+        ..opts(rule_for(&ruled))
+    };
+    let listing =
+        mdm_engine::remotezip::list(&url.parse().unwrap(), &HeaderMap::new(), &opts, None).await;
+    assert!(!listing.expect("listed").entries.is_empty());
+    all_carried(&first, [false; 5], "first").await;
+    all_carried(&secure, [false; 5], "https").await;
+    all_carried(&ruled, [true, true, true, false, false], "http").await;
+    for lab in [&first, &secure, &ruled] {
+        assert!(!lab.log().is_empty(), "each address was asked");
+    }
+}
+
 /// A form's answer that redirects to its file: asked for with GET, without the form, as
 /// browsers do, under a rule too.
 #[tokio::test]
