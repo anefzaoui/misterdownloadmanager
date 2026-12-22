@@ -1636,6 +1636,12 @@ pub(crate) mod phonetorrent;
 #[path = "aria2.rs"]
 pub(crate) mod aria2;
 
+#[cfg(test)]
+#[path = "testapp.rs"]
+mod testapp;
+#[cfg(test)]
+use testapp::{TestApp, TestRuntime};
+
 /// Out of sight (hidden to the tray, or minimized, and no other window open: #72, #2446), the
 /// window's memory is given back [`TRIM_QUIET`] after it went (its last frames done, and never
 /// within 5 s of the click that took it away), again 2 minutes after (the clock's ticks page some
@@ -16541,6 +16547,10 @@ impl App {
                         Why::FrozeInDriver => {
                             off("The window froze inside the graphics driver with it")
                         }
+                        // i18n: View → Draw with: a greyed note under "… didn't start here"; why: MDM crashed inside the graphics card's driver while it drew with that graphics system ("it": Direct3D), so MDM draws with OpenGL now
+                        Why::CrashedInDriver => {
+                            off("MDM crashed inside the graphics driver with it")
+                        }
                         // i18n: View → Draw with: a greyed note under "… didn't start here"; why: MDM crashed or was closed while starting with it
                         Why::EndedEarly => off("Its last start ended before its first frame"),
                         // i18n: View → Draw with: a greyed note under "… didn't start here"; why: the graphics card stopped working twice (a driver update or reset)
@@ -20031,6 +20041,11 @@ impl App {
     /// wait for their site's answer (`cnl.ask`). The window comes up for either, once a minute
     /// for one site.
     fn poll_cnl(&mut self, ctx: &egui::Context) {
+        #[cfg(target_os = "android")]
+        {
+            crate::phonebrowser::note_click_n_load(self.settings.cnl_on, &self.settings.cnl_sites);
+            self.cnl.arrived(crate::phonebrowser::take_click_n_load());
+        }
         let (links, raise) = self.cnl.take(&self.settings.cnl_sites);
         if raise {
             self.show_window(ctx);
@@ -23225,6 +23240,11 @@ impl App {
 impl Drop for App {
     /// Exit, a closed window that quits, a headless run's end: [`App::finish`].
     fn drop(&mut self) {
+        // A test's ends with its test and leaves nothing: no list saved, nothing waited for
+        // (`TestApp`); its threads end as their channels close, as here.
+        if cfg!(test) {
+            return;
+        }
         // macOS ends the program right after this when it quits MDM itself (Cmd+Q, MDM → Quit,
         // the Dock's Quit, logging out): eframe drops the app on the way, and `main` never
         // gets its turn to say the exit was clean (#1125).
@@ -25268,13 +25288,7 @@ mod duplicate_tests {
 mod add_batch_tests {
     use super::*;
 
-    fn app() -> std::mem::ManuallyDrop<App> {
-        let rt = Box::leak(Box::new(
-            tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build()
-                .unwrap(),
-        ));
+    fn app() -> TestApp {
         let loaded = store::Loaded {
             next_id: 1,
             items: Vec::new(),
@@ -25282,14 +25296,7 @@ mod add_batch_tests {
             settings: Settings::default(),
             queues: Vec::new(),
         };
-        let (_, commands) = std::sync::mpsc::channel();
-        std::mem::ManuallyDrop::new(App::assemble(
-            &egui::Context::default(),
-            rt.handle().clone(),
-            commands,
-            loaded,
-            crate::Start::Shown,
-        ))
+        TestApp::new(TestRuntime::idle(), loaded, crate::Start::Shown)
     }
 
     /// Seed a real completed browser lookup without starting yt-dlp.
@@ -25497,7 +25504,7 @@ mod add_batch_tests {
 
     /// A run without a window (`--headless`), its videos in a folder of the test's own; a choice
     /// waits in the main queue (nothing starts, no yt-dlp runs).
-    fn headless_app(root: &std::path::Path) -> std::mem::ManuallyDrop<App> {
+    fn headless_app(root: &std::path::Path) -> TestApp {
         let mut app = app();
         app.headless = true;
         app.downloads = root.to_path_buf();
@@ -25705,13 +25712,7 @@ mod add_batch_tests {
 mod add_checksum_tests {
     use super::*;
 
-    fn app() -> std::mem::ManuallyDrop<App> {
-        let rt = Box::leak(Box::new(
-            tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build()
-                .unwrap(),
-        ));
+    fn app() -> TestApp {
         let loaded = store::Loaded {
             next_id: 1,
             items: Vec::new(),
@@ -25719,14 +25720,7 @@ mod add_checksum_tests {
             settings: Settings::default(),
             queues: Vec::new(),
         };
-        let (_, commands) = std::sync::mpsc::channel();
-        std::mem::ManuallyDrop::new(App::assemble(
-            &egui::Context::default(),
-            rt.handle().clone(),
-            commands,
-            loaded,
-            crate::Start::Shown,
-        ))
+        TestApp::new(TestRuntime::idle(), loaded, crate::Start::Shown)
     }
 
     fn add(checksum: &str) -> ipc::Command {
@@ -26119,13 +26113,7 @@ mod mark_hook_tests {
         }
     }
 
-    fn app() -> std::mem::ManuallyDrop<App> {
-        let rt = Box::leak(Box::new(
-            tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build()
-                .unwrap(),
-        ));
+    fn app() -> TestApp {
         let loaded = store::Loaded {
             next_id: 1,
             items: Vec::new(),
@@ -26133,14 +26121,7 @@ mod mark_hook_tests {
             settings: Settings::default(),
             queues: Vec::new(),
         };
-        let (_, commands) = std::sync::mpsc::channel();
-        std::mem::ManuallyDrop::new(App::assemble(
-            &egui::Context::default(),
-            rt.handle().clone(),
-            commands,
-            loaded,
-            crate::Start::Shown,
-        ))
+        TestApp::new(TestRuntime::idle(), loaded, crate::Start::Shown)
     }
 
     /// The engine's files are marked through the options every download's requests go with
@@ -26730,12 +26711,7 @@ mod access_key_tests {
 
     /// The window's state with three downloads to build the menus of: one unfinished (in the
     /// main queue), one finished, one torrent.
-    fn app() -> std::mem::ManuallyDrop<App> {
-        let rt = Box::leak(Box::new(
-            tokio::runtime::Builder::new_current_thread()
-                .build()
-                .unwrap(),
-        ));
+    fn app() -> TestApp {
         let url = |n: &str| url::Url::parse(&format!("https://example.com/{n}")).unwrap();
         let item = |id, name: &str, category, status| {
             let mut i = Item::new(id, url(name), PathBuf::from(name), category);
@@ -26763,15 +26739,7 @@ mod access_key_tests {
             settings: Settings::default(),
             queues: vec![main, Queue::new("Synchronization queue", true)],
         };
-        let (_, commands) = std::sync::mpsc::channel();
-        // Never dropped: an App saves its list as it goes.
-        std::mem::ManuallyDrop::new(App::assemble(
-            &egui::Context::default(),
-            rt.handle().clone(),
-            commands,
-            loaded,
-            crate::Start::Shown,
-        ))
+        TestApp::new(TestRuntime::idle(), loaded, crate::Start::Shown)
     }
 
     /// Every menu MDM builds, in the states that change them: the menu bar, its menus, the
@@ -27585,17 +27553,11 @@ mod start_disk_tests {
     /// slow machine's first use of what is loaded once (the interface's catalogs).
     const AT_ONCE: Duration = Duration::from_secs(5);
 
-    pub(super) fn app_with(items: Vec<Item>) -> std::mem::ManuallyDrop<App> {
+    pub(super) fn app_with(items: Vec<Item>) -> TestApp {
         app_with_start(items, crate::Start::Shown)
     }
 
-    fn app_with_start(items: Vec<Item>, start: crate::Start) -> std::mem::ManuallyDrop<App> {
-        let rt = Box::leak(Box::new(
-            tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build()
-                .unwrap(),
-        ));
+    fn app_with_start(items: Vec<Item>, start: crate::Start) -> TestApp {
         let loaded = store::Loaded {
             next_id: 100,
             items,
@@ -27603,15 +27565,7 @@ mod start_disk_tests {
             settings: Settings::default(),
             queues: Vec::new(),
         };
-        let (_, commands) = std::sync::mpsc::channel();
-        // Never dropped: an App saves its list as it goes.
-        std::mem::ManuallyDrop::new(App::assemble(
-            &egui::Context::default(),
-            rt.handle().clone(),
-            commands,
-            loaded,
-            start,
-        ))
+        TestApp::new(TestRuntime::idle(), loaded, start)
     }
 
     fn address(name: &str) -> url::Url {
@@ -28191,14 +28145,7 @@ mod start_disk_tests {
     }
 
     /// [`app_with`] on a runtime that runs: the downloads started run their tasks.
-    fn app_running(items: Vec<Item>) -> std::mem::ManuallyDrop<App> {
-        let rt = Box::leak(Box::new(
-            tokio::runtime::Builder::new_multi_thread()
-                .worker_threads(1)
-                .enable_all()
-                .build()
-                .unwrap(),
-        ));
+    fn app_running(items: Vec<Item>) -> TestApp {
         let loaded = store::Loaded {
             next_id: 100,
             items,
@@ -28206,14 +28153,7 @@ mod start_disk_tests {
             settings: Settings::default(),
             queues: Vec::new(),
         };
-        let (_, commands) = std::sync::mpsc::channel();
-        std::mem::ManuallyDrop::new(App::assemble(
-            &egui::Context::default(),
-            rt.handle().clone(),
-            commands,
-            loaded,
-            crate::Start::Shown,
-        ))
+        TestApp::new(TestRuntime::running(1), loaded, crate::Start::Shown)
     }
 
     /// The app's deletes on a disk that answers once the returned guard is dropped (every file
@@ -29198,17 +29138,11 @@ mod redownload_tests {
     /// What the finished file held before its Redownload.
     const OLD: &[u8] = b"the finished file the user had";
 
-    fn runtime() -> &'static tokio::runtime::Runtime {
-        Box::leak(Box::new(
-            tokio::runtime::Builder::new_multi_thread()
-                .worker_threads(2)
-                .enable_all()
-                .build()
-                .unwrap(),
-        ))
+    fn runtime() -> TestRuntime {
+        TestRuntime::running(2)
     }
 
-    fn app_with(rt: &tokio::runtime::Runtime, items: Vec<Item>) -> std::mem::ManuallyDrop<App> {
+    fn app_with(rt: &tokio::runtime::Runtime, items: Vec<Item>) -> TestApp {
         let loaded = store::Loaded {
             next_id: 100,
             items,
@@ -29221,15 +29155,7 @@ mod redownload_tests {
             },
             queues: Vec::new(),
         };
-        let (_, commands) = std::sync::mpsc::channel();
-        // Never dropped: an App saves its list as it goes.
-        std::mem::ManuallyDrop::new(App::assemble(
-            &egui::Context::default(),
-            rt.handle().clone(),
-            commands,
-            loaded,
-            crate::Start::Shown,
-        ))
+        TestApp::on(rt, loaded, crate::Start::Shown)
     }
 
     fn server(rt: &tokio::runtime::Runtime, faults: &str) -> LabServer {
@@ -29296,7 +29222,7 @@ mod redownload_tests {
     /// takes its place under its name. No "data (1).bin", the row keeps its name, nothing said.
     #[test]
     fn redownload_replaces_the_finished_file_as_it_completes() {
-        let rt = runtime();
+        let rt = &runtime();
         let s = server(rt, "");
         let dir = tempfile::tempdir().unwrap();
         let dest = dir.path().join("data.bin");
@@ -29328,7 +29254,7 @@ mod redownload_tests {
     /// finished file as it was; the next one, which completes, still replaces it.
     #[test]
     fn a_failed_redownload_keeps_the_finished_file() {
-        let rt = runtime();
+        let rt = &runtime();
         let s = server(rt, "");
         let dir = tempfile::tempdir().unwrap();
         let dest = dir.path().join("data.bin");
@@ -29356,7 +29282,7 @@ mod redownload_tests {
     /// replaces it then.
     #[test]
     fn a_stopped_redownload_keeps_the_finished_file_until_it_completes() {
-        let rt = runtime();
+        let rt = &runtime();
         let s = server(rt, "");
         let dir = tempfile::tempdir().unwrap();
         let dest = dir.path().join("data.bin");
@@ -29382,7 +29308,7 @@ mod redownload_tests {
     /// Its file moved or deleted since: a plain download to its name.
     #[test]
     fn a_redownload_whose_file_is_gone_downloads_to_its_name() {
-        let rt = runtime();
+        let rt = &runtime();
         let s = server(rt, "");
         let dir = tempfile::tempdir().unwrap();
         let dest = dir.path().join("data.bin");
@@ -29403,7 +29329,7 @@ mod redownload_tests {
     #[test]
     fn a_finished_file_held_open_is_kept_and_the_new_copy_saved_beside_it() {
         use std::os::windows::fs::OpenOptionsExt;
-        let rt = runtime();
+        let rt = &runtime();
         let s = server(rt, "");
         let dir = tempfile::tempdir().unwrap();
         let dest = dir.path().join("data.bin");
@@ -29472,20 +29398,11 @@ mod fresh_address_tests {
     const SIZE: u64 = 2 << 20;
     const SEED: u64 = 7;
 
-    pub(super) fn runtime() -> &'static tokio::runtime::Runtime {
-        Box::leak(Box::new(
-            tokio::runtime::Builder::new_multi_thread()
-                .worker_threads(2)
-                .enable_all()
-                .build()
-                .unwrap(),
-        ))
+    pub(super) fn runtime() -> TestRuntime {
+        TestRuntime::running(2)
     }
 
-    pub(super) fn app_with(
-        rt: &tokio::runtime::Runtime,
-        items: Vec<Item>,
-    ) -> std::mem::ManuallyDrop<App> {
+    pub(super) fn app_with(rt: &tokio::runtime::Runtime, items: Vec<Item>) -> TestApp {
         let loaded = store::Loaded {
             next_id: 100,
             items,
@@ -29498,15 +29415,7 @@ mod fresh_address_tests {
             },
             queues: Vec::new(),
         };
-        let (_, commands) = std::sync::mpsc::channel();
-        // Never dropped: an App saves its list as it goes.
-        std::mem::ManuallyDrop::new(App::assemble(
-            &egui::Context::default(),
-            rt.handle().clone(),
-            commands,
-            loaded,
-            crate::Start::Shown,
-        ))
+        TestApp::on(rt, loaded, crate::Start::Shown)
     }
 
     pub(super) fn get(app: &App, id: u64) -> &Item {
@@ -29630,7 +29539,7 @@ mod fresh_address_tests {
     /// link.
     #[test]
     fn the_browsers_new_link_continues_the_download_whose_link_expired() {
-        let rt = runtime();
+        let rt = &runtime();
         let s = rt
             .block_on(LabServer::start(Config {
                 faults: Faults::parse("rate=2M").unwrap(),
@@ -29692,7 +29601,7 @@ mod fresh_address_tests {
     /// row, the waiting one untouched.
     #[test]
     fn another_file_is_a_download_of_its_own() {
-        let rt = runtime();
+        let rt = &runtime();
         let port = 9;
         let old = url::Url::parse(&format!("http://127.0.0.1:{port}/old/data.bin")).unwrap();
         let dir = tempfile::tempdir().unwrap();
@@ -29731,7 +29640,7 @@ mod fresh_address_tests {
     /// Refresh download address waiting window opens (not Properties).
     #[test]
     fn refresh_download_address_waits_for_one() {
-        let rt = runtime();
+        let rt = &runtime();
         let dir = tempfile::tempdir().unwrap();
         let old = url::Url::parse("http://127.0.0.1:9/old/data.bin").unwrap();
         let mut item = Item::new(1, old, dir.path().join("data.bin"), Category::General);
@@ -29749,7 +29658,7 @@ mod fresh_address_tests {
     /// address, closes the waiting window, and resumes to completion.
     #[test]
     fn refresh_dialog_checks_candidate_link_before_replacing() {
-        let rt = runtime();
+        let rt = &runtime();
         let s = rt
             .block_on(LabServer::start(Config {
                 faults: Faults::parse("rate=2M").unwrap(),
@@ -29891,7 +29800,7 @@ mod fresh_address_tests {
     /// browser isn't opened, and its log says where the address came from.
     #[test]
     fn refresh_finds_a_videos_new_stream_on_its_page() {
-        let rt = runtime();
+        let rt = &runtime();
         let s = rt.block_on(LabServer::start(Config::default())).unwrap();
         let port = s.addr().port();
         let dir = tempfile::tempdir().unwrap();
@@ -29959,7 +29868,7 @@ mod fresh_address_tests {
     /// so is a private window's, or a private row's.
     #[test]
     fn only_the_browsers_hand_off_gives_a_new_address() {
-        let rt = runtime();
+        let rt = &runtime();
         let port = 9;
         let dir = tempfile::tempdir().unwrap();
         let old = url::Url::parse(&format!("http://127.0.0.1:{port}/old/data.bin")).unwrap();
@@ -30005,7 +29914,7 @@ mod fresh_address_tests {
     /// download, and a failed run of it doesn't make it wait by itself.
     #[test]
     fn a_private_row_after_a_restart_stays_apart() {
-        let rt = runtime();
+        let rt = &runtime();
         let port = 9;
         let dir = tempfile::tempdir().unwrap();
         let old = url::Url::parse(&format!("http://127.0.0.1:{port}/old/data.bin")).unwrap();
@@ -30039,7 +29948,7 @@ mod fresh_address_tests {
     /// first one brings the notice that says so, once: the flag is saved with the settings.
     #[test]
     fn a_private_windows_download_is_marked_and_noticed_once() {
-        let rt = runtime();
+        let rt = &runtime();
         let ctx = egui::Context::default();
         let private = |n: u32| ipc::Command {
             private: true,
@@ -30187,7 +30096,7 @@ mod killed_tests {
 
     #[test]
     fn resume_after_a_kill_continues_the_download_under_its_name() {
-        let rt = runtime();
+        let rt = &runtime();
         let (s, url) = server(rt);
         let dir = tempfile::tempdir().unwrap();
         let dest = dir.path().join("data.bin");
@@ -30223,7 +30132,7 @@ mod killed_tests {
     /// first one's part.
     #[test]
     fn a_name_that_is_another_rows_is_still_numbered() {
-        let rt = runtime();
+        let rt = &runtime();
         let (s, url) = server(rt);
         let dir = tempfile::tempdir().unwrap();
         let dest = dir.path().join("data.bin");
@@ -30246,7 +30155,7 @@ mod killed_tests {
     /// copy carries it on from where it was, and leaves the others as they were.
     #[test]
     fn downloads_running_before_a_lost_device_go_on_in_the_new_copy() {
-        let rt = runtime();
+        let rt = &runtime();
         let (s, url) = server(rt);
         let dir = tempfile::tempdir().unwrap();
         let dest = dir.path().join("data.bin");
@@ -30301,13 +30210,7 @@ mod delete_tests {
 
     /// An App over `items` with the settings a 0.5.2 list saved: the box remembered ticked, the
     /// question on or off.
-    fn app_from_052(items: Vec<Item>, confirm: bool) -> std::mem::ManuallyDrop<App> {
-        let rt = Box::leak(Box::new(
-            tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build()
-                .unwrap(),
-        ));
+    fn app_from_052(items: Vec<Item>, confirm: bool) -> TestApp {
         let settings: Settings = serde_json::from_value(serde_json::json!({
             "confirm_delete": confirm,
             "delete_files_too": true,
@@ -30320,15 +30223,7 @@ mod delete_tests {
             settings,
             queues: Vec::new(),
         };
-        let (_, commands) = std::sync::mpsc::channel();
-        // Never dropped: an App saves its list as it goes.
-        std::mem::ManuallyDrop::new(App::assemble(
-            &egui::Context::default(),
-            rt.handle().clone(),
-            commands,
-            loaded,
-            crate::Start::Shown,
-        ))
+        TestApp::new(TestRuntime::idle(), loaded, crate::Start::Shown)
     }
 
     /// Two finished downloads and a stopped one, each with its file on the disk.
@@ -30673,13 +30568,7 @@ mod delete_missing_tests {
         i
     }
 
-    fn app_with_items(items: Vec<Item>, confirm_delete: bool) -> std::mem::ManuallyDrop<App> {
-        let rt = Box::leak(Box::new(
-            tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build()
-                .unwrap(),
-        ));
+    fn app_with_items(items: Vec<Item>, confirm_delete: bool) -> TestApp {
         let settings = Settings {
             confirm_delete,
             ..Default::default()
@@ -30691,14 +30580,7 @@ mod delete_missing_tests {
             settings,
             queues: Vec::new(),
         };
-        let (_, commands) = std::sync::mpsc::channel();
-        std::mem::ManuallyDrop::new(App::assemble(
-            &egui::Context::default(),
-            rt.handle().clone(),
-            commands,
-            loaded,
-            crate::Start::Shown,
-        ))
+        TestApp::new(TestRuntime::idle(), loaded, crate::Start::Shown)
     }
 
     fn pump_missing_scan(app: &mut App) {
@@ -31404,21 +31286,11 @@ mod stop_and_keep_tests {
     use super::*;
     use mdm_labserver::{Config, LabServer};
 
-    fn runtime() -> &'static tokio::runtime::Runtime {
-        Box::leak(Box::new(
-            tokio::runtime::Builder::new_multi_thread()
-                .worker_threads(2)
-                .enable_all()
-                .build()
-                .unwrap(),
-        ))
+    fn runtime() -> TestRuntime {
+        TestRuntime::running(2)
     }
 
-    fn app_with(
-        rt: &tokio::runtime::Runtime,
-        items: Vec<Item>,
-        queues: Vec<Queue>,
-    ) -> std::mem::ManuallyDrop<App> {
+    fn app_with(rt: &tokio::runtime::Runtime, items: Vec<Item>, queues: Vec<Queue>) -> TestApp {
         let loaded = store::Loaded {
             next_id: 100,
             items,
@@ -31431,15 +31303,7 @@ mod stop_and_keep_tests {
             },
             queues,
         };
-        let (_, commands) = std::sync::mpsc::channel();
-        // Never dropped: an App saves its list as it goes.
-        std::mem::ManuallyDrop::new(App::assemble(
-            &egui::Context::default(),
-            rt.handle().clone(),
-            commands,
-            loaded,
-            crate::Start::Shown,
-        ))
+        TestApp::on(rt, loaded, crate::Start::Shown)
     }
 
     fn get(app: &App, id: u64) -> &Item {
@@ -31480,7 +31344,7 @@ mod stop_and_keep_tests {
 
     /// `stop` on a running endless stream: it ends stopped, its file never finished.
     fn stopped_keeps_nothing(how: &str, stop: impl FnOnce(&mut App)) {
-        let rt = runtime();
+        let rt = &runtime();
         let s = rt.block_on(LabServer::start(Config::default())).unwrap();
         let dir = tempfile::tempdir().unwrap();
         let mut app = app_with(rt, vec![stream(&s, dir.path())], Vec::new());
@@ -31516,7 +31380,7 @@ mod stop_and_keep_tests {
     /// The progress window's Stop and keep: the stream is Complete, what arrived its file.
     #[test]
     fn the_button_keeps_an_endless_stream() {
-        let rt = runtime();
+        let rt = &runtime();
         let s = rt.block_on(LabServer::start(Config::default())).unwrap();
         let dir = tempfile::tempdir().unwrap();
         let mut app = app_with(rt, vec![stream(&s, dir.path())], Vec::new());
@@ -31881,7 +31745,7 @@ mod duration_column_tests {
         })
     }
 
-    fn app_with(rt: &tokio::runtime::Runtime, items: Vec<Item>) -> std::mem::ManuallyDrop<App> {
+    fn app_with(rt: &tokio::runtime::Runtime, items: Vec<Item>) -> TestApp {
         let loaded = store::Loaded {
             next_id: 100,
             items,
@@ -31893,14 +31757,7 @@ mod duration_column_tests {
             },
             queues: Vec::new(),
         };
-        let (_, commands) = std::sync::mpsc::channel();
-        std::mem::ManuallyDrop::new(App::assemble(
-            &egui::Context::default(),
-            rt.handle().clone(),
-            commands,
-            loaded,
-            crate::Start::Shown,
-        ))
+        TestApp::on(rt, loaded, crate::Start::Shown)
     }
 
     fn server(rt: &tokio::runtime::Runtime, faults: &str) -> LabServer {
@@ -32202,14 +32059,8 @@ mod duration_column_tests {
 mod torrent_save_file_tests {
     use super::*;
 
-    fn runtime() -> &'static tokio::runtime::Runtime {
-        Box::leak(Box::new(
-            tokio::runtime::Builder::new_multi_thread()
-                .worker_threads(2)
-                .enable_all()
-                .build()
-                .unwrap(),
-        ))
+    fn runtime() -> TestRuntime {
+        TestRuntime::running(2)
     }
 
     /// An app whose Downloads folder is `dir` (kept by the caller, removed when it ends).
@@ -32217,7 +32068,7 @@ mod torrent_save_file_tests {
         rt: &tokio::runtime::Runtime,
         settings: Settings,
         dir: &tempfile::TempDir,
-    ) -> std::mem::ManuallyDrop<App> {
+    ) -> TestApp {
         let downloads = dir.path().to_path_buf();
         let loaded = store::Loaded {
             next_id: 100,
@@ -32230,14 +32081,7 @@ mod torrent_save_file_tests {
             },
             queues: Vec::new(),
         };
-        let (_, commands) = std::sync::mpsc::channel();
-        let mut app = std::mem::ManuallyDrop::new(App::assemble(
-            &egui::Context::default(),
-            rt.handle().clone(),
-            commands,
-            loaded,
-            crate::Start::Shown,
-        ));
+        let mut app = TestApp::on(rt, loaded, crate::Start::Shown);
         app.downloads = downloads;
         app
     }
@@ -32249,7 +32093,8 @@ mod torrent_save_file_tests {
     fn the_popups_open_on_an_extracted_and_removed_archive_opens_its_folder() {
         use ipc::api::{RecentActAnswer, recent_why};
         let dir = tempfile::tempdir().unwrap();
-        let mut app = test_app(runtime(), Settings::default(), &dir);
+        let rt = &runtime();
+        let mut app = test_app(rt, Settings::default(), &dir);
         // Never on the disk: as after its extraction removed it.
         let archive = dir.path().join("popup-3391.zip");
         let mut item = Item::new(
@@ -32290,7 +32135,7 @@ mod torrent_save_file_tests {
     /// playlist alone opens Download video at once, as before.
     #[test]
     fn a_video_in_a_playlist_asks_which_first() {
-        let rt = runtime();
+        let rt = &runtime();
         let ctx = egui::Context::default();
         let dir = tempfile::tempdir().unwrap();
         let mut app = test_app(rt, Settings::default(), &dir);
@@ -32332,7 +32177,7 @@ mod torrent_save_file_tests {
 
     #[test]
     fn default_still_opens_add_torrent_for_torrent_links() {
-        let rt = runtime();
+        let rt = &runtime();
         let ctx = egui::Context::default();
         let dir = tempfile::tempdir().unwrap();
         let mut app = test_app(rt, Settings::default(), &dir);
@@ -32349,7 +32194,7 @@ mod torrent_save_file_tests {
 
     #[test]
     fn save_torrent_file_uses_file_info_or_category_folder_and_duplicate_gate() {
-        let rt = runtime();
+        let rt = &runtime();
         let ctx = egui::Context::default();
 
         // Show start download dialog ON -> opens Download File Info, not Add torrent.
@@ -32401,7 +32246,7 @@ mod torrent_save_file_tests {
 
     #[test]
     fn save_torrent_file_keeps_magnets_and_local_torrent_files_in_add_torrent() {
-        let rt = runtime();
+        let rt = &runtime();
         let ctx = egui::Context::default();
         let downloads = tempfile::tempdir().unwrap();
         let mut app = test_app(
@@ -32461,17 +32306,11 @@ mod when_done_wait_tests {
         force: false,
     };
 
-    fn runtime() -> &'static tokio::runtime::Runtime {
-        Box::leak(Box::new(
-            tokio::runtime::Builder::new_multi_thread()
-                .worker_threads(2)
-                .enable_all()
-                .build()
-                .unwrap(),
-        ))
+    fn runtime() -> TestRuntime {
+        TestRuntime::running(2)
     }
 
-    fn app_with(rt: &tokio::runtime::Runtime, items: Vec<Item>) -> std::mem::ManuallyDrop<App> {
+    fn app_with(rt: &tokio::runtime::Runtime, items: Vec<Item>) -> TestApp {
         let loaded = store::Loaded {
             next_id: 100,
             items,
@@ -32484,15 +32323,7 @@ mod when_done_wait_tests {
             },
             queues: Vec::new(),
         };
-        let (_, commands) = std::sync::mpsc::channel();
-        // Never dropped: an App saves its list as it goes.
-        std::mem::ManuallyDrop::new(App::assemble(
-            &egui::Context::default(),
-            rt.handle().clone(),
-            commands,
-            loaded,
-            crate::Start::Shown,
-        ))
+        TestApp::on(rt, loaded, crate::Start::Shown)
     }
 
     fn server(rt: &tokio::runtime::Runtime, faults: Faults) -> LabServer {
@@ -32542,7 +32373,7 @@ mod when_done_wait_tests {
     /// runs. The countdown doesn't start until that one is done too, and then counts the 30 s.
     #[test]
     fn a_downloads_turn_off_waits_for_the_one_still_running() {
-        let rt = runtime();
+        let rt = &runtime();
         let fast = server(rt, Faults::default());
         // The other one stops at 256 KB of its 1 MB until the test lets it go on.
         let slow = server(
@@ -32606,7 +32437,7 @@ mod when_done_wait_tests {
     /// computer on for ever.
     #[test]
     fn a_failed_or_stopped_download_counts_as_done() {
-        let rt = runtime();
+        let rt = &runtime();
         // Every request refused (404): it fails at once, for good.
         let refusing = server(
             rt,
@@ -32657,7 +32488,7 @@ mod when_done_wait_tests {
     /// that is running then (it didn't before #2535).
     #[test]
     fn queued_downloads_dont_hold_it_and_a_queues_waits_for_the_others() {
-        let rt = runtime();
+        let rt = &runtime();
         let s = server(
             rt,
             Faults {
@@ -32743,7 +32574,7 @@ mod when_done_wait_tests {
     /// "Extract when done") is part of it being done.
     #[test]
     fn an_extraction_after_the_download_holds_it() {
-        let rt = runtime();
+        let rt = &runtime();
         let dir = tempfile::tempdir().unwrap();
         let archive = dir.path().join("tools.zip");
         std::fs::write(&archive, tiny_zip()).unwrap();
@@ -33083,13 +32914,7 @@ mod remaximize_wiring_tests {
     use super::*;
     use crate::unix::{MainFrame, REMAXIMIZE_TEST_ASKED, REMAXIMIZE_TEST_PENDING};
 
-    fn app(maximized: bool, start: crate::Start) -> std::mem::ManuallyDrop<App> {
-        let rt = Box::leak(Box::new(
-            tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build()
-                .unwrap(),
-        ));
+    fn app(maximized: bool, start: crate::Start) -> TestApp {
         let loaded = store::Loaded {
             next_id: 1,
             items: Vec::new(),
@@ -33100,15 +32925,7 @@ mod remaximize_wiring_tests {
             },
             queues: Vec::new(),
         };
-        let (_, commands) = std::sync::mpsc::channel();
-        // Never dropped: an App saves its list as it goes.
-        std::mem::ManuallyDrop::new(App::assemble(
-            &egui::Context::default(),
-            rt.handle().clone(),
-            commands,
-            loaded,
-            start,
-        ))
+        TestApp::new(TestRuntime::idle(), loaded, start)
     }
 
     fn asked() -> Vec<&'static str> {
@@ -33245,14 +33062,7 @@ mod category_setup_tests {
         }
     }
 
-    fn app(dir: &std::path::Path) -> std::mem::ManuallyDrop<App> {
-        let rt = Box::leak(Box::new(
-            tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build()
-                .unwrap(),
-        ));
-        let (_, commands) = std::sync::mpsc::channel();
+    fn app(dir: &std::path::Path) -> TestApp {
         let loaded = store::Loaded {
             next_id: 1,
             items: Vec::new(),
@@ -33260,13 +33070,7 @@ mod category_setup_tests {
             settings: Settings::default(),
             queues: Vec::new(),
         };
-        let mut app = std::mem::ManuallyDrop::new(App::assemble(
-            &egui::Context::default(),
-            rt.handle().clone(),
-            commands,
-            loaded,
-            crate::Start::Shown,
-        ));
+        let mut app = TestApp::new(TestRuntime::idle(), loaded, crate::Start::Shown);
         app.downloads = dir.to_owned();
         app
     }
@@ -33764,14 +33568,7 @@ mod tracker_remove_tests {
     }
 
     /// An App whose one download is that torrent, on a runtime that runs its actions.
-    fn app(dir: &std::path::Path) -> std::mem::ManuallyDrop<App> {
-        let rt = Box::leak(Box::new(
-            tokio::runtime::Builder::new_multi_thread()
-                .worker_threads(1)
-                .enable_all()
-                .build()
-                .unwrap(),
-        ));
+    fn app(dir: &std::path::Path) -> TestApp {
         let url = url::Url::parse(&format!("magnet:?xt=urn:btih:{HASH}")).unwrap();
         let mut item = Item::new(1, url, dir.join("t"), Category::Torrents);
         item.torrent = Some(crate::torrents::TorrentSpec {
@@ -33800,15 +33597,7 @@ mod tracker_remove_tests {
             settings: Settings::default(),
             queues: Vec::new(),
         };
-        let (_, commands) = std::sync::mpsc::channel();
-        // Never dropped: an App saves its list as it goes.
-        std::mem::ManuallyDrop::new(App::assemble(
-            &egui::Context::default(),
-            rt.handle().clone(),
-            commands,
-            loaded,
-            crate::Start::Shown,
-        ))
+        TestApp::new(TestRuntime::running(1), loaded, crate::Start::Shown)
     }
 
     /// One frame of the question, a key pressed in it (or not).
@@ -33910,17 +33699,11 @@ mod unfinished_tests {
 
     const SIZE: u64 = 4 << 20;
 
-    fn runtime() -> &'static tokio::runtime::Runtime {
-        Box::leak(Box::new(
-            tokio::runtime::Builder::new_multi_thread()
-                .worker_threads(2)
-                .enable_all()
-                .build()
-                .unwrap(),
-        ))
+    fn runtime() -> TestRuntime {
+        TestRuntime::running(2)
     }
 
-    fn app_with(rt: &tokio::runtime::Runtime, items: Vec<Item>) -> std::mem::ManuallyDrop<App> {
+    fn app_with(rt: &tokio::runtime::Runtime, items: Vec<Item>) -> TestApp {
         let loaded = store::Loaded {
             next_id: 100,
             items,
@@ -33933,15 +33716,7 @@ mod unfinished_tests {
             },
             queues: Vec::new(),
         };
-        let (_, commands) = std::sync::mpsc::channel();
-        // Never dropped: an App saves its list as it goes.
-        std::mem::ManuallyDrop::new(App::assemble(
-            &egui::Context::default(),
-            rt.handle().clone(),
-            commands,
-            loaded,
-            crate::Start::Shown,
-        ))
+        TestApp::on(rt, loaded, crate::Start::Shown)
     }
 
     fn get(app: &App, id: u64) -> &Item {
@@ -34011,7 +33786,7 @@ mod unfinished_tests {
     /// other, from a package file, and the file is the server's, byte for byte.
     #[test]
     fn an_unfinished_download_goes_on_in_another_list_e2e() {
-        let rt = runtime();
+        let rt = &runtime();
         let s = rt.block_on(LabServer::start(Config::default())).unwrap();
         let (here, usb, there) = (
             tempfile::tempdir().unwrap(),
@@ -34052,7 +33827,7 @@ mod unfinished_tests {
     /// said in a message and its log, instead of mixing two versions or failing.
     #[test]
     fn a_changed_file_starts_again_with_a_message_e2e() {
-        let rt = runtime();
+        let rt = &runtime();
         let s = rt.block_on(LabServer::start(Config::default())).unwrap();
         let (here, usb, there) = (
             tempfile::tempdir().unwrap(),

@@ -170,16 +170,18 @@ async function sendDownload(kind, message) {
       if (isSingle) {
         toSend = [message.url];
       } else {
-        const r = (await currentRules()) || { types: DEFAULT_TYPES };
-        const patterns = typePatterns(r.types || DEFAULT_TYPES);
+        const r = await currentRules();
+        const patterns = typePatterns(r ? r.types : DEFAULT_TYPES);
         const isCapturable = (u) => {
           if (typeof u !== "string" || !u) return false;
-          let ext = "";
+          // Match the decoded file name, leaving the request URL intact for the other MDM.
+          let path;
           try {
-            ext = extensionOf(new URL(u).pathname);
+            path = new URL(u).pathname;
           } catch {
-            ext = extensionOf(u.split(/[?#]/)[0]);
+            path = u;
           }
+          const ext = extensionOf(addressName(path));
           return Boolean(ext && patterns.some((p) => p.test(ext)));
         };
         const matching = message.links.filter(isCapturable);
@@ -1021,13 +1023,14 @@ function typePatterns(list) {
     .map((t) => new RegExp("^" + t.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*") + "$", "i"));
 }
 
-// A .torrent, as the app tells one (mdm_ipc::capture::is_torrent): its name or an address's
-// path ends in .torrent, or its type is application/x-bittorrent.
+// A torrent has the application/x-bittorrent type or a .torrent suffix on the
+// suggested name or the decoded file name in any of the request URLs.
 function isTorrent(name, urls, mime) {
   const ends = (s) => /\.torrent$/i.test(s || "");
   const path = (u) => {
     try {
-      return new URL(u).pathname;
+      // A tracker may encode the dot or letters and give the attachment another name.
+      return addressName(new URL(u).pathname);
     } catch {
       return "";
     }
@@ -1262,8 +1265,11 @@ if (ext.webRequest) {
       }
       if (d.method !== "POST") return;
       const p = posts.get(d.url);
+      if (!p || p.id !== d.requestId) return;
       const ct = header("content-type");
-      if (p && p.id === d.requestId && ct && ct.value) p.type = ct.value;
+      if (ct && ct.value) p.type = ct.value;
+      const length = header("content-length");
+      if (length && length.value) p.length = Number(length.value);
     },
     navigations,
     ["requestHeaders"],
@@ -1278,6 +1284,9 @@ function postOf(url) {
   if (!p || Date.now() - p.at > 120000) return undefined;
   if (p.body === null || (p.fields && /multipart/i.test(p.type || ""))) return null;
   if (!p.fields) return { body: p.body, type: p.type };
+  // Firefox lists no field of a form over about 1 MB: sent again it would be empty. Only a form
+  // whose length is 0 has none.
+  if (!p.fields.length && (FIREFOX ? p.length !== 0 : p.length > 0)) return null;
   const params = new URLSearchParams();
   for (const [k, v] of p.fields) params.append(k, v);
   // Percent-encoding can turn a short field into a body too large for the host.
@@ -1336,6 +1345,12 @@ function firstUrl(item) {
 // page the link was on (a page's script that starts the download, a link to a page whose script
 // does).
 const bypass = new Map(); // address -> {at, tab, page, used}
+// The link can include a #part that the browser leaves off the request or its redirects.
+// Keep the query and any encoded # in the address.
+function clickAddress(url) {
+  return url.split("#", 1)[0];
+}
+
 // The page a link opens may be a site's bot check ("Just a moment...", Cloudflare's): its script
 // runs in the tab (some want a box ticked) before the file comes. The link's own address, and a
 // download its page starts, stay the browser's that long; anything else only BYPASS_MS.
@@ -1349,7 +1364,7 @@ const BYPASS_PRESS_MS = 2000;
 // one that follows an Alt+click.
 function altClicked(item, url, first, clicked = false) {
   forget(bypass, BYPASS_CHECK_MS);
-  const exact = [item.url, url, first].map((u) => u && bypass.get(u)).find(Boolean);
+  const exact = [item.url, url, first].map((u) => u && bypass.get(clickAddress(u))).find(Boolean);
   if (exact) {
     exact.used = true;
     return true;
@@ -4014,7 +4029,8 @@ function createMenus() {
 // links come too (#2676): Link grabber lists them beside the web links, each torrent once.
 function pageLinks(selectedOnly) {
   const ok = (h) => /^(https?|ftps?|ftpes):|^magnet:\?/i.test(h);
-  let anchors = [...document.querySelectorAll("a[href]")];
+  // `*|`: an SVG link may have its address in xlink:href only, which plain [href] doesn't match.
+  let anchors = [...document.querySelectorAll("a[*|href]")];
   if (selectedOnly) {
     const sel = getSelection();
     anchors = sel.rangeCount ? anchors.filter((a) => sel.containsNode(a, true)) : [];
@@ -4022,9 +4038,19 @@ function pageLinks(selectedOnly) {
   const seen = new Set();
   const links = [];
   for (const a of anchors) {
-    if (ok(a.href) && !seen.has(a.href)) {
-      seen.add(a.href);
-      links.push(a.href);
+    // An SVG anchor's href is an SVGAnimatedString, not an absolute URL: its baseVal is the
+    // href attribute, or xlink:href without one.
+    let href = a.href;
+    if (typeof href !== "string") {
+      try {
+        href = new URL(href.baseVal, a.baseURI).href;
+      } catch {
+        continue;
+      }
+    }
+    if (ok(href) && !seen.has(href)) {
+      seen.add(href);
+      links.push(href);
     }
   }
   for (const m of document.querySelectorAll("video[src], audio[src], source[src]")) {
@@ -4124,18 +4150,18 @@ function pageImages(selectedOnly = false) {
     }
   }
   // Links straight to a picture (a gallery's thumbnail linking to its full size): by the
-  // address's file extension, their size unknown.
+  // address's file extension, their size unknown. SVG links too, as in pageLinks.
   const IMAGE = /\.(jpe?g|jfif|pjpeg|png|apng|gif|webp|avif|bmp|svg|tiff?|ico|heic|heif|jxl)$/i;
-  for (const a of document.querySelectorAll("a[href]")) {
+  for (const a of document.querySelectorAll("a[*|href]")) {
     if (!picked(a)) continue;
-    let path = "";
+    let link;
     try {
-      path = new URL(a.href).pathname;
+      link = new URL(typeof a.href === "string" ? a.href : a.href.baseVal, a.baseURI);
     } catch {
       continue;
     }
-    if (!IMAGE.test(path)) continue;
-    const u = abs(a.href);
+    if (!IMAGE.test(link.pathname)) continue;
+    const u = abs(link.href);
     if (u && web(u) && !found.has(u)) found.set(u, { url: u, w: 0, h: 0, type: "", link: true });
   }
   return [...found.values()];
@@ -4302,9 +4328,96 @@ async function sendLinks(message) {
   return { ok: true, parts: parts.length, left: left.length };
 }
 
+// ---- addresses written as text (#3321) -----------------------------------------------------
+
+// The selected text, read in the page: a text field's selected part (never a password), else the
+// page's selection, whole and with its line breaks. Self-contained: it runs in the page.
+function selectedText() {
+  let el = document.activeElement;
+  while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement;
+  if (el && (el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && el.type !== "password")) && el.selectionEnd > el.selectionStart) {
+    return el.value.slice(el.selectionStart, el.selectionEnd);
+  }
+  return String(getSelection() || "");
+}
+
+// The web, FTP and magnet addresses written in `text`, each once, in order. What ends one is what
+// ends it in a copied text (the app's transfer.rs, `address_len` and `trim_address`), and also a
+// forum's closing tag ([/url]) and a comma or semicolon before another address. An address shown
+// shortened ("https://x.test/abc…") leads nowhere: left out. `cut`: the text may stop in the
+// middle of an address, so one it ends in is left out too.
+function textAddresses(text, cut = false) {
+  const found = new Set();
+  const start = /(blob:)?((?:https?|ftps?|ftpes):\/\/|magnet:\?)/gi;
+  const starts = /^(?:https?:|ftps?:|ftpes:|magnet:)/i;
+  const ends = /[\s\x00-\x1f\x7f"'<>`{}|\\^“”‘’«»‹›「」『』（）【】《》〈〉，。、；：！？…]/;
+  // Characters without a width, which pages put in long words to let them break.
+  const unseen = /[\u00ad\u200b\u2060\ufeff]/;
+  for (let m; (m = start.exec(text)); ) {
+    const from = m.index + (m[1] || "").length;
+    let end = from + m[2].length;
+    let round = 0;
+    let square = 0;
+    for (; end < text.length; end++) {
+      const c = text[end];
+      if (c === "(") round++;
+      else if (c === ")" && --round < 0) break;
+      else if (c === "[" && text[end + 1] === "/") break;
+      else if (c === "[") square++;
+      else if (c === "]" && --square < 0) break;
+      else if (ends.test(c) && !unseen.test(c)) break;
+      else if ((c === "," || c === ";" || unseen.test(c)) && starts.test(text.slice(end + 1, end + 8))) break;
+    }
+    start.lastIndex = end;
+    // A blob: address is the page's own memory, not its site's file.
+    if (m[1] || text[end] === "…" || (cut && end === text.length)) continue;
+    let url = text.slice(from, end).replace(new RegExp(unseen, "g"), "").replace(/&amp;/g, "&");
+    if (/\.{3}$/.test(url)) continue;
+    url = url.replace(/[.,;:!?]+$/, "");
+    // Markdown's closing ** or __, when it opened right before.
+    const mark = text[from - 1];
+    if (mark === "*" || mark === "_" || mark === "~") {
+      while (url.endsWith(mark)) url = url.slice(0, -1);
+      url = url.replace(/[.,;:!?]+$/, "");
+    }
+    if (/^magnet:/i.test(url)) {
+      // A torrent's only (its hash), as the app takes them.
+      if (/[?&]xt(?:\.\d+)?=urn:bt[im]h:[a-z0-9]/i.test(url)) found.add(url);
+      continue;
+    }
+    try {
+      const u = new URL(url);
+      if (/[^.]/.test(u.hostname)) found.add(u.href);
+    } catch {
+      // Not an address after all ("https://" alone).
+    }
+  }
+  return [...found];
+}
+
+// From this many characters on, the browser's own copy of the selected text (info.selectionText)
+// is taken as possibly cut: a browser may cap it, and doesn't say so.
+const SELECTION_CUT = 1000;
+
+// The addresses written in the selection the menu was opened on, in its frame. The page's own
+// text first: the browser's copy may be cut, and has no line breaks. The copy is for a selection
+// the script can't read (a page closed to extensions, a closed shadow root).
+async function selectedAddresses(info, tab) {
+  let text = "";
+  try {
+    const [res] = await ext.scripting.executeScript({ target: { tabId: tab.id, frameIds: [info.frameId || 0] }, func: selectedText });
+    text = (res && typeof res.result === "string" && res.result) || "";
+  } catch {
+    // The browser's copy below.
+  }
+  if (text.trim()) return textAddresses(text);
+  const copy = info.selectionText || "";
+  return textAddresses(copy, copy.length >= SELECTION_CUT);
+}
+
 // When the user asked and it couldn't be done: the help page's section opens beside (a link
 // MDM refused has none of its own: the connection's).
-const SECTIONS = ["not-installed", "forbidden", "not-running", "host-failed", "too-large", "update-app", "options"];
+const SECTIONS = ["not-installed", "forbidden", "not-running", "host-failed", "too-large", "update-app", "options", "no-links"];
 function explain(why) {
   const at = SECTIONS.includes(why) ? why : "host-failed";
   ext.tabs.create({ url: `${HELP}#${at}` }).catch(() => {});
@@ -4374,6 +4487,7 @@ async function menuClicked(info, tab) {
     } catch {
       // A page extensions may not read (the browser's own, a store).
     }
+    if (info.menuItemId === "mdm-selected" && !links.length) links = await selectedAddresses(info, tab);
     // #1781: the pictures located on the page (its <img>, in every frame; Download selected
     // links: those in the selection), found as the popup's Find images finds them (no size or
     // type left out), after the links and marked (`pageImages`): Link grabber hides them until
@@ -4391,7 +4505,10 @@ async function menuClicked(info, tab) {
     const listed = new Set(links.map(bare));
     const found = await tabImages(tab.id, info.menuItemId === "mdm-selected" ? info.frameId || 0 : null);
     const images = found.images.filter((i) => !i.link && !listed.has(i.url)).map((i) => i.url);
-    if (!links.length && !images.length) return;
+    if (!links.length && !images.length) {
+      explain("no-links");
+      return;
+    }
     const cookies = (await remoteTarget()) ? "" : await cookieHeader(info.pageUrl, { incognito, storeId });
     const reply = await download("links", { links: [...links, ...images], ...(images.length ? { pageImages: images } : {}), referrer: info.pageUrl, cookies, private: incognito });
     // Sent, but a link longer than a whole message was left out: the help page says so.
@@ -4865,9 +4982,10 @@ async function pageMessage(m, sender) {
   if (m.type === "bypass" && typeof m.url === "string") {
     // The same press says itself twice (button down, then click); a later Alt+click on the
     // same link is a new one, and lets its own download through.
-    const was = bypass.get(m.url);
+    const link = clickAddress(m.url);
+    const was = bypass.get(link);
     const samePress = was && Date.now() - was.at < BYPASS_PRESS_MS;
-    bypass.set(m.url, { at: Date.now(), tab: tab.id, page: page || "", used: Boolean(samePress && was.used) });
+    bypass.set(link, { at: Date.now(), tab: tab.id, page: page || "", used: Boolean(samePress && was.used) });
     return { ok: true };
   }
   if (m.type === "video" && page) {

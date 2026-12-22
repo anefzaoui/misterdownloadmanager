@@ -32,7 +32,8 @@
 // the file's own answer: filename*, a percent-encoded filename, relative and two redirects, #1427), onetime (a one-time
 // link the browser's own request spent, answering 517 after: MDM goes on where the browser's download ended, #2358), leadon (a page going to the file by script, #374), form (POST, 303), formwindow (a form posted from a
 // window its page filled, or from a page at the form's own address: the window stays; a window or tab
-// opened only for a download closes, #3601), alt (Alt+click leaves it
+// opened only for a download closes, #3601), emptyframe (a form sent into an
+// empty hidden frame the page made: the add-on adds no load of its own there, #3638), alt (Alt+click leaves it
 // to the browser: a link, a redirect, a page's script, a bot check's page that runs its script first,
 // #1494; Firefox's own default too, #332), sites (a listed
 // site's page linking to a file on another host leaves it to the browser, #1049), manylinks
@@ -62,7 +63,9 @@
 // 0 included, #3572), images (its Find images on a gallery: the largest sizes listed, each once, never a CSS
 // background, filtered by size and type, the kept ones only to Link grabber, #1781), imageslinks
 // (the right-click menu's Download all links and Download selected links on that gallery: the
-// links, and the <img> pictures marked as located on the page, #1781),
+// links, and the <img> pictures marked as located on the page, #1781), selectedtext (Download
+// selected links on addresses written as text: one, several, in a text box, in a frame; a link beside
+// one taken alone; the help page when there is nothing to take, #3321),
 // scripted (a video a server's program sends, named after its page with its real type: the list,
 // the button, the Download video window; #695, #800), guarded (a stream another site's server
 // serves to its page's player only: looked up and downloaded with the Origin and Referer the
@@ -887,13 +890,14 @@ async function chromium(bin, profile, dl, page, ready, name = "Chromium") {
       return { evaluate: ev, shot, viewport, close: () => cdp.send("Target.closeTarget", { targetId: tid }).catch(() => {}) };
     };
     // The tab's requests to `hosts` (http and https) answered here, never by the network:
-    // `respond(url)` gives { status, type, body }, or null for the network's own answer.
+    // `respond(url)` gives { status, type, body } (or a promise of it: a slow server), or null for
+    // the network's own answer.
     let respond = () => null;
     const serve = async (hosts, answer) => {
       respond = answer;
-      cdp.on((m) => {
+      cdp.on(async (m) => {
         if (m.sessionId !== sessionId || m.method !== "Fetch.requestPaused") return;
-        const r = respond(m.params.request.url);
+        const r = await respond(m.params.request.url);
         const { requestId } = m.params;
         if (!r) return cdp.send("Fetch.continueRequest", { requestId }, sessionId).catch(() => {});
         const headers = [{ name: "Content-Type", value: r.type }];
@@ -1230,10 +1234,10 @@ async function firefox(bin, profile, dl, page, ready, name = "Firefox") {
     let respond = () => null;
     const serve = async (hosts, answer) => {
       respond = answer;
-      bidi.on((m) => {
+      bidi.on(async (m) => {
         if (m.method !== "network.beforeRequestSent" || !m.params.isBlocked) return;
         const request = m.params.request.request;
-        const r = respond(m.params.request.url);
+        const r = await respond(m.params.request.url);
         if (!r) return bidi.send("network.continueRequest", { request }).catch(() => {});
         bidi
           .send("network.provideResponse", {
@@ -4439,6 +4443,43 @@ const CASES = {
     return `the page's own windows stayed (${done.join(", ")}); a window and a tab opened only for a download closed`;
   },
 
+  // #3638: a page makes an empty hidden frame, sends a form into it and takes the frame's next
+  // load for its server's answer (Discuz forums' sign-in): the add-on, which runs in that frame
+  // too, causes no load there. The answer comes a second later, long after the add-on started.
+  async emptyframe(t) {
+    const s = t.session;
+    const site = "forum.example.test";
+    await s.serve([site], async (url) => {
+      const answer = new URL(url).pathname === "/login";
+      // sleep-ok: the slow server is the point of the test; the page waits for its answer, not for time.
+      if (answer) await new Promise((r) => setTimeout(r, 1000));
+      return { status: 200, type: "text/html", body: answer ? "<!doctype html><title>answer</title><p id=answer>signed in</p>" : "<!doctype html><title>forum</title><p>page</p>" };
+    });
+    const said = [];
+    for (let i = 0; i < 3; i++) {
+      await s.navigate(`http://${site}/`);
+      said.push(await s.evaluate(`new Promise((done) => {
+        const box = document.createElement("div");
+        box.style.display = "none";
+        box.innerHTML = '<iframe name="ajaxframe"></iframe>';
+        document.body.append(box);
+        const f = box.firstChild;
+        f.addEventListener("load", () => {
+          const a = f.contentDocument && f.contentDocument.getElementById("answer");
+          done(a ? a.textContent : "a load before the answer: " + f.contentWindow.location.href);
+          box.remove();
+        });
+        const form = document.createElement("form");
+        form.action = "/login";
+        form.target = "ajaxframe";
+        document.body.append(form);
+        form.submit();
+      })`));
+    }
+    if (said.some((x) => x !== "signed in")) throw new Error(said.join(" | "));
+    return "3 of 3 forms sent into an empty frame got their answer";
+  },
+
   // Alt+click (Option+click on a Mac, #332): the browser keeps the download, MDM gets nothing. The
   // extension stops the browser's own Alt+click (Chromium's save of the link without opening it)
   // and follows the link as a plain click, so its page opens in the tab (#1494). A link to the
@@ -6213,6 +6254,142 @@ thumb.addEventListener("mouseleave", () => { preview.classList.add("off"); docum
       return `${selected ? "selected" : "all"}: ${String(clicked).split(" {")[0]}; MDM: ${marked[0]}; looked up ${links.length} links and ${pictures.length} pictures, none of the ${left.length} others${windows} (${shown})`;
     };
     return `${await round(false)}; ${await round(true)}`;
+  },
+
+  // #3321: "Download selected links" on a selection without a link, on a small page of this case's
+  // own (127.0.0.1): the addresses written in it as text reach Link grabber, which looks each one
+  // up, and no other address of the page is asked for (not the ones outside the selection, not the
+  // one written beside a link). With no address in the selection, the help
+  // page opens at the section that says so. Firefox's right-click menu is opened on the selected
+  // text and its item chosen; Chromium's can't be opened headless, so its handler is called as
+  // the menu calls it, without the browser's copy of the text.
+  async selectedtext(t) {
+    const seed = Date.now() % 1e9;
+    const file = (name) => `/gen/1K/${name}.zip`;
+    const at = (name) => `${LAB}${file(name)}?seed=${seed}`;
+    const html = `<!doctype html><meta charset="utf-8"><title>Forum</title><style>body { font: 16px sans-serif } p, pre { margin: 12px 0 }</style>
+<p id="before">Not selected: ${at("before")}</p>
+<p id="one">${at("one")}</p>
+<div id="several"><p>Part 1 (${at("part1")}).</p><pre>"${at("part2")}"\n${at("part3")}, ${at("part1")}</pre></div>
+<p id="beside">Written ${at("written")} and <a href="${at("linked")}">a link</a></p>
+<p id="nothing">Only words here, no address.</p>
+<textarea id="box" cols="90" rows="4">${at("boxed")}\n${at("rest")}</textarea>
+<iframe id="frame" width="700" height="60" src="/framed"></iframe>
+<p id="after">Not selected: ${at("after")}</p>`;
+    const pages = { "/forum": html, "/framed": `<!doctype html><meta charset="utf-8"><p id="framed">${at("framed")}</p>` };
+    const server = http.createServer((req, res) => {
+      const body = pages[req.url];
+      res.writeHead(body ? 200 : 404, { "content-type": "text/html; charset=utf-8" }).end(body || "");
+    });
+    await new Promise((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(0, "127.0.0.1", resolve);
+    });
+    const page = `http://127.0.0.1:${server.address().port}/forum`;
+    const names = ["before", "one", "part1", "part2", "part3", "written", "linked", "boxed", "rest", "framed", "after"];
+    const help = "https://misterdownloadmanager.com/help/browser-help.html";
+    // The help page's tabs open now; `close`: closed too.
+    const helpTabs = (close = false) =>
+      t.kind === "chromium"
+        ? t.session.inExtension(`(async () => {
+            const found = (await chrome.tabs.query({})).filter((x) => (x.pendingUrl || x.url || "").startsWith(${JSON.stringify(help)}));
+            if (${close}) await chrome.tabs.remove(found.map((x) => x.id));
+            return found.map((x) => x.pendingUrl || x.url);
+          })()`)
+        : t.session.inBrowser(`(() => {
+            const at = (x) => { const u = x.linkedBrowser.currentURI.spec; return u.startsWith("http") ? u : x.linkedBrowser.userTypedValue || u; };
+            const found = [...gBrowser.tabs].filter((x) => at(x).startsWith(${JSON.stringify(help)}));
+            const urls = found.map(at);
+            if (${close}) found.forEach((x) => gBrowser.removeTab(x));
+            return urls;
+          })()`);
+    // Selects the text of `id` (the text box: its first line; the frame: its line) and answers
+    // where its first line is, to right-click it there.
+    const select = (id) =>
+      t.session.evaluate(`(() => {
+        if (document.activeElement) document.activeElement.blur();
+        getSelection().removeAllRanges();
+        const frame = document.getElementById("frame");
+        const inFrame = ${JSON.stringify(id)} === "framed";
+        const win = inFrame ? frame.contentWindow : window;
+        const el = win.document.getElementById(${JSON.stringify(id)});
+        (inFrame ? frame : el).scrollIntoView({ block: "center" });
+        if (el.tagName === "TEXTAREA") {
+          el.focus();
+          el.setSelectionRange(0, el.value.indexOf("\\n"));
+          const b = el.getBoundingClientRect();
+          return [b.left + 40, b.top + 12];
+        }
+        if (inFrame) win.focus();
+        const r = win.document.createRange();
+        r.selectNodeContents(el);
+        const s = win.getSelection();
+        s.removeAllRanges();
+        s.addRange(r);
+        const text = win.document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        let first = text.nextNode();
+        while (first && !first.data.trim()) first = text.nextNode();
+        const l = win.document.createRange();
+        l.selectNodeContents(first);
+        const b = l.getClientRects()[0];
+        const o = inFrame ? frame.getBoundingClientRect() : { left: 0, top: 0 };
+        return [o.left + (inFrame ? frame.clientLeft : 0) + b.left + 20, o.top + (inFrame ? frame.clientTop : 0) + b.top + b.height / 2];
+      })()`);
+    const choose = async (id) => {
+      const [x, y] = await select(id);
+      if (t.kind !== "chromium") {
+        const clicked = await t.session.menu(x, y, "Download selected links with Mister Download Manager");
+        if (!String(clicked).startsWith("chosen")) throw new Error(`${id}: the menu: ${clicked}`);
+        return;
+      }
+      const called = await t.session.inExtension(`(async () => {
+        const tab = (await chrome.tabs.query({})).find((x) => x.url === ${JSON.stringify(page)});
+        if (!tab) return "no tab";
+        const frames = await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, func: (id) => Boolean(document.getElementById(id)), args: [${JSON.stringify(id)}] });
+        const frame = frames.find((f) => f.result);
+        if (!frame) return "no frame with it";
+        await menuClicked({ menuItemId: "mdm-selected", pageUrl: tab.url, frameId: frame.frameId }, tab);
+        return "called";
+      })()`);
+      if (called !== "called") throw new Error(`${id}: ${called}`);
+    };
+    const said = [];
+    try {
+      await t.session.navigate(page);
+      await until("the page's frame", 15000, () => t.session.evaluate(`Boolean(document.getElementById("frame")?.contentDocument?.getElementById("framed"))`));
+      for (const [id, want] of [
+        ["one", ["one"]],
+        ["several", ["part1", "part2", "part3"]],
+        ["beside", ["linked"]],
+        ["box", ["boxed"]],
+        ["framed", ["framed"]],
+      ]) {
+        await clearLog();
+        await choose(id);
+        const windows = await galleryLookups(seed, want.map(file), names.filter((n) => !want.includes(n)).map(file)).catch((e) => {
+          e.message = `${id}: ${e.message}`;
+          throw e;
+        });
+        const opened = await helpTabs(true);
+        if (opened.length) throw new Error(`${id}: the help page opened: ${opened.join(", ")}`);
+        said.push(`${id}: ${want.join(", ")}${windows}`);
+      }
+      await clearLog();
+      await choose("nothing");
+      const opened = await until("the help page", 15000, async () => {
+        const u = await helpTabs();
+        return u.length && u;
+      });
+      if (opened.length !== 1 || !opened[0].endsWith("#no-links")) throw new Error(`nothing: ${opened.join(", ")}`);
+      for (const n of names) if ((await requests(file(n))).length) throw new Error(`nothing: ${n} was asked for`);
+      said.push("nothing: the help page's #no-links");
+      return said.join("; ");
+    } finally {
+      await helpTabs(true).catch(() => {});
+      await t.session.navigate(`${LAB}/page?link=none`).catch(() => {});
+      server.closeAllConnections();
+      server.close();
+    }
   },
 
   // #695, #800: a video a server's program sends (/remote_control.php, /stream.php as video/mp4,
