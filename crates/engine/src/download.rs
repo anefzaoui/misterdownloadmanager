@@ -2566,6 +2566,24 @@ pub(crate) enum Body {
 }
 
 impl Body {
+    /// Whether an HTTP/1.x response asked to close the connection instead of keeping it alive.
+    fn closes_connection(&self) -> bool {
+        match self {
+            Body::Http(r) => {
+                r.version() <= reqwest::Version::HTTP_11
+                    && r.headers()
+                        .get_all(reqwest::header::CONNECTION)
+                        .iter()
+                        .any(|v| {
+                            v.to_str().is_ok_and(|s| {
+                                s.split(',').any(|t| t.trim().eq_ignore_ascii_case("close"))
+                            })
+                        })
+            }
+            Body::Prefixed(_, inner) => inner.closes_connection(),
+            Body::Ftp(_) | Body::Browser(_) => false,
+        }
+    }
     /// The next bytes; None at the end.
     async fn chunk(&mut self) -> Result<Option<bytes::Bytes>, Error> {
         match self {
@@ -7212,6 +7230,7 @@ async fn receive_all(
                 let asked = std::time::Instant::now();
                 let b = request(ctx, target, from - overlap, to).await?;
                 ctx.answered_in(asked.elapsed());
+                adaptive.note_connection(b.closes_connection());
                 (b, bounded)
             }
         };

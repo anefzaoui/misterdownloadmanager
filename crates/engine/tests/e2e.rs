@@ -5485,3 +5485,140 @@ async fn adaptive_range_requests_grow_without_retries() {
         );
     }
 }
+
+/// When an HTTP/1.1 server answers a bounded range request with `Connection: close`,
+/// adaptive sizing disables itself so the next request takes the rest of the segment
+/// instead of paying repeated TCP/TLS handshakes on short chunks.
+#[tokio::test]
+async fn adaptive_disables_when_server_sends_connection_close() {
+    use std::sync::{Arc, Mutex};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpListener;
+
+    const TOTAL: usize = 32 << 20;
+    const INIT: u64 = 4 << 20;
+
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let ranged_lens: Arc<Mutex<Vec<u64>>> = Arc::new(Mutex::new(Vec::new()));
+    let ranged_lens_srv = ranged_lens.clone();
+
+    let srv = tokio::spawn(async move {
+        let block = vec![0x5Au8; 64 * 1024];
+        loop {
+            let Ok((mut sock, _)) = listener.accept().await else {
+                break;
+            };
+            let ranged_lens_srv = ranged_lens_srv.clone();
+            let block = block.clone();
+            tokio::spawn(async move {
+                let mut req_buf = Vec::with_capacity(1024);
+                let mut tmp = [0u8; 512];
+                while !req_buf.windows(4).any(|w| w == b"\r\n\r\n") {
+                    match sock.read(&mut tmp).await {
+                        Ok(0) | Err(_) => return,
+                        Ok(n) => req_buf.extend_from_slice(&tmp[..n]),
+                    }
+                }
+                let head = String::from_utf8_lossy(&req_buf);
+                let range = head.lines().find_map(|l| {
+                    let (k, v) = l.split_once(':')?;
+                    k.eq_ignore_ascii_case("range").then(|| v.trim().to_owned())
+                });
+                let (status, start, end, first_ranged) = match range.as_deref().and_then(|r| {
+                    let (a, b) = r.strip_prefix("bytes=")?.split_once('-')?;
+                    let s: usize = a.parse().ok()?;
+                    let e: usize = if b.is_empty() {
+                        TOTAL - 1
+                    } else {
+                        b.parse().ok()?
+                    };
+                    Some((s, e.min(TOTAL - 1)))
+                }) {
+                    Some((s, e)) => {
+                        let len = (e - s + 1) as u64;
+                        let first_ranged = {
+                            let mut g = ranged_lens_srv.lock().unwrap();
+                            g.push(len);
+                            g.len() == 1
+                        };
+                        (206u16, s, e, first_ranged)
+                    }
+                    None => (200u16, 0, TOTAL - 1, false),
+                };
+                let len = end - start + 1;
+                let resp = if status == 206 {
+                    format!(
+                        "HTTP/1.1 206 Partial Content\r\n\
+                        Accept-Ranges: bytes\r\n\
+                        Content-Range: bytes {start}-{end}/{TOTAL}\r\n\
+                        Content-Length: {len}\r\n\
+                        Connection: close\r\n\r\n"
+                    )
+                } else {
+                    format!(
+                        "HTTP/1.1 200 OK\r\n\
+                        Accept-Ranges: bytes\r\n\
+                        Content-Length: {TOTAL}\r\n\
+                        Connection: close\r\n\r\n"
+                    )
+                };
+                if sock.write_all(resp.as_bytes()).await.is_err() {
+                    return;
+                }
+                // Pace both the initial 200 body (~9 MiB/s) and the first 206 chunk (~3.3 MiB/s)
+                // so worker 1 finishes chunk 1 before worker 0 drains the whole file, while
+                // adaptive sizing would still cap chunk 2 at 8 MiB if it failed to disable.
+                let pause_per_mib = if status == 200 {
+                    110
+                } else if first_ranged {
+                    300
+                } else {
+                    0
+                };
+                let mut left = len;
+                let mut sent_in_mib = 0usize;
+                while left > 0 {
+                    let take = left.min(block.len());
+                    if sock.write_all(&block[..take]).await.is_err() {
+                        return;
+                    }
+                    left -= take;
+                    sent_in_mib += take;
+                    if pause_per_mib > 0 && sent_in_mib >= (1 << 20) {
+                        sent_in_mib = 0;
+                        tokio::time::sleep(std::time::Duration::from_millis(pause_per_mib)).await;
+                    }
+                }
+                let _ = sock.shutdown().await;
+            });
+        }
+    });
+
+    let dir = tempfile::tempdir().unwrap();
+    let req = Request {
+        url: format!("http://{addr}/close.bin").parse().unwrap(),
+        headers: reqwest::header::HeaderMap::new(),
+        dest: Destination::Dir(dir.path().to_owned()),
+    };
+    let opts = Options {
+        max_connections: 2,
+        ..fast_opts()
+    };
+    let out = Download::start(req, opts).wait().await.unwrap();
+    srv.abort();
+
+    let got = std::fs::read(&out.path).unwrap();
+    assert_eq!(got.len(), TOTAL);
+    assert!(got.iter().all(|&b| b == 0x5A), "file bytes corrupted");
+
+    let lens = ranged_lens.lock().unwrap().clone();
+    assert!(
+        lens.contains(&INIT),
+        "expected initial 4 MiB adaptive chunk, got {lens:?}"
+    );
+    assert!(
+        lens.iter().any(|&n| n > 2 * INIT),
+        "expected adaptive sizing to disable after Connection: close and request >8 MiB, got {lens:?}"
+    );
+}

@@ -16,6 +16,8 @@ pub(crate) struct AdaptiveSizer {
     last_speed: f64,
     slow_streak: u8,
     disabled: bool,
+    seen_keep_alive: bool,
+    close_streak: u8,
 }
 
 impl AdaptiveSizer {
@@ -25,12 +27,28 @@ impl AdaptiveSizer {
             last_speed: 0.0,
             slow_streak: 0,
             disabled: false,
+            seen_keep_alive: false,
+            close_streak: 0,
         }
     }
 
     /// Disable adaptive chunking for this worker after a 429/503 throttle.
     pub(crate) fn disable(&mut self) {
         self.disabled = true;
+    }
+
+    /// Track HTTP/1.x `Connection: close` responses: disable immediately when the first response
+    /// closes the connection, or after two consecutive closes once keep-alive was observed.
+    pub(crate) fn note_connection(&mut self, closes: bool) {
+        if closes {
+            self.close_streak = self.close_streak.saturating_add(1);
+            if !self.seen_keep_alive || self.close_streak >= 2 {
+                self.disabled = true;
+            }
+        } else {
+            self.seen_keep_alive = true;
+            self.close_streak = 0;
+        }
     }
 
     /// Compute the exclusive upper bound for the next HTTP Range request
@@ -151,6 +169,27 @@ mod tests {
         s.disable();
         assert_eq!(s.bound(0, 20 * 1024 * 1024, 0, 12 * 1024), 20 * 1024 * 1024);
         s.on_chunk_done(4 * 1024 * 1024, Duration::from_secs(1));
+        assert_eq!(s.bound(0, 20 * 1024 * 1024, 0, 12 * 1024), 20 * 1024 * 1024);
+    }
+
+    #[test]
+    fn connection_close_disables_immediately_or_after_two_consecutive_closes() {
+        // Immediate close before any keep-alive disables adaptive sizing on the first response.
+        let mut s = AdaptiveSizer::new();
+        s.note_connection(true);
+        assert_eq!(s.bound(0, 20 * 1024 * 1024, 0, 12 * 1024), 20 * 1024 * 1024);
+
+        // Once keep-alive is seen, a single periodic close does not disable it.
+        let mut s = AdaptiveSizer::new();
+        s.note_connection(false);
+        s.note_connection(true);
+        assert_eq!(s.bound(0, 20 * 1024 * 1024, 0, 12 * 1024), MIN_REQUEST);
+        // A following keep-alive resets the streak.
+        s.note_connection(false);
+        s.note_connection(true);
+        assert_eq!(s.bound(0, 20 * 1024 * 1024, 0, 12 * 1024), MIN_REQUEST);
+        // Two consecutive closes disable adaptive sizing.
+        s.note_connection(true);
         assert_eq!(s.bound(0, 20 * 1024 * 1024, 0, 12 * 1024), 20 * 1024 * 1024);
     }
 }
