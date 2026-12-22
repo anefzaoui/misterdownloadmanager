@@ -6,8 +6,3 @@
   video download now installs it again, checked like the first time, and goes on to join the
   picture and the sound. If the new copy can't start either, the download says so and names the
   folder to allow in the security program. An ffmpeg you chose yourself is never replaced.
-- **A broken ffmpeg no longer holds a video download**
-  ([#3540](https://github.com/anefzaoui/misterdownloadmanager/issues/3540)): on Windows, a missing
-  file of ffmpeg or yt-dlp opened Windows' own "DLL was not found" box, and the download stood
-  still until someone answered it. MDM's helper programs now start without that box, so the
-  download goes on or says what is wrong.
