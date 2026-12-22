@@ -9,8 +9,10 @@ use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
-const APP: &str = env!("CARGO_BIN_EXE_misterdownloadmanager");
 const MANY: usize = 3_000;
+/// A torrent's files go without a look at each, so more of them: with 3,000 all were gone before
+/// the list was saved.
+const TORRENT_FILES: usize = 12_000;
 /// A deadlock breaker for waits on the app, never the time a check is about.
 const STUCK: Duration = Duration::from_secs(120);
 
@@ -24,8 +26,13 @@ impl Drop for Running {
     }
 }
 
+/// This build's app, or another build's given by `MDM_TEST_APP` (one from before a fix, to see
+/// the check fail there).
 fn app(data: &Path) -> Command {
-    let mut c = Command::new(APP);
+    let mut c = Command::new(
+        std::env::var_os("MDM_TEST_APP")
+            .unwrap_or_else(|| env!("CARGO_BIN_EXE_misterdownloadmanager").into()),
+    );
     c.env("MDM_DATA_DIR", data)
         .env("MDM_REMOTE", "off")
         .env("MDM_LOOPBACK_ONLY", "1")
@@ -149,7 +156,7 @@ async fn a_torrents_files_left_by_an_end_in_the_middle_go_at_the_next_start() {
     let folder = downloads.join("Long course");
     std::fs::create_dir_all(data.join("torrents").join("files")).unwrap();
     std::fs::create_dir_all(&folder).unwrap();
-    for n in 1..=MANY {
+    for n in 1..=TORRENT_FILES {
         std::fs::write(folder.join(format!("Lesson {n:05}.mp4")), n.to_string()).unwrap();
     }
     let made = librqbit::create_torrent(
@@ -192,7 +199,7 @@ async fn a_torrents_files_left_by_an_end_in_the_middle_go_at_the_next_start() {
     let left = names(&folder);
     assert!(
         left == stays && !file.exists(),
-        "of a deleted torrent's {MANY} files, {at_the_end} were left as MDM ended and {} after \
+        "of a deleted torrent's {TORRENT_FILES} files, {at_the_end} were left as MDM ended and {} after \
          its next start",
         left.difference(&stays).count()
     );
