@@ -3006,6 +3006,8 @@ pub mod csd {
     struct Requests {
         conn: x11rb::rust_connection::RustConnection,
         root: u32,
+        check: u32,
+        supported: u32,
         show_menu: u32,
         frame_extents: u32,
         move_resize: u32,
@@ -3584,6 +3586,29 @@ pub mod csd {
 
     type Probed = (Option<WindowManager>, bool);
 
+    /// EWMH's check window of the window manager that runs: the root names it and it names itself
+    /// too (a stale one, left by a window manager that ended, doesn't).
+    fn wm_window(conn: &impl Connection, root: u32, check: u32) -> Option<u32> {
+        let window = |of: u32| -> Option<u32> {
+            let r = conn
+                .get_property(false, of, check, AtomEnum::WINDOW, 0, 1)
+                .ok()?
+                .reply()
+                .ok()?;
+            r.value32()?.next()
+        };
+        window(root).filter(|w| window(*w) == Some(*w))
+    }
+
+    /// The window manager's `_NET_SUPPORTED`.
+    fn wm_supported(conn: &impl Connection, root: u32, supported: u32) -> Vec<u32> {
+        conn.get_property(false, root, supported, AtomEnum::ATOM, 0, 4096)
+            .ok()
+            .and_then(|c| c.reply().ok())
+            .and_then(|r| r.value32().map(|v| v.collect()))
+            .unwrap_or_default()
+    }
+
     fn probe() -> Result<Probed, Box<dyn std::error::Error>> {
         let (conn, screen) = x11rb::rust_connection::RustConnection::connect(None)?;
         let root = conn.setup().roots.get(screen).ok_or("no such screen")?.root;
@@ -3605,29 +3630,14 @@ pub mod csd {
             atom("_NET_WM_STATE_MAXIMIZED_VERT")?,
             atom("_NET_WM_STATE_MAXIMIZED_HORZ")?,
         );
-        let window = |of: u32| -> Option<u32> {
-            let r = conn
-                .get_property(false, of, check, AtomEnum::WINDOW, 0, 1)
-                .ok()?
-                .reply()
-                .ok()?;
-            r.value32()?.next()
-        };
-        // EWMH: a window manager runs when the root's check window names itself too (a
-        // stale one, left by a window manager that ended, doesn't).
-        let wm = window(root).filter(|w| window(*w) == Some(*w)).map(|w| {
+        let wm = wm_window(&conn, root, check).map(|w| {
             let name = conn
                 .get_property(false, w, name, utf8, 0, 256)
                 .ok()
                 .and_then(|c| c.reply().ok())
                 .map(|r| String::from_utf8_lossy(&r.value).into_owned())
                 .unwrap_or_default();
-            let list: Vec<u32> = conn
-                .get_property(false, root, supported, AtomEnum::ATOM, 0, 4096)
-                .ok()
-                .and_then(|c| c.reply().ok())
-                .and_then(|r| r.value32().map(|v| v.collect()))
-                .unwrap_or_default();
+            let list = wm_supported(&conn, root, supported);
             WindowManager {
                 name,
                 window_menu: list.contains(&show_menu),
@@ -3647,6 +3657,8 @@ pub mod csd {
         *CONN.lock().unwrap_or_else(|e| e.into_inner()) = Some(Requests {
             conn,
             root,
+            check,
+            supported,
             show_menu,
             frame_extents,
             move_resize,
@@ -3737,10 +3749,34 @@ pub mod csd {
 
     /// Whether X11's window manager has a window menu of its own (`_GTK_SHOW_WINDOW_MENU`):
     /// Mutter, KWin, xfwm4, Muffin and Marco, the desktops' own. i3, sway and Hyprland have none.
-    pub fn has_window_menu() -> bool {
+    fn has_window_menu() -> bool {
         WM.get()
             .and_then(Option::as_ref)
             .is_some_and(|w| w.window_menu)
+    }
+
+    /// Whether X11's window manager is none of the desktops' own ([`has_window_menu`]). Looked up
+    /// as a dialog opens until one is found: MDM started with the session can be there first, and
+    /// "none yet" isn't a tiling one (#3615).
+    #[cfg_attr(test, allow(dead_code))]
+    pub fn tiling_window_manager() -> bool {
+        static FOUND: OnceLock<bool> = OnceLock::new();
+        if let Some(tiling) = FOUND.get() {
+            return *tiling;
+        }
+        let guard = CONN.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(r) = guard.as_ref() else {
+            return false;
+        };
+        let list = match wm_window(&r.conn, r.root, r.check) {
+            Some(_) => wm_supported(&r.conn, r.root, r.supported),
+            None => return false,
+        };
+        // Not filled in yet: the window manager is still starting.
+        if list.is_empty() {
+            return false;
+        }
+        *FOUND.get_or_init(|| !list.contains(&r.show_menu))
     }
 
     /// Opens the window manager's own window menu for the main window at the pointer (X11:
