@@ -3845,21 +3845,15 @@ mod tests {
             ..Default::default()
         };
         let e = super::tool_snapshot(p.clone(), &url).error.unwrap();
-        assert!(
-            e.contains("even installed again") && e.contains("/tools/ffmpeg/9.1"),
-            "{e}"
-        );
-        assert!(!e.contains("yt-dlp"), "{e}");
+        assert!(e.contains("even installed again") && e.contains("/tools/ffmpeg/9.1"));
+        assert!(!e.contains("yt-dlp"));
         // A sound to convert: no stream kept.
         p.merge_failed = None;
         p.ffmpeg = Some(FfmpegTrouble::NotRepaired(std::sync::Arc::new(
             mdm_tools::Error::BadChecksum,
         )));
         let e = super::tool_snapshot(p, &url).error.unwrap();
-        assert!(
-            e.contains("couldn't install it again") && e.contains("signed checksum"),
-            "{e}"
-        );
+        assert!(e.contains("couldn't install it again") && e.contains("signed checksum"));
     }
 
     /// #3527: a video whose saved file holds no picture, though a video's quality was chosen,
