@@ -16,7 +16,9 @@
 //! get (`--skip-unavailable-fragments`, its default, #3285): the stream is joined without it,
 //! the log saying which one. As in yt-dlp, the first piece is never skipped; nor are more than
 //! [`GONE_IN_A_ROW`] one after another (a list that no longer holds, not a piece lost here and
-//! there): those still fail the stream.
+//! there): those still fail the stream. A piece that still holds no media after its retries
+//! (answered with only a picture, or nothing, #3146) is skipped the same way, within the same
+//! limits.
 //!
 //! A piece refused as a program's (the site's bot check, Cloudflare's and others', or a 412:
 //! `browserlike::refuses_programs`, #1289) is asked again the way a browser connects, as the
@@ -30,7 +32,7 @@
 
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -743,6 +745,39 @@ impl Run {
         }
     }
 
+    /// The next piece to download, a given-back one first. None: no piece is left, and the
+    /// connection that asked no longer counts as going. Under `given_back`'s lock, as
+    /// [`Run::give_back`]: a piece given back always finds a connection that takes it.
+    fn take(&self) -> Option<usize> {
+        let n = self.pieces.lock().unwrap().len();
+        let mut given_back = self.given_back.lock().unwrap();
+        let next = || Some(self.next.fetch_add(1, Ordering::SeqCst)).filter(|i| *i < n);
+        let i = given_back.pop().or_else(next);
+        if i.is_none() {
+            self.going.fetch_sub(1, Ordering::SeqCst);
+        }
+        i
+    }
+
+    /// Whether [`Run::take`] would find a piece.
+    fn pieces_left(&self) -> bool {
+        let n = self.pieces.lock().unwrap().len();
+        !self.given_back.lock().unwrap().is_empty() || self.next.load(Ordering::SeqCst) < n
+    }
+
+    /// Give piece `i` back. True: more connections are going than may (`at_most`), and the one
+    /// that gave it back closes (it no longer counts as going).
+    fn give_back(&self, i: usize) -> bool {
+        let mut given_back = self.given_back.lock().unwrap();
+        given_back.push(i);
+        let most = self.at_most.load(Ordering::SeqCst);
+        self.going
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, |g| {
+                (g > most).then(|| g - 1)
+            })
+            .is_ok()
+    }
+
     /// Where piece `i` is saved once whole.
     fn file(&self, i: usize) -> PathBuf {
         match &self.files {
@@ -868,6 +903,10 @@ enum PieceError {
     Forbidden(String),
     /// 404 or 410: the address is dead, or the piece gone for good from the server (#3285).
     Gone(String),
+    /// The piece holds no media (#3146): empty, or only the picture a server dresses its pieces
+    /// with. Asked again as `Again` is; still none after the retries, skipped as a piece gone
+    /// for good is ([`skip_gone`]).
+    Empty(String),
     Again(String),
     /// 429 or 503: the server wants fewer requests (for this long, when it says).
     Busy(String, Option<Duration>),
@@ -884,6 +923,10 @@ enum PieceError {
 /// fails: a site behind Cloudflare is often back within minutes.
 const DOWN_PATIENCE: Duration = Duration::from_secs(600);
 
+/// A busy server (429, 503) leaves a stream at least this many connections: one alone fetched
+/// the last pieces one after another, which looked stuck at 99 %.
+const BUSY_AT_LEAST: usize = 2;
+
 /// What every connection shares.
 struct Run {
     /// MDM's own connection.
@@ -898,10 +941,21 @@ struct Run {
     /// Bumped when the list is asked again: a piece of an older list asks again with the new.
     generation: AtomicU64,
     next: AtomicUsize,
-    /// Pieces a connection gave back (it closed for the server's sake): taken before `next`.
+    /// Pieces a connection gave back (the server was busy): taken before `next`.
     given_back: Mutex<Vec<usize>>,
     /// Connections still going.
     going: AtomicUsize,
+    /// How many of a stream's connections may go on: halved each time the server is busy again
+    /// after a pause, never below [`BUSY_AT_LEAST`].
+    at_most: AtomicUsize,
+    /// A connection has found no piece left: the ones waiting out a pause look again.
+    none_left: tokio::sync::Notify,
+    /// The connections a busy server turned away (429, 503) wait this long before they ask
+    /// again: the `Retry-After` it gave, or a backoff that grows with `busy_streak`.
+    busy_until: Mutex<Option<Instant>>,
+    /// Pauses since the last piece came whole: the backoff's step. One step counts for a whole
+    /// pause, however many connections the server turned away in it.
+    busy_streak: AtomicU32,
     keys: tokio::sync::Mutex<HashMap<Url, [u8; 16]>>,
     dir: PathBuf,
     /// Each piece a file of its own (`Target::Files`): one that fails is left out, not fatal.
@@ -1059,6 +1113,10 @@ pub async fn download(
         next: AtomicUsize::new(0),
         given_back: Default::default(),
         going: AtomicUsize::new(connections),
+        at_most: AtomicUsize::new(connections),
+        none_left: Default::default(),
+        busy_until: Mutex::new(None),
+        busy_streak: AtomicU32::new(0),
         keys: Default::default(),
         dir: dir.clone(),
         files,
@@ -1111,6 +1169,7 @@ pub async fn download(
             PieceError::Dead(e)
             | PieceError::Forbidden(e)
             | PieceError::Gone(e)
+            | PieceError::Empty(e)
             | PieceError::Again(e)
             | PieceError::Down(e)
             | PieceError::Busy(e, _)
@@ -1139,7 +1198,7 @@ pub async fn download(
             let missing: Vec<usize> = run.gone.lock().unwrap().iter().copied().collect();
             if !missing.is_empty() {
                 shared.note(format!(
-                    "Joined without {} of {n} pieces, gone for good: {}",
+                    "Joined without {} of {n} pieces, gone for good or holding no media: {}",
                     missing.len(),
                     numbers(&missing)
                 ));
@@ -1182,20 +1241,41 @@ async fn join_whole(run: &Run) {
     }
 }
 
+/// Wait out the pause a busy server asked for (`Run::busy_until`), or until no piece is left to
+/// take: the other connections took them all meanwhile, and the download isn't held up.
+async fn wait_busy(run: &Run) -> Result<(), PieceError> {
+    loop {
+        let none_left = run.none_left.notified();
+        tokio::pin!(none_left);
+        // Counted from here on: a piece taken between the look and the wait isn't missed.
+        none_left.as_mut().enable();
+        let Some(until) = *run.busy_until.lock().unwrap() else {
+            return Ok(());
+        };
+        if until <= Instant::now() || !run.pieces_left() {
+            return Ok(());
+        }
+        tokio::select! {
+            _ = run.cancel.cancelled() => return Err(PieceError::Stopped),
+            _ = none_left => {}
+            _ = tokio::time::sleep_until(until.into()) => {}
+        }
+    }
+}
+
 /// One connection: the next piece not taken, until none is left.
 async fn connection(run: Arc<Run>, c: usize) -> Result<(), PieceError> {
-    loop {
-        let given_back = run.given_back.lock().unwrap().pop();
-        let i = given_back.unwrap_or_else(|| run.next.fetch_add(1, Ordering::SeqCst));
-        let n = run.pieces.lock().unwrap().len();
-        if i >= n {
+    // Times in a row a busy server turned this connection away.
+    let mut turned_away = 0u32;
+    'pieces: loop {
+        let Some(i) = run.take() else {
             set_conn(&run, c, |v| {
                 v.status = ConnStatus::Finished;
                 v.speed = 0;
             });
-            run.going.fetch_sub(1, Ordering::SeqCst);
+            run.none_left.notify_waiters();
             return Ok(());
-        }
+        };
         if i < run.joined_before || run.file(i).exists() {
             continue;
         }
@@ -1219,7 +1299,11 @@ async fn connection(run: Arc<Run>, c: usize) -> Result<(), PieceError> {
                 down_since.get_or_insert_with(Instant::now);
             }
             match got {
-                Ok(()) => break,
+                Ok(()) => {
+                    run.busy_streak.store(0, Ordering::SeqCst);
+                    turned_away = 0;
+                    break;
+                }
                 // The server is down for now: wait it out (up to 30 s between tries).
                 Err(PieceError::Down(e))
                     if down_since.is_some_and(|t: Instant| t.elapsed() < DOWN_PATIENCE) =>
@@ -1249,15 +1333,16 @@ async fn connection(run: Arc<Run>, c: usize) -> Result<(), PieceError> {
                         .note(format!("File {}: {e}; left for gallery-dl", i + 1));
                     break;
                 }
-                // The server wants fewer requests (Wikimedia's 429): while others go on, this
-                // connection closes and gives its piece back; the last one waits as it asks.
+                // A gallery's file (Wikimedia's 429): extra connections close and give their
+                // files back, as before (#769).
                 Err(PieceError::Busy(e, _))
-                    if run
-                        .going
-                        .try_update(Ordering::SeqCst, Ordering::SeqCst, |g| {
-                            (g > 1).then(|| g - 1)
-                        })
-                        .is_ok() =>
+                    if run.files.is_some()
+                        && run
+                            .going
+                            .try_update(Ordering::SeqCst, Ordering::SeqCst, |g| {
+                                (g > 1).then(|| g - 1)
+                            })
+                            .is_ok() =>
                 {
                     run.given_back.lock().unwrap().push(i);
                     run.shared.note(format!(
@@ -1269,6 +1354,56 @@ async fn connection(run: Arc<Run>, c: usize) -> Result<(), PieceError> {
                         v.speed = 0;
                     });
                     return Ok(());
+                }
+                // A stream's server is busy (429, 503): too many connections at once, or too
+                // many requests. The connection gives its piece back. Each time the server is
+                // busy again after a pause, half of the connections may go on, and the ones it
+                // turns away above that close; the others wait the pause out and go on in
+                // parallel. A connection it still serves isn't held up. A pause counts once,
+                // however many connections were turned away in it.
+                Err(PieceError::Busy(e, wait)) if run.files.is_none() => {
+                    turned_away += 1;
+                    let now = Instant::now();
+                    let wait = {
+                        let mut until = run.busy_until.lock().unwrap();
+                        let streak = if until.is_none_or(|u| u <= now) {
+                            let half = run.at_most.load(Ordering::SeqCst).div_ceil(2);
+                            run.at_most
+                                .fetch_min(half.max(BUSY_AT_LEAST), Ordering::SeqCst);
+                            run.busy_streak.fetch_add(1, Ordering::SeqCst) + 1
+                        } else {
+                            run.busy_streak.load(Ordering::SeqCst).max(1)
+                        };
+                        if streak > run.max_retries.saturating_mul(4).max(24) {
+                            return Err(PieceError::Again(format!("piece {}: {e}", i + 1)));
+                        }
+                        let step = streak.max(turned_away) - 1;
+                        let backoff = run.retry_delay * 2u32.saturating_pow(step.min(6));
+                        let wait = wait
+                            .unwrap_or(backoff)
+                            .max(backoff)
+                            .min(Duration::from_secs(60));
+                        *until = Some(until.map_or(now + wait, |u| u.max(now + wait)));
+                        wait
+                    };
+                    if run.give_back(i) {
+                        run.shared.note(format!(
+                            "Connection {}: {e}; the server is busy: closed, the others go on",
+                            c + 1
+                        ));
+                        set_conn(&run, c, |v| {
+                            v.status = ConnStatus::Finished;
+                            v.speed = 0;
+                        });
+                        return Ok(());
+                    }
+                    run.shared.note(format!(
+                        "Connection {}: {e}; the server is busy, waiting {} s",
+                        c + 1,
+                        wait.as_secs().max(1)
+                    ));
+                    wait_busy(&run).await?;
+                    continue 'pieces;
                 }
                 Err(PieceError::Busy(e, wait)) => {
                     failures += 1;
@@ -1353,11 +1488,23 @@ async fn connection(run: Arc<Run>, c: usize) -> Result<(), PieceError> {
                             continue;
                         }
                     }
-                    skip_gone(&run, i, &e, listed_again)?;
+                    let why = match listed_again {
+                        true => "in the new list too",
+                        false => "and no new list came",
+                    };
+                    skip_gone(&run, i, &e, why)?;
                     join_whole(&run).await;
                     break;
                 }
-                Err(PieceError::Again(e) | PieceError::Down(e)) => {
+                // Still no media in it once its retries are over (#3146): skipped as a piece
+                // gone for good is, within the same limits.
+                Err(PieceError::Empty(e)) if failures >= run.max_retries => {
+                    let why = format!("after {} tries", failures + 1);
+                    skip_gone(&run, i, &e, &why)?;
+                    join_whole(&run).await;
+                    break;
+                }
+                Err(PieceError::Again(e) | PieceError::Down(e) | PieceError::Empty(e)) => {
                     failures += 1;
                     if failures > run.max_retries {
                         return Err(PieceError::Again(format!("piece {}: {e}", i + 1)));
@@ -1375,12 +1522,13 @@ async fn connection(run: Arc<Run>, c: usize) -> Result<(), PieceError> {
     }
 }
 
-/// Piece `i`, gone for good (`e`: in a new list too when `listed_again`, else no new list came),
-/// skipped as yt-dlp's downloaders skip a fragment they can't get (#3285): the stream is joined
-/// without it, and the log says so. Not the first piece (yt-dlp fails the stream there: nothing
-/// to start the file with), nor one that with the pieces gone beside it makes more than
-/// [`GONE_IN_A_ROW`] one after another: those fail the stream (`PieceError::Gone`).
-fn skip_gone(run: &Run, i: usize, e: &str, listed_again: bool) -> Result<(), PieceError> {
+/// Piece `i`, gone for good (`e`, and `why` it is given up: in a new list too, no new list came)
+/// or still holding no media after its retries (#3146), skipped as yt-dlp's downloaders skip a
+/// fragment they can't get (#3285): the stream is joined without it, and the log says so. Not
+/// the first piece (yt-dlp fails the stream there: nothing to start the file with), nor one that
+/// with the pieces gone beside it makes more than [`GONE_IN_A_ROW`] one after another: those
+/// fail the stream (`PieceError::Gone`).
+fn skip_gone(run: &Run, i: usize, e: &str, why: &str) -> Result<(), PieceError> {
     let n = run.pieces.lock().unwrap().len();
     if i == 0 {
         return Err(PieceError::Gone(format!("piece 1: {e}")));
@@ -1401,10 +1549,6 @@ fn skip_gone(run: &Run, i: usize, e: &str, listed_again: bool) -> Result<(), Pie
             )));
         }
     }
-    let why = match listed_again {
-        true => "in the new list too",
-        false => "and no new list came",
-    };
     run.shared.note(format!(
         "Piece {} of {n}: {e} {why}; skipped, as yt-dlp skips a piece it can't get: the video misses it",
         i + 1
@@ -1639,29 +1783,7 @@ impl Run {
 /// and the headers MDM sets itself (a Range) are never a rule's. Asked for each address a
 /// request goes to, its redirects' too: a rule's headers are for the sites it names.
 pub(crate) fn site_headers(url: &Url) -> HeaderMap {
-    let mut headers = HeaderMap::new();
-    let site = crate::proc::site_settings(url);
-    let mut agent = site.user_agent;
-    for (name, value) in &site.headers {
-        if name.eq_ignore_ascii_case("user-agent") {
-            agent.get_or_insert_with(|| value.clone());
-            continue;
-        }
-        let reserved = mdm_ipc::siterules::RESERVED_HEADERS
-            .iter()
-            .any(|r| r.eq_ignore_ascii_case(name));
-        if let (false, Ok(n), Ok(v)) = (
-            reserved,
-            reqwest::header::HeaderName::from_bytes(name.as_bytes()),
-            HeaderValue::from_str(value),
-        ) {
-            headers.insert(n, v);
-        }
-    }
-    if let Some(v) = agent.and_then(|a| HeaderValue::from_str(&a).ok()) {
-        headers.insert(reqwest::header::USER_AGENT, v);
-    }
-    headers
+    crate::ruleheaders::headers_of(&crate::proc::site_settings(url))
 }
 
 /// Most redirects a request follows, as the engine's do.
@@ -1781,6 +1903,37 @@ async fn ask(
         )));
     }
     Ok(Answer::Browser(answer))
+}
+
+/// A PNG's signature, and its end: the IEND chunk, whose CRC is a fixed constant.
+const PNG: &[u8] = &[137, 80, 78, 71, 13, 10, 26, 10];
+const PNG_END: &[u8] = &[0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130];
+
+/// A piece as the media it holds (#3146), or none when it holds none: empty, or only a picture
+/// (the 1x1 PNG some servers dress their pieces with, answered on its own with a 200). A picture
+/// in front of media is taken off by the caller: what follows it is the piece — whole MPEG-TS
+/// packets (a sync byte every 188, as the dressed pieces carry them) or another container.
+/// A piece with no picture in front is itself, checked no further.
+fn piece_media(data: &[u8]) -> Option<&[u8]> {
+    let mut rest = data;
+    while rest.starts_with(PNG) {
+        let end = rest.windows(PNG_END.len()).position(|w| w == PNG_END)?;
+        rest = &rest[end + PNG_END.len()..];
+    }
+    if rest.is_empty() {
+        return None;
+    }
+    if std::ptr::eq(rest, data) {
+        return Some(rest);
+    }
+    // MPEG-TS after a picture must be whole packets: a sync byte every 188 bytes (a stub of
+    // one packet's start is the picture's leavings, not media; `sniff` alone would take it).
+    let media = if rest.first() == Some(&0x47) {
+        rest.len().is_multiple_of(188) && rest.chunks(188).all(|p| p.first() == Some(&0x47))
+    } else {
+        Container::sniff(rest).is_some()
+    };
+    media.then_some(rest)
 }
 
 /// Whether `body`, a piece that came without a length (a connection closed early ends it as if
@@ -1933,7 +2086,7 @@ async fn fetch_piece(
         )));
     }
     set_conn(run, c, |v| v.speed = 0);
-    let data = match &piece.key {
+    let mut data = match &piece.key {
         Some(k) => {
             let key = key_of(run, &k.uri).await?;
             decrypt(&body, &key, &k.iv)
@@ -1941,6 +2094,33 @@ async fn fetch_piece(
         }
         None => body,
     };
+    // #3146: a piece holding no media (empty, or only the picture a server dresses its pieces
+    // with, answered with a 200) is asked again rather than saved as it is; when the retries
+    // are over it is skipped as a piece gone for good is (in `connection`, `skip_gone`), the log
+    // saying so, instead of being joined into a file silently broken. A picture in front of
+    // real media is taken off. A piece a playlist asks for zero bytes holds none by design, and
+    // a gallery's file is gallery-dl's to check.
+    if run.files.is_none() && !piece.range.is_some_and(|(_, len)| len == 0) {
+        match piece_media(&data) {
+            Some(media) => {
+                if media.len() != data.len() {
+                    run.shared.note(format!(
+                        "{} came dressed as a picture: the picture is taken off",
+                        run.one()
+                    ));
+                    data = media.to_vec();
+                }
+            }
+            None => {
+                undo(got);
+                return Err(PieceError::Empty(format!(
+                    "{} holds no media: {} bytes came, and no media in them",
+                    run.one(),
+                    got
+                )));
+            }
+        }
+    }
     let file = run.file(i);
     let part = {
         let mut s = file.as_os_str().to_owned();
@@ -2263,6 +2443,114 @@ mod tests {
         );
     }
 
+    /// A stream of `n` pieces with `faults`, downloaded over `connections`: how it ended, its
+    /// notes, whether the file is whole, the requests the server turned away (503), and how
+    /// long it took.
+    fn busy_stream(
+        n: u64,
+        faults: &str,
+        connections: u32,
+        retry_delay: Duration,
+    ) -> (Ended, Vec<String>, bool, usize, Duration) {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let lab = rt
+            .block_on(mdm_labserver::LabServer::start(Default::default()))
+            .unwrap();
+        let (list, whole) = lab_playlist(&lab, n, faults);
+        let dir = tempfile::tempdir().unwrap();
+        let shared = Arc::new(Shared::default());
+        let opts = mdm_engine::Options {
+            max_connections: connections,
+            retry_delay,
+            ..Default::default()
+        };
+        let began = Instant::now();
+        let ended = rt.block_on(download(
+            list,
+            Target::Join(dir.path().join("v.ts"), "test".into()),
+            HeaderMap::new(),
+            opts,
+            Arc::new(Limiter::new(None)),
+            CancellationToken::new(),
+            shared.clone(),
+            Arc::new(|| Err("listed once".into())),
+            None,
+        ));
+        let took = began.elapsed();
+        rt.block_on(lab.settled());
+        let refused = lab.log().iter().filter(|e| e.status == 503).count();
+        let same = std::fs::read(dir.path().join("v.ts")).is_ok_and(|got| got == whole);
+        (ended, shared.take_notes(), same, refused, took)
+    }
+
+    /// A stream's busy moment counts as one pause, not one step per connection: more refusals
+    /// at once than the pause limit (24) don't end the download.
+    #[test]
+    fn a_busy_moment_counts_once_for_every_connection() {
+        let (ended, notes, whole, refused, _) =
+            busy_stream(40, "fail_first=30", 30, Duration::from_millis(200));
+        assert!(matches!(ended, Ended::Done(_)), "{ended:?} {notes:?}");
+        assert!(whole);
+        assert_eq!(refused, 30, "{notes:?}");
+    }
+
+    /// A server that takes two connections at a time is asked by fewer after each pause, down to
+    /// the two it takes: eight that all came back after every pause were turned away again and
+    /// again.
+    #[test]
+    fn a_busy_server_is_asked_by_half_after_each_pause() {
+        let (ended, notes, whole, refused, took) = busy_stream(
+            60,
+            "max_conns=2&latency_ms=60&retry_after=1",
+            8,
+            Duration::from_millis(50),
+        );
+        println!("{refused} refused, {took:?}");
+        assert!(matches!(ended, Ended::Done(_)), "{ended:?} {notes:?}");
+        assert!(whole);
+        // Six at once, then the two that waited, once more or twice.
+        assert!(refused <= 12, "{refused} refused: {notes:?}");
+        let closed = notes.iter().filter(|n| n.contains("busy: closed")).count();
+        assert!(closed <= 6, "two go on: {notes:?}");
+    }
+
+    /// What a busy server costs a stream, for a pull request's table: `cargo test -p mdm-tools
+    /// busy_servers_measured -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn busy_servers_measured() {
+        for (what, faults) in [
+            (
+                "two at a time",
+                "max_conns=2&latency_ms=100&retry_after=1&rate=1M",
+            ),
+            (
+                "one at a time",
+                "max_conns=1&latency_ms=100&retry_after=1&rate=1M",
+            ),
+            (
+                "busy for a moment",
+                "fail_first=8&latency_ms=100&retry_after=2&rate=1M",
+            ),
+            (
+                "two at a time, no Retry-After",
+                "max_conns=2&latency_ms=100&rate=1M",
+            ),
+        ] {
+            let (ended, _, whole, refused, took) =
+                busy_stream(80, faults, 8, Duration::from_secs(1));
+            println!(
+                "MEASURED {what}: {:.1} s, {refused} refused, {}",
+                took.as_secs_f64(),
+                if matches!(ended, Ended::Done(_)) && whole {
+                    "whole".to_owned()
+                } else {
+                    format!("{ended:?}")
+                }
+            );
+        }
+    }
+
     /// An HLS playlist's pieces from the lab server, each 96 KiB with the seed 100 + its index
     /// and `faults` of its own, and what they join into.
     fn lab_playlist(lab: &mdm_labserver::LabServer, n: u64, faults: &str) -> (Vec<Piece>, Vec<u8>) {
@@ -2280,6 +2568,80 @@ mod tests {
         text.push_str("#EXT-X-ENDLIST\n");
         let base = Url::parse(&lab.url("/hls/v/index.m3u8")).unwrap();
         (hls(&text, &base, None, None).unwrap(), whole)
+    }
+
+    /// #3146: a piece answered with only a picture (200, a 1x1 PNG: the picture some servers
+    /// dress their pieces with) is asked again, and the real piece joins whole.
+    #[test]
+    fn a_piece_answered_with_only_a_picture_is_asked_again() {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let lab = rt
+            .block_on(mdm_labserver::LabServer::start(Default::default()))
+            .unwrap();
+        let (list, whole) = lab_playlist(&lab, 3, "picture_first=1");
+        let dir = tempfile::tempdir().unwrap();
+        let (ended, notes, _) = pieces_of(list, dir.path(), 2, None);
+        assert!(matches!(ended, Ended::Done(_)), "{ended:?} {notes:?}");
+        assert!(std::fs::read(dir.path().join("v.ts")).unwrap() == whole);
+        assert!(
+            notes.iter().any(|n| n.contains("holds no media")),
+            "{notes:?}"
+        );
+        rt.block_on(lab.settled());
+        let pictures = lab
+            .log()
+            .iter()
+            .filter(|e| e.outcome == "fault:picture_first")
+            .count();
+        assert_eq!(pictures, 3, "{:?}", lab.log());
+    }
+
+    /// #3146: a piece answered with only a picture on every try is skipped once its retries are
+    /// over, as a piece gone for good is (#3285): the stream is joined without it, and the log
+    /// says which piece it left out, where the download used to fail. The same limits as for a
+    /// piece gone: the first piece isn't skipped, it fails the stream, saying why.
+    #[test]
+    fn a_piece_that_stays_only_a_picture_is_skipped() {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let lab = rt
+            .block_on(mdm_labserver::LabServer::start(Default::default()))
+            .unwrap();
+        let (mut list, whole) = lab_playlist(&lab, 6, "rate=4M");
+        list[2].url = Url::parse(&lab.url("/gen/96K/s2.ts?seed=102&picture=1")).unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let (ended, notes, relisted) = pieces_of(list, dir.path(), 2, None);
+        assert!(matches!(ended, Ended::Done(_)), "{ended:?} {notes:?}");
+        let got = std::fs::read(dir.path().join("v.ts")).unwrap();
+        assert!(
+            got == without(&whole, &[2]),
+            "{} bytes {notes:?}",
+            got.len()
+        );
+        assert_eq!(relisted, 0, "{notes:?}");
+        assert!(
+            notes.iter().any(|n| n.starts_with("Piece 3 of 6")
+                && n.contains("holds no media")
+                && n.contains("skipped")),
+            "{notes:?}"
+        );
+        assert!(
+            notes
+                .iter()
+                .any(|n| n.starts_with("Joined without 1 of 6 pieces") && n.ends_with(": 3")),
+            "{notes:?}"
+        );
+        // The first piece only a picture: nothing to start the file with, as for one gone.
+        let (list, _) = lab_playlist(&lab, 2, "picture=1");
+        let first = tempfile::tempdir().unwrap();
+        let (ended, notes, _) = pieces_of(list, first.path(), 1, None);
+        match &ended {
+            Ended::Failed(e) => {
+                assert!(e.contains("holds no media"), "{e}");
+                assert!(e.contains("piece 1"), "{e}");
+            }
+            other => panic!("expected a failure, got {other:?} ({notes:?})"),
+        }
+        assert!(!first.path().join("v.ts").exists());
     }
 
     /// The pieces of `list` joined into a file in `dir` with up to `connections` at once; how it
@@ -2692,6 +3054,45 @@ mod tests {
         assert!(!short_without_length(b"not MPEG-TS, any length", false));
         assert!(short_without_length(&[0; 17], true));
         assert!(!short_without_length(&[0; 32], true));
+    }
+
+    /// #3146: what a piece holds, told from its first bytes: nothing (empty, or only a
+    /// picture), the piece itself, or the media after the picture it came dressed in.
+    #[test]
+    fn what_a_piece_holds() {
+        // The 1x1 PNG the lab's `picture` fault sends (a valid PNG, IEND and all).
+        const PICTURE: &[u8] = &[
+            137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1,
+            8, 6, 0, 0, 0, 31, 21, 196, 137, 0, 0, 0, 12, 73, 68, 65, 84, 120, 156, 99, 96, 96, 96,
+            0, 0, 0, 4, 0, 1, 246, 23, 56, 85, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
+        ];
+        let ts = vec![0x47u8; 376];
+        let dressed = |media: &[u8]| {
+            let mut v = PICTURE.to_vec();
+            v.extend_from_slice(media);
+            v
+        };
+        // Nothing in it: empty, only a picture, a picture that never ends, media that
+        // follows a picture but isn't one (not whole TS packets, no container told).
+        assert_eq!(piece_media(b""), None);
+        assert_eq!(piece_media(PICTURE), None);
+        assert_eq!(piece_media(&PICTURE[..20]), None);
+        assert_eq!(piece_media(&dressed(b"not media at all")), None);
+        assert_eq!(piece_media(&dressed(&ts[..100])), None);
+        // The piece itself, untouched.
+        assert_eq!(piece_media(&ts), Some(&ts[..]));
+        assert_eq!(
+            piece_media(b"plain bytes, no picture"),
+            Some(b"plain bytes, no picture" as &[u8])
+        );
+        // The picture taken off: TS packets, a picture in front of a picture, an MP4.
+        assert_eq!(piece_media(&dressed(&ts)), Some(&ts[..]));
+        let mut twice = PICTURE.to_vec();
+        twice.extend_from_slice(&dressed(&ts));
+        assert_eq!(piece_media(&twice), Some(&ts[..]));
+        let mut mp4 = vec![0, 0, 0, 24];
+        mp4.extend_from_slice(b"ftypisom");
+        assert_eq!(piece_media(&dressed(&mp4)), Some(&mp4[..]));
     }
 
     /// The pieces an earlier run left are kept only for the pieces they are: started again with
