@@ -3763,6 +3763,8 @@ Released on 2026-12-20: everything below is in version 0.6.1.
 
 These ship in the next version.
 
+- ✅ CI: the job that runs a pull request's new tests 10 times also builds the example programs
+  those tests start, as a plain `cargo test` does (it failed a good test for the missing program)
 - ✅ Release: each release tag signs the Android app on GitHub's runners and puts its APKs and
   their checksums on the GitHub release by itself (the website's APK button follows), the Google
   Play bundle kept for its upload; the maintainer's computer signs only as a fallback
