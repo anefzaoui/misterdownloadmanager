@@ -2148,6 +2148,10 @@ pub struct App {
     /// Add URL's web pages being read for their files (`crate::pagefiles`), each with what
     /// Add URL gave.
     page_files: Vec<(dialogs::NewUrl, PageFilesSlot)>,
+    /// The sign-in typed in Add URL for a web page whose files went to Link grabber, by the
+    /// address of each file on the page's own site (`crate::pagefiles::same_site`): their
+    /// look-ups and downloads go with it. Only while MDM runs, never written to the disk.
+    grab_logins: std::collections::HashMap<String, (String, String)>,
     /// A page's links from the browser that came in parts, until the last one is in.
     link_parts: crate::linkparts::LinkParts,
     /// When `follow_assistive_technology` last asked (#131).
@@ -2579,6 +2583,20 @@ fn url_login(url: &url::Url) -> Option<(String, String)> {
 pub struct RequestParts {
     pub headers: HeaderMap,
     pub opts: Options,
+}
+
+impl RequestParts {
+    /// The options for what a helper finds behind `url` (a page's streams or pictures, a
+    /// service's files), which come with headers of their own: the User-Agent `url` is asked
+    /// with, and no site rule's headers.
+    fn for_helper(self, url: &url::Url) -> Options {
+        let mut opts = self.opts;
+        let agent = opts.rule_headers.take().and_then(|r| r.agent_at(url));
+        if let Some(agent) = agent.as_ref().and_then(|a| a.to_str().ok()) {
+            crate::requestedit::choose_agent(&mut opts, agent.to_owned());
+        }
+        opts
+    }
 }
 
 /// A torrent's event log line once the public tracker list (#1776) was added to it: how many of
@@ -3479,6 +3497,7 @@ impl App {
             category_for_file_info: None,
             grabber: None,
             page_files: Vec::new(),
+            grab_logins: Default::default(),
             link_parts: Default::default(),
             assistive_checked: None,
             extracts,
@@ -6823,12 +6842,7 @@ impl App {
                 headers.insert(name, v);
             }
         }
-        // A site rule's headers (#1778): each replaces the browser's of its name. A User-Agent
-        // among them, or the rule's own, is the download's.
         let site = self.settings.site_settings(url);
-        let mut chosen = None;
-        crate::requestedit::add_headers(&mut headers, &mut chosen, &site.headers);
-        let chosen = site.user_agent.clone().or(chosen);
         // The browser's own User-Agent when it handed the download over, else the one set in
         // Options, else the automatic one (the default browser's, #668).
         let own = self.settings.own_user_agent();
@@ -6892,6 +6906,9 @@ impl App {
                 .and_then(|p| url::Url::parse(p).ok()),
             // A site rule: the way a browser connects from the first request (#1778).
             browser_first: site.browser_like,
+            // The site rules' headers and User-Agent (#1778), each for the addresses its rule
+            // names: they replace the browser's of their names there.
+            rule_headers: mdm_tools::ruleheaders::rule_headers(&self.settings.site_rules),
             allowed_certs: self.settings.allowed_certs.clone(),
             // The browser's cookies for each host the download goes through (#1540): the
             // address's, its redirects', where they ended; each to its own hosts only.
@@ -6900,8 +6917,13 @@ impl App {
         };
         // A site rule's User-Agent is the user's choice for that site, above the browser's and
         // Options': no other is tried in its place.
-        if let Some(agent) = chosen {
-            crate::requestedit::choose_agent(&mut opts, agent);
+        if opts
+            .rule_headers
+            .as_ref()
+            .is_some_and(|r| r.agent_at(url).is_some())
+        {
+            opts.agent_fallback = None;
+            opts.own_agent = None;
         }
         RequestParts { headers, opts }
     }
@@ -10957,7 +10979,9 @@ impl App {
         // downloads the video itself.
         let one_file = self.helper_limits(id).0;
         let engine = self.items.iter().find(|i| i.id == id).map(|i| {
-            let mut opts = self.request_parts(&i.url, None, &i.context, true).opts;
+            let mut opts = self
+                .request_parts(&i.url, None, &i.context, true)
+                .for_helper(&i.url);
             opts.speed_limit = one_file;
             mdm_tools::streams::Engine {
                 handle: self.rt.clone(),
@@ -11131,7 +11155,9 @@ impl App {
         // under the gallery's own limit, else the Speed Limiter's for one file.
         let one_file = self.helper_limits(id).0;
         let engine = self.items.iter().find(|i| i.id == id).map(|i| {
-            let mut opts = self.request_parts(&i.url, None, &i.context, true).opts;
+            let mut opts = self
+                .request_parts(&i.url, None, &i.context, true)
+                .for_helper(&i.url);
             opts.speed_limit = one_file;
             mdm_tools::streams::Engine {
                 handle: self.rt.clone(),
@@ -11448,7 +11474,7 @@ impl App {
         // unlocking is the torrent job's (not a host's link).
         let mut net = self
             .request_parts(&url, None, &Default::default(), true)
-            .opts;
+            .for_helper(&url);
         net.speed_limit = own.or(limit);
         let rt = self.rt.clone();
         let _guard = rt.enter();
@@ -20087,11 +20113,16 @@ impl App {
         self.page_files.push((new, slot));
     }
 
-    /// The web pages Add URL gave that were read: their files in Link grabber's list, ticked,
-    /// to pick from before any becomes a download. A page without files, or an address that
-    /// isn't a page, says so and is added as any address is.
+    /// The web page Add URL gave, once read: its files in Link grabber's list, ticked, to pick
+    /// from before any becomes a download, and Add URL closed. A page without files, or an
+    /// address that isn't a page, says so in Add URL, which stays open: nothing is added. Add
+    /// URL closed meanwhile (Cancel): the answer is dropped.
     fn poll_page_files(&mut self, ctx: &egui::Context) {
         if self.page_files.is_empty() {
+            return;
+        }
+        if !self.add_url.as_ref().is_some_and(|d| d.reading) {
+            self.page_files.clear();
             return;
         }
         for (new, slot) in std::mem::take(&mut self.page_files) {
@@ -20108,16 +20139,17 @@ impl App {
                 files.len()
             );
             if files.is_empty() {
-                self.notice = Some((
-                    crate::pagefiles::TICK_LABEL,
-                    // i18n: message after Add URL was given a web page's address with "Add the page's files instead of the page" ticked, when no file was found (or the address wasn't a web page): the address is then added as a download as usual
-                    crate::i18n::t(
-                        "No files were found on this page, or the address isn't a web page. The address itself is added instead.",
-                    )
-                    .to_owned(),
-                ));
-                self.open_added_url(new, ctx);
+                if let Some(d) = &mut self.add_url {
+                    // i18n: Add URL window, in red: "Add the page's files instead of the page" was ticked and the address had no files to list (or wasn't a web page); untick the box to download the address itself
+                    d.not_read(crate::i18n::t("No files found at this address").to_owned());
+                }
                 continue;
+            }
+            self.add_url = None;
+            if let Some(login) = &new.login {
+                for address in crate::pagefiles::same_site(&files, &new.url) {
+                    self.grab_logins.insert(address.to_owned(), login.clone());
+                }
             }
             self.grab_typed(files, ctx);
         }
@@ -20201,13 +20233,16 @@ impl App {
                     private: d.private,
                     ..Default::default()
                 };
+                // A file on the site of the web page Add URL gave keeps the sign-in typed there
+                // (pagefiles.rs).
+                let login = self.grab_logins.remove(url.as_str());
                 let id = self.push_item(
                     url,
                     dest,
                     category,
                     String::new(),
                     size,
-                    d.login.as_ref().map(crate::transfer::Login::pair),
+                    d.login.as_ref().map(crate::transfer::Login::pair).or(login),
                     context,
                     crate::i18n::mark("by Link grabber"),
                 );
@@ -20303,8 +20338,13 @@ impl App {
                 user_agent: d.user_agent.clone(),
                 ..Default::default()
             };
-            // Batch download's login (#2676), for its addresses listed here.
-            let login = d.login.as_ref().map(crate::transfer::Login::pair);
+            // Batch download's login (#2676), or the sign-in typed in Add URL for a web page's
+            // files (pagefiles.rs).
+            let login = d
+                .login
+                .as_ref()
+                .map(crate::transfer::Login::pair)
+                .or_else(|| self.grab_logins.get(url.as_str()).cloned());
             let parts = self.request_parts(&url, login.as_ref(), &context, false);
             let slot: std::sync::Arc<std::sync::Mutex<Option<_>>> = Default::default();
             let (out, ctx) = (slot.clone(), ctx.clone());
@@ -21321,7 +21361,9 @@ impl App {
                 // A web page's files to pick from, instead of the page (`crate::pagefiles`):
                 // the page is read first, beside the window.
                 Outcome::Done(new) if page_files && crate::pagefiles::worth_reading(&new.url) => {
-                    self.add_url = None;
+                    if let Some(d) = &mut self.add_url {
+                        d.reading = true;
+                    }
                     self.read_page_files(new, ctx);
                 }
                 Outcome::Done(new) => {
