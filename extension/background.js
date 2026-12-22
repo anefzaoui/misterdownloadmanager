@@ -4967,6 +4967,7 @@ async function pageMessage(m, sender) {
   if (m.type === "plain-click" && typeof m.url === "string") {
     const link = clickKey(m.url);
     bypass.delete(link);
+    forget(plainClicks, BYPASS_CHECK_MS);
     plainClicks.set(link, { at: Date.now() });
     dbg("plain-click", { tab: tab.id });
     return { ok: true };
