@@ -3809,6 +3809,11 @@ These ship in the next version.
   taken off, and a piece that stays empty is left out as a piece gone for good is, the log
   saying which, instead of being saved as it came
   ([#3146](https://github.com/anefzaoui/misterdownloadmanager/issues/3146))
+- ✅ Browser add-on: **Download selected links** also takes addresses written as text when the
+  selection holds no link (web, FTP and magnet addresses, in a text box or a frame too), and the
+  help page opens when there is nothing to download instead of nothing happening
+  ([#3321](https://github.com/anefzaoui/misterdownloadmanager/issues/3321), part of
+  [#2730](https://github.com/anefzaoui/misterdownloadmanager/issues/2730))
 - ✅ Idle: MDM hidden in the notification area with nothing to do stops waking the computer: its
   clock looks every 10 s instead of twice a second (a queue's start time still on time), the
   freeze watchdog rests between frames, and the crash monitor waits for the app instead of
@@ -3831,6 +3836,12 @@ These ship in the next version.
   in the Google Play version ([#2743](https://github.com/anefzaoui/misterdownloadmanager/issues/2743))
 - ✅ Click'n'Load: the last link of a package some sites encrypt no longer ends in stray characters
   ([#2743](https://github.com/anefzaoui/misterdownloadmanager/issues/2743))
+- ✅ Videos: when MDM's own ffmpeg can't start (a file of it missing, damaged or blocked), MDM
+  installs it again by itself, checked as the first time, and the download goes on; if the new
+  copy can't start either, the download says so and which folder to allow in the security program;
+  Windows' "DLL was not found" box no longer holds the download
+  ([#3540](https://github.com/anefzaoui/misterdownloadmanager/issues/3540),
+  part of [#2731](https://github.com/anefzaoui/misterdownloadmanager/issues/2731))
 - ✅ Windows: browser integration is set up on PCs where Windows' registry tools are turned off
   (an organization's or a school's policy, some tuned copies of Windows) or stopped by security
   software: setup, **Set it up** and the repair at each start no longer go through them
@@ -3858,6 +3869,8 @@ These ship in the next version.
   read from a slow or busy storage; in dark mode a slow site's page area is no longer plain black
   ([#3532](https://github.com/anefzaoui/misterdownloadmanager/issues/3532),
   [#3266](https://github.com/anefzaoui/misterdownloadmanager/issues/3266))
+- ✅ Browser add-on, Firefox: a download answering a form over about 1 MB stays with Firefox instead of
+  being asked for with an empty form ([#2730](https://github.com/anefzaoui/misterdownloadmanager/issues/2730))
 - ✅ Browser add-on: a window a page fills or uses itself stays open when MDM takes the file its
   form is answered with; only a tab opened just for the download closes
   ([#3601](https://github.com/anefzaoui/misterdownloadmanager/issues/3601))
@@ -3882,6 +3895,7 @@ These ship in a later version, when they're ready.
   playlist** lists the playlist as a link to the playlist does; a link to the playlist alone still
   opens it at once, and a video in one of YouTube's mixes stays the one video
   ([#2737](https://github.com/anefzaoui/misterdownloadmanager/issues/2737))
+- ✅ Alt-click leaves a download in the browser even when the page drops the part after `#` from the link. ([#1494](https://github.com/anefzaoui/misterdownloadmanager/issues/1494))
 - ✅ Download video: once Download is pressed, the download's window says "Starting the video's
   download…" beside a turning ring (the list says "Starting..."), instead of 0 % in its title,
   0 bytes and 0 speed with nothing said until the first byte. The start still takes the look-up
@@ -3897,12 +3911,14 @@ These ship in a later version, when they're ready.
   would send, with its checks, are done; the crash report window's **Send automatically** and
   "See what's sent", the Options switch and sending with retries are in review; putting the relay
   online comes next ([#2707](https://github.com/anefzaoui/misterdownloadmanager/issues/2707))
+- ✅ Torrent downloads stay in the browser when requested even if the link encodes the extension and the server supplies a different name.
 - 🔄 A file name typed too long for its folder (with the files saved beside it while it
   downloads), of any file type, is caught as it is typed, instead of the download failing at 0%
   with "the file name is too long": **Download video from a page**'s File name and **Download
   File Info**'s Save As go red and hold the download, the progress window's Rename too; and a
   download that failed so takes its Rename as it is resumed
   ([#1102](https://github.com/anefzaoui/misterdownloadmanager/issues/1102)): in review
+- ✅ Sending a page's links to another MDM respects encoded extensions and an empty file type list.
 - 🔄 A site whose bot check refused a download rests, not just that file: no other download of
   that site starts, and none is retried, for 2 minutes, then 5, 15 and 30 after each refusal in a
   row; a queue no longer runs through a site's files as fast as they are refused
@@ -3919,6 +3935,7 @@ These ship in a later version, when they're ready.
   screen readers (Orca) reading MDM's windows; browsers installed as a Flatpak (Firefox from
   Flathub may reach MDM through the desktop, as the Snap does: to check); Vulkan as the
   default renderer (below)
+- ✅ Download all links and Download selected links also collect links inside inline SVG diagrams.
 - 🔄 The Safari extension (in 0.5.2): still to check in Safari itself, signed with a Developer ID
 - 🔄 **An Android app** on MDM's own engine and interface, landing in three parts
   ([PR #1259](https://github.com/anefzaoui/misterdownloadmanager/pull/1259)): the shared crates
