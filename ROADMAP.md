@@ -856,9 +856,8 @@ Released on 2026-12-14: everything below is in version 0.6.0.
 - ✅ A freeze inside a Direct3D 12 graphics driver moves MDM to OpenGL from the next start, as
   a freeze inside OpenGL's driver already did
   ([#847](https://github.com/anefzaoui/misterdownloadmanager/issues/847))
-- ✅ A crash inside a graphics card's Direct3D 12 driver, and a window frozen waiting for the card,
-  move MDM to OpenGL from the next start too; a crash in another program's overlay or recorder
-  doesn't. When OpenGL failed as well and software drawing is all that's left, the card is tried
+- ✅ A crash inside a graphics card's Direct3D 12 driver moves MDM to OpenGL from the next start
+  too; a crash in another program's overlay or recorder doesn't. When OpenGL failed as well and software drawing is all that's left, the card is tried
   once more after 6 hours ([#2729](https://github.com/anefzaoui/misterdownloadmanager/issues/2729))
 - ✅ A start while other programs keep the processor saturated no longer turns Direct3D 12 (and
   then OpenGL) off for a week: the wait for the first window counts less then, and a late one is
