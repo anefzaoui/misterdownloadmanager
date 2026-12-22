@@ -3803,6 +3803,9 @@ These ship in the next version.
   software drawing is left, the card is tried once more after 6 hours
   ([#2729](https://github.com/anefzaoui/misterdownloadmanager/issues/2729))
 - ✅ Website: the new help guides, the **Is it safe?** page, installing on a Mac and the three comparisons translated into all 21 other languages
+- ✅ **A declared video that is gone (404, 410)** (a stale player or a made-up address in the page's
+  metadata) leaves the page's own find standing, so the look-up offers the video yt-dlp found on the
+  page instead of failing
 - ✅ Browser add-on: **Media on this page** lists the sounds a page played from MDM's Options →
   File types → **Don't take files smaller than**, 0 included, instead of a fixed 64 KB (short
   sound effects were missing); while MDM can't be reached it keeps 64 KB, so a page's clicks and
@@ -3861,6 +3864,9 @@ These ship in the next version.
   that wanted the header's answered 403 Forbidden
   ([#3278](https://github.com/anefzaoui/misterdownloadmanager/issues/3278), in
   [#2730](https://github.com/anefzaoui/misterdownloadmanager/issues/2730))
+- ✅ Videos: when a piece server answers 429 or 503, the connections it turned away wait out its pause
+  and go on in parallel, half of them after each new pause and never fewer than two (no more last
+  pieces crawling at 99 %); a busy moment counts as one pause, not one per connection
 - ✅ A CDN whose servers each keep their own copy of a file, each under its own ETag and date, no
   longer stops a download with "the file changed on the server" part way through or on every
   Resume: the other copy's bytes are compared with the download's, as for copies without an ETag
@@ -3883,6 +3889,8 @@ These ship in the next version.
 - ✅ Browser add-on: a window a page fills or uses itself stays open when MDM takes the file its
   form is answered with; only a tab opened just for the download closes
   ([#3601](https://github.com/anefzaoui/misterdownloadmanager/issues/3601))
+- ✅ Browser add-on: signing in works again on forums that send their form into a hidden frame
+  ([#3638](https://github.com/anefzaoui/misterdownloadmanager/issues/3638))
 
 ## Being worked on
 
