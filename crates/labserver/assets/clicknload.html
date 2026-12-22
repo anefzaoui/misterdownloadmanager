@@ -39,5 +39,10 @@
     x.onerror = () => say("error");
     x.send(form("xhr").toString());
   });
-  on("broken", () => fetch(add + "addcrypted2", { method: "POST", body: "crypted=AAAA&jk=none" }).then((r) => r.text()).then(say, (e) => say("error " + e)));
+  // Also what no button sends: bytes, and text that is no post, to MDM's own channel.
+  on("broken", () => {
+    const port = window.mdmClickNLoad;
+    if (port) { port.postMessage(new ArrayBuffer(8)); port.postMessage("not a post"); }
+    fetch(add + "addcrypted2", { method: "POST", body: "crypted=AAAA&jk=none" }).then((r) => r.text()).then(say, (e) => say("error " + e));
+  });
 </script>

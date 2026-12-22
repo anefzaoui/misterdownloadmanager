@@ -3,6 +3,7 @@ package com.misterdownloadmanager.android
 import android.util.Log
 import android.webkit.WebView
 import androidx.webkit.ScriptHandler
+import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 
@@ -53,7 +54,9 @@ class ClickNLoad private constructor(private val script: ScriptHandler) {
                 return null
             }
             WebViewCompat.addWebMessageListener(web, PORT, setOf("*")) { _, message, origin, _, reply ->
-                val post = message.data?.let { read(it) }
+                // A page can send bytes instead of text, whose `data` throws.
+                val text = if (message.type == WebMessageCompat.TYPE_STRING) message.data else null
+                val post = text?.let { read(it) }
                 if (post != null) reply.postMessage(post.id + " " + (take(post.path, post.body, origin.toString()) ?: "failed"))
             }
             return ClickNLoad(WebViewCompat.addDocumentStartJavaScript(web, JS, setOf("*")))
