@@ -80,7 +80,9 @@
             <!-- A file's link handed over with its type: .DownloadLink, below. -->
             <!-- A web page's link (no type), with MDM picked as the browser or set as the default
                  one: it opens in MDM's own browser (BrowserActivity, through MainActivity, so the
-                 app runs first). -->
+                 app runs first). Kiwi's and Vivaldi's download app is picked and started so too,
+                 with the file's name beside the address, which tells a download from a page
+                 (HandedDownload.kt): Add link opens. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
