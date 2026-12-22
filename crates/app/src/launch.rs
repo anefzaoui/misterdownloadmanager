@@ -73,9 +73,13 @@ pub fn open(target: impl AsRef<OsStr>) {
 /// (#743, #1170), as the launcher itself can.
 pub fn open_folder(dir: std::path::PathBuf) {
     open_folder_with(dir, |d| {
-        if !crate::hands_off() {
-            let _ = open::that_detached(d);
+        if crate::hands_off() {
+            return;
         }
+        #[cfg(windows)]
+        folders::show_folder(d, &folders::Windows);
+        #[cfg(not(windows))]
+        let _ = open::that_detached(d);
     });
 }
 
@@ -87,6 +91,204 @@ fn open_folder_with(
         let _ = std::fs::create_dir_all(&dir);
         launch(&dir);
     });
+}
+
+/// Windows: which way a folder, or a file in its folder, is shown. Every **Open folder** ends here,
+/// on a thread of its own (a folder on a sleeping drive or a network share can take seconds).
+#[cfg(windows)]
+pub mod folders {
+    use std::ffi::OsStr;
+    use std::path::Path;
+
+    /// What Windows is asked for; the tests answer in its place.
+    pub trait System {
+        /// The file manager set up to open folders, when that isn't Explorer.
+        fn other_manager(&self) -> Option<String>;
+        /// Show `folder` in the Explorer window already open on it, with `file` selected, in
+        /// front. False when there is no such window, or it can't be used.
+        fn in_open_window(&self, folder: &Path, file: Option<&OsStr>) -> bool;
+        /// Hand `folder` to the program that opens folders.
+        fn open(&self, folder: &Path);
+        /// Have Explorer open a window on `file`'s folder, with `file` selected.
+        fn select(&self, file: &Path);
+    }
+
+    /// Show `file` selected in its folder; only the folder when the file is gone, or when
+    /// another file manager opens folders (there is no way to name the file that all of them
+    /// read, #446).
+    pub fn show_file(file: &Path, system: &impl System) {
+        let folder = file.parent().filter(|d| d.is_dir());
+        if !file.exists() {
+            if let Some(folder) = folder {
+                show_folder(folder, system);
+            }
+            return;
+        }
+        if let Some(opener) = system.other_manager() {
+            tracing::info!("show in folder: folders open with {opener}");
+            if let Some(folder) = folder {
+                system.open(folder);
+                return;
+            }
+        }
+        system.select(file);
+    }
+
+    /// Show `folder`.
+    pub fn show_folder(folder: &Path, system: &impl System) {
+        system.open(folder);
+    }
+
+    /// The real one.
+    pub struct Windows;
+
+    impl System for Windows {
+        fn other_manager(&self) -> Option<String> {
+            crate::win32::folder_opener()
+        }
+
+        fn in_open_window(&self, _folder: &Path, _file: Option<&OsStr>) -> bool {
+            false
+        }
+
+        fn open(&self, folder: &Path) {
+            if let Err(e) = open::that_detached(folder) {
+                tracing::warn!("open folder: {e}");
+            }
+        }
+
+        fn select(&self, file: &Path) {
+            use std::os::windows::process::CommandExt;
+            // Explorer reads `/select,"C:\a b\c.mp4"`, quoted after the comma. Rust's own quoting
+            // would wrap the whole argument ("/select,C:\a b\c.mp4"), which Explorer doesn't
+            // understand: it opened its default folder for any path with a space (user report
+            // 2026-10-29, a user folder with a space in its name). Windows paths can't contain a
+            // quote.
+            let started = std::process::Command::new("explorer")
+                .raw_arg(format!("/select,\"{}\"", file.display()))
+                .spawn();
+            if let Err(e) = started {
+                tracing::warn!("show in folder: Explorer didn't start: {e}");
+            }
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+        use std::cell::RefCell;
+
+        /// Windows with or without another file manager and an open window; it writes down what
+        /// it is asked for.
+        #[derive(Default)]
+        struct Fake {
+            other: Option<&'static str>,
+            open_on: Option<std::path::PathBuf>,
+            asked: RefCell<Vec<String>>,
+        }
+
+        impl Fake {
+            fn asked(self) -> Vec<String> {
+                self.asked.into_inner()
+            }
+        }
+
+        impl System for Fake {
+            fn other_manager(&self) -> Option<String> {
+                self.other.map(str::to_owned)
+            }
+            fn in_open_window(&self, folder: &Path, file: Option<&OsStr>) -> bool {
+                let found = self.open_on.as_deref() == Some(folder);
+                let file = file.map(|f| f.to_string_lossy().into_owned());
+                let file = file.unwrap_or_else(|| "nothing".into());
+                self.asked.borrow_mut().push(format!(
+                    "open window: {}, select {file}",
+                    if found { "found" } else { "none" }
+                ));
+                found
+            }
+            fn open(&self, folder: &Path) {
+                assert!(folder.is_dir(), "{}", folder.display());
+                self.asked.borrow_mut().push("open the folder".into());
+            }
+            fn select(&self, file: &Path) {
+                assert!(file.exists(), "{}", file.display());
+                self.asked.borrow_mut().push("explorer /select".into());
+            }
+        }
+
+        const NAME: &str = "تقرير 日本語 a b.zip";
+
+        fn a_file() -> (tempfile::TempDir, std::path::PathBuf) {
+            let dir = tempfile::tempdir().unwrap();
+            let file = dir.path().join(NAME);
+            std::fs::write(&file, b"x").unwrap();
+            (dir, file)
+        }
+
+        /// #3627: a second window opened each time.
+        #[test]
+        fn a_folder_already_open_gets_no_second_window() {
+            let (dir, file) = a_file();
+            let fake = || Fake {
+                open_on: Some(dir.path().to_owned()),
+                ..Fake::default()
+            };
+            let system = fake();
+            show_file(&file, &system);
+            let found = format!("open window: found, select {NAME}");
+            assert_eq!(system.asked(), [found]);
+            // The file is gone: its folder, in that window too.
+            std::fs::remove_file(&file).unwrap();
+            let system = fake();
+            show_file(&file, &system);
+            assert_eq!(system.asked(), ["open window: found, select nothing"]);
+            let system = fake();
+            show_folder(dir.path(), &system);
+            assert_eq!(system.asked(), ["open window: found, select nothing"]);
+        }
+
+        #[test]
+        fn without_a_window_that_can_be_used_explorer_opens_one() {
+            let (dir, file) = a_file();
+            let system = Fake::default();
+            show_file(&file, &system);
+            let none = format!("open window: none, select {NAME}");
+            assert_eq!(system.asked(), [none.as_str(), "explorer /select"]);
+            let system = Fake::default();
+            show_folder(dir.path(), &system);
+            assert_eq!(
+                system.asked(),
+                ["open window: none, select nothing", "open the folder"]
+            );
+        }
+
+        /// #446: another file manager gets the folder, and Explorer's windows aren't looked at.
+        #[test]
+        fn another_file_manager_keeps_opening_folders() {
+            let (dir, file) = a_file();
+            let fake = || Fake {
+                other: Some("dopus.exe"),
+                open_on: Some(dir.path().to_owned()),
+                ..Fake::default()
+            };
+            let system = fake();
+            show_file(&file, &system);
+            assert_eq!(system.asked(), ["open the folder"]);
+            let system = fake();
+            show_folder(dir.path(), &system);
+            assert_eq!(system.asked(), ["open the folder"]);
+        }
+
+        /// A removed drive, a deleted folder: nothing to show, as before.
+        #[test]
+        fn a_folder_that_is_gone_opens_nothing() {
+            let (dir, _) = a_file();
+            let system = Fake::default();
+            show_file(&dir.path().join("gone").join("a.zip"), &system);
+            assert_eq!(system.asked(), [""; 0]);
+        }
+    }
 }
 
 /// Open a web page in the browser (a service's sign-in, a site's page the download needs, #701).
