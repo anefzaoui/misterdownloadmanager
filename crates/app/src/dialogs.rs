@@ -2045,9 +2045,6 @@ pub struct NewUrl {
 }
 
 impl AddUrl {
-    /// Opens like IDM's: pre-filled with the clipboard's text when it is an http(s) URL (or a
-    /// magnet link: OK then opens Add torrent). The clipboard is read off the window's thread,
-    /// and the address put in the box on the frame it comes ([`AddUrl::fill_from_clipboard`]).
     /// The web page OK gave was read and had no files (or wasn't a page): why, in the window,
     /// which stays open to change the address or untick the box.
     pub fn not_read(&mut self, why: String) {
@@ -2055,6 +2052,9 @@ impl AddUrl {
         self.error = Some(why);
     }
 
+    /// Opens like IDM's: pre-filled with the clipboard's text when it is an http(s) URL (or a
+    /// magnet link: OK then opens Add torrent). The clipboard is read off the window's thread,
+    /// and the address put in the box on the frame it comes ([`AddUrl::fill_from_clipboard`]).
     /// `page_files`: "Add the page's files instead of the page" as it was last left.
     pub fn from_clipboard(history: &[String], page_files: bool) -> Self {
         AddUrl {
