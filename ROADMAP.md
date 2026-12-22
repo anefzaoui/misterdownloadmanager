@@ -3803,6 +3803,9 @@ These ship in the next version.
   software drawing is left, the card is tried once more after 6 hours
   ([#2729](https://github.com/anefzaoui/misterdownloadmanager/issues/2729))
 - ✅ Website: the new help guides, the **Is it safe?** page, installing on a Mac and the three comparisons translated into all 21 other languages
+- ✅ **A declared video that is gone (404, 410)** (a stale player or a made-up address in the page's
+  metadata) leaves the page's own find standing, so the look-up offers the video yt-dlp found on the
+  page instead of failing
 - ✅ Browser add-on: **Media on this page** lists the sounds a page played from MDM's Options →
   File types → **Don't take files smaller than**, 0 included, instead of a fixed 64 KB (short
   sound effects were missing); while MDM can't be reached it keeps 64 KB, so a page's clicks and
@@ -3883,6 +3886,8 @@ These ship in the next version.
   none; a window closed, or started with Windows, meanwhile goes to the notification area once the
   icon is there ([#3183](https://github.com/anefzaoui/misterdownloadmanager/issues/3183),
   [#3409](https://github.com/anefzaoui/misterdownloadmanager/issues/3409))
+- ✅ Browser add-on: signing in works again on forums that send their form into a hidden frame
+  ([#3638](https://github.com/anefzaoui/misterdownloadmanager/issues/3638))
 
 ## Being worked on
 
