@@ -3853,6 +3853,8 @@ These ship in a later version, when they're ready.
   the qualities were listed from, and no longer waits for a media server's alternative that
   doesn't answer while the server itself does. The same on Linux, macOS and Android
   ([#2731](https://github.com/anefzaoui/misterdownloadmanager/issues/2731))
+- ✅ Site rules: a rule's headers and User-Agent follow the rule more closely
+  ([#1778](https://github.com/anefzaoui/misterdownloadmanager/issues/1778))
 - 🔄 Linux: MDM as a Flatpak. Its description for software centres and its desktop entry are
   ready, and a copy running as a Flatpak leaves its updates to Flatpak; the Flathub listing comes
   next ([#2742](https://github.com/anefzaoui/misterdownloadmanager/issues/2742))
