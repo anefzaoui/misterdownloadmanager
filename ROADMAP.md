@@ -3807,7 +3807,8 @@ These ship in the next version.
   ([#3540](https://github.com/anefzaoui/misterdownloadmanager/issues/3540))
 - ✅ Videos: when MDM's own ffmpeg can't start (a file of it missing, damaged or blocked), MDM
   installs it again by itself, checked as the first time, and the download goes on; if the new
-  copy can't start either, the download says so and which folder to allow in the security program
+  copy can't start either, the download says so and which folder to allow in the security program;
+  Windows' "DLL was not found" box no longer holds the download
   ([#3540](https://github.com/anefzaoui/misterdownloadmanager/issues/3540),
   part of [#2731](https://github.com/anefzaoui/misterdownloadmanager/issues/2731))
 - ✅ Windows: browser integration is set up on PCs where Windows' registry tools are turned off

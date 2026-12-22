@@ -1739,6 +1739,29 @@ static RUNNING: Mutex<Running> = Mutex::new(Running {
     groups: Vec::new(),
 });
 
+/// How this system starts a helper so that nothing it can't do stops at a dialog, installed by
+/// the app (Windows: SetErrorMode, in its win32.rs). Runs the start it is given, once.
+static QUIET_START: std::sync::OnceLock<fn(&mut dyn FnMut())> = std::sync::OnceLock::new();
+
+/// Install how helpers are started without the system's error dialogs. Windows shows one for a
+/// program whose library is missing ("avutil-61.dll was not found") and holds the program until
+/// someone answers it: yt-dlp waited for its ffmpeg, MDM for yt-dlp, and the download stood still
+/// instead of failing. What a helper starts itself follows it. Linux and macOS have no such
+/// dialog: a program that can't start ends at once.
+pub fn set_quiet_start(f: fn(&mut dyn FnMut())) {
+    let _ = QUIET_START.set(f);
+}
+
+/// Start `cmd`, without the system's error dialogs for it ([`set_quiet_start`]).
+fn start_quietly(cmd: &mut Command) -> std::io::Result<Child> {
+    let Some(quietly) = QUIET_START.get() else {
+        return cmd.spawn();
+    };
+    let mut child = None;
+    quietly(&mut || child = Some(cmd.spawn()));
+    child.unwrap_or_else(|| Err(std::io::Error::other("the program wasn't started")))
+}
+
 /// MDM ends (an Exit, the session's end, a command line's Ctrl+C or SIGTERM): every helper that
 /// runs ends with all it started, and none starts after. Windows' job objects end them with MDM
 /// in any case; on Linux and macOS each helper's process group is killed here, as nothing ends it
@@ -2084,9 +2107,7 @@ pub fn spawn(mut cmd: Command, name: &str) -> Result<Spawned, ProcError> {
             std::io::Error::other("Mister Download Manager is closing"),
         ));
     }
-    let mut child = cmd
-        .spawn()
-        .map_err(|e| ProcError::Start(name.to_owned(), e))?;
+    let mut child = start_quietly(&mut cmd).map_err(|e| ProcError::Start(name.to_owned(), e))?;
     #[cfg(windows)]
     let job = new_job().filter(|job| {
         use std::os::windows::io::AsRawHandle;

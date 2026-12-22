@@ -1176,30 +1176,27 @@ fn merge_failure(error: &str, kept: &[PathBuf]) -> String {
     )
 }
 
-/// Why MDM's own ffmpeg, which can't start, is still broken after MDM tried to repair it (#3540),
-/// after `why`, the download's own failure.
-fn with_ffmpeg_trouble(why: &str, trouble: &mdm_tools::video::FfmpegTrouble) -> String {
+/// Why a video download failed when MDM's own ffmpeg can't start and its repair didn't help
+/// (#3540): what to do, instead of ffmpeg's own error (the log has it), short enough for the
+/// progress window's five lines.
+fn ffmpeg_trouble(trouble: &mdm_tools::video::FfmpegTrouble) -> String {
     use mdm_tools::video::FfmpegTrouble as T;
-    let advice = match trouble {
+    match trouble {
         T::Again(folder) => crate::i18n::fmt(
-            // i18n: why a video download failed, after ffmpeg's own error: MDM's copy of ffmpeg stopped working, MDM installed it again, and it still doesn't work; {folder} = the folder ffmpeg is in; "there" = in the security program (antivirus); Resume = the button
+            // i18n: why a video download failed: MDM's copy of ffmpeg stopped working, MDM installed it again, and it still doesn't start; {folder} = the folder ffmpeg is in, to allow in the security program (antivirus); Resume = the button. Keep it short: it has five lines
             crate::i18n::t(
-                "MDM installed its own ffmpeg again, but it still can't start: a security program may be removing or blocking its files. Allow the folder {folder} there, then press Resume after 10 minutes: MDM installs ffmpeg once more",
+                "MDM's ffmpeg can't start, even installed again: a security program may be removing or blocking it. Allow this folder there, then press Resume after 10 minutes: {folder}",
             ),
             &[("folder", &crate::i18n::ltr(&folder.display().to_string()))],
         ),
         T::NotRepaired(e) => crate::i18n::fmt(
-            // i18n: why a video download failed, after ffmpeg's own error: MDM's copy of ffmpeg stopped working and couldn't be installed again; {error} = why, in plain words; Resume = the button
+            // i18n: why a video download failed: MDM's copy of ffmpeg stopped working and couldn't be installed again; {error} = why, in plain words; Resume = the button
             crate::i18n::t(
-                "MDM tried to install its own ffmpeg again, but couldn't: {error}. Resume tries once more",
+                "MDM's ffmpeg can't start, and MDM couldn't install it again: {error}. Resume tries once more",
             ),
             &[("error", &crate::errors::tools(e))],
         ),
-    };
-    crate::i18n::fmt(
-        crate::i18n::t("{problem}. {advice}"),
-        &[("problem", why), ("advice", &advice)],
-    )
+    }
 }
 
 /// Why a video download failed when its saved file holds no picture, though the quality chosen
@@ -1278,7 +1275,7 @@ fn tool_snapshot(p: mdm_tools::video::Progress, url: &Url) -> mdm_engine::Snapsh
                 },
             };
             let why = match &p.ffmpeg {
-                Some(trouble) => with_ffmpeg_trouble(&why, trouble),
+                Some(trouble) => ffmpeg_trouble(trouble),
                 None => why,
             };
             (State::Failed, None, Some(why))
@@ -3836,7 +3833,7 @@ mod tests {
     }
 
     /// #3540: MDM's own ffmpeg, installed again and broken all the same, or not installed again:
-    /// the list says which, after why the video failed.
+    /// the download says which and what to do, not ffmpeg's own error.
     #[test]
     fn a_failed_ffmpeg_repair_is_said() {
         use mdm_tools::video::FfmpegTrouble;
@@ -3849,13 +3846,10 @@ mod tests {
         };
         let e = super::tool_snapshot(p.clone(), &url).error.unwrap();
         assert!(
-            e.contains("couldn't be joined") && e.contains("Talk.f137.mp4"),
+            e.contains("even installed again") && e.contains("/tools/ffmpeg/9.1"),
             "{e}"
         );
-        assert!(
-            e.contains("installed its own ffmpeg again") && e.contains("/tools/ffmpeg/9.1"),
-            "{e}"
-        );
+        assert!(!e.contains("yt-dlp"), "{e}");
         // A sound to convert: no stream kept.
         p.merge_failed = None;
         p.ffmpeg = Some(FfmpegTrouble::NotRepaired(std::sync::Arc::new(
@@ -3863,7 +3857,7 @@ mod tests {
         )));
         let e = super::tool_snapshot(p, &url).error.unwrap();
         assert!(
-            e.starts_with("yt-dlp couldn't use ffmpeg. ") && e.contains("signed checksum"),
+            e.contains("couldn't install it again") && e.contains("signed checksum"),
             "{e}"
         );
     }
