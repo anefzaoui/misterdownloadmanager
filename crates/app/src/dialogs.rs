@@ -1661,9 +1661,10 @@ enum Protocol {
     Wayland,
 }
 
-/// [`Protocol`] of this start; None elsewhere than on Linux, and on X11 with a desktop's own
-/// window manager (`unix::csd::has_window_menu`), which floats every window: GNOME takes minimize
-/// and maximize away from one that says it is a dialog.
+/// [`Protocol`] of this start; None elsewhere than on Linux, and on a desktop, which floats every
+/// window: GNOME takes minimize and maximize away from one that says it is a dialog (X11, where
+/// the window manager tells: `unix::csd::has_window_menu`), and KDE Plasma cuts off the close
+/// button of one that can be resized only once it is on the screen (Wayland).
 fn window_protocol() -> Option<Protocol> {
     #[cfg(test)]
     if let Some(p) = TEST_PROTOCOL.get() {
@@ -1671,7 +1672,7 @@ fn window_protocol() -> Option<Protocol> {
     }
     #[cfg(all(target_os = "linux", not(test)))]
     return if crate::unix::on_wayland() {
-        Some(Protocol::Wayland)
+        (!crate::unix::desktop_has_taskbar()).then_some(Protocol::Wayland)
     } else {
         (!crate::unix::csd::has_window_menu()).then_some(Protocol::X11)
     };

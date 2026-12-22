@@ -2802,6 +2802,39 @@ pub fn on_wayland() -> bool {
     window_system().wayland
 }
 
+/// Linux: whether the desktop has a dock or a taskbar of its own ([`has_taskbar`]). A window
+/// manager on its own (Hyprland, sway, niri, river) has none; Wayland has no request that tells.
+#[cfg(target_os = "linux")]
+#[cfg_attr(test, allow(dead_code))]
+pub fn desktop_has_taskbar() -> bool {
+    has_taskbar(&std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default())
+}
+
+/// [`desktop_has_taskbar`] of `desktop` (`XDG_CURRENT_DESKTOP`, a `:`-separated list).
+#[cfg(target_os = "linux")]
+fn has_taskbar(desktop: &str) -> bool {
+    desktop.split(':').any(|d| {
+        [
+            "GNOME",
+            "KDE",
+            "XFCE",
+            "Cinnamon",
+            "X-Cinnamon",
+            "COSMIC",
+            "LXQt",
+            "LXDE",
+            "MATE",
+            "Budgie",
+            "Pantheon",
+            "Unity",
+            "Deepin",
+            "DDE",
+        ]
+        .iter()
+        .any(|known| d.trim().eq_ignore_ascii_case(known))
+    })
+}
+
 /// Linux: MDM's windows are X11's in a Wayland session (XWayland), its default there.
 #[cfg(target_os = "linux")]
 pub fn on_xwayland() -> bool {
@@ -7656,6 +7689,26 @@ mod tests {
             "Wayfire",
         ] {
             assert!(!desktop_looks_after_x11(d), "{d}");
+        }
+    }
+
+    /// #3615: the desktops that place every window themselves, and the window managers that tile.
+    #[test]
+    fn desktops_have_a_taskbar_and_tiling_window_managers_none() {
+        for d in [
+            "GNOME",
+            "ubuntu:GNOME",
+            "KDE",
+            "XFCE",
+            "X-Cinnamon",
+            "COSMIC",
+            "LXQt",
+            "Budgie:GNOME",
+        ] {
+            assert!(super::has_taskbar(d), "{d}");
+        }
+        for d in ["", "Hyprland", "sway", "niri", "river", "labwc:wlroots"] {
+            assert!(!super::has_taskbar(d), "{d}");
         }
     }
 
