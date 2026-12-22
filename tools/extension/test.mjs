@@ -7213,6 +7213,7 @@ for (const here of [true, false]) {
     }
     const stored = { rules: customRules === undefined ? { types, capture, torrents } : customRules };
     const focusState = { focused: true };
+    const document = { visibilityState: "visible", hasFocus: () => focusState.focused };
     let pollFocus = null;
     const api = {
       runtime: {
@@ -7232,7 +7233,7 @@ for (const here of [true, false]) {
       URL,
       Promise,
       ...(FakeDate ? { Date: FakeDate } : {}),
-      document: { visibilityState: "visible", hasFocus: () => focusState.focused },
+      document,
       setInterval: (f) => ((pollFocus = f), 1),
       clearInterval() {},
       // The capture listeners by the event's name, the bubbling ones as "name:bubble".
@@ -7241,9 +7242,9 @@ for (const here of [true, false]) {
     });
     await settle();
     // Delete isn't on mouse events: page.js hears the keys themselves. `blur` and a hidden tab
-    // clear it when no keyup reaches the page.
-    const keyDown = (which = "Delete") => { if (handlers.keydown) handlers.keydown({ key: which }); };
-    const keyUp = (which = "Delete") => { if (handlers.keyup) handlers.keyup({ key: which }); };
+    // clear it when no keyup reaches the page. `isTrusted` false: an event the page dispatched.
+    const keyDown = (which = "Delete", isTrusted = true) => handlers.keydown({ key: which, isTrusted });
+    const keyUp = (which = "Delete", isTrusted = true) => handlers.keyup({ key: which, isTrusted });
     // A person's click: the button pressed, then the click going down to the link (capture) and
     // back up to the window (`page`: what the page's own listener does with it on the way).
     const click = (href, extra = {}, attrs, page = () => {}) => {
@@ -7258,11 +7259,14 @@ for (const here of [true, false]) {
       if (deleteKey) keyUp(deleteKey === true ? "Delete" : deleteKey);
       return { a, e };
     };
-    const blur = () => { if (handlers.blur) handlers.blur({}); };
-    const focus = () => {
-      const f = handlers.focus || handlers["focus:bubble"];
-      if (f) f({});
+    const blur = (isTrusted = true) => handlers.blur({ isTrusted });
+    const focus = (isTrusted = true) => handlers.focus({ isTrusted });
+    // The tab hidden or shown, as `visibilitychange` says it.
+    const visibility = (state, isTrusted = true) => {
+      document.visibilityState = state;
+      handlers.visibilitychange({ isTrusted });
     };
+    const pointerDown = (isTrusted = true) => handlers.pointerdown({ type: "pointerdown", button: 0, isTrusted });
     const changeRules = (next) => {
       const old = stored.rules;
       stored.rules = next;
@@ -7278,7 +7282,7 @@ for (const here of [true, false]) {
     const poll = () => {
       if (pollFocus) pollFocus();
     };
-    return { blur, changeRules, click, focus, keyDown, keyUp, poll, sent, setFocus, setRules, settle };
+    return { blur, changeRules, click, focus, keyDown, keyUp, pointerDown, poll, sent, setFocus, setRules, settle, visibility };
   };
   let t = await run({ safari: true, taken: true });
   let { a, e } = t.click("https://x.test/f/a.zip");
@@ -7535,6 +7539,57 @@ for (const here of [true, false]) {
     await t.settle();
     assert.ok(e.defaultPrevented && a.clicks === 1, "Alt+click bypasses after the polled return");
     ok("polling focus catches a switch to another application and back");
+  }
+
+  // A page dispatches events of its own (not trusted): none of them holds or lets go of the key,
+  // and none has the rules asked for.
+  {
+    const own = async () => {
+      const page = await run({ firefox: false, taken: true, rules: { types: "ZIP", capture: true, torrents: true, bypassKey: "Delete" } });
+      return { page, count: (type) => page.sent.filter((m) => m.type === type).length };
+    };
+    let { page, count } = await own();
+    page.keyDown("Delete", false);
+    page.click("https://x.test/fake-down.zip");
+    await page.settle();
+    assert.equal(count("bypass"), 0, "keydown: a page can't hold Delete");
+    for (const [what, fake] of [
+      ["keyup", () => page.keyUp("Delete", false)],
+      ["blur", () => page.blur(false)],
+      ["visibilitychange", () => page.visibility("visible", false)],
+    ]) {
+      ({ page, count } = await own());
+      page.keyDown("Delete");
+      fake();
+      page.click("https://x.test/fake-up.zip");
+      await page.settle();
+      assert.equal(count("bypass"), 2, `${what}: a page can't let go of the held Delete`);
+    }
+    // Away for real: the page's own events don't ask for the rules, the user's do.
+    for (const [what, act] of [
+      ["keydown", (trusted) => page.keyDown("a", trusted)],
+      ["focus", (trusted) => page.focus(trusted)],
+      ["visibilitychange", (trusted) => page.visibility("visible", trusted)],
+      ["pointerdown", (trusted) => page.pointerDown(trusted)],
+    ]) {
+      ({ page, count } = await own());
+      page.blur();
+      act(false);
+      await page.settle();
+      assert.equal(count("rules"), 0, `${what}: the page's own asks nothing`);
+      act(true);
+      await page.settle();
+      assert.equal(count("rules"), 1, `${what}: the user's asks`);
+    }
+    // Not away: a blur or a hidden tab the page made up doesn't count as leaving it.
+    for (const [what, act] of [["blur", () => page.blur(false)], ["visibilitychange", () => page.visibility("hidden", false)]]) {
+      ({ page, count } = await own());
+      act();
+      page.keyDown("a");
+      await page.settle();
+      assert.equal(count("rules"), 0, `${what}: the page isn't away`);
+    }
+    ok("a page's own events never hold or let go of the bypass key, nor have the rules asked for");
   }
 
   // #2025: plain clicks on magnet:? links in every browser while rules take torrents; modifier

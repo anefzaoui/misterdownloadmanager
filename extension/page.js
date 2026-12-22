@@ -67,7 +67,9 @@
   let pageAway = false;
   let pageFocused = globalThis.document?.hasFocus?.() ?? true;
   const heldDelete = (e) => e.key === "Delete" || e.key === "Del";
+  // Only the user's own keys, focus and clicks count: a page can dispatch events of its own.
   const onKeyDown = (e) => {
+    if (!e.isTrusted) return;
     if (heldDelete(e)) {
       deleteHeld = true;
       dbg("delete-key", { event: "down", key: e.key, code: e.code, held: deleteHeld, bypassMod });
@@ -76,6 +78,7 @@
     if (!e.repeat && pageAway) askRulesSoon();
   };
   const onKeyUp = (e) => {
+    if (!e.isTrusted) return;
     if (heldDelete(e)) {
       deleteHeld = false;
       dbg("delete-key", { event: "up", key: e.key, code: e.code, held: deleteHeld, bypassMod });
@@ -88,8 +91,9 @@
   // The page's own focus/blur, not an element's (an input losing focus is not leaving the page).
   // Element targets have `closest`; window and document targets don't (and in an isolated world
   // they needn't be identity-equal to this script's `globalThis`).
-  const windowEvent = (e) => !e || !e.target || typeof e.target.closest !== "function";
+  const windowEvent = (e) => !e.target || typeof e.target.closest !== "function";
   const onBlur = (e) => {
+    if (!e.isTrusted) return;
     if (windowEvent(e)) {
       pageAway = true;
       pageFocused = false;
@@ -97,7 +101,8 @@
     }
     clearKeys("blur");
   };
-  const onVisibility = () => {
+  const onVisibility = (e) => {
+    if (!e.isTrusted) return;
     clearKeys("visibilitychange");
     if (globalThis.document?.visibilityState === "visible") askRulesSoon();
     else if (globalThis.document?.visibilityState === "hidden") {
@@ -106,7 +111,7 @@
     }
   };
   const onFocus = (e) => {
-    if (!windowEvent(e)) return;
+    if (!e.isTrusted || !windowEvent(e)) return;
     pageFocused = true;
     dbg("page-away", { event: "focus" });
     askRulesSoon();
@@ -260,6 +265,7 @@
   // The bypass key held as the button goes down on a link: said before the click starts any
   // download.
   const press = (e) => {
+    if (!e.isTrusted) return;
     // Back in the page after leaving: the button going down also asks for the rules, before the
     // click that follows.
     if (pageAway) askRulesSoon();
