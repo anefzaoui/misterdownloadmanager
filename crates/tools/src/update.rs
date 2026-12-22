@@ -435,7 +435,7 @@ mod disk {
             .write(cfg!(windows))
             .open(path)
         {
-            Ok(file) => file.sync_all(),
+            Ok(file) => mdm_engine::disk::flush(&file),
             Err(e) => {
                 tracing::debug!("update: {} isn't flushed ({e})", path.display());
                 Ok(())
@@ -449,7 +449,7 @@ mod disk {
         let _ = before("flush folder", path, path);
         #[cfg(unix)]
         if let Ok(folder) = std::fs::File::open(path) {
-            let _ = folder.sync_all();
+            let _ = mdm_engine::disk::flush(&folder);
         }
     }
 
