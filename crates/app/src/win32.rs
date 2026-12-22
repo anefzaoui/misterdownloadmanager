@@ -11752,6 +11752,7 @@ pub fn try_host_as_chromium(
         if std::time::Instant::now() >= until {
             break Err(format!("no answer in {} s", limit.as_secs()));
         }
+        // sleep-ok: the pause between two looks at the pipes and the helper, until `until`.
         std::thread::sleep(std::time::Duration::from_millis(10));
     };
     // Its input closed, the helper ends; a program that doesn't is stopped.
