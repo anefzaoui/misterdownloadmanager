@@ -262,9 +262,11 @@ its type, or with a file name, still goes to Add link). What it does for a user:
   edition shows no chip, no download and no Add to MDM on YouTube (`edition.rs`, asked for the
   page and for each stream).
 - **Downloads other browsers hand over** (`HandedDownload.kt`, `crates/app/src/android/handed.rs`;
-  what they send: [docs/android.md](../docs/android.md#downloads-from-your-browser)): no filter of
-  their own. A typed address reaches `.DownloadLink`; one with no type reaches `MainActivity`, and
-  its file name tells it from a page's link. Any app can send one, so the core checks each part,
+  what they send: [docs/android.md](../docs/android.md#downloads-from-your-browser)). A typed
+  address reaches `.DownloadLink`; one with no type reaches `MainActivity`, and its file name tells
+  it from a page's link. Kiwi lists the apps Android names for one fixed address, and Android leaves
+  every browser but the default one out of that answer, so `MainActivity` has a filter for that
+  address alone; ordinary links offer MDM no more than before. Any app can send one, so the core checks each part,
   logs only which parts came, and always asks (`ipc::Command::ask_first`), whatever Settings say
   about the start window and duplicates.
 - **Click'n'Load** (`ClickNLoad.kt`, off until Settings → Link grabber turns it on; the full

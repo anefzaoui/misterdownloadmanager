@@ -3840,8 +3840,8 @@ These ship in the next version.
   in the Google Play version ([#2743](https://github.com/anefzaoui/misterdownloadmanager/issues/2743))
 - ✅ Android: browsers that hand their downloads to another app can hand them to MDM: **Add link**
   opens with the address and the file name, and the page, cookies and User-Agent when the browser
-  sends them; nothing starts before you say so. Kiwi and Vivaldi used to open MDM's own browser
-  instead ([#2173](https://github.com/anefzaoui/misterdownloadmanager/issues/2173),
+  sends them; nothing starts before you say so. MDM is now in Kiwi's list, and what
+  Kiwi and Vivaldi send no longer opens MDM's own browser ([#2173](https://github.com/anefzaoui/misterdownloadmanager/issues/2173),
   [#2743](https://github.com/anefzaoui/misterdownloadmanager/issues/2743))
 - ✅ Click'n'Load: the last link of a package some sites encrypt no longer ends in stray characters
   ([#2743](https://github.com/anefzaoui/misterdownloadmanager/issues/2743))

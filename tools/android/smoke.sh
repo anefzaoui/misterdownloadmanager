@@ -684,14 +684,28 @@ sleep 2
 # request. Add a link's sheet opens, filled in; nothing starts, and nothing is in the list, before
 # Start download.
 echo "== a browser's downloads handed to MDM: listed where browsers look, and nowhere else"
-# As Kiwi asks Android for the apps to list (an address with no type), and as Firefox does (with
-# the file's type). A page's link (no type) must offer MDM once, as its browser, as before.
-listed() { adb shell cmd package query-activities --brief -a android.intent.action.VIEW "$@" | tr -d '\r' | grep -F "$PKG/" | sed 's/^ *//' | sort || true; }
-untyped=$(listed -d http://test.example/file.rar)
-typed=$(listed -d http://test.example/file.rar -t application/octet-stream)
-printf 'no type:\n%s\nwith a type:\n%s\n' "$untyped" "$typed" | tee "$OUT/handed-listed.txt"
-[ "$untyped" = "$PKG/$ACTIVITY" ] || fail "an address with no type offers MDM as: $untyped"
-[ "$typed" = "$PKG/com.misterdownloadmanager.android.DownloadLink" ] || fail "an address with a type offers MDM as: $typed"
+# Android's whole answer to each question is in handed-listed.txt. `offers <what> <MDM's activity, or
+# nothing> <the question>`: the activities of MDM's in it are exactly that. For a web address with no
+# type Android names the default browser alone (here Chrome), unless it is asked for every browser
+# (131072, MATCH_ALL); a tapped link is asked about with 65536 (MATCH_DEFAULT_ONLY).
+: > "$OUT/handed-listed.txt"
+offers() {
+  local what=$1 want=$2 answer got
+  shift 2
+  answer=$(adb shell cmd package query-activities --brief "$@" -a android.intent.action.VIEW | tr -d '\r')
+  printf '== %s\n%s\n' "$what" "$answer" | tee -a "$OUT/handed-listed.txt"
+  grep -qF "/" <<< "$answer" || fail "$what: Android named no app at all"
+  got=$(grep -F "$PKG/" <<< "$answer" | sed 's/^ *//' || true)
+  [ "$got" = "$want" ] || fail "$what offers MDM as: ${got:-nothing} (not: ${want:-nothing})"
+}
+offers "Kiwi's question (its address, no type)" "$PKG/$ACTIVITY" -d http://test.com/file.rar
+offers "Firefox's question (the file's type)" "$PKG/com.misterdownloadmanager.android.DownloadLink" \
+  -c android.intent.category.BROWSABLE -d http://test.example/file.rar -t application/octet-stream
+offers "a file's link, no type" "" -d http://test.example/file.rar
+offers "a file's link, tapped" "" --query-flags 65536 -c android.intent.category.BROWSABLE -d http://test.example/file.rar
+offers "a page's link, tapped" "" --query-flags 65536 -c android.intent.category.BROWSABLE -d https://test.example/
+offers "Kiwi's address, tapped as a link" "" --query-flags 65536 -c android.intent.category.BROWSABLE -d http://test.com/file.rar
+offers "a page's link, every browser" "$PKG/$ACTIVITY" --query-flags 131072 -d https://test.example/
 
 LINK=com.misterdownloadmanager.android.DownloadLink
 HAND_LOG="another app's download: asked about, with"
