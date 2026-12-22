@@ -103,6 +103,7 @@
   };
   const onVisibility = (e) => {
     if (!e.isTrusted) return;
+    watchFocus();
     clearKeys("visibilitychange");
     if (globalThis.document?.visibilityState === "visible") askRulesSoon();
     else if (globalThis.document?.visibilityState === "hidden") {
@@ -129,6 +130,25 @@
     } else {
       dbg("page-away", { event: "poll-focus" });
       askRulesSoon();
+    }
+  };
+  // Poll focus in the top frame only, and only while the page is shown (a hidden tab costs
+  // nothing): 500ms catches a switch to another application and back even when the page's own
+  // focus events don't arrive.
+  let topFrame = true;
+  try {
+    topFrame = !globalThis.top || globalThis.top === globalThis;
+  } catch {
+    topFrame = false;
+  }
+  let focusTimer = null;
+  const watchFocus = () => {
+    const shown = globalThis.document?.visibilityState !== "hidden";
+    if (shown && topFrame && focusTimer === null && typeof globalThis.document?.hasFocus === "function") {
+      focusTimer = setInterval(checkFocus, 500);
+    } else if (!shown && focusTimer !== null) {
+      clearInterval(focusTimer);
+      focusTimer = null;
     }
   };
   // Delete leaves every mouse modifier to the browser (Ctrl+click opens a new tab, and so on).
@@ -353,23 +373,12 @@
     if (e.isTrusted) clearKeys("click");
   };
   addEventListener("click", bubbleClick, false);
-  // Poll focus in the top frame only: 500ms catches a switch to another application and back
-  // even when the page's own focus events don't arrive.
-  let focusTimer = null;
-  if (typeof setInterval === "function" && typeof globalThis.document?.hasFocus === "function") {
-    let top = true;
-    try {
-      top = !globalThis.top || globalThis.top === globalThis;
-    } catch {
-      top = false;
-    }
-    if (top) focusTimer = setInterval(checkFocus, 500);
-  }
+  watchFocus();
   globalThis.__mdmPage = {
     alive: () => Boolean(ext.runtime?.id),
     debugState: () => ({ mdmDebug, learnedKey, learnedAt, bypassMod, deleteHeld, pageAway, pageFocused }),
     stop: () => {
-      if (focusTimer != null) clearInterval(focusTimer);
+      if (focusTimer !== null) clearInterval(focusTimer);
       removeEventListener("keydown", onKeyDown, true);
       removeEventListener("keyup", onKeyUp, true);
       removeEventListener("blur", onBlur, true);

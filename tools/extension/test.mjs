@@ -7272,7 +7272,7 @@ for (const here of [true, false]) {
       ...(FakeDate ? { Date: FakeDate } : {}),
       document,
       setInterval: (f) => ((pollFocus = f), 1),
-      clearInterval() {},
+      clearInterval: () => (pollFocus = null),
       // The capture listeners by the event's name, the bubbling ones as "name:bubble".
       addEventListener: (n, f, capture) => (handlers[capture ? n : `${n}:bubble`] = f),
       removeEventListener() {},
@@ -7319,7 +7319,8 @@ for (const here of [true, false]) {
     const poll = () => {
       if (pollFocus) pollFocus();
     };
-    return { blur, changeRules, click, focus, keyDown, keyUp, logs, pointerDown, poll, sent, setFocus, setRules, settle, visibility };
+    const polling = () => pollFocus !== null;
+    return { blur, changeRules, click, focus, keyDown, keyUp, logs, pointerDown, polling, poll, sent, setFocus, setRules, settle, visibility };
   };
   let t = await run({ safari: true, taken: true });
   let { a, e } = t.click("https://x.test/f/a.zip");
@@ -7575,7 +7576,13 @@ for (const here of [true, false]) {
     ({ a, e } = t.click("https://x.test/p.zip", { altKey: true }));
     await t.settle();
     assert.ok(e.defaultPrevented && a.clicks === 1, "Alt+click bypasses after the polled return");
-    ok("polling focus catches a switch to another application and back");
+    // A hidden tab isn't polled; shown again, it is.
+    assert.ok(t.polling(), "polled while shown");
+    t.visibility("hidden");
+    assert.ok(!t.polling(), "not while hidden");
+    t.visibility("visible");
+    assert.ok(t.polling(), "again once shown");
+    ok("polling focus catches a switch to another application and back, only in a page that is shown");
   }
 
   // A page dispatches events of its own (not trusted): none of them holds or lets go of the key,
