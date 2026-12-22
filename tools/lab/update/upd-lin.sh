@@ -68,7 +68,7 @@ log "making the fake releases (throwaway keys in $keys)"
 release targz-good targz $TGZ
 release targz-bad-hash targz $TGZ --sums bad
 release targz-slow targz $TGZ --pad 30 --asset-base "http://127.0.0.1:$slowport"
-many=3000 # the small files of targz-killed
+many=10000 # the small files of targz-killed
 release targz-many targz $TGZ --files $many
 release appimage-good file $APP
 release appimage-other-key file $APP --signer other

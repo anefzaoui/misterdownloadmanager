@@ -78,7 +78,7 @@ Each runner prints `PASS` or `FAIL` per scenario and exits with 1 when any fails
 | `other-key` | `appimage-other-key` | refused ("the release's checksum list is not signed by its publisher's key"); nothing replaced or started |
 | `close-download` | `targz-close-download` | the update window closed while it downloads (the asset served at 1 MB/s by `slowserve.py`); nothing replaced or started |
 | `close-install` | `appimage-close-install` | the window closed during "Installing the update..." (held 8 s): the files are put in place, since that can't stop half-way, but nothing is started; the running copy stays and the next start is the new version |
-| `killed` | `targz-killed` | MDM ended while the files are being put in place (a release of 3000 small files): its program is there and starts, and that start puts the old version back whole |
+| `killed` | `targz-killed` | MDM ended while the files are being put in place (a release of 10000 small files): its program is there and starts, and that start puts the old version back whole |
 
 ## The files
 

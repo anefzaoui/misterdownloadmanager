@@ -83,7 +83,7 @@ function Release([string]$name, [string[]]$more) {
   $out
 }
 # The small files of the "killed" scenario.
-$many = 3000
+$many = 10000
 Log "making the fake releases (throwaway keys in $keys)"
 $rel = @{
   "good" = Release "good" @()
@@ -96,16 +96,17 @@ $key = "$keys\test-key.asc"
 
 # --- "killed": MDM ended with some of the files in place and some still waiting, then started again.
 function Stop-Halfway($app, [string]$copy) {
-  $work = "$copy\.mdm-update"; $exe = "$copy\misterdownloadmanager.exe"
+  $update = "$copy\.mdm-update"; $exe = "$copy\misterdownloadmanager.exe"
   $r = @{ halfway = $false; program = $false; starts = $false; whole = $false }
   $until = (Get-Date).AddSeconds(90)
   while ((Get-Date) -lt $until) {
-    if ([IO.File]::Exists("$work\list") -and -not [IO.File]::Exists("$work\new\many\00300.txt")) { break }
+    if ([IO.File]::Exists("$update\list") -and -not [IO.File]::Exists("$update\new\many\00100.txt")) { break }
   }
-  Stop-Process -Id $app.Id -Force
+  # Not Stop-Process: the update can be over by the time it ends MDM.
+  $app.Kill()
   $app.WaitForExit()
   $new = @([IO.Directory]::GetFiles("$copy\many") | Where-Object { [IO.File]::ReadAllText($_) -eq "new`n" }).Count
-  $waiting = if (Test-Path "$work\new\many") { [IO.Directory]::GetFiles("$work\new\many").Count } else { 0 }
+  $waiting = if (Test-Path "$update\new\many") { [IO.Directory]::GetFiles("$update\new\many").Count } else { 0 }
   Log "  MDM ended: $new files of the new version in place, $waiting waiting"
   $r.halfway = $new -gt 0 -and $waiting -gt 0
   $r.program = (Test-Path $exe) -and (Get-FileHash $exe).Hash -eq (Get-FileHash $Exe0).Hash

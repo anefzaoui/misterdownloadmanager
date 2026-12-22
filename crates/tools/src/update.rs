@@ -397,6 +397,15 @@ mod disk {
         Ok(())
     }
 
+    /// A test that stops or fails steps updates thousands of folders: a flush is a step there, but
+    /// isn't asked of the disk (half an hour of waiting on a slow one).
+    fn only_a_step() -> bool {
+        #[cfg(test)]
+        return BEFORE.with_borrow(|b| b.is_some());
+        #[cfg(not(test))]
+        false
+    }
+
     pub fn rename(from: &Path, to: &Path) -> Result<()> {
         before("rename", from, to)?;
         std::fs::rename(from, to)
@@ -429,6 +438,9 @@ mod disk {
     /// it (an antivirus reads it) is left to the system.
     pub fn flush(path: &Path) -> Result<()> {
         before("flush", path, path)?;
+        if only_a_step() {
+            return Ok(());
+        }
         // Windows flushes only what is open for writing.
         match std::fs::OpenOptions::new()
             .read(true)
@@ -447,6 +459,9 @@ mod disk {
     /// update to fail. Windows has no such call, and NTFS keeps the order of its changes.
     pub fn flush_folder(path: &Path) {
         let _ = before("flush folder", path, path);
+        if only_a_step() {
+            return;
+        }
         #[cfg(unix)]
         if let Ok(folder) = std::fs::File::open(path) {
             let _ = mdm_engine::disk::flush(&folder);
