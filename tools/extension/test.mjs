@@ -221,7 +221,8 @@ function fakeApi({
       onCreated: event("tabCreated"),
       onRemoved: event("tabRemoved"),
       onUpdated: event("tabUpdated"),
-      get: async (id) => tabs[id] || { id, url: "about:blank", status: "complete" },
+      // Without the "tabs" permission Firefox gives a blank tab no `url` (seen in Firefox 162).
+      get: async (id) => tabs[id] || { id, ...(firefox ? {} : { url: "about:blank" }), status: "complete" },
       remove: async (id) => calls.push(["closeTab", id]),
       query: async (q) => (q && q.active ? (activeTab ? [activeTab] : []) : allTabs),
       create: async (t) => calls.push(["openTab", t.url]),
@@ -6211,8 +6212,8 @@ const ask = (listeners) => (m, sender) => new Promise((r) => listeners.message(m
   for (const firefox of [true, false]) {
     const browser = firefox ? "Firefox" : "Chromium";
     for (const [what, tab, doc, closes] of cases) {
-      // Firefox names a tab whose load hasn't ended about:blank, and no pendingUrl.
-      const seen = firefox ? { url: tab.url || "about:blank" } : tab;
+      // Firefox gives a blank tab no `url` (the add-on has no "tabs" permission), and no pendingUrl.
+      const seen = !firefox ? tab : tab.url && tab.url !== "about:blank" ? { url: tab.url } : {};
       const { api, calls, listeners } = fakeApi({ firefox, tabs: { 12: { id: 12, ...seen } }, documents: { 12: doc } });
       load(api, firefox);
       await settle();

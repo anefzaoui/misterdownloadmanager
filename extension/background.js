@@ -3936,7 +3936,8 @@ async function closeDownloadTab(tabId, urls) {
   if (!(tabId >= 0) || !newTabs.has(tabId)) return;
   try {
     const tab = await ext.tabs.get(tabId);
-    const at = tab.url || "";
+    // Firefox gives a blank tab no address (that takes the "tabs" permission): its document tells.
+    const at = tab.url || "about:blank";
     if ((at === "about:blank" || urls.includes(at)) && (await onlyForDownload(tabId))) {
       newTabs.delete(tabId);
       await ext.tabs.remove(tabId);
