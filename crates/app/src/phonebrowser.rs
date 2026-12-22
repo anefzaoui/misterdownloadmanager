@@ -458,13 +458,14 @@ impl ClickNLoad {
             found.package.links.len()
         );
         let show = self.raised.may(&found.site, at);
+        // i18n: the phone's browser: a message with a Show button: the page's Click'n'Load button sent its links, waiting in MDM's Link grabber
+        let wait = crate::i18n::t("This page's links wait in Link grabber.");
+        let say = (!show).then(|| wait.to_owned());
         self.waiting.push(found);
         Handed {
             show,
             offer: !show,
-            // i18n: the phone's browser: a message with a Show button: the page's Click'n'Load button sent its links, waiting in MDM's Link grabber
-            say: (!show)
-                .then(|| crate::i18n::t("This page's links wait in Link grabber.").to_owned()),
+            say,
             ..answer("success", None)
         }
     }
