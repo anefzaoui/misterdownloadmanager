@@ -1757,6 +1757,22 @@ pub fn d3d_driver_frame<'a>(modules: impl IntoIterator<Item = Option<&'a str>>) 
     None
 }
 
+//STUBS
+pub fn d3d_wait_frame<'a>(
+    frames: impl IntoIterator<Item = (Option<&'a str>, Option<&'a str>)>,
+) -> Option<String> {
+    let _ = frames.into_iter().count();
+    None
+}
+pub fn d3d_crash_frame<'a>(modules: impl IntoIterator<Item = Option<&'a str>>) -> Option<String> {
+    let _ = modules.into_iter().count();
+    None
+}
+fn already_noted(_: Option<&Failure>, _: u64) -> bool {
+    false
+}
+//ENDSTUBS
+
 /// The window froze inside Direct3D 12's driver on a graphics card (the crash report's window
 /// read it from the freeze's stack, [`d3d_driver_frame`]): remembered as for OpenGL's
 /// ([`remember_gl_froze`]), so the next starts draw with OpenGL, and Direct3D 12 is tried again
@@ -1769,6 +1785,25 @@ pub fn remember_d3d_froze(module: &str, seconds: u64) {
     let details = format!("the window froze for {seconds} s inside {module} as {name} drew");
     tracing::warn!("{name} can't draw MDM here: {details}; passed over from the next start");
     remember_failure(Way::Card, Why::FrozeInDriver, &details);
+}
+
+/// MDM crashed inside the card maker's Direct3D 12 driver (the crash report's window read it from
+/// the crash's stack, [`d3d_crash_frame`]): remembered as a freeze there ([`remember_d3d_froze`]),
+/// so the next starts draw with OpenGL (#3292). Windows only.
+pub fn remember_d3d_crashed(module: &str) {
+    if !cfg!(windows) {
+        return;
+    }
+    let name = Way::Card.name();
+    let details = format!("MDM crashed inside {module} as {name} drew");
+    tracing::warn!("{name} can't draw MDM here: {details}; passed over from the next start");
+    remember_failure(Way::Card, Why::CrashedInDriver, &details);
+}
+
+/// `MDM_TEST_SOFTWARE_CARD=1` in an off-screen test copy: a software renderer counts as a graphics
+/// card, for the crash report's window too (a freeze waiting for WARP, noted as a card's).
+pub fn software_card_testing() -> bool {
+    testing("MDM_TEST_SOFTWARE_CARD")
 }
 
 /// The way an OpenGL session's failure is remembered for, and its name.
@@ -3941,6 +3976,193 @@ mod tests {
         ] {
             assert_eq!(d3d_driver_frame(stack), None);
         }
+    }
+
+    /// A freeze's window thread in wgpu's own wait for the graphics card (#3345, #562: the frames
+    /// as their reports have them), and not in a wait of MDM's own, another program's hook, or a
+    /// report without function names (#2729).
+    #[test]
+    fn a_freeze_in_wgpus_wait_for_the_card() {
+        let mdm = "misterdownloadmanager.exe";
+        let stack = |above: &[&'static str], functions: &[&'static str]| {
+            let above = above.iter().map(|m| (Some(*m), None));
+            let own = functions.iter().map(|f| (Some(mdm), Some(*f)));
+            above.chain(own).collect::<Vec<_>>()
+        };
+        let waits = ["ntdll.dll", "KERNELBASE.dll"];
+        let maintain = "wgpu_core::device::resource::Device::maintain";
+        for f in [
+            // #3345, #562.
+            "wgpu_hal::dynamic::device::impl$0::wait<wgpu_hal::dx12::Device>",
+            "wgpu_hal::dynamic::surface::impl$0::acquire_texture<wgpu_hal::dx12::Surface>",
+            // The same waits where the compiler kept their own functions (a build from source),
+            // and wgpu's other two (a surface configured again, a queue emptied).
+            "wgpu_hal::dx12::device::impl$3::wait",
+            "wgpu_hal::dx12::SwapChain::wait",
+            "<wgpu_hal::dx12::Device as wgpu_hal::Device>::wait",
+            "wgpu_hal::dx12::Device::wait_for_present_queue_idle",
+            "wgpu_hal::dynamic::surface::impl$0::configure<wgpu_hal::dx12::Surface>",
+            "wgpu_hal::dynamic::queue::impl$0::wait_for_idle<wgpu_hal::dx12::Queue>",
+        ] {
+            assert_eq!(
+                d3d_wait_frame(stack(&waits, &[f, maintain])).as_deref(),
+                Some("wgpu's wait for the graphics card"),
+                "{f}"
+            );
+        }
+        // Windows' wait function called through its Rust binding (a build from source).
+        let bound = [
+            // platform-calls-ok: a function's name as a report has it, not a call
+            "windows::Win32::System::Threading::WaitForSingleObject",
+            "wgpu_hal::dx12::device::impl$3::wait",
+        ];
+        assert!(d3d_wait_frame(stack(&waits, &bound)).is_some());
+
+        let device_wait = "wgpu_hal::dynamic::device::impl$0::wait<wgpu_hal::dx12::Device>";
+        for (above, functions) in [
+            // MDM's own waits, wgpu's frames below them or not.
+            (&waits[..], &["std::thread::sleep", device_wait][..]),
+            (&waits, &["mdm_app::app::App::dialogs", device_wait]),
+            (
+                &waits,
+                &["std::sys::sync::mutex::futex::Mutex::lock_contended"],
+            ),
+            // A lock of wgpu's, not the card.
+            (
+                &waits,
+                &[
+                    "parking_lot::raw_rwlock::RawRwLock::lock_exclusive_slow",
+                    "wgpu_hal::dynamic::surface::impl$0::acquire_texture<wgpu_hal::dx12::Surface>",
+                ],
+            ),
+            (&waits, &[maintain]),
+            // Other work of wgpu's, and another API's wait.
+            (&waits, &["wgpu_hal::dx12::Device::create_buffer"]),
+            (
+                &waits,
+                &["wgpu_hal::dynamic::device::impl$0::wait<wgpu_hal::vulkan::Device>"],
+            ),
+            // Running in the function itself, not waiting in Windows.
+            (&[], &[device_wait]),
+            // Another program's hook on Windows' wait.
+            (
+                &["ntdll.dll", "KERNELBASE.dll", "RTSSHooks64.dll"],
+                &[device_wait],
+            ),
+            (&["ntdll.dll", "bdcam64.dll"], &[device_wait]),
+        ] {
+            assert_eq!(
+                d3d_wait_frame(stack(above, functions)),
+                None,
+                "{above:?} {functions:?}"
+            );
+        }
+        // Without the symbols: modules only.
+        let bare = waits.iter().chain([&mdm]).map(|m| (Some(*m), None));
+        assert_eq!(d3d_wait_frame(bare), None);
+        assert_eq!(d3d_wait_frame([(None, None), (None, None)]), None);
+    }
+
+    /// A crashed thread inside a card maker's Direct3D 12 driver, as #3292's report has it, and
+    /// not under another program's hook (#2926), on WARP, or in MDM's own code.
+    #[test]
+    fn a_crash_inside_a_direct3d_12_driver() {
+        let mdm = "misterdownloadmanager.exe";
+        let at = |modules: &[&'static str]| {
+            modules
+                .iter()
+                .map(|m| (*m != "?").then_some(*m))
+                .collect::<Vec<_>>()
+        };
+        for (stack, driver) in [
+            // #3292: GeForce MX250, showing a frame.
+            (
+                at(&[
+                    "nvwgf2umx.dll",
+                    "nvwgf2umx.dll",
+                    "D3D12Core.dll",
+                    "dxgi.dll",
+                    "dxgi.dll",
+                    mdm,
+                    "user32.dll",
+                    "comctl32.dll",
+                    mdm,
+                ]),
+                "nvwgf2umx.dll",
+            ),
+            // Windows' heap or runtime called by the driver; Direct3D's called back by it.
+            (
+                at(&["ntdll.dll", "ucrtbase.dll", "amdxc64.dll", "D3D12.dll", mdm]),
+                "amdxc64.dll",
+            ),
+            (
+                at(&["D3D12Core.dll", "igd12um64xel.dll", "D3D12Core.dll", mdm]),
+                "igd12um64xel.dll",
+            ),
+            // The driver jumped to a bad address; a thread of the driver's own; its compiler.
+            (at(&["?", "nvwgf2umx.dll", mdm]), "nvwgf2umx.dll"),
+            (
+                at(&["NVWGF2UMX.DLL", "kernel32.dll", "ntdll.dll"]),
+                "NVWGF2UMX.DLL",
+            ),
+            (
+                at(&["igc64.dll", "igd12umd64.dll", "D3D12Core.dll", mdm]),
+                "igd12umd64.dll",
+            ),
+        ] {
+            assert_eq!(
+                d3d_crash_frame(stack.clone()).as_deref(),
+                Some(driver),
+                "{stack:?}"
+            );
+        }
+        for stack in [
+            // #2926: Bandicam's hook on the way to the frame's present jumped to 0x0.
+            at(&[
+                "?",
+                "bdcam64.dll",
+                "bdcam64.dll",
+                "dxgi.dll",
+                "D3D12Core.dll",
+                "bdcam64.dll",
+                mdm,
+            ]),
+            // A hook between MDM and the driver, or above it.
+            at(&[
+                "nvwgf2umx.dll",
+                "D3D12Core.dll",
+                "dxgi.dll",
+                "RTSSHooks64.dll",
+                mdm,
+            ]),
+            at(&["nvspcap64.dll", "nvwgf2umx.dll", "D3D12Core.dll", mdm]),
+            at(&["?", "dxgi.dll", "nvwgf2umx.dll", mdm]),
+            // Direct3D's own code with no driver above MDM's.
+            at(&["D3D12Core.dll", "dxgi.dll", mdm]),
+            // WARP, OpenGL's driver, MDM's own crash, nothing known.
+            at(&["d3d10warp.dll", "D3D12Core.dll", mdm]),
+            at(&["nvoglv64.dll", "opengl32.dll", mdm]),
+            at(&[mdm, "nvwgf2umx.dll"]),
+            at(&["ntdll.dll", mdm, "nvwgf2umx.dll", "D3D12Core.dll"]),
+            at(&["?", "?"]),
+        ] {
+            assert_eq!(d3d_crash_frame(stack.clone()), None, "{stack:?}");
+        }
+    }
+
+    /// A crash or a freeze inside a driver before the first frame is one failure: the crash
+    /// report's window remembered it, and the marker that start left behind doesn't count it
+    /// again. A later start's marker does count.
+    #[test]
+    fn a_start_already_remembered_is_not_counted_twice() {
+        let t0 = 1_763_000_000;
+        for why in [Why::CrashedInDriver, Why::FrozeInDriver] {
+            let f = failed(why, t0, 1);
+            assert!(already_noted(Some(&f), t0 - 5), "{why:?}");
+            assert!(!already_noted(Some(&f), t0 + 5), "{why:?}");
+        }
+        assert!(!already_noted(Some(&failed(Why::LostTwice, t0, 1)), t0 - 5));
+        assert!(!already_noted(None, t0));
     }
 
     /// The software OpenGLs are told by their renderer's name; a card's isn't one (#2637).
