@@ -3781,6 +3781,11 @@ These ship in the next version.
   sound effects were missing); while MDM can't be reached it keeps 64 KB, so a page's clicks and
   chimes stay out ([#3572](https://github.com/anefzaoui/misterdownloadmanager/issues/3572),
   part of [#2731](https://github.com/anefzaoui/misterdownloadmanager/issues/2731))
+- ✅ Browser add-on: **Download selected links** also takes addresses written as text when the
+  selection holds no link (web, FTP and magnet addresses, in a text box or a frame too), and the
+  help page opens when there is nothing to download instead of nothing happening
+  ([#3321](https://github.com/anefzaoui/misterdownloadmanager/issues/3321), part of
+  [#2730](https://github.com/anefzaoui/misterdownloadmanager/issues/2730))
 - ✅ Idle: MDM hidden in the notification area with nothing to do stops waking the computer: its
   clock looks every 10 s instead of twice a second (a queue's start time still on time), the
   freeze watchdog rests between frames, and the crash monitor waits for the app instead of
