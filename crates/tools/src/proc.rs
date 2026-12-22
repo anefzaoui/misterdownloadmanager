@@ -528,23 +528,31 @@ pub(crate) fn helper_net() -> mdm_engine::Options {
     }
 }
 
-/// The site rules that set a proxy (#1960, Options → Connection → Site rules): a helper's run for
-/// a page they name goes through the rule's proxy (or straight to the site) instead of
-/// [`PROXY`], as that page's downloads do.
-static SITE_PROXIES: std::sync::RwLock<Vec<mdm_ipc::siterules::SiteRule>> =
+/// Held by the tests that set the settings' proxy or the site rules, or build commands assuming
+/// there are none: each is one setting for the whole program, and the tests run at the same
+/// time.
+#[cfg(test)]
+pub(crate) static GLOBAL_PROXY: Mutex<()> = Mutex::new(());
+
+/// The site rules (#1778, Options → Connection → Site rules), as the helpers and the pieces of a
+/// video have them: a helper's run for a page they name goes through the rule's proxy (#1960,
+/// or straight to the site) instead of [`PROXY`], as that page's downloads do, and a stream's
+/// pieces and playlist on a host they name are asked with the rule's headers (#3285).
+static SITE_RULES: std::sync::RwLock<Vec<mdm_ipc::siterules::SiteRule>> =
     std::sync::RwLock::new(Vec::new());
 
-/// Keep the helpers on the site rules' proxies (cheap when they didn't change). The command
-/// line gives none when its own `--proxy` was given: that one for everything then.
+/// Keep the helpers and the pieces on the site rules (cheap when they didn't change). The
+/// command line gives them without their proxies when its own `--proxy` was given: that one for
+/// everything then.
 pub fn set_site_rules(rules: &[mdm_ipc::siterules::SiteRule]) {
-    let wanted: Vec<_> = rules
-        .iter()
-        .filter(|r| r.proxy.is_some())
-        .cloned()
-        .collect();
-    if *SITE_PROXIES.read().unwrap() != wanted {
-        *SITE_PROXIES.write().unwrap() = wanted;
+    if SITE_RULES.read().unwrap().as_slice() != rules {
+        *SITE_RULES.write().unwrap() = rules.to_vec();
     }
+}
+
+/// What the site rules give a request to `url`, as the helpers have them ([`set_site_rules`]).
+pub fn site_settings(url: &url::Url) -> mdm_ipc::siterules::Applied {
+    mdm_ipc::siterules::for_url(&SITE_RULES.read().unwrap(), &[], url)
 }
 
 /// A site rule's proxy for the engine (#1960): straight to the server, or through its proxy for
@@ -565,11 +573,7 @@ pub fn rule_proxy(proxy: &mdm_ipc::siterules::SiteProxy) -> mdm_engine::Proxy {
 /// The proxy the site rules give `url` (the first that names it and sets one), as the helpers
 /// have them ([`set_site_rules`]); None: Options'.
 pub fn site_proxy(url: &url::Url) -> Option<mdm_engine::Proxy> {
-    let rules = SITE_PROXIES.read().unwrap();
-    mdm_ipc::siterules::for_url(&rules, &[], url)
-        .proxy
-        .as_ref()
-        .map(rule_proxy)
+    site_settings(url).proxy.as_ref().map(rule_proxy)
 }
 
 /// How the proxy for a helper's run is given to it. A login is never put on the command line,
@@ -1200,6 +1204,9 @@ fn cookie_file_in(dir: &Path, text: &str) -> std::io::Result<CookieFile> {
         std::process::id(),
         N.fetch_add(1, Ordering::Relaxed)
     ));
+    // The name holds this process's id, which no other running process has: a file already
+    // there is a killed process's of the same (reused) id, and would fail `create_new`.
+    let _ = std::fs::remove_file(&path);
     let mut open = std::fs::OpenOptions::new();
     open.write(true).create_new(true);
     // The temporary folder is the user's own on Windows; elsewhere it may be shared.
@@ -2791,10 +2798,6 @@ mod tests {
         );
     }
 
-    /// Held by the tests that set the settings' proxy, or build commands assuming there is none:
-    /// it is one setting for the whole program, and the tests run at the same time.
-    static GLOBAL_PROXY: Mutex<()> = Mutex::new(());
-
     /// #363, the wiring: the setting reaches a real command line.
     #[test]
     fn yt_dlp_runs_through_the_settings_proxy() {
@@ -4017,6 +4020,32 @@ foreach ($d in $env:PATH.Split(';')) {
         let gone = dir.path().join("gone.txt");
         let (args, file) = plain.args_with(page, Some(&gone)).unwrap();
         assert!(!args.contains(&"--cookies".to_owned()) && file.is_none());
+    }
+
+    /// A cookie file a killed process left under the same process id (ids are reused) doesn't
+    /// fail the next run's.
+    #[test]
+    fn a_killed_runs_cookie_file_is_replaced() {
+        let dir = tempfile::tempdir().unwrap();
+        let first = cookie_file_in(dir.path(), NETSCAPE).unwrap();
+        let name = first.0.file_name().unwrap().to_str().unwrap().to_owned();
+        let (id, n) = name
+            .trim_start_matches(COOKIE_FILE_PREFIX)
+            .trim_end_matches(".txt")
+            .split_once('-')
+            .unwrap();
+        let n: u64 = n.parse().unwrap();
+        // Every name the next runs could take, left behind as if by a killed run.
+        for k in 1..=200 {
+            std::fs::write(
+                dir.path()
+                    .join(format!("{COOKIE_FILE_PREFIX}{id}-{}.txt", n + k)),
+                "left behind",
+            )
+            .unwrap();
+        }
+        let next = cookie_file_in(dir.path(), NETSCAPE).unwrap();
+        assert_eq!(std::fs::read_to_string(&next.0).unwrap(), NETSCAPE);
     }
 
     /// Cookie files left by a run that never cleaned up are removed once old; a newer one, or a

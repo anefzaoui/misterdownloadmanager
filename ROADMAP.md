@@ -3763,6 +3763,23 @@ Released on 2026-12-20: everything below is in version 0.6.1.
 
 These ship in the next version.
 
+- ✅ Translations live in the repository only: Weblate is no longer used, its gettext copies and the
+  tools for them are gone, and a translation is fixed in `i18n/<code>.tsv` with a pull request
+  ([#3319](https://github.com/anefzaoui/misterdownloadmanager/issues/3319))
+- ✅ Translations by native speakers: Arabic's word for the browser is المتصفح everywhere (it was
+  المستعرض), the progress window's last tab in Turkish is **Bitiş seçenekleri**, and the Persian and
+  Swedish suggestions waiting on Weblate are in the app
+  ([#3319](https://github.com/anefzaoui/misterdownloadmanager/issues/3319),
+  [#2594](https://github.com/anefzaoui/misterdownloadmanager/issues/2594))
+- ✅ Linux: the menu entry's search words name only MDM and "download manager"
+- ✅ macOS: downloads to a network share (SMB) save their progress and finish instead of stopping
+  after a few seconds with "Operation not supported"
+  ([#3252](https://github.com/anefzaoui/misterdownloadmanager/issues/3252))
+- ✅ macOS: the Delete key (⌫) removes the selected downloads, with Shift their files too (both ask
+  first), and the menus show that key
+  ([#3562](https://github.com/anefzaoui/misterdownloadmanager/issues/3562))
+- ✅ CI: the job that runs a pull request's new tests 10 times also builds the example programs
+  those tests start, as a plain `cargo test` does (it failed a good test for the missing program)
 - ✅ Release: each release tag signs the Android app on GitHub's runners and puts its APKs and
   their checksums on the GitHub release by itself (the website's APK button follows), the Google
   Play bundle kept for its upload; the maintainer's computer signs only as a fallback
@@ -3802,6 +3819,9 @@ These ship in the next version.
   browsing data) no longer load the home page under them, so they no longer freeze where the
   browser's page does (clearing the data itself still starts the browser's engine); Back returns
   to Settings ([#3532](https://github.com/anefzaoui/misterdownloadmanager/issues/3532))
+- ✅ Without a window (`--headless`), the browser's **Download video** button works: the quality
+  picked in its menu downloads, and a video sent without one downloads in the best quality; it
+  said "Sent" and nothing came (https://github.com/anefzaoui/misterdownloadmanager/discussions/3513)
 - ✅ Android: the built-in browser's screen shows at once when it first opens, with a spinner until
   the page comes, instead of a black screen and the app freezing while Android's browser engine is
   read from a slow or busy storage; in dark mode a slow site's page area is no longer plain black
@@ -3836,6 +3856,7 @@ These ship in a later version, when they're ready.
 - 🔄 Linux: MDM as a Flatpak. Its description for software centres and its desktop entry are
   ready, and a copy running as a Flatpak leaves its updates to Flatpak; the Flathub listing comes
   next ([#2742](https://github.com/anefzaoui/misterdownloadmanager/issues/2742))
+- ✅ The benchmark chart and summary agree when a file ends up the wrong size. The report lists how many measured runs failed. ([#71](https://github.com/anefzaoui/misterdownloadmanager/issues/71))
 - 🔄 Automatic crash, freeze and error reports, for those who agree: a relay files each problem
   as one GitHub issue, kept up to date, with nothing personal in it; the relay and the report MDM
   would send, with its checks, are done; the crash report window's **Send automatically** and
@@ -3854,9 +3875,11 @@ These ship in a later version, when they're ready.
 - ✅ **The tray icon's downloads panel**: a click on the icon shows what is downloading, with the progress window's Pause/Resume (Stop and save for a recording) and Cancel for each download and a button for the main window; a double click opens the window; **Options → General → Show downloads when the notification area icon is clicked** (ticked in a new copy, unticked in one set up before it) ([#1365](https://github.com/anefzaoui/misterdownloadmanager/issues/1365))
 - ✅ **Add torrent**: choose whether a multi-file torrent gets an outer folder, with shared-destination ownership and deletion safeguards ([discussion #965](https://github.com/anefzaoui/misterdownloadmanager/discussions/965), [PR #1121](https://github.com/anefzaoui/misterdownloadmanager/pull/1121))
 - 🔄 **Add torrent**: a **Rename** row (main name and extension) to rename a single-file torrent or a multi-file torrent's folder before the download starts ([#517](https://github.com/anefzaoui/misterdownloadmanager/issues/517)): in review
+- ✅ The changelog tool keeps its instructions and the release note when an entry is called README.
 - 🔄 Windows builds signed through SignPath when its token is set: the programs, the installers
   and their uninstallers, in two signing requests per release, each in a job of its own before
   anything is published; in review
+- ✅ The release tool stops when the workspace version is missing, leaving dependency versions alone.
 - 🔄 Linux, what's left ([#164](https://github.com/anefzaoui/misterdownloadmanager/issues/164)):
   screen readers (Orca) reading MDM's windows; browsers installed as a Flatpak (Firefox from
   Flathub may reach MDM through the desktop, as the Snap does: to check); Vulkan as the
@@ -3924,6 +3947,7 @@ These ship in a later version, when they're ready.
   releases. With
   it, Send to device from and to the phone
   ([#2141](https://github.com/anefzaoui/misterdownloadmanager/issues/2141))
+- ✅ The release check flags missing language files, empty translations and blank plural forms.
 - 🔄 Windows 7 SP1, 64-bit and 32-bit: a build of its own (Rust's Windows 7
   targets), OpenGL only, its own update files, and a check on every build that Windows 7 has each
   function the programs use; tried on Windows 7 SP1 virtual machines, 64-bit and 32-bit, and a
@@ -3936,6 +3960,7 @@ These ship in a later version, when they're ready.
   browser installed as a Snap or a Flatpak on Linux; linked from the add-on's install steps,
   troubleshooting and the questions
   ([#3154](https://github.com/anefzaoui/misterdownloadmanager/issues/3154)): in review
+- ✅ The website checker identifies a broken sitemap and still reports on the remaining files.
 - 🔄 **MDM's ffmpeg from its own repository,
   [mdm-ffmpeg](https://github.com/anefzaoui/mdm-ffmpeg)**: built in GitHub Actions from FFmpeg's
   release source (its signature checked), LGPL, for Windows (64-bit and 32-bit for Windows 7 SP1
@@ -3948,6 +3973,7 @@ These ship in a later version, when they're ready.
   recording a live stream, the JavaScript runtime YouTube needs, your own yt-dlp config file, a
   torrent's files without a folder of their own and the command line's private downloads
   ([#3154](https://github.com/anefzaoui/misterdownloadmanager/issues/3154))
+- ✅ The website check catches incorrect language links and preview images pointing to a different site.
 - ✅ Website: one **Is it safe?** page (what is in MDM, checking a download, antivirus false
   alarms, Windows' and macOS's warnings); installing on a Mac, step by step with macOS's own
   messages; Mister Download Manager compared with JDownloader 2, AB Download Manager and Xtreme
@@ -3956,6 +3982,10 @@ These ship in a later version, when they're ready.
   the AppImage), each with connecting the browser; which video sites work and why a video fails or
   lists a lower quality than the browser plays; downloading from Facebook and Instagram
   ([#3154](https://github.com/anefzaoui/misterdownloadmanager/issues/3154))
+- ✅ Video pieces: a site rule's headers and User-Agent reach a video's pieces and playlist on the
+  host the rule names, so a host that refuses the page's Referer takes the rule's (reported in
+  [#3285](https://github.com/anefzaoui/misterdownloadmanager/issues/3285), from
+  [#2731](https://github.com/anefzaoui/misterdownloadmanager/issues/2731))
 
 ### Bugs being looked into
 
@@ -4007,8 +4037,3 @@ These ship in a later version, when they're ready.
   ([#206](https://github.com/anefzaoui/misterdownloadmanager/issues/206))
 - 📋 Benchmarks against other download managers
   ([#71](https://github.com/anefzaoui/misterdownloadmanager/issues/71))
-
-### Translations
-
-- 📋 Approving a machine translation on Weblate without changing it reaches the app's catalogs
-  too, so the row counts as a person's
