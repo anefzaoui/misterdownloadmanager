@@ -3763,6 +3763,8 @@ Released on 2026-12-20: everything below is in version 0.6.1.
 
 These ship in the next version.
 
+- ✅ Thousands of finished downloads deleted at once, with their files, no longer freeze or crash
+  MDM ([#3368](https://github.com/anefzaoui/misterdownloadmanager/issues/3368))
 - ✅ Translations live in the repository only: Weblate is no longer used, its gettext copies and the
   tools for them are gone, and a translation is fixed in `i18n/<code>.tsv` with a pull request
   ([#3319](https://github.com/anefzaoui/misterdownloadmanager/issues/3319))
@@ -3780,6 +3782,8 @@ These ship in the next version.
   ([#3562](https://github.com/anefzaoui/misterdownloadmanager/issues/3562))
 - ✅ CI: the job that runs a pull request's new tests 10 times also builds the example programs
   those tests start, as a plain `cargo test` does (it failed a good test for the missing program)
+- ✅ The Download video button in Firefox: its ✕ is inside its frame again
+  ([#3249](https://github.com/anefzaoui/misterdownloadmanager/issues/3249))
 - ✅ macOS: every shortcut MDM shows uses the Mac's own signs (⌘, ⇧, ⌥, ↩) in every language; in
   German and others they read as on a PC's keyboard
 - ✅ Release: each release tag signs the Android app on GitHub's runners and puts its APKs and
@@ -3794,6 +3798,11 @@ These ship in the next version.
   sound effects were missing); while MDM can't be reached it keeps 64 KB, so a page's clicks and
   chimes stay out ([#3572](https://github.com/anefzaoui/misterdownloadmanager/issues/3572),
   part of [#2731](https://github.com/anefzaoui/misterdownloadmanager/issues/2731))
+- ✅ HLS pieces checked as they arrive: a piece answered with only a picture (or with nothing
+  at all) is asked again instead of being saved as it is, a picture in front of a piece is
+  taken off, and a piece that stays empty is left out as a piece gone for good is, the log
+  saying which, instead of being saved as it came
+  ([#3146](https://github.com/anefzaoui/misterdownloadmanager/issues/3146))
 - ✅ Idle: MDM hidden in the notification area with nothing to do stops waking the computer: its
   clock looks every 10 s instead of twice a second (a queue's start time still on time), the
   freeze watchdog rests between frames, and the crash monitor waits for the app instead of
@@ -3802,6 +3811,10 @@ These ship in the next version.
 - ✅ Videos: a download whose saved file holds no picture, though a video's quality was chosen
   (only its sound came), is no longer marked Complete: it says the file has no picture and keeps
   the file as it is ([#2731](https://github.com/anefzaoui/misterdownloadmanager/issues/2731))
+- ✅ Clipboard: a copied link on a site or at an address that Options → File types leaves to the
+  browser is no longer offered for download; the clipboard's check looked at the file type only
+  ([#3245](https://github.com/anefzaoui/misterdownloadmanager/issues/3245), in
+  [#3043](https://github.com/anefzaoui/misterdownloadmanager/issues/3043))
 - ✅ Videos: when yt-dlp couldn't start the ffmpeg it was given (a library of it missing or
   blocked) and left the picture and the sound apart, the download says so and keeps both for
   Resume, instead of "yt-dlp said it saved the file, but it isn't there" at 99.9 % every time;
@@ -3812,6 +3825,11 @@ These ship in the next version.
   software: setup, **Set it up** and the repair at each start no longer go through them
   ([#2730](https://github.com/anefzaoui/misterdownloadmanager/issues/2730),
   [#2731](https://github.com/anefzaoui/misterdownloadmanager/issues/2731))
+- ✅ aria2 RPC: a `User-Agent` or `Referer` given as a header is the one sent when the
+  `user-agent` or `referer` option is given too, as aria2 does; MDM sent the option's, and a site
+  that wanted the header's answered 403 Forbidden
+  ([#3278](https://github.com/anefzaoui/misterdownloadmanager/issues/3278), in
+  [#2730](https://github.com/anefzaoui/misterdownloadmanager/issues/2730))
 - ✅ A CDN whose servers each keep their own copy of a file, each under its own ETag and date, no
   longer stops a download with "the file changed on the server" part way through or on every
   Resume: the other copy's bytes are compared with the download's, as for copies without an ETag
