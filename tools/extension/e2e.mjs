@@ -2189,7 +2189,6 @@ async function fitsButton(session) {
         await session.mouse(5, 5);
         await session.navigate(`${LAB}/page?link=none`);
         await session.evaluate(samplePage(kind, `${LAB}/gen/1M/clip.mp4`));
-        await sleep(300);
         const what = `${compact ? "round" : "whole"} at ${scale} %`;
         if (!(await hover(session, await rect(session, player)))) throw new Error(`no button, ${what}`);
         const f = await until("the button's parts", 5000, () => session.pill(PILL_FITS));
