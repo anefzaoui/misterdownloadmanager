@@ -506,6 +506,9 @@
 #. text in netcheck.rs
 #. added to a download's error (#2545): the system itself refused MDM's connection
 	a firewall or security program blocks MDM	a firewall or security program blocks MDM
+#. text in phoneoptions.rs
+#. the phone's Settings → Link grabber: under "Accept Click'n'Load in MDM's browser"; Click'n'Load is a button on link sites that sends their links to a download manager
+	A link site's Click'n'Load button opens its links in Link grabber. MDM asks once for each site.	A link site's Click'n'Load button opens its links in Link grabber. MDM asks once for each site.
 #. message or event log entry in the main window
 #. Link grabber added a magnet link whose torrent could not be found; {error} says why
 #. {error} = an error message (keep the braces as they are)
@@ -625,6 +628,9 @@
 #. text in the Options window; text in settingsnames.rs
 #. Options → Archives → Link grabber check box: Click'n'Load, a link site's button that sends its links to a program on this computer (port 9666, as JDownloader)
 	Accept Click'n'Load from web pages (port 9666)	Accept Click'n'Load from web pages (port 9666)
+#. text in phoneoptions.rs
+#. the phone's Settings → Link grabber: a switch: a link site's Click'n'Load button, in the phone's own browser, hands its links to Link grabber
+	Accept Click'n'Load in MDM's browser	Accept Click'n'Load in MDM's browser
 #. text in phonesettings.rs; checkbox in the Add torrent window
 #. Torrent settings: other peers may connect to this computer
 	Accept incoming connections	Accept incoming connections
@@ -4038,6 +4044,9 @@
 #. text in netcheck.rs
 #. the network notice's headline (#2545): servers' names (such as github.com) can't be turned into addresses
 	MDM can't find servers' addresses.	MDM can't find servers' addresses.
+#. text in phonebrowser.rs
+#. the phone's browser: a message: a page's Click'n'Load button (it sends a site's links to MDM) sent nothing MDM can use
+	MDM can't read the links this page sent.	MDM can't read the links this page sent.
 #. text in startcheck.rs
 #. the helpers' folder window, at a start where MDM can't make or write its helpers' folder; {folder} = the folder's path
 	MDM can't save files in its helpers' folder ({folder}), so it can't download or update yt-dlp, ffmpeg and its other helpers there, and videos may not download. Check that your user may write there and that its drive has free space, then choose Check again.	MDM can't save files in its helpers' folder ({folder}), so it can't download or update yt-dlp, ffmpeg and its other helpers there, and videos may not download. Check that your user may write there and that its drive has free space, then choose Check again.
@@ -4113,6 +4122,13 @@
 #. text in settingsnames.rs
 #. Import settings: the public trackers' list MDM uses when none is typed
 	MDM's default list	MDM's default list
+#. text in the download list (sizes, speeds, status)
+#. why a video download failed: MDM's copy of ffmpeg stopped working and couldn't be installed again; {error} = why, in plain words; Resume = the button
+#. {error} = an error message (keep the braces as they are)
+	MDM's ffmpeg can't start, and MDM couldn't install it again: {error}. Resume tries once more	MDM's ffmpeg can't start, and MDM couldn't install it again: {error}. Resume tries once more
+#. text in the download list (sizes, speeds, status)
+#. why a video download failed: MDM's copy of ffmpeg stopped working, MDM installed it again, and it still doesn't start; {folder} = the folder ffmpeg is in, to allow in the security program (antivirus); Resume = the button. Keep it short: it has five lines
+	MDM's ffmpeg can't start, even installed again: a security program may be removing or blocking it. Allow this folder there, then press Resume after 10 minutes: {folder}	MDM's ffmpeg can't start, even installed again: a security program may be removing or blocking it. Allow this folder there, then press Resume after 10 minutes: {folder}
 #. text in startcheck.rs
 #. the helpers' folder window (Linux, macOS), at a start where the folder is on a drive mounted "noexec" (keep the word): no program can run from it; {folder} = the folder's path; MDM_DATA_DIR = keep the name
 	MDM's helpers' folder ({folder}) is on a drive that doesn't let programs run (mounted noexec), so yt-dlp, ffmpeg and MDM's other helpers can't start, and videos won't download. Mount the drive without noexec, or start MDM with its data folder on another drive (MDM_DATA_DIR), then choose Check again.	MDM's helpers' folder ({folder}) is on a drive that doesn't let programs run (mounted noexec), so yt-dlp, ffmpeg and MDM's other helpers can't start, and videos won't download. Mount the drive without noexec, or start MDM with its data folder on another drive (MDM_DATA_DIR), then choose Check again.
@@ -7878,6 +7894,13 @@
 #. the phone's browser: a page couldn't be loaded; {error} = why, as WebView says
 #. {error} = an error message (keep the braces as they are)
 	This page couldn't be loaded: {error}	This page couldn't be loaded: {error}
+#. text in phonebrowser.rs
+#. the phone's browser: a message: a page's Click'n'Load button (it sends a site's links to MDM) sent too much; {n} is 500
+#. {n} = a number (keep the braces as they are)
+	This page sent too many links. MDM takes {n} at a time.	This page sent too many links. MDM takes {n} at a time.
+#. text in phonebrowser.rs
+#. the phone's browser: a message with a Show button: the page's Click'n'Load button sent its links, waiting in MDM's Link grabber
+	This page's links wait in Link grabber.	This page's links wait in Link grabber.
 #. text in moved.rs
 #. a start's notice in a portable copy (one that keeps its list and settings in a "data" folder next to it): that folder can't be written (a write-protected USB stick, or a folder such as Program Files); {folder} and {place} = folders' paths
 	This portable copy can't write to its data folder ({folder}): the drive may be write-protected, or the folder is one only administrators can change, such as Program Files. MDM keeps its list and settings in {place} for now. To keep them next to MDM, move it to a folder you can write to, or turn off the drive's write protection.	This portable copy can't write to its data folder ({folder}): the drive may be write-protected, or the folder is one only administrators can change, such as Program Files. MDM keeps its list and settings in {place} for now. To keep them next to MDM, move it to a folder you can write to, or turn off the drive's write protection.
@@ -10805,6 +10828,8 @@ menu	Luna	Luna
 #. the window menu (a right-click on the title bar)
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menu	Ma&ximize	Ma&ximize
+#. menu command in the main window
+menu	MDM crashed inside the graphics driver with it	MDM crashed inside the graphics driver with it
 #. menu command in the main window
 #. View → Draw with: a graphics system's name (Apple's), usually kept as is
 menu	Metal	Metal

@@ -15,7 +15,7 @@ How Mister Download Manager's pieces fit together.
 | `crates/nmhost` | `mdm-nmhost` | The browser's native messaging host: takes captured downloads from the extension and hands them to the app |
 | `crates/ipc` | `mdm-ipc` | The single-instance channel (a token-protected local socket), the data folder, the capture rules shared by the app and the host, and the site rules (#1778: a User-Agent, headers, connections, the browser-like connection and, #1960, a proxy by site pattern) shared by the app and the command line |
 | `crates/debrid` | `mdm-debrid` | Debrid accounts (#44): the services' official APIs (Real-Debrid, AllDebrid, Premiumize, TorBox, Mega-Debrid) turn a file host's link into a direct one the engine downloads |
-| `crates/cnl` | `mdm-cnl` | Click'n'Load 2 (#37): the listener on 127.0.0.1:9666 that reads a link site's posts into packages for Link grabber, with limits on what it takes |
+| `crates/cnl` | `mdm-cnl` | Click'n'Load 2 (#37): the listener on 127.0.0.1:9666 that reads a link site's posts into packages for Link grabber, with limits on what it takes; on Android, the same reading and limits (`Intake`) for what the built-in browser's pages post, with no listener |
 | `crates/extract` | `mdm-extract` | Archive extraction (#37): zip, tar, gz and xz in process; 7z and RAR through an installed 7-Zip, run as its own program; in place through HatchZip when asked. Archive tests (`check.rs`, #1661): `7z t`, a ZIP in process without it, and a ZIP's damaged entries placed in the file |
 | `crates/geo` | `mdm-geo` | Where a download's server is (#140): an IP-to-country range table built from DB-IP's Lite data (`tools/geo/build.py`), looked up on this computer only, and the countries' flags |
 | `crates/tools` | `mdm-tools` | Video pages through yt-dlp and ffmpeg, image galleries through gallery-dl (run as separate programs); while a network adapter is chosen, their connections go through a proxy of MDM's on 127.0.0.1 that binds them to it (`relay.rs`); each runs in a folder it can write, also its TEMP (`workdir.rs`) |
@@ -206,8 +206,12 @@ every system (`crates/app/src/renderer.rs`): when the chosen one can't start, th
 tried, so the windows always open. A watched start with the system's API leaves a marker until
 its first frame is drawn: a start that ends before it (a crash inside the driver), one whose
 first frame doesn't come within 10 seconds (MDM then starts again with OpenGL), or a graphics
-card lost twice in 10 minutes is remembered with its reason, which the menu shows. While the
-processors are saturated by other programs, that wait counts a sixth (up to a minute), and a
+card lost twice in 10 minutes is remembered with its reason, which the menu shows. On Windows so
+is a freeze or a crash inside the driver at any time, which the crash report's window reads from
+the report's stack (`crashui.rs` `note_gl_failure`). With OpenGL passed over too,
+only software drawing is left: the card is then tried early, 6 hours after the last failure, once
+in a row of failures (`renderer.rs` `early_retry`). While the
+processors are saturated by other programs, the wait for the first frame counts a sixth (up to a minute), and a
 first frame late then is tried again at the next start rather than passed over for a week
 (#2729: beside 64 busy threads, a healthy card's Direct3D 12 took more than 10 seconds). A way that
 can't start within 10 minutes of a lost card isn't remembered: its driver may still be resetting

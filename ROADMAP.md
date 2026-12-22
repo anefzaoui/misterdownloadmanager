@@ -3802,7 +3802,14 @@ These ship in the next version.
 - ✅ Android: one APK to download, the universal one for any phone or tablet (no more APK per
   processor; Google Play still gets its bundle with every processor), and the website rebuilds
   itself as soon as a release's APK is attached, so its Android button links it at once
+- ✅ Windows: a crash inside a graphics card's Direct3D 12 driver moves MDM to OpenGL from the next
+  start; a crash in another program's overlay or recorder doesn't. When OpenGL failed too and only
+  software drawing is left, the card is tried once more after 6 hours
+  ([#2729](https://github.com/anefzaoui/misterdownloadmanager/issues/2729))
 - ✅ Website: the new help guides, the **Is it safe?** page, installing on a Mac and the three comparisons translated into all 21 other languages
+- ✅ **A declared video that is gone (404, 410)** (a stale player or a made-up address in the page's
+  metadata) leaves the page's own find standing, so the look-up offers the video yt-dlp found on the
+  page instead of failing
 - ✅ Browser add-on: **Media on this page** lists the sounds a page played from MDM's Options →
   File types → **Don't take files smaller than**, 0 included, instead of a fixed 64 KB (short
   sound effects were missing); while MDM can't be reached it keeps 64 KB, so a page's clicks and
@@ -3835,6 +3842,17 @@ These ship in the next version.
   Resume, instead of "yt-dlp said it saved the file, but it isn't there" at 99.9 % every time;
   an ffmpeg picked in Helpers under another name than `ffmpeg` is used
   ([#3540](https://github.com/anefzaoui/misterdownloadmanager/issues/3540))
+- ✅ Android: a link site's **Click'n'Load** button works in MDM's own browser: its links open in
+  Link grabber to tick, once you allow the site. Off by default (**Settings → Link grabber**); not
+  in the Google Play version ([#2743](https://github.com/anefzaoui/misterdownloadmanager/issues/2743))
+- ✅ Click'n'Load: the last link of a package some sites encrypt no longer ends in stray characters
+  ([#2743](https://github.com/anefzaoui/misterdownloadmanager/issues/2743))
+- ✅ Videos: when MDM's own ffmpeg can't start (a file of it missing, damaged or blocked), MDM
+  installs it again by itself, checked as the first time, and the download goes on; if the new
+  copy can't start either, the download says so and which folder to allow in the security program;
+  Windows' "DLL was not found" box no longer holds the download
+  ([#3540](https://github.com/anefzaoui/misterdownloadmanager/issues/3540),
+  part of [#2731](https://github.com/anefzaoui/misterdownloadmanager/issues/2731))
 - ✅ Windows: browser integration is set up on PCs where Windows' registry tools are turned off
   (an organization's or a school's policy, some tuned copies of Windows) or stopped by security
   software: setup, **Set it up** and the repair at each start no longer go through them
@@ -3867,6 +3885,8 @@ These ship in the next version.
 - ✅ Browser add-on: a window a page fills or uses itself stays open when MDM takes the file its
   form is answered with; only a tab opened just for the download closes
   ([#3601](https://github.com/anefzaoui/misterdownloadmanager/issues/3601))
+- ✅ Browser add-on: signing in works again on forums that send their form into a hidden frame
+  ([#3638](https://github.com/anefzaoui/misterdownloadmanager/issues/3638))
 
 ## Being worked on
 
