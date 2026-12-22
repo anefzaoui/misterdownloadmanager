@@ -3763,6 +3763,23 @@ Released on 2026-12-20: everything below is in version 0.6.1.
 
 These ship in the next version.
 
+- ✅ Translations live in the repository only: Weblate is no longer used, its gettext copies and the
+  tools for them are gone, and a translation is fixed in `i18n/<code>.tsv` with a pull request
+  ([#3319](https://github.com/anefzaoui/misterdownloadmanager/issues/3319))
+- ✅ Translations by native speakers: Arabic's word for the browser is المتصفح everywhere (it was
+  المستعرض), the progress window's last tab in Turkish is **Bitiş seçenekleri**, and the Persian and
+  Swedish suggestions waiting on Weblate are in the app
+  ([#3319](https://github.com/anefzaoui/misterdownloadmanager/issues/3319),
+  [#2594](https://github.com/anefzaoui/misterdownloadmanager/issues/2594))
+- ✅ Linux: the menu entry's search words name only MDM and "download manager"
+- ✅ macOS: downloads to a network share (SMB) save their progress and finish instead of stopping
+  after a few seconds with "Operation not supported"
+  ([#3252](https://github.com/anefzaoui/misterdownloadmanager/issues/3252))
+- ✅ macOS: the Delete key (⌫) removes the selected downloads, with Shift their files too (both ask
+  first), and the menus show that key
+  ([#3562](https://github.com/anefzaoui/misterdownloadmanager/issues/3562))
+- ✅ CI: the job that runs a pull request's new tests 10 times also builds the example programs
+  those tests start, as a plain `cargo test` does (it failed a good test for the missing program)
 - ✅ Release: each release tag signs the Android app on GitHub's runners and puts its APKs and
   their checksums on the GitHub release by itself (the website's APK button follows), the Google
   Play bundle kept for its upload; the maintainer's computer signs only as a fallback
@@ -3802,6 +3819,19 @@ These ship in the next version.
   browsing data) no longer load the home page under them, so they no longer freeze where the
   browser's page does (clearing the data itself still starts the browser's engine); Back returns
   to Settings ([#3532](https://github.com/anefzaoui/misterdownloadmanager/issues/3532))
+- ✅ Without a window (`--headless`), the browser's **Download video** button works: the quality
+  picked in its menu downloads, and a video sent without one downloads in the best quality; it
+  said "Sent" and nothing came (https://github.com/anefzaoui/misterdownloadmanager/discussions/3513)
+- ✅ Android: the built-in browser's screen shows at once when it first opens, with a spinner until
+  the page comes, instead of a black screen and the app freezing while Android's browser engine is
+  read from a slow or busy storage; in dark mode a slow site's page area is no longer plain black
+  ([#3532](https://github.com/anefzaoui/misterdownloadmanager/issues/3532),
+  [#3266](https://github.com/anefzaoui/misterdownloadmanager/issues/3266))
+- ✅ Options → General → **Keys...**: the key held while clicking a link to leave its download to
+  the browser can be chosen (**Alt**, **Shift** or **Del/Delete**, and **Ctrl** on Windows and
+  Linux — not on a Mac, where Ctrl+click is the context menu; Alt by default). The browser
+  extension follows the choice, the add-on's hint names it, and MDM's failure advice and Link
+  grabber say the chosen key too; a change applies without reopening the extension's popup
 
 ## Being worked on
 
@@ -3809,11 +3839,6 @@ These ship in a later version, when they're ready.
 
 ### Being built
 
-- ✅ Options → General → **Keys...**: the key held while clicking a link to leave its download to
-  the browser can be chosen (**Alt**, **Shift** or **Del/Delete**, and **Ctrl** on Windows and
-  Linux — not on a Mac, where Ctrl+click is the context menu; Alt by default). The browser
-  extension follows the choice, the add-on's hint names it, and MDM's failure advice and Link
-  grabber say the chosen key too; a change applies without reopening the extension's popup
 - ✅ **Torrent settings** in tabs, as Options has them, instead of one long page: **General**
   (what opens magnet links and `.torrent` files, the watched folder), **Sharing** (where sharing
   stops, the upload speed), **Connection** (incoming connections, the port, the proxy),
@@ -3855,6 +3880,7 @@ These ship in a later version, when they're ready.
 - ✅ **The tray icon's downloads panel**: a click on the icon shows what is downloading, with the progress window's Pause/Resume (Stop and save for a recording) and Cancel for each download and a button for the main window; a double click opens the window; **Options → General → Show downloads when the notification area icon is clicked** (ticked in a new copy, unticked in one set up before it) ([#1365](https://github.com/anefzaoui/misterdownloadmanager/issues/1365))
 - ✅ **Add torrent**: choose whether a multi-file torrent gets an outer folder, with shared-destination ownership and deletion safeguards ([discussion #965](https://github.com/anefzaoui/misterdownloadmanager/discussions/965), [PR #1121](https://github.com/anefzaoui/misterdownloadmanager/pull/1121))
 - 🔄 **Add torrent**: a **Rename** row (main name and extension) to rename a single-file torrent or a multi-file torrent's folder before the download starts ([#517](https://github.com/anefzaoui/misterdownloadmanager/issues/517)): in review
+- ✅ The changelog tool keeps its instructions and the release note when an entry is called README.
 - 🔄 Windows builds signed through SignPath when its token is set: the programs, the installers
   and their uninstallers, in two signing requests per release, each in a job of its own before
   anything is published; in review
@@ -3961,11 +3987,16 @@ These ship in a later version, when they're ready.
   the AppImage), each with connecting the browser; which video sites work and why a video fails or
   lists a lower quality than the browser plays; downloading from Facebook and Instagram
   ([#3154](https://github.com/anefzaoui/misterdownloadmanager/issues/3154))
+- ✅ Video pieces: a site rule's headers and User-Agent reach a video's pieces and playlist on the
+  host the rule names, so a host that refuses the page's Referer takes the rule's (reported in
+  [#3285](https://github.com/anefzaoui/misterdownloadmanager/issues/3285), from
+  [#2731](https://github.com/anefzaoui/misterdownloadmanager/issues/2731))
 
 ### Bugs being looked into
 
-- 🔍 Android: the built-in browser's page stays black, and Android may say MDM isn't responding,
-  on some Android 15 and 16 phones (one with a Mali graphics chip)
+- 🔍 Android: the built-in browser's page stays black on some Android 15 and 16 phones (one with a
+  Mali graphics chip); the black screen while the browser starts and while a page is on its way is
+  fixed, and whether that was all of it is to be checked on those phones
   ([#3266](https://github.com/anefzaoui/misterdownloadmanager/issues/3266),
   [#3532](https://github.com/anefzaoui/misterdownloadmanager/issues/3532))
 - 🔍 Options: page icons that came out crumpled at 125 % and 150 % in 0.5.2, and tab names cut
@@ -4011,8 +4042,3 @@ These ship in a later version, when they're ready.
   ([#206](https://github.com/anefzaoui/misterdownloadmanager/issues/206))
 - 📋 Benchmarks against other download managers
   ([#71](https://github.com/anefzaoui/misterdownloadmanager/issues/71))
-
-### Translations
-
-- 📋 Approving a machine translation on Weblate without changing it reaches the app's catalogs
-  too, so the row counts as a person's
