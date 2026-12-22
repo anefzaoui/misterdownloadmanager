@@ -467,6 +467,7 @@ impl LabServer {
             .route("/leadon", get(pages::leadon))
             .route("/declared", get(pages::declared))
             .route("/formpage", get(pages::formpage))
+            .route("/clicknload", get(pages::click_n_load))
             .route("/cookie", get(pages::cookie))
             .route("/jump", get(jump))
             .route("/dl/{token}", get(spent_once))
