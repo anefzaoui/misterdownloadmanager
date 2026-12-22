@@ -22,8 +22,8 @@
   const ext = globalThis.browser ?? globalThis.chrome;
   const SAFARI = Boolean(ext.runtime.getManifest?.().browser_specific_settings?.safari);
 
-  // Developer tracing, off by default: set `mdmDebug` in extension storage to true. Logs can
-  // include addresses, so turn it off again before sharing a console.
+  // Developer tracing, off by default: set `mdmDebug` in extension storage to true. A trace never
+  // holds an address (background.js says why).
   let mdmDebug = false;
   ext.storage.local.get({ mdmDebug: false }).then((v) => (mdmDebug = Boolean(v.mdmDebug)), () => {});
   const dbg = (tag, data) => {
@@ -272,7 +272,7 @@
     if (!bypassHeld(e) || e.button > 1) return;
     const a = linkOf(e);
     if (a) {
-      dbg("press", { url: a.href, ...keysOf(e) });
+      dbg("press", keysOf(e));
       tell({ type: "bypass", url: a.href });
     }
   };
@@ -288,8 +288,7 @@
   // A plain click on a magnet:? link is offered to MDM while Torrent settings take torrents (#2025).
   const follow = (e) => {
     if (e.button !== 0 || e.defaultPrevented) return;
-    const target = linkOf(e) || magnetOf(e);
-    dbg("click", { phase: "follow", url: target && target.href, type: e.type, defaultPrevented: e.defaultPrevented, ...keysOf(e) });
+    dbg("click", { phase: "follow", link: Boolean(linkOf(e)), magnet: Boolean(magnetOf(e)), type: e.type, defaultPrevented: e.defaultPrevented, ...keysOf(e) });
     if (bypassHeld(e)) {
       if (otherHeld(e)) return;
       const a = linkOf(e);
@@ -322,7 +321,7 @@
   const note = (e) => {
     const a = linkOf(e);
     if (!a) return;
-    dbg("click", { phase: "note", url: a.href, type: e.type, defaultPrevented: e.defaultPrevented, ...keysOf(e) });
+    dbg("click", { phase: "note", type: e.type, defaultPrevented: e.defaultPrevented, ...keysOf(e) });
     if (bypassHeld(e)) {
       tell({ type: "bypass", url: a.href });
       return;

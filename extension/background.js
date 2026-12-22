@@ -37,8 +37,8 @@ const APP_NAME = ext.runtime.getBrowserInfo
 const t = (key, ...subs) => ext.i18n.getMessage(key, subs) || key;
 
 // Developer tracing, off by default: set `mdmDebug` to true in the extension's local storage
-// (`chrome.storage.local.set({mdmDebug: true})` in this service worker's console). Logs can
-// include addresses, so turn it off again with `{mdmDebug: false}` before sharing a console.
+// (`chrome.storage.local.set({mdmDebug: true})` in this service worker's console). A trace never
+// holds an address, a site or a file name: they can carry sign-in tokens and say what was visited.
 let mdmDebug = false;
 ext.storage.local.get({ mdmDebug: false }).then((v) => (mdmDebug = Boolean(v.mdmDebug)), () => {});
 ext.storage.onChanged.addListener((changes, area) => {
@@ -977,8 +977,14 @@ ext.tabs.onRemoved.addListener((id) => {
 const BYPASS_KEYS = ["Alt", "Ctrl", "Shift", "Delete"];
 const cleanBypassKey = (key) => (key === "Del" ? "Delete" : BYPASS_KEYS.includes(key) ? key : "Alt");
 let rules = null;
-// A console handle: `__mdmDebugState()` in the service worker shows what is cached right now.
-globalThis.__mdmDebugState = () => ({ mdmDebug, rules, rulesAskedAt, status });
+// A console handle: `__mdmDebugState()` in the service worker shows what is cached right now,
+// without the excluded sites and addresses.
+globalThis.__mdmDebugState = () => ({
+  mdmDebug,
+  rules: rules && { bypassKey: rules.bypassKey, capture: rules.capture, opened: rules.opened, at: rules.at },
+  rulesAskedAt,
+  why: status && status.why,
+});
 
 async function storedRules() {
   if (!rules) rules = (await ext.storage.local.get({ rules: null })).rules;
@@ -1453,7 +1459,7 @@ function altClicked(item, url, first, clicked = false) {
   const exact = keys.map((k) => bypass.get(k)).find((b) => b && !b.used && b.at > plainAt);
   if (exact) {
     exact.used = true;
-    dbg("download-left", { why: "exact-url", url, ageMs: Date.now() - exact.at });
+    dbg("download-left", { why: "exact-url", ageMs: Date.now() - exact.at });
     return true;
   }
   if (clicked) return false;
@@ -1467,7 +1473,7 @@ function altClicked(item, url, first, clicked = false) {
     const onPage = soon && (fromPage(ref, link) || fromPage(ref, b.page));
     if (tab || onLink || onPage) {
       b.used = true;
-      dbg("download-left", { why: tab ? "same-tab" : onLink ? "link-page" : "from-page", url, link, ageMs: now - b.at });
+      dbg("download-left", { why: tab ? "same-tab" : onLink ? "link-page" : "from-page", ageMs: now - b.at });
       return true;
     }
   }
@@ -4949,7 +4955,7 @@ async function pageMessage(m, sender) {
     const samePress = was && Date.now() - was.at < BYPASS_PRESS_MS;
     plainClicks.delete(link);
     bypass.set(link, { at: Date.now(), tab: tab.id, page: page || "", used: Boolean(samePress && was.used) });
-    dbg("bypass-message", { url: m.url, samePress: Boolean(samePress), tab: tab.id });
+    dbg("bypass-message", { samePress: Boolean(samePress), tab: tab.id });
     return { ok: true };
   }
   // A plain click on a link: its download is MDM's. A bypass still pending on the link (a bot
@@ -4958,7 +4964,7 @@ async function pageMessage(m, sender) {
     const link = clickKey(m.url);
     bypass.delete(link);
     plainClicks.set(link, { at: Date.now() });
-    dbg("bypass-cancel", { url: m.url });
+    dbg("plain-click", { tab: tab.id });
     return { ok: true };
   }
   if (m.type === "video" && page) {

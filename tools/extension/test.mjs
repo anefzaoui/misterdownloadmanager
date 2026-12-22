@@ -998,6 +998,34 @@ const ok = (what) => {
   assert.equal(quiet.length, 0, "no trace without the flag");
   ok("opt-in tracing shows the rules pass without changing it");
 }
+// No trace, and not the console handle either, holds an address, a site or a file name.
+{
+  const logs = [];
+  const page = { id: "ours", url: "https://private-page.test/list?token=s3cret", frameId: 0, tab: { id: 3, url: "https://private-page.test/list?token=s3cret" } };
+  const { api, listeners } = fakeApi({ firefox: false, rules: { types: "ZIP", capture: true, opened: true, bypassKey: "Ctrl", excludedSites: "private-site.test", excludedAddresses: ["https://private-address.test/x"] } });
+  await api.storage.local.set({ mdmDebug: true });
+  const ctx = load(api, false, { console: { ...quietConsole, log: (...a) => logs.push(JSON.stringify(a)) } });
+  await settle();
+  const send = (m) => new Promise((r) => listeners.message(m, page, r));
+  const file = (id, url, referrer) => listeners.determining({ id, url, referrer, filename: "private-name.zip" }, () => {});
+  await send({ type: "rules", away: true });
+  await send({ type: "bypass", url: "https://private-link.test/a.zip?token=s3cret" });
+  file(110, "https://private-link.test/a.zip?token=s3cret", page.url);
+  await settle();
+  await send({ type: "bypass", url: "https://private-link.test/check?token=s3cret" });
+  file(111, "https://private-link.test/b.zip", "https://private-link.test/check?token=s3cret");
+  await settle();
+  await send({ type: "plain-click", url: "https://private-link.test/c.zip?token=s3cret" });
+  file(112, "https://private-link.test/c.zip?token=s3cret", page.url);
+  await settle();
+  listeners.focusChanged(-1);
+  listeners.focusChanged(1);
+  await settle();
+  for (const tag of ["download-left", "bypass-message", "plain-click", "rules-question", "focus-change"]) assert.ok(logs.some((l) => l.includes(`[mdm:${tag}]`)), `${tag} is traced`);
+  const all = [...logs, JSON.stringify(ctx.__mdmDebugState())].join("\n");
+  assert.ok(!/https?:|private-|s3cret|\.test/.test(all), "no address in a trace or the console handle");
+  ok("tracing holds no address, site or file name");
+}
 
 // #404: "Never take downloads from <site>" says it worked, and its Undo takes the site off the
 // excluded sites again; the popup opened later on that site knows it is excluded. A site excluded
@@ -7180,8 +7208,9 @@ for (const here of [true, false]) {
 // and (when it isn't taken) clicks again; Alt and other types are never held.
 {
   const pageCode = readText("../../extension/page.js");
-  const run = async ({ safari, firefox, taken, types = "ZIP ISO R0*", capture = true, torrents = true, rules: customRules, Date: FakeDate } = {}) => {
+  const run = async ({ safari, firefox, taken, types = "ZIP ISO R0*", capture = true, torrents = true, rules: customRules, mdmDebug = false, Date: FakeDate } = {}) => {
     const sent = [];
+    const logs = [];
     const handlers = {};
     let onStorage = null;
     class Element {
@@ -7211,7 +7240,7 @@ for (const here of [true, false]) {
         Object.assign(this, { type }, init);
       }
     }
-    const stored = { rules: customRules === undefined ? { types, capture, torrents } : customRules };
+    const stored = { rules: customRules === undefined ? { types, capture, torrents } : customRules, mdmDebug };
     const focusState = { focused: true };
     const document = { visibilityState: "visible", hasFocus: () => focusState.focused };
     let pollFocus = null;
@@ -7232,6 +7261,7 @@ for (const here of [true, false]) {
       MouseEvent,
       URL,
       Promise,
+      console: { log: (...a) => logs.push(JSON.stringify(a)) },
       ...(FakeDate ? { Date: FakeDate } : {}),
       document,
       setInterval: (f) => ((pollFocus = f), 1),
@@ -7282,7 +7312,7 @@ for (const here of [true, false]) {
     const poll = () => {
       if (pollFocus) pollFocus();
     };
-    return { blur, changeRules, click, focus, keyDown, keyUp, pointerDown, poll, sent, setFocus, setRules, settle, visibility };
+    return { blur, changeRules, click, focus, keyDown, keyUp, logs, pointerDown, poll, sent, setFocus, setRules, settle, visibility };
   };
   let t = await run({ safari: true, taken: true });
   let { a, e } = t.click("https://x.test/f/a.zip");
@@ -7591,6 +7621,23 @@ for (const here of [true, false]) {
     }
     ok("a page's own events never hold or let go of the bypass key, nor have the rules asked for");
   }
+
+  // The page's traces (`mdmDebug`) hold no address either.
+  for (const bypassKey of ["Alt", "Ctrl", "Delete"]) {
+    t = await run({ firefox: false, taken: true, mdmDebug: true, rules: { types: "ZIP", capture: true, torrents: true, bypassKey, excludedSites: "private-site.test" } });
+    const held = { Alt: { altKey: true }, Ctrl: { ctrlKey: true }, Delete: { deleteKey: true } }[bypassKey];
+    t.click("https://private-link.test/a.zip?token=s3cret", held);
+    await t.settle();
+    t.click("https://private-link.test/b.zip?token=s3cret");
+    t.click("magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=private-name");
+    await t.settle();
+    t.blur();
+    t.focus();
+    await t.settle();
+    for (const tag of ["press", "click", "page-learn", "page-ask-rules"]) assert.ok(t.logs.some((l) => l.includes(`[mdm:${tag}]`)), `${bypassKey}: ${tag} is traced`);
+    assert.ok(!/https?:|magnet:\?|private-|s3cret/.test(t.logs.join("\n")), `${bypassKey}: no address in the page's traces`);
+  }
+  ok("the page's traces hold no address");
 
   // #2025: plain clicks on magnet:? links in every browser while rules take torrents; modifier
   // clicks and pages that preventDefault stay the browser's; background `magnet` checks rules.
