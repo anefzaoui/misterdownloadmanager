@@ -471,11 +471,27 @@ impl Place {
 /// replace, where it is being moved from, a video's kept parts and chapters, a torrent's files;
 /// and of the files found by their names, any that may be a row's. Letter case aside.
 fn listed(items: &[Item]) -> crate::deleter::Listed {
+    held_by(items, |_| true)
+}
+
+/// [`listed`], for the places cleared so that a download starts there afresh: what is at the
+/// place of one that has nothing yet is the old file, still to go.
+fn listed_begun(items: &[Item]) -> crate::deleter::Listed {
+    held_by(items, |i| {
+        i.status == Status::Complete || i.downloaded > 0 || i.torrent.is_some()
+    })
+}
+
+/// What `items` hold; of those not `begun`, not what is at their own place.
+fn held_by(items: &[Item], begun: impl Fn(&Item) -> bool) -> crate::deleter::Listed {
     let low = |p: &std::path::Path| p.to_string_lossy().to_lowercase();
     let mut held = Vec::new();
     for i in items {
-        item_claims(i, &mut held);
-        for place in [Some(&i.dest), i.replace_file.as_ref(), i.move_from.as_ref()]
+        let own = begun(i).then_some(&i.dest);
+        if own.is_some() {
+            item_claims(i, &mut held);
+        }
+        for place in [own, i.replace_file.as_ref(), i.move_from.as_ref()]
             .into_iter()
             .flatten()
         {
@@ -489,7 +505,7 @@ fn listed(items: &[Item]) -> crate::deleter::Listed {
         held.extend(i.preview_made.iter().cloned());
     }
     let held: HashSet<String> = held.iter().map(|p| low(p)).collect();
-    let places = Places::of(items, &Default::default());
+    let places = Places::of(items.iter().filter(|i| begun(i)), &Default::default());
     Box::new(move |file, by_name| {
         let path = low(file);
         let name = file.file_name().map(|n| n.to_string_lossy().to_lowercase());
@@ -3354,7 +3370,18 @@ impl App {
         // Deletes it cut short: gone on with, beside the window. Not when the list wasn't read
         // as it stood: what it holds isn't known then, so they wait for a start that knows.
         if app.deleter.left_over() && !crate::store::in_trouble() {
-            app.deleter.resume(listed(&app.items));
+            app.deleter
+                .resume(listed(&app.items), &listed_begun(&app.items));
+        }
+        if !crate::store::in_trouble() {
+            let mut claims = Vec::new();
+            let mut hashes = HashSet::new();
+            for i in &app.items {
+                item_claims(i, &mut claims);
+                claims.extend(i.move_from.iter().chain(&i.replace_file).cloned());
+                hashes.extend(i.torrent.as_ref().map(|t| t.hash.clone()));
+            }
+            app.torrent_host.resume_deletes(&app.rt, &hashes, claims);
         }
         app.remote = remote;
         app.aria2_server = Some(aria2_server);
@@ -9831,6 +9858,11 @@ impl App {
     /// thread (store::Saver), refused at once when the list couldn't be read at start (said, and
     /// the error returned). The handle waits for it on another thread.
     fn save_now(&mut self) -> Result<crate::store::Written, String> {
+        // A delete handed over a moment before and not written down yet: at least which files,
+        // so that an end right after this leaves none the next start doesn't say.
+        self.deleter.write_down(Duration::from_millis(500));
+        self.torrent_host
+            .write_deletes_down(Duration::from_millis(500));
         let saved = self.saver.save(
             self.next_id,
             &self.items,
@@ -15368,7 +15400,7 @@ impl App {
         if self.dirty && self.last_save.elapsed() > Duration::from_secs(1) {
             // Not without the rows of a delete that isn't written down yet: a crash in between
             // would leave files nothing knows of.
-            if self.deleter.recording() {
+            if self.deleter.recording() || self.torrent_host.recording_deletes() {
                 ctx.request_repaint_after(Duration::from_millis(50));
             } else {
                 let _ = self.save_now();
@@ -23299,8 +23331,8 @@ impl App {
     pub(crate) fn flush_background(&mut self) {
         self.phone_leave();
         if self.dirty {
-            // The system may end the app from here on without a word.
-            self.deleter.write_down(Duration::from_millis(500));
+            // The system may end the app from here on without a word: `save_now` writes down
+            // what is still being deleted.
             let _ = self.save_now();
         }
     }
@@ -23420,13 +23452,19 @@ impl App {
         if deadline.is_some() {
             wait = wait.min(until.saturating_duration_since(Instant::now()));
         }
-        if !self.deleter.finish(wait) {
+        let by = Instant::now() + wait;
+        let files = self.deleter.finish(wait);
+        // And the torrents' (torrents.rs), in the same while.
+        let torrents =
+            (self.torrent_host).finish_deletes(by.saturating_duration_since(Instant::now()));
+        if !files || !torrents {
             tracing::warn!(
                 "delete: some deleted downloads' files were still being deleted: the next start \
                  goes on"
             );
             let most = deadline.map_or(Duration::from_secs(3), |_| SESSION_END_LIST / 2);
             self.deleter.write_down(left(most));
+            self.torrent_host.write_deletes_down(left(most));
         }
         // The feeds as last handed to their saver.
         if !self.rss_saver.flush_until(deadline) {
@@ -28379,6 +28417,63 @@ mod start_disk_tests {
         }
         assert!(!listed(&at("Clipper.f137.mp4"), true));
         assert!(!listed(&dir.join("elsewhere").join("Clip.f137.mp4"), true));
+    }
+
+    /// The list saved at once (Move/Rename) right after a delete whose files' disk doesn't answer:
+    /// that delete is written down first, so an end right then isn't silent.
+    #[test]
+    fn a_list_saved_at_once_waits_for_what_is_deleted_to_be_written_down() {
+        let dir = tempfile::tempdir().unwrap();
+        let records = dir.path().join("deleting");
+        let mut app = app_with(Vec::new());
+        app.deleter = crate::deleter::Deleter::recording_in(
+            Some(records.clone()),
+            |_| Ok(()),
+            |_| Ok(()),
+            |_| {},
+        );
+        let (free, held) = std::sync::mpsc::channel::<()>();
+        let held = Mutex::new(held);
+        let place = dir.path().join("film.mp4");
+        let look: crate::deleter::Later = Box::new(move |_| {
+            let _ = held.lock().unwrap().recv_timeout(Duration::from_secs(60));
+            Vec::new()
+        });
+        app.deleter.delete(vec![crate::deleter::Doomed::new(
+            "film.mp4".into(),
+            place,
+            true,
+            Some(look),
+        )]);
+        let _ = app.save_now();
+        let written = std::fs::read_dir(&records).map_or(0, |all| all.count());
+        drop(free);
+        assert_eq!(written, 1);
+        assert!(app.deleter.finish(Duration::from_secs(60)));
+    }
+
+    /// A place cleared for a download that starts there: held by the list once that download has
+    /// begun, not before; what else that row holds is always held.
+    #[test]
+    fn a_cleared_place_is_free_until_its_download_begins() {
+        let dir = std::env::temp_dir();
+        let at = |name: &str| dir.join(name);
+        let waiting = || {
+            let mut i = row(1, at("a.zip"), Status::Stopped);
+            i.downloaded = 0;
+            i.replace_file = Some(at("old.zip"));
+            i
+        };
+        let held = |i: Item, name: &str| listed_begun(&[i])(&at(name), false);
+        assert!(!held(waiting(), "a.zip"));
+        assert!(held(waiting(), "old.zip"));
+        assert!(listed(&[waiting()])(&at("a.zip"), false));
+        let mut begun = waiting();
+        begun.downloaded = 1;
+        assert!(held(begun, "a.zip"));
+        let mut complete = waiting();
+        complete.status = Status::Complete;
+        assert!(held(complete, "a.zip"));
     }
 
     /// Torrents deleted together: each one's delete spares the files of the downloads that stay,
