@@ -7271,6 +7271,7 @@ for (const here of [true, false]) {
       console: { log: (...a) => logs.push(JSON.stringify(a)) },
       ...(FakeDate ? { Date: FakeDate } : {}),
       document,
+      setTimeout,
       setInterval: (f) => ((pollFocus = f), 1),
       clearInterval: () => (pollFocus = null),
       // The capture listeners by the event's name, the bubbling ones as "name:bubble".
@@ -7291,8 +7292,8 @@ for (const here of [true, false]) {
       const e = { type: "click", button: 0, isTrusted: true, altKey: false, target: a, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...keys };
       handlers.pointerdown({ ...e, type: "pointerdown" });
       handlers.click(e);
-      page(e);
-      handlers["click:bubble"](e);
+      // `false`: the page stopped the click, so it never reaches the window again.
+      if (page(e) !== false) handlers["click:bubble"](e);
       if (deleteKey) keyUp(deleteKey === true ? "Delete" : deleteKey);
       return { a, e };
     };
@@ -7491,6 +7492,14 @@ for (const here of [true, false]) {
   await t.settle();
   assert.ok(!e.defaultPrevented, "the next click is the browser's own");
   assert.deepEqual(t.sent.slice(afterHeld), [{ type: "plain-click", url: "https://x.test/next.zip" }], "a lost keyup does not bypass the next click");
+  // Also when the page stops the click before it reaches the window again.
+  t.keyDown("Delete");
+  t.click("https://x.test/stopped.zip", {}, undefined, () => false);
+  await t.settle();
+  const afterStopped = t.sent.length;
+  t.click("https://x.test/after-stopped.zip");
+  await t.settle();
+  assert.deepEqual(t.sent.slice(afterStopped), [{ type: "plain-click", url: "https://x.test/after-stopped.zip" }], "a click the page stopped ends the press too");
   ok("Delete: a trusted click ends the press, so a lost keyup cannot bypass every later click");
 
   // A rules refresh reaching the page while Delete is held must not clear it (the keydown that

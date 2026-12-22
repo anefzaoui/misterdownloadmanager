@@ -339,6 +339,11 @@
   };
 
   const note = (e) => {
+    // Every click of the user's ends a held Delete, once its listeners are done (`follow` still
+    // needs it), also when the page stops the click on its way. A keyup can be lost when a
+    // download or navigation takes focus, which would otherwise leave Delete down and bypass every
+    // later click on the page. A key still down says so again as it repeats.
+    if (e.isTrusted && deleteHeld) setTimeout(() => clearKeys("click"), 0);
     const a = linkOf(e);
     if (!a) return;
     dbg("click", { phase: "note", type: e.type, defaultPrevented: e.defaultPrevented, ...keysOf(e) });
@@ -366,13 +371,7 @@
   addEventListener("auxclick", note, true);
   // After the page's own listeners on the link and its document: a click bubbles to the window
   // last.
-  // Every trusted click ends a held Delete. A keyup can be lost when a download or navigation
-  // takes focus, which would otherwise leave Delete down and bypass every later click on the page.
-  const bubbleClick = (e) => {
-    follow(e);
-    if (e.isTrusted) clearKeys("click");
-  };
-  addEventListener("click", bubbleClick, false);
+  addEventListener("click", follow, false);
   watchFocus();
   globalThis.__mdmPage = {
     alive: () => Boolean(ext.runtime?.id),
@@ -387,7 +386,7 @@
       removeEventListener("pointerdown", press, true);
       removeEventListener("click", note, true);
       removeEventListener("auxclick", note, true);
-      removeEventListener("click", bubbleClick, false);
+      removeEventListener("click", follow, false);
       ext.storage.onChanged.removeListener(onStorage);
     },
   };
