@@ -399,10 +399,12 @@ mod disk {
 
     /// A test that stops or fails steps updates thousands of folders: a flush is a step there, but
     /// isn't asked of the disk (half an hour of waiting on a slow one).
+    #[cfg(test)]
     fn only_a_step() -> bool {
-        #[cfg(test)]
-        return BEFORE.with_borrow(|b| b.is_some());
-        #[cfg(not(test))]
+        BEFORE.with_borrow(|b| b.is_some())
+    }
+    #[cfg(not(test))]
+    fn only_a_step() -> bool {
         false
     }
 
@@ -459,11 +461,10 @@ mod disk {
     /// update to fail. Windows has no such call, and NTFS keeps the order of its changes.
     pub fn flush_folder(path: &Path) {
         let _ = before("flush folder", path, path);
-        if only_a_step() {
-            return;
-        }
         #[cfg(unix)]
-        if let Ok(folder) = std::fs::File::open(path) {
+        if !only_a_step()
+            && let Ok(folder) = std::fs::File::open(path)
+        {
             let _ = mdm_engine::disk::flush(&folder);
         }
     }
