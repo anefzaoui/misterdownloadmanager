@@ -1023,13 +1023,14 @@ function typePatterns(list) {
     .map((t) => new RegExp("^" + t.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*") + "$", "i"));
 }
 
-// A .torrent, as the app tells one (mdm_ipc::capture::is_torrent): its name or an address's
-// path ends in .torrent, or its type is application/x-bittorrent.
+// A torrent has the application/x-bittorrent type or a .torrent suffix on the
+// suggested name or the decoded file name in any of the request URLs.
 function isTorrent(name, urls, mime) {
   const ends = (s) => /\.torrent$/i.test(s || "");
   const path = (u) => {
     try {
-      return new URL(u).pathname;
+      // A tracker may encode the dot or letters and give the attachment another name.
+      return addressName(new URL(u).pathname);
     } catch {
       return "";
     }
@@ -1264,8 +1265,11 @@ if (ext.webRequest) {
       }
       if (d.method !== "POST") return;
       const p = posts.get(d.url);
+      if (!p || p.id !== d.requestId) return;
       const ct = header("content-type");
-      if (p && p.id === d.requestId && ct && ct.value) p.type = ct.value;
+      if (ct && ct.value) p.type = ct.value;
+      const length = header("content-length");
+      if (length && length.value) p.length = Number(length.value);
     },
     navigations,
     ["requestHeaders"],
@@ -1280,6 +1284,9 @@ function postOf(url) {
   if (!p || Date.now() - p.at > 120000) return undefined;
   if (p.body === null || (p.fields && /multipart/i.test(p.type || ""))) return null;
   if (!p.fields) return { body: p.body, type: p.type };
+  // Firefox lists no field of a form over about 1 MB: sent again it would be empty. Only a form
+  // whose length is 0 has none.
+  if (!p.fields.length && (FIREFOX ? p.length !== 0 : p.length > 0)) return null;
   const params = new URLSearchParams();
   for (const [k, v] of p.fields) params.append(k, v);
   // Percent-encoding can turn a short field into a body too large for the host.
@@ -1338,6 +1345,12 @@ function firstUrl(item) {
 // page the link was on (a page's script that starts the download, a link to a page whose script
 // does).
 const bypass = new Map(); // address -> {at, tab, page, used}
+// The link can include a #part that the browser leaves off the request or its redirects.
+// Keep the query and any encoded # in the address.
+function clickAddress(url) {
+  return url.split("#", 1)[0];
+}
+
 // The page a link opens may be a site's bot check ("Just a moment...", Cloudflare's): its script
 // runs in the tab (some want a box ticked) before the file comes. The link's own address, and a
 // download its page starts, stay the browser's that long; anything else only BYPASS_MS.
@@ -1351,7 +1364,7 @@ const BYPASS_PRESS_MS = 2000;
 // one that follows an Alt+click.
 function altClicked(item, url, first, clicked = false) {
   forget(bypass, BYPASS_CHECK_MS);
-  const exact = [item.url, url, first].map((u) => u && bypass.get(u)).find(Boolean);
+  const exact = [item.url, url, first].map((u) => u && bypass.get(clickAddress(u))).find(Boolean);
   if (exact) {
     exact.used = true;
     return true;
@@ -4016,7 +4029,8 @@ function createMenus() {
 // links come too (#2676): Link grabber lists them beside the web links, each torrent once.
 function pageLinks(selectedOnly) {
   const ok = (h) => /^(https?|ftps?|ftpes):|^magnet:\?/i.test(h);
-  let anchors = [...document.querySelectorAll("a[href]")];
+  // `*|`: an SVG link may have its address in xlink:href only, which plain [href] doesn't match.
+  let anchors = [...document.querySelectorAll("a[*|href]")];
   if (selectedOnly) {
     const sel = getSelection();
     anchors = sel.rangeCount ? anchors.filter((a) => sel.containsNode(a, true)) : [];
@@ -4024,9 +4038,19 @@ function pageLinks(selectedOnly) {
   const seen = new Set();
   const links = [];
   for (const a of anchors) {
-    if (ok(a.href) && !seen.has(a.href)) {
-      seen.add(a.href);
-      links.push(a.href);
+    // An SVG anchor's href is an SVGAnimatedString, not an absolute URL: its baseVal is the
+    // href attribute, or xlink:href without one.
+    let href = a.href;
+    if (typeof href !== "string") {
+      try {
+        href = new URL(href.baseVal, a.baseURI).href;
+      } catch {
+        continue;
+      }
+    }
+    if (ok(href) && !seen.has(href)) {
+      seen.add(href);
+      links.push(href);
     }
   }
   for (const m of document.querySelectorAll("video[src], audio[src], source[src]")) {
@@ -4126,18 +4150,18 @@ function pageImages(selectedOnly = false) {
     }
   }
   // Links straight to a picture (a gallery's thumbnail linking to its full size): by the
-  // address's file extension, their size unknown.
+  // address's file extension, their size unknown. SVG links too, as in pageLinks.
   const IMAGE = /\.(jpe?g|jfif|pjpeg|png|apng|gif|webp|avif|bmp|svg|tiff?|ico|heic|heif|jxl)$/i;
-  for (const a of document.querySelectorAll("a[href]")) {
+  for (const a of document.querySelectorAll("a[*|href]")) {
     if (!picked(a)) continue;
-    let path = "";
+    let link;
     try {
-      path = new URL(a.href).pathname;
+      link = new URL(typeof a.href === "string" ? a.href : a.href.baseVal, a.baseURI);
     } catch {
       continue;
     }
-    if (!IMAGE.test(path)) continue;
-    const u = abs(a.href);
+    if (!IMAGE.test(link.pathname)) continue;
+    const u = abs(link.href);
     if (u && web(u) && !found.has(u)) found.set(u, { url: u, w: 0, h: 0, type: "", link: true });
   }
   return [...found.values()];
@@ -4958,9 +4982,10 @@ async function pageMessage(m, sender) {
   if (m.type === "bypass" && typeof m.url === "string") {
     // The same press says itself twice (button down, then click); a later Alt+click on the
     // same link is a new one, and lets its own download through.
-    const was = bypass.get(m.url);
+    const link = clickAddress(m.url);
+    const was = bypass.get(link);
     const samePress = was && Date.now() - was.at < BYPASS_PRESS_MS;
-    bypass.set(m.url, { at: Date.now(), tab: tab.id, page: page || "", used: Boolean(samePress && was.used) });
+    bypass.set(link, { at: Date.now(), tab: tab.id, page: page || "", used: Boolean(samePress && was.used) });
     return { ok: true };
   }
   if (m.type === "video" && page) {
