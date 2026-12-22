@@ -3763,6 +3763,9 @@ Released on 2026-12-20: everything below is in version 0.6.1.
 
 These ship in the next version.
 
+- ✅ Files of deleted downloads no longer stay behind when MDM closes, or the computer shuts down,
+  in the middle of the delete: the next start finishes it, and keeps any file changed or replaced
+  meanwhile
 - ✅ Add URL's page files: the window stays open while the page is read, a page without files
   adds nothing and says so there, a sign-in typed in Add URL goes with the page's files on the
   same site, and a file linked with different `#fragment`s is listed once
@@ -3790,6 +3793,8 @@ These ship in the next version.
   those tests start, as a plain `cargo test` does (it failed a good test for the missing program)
 - ✅ The Download video button in Firefox: its ✕ is inside its frame again
   ([#3249](https://github.com/anefzaoui/misterdownloadmanager/issues/3249))
+- ✅ Tests: the Android emulator checks no longer take a crash of Android's own screen-reading tool for
+  a phone that hangs
 - ✅ macOS: every shortcut MDM shows uses the Mac's own signs (⌘, ⇧, ⌥, ↩) in every language; in
   German and others they read as on a PC's keyboard
 - ✅ Release: each release tag signs the Android app on GitHub's runners and puts its APKs and
@@ -3802,6 +3807,9 @@ These ship in the next version.
   start; a crash in another program's overlay or recorder doesn't. When OpenGL failed too and only
   software drawing is left, the card is tried once more after 6 hours
   ([#2729](https://github.com/anefzaoui/misterdownloadmanager/issues/2729))
+- ✅ Windows: a window frozen waiting for the graphics card moves MDM to OpenGL from the next start
+  too, once the crash report window has the release's symbols
+  ([#3345](https://github.com/anefzaoui/misterdownloadmanager/issues/3345))
 - ✅ Website: the new help guides, the **Is it safe?** page, installing on a Mac and the three comparisons translated into all 21 other languages
 - ✅ **A declared video that is gone (404, 410)** (a stale player or a made-up address in the page's
   metadata) leaves the page's own find standing, so the look-up offers the video yt-dlp found on the
@@ -3829,6 +3837,9 @@ These ship in the next version.
 - ✅ Videos: a download whose saved file holds no picture, though a video's quality was chosen
   (only its sound came), is no longer marked Complete: it says the file has no picture and keeps
   the file as it is ([#2731](https://github.com/anefzaoui/misterdownloadmanager/issues/2731))
+- ✅ **Subtitles put into the video keep their names**: each embedded subtitle track carries its name
+  (MP4's handler name, MKV's title) and a three-letter language code, so a player's subtitle menu
+  lists "Turkish", "English"… instead of `mov_text` entries
 - ✅ Clipboard: a copied link on a site or at an address that Options → File types leaves to the
   browser is no longer offered for download; the clipboard's check looked at the file type only
   ([#3245](https://github.com/anefzaoui/misterdownloadmanager/issues/3245), in
@@ -3871,6 +3882,9 @@ These ship in the next version.
   browsing data) no longer load the home page under them, so they no longer freeze where the
   browser's page does (clearing the data itself still starts the browser's engine); Back returns
   to Settings ([#3532](https://github.com/anefzaoui/misterdownloadmanager/issues/3532))
+- ✅ Videos: a player's **trick-play (I-frames only) preview playlist** is no longer taken for the video, and
+  a master playlist stands for its own variants and sound playlists when the browser add-on picks the
+  stream the button over a video sends or asks what the tab played (two players on a page stay two)
 - ✅ Without a window (`--headless`), the browser's **Download video** button works: the quality
   picked in its menu downloads, and a video sent without one downloads in the best quality; it
   said "Sent" and nothing came (https://github.com/anefzaoui/misterdownloadmanager/discussions/3513)
