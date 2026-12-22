@@ -3794,6 +3794,9 @@ These ship in the next version.
   window managers (Hyprland, sway, i3), and can still be resized
   ([#3615](https://github.com/anefzaoui/misterdownloadmanager/issues/3615),
   [#3341](https://github.com/anefzaoui/misterdownloadmanager/issues/3341))
+- ✅ Linux: with native Wayland windows, closing the main window hides it on Hyprland, sway and other
+  window managers without a taskbar, and a browser download that starts MDM brings up only its own
+  window ([#3615](https://github.com/anefzaoui/misterdownloadmanager/issues/3615))
 - ✅ macOS: every shortcut MDM shows uses the Mac's own signs (⌘, ⇧, ⌥, ↩) in every language; in
   German and others they read as on a PC's keyboard
 - ✅ Release: each release tag signs the Android app on GitHub's runners and puts its APKs and
