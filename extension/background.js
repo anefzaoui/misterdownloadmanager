@@ -187,16 +187,18 @@ async function sendDownload(kind, message) {
       if (isSingle) {
         toSend = [message.url];
       } else {
-        const r = (await currentRules()) || { types: DEFAULT_TYPES };
-        const patterns = typePatterns(r.types || DEFAULT_TYPES);
+        const r = await currentRules();
+        const patterns = typePatterns(r ? r.types : DEFAULT_TYPES);
         const isCapturable = (u) => {
           if (typeof u !== "string" || !u) return false;
-          let ext = "";
+          // Match the decoded file name, leaving the request URL intact for the other MDM.
+          let path;
           try {
-            ext = extensionOf(new URL(u).pathname);
+            path = new URL(u).pathname;
           } catch {
-            ext = extensionOf(u.split(/[?#]/)[0]);
+            path = u;
           }
+          const ext = extensionOf(addressName(path));
           return Boolean(ext && patterns.some((p) => p.test(ext)));
         };
         const matching = message.links.filter(isCapturable);
@@ -1122,13 +1124,14 @@ function typePatterns(list) {
     .map((t) => new RegExp("^" + t.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*") + "$", "i"));
 }
 
-// A .torrent, as the app tells one (mdm_ipc::capture::is_torrent): its name or an address's
-// path ends in .torrent, or its type is application/x-bittorrent.
+// A torrent has the application/x-bittorrent type or a .torrent suffix on the
+// suggested name or the decoded file name in any of the request URLs.
 function isTorrent(name, urls, mime) {
   const ends = (s) => /\.torrent$/i.test(s || "");
   const path = (u) => {
     try {
-      return new URL(u).pathname;
+      // A tracker may encode the dot or letters and give the attachment another name.
+      return addressName(new URL(u).pathname);
     } catch {
       return "";
     }
@@ -1258,7 +1261,8 @@ function formBody(details) {
   if (!rb) return { body: null };
   if (rb.formData) {
     const fields = Object.entries(rb.formData).flatMap(([k, values]) => values.map((v) => [k, String(v)]));
-    const size = fields.reduce((n, [k, v]) => n + k.length + v.length + 2, 0);
+    // Quick lower bound before encoding: one "=" per field and "&" between fields.
+    const size = fields.reduce((n, [k, v]) => n + k.length + v.length + 2, -1);
     return size > BODY_LIMIT ? { body: null } : { fields, type: "application/x-www-form-urlencoded" };
   }
   if (Array.isArray(rb.raw) && rb.raw.every((p) => p.bytes)) {
@@ -1362,8 +1366,11 @@ if (ext.webRequest) {
       }
       if (d.method !== "POST") return;
       const p = posts.get(d.url);
+      if (!p || p.id !== d.requestId) return;
       const ct = header("content-type");
-      if (p && p.id === d.requestId && ct && ct.value) p.type = ct.value;
+      if (ct && ct.value) p.type = ct.value;
+      const length = header("content-length");
+      if (length && length.value) p.length = Number(length.value);
     },
     navigations,
     ["requestHeaders"],
@@ -1378,9 +1385,15 @@ function postOf(url) {
   if (!p || Date.now() - p.at > 120000) return undefined;
   if (p.body === null || (p.fields && /multipart/i.test(p.type || ""))) return null;
   if (!p.fields) return { body: p.body, type: p.type };
+  // Firefox lists no field of a form over about 1 MB: sent again it would be empty. Only a form
+  // whose length is 0 has none.
+  if (!p.fields.length && (FIREFOX ? p.length !== 0 : p.length > 0)) return null;
   const params = new URLSearchParams();
   for (const [k, v] of p.fields) params.append(k, v);
-  return { body: params.toString(), type: "application/x-www-form-urlencoded" };
+  // Percent-encoding can turn a short field into a body too large for the host.
+  // The encoded string is ASCII, so its length is the byte count.
+  const body = params.toString();
+  return body.length > BODY_LIMIT ? null : { body, type: "application/x-www-form-urlencoded" };
 }
 
 // Where page loads' redirects started, by where they ended (two minutes): Firefox names a
@@ -1446,8 +1459,10 @@ const BYPASS_PRESS_MS = 2000;
 // MDM's, whatever bypass-key click on another link came before it (with Ctrl or Shift chosen,
 // every link opened in a new tab or window is one).
 const plainClicks = new Map(); // address -> {at}
-// The one form of a link's address `bypass` and `plainClicks` are kept and looked up by.
-const clickKey = (url) => url;
+// The one form of a link's address `bypass` and `plainClicks` are kept and looked up by: without
+// its #part, which the browser leaves off the request or its redirects. The query stays, and any
+// encoded # in it.
+const clickKey = (url) => url.split("#", 1)[0];
 
 // `clicked`: the download is a link the user just clicked without the bypass key (Safari's `link`),
 // never one that follows a bypass-key click.
@@ -2001,10 +2016,20 @@ const mediaBack = session
 
 // The stream a frame's player loaded first (its master playlist), else the tab's.
 function streamOf(sender) {
-  const list = ((sender.tab && media.get(sender.tab.id)) || { items: [] }).items.filter(isStream);
-  const mine = list.find((s) => s.frameId === sender.frameId);
-  return (mine || list[0] || {}).url || "";
+  const all = ((sender.tab && media.get(sender.tab.id)) || { items: [] }).items.filter(isStream);
+  // A playlist read as trick-play (I-frames only) is a player's hover preview, never the video:
+  // with nothing else there, no stream is known.
+  const list = all.filter((s) => !(s.info && s.info.frames));
+  const first = list.find((s) => s.frameId === sender.frameId) || list[0];
+  if (!first) return "";
+  // The master playlist that names it stands for it (every quality); another one is another video's.
+  const p = pathOf(first.url);
+  const master = list.find((s) => s !== first && s.info && !s.info.failed && s.info.children.includes(p));
+  return (master || first).url;
 }
+
+// How many playlists `streamFor` reads at most to find one that is no preview.
+const PREVIEWS_READ = 3;
 
 // The same for a player that plays from a blob: (asked by the button over it or the right-click
 // menu), reading the tab's possible manifests when no stream is known (#171): the frame's own
@@ -2016,6 +2041,15 @@ async function streamFor(sender) {
   const own = () => ((media.get(tabId) || { items: [] }).items.some((it) => isStream(it) && it.frameId === frameId));
   if (!own()) await sniffTab(tabId, new Set([frameId]));
   if (!own() && !streamOf(sender)) await sniffTab(tabId, null);
+  // Several streams there: the one that would go is read first, as a player's hover preview often
+  // loads before its video. A tab's only stream goes as it is, nothing more asked of its site.
+  const streams = ((media.get(tabId) || { items: [] }).items).filter(isStream);
+  for (let i = 0; i < PREVIEWS_READ && streams.length > 1; i++) {
+    const it = streams.find((s) => s.url === streamOf(sender));
+    if (!it || it.info || it.kind !== "hls") break;
+    it.info = await probe(it);
+    keepMedia();
+  }
   return streamOf(sender);
 }
 
@@ -2053,7 +2087,10 @@ function parseHls(text, base) {
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
     const value = l.slice(l.indexOf(":") + 1);
-    if (l.startsWith("#EXT-X-STREAM-INF:")) {
+    if (l.startsWith("#EXT-X-I-FRAMES-ONLY")) {
+      // A trick-play playlist (the player's hover preview): frames only, never the video.
+      info.frames = true;
+    } else if (l.startsWith("#EXT-X-STREAM-INF:")) {
       const h = Number((/x(\d+)$/.exec(hlsAttrs(value).RESOLUTION || "") || [])[1]);
       if (h) info.heights.push(h);
       const uri = lines.slice(i + 1).find((x) => x && !x.startsWith("#"));
@@ -2383,6 +2420,8 @@ function playedCandidates(tab, frameId) {
   const out = [];
   for (const it of streams) {
     const info = it.info && !it.info.failed ? it.info : null;
+    // A trick-play playlist (the player's hover preview) is as long as its video, and never it.
+    if (info && info.frames) continue;
     const p = pathOf(it.url);
     // A variant (or a sound's playlist) of a master here: the master stands for it.
     if (streams.some((s) => s !== it && s.info && !s.info.failed && s.info.children.includes(p))) continue;
@@ -2403,6 +2442,9 @@ function playedCandidates(tab, frameId) {
       live,
       tracks: null,
       height: info && info.heights.length ? Math.max(...info.heights) : 0,
+      // A master playlist, and whether the tab loaded any playlist it names.
+      master: Boolean(info && info.children.length),
+      joined: Boolean(info) && streams.some((s) => s !== it && info.children.includes(pathOf(s.url))),
       drm: Boolean(info && info.drm),
     });
   }
@@ -2517,7 +2559,19 @@ function playedChoice(cands, v) {
     const pool = streams.length ? streams : list;
     if (pool.length === 1) return pool[0];
     const tall = pool.filter((c) => c.height && c.height === v.height);
-    return tall.length === 1 ? tall[0] : null;
+    if (tall.length === 1) return tall[0];
+    // One master playlist, and right after it, in its folder, playlists it doesn't name while
+    // none it names was loaded: its own, their addresses changed on the way (signed anew, sent
+    // elsewhere), and it stands for them. Anything else may be another player's video: two
+    // players of a page load together too, and that is asked, never guessed.
+    const masters = streams.filter((c) => c.master);
+    if (masters.length === 1 && !masters[0].joined) {
+      const [m] = masters;
+      const folder = folderOf(m.url);
+      const its = (c) => c === m || (c.kind === m.kind && m.at > 0 && c.at >= m.at && c.at - m.at <= 1500 && folder && pathOf(c.url).startsWith(folder));
+      if (streams.every(its)) return m;
+    }
+    return null;
   };
   const ok = newestLoads(cands.filter(kindFits), v);
   const sure = ok.filter((c) => lengthFits(c) === "yes");
@@ -3554,14 +3608,41 @@ ext.tabs.onCreated.addListener((tab) => {
   newTabs.set(tab.id, { at: Date.now() });
 });
 
+// Run in a tab: whether it still shows the blank page a new tab starts on, with nothing in it. A
+// page can fill a window it opened (its own form, "Please wait..."): the browser goes on calling
+// that tab about:blank. Styles and <meta> don't count: other extensions put theirs in blank pages.
+function blankDocument() {
+  if (location.href !== "about:blank") return false;
+  if (document.querySelector(":not(html, head, body, style, link, meta)")) return false;
+  return !(document.body && document.body.textContent.trim());
+}
+
+// Whether tab `tabId` was opened for a download only: its document says so, since its address
+// can't (#3601: a window a page filled is about:blank too, and a form may post to its page's own
+// address). A tab that can't be asked, or doesn't answer, may be a page's: false.
+async function onlyForDownload(tabId) {
+  const ask = async (when) => {
+    const [found] = await withTimeout(ext.scripting.executeScript({ target: { tabId }, func: blankDocument, ...when }), 3000);
+    return Boolean(found && found.result === true);
+  };
+  try {
+    // At once: a blank tab whose load was stopped may never count as loaded.
+    return await ask({ injectImmediately: true });
+  } catch {
+    // Firefox before 128 doesn't know `injectImmediately` and refuses the call.
+    return ask({}).catch(() => false);
+  }
+}
+
 async function closeLeftTab(urls) {
   forget(newTabs, 10000);
   for (const id of newTabs.keys()) {
     try {
       const tab = await ext.tabs.get(id);
       const at = tab.pendingUrl || tab.url || "";
-      // Only a tab opened for the download's own address (never a new tab the user opened).
-      if (urls.includes(at)) {
+      // Only a tab opened for the download's own address (never a new tab the user opened), and
+      // never one that shows a page.
+      if (urls.includes(at) && (await onlyForDownload(id))) {
         newTabs.delete(id);
         await ext.tabs.remove(id);
       }
@@ -4020,14 +4101,16 @@ function answerFile(d) {
 // one of them becomes after the browser's dialog is left to the browser (asked once).
 const decided = new Map();
 
-// A tab opened for the download only (a link opened in a new tab or window), closed with it.
+// A tab opened for the download only (a link opened in a new tab or window), closed with it;
+// never a window a page uses for itself (`onlyForDownload`).
 async function closeDownloadTab(tabId, urls) {
   forget(newTabs, 10000);
   if (!(tabId >= 0) || !newTabs.has(tabId)) return;
   try {
     const tab = await ext.tabs.get(tabId);
-    const at = tab.url || "";
-    if (at === "about:blank" || urls.includes(at)) {
+    // Firefox gives a blank tab no address (that takes the "tabs" permission): its document tells.
+    const at = tab.url || "about:blank";
+    if ((at === "about:blank" || urls.includes(at)) && (await onlyForDownload(tabId))) {
       newTabs.delete(tabId);
       await ext.tabs.remove(tabId);
     }
@@ -4099,7 +4182,8 @@ function createMenus() {
 // links come too (#2676): Link grabber lists them beside the web links, each torrent once.
 function pageLinks(selectedOnly) {
   const ok = (h) => /^(https?|ftps?|ftpes):|^magnet:\?/i.test(h);
-  let anchors = [...document.querySelectorAll("a[href]")];
+  // `*|`: an SVG link may have its address in xlink:href only, which plain [href] doesn't match.
+  let anchors = [...document.querySelectorAll("a[*|href]")];
   if (selectedOnly) {
     const sel = getSelection();
     anchors = sel.rangeCount ? anchors.filter((a) => sel.containsNode(a, true)) : [];
@@ -4107,9 +4191,19 @@ function pageLinks(selectedOnly) {
   const seen = new Set();
   const links = [];
   for (const a of anchors) {
-    if (ok(a.href) && !seen.has(a.href)) {
-      seen.add(a.href);
-      links.push(a.href);
+    // An SVG anchor's href is an SVGAnimatedString, not an absolute URL: its baseVal is the
+    // href attribute, or xlink:href without one.
+    let href = a.href;
+    if (typeof href !== "string") {
+      try {
+        href = new URL(href.baseVal, a.baseURI).href;
+      } catch {
+        continue;
+      }
+    }
+    if (ok(href) && !seen.has(href)) {
+      seen.add(href);
+      links.push(href);
     }
   }
   for (const m of document.querySelectorAll("video[src], audio[src], source[src]")) {
@@ -4209,18 +4303,18 @@ function pageImages(selectedOnly = false) {
     }
   }
   // Links straight to a picture (a gallery's thumbnail linking to its full size): by the
-  // address's file extension, their size unknown.
+  // address's file extension, their size unknown. SVG links too, as in pageLinks.
   const IMAGE = /\.(jpe?g|jfif|pjpeg|png|apng|gif|webp|avif|bmp|svg|tiff?|ico|heic|heif|jxl)$/i;
-  for (const a of document.querySelectorAll("a[href]")) {
+  for (const a of document.querySelectorAll("a[*|href]")) {
     if (!picked(a)) continue;
-    let path = "";
+    let link;
     try {
-      path = new URL(a.href).pathname;
+      link = new URL(typeof a.href === "string" ? a.href : a.href.baseVal, a.baseURI);
     } catch {
       continue;
     }
-    if (!IMAGE.test(path)) continue;
-    const u = abs(a.href);
+    if (!IMAGE.test(link.pathname)) continue;
+    const u = abs(link.href);
     if (u && web(u) && !found.has(u)) found.set(u, { url: u, w: 0, h: 0, type: "", link: true });
   }
   return [...found.values()];
@@ -4387,9 +4481,96 @@ async function sendLinks(message) {
   return { ok: true, parts: parts.length, left: left.length };
 }
 
+// ---- addresses written as text (#3321) -----------------------------------------------------
+
+// The selected text, read in the page: a text field's selected part (never a password), else the
+// page's selection, whole and with its line breaks. Self-contained: it runs in the page.
+function selectedText() {
+  let el = document.activeElement;
+  while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement;
+  if (el && (el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && el.type !== "password")) && el.selectionEnd > el.selectionStart) {
+    return el.value.slice(el.selectionStart, el.selectionEnd);
+  }
+  return String(getSelection() || "");
+}
+
+// The web, FTP and magnet addresses written in `text`, each once, in order. What ends one is what
+// ends it in a copied text (the app's transfer.rs, `address_len` and `trim_address`), and also a
+// forum's closing tag ([/url]) and a comma or semicolon before another address. An address shown
+// shortened ("https://x.test/abc…") leads nowhere: left out. `cut`: the text may stop in the
+// middle of an address, so one it ends in is left out too.
+function textAddresses(text, cut = false) {
+  const found = new Set();
+  const start = /(blob:)?((?:https?|ftps?|ftpes):\/\/|magnet:\?)/gi;
+  const starts = /^(?:https?:|ftps?:|ftpes:|magnet:)/i;
+  const ends = /[\s\x00-\x1f\x7f"'<>`{}|\\^“”‘’«»‹›「」『』（）【】《》〈〉，。、；：！？…]/;
+  // Characters without a width, which pages put in long words to let them break.
+  const unseen = /[\u00ad\u200b\u2060\ufeff]/;
+  for (let m; (m = start.exec(text)); ) {
+    const from = m.index + (m[1] || "").length;
+    let end = from + m[2].length;
+    let round = 0;
+    let square = 0;
+    for (; end < text.length; end++) {
+      const c = text[end];
+      if (c === "(") round++;
+      else if (c === ")" && --round < 0) break;
+      else if (c === "[" && text[end + 1] === "/") break;
+      else if (c === "[") square++;
+      else if (c === "]" && --square < 0) break;
+      else if (ends.test(c) && !unseen.test(c)) break;
+      else if ((c === "," || c === ";" || unseen.test(c)) && starts.test(text.slice(end + 1, end + 8))) break;
+    }
+    start.lastIndex = end;
+    // A blob: address is the page's own memory, not its site's file.
+    if (m[1] || text[end] === "…" || (cut && end === text.length)) continue;
+    let url = text.slice(from, end).replace(new RegExp(unseen, "g"), "").replace(/&amp;/g, "&");
+    if (/\.{3}$/.test(url)) continue;
+    url = url.replace(/[.,;:!?]+$/, "");
+    // Markdown's closing ** or __, when it opened right before.
+    const mark = text[from - 1];
+    if (mark === "*" || mark === "_" || mark === "~") {
+      while (url.endsWith(mark)) url = url.slice(0, -1);
+      url = url.replace(/[.,;:!?]+$/, "");
+    }
+    if (/^magnet:/i.test(url)) {
+      // A torrent's only (its hash), as the app takes them.
+      if (/[?&]xt(?:\.\d+)?=urn:bt[im]h:[a-z0-9]/i.test(url)) found.add(url);
+      continue;
+    }
+    try {
+      const u = new URL(url);
+      if (/[^.]/.test(u.hostname)) found.add(u.href);
+    } catch {
+      // Not an address after all ("https://" alone).
+    }
+  }
+  return [...found];
+}
+
+// From this many characters on, the browser's own copy of the selected text (info.selectionText)
+// is taken as possibly cut: a browser may cap it, and doesn't say so.
+const SELECTION_CUT = 1000;
+
+// The addresses written in the selection the menu was opened on, in its frame. The page's own
+// text first: the browser's copy may be cut, and has no line breaks. The copy is for a selection
+// the script can't read (a page closed to extensions, a closed shadow root).
+async function selectedAddresses(info, tab) {
+  let text = "";
+  try {
+    const [res] = await ext.scripting.executeScript({ target: { tabId: tab.id, frameIds: [info.frameId || 0] }, func: selectedText });
+    text = (res && typeof res.result === "string" && res.result) || "";
+  } catch {
+    // The browser's copy below.
+  }
+  if (text.trim()) return textAddresses(text);
+  const copy = info.selectionText || "";
+  return textAddresses(copy, copy.length >= SELECTION_CUT);
+}
+
 // When the user asked and it couldn't be done: the help page's section opens beside (a link
 // MDM refused has none of its own: the connection's).
-const SECTIONS = ["not-installed", "forbidden", "not-running", "host-failed", "too-large", "update-app", "options"];
+const SECTIONS = ["not-installed", "forbidden", "not-running", "host-failed", "too-large", "update-app", "options", "no-links"];
 function explain(why) {
   const at = SECTIONS.includes(why) ? why : "host-failed";
   ext.tabs.create({ url: `${HELP}#${at}` }).catch(() => {});
@@ -4459,6 +4640,7 @@ async function menuClicked(info, tab) {
     } catch {
       // A page extensions may not read (the browser's own, a store).
     }
+    if (info.menuItemId === "mdm-selected" && !links.length) links = await selectedAddresses(info, tab);
     // #1781: the pictures located on the page (its <img>, in every frame; Download selected
     // links: those in the selection), found as the popup's Find images finds them (no size or
     // type left out), after the links and marked (`pageImages`): Link grabber hides them until
@@ -4476,7 +4658,10 @@ async function menuClicked(info, tab) {
     const listed = new Set(links.map(bare));
     const found = await tabImages(tab.id, info.menuItemId === "mdm-selected" ? info.frameId || 0 : null);
     const images = found.images.filter((i) => !i.link && !listed.has(i.url)).map((i) => i.url);
-    if (!links.length && !images.length) return;
+    if (!links.length && !images.length) {
+      explain("no-links");
+      return;
+    }
     const cookies = (await remoteTarget()) ? "" : await cookieHeader(info.pageUrl, { incognito, storeId });
     const reply = await download("links", { links: [...links, ...images], ...(images.length ? { pageImages: images } : {}), referrer: info.pageUrl, cookies, private: incognito });
     // Sent, but a link longer than a whole message was left out: the help page says so.

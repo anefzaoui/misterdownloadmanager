@@ -1,7 +1,7 @@
 //! The main window (notes/ui-spec/main-window.md): menu bar, toolbar, Categories tree and the
 //! download list at IDM 6.42's measured positions, plus the download actions behind them.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -433,10 +433,12 @@ struct LeftoverSearch {
     dir: PathBuf,
     stem: String,
     outputs: bool,
-    /// Lowercase `name.` and `stem.` of the other downloads in that folder: their files.
-    named: Vec<String>,
-    /// Lowercase: the other downloads' own places in that folder.
-    others: Vec<String>,
+    /// The downloads in that folder, itself among them (`id`): shared by those deleted together,
+    /// never a copy each (#3368: 5,000 videos deleted together held 12 million of them).
+    places: Arc<Vec<Place>>,
+    id: u64,
+    /// Its turn among those deleted together: one whose turn came before owns nothing any more.
+    turn: usize,
     /// The parts its failed merge kept, by name (yt-dlp names some, `Talk.faud-English.mp4`, as
     /// no other leftover is named), in its folder and named after its stem.
     kept: Vec<PathBuf>,
@@ -446,24 +448,57 @@ struct LeftoverSearch {
     chapter_files: Vec<PathBuf>,
 }
 
+/// A download's place in its folder, in lowercase, as [`LeftoverSearch`] compares it.
+struct Place {
+    id: u64,
+    path: String,
+    /// `name.` and `stem.`: its files' names begin so.
+    named: [Option<String>; 2],
+    /// When it goes among the downloads deleted together; `usize::MAX`: it stays.
+    turn: usize,
+}
+
+/// The downloads' places by folder (in lowercase), looked at once for all those deleted together.
+struct Places(HashMap<String, Arc<Vec<Place>>>);
+
+impl Places {
+    /// `turns`: the downloads that go, and in what order.
+    fn of<'a>(items: impl IntoIterator<Item = &'a Item>, turns: &HashMap<u64, usize>) -> Places {
+        let low = |s: &std::ffi::OsStr| s.to_string_lossy().to_lowercase();
+        let mut folders = HashMap::<String, Vec<Place>>::new();
+        for i in items {
+            let Some(folder) = i.dest.parent() else {
+                continue;
+            };
+            folders
+                .entry(low(folder.as_os_str()))
+                .or_default()
+                .push(Place {
+                    id: i.id,
+                    path: low(i.dest.as_os_str()),
+                    named: [i.dest.file_name(), i.dest.file_stem()]
+                        .map(|n| n.map(|n| format!("{}.", low(n)))),
+                    turn: turns.get(&i.id).copied().unwrap_or(usize::MAX),
+                });
+        }
+        Places(folders.into_iter().map(|(f, p)| (f, Arc::new(p))).collect())
+    }
+}
+
 impl LeftoverSearch {
+    /// For download `id` alone.
     fn of(items: &[Item], id: u64, outputs: bool) -> Option<LeftoverSearch> {
-        let low = |p: &std::path::Path| p.to_string_lossy().to_lowercase();
         let item = items.iter().find(|i| i.id == id && i.video.is_some())?;
+        LeftoverSearch::among(&Places::of(items, &Default::default()), item, outputs, 0)
+    }
+
+    /// For `item`, the one whose turn is `turn` of those deleted together (`places`).
+    fn among(places: &Places, item: &Item, outputs: bool, turn: usize) -> Option<LeftoverSearch> {
+        let low = |p: &std::path::Path| p.to_string_lossy().to_lowercase();
+        item.video.as_ref()?;
         let (dir, stem) = (item.dest.parent()?, item.dest.file_stem()?);
         let folder = low(dir);
         let stem = stem.to_string_lossy().into_owned();
-        // The other downloads in that folder (one elsewhere has no file there).
-        let others: Vec<&Item> = items
-            .iter()
-            .filter(|i| i.id != id && i.dest.parent().is_some_and(|p| low(p) == folder))
-            .collect();
-        let named = others
-            .iter()
-            .flat_map(|o| [o.dest.file_name(), o.dest.file_stem()])
-            .flatten()
-            .map(|n| format!("{}.", n.to_string_lossy().to_lowercase()))
-            .collect();
         let prefix = format!("{}.", stem.to_lowercase());
         let kept = item
             .video
@@ -492,8 +527,9 @@ impl LeftoverSearch {
             dir: dir.to_owned(),
             stem,
             outputs,
-            named,
-            others: others.iter().map(|o| low(&o.dest)).collect(),
+            places: places.0.get(&folder).cloned().unwrap_or_default(),
+            id: item.id,
+            turn,
             kept,
             chapter_files,
         })
@@ -521,8 +557,12 @@ impl LeftoverSearch {
                     .file_name()
                     .map(|n| n.to_string_lossy().to_lowercase())
                     .unwrap_or_default();
-                !self.named.iter().any(|n| name.starts_with(n))
-                    && !self.others.iter().any(|o| *o == low(f))
+                let path = low(f);
+                !(self.places.iter())
+                    .filter(|o| o.id != self.id && o.turn > self.turn)
+                    .any(|o| {
+                        o.path == path || o.named.iter().flatten().any(|n| name.starts_with(n))
+                    })
             })
             .collect()
     }
@@ -968,6 +1008,52 @@ fn torrent_claims(
         item_claims(item, &mut paths);
     }
     paths
+}
+
+/// What the list claims on the disk as several torrents are deleted together: looked at once and
+/// shared, each one's own ([`Claims::but`]) worked out as its files go.
+struct Claims {
+    /// The torrents still being deleted from before.
+    deleting: Vec<PathBuf>,
+    rows: Vec<ClaimedRow>,
+}
+
+struct ClaimedRow {
+    /// When it goes among those deleted together; `usize::MAX`: it stays.
+    turn: usize,
+    torrent: bool,
+    paths: Vec<PathBuf>,
+}
+
+impl Claims {
+    /// `turns`: the downloads that go, and in what order.
+    fn of(items: &[Item], deleting: Vec<PathBuf>, turns: &HashMap<u64, usize>) -> Claims {
+        let rows = (items.iter())
+            .map(|i| {
+                let mut paths = Vec::new();
+                item_claims(i, &mut paths);
+                ClaimedRow {
+                    turn: turns.get(&i.id).copied().unwrap_or(usize::MAX),
+                    torrent: i.torrent.is_some(),
+                    paths,
+                }
+            })
+            .collect();
+        Claims { deleting, rows }
+    }
+
+    /// What the others claim at `turn`: those on the list still, and the torrents that went
+    /// before it, whose files may be going yet.
+    fn but(&self, turn: usize) -> Vec<PathBuf> {
+        (self.deleting.iter())
+            .chain(
+                (self.rows.iter())
+                    .filter(|r| r.turn > turn || (r.torrent && r.turn < turn))
+                    .flat_map(|r| &r.paths),
+            )
+            .cloned()
+            .collect()
+    }
 }
 
 /// What one row claims on the disk: the files of a torrent with a record, else its path.
@@ -1508,6 +1594,12 @@ pub(crate) mod phonetorrent;
 // The aria2 RPC's questions (#2171), answered from the list.
 #[path = "aria2.rs"]
 pub(crate) mod aria2;
+
+#[cfg(test)]
+#[path = "testapp.rs"]
+mod testapp;
+#[cfg(test)]
+use testapp::{TestApp, TestRuntime};
 
 /// Out of sight (hidden to the tray, or minimized, and no other window open: #72, #2446), the
 /// window's memory is given back [`TRIM_QUIET`] after it went (its last frames done, and never
@@ -2062,6 +2154,10 @@ pub struct App {
     /// Add URL's web pages being read for their files (`crate::pagefiles`), each with what
     /// Add URL gave.
     page_files: Vec<(dialogs::NewUrl, PageFilesSlot)>,
+    /// The sign-in typed in Add URL for a web page whose files went to Link grabber, by the
+    /// address of each file on the page's own site (`crate::pagefiles::same_site`): their
+    /// look-ups and downloads go with it. Only while MDM runs, never written to the disk.
+    grab_logins: std::collections::HashMap<String, (String, String)>,
     /// A page's links from the browser that came in parts, until the last one is in.
     link_parts: crate::linkparts::LinkParts,
     /// When `follow_assistive_technology` last asked (#131).
@@ -2493,6 +2589,20 @@ fn url_login(url: &url::Url) -> Option<(String, String)> {
 pub struct RequestParts {
     pub headers: HeaderMap,
     pub opts: Options,
+}
+
+impl RequestParts {
+    /// The options for what a helper finds behind `url` (a page's streams or pictures, a
+    /// service's files), which come with headers of their own: the User-Agent `url` is asked
+    /// with, and no site rule's headers.
+    fn for_helper(self, url: &url::Url) -> Options {
+        let mut opts = self.opts;
+        let agent = opts.rule_headers.take().and_then(|r| r.agent_at(url));
+        if let Some(agent) = agent.as_ref().and_then(|a| a.to_str().ok()) {
+            crate::requestedit::choose_agent(&mut opts, agent.to_owned());
+        }
+        opts
+    }
 }
 
 /// A torrent's event log line once the public tracker list (#1776) was added to it: how many of
@@ -3393,6 +3503,7 @@ impl App {
             category_for_file_info: None,
             grabber: None,
             page_files: Vec::new(),
+            grab_logins: Default::default(),
             link_parts: Default::default(),
             assistive_checked: None,
             extracts,
@@ -6737,12 +6848,7 @@ impl App {
                 headers.insert(name, v);
             }
         }
-        // A site rule's headers (#1778): each replaces the browser's of its name. A User-Agent
-        // among them, or the rule's own, is the download's.
         let site = self.settings.site_settings(url);
-        let mut chosen = None;
-        crate::requestedit::add_headers(&mut headers, &mut chosen, &site.headers);
-        let chosen = site.user_agent.clone().or(chosen);
         // The browser's own User-Agent when it handed the download over, else the one set in
         // Options, else the automatic one (the default browser's, #668).
         let own = self.settings.own_user_agent();
@@ -6806,6 +6912,9 @@ impl App {
                 .and_then(|p| url::Url::parse(p).ok()),
             // A site rule: the way a browser connects from the first request (#1778).
             browser_first: site.browser_like,
+            // The site rules' headers and User-Agent (#1778), each for the addresses its rule
+            // names: they replace the browser's of their names there.
+            rule_headers: mdm_tools::ruleheaders::rule_headers(&self.settings.site_rules),
             allowed_certs: self.settings.allowed_certs.clone(),
             // The browser's cookies for each host the download goes through (#1540): the
             // address's, its redirects', where they ended; each to its own hosts only.
@@ -6814,8 +6923,13 @@ impl App {
         };
         // A site rule's User-Agent is the user's choice for that site, above the browser's and
         // Options': no other is tried in its place.
-        if let Some(agent) = chosen {
-            crate::requestedit::choose_agent(&mut opts, agent);
+        if opts
+            .rule_headers
+            .as_ref()
+            .is_some_and(|r| r.agent_at(url).is_some())
+        {
+            opts.agent_fallback = None;
+            opts.own_agent = None;
         }
         RequestParts { headers, opts }
     }
@@ -7665,22 +7779,20 @@ impl App {
     /// delete question promised, or decided now when no question was asked (#2946).
     fn remove_downloads_to(&mut self, ids: &[u64], files: bool, mut bin: BinChoice) {
         let before = self.shown_ids();
-        let removed_paths: Vec<PathBuf> = ids
-            .iter()
-            .filter_map(|id| self.items.iter().find(|i| i.id == *id))
+        let asked: HashSet<u64> = ids.iter().copied().collect();
+        let mut removed_paths: HashSet<PathBuf> = (self.items.iter())
+            .filter(|i| asked.contains(&i.id))
             .map(|i| i.dest.clone())
             .collect();
         self.extracts.forget(ids);
         self.tests.forget(ids);
-        let doomed = ids
-            .iter()
-            .filter_map(|id| self.take_off_list(*id, files, &mut bin))
-            .collect();
+        let doomed = self.take_off_list(ids, files, &mut bin);
         self.deleter.delete(doomed);
-        for p in removed_paths {
-            if !self.items.iter().any(|i| i.dest == p) {
-                self.missing.forget(&p);
-            }
+        for i in &self.items {
+            removed_paths.remove(&i.dest);
+        }
+        for p in &removed_paths {
+            self.missing.forget(p);
         }
         let after = self.shown_ids();
         // A phone (phone.rs) picks nothing after a removal: the row after isn't what the person
@@ -7696,9 +7808,13 @@ impl App {
     /// service forgets its link (TorBox's list of web downloads, #391). A paused one keeps it,
     /// to go on with.
     fn release_link(&self, id: u64) {
-        let Some(i) = self.items.iter().find(|i| i.id == id) else {
-            return;
-        };
+        if let Some(i) = self.items.iter().find(|i| i.id == id) {
+            self.release_link_of(i);
+        }
+    }
+
+    /// [`Self::release_link`], for a row at hand.
+    fn release_link_of(&self, i: &Item) {
         if !self.settings.debrid_on
             || i.direct
             || i.remote.is_some()
@@ -7721,93 +7837,123 @@ impl App {
         torrent_claims(&self.items, &self.torrent_host, except)
     }
 
-    /// Take a download off the list (not while it runs); with `files`, what of it goes from the
-    /// disk: a finished file, or the data so far (a torrent's files when its session runs, which
-    /// the session deletes). No disk here: the files are handed back, for [`crate::deleter`],
-    /// their place held from now on.
+    /// Take downloads off the list (not those that run); with `files`, what of them goes from
+    /// the disk: a finished file, or the data so far (a torrent's files when its session runs,
+    /// which the session deletes). No disk here: the files are handed back, for
+    /// [`crate::deleter`], their places held from now on.
+    ///
+    /// All at once: what each needs to know of the whole list is looked at once and shared, and
+    /// the rows go together. Worked out for each one, it froze the window for minutes over a few
+    /// thousand downloads, and took gigabytes of memory (#3368).
     fn take_off_list(
         &mut self,
-        id: u64,
+        ids: &[u64],
         files: bool,
         bin: &mut BinChoice,
-    ) -> Option<crate::deleter::Doomed> {
-        // Not while it runs, nor while its files are being moved (#1739, `mover.rs`).
-        if self.mover.is_moving(id)
-            || !self
-                .item(id)
-                .is_some_and(|i| i.live.is_none() && i.move_from.is_none())
-        {
-            return None;
+    ) -> Vec<crate::deleter::Doomed> {
+        let at: HashMap<u64, usize> = (self.items.iter().enumerate())
+            .map(|(n, i)| (i.id, n))
+            .collect();
+        // Those that go, in order, and each one's turn.
+        let mut going: Vec<usize> = Vec::with_capacity(ids.len());
+        let mut turns: HashMap<u64, usize> = HashMap::with_capacity(ids.len());
+        let mut hashes: HashSet<&str> = HashSet::new();
+        for id in ids {
+            let Some(&n) = at.get(id).filter(|_| !turns.contains_key(id)) else {
+                continue;
+            };
+            let i = &self.items[n];
+            // Not while it runs, nor while its files are being moved (#1739, `mover.rs`).
+            if self.mover.is_moving(*id) || i.live.is_some() || i.move_from.is_some() {
+                continue;
+            }
+            // A torrent an action is busy with stays on the list until it is done.
+            if let Some(t) = &i.torrent
+                && (self.torrent_host.busy(&t.hash) || !hashes.insert(&t.hash))
+            {
+                continue;
+            }
+            turns.insert(*id, going.len());
+            going.push(n);
         }
-        // A torrent an action is busy with stays on the list until it is done.
-        if self
-            .items
-            .iter()
-            .find(|i| i.id == id)
-            .and_then(|i| i.torrent.as_ref())
-            .is_some_and(|t| self.torrent_host.busy(&t.hash))
-        {
-            return None;
+        if going.is_empty() {
+            return Vec::new();
         }
+        let gone = |i: &Item| turns.contains_key(&i.id);
         // Removed before it finished, with something downloaded (the list's Remove, the
         // automation API, a share limit): a cancelled one, for the statistics (#2434).
-        if let Some(i) = self.item(id)
-            && i.status != Status::Complete
-            && i.downloaded > 0
-        {
-            let line = crate::stats::Entry::of(i, crate::stats::Outcome::Cancelled, unix_now());
-            crate::stats::record(&self.rt, self.settings.stats_record, vec![line]);
-        }
-        let protected = self.claimed_paths(Some(id));
-        self.release_link(id);
-        let mut doomed = None;
-        if let Some(spec) = self.item(id).and_then(|i| i.torrent.clone()) {
-            let item = self.items.iter().find(|i| i.id == id).unwrap();
-            self.torrent_host.forget(
-                &self.rt,
-                &spec,
-                &item.dest,
-                files,
-                protected,
-                item.file_name.clone(),
-            );
-        } else if files
-            && let Some(i) = self.items.iter().find(|i| i.id == id)
-            // A gallery's folder stays (it may hold other files; #58), and so does the folder of
-            // files picked out of a ZIP (#1775) with what is in it.
-            && i.gallery.is_none()
-            && i.zip.is_none()
-        {
-            // Its state and part file; a video's streams and their parts, kept for Resume (an
-            // unfinished run, a failed merge), looked for in its turn; its finished file, which
-            // is said if it can't go (open in a player); the row leaves the list all the same.
-            let later = LeftoverSearch::of(&self.items, id, false)
-                .map(|s| Box::new(move || s.find()) as crate::deleter::Later);
-            // Its finished file to the system's bin where it can be (#2661), as decided once.
-            let to_bin = bin.goes_to_bin(i);
-            doomed = Some(
-                crate::deleter::Doomed::new(
+        let now = unix_now();
+        let cancelled = (going.iter().map(|&n| &self.items[n]))
+            .filter(|i| i.status != Status::Complete && i.downloaded > 0)
+            .map(|i| crate::stats::Entry::of(i, crate::stats::Outcome::Cancelled, now))
+            .collect();
+        crate::stats::record(&self.rt, self.settings.stats_record, cancelled);
+        // Looked at only when one of them asks.
+        let mut claims: Option<Arc<Claims>> = None;
+        let mut places: Option<Places> = None;
+        let mut doomed = Vec::new();
+        for (turn, &n) in going.iter().enumerate() {
+            let i = &self.items[n];
+            self.release_link_of(i);
+            if let Some(spec) = &i.torrent {
+                let claims = claims
+                    .get_or_insert_with(|| {
+                        let deleting = self.torrent_host.deletion_claims();
+                        Arc::new(Claims::of(&self.items, deleting, &turns))
+                    })
+                    .clone();
+                self.torrent_host.forget(
+                    &self.rt,
+                    spec,
+                    &i.dest,
+                    files,
+                    Box::new(move || claims.but(turn)),
                     i.file_name.clone(),
-                    i.dest.clone(),
-                    i.status == Status::Complete,
-                    later,
-                )
-                .binned(to_bin),
-            );
+                );
+            } else if files
+                // A gallery's folder stays (it may hold other files; #58), and so does the
+                // folder of files picked out of a ZIP (#1775) with what is in it.
+                && i.gallery.is_none()
+                && i.zip.is_none()
+            {
+                // Its state and part file; a video's streams and their parts, kept for Resume
+                // (an unfinished run, a failed merge), looked for in its turn; its finished
+                // file, which is said if it can't go (open in a player); the row leaves the
+                // list all the same.
+                let later = (i.video.is_some())
+                    .then(|| {
+                        let places = places.get_or_insert_with(|| Places::of(&self.items, &turns));
+                        LeftoverSearch::among(places, i, false, turn)
+                    })
+                    .flatten()
+                    .map(|s| Box::new(move || s.find()) as crate::deleter::Later);
+                // Its finished file to the system's bin where it can be (#2661), as decided once.
+                let to_bin = bin.goes_to_bin(i);
+                doomed.push(
+                    crate::deleter::Doomed::new(
+                        i.file_name.clone(),
+                        i.dest.clone(),
+                        i.status == Status::Complete,
+                        later,
+                    )
+                    .binned(to_bin),
+                );
+            }
         }
-        // What Preview made for it still goes (#1682), the row gone.
-        if let Some(i) = self.items.iter_mut().find(|i| i.id == id)
-            && !i.preview_made.is_empty()
-        {
+        // What Preview made for them still goes (#1682), the rows gone.
+        let kept_before = self.preview_leftovers.len();
+        for i in self.items.iter_mut().filter(|i| gone(i)) {
             self.preview_leftovers.append(&mut i.preview_made);
+        }
+        if self.preview_leftovers.len() != kept_before {
             save_preview_leftovers(&self.preview_leftovers);
         }
-        self.items.retain(|i| i.id != id);
+        self.items.retain(|i| !gone(i));
         for q in &mut self.queues {
-            q.items.retain(|i| *i != id);
+            q.items.retain(|id| !turns.contains_key(id));
         }
-        self.progress.retain(|p| p.id != id);
-        self.selection.forget(id);
+        self.progress.retain(|p| !turns.contains_key(&p.id));
+        self.selection.forget(|id| turns.contains_key(&id));
         self.dirty = true;
         doomed
     }
@@ -8853,6 +8999,16 @@ impl App {
         }
         let name = mdm_engine::naming::file_name(None, &url);
         if mdm_engine::supported(&url) && self.settings.clipboard_type(&name) {
+            // On a site or at an address Options → File types leaves to the browser: left
+            // alone here too (#3245), quietly.
+            if mdm_ipc::capture::left_to_browser(
+                &self.settings.excluded_sites,
+                &self.settings.excluded_addresses,
+                url.as_str(),
+            ) {
+                tracing::info!("clipboard: a newly copied link left to the browser, not offered");
+                return;
+            }
             // Already in the list, finished or not: not offered again (#2666), quietly. A link
             // copied again is more often shared or pasted somewhere than wanted twice; Add URL
             // still takes it, and asks what to do with the duplicate as Options says.
@@ -10829,7 +10985,9 @@ impl App {
         // downloads the video itself.
         let one_file = self.helper_limits(id).0;
         let engine = self.items.iter().find(|i| i.id == id).map(|i| {
-            let mut opts = self.request_parts(&i.url, None, &i.context, true).opts;
+            let mut opts = self
+                .request_parts(&i.url, None, &i.context, true)
+                .for_helper(&i.url);
             opts.speed_limit = one_file;
             mdm_tools::streams::Engine {
                 handle: self.rt.clone(),
@@ -11003,7 +11161,9 @@ impl App {
         // under the gallery's own limit, else the Speed Limiter's for one file.
         let one_file = self.helper_limits(id).0;
         let engine = self.items.iter().find(|i| i.id == id).map(|i| {
-            let mut opts = self.request_parts(&i.url, None, &i.context, true).opts;
+            let mut opts = self
+                .request_parts(&i.url, None, &i.context, true)
+                .for_helper(&i.url);
             opts.speed_limit = one_file;
             mdm_tools::streams::Engine {
                 handle: self.rt.clone(),
@@ -11320,7 +11480,7 @@ impl App {
         // unlocking is the torrent job's (not a host's link).
         let mut net = self
             .request_parts(&url, None, &Default::default(), true)
-            .opts;
+            .for_helper(&url);
         net.speed_limit = own.or(limit);
         let rt = self.rt.clone();
         let _guard = rt.enter();
@@ -12699,9 +12859,15 @@ impl App {
         match a.act.as_str() {
             "open" | "copy-file" | "share" if !complete => Answer::not(why::CANT),
             "share" if !crate::fileclip::CAN_SHARE => Answer::not(why::UNSUPPORTED),
-            "open" | "copy-file" | "share" if missing() => Answer::not(why::MISSING),
-            // An off-screen run (the tests) opens nothing on the person's screen: it logs.
-            "open" | "folder" if crate::offscreen() => {
+            // An archive MDM extracted and then removed (#3391): Open opens the folder its files
+            // went to (`dialogs::open_download_in_front`), as Open in the list does.
+            "open" if missing() && crate::extractq::extracted_to(&dest).is_none() => {
+                Answer::not(why::MISSING)
+            }
+            "copy-file" | "share" if missing() => Answer::not(why::MISSING),
+            // An off-screen run, and this crate's tests, open nothing on the person's screen: it
+            // logs.
+            "open" | "folder" if crate::hands_off() => {
                 tracing::info!("{} (off-screen, not opened): {}", a.act, dest.display());
                 Answer::done()
             }
@@ -13404,9 +13570,8 @@ impl App {
             });
         }
         let mut answer = ipc::api::ActAnswer::default();
-        // The deleted ones' files, together beside the window (#1170).
-        let mut doomed = Vec::new();
-        let mut bin = BinChoice::now(self.settings.delete_for_good);
+        // The removed or deleted ones: taken off the list together, after the rest.
+        let mut going: HashSet<u64> = HashSet::new();
         for &id in ids {
             let busy = self
                 .items
@@ -13414,7 +13579,7 @@ impl App {
                 .find(|i| i.id == id)
                 .and_then(|i| i.torrent.as_ref())
                 .is_some_and(|t| self.torrent_host.busy(&t.hash));
-            let Some(item) = self.item(id) else {
+            let Some(item) = self.item(id).filter(|_| !going.contains(&id)) else {
                 answer.skipped.push(ipc::api::Skipped {
                     id,
                     why: "no such download".into(),
@@ -13445,7 +13610,7 @@ impl App {
                 }
                 _ if running => Some("running: pause it first"),
                 _ => {
-                    doomed.extend(self.take_off_list(id, action == "delete", &mut bin));
+                    going.insert(id);
                     None
                 }
             };
@@ -13457,7 +13622,15 @@ impl App {
                 None => answer.done.push(id),
             }
         }
-        self.deleter.delete(doomed);
+        if !going.is_empty() {
+            // In the order asked; their files go together, beside the window (#1170).
+            let mut bin = BinChoice::now(self.settings.delete_for_good);
+            let ids: Vec<u64> = (answer.done.iter().copied())
+                .filter(|id| going.contains(id))
+                .collect();
+            let doomed = self.take_off_list(&ids, action == "delete", &mut bin);
+            self.deleter.delete(doomed);
+        }
         Ok(answer)
     }
 
@@ -16321,6 +16494,10 @@ impl App {
                         // i18n: View → Draw with: a greyed note under "… didn't start here"; why: MDM's window froze inside the graphics card's driver while it drew with that graphics system ("it": Direct3D), so MDM draws with OpenGL now
                         Why::FrozeInDriver => {
                             off("The window froze inside the graphics driver with it")
+                        }
+                        // i18n: View → Draw with: a greyed note under "… didn't start here"; why: MDM crashed inside the graphics card's driver while it drew with that graphics system ("it": Direct3D), so MDM draws with OpenGL now
+                        Why::CrashedInDriver => {
+                            off("MDM crashed inside the graphics driver with it")
                         }
                         // i18n: View → Draw with: a greyed note under "… didn't start here"; why: MDM crashed or was closed while starting with it
                         Why::EndedEarly => off("Its last start ended before its first frame"),
@@ -19812,6 +19989,11 @@ impl App {
     /// wait for their site's answer (`cnl.ask`). The window comes up for either, once a minute
     /// for one site.
     fn poll_cnl(&mut self, ctx: &egui::Context) {
+        #[cfg(target_os = "android")]
+        {
+            crate::phonebrowser::note_click_n_load(self.settings.cnl_on, &self.settings.cnl_sites);
+            self.cnl.arrived(crate::phonebrowser::take_click_n_load());
+        }
         let (links, raise) = self.cnl.take(&self.settings.cnl_sites);
         if raise {
             self.show_window(ctx);
@@ -19946,11 +20128,16 @@ impl App {
         self.page_files.push((new, slot));
     }
 
-    /// The web pages Add URL gave that were read: their files in Link grabber's list, ticked,
-    /// to pick from before any becomes a download. A page without files, or an address that
-    /// isn't a page, says so and is added as any address is.
+    /// The web page Add URL gave, once read: its files in Link grabber's list, ticked, to pick
+    /// from before any becomes a download, and Add URL closed. A page without files, or an
+    /// address that isn't a page, says so in Add URL, which stays open: nothing is added. Add
+    /// URL closed meanwhile (Cancel): the answer is dropped.
     fn poll_page_files(&mut self, ctx: &egui::Context) {
         if self.page_files.is_empty() {
+            return;
+        }
+        if !self.add_url.as_ref().is_some_and(|d| d.reading) {
+            self.page_files.clear();
             return;
         }
         for (new, slot) in std::mem::take(&mut self.page_files) {
@@ -19967,16 +20154,17 @@ impl App {
                 files.len()
             );
             if files.is_empty() {
-                self.notice = Some((
-                    crate::pagefiles::TICK_LABEL,
-                    // i18n: message after Add URL was given a web page's address with "Add the page's files instead of the page" ticked, when no file was found (or the address wasn't a web page): the address is then added as a download as usual
-                    crate::i18n::t(
-                        "No files were found on this page, or the address isn't a web page. The address itself is added instead.",
-                    )
-                    .to_owned(),
-                ));
-                self.open_added_url(new, ctx);
+                if let Some(d) = &mut self.add_url {
+                    // i18n: Add URL window, in red: "Add the page's files instead of the page" was ticked and the address had no files to list (or wasn't a web page); untick the box to download the address itself
+                    d.not_read(crate::i18n::t("No files found at this address").to_owned());
+                }
                 continue;
+            }
+            self.add_url = None;
+            if let Some(login) = &new.login {
+                for address in crate::pagefiles::same_site(&files, &new.url) {
+                    self.grab_logins.insert(address.to_owned(), login.clone());
+                }
             }
             self.grab_typed(files, ctx);
         }
@@ -20060,13 +20248,16 @@ impl App {
                     private: d.private,
                     ..Default::default()
                 };
+                // A file on the site of the web page Add URL gave keeps the sign-in typed there
+                // (pagefiles.rs).
+                let login = self.grab_logins.remove(url.as_str());
                 let id = self.push_item(
                     url,
                     dest,
                     category,
                     String::new(),
                     size,
-                    d.login.as_ref().map(crate::transfer::Login::pair),
+                    d.login.as_ref().map(crate::transfer::Login::pair).or(login),
                     context,
                     crate::i18n::mark("by Link grabber"),
                 );
@@ -20162,8 +20353,13 @@ impl App {
                 user_agent: d.user_agent.clone(),
                 ..Default::default()
             };
-            // Batch download's login (#2676), for its addresses listed here.
-            let login = d.login.as_ref().map(crate::transfer::Login::pair);
+            // Batch download's login (#2676), or the sign-in typed in Add URL for a web page's
+            // files (pagefiles.rs).
+            let login = d
+                .login
+                .as_ref()
+                .map(crate::transfer::Login::pair)
+                .or_else(|| self.grab_logins.get(url.as_str()).cloned());
             let parts = self.request_parts(&url, login.as_ref(), &context, false);
             let slot: std::sync::Arc<std::sync::Mutex<Option<_>>> = Default::default();
             let (out, ctx) = (slot.clone(), ctx.clone());
@@ -21180,7 +21376,9 @@ impl App {
                 // A web page's files to pick from, instead of the page (`crate::pagefiles`):
                 // the page is read first, beside the window.
                 Outcome::Done(new) if page_files && crate::pagefiles::worth_reading(&new.url) => {
-                    self.add_url = None;
+                    if let Some(d) = &mut self.add_url {
+                        d.reading = true;
+                    }
                     self.read_page_files(new, ctx);
                 }
                 Outcome::Done(new) => {
@@ -22991,6 +23189,11 @@ impl App {
 impl Drop for App {
     /// Exit, a closed window that quits, a headless run's end: [`App::finish`].
     fn drop(&mut self) {
+        // A test's ends with its test and leaves nothing: no list saved, nothing waited for
+        // (`TestApp`); its threads end as their channels close, as here.
+        if cfg!(test) {
+            return;
+        }
         // macOS ends the program right after this when it quits MDM itself (Cmd+Q, MDM → Quit,
         // the Dock's Quit, logging out): eframe drops the app on the way, and `main` never
         // gets its turn to say the exit was clean (#1125).
@@ -25022,13 +25225,7 @@ mod duplicate_tests {
 mod add_batch_tests {
     use super::*;
 
-    fn app() -> std::mem::ManuallyDrop<App> {
-        let rt = Box::leak(Box::new(
-            tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build()
-                .unwrap(),
-        ));
+    fn app() -> TestApp {
         let loaded = store::Loaded {
             next_id: 1,
             items: Vec::new(),
@@ -25036,14 +25233,7 @@ mod add_batch_tests {
             settings: Settings::default(),
             queues: Vec::new(),
         };
-        let (_, commands) = std::sync::mpsc::channel();
-        std::mem::ManuallyDrop::new(App::assemble(
-            &egui::Context::default(),
-            rt.handle().clone(),
-            commands,
-            loaded,
-            crate::Start::Shown,
-        ))
+        TestApp::new(TestRuntime::idle(), loaded, crate::Start::Shown)
     }
 
     /// Seed a real completed browser lookup without starting yt-dlp.
@@ -25251,7 +25441,7 @@ mod add_batch_tests {
 
     /// A run without a window (`--headless`), its videos in a folder of the test's own; a choice
     /// waits in the main queue (nothing starts, no yt-dlp runs).
-    fn headless_app(root: &std::path::Path) -> std::mem::ManuallyDrop<App> {
+    fn headless_app(root: &std::path::Path) -> TestApp {
         let mut app = app();
         app.headless = true;
         app.downloads = root.to_path_buf();
@@ -25459,13 +25649,7 @@ mod add_batch_tests {
 mod add_checksum_tests {
     use super::*;
 
-    fn app() -> std::mem::ManuallyDrop<App> {
-        let rt = Box::leak(Box::new(
-            tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build()
-                .unwrap(),
-        ));
+    fn app() -> TestApp {
         let loaded = store::Loaded {
             next_id: 1,
             items: Vec::new(),
@@ -25473,14 +25657,7 @@ mod add_checksum_tests {
             settings: Settings::default(),
             queues: Vec::new(),
         };
-        let (_, commands) = std::sync::mpsc::channel();
-        std::mem::ManuallyDrop::new(App::assemble(
-            &egui::Context::default(),
-            rt.handle().clone(),
-            commands,
-            loaded,
-            crate::Start::Shown,
-        ))
+        TestApp::new(TestRuntime::idle(), loaded, crate::Start::Shown)
     }
 
     fn add(checksum: &str) -> ipc::Command {
@@ -25873,13 +26050,7 @@ mod mark_hook_tests {
         }
     }
 
-    fn app() -> std::mem::ManuallyDrop<App> {
-        let rt = Box::leak(Box::new(
-            tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build()
-                .unwrap(),
-        ));
+    fn app() -> TestApp {
         let loaded = store::Loaded {
             next_id: 1,
             items: Vec::new(),
@@ -25887,14 +26058,7 @@ mod mark_hook_tests {
             settings: Settings::default(),
             queues: Vec::new(),
         };
-        let (_, commands) = std::sync::mpsc::channel();
-        std::mem::ManuallyDrop::new(App::assemble(
-            &egui::Context::default(),
-            rt.handle().clone(),
-            commands,
-            loaded,
-            crate::Start::Shown,
-        ))
+        TestApp::new(TestRuntime::idle(), loaded, crate::Start::Shown)
     }
 
     /// The engine's files are marked through the options every download's requests go with
@@ -26484,12 +26648,7 @@ mod access_key_tests {
 
     /// The window's state with three downloads to build the menus of: one unfinished (in the
     /// main queue), one finished, one torrent.
-    fn app() -> std::mem::ManuallyDrop<App> {
-        let rt = Box::leak(Box::new(
-            tokio::runtime::Builder::new_current_thread()
-                .build()
-                .unwrap(),
-        ));
+    fn app() -> TestApp {
         let url = |n: &str| url::Url::parse(&format!("https://example.com/{n}")).unwrap();
         let item = |id, name: &str, category, status| {
             let mut i = Item::new(id, url(name), PathBuf::from(name), category);
@@ -26517,15 +26676,7 @@ mod access_key_tests {
             settings: Settings::default(),
             queues: vec![main, Queue::new("Synchronization queue", true)],
         };
-        let (_, commands) = std::sync::mpsc::channel();
-        // Never dropped: an App saves its list as it goes.
-        std::mem::ManuallyDrop::new(App::assemble(
-            &egui::Context::default(),
-            rt.handle().clone(),
-            commands,
-            loaded,
-            crate::Start::Shown,
-        ))
+        TestApp::new(TestRuntime::idle(), loaded, crate::Start::Shown)
     }
 
     /// Every menu MDM builds, in the states that change them: the menu bar, its menus, the
@@ -27339,17 +27490,11 @@ mod start_disk_tests {
     /// slow machine's first use of what is loaded once (the interface's catalogs).
     const AT_ONCE: Duration = Duration::from_secs(5);
 
-    pub(super) fn app_with(items: Vec<Item>) -> std::mem::ManuallyDrop<App> {
+    pub(super) fn app_with(items: Vec<Item>) -> TestApp {
         app_with_start(items, crate::Start::Shown)
     }
 
-    fn app_with_start(items: Vec<Item>, start: crate::Start) -> std::mem::ManuallyDrop<App> {
-        let rt = Box::leak(Box::new(
-            tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build()
-                .unwrap(),
-        ));
+    fn app_with_start(items: Vec<Item>, start: crate::Start) -> TestApp {
         let loaded = store::Loaded {
             next_id: 100,
             items,
@@ -27357,15 +27502,7 @@ mod start_disk_tests {
             settings: Settings::default(),
             queues: Vec::new(),
         };
-        let (_, commands) = std::sync::mpsc::channel();
-        // Never dropped: an App saves its list as it goes.
-        std::mem::ManuallyDrop::new(App::assemble(
-            &egui::Context::default(),
-            rt.handle().clone(),
-            commands,
-            loaded,
-            start,
-        ))
+        TestApp::new(TestRuntime::idle(), loaded, start)
     }
 
     fn address(name: &str) -> url::Url {
@@ -27945,14 +28082,7 @@ mod start_disk_tests {
     }
 
     /// [`app_with`] on a runtime that runs: the downloads started run their tasks.
-    fn app_running(items: Vec<Item>) -> std::mem::ManuallyDrop<App> {
-        let rt = Box::leak(Box::new(
-            tokio::runtime::Builder::new_multi_thread()
-                .worker_threads(1)
-                .enable_all()
-                .build()
-                .unwrap(),
-        ));
+    fn app_running(items: Vec<Item>) -> TestApp {
         let loaded = store::Loaded {
             next_id: 100,
             items,
@@ -27960,14 +28090,7 @@ mod start_disk_tests {
             settings: Settings::default(),
             queues: Vec::new(),
         };
-        let (_, commands) = std::sync::mpsc::channel();
-        std::mem::ManuallyDrop::new(App::assemble(
-            &egui::Context::default(),
-            rt.handle().clone(),
-            commands,
-            loaded,
-            crate::Start::Shown,
-        ))
+        TestApp::new(TestRuntime::running(1), loaded, crate::Start::Shown)
     }
 
     /// The app's deletes on a disk that answers once the returned guard is dropped (every file
@@ -28058,6 +28181,153 @@ mod start_disk_tests {
             );
             app.stop(id);
         }
+    }
+
+    /// A finished video in the list, `name` in `dir`.
+    fn video(id: u64, dir: &Path, name: &str) -> Item {
+        let mut i = row(id, dir.join(name), Status::Complete);
+        i.video = Some(
+            serde_json::from_value(serde_json::json!({ "selector": "best" }))
+                .expect("a video of an older list"),
+        );
+        i
+    }
+
+    /// #3368: thousands of finished downloads deleted together, with their files. Each one kept
+    /// a list of every other download's names for its turn on the delete thread (gigabytes for
+    /// a few thousand videos), made on the window's thread, which froze meanwhile. The bound is
+    /// far from both: seconds past what it takes now, a fraction of what that took.
+    #[test]
+    fn thousands_of_downloads_are_deleted_at_once() {
+        const MANY: u64 = 3_000;
+        let dir = tempfile::tempdir().unwrap();
+        let name = |id: u64, ext: &str| format!("Lesson {id:05} of a long course.{ext}");
+        let videos = (1..=MANY).map(|id| video(id, dir.path(), &name(id, "mp4")));
+        let plain =
+            (1..=MANY).map(|id| row(id, dir.path().join(name(id, "zip")), Status::Complete));
+        for items in [videos.collect::<Vec<_>>(), plain.collect()] {
+            let mut app = app_with(items);
+            let ids: Vec<u64> = (1..=MANY).collect();
+            let at = Instant::now();
+            app.remove_downloads(&ids, true);
+            let took = at.elapsed();
+            assert!(app.items.is_empty());
+            assert!(took < AT_ONCE, "the window waited {took:?} for {MANY} rows");
+            assert!(app.deleter.finish(Duration::from_secs(60)));
+        }
+    }
+
+    /// Downloads deleted together take the same files with them as deleted one after the other,
+    /// whatever their names have in common: a video's leftovers go, never a file of a download
+    /// that stays, and what two of them could own goes with the last.
+    #[test]
+    fn deleted_together_takes_the_same_files_as_one_by_one() {
+        let rows = [
+            ("Clip.mp4", true),
+            ("Clip.mkv", true),
+            ("clip.zip", false),
+            ("Clip.f137.mp4", true),
+            ("Clip.f137.zip", false),
+            ("Clip.v2.mp4", true),
+            ("Other.mp4", true),
+        ];
+        let left_beside = [
+            "Clip.f140.m4a",
+            "Clip.mp4.part",
+            "Clip.en.srt",
+            "CLIP.F137.mp4.part-Frag2",
+            "Clip.f137.f251.webm",
+            "Clip.v2.f22.mp4",
+            "Other.temp.mp4",
+            "Other.txt",
+        ];
+        // The files left in the folder after `batches` are deleted, each batch together.
+        let after = |batches: &[Vec<u64>]| -> Vec<String> {
+            let dir = tempfile::tempdir().unwrap();
+            for name in rows.iter().map(|r| r.0).chain(left_beside) {
+                std::fs::write(dir.path().join(name), b"x").unwrap();
+            }
+            let items = (1..).zip(rows).map(|(id, (name, is_video))| {
+                if is_video {
+                    video(id, dir.path(), name)
+                } else {
+                    row(id, dir.path().join(name), Status::Complete)
+                }
+            });
+            let mut app = app_with(items.collect());
+            for batch in batches {
+                app.remove_downloads(batch, true);
+            }
+            assert!(app.deleter.finish(Duration::from_secs(60)));
+            let mut left: Vec<String> = std::fs::read_dir(dir.path())
+                .unwrap()
+                .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+                .collect();
+            left.sort();
+            left
+        };
+        // Every two or three of the seven, and all of them, in the list's order and in reverse.
+        for picked in 1u32..1 << rows.len() {
+            if ![2, 3, rows.len() as u32].contains(&picked.count_ones()) {
+                continue;
+            }
+            let mut ids: Vec<u64> = (0..rows.len() as u64)
+                .filter(|n| picked & (1 << n) != 0)
+                .map(|n| n + 1)
+                .collect();
+            for _ in 0..2 {
+                let singly: Vec<Vec<u64>> = ids.iter().map(|id| vec![*id]).collect();
+                assert_eq!(after(&[ids.clone()]), after(&singly), "deleted {ids:?}");
+                ids.reverse();
+            }
+        }
+    }
+
+    /// Torrents deleted together: each one's delete spares the files of the downloads that stay,
+    /// of the torrents deleted before it (theirs may be going yet) and of what goes after it,
+    /// as when they were deleted one after the other; never its own.
+    #[test]
+    fn a_torrent_deleted_with_others_spares_their_files() {
+        let at = |name: &str| PathBuf::from("Downloads").join(name);
+        let torrent = |id: u64, name: &str| {
+            let mut i = row(id, at(name), Status::Complete);
+            i.torrent = Some(
+                serde_json::from_value(serde_json::json!({
+                    "hash": format!("{id:040x}"), "files": null, "folder": at(name),
+                }))
+                .expect("a torrent of an older list"),
+            );
+            i
+        };
+        let items = [
+            torrent(1, "first"),
+            row(2, at("plain gone.zip"), Status::Complete),
+            torrent(3, "second"),
+            torrent(4, "third"),
+            row(5, at("stays.zip"), Status::Complete),
+        ];
+        let turns = HashMap::from([(1, 0), (2, 1), (3, 2), (4, 3)]);
+        let claims = Claims::of(&items, vec![at("from before")], &turns);
+        let but = |turn| claims.but(turn);
+        assert_eq!(
+            but(0),
+            [
+                "from before",
+                "plain gone.zip",
+                "second",
+                "third",
+                "stays.zip"
+            ]
+            .map(at)
+        );
+        assert_eq!(
+            but(2),
+            ["from before", "first", "third", "stays.zip"].map(at)
+        );
+        assert_eq!(
+            but(3),
+            ["from before", "first", "second", "stays.zip"].map(at)
+        );
     }
 
     #[test]
@@ -28770,17 +29040,11 @@ mod redownload_tests {
     /// What the finished file held before its Redownload.
     const OLD: &[u8] = b"the finished file the user had";
 
-    fn runtime() -> &'static tokio::runtime::Runtime {
-        Box::leak(Box::new(
-            tokio::runtime::Builder::new_multi_thread()
-                .worker_threads(2)
-                .enable_all()
-                .build()
-                .unwrap(),
-        ))
+    fn runtime() -> TestRuntime {
+        TestRuntime::running(2)
     }
 
-    fn app_with(rt: &tokio::runtime::Runtime, items: Vec<Item>) -> std::mem::ManuallyDrop<App> {
+    fn app_with(rt: &tokio::runtime::Runtime, items: Vec<Item>) -> TestApp {
         let loaded = store::Loaded {
             next_id: 100,
             items,
@@ -28793,15 +29057,7 @@ mod redownload_tests {
             },
             queues: Vec::new(),
         };
-        let (_, commands) = std::sync::mpsc::channel();
-        // Never dropped: an App saves its list as it goes.
-        std::mem::ManuallyDrop::new(App::assemble(
-            &egui::Context::default(),
-            rt.handle().clone(),
-            commands,
-            loaded,
-            crate::Start::Shown,
-        ))
+        TestApp::on(rt, loaded, crate::Start::Shown)
     }
 
     fn server(rt: &tokio::runtime::Runtime, faults: &str) -> LabServer {
@@ -28868,7 +29124,7 @@ mod redownload_tests {
     /// takes its place under its name. No "data (1).bin", the row keeps its name, nothing said.
     #[test]
     fn redownload_replaces_the_finished_file_as_it_completes() {
-        let rt = runtime();
+        let rt = &runtime();
         let s = server(rt, "");
         let dir = tempfile::tempdir().unwrap();
         let dest = dir.path().join("data.bin");
@@ -28900,7 +29156,7 @@ mod redownload_tests {
     /// finished file as it was; the next one, which completes, still replaces it.
     #[test]
     fn a_failed_redownload_keeps_the_finished_file() {
-        let rt = runtime();
+        let rt = &runtime();
         let s = server(rt, "");
         let dir = tempfile::tempdir().unwrap();
         let dest = dir.path().join("data.bin");
@@ -28928,7 +29184,7 @@ mod redownload_tests {
     /// replaces it then.
     #[test]
     fn a_stopped_redownload_keeps_the_finished_file_until_it_completes() {
-        let rt = runtime();
+        let rt = &runtime();
         let s = server(rt, "");
         let dir = tempfile::tempdir().unwrap();
         let dest = dir.path().join("data.bin");
@@ -28954,7 +29210,7 @@ mod redownload_tests {
     /// Its file moved or deleted since: a plain download to its name.
     #[test]
     fn a_redownload_whose_file_is_gone_downloads_to_its_name() {
-        let rt = runtime();
+        let rt = &runtime();
         let s = server(rt, "");
         let dir = tempfile::tempdir().unwrap();
         let dest = dir.path().join("data.bin");
@@ -28975,7 +29231,7 @@ mod redownload_tests {
     #[test]
     fn a_finished_file_held_open_is_kept_and_the_new_copy_saved_beside_it() {
         use std::os::windows::fs::OpenOptionsExt;
-        let rt = runtime();
+        let rt = &runtime();
         let s = server(rt, "");
         let dir = tempfile::tempdir().unwrap();
         let dest = dir.path().join("data.bin");
@@ -29044,20 +29300,11 @@ mod fresh_address_tests {
     const SIZE: u64 = 2 << 20;
     const SEED: u64 = 7;
 
-    pub(super) fn runtime() -> &'static tokio::runtime::Runtime {
-        Box::leak(Box::new(
-            tokio::runtime::Builder::new_multi_thread()
-                .worker_threads(2)
-                .enable_all()
-                .build()
-                .unwrap(),
-        ))
+    pub(super) fn runtime() -> TestRuntime {
+        TestRuntime::running(2)
     }
 
-    pub(super) fn app_with(
-        rt: &tokio::runtime::Runtime,
-        items: Vec<Item>,
-    ) -> std::mem::ManuallyDrop<App> {
+    pub(super) fn app_with(rt: &tokio::runtime::Runtime, items: Vec<Item>) -> TestApp {
         let loaded = store::Loaded {
             next_id: 100,
             items,
@@ -29070,15 +29317,7 @@ mod fresh_address_tests {
             },
             queues: Vec::new(),
         };
-        let (_, commands) = std::sync::mpsc::channel();
-        // Never dropped: an App saves its list as it goes.
-        std::mem::ManuallyDrop::new(App::assemble(
-            &egui::Context::default(),
-            rt.handle().clone(),
-            commands,
-            loaded,
-            crate::Start::Shown,
-        ))
+        TestApp::on(rt, loaded, crate::Start::Shown)
     }
 
     pub(super) fn get(app: &App, id: u64) -> &Item {
@@ -29202,7 +29441,7 @@ mod fresh_address_tests {
     /// link.
     #[test]
     fn the_browsers_new_link_continues_the_download_whose_link_expired() {
-        let rt = runtime();
+        let rt = &runtime();
         let s = rt
             .block_on(LabServer::start(Config {
                 faults: Faults::parse("rate=2M").unwrap(),
@@ -29264,7 +29503,7 @@ mod fresh_address_tests {
     /// row, the waiting one untouched.
     #[test]
     fn another_file_is_a_download_of_its_own() {
-        let rt = runtime();
+        let rt = &runtime();
         let port = 9;
         let old = url::Url::parse(&format!("http://127.0.0.1:{port}/old/data.bin")).unwrap();
         let dir = tempfile::tempdir().unwrap();
@@ -29303,7 +29542,7 @@ mod fresh_address_tests {
     /// Refresh download address waiting window opens (not Properties).
     #[test]
     fn refresh_download_address_waits_for_one() {
-        let rt = runtime();
+        let rt = &runtime();
         let dir = tempfile::tempdir().unwrap();
         let old = url::Url::parse("http://127.0.0.1:9/old/data.bin").unwrap();
         let mut item = Item::new(1, old, dir.path().join("data.bin"), Category::General);
@@ -29321,7 +29560,7 @@ mod fresh_address_tests {
     /// address, closes the waiting window, and resumes to completion.
     #[test]
     fn refresh_dialog_checks_candidate_link_before_replacing() {
-        let rt = runtime();
+        let rt = &runtime();
         let s = rt
             .block_on(LabServer::start(Config {
                 faults: Faults::parse("rate=2M").unwrap(),
@@ -29463,7 +29702,7 @@ mod fresh_address_tests {
     /// browser isn't opened, and its log says where the address came from.
     #[test]
     fn refresh_finds_a_videos_new_stream_on_its_page() {
-        let rt = runtime();
+        let rt = &runtime();
         let s = rt.block_on(LabServer::start(Config::default())).unwrap();
         let port = s.addr().port();
         let dir = tempfile::tempdir().unwrap();
@@ -29531,7 +29770,7 @@ mod fresh_address_tests {
     /// so is a private window's, or a private row's.
     #[test]
     fn only_the_browsers_hand_off_gives_a_new_address() {
-        let rt = runtime();
+        let rt = &runtime();
         let port = 9;
         let dir = tempfile::tempdir().unwrap();
         let old = url::Url::parse(&format!("http://127.0.0.1:{port}/old/data.bin")).unwrap();
@@ -29577,7 +29816,7 @@ mod fresh_address_tests {
     /// download, and a failed run of it doesn't make it wait by itself.
     #[test]
     fn a_private_row_after_a_restart_stays_apart() {
-        let rt = runtime();
+        let rt = &runtime();
         let port = 9;
         let dir = tempfile::tempdir().unwrap();
         let old = url::Url::parse(&format!("http://127.0.0.1:{port}/old/data.bin")).unwrap();
@@ -29611,7 +29850,7 @@ mod fresh_address_tests {
     /// first one brings the notice that says so, once: the flag is saved with the settings.
     #[test]
     fn a_private_windows_download_is_marked_and_noticed_once() {
-        let rt = runtime();
+        let rt = &runtime();
         let ctx = egui::Context::default();
         let private = |n: u32| ipc::Command {
             private: true,
@@ -29759,7 +29998,7 @@ mod killed_tests {
 
     #[test]
     fn resume_after_a_kill_continues_the_download_under_its_name() {
-        let rt = runtime();
+        let rt = &runtime();
         let (s, url) = server(rt);
         let dir = tempfile::tempdir().unwrap();
         let dest = dir.path().join("data.bin");
@@ -29795,7 +30034,7 @@ mod killed_tests {
     /// first one's part.
     #[test]
     fn a_name_that_is_another_rows_is_still_numbered() {
-        let rt = runtime();
+        let rt = &runtime();
         let (s, url) = server(rt);
         let dir = tempfile::tempdir().unwrap();
         let dest = dir.path().join("data.bin");
@@ -29818,7 +30057,7 @@ mod killed_tests {
     /// copy carries it on from where it was, and leaves the others as they were.
     #[test]
     fn downloads_running_before_a_lost_device_go_on_in_the_new_copy() {
-        let rt = runtime();
+        let rt = &runtime();
         let (s, url) = server(rt);
         let dir = tempfile::tempdir().unwrap();
         let dest = dir.path().join("data.bin");
@@ -29873,13 +30112,7 @@ mod delete_tests {
 
     /// An App over `items` with the settings a 0.5.2 list saved: the box remembered ticked, the
     /// question on or off.
-    fn app_from_052(items: Vec<Item>, confirm: bool) -> std::mem::ManuallyDrop<App> {
-        let rt = Box::leak(Box::new(
-            tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build()
-                .unwrap(),
-        ));
+    fn app_from_052(items: Vec<Item>, confirm: bool) -> TestApp {
         let settings: Settings = serde_json::from_value(serde_json::json!({
             "confirm_delete": confirm,
             "delete_files_too": true,
@@ -29892,15 +30125,7 @@ mod delete_tests {
             settings,
             queues: Vec::new(),
         };
-        let (_, commands) = std::sync::mpsc::channel();
-        // Never dropped: an App saves its list as it goes.
-        std::mem::ManuallyDrop::new(App::assemble(
-            &egui::Context::default(),
-            rt.handle().clone(),
-            commands,
-            loaded,
-            crate::Start::Shown,
-        ))
+        TestApp::new(TestRuntime::idle(), loaded, crate::Start::Shown)
     }
 
     /// Two finished downloads and a stopped one, each with its file on the disk.
@@ -30245,13 +30470,7 @@ mod delete_missing_tests {
         i
     }
 
-    fn app_with_items(items: Vec<Item>, confirm_delete: bool) -> std::mem::ManuallyDrop<App> {
-        let rt = Box::leak(Box::new(
-            tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build()
-                .unwrap(),
-        ));
+    fn app_with_items(items: Vec<Item>, confirm_delete: bool) -> TestApp {
         let settings = Settings {
             confirm_delete,
             ..Default::default()
@@ -30263,14 +30482,7 @@ mod delete_missing_tests {
             settings,
             queues: Vec::new(),
         };
-        let (_, commands) = std::sync::mpsc::channel();
-        std::mem::ManuallyDrop::new(App::assemble(
-            &egui::Context::default(),
-            rt.handle().clone(),
-            commands,
-            loaded,
-            crate::Start::Shown,
-        ))
+        TestApp::new(TestRuntime::idle(), loaded, crate::Start::Shown)
     }
 
     fn pump_missing_scan(app: &mut App) {
@@ -30760,8 +30972,8 @@ mod move_unfinished_tests {
         );
         assert!(!app.can_redownload(1));
         assert!(
-            app.take_off_list(2, true, &mut BinChoice::now(false))
-                .is_none()
+            app.take_off_list(&[2], true, &mut BinChoice::now(false))
+                .is_empty()
         );
         assert_eq!(get(&app, 6).dest, dst.join("v.mp4"));
         assert!(get(&app, 6).number_at_start);
@@ -30976,21 +31188,11 @@ mod stop_and_keep_tests {
     use super::*;
     use mdm_labserver::{Config, LabServer};
 
-    fn runtime() -> &'static tokio::runtime::Runtime {
-        Box::leak(Box::new(
-            tokio::runtime::Builder::new_multi_thread()
-                .worker_threads(2)
-                .enable_all()
-                .build()
-                .unwrap(),
-        ))
+    fn runtime() -> TestRuntime {
+        TestRuntime::running(2)
     }
 
-    fn app_with(
-        rt: &tokio::runtime::Runtime,
-        items: Vec<Item>,
-        queues: Vec<Queue>,
-    ) -> std::mem::ManuallyDrop<App> {
+    fn app_with(rt: &tokio::runtime::Runtime, items: Vec<Item>, queues: Vec<Queue>) -> TestApp {
         let loaded = store::Loaded {
             next_id: 100,
             items,
@@ -31003,15 +31205,7 @@ mod stop_and_keep_tests {
             },
             queues,
         };
-        let (_, commands) = std::sync::mpsc::channel();
-        // Never dropped: an App saves its list as it goes.
-        std::mem::ManuallyDrop::new(App::assemble(
-            &egui::Context::default(),
-            rt.handle().clone(),
-            commands,
-            loaded,
-            crate::Start::Shown,
-        ))
+        TestApp::on(rt, loaded, crate::Start::Shown)
     }
 
     fn get(app: &App, id: u64) -> &Item {
@@ -31052,7 +31246,7 @@ mod stop_and_keep_tests {
 
     /// `stop` on a running endless stream: it ends stopped, its file never finished.
     fn stopped_keeps_nothing(how: &str, stop: impl FnOnce(&mut App)) {
-        let rt = runtime();
+        let rt = &runtime();
         let s = rt.block_on(LabServer::start(Config::default())).unwrap();
         let dir = tempfile::tempdir().unwrap();
         let mut app = app_with(rt, vec![stream(&s, dir.path())], Vec::new());
@@ -31088,7 +31282,7 @@ mod stop_and_keep_tests {
     /// The progress window's Stop and keep: the stream is Complete, what arrived its file.
     #[test]
     fn the_button_keeps_an_endless_stream() {
-        let rt = runtime();
+        let rt = &runtime();
         let s = rt.block_on(LabServer::start(Config::default())).unwrap();
         let dir = tempfile::tempdir().unwrap();
         let mut app = app_with(rt, vec![stream(&s, dir.path())], Vec::new());
@@ -31453,7 +31647,7 @@ mod duration_column_tests {
         })
     }
 
-    fn app_with(rt: &tokio::runtime::Runtime, items: Vec<Item>) -> std::mem::ManuallyDrop<App> {
+    fn app_with(rt: &tokio::runtime::Runtime, items: Vec<Item>) -> TestApp {
         let loaded = store::Loaded {
             next_id: 100,
             items,
@@ -31465,14 +31659,7 @@ mod duration_column_tests {
             },
             queues: Vec::new(),
         };
-        let (_, commands) = std::sync::mpsc::channel();
-        std::mem::ManuallyDrop::new(App::assemble(
-            &egui::Context::default(),
-            rt.handle().clone(),
-            commands,
-            loaded,
-            crate::Start::Shown,
-        ))
+        TestApp::on(rt, loaded, crate::Start::Shown)
     }
 
     fn server(rt: &tokio::runtime::Runtime, faults: &str) -> LabServer {
@@ -31774,14 +31961,8 @@ mod duration_column_tests {
 mod torrent_save_file_tests {
     use super::*;
 
-    fn runtime() -> &'static tokio::runtime::Runtime {
-        Box::leak(Box::new(
-            tokio::runtime::Builder::new_multi_thread()
-                .worker_threads(2)
-                .enable_all()
-                .build()
-                .unwrap(),
-        ))
+    fn runtime() -> TestRuntime {
+        TestRuntime::running(2)
     }
 
     /// An app whose Downloads folder is `dir` (kept by the caller, removed when it ends).
@@ -31789,7 +31970,7 @@ mod torrent_save_file_tests {
         rt: &tokio::runtime::Runtime,
         settings: Settings,
         dir: &tempfile::TempDir,
-    ) -> std::mem::ManuallyDrop<App> {
+    ) -> TestApp {
         let downloads = dir.path().to_path_buf();
         let loaded = store::Loaded {
             next_id: 100,
@@ -31802,16 +31983,43 @@ mod torrent_save_file_tests {
             },
             queues: Vec::new(),
         };
-        let (_, commands) = std::sync::mpsc::channel();
-        let mut app = std::mem::ManuallyDrop::new(App::assemble(
-            &egui::Context::default(),
-            rt.handle().clone(),
-            commands,
-            loaded,
-            crate::Start::Shown,
-        ));
+        let mut app = TestApp::on(rt, loaded, crate::Start::Shown);
         app.downloads = downloads;
         app
+    }
+
+    /// #3391: the browser popup's Open on an archive MDM extracted and then removed opens the
+    /// folder its files went to, as Open in the list and in Download complete do, where it used
+    /// to answer that the file is missing. Off the disk with nothing extracted, it still is.
+    #[test]
+    fn the_popups_open_on_an_extracted_and_removed_archive_opens_its_folder() {
+        use ipc::api::{RecentActAnswer, recent_why};
+        let dir = tempfile::tempdir().unwrap();
+        let rt = &runtime();
+        let mut app = test_app(rt, Settings::default(), &dir);
+        // Never on the disk: as after its extraction removed it.
+        let archive = dir.path().join("popup-3391.zip");
+        let mut item = Item::new(
+            7,
+            "http://127.0.0.1:9/popup-3391.zip".parse().unwrap(),
+            archive.clone(),
+            Category::Compressed,
+        );
+        item.status = Status::Complete;
+        app.items.push(item);
+        let open = ipc::RecentAct {
+            act: "open".into(),
+            id: 7,
+        };
+        assert_eq!(
+            app.recent_act(&open),
+            RecentActAnswer::not(recent_why::MISSING)
+        );
+        crate::extractq::remember_gone(
+            std::slice::from_ref(&archive),
+            &dir.path().join("popup-3391"),
+        );
+        assert_eq!(app.recent_act(&open), RecentActAnswer::done());
     }
 
     fn torrent_cmd(url: &str, later: bool) -> ipc::Command {
@@ -31829,7 +32037,7 @@ mod torrent_save_file_tests {
     /// playlist alone opens Download video at once, as before.
     #[test]
     fn a_video_in_a_playlist_asks_which_first() {
-        let rt = runtime();
+        let rt = &runtime();
         let ctx = egui::Context::default();
         let dir = tempfile::tempdir().unwrap();
         let mut app = test_app(rt, Settings::default(), &dir);
@@ -31871,7 +32079,7 @@ mod torrent_save_file_tests {
 
     #[test]
     fn default_still_opens_add_torrent_for_torrent_links() {
-        let rt = runtime();
+        let rt = &runtime();
         let ctx = egui::Context::default();
         let dir = tempfile::tempdir().unwrap();
         let mut app = test_app(rt, Settings::default(), &dir);
@@ -31888,7 +32096,7 @@ mod torrent_save_file_tests {
 
     #[test]
     fn save_torrent_file_uses_file_info_or_category_folder_and_duplicate_gate() {
-        let rt = runtime();
+        let rt = &runtime();
         let ctx = egui::Context::default();
 
         // Show start download dialog ON -> opens Download File Info, not Add torrent.
@@ -31940,7 +32148,7 @@ mod torrent_save_file_tests {
 
     #[test]
     fn save_torrent_file_keeps_magnets_and_local_torrent_files_in_add_torrent() {
-        let rt = runtime();
+        let rt = &runtime();
         let ctx = egui::Context::default();
         let downloads = tempfile::tempdir().unwrap();
         let mut app = test_app(
@@ -32000,17 +32208,11 @@ mod when_done_wait_tests {
         force: false,
     };
 
-    fn runtime() -> &'static tokio::runtime::Runtime {
-        Box::leak(Box::new(
-            tokio::runtime::Builder::new_multi_thread()
-                .worker_threads(2)
-                .enable_all()
-                .build()
-                .unwrap(),
-        ))
+    fn runtime() -> TestRuntime {
+        TestRuntime::running(2)
     }
 
-    fn app_with(rt: &tokio::runtime::Runtime, items: Vec<Item>) -> std::mem::ManuallyDrop<App> {
+    fn app_with(rt: &tokio::runtime::Runtime, items: Vec<Item>) -> TestApp {
         let loaded = store::Loaded {
             next_id: 100,
             items,
@@ -32023,15 +32225,7 @@ mod when_done_wait_tests {
             },
             queues: Vec::new(),
         };
-        let (_, commands) = std::sync::mpsc::channel();
-        // Never dropped: an App saves its list as it goes.
-        std::mem::ManuallyDrop::new(App::assemble(
-            &egui::Context::default(),
-            rt.handle().clone(),
-            commands,
-            loaded,
-            crate::Start::Shown,
-        ))
+        TestApp::on(rt, loaded, crate::Start::Shown)
     }
 
     fn server(rt: &tokio::runtime::Runtime, faults: Faults) -> LabServer {
@@ -32081,7 +32275,7 @@ mod when_done_wait_tests {
     /// runs. The countdown doesn't start until that one is done too, and then counts the 30 s.
     #[test]
     fn a_downloads_turn_off_waits_for_the_one_still_running() {
-        let rt = runtime();
+        let rt = &runtime();
         let fast = server(rt, Faults::default());
         // The other one stops at 256 KB of its 1 MB until the test lets it go on.
         let slow = server(
@@ -32145,7 +32339,7 @@ mod when_done_wait_tests {
     /// computer on for ever.
     #[test]
     fn a_failed_or_stopped_download_counts_as_done() {
-        let rt = runtime();
+        let rt = &runtime();
         // Every request refused (404): it fails at once, for good.
         let refusing = server(
             rt,
@@ -32196,7 +32390,7 @@ mod when_done_wait_tests {
     /// that is running then (it didn't before #2535).
     #[test]
     fn queued_downloads_dont_hold_it_and_a_queues_waits_for_the_others() {
-        let rt = runtime();
+        let rt = &runtime();
         let s = server(
             rt,
             Faults {
@@ -32282,7 +32476,7 @@ mod when_done_wait_tests {
     /// "Extract when done") is part of it being done.
     #[test]
     fn an_extraction_after_the_download_holds_it() {
-        let rt = runtime();
+        let rt = &runtime();
         let dir = tempfile::tempdir().unwrap();
         let archive = dir.path().join("tools.zip");
         std::fs::write(&archive, tiny_zip()).unwrap();
@@ -32622,13 +32816,7 @@ mod remaximize_wiring_tests {
     use super::*;
     use crate::unix::{MainFrame, REMAXIMIZE_TEST_ASKED, REMAXIMIZE_TEST_PENDING};
 
-    fn app(maximized: bool, start: crate::Start) -> std::mem::ManuallyDrop<App> {
-        let rt = Box::leak(Box::new(
-            tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build()
-                .unwrap(),
-        ));
+    fn app(maximized: bool, start: crate::Start) -> TestApp {
         let loaded = store::Loaded {
             next_id: 1,
             items: Vec::new(),
@@ -32639,15 +32827,7 @@ mod remaximize_wiring_tests {
             },
             queues: Vec::new(),
         };
-        let (_, commands) = std::sync::mpsc::channel();
-        // Never dropped: an App saves its list as it goes.
-        std::mem::ManuallyDrop::new(App::assemble(
-            &egui::Context::default(),
-            rt.handle().clone(),
-            commands,
-            loaded,
-            start,
-        ))
+        TestApp::new(TestRuntime::idle(), loaded, start)
     }
 
     fn asked() -> Vec<&'static str> {
@@ -32784,14 +32964,7 @@ mod category_setup_tests {
         }
     }
 
-    fn app(dir: &std::path::Path) -> std::mem::ManuallyDrop<App> {
-        let rt = Box::leak(Box::new(
-            tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build()
-                .unwrap(),
-        ));
-        let (_, commands) = std::sync::mpsc::channel();
+    fn app(dir: &std::path::Path) -> TestApp {
         let loaded = store::Loaded {
             next_id: 1,
             items: Vec::new(),
@@ -32799,13 +32972,7 @@ mod category_setup_tests {
             settings: Settings::default(),
             queues: Vec::new(),
         };
-        let mut app = std::mem::ManuallyDrop::new(App::assemble(
-            &egui::Context::default(),
-            rt.handle().clone(),
-            commands,
-            loaded,
-            crate::Start::Shown,
-        ));
+        let mut app = TestApp::new(TestRuntime::idle(), loaded, crate::Start::Shown);
         app.downloads = dir.to_owned();
         app
     }
@@ -33303,14 +33470,7 @@ mod tracker_remove_tests {
     }
 
     /// An App whose one download is that torrent, on a runtime that runs its actions.
-    fn app(dir: &std::path::Path) -> std::mem::ManuallyDrop<App> {
-        let rt = Box::leak(Box::new(
-            tokio::runtime::Builder::new_multi_thread()
-                .worker_threads(1)
-                .enable_all()
-                .build()
-                .unwrap(),
-        ));
+    fn app(dir: &std::path::Path) -> TestApp {
         let url = url::Url::parse(&format!("magnet:?xt=urn:btih:{HASH}")).unwrap();
         let mut item = Item::new(1, url, dir.join("t"), Category::Torrents);
         item.torrent = Some(crate::torrents::TorrentSpec {
@@ -33339,15 +33499,7 @@ mod tracker_remove_tests {
             settings: Settings::default(),
             queues: Vec::new(),
         };
-        let (_, commands) = std::sync::mpsc::channel();
-        // Never dropped: an App saves its list as it goes.
-        std::mem::ManuallyDrop::new(App::assemble(
-            &egui::Context::default(),
-            rt.handle().clone(),
-            commands,
-            loaded,
-            crate::Start::Shown,
-        ))
+        TestApp::new(TestRuntime::running(1), loaded, crate::Start::Shown)
     }
 
     /// One frame of the question, a key pressed in it (or not).
@@ -33449,17 +33601,11 @@ mod unfinished_tests {
 
     const SIZE: u64 = 4 << 20;
 
-    fn runtime() -> &'static tokio::runtime::Runtime {
-        Box::leak(Box::new(
-            tokio::runtime::Builder::new_multi_thread()
-                .worker_threads(2)
-                .enable_all()
-                .build()
-                .unwrap(),
-        ))
+    fn runtime() -> TestRuntime {
+        TestRuntime::running(2)
     }
 
-    fn app_with(rt: &tokio::runtime::Runtime, items: Vec<Item>) -> std::mem::ManuallyDrop<App> {
+    fn app_with(rt: &tokio::runtime::Runtime, items: Vec<Item>) -> TestApp {
         let loaded = store::Loaded {
             next_id: 100,
             items,
@@ -33472,15 +33618,7 @@ mod unfinished_tests {
             },
             queues: Vec::new(),
         };
-        let (_, commands) = std::sync::mpsc::channel();
-        // Never dropped: an App saves its list as it goes.
-        std::mem::ManuallyDrop::new(App::assemble(
-            &egui::Context::default(),
-            rt.handle().clone(),
-            commands,
-            loaded,
-            crate::Start::Shown,
-        ))
+        TestApp::on(rt, loaded, crate::Start::Shown)
     }
 
     fn get(app: &App, id: u64) -> &Item {
@@ -33550,7 +33688,7 @@ mod unfinished_tests {
     /// other, from a package file, and the file is the server's, byte for byte.
     #[test]
     fn an_unfinished_download_goes_on_in_another_list_e2e() {
-        let rt = runtime();
+        let rt = &runtime();
         let s = rt.block_on(LabServer::start(Config::default())).unwrap();
         let (here, usb, there) = (
             tempfile::tempdir().unwrap(),
@@ -33591,7 +33729,7 @@ mod unfinished_tests {
     /// said in a message and its log, instead of mixing two versions or failing.
     #[test]
     fn a_changed_file_starts_again_with_a_message_e2e() {
-        let rt = runtime();
+        let rt = &runtime();
         let s = rt.block_on(LabServer::start(Config::default())).unwrap();
         let (here, usb, there) = (
             tempfile::tempdir().unwrap(),
