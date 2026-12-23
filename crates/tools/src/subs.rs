@@ -191,10 +191,14 @@ pub fn answered(site: &str) {
     paced(|p| p.answered(site));
 }
 
-/// The `Retry-After` in a line of yt-dlp's `--print-traffic` (`header: Retry-After: 30`):
-/// seconds, or a date.
+/// The `Retry-After` in a line of yt-dlp's `--print-traffic`: seconds, or a date. On its output
+/// (`header: Retry-After: 30`), or from libcurl on its error output (`< retry-after: 30`), for
+/// the sites yt-dlp asks as a browser would (curl_cffi).
 pub(crate) fn retry_after(line: &str) -> Option<Duration> {
-    let (name, value) = line.strip_prefix("header: ")?.split_once(':')?;
+    let header = line
+        .strip_prefix("header: ")
+        .or_else(|| line.strip_prefix("< "))?;
+    let (name, value) = header.split_once(':')?;
     if !name.trim().eq_ignore_ascii_case("retry-after") {
         return None;
     }
@@ -204,6 +208,21 @@ pub(crate) fn retry_after(line: &str) -> Option<Duration> {
     }
     let when = httpdate::parse_http_date(value).ok()?;
     Some(when.duration_since(SystemTime::now()).unwrap_or_default())
+}
+
+/// Whether `line`, on the error output of a run asked for its traffic, is yt-dlp's own and not
+/// libcurl's, whose lines hold the request's headers, the browser's cookies among them. Told by
+/// what yt-dlp writes, not by libcurl's marks: it marks only the first line of a request (`> GET
+/// /...`), and `cookie: ...` follows bare. No header's name begins with a `[` or holds a space.
+pub(crate) fn said_by_ytdlp(line: &str) -> bool {
+    let usage = |l: &str| {
+        l.split_once(": error: ")
+            .is_some_and(|(program, _)| matches!(program, "yt-dlp" | "yt-dlp.exe" | "yt_dlp"))
+    };
+    ["WARNING:", "ERROR:", "["]
+        .iter()
+        .any(|own| line.starts_with(own))
+        || usage(line)
 }
 
 /// An error of yt-dlp's that says the site was asked too often.
@@ -352,6 +371,32 @@ mod tests {
         assert!(said > 80 * S && said <= 90 * S, "{said:?}");
         assert_eq!(retry_after("header: Content-Length: 30"), None);
         assert_eq!(retry_after("Retry-After: 30"), None);
+        // libcurl's, on the error output: what the site answered, not what it was asked.
+        assert_eq!(retry_after("< retry-after: 30"), Some(30 * S));
+        assert_eq!(retry_after("> retry-after: 30"), None);
+    }
+
+    #[test]
+    fn libcurls_lines_are_not_yt_dlps() {
+        for own in [
+            "WARNING: Unable to download video subtitles for 'en': HTTP Error 429",
+            "ERROR: [youtube] abc: Private video",
+            "[PYI-1234:ERROR] Failed to load Python DLL",
+            "yt-dlp.exe: error: no such option: --foo",
+        ] {
+            assert!(said_by_ytdlp(own), "{own}");
+        }
+        for curls in [
+            "* Connected to video.example (192.0.2.1) port 443",
+            "> GET /api/timedtext HTTP/2",
+            "Host: video.example",
+            "cookie: SID=made-up",
+            "cookie: a: error: SID=made-up",
+            "< set-cookie: SID=made-up",
+            "",
+        ] {
+            assert!(!said_by_ytdlp(curls), "{curls}");
+        }
     }
 
     #[test]

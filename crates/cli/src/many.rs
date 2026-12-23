@@ -370,12 +370,94 @@ pub(crate) struct Saved {
     /// What is asked of each video (its quality, its subtitles): asked otherwise, it is saved
     /// again.
     want: String,
-    /// By page: the name it was given there, and its files once it was saved whole.
-    pages: HashMap<String, (String, Option<Vec<String>>)>,
+    pages: HashMap<String, Page>,
     /// By name: the page that had it last.
     names: HashMap<String, String>,
     /// The file's last line was cut short by a stop: the next one starts below it.
     cut: bool,
+}
+
+/// What [`Saved`] knows of a page.
+struct Page {
+    /// The name it was given.
+    name: String,
+    /// Its files, once it was saved whole.
+    files: Option<Vec<String>>,
+    /// Until then: what there was of it when last noted.
+    begun: Vec<Begun>,
+}
+
+/// A file of a video not saved whole yet. A finished one (a language's subtitles) is known again
+/// by its size and time; one still being written by its name alone.
+#[derive(Clone, Debug, PartialEq)]
+struct Begun {
+    file: String,
+    /// Its size, and when it was written (milliseconds since 1970).
+    finished: Option<(u64, u64)>,
+}
+
+impl Begun {
+    fn to_json(&self) -> Value {
+        let (size, time) = self.finished.unzip();
+        json!({ "file": self.file, "size": size, "time": time })
+    }
+
+    fn of_json(v: &Value) -> Option<Begun> {
+        Some(Begun {
+            file: v["file"].as_str()?.to_owned(),
+            finished: v["size"].as_u64().zip(v["time"].as_u64()),
+        })
+    }
+}
+
+/// The files in `folder` that a video saved as `name` writes or would take for its own: those an
+/// unfinished run leaves, and the finished ones. Not every `<name>.*`: "Talk 1" is not the start
+/// of "Talk 1.5 live".
+fn files_of(folder: &Path, name: &str) -> Vec<Begun> {
+    let working = mdm_tools::video::own_files(folder, name, false);
+    let outputs = mdm_tools::video::own_files(folder, name, true);
+    let prefix = format!("{}.", name.to_lowercase());
+    let entries = std::fs::read_dir(folder).into_iter().flatten().flatten();
+    let mut found: Vec<Begun> = entries
+        .filter_map(|e| {
+            let file = e.file_name().to_string_lossy().into_owned();
+            let lower = file.to_lowercase();
+            let rest = lower.strip_prefix(&prefix)?;
+            let path = e.path();
+            if working.contains(&path) {
+                return Some(Begun {
+                    file,
+                    finished: None,
+                });
+            }
+            if rest.contains('.') && !outputs.contains(&path) {
+                return None;
+            }
+            // Asked of the file, not of the folder's list, which Windows brings up to date late.
+            let meta = std::fs::metadata(&path).ok()?;
+            let time = meta.modified().ok()?.duration_since(std::time::UNIX_EPOCH);
+            let time = time.map_or(0, |t| t.as_millis() as u64);
+            Some(Begun {
+                file,
+                finished: Some((meta.len(), time)),
+            })
+        })
+        .collect();
+    found.sort_by(|a, b| a.file.cmp(&b.file));
+    found
+}
+
+/// Whether all that is there now (`now`) is what the video itself had begun (`begun`): each
+/// finished file as it left it; and of the unfinished ones at least one it had, since MDM gives
+/// no other video a name that has files.
+fn all_its_own(now: &[Begun], begun: &[Begun]) -> bool {
+    let unfinished = |b: &&Begun| b.finished.is_none();
+    let finished_known = now
+        .iter()
+        .filter(|b| b.finished.is_some())
+        .all(|b| begun.contains(b));
+    let mut parts = now.iter().filter(unfinished).peekable();
+    finished_known && (parts.peek().is_none() || parts.any(|b| begun.contains(b)))
 }
 
 /// The file of [`Saved`] in the data folder.
@@ -421,7 +503,9 @@ impl Saved {
                         .filter_map(|f| f.as_str().map(str::to_owned))
                         .collect()
                 });
-                saved.pages.insert(page, (name, files));
+                let begun = v["begun"].as_array().into_iter().flatten();
+                let begun = begun.filter_map(Begun::of_json).collect();
+                saved.pages.insert(page, Page { name, files, begun });
             }
         }
         let lines = text.lines().count();
@@ -441,7 +525,7 @@ impl Saved {
 
     /// `page`'s first file when an earlier run saved it whole and every file is still there.
     pub(crate) fn there(&self, page: &str) -> Option<PathBuf> {
-        let files = self.pages.get(page)?.1.as_ref()?;
+        let files = self.pages.get(page)?.files.as_ref()?;
         let folder = Path::new(&self.folder);
         let paths: Vec<PathBuf> = files.iter().map(|f| folder.join(f)).collect();
         paths
@@ -452,26 +536,51 @@ impl Saved {
     }
 
     /// The name an earlier run gave `page` and didn't finish: what is there of it is its own,
-    /// and is gone on from. None once another video took the name.
+    /// and is gone on from. None once another video took the name, in a list or not: the files
+    /// there are then another's, which this one would write over or take for its own.
     pub(crate) fn begun(&self, page: &str) -> Option<&str> {
-        let (name, files) = self.pages.get(page)?;
-        let owner = self.names.get(name)?;
-        (files.is_none() && *owner == format!("{} {page}", self.want)).then_some(name.as_str())
+        let p = self.pages.get(page)?;
+        let owner = self.names.get(&p.name)?;
+        (p.files.is_none()
+            && *owner == format!("{} {page}", self.want)
+            && all_its_own(&files_of(Path::new(&self.folder), &p.name), &p.begun))
+        .then_some(p.name.as_str())
     }
 
-    /// `page` starts under `name`, or (`files`) was saved whole.
+    /// While `page` is being saved, and once it failed: what there is of it now, noted when a
+    /// next run couldn't tell it by what was noted before.
+    pub(crate) fn note_begun(&mut self, page: &str) {
+        let Some(p) = self.pages.get(page) else {
+            return;
+        };
+        let now = files_of(Path::new(&self.folder), &p.name);
+        if p.files.is_none() && !all_its_own(&now, &p.begun) {
+            let name = p.name.clone();
+            self.note(page, &name, None);
+        }
+    }
+
+    /// `page` starts under `name` (all there is of that name is its own), or (`files`) was saved
+    /// whole.
     pub(crate) fn note(&mut self, page: &str, name: &str, files: Option<&[PathBuf]>) {
         let files: Option<Vec<String>> = files.map(|f| {
             f.iter()
                 .filter_map(|p| Some(p.file_name()?.to_string_lossy().into_owned()))
                 .collect()
         });
+        let begun = match &files {
+            Some(_) => Vec::new(),
+            None => files_of(Path::new(&self.folder), name),
+        };
         let line = json!({
             "folder": self.folder, "want": self.want, "page": page, "name": name, "files": files,
+            "begun": begun.iter().map(Begun::to_json).collect::<Vec<_>>(),
         });
         self.names
             .insert(name.to_owned(), format!("{} {page}", self.want));
-        self.pages.insert(page.to_owned(), (name.to_owned(), files));
+        let name = name.to_owned();
+        self.pages
+            .insert(page.to_owned(), Page { name, files, begun });
         let Some(file) = &self.file else { return };
         let above = if std::mem::take(&mut self.cut) {
             "\n"
@@ -604,5 +713,57 @@ mod tests {
         assert_eq!(s.there("p1"), None);
         s.note("p3", "Other", None);
         assert_eq!(open("subs: en").begun("p3"), Some("Other"));
+    }
+
+    /// A run that ended before it saved a video, and another video of the same title saved into
+    /// the folder since (from the window, which this list doesn't know of).
+    #[test]
+    fn an_unfinished_name_is_taken_up_only_when_its_files_are_its_own() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("out");
+        std::fs::create_dir_all(&folder).unwrap();
+        let open = || Saved::open(Some(dir.path().into()), &folder, "best".into());
+        let put = |name: &str, text: &str| std::fs::write(folder.join(name), text).unwrap();
+        let away = |name: &str| std::fs::remove_file(folder.join(name)).unwrap();
+        open().note("p", "Talk", None);
+        assert_eq!(open().begun("p"), Some("Talk"), "nothing is there");
+        // Finished files, another download's parts: not this video's.
+        for other in [
+            "Talk.mp4",
+            "Talk.en.srt",
+            "talk.jpg",
+            "Talk.f137.mp4.mdm.part",
+        ] {
+            put(other, "another video's");
+            assert_eq!(open().begun("p"), None, "{other}");
+            away(other);
+        }
+        put("Talk.5 live.srt", "another title");
+        assert_eq!(open().begun("p"), Some("Talk"));
+
+        // Stopped halfway, with a language saved and a stream under way: gone on from, also when
+        // more pieces came after the last note.
+        let mut s = open();
+        s.note("p", "Talk", None);
+        put("Talk.en.srt", "its own");
+        put("Talk.f137.mp4.part", "its own");
+        s.note_begun("p");
+        put("Talk.f137.mp4.part", "its own, and more");
+        put("Talk.f251.webm.part", "its own");
+        assert_eq!(open().begun("p"), Some("Talk"));
+        // Nothing new to tell: nothing written.
+        let noted = || std::fs::read_to_string(dir.path().join(SAVED_FILE)).unwrap();
+        let before = noted();
+        s.note_begun("p");
+        assert_eq!(noted(), before);
+        // Gone on from, and stopped again before anything more was noted.
+        open().note("p", "Talk", None);
+        assert_eq!(open().begun("p"), Some("Talk"));
+        // A finished file it didn't leave there, beside its own.
+        put("Talk.mp4", "another video's");
+        assert_eq!(open().begun("p"), None);
+        away("Talk.mp4");
+        put("Talk.en.srt", "another video's, in its place");
+        assert_eq!(open().begun("p"), None);
     }
 }

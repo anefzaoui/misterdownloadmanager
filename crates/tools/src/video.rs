@@ -3885,10 +3885,12 @@ fn run(
         }
     }
     let slot = child.lock().unwrap();
-    let (warnings, failure) = slot.as_ref().map_or_else(
-        || (Vec::new(), "yt-dlp stopped".to_owned()),
-        |s| (s.warnings(), s.failure().to_string()),
+    let (warnings, failure, on_stderr) = slot.as_ref().map_or_else(
+        || (Vec::new(), "yt-dlp stopped".to_owned(), None),
+        |s| (s.warnings(), s.failure().to_string(), s.retry_after()),
     );
+    // On either output, by how yt-dlp asked the site: the longer wait of the two.
+    let retry_after = retry_after.max(on_stderr);
     Ok(Some(Ran {
         status,
         saved,
@@ -5272,8 +5274,11 @@ pub fn limit_args(rate: Option<u64>) -> Vec<String> {
 const PROGRESS: &str = "download:MDMP %(progress.downloaded_bytes)s %(progress.total_bytes)s %(progress.total_bytes_estimate)s %(progress.speed)s %(info.format_id)s";
 /// For runs that fetch only subtitles: yt-dlp prints the servers' answers, the one way it tells
 /// a refusal's `Retry-After` ([`crate::subs::retry_after`]). What it prints holds the browser's
-/// cookies: read line by line, never kept nor logged.
-const TRAFFIC: &str = "--print-traffic";
+/// cookies, on its output and, where it asks through libcurl, on its error output, whose last
+/// lines are kept for messages. Both are read line by line for that header alone; of the error
+/// output of such a run only yt-dlp's own lines are kept ([`crate::subs::said_by_ytdlp`], by
+/// [`proc::spawn`]).
+pub(crate) const TRAFFIC: &str = "--print-traffic";
 /// The final file: `MDMF <path>`.
 const FINAL: &str = "after_move:MDMF %(filepath)s";
 /// The chapter files yt-dlp wrote (`MDMC <json list of paths>`): empty list when not split.

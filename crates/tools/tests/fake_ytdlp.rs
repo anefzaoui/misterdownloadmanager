@@ -140,6 +140,25 @@ fn holder(file: &Path) {
         .spawn();
 }
 
+/// A cookie no site gave: what a request's header holds in the checks.
+const MADE_UP: &str = "made-up-cookie-value";
+
+/// What libcurl writes on the error output with `--print-traffic`.
+fn curl_talks(after: &str) {
+    use std::io::Write;
+    let mut o = std::io::stderr().lock();
+    let _ = o.write_all(b"* Server certificate: \xde\xfd\n");
+    for _ in 0..15 {
+        let _ = write!(
+            o,
+            "* Connected to video.example\n> GET /subs HTTP/2\r\nHost: video.example\r\n\
+             cookie: SID={MADE_UP}\r\n\r\n< HTTP/2 429 \r\n< retry-after: {after}\r\n\
+             < set-cookie: SID={MADE_UP}\r\n< \r\n"
+        );
+    }
+    let _ = write!(o, "> GET /subs HTTP/2\r\ncookie: SID={MADE_UP}\r\n");
+}
+
 /// Raw bytes on stdout (a line in another code page than UTF-8, #79).
 fn out_bytes(b: &[u8]) {
     use std::io::Write;
@@ -700,6 +719,16 @@ fn fake_ytdlp() -> ExitCode {
             {
                 println!("reply: 'HTTP/1.1 429 Too Many Requests\\r\\n'");
                 println!("header: Retry-After: {}", secs.trim());
+            }
+            // The same from libcurl, for a site yt-dlp asks as a browser: on the error output,
+            // only the first line of the request marked, and more lines than MDM keeps.
+            if mode.starts_with("curl-") && has("--print-traffic") {
+                eprintln!("WARNING: {why}");
+                curl_talks(mode.strip_prefix("curl-refuse-for:").unwrap_or("9").trim());
+                if mode == "curl-dies" {
+                    return ExitCode::FAILURE;
+                }
+                continue;
             }
             if has("--ignore-errors") {
                 eprintln!("WARNING: {why}");
@@ -1848,6 +1877,8 @@ fn download_page(
     // A site that asks for hours is one of its own: every later check would wait for it.
     let page_address = if mode == "refuse-for:7200" {
         "https://busy.example/talk"
+    } else if mode.starts_with("curl-") {
+        "https://curl.example/talk"
     } else {
         "https://video.example/talk"
     };
@@ -2500,6 +2531,35 @@ fn subs_only_checks(me: &Path) {
         waits(&p),
         ["The site refused several videos in a row (too many requests): asking again in 4 s"]
     );
+    // A site asked through libcurl: its wait is read on the error output, and nothing of a
+    // request, its cookies least of all, comes into a message or the log.
+    let untold = |p: &mdm_tools::video::Progress| {
+        let all = format!("{p:?} {:?}", log_of(p));
+        for of_curl in [MADE_UP, "cookie", "< ", "Connected to"] {
+            assert!(!all.contains(of_curl), "{of_curl}: {all}");
+        }
+    };
+    for _ in 0..2 {
+        let (p, files, _o) = download_as(me, "curl-refuse-for:3", &en, SUBS_ONLY, "Talk");
+        match &p.state {
+            State::Failed(e) => assert!(e.contains("too many requests"), "{e}"),
+            other => panic!("set aside: {other:?}"),
+        }
+        assert!(files.is_empty() && waits(&p).is_empty(), "{p:?}");
+        untold(&p);
+    }
+    let (p, files, _o) = download_as(me, "curl-refuse-for:3", &en, SUBS_ONLY, "Talk");
+    assert_eq!(files, ["Talk.en.srt"], "{:?}", p.state);
+    assert_eq!(
+        waits(&p),
+        ["The site refused several videos in a row (too many requests): asking again in 3 s"]
+    );
+    untold(&p);
+    // yt-dlp ends with no word of its own: said as that, not in libcurl's last line.
+    let (p, files, _o) = download_as(me, "curl-dies", &en, SUBS_ONLY, "Talk");
+    assert!(matches!(p.state, State::Failed(_)), "{:?}", p.state);
+    assert!(files.is_empty(), "{files:?}");
+    untold(&p);
     // It asks for hours: given up on, the next video not even asked for by a list.
     for n in 1..=3 {
         assert!(!mdm_tools::subs::gave_up("busy.example"), "{n}");

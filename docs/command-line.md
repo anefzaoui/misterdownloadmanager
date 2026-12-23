@@ -143,7 +143,7 @@ misterdownloadmanager-cli video-get -f "subs:" --subs original --name-template "
 
 `video-get --from-file videos.txt` downloads every address in the file, one on each line; empty lines and lines that start with `#` are skipped. `--from-file -` reads them from standard input. Every option of `video-get` applies to each of them.
 
-A video that fails doesn't stop the rest. The end says how many were saved, were already saved, have no subtitles or failed, and names each that didn't work and why. Run the same command again, after a stop or to try what failed once more, and it skips what it saved before as long as the files are still in the folder (`playlist-get -f "subs:"` too).
+A video that fails doesn't stop the rest. The end says how many were saved, were already saved, have no subtitles or failed, and names each that didn't work and why. Run the same command again, after a stop or to try what failed once more, and it skips what it saved before as long as the files are still in the folder (`playlist-get -f "subs:"` too). For that, MDM keeps a list of what it saved (the videos' addresses and the files' names) in its data folder, in `video-lists.jsonl`; delete that file and MDM forgets.
 
 | Exit code | Means |
 |---|---|

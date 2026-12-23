@@ -1785,8 +1785,13 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
                         None,
                         container,
                     )?;
-                    let ended =
-                        many::ended(follow(&job, json, Some(e.index), false).await, subs_only);
+                    let seen = || {
+                        if let Some(s) = &mut saved {
+                            s.note_begun(&e.url);
+                        }
+                    };
+                    let p = follow(&job, json, Some(e.index), false, seen).await;
+                    let ended = many::ended(p, subs_only);
                     note_saved(saved.as_mut(), &[&e.url], &stem, &ended);
                     ended
                 };
@@ -2028,7 +2033,7 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
                 None,
                 container,
             )?;
-            let p = follow(&job, json, None, true).await;
+            let p = follow(&job, json, None, true, || ()).await;
             let failure = p.failure();
             match p.state {
                 mdm_tools::video::State::Done(f) => {
@@ -2266,12 +2271,14 @@ fn note_saved(saved: Option<&mut many::Saved>, pages: &[&str], stem: &str, ended
 
 /// Follow a video's download to its end: its log as it comes (a quality not served falling back
 /// to the nearest, #94; a server given up; a wait for a site), as the window's log has it, and
-/// with `progress` how far it is. `index`: its place in a list, for `--json`.
+/// with `progress` how far it is. `index`: its place in a list, for `--json`. `seen`: called at
+/// each look, the last one once it has ended.
 async fn follow(
     job: &mdm_tools::video::VideoJob,
     json: bool,
     index: Option<u64>,
     progress: bool,
+    mut seen: impl FnMut(),
 ) -> mdm_tools::video::Progress {
     let event = |mut v: serde_json::Value| {
         if let Some(i) = index {
@@ -2283,6 +2290,7 @@ async fn follow(
     loop {
         tokio::time::sleep(Duration::from_millis(500)).await;
         let p = job.progress();
+        seen();
         for (_, text) in p.events.iter().skip(said) {
             if json {
                 event(json!({ "event": "note", "text": text }));
@@ -2453,7 +2461,8 @@ impl Asked {
             container,
         )?;
         let subs_only = mdm_tools::resolve::subtitles_only(&format);
-        let p = follow(&job, self.json, Some(item.index), !subs_only).await;
+        let seen = || saved.note_begun(&own);
+        let p = follow(&job, self.json, Some(item.index), !subs_only, seen).await;
         let ended = many::ended(p, subs_only);
         note_saved(Some(saved), &[&item.url, &own], &stem, &ended);
         Ok(ended)
