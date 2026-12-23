@@ -15,6 +15,8 @@ use mdm_engine::{Destination, Download, Options, Proxy, Request};
 use reqwest::header::{COOKIE, HeaderMap, HeaderName, HeaderValue, REFERER, USER_AGENT};
 use serde_json::json;
 
+mod many;
+
 #[derive(Parser)]
 #[command(
     version,
@@ -230,16 +232,25 @@ enum Cmd {
         #[arg(long, value_parser = parse_proxy)]
         proxy: Option<Proxy>,
     },
-    /// Download a video with yt-dlp (needs `install-ytdlp`).
+    /// Download a video, or many, with yt-dlp (needs `install-ytdlp`). Only the subtitles:
+    /// -f "subs:" --subs en.
+    #[command(after_long_help = SUBS_EXAMPLES)]
     VideoGet {
         /// The page's address.
-        url: String,
+        #[arg(required_unless_present = "from_file")]
+        url: Option<String>,
+        /// Many videos: a text file with one page's address a line ("-" reads standard input);
+        /// empty lines and lines starting with # are skipped. One that fails doesn't stop the
+        /// rest. Started again, it skips what is already saved. Exit code 3: some were saved,
+        /// not all; 1: none.
+        #[arg(long, value_name = "FILE", conflicts_with = "url")]
+        from_file: Option<PathBuf>,
         /// Which quality: a choice's selector from `video-info` (e.g. "b[height=360]"); "b" is
         /// the best single file; "ba" the sound alone as the site has it (not converted);
         /// "mp3:320", "mp3:256", "mp3:192" or "mp3:128" the sound as an MP3 at that bitrate,
         /// "mp3:0" at its best variable one; "opus:" as Opus; "flac:" as FLAC (lossless, but it
-        /// can't add quality a lossy source doesn't have). Conversions need ffmpeg. "subs:" the
-        /// subtitles alone, those `--subs` names, without the video (#2542). Without it
+        /// can't add quality a lossy source doesn't have). Conversions need ffmpeg. "subs:" only
+        /// the subtitles, those `--subs` names, without the video (#2542). Without it
         /// (and `--quality`), the best, as the Download video window starts on: the best picture
         /// with the best sound joined to it (with ffmpeg), else the best file with both.
         #[arg(short, long, conflicts_with = "quality")]
@@ -254,10 +265,13 @@ enum Cmd {
         #[arg(short, long, default_value = ".")]
         output: PathBuf,
         /// Subtitles to save beside the video: language codes from `video-info`, separated by
-        /// commas ("en,fr"), "all" for every one the uploader gave, or "none".
-        #[arg(long, default_value = "none")]
+        /// commas ("en,fr"), "all" for every one the uploader gave, "original" for each video's
+        /// own language (the uploader's, else the automatic ones; never a dub or a translation),
+        /// or "none".
+        #[arg(long, default_value = "none", value_parser = parse_subs)]
         subs: String,
         /// Take the subtitles from the site's automatic captions instead of the uploader's.
+        /// "original" needs no such choice.
         #[arg(long)]
         auto_subs: bool,
         /// Put the subtitles into the video file instead of beside it (needs ffmpeg; MP4/MKV).
@@ -272,6 +286,12 @@ enum Cmd {
         /// alone and the subtitles alone keep their own files.
         #[arg(long, default_value = "mp4", value_parser = parse_container)]
         container: mdm_tools::video::Container,
+        /// The name the video is saved under, as for `playlist-get`: {title}, {channel}, {date}
+        /// (2026-12-06), {id}, and {number} (its line in `--from-file`), with any text between
+        /// them, as "{title} [{id}]"; a field the site doesn't give is left out. By default its
+        /// title.
+        #[arg(long, default_value = mdm_tools::playlist::TEMPLATE)]
+        name_template: String,
         /// Connections per stream (1 to 128), as `get`'s: MDM's engine downloads the streams
         /// yt-dlp finds (#769), one in pieces (HLS, DASH) this many pieces at once.
         #[arg(short, long, default_value_t = Options::default().max_connections,
@@ -312,11 +332,14 @@ enum Cmd {
         proxy: Option<Proxy>,
     },
     /// Download a playlist's or channel's videos one after another (needs `install-ytdlp`).
+    /// Only their subtitles: -f "subs:" --subs original.
     PlaylistGet {
         /// The playlist's or channel's address.
         url: String,
         /// One quality for all: a selector such as "bv*[height<=720]+ba/b[height<=720]", "ba",
-        /// "mp3:0" (as for `video-get`); by default each video's best.
+        /// "mp3:0" (as for `video-get`); by default each video's best. "subs:" only the
+        /// subtitles, those `--subs` names: videos without them are named at the end, and
+        /// started again, it skips what is already saved.
         #[arg(short, long, default_value = "bv*+ba/b")]
         format: String,
         /// Folder to save into: a folder named after the list is made there.
@@ -330,9 +353,9 @@ enum Cmd {
         #[arg(long)]
         split_chapters: bool,
         /// Subtitles to save with every video (#2670), as for `video-get`: language codes
-        /// separated by commas ("en,fr"), "all" for every one the uploader gave, or "none". A
-        /// video without them is saved without them.
-        #[arg(long, default_value = "none")]
+        /// separated by commas ("en,fr"), "all" for every one the uploader gave, "original" for
+        /// each video's own language, or "none". A video without them is saved without them.
+        #[arg(long, default_value = "none", value_parser = parse_subs)]
         subs: String,
         /// Take the subtitles from the site's automatic captions instead of the uploader's.
         #[arg(long)]
@@ -1292,6 +1315,7 @@ pub fn main_with(args: Vec<OsString>, accounts: Option<&dyn Accounts>, net: Net)
     match rt.block_on(run(cli.cmd, json, accounts)) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) if e.is::<Reported>() => ExitCode::FAILURE,
+        Err(e) if e.is::<many::Partial>() => ExitCode::from(3),
         Err(e) => {
             if json {
                 match e.downcast_ref::<NoFormat>() {
@@ -1539,7 +1563,7 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
             let tool = mdm_tools::installed(&dir)
                 .ok_or_else(|| anyhow::anyhow!("yt-dlp is not installed (install-ytdlp)"))?;
             // The page's own declared video when yt-dlp read it generically (#1076).
-            let (looked, declared) = look_up_page(&tool.exe, &url, net_opts())?;
+            let (looked, declared, _) = look_up_page(&tool.exe, &url, net_opts())?;
             let v = match looked {
                 mdm_tools::resolve::Looked::Video(v) => v,
                 mdm_tools::resolve::Looked::List(l) => {
@@ -1671,6 +1695,8 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
             } else {
                 subs_arg(&subs, auto_subs, embed_subs)
             };
+            let subs_only = mdm_tools::resolve::subtitles_only(&format);
+            some_subs(subs_only, &subs)?;
             let dir = mdm_tools::tools_dir().ok_or_else(|| anyhow::anyhow!("no data folder"))?;
             let tool = mdm_tools::installed(&dir)
                 .ok_or_else(|| anyhow::anyhow!("yt-dlp is not installed (install-ytdlp)"))?;
@@ -1691,11 +1717,10 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
             if let Some(e) = p.error {
                 anyhow::bail!(e);
             }
-            let entries: Vec<_> = listing
+            let (gone, entries): (Vec<_>, Vec<_>) = listing
                 .entries_from(0)
                 .into_iter()
-                .filter(|e| !e.unavailable)
-                .collect();
+                .partition(|e| e.unavailable);
             // A folder named after the list, as the window makes it.
             let folder = output.join(mdm_engine::naming::sanitize(
                 p.title.as_deref().unwrap_or("playlist"),
@@ -1703,6 +1728,7 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
             std::fs::create_dir_all(&folder)?;
             let ext = match container {
                 mdm_tools::video::Container::Mkv => "mkv",
+                mdm_tools::video::Container::Mp4 if subs_only => "srt",
                 mdm_tools::video::Container::Mp4 => {
                     mdm_tools::resolve::mp3_quality(&format).map_or("mp4", |_| "mp3")
                 }
@@ -1710,64 +1736,74 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
             let n = entries.len();
             let last = entries.iter().map(|e| e.index).max().unwrap_or(0);
             let width = mdm_tools::playlist::number_width(p.total.unwrap_or(0).max(last));
-            let mut failed = 0;
-            for (i, e) in entries.iter().enumerate() {
-                let named = mdm_tools::playlist::fill(&name_template, e, width);
-                let name = format!("{}.{ext}", mdm_engine::naming::sanitize(&named));
-                let free = mdm_engine::naming::stem_destination(&folder, &name, |_| false);
-                let stem = free
-                    .file_stem()
-                    .map(|s| s.to_string_lossy().into_owned())
-                    .unwrap_or_else(|| "video".into());
-                let job = mdm_tools::video::VideoJob::start_with(
-                    &tool.exe,
-                    &e.url,
-                    &format,
+            let mut tally = many::Tally::new(json, n);
+            mdm_tools::subs::save_a_list(true);
+            // Subtitles are quick to ask for by the hundred: what an earlier run saved is not
+            // asked for again.
+            let mut saved = subs_only.then(|| {
+                many::Saved::open(
+                    mdm_ipc::data_dir(),
                     &folder,
-                    &stem,
-                    None,
-                    ffmpeg.as_deref(),
-                    None,
-                    &Default::default(),
-                    &subs,
-                    Vec::new(),
-                    None,
-                    Some(video_engine(connections, &e.url)),
-                    None,
-                    None,
-                    container,
-                )?;
-                let p = loop {
-                    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
-                    let p = job.progress();
-                    if p.state != mdm_tools::video::State::Running {
-                        break p;
-                    }
+                    wanted(&format, &subs, container),
+                )
+            });
+            for e in &entries {
+                let item = many::Item {
+                    index: e.index,
+                    url: e.url.clone(),
+                    title: Some(e.title.clone()),
                 };
-                let failure = p.failure();
-                match p.state {
-                    mdm_tools::video::State::Done(f) => {
-                        if json {
-                            emit(json!({ "event": "done", "index": e.index, "path": f }));
-                        } else {
-                            println!("[{}/{n}] saved {}", i + 1, f.display());
-                        }
+                let ended = if let Some(f) = saved.as_ref().and_then(|s| s.there(&e.url)) {
+                    many::Ended::AlreadySaved(f)
+                } else if many::given_up(&e.url) {
+                    many::Ended::NotTried
+                } else {
+                    let named = mdm_tools::playlist::fill(&name_template, e, width);
+                    let stem = saved
+                        .as_ref()
+                        .and_then(|s| s.begun(&e.url))
+                        .map_or_else(|| free_stem(&folder, &named, ext), str::to_owned);
+                    if let Some(s) = &mut saved {
+                        s.note(&e.url, &stem, None);
                     }
-                    other => {
-                        failed += 1;
-                        let why = failure.unwrap_or_else(|| format!("{other:?}"));
-                        if json {
-                            emit(json!({ "event": "failed", "index": e.index, "error": why }));
-                        } else {
-                            println!("[{}/{n}] failed: {} ({why})", i + 1, e.title);
-                        }
-                    }
-                }
+                    let job = mdm_tools::video::VideoJob::start_with(
+                        &tool.exe,
+                        &e.url,
+                        &format,
+                        &folder,
+                        &stem,
+                        None,
+                        ffmpeg.as_deref(),
+                        None,
+                        &Default::default(),
+                        &subs,
+                        Vec::new(),
+                        None,
+                        Some(video_engine(connections, &e.url)),
+                        None,
+                        None,
+                        container,
+                    )?;
+                    let ended =
+                        many::ended(follow(&job, json, Some(e.index), false).await, subs_only);
+                    note_saved(saved.as_mut(), &[&e.url], &stem, &ended);
+                    ended
+                };
+                tally.add(item, ended);
             }
-            if failed > 0 {
+            for e in gone {
+                tally.leave_out(many::Item {
+                    index: e.index,
+                    url: e.url,
+                    title: Some(e.title),
+                });
+            }
+            let failed = tally.failures();
+            let finished = tally.finish();
+            if failed > 0 && !subs_only {
                 anyhow::bail!("{failed} of {n} videos failed");
             }
-            Ok(())
+            finished
         }
         Cmd::TorrentCreate { path, output } => {
             let spawner = mdm_torrent::librqbit::spawn_utils::BlockingSpawner::new(1);
@@ -1896,6 +1932,8 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
         }
         Cmd::VideoGet {
             url,
+            from_file,
+            name_template,
             format,
             quality,
             output,
@@ -1909,12 +1947,36 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
         } => {
             mdm_tools::video::set_split_chapters(split_chapters);
             let subs = subs_arg(&subs, auto_subs, embed_subs);
+            some_subs(
+                format
+                    .as_deref()
+                    .is_some_and(mdm_tools::resolve::subtitles_only),
+                &subs,
+            )?;
             let dir = mdm_tools::tools_dir().ok_or_else(|| anyhow::anyhow!("no data folder"))?;
             let tool = mdm_tools::installed(&dir)
                 .ok_or_else(|| anyhow::anyhow!("yt-dlp is not installed (install-ytdlp)"))?;
+            if let Some(file) = from_file {
+                let urls = many::read_addresses(&file)?;
+                let ffmpeg = mdm_tools::ffmpeg::installed_or_bundled(&dir).map(|f| f.exe);
+                let asked = Asked {
+                    exe: tool.exe,
+                    ffmpeg,
+                    format,
+                    quality,
+                    output,
+                    subs,
+                    container,
+                    connections,
+                    name_template,
+                    json,
+                };
+                return asked.save_all(urls).await;
+            }
+            let url = url.unwrap_or_default();
             // The page's own declared video when yt-dlp read it generically (#1076): the one
             // downloaded, asked with the page as its Referer.
-            let (looked, declared) = look_up_page(&tool.exe, &url, net_opts())?;
+            let (looked, declared, page) = look_up_page(&tool.exe, &url, net_opts())?;
             let v = match looked {
                 mdm_tools::resolve::Looked::Video(v) => v,
                 mdm_tools::resolve::Looked::List(l) => {
@@ -1943,21 +2005,9 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
                 None => pick_quality(&v, &choices, quality, ffmpeg.is_some(), json)?,
             };
             let container = video_container(container, ffmpeg.is_some(), &format)?;
-            // A stem no file in the folder has, whatever the extension: yt-dlp takes any
-            // `<stem>.*` there as its own (#32). The extension only sizes the name.
-            let ext = if mdm_tools::resolve::subtitles_only(&format) {
-                "srt"
-            } else if container == mdm_tools::video::Container::Mkv {
-                "mkv"
-            } else {
-                mdm_tools::resolve::audio_conversion(&format).map_or("mp4", |a| a.format)
-            };
-            let name = format!("{}.{ext}", mdm_engine::naming::sanitize(&v.title));
-            let free = mdm_engine::naming::stem_destination(&output, &name, |_| false);
-            let stem = free
-                .file_stem()
-                .map(|s| s.to_string_lossy().into_owned())
-                .unwrap_or_else(|| "video".into());
+            let ext = saved_as(&format, container);
+            let named = page_name(&name_template, &page.json, &v.title, 0, 2);
+            let stem = free_stem(&output, &named, ext);
             let job = mdm_tools::video::VideoJob::start_with(
                 &tool.exe,
                 &address,
@@ -1977,112 +2027,56 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
                 None,
                 container,
             )?;
-            // The download's log as it comes (a quality not served falling back to the
-            // nearest, #94; a server given up), as the window's log has it.
-            let mut said = 0;
-            loop {
-                tokio::time::sleep(std::time::Duration::from_millis(500)).await;
-                let p = job.progress();
-                for (_, text) in p.events.iter().skip(said) {
+            let p = follow(&job, json, None, true).await;
+            let failure = p.failure();
+            match p.state {
+                mdm_tools::video::State::Done(f) => {
+                    // Subtitles the site refused: the video is saved all the same (#68).
                     if json {
-                        emit(json!({ "event": "note", "text": text }));
+                        emit(json!({
+                            "event": "done",
+                            "path": f,
+                            "subtitles": p.side_files,
+                            "subtitle_problems": many::problems_json(&p.sub_problems),
+                        }));
                     } else {
-                        eprintln!("\n{text}");
-                    }
-                }
-                said = p.events.len();
-                if json {
-                    emit(json!({
-                        "event": "progress",
-                        "downloaded": p.downloaded,
-                        "size": p.total,
-                        "speed": p.speed as u64,
-                    }));
-                } else {
-                    eprint!(
-                        "\r{} / {}  {:.0} KB/s      ",
-                        p.downloaded,
-                        p.total.map_or("?".into(), |t| t.to_string()),
-                        p.speed / 1024.0
-                    );
-                }
-                // The error below the progress line, not at its end.
-                if !json
-                    && matches!(
-                        p.state,
-                        mdm_tools::video::State::Failed(_) | mdm_tools::video::State::Stopped
-                    )
-                {
-                    eprintln!();
-                }
-                let failure = p.failure();
-                match p.state {
-                    mdm_tools::video::State::Running => {}
-                    mdm_tools::video::State::Done(f) => {
-                        // Subtitles the site refused: the video is saved all the same (#68).
-                        let problems: Vec<(String, String, String, bool)> = p
-                            .sub_problems
-                            .iter()
-                            .map(|s| {
-                                let why = match &s.reason {
-                                    mdm_tools::video::SubReason::TooManyRequests => {
-                                        "the site refused (too many requests)".to_owned()
-                                    }
-                                    mdm_tools::video::SubReason::Other(w) => w.clone(),
-                                };
-                                (s.code.clone(), s.name.clone(), why, s.beside)
-                            })
-                            .collect();
-                        if json {
-                            let problems: Vec<_> = problems
-                                .iter()
-                                .map(|(code, name, why, beside)| {
-                                    json!({ "code": code, "name": name, "reason": why, "beside": beside })
-                                })
-                                .collect();
-                            emit(json!({
-                                "event": "done",
-                                "path": f,
-                                "subtitles": p.side_files,
-                                "subtitle_problems": problems,
-                            }));
-                        } else {
-                            eprintln!();
-                            println!("saved {}", f.display());
-                            for s in &p.side_files {
-                                println!("saved {}", s.display());
-                            }
-                            for (code, name, why, beside) in problems {
-                                if beside {
-                                    println!(
-                                        "subtitles in {name} ({code}) came on a second try: beside the video, not in it"
-                                    );
-                                } else {
-                                    println!(
-                                        "subtitles in {name} ({code}) couldn't be downloaded: {why}"
-                                    );
-                                }
+                        eprintln!();
+                        println!("saved {}", f.display());
+                        for s in &p.side_files {
+                            println!("saved {}", s.display());
+                        }
+                        for s in &p.sub_problems {
+                            let (name, code) = (&s.name, &s.code);
+                            if s.beside {
+                                println!(
+                                    "subtitles in {name} ({code}) came on a second try: beside the video, not in it"
+                                );
+                            } else {
+                                println!(
+                                    "subtitles in {name} ({code}) couldn't be downloaded: {}",
+                                    many::why(s)
+                                );
                             }
                         }
-                        return Ok(());
                     }
-                    // A path yt-dlp couldn't make, too long for the system (#1102): said as such.
-                    mdm_tools::video::State::Failed(e)
-                        if let Some(path) = mdm_tools::video::too_long(&e) =>
-                    {
-                        anyhow::bail!(mdm_tools::proc::ProcError::PathTooLong(path))
-                    }
-                    // No format the page offers matched (#1240): with the ones it does.
-                    mdm_tools::video::State::Failed(e)
-                        if mdm_tools::servers::format_unavailable(&e) =>
-                    {
-                        anyhow::bail!(NoFormat::new(without_list_advice(&e), &v, &choices))
-                    }
-                    // yt-dlp's words, not `Failed("…")`, and what is wrong with MDM's own ffmpeg
-                    // when that is why (#3540).
-                    mdm_tools::video::State::Failed(e) => anyhow::bail!(failure.unwrap_or(e)),
-                    other => anyhow::bail!("{other:?}"),
+                    Ok(())
                 }
+                // A path yt-dlp couldn't make, too long for the system (#1102): said as such.
+                mdm_tools::video::State::Failed(e)
+                    if let Some(path) = mdm_tools::video::too_long(&e) =>
+                {
+                    anyhow::bail!(mdm_tools::proc::ProcError::PathTooLong(path))
+                }
+                // No format the page offers matched (#1240): with the ones it does.
+                mdm_tools::video::State::Failed(e)
+                    if mdm_tools::servers::format_unavailable(&e) =>
+                {
+                    anyhow::bail!(NoFormat::new(without_list_advice(&e), &v, &choices))
+                }
+                // yt-dlp's words, not `Failed("…")`, and what is wrong with MDM's own ffmpeg
+                // when that is why (#3540).
+                mdm_tools::video::State::Failed(e) => anyhow::bail!(failure.unwrap_or(e)),
+                other => anyhow::bail!("{other:?}"),
             }
         }
         Cmd::Status {
@@ -2168,7 +2162,329 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
     }
 }
 
-/// `video-get --subs` (#68): "none" (or nothing), "all", or language codes separated by commas.
+/// `video-get --help`'s examples of saving only subtitles.
+const SUBS_EXAMPLES: &str = "\
+Save only the subtitles, without the video:
+  misterdownloadmanager-cli video-get -f \"subs:\" --subs en --auto-subs -o . <address>
+
+The subtitles of many videos, each in its own language, their addresses in a file:
+  misterdownloadmanager-cli video-get -f \"subs:\" --subs original --name-template \"{title} [{id}]\" \
+-o . --from-file videos.txt";
+
+/// `--subs`: "original" (each video's own language) stands alone, since which subtitles it takes,
+/// the uploader's or the automatic ones, is each video's own.
+fn parse_subs(s: &str) -> Result<String, String> {
+    let mut langs = s.split(',').map(str::trim).filter(|l| !l.is_empty());
+    let original = |l: &str| l.eq_ignore_ascii_case(mdm_tools::video::ORIGINAL);
+    if langs.clone().any(original) && langs.nth(1).is_some() {
+        return Err("\"original\" can't be asked for together with other languages".into());
+    }
+    Ok(s.to_owned())
+}
+
+/// Only the subtitles asked for (`-f subs:`), and none named: said before anything is looked up.
+fn some_subs(subs_only: bool, subs: &mdm_tools::video::Subs) -> anyhow::Result<()> {
+    if subs_only && subs.langs.is_empty() {
+        anyhow::bail!(
+            "which subtitles? Add --subs with a language (en), \"original\" (the video's own) or \
+             \"all\" (the uploader's)"
+        );
+    }
+    Ok(())
+}
+
+/// What a list asks of each video, as [`many::Saved`] tells one ask from another.
+fn wanted(
+    format: &str,
+    subs: &mdm_tools::video::Subs,
+    container: mdm_tools::video::Container,
+) -> String {
+    format!(
+        "{format} {} auto={} embed={} {}",
+        subs.langs.join(","),
+        subs.automatic,
+        subs.embed,
+        container.ext()
+    )
+}
+
+/// The type of file `format` is saved as: it only sizes the name ([`free_stem`]).
+fn saved_as(format: &str, container: mdm_tools::video::Container) -> &'static str {
+    if mdm_tools::resolve::subtitles_only(format) {
+        "srt"
+    } else if container == mdm_tools::video::Container::Mkv {
+        "mkv"
+    } else {
+        mdm_tools::resolve::audio_conversion(format).map_or("mp4", |a| a.format)
+    }
+}
+
+/// The name `template` gives the video of the page looked up (`page`, yt-dlp's answer), not yet
+/// cleaned; `number`: its place in a list of numbers `width` digits wide (0: in none).
+fn page_name(template: &str, page: &[u8], title: &str, number: u64, width: usize) -> String {
+    let entry = mdm_tools::playlist::Entry {
+        index: number,
+        // The title the page declares for its video comes before yt-dlp's (#1076).
+        title: title.to_owned(),
+        ..mdm_tools::playlist::entry_of_page(page).unwrap_or_default()
+    };
+    mdm_tools::playlist::fill(template, &entry, width)
+}
+
+/// `named` as a file name in `folder`, without its type: a stem no file there has, whatever the
+/// extension, as yt-dlp takes any `<stem>.*` there as its own (#32). `ext` only sizes the name.
+fn free_stem(folder: &std::path::Path, named: &str, ext: &str) -> String {
+    let name = format!("{}.{ext}", mdm_engine::naming::sanitize(named));
+    mdm_engine::naming::stem_destination(folder, &name, |_| false)
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "video".into())
+}
+
+/// `ended` kept for the next run of the same list when the video was saved whole, under each of
+/// its addresses `pages`.
+fn note_saved(saved: Option<&mut many::Saved>, pages: &[&str], stem: &str, ended: &many::Ended) {
+    if let (
+        Some(saved),
+        many::Ended::Saved {
+            path,
+            side_files,
+            problems,
+        },
+    ) = (saved, ended)
+        && problems.iter().all(|p| p.beside)
+    {
+        let files: Vec<PathBuf> = std::iter::once(path).chain(side_files).cloned().collect();
+        for page in pages {
+            saved.note(page, stem, Some(&files));
+        }
+    }
+}
+
+/// Follow a video's download to its end: its log as it comes (a quality not served falling back
+/// to the nearest, #94; a server given up; a wait for a site), as the window's log has it, and
+/// with `progress` how far it is. `index`: its place in a list, for `--json`.
+async fn follow(
+    job: &mdm_tools::video::VideoJob,
+    json: bool,
+    index: Option<u64>,
+    progress: bool,
+) -> mdm_tools::video::Progress {
+    let event = |mut v: serde_json::Value| {
+        if let Some(i) = index {
+            v["index"] = i.into();
+        }
+        emit(v);
+    };
+    let mut said = 0;
+    loop {
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        let p = job.progress();
+        for (_, text) in p.events.iter().skip(said) {
+            if json {
+                event(json!({ "event": "note", "text": text }));
+            } else if progress {
+                eprintln!("\n{text}");
+            } else {
+                eprintln!("{text}");
+            }
+        }
+        said = p.events.len();
+        if progress && json {
+            event(json!({
+                "event": "progress",
+                "downloaded": p.downloaded,
+                "size": p.total,
+                "speed": p.speed as u64,
+            }));
+        } else if progress {
+            eprint!(
+                "\r{} / {}  {:.0} KB/s      ",
+                p.downloaded,
+                p.total.map_or("?".into(), |t| t.to_string()),
+                p.speed / 1024.0
+            );
+            // The error below the progress line, not at its end.
+            if matches!(
+                p.state,
+                mdm_tools::video::State::Failed(_) | mdm_tools::video::State::Stopped
+            ) {
+                eprintln!();
+            }
+        }
+        if p.state != mdm_tools::video::State::Running {
+            return p;
+        }
+    }
+}
+
+/// `video-get --from-file`: what is asked of each of its videos.
+struct Asked {
+    exe: PathBuf,
+    ffmpeg: Option<PathBuf>,
+    format: Option<String>,
+    quality: Option<Quality>,
+    output: PathBuf,
+    subs: mdm_tools::video::Subs,
+    container: mdm_tools::video::Container,
+    connections: u32,
+    name_template: String,
+    json: bool,
+}
+
+impl Asked {
+    /// Each of `urls` after the other, then how it went.
+    async fn save_all(&self, urls: Vec<String>) -> anyhow::Result<()> {
+        std::fs::create_dir_all(&self.output)
+            .with_context(|| format!("{} can't be made", self.output.display()))?;
+        let format = match (&self.format, self.quality) {
+            (Some(f), _) => f.clone(),
+            (None, q) => format!("{q:?}"),
+        };
+        let mut saved = many::Saved::open(
+            mdm_ipc::data_dir(),
+            &self.output,
+            wanted(&format, &self.subs, self.container),
+        );
+        let mut tally = many::Tally::new(self.json, urls.len());
+        mdm_tools::subs::save_a_list(true);
+        let width = mdm_tools::playlist::number_width(urls.len() as u64);
+        for (i, url) in urls.into_iter().enumerate() {
+            let mut item = many::Item {
+                index: i as u64 + 1,
+                url,
+                title: None,
+            };
+            let ended = if let Some(f) = saved.there(&item.url) {
+                many::Ended::AlreadySaved(f)
+            } else if many::given_up(&item.url) {
+                many::Ended::NotTried
+            } else {
+                match self.save(&mut item, width, &mut saved).await {
+                    Ok(ended) => ended,
+                    // One line of it: what the page offers instead is `video-info`'s to say.
+                    Err(e) => many::Ended::Failed(
+                        format!("{e:#}")
+                            .lines()
+                            .next()
+                            .unwrap_or_default()
+                            .to_owned(),
+                    ),
+                }
+            };
+            tally.add(item, ended);
+        }
+        tally.finish()
+    }
+
+    async fn save(
+        &self,
+        item: &mut many::Item,
+        width: usize,
+        saved: &mut many::Saved,
+    ) -> anyhow::Result<many::Ended> {
+        let web = url::Url::parse(&item.url)
+            .is_ok_and(|u| matches!(u.scheme(), "http" | "https") && u.has_host());
+        if !web {
+            anyhow::bail!("not a web address (https://...)");
+        }
+        let (looked, declared, page) = self.look_up(&item.url, item.index).await?;
+        let v = match looked {
+            mdm_tools::resolve::Looked::Video(v) => v,
+            mdm_tools::resolve::Looked::List(l) => {
+                anyhow::bail!("a list of videos ({}): playlist-get downloads it", l.title)
+            }
+        };
+        item.title = Some(v.title.clone());
+        // The same video under another address (a link with a time in it, a short one).
+        let own = mdm_tools::playlist::entry_of_page(&page.json).map(|e| e.url);
+        let own = own.unwrap_or_else(|| item.url.clone());
+        if let Some(f) = saved.there(&own) {
+            return Ok(many::Ended::AlreadySaved(f));
+        }
+        let (address, browser) = match &declared {
+            Some(d) => (d.address.clone(), d.browser(&Default::default())),
+            None => (item.url.clone(), Default::default()),
+        };
+        let merge = self.ffmpeg.is_some();
+        let format = match &self.format {
+            Some(f) => f.clone(),
+            None => {
+                let choices = mdm_tools::resolve::choices(&v, merge);
+                pick_quality(&v, &choices, self.quality, merge, self.json)?
+            }
+        };
+        let container = video_container(self.container, merge, &format)?;
+        let stem = match saved.begun(&own) {
+            Some(name) => name.to_owned(),
+            None => {
+                let named = page_name(&self.name_template, &page.json, &v.title, item.index, width);
+                free_stem(&self.output, &named, saved_as(&format, container))
+            }
+        };
+        saved.note(&own, &stem, None);
+        // The page as just read: the download doesn't ask the site for it a second time.
+        let slot = mdm_tools::video::InfoSlot::new(Instant::now());
+        slot.fill(page.json, page.without_cookies);
+        let job = mdm_tools::video::VideoJob::start_with(
+            &self.exe,
+            &address,
+            &format,
+            &self.output,
+            &stem,
+            None,
+            self.ffmpeg.as_deref(),
+            None,
+            &browser,
+            &self.subs,
+            Vec::new(),
+            Some(mdm_tools::video::Preloaded {
+                slot,
+                selector: format.clone(),
+                label: String::new(),
+                merge,
+            }),
+            Some(video_engine(self.connections, &address)),
+            None,
+            None,
+            container,
+        )?;
+        let subs_only = mdm_tools::resolve::subtitles_only(&format);
+        let p = follow(&job, self.json, Some(item.index), !subs_only).await;
+        let ended = many::ended(p, subs_only);
+        note_saved(Some(saved), &[&item.url, &own], &stem, &ended);
+        Ok(ended)
+    }
+
+    /// The page `url`, asked for again after a wait while its site says "too many requests".
+    async fn look_up(&self, url: &str, index: u64) -> anyhow::Result<LookedPage> {
+        let site = mdm_tools::subs::site_of(url);
+        let mut again = false;
+        loop {
+            let page = look_up_page(&self.exe, url, net_opts());
+            match &page {
+                Err(e) if mdm_tools::subs::too_many_requests(&e.to_string()) => {}
+                _ => return Ok(page?),
+            }
+            let mdm_tools::subs::Refused::Wait(wait) =
+                mdm_tools::video::refused_look_up(&site, again)
+            else {
+                return Ok(page?);
+            };
+            again = true;
+            let text = mdm_tools::subs::waits(wait);
+            if self.json {
+                emit(json!({ "event": "note", "text": text, "index": index }));
+            } else {
+                eprintln!("{text}");
+            }
+            tokio::time::sleep(wait).await;
+        }
+    }
+}
+
+/// `video-get --subs` (#68): "none" (or nothing), "all", "original", or language codes separated
+/// by commas.
 fn subs_arg(langs: &str, automatic: bool, embed: bool) -> mdm_tools::video::Subs {
     let langs: Vec<String> = langs
         .split(',')
@@ -2177,6 +2493,8 @@ fn subs_arg(langs: &str, automatic: bool, embed: bool) -> mdm_tools::video::Subs
         .map(|l| {
             if l.eq_ignore_ascii_case(mdm_tools::video::ALL_UPLOADERS) {
                 mdm_tools::video::ALL_UPLOADERS.to_owned()
+            } else if l.eq_ignore_ascii_case(mdm_tools::video::ORIGINAL) {
+                mdm_tools::video::ORIGINAL.to_owned()
             } else {
                 l.to_owned()
             }
@@ -2207,6 +2525,13 @@ fn video_engine(connections: u32, page: &str) -> mdm_tools::streams::Engine {
     }
 }
 
+/// A page looked up: what it is, the video it declares its own, and yt-dlp's answer as it came.
+type LookedPage = (
+    mdm_tools::resolve::Looked,
+    Option<mdm_tools::declared::Declared>,
+    mdm_tools::proc::LookedUp,
+);
+
 /// yt-dlp's look-up of the page `url` as the app's Download video window makes it (#1076): the
 /// video the page declares its own when yt-dlp read it generically, the page read through
 /// `opts` (`mdm_tools::declared::look_up`). On this runtime's thread, which it holds meanwhile.
@@ -2214,20 +2539,14 @@ fn look_up_page(
     exe: &std::path::Path,
     url: &str,
     opts: Options,
-) -> Result<
-    (
-        mdm_tools::resolve::Looked,
-        Option<mdm_tools::declared::Declared>,
-    ),
-    mdm_tools::proc::ProcError,
-> {
+) -> Result<LookedPage, mdm_tools::proc::ProcError> {
     let reader = mdm_tools::streams::Engine {
         handle: tokio::runtime::Handle::current(),
         opts,
     };
     tokio::task::block_in_place(|| {
         mdm_tools::declared::look_up(exe, url, &Default::default(), &reader)
-            .map(|(looked, _, declared)| (looked, declared))
+            .map(|(looked, page, declared)| (looked, declared, page))
     })
 }
 
@@ -2940,6 +3259,64 @@ fn torrent_source(s: &str) -> anyhow::Result<mdm_torrent::Source> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `video-get`'s options, as typed.
+    fn video_get(args: &[&str]) -> Result<Cmd, clap::Error> {
+        let typed = ["misterdownloadmanager-cli", "video-get"];
+        Cli::try_parse_from(typed.iter().chain(args)).map(|c| c.cmd)
+    }
+
+    #[test]
+    fn many_videos_come_from_a_file_or_one_from_its_address() {
+        match video_get(&["--from-file", "-", "-f", "subs:", "--subs", "original"]) {
+            Ok(Cmd::VideoGet {
+                url: None,
+                from_file: Some(f),
+                name_template,
+                ..
+            }) => {
+                assert_eq!(f, PathBuf::from("-"));
+                assert_eq!(name_template, "{title}", "the name as it was");
+            }
+            _ => panic!("a file of addresses is taken"),
+        }
+        assert!(video_get(&["https://v.example/1"]).is_ok());
+        assert!(video_get(&[]).is_err(), "one of them is needed");
+        assert!(video_get(&["https://v.example/1", "--from-file", "a.txt"]).is_err());
+    }
+
+    /// `--subs original`: a word of its own, whatever its case, never beside a language; and
+    /// only the subtitles asked for with none named is said at once.
+    #[test]
+    fn the_videos_own_language_stands_alone() {
+        let own = subs_arg("Original", false, false);
+        assert_eq!(own.langs, [mdm_tools::video::ORIGINAL]);
+        for (typed, ok) in [("original", true), ("en,fr", true), ("original,en", false)] {
+            let got = video_get(&["https://v.example/1", "--subs", typed]);
+            assert_eq!(got.is_ok(), ok, "{typed}");
+        }
+        assert!(some_subs(true, &own).is_ok());
+        assert!(some_subs(true, &subs_arg("none", false, false)).is_err());
+        assert!(some_subs(false, &subs_arg("none", false, false)).is_ok());
+    }
+
+    #[test]
+    fn a_videos_name_can_hold_its_id() {
+        let page = br#"{"id": "abc123", "title": "Talk", "channel": "Lab",
+            "webpage_url": "https://v.example/abc123", "upload_date": "20261206"}"#;
+        let name = |t: &str| page_name(t, page, "Talk", 0, 2);
+        assert_eq!(name("{title}"), "Talk");
+        assert_eq!(name("{title} [{id}]"), "Talk [abc123]");
+        assert_eq!(
+            name("{number} - {title}"),
+            "Talk",
+            "one video has no number"
+        );
+        assert_eq!(
+            page_name("{number} - {title}", page, "Talk", 7, 2),
+            "07 - Talk"
+        );
+    }
 
     /// #1556: `--proxy` takes none, system or a proxy's address (http, https, socks5, socks5h,
     /// socks4, socks4a; http when none is written); a user name in the address with the password

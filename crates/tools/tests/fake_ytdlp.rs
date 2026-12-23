@@ -98,7 +98,8 @@ fn main() -> ExitCode {
 }
 
 /// What the fake does, from a file beside the output: `refuse-always` (English is refused every
-/// time) or `refuse-once` (the first time only).
+/// time) or `refuse-once` (the first time only; `refuse-for:<seconds>`: so, with the site's
+/// `Retry-After`). `overlap`: subtitles whose lines stay until after the next one came.
 fn mode(dir: &Path) -> String {
     std::fs::read_to_string(dir.join("mode.txt")).unwrap_or_default()
 }
@@ -144,6 +145,10 @@ fn out_bytes(b: &[u8]) {
 const PAGE: &str = r#"{"title": "Talk", "language": "ru", "formats": [
     {"format_id": "18", "ext": "mp4", "height": 360, "vcodec": "avc1", "acodec": "mp4a"}],
     "automatic_captions": {"en": [{"name": "English"}], "ru": [{"name": "Russian"}]}}"#;
+
+/// Automatic subtitles as YouTube gives them: a line stays on under the next one.
+const OVERLAPPING: &str = "1\n00:00:00,000 --> 00:00:05,000\nfirst\n\n\
+2\n00:00:02,000 --> 00:00:07,000\nsecond\n\n3\n00:00:09,000 --> 00:00:10,000\nthird\n";
 
 fn fake_ytdlp() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -665,11 +670,30 @@ fn fake_ytdlp() -> ExitCode {
         std::thread::sleep(Duration::from_secs(secs.trim().parse().unwrap_or(1)));
     }
     let langs = after("--sub-langs").unwrap_or_default();
+    // Which subtitles each run asked for, for the checks.
+    if !langs.is_empty() {
+        use std::io::Write;
+        let of = |flag: &'static str| if has(flag) { flag } else { "" };
+        let mut asked = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(dir.join("subs-asked.txt"))
+            .unwrap();
+        let (own, auto) = (of("--write-subs"), of("--write-auto-subs"));
+        writeln!(asked, "{langs} {own}{auto}").unwrap();
+    }
     for lang in langs.split(',').filter(|l| !l.is_empty()) {
         let refused = lang == "en" && (mode == "refuse-always" || tried == 0);
         if refused {
             let why =
                 "Unable to download video subtitles for 'en': HTTP Error 429: Too Many Requests";
+            // What `--print-traffic` adds: the site's answer, on the output.
+            if let Some(secs) = mode.strip_prefix("refuse-for:")
+                && has("--print-traffic")
+            {
+                println!("reply: 'HTTP/1.1 429 Too Many Requests\\r\\n'");
+                println!("header: Retry-After: {}", secs.trim());
+            }
             if has("--ignore-errors") {
                 eprintln!("WARNING: {why}");
                 continue;
@@ -678,7 +702,12 @@ fn fake_ytdlp() -> ExitCode {
             return ExitCode::FAILURE;
         }
         let file = template.replace("%(ext)s", &format!("{lang}.srt"));
-        std::fs::write(file, "1\n00:00:00,000 --> 00:00:01,000\nHello\n").unwrap();
+        let text = if mode == "overlap" {
+            OVERLAPPING
+        } else {
+            "1\n00:00:00,000 --> 00:00:01,000\nHello\n"
+        };
+        std::fs::write(file, text).unwrap();
     }
     // #569: the format asked for, for the checks.
     std::fs::write(dir.join("format.txt"), &format).unwrap();
@@ -1790,13 +1819,34 @@ fn download_as(
     selector: &str,
     stem: &str,
 ) -> (mdm_tools::video::Progress, Vec<String>, tempfile::TempDir) {
+    download_page(me, mode, subs, selector, stem, None)
+}
+
+/// The same, of the page `page` (yt-dlp's JSON) instead of the fake's own.
+fn download_page(
+    me: &Path,
+    mode: &str,
+    subs: &Subs,
+    selector: &str,
+    stem: &str,
+    page: Option<&str>,
+) -> (mdm_tools::video::Progress, Vec<String>, tempfile::TempDir) {
     let tools = tempfile::tempdir().unwrap();
     let out = tempfile::tempdir().unwrap();
+    if let Some(page) = page {
+        std::fs::write(tools.path().join("page.json"), page).unwrap();
+    }
     std::fs::write(out.path().join("mode.txt"), mode).unwrap();
     let exe = fake_in(me, tools.path());
+    // A site that asks for hours is one of its own: every later check would wait for it.
+    let page_address = if mode == "refuse-for:7200" {
+        "https://busy.example/talk"
+    } else {
+        "https://video.example/talk"
+    };
     let job = VideoJob::start(
         &exe,
-        "https://video.example/talk",
+        page_address,
         selector,
         out.path(),
         stem,
@@ -2188,6 +2238,140 @@ fn subs_only_checks(me: &Path) {
         .collect();
     assert_eq!(side, ["Talk.ru.srt"]);
 
+    // Each video's own language: the one its page says it is in, automatic when the uploader
+    // gave none in it; never the first of the list, nor the uploader's translation.
+    let asked = |out: &tempfile::TempDir| {
+        std::fs::read_to_string(out.path().join("subs-asked.txt")).unwrap_or_default()
+    };
+    let own = Subs {
+        langs: vec![mdm_tools::video::ORIGINAL.into()],
+        automatic: false,
+        embed: false,
+    };
+    let page = |language: &str, subtitles: &str| {
+        format!(
+            r#"{{"title": "Talk", {language} "formats": [{{"format_id": "18", "ext": "mp4",
+            "height": 360, "vcodec": "avc1", "acodec": "mp4a"}}], "subtitles": {{{subtitles}}},
+            "automatic_captions": {{"en-orig": [{{"name": "English (Original)"}}],
+            "pt-orig": [{{"name": "Portuguese (Original)"}}], "pt": [{{"name": "Portuguese"}}],
+            "en": [{{"name": "English"}}]}}}}"#
+        )
+    };
+    let dubbed = page(r#""language": "pt","#, r#""en": [{"name": "English"}]"#);
+    let (p, files, out) = download_page(me, "", &own, SUBS_ONLY, "Talk", Some(&dubbed));
+    assert!(matches!(p.state, State::Done(_)), "{:?}", p.state);
+    assert_eq!(files, ["Talk.pt-orig.srt"]);
+    assert_eq!(asked(&out), "pt-orig --write-auto-subs\n");
+    let given = page(r#""language": "pt","#, r#""pt": [{"name": "Portuguese"}]"#);
+    let (_p, files, out) = download_page(me, "", &own, SUBS_ONLY, "Talk", Some(&given));
+    assert_eq!(files, ["Talk.pt.srt"], "the uploader's own first");
+    assert_eq!(asked(&out), "pt --write-subs\n");
+    // Its page doesn't say: said, and one taken.
+    let (p, files, _o) = download_page(me, "", &own, SUBS_ONLY, "Talk", Some(&page("", "")));
+    assert_eq!(files.len(), 1, "{files:?}");
+    let log = log_of(&p);
+    assert!(
+        log.iter()
+            .any(|t| t.starts_with("The site doesn't say which language the video is in")),
+        "{log:?}"
+    );
+    // In a language it has none in: nothing is asked for, nothing saved, said as "none".
+    let other = page(r#""language": "ja","#, "");
+    let (p, files, out) = download_page(me, "", &own, SUBS_ONLY, "Talk", Some(&other));
+    assert_eq!(
+        p.state,
+        State::Failed("No subtitles were saved: none in the video's own language (ja)".into())
+    );
+    assert!(files.is_empty(), "{files:?}");
+    assert_eq!(asked(&out), "");
+    // Beside a video too.
+    let (_p, files, _o) = download_page(me, "", &own, "b", "Talk", Some(&dubbed));
+    assert_eq!(files, ["Talk.mp4", "Talk.pt-orig.srt"]);
+
+    // The site's automatic lines end when the next one comes; the uploader's stay as given.
+    let text =
+        |out: &tempfile::TempDir| std::fs::read_to_string(out.path().join("Talk.ru.srt")).unwrap();
+    let (_p, _f, out) = download_as(me, "overlap", &subs(&["ru"]), SUBS_ONLY, "Talk");
+    assert_eq!(
+        text(&out),
+        OVERLAPPING.replace("--> 00:00:05,000", "--> 00:00:02,000")
+    );
+    let uploaders = Subs {
+        automatic: false,
+        ..subs(&["ru"])
+    };
+    let (_p, _f, out) = download_as(me, "overlap", &uploaders, SUBS_ONLY, "Talk");
+    assert_eq!(text(&out), OVERLAPPING);
+
+    // Spoken in Urdu, with only YouTube's translation into it: said, and nothing asked for.
+    let urdu = include_str!("fixtures/youtube-subs-urdu.json");
+    let (p, files, out) = download_page(me, "", &own, SUBS_ONLY, "Talk", Some(urdu));
+    assert_eq!(
+        p.state,
+        State::Failed(
+            "No subtitles were saved: none in the video's own language (ur), only the site's machine translation".into()
+        )
+    );
+    assert!(files.is_empty(), "{files:?}");
+    assert_eq!(asked(&out), "");
+
+    // A list: a video refused is set aside at once, the others go on. The third in a row means
+    // that the site slows MDM down: then it waits as long as the site asks, says so, and asks
+    // again.
+    mdm_tools::subs::save_a_list(true);
+    let en = subs(&["en"]);
+    let waits = |p: &mdm_tools::video::Progress| -> Vec<String> {
+        let log = log_of(p).into_iter();
+        log.filter(|t| t.contains("asking again in")).collect()
+    };
+    for _ in 0..2 {
+        let (p, files, out) = download_as(me, "refuse-for:4", &en, SUBS_ONLY, "Talk");
+        match &p.state {
+            State::Failed(e) => assert!(e.contains("too many requests"), "{e}"),
+            other => panic!("set aside: {other:?}"),
+        }
+        assert!(files.is_empty() && waits(&p).is_empty(), "{p:?}");
+        assert_eq!(asked(&out).lines().count(), 1, "asked for once");
+    }
+    let started = Instant::now();
+    let (p, files, _o) = download_as(me, "refuse-for:4", &en, SUBS_ONLY, "Talk");
+    assert_eq!(files, ["Talk.en.srt"], "{:?}", p.state);
+    assert!(started.elapsed() >= Duration::from_secs(4));
+    assert_eq!(
+        waits(&p),
+        ["The site refused several videos in a row (too many requests): asking again in 4 s"]
+    );
+    // It asks for hours: given up on, the next video not even asked for by a list.
+    for n in 1..=3 {
+        assert!(!mdm_tools::subs::gave_up("busy.example"), "{n}");
+        let (_p, files, _o) = download_as(me, "refuse-for:7200", &en, SUBS_ONLY, "Talk");
+        assert!(files.is_empty(), "{files:?}");
+    }
+    assert!(mdm_tools::subs::gave_up("busy.example"));
+    // A translation refused, however often, is no sign of that.
+    let translation = page(r#""language": "pt","#, "").replace(
+        r#""en": [{"name": "English"}]"#,
+        r#""en": [{"name": "English", "url": "https://www.youtube.com/api/timedtext?lang=pt&tlang=en"}]"#,
+    );
+    for _ in 0..4 {
+        let (p, files, _o) = download_page(
+            me,
+            "refuse-always",
+            &en,
+            SUBS_ONLY,
+            "Talk",
+            Some(&translation),
+        );
+        assert!(files.is_empty() && waits(&p).is_empty(), "{:?}", p.state);
+        let log = log_of(&p);
+        assert!(
+            log.iter()
+                .any(|t| t.contains("en (the site's machine translation)")),
+            "{log:?}"
+        );
+    }
+    mdm_tools::subs::save_a_list(false);
+
     // Refused once: asked again after the pause, as beside a video.
     let (p, files, _o) = download_as(me, "refuse-once", &subs(&["en"]), SUBS_ONLY, "Talk");
     assert!(matches!(p.state, State::Done(_)), "{:?}", p.state);
@@ -2200,6 +2384,11 @@ fn subs_only_checks(me: &Path) {
         other => panic!("nothing saved: {other:?}"),
     }
     assert!(files.is_empty(), "{files:?}");
+    let log = log_of(&p);
+    let again = log
+        .iter()
+        .filter(|t| t.starts_with("Asking for the subtitles again"));
+    assert_eq!(again.count(), 1, "{log:?}");
 }
 
 fn job_checks(me: &Path) {

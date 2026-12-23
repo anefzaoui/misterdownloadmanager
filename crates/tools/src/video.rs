@@ -11,6 +11,7 @@
 //! them, saves the subtitles and the metadata as after its own download. What the engine can't
 //! download (a live stream, RTMP…) yt-dlp downloads itself, as before.
 
+use crate::subs::Refused;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
@@ -309,7 +310,8 @@ impl SubsRetry {
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct Subs {
-    /// yt-dlp's language codes, or [`ALL_UPLOADERS`] alone for every one the uploader gave.
+    /// yt-dlp's language codes, [`ALL_UPLOADERS`] alone for every one the uploader gave, or
+    /// [`ORIGINAL`] alone for the video's own language.
     pub langs: Vec<String>,
     /// The site's automatic captions rather than the uploader's.
     pub automatic: bool,
@@ -372,6 +374,121 @@ fn container_args(container: Container, video: bool) -> Vec<String> {
 
 /// `Subs::langs` for all of the uploader's subtitles.
 pub const ALL_UPLOADERS: &str = "all";
+
+/// `Subs::langs` for the subtitles in each video's own language, alone in it: the uploader's,
+/// else the site's automatic ones ([`crate::resolve::own_subs`]), whatever `Subs::automatic`
+/// says. Known once the page is looked up ([`take_own_subs`]). Not a language's code.
+pub const ORIGINAL: &str = "original";
+
+/// Why a download of the subtitles alone failed: the page has none of those asked for.
+pub const NO_SUBTITLES: &str = "No subtitles were saved: the site gave none of those chosen";
+
+/// The same, when the video's own language was asked for ([`ORIGINAL`]): how its reason begins.
+pub const NONE_OWN: &str = "none in the video's own language";
+
+/// [`NO_SUBTITLES`], or why the site didn't give those it has (`problems`).
+fn nothing_saved(problems: &[SubProblem]) -> String {
+    match problems.first().map(|p| &p.reason) {
+        None => NO_SUBTITLES.into(),
+        Some(why) => format!("No subtitles were saved: {}", english(why)),
+    }
+}
+
+/// The interface's language, for a video whose page doesn't say which one it is in.
+static INTERFACE: std::sync::RwLock<String> = std::sync::RwLock::new(String::new());
+
+/// The language [`ORIGINAL`] takes when a page doesn't say the video's (English until told).
+pub fn set_interface_language(code: &str) {
+    // Told at every frame: written only when it changed.
+    if *INTERFACE.read().unwrap_or_else(|e| e.into_inner()) != code {
+        code.clone_into(&mut INTERFACE.write().unwrap_or_else(|e| e.into_inner()));
+    }
+}
+
+/// yt-dlp's arguments `ours` with [`ORIGINAL`] replaced by the language of the page looked up
+/// (`info`); whether those are the site's automatic ones. An error: the page has none, and why.
+fn take_own_subs(
+    ours: &mut Vec<String>,
+    info: &serde_json::Value,
+    progress: &Mutex<Progress>,
+) -> Result<bool, Vec<SubProblem>> {
+    use crate::resolve::OwnSubs;
+    let interface = INTERFACE.read().unwrap_or_else(|e| e.into_inner()).clone();
+    let wanted = if interface.is_empty() {
+        "en"
+    } else {
+        &interface
+    };
+    let own = crate::resolve::parse(info.to_string().as_bytes()).map_or(OwnSubs::None(None), |v| {
+        crate::resolve::own_subs(&v, wanted)
+    });
+    let sub = match own {
+        OwnSubs::Found(s) => s,
+        OwnSubs::Unsaid(s) => {
+            note(
+                progress,
+                format!(
+                    "The site doesn't say which language the video is in: taking the subtitles in {}",
+                    s.name
+                ),
+            );
+            s
+        }
+        OwnSubs::None(None) => return Err(Vec::new()),
+        OwnSubs::None(Some(spoken)) => {
+            let listed = translated(info, &spoken);
+            let only = if listed {
+                ", only the site's machine translation"
+            } else {
+                ""
+            };
+            return Err(vec![SubProblem {
+                name: sub_name(info, &spoken),
+                reason: SubReason::Other(format!("{NONE_OWN} ({spoken}){only}")),
+                code: spoken,
+                beside: false,
+            }]);
+        }
+    };
+    ours.retain(|a| a != "--write-subs" && a != "--write-auto-subs");
+    if let Some(code) = ours
+        .iter()
+        .position(|a| a == "--sub-langs")
+        .and_then(|i| ours.get_mut(i + 1))
+    {
+        *code = sub.code;
+    }
+    // `--embed-subs` alone fetches the uploader's (`subtitle_args`).
+    if sub.automatic {
+        ours.push("--write-auto-subs".into());
+    } else if !ours.iter().any(|a| a == "--embed-subs") {
+        ours.push("--write-subs".into());
+    }
+    Ok(sub.automatic)
+}
+
+/// Are the page's (`info`) subtitles in `code` the site's machine translation of others?
+fn translated(info: &serde_json::Value, code: &str) -> bool {
+    info["automatic_captions"][code]
+        .as_array()
+        .is_some_and(|files| {
+            files.iter().any(|f| {
+                f["url"]
+                    .as_str()
+                    .is_some_and(crate::resolve::is_translation)
+            })
+        })
+}
+
+/// The site's automatic subtitles saved beside `video`, each line gone when the next one comes
+/// ([`crate::subs::end_lines_in_turn`]).
+fn tidy_automatic(video: &Path) {
+    for f in side_files(video) {
+        if f.extension().is_some_and(|e| e.eq_ignore_ascii_case("srt")) {
+            crate::subs::end_lines_in_turn(&f);
+        }
+    }
+}
 
 /// The files subtitles are saved as.
 const SUB_EXTS: [&str; 4] = ["srt", "vtt", "ass", "ttml"];
@@ -1306,7 +1423,8 @@ impl InfoSlot {
 /// The browser's quality menu's look-up for the download chosen there (its first run only):
 /// the look-up, and the choice as the menu offered it (MDM's selector, its label, untranslated,
 /// and whether the menu's list had merged qualities). The page yt-dlp read must offer that very
-/// choice, or the run looks the page up itself.
+/// choice, or the run looks the page up itself. An empty label: the page was read for this very
+/// download (the command line's lists), whatever its selector.
 pub struct Preloaded {
     pub slot: InfoSlot,
     pub selector: String,
@@ -1332,6 +1450,9 @@ pub fn check_servers_with(alive: fn(&str) -> bool, serves: fn(&str) -> bool) {
 /// the menu offered that very choice from it.
 fn offered(json: &[u8], selector: &str, label: &str, merge: bool) -> Option<serde_json::Value> {
     let video = crate::resolve::parse(json)?;
+    if label.is_empty() {
+        return serde_json::from_slice(json).ok();
+    }
     let same = |c: &crate::resolve::Choice| c.selector == selector && c.label == label;
     let languages = crate::resolve::sound_languages(&video);
     let found = crate::resolve::choices(&video, merge).iter().any(same)
@@ -2993,10 +3114,8 @@ fn supervise(
                             let mut p = progress.lock().unwrap();
                             if p.state != State::Stopped {
                                 p.speed = 0.0;
-                                p.state = State::Failed(
-                                    "No subtitles were saved: the site gave none of those chosen"
-                                        .into(),
-                                );
+                                p.state = State::Failed(nothing_saved(&problems));
+                                p.sub_problems = problems;
                             }
                             return;
                         }
@@ -3498,6 +3617,8 @@ struct Ran {
     /// The quality it chose (`MDMQ`).
     quality: Option<String>,
     warnings: Vec<String>,
+    /// The `Retry-After` the site gave ([`TRAFFIC`]'s runs only).
+    retry_after: Option<std::time::Duration>,
     /// What it said when it failed.
     failure: String,
     /// The merge's file when yt-dlp said it merges next and never that it was done.
@@ -3566,6 +3687,7 @@ fn run(
     let mut saved = None;
     let mut chapters: Vec<PathBuf> = Vec::new();
     let mut quality = None;
+    let mut retry_after = None;
     progress.lock().unwrap().merging = None;
     // The merge's file, once yt-dlp says it's next; watched until the reading ends.
     let merged: Mutex<Option<PathBuf>> = Mutex::new(None);
@@ -3622,6 +3744,8 @@ fn run(
                     m.quality(rest);
                 }
                 quality = Some(rest.trim().to_owned());
+            } else if let Some(wait) = crate::subs::retry_after(line) {
+                retry_after = Some(wait);
             } else if let Some(rest) = line.strip_prefix("MDMP ")
                 && let Some(m) = meter.as_deref_mut()
             {
@@ -3688,6 +3812,7 @@ fn run(
         chapters,
         quality,
         warnings,
+        retry_after,
         failure,
         merging,
     }))
@@ -3964,6 +4089,19 @@ fn named_for_content(f: PathBuf) -> PathBuf {
     }
 }
 
+/// `site` refused a page's look-up ("too many requests"; `again`: of the same page as before):
+/// what to do ([`crate::subs::refused`]).
+pub fn refused_look_up(site: &str, again: bool) -> crate::subs::Refused {
+    crate::subs::refused(site, again, None, subs_retry_delay())
+}
+
+/// Wait `wait` before `site`, which slows MDM down, is asked again, said in the log; false when
+/// the download was stopped meanwhile.
+fn wait_refused(site: &str, wait: std::time::Duration, progress: &Mutex<Progress>) -> bool {
+    note(progress, crate::subs::waits(wait));
+    pause(wait, progress) && crate::subs::wait_turn(site, |d| pause(d, progress))
+}
+
 /// Wait `d`, or less if the download is stopped meanwhile (false then).
 fn pause(d: std::time::Duration, progress: &Mutex<Progress>) -> bool {
     let end = std::time::Instant::now() + d;
@@ -4019,21 +4157,42 @@ fn attempt(
 ) -> Attempt {
     let failed = |error: String, rerouted: bool| Attempt::Failed { error, rerouted };
     cookies.droppable.set(false);
+    // Subtitles only (#2542): no stream is asked for, by the engine or by yt-dlp.
+    let subs_only = saves_subtitles_only(ours);
+    let site = crate::subs::site_of(url);
     // Each run reads its page first (or waits for the look-up it was chosen from).
     progress.lock().unwrap().starting = false;
     let page = match preloaded.and_then(|p| preloaded_page(p, progress)) {
         Some(page) => {
             tracing::info!("a video download starts from the look-up it was chosen from");
-            note(
-                progress,
-                "Started from the look-up it was chosen from, without reading the page again"
-                    .into(),
-            );
+            if preloaded.is_some_and(|p| !p.label.is_empty()) {
+                note(
+                    progress,
+                    "Started from the look-up it was chosen from, without reading the page again"
+                        .into(),
+                );
+            }
             Ok(page)
         }
         // Stopped while waiting for it: nothing more to do.
         None if progress.lock().unwrap().state == State::Stopped => return Attempt::Stopped,
-        None => look_up(exe, url, &cookies.args(browser), Some(progress)),
+        None => {
+            let mut again = false;
+            loop {
+                let page = look_up(exe, url, &cookies.args(browser), Some(progress));
+                // Of many videos' subtitles, the page itself may be what the site refuses.
+                match &page {
+                    Err(e) if subs_only && crate::subs::too_many_requests(e) => {
+                        match refused_look_up(&site, again) {
+                            Refused::Wait(d) if wait_refused(&site, d, progress) => again = true,
+                            Refused::Wait(_) => return Attempt::Stopped,
+                            Refused::One | Refused::GiveUp(_) => break page,
+                        }
+                    }
+                    _ => break page,
+                }
+            }
+        }
     };
     let mut info = match page {
         Ok((v, without_cookies)) => {
@@ -4072,6 +4231,45 @@ fn attempt(
     }
     // The site's pictures of the video, for a sound's cover once it is saved (#1962).
     let thumbs = crate::cover::candidates(&info);
+    // The subtitles in the video's own language: which that is, the page says.
+    let mut automatic = ours.iter().any(|a| a == "--write-auto-subs");
+    let own_retry;
+    let mut retry = retry;
+    if ours
+        .windows(2)
+        .any(|a| a[0] == "--sub-langs" && a[1] == ORIGINAL)
+    {
+        match take_own_subs(&mut ours, &info, progress) {
+            Ok(auto) => {
+                automatic = auto;
+                own_retry = retry.map(|r| SubsRetry {
+                    automatic: auto,
+                    ..r.clone()
+                });
+                retry = own_retry.as_ref();
+            }
+            // Nothing to ask for: `supervise` finds none saved, and says so.
+            Err(why) if subs_only => {
+                return match template_of(&ours) {
+                    Some((dir, stem)) => Attempt::Done(
+                        dir.join(format!("{stem}.srt")),
+                        why,
+                        None,
+                        None,
+                        Vec::new(),
+                        thumbs,
+                    ),
+                    None => failed(NO_SUBTITLES.into(), false),
+                };
+            }
+            // yt-dlp finds no such language, and saves the video without.
+            Err(why) => {
+                for p in &why {
+                    note(progress, format!("No subtitles: {}", english(&p.reason)));
+                }
+            }
+        }
+    }
     let (ours, browser) = (&ours[..], &browser[..]);
     let changed = moved(&mut info, dead, reroute);
     for (gone, alt) in &changed.swaps {
@@ -4121,8 +4319,6 @@ fn attempt(
     // A live stream, as this run finds it (the page says so, or the engine), never as an
     // earlier run did: this run's yt-dlp records it.
     let mut live = crate::streams::is_live(&info);
-    // Subtitles only (#2542): no stream is asked for, by the engine or by yt-dlp.
-    let subs_only = saves_subtitles_only(ours);
     if let Some(e) = engine.filter(|_| part.is_none() && !subs_only) {
         // With the run's selector: the nearest quality once the chosen one wasn't offered
         // (#94), or the engine would ask for that one again (#1240).
@@ -4176,6 +4372,10 @@ fn attempt(
         && let Err(e) = set_aside_recordings(ours, progress)
     {
         return Attempt::Blocked(e);
+    }
+    // One video's subtitles after another's, never all at once.
+    if subs_only && !crate::subs::wait_turn(&site, |d| pause(d, progress)) {
+        return Attempt::Stopped;
     }
     let ran = match run(
         exe,
@@ -4291,49 +4491,94 @@ fn attempt(
         _ => return failed(ran.failure, rerouted),
     };
     let refused = subtitle_failures(&ran.warnings);
-    if refused.is_empty() {
-        return Attempt::Done(
+    let throttled =
+        |f: &[(String, SubReason)]| f.iter().any(|(_, r)| *r == SubReason::TooManyRequests);
+    if subs_only && !throttled(&refused) && !side_files(&video).is_empty() {
+        crate::subs::answered(&site);
+    }
+    let stopped = |video: PathBuf| {
+        Attempt::Done(
             video,
             Vec::new(),
-            quality,
+            quality.clone(),
             live.clone(),
             chapter_files.clone(),
-            thumbs,
-        );
+            thumbs.clone(),
+        )
+    };
+    if refused.is_empty() {
+        if automatic {
+            tidy_automatic(&video);
+        }
+        return stopped(video);
     }
     for (code, why) in &refused {
+        let which = if translated(&info, code) {
+            " (the site's machine translation)"
+        } else {
+            ""
+        };
         note(
             progress,
             format!(
-                "Subtitles in {code} couldn't be downloaded: {}",
+                "Subtitles in {code}{which} couldn't be downloaded: {}",
                 english(why)
             ),
         );
     }
-    // Once more after a pause, for the ones refused (a site limiting requests often gives them
+    // Asked again after a pause, for the ones refused (a site limiting requests often gives them
     // a little later).
     let mut still = refused.clone();
-    if let Some(r) = retry {
-        let delay = subs_retry_delay();
-        note(
-            progress,
-            format!("Asking for the subtitles again in {} s", delay.as_secs()),
-        );
-        if !pause(delay, progress) {
-            return Attempt::Done(
-                video,
-                Vec::new(),
-                quality,
-                live.clone(),
-                chapter_files.clone(),
-                thumbs.clone(),
+    let mut after = ran.retry_after;
+    let mut again = false;
+    while let Some(r) = retry {
+        // A machine translation refused says nothing of the site: YouTube refuses some always.
+        let counts = still
+            .iter()
+            .any(|(c, why)| *why == SubReason::TooManyRequests && !translated(&info, c));
+        let said = if subs_only && counts {
+            crate::subs::refused(&site, again, after, subs_retry_delay())
+        } else {
+            Refused::One
+        };
+        if let Refused::Wait(d) = said {
+            if !wait_refused(&site, d, progress) {
+                return stopped(video);
+            }
+        } else if let Refused::GiveUp(asked) = said {
+            if let Some(d) = asked {
+                note(
+                    progress,
+                    format!(
+                        "The site asks to wait {} minutes: not waited for",
+                        d.as_secs().div_ceil(60)
+                    ),
+                );
+            }
+            break;
+        } else if again || (subs_only && crate::subs::listed()) {
+            // Asked twice already, or set aside for the list's next video.
+            break;
+        } else {
+            let delay = subs_retry_delay();
+            note(
+                progress,
+                format!("Asking for the subtitles again in {} s", delay.as_secs()),
             );
+            if !pause(delay, progress) {
+                return stopped(video);
+            }
         }
-        let codes: Vec<String> = refused.iter().map(|(c, _)| c.clone()).collect();
+        again = true;
+        let codes: Vec<String> = still.iter().map(|(c, _)| c.clone()).collect();
+        let mut args = r.args(&codes);
+        if subs_only {
+            args.push(TRAFFIC.into());
+        }
         match run(
             exe,
             url,
-            &cookies.args(&r.args(&codes)),
+            &cookies.args(&args),
             &file,
             progress,
             child,
@@ -4342,21 +4587,25 @@ fn attempt(
             false,
             None,
         ) {
-            Ok(Some(again)) if again.status.as_ref().is_ok_and(|s| s.success()) => {
-                still = subtitle_failures(&again.warnings);
+            Ok(Some(again)) => {
+                after = again.retry_after;
+                if again.status.as_ref().is_ok_and(|s| s.success()) {
+                    still = subtitle_failures(&again.warnings);
+                }
             }
-            Ok(None) => {
-                return Attempt::Done(
-                    video,
-                    Vec::new(),
-                    quality.clone(),
-                    live.clone(),
-                    chapter_files.clone(),
-                    thumbs.clone(),
-                );
-            }
-            _ => {}
+            Ok(None) => return stopped(video),
+            Err(_) => {}
         }
+        // Another reason than too many requests isn't mended by waiting.
+        if !throttled(&still) {
+            if subs_only {
+                crate::subs::answered(&site);
+            }
+            break;
+        }
+    }
+    if automatic {
+        tidy_automatic(&video);
     }
     let mut problems = Vec::new();
     for (code, why) in &refused {
@@ -4930,6 +5179,10 @@ pub fn limit_args(rate: Option<u64>) -> Vec<String> {
 /// Our progress line: `MDMP <downloaded> <total> <estimate> <speed> <format id>` (`NA` when
 /// unknown; the format id is the stream's, `NA` for a subtitle file).
 const PROGRESS: &str = "download:MDMP %(progress.downloaded_bytes)s %(progress.total_bytes)s %(progress.total_bytes_estimate)s %(progress.speed)s %(info.format_id)s";
+/// For runs that fetch only subtitles: yt-dlp prints the servers' answers, the one way it tells
+/// a refusal's `Retry-After` ([`crate::subs::retry_after`]). What it prints holds the browser's
+/// cookies: read line by line, never kept nor logged.
+const TRAFFIC: &str = "--print-traffic";
 /// The final file: `MDMF <path>`.
 const FINAL: &str = "after_move:MDMF %(filepath)s";
 /// The chapter files yt-dlp wrote (`MDMC <json list of paths>`): empty list when not split.
@@ -5075,7 +5328,11 @@ impl VideoJob {
             "--no-playlist".into(),
         ];
         let mut ours: Vec<String> = if subs_only {
-            vec!["--skip-download".into(), "--ignore-no-formats-error".into()]
+            vec![
+                "--skip-download".into(),
+                "--ignore-no-formats-error".into(),
+                TRAFFIC.into(),
+            ]
         } else {
             vec!["-f".into(), format]
         };
