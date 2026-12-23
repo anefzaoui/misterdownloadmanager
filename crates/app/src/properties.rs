@@ -70,9 +70,21 @@ fn phone_height(ctx: &egui::Context) -> f32 {
     }
 }
 
+/// How much taller a torrent's window is on a desktop: its three buttons (Files..., Open, OK)
+/// have a row of their own under the last two lines (#3691: beside them, the lines had too
+/// little room in most languages).
+const TORRENT_ROW: f32 = 40.0;
+
 /// The window's client size for `item`.
-fn window_size(ctx: &egui::Context, _item: &Item) -> [f32; 2] {
-    [width(ctx), 420.0 + phone_height(ctx)]
+fn window_size(ctx: &egui::Context, item: &Item) -> [f32; 2] {
+    let more = if crate::app::phone::active(ctx) {
+        phone_height(ctx)
+    } else if item.torrent.is_some() {
+        TORRENT_ROW
+    } else {
+        0.0
+    };
+    [width(ctx), 420.0 + more]
 }
 
 impl Properties {
@@ -572,6 +584,10 @@ impl Properties {
         // What follows moves down past them on a phone.
         let o = o + vec2(0.0, PHONE_ROW * phone_rows);
         winui::etched_h(&p, o.x + 11.0, o.y + 378.0, w - 21.0);
+        // The last two lines end before Open, or at the window's edge where the buttons are
+        // under them (a phone, a torrent).
+        let torrent = item.torrent.is_some();
+        let x1 = o.x + if phone || torrent { w - 11.0 } else { 250.0 };
         if !complete {
             let last = item.last_try.clone().unwrap_or_default();
             let last_try = crate::i18n::fmt(
@@ -579,12 +595,20 @@ impl Properties {
                 crate::i18n::t("Last try  {last}"),
                 &[("last", &last)],
             );
-            fit(ui, 11.0, 396.0, &last_try);
+            winui::select_fit(
+                ui,
+                o.x + 11.0,
+                o.y + 396.0,
+                &last_try,
+                LIGHT_TEXT(),
+                x1,
+                false,
+                "props-last-try",
+            );
         }
         // A finished download: how long it took and how fast on average (#2433), in the Last try
         // and Result lines' places (it has none). Nothing for one from before the time was kept.
         if complete && let Some(time) = item.time_taken() {
-            let x1 = o.x + if phone { w - 11.0 } else { 250.0 };
             let lines = [
                 Some(crate::i18n::fmt(
                     // i18n: Properties of a finished download, a line in the place of "Last try": how long it took (only the time it was receiving data: pauses, queues and waits to retry don't count). {duration} like "6 min 12 sec"
@@ -623,13 +647,12 @@ impl Properties {
                 o.y + 415.0,
                 &e,
                 winui::ERROR(),
-                o.x + if phone { w - 11.0 } else { 250.0 },
+                x1,
                 false,
                 "props-error",
             );
         } else if !complete {
             let result = item.error.clone().unwrap_or_else(|| item.status_text());
-            let x1 = o.x + if phone { w - 11.0 } else { 250.0 };
             winui::select_fit(
                 ui,
                 o.x + 11.0,
@@ -645,26 +668,32 @@ impl Properties {
                 "props-result",
             );
         }
-        // As wide as its label in this language (#192), into the room before OK.
-        let (open_x, open_w) = winui::button_row_from_left(
-            &ui.painter().clone(),
-            &[("Open", 259.0, 73.0)],
-            8.0,
-            385.0,
-            120.0,
-        )[0];
-        // A phone: big buttons under the result line, OK first, then Open and Files...
-        let torrent = item.torrent.is_some();
+        // Each as wide as its label in this language (#192).
         let (ok_at, open_at, files_at) = if phone {
+            // Big buttons under the result line, OK first, then Open and Files...
             let (b, _) =
                 crate::app::phone::button_rects(o, 430.0, w, 2 + usize::from(torrent), true);
             (b[0], b[1], b.get(2).copied().unwrap_or(b[1]))
+        } else if torrent {
+            let row = winui::button_row(
+                &p,
+                &[
+                    ("Files...", 170.0, 78.0),
+                    ("Open", 259.0, 73.0),
+                    ("OK", w - 84.0, 73.0),
+                ],
+                8.0,
+                11.0,
+                200.0,
+            );
+            let at = |k: usize| r(o, row[k].0, 390.0 + TORRENT_ROW, row[k].1, 21.0);
+            (at(2), at(1), at(0))
         } else {
-            (
-                r(o, w - 84.0, 390.0, 73.0, 21.0),
-                r(o, open_x, 390.0, open_w, 21.0),
-                r(o, 170.0, 390.0, 78.0, 21.0),
-            )
+            // Open into the room before OK.
+            let (open_x, open_w) =
+                winui::button_row_from_left(&p, &[("Open", 259.0, 73.0)], 8.0, 385.0, 120.0)[0];
+            let open = r(o, open_x, 390.0, open_w, 21.0);
+            (r(o, w - 84.0, 390.0, 73.0, 21.0), open, open)
         };
         let open = winui::button_light(
             ui,
