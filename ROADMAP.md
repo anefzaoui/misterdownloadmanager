@@ -3811,6 +3811,9 @@ These ship in the next version.
 - ✅ macOS: downloads to a network share (SMB) save their progress and finish instead of stopping
   after a few seconds with "Operation not supported"
   ([#3252](https://github.com/anefzaoui/misterdownloadmanager/issues/3252))
+- ✅ Windows: **Open folder** brings the Explorer window already open on the folder to the front with
+  the file selected, instead of opening one more window each time
+  ([#3627](https://github.com/anefzaoui/misterdownloadmanager/issues/3627))
 - ✅ macOS: the Delete key (⌫) removes the selected downloads, with Shift their files too (both ask
   first), and the menus show that key
   ([#3562](https://github.com/anefzaoui/misterdownloadmanager/issues/3562))
@@ -3865,6 +3868,9 @@ These ship in the next version.
 - ✅ **Subtitles put into the video keep their names**: each embedded subtitle track carries its name
   (MP4's handler name, MKV's title) and a three-letter language code, so a player's subtitle menu
   lists "Turkish", "English"… instead of `mov_text` entries
+- ✅ Windows: the mouse wheel reaches an open drop-down list under the pointer also when Windows'
+  "Scroll inactive windows when I hover over them" is off, and on Windows 7, for the long lists that scroll
+  ([#3628](https://github.com/anefzaoui/misterdownloadmanager/pull/3628))
 - ✅ Clipboard: a copied link on a site or at an address that Options → File types leaves to the
   browser is no longer offered for download; the clipboard's check looked at the file type only
   ([#3245](https://github.com/anefzaoui/misterdownloadmanager/issues/3245), in
@@ -3928,6 +3934,12 @@ These ship in the next version.
 - ✅ Browser add-on: a window a page fills or uses itself stays open when MDM takes the file its
   form is answered with; only a tab opened just for the download closes
   ([#3601](https://github.com/anefzaoui/misterdownloadmanager/issues/3601))
+- ✅ Windows: MDM's notification area icon no longer freezes the window while Windows Explorer is
+  busy or doesn't answer, nor does asking it whether pop-ups should wait; the icon is offered
+  again until Windows takes it, and the line under the list says when there is none; a window
+  closed, or started with Windows, meanwhile goes to the notification area once the icon is there
+  ([#3183](https://github.com/anefzaoui/misterdownloadmanager/issues/3183),
+  [#3409](https://github.com/anefzaoui/misterdownloadmanager/issues/3409))
 - ✅ Browser add-on: signing in works again on forums that send their form into a hidden frame
   ([#3638](https://github.com/anefzaoui/misterdownloadmanager/issues/3638))
 - ✅ Videos: a site rule's headers are handled more carefully when a video's server redirects

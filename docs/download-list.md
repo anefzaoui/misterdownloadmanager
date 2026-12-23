@@ -21,7 +21,7 @@ branches and the category or queue you were looking at.
 |---|---|
 | **Source** | **Web** (a web server) or **Torrent**. |
 | **File Name** | The file's name, after its type's icon: your system's own (Windows Explorer's, macOS Finder's, your Linux desktop's icon theme), or MDM's where the system has none. |
-| **Q** | A queue icon when the download is in a queue. |
+| **Q** | The icon of the queue the download is in, the same as under **Queues** in the Categories pane: yellow sheets with an arrow for the **Main download queue**, green ones with two arrows for the **Synchronization queue**, and a shape and colour of its own for each queue you make. Point at it for the queue's name; sort by it to see the list queue by queue. |
 | **Size** | The file's size, when the server told it. |
 | **Status** | How far it is, or **Complete**, **Error** and so on. |
 | **Time left** | While it downloads. |
@@ -182,7 +182,7 @@ haven't finished stay behind.
 
 The right-click menu has everything you can do with a download: **Open**, **Open with...**, **Preview**, **Open folder**, **Move/Rename**, **Redownload**, **Resume Download**, **Stop Download**, **Refresh download address**, **Verify checksum...**, **Remove**, **Add to queue** and **Properties**.
 
-**Open folder** shows the file selected in your file manager. On Linux, if you chose another file manager for folders than the one your desktop asks to show a file (Nemo or Thunar on GNOME, Nautilus on KDE Plasma), MDM opens the folder in the one you chose, without the file selected: there is no way to ask for that which every file manager understands.
+**Open folder** shows the file selected in your file manager. On Windows, when the folder is already open in Explorer, that window comes to the front with the file selected; when it is only open in a tab behind another one, a new window opens. On Linux, if you chose another file manager for folders than the one your desktop asks to show a file (Nemo or Thunar on GNOME, Nautilus on KDE Plasma), MDM opens the folder in the one you chose, without the file selected: there is no way to ask for that which every file manager understands.
 
 ## Properties
 
