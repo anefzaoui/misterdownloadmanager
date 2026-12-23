@@ -249,10 +249,11 @@ enum Cmd {
         /// the best single file; "ba" the sound alone as the site has it (not converted);
         /// "mp3:320", "mp3:256", "mp3:192" or "mp3:128" the sound as an MP3 at that bitrate,
         /// "mp3:0" at its best variable one; "opus:" as Opus; "flac:" as FLAC (lossless, but it
-        /// can't add quality a lossy source doesn't have). Conversions need ffmpeg. "subs:" only
-        /// the subtitles, those `--subs` names, without the video (#2542). Without it
-        /// (and `--quality`), the best, as the Download video window starts on: the best picture
-        /// with the best sound joined to it (with ffmpeg), else the best file with both.
+        /// can't add quality a lossy source doesn't have). Conversions need ffmpeg. "subs:" the
+        /// subtitles alone, those `--subs` names, without the video (#2542); "thumb:" the video's
+        /// thumbnail alone, as a picture file (#3524). Without it (and `--quality`), the best, as
+        /// the Download video window starts on: the best picture with the best sound joined to it
+        /// (with ffmpeg), else the best file with both.
         #[arg(short, long, conflicts_with = "quality")]
         format: Option<String>,
         /// The video's height ("1080", "720p"): the best of that height, else of the nearest
@@ -1992,10 +1993,6 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
             if let Some(d) = &declared {
                 eprintln!("{}", declared_note(d));
             }
-            let (address, browser) = match &declared {
-                Some(d) => (d.address.clone(), d.browser(&Default::default())),
-                None => (url.clone(), Default::default()),
-            };
             let ffmpeg = mdm_tools::ffmpeg::installed_or_bundled(&dir).map(|f| f.exe);
             // The qualities Download video lists for it (#1240), and the one it starts on, or
             // the height asked's nearest.
@@ -2003,6 +2000,10 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
             let format = match format {
                 Some(f) => f,
                 None => pick_quality(&v, &choices, quality, ffmpeg.is_some(), json)?,
+            };
+            let (address, browser) = match declared.as_ref().filter(|d| d.serves(&format)) {
+                Some(d) => (d.address.clone(), d.browser(&Default::default())),
+                None => (url.clone(), Default::default()),
             };
             let container = video_container(container, ffmpeg.is_some(), &format)?;
             let ext = saved_as(&format, container);
@@ -2212,6 +2213,8 @@ fn wanted(
 fn saved_as(format: &str, container: mdm_tools::video::Container) -> &'static str {
     if mdm_tools::resolve::subtitles_only(format) {
         "srt"
+    } else if mdm_tools::resolve::thumbnail_only(format) {
+        "jpg"
     } else if container == mdm_tools::video::Container::Mkv {
         "mkv"
     } else {
@@ -2402,10 +2405,6 @@ impl Asked {
         if let Some(f) = saved.there(&own) {
             return Ok(many::Ended::AlreadySaved(f));
         }
-        let (address, browser) = match &declared {
-            Some(d) => (d.address.clone(), d.browser(&Default::default())),
-            None => (item.url.clone(), Default::default()),
-        };
         let merge = self.ffmpeg.is_some();
         let format = match &self.format {
             Some(f) => f.clone(),
@@ -2413,6 +2412,10 @@ impl Asked {
                 let choices = mdm_tools::resolve::choices(&v, merge);
                 pick_quality(&v, &choices, self.quality, merge, self.json)?
             }
+        };
+        let (address, browser) = match declared.as_ref().filter(|d| d.serves(&format)) {
+            Some(d) => (d.address.clone(), d.browser(&Default::default())),
+            None => (item.url.clone(), Default::default()),
         };
         let container = video_container(self.container, merge, &format)?;
         let stem = match saved.begun(&own) {
@@ -2569,16 +2572,17 @@ fn parse_container(s: &str) -> Result<mdm_tools::video::Container, String> {
 }
 
 /// The file a video of `format` is saved in when `asked` is (#2667): an MKV needs ffmpeg, which
-/// moves the streams into it (an error without it, never an MP4 in its place); a sound alone and
-/// the subtitles alone keep their own files.
+/// moves the streams into it (an error without it, never an MP4 in its place); a sound, the
+/// subtitles or the thumbnail alone keep their own files.
 fn video_container(
     asked: mdm_tools::video::Container,
     ffmpeg: bool,
     format: &str,
 ) -> anyhow::Result<mdm_tools::video::Container> {
     use mdm_tools::video::Container;
-    let video =
-        !mdm_tools::resolve::subtitles_only(format) && !mdm_tools::resolve::sound_only(format, "");
+    let video = !mdm_tools::resolve::subtitles_only(format)
+        && !mdm_tools::resolve::thumbnail_only(format)
+        && !mdm_tools::resolve::sound_only(format, "");
     match asked {
         Container::Mkv if !video => Ok(Container::Mp4),
         Container::Mkv if !ffmpeg => {
@@ -3837,7 +3841,7 @@ mod tests {
         );
         let err = video_container(Container::Mkv, false, "b").unwrap_err();
         assert!(err.to_string().contains("install-ffmpeg"), "{err}");
-        for sound in ["ba", "mp3:320", "opus:", "subs:"] {
+        for sound in ["ba", "mp3:320", "opus:", "subs:", "thumb:"] {
             assert_eq!(
                 video_container(Container::Mkv, false, sound).unwrap(),
                 Container::Mp4,

@@ -362,9 +362,8 @@ right-to-left window.
 **Videos, galleries and torrents**
 
 - **Downloads videos** from web pages: pick the quality, the sound language, the subtitles (or
-  only the subtitles, in one click, from the window or the browser's button, or of a whole
-  playlist or list of addresses at once), a part of the
-  video, MP4 or MKV; playlists named from a template (a video opened from a playlist asks: this
+  only the subtitles, or only the thumbnail, in one click, from the window or the browser's
+  button), or the subtitles of a whole playlist or list of addresses at once; a part of the video, MP4 or MKV; playlists named from a template (a video opened from a playlist asks: this
   video or the whole playlist); a thumbnail as the cover
   ([how](docs/video.md)). Videos that need you signed in use your browser's cookies or a
   `cookies.txt`, which never leave your computer. **Image galleries** come with gallery-dl.
@@ -382,8 +381,10 @@ right-to-left window.
 **Many links, the way you work**
 
 - **Catches downloads from Firefox, Chrome, Edge, Brave, Opera, Vivaldi and Helium**, and gives
-  them back when MDM isn't running. **Pause on** a site, and **all the images on a page**, are in
-  the extension ([how](docs/browser-integration.md)).
+  them back when MDM isn't running; **Options → General → Keys...** chooses the key to hold while
+  clicking a link to leave that download to the browser (**Alt** by default). **Pause on** a
+  site, and **all the images on a page**, are in the extension
+  ([how](docs/browser-integration.md)).
 - **Link grabber**: sorts links into packages, lists magnet links next to web links, takes an FTP
   folder or an "Index of" page, a Hugging Face model or a GitHub release, and adds them **to the
   queue you choose**. **Batch download** is a tab of the same window ([how](docs/link-grabber.md)).
@@ -392,11 +393,13 @@ right-to-left window.
 - **Categories** by file type, each with its own folder (or **one folder for every download**), and
   a category can take files from some sites only ([how](docs/options-save-to.md#category-sites)).
 - **A list laid out your way**: columns you choose (**Save To**, **Download duration**, **Average
-  speed**), a preview pane, drag finished files out, greyed-out downloads whose file is gone
-  ([how](docs/download-list.md)). Deleted files go to the **Recycle Bin** (the Trash on macOS and
-  Linux), or for good if you ask.
+  speed**, or **No.** to number the downloads), a preview pane, drag finished files out,
+  greyed-out downloads whose file is gone ([how](docs/download-list.md)). Deleted files go to the
+  **Recycle Bin** (the Trash on macOS and Linux), or for good if you ask.
 - **Mini mode**: a small window of the running downloads that stays on top
   ([how](docs/getting-started.md#mini-mode)).
+- **Several download windows** open over each other, a step apart, with every title bar in sight, or
+  side by side in a corner of the screen ([how](docs/options-downloads.md#progress-window)).
 - **Downloads overnight** with queues and a scheduler that can wake the computer, then shut it
   down or exit MDM if you like. Drag downloads onto a queue to move them
   ([how](docs/queues-and-scheduler.md)).
@@ -427,7 +430,8 @@ right-to-left window.
 - **Through your VPN only**, if you want: hold every download to one network adapter, with a kill
   switch, and choose an encrypted DNS.
 - **Stays out of your way**: pop-ups wait while a full-screen game, video or presentation is on;
-  a long list of 10,000 downloads still scrolls smoothly.
+  a long list of 10,000 downloads still scrolls smoothly; and it runs **without its tray icon** if
+  you'd rather ([how](docs/options-general.md#tray-icon)).
 - **Day and dark mode, and themes**: Classic, Native, High contrast, Metro, Adwaita, Breeze, Luna,
   Aero, Aqua and Emerald, or your own in a text file ([how](docs/themes.md)). 87 languages, and a
   portable version for USB sticks.
