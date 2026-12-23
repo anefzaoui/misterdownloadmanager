@@ -24,7 +24,6 @@ import java.io.File
 import java.io.IOException
 import java.lang.ref.WeakReference
 import java.security.MessageDigest
-import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 
 /**
@@ -42,12 +41,8 @@ internal object SelfUpdate {
     const val ACTION_STATUS = "com.misterdownloadmanager.android.UPDATE_STATUS"
     private const val NOTICE_ID = 901
 
-    /** What Android's installer said last, until the app takes it ([outcome], or `asked`). */
-    private val said = AtomicReference<String?>(null)
-
-    /** The install under way: its session's id, or 0. */
-    @Volatile
-    private var session = 0
+    /** The install under way, and what Android's installer said of it ([outcome], or `asked`). */
+    private val installs = Installs()
 
     /** The screen Android's question opens over. */
     private var screen = WeakReference<Activity>(null)
@@ -73,7 +68,7 @@ internal object SelfUpdate {
             install(context, File(path), title, text)
             "ok:"
         }
-        "updateStatus" -> said.getAndSet(null)?.let { "ok:$it" } ?: "none"
+        "updateStatus" -> installs.take()?.let { "ok:$it" } ?: "none"
         "updateAbandon" -> {
             abandon(context)
             "ok:"
@@ -179,10 +174,14 @@ internal object SelfUpdate {
         )
     }
 
-    /** The sessions this app left with Android's installer, their copies of the APK with them. */
+    /**
+     * No install is under way from here on: the sessions this app left with Android's installer
+     * go, their copies of the APK with them, and one still being made goes by itself
+     * ([Installs.hand]).
+     */
     private fun abandon(context: Context) {
-        session = 0
-        said.set(null)
+        installs.end()
+        prefs(context).edit().clear().commit()
         val installer = context.packageManager.packageInstaller
         for (s in installer.mySessions) {
             try {
@@ -195,40 +194,53 @@ internal object SelfUpdate {
 
     private fun install(context: Context, file: File, title: String, text: String) {
         abandon(context)
+        val number = installs.begin()
         thread(name = "mdm-update") {
             try {
-                // Kept first: the new version may be in before anything else runs here.
-                prefs(context).edit().putString("title", title).putString("text", text).commit()
-                hand(context, file)
+                installs.hand(number) { AndroidSession(context, file, title, text) }
             } catch (e: Exception) {
-                prefs(context).edit().clear().commit()
                 Log.w(TAG, "the update couldn't be handed to Android's installer", e)
-                said.set(if (outOfSpace(e)) "storage\t" else "failed\t" + oneLine(e.message.orEmpty(), 200))
+                val why = if (outOfSpace(e)) "storage\t" else "failed\t" + oneLine(e.message.orEmpty(), 200)
+                installs.say(number, why)
             }
         }
     }
 
-    private fun hand(context: Context, file: File) {
-        val installer = context.packageManager.packageInstaller
-        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
-            // Another package in the file is refused by the session itself.
-            setAppPackageName(context.packageName)
-            setSize(file.length())
-            setInstallReason(PackageManager.INSTALL_REASON_USER)
-            // Always Android's own question: an update is never silent.
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED)
-            }
-        }
-        val id = installer.createSession(params)
-        session = id
-        installer.openSession(id).use { s ->
-            file.inputStream().use { from ->
-                s.openWrite("mdm.apk", 0, file.length()).use { to ->
-                    from.copyTo(to, 1 shl 16)
-                    s.fsync(to)
+    /** A session of Android's installer for MDM's APK `file`; the notice once it is in: `title`, `text`. */
+    private class AndroidSession(
+        private val context: Context,
+        private val file: File,
+        private val title: String,
+        private val text: String,
+    ) : Installs.Session {
+        private val installer = context.packageManager.packageInstaller
+        override val id: Int = installer.createSession(
+            PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+                // Another package in the file is refused by the session itself.
+                setAppPackageName(context.packageName)
+                setSize(file.length())
+                setInstallReason(PackageManager.INSTALL_REASON_USER)
+                // Always Android's own question: an update is never silent.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED)
+                }
+            },
+        )
+
+        override fun write() {
+            installer.openSession(id).use { s ->
+                file.inputStream().use { from ->
+                    s.openWrite("mdm.apk", 0, file.length()).use { to ->
+                        from.copyTo(to, 1 shl 16)
+                        s.fsync(to)
+                    }
                 }
             }
+        }
+
+        override fun commit() {
+            // Kept first: the new version may be in before anything else runs here.
+            prefs(context).edit().putString("title", title).putString("text", text).commit()
             // Mutable: Android's installer adds its answer to it. To MDM's own receiver only,
             // which no other app reaches.
             val mutable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
@@ -237,7 +249,20 @@ internal object SelfUpdate {
                 Intent(context, UpdateReceiver::class.java).setAction(ACTION_STATUS).setPackage(context.packageName),
                 PendingIntent.FLAG_UPDATE_CURRENT or mutable,
             )
-            s.commit(answer.intentSender)
+            try {
+                installer.openSession(id).use { it.commit(answer.intentSender) }
+            } catch (e: Exception) {
+                prefs(context).edit().clear().commit()
+                throw e
+            }
+        }
+
+        override fun abandon() {
+            try {
+                installer.abandonSession(id)
+            } catch (e: SecurityException) {
+                Log.i(TAG, "a session was over already", e)
+            }
         }
     }
 
@@ -252,28 +277,32 @@ internal object SelfUpdate {
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
         val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
         Log.i(TAG, "Android's installer: status $status, ${message.orEmpty()}")
-        if (id != session) return
-        if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
-            val question = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)
-            val over = screen.get()?.takeIf { !it.isFinishing && !it.isDestroyed }
-            try {
-                if (over != null) {
-                    over.startActivity(question)
-                } else {
-                    context.startActivity(question?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        installs.answered(id) { number ->
+            if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                try {
+                    ask(context, IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java))
+                    installs.say(number, "asked")
+                } catch (e: Exception) {
+                    Log.w(TAG, "Android's question couldn't be opened", e)
+                    abandon(context)
+                    installs.say(installs.begin(), "failed\t")
                 }
-                said.set("asked")
-            } catch (e: Exception) {
-                Log.w(TAG, "Android's question couldn't be opened", e)
-                abandon(context)
-                said.set("failed\t")
+            } else {
+                outcome(status, message)?.let {
+                    prefs(context).edit().clear().commit()
+                    installs.say(number, it)
+                }
             }
-            return
         }
-        session = 0
-        outcome(status, message)?.let {
-            prefs(context).edit().clear().commit()
-            said.set(it)
+    }
+
+    /** Android's own question, over the app's screen. */
+    private fun ask(context: Context, question: Intent?) {
+        val over = screen.get()?.takeIf { !it.isFinishing && !it.isDestroyed }
+        if (over != null) {
+            over.startActivity(question)
+        } else {
+            context.startActivity(question?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }
 
@@ -334,6 +363,76 @@ internal object SelfUpdate {
             // Notifications not allowed (Android 13 and later): the app says it when it opens.
             Log.i(TAG, "the updated notice can't be shown", e)
         }
+    }
+}
+
+/**
+ * The installs, one at a time, each with its number: what an older one still does (its session made
+ * after it was cancelled, a late answer or failure) reaches neither the person nor the next one.
+ */
+internal class Installs {
+    /** An installer's session. */
+    interface Session {
+        val id: Int
+        fun write()
+        fun commit()
+        fun abandon()
+    }
+
+    private var number = 0
+    private var session = 0
+    private var said: String? = null
+
+    /** The install under way is over: nothing of it counts any more. */
+    @Synchronized
+    fun end() {
+        number += 1
+        session = 0
+        said = null
+    }
+
+    /** A new install's number. */
+    @Synchronized
+    fun begin(): Int {
+        end()
+        return number
+    }
+
+    /** What install `of` came to, kept for the app only while it is the one under way. */
+    @Synchronized
+    fun say(of: Int, word: String) {
+        if (of == number) said = word
+    }
+
+    /** What was said, once. */
+    @Synchronized
+    fun take(): String? = said.also { said = null }
+
+    /**
+     * Install `of`'s session made, written and committed: abandoned instead, and never committed,
+     * when that install was ended meanwhile ([end] waits for a commit that has begun).
+     */
+    fun hand(of: Int, make: () -> Session) {
+        val made = make()
+        var committed = false
+        try {
+            made.write()
+            synchronized(this) {
+                if (of == number) {
+                    session = made.id
+                    made.commit()
+                    committed = true
+                }
+            }
+        } finally {
+            if (!committed) made.abandon()
+        }
+    }
+
+    /** `act` with the install's number, if session `id` is the one under way. */
+    @Synchronized
+    fun answered(id: Int, act: (Int) -> Unit) {
+        if (id != 0 && id == session) act(number)
     }
 }
 

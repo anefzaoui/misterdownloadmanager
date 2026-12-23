@@ -13,7 +13,8 @@
 //!
 //! What comes from outside, and how far it goes:
 //! - the release's answer: its version number is shown, and compared; its file addresses are used
-//!   only on this repository's releases on GitHub ([`allowed_address`]);
+//!   only when they are exactly these files' own in this repository's releases
+//!   ([`allowed_address`]);
 //! - the checksum list: 64 KiB at most, one line of it, 32 bytes;
 //! - the file: into the app's own storage, where no other app writes, and checked there;
 //! - Android's answers: a few known words ([`Fault::of`]), anything else is "couldn't be installed".
@@ -55,10 +56,11 @@ pub fn files_of(version: &str) -> Vec<String> {
     vec![sums_name(version), apk_name(version)]
 }
 
-/// Whether a release file's address may be used: this repository's releases, or, in a test
+/// Whether `url` may be used for file `name` of `version`: exactly its address in this
+/// repository's releases (its start alone would let `../` lead to another one), or, in a test
 /// (`test`), the test's own server on this phone.
-fn allowed_address(url: &str, test: bool) -> bool {
-    url.starts_with(RELEASES) || (test && test_address(url))
+fn allowed_address(url: &str, version: &str, name: &str, test: bool) -> bool {
+    url == format!("{RELEASES}v{version}/{name}") || (test && test_address(url))
 }
 
 /// Whether `url` is on a test's server on this phone: 127.0.0.1, a port, a path.
@@ -85,7 +87,7 @@ pub fn offer(rel: &Release, test: bool) -> Option<Offer> {
     let find = |name: String| {
         rel.assets
             .iter()
-            .find(|(n, u)| *n == name && allowed_address(u, test))
+            .find(|(n, u)| *n == name && allowed_address(u, &rel.version, n, test))
             .map(|(_, u)| u.clone())
     };
     Some(Offer {
@@ -1666,6 +1668,21 @@ mod tests {
         ] {
             assert_eq!(offer(&release("9.0.0", site), false), None, "{site}");
         }
+        // The files' own addresses, and nothing that only begins like them.
+        let own = format!("{RELEASES}v9.0.0/");
+        assert!(offer(&release("9.0.0", &own), false).is_some());
+        for site in [
+            format!("{RELEASES}../../../../other/repo/releases/download/v9.0.0/"),
+            format!("{RELEASES}%2e%2e/%2E%2E/../../other/repo/releases/download/v9.0.0/"),
+            format!("{RELEASES}v9.0.0/../v8.0.0/"),
+            format!("{RELEASES}v8.0.0/"),
+            RELEASES.to_owned(),
+        ] {
+            assert_eq!(offer(&release("9.0.0", &site), false), None, "{site}");
+        }
+        let mut other = release("9.0.0", &own);
+        other.assets[0].1.push_str("?x=1");
+        assert_eq!(offer(&other, false), None);
         // A test's own server, in a test; nothing else even there.
         assert!(offer(&release("9.0.0", "http://127.0.0.1:8099/"), true).is_some());
         for site in ["http://127.0.0.1.example.com/", "http://10.0.2.2:8099/"] {
