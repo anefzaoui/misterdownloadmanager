@@ -318,12 +318,36 @@ enum Outcome {
 /// A step under way; dropped, it stops.
 struct Job {
     slot: Arc<Mutex<Option<Outcome>>>,
-    task: tokio::task::JoinHandle<()>,
+    rt: tokio::runtime::Handle,
+    task: Option<tokio::task::JoinHandle<()>>,
+}
+
+impl Job {
+    /// Stopped, and what a download wrote at `file` removed once it has really ended: the task
+    /// that does it.
+    fn stop(
+        mut self,
+        file: Option<PathBuf>,
+        progress: Arc<Progress>,
+    ) -> Option<tokio::task::JoinHandle<()>> {
+        let task = self.task.take()?;
+        progress
+            .stop
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+        Some(self.rt.spawn(async move {
+            let _ = task.await;
+            if let Some(f) = file {
+                mdm_tools::update::discard(&f);
+            }
+        }))
+    }
 }
 
 impl Drop for Job {
     fn drop(&mut self) {
-        self.task.abort();
+        if let Some(task) = &self.task {
+            task.abort();
+        }
     }
 }
 
@@ -342,6 +366,8 @@ pub struct SelfUpdate {
     /// The stage last written to the log.
     logged: Stage,
     job: Option<Job>,
+    /// A cancelled step on its way out: the next download waits for it.
+    ending: Option<tokio::task::JoinHandle<()>>,
     progress: Arc<Progress>,
     /// The checked sum and the size.
     sum: [u8; 32],
@@ -373,6 +399,7 @@ impl SelfUpdate {
             stage: Stage::Idle,
             logged: Stage::Idle,
             job: None,
+            ending: None,
             progress: Arc::default(),
             sum: [0; 32],
             size: None,
@@ -551,7 +578,14 @@ impl SelfUpdate {
         if self.stage == Stage::Installing {
             let _ = self.world.query("updateAbandon", None);
         }
-        self.job = None;
+        if let Some(job) = self.job.take() {
+            if self.stage != Stage::Downloading
+                && let Some(task) = &job.task
+            {
+                task.abort();
+            }
+            self.ending = job.stop(self.file(), self.progress.clone());
+        }
         self.stage = Stage::Idle;
         self.forget();
     }
@@ -612,7 +646,11 @@ impl SelfUpdate {
             *out.lock().unwrap_or_else(|e| e.into_inner()) = Some(res);
             ctx.request_repaint();
         });
-        self.job = Some(Job { slot, task });
+        self.job = Some(Job {
+            slot,
+            rt: rt.clone(),
+            task: Some(task),
+        });
     }
 
     /// The updater's part of the app's tick; `running`: something downloads or a queue runs.
@@ -817,8 +855,11 @@ impl SelfUpdate {
         };
         self.progress = Arc::default();
         let (progress, world) = (self.progress.clone(), self.world.clone());
-        let (sum, size) = (self.sum, self.size);
+        let (sum, size, ending) = (self.sum, self.size, self.ending.take());
         self.start(rt, ctx, async move {
+            if let Some(ending) = ending {
+                let _ = ending.await;
+            }
             let free = {
                 let dir = file.parent().unwrap_or(&file).to_owned();
                 tokio::task::spawn_blocking(move || {
@@ -1506,6 +1547,17 @@ mod tests {
                     return None;
                 }
                 assert!(Instant::now() < end, "still {:?}", self.up.stage());
+                // sleep-ok: the pause between two looks, with a deadline above
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        }
+
+        /// Waits until the files in the updater's folder are `so`, 20 s at most.
+        fn wait_left(&self, so: impl Fn(&[String]) -> bool) {
+            let end = Instant::now() + Duration::from_secs(20);
+            while !so(&self.left()) {
+                assert!(Instant::now() < end, "still {:?}", self.left());
+                // sleep-ok: the pause between two looks, with a deadline above
                 std::thread::sleep(Duration::from_millis(5));
             }
         }
@@ -1953,11 +2005,10 @@ mod tests {
         lab.up.main();
         lab.until(false, |s| *s == Stage::Downloading);
         lab.tick(false);
-        std::thread::sleep(Duration::from_millis(300));
+        lab.wait_left(|files| !files.is_empty());
         lab.up.second();
         assert_eq!(*lab.up.stage(), Stage::Idle);
-        std::thread::sleep(Duration::from_millis(300));
-        assert_eq!(lab.left(), [""; 0]);
+        lab.wait_left(|files| files.is_empty());
     }
 
     /// The Play edition's catalogs leave out the rows of the "updater" context (build.rs): every

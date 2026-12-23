@@ -274,6 +274,9 @@ pub fn app_bundle(exe: &Path) -> Option<PathBuf> {
 pub struct Progress {
     pub got: AtomicU64,
     pub total: AtomicU64,
+    /// Set, the download stops, its files closed by the time the fetch returns (dropping the
+    /// fetch leaves the engine to end by itself, its resume state written after that).
+    pub stop: std::sync::atomic::AtomicBool,
 }
 
 impl Progress {
