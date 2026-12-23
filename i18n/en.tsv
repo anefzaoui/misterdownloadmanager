@@ -1753,6 +1753,9 @@
 #. text in phonesystem.rs
 #. the phone's queue page: when the queue is done, the app closes
 	Close the app	Close the app
+#. message or event log entry in the main window
+#. the notice shown as the user turns off MDM's icon in the notification area (system tray), while closing the window keeps MDM running
+	Closing the window keeps MDM running, without an icon. Start MDM again to bring the window back, or choose Tasks → Exit to quit.	Closing the window keeps MDM running, without an icon. Start MDM again to bring the window back, or choose Tasks → Exit to quit.
 #. text in a dialog box
 #. Certificate warning: the certificate's subject Common Name (CN)
 	CN: {cn}	CN: {cn}
@@ -4134,6 +4137,9 @@
 	MDM has no copy for this system: install Node.js or Deno, or use another program	MDM has no copy for this system: install Node.js or Deno, or use another program
 #. text in softgl.rs
 	MDM has no data folder	MDM has no data folder
+#. message or event log entry in the main window
+#. the notice shown as the user turns off MDM's icon in the notification area (system tray), while closing the window quits MDM
+	MDM no longer shows an icon in the notification area. If its window is hidden, start MDM again to bring it back.	MDM no longer shows an icon in the notification area. If its window is hidden, start MDM again to bring it back.
 #. text in remote.rs
 #. remote control page (on a phone): no pairing code is shown in MDM; "Pair a device" is MDM's button
 	MDM shows no code now. Click Pair a device there first.	MDM shows no code now. Click Pair a device there first.
@@ -6452,6 +6458,9 @@
 	Show queue selection panel on pressing "Download Later" button	Show queue selection panel on pressing "Download Later" button
 #. checkbox in the Options window; text in settingsnames.rs
 	Show start download dialog	Show start download dialog
+#. text in the Options window; text in settingsnames.rs
+#. checkbox, Options → General: MDM has its icon in the notification area (system tray; the menu bar on macOS); unticked, MDM shows no icon there and goes on running without it
+	Show the icon in the notification area	Show the icon in the notification area
 #. checkbox in the Options window; text in phoneoptions.rs; checkbox in the Scheduler window; text in settingsnames.rs
 	Show warning before stopping downloads	Show warning before stopping downloads
 #. text in phonetorrent.rs; text in a download's progress window
@@ -6790,6 +6799,9 @@
 #. text in the Options window
 #. tooltip of "Launch Mister Download Manager on startup": started with the computer, MDM's window stays hidden, its icon in the notification area (system tray)
 	Started with the computer, it waits in the notification area	Started with the computer, it waits in the notification area
+#. text in the Options window
+#. tooltip of "Launch Mister Download Manager on startup" while "Show the icon in the notification area" is unticked: started with the computer, MDM's window stays hidden and there is no icon
+	Started with the computer, its window stays hidden. Start MDM again to show it	Started with the computer, its window stays hidden. Start MDM again to show it
 #. message or event log entry in the main window
 #. {version} = a version number; {format} = a video format code (keep the braces as they are)
 	Started with yt-dlp {version} ({format})	Started with yt-dlp {version} ({format})
@@ -7583,6 +7595,9 @@
 #. tooltip (why a control is greyed) in the Download video window; text in videophone.rs
 #. why Part is greyed in Download video: the site doesn't say how long the video is (a live stream, for one)
 	The site doesn't say how long this video is	The site doesn't say how long this video is
+#. text in the Download video window
+#. why Download Now is greyed in Download video: "Thumbnail only" is chosen (the picture the site shows for the video), and the site has none
+	The site gives no thumbnail for this video	The site gives no thumbnail for this video
 #. text in stats.rs
 #. Statistics window, Reliability: a failure reason: the site sent a web page, a bot check or asked to wait
 	The site held it back	The site held it back
@@ -8060,6 +8075,12 @@
 #. message or event log entry in the main window
 #. event log: a torrent goes through the user's debrid account, not to peers; {service} its name ("Real-Debrid")
 	Through {service}: the service downloads the torrent, then MDM its files	Through {service}: the service downloads the torrent, then MDM its files
+#. text in the Download video window
+#. a choice in the Download video window, after the "Audio only" ones: only the picture the site shows for the video (its thumbnail, its cover), saved as an image file (.jpg), without the video
+	Thumbnail only	Thumbnail only
+#. text in the Download video window
+#. why Part and Subtitles are greyed in Download video: "Thumbnail only" is chosen, which saves the video's picture and nothing else
+	Thumbnail only saves the picture, without the video	Thumbnail only saves the picture, without the video
 #. text in the Scheduler window
 	Thursday	Thursday
 #. text in the Scheduler window
@@ -8214,6 +8235,9 @@
 #. text in phone.rs; text in phonetorrent.rs; text in a download's progress window
 #. the phone's summary card: over the speed of every running download together
 	Transfer rate	Transfer rate
+#. message or event log entry in the main window
+#. title of the notice shown as the user turns off MDM's icon in the notification area (system tray)
+	Tray icon off	Tray icon off
 #. text in phonesystem.rs
 #. the phone's queue page: how many times a failed download is tried again
 	Tries for a failed download	Tries for a failed download
@@ -8369,6 +8393,9 @@
 #. text in the Link grabber window
 #. Link grabber button (IDM's): untick every link
 	Uncheck all	Uncheck all
+#. text in the Options window
+#. tooltip of "Show the icon in the notification area", unticked: MDM runs with no icon; how its window comes back
+	Unchecked, MDM runs without an icon: start MDM again to bring back a closed window	Unchecked, MDM runs without an icon: start MDM again to bring back a closed window
 #. text in phonedl.rs; text in phonekit.rs
 	Undo	Undo
 #. item in the Categories tree in the main window; text in phone.rs; text in remote.rs
@@ -10377,6 +10404,9 @@ extension	This system can't do that.	This system can't do that.
 #. in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) when the app is too old to list its downloads here
 extension	This version can't list its downloads here yet.	This version can't list its downloads here yet.
 #. text in the browser extension
+#. command in the menu of the download button over a video, shown when the site has a picture of the video (its thumbnail, its cover): saves only that picture (as a .jpg file), no video and no sound, without opening the app's window; also the short name of that download shown on the button afterwards
+extension	Thumbnail only	Thumbnail only
+#. text in the browser extension
 #. button on the download button over a video when it is off on this web site: turns it on again here; verb; very short
 extension	Turn on	Turn on
 #. text in the browser extension
@@ -10653,6 +10683,7 @@ menu	&Stop Download	&Stop Download
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menu	&System font	&System font
 #. menu command in the main window
+#. View menu: a check item: MDM's icon in the notification area (system tray) shows
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menu	&Tray icon	&Tray icon
 #. menu command in the main window

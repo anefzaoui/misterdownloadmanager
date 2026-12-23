@@ -359,6 +359,11 @@ pub struct Settings {
     /// closing quits). On by default, for existing lists too, in every copy. Only where a tray
     /// shows MDM's icon.
     pub close_to_tray: bool,
+    /// General: "Show the icon in the notification area" (View → Tray icon too). Off: MDM makes
+    /// no icon, and takes the one it has away at once; closing the window still keeps MDM running
+    /// with [`Settings::close_to_tray`] on, and starting MDM again shows the window. On by
+    /// default, for existing lists too.
+    pub tray_icon: bool,
     /// General (macOS): "Hide the Dock icon when closing the main window": hidden to the menu
     /// bar, MDM leaves the Dock too, while the menu bar shows its icon. Off by default (#1125:
     /// the Dock icon is the way back when the menu bar's icon is hidden or off).
@@ -433,7 +438,12 @@ pub struct Settings {
     pub speed_bits: bool,
     /// Save to: a folder per category (category label → folder); missing = the default.
     pub category_dirs: Vec<(String, String)>,
+    /// Save to → "Change folder for … category on last selected", for the categories with no
+    /// answer of their own in `category_change_folder` (every one, in settings saved before it).
     pub change_folder_on_last: bool,
+    /// The same option for the categories it was changed for (category label → on), as IDM keeps
+    /// it for each category ([`Settings::changes_folder`]).
+    pub category_change_folder: Vec<(String, bool)>,
     /// Save to → "Save every download in General's folder" (#1973): new downloads of every
     /// category go to General's folder ([`Settings::save_dir`]); the categories still sort the
     /// list. Off by default, and in settings saved before it.
@@ -960,6 +970,7 @@ impl Default for Settings {
             minimize_to_tray: true,
             tray_panel: true,
             close_to_tray: true,
+            tray_icon: true,
             hide_dock_on_close: false,
             keep_private_downloads: true,
             private_notice_shown: false,
@@ -983,6 +994,7 @@ impl Default for Settings {
             speed_bits: false,
             category_dirs: Vec::new(),
             change_folder_on_last: true,
+            category_change_folder: Vec::new(),
             one_folder: false,
             url_history: Vec::new(),
             folder_history: Vec::new(),
@@ -1453,6 +1465,25 @@ impl Settings {
     /// changes: `cat` itself, or General with one folder for every download (#1973).
     pub fn folder_category(&self, cat: crate::model::Category) -> crate::model::Category {
         crate::model::folder_category(cat, self.one_folder)
+    }
+
+    /// Options → Save to → "Change folder for … category on last selected" for the category whose
+    /// folder a download of `cat` takes ([`Self::folder_category`]).
+    pub fn changes_folder(&self, cat: crate::model::Category) -> bool {
+        crate::model::changes_folder(
+            self.folder_category(cat),
+            self.change_folder_on_last,
+            &self.category_change_folder,
+        )
+    }
+
+    /// Set [`Self::changes_folder`] for that category alone.
+    pub fn set_changes_folder(&mut self, cat: crate::model::Category, on: bool) {
+        let key = self.folder_category(cat).key();
+        self.category_change_folder.retain(|(c, _)| *c != *key);
+        if on != self.change_folder_on_last {
+            self.category_change_folder.push((key.into_owned(), on));
+        }
     }
 
     /// The folder a download of `cat` was saved to becomes the folder its kind of download
@@ -2467,6 +2498,28 @@ mod tests {
         assert_eq!(s.category_dir(Category::Video, downloads), chosen);
         assert_ne!(s.category_dir(Category::Music, downloads), chosen);
         assert!(!s.keep_category_dir(Category::Video, chosen, downloads));
+    }
+
+    /// #3271: "Change folder for … category on last selected" is each category's own; settings
+    /// saved before it keep their one answer for every category, and with one folder for every
+    /// download it is General's.
+    #[test]
+    fn changing_the_folder_on_last_selected_is_each_categorys_own() {
+        use crate::model::Category;
+        let mut s: super::Settings =
+            serde_json::from_str(r#"{"change_folder_on_last":false}"#).unwrap();
+        assert!(!s.changes_folder(Category::Music) && !s.changes_folder(Category::Video));
+        s.set_changes_folder(Category::Music, true);
+        assert!(s.changes_folder(Category::Music));
+        assert!(!s.changes_folder(Category::Video));
+        let s2: super::Settings =
+            serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+        assert!(s2.changes_folder(Category::Music) && !s2.changes_folder(Category::Video));
+        s.one_folder = true;
+        assert!(!s.changes_folder(Category::Music), "General's");
+        s.one_folder = false;
+        s.set_changes_folder(Category::Music, false);
+        assert!(s.category_change_folder.is_empty());
     }
 
     /// #1973: one folder for every download sends every category's new downloads to General's
@@ -3644,6 +3697,16 @@ pub(crate) mod sealed {
             let s: crate::settings::Settings =
                 serde_json::from_value(serde_json::json!({ "close_to_tray": false })).unwrap();
             assert!(!s.close_to_tray);
+        }
+
+        #[test]
+        fn the_tray_icon_shows_unless_turned_off() {
+            let s: crate::settings::Settings =
+                serde_json::from_value(serde_json::json!({})).unwrap();
+            assert!(s.tray_icon, "a list from before the option keeps its icon");
+            let off: crate::settings::Settings =
+                serde_json::from_value(serde_json::json!({ "tray_icon": false })).unwrap();
+            assert!(!off.tray_icon);
         }
 
         #[test]
