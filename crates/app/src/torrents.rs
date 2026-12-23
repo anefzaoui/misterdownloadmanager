@@ -3654,46 +3654,62 @@ mod tests {
     }
 
     /// The row read ten times a second, as the window reads it, for `secs` seconds from its
-    /// first byte: the shares of [`PACE`] shown once it has had 4 s to settle (the limit lets a
-    /// second's worth through at once first), with when.
-    async fn shown_over(item: &mut crate::model::Item, secs: f64) -> Vec<(f64, f64)> {
+    /// first byte; its speed must be the one the session's bytes really come at, measured here
+    /// beside it (however slowly a busy computer lets them come), once both had 3 s to settle.
+    async fn shows_what_arrives(item: &mut crate::model::Item, secs: f64) {
+        use crate::model::{SPEED_TAU, average};
+        use std::time::{Duration, Instant};
+        let deadline = Instant::now() + Duration::from_secs(60);
         let mut first = None;
-        let mut seen = Vec::new();
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+        // The bytes last counted and when, when one last came, and their average.
+        let (mut last, mut moved) = ((Instant::now(), 0), Instant::now());
+        let mut avg = 0.0;
+        // The real speed at each reading: the figure shown is up to a second older.
+        let mut real: Vec<(Instant, f64)> = Vec::new();
+        let (mut compared, mut off) = (0, Vec::new());
         loop {
-            let now = std::time::Instant::now();
-            assert!(now < deadline, "no byte came");
             item.poll();
             let crate::model::Job::Torrent(run) = &*item.live.as_ref().expect("it runs").dl else {
                 unreachable!()
             };
-            if first.is_none() && run.fetched().is_some_and(|n| n > 0) {
-                first = Some(now);
+            let (now, fetched) = (Instant::now(), run.fetched().unwrap_or(0));
+            assert!(now < deadline, "no byte came");
+            if fetched > last.1 {
+                moved = now;
             }
             if let Some(first) = first {
+                let dt = now.duration_since(last.0).as_secs_f64();
+                avg = average(avg, fetched - last.1, dt, SPEED_TAU);
                 let t = now.duration_since(first).as_secs_f64();
                 if t >= secs {
-                    return seen;
+                    break;
                 }
-                if t >= 4.0 {
-                    seen.push((t, item.rate() / PACE as f64));
+                real.push((now, avg / (1.0 - (-t / SPEED_TAU).exp())));
+                let lately = real
+                    .iter()
+                    .filter(|(at, _)| now.duration_since(*at) <= Duration::from_secs(1))
+                    .map(|(_, r)| *r);
+                let (lo, hi) =
+                    lately.fold((f64::MAX, 0.0f64), |(lo, hi), r| (lo.min(r), hi.max(r)));
+                // Nothing for nearly 5 s: the speed shown may be 0 by now.
+                if t >= 3.0 && now.duration_since(moved) < Duration::from_secs(4) {
+                    compared += 1;
+                    let shown = item.rate();
+                    if !(lo * 0.75..=hi * 1.35).contains(&shown) {
+                        off.push(format!(
+                            "{shown:.0} shown at {t:.1} s, really {lo:.0} to {hi:.0}"
+                        ));
+                    }
                 }
+            } else if fetched > 0 {
+                first = Some(now);
             }
+            last = (now, fetched);
             // sleep-ok: the interval the window reads at, under the deadline above
-            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+            tokio::time::sleep(Duration::from_millis(100)).await;
         }
-    }
-
-    fn near_the_pace(seen: &[(f64, f64)]) {
-        assert!(!seen.is_empty());
-        let off: Vec<_> = seen
-            .iter()
-            .filter(|(_, r)| !(0.5..1.6).contains(r))
-            .collect();
-        assert!(
-            off.is_empty(),
-            "(seconds, share of the real speed): {off:?}"
-        );
+        assert!(compared > 0, "no byte came for long");
+        assert!(off.is_empty(), "bytes a second: {off:#?}");
     }
 
     /// #3670: with pieces that take 8 s each, the speed shown is the one the bytes arrive at from
@@ -3703,7 +3719,7 @@ mod tests {
     async fn a_torrents_speed_follows_its_bytes_not_its_pieces() {
         let pair = Pair::new().await;
         let mut item = pair.download(true).await;
-        near_the_pace(&shown_over(&mut item, 10.0).await);
+        shows_what_arrives(&mut item, 10.0).await;
         assert!(item.downloaded.is_multiple_of(PIECE), "checked pieces only");
 
         pair.session.pause(&pair.hash).await.unwrap();
@@ -3711,7 +3727,7 @@ mod tests {
         assert_eq!(item.rate(), 0.0);
         pair.session.resume(&pair.hash).await.unwrap();
         pair.run(&mut item);
-        near_the_pace(&shown_over(&mut item, 7.0).await);
+        shows_what_arrives(&mut item, 7.0).await;
         assert!(item.seconds_left().is_some_and(|s| s > 1.0));
         pair.stop().await;
     }
@@ -3735,9 +3751,9 @@ mod tests {
             f.write_all(&data).unwrap();
         }
         let mut item = pair.download(true).await;
-        near_the_pace(&shown_over(&mut item, 6.5).await);
+        shows_what_arrives(&mut item, 6.5).await;
         // Wait for the check itself: the piece is thrown away with its peer.
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
         while pair.session.stats(&pair.hash).unwrap().fetched < PIECE {
             assert!(std::time::Instant::now() < deadline, "the piece never came");
             // sleep-ok: a pause between polls, under the deadline above
