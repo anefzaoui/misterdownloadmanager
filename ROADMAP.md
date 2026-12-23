@@ -6,6 +6,9 @@ changes are in [CHANGELOG.md](CHANGELOG.md). Bug reports are welcome in
 [Issues](https://github.com/anefzaoui/misterdownloadmanager/issues), ideas in
 [Discussions](https://github.com/anefzaoui/misterdownloadmanager/discussions/categories/ideas).
 
+The newest lines are in [roadmap/](roadmap), one small file for each change; the next release
+moves them into this page.
+
 ✅ done · 🔄 being built · 📋 planned · 🔍 looking into it
 
 ## Version 0.5.0
@@ -3775,15 +3778,24 @@ These ship in the next version.
 - ✅ Files of deleted downloads no longer stay behind when MDM closes, or the computer shuts down,
   in the middle of the delete: the next start finishes it, and keeps any file changed or replaced
   meanwhile
+- ✅ The same for deleted torrents, and for a file being replaced by a new download of it; a file the
+  Recycle Bin refused no longer goes with a video of a similar name
 - ✅ Add URL's page files: the window stays open while the page is read, a page without files
   adds nothing and says so there, a sign-in typed in Add URL goes with the page's files on the
   same site, and a file linked with different `#fragment`s is listed once
   ([#3091](https://github.com/anefzaoui/misterdownloadmanager/pull/3091))
 - ✅ Thousands of finished downloads deleted at once, with their files, no longer freeze or crash
   MDM ([#3368](https://github.com/anefzaoui/misterdownloadmanager/issues/3368))
+- ✅ Helpers: a portable copy whose folder was moved (to another drive, for example) finds the
+  yt-dlp, ffmpeg, gallery-dl, Node.js and Mesa it brought along; before, it counted them as missing
+  and offered to download them again
+  ([#3273](https://github.com/anefzaoui/misterdownloadmanager/issues/3273), in
+  [#2731](https://github.com/anefzaoui/misterdownloadmanager/issues/2731))
 - ✅ Translations live in the repository only: Weblate is no longer used, its gettext copies and the
   tools for them are gone, and a translation is fixed in `i18n/<code>.tsv` with a pull request
   ([#3319](https://github.com/anefzaoui/misterdownloadmanager/issues/3319))
+- ✅ A very quick click beside a scroll bar's handle, on its arrows or on a number box's arrows is
+  never lost ([#2728](https://github.com/anefzaoui/misterdownloadmanager/issues/2728))
 - ✅ Translations by native speakers: Arabic's word for the browser is المتصفح everywhere (it was
   المستعرض), the progress window's last tab in Turkish is **Bitiş seçenekleri**, and the Persian and
   Swedish suggestions waiting on Weblate are in the app
@@ -3799,6 +3811,9 @@ These ship in the next version.
 - ✅ macOS: downloads to a network share (SMB) save their progress and finish instead of stopping
   after a few seconds with "Operation not supported"
   ([#3252](https://github.com/anefzaoui/misterdownloadmanager/issues/3252))
+- ✅ Windows: **Open folder** brings the Explorer window already open on the folder to the front with
+  the file selected, instead of opening one more window each time
+  ([#3627](https://github.com/anefzaoui/misterdownloadmanager/issues/3627))
 - ✅ macOS: the Delete key (⌫) removes the selected downloads, with Shift their files too (both ask
   first), and the menus show that key
   ([#3562](https://github.com/anefzaoui/misterdownloadmanager/issues/3562))
@@ -3853,6 +3868,9 @@ These ship in the next version.
 - ✅ **Subtitles put into the video keep their names**: each embedded subtitle track carries its name
   (MP4's handler name, MKV's title) and a three-letter language code, so a player's subtitle menu
   lists "Turkish", "English"… instead of `mov_text` entries
+- ✅ Windows: the mouse wheel reaches an open drop-down list under the pointer also when Windows'
+  "Scroll inactive windows when I hover over them" is off, and on Windows 7, for the long lists that scroll
+  ([#3628](https://github.com/anefzaoui/misterdownloadmanager/pull/3628))
 - ✅ Clipboard: a copied link on a site or at an address that Options → File types leaves to the
   browser is no longer offered for download; the clipboard's check looked at the file type only
   ([#3245](https://github.com/anefzaoui/misterdownloadmanager/issues/3245), in
@@ -3865,6 +3883,11 @@ These ship in the next version.
 - ✅ Android: a link site's **Click'n'Load** button works in MDM's own browser: its links open in
   Link grabber to tick, once you allow the site. Off by default (**Settings → Link grabber**); not
   in the Google Play version ([#2743](https://github.com/anefzaoui/misterdownloadmanager/issues/2743))
+- ✅ Android: browsers that hand their downloads to another app can hand them to MDM: **Add link**
+  opens with the address and the file name, and the page, cookies and User-Agent when the browser
+  sends them; nothing starts before you say so. MDM is now in Kiwi's list, and what
+  Kiwi and Vivaldi send no longer opens MDM's own browser ([#2173](https://github.com/anefzaoui/misterdownloadmanager/issues/2173),
+  [#2743](https://github.com/anefzaoui/misterdownloadmanager/issues/2743))
 - ✅ Click'n'Load: the last link of a package some sites encrypt no longer ends in stray characters
   ([#2743](https://github.com/anefzaoui/misterdownloadmanager/issues/2743))
 - ✅ Videos: when MDM's own ffmpeg can't start (a file of it missing, damaged or blocked), MDM
@@ -3906,16 +3929,17 @@ These ship in the next version.
   read from a slow or busy storage; in dark mode a slow site's page area is no longer plain black
   ([#3532](https://github.com/anefzaoui/misterdownloadmanager/issues/3532),
   [#3266](https://github.com/anefzaoui/misterdownloadmanager/issues/3266))
-- ✅ Options → General → **Keys...**: the key held while clicking a link to leave its download to
-  the browser can be chosen (**Alt**, **Shift** or **Del/Delete**, and **Ctrl** on Windows and
-  Linux — not on a Mac, where Ctrl+click is the context menu; Alt by default). The browser
-  extension follows the choice, the add-on's hint names it, and MDM's failure advice and Link
-  grabber say the chosen key too; a change applies without reopening the extension's popup
 - ✅ Browser add-on, Firefox: a download answering a form over about 1 MB stays with Firefox instead of
   being asked for with an empty form ([#2730](https://github.com/anefzaoui/misterdownloadmanager/issues/2730))
 - ✅ Browser add-on: a window a page fills or uses itself stays open when MDM takes the file its
   form is answered with; only a tab opened just for the download closes
   ([#3601](https://github.com/anefzaoui/misterdownloadmanager/issues/3601))
+- ✅ Windows: MDM's notification area icon no longer freezes the window while Windows Explorer is
+  busy or doesn't answer, nor does asking it whether pop-ups should wait; the icon is offered
+  again until Windows takes it, and the line under the list says when there is none; a window
+  closed, or started with Windows, meanwhile goes to the notification area once the icon is there
+  ([#3183](https://github.com/anefzaoui/misterdownloadmanager/issues/3183),
+  [#3409](https://github.com/anefzaoui/misterdownloadmanager/issues/3409))
 - ✅ Browser add-on: signing in works again on forums that send their form into a hidden frame
   ([#3638](https://github.com/anefzaoui/misterdownloadmanager/issues/3638))
 - ✅ Videos: a site rule's headers are handled more carefully when a video's server redirects
