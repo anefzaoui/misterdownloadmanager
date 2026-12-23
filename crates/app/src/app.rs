@@ -28135,14 +28135,25 @@ mod quick_look_tests {
     /// A slow Mac draws once for several keys: each is judged by what those before it did.
     #[test]
     fn keys_drawn_in_one_frame_count_in_their_order() {
-        let key = |key| Event::Key {
-            key,
-            physical_key: None,
-            pressed: true,
-            repeat: false,
-            modifiers: Modifiers::NONE,
+        // Keys pressed and let go, each with the text it types.
+        let taps = |keys: &[(Key, &str)]| {
+            let mut events = Vec::new();
+            for (key, text) in keys {
+                let event = |pressed| Event::Key {
+                    key: *key,
+                    physical_key: None,
+                    pressed,
+                    repeat: false,
+                    modifiers: Modifiers::NONE,
+                };
+                events.push(event(true));
+                if !text.is_empty() {
+                    events.push(Event::Text((*text).into()));
+                }
+                events.push(event(false));
+            }
+            events
         };
-        let space = || [key(Key::Space), Event::Text(" ".into())];
         let mut w = Window::new("one-frame");
         let rows = w.app.shown_ids();
         // Home (End, where the download still to come is first), then Space, nothing selected.
@@ -28152,8 +28163,7 @@ mod quick_look_tests {
         };
         let name = ["beta 1.txt", "alpha 2.txt"][id as usize - 1];
         assert!(w.app.selection.ids().is_empty());
-        let [press, text] = space();
-        w.frame(vec![key(to), press, text]);
+        w.frame(taps(&[(to, ""), (Key::Space, " ")]));
         w.settle();
         assert_eq!(w.app.selection.ids(), [id]);
         assert_eq!(w.shown().as_deref(), Some(name), "the row {to:?} went to");
@@ -28166,8 +28176,7 @@ mod quick_look_tests {
         // A name begun in the same frame: its Space is a letter.
         w.app.selection.set(1);
         w.time += 1.5;
-        let [press, text] = space();
-        w.frame(vec![key(Key::A), Event::Text("a".into()), press, text]);
+        w.frame(taps(&[(Key::A, "a"), (Key::Space, " ")]));
         w.settle();
         assert_eq!(w.shown(), None, "a letter of the name");
     }

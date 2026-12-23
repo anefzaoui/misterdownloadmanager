@@ -8,6 +8,7 @@
 //   mactool click <x> <y> [right]    a click at that point (screen points, top left 0,0)
 //   mactool move <x> <y>             the pointer there
 //   mactool key <code> [cmd]         a key press (virtual key code: 53 Escape, 36 Return)
+//   mactool keys <code>...           keys pressed one after the other with no pause
 //   mactool hold <code> <n>          a key held down until it has repeated n times
 //   mactool access                   what this process may do (screen capture, events, AX)
 //   mactool activate <pid>           that app in front
@@ -117,6 +118,16 @@ func key(_ code: UInt16, command: Bool) {
     post(up)
 }
 
+/// Keys pressed and let go one after the other with no pause, as a busy app finds them.
+func keys(_ codes: [UInt16]) {
+    let src = CGEventSource(stateID: .hidSystemState)
+    for code in codes {
+        for down in [true, false] {
+            post(CGEvent(keyboardEventSource: src, virtualKey: CGKeyCode(code), keyDown: down))
+        }
+    }
+}
+
 func hold(_ code: UInt16, repeats: Int) {
     let src = CGEventSource(stateID: .hidSystemState)
     for i in 0...repeats {
@@ -154,6 +165,8 @@ case "move":
     move(Double(arg(2)) ?? 0, Double(arg(3)) ?? 0)
 case "key":
     key(UInt16(arg(2)) ?? 53, command: arg(3) == "cmd")
+case "keys":
+    keys(a.dropFirst(2).compactMap { UInt16($0) })
 case "hold":
     hold(UInt16(arg(2)) ?? 49, repeats: Int(arg(3)) ?? 5)
 case "access":
@@ -167,6 +180,6 @@ case "activate":
 case "appearance":
     appearance(dark: arg(2) == "dark")
 default:
-    say("mactool displays | mode <w> <h> <pixel w> | windows [pid] | click <x> <y> [right] | move <x> <y> | key <code> [cmd] | access | activate <pid> | appearance <dark|light>")
+    say("mactool displays | mode <w> <h> <pixel w> | windows [pid] | click <x> <y> [right] | move <x> <y> | key <code> [cmd] | keys <code>... | hold <code> [repeats] | access | activate <pid> | appearance <dark|light>")
     exit(2)
 }
