@@ -2895,14 +2895,14 @@ mod tests {
             v
         });
         let screen = test_draw::Screen::new();
-        let (_, drawn) = screen.draw(&mut st, &rows, vec![]);
+        let (_, drawn) = screen.list_frame(&mut st, &rows, vec![]);
         assert!(drawn.len() > 5, "{drawn:?}");
         for (i, (number, name)) in drawn.iter().enumerate() {
             assert_eq!(number, &(i + 1).to_string());
             assert_eq!(name, &format!("file-{i:05}.zip"));
         }
         st.scroll = f32::MAX;
-        let (_, drawn) = screen.draw(&mut st, &rows, vec![]);
+        let (_, drawn) = screen.list_frame(&mut st, &rows, vec![]);
         assert_eq!(
             drawn.last(),
             Some(&("10000".to_owned(), "file-09999.zip".to_owned()))
@@ -2946,7 +2946,7 @@ pub(crate) mod test_draw {
 
         /// One frame of the list: its answer, and each row's No. and File Name as drawn, from
         /// the top (No. before File Name, no other column shown).
-        pub(crate) fn draw(
+        pub(crate) fn list_frame(
             &self,
             st: &mut ListState,
             rows: &dyn Rows,
@@ -3004,9 +3004,9 @@ pub(crate) mod test_draw {
                 pressed,
                 modifiers: egui::Modifiers::NONE,
             };
-            self.draw(st, rows, vec![egui::Event::PointerMoved(at)]);
-            self.draw(st, rows, vec![button(true)]);
-            self.draw(st, rows, vec![button(false)]).0
+            self.list_frame(st, rows, vec![egui::Event::PointerMoved(at)]);
+            self.list_frame(st, rows, vec![button(true)]);
+            self.list_frame(st, rows, vec![button(false)]).0
         }
     }
 }

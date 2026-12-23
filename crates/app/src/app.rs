@@ -33964,7 +33964,7 @@ mod list_rows_tests {
                 queued: app.queued_ids(),
                 running: 0,
             };
-            let (_, drawn) = screen.draw(&mut st, &rows, vec![]);
+            let (_, drawn) = screen.list_frame(&mut st, &rows, vec![]);
             assert!(drawn.len() > 2, "{what}: {drawn:?}");
             for (i, (number, name)) in drawn.iter().enumerate() {
                 assert_eq!(number, &(i + 1).to_string(), "{what}");
