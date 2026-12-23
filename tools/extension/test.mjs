@@ -4939,6 +4939,14 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
   // #703: asked as the button shows, once it stayed a moment over the same video (previews the
   // pointer only crosses aren't), one per video for the page's life; a plain file never.
   assert.ok(fn("startLook").includes('"video-lookup"'), "sent by startLook alone");
+  // #3244: two players named by one page (a post's video and the one it quotes): a look-up each.
+  {
+    const lookKey = new Function("location", `${/const lookKey = [^]*?;\n/.exec(source)[0]} return lookKey;`)({ href: "https://x.test/a/status/1" });
+    const d = { url: "https://x.test/a/status/1", src: "", blob: "blob:1", beside: true };
+    assert.notEqual(lookKey(d), lookKey({ ...d, blob: "blob:2" }), "beside another player: its own");
+    assert.equal(lookKey({ ...d, beside: false }), lookKey({ ...d, beside: false, blob: "blob:2" }), "the page's only player: the page's");
+    assert.ok(/url === location\.href && !playedFacts\(v\)\.alone/.test(fn("describe")), "describe says which");
+  }
   assert.ok(/if \(lookingFor === v\) return;[^]*setTimeout\(\(\) => \{[^]*if \(video === v && v\.isConnected && pill\.classList\.contains\("shown"\)\) startLook\(describeNow\(v\)\);\s*\/\/[^\n]*\s*if \(video === v\) render\(\);\s*\}, LOOK_DELAY_MS\)/.test(fn("scheduleLook")), "scheduleLook: after LOOK_DELAY_MS, the same video still shown, not put off by each move (#2635: its skeleton redrawn)");
   assert.ok(fn("startLook").includes("if (usable(kept) && !(byUser && kept.state === \"busy\")) return kept;"), "one look-up per video, kept");
   assert.ok(fn("startLook").includes("!STREAM.test(c.d.src)"), "none for a plain file");
@@ -4968,6 +4976,8 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
       const within = (p) => p;
       // #1092: what the tab played, never asked for here.
       const playedLook = async () => null;
+      // #3244: what the player is, for the background to know its stream by.
+      const playedFacts = (v) => ({ of: v.id });
       ${["pollDelay", "followLookup", "replyState", "playedWanted", "lookOf", "startLook", "restWait"].map(fn).join("\n")}
       return { REST_MS, looks, usable, lookOf, startLook, restWait };`,
     );
@@ -5015,6 +5025,7 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
     to(5000 + w.REST_MS);
     assert.equal(asked.length, 1, "after REST_MS: the look-up");
     assert.equal(asked[0].type, "video-lookup");
+    assert.deepEqual(asked[0].over, { of: "video" }, "with what the player is");
     to(60000);
     assert.equal(asked.length, 1, "once");
     // The click, as download() takes it: the rest's look-up, still running, and no second one.
