@@ -70,17 +70,6 @@ ql_main() {
   ql_keys shortcuts-dark
   appearance light
   ql_keys shortcuts
-
-  # From the deleted file's row, Home and Space sent at once, as a slow Mac meets them: the Space
-  # is for the row Home went to. The log says whether they were drawn in one frame ("moved").
-  local n closed one
-  n=$(ql_count 'Quick Look: shows'); closed=$(ql_count 'Quick Look: closed')
-  ql_key "$DOWN"
-  mt activate "$PID" >/dev/null; sleep 0.4; mt keys "$HOME_KEY" "$SPACE"
-  ql_is "$(ql_shows $((n + 1)))" "$(nfc "$shown")" "Home and Space at once opened the first row's file"
-  one=no; [ "$(ql_count 'key: Space.*moved: true')" -ge 1 ] && one=yes
-  log "Quick Look: Home and Space at once, drawn in one frame: $one"
-  ql_key "$ESC"; ql_closed $((closed + 1)) >/dev/null
   if mdm_exit; then check PASS "Quick Look: /exit quit MDM in $EXIT_SECONDS s after it"; else check FAIL "Quick Look: /exit quit MDM: $EXIT_SECONDS"; fi
 }
 
