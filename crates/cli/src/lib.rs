@@ -240,8 +240,9 @@ enum Cmd {
         /// "mp3:0" at its best variable one; "opus:" as Opus; "flac:" as FLAC (lossless, but it
         /// can't add quality a lossy source doesn't have). Conversions need ffmpeg. "subs:" the
         /// subtitles alone, those `--subs` names, without the video (#2542); "thumb:" the video's
-        /// thumbnail alone, as a picture file (#3524). Without it (and `--quality`), the best, as the Download video window starts on: the best picture
-        /// with the best sound joined to it (with ffmpeg), else the best file with both.
+        /// thumbnail alone, as a picture file (#3524). Without it (and `--quality`), the best, as
+        /// the Download video window starts on: the best picture with the best sound joined to it
+        /// (with ffmpeg), else the best file with both.
         #[arg(short, long, conflicts_with = "quality")]
         format: Option<String>,
         /// The video's height ("1080", "720p"): the best of that height, else of the nearest

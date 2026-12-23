@@ -2777,7 +2777,10 @@ mod tests {
         assert_eq!(add.subs, Subs::default());
         assert_eq!(add.dest, PathBuf::from("Downloads").join("master.jpg"));
         let (polled, add) = ask("", 2, picked);
-        assert!(polled.get("thumb_only").is_none(), "no picture: not offered");
+        assert!(
+            polled.get("thumb_only").is_none(),
+            "no picture: not offered"
+        );
         assert!(add.is_none(), "nor taken");
         let unknown = serde_json::json!({"choice": mdm_ipc::THUMB_ONLY_CHOICE});
         assert!(ask("https://cdn.example/t.webp", 3, unknown).1.is_none());

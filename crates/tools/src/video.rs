@@ -1107,7 +1107,10 @@ fn save_thumbnail(
     if let Some(why) = &picture.kept {
         note(
             progress,
-            format!("The picture is saved as the site has it (.{}): {why}", picture.ext),
+            format!(
+                "The picture is saved as the site has it (.{}): {why}",
+                picture.ext
+            ),
         );
     }
     write_new(&dir, &stem, &picture)

@@ -209,10 +209,7 @@ pub async fn fetch(urls: &[String], opts: &mdm_engine::Options) -> Result<Vec<u8
 }
 
 /// [`fetch`] for a picture saved as a file (#3524), `urls` from [`largest_first`].
-pub async fn fetch_largest(
-    urls: &[String],
-    opts: &mdm_engine::Options,
-) -> Result<Vec<u8>, String> {
+pub async fn fetch_largest(urls: &[String], opts: &mdm_engine::Options) -> Result<Vec<u8>, String> {
     fetch_first(urls, opts, FILE_TRIES, MAX_FILE).await
 }
 
@@ -520,12 +517,20 @@ mod tests {
                 .collect();
             largest_first(&serde_json::json!({"thumbnail": first, "thumbnails": thumbs}))
         };
-        let (s, m, l) = ("https://i.x/s.jpg", "https://i.x/m.jpg", "https://i.x/l.jpg");
+        let (s, m, l) = (
+            "https://i.x/s.jpg",
+            "https://i.x/m.jpg",
+            "https://i.x/l.jpg",
+        );
         assert_eq!(
             list(s, &[(s, 320, 180), (l, 1920, 1080), (m, 1280, 720)]),
             [l, m, s]
         );
-        assert_eq!(list(l, &[(s, 320, 180), (l, 0, 0)]), [l, s], "no size: as the site says");
+        assert_eq!(
+            list(l, &[(s, 320, 180), (l, 0, 0)]),
+            [l, s],
+            "no size: as the site says"
+        );
         assert!(largest_first(&serde_json::json!({})).is_empty());
     }
 

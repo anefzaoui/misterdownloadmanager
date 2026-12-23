@@ -2276,7 +2276,11 @@ fn thumbnail_only_checks(me: &Path) {
         State::Done(f) => assert_eq!(f.file_name().unwrap().to_string_lossy(), "Talk.jpg"),
         other => panic!("thumbnail only: {other:?}"),
     }
-    assert_eq!(files, [("Talk.jpg".to_owned(), jpeg(2))], "the picture, and nothing else");
+    assert_eq!(
+        files,
+        [("Talk.jpg".to_owned(), jpeg(2))],
+        "the picture, and nothing else"
+    );
     assert_eq!(asked, ["/large.jpg"]);
     assert_eq!((p.downloaded, p.total), (70, Some(70)), "its own size");
 
@@ -2300,7 +2304,10 @@ fn thumbnail_only_checks(me: &Path) {
     assert!(files.is_empty(), "{files:?}");
     let (p, files, _) = run(serde_json::json!({"thumbnail": format!("{base}/gone.jpg")}));
     let why = failed(&p);
-    assert!(why.starts_with("The video's thumbnail couldn't be downloaded: "), "{why}");
+    assert!(
+        why.starts_with("The video's thumbnail couldn't be downloaded: "),
+        "{why}"
+    );
     assert!(why.contains("404"), "{why}");
     assert!(files.is_empty(), "{files:?}");
 }

@@ -901,7 +901,9 @@ impl VideoDialog {
     fn thumbnail_problem(&self) -> Option<&'static str> {
         (self.thumbnail_only() && !self.video.as_ref().is_some_and(|(v, _)| v.thumbnail))
             // i18n: why Download Now is greyed in Download video: "Thumbnail only" is chosen (the picture the site shows for the video), and the site has none
-            .then_some(crate::i18n::mark("The site gives no thumbnail for this video"))
+            .then_some(crate::i18n::mark(
+                "The site gives no thumbnail for this video",
+            ))
     }
 
     /// Why Download Now is greyed while Subtitles only is chosen without subtitles (#2542), in
@@ -3214,11 +3216,7 @@ impl VideoDialog {
             // i18n: why Part is greyed in Download video: the page is a playlist, whose videos are downloaded whole
             "A playlist's videos are downloaded whole",
         );
-        let tick = winui::why_disabled(
-            tick,
-            ffmpeg && picture,
-            THUMBNAIL_ALONE,
-        );
+        let tick = winui::why_disabled(tick, ffmpeg && picture, THUMBNAIL_ALONE);
         let tick = winui::why_disabled(
             tick,
             ffmpeg && alone && !picture,
@@ -3737,8 +3735,8 @@ fn subs_at(subs: &[SubChoice], pick: usize, embed: bool, all: bool) -> Subs {
 }
 
 /// The subtitles saved with choice `c`, from the Subtitles list's choice `chosen`: none for a
-/// sound-only choice or the picture alone; into the video only where its file type holds them (and with ffmpeg,
-/// which VideoJob checks).
+/// sound-only choice or the picture alone; into the video only where its file type holds them
+/// (and with ffmpeg, which VideoJob checks).
 pub(crate) fn subs_for_choice(c: &Choice, chosen: &Subs) -> Subs {
     if mdm_tools::resolve::is_audio(c) || mdm_tools::resolve::thumbnail_only(&c.selector) {
         Subs::default()

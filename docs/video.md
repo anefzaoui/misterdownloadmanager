@@ -213,7 +213,7 @@ To keep the picture a site shows for a video, without the video, choose **Thumbn
 - MDM saves the largest picture the site has. If the largest can't be had, it takes the next one.
 - The file is named as the video would be, and it's a JPEG: `My video.jpg`. A WebP or PNG picture is made a JPEG with ffmpeg. One with see-through parts keeps its own type, and so does any picture when ffmpeg isn't there.
 - The video and its sound aren't downloaded, so **Subtitles**, **Only a part**, the chapters and the file type are greyed.
-- When the site has no picture for the video, the line isn't offered. In a playlist's window it isn't offered either.
+- When the site has no picture for the video, **Download Now** is greyed and says so, and the browser's menu leaves the line out. A playlist's window doesn't have it.
 
 ### Subtitles the page's own player shows
 
