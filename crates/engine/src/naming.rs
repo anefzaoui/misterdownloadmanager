@@ -1086,18 +1086,28 @@ pub fn part_path(dest: &Path) -> PathBuf {
     PathBuf::from(s)
 }
 
+/// Whether something is at the download place `p`: a file, its part file or its resume state
+/// ([`crate::state::place_has_state`]), another download's or anyone's. Through a folder's granted
+/// access where it has one (`docs`, #3243).
+pub fn place_taken(p: &Path) -> bool {
+    crate::docs::exists(p) || crate::docs::exists(&part_path(p)) || crate::state::place_has_state(p)
+}
+
+/// A download's files gone, whatever is left of them: the file at `dest`, its part file and its
+/// resume state (both slots, a file of someone else's named like the second staying). One that
+/// isn't there, or can't go, is left as it is.
+pub fn discard(dest: &Path) {
+    let _ = std::fs::remove_file(dest);
+    let _ = std::fs::remove_file(part_path(dest));
+    crate::state::remove_state(&crate::state::state_path(dest));
+}
+
 /// `dir/name`, or `dir/stem (N).ext` with the lowest N that is free — IDM's default for a
 /// duplicate link is "add the duplicate with a numbered file name" (notes/ENGINE.md §6).
 pub fn unique_path(dir: &Path, name: &str) -> PathBuf {
     // A resume state beside the name is data too: another row's unfinished download, or one a
     // plain Delete kept. Starting there would resume that link instead of this one (#597).
-    // Through a folder's granted access where it has one (`docs`, #3243).
-    let taken = |p: &Path| {
-        crate::docs::exists(p)
-            || crate::docs::exists(&part_path(p))
-            || crate::state::state_path(p).exists()
-            || is_reserved(p)
-    };
+    let taken = |p: &Path| place_taken(p) || is_reserved(p);
     let first = dir.join(name);
     if !taken(&first) {
         return first;
@@ -1120,7 +1130,7 @@ pub fn replacing_path(dir: &Path, name: &str) -> PathBuf {
     let first = dir.join(name);
     if crate::docs::is_dir(&first)
         || crate::docs::exists(&part_path(&first))
-        || crate::state::state_path(&first).exists()
+        || crate::state::place_has_state(&first)
         || is_reserved(&first)
     {
         unique_path(dir, name)
@@ -2307,6 +2317,45 @@ mod tests {
             destination(d.path(), "song.mp3"),
             d.path().join("song (1).mp3")
         );
+    }
+
+    /// The second resume state slot alone also holds the name.
+    #[test]
+    fn a_place_with_only_an_alt_slot_is_taken() {
+        let d = tempfile::tempdir().unwrap();
+        let alt = crate::state::alt_of(&crate::state::state_path(&d.path().join("x.bin")));
+        std::fs::write(&alt, b"{}").unwrap();
+        assert_eq!(destination(d.path(), "x.bin"), d.path().join("x (1).bin"));
+        assert_eq!(
+            replacing_path(d.path(), "x.bin"),
+            d.path().join("x (1).bin")
+        );
+    }
+
+    /// A second slot MDM wrote, alone since an MDM from before slots finished its download, holds
+    /// no name, and is gone with the first save of a new one.
+    #[test]
+    fn a_lone_alt_slot_of_mdms_holds_no_name() {
+        let d = tempfile::tempdir().unwrap();
+        let dest = d.path().join("x.bin");
+        let state = crate::state::state_path(&dest);
+        let url: url::Url = "http://x/x.bin".parse().unwrap();
+        let mut s = crate::state::ResumeState::new(
+            url.clone(),
+            url,
+            dest.clone(),
+            9,
+            crate::state::Validators::default(),
+        );
+        s.write(&state).unwrap();
+        s.write(&state).unwrap();
+        std::fs::remove_file(&state).unwrap();
+        assert!(crate::state::alt_of(&state).exists());
+        assert_eq!(destination(d.path(), "x.bin"), dest);
+        s.size = 10;
+        s.write(&state).unwrap();
+        assert!(!crate::state::alt_of(&state).exists());
+        assert_eq!(crate::state::ResumeState::load(&state), Ok(s));
     }
 
     /// Windows with long paths off, as #1102's report: 259 UTF-16 units a path, 255 a name.

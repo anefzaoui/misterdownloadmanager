@@ -1,0 +1,3 @@
+### Fixed
+
+- **Resuming downloads no longer looks like ransomware to protection tools** ([#2606](https://github.com/anefzaoui/misterdownloadmanager/issues/2606)): resuming a download read its progress file and then replaced it, a pattern Acronis Active Protection takes for ransomware, and it suspended MDM ("Not responding"). Each unfinished download now keeps its progress in two small files beside it (`.mdm.json` and `.mdm.alt`), written in turn and not replaced, so a save cut short by a crash leaves the one before it to resume from. Downloads paused in an earlier version go on where they stopped. Found and fixed by @ahmedsadman.

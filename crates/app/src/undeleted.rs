@@ -172,7 +172,8 @@ impl Entry {
         let low = |s: &std::ffi::OsStr| s.to_string_lossy().to_lowercase();
         if !f.beside {
             let own = Entry::new(String::new(), self.place.clone(), self.finished, false).files;
-            return own.iter().any(|o| o.path == f.path);
+            let alt = state::alt_of(&state::state_path(&self.place));
+            return f.path == alt || own.iter().any(|o| o.path == f.path);
         }
         let (Some(dir), Some(stem)) = (self.place.parent(), self.place.file_stem()) else {
             return false;

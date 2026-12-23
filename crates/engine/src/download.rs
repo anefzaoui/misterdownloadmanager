@@ -33,7 +33,7 @@ use crate::planner::{Claim, Planner, WorkerId};
 use crate::ruleheaders::{RuleHeaders, dress};
 use crate::sites::{self, PageSays, Refusal};
 use crate::sparse;
-use crate::state::{ResumeState, Validators, state_path};
+use crate::state::{ResumeState, Validators, remove_state, state_path};
 
 /// Bytes buffered per connection before claiming and writing them. Each batch is one buffer of
 /// exactly this capacity, filled and never grown (`Writer::push`): what a connection holds in
@@ -2337,6 +2337,7 @@ impl Download {
             settle: Default::default(),
             sequential: Default::default(),
             keep: CancellationToken::new(),
+            last_saved: Default::default(),
             kept: Default::default(),
             mirrors: Default::default(),
             decode: Default::default(),
@@ -2507,6 +2508,9 @@ pub async fn fetch_while(
 
 struct Shared {
     view: Mutex<Snapshot>,
+    /// The resume state as `save_state` last wrote it: what `finish` keeps without reading the
+    /// file back.
+    last_saved: Mutex<Option<ResumeState>>,
     /// What the download's client learnt of its server (#140); the look's when it went on
     /// from the look's answer.
     seen: std::sync::OnceLock<Arc<crate::server::ServerSeen>>,
@@ -2552,6 +2556,21 @@ struct Shared {
 }
 
 impl Shared {
+    /// `s` is the resume state as just written (`last_saved`).
+    fn note_saved(&self, s: &ResumeState) {
+        *self.last_saved.lock().unwrap() = Some(s.clone());
+    }
+
+    /// The resume state was removed: none is kept in memory either.
+    fn forget_saved(&self) {
+        *self.last_saved.lock().unwrap() = None;
+    }
+
+    /// The resume state as last written, taken (for `finish`).
+    fn take_saved(&self) -> Option<ResumeState> {
+        self.last_saved.lock().unwrap().take()
+    }
+
     /// Stopped while downloading to `dest` (#1328): the connections are closing, and the download
     /// says so at once; what they received and the resume state are written after, and the
     /// place is held for that long (`naming::settling`).
@@ -4360,7 +4379,7 @@ async fn run_resume(
     let part = naming::part_path(&saved.dest);
     // A crash between the final rename and removing the state file: the download is complete.
     if !crate::docs::exists(&part) && crate::docs::len(&saved.dest).is_ok_and(|n| n == saved.size) {
-        let _ = std::fs::remove_file(&state_file);
+        remove_state(&state_file);
         shared.set_state(State::Completing);
         return Ok(Outcome {
             path: saved.dest.clone(),
@@ -4933,18 +4952,21 @@ fn finish(
     // resume takes a server's full answer for a changed file and stops), at the file's place
     // now.
     let state = state_path(original);
-    // Uncompressed (#2643): its resume state is of the bytes as sent, not of the file.
+    // Uncompressed (#2643): its resume state is of the bytes as sent, not of the file. The state
+    // as `save_state` last wrote it, when it did (the single-connection paths don't).
     if keep
         && shared.decode.lock().unwrap().is_empty()
         && shared.view.lock().unwrap().resumable != Some(false)
-        && let Ok(mut s) = ResumeState::load(&state)
+        && let Some(mut s) = shared
+            .take_saved()
+            .or_else(|| ResumeState::load(&state).ok())
         && s.size == size
         && s.downloaded() == size
     {
         s.dest = dest.clone();
         shared.view.lock().unwrap().kept = Some(Arc::new(s));
     }
-    let _ = std::fs::remove_file(state);
+    remove_state(&state);
     let checksum_warning = shared.view.lock().unwrap().checksum_warning;
     Ok(Outcome {
         path: dest,
@@ -5047,7 +5069,7 @@ fn copy_to_own(part: &Path, to: &Path) -> io::Result<PathBuf> {
         _ => (name, ""),
     };
     // Another download's place (its part or resume state) is not free either.
-    let free = |p: &Path| !p.exists() && !naming::part_path(p).exists() && !state_path(p).exists();
+    let free = |p: &Path| !naming::place_taken(p);
     let candidates = std::iter::once(to.to_owned()).chain(
         (1u32..=999)
             .map(|n| dir.join(format!("{stem} ({n}){ext}")))
@@ -5211,11 +5233,17 @@ async fn segmented(
     match &result {
         // Not resumable on one connection: the state is useless.
         Err(Error::NoRanges) => {
-            let _ = std::fs::remove_file(&path);
+            remove_state(&path);
+            ctx.shared.forget_saved();
         }
         // Complete: the final state stays until `finish` has renamed the part file, so a
         // crash in between still resumes (to an immediate rename).
         Ok(()) | Err(_) => save_state(&ctx, &mut saved, &path, &mut synced, true).await?,
+    }
+    // It may go on later in an MDM from before the state's second file, which reads only the
+    // first: this last save goes there too. It is saved already, so an error here loses nothing.
+    if told || result.is_err() {
+        let _ = tokio::task::spawn_blocking(move || saved.write_first(&path)).await;
     }
     // Said stopped, it stays stopped, even when its last bytes came in meanwhile: the next start
     // finds every byte in, checks and names the file (#1328).
@@ -5341,6 +5369,7 @@ async fn save_state(
             })
             .await
             .expect("state writer panicked")?;
+            ctx.shared.note_saved(saved);
         }
         return Ok(());
     }
@@ -5374,6 +5403,7 @@ async fn save_state(
         .await
         .expect("state writer panicked");
         *saved = done?;
+        ctx.shared.note_saved(saved);
         if synced.covered == 0 {
             synced.took = synced.took.max(began.elapsed().saturating_sub(real));
         }
@@ -5393,6 +5423,7 @@ async fn save_state(
     .await
     .expect("state writer panicked");
     *saved = done?;
+    ctx.shared.note_saved(saved);
     *synced = Synced {
         at: std::time::Instant::now(),
         bytes,

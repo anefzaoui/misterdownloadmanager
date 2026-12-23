@@ -225,11 +225,6 @@ pub fn guess_video_in(
     unreachable!("unbounded search finds a free stem")
 }
 
-/// Something of another download, or a file, is at `p` on the disk.
-fn disk_taken(p: &Path) -> bool {
-    p.exists() || naming::part_path(p).exists() || mdm_engine::state::state_path(p).exists()
-}
-
 /// Pick and reserve a free path in `dir` for `name` (fitted, then numbered), skipping `taken`,
 /// what is on the disk and what this process holds.
 fn reserve_in_folder(
@@ -244,7 +239,7 @@ fn reserve_in_folder(
     {
         let p = dir.join(&cand);
         let key = low(&p);
-        if taken.contains(&key) || disk_taken(&p) {
+        if taken.contains(&key) || naming::place_taken(&p) {
             continue;
         }
         if let Some(hold) = naming::reserve(&p) {
@@ -444,9 +439,9 @@ fn file_job(job: Job, shared: &Shared) -> Outcome {
     (shared.touch)(&dir);
     let came = if replace {
         // Only the file the user agreed to replace: another download's files beside it are not.
-        naming::part_path(&to).exists() || mdm_engine::state::state_path(&to).exists()
+        naming::part_path(&to).exists() || mdm_engine::state::place_has_state(&to)
     } else {
-        disk_taken(&to)
+        naming::place_taken(&to)
     };
     if came || hold.is_none() {
         let name = to

@@ -741,7 +741,8 @@ pub fn fetch(
             return Fetched::Stopped;
         }
         let state = mdm_engine::state::state_path(&s.path);
-        // Whole already (an earlier run's, its merge not done): yt-dlp takes it as it is.
+        // Whole already (an earlier run's, its merge not done): yt-dlp takes it as it is. No
+        // state by its first slot, its anchor: a second one alone is no state.
         if !state.exists() && s.path.is_file() {
             known[i] = std::fs::metadata(&s.path).ok().map(|m| m.len());
             continue;
@@ -800,7 +801,7 @@ pub fn fetch(
                             "Format {}: its saved progress can't be continued ({e}); starting it again",
                             s.format_id
                         ));
-                        let _ = std::fs::remove_file(&state);
+                        mdm_engine::state::remove_state(&state);
                         let _ = std::fs::remove_file(mdm_engine::naming::part_path(&s.path));
                         fresh(page, s, opts)
                     }

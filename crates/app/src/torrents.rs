@@ -653,9 +653,7 @@ pub async fn fetch_small(remote: Remote, max: u64) -> Result<Option<Vec<u8>>, St
         }
     };
     // The file, its resume state, and the part file a stopped one leaves.
-    let _ = std::fs::remove_file(&path);
-    let _ = std::fs::remove_file(mdm_engine::state::state_path(&path));
-    let _ = std::fs::remove_file(mdm_engine::naming::part_path(&path));
+    mdm_engine::naming::discard(&path);
     bytes
 }
 
@@ -731,7 +729,7 @@ pub fn refresh_blocklist(
             Err(e) => tracing::warn!("blocklist: {e}"),
         }
         let _ = std::fs::remove_file(&download);
-        let _ = std::fs::remove_file(mdm_engine::state::state_path(&download));
+        mdm_engine::state::remove_state(&mdm_engine::state::state_path(&download));
         busy.store(false, Ordering::SeqCst);
     });
 }

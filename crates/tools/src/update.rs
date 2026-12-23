@@ -382,17 +382,17 @@ pub async fn fetch_summed(
 
 /// Everything a fetch of `path` leaves: the file, its unfinished part and its resume state.
 pub fn discard(path: &Path) {
-    for file in [
-        path.to_owned(),
-        mdm_engine::naming::part_path(path),
-        mdm_engine::state::state_path(path),
-    ] {
+    for file in [path.to_owned(), mdm_engine::naming::part_path(path)] {
         match std::fs::remove_file(&file) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
                 tracing::warn!("{}: {e}", file.display());
             }
             _ => {}
         }
+    }
+    let state = mdm_engine::state::state_path(path);
+    if let Err(e) = mdm_engine::state::remove_state_with(&state, |f| std::fs::remove_file(f)) {
+        tracing::warn!("{}: {e}", state.display());
     }
 }
 
@@ -909,6 +909,35 @@ pub fn remove_old_names(dir: &Path) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// What a fetch leaves goes whole, both of its resume state's files too; a file of someone
+    /// else's of the second one's name stays.
+    #[test]
+    fn discard_takes_both_of_the_states_files() {
+        use mdm_engine::state::{ResumeState, alt_of, state_path};
+        let dir = tempfile::tempdir().unwrap();
+        for theirs in [false, true] {
+            let path = dir.path().join("update.zip");
+            let state = state_path(&path);
+            std::fs::write(&path, b"file").unwrap();
+            std::fs::write(mdm_engine::naming::part_path(&path), b"part").unwrap();
+            let url: url::Url = "http://example.com/update.zip".parse().unwrap();
+            let s = ResumeState::new(url.clone(), url, path.clone(), 6, Default::default());
+            s.write(&state).unwrap();
+            s.write(&state).unwrap();
+            assert!(alt_of(&state).is_file(), "its second save");
+            if theirs {
+                std::fs::write(alt_of(&state), b"someone's").unwrap();
+            }
+            discard(&path);
+            let left: Vec<_> = std::fs::read_dir(dir.path())
+                .unwrap()
+                .map(|e| e.unwrap().path())
+                .collect();
+            let want: Vec<PathBuf> = theirs.then(|| alt_of(&state)).into_iter().collect();
+            assert_eq!(left, want);
+        }
+    }
 
     /// A server for `files` (published name → fixture file), one answer per connection.
     fn serve(files: Vec<(&'static str, &'static str)>) -> String {

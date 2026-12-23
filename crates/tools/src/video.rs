@@ -1445,7 +1445,8 @@ const SUBTITLES: [&str; 10] = [
 /// saved as `<stem>.%(ext)s`: an unfinished run's (`<ext>.part`, `<ext>.ytdl`,
 /// `<ext>.part-Frag<N>[.part]`, each also for one stream of a merged choice as `f<id>.<ext>…`,
 /// that stream once whole, `f<id>.<ext>`, and a merge's `temp.<ext>`; MDM's engine's part file
-/// and resume state for such a stream, `f<id>.<ext>.mdm.part` and `.mdm.json`, #769); with
+/// and resume state for such a stream, `f<id>.<ext>.mdm.part`, `.mdm.json` and `.mdm.alt`, #769
+/// (the last only when MDM made it, [`own_files`] tells); with
 /// `outputs`, also the finished file (`<ext>`) and its subtitles (`<language>.<srt|vtt…>`).
 /// Nothing else: another download's files (MDM's own `.mdm.part`), a file merely named alike.
 fn yt_dlp_leftover(rest: &str, outputs: bool) -> bool {
@@ -1481,7 +1482,7 @@ fn yt_dlp_leftover(rest: &str, outputs: bool) -> bool {
     let working = match parts.as_slice() {
         ["temp", ext] => media(ext),
         [f, ext] if format(f) => media(ext),
-        [f, ext, "mdm", "part" | "json"] if format(f) => media(ext),
+        [f, ext, "mdm", "part" | "json" | "alt"] if format(f) => media(ext),
         [f, tail @ ..] if format(f) => unfinished(tail),
         p => unfinished(p),
     };
@@ -1496,7 +1497,8 @@ fn yt_dlp_leftover(rest: &str, outputs: bool) -> bool {
 
 /// What yt-dlp left in `dir` for a download saved as `<stem>.%(ext)s` (our template), as
 /// [`yt_dlp_leftover`] tells them, letter case aside: what an unfinished run left, and with
-/// `outputs` the finished file and its subtitles. A file not of that shape is left alone.
+/// `outputs` the finished file and its subtitles. A file not of that shape is left alone, and so
+/// is a stream's `.mdm.alt` that MDM didn't make.
 pub fn own_files(dir: &Path, stem: &str, outputs: bool) -> Vec<PathBuf> {
     Looks::default().own_files(dir, stem, outputs)
 }
@@ -1527,6 +1529,11 @@ impl Looks {
             .map_while(|(name, path)| Some((name.strip_prefix(&prefix)?, path)))
             .filter(|(rest, _)| yt_dlp_leftover(rest, outputs))
             .map(|(_, path)| path.clone())
+            .filter(|p| match mdm_engine::state::state_of_alt(p) {
+                Some(state) => mdm_engine::state::alt_is_ours(&state),
+                // Another letter case: not the engine's.
+                None => !p.to_string_lossy().to_lowercase().ends_with(".mdm.alt"),
+            })
             .collect()
     }
 }
@@ -5730,6 +5737,7 @@ mod tests {
             "clip.temp.mp4",
             "Clip.f137.mp4.mdm.part",
             "Clip.f137.mp4.mdm.json",
+            "Clip.f137.mp4.mdm.alt",
             "Clip.f251.webm.mdm.part",
         ];
         let finished = [
@@ -5750,6 +5758,8 @@ mod tests {
             "Clip.v2.zip.mdm.part",
             "Clip.mp4.mdm.part",
             "Clip.f137.mp4.mdm.zip",
+            // Someone else's file of a stream's second slot's name.
+            "Clip.f251.webm.mdm.alt",
             "Clip.f1.jpg.mdm.part",
             "Clip.zip",
             "Clip.notes.txt",
@@ -5764,6 +5774,8 @@ mod tests {
         for f in working.iter().chain(&finished).chain(&others) {
             std::fs::write(d.join(f), b"x").unwrap();
         }
+        // The stream's second slot, as MDM writes it (cut short).
+        std::fs::write(d.join("Clip.f137.mp4.mdm.alt"), b"{\n  \"seq\": 2").unwrap();
         let names = |outputs| {
             let mut n: Vec<String> = own_files(d, "Clip", outputs)
                 .iter()

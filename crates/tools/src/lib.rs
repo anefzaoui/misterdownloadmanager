@@ -382,25 +382,24 @@ pub(crate) async fn fetch_verified_sized(
         within && !progress.is_some_and(|p| p.stop.load(std::sync::atomic::Ordering::Relaxed))
     })
     .await;
-    let state = mdm_engine::state::state_path(path);
-    let forget = || {
-        let _ = std::fs::remove_file(path);
-        let _ = std::fs::remove_file(mdm_engine::naming::part_path(path));
-        let _ = std::fs::remove_file(&state);
-    };
     if wrong_size.load(std::sync::atomic::Ordering::Relaxed) {
         tracing::warn!("{host}: {} isn't the size pinned for it", path.display());
-        forget();
+        forget(path);
         return Err(Error::BadChecksum);
     }
     match got {
         Ok(_) if sha256_of(path)? == expected => Ok(()),
         Ok(_) | Err(mdm_engine::Error::ChecksumMismatch(_)) => {
-            forget();
+            forget(path);
             Err(Error::BadChecksum)
         }
         Err(error) => Err(Error::Download { host, error }),
     }
+}
+
+/// A download that isn't the pinned file, gone with all it left ([`mdm_engine::naming::discard`]).
+fn forget(path: &Path) {
+    mdm_engine::naming::discard(path);
 }
 
 /// The SHA-256 of the file at `path`.
@@ -729,6 +728,25 @@ mod tests {
 
     const SUMS: &[u8] = include_bytes!("../tests/fixtures/SHA2-256SUMS");
     const SIG: &[u8] = include_bytes!("../tests/fixtures/SHA2-256SUMS.sig");
+
+    /// A download that failed its pin leaves nothing: its file, part file and both of its resume
+    /// state's slots go.
+    #[test]
+    fn a_download_that_isnt_the_pinned_file_is_forgotten_whole() {
+        use mdm_engine::state::{ResumeState, alt_of, state_path};
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("yt-dlp.exe");
+        std::fs::write(&path, b"not it").unwrap();
+        std::fs::write(mdm_engine::naming::part_path(&path), b"part").unwrap();
+        let url: url::Url = "http://example.com/yt-dlp.exe".parse().unwrap();
+        let s = ResumeState::new(url.clone(), url, path.clone(), 6, Default::default());
+        s.write(&state_path(&path)).unwrap();
+        s.write(&state_path(&path)).unwrap();
+        assert!(alt_of(&state_path(&path)).is_file(), "its second save");
+        forget(&path);
+        let left: Vec<_> = std::fs::read_dir(dir.path()).unwrap().collect();
+        assert!(left.is_empty(), "{left:?}");
+    }
 
     #[test]
     fn a_real_release_checksum_list_is_signed_by_the_pinned_key() {

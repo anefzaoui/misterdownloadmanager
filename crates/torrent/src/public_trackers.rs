@@ -255,9 +255,7 @@ pub async fn download(url: &str, dir: &Path, opts: mdm_engine::Options) -> Resul
             Err(e) => Err(e.to_string()),
         }
     };
-    let _ = std::fs::remove_file(&path);
-    let _ = std::fs::remove_file(mdm_engine::state::state_path(&path));
-    let _ = std::fs::remove_file(mdm_engine::naming::part_path(&path));
+    mdm_engine::naming::discard(&path);
     body.and_then(|b| {
         if b.len() as u64 > MAX_LIST_BYTES {
             Err(format!("larger than {MAX_LIST_BYTES} bytes: not a list"))
