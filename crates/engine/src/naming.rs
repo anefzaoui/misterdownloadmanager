@@ -2332,6 +2332,32 @@ mod tests {
         );
     }
 
+    /// A second slot MDM wrote, alone since an MDM from before slots finished its download, holds
+    /// no name, and is gone with the first save of a new one.
+    #[test]
+    fn a_lone_alt_slot_of_mdms_holds_no_name() {
+        let d = tempfile::tempdir().unwrap();
+        let dest = d.path().join("x.bin");
+        let state = crate::state::state_path(&dest);
+        let url: url::Url = "http://x/x.bin".parse().unwrap();
+        let mut s = crate::state::ResumeState::new(
+            url.clone(),
+            url,
+            dest.clone(),
+            9,
+            crate::state::Validators::default(),
+        );
+        s.write(&state).unwrap();
+        s.write(&state).unwrap();
+        std::fs::remove_file(&state).unwrap();
+        assert!(crate::state::alt_of(&state).exists());
+        assert_eq!(destination(d.path(), "x.bin"), dest);
+        s.size = 10;
+        s.write(&state).unwrap();
+        assert!(!crate::state::alt_of(&state).exists());
+        assert_eq!(crate::state::ResumeState::load(&state), Ok(s));
+    }
+
     /// Windows with long paths off, as #1102's report: 259 UTF-16 units a path, 255 a name.
     const WINDOWS: Limits = Limits {
         path: 259,

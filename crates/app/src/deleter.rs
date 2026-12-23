@@ -1513,6 +1513,34 @@ mod tests {
         assert_eq!(names(&records), [""; 0]);
     }
 
+    /// Both of a state's files are in the record: the next start deletes the second too, while it
+    /// is the very file that was there; one written since stays, and is said.
+    #[test]
+    fn a_states_second_file_goes_at_the_next_start_only_if_unchanged() {
+        for changed in [false, true] {
+            let (_dir, d, records) = folders();
+            let place = d.join("half.iso");
+            let state = mdm_engine::state::state_path(&place);
+            let alt = mdm_engine::state::alt_of(&state);
+            std::fs::write(&state, b"{\n  \"seq\": 1").unwrap();
+            std::fs::write(&alt, b"{\n  \"seq\": 2").unwrap();
+            ends_after(0, &d, &records, vec![doomed(&place, false)]);
+            assert!(state.exists() && alt.exists(), "nothing deleted yet");
+            if changed {
+                std::fs::write(&alt, b"{\n  \"seq\": 4, a newer save").unwrap();
+            }
+            let (said, _) = next_start(&d, &records, none_listed());
+            if changed {
+                assert_eq!(names(&d), ["bin", "half.iso.mdm.alt"]);
+                assert_eq!(said, ["half.iso"]);
+            } else {
+                assert_eq!(names(&d), ["bin"]);
+                assert_eq!(said, [""; 0]);
+            }
+            assert_eq!(names(&records), [""; 0]);
+        }
+    }
+
     /// A file the list holds stays, with all of its download's; so does one found by its name
     /// that may be a listed download's.
     #[test]

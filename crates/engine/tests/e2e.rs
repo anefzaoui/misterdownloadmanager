@@ -247,6 +247,10 @@ async fn a_slow_download_does_not_rewrite_its_state_every_tick() {
     assert!(last.downloaded() > 0);
     let at_first: mdm_engine::state::ResumeState = serde_json::from_slice(&first).unwrap();
     assert_ne!(last, at_first);
+    // In the first slot alone too, all that an MDM from before the second one reads.
+    let first_alone: mdm_engine::state::ResumeState =
+        serde_json::from_slice(&std::fs::read(&state).unwrap()).unwrap();
+    assert_eq!(first_alone, last);
 }
 
 #[tokio::test]

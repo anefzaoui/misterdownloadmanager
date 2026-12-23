@@ -1392,6 +1392,7 @@ mod slot_tests {
         let whole = tear(&alt, 10);
         assert_eq!(ResumeState::load(&p), Ok(s1));
         std::fs::write(&alt, whole).unwrap();
+        assert_eq!(ResumeState::load(&p), Ok(s2.clone()));
         s3.write(&p).unwrap();
         assert_valid(&p, 3, &s3);
         tear(&p, 10);
@@ -1461,26 +1462,221 @@ mod slot_tests {
         assert_unloadable(&p);
     }
 
+    /// `s` as an MDM from before slots wrote it.
+    fn old_format(s: &ResumeState) -> Vec<u8> {
+        serde_json::to_vec_pretty(s).unwrap()
+    }
+
     /// A state from before slots in the first slot is newer than any second slot (an older
-    /// version saved last); this version's own saves take over from it one at a time.
+    /// version saved last), and this version's first save already counts over it: whoever
+    /// updates, resumes and pauses goes on from there. It is in both files, so one cut short in
+    /// the first is still found in the second.
     #[test]
-    fn a_legacy_slot0_beats_a_higher_seq_alt() {
+    fn the_first_save_over_an_old_state_counts() {
+        for stale in [None, Some(50)] {
+            for loaded in [true, false] {
+                let (_dir, p) = slots();
+                let alt = alt_of(&p);
+                let (old, new, next) = (sample(1), sample(3), sample(4));
+                if let Some(seq) = stale {
+                    std::fs::write(&alt, encode_slot(&sample(2), seq).unwrap()).unwrap();
+                }
+                std::fs::write(&p, old_format(&old)).unwrap();
+                if loaded {
+                    assert_eq!(ResumeState::load(&p), Ok(old));
+                }
+                new.write(&p).unwrap();
+                let whole = std::fs::read(&p).unwrap();
+                assert_eq!(ResumeState::load(&p), Ok(new.clone()), "{stale:?} {loaded}");
+                tear(&p, 10);
+                assert_eq!(ResumeState::load(&p), Ok(new), "{stale:?} {loaded}: torn");
+                std::fs::write(&p, whole).unwrap();
+                forget_cached(&p);
+                next.write(&p).unwrap();
+                assert_eq!(ResumeState::load(&p), Ok(next), "{stale:?} {loaded}: next");
+            }
+        }
+    }
+
+    /// The rule of every save: once it returns, a start finds it, whatever was there before and
+    /// whether this process looks at the files between two saves or not.
+    #[test]
+    fn a_save_that_returned_is_the_one_a_start_finds() {
+        let old = |p: &Path| std::fs::write(p, old_format(&sample(40))).unwrap();
+        let alt = |p: &Path, bytes: &[u8]| std::fs::write(alt_of(p), bytes).unwrap();
+        let slot = |seq| encode_slot(&sample(41), seq).unwrap();
+        type Before<'a> = (&'a str, &'a dyn Fn(&Path));
+        let befores: [Before; 8] = [
+            ("nothing", &|_| {}),
+            ("an old state", &old),
+            ("an old state, a slot", &|p| {
+                old(p);
+                alt(p, &slot(7));
+            }),
+            ("an old state, a foreign file", &|p| {
+                old(p);
+                alt(p, b"my notes");
+            }),
+            ("one slot", &|p| std::fs::write(p, slot(5)).unwrap()),
+            ("two slots", &|p| {
+                std::fs::write(p, slot(5)).unwrap();
+                alt(p, &slot(6));
+            }),
+            ("a slot, zeros", &|p| {
+                std::fs::write(p, slot(5)).unwrap();
+                alt(p, &[0; 5000]);
+            }),
+            ("a lone second slot", &|p| alt(p, &slot(9))),
+        ];
+        for (name, before) in befores {
+            for looks in [false, true] {
+                let (_dir, p) = slots();
+                before(&p);
+                for n in 1..=5 {
+                    sample(n).write(&p).unwrap();
+                    let known = newest().get(&p).copied();
+                    assert_eq!(
+                        ResumeState::load(&p),
+                        Ok(sample(n)),
+                        "over {name}, save {n}, looks: {looks}"
+                    );
+                    if !looks {
+                        newest().insert(p.clone(), known.unwrap());
+                    }
+                }
+            }
+        }
+    }
+
+    /// The first save after a load knows from it which slot is newest, and doesn't read both in
+    /// full again before it writes one. But only the last load: what another program (the CLI's
+    /// `resume`) saved since this process's own save is seen by the load before the next one.
+    #[test]
+    fn a_load_says_which_slot_is_newest() {
+        let (_dir, p) = slots();
+        write_twice(&p);
+        forget_cached(&p);
+        ResumeState::load(&p).unwrap();
+        let known = newest().get(&p).map(|n| (n.slot, n.seq, n.legacy));
+        assert_eq!(known, Some((1, 2, false)));
+        // Another program's save, which this process hasn't seen.
+        std::fs::write(&p, encode_slot(&sample(7), 3).unwrap()).unwrap();
+        assert_eq!(ResumeState::load(&p), Ok(sample(7)));
+        sample(8).write(&p).unwrap();
+        assert_valid(&p, 3, &sample(7));
+        assert_valid(&alt_of(&p), 4, &sample(8));
+    }
+
+    /// The second slot held by another program: a moment, and a save and a load wait for it;
+    /// longer, and a save goes to the first slot, while a load says so rather than going on from
+    /// the older save there.
+    #[cfg(windows)]
+    #[test]
+    fn a_second_slot_held_by_another_program() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let hold = |p: &Path| {
+            std::fs::OpenOptions::new()
+                .read(true)
+                .share_mode(0)
+                .open(alt_of(p))
+                .unwrap()
+        };
+        let let_go_soon = |held: File| {
+            std::thread::spawn(move || {
+                // sleep-ok: the other program lets go only after the slot has been found held.
+                std::thread::sleep(std::time::Duration::from_millis(50));
+                drop(held);
+            })
+        };
+        let (_dir, p) = slots();
+        let (_, s2) = write_twice(&p);
+        let other = let_go_soon(hold(&p));
+        let got = ResumeState::load(&p);
+        other.join().unwrap();
+        assert_eq!(got, Ok(s2));
+
+        sample(3).write(&p).unwrap();
+        let other = let_go_soon(hold(&p));
+        let saved = sample(4).write(&p);
+        other.join().unwrap();
+        saved.unwrap();
+        assert_valid(&alt_of(&p), 4, &sample(4));
+
+        sample(5).write(&p).unwrap();
+        let held = hold(&p);
+        let saved = sample(6).write(&p);
+        let unread = ResumeState::load(&p).map(|s| s.downloaded());
+        drop(held);
+        saved.unwrap();
+        assert!(
+            unread.as_ref().is_err_and(|e| e.contains(".mdm.alt")),
+            "{unread:?}"
+        );
+        assert_eq!(ResumeState::load(&p), Ok(sample(6)));
+    }
+
+    /// The same where a file is closed to MDM by its permissions.
+    #[cfg(unix)]
+    #[test]
+    fn a_second_slot_that_cant_be_read() {
+        use std::os::unix::fs::PermissionsExt;
         let (_dir, p) = slots();
         let alt = alt_of(&p);
-        let (sa, sb, sc, sd) = (sample(1), sample(2), sample(3), sample(4));
-        std::fs::write(&alt, encode_slot(&sb, 50).unwrap()).unwrap();
-        std::fs::write(&p, serde_json::to_vec_pretty(&sa).unwrap()).unwrap();
-        assert_eq!(ResumeState::load(&p), Ok(sa.clone()));
-        sc.write(&p).unwrap();
-        assert_valid(&alt, 1, &sc);
-        assert_eq!(
-            ResumeState::load(&p),
-            Ok(sa),
-            "the old state is still the one a crash here resumes from"
-        );
-        sd.write(&p).unwrap();
-        assert_valid(&p, 2, &sd);
-        assert_eq!(ResumeState::load(&p), Ok(sd));
+        let mode = |m| std::fs::set_permissions(&alt, PermissionsExt::from_mode(m)).unwrap();
+        write_twice(&p);
+        mode(0o000);
+        if File::open(&alt).is_ok() {
+            return; // Root reads everything.
+        }
+        let e = ResumeState::load(&p).map(|s| s.downloaded());
+        assert!(e.as_ref().is_err_and(|e| e.contains(".mdm.alt")), "{e:?}");
+        sample(3).write(&p).unwrap();
+        // Its turn is the second slot's again: the first is replaced instead.
+        sample(4).write(&p).unwrap();
+        mode(0o600);
+        assert_eq!(ResumeState::load(&p), Ok(sample(4)));
+    }
+
+    /// A second slot a power cut left as zeros is MDM's: it is saved over, and goes with the
+    /// download. One that is damaged another way may be anyone's: it stays, and the saves go to
+    /// the first slot.
+    #[test]
+    fn a_damaged_second_slot_never_stops_the_saves() {
+        for (left, ours) in [(vec![0u8; 5000], true), (vec![0xa5u8; 5000], false)] {
+            let (_dir, p) = slots();
+            let alt = alt_of(&p);
+            sample(1).write(&p).unwrap();
+            std::fs::write(&alt, &left).unwrap();
+            assert_eq!(alt_is_ours(&p), ours);
+            for n in 2..=4 {
+                assert_eq!(ResumeState::load(&p), Ok(sample(n - 1)));
+                sample(n).write(&p).unwrap();
+            }
+            assert_eq!(ResumeState::load(&p), Ok(sample(4)));
+            remove_state(&p);
+            let stays = std::fs::read(&alt).ok();
+            assert_eq!(stays, (!ours).then_some(left));
+        }
+    }
+
+    /// A link at the second slot's name isn't followed: neither the file it names nor the link is
+    /// written or removed, whatever that file holds.
+    #[cfg(unix)]
+    #[test]
+    fn a_link_at_the_second_slots_name_is_never_followed() {
+        let (dir, p) = slots();
+        let alt = alt_of(&p);
+        let theirs = dir.path().join("theirs");
+        let held = encode_slot(&sample(9), 90).unwrap();
+        std::fs::write(&theirs, &held).unwrap();
+        std::os::unix::fs::symlink(&theirs, &alt).unwrap();
+        for n in 1..=3 {
+            sample(n).write(&p).unwrap();
+            assert_eq!(ResumeState::load(&p), Ok(sample(n)));
+        }
+        remove_state(&p);
+        assert_eq!(std::fs::read(&theirs).unwrap(), held);
+        assert_eq!(std::fs::read_link(&alt).unwrap(), theirs);
     }
 
     #[test]
@@ -1504,30 +1700,31 @@ mod slot_tests {
     }
 
     /// A file of someone else's at the second slot's name is never written over or removed, and
-    /// keeps the place taken.
+    /// keeps the place taken. A download that has it beside it is saved all the same.
     #[test]
     fn a_foreign_alt_file_is_never_written_or_removed() {
         let (dir, p) = slots();
-        let alt = alt_of(&p);
-        std::fs::write(&alt, b"my notes").unwrap();
-        let e = sample(1).write(&p).unwrap_err();
-        assert!(e.to_string().contains(&alt.display().to_string()), "{e}");
-        assert!(!alt_is_ours(&p));
-        assert!(state_taken(&p));
-        remove_state(&p);
-        assert_eq!(std::fs::read(&alt).unwrap(), b"my notes");
-
-        // A download's second save, with such a file there since its first.
-        let q = dir.path().join("b.bin.mdm.json");
-        let q_alt = alt_of(&q);
-        sample(1).write(&q).unwrap();
-        std::fs::write(&q_alt, b"my notes").unwrap();
-        let e = sample(2).write(&q).unwrap_err();
-        assert!(e.to_string().contains(&q_alt.display().to_string()), "{e}");
-        assert_eq!(ResumeState::load(&q), Ok(sample(1)));
-        remove_state(&q);
-        assert!(!q.exists());
-        assert_eq!(std::fs::read(&q_alt).unwrap(), b"my notes");
+        // There before the first save, or since.
+        for (n, before) in [("a", true), ("b", false)] {
+            let p = p.with_file_name(format!("{n}.mdm.json"));
+            let alt = alt_of(&p);
+            if before {
+                std::fs::write(&alt, b"my notes").unwrap();
+                assert!(state_taken(&p));
+            }
+            sample(1).write(&p).unwrap();
+            std::fs::write(&alt, b"my notes").unwrap();
+            for n in 2..=4 {
+                sample(n).write(&p).unwrap();
+                assert_eq!(ResumeState::load(&p), Ok(sample(n)));
+            }
+            assert!(!alt_is_ours(&p));
+            remove_state(&p);
+            assert!(!p.exists() && state_taken(&p));
+            assert_eq!(std::fs::read(&alt).unwrap(), b"my notes");
+        }
+        let left = std::fs::read_dir(dir.path()).unwrap().count();
+        assert_eq!(left, 2, "only their two files");
     }
 
     #[test]

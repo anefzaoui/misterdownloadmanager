@@ -664,6 +664,53 @@ mod tests {
         }
     }
 
+    /// The same for a state from before slots, one file: at the new place it names that place,
+    /// so the engine resumes it there.
+    #[test]
+    fn an_old_state_that_cant_be_read_names_its_new_place() {
+        let disk = Disk {
+            read_state: held,
+            ..OTHER_DRIVE
+        };
+        let dir = tempfile::tempdir().unwrap();
+        let old = unfinished(&dir.path().join("a"), "file.bin");
+        let was = ResumeState::load(&state_path(&old)).unwrap();
+        std::fs::write(state_path(&old), serde_json::to_vec_pretty(&was).unwrap()).unwrap();
+        let new = dir.path().join("b").join("file.bin");
+        move_unfinished(&old, &new, true, &disk).unwrap();
+        let moved = ResumeState::load(&state_path(&new)).unwrap();
+        assert_eq!(moved.dest, new);
+        assert_eq!(moved.segments, was.segments);
+        assert!(!state_path(&old).exists());
+    }
+
+    /// A second slot MDM made, alone at the new place since an MDM from before slots finished a
+    /// download there, doesn't stop the move, and its higher save number doesn't win there, also
+    /// when the state is carried as it is.
+    #[test]
+    fn a_lone_second_slot_at_the_new_place_goes_first() {
+        for read_state in [ResumeState::load as fn(&Path) -> _, held] {
+            let disk = Disk {
+                read_state,
+                ..OTHER_DRIVE
+            };
+            let dir = tempfile::tempdir().unwrap();
+            let new = unfinished(&dir.path().join("b"), "file.bin");
+            let mut earlier = ResumeState::load(&state_path(&new)).unwrap();
+            earlier.size = 999;
+            for _ in 0..3 {
+                earlier.write(&state_path(&new)).unwrap();
+            }
+            std::fs::remove_file(state_path(&new)).unwrap();
+            std::fs::remove_file(part_path(&new)).unwrap();
+            assert!(alt_of(&state_path(&new)).is_file());
+            let old = unfinished(&dir.path().join("a"), "file.bin");
+            move_unfinished(&old, &new, true, &disk).unwrap();
+            assert_at(&new, &old);
+            assert_eq!(ResumeState::load(&state_path(&new)).unwrap().size, 40);
+        }
+    }
+
     /// A copy of both slots that fails, or MDM ending after the second slot came, takes back
     /// what came: the download stays at the old place, whole.
     #[test]
