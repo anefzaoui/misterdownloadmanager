@@ -79,14 +79,14 @@ enum Sub {
     /// General → Download panels → Edit...: (the button over videos on, its size (#1278), its
     /// scale in percent (#1923), the sites it stays off, what Export / Import said).
     Panels(bool, PanelSize, u16, String, String),
-    /// General → Keys...: (also take the files the browser would open).
-    Keys(bool),
+    /// General → Keys...: (also take the files the browser would open, the bypass key).
+    Keys(bool, String),
     /// Downloads → Customize "Download progress" dialog → Edit... (#1041, #1966, #3020): (show
-    /// it when a download starts, starts it minimized, download windows stack in a corner).
+    /// it when a download starts, starts it minimized, several open side by side).
     Progress {
         show: bool,
         minimized: bool,
-        stack: bool,
+        side_by_side: bool,
     },
     /// General → Test browser integration...: the checks, read beside the window (#1218) when it
     /// opened, and again once a Set it up finished.
@@ -599,10 +599,15 @@ impl OptionsDialog {
                 self.sub = Some(Sub::Progress {
                     show: self.s.show_progress,
                     minimized: self.s.show_progress_minimized,
-                    stack: self.s.stack_download_windows,
+                    side_by_side: self.s.download_windows_side_by_side,
                 })
             }
-            "keys" => self.sub = Some(Sub::Keys(self.s.capture_opened)),
+            "keys" => {
+                self.sub = Some(Sub::Keys(
+                    self.s.capture_opened,
+                    self.s.capture_bypass_key.clone(),
+                ))
+            }
             // Export / Import... (#1891).
             "settings" => self.sub = Some(Sub::Transfer),
             "certs" => {
@@ -1998,7 +2003,10 @@ impl OptionsDialog {
         )
         .clicked()
         {
-            self.sub = Some(Sub::Keys(self.s.capture_opened));
+            self.sub = Some(Sub::Keys(
+                self.s.capture_opened,
+                self.s.capture_bypass_key.clone(),
+            ));
         }
         // The last two rows only 7 px lower, not a whole row: the gap under Keys gives the rest,
         // so the panels row keeps its space above OK (#2661).
@@ -2501,7 +2509,7 @@ impl OptionsDialog {
             self.sub = Some(Sub::Progress {
                 show: self.s.show_progress,
                 minimized: self.s.show_progress_minimized,
-                stack: self.s.stack_download_windows,
+                side_by_side: self.s.download_windows_side_by_side,
             });
         }
         let s = &mut self.s;
@@ -6815,7 +6823,8 @@ impl OptionsDialog {
                     Outcome::Closed => {}
                 }
             }
-            Sub::Keys(mut opened) => {
+            Sub::Keys(mut opened, mut bypass) => {
+                let extra = crate::dialogs::grow_extra(ctx, "opt-keys");
                 let out = window(
                     ctx,
                     "opt-keys",
@@ -6823,66 +6832,128 @@ impl OptionsDialog {
                     "Keys",
                     [
                         400.0,
-                        160.0 + crate::app::phone::phone_buttons_extra(ctx, 1),
+                        176.0 + extra + crate::app::phone::phone_buttons_extra(ctx, 1),
                     ],
                     false,
                     LIGHT_BG(),
                     |ui, o| {
                         let p = ui.painter().clone();
-                        winui::paragraph(
+                        let key = crate::settings::bypass_key_label(&bypass);
+                        // On a Mac Ctrl isn't in the list (Ctrl+click is the context menu), so the
+                        // note under the list speaks of Shift only there.
+                        let hint = if cfg!(target_os = "macos") {
+                            // i18n: Options → General → Keys, under the key list (Mac): Shift+click still opens a new window; with Shift chosen here, a download that starts stays with the browser
+                            crate::i18n::t(
+                                "Shift+click still opens a new window; with Shift chosen, the download stays with the browser.",
+                            )
+                        } else {
+                            // i18n: Options → General → Keys, under the key list: Ctrl+click and Shift+click still open a new tab or window; with Ctrl or Shift chosen here, a download that starts stays with the browser
+                            crate::i18n::t(
+                                "Ctrl+click and Shift+click still open a new tab or window; with Ctrl or Shift chosen, the download stays with the browser.",
+                            )
+                        };
+                        let text = format!(
+                            "{}\n\n{}",
+                            crate::i18n::fmt(
+                                // i18n: Options → General → Keys: the key named by {key} (Alt, Ctrl, Shift or Delete) is held while clicking a link to leave its download to the browser
+                                crate::i18n::t(
+                                    "Hold {key} while clicking a link to let the browser download it instead of Mister Download Manager.",
+                                ),
+                                &[("key", &crate::i18n::ltr(key))],
+                            ),
+                            hint,
+                        );
+                        let lines = winui::paragraph(
                             &p,
                             o.x + 14.0,
                             o.y + 22.0,
-                            crate::i18n::t(
-                                "Hold Alt while clicking a link to let the browser download it instead of Mister Download Manager.",
-                            ),
+                            &text,
                             LIGHT_TEXT(),
                             o.x + 386.0,
                             14.0,
                         );
+                        // What the sentence took beyond its two lines: the controls move down and
+                        // the window grows.
+                        let dy = lines.saturating_sub(2) as f32 * 14.0;
+                        crate::dialogs::grow_px(ui.ctx(), "opt-keys", dy);
+                        let label = crate::i18n::t("Key to hold:");
+                        let keys = mdm_ipc::capture::OFFERED_BYPASS_KEYS;
+                        let labels = crate::settings::offered_bypass_key_labels();
+                        let combo_w = winui::combo_fit_width(&p, &labels, 80.0, 140.0);
+                        let combo_x = (14.0 + winui::text_width(&p, label) + 10.0)
+                            .clamp(110.0, 386.0 - combo_w);
+                        let (rc, cut) = winui::label_into(
+                            &p,
+                            o.x + 14.0,
+                            o.y + 68.0 + dy,
+                            label,
+                            LIGHT_TEXT(),
+                            o.x + combo_x - 6.0,
+                            o.x + 14.0,
+                        );
+                        if cut {
+                            winui::full_on_hover(ui, rc, "opt-keys-label", label);
+                        }
+                        let at = keys
+                            .iter()
+                            .position(|k| *k == mdm_ipc::capture::clean_bypass_key(&bypass))
+                            .unwrap_or(0);
+                        if let Some(i) = winui::combo_light(
+                            ui,
+                            r(o, combo_x, 54.0 + dy, combo_w, 21.0),
+                            &labels,
+                            at,
+                            true,
+                            "opt-keys-bypass",
+                        ) {
+                            bypass = keys[i].to_owned();
+                        }
                         winui::checkbox_light(
                             ui,
-                            o + vec2(14.0, 70.0),
+                            o + vec2(14.0, 88.0 + dy),
                             &mut opened,
                             "Also take files the browser would open (PDF, music, video)",
                             true,
                         );
-                        ok_cancel(ui, o, 232.0, 127.0, true)
+                        ok_cancel(ui, o, 232.0, 144.0 + dy, true)
                     },
                 );
                 match out {
-                    Outcome::Open => self.sub = Some(Sub::Keys(opened)),
-                    Outcome::Done(()) => self.s.capture_opened = opened,
+                    Outcome::Open => self.sub = Some(Sub::Keys(opened, bypass)),
+                    Outcome::Done(()) => {
+                        self.s.capture_opened = opened;
+                        self.s.capture_bypass_key = bypass;
+                    }
                     Outcome::Closed => {}
                 }
             }
             Sub::Progress {
                 mut show,
                 mut minimized,
-                mut stack,
+                mut side_by_side,
             } => {
                 let out = window(
                     ctx,
                     "opt-progress",
                     // i18n: window title: Options → Downloads → Edit... (the progress window's settings)
                     "Download progress dialog",
-                    [400.0, 242.0],
+                    [400.0, PROGRESS_DIALOG_H],
                     false,
                     LIGHT_BG(),
-                    |ui, o| progress_dialog(ui, o, &mut show, &mut minimized, &mut stack),
+                    |ui, o| progress_dialog(ui, o, &mut show, &mut minimized, &mut side_by_side),
                 );
                 match out {
                     Outcome::Open => {
                         self.sub = Some(Sub::Progress {
                             show,
                             minimized,
-                            stack,
+                            side_by_side,
                         })
                     }
                     Outcome::Done(()) => {
                         self.s.show_progress = show;
                         self.s.show_progress_minimized = minimized;
-                        self.s.stack_download_windows = stack;
+                        self.s.download_windows_side_by_side = side_by_side;
                     }
                     Outcome::Closed => {}
                 }
@@ -7759,14 +7830,14 @@ fn read_sites_file(path: &std::path::Path) -> std::io::Result<String> {
 
 /// Downloads → Customize "Download progress" dialog → Edit... (#1041): whether a download's
 /// progress window opens when it starts, minimized or not (#1966), and where to find it when it
-/// doesn't; and whether download windows (progress, Download complete) open stacked in a corner
-/// of the screen or over the main window (#3020).
+/// doesn't; and whether several download windows (progress, Download complete) open over each other
+/// or side by side in a corner of the screen (#3020).
 fn progress_dialog(
     ui: &mut Ui,
     o: Pos2,
     show: &mut bool,
     minimized: &mut bool,
-    stack: &mut bool,
+    side_by_side: &mut bool,
 ) -> Outcome<()> {
     let p = ui.painter().clone();
     let mut choice = match (*show, *minimized) {
@@ -7833,15 +7904,80 @@ fn progress_dialog(
             14.0,
         );
     }
-    // i18n: Options → Downloads → Edit...: progress and Download complete windows open one beside the other in the bottom corner of the screen, not over the main window
-    winui::checkbox_light(
-        ui,
-        o + vec2(14.0, 178.0),
-        stack,
-        "Stack download windows in a corner of the screen",
-        true,
+    winui::paragraph(
+        &p,
+        o.x + 14.0,
+        o.y + 168.0,
+        // i18n: Options → Downloads → Edit...: over two choices, how the progress and Download complete windows open when there are several: "Over each other" or "Side by side in a corner of the screen"
+        crate::i18n::t("When several download windows are open"),
+        LIGHT_TEXT(),
+        o.x + 386.0,
+        14.0,
     );
-    ok_cancel(ui, o, 232.0, 210.0, true)
+    let fixed = windows_place_note();
+    let over = winui::radio_light(
+        ui,
+        o + vec2(28.0, 196.0),
+        !*side_by_side || fixed.is_some(),
+        // i18n: Options → Downloads → Edit...: several download windows open over each other, each a small step further down and to the side, like a fan of cards, so that every title bar can be seen
+        "Over each other, a step apart",
+        fixed.is_none(),
+    );
+    let beside = winui::radio_light(
+        ui,
+        o + vec2(28.0, 218.0),
+        *side_by_side && fixed.is_none(),
+        // i18n: Options → Downloads → Edit...: several download windows open one beside the other in the bottom corner of the screen, none over another
+        "Side by side in a corner of the screen",
+        fixed.is_none(),
+    );
+    if over.clicked() {
+        *side_by_side = false;
+    } else if beside.clicked() {
+        *side_by_side = true;
+    }
+    if let Some(i) = winui::radio_keys(ui, &[over, beside]) {
+        *side_by_side = i == 1;
+    }
+    if let Some(note) = fixed {
+        winui::paragraph(
+            &p,
+            o.x + 14.0,
+            o.y + 242.0,
+            note,
+            LIGHT_TEXT(),
+            o.x + 386.0,
+            14.0,
+        );
+    }
+    ok_cancel(ui, o, 232.0, PROGRESS_DIALOG_H - 32.0, true)
+}
+
+/// The Download progress dialog's height: with room for [`windows_place_note`] where there is one.
+const PROGRESS_DIALOG_H: f32 = if cfg!(any(target_os = "linux", target_os = "macos")) {
+    312.0
+} else {
+    276.0
+};
+
+/// Why the choice of how several download windows open does nothing here, if it doesn't: Wayland
+/// lets no program place its windows, and on macOS MDM doesn't read the screen's free area (the
+/// corner to put them in).
+fn windows_place_note() -> Option<&'static str> {
+    #[cfg(target_os = "linux")]
+    if crate::unix::on_wayland() {
+        // i18n: Options → Downloads → Edit..., Linux: under two greyed choices of how several download windows open (Wayland is a display system's name)
+        return Some(crate::i18n::t(
+            "On Wayland, your desktop decides where windows open.",
+        ));
+    }
+    if cfg!(target_os = "macos") {
+        // i18n: Options → Downloads → Edit..., macOS: under two greyed choices of how several download windows open
+        return Some(crate::i18n::t(
+            "On macOS, they always open over each other.",
+        ));
+    }
+    None
 }
 
 pub(crate) fn ok_cancel(ui: &mut Ui, o: Pos2, x: f32, y: f32, valid: bool) -> Outcome<()> {
@@ -9250,7 +9386,7 @@ mod tests {
             Some(Sub::Progress {
                 show: false,
                 minimized: false,
-                stack: true
+                side_by_side: false
             })
         ));
     }
@@ -9261,18 +9397,18 @@ mod tests {
         let ctx = context();
         let mut show = true;
         let mut minimized = false;
-        let mut stack = true;
+        let mut side_by_side = false;
         let mut out = Outcome::Open;
         frame(&ctx, Vec::new(), |ui| {
-            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized, &mut stack)
+            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized, &mut side_by_side)
         });
         click(&ctx, pos2(34.0, 94.0), |ui| {
-            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized, &mut stack);
+            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized, &mut side_by_side);
         });
         assert!(!show);
         assert!(matches!(out, Outcome::Open));
-        click(&ctx, pos2(268.0, 220.0), |ui| {
-            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized, &mut stack);
+        click(&ctx, pos2(268.0, PROGRESS_DIALOG_H - 22.0), |ui| {
+            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized, &mut side_by_side);
         });
         assert!(matches!(out, Outcome::Done(())));
         assert!(!show);
@@ -9284,49 +9420,52 @@ mod tests {
         let ctx = context();
         let mut show = true;
         let mut minimized = false;
-        let mut stack = true;
+        let mut side_by_side = false;
         let mut out = Outcome::Open;
         frame(&ctx, Vec::new(), |ui| {
-            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized, &mut stack)
+            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized, &mut side_by_side)
         });
         click(&ctx, pos2(34.0, 72.0), |ui| {
-            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized, &mut stack);
+            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized, &mut side_by_side);
         });
         assert!(show && minimized);
-        click(&ctx, pos2(268.0, 220.0), |ui| {
-            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized, &mut stack);
+        click(&ctx, pos2(268.0, PROGRESS_DIALOG_H - 22.0), |ui| {
+            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized, &mut side_by_side);
         });
         assert!(matches!(out, Outcome::Done(())));
         assert!(show && minimized);
-        assert!(stack);
+        assert!(!side_by_side);
     }
 
-    /// #3020: "Stack download windows in a corner of the screen" is on until unticked, and OK
-    /// keeps it off; ticked again, on.
+    /// Several download windows open over each other until side by side is chosen, and OK keeps
+    /// the choice; over each other again, too. (Where the choice does nothing it is greyed.)
     #[test]
-    fn the_download_progress_dialog_turns_the_stack_off_and_on() {
+    fn the_download_progress_dialog_chooses_how_several_windows_open() {
+        if windows_place_note().is_some() {
+            return;
+        }
         let ctx = context();
         let mut show = true;
         let mut minimized = false;
-        let mut stack = Settings::default().stack_download_windows;
-        assert!(stack);
+        let mut side_by_side = Settings::default().download_windows_side_by_side;
+        assert!(!side_by_side);
         let mut out = Outcome::Open;
         frame(&ctx, Vec::new(), |ui| {
-            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized, &mut stack)
+            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized, &mut side_by_side)
         });
-        click(&ctx, pos2(20.0, 184.0), |ui| {
-            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized, &mut stack);
+        click(&ctx, pos2(34.0, 224.0), |ui| {
+            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized, &mut side_by_side);
         });
-        assert!(!stack);
+        assert!(side_by_side);
         assert!(matches!(out, Outcome::Open));
-        click(&ctx, pos2(268.0, 220.0), |ui| {
-            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized, &mut stack);
+        click(&ctx, pos2(268.0, PROGRESS_DIALOG_H - 22.0), |ui| {
+            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized, &mut side_by_side);
         });
         assert!(matches!(out, Outcome::Done(())));
-        assert!(!stack && show && !minimized);
-        click(&ctx, pos2(20.0, 184.0), |ui| {
-            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized, &mut stack);
+        assert!(side_by_side && show && !minimized);
+        click(&ctx, pos2(34.0, 202.0), |ui| {
+            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized, &mut side_by_side);
         });
-        assert!(stack);
+        assert!(!side_by_side);
     }
 }

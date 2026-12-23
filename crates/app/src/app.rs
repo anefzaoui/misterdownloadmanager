@@ -1647,6 +1647,9 @@ pub(crate) mod phonesettings;
 pub(crate) mod phonesystem;
 #[path = "phonetorrent.rs"]
 pub(crate) mod phonetorrent;
+#[cfg(self_update)]
+#[path = "phoneupdate.rs"]
+mod phoneupdate;
 
 // The aria2 RPC's questions (#2171), answered from the list.
 #[path = "aria2.rs"]
@@ -2320,6 +2323,10 @@ pub struct App {
     phone_leaving: Option<phone::PhonePage>,
     /// The phone's snackbar (Pause all's, with Undo), while it shows.
     phone_snack: Option<crate::phonekit::Snack>,
+    /// Android's own updater (the full edition's, android/selfupdate.rs): what it does goes on
+    /// without its page.
+    #[cfg(self_update)]
+    self_update: crate::android::selfupdate::SelfUpdate,
     /// What the phone's snackbar's action undoes (phonedl.rs).
     phone_snack_undo: phonedl::Undo,
     /// Downloads deleted on the phone, hidden while their Undo is offered (phonedl.rs).
@@ -3679,6 +3686,8 @@ impl App {
             phone_pages: Vec::new(),
             phone_leaving: None,
             phone_snack: None,
+            #[cfg(self_update)]
+            self_update: Default::default(),
             phone_snack_undo: Default::default(),
             phone_trash: None,
             phone_delete: None,
@@ -6410,6 +6419,11 @@ impl App {
             // asks GitHub, as Help → Check for updates does.
             "tell-friend" => self.run(Cmd::TellFriend, None, ctx),
             "updates" => self.run(Cmd::CheckUpdates, None, ctx),
+            // Android's updater under test (phoneupdate.rs).
+            #[cfg(self_update)]
+            "update-feed" | "update-main" | "update-second" | "update-auto" => {
+                self.self_update_test(window, tab);
+            }
             "checksum" if first.is_some() => self.run(Cmd::VerifyChecksum, first, ctx),
             // Right-click → Test archive on the first download (#1661), for screenshots and
             // checks: its outcome's message box.
@@ -20960,6 +20974,14 @@ impl App {
         self.dirty = true;
     }
 
+    /// Google Play installed this copy (Android): Play updates it, and MDM asks nobody.
+    fn updated_by_play(&self) -> bool {
+        #[cfg(self_update)]
+        return self.self_update.from_play();
+        #[cfg(not(self_update))]
+        false
+    }
+
     /// IDM looks for a new version once a week; so do we (off: the switch in Check for updates). Found: the
     /// update window says so; otherwise nothing shows.
     /// The automatic update check: a few seconds after every start, then once a day while MDM
@@ -20995,12 +21017,17 @@ impl App {
             && crate::edition::UPDATE_CHECK
             // Off-screen test runs check only when told where (MDM_UPDATE_FEED: their own feed).
             && (!crate::offscreen() || std::env::var_os("MDM_UPDATE_FEED").is_some())
+            && !self.updated_by_play()
             && (first || again)
         {
             self.update_checked_this_run = Some(now);
             self.settings.update_checked = now;
             self.dirty = true;
-            self.auto_update = Some(crate::help::check(&self.rt, ctx));
+            #[cfg(not(self_update))]
+            let slot = crate::help::check(&self.rt, ctx);
+            #[cfg(self_update)]
+            let slot = crate::help::check_from(&self.rt, ctx, self.self_update.test_feed());
+            self.auto_update = Some(slot);
         }
         if self.updates.is_some() {
             if self.raise_updates
@@ -21029,6 +21056,14 @@ impl App {
             .and_then(|s| s.lock().unwrap().take());
         if let Some(res) = done {
             self.auto_update = None;
+            // A phone says it over the downloads (phoneupdate.rs), not in the desktop's window.
+            #[cfg(self_update)]
+            if phone::active(ctx) {
+                if let Ok(crate::help::Found::Newer(rel)) = &res {
+                    self.self_update.found(rel, true);
+                }
+                return;
+            }
             if let (Ok(crate::help::Found::Newer(rel)), None) = (res, &self.updates) {
                 tracing::info!("update available: {}", rel.version);
                 self.updates = Some(crate::help::Updates::found(rel));
@@ -23169,6 +23204,7 @@ impl App {
         mdm_tools::proc::set_site_rules(&self.settings.site_rules);
         crate::settings::share_dns(self.settings.dns());
         crate::settings::share_video_settings(&self.settings);
+        crate::settings::share_bypass_key(&self.settings.capture_bypass_key);
         crate::extractq::share_chosen_7zip(&self.settings.seven_zip_path);
         if !self.headless {
             crate::crash::step(crate::crash::Step::Accessibility);
@@ -23223,6 +23259,8 @@ impl App {
         if !self.headless {
             crate::crash::step(crate::crash::Step::UpdateCheck);
             self.auto_update_check(ctx);
+            #[cfg(self_update)]
+            self.self_update_tick(ctx);
             crate::crash::step(crate::crash::Step::Clipboard);
             self.watch_clipboard(ctx);
             crate::crash::step(crate::crash::Step::Tray);
@@ -23306,7 +23344,7 @@ impl App {
         if self.follow_zoom(&ctx) {
             dialogs::publish_main_rect(&ctx);
         }
-        dialogs::publish_stacking(&ctx, self.settings.stack_download_windows);
+        dialogs::publish_stacking(&ctx, self.settings.download_windows_side_by_side);
         // Where the user last moved each kind of download window (#2728), kept for the next start.
         dialogs::seed_download_places(&ctx, &self.settings.download_window_places);
         if let Some(places) = dialogs::moved_download_places(&ctx) {
@@ -34286,6 +34324,51 @@ mod list_rows_tests {
         app.list.filters[7] = Some(list::Filter::Text("refused".into()));
         app.list.visible[7] = false;
         assert_eq!(app.shown_ids().len(), 40);
+    }
+
+    /// The No. column counts the rows shown, top to bottom, whatever they are: sorted, in one
+    /// category, filtered, and after downloads are deleted.
+    #[test]
+    fn no_follows_the_sort_the_category_the_filter_and_deletes() {
+        let mut app = crate::app::start_disk_tests::app_with(items());
+        let screen = list::test_draw::Screen::new();
+        let check = |app: &mut App, what: &str| -> Vec<String> {
+            let mut st = list::ListState::default();
+            let mut on = [false; list::COLS];
+            on[list::NUMBER] = true;
+            st.set_columns(st.order.clone(), on);
+            let order = app.list_order();
+            let rows = ListRows {
+                app,
+                order: &order,
+                queued: app.queued_ids(),
+                running: 0,
+            };
+            let (_, drawn) = screen.list_frame(&mut st, &rows, vec![]);
+            assert!(drawn.len() > 2, "{what}: {drawn:?}");
+            for (i, (number, name)) in drawn.iter().enumerate() {
+                assert_eq!(number, &(i + 1).to_string(), "{what}");
+                assert_eq!(name, &app.items[order[i]].file_name, "{what}");
+            }
+            drawn.into_iter().map(|d| d.1).collect()
+        };
+        let plain = check(&mut app, "as added");
+        app.list.sort = Some((0, false));
+        let sorted = check(&mut app, "sorted");
+        assert_ne!(plain, sorted);
+        app.list.filters[0] = Some(list::Filter::Text("report".into()));
+        let filtered = check(&mut app, "filtered");
+        assert_ne!(sorted, filtered);
+        app.list.filters[0] = None;
+        for it in app.items.iter_mut().filter(|i| i.id % 2 == 0) {
+            it.category = Category::Music;
+        }
+        app.view = View::Cat(Category::Music);
+        let category = check(&mut app, "one category");
+        assert_ne!(sorted, category);
+        let first = app.list_order()[0];
+        app.items.remove(first);
+        assert_eq!(check(&mut app, "after a delete")[..2], category[1..3]);
     }
 
     #[test]

@@ -381,8 +381,10 @@ right-to-left window.
 **Many links, the way you work**
 
 - **Catches downloads from Firefox, Chrome, Edge, Brave, Opera, Vivaldi and Helium**, and gives
-  them back when MDM isn't running. **Pause on** a site, and **all the images on a page**, are in
-  the extension ([how](docs/browser-integration.md)).
+  them back when MDM isn't running; **Options → General → Keys...** chooses the key to hold while
+  clicking a link to leave that download to the browser (**Alt** by default). **Pause on** a
+  site, and **all the images on a page**, are in the extension
+  ([how](docs/browser-integration.md)).
 - **Link grabber**: sorts links into packages, lists magnet links next to web links, takes an FTP
   folder or an "Index of" page, a Hugging Face model or a GitHub release, and adds them **to the
   queue you choose**. **Batch download** is a tab of the same window ([how](docs/link-grabber.md)).
@@ -391,11 +393,13 @@ right-to-left window.
 - **Categories** by file type, each with its own folder (or **one folder for every download**), and
   a category can take files from some sites only ([how](docs/options-save-to.md#category-sites)).
 - **A list laid out your way**: columns you choose (**Save To**, **Download duration**, **Average
-  speed**), a preview pane, **Quick Look with Space on a Mac**, drag finished files out, greyed-out
-  downloads whose file is gone ([how](docs/download-list.md)). Deleted files go to the **Recycle Bin** (the Trash on macOS and
-  Linux), or for good if you ask.
+  speed**, or **No.** to number the downloads), a preview pane, **Quick Look with
+  Space on a Mac**, drag finished files out, greyed-out downloads whose file is gone ([how](docs/download-list.md)). Deleted files go to the
+  **Recycle Bin** (the Trash on macOS and Linux), or for good if you ask.
 - **Mini mode**: a small window of the running downloads that stays on top
   ([how](docs/getting-started.md#mini-mode)).
+- **Several download windows** open over each other, a step apart, with every title bar in sight, or
+  side by side in a corner of the screen ([how](docs/options-downloads.md#progress-window)).
 - **Downloads overnight** with queues and a scheduler that can wake the computer, then shut it
   down or exit MDM if you like. Drag downloads onto a queue to move them
   ([how](docs/queues-and-scheduler.md)).
@@ -413,7 +417,9 @@ right-to-left window.
   sends videos and downloads to MDM, and link sites' Click'n'Load buttons too if you turn that on
   (after 0.6.1; not in the Google Play version) ([docs](docs/android-browser.md)). It takes the
   downloads of phone browsers that hand them to another app, such as Kiwi and Firefox (after 0.6.1)
-  ([how](docs/android.md#downloads-from-your-browser)). Control MDM on your computer
+  ([how](docs/android.md#downloads-from-your-browser)). The APK from GitHub updates itself in the
+  app (after 0.6.1), and nothing is installed before you confirm ([how](docs/android.md#update-it)).
+  Control MDM on your computer
   from a phone's browser, or **Send to** another MDM on your network
   ([how](docs/remote-control.md#send-downloads-to-a-phone-or-another-computer)).
 - **On a server**: run it without a window on a NAS (Docker, Unraid) ([how](docs/server.md)).
