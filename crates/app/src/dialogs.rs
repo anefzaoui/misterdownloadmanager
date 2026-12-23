@@ -10473,6 +10473,21 @@ mod tests {
             (CASCADE_STEP * self.ppp).round()
         }
 
+        /// How many windows as large as `first`, the first of a cascade, can each keep an end of
+        /// their title bar in sight: those that go down from it a step apart, once for each step
+        /// there is to its leading side.
+        fn title_room(&self, first: egui::Rect) -> usize {
+            let area = self.areas[0];
+            let (left, right) = (first.min.x - area.min.x, area.max.x - first.max.x);
+            let (leading, trailing) = if self.rtl {
+                (right, left)
+            } else {
+                (left, right)
+            };
+            let steps = |room: f32| (room.max(0.0) / self.step()) as usize + 1;
+            steps((area.max.y - first.max.y).min(trailing)) * steps(leading)
+        }
+
         /// Every window inside one of the screens, and none exactly over another.
         fn assert_apart(&self, w: &[egui::Rect], what: &str) {
             for (i, r) in w.iter().enumerate() {
@@ -10553,8 +10568,10 @@ mod tests {
                                 next.min
                             );
                         }
-                        // At 200 % these screens have no room for 8 or 30 title bars.
-                        if ppp < 2.0 || (n <= 2 && room) {
+                        // As many title bars in sight as the screen has room for.
+                        let titles = desk.title_room(w[0]);
+                        assert!(ppp == 2.0 || titles >= 8, "{what}: room for {titles}");
+                        if n <= titles {
                             desk.assert_titles_show(&w, &what);
                         }
                     }
