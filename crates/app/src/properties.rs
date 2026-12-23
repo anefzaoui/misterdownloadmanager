@@ -1622,6 +1622,17 @@ mod tests {
             .shapes
             .iter()
             .filter_map(|c| match &c.shape {
+                // A line shown cut keeps its whole text under it, unseen.
+                egui::Shape::Text(t)
+                    if !t.galley.job.sections.is_empty()
+                        && t.galley
+                            .job
+                            .sections
+                            .iter()
+                            .all(|s| s.format.color == egui::Color32::TRANSPARENT) =>
+                {
+                    None
+                }
                 egui::Shape::Text(t) => {
                     let rc = t.galley.rect.translate(t.pos.to_vec2());
                     (rc.top() > below)
@@ -1674,6 +1685,7 @@ mod tests {
             ] {
                 let foot = foot(&ctx, &it);
                 let torrent = it.torrent.is_some();
+                // Checked whole in a torrent's; a file's window keeps its widths.
                 let labels: Vec<&str> = if torrent {
                     vec!["Files...", "Open", "OK"]
                 } else {
