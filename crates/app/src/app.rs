@@ -1916,6 +1916,35 @@ fn at_login(since: Duration, icon: Option<Duration>, host: bool) -> AtLogin {
     }
 }
 
+/// A window left in the taskbar, minimized, only because Windows had no icon of MDM's: closed, or
+/// started with the session, it belongs in the notification area, and goes there once the icon is
+/// there (#3409), unless the user opened it meanwhile.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum TrayOwed {
+    #[default]
+    No,
+    /// Asked to minimize, not seen minimized yet: the window says so a frame or two later.
+    Asked,
+    Minimized,
+}
+
+impl TrayOwed {
+    /// At each frame: `minimized` the window, `there` MDM's icon. True once it is time to hide.
+    #[cfg_attr(not(windows), allow(dead_code))]
+    fn step(&mut self, minimized: bool, there: bool) -> bool {
+        *self = match (*self, minimized) {
+            (TrayOwed::No, _) | (TrayOwed::Minimized, false) => TrayOwed::No,
+            (_, true) => TrayOwed::Minimized,
+            (TrayOwed::Asked, false) => TrayOwed::Asked,
+        };
+        let hide = *self == TrayOwed::Minimized && there;
+        if hide {
+            *self = TrayOwed::No;
+        }
+        hide
+    }
+}
+
 /// Hand the memory the process isn't using now back to the system (#72, #2446): Windows empties
 /// the working set (`win32::trim_working_set`); glibc's Linux gives the heap's free pages back
 /// (`unix::trim_heap`); macOS and the other allocators return them by themselves.
@@ -2514,6 +2543,9 @@ pub struct App {
     tray_wait_browser: bool,
     tray_wait_icon: Option<Instant>,
     tray_wait_checked: Option<Instant>,
+    /// Windows: the window waits in the taskbar for want of the icon ([`TrayOwed`]).
+    #[cfg_attr(not(windows), allow(dead_code))]
+    tray_owed: TrayOwed,
     exiting: bool,
     /// Run without a window (`--headless`, #157): nothing is shown or asked; what arrives is
     /// added as the remote control adds it.
@@ -3753,6 +3785,7 @@ impl App {
             tray_wait_browser: start == crate::Start::Hidden,
             tray_wait_icon: None,
             tray_wait_checked: None,
+            tray_owed: TrayOwed::No,
             exiting: false,
             headless: false,
             confirm_delete: None,
@@ -3971,6 +4004,12 @@ impl App {
             left += "   ";
             left += &crate::i18n::tn(selected, "{n} selected", "{n} selected");
         }
+        let mut whole = left.clone();
+        if let Some((short, why)) = self.tray_refused() {
+            whole = format!("{left}\n{why}");
+            left += "   ";
+            left += &short;
+        }
         let right = self.strip_right(p, w);
         // For screen readers, a status bar of what it says (#1190), read with the reader's status
         // bar key (NVDA+End); not a Tab stop, as Windows' status bars aren't. Made first, under
@@ -3991,12 +4030,13 @@ impl App {
             true,
             None,
         );
-        winui::fit(
+        winui::fit_whole(
             ui,
             p,
             o.x + 8.0,
             baseline,
             &left,
+            &whole,
             winui::MUTED(),
             o.x + w / 2.0,
             "strip-left",
@@ -4004,6 +4044,24 @@ impl App {
         if let Some(right) = right {
             winui::text_right(p, o.x + w - 10.0, baseline, &right, winui::MUTED());
         }
+    }
+
+    /// What the status strip says while Windows refuses MDM's icon (#3409), and why it matters, on
+    /// hover: closing and minimizing leave the window on the taskbar, and nothing said so. Only
+    /// where the user has either hide the window. It goes by itself once the icon is there.
+    fn tray_refused(&self) -> Option<(String, String)> {
+        #[cfg(windows)]
+        let refused = self.tray.as_ref().is_some_and(|t| t.refused());
+        #[cfg(not(windows))]
+        let refused = false;
+        (refused && (self.settings.close_to_tray || self.settings.minimize_to_tray)).then(|| {
+            (
+                // i18n: the status strip under the list: Windows hasn't accepted MDM's icon for the notification area (system tray), so the window can't be hidden there
+                crate::i18n::t("No icon in the notification area").into(),
+                // i18n: tooltip of "No icon in the notification area"
+                crate::i18n::t("Windows hasn't accepted Mister Download Manager's icon for the notification area, so closing or minimizing the window leaves it on the taskbar. Mister Download Manager keeps trying. If the icon doesn't come, restart Windows Explorer in Task Manager, or sign out of Windows and in again.").into(),
+            )
+        })
     }
 
     /// The status strip's right side, in its half of `w` (`p` measures): a list file Import is
@@ -6843,13 +6901,13 @@ impl App {
         if self.take_fresh_address(&url, &cmd, ctx) {
             return;
         }
-        if !self.duplicate_gate(&url, captured_name(&cmd), || {
+        if !self.duplicate_gate(&url, captured_name(&cmd), cmd.ask_first, || {
             Pending::Command(Box::new(cmd.clone()))
         }) {
             return;
         }
         // Options → Downloads → "Show start download dialog" off: start (or only queue) at once.
-        let skip_dialog = !self.settings.show_start_dialog;
+        let skip_dialog = !self.settings.show_start_dialog && !cmd.ask_first;
         if cmd.later || cmd.silent || skip_dialog {
             let guessed = cmd.name.is_none();
             let name = cmd
@@ -8417,6 +8475,7 @@ impl App {
                     ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
                 }
                 crate::dialogs::minimize(ctx, self.main_hwnd);
+                self.tray_owed = TrayOwed::Asked;
             }
             OnClose::Quit => {
                 tracing::info!("close: quitting");
@@ -8477,6 +8536,7 @@ impl App {
     fn show_window(&mut self, ctx: &egui::Context) {
         // Asked for (a second launch, the tray icon): no start with the session or browser to settle.
         self.tray_wait = None;
+        self.tray_owed = TrayOwed::No;
         #[cfg(target_os = "macos")]
         if self.hidden {
             crate::unix::macos_show_in_dock(true);
@@ -8602,10 +8662,19 @@ impl App {
             return;
         }
         self.tray_wait_checked = Some(Instant::now());
-        if self.tray.is_some() && self.tray_wait_icon.is_none() {
+        // Windows: still being handed to a busy Explorer (#3183): its time starts after that.
+        #[cfg(windows)]
+        let making = self.tray.as_ref().is_some_and(|t| !t.made());
+        #[cfg(not(windows))]
+        let making = false;
+        if self.tray.is_some() && !making && self.tray_wait_icon.is_none() {
             self.tray_wait_icon = Some(Instant::now());
         }
-        let icon = self.tray_wait_icon.map(|t| t.elapsed());
+        let icon = if making {
+            Some(Duration::ZERO)
+        } else {
+            self.tray_wait_icon.map(|t| t.elapsed())
+        };
         let since = started.elapsed();
         let shown = icon.is_some() && self.tray_icon() == crate::tray::Icon::There;
         let why = if self.tray_wait_browser {
@@ -8640,6 +8709,7 @@ impl App {
                 #[cfg(target_os = "macos")]
                 crate::unix::macos_show_in_dock(true);
                 self.hidden = false;
+                self.tray_owed = TrayOwed::Asked;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
                 ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
                 // X11 and XWayland: left maximized, maximized again once the window manager has
@@ -8667,9 +8737,12 @@ impl App {
                 self.tray_setup =
                     Some(crate::tray::Setup::start(ctx, self.settings.speed_limit_on));
             }
+            // Windows: made beside the window too, which never waits for Explorer (#3183); the
+            // icon's state is unknown until the shell has answered.
             #[cfg(not(target_os = "linux"))]
             {
                 self.tray = crate::tray::Tray::new(ctx, self.settings.speed_limit_on);
+                #[cfg(not(windows))]
                 if self.tray.is_some() {
                     tracing::info!("tray icon shown");
                 }
@@ -8688,6 +8761,10 @@ impl App {
                 }
                 crate::tray::Came::Failed => self.tray_setup = None,
             }
+        }
+        #[cfg(windows)]
+        if self.tray.as_ref().is_some_and(|t| t.failed()) {
+            self.tray = None;
         }
         if !crate::offscreen() {
             let spec = self
@@ -8790,14 +8867,31 @@ impl App {
         // back to the taskbar, minimized. Never on no answer, or while Explorer isn't running
         // (it gives the icon back as it starts again).
         #[cfg(windows)]
-        if self.hidden && self.tray_wait.is_none() && self.tray.as_ref().is_some_and(|t| t.rescue())
+        if self.hidden
+            && self.tray_wait.is_none()
+            && self.tray.as_ref().is_some_and(|t| t.refused())
         {
             tracing::info!(
                 "hidden, and the shell has no tray icon of MDM's: back in the taskbar, minimized"
             );
             self.hidden = false;
+            self.tray_owed = TrayOwed::Asked;
             ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
             ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+        }
+        // And once the shell takes the icon, a window that waits there for want of it goes where
+        // it belongs (#3409).
+        #[cfg(windows)]
+        if self.tray_owed != TrayOwed::No {
+            let minimized = ctx.input(|i| i.viewport().minimized == Some(true));
+            let there = self
+                .tray
+                .as_ref()
+                .is_some_and(|t| t.icon() == crate::tray::Icon::There);
+            if self.tray_owed.step(minimized, there) {
+                tracing::info!("the tray icon is there now: from the taskbar to it");
+                self.hide_to_tray(ctx);
+            }
         }
         // When the window was last focused, for Toggle below. Kept every frame:
         // by the time a tray click arrives the taskbar already took the focus.
@@ -17503,6 +17597,8 @@ impl App {
                 self.main_hwnd = Some(h);
                 ui.ctx().request_repaint();
             }
+            // Its icon in the size its screen's scale asks for, again on another screen.
+            crate::win32::keep_window_icons(crate::MAIN_TITLE);
             if !want || self.drawn_frame != Some(true) {
                 return full;
             }
@@ -18616,11 +18712,13 @@ impl App {
 
     /// Options → Downloads → "If a duplicate download link is added": true when adding `url`
     /// goes on now. 0 asks (`pending` waits), 1 adds it with a numbered name, 2 replaces the
-    /// download already there, 3 opens that one (finished) or resumes it.
+    /// download already there, 3 opens that one (finished) or resumes it. `always_ask`: asked
+    /// whatever Options says (`ipc::Command::ask_first`), so nothing is replaced or resumed.
     fn duplicate_gate(
         &mut self,
         url: &url::Url,
         name: Option<&str>,
+        always_ask: bool,
         pending: impl FnOnce() -> Pending,
     ) -> bool {
         let same = |i: &Item| {
@@ -18633,7 +18731,7 @@ impl App {
                     _ => true,
                 }
         };
-        match self.duplicate_of(same, false) {
+        match self.duplicate_of(same, always_ask) {
             DupStep::Add | DupStep::Replace(..) => true,
             DupStep::Existing(_) => false,
             DupStep::Ask(dup) => {
@@ -18755,7 +18853,7 @@ impl App {
         match pending {
             Pending::Command(cmd) => self.handle_command(*cmd, ctx),
             Pending::Url(new) => {
-                if self.duplicate_gate(&new.url, None, || {
+                if self.duplicate_gate(&new.url, None, false, || {
                     Pending::Url(dialogs::NewUrl {
                         url: new.url.clone(),
                         login: new.login.clone(),
@@ -19016,8 +19114,7 @@ impl App {
         let dt = self
             .drop_target
             .get_or_insert_with(|| crate::droptarget::DropTarget::new(pos));
-        let icon = egui::include_image!("../assets/icons/app/mdm-48.png");
-        for ev in dt.show(ctx, &icon) {
+        for ev in dt.show(ctx) {
             use crate::droptarget::Event;
             match ev {
                 Event::Drop(s) => self.dropped(vec![s], ctx),
@@ -20204,7 +20301,7 @@ impl App {
     /// An address Add URL gave, as any download: the duplicate check, then Download File Info.
     fn open_added_url(&mut self, new: dialogs::NewUrl, ctx: &egui::Context) {
         let url = new.url.clone();
-        if self.duplicate_gate(&url, None, || {
+        if self.duplicate_gate(&url, None, false, || {
             Pending::Url(dialogs::NewUrl {
                 url: new.url.clone(),
                 login: new.login.clone(),
@@ -24403,6 +24500,37 @@ mod at_login_tests {
         // No icon at all (the tray couldn't be made): the grace from the start.
         assert_eq!(at_login(TRAY_GRACE, None, false), AtLogin::Minimize);
         assert_eq!(at_login(s(60), None, true), AtLogin::Minimize);
+    }
+}
+
+#[cfg(test)]
+mod tray_owed_tests {
+    use super::TrayOwed;
+
+    /// #3409: closed or started with the session while Windows has no icon of MDM's, the window
+    /// waits minimized, and goes to the notification area once the icon is there.
+    #[test]
+    fn a_window_waiting_for_the_icon_goes_to_it_once() {
+        let mut owed = TrayOwed::Asked;
+        // Not minimized yet, even with the icon there: nothing is hidden under the user's eyes.
+        assert!(!owed.step(false, false));
+        assert!(!owed.step(false, true));
+        assert!(!owed.step(true, false));
+        assert_eq!(owed, TrayOwed::Minimized);
+        assert!(owed.step(true, true));
+        // Once: minimized again by hand later, it stays in the taskbar.
+        assert_eq!(owed, TrayOwed::No);
+        assert!(!owed.step(true, true));
+    }
+
+    /// Opened from the taskbar meanwhile, the window is the user's: the icon coming hides nothing.
+    #[test]
+    fn a_window_opened_meanwhile_is_left_alone() {
+        let mut owed = TrayOwed::Asked;
+        assert!(!owed.step(true, false));
+        assert!(!owed.step(false, false));
+        assert_eq!(owed, TrayOwed::No);
+        assert!(!owed.step(true, true));
     }
 }
 
@@ -32423,6 +32551,47 @@ mod torrent_save_file_tests {
         app.handle_command(torrent_cmd("http://127.0.0.1:9/distro.torrent", true), &ctx);
         assert!(app.duplicate.is_some());
         assert_eq!(app.items.len(), 1);
+    }
+
+    /// #2173: a download another app on the phone handed over is asked about whatever Options
+    /// says: no start, no replacing or resuming the one already in the list.
+    #[test]
+    fn a_download_asked_first_never_starts_by_itself() {
+        let rt = &runtime();
+        let ctx = egui::Context::default();
+        let cmd = |ask_first| ipc::Command {
+            url: Some("http://127.0.0.1:9/a.bin".into()),
+            name: Some("a.bin".into()),
+            ask_first,
+            ..Default::default()
+        };
+        for duplicate_action in 0..=3 {
+            let dir = tempfile::tempdir().unwrap();
+            let mut app = test_app(
+                rt,
+                Settings {
+                    show_start_dialog: false,
+                    only_add_to_queue: true,
+                    duplicate_action,
+                    ..Settings::default()
+                },
+                &dir,
+            );
+            app.handle_command(cmd(true), &ctx);
+            assert_eq!(app.file_infos.len(), 1, "its window opens");
+            assert_eq!(app.file_infos[0].context.name.as_deref(), Some("a.bin"));
+            assert!(app.items.is_empty(), "nothing is added before the answer");
+            app.file_infos.clear();
+
+            // The same address in the list already: added with no window, as Options says.
+            app.handle_command(cmd(false), &ctx);
+            assert_eq!((app.items.len(), app.file_infos.len()), (1, 0));
+            let id = app.items[0].id;
+            app.handle_command(cmd(true), &ctx);
+            assert!(app.duplicate.is_some(), "asked (action {duplicate_action})");
+            assert_eq!(app.items.iter().map(|i| i.id).collect::<Vec<_>>(), [id]);
+            assert!(app.items[0].live.is_none() && app.file_infos.is_empty());
+        }
     }
 
     #[test]
