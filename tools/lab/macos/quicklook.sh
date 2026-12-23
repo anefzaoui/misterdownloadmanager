@@ -1,8 +1,8 @@
 # Quick Look (crates/app/src/quicklook.rs), checked with real keys and the system's real panel:
 # sourced by verify.sh, with the lab server running. MDM's log says which file the panel itself
 # names as its current one ("Quick Look: shows", from currentPreviewItem) and when it closed.
-# Pictures: <out>/quicklook-*.png. The log also has each Space, what it was taken for and what the
-# disk said (debug), and is kept (<out>/logs-quicklook) whatever the checks found.
+# Pictures: <out>/quicklook-*.png, <out>/shortcuts*.png. The log also has each Space, what it was
+# taken for and what the disk said (debug), and is kept (<out>/logs-quicklook) whatever the checks found.
 QL_LOG="warn,mdm_app=info,mdm_app::quicklook=debug,mdm_app::unix::quick_look=debug"
 SPACE=49; ESC=53; HOME_KEY=115; DOWN=125
 
@@ -60,16 +60,52 @@ ql_main() {
   ql_is "$(ql_count 'Quick Look: shows')" 5 "Space on the deleted file opened nothing"
 
   # Dark, and the keys' list in Help.
-  mt appearance dark; sleep 2
+  appearance dark
   ql_key "$HOME_KEY"; ql_key "$SPACE"
   [ "$(ql_count 'Quick Look: shows')" = 5 ] && { sleep 1; ql_key "$DOWN"; ql_key "$SPACE"; }
   ql_is "$(ql_shows 6)" "$(nfc "$shown")" "the other file opened, in dark"
   sleep 1.5; screen "$OUT/quicklook-dark.png"
+  ql_is "$(ql_darker "$OUT/quicklook-dark.png" "$OUT/quicklook-light.png")" yes "the panel and MDM behind it are dark"
   ql_key "$ESC"; ql_closed 5 >/dev/null
-  mt appearance light; sleep 2
-  local keys
-  if keys=$(opened mdm /show shortcuts); then sleep 2; park; shoot "$keys" "$OUT/shortcuts.png"; fi
+  ql_keys shortcuts-dark
+  appearance light
+  ql_keys shortcuts
   if mdm_exit; then check PASS "Quick Look: /exit quit MDM in $EXIT_SECONDS s after it"; else check FAIL "Quick Look: /exit quit MDM: $EXIT_SECONDS"; fi
+}
+
+# The keys' list in a long language and in one from right to left.
+ql_languages() {
+  local DATA lang
+  for lang in de ar; do
+    DATA="$WORK/ql-data-$lang"
+    mdm_settings "$DATA" "$WORK/ql-Downloads" follow "\"language\":\"$lang\""
+    mdm_start "$OUT/mdm-stdout-ql-$lang.log" || { check FAIL "Quick Look: MDM started in $lang"; continue; }
+    ql_keys "shortcuts-$lang"
+    mdm_exit || check FAIL "Quick Look: /exit quit MDM in $lang: $EXIT_SECONDS"
+  done
+}
+
+# Help, Keyboard shortcuts: its picture, <out>/<name>.png, and the window closed again.
+ql_keys() {
+  local keys
+  if keys=$(opened mdm /show shortcuts); then
+    sleep 2; park; shoot "$keys" "$OUT/$1.png"; escape
+  else
+    check FAIL "Quick Look: the keys' list opened ($1)"
+  fi
+}
+# yes when picture <1> has less than half the light of picture <2>.
+ql_darker() {
+  local f
+  for f in "$1" "$2"; do sips -s format bmp "$f" --out "$WORK/light-$(basename "$f").bmp" >/dev/null 2>&1 || { echo "no picture"; return; }; done
+  python3 -c 'import sys
+def light(f):
+    b = open(f, "rb").read()
+    # One colour of every 97th pixel (never its opacity).
+    px = b[int.from_bytes(b[10:14], "little"):][::97 * (b[28] // 8)]
+    return sum(px) / len(px)
+a, b = map(light, sys.argv[1:])
+print("yes" if a * 2 < b else f"no: {a:.0f} and {b:.0f} of 255")' "$WORK/light-$(basename "$1").bmp" "$WORK/light-$(basename "$2").bmp"
 }
 
 # A key for the window in front of MDM's (the panel, while it is open).
@@ -107,4 +143,5 @@ ql_is() { # <what was seen> <what should be> <text>
 }
 
 ql_main
+ql_languages
 mkdir -p "$OUT/logs-quicklook"; cp -R "$WORK/ql-data/logs/." "$OUT/logs-quicklook/" 2>/dev/null

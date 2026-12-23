@@ -81,35 +81,57 @@ pub struct Press {
     pub taken: bool,
     /// A name is being typed to jump to its row: a Space is a letter of it.
     pub typing: bool,
+    /// A key that moves the list's selection came before it in the same frame (a slow Mac draws
+    /// once for several keys): it is for the row that key went to.
+    pub moved: bool,
 }
 
 impl Press {
     /// The press in this frame, if there is one.
     pub fn read(ctx: &egui::Context, list: bool, taken: bool, typing: bool) -> Option<Press> {
+        let (mut typing, mut moved) = (typing, false);
         ctx.input(|i| {
             i.events.iter().find_map(|e| {
-                let egui::Event::Key {
-                    key,
-                    pressed: true,
-                    repeat,
-                    modifiers,
-                    ..
-                } = e
-                else {
-                    return None;
+                let (key, repeat, modifiers) = match e {
+                    // A name's first letter, in this same frame.
+                    egui::Event::Text(text) if !text.trim().is_empty() => {
+                        typing = true;
+                        return None;
+                    }
+                    egui::Event::Key {
+                        key,
+                        pressed: true,
+                        repeat,
+                        modifiers,
+                        ..
+                    } => (key, *repeat, modifiers),
+                    _ => return None,
                 };
                 let key = match key {
                     egui::Key::Space => Key::Space,
                     egui::Key::Escape => Key::Esc,
+                    egui::Key::ArrowUp
+                    | egui::Key::ArrowDown
+                    | egui::Key::PageUp
+                    | egui::Key::PageDown
+                    | egui::Key::Home
+                    | egui::Key::End
+                        if !modifiers.alt =>
+                    {
+                        // It ends a name being typed, as in the list.
+                        (typing, moved) = (false, true);
+                        return None;
+                    }
                     _ => return None,
                 };
                 Some(Press {
                     key,
                     plain: modifiers.is_none(),
-                    repeat: *repeat,
+                    repeat,
                     list,
                     taken,
                     typing,
+                    moved,
                 })
             })
         })
@@ -360,6 +382,7 @@ pub mod tests {
         list: true,
         taken: false,
         typing: false,
+        moved: false,
     };
     const ESC: Press = Press {
         key: Key::Esc,

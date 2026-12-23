@@ -17638,18 +17638,37 @@ impl App {
         crate::quicklook::Picked::of(&selected)
     }
 
-    /// What this frame's Space or Esc asks of Quick Look (macOS). `free`: no menu and no text
-    /// box has the keys.
+    /// This frame's Space or Esc, and the selection before the list takes its keys (macOS).
+    /// `free`: no menu and no text box has the keys.
     #[cfg(any(test, target_os = "macos"))]
-    fn quick_look_key(&self, ctx: &egui::Context, free: bool) -> crate::quicklook::Act {
-        use crate::quicklook::{Act, Press, act};
+    fn quick_look_press(
+        &self,
+        ctx: &egui::Context,
+        free: bool,
+    ) -> Option<(crate::quicklook::Press, crate::quicklook::Picked)> {
         let typing = self.list.typing(ctx.input(|i| i.time));
-        Press::read(ctx, self.list.has_keys(), !free, typing).map_or(Act::Nothing, |press| {
-            let picked = self.quick_look_picked();
-            let act = act(press, &picked, self.quick_look.is_open());
+        crate::quicklook::Press::read(ctx, self.list.has_keys(), !free, typing)
+            .map(|press| (press, self.quick_look_picked()))
+    }
+
+    /// Quick Look's part of a frame, once the list has taken its keys (macOS). A Space is for
+    /// the selection it found: the one before the list's own Space (which picks one of several
+    /// rows), or the one a key before it in the same frame moved to.
+    #[cfg(any(test, target_os = "macos"))]
+    fn quick_look_step(
+        &mut self,
+        ctx: &egui::Context,
+        press: Option<(crate::quicklook::Press, crate::quicklook::Picked)>,
+    ) {
+        use crate::quicklook::{Act, act};
+        let now = self.quick_look_picked();
+        let act = press.map_or(Act::Nothing, |(press, before)| {
+            let picked = if press.moved { &now } else { &before };
+            let act = act(press, picked, self.quick_look.is_open());
             tracing::debug!(target: "mdm_app::quicklook", "Quick Look: {press:?} on {picked:?}: {act:?}");
             act
-        })
+        });
+        self.quick_look.step(ctx, act, &now);
     }
 
     fn give_keys(&mut self, pane: Pane) {
@@ -18395,7 +18414,7 @@ impl App {
         };
         // Read before the list takes its keys: a Space may be a letter of a name typed there.
         #[cfg(any(test, target_os = "macos"))]
-        let quick_look = self.quick_look_key(&ctx, free);
+        let quick_look = self.quick_look_press(&ctx, free);
         // The list's state and icons out of `self` while it draws: its rows read the rest.
         let mut list_state = std::mem::take(&mut self.list);
         let mut icons = std::mem::take(&mut self.icons);
@@ -18436,10 +18455,7 @@ impl App {
             self.selection.apply(pick, &ids);
         }
         #[cfg(any(test, target_os = "macos"))]
-        {
-            let picked = self.quick_look_picked();
-            self.quick_look.step(&ctx, quick_look, &picked);
-        }
+        self.quick_look_step(&ctx, quick_look);
         if let Some(i) = r.properties {
             self.properties(ids[i]);
         }
@@ -28063,6 +28079,11 @@ mod quick_look_tests {
             }
             self.frame(down);
             self.frame(vec![event(false), Event::ModifiersChanged(Modifiers::NONE)]);
+            self.settle();
+        }
+
+        /// Frames until the disk has answered.
+        fn settle(&mut self) {
             let start = Instant::now();
             while self.app.quick_look.waits() {
                 assert!(start.elapsed() < Duration::from_secs(10), "no answer");
@@ -28109,6 +28130,46 @@ mod quick_look_tests {
         w.app.selection.set_many(&[1, 2]);
         w.space();
         assert_eq!(w.shown(), None, "several");
+    }
+
+    /// A slow Mac draws once for several keys: each is judged by what those before it did.
+    #[test]
+    fn keys_drawn_in_one_frame_count_in_their_order() {
+        let key = |key| Event::Key {
+            key,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        };
+        let space = || [key(Key::Space), Event::Text(" ".into())];
+        let mut w = Window::new("one-frame");
+        let rows = w.app.shown_ids();
+        // Home (End, where the download still to come is first), then Space, nothing selected.
+        let (to, id) = match rows[0] {
+            3 => (Key::End, rows[2]),
+            first => (Key::Home, first),
+        };
+        let name = ["beta 1.txt", "alpha 2.txt"][id as usize - 1];
+        assert!(w.app.selection.ids().is_empty());
+        let [press, text] = space();
+        w.frame(vec![key(to), press, text]);
+        w.settle();
+        assert_eq!(w.app.selection.ids(), [id]);
+        assert_eq!(w.shown().as_deref(), Some(name), "the row {to:?} went to");
+        w.space();
+        assert_eq!(w.shown(), None);
+        // Several rows: the list's own Space picks one of them, and opens nothing.
+        w.app.selection.set_many(&[1, 2]);
+        w.space();
+        assert_eq!((w.app.selection.ids().len(), w.shown()), (1, None));
+        // A name begun in the same frame: its Space is a letter.
+        w.app.selection.set(1);
+        w.time += 1.5;
+        let [press, text] = space();
+        w.frame(vec![key(Key::A), Event::Text("a".into()), press, text]);
+        w.settle();
+        assert_eq!(w.shown(), None, "a letter of the name");
     }
 
     #[test]
@@ -28158,8 +28219,8 @@ mod quick_look_tests {
         w.app.give_keys(Pane::List);
         let id = egui::Id::unique("a text box");
         w.ctx.memory_mut(|m| m.request_focus(id));
-        let press = w.app.quick_look_key(&w.ctx, false);
-        assert_eq!(press, crate::quicklook::Act::Nothing);
+        w.space();
+        assert_eq!(w.shown(), None, "a text box's");
     }
 }
 
