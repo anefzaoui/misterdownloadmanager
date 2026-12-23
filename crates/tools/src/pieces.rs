@@ -916,9 +916,6 @@ enum PieceError {
     /// The site's bot check refused it on the browser-like connection too (#1289): neither a
     /// new list nor another try gets past it.
     Refused(String),
-    /// Refused for want of a site rule's sign-in, kept back from its http address
-    /// ([`refused_without`]): only the rule's own box changes that.
-    KeptBack(String),
     Stopped,
 }
 
@@ -1181,7 +1178,6 @@ pub async fn download(
             | PieceError::Again(e)
             | PieceError::Down(e)
             | PieceError::Busy(e, _)
-            | PieceError::KeptBack(e)
             | PieceError::Refused(e),
         ) => {
             return Ended::Failed(e);
@@ -1336,7 +1332,6 @@ async fn connection(run: Arc<Run>, c: usize) -> Result<(), PieceError> {
                     PieceError::Dead(e)
                     | PieceError::Forbidden(e)
                     | PieceError::Gone(e)
-                    | PieceError::KeptBack(e)
                     | PieceError::Refused(e),
                 ) if run.files.is_some() => {
                     run.shared
@@ -1449,9 +1444,6 @@ async fn connection(run: Arc<Run>, c: usize) -> Result<(), PieceError> {
                 }
                 Err(PieceError::Refused(e)) => {
                     return Err(PieceError::Refused(format!("piece {}: {e}", i + 1)));
-                }
-                Err(PieceError::KeptBack(e)) => {
-                    return Err(PieceError::KeptBack(format!("piece {}: {e}", i + 1)));
                 }
                 Err(PieceError::Dead(e)) => {
                     run.shared.note(format!("Piece {}: {e}", i + 1));
@@ -1806,7 +1798,8 @@ pub(crate) fn site_rules(secure: bool) -> mdm_engine::ruleheaders::RuleHeaders {
 }
 
 /// Why `status` refused a request that went without a site rule's sign-in (`kept_back`): the
-/// rule has a box for it, and nothing else gets past this.
+/// rule has a box for it. Told only once every other way is tried: the refusal may be a bot
+/// check's, or an address that expired.
 pub(crate) fn refused_without(kept_back: bool, status: reqwest::StatusCode) -> Option<String> {
     (kept_back && matches!(status.as_u16(), 401 | 403))
         .then(|| mdm_engine::Error::RuleKeptBack(status).to_string())
@@ -1887,7 +1880,9 @@ impl Direct {
 /// `url` (its part `range`) asked on the connection the pieces go on: MDM's own, or the
 /// browser-like one once a piece needed it. A refusal as a program's (`refuses_programs`) is
 /// asked again the way a browser connects (#1289). The answer as it came, whatever its status;
-/// a refusal of the browser-like connection too is `PieceError::Refused`.
+/// a refusal of the browser-like connection too is `PieceError::Refused`. A 401 or 403 to a
+/// request that went without a site rule's sign-in is the same refusal, its text naming the
+/// rule's box ([`refused_without`]).
 async fn ask(
     run: &Run,
     url: &Url,
@@ -1908,15 +1903,14 @@ async fn ask(
                 r = run.direct.get(url, &headers, run.secure) => r,
             };
             let (resp, kept_back) = sent.map_err(PieceError::Again)?;
-            if let Some(why) = refused_without(kept_back, resp.status()) {
-                return Err(PieceError::KeptBack(format!("{what}: {why}")));
-            }
-            if !browserlike::refuses_programs(resp.status(), resp.headers()) {
-                return Ok(Answer::Http(resp));
-            }
-            match run.browser_for(url, what, resp.status().as_u16()) {
-                Some(b) => b,
-                None => return Ok(Answer::Http(resp)),
+            let status = resp.status();
+            let browser = browserlike::refuses_programs(status, resp.headers())
+                .then(|| run.browser_for(url, what, status.as_u16()))
+                .flatten();
+            match (browser, refused_without(kept_back, status)) {
+                (Some(b), _) => b,
+                (None, Some(why)) => return Err(PieceError::Forbidden(format!("{what}: {why}"))),
+                (None, None) => return Ok(Answer::Http(resp)),
             }
         }
     };
@@ -1929,19 +1923,23 @@ async fn ask(
         Err(mdm_engine::Error::Cancelled) => return Err(PieceError::Stopped),
         Err(e) => return Err(PieceError::Again(format!("{what}: {e}"))),
     };
-    if let Some(why) = refused_without(rules.kept_back(), answer.status) {
-        return Err(PieceError::KeptBack(format!("{what}: {why}")));
-    }
+    let kept_back = refused_without(rules.kept_back(), answer.status);
     // Before any piece came, a 401 or 403 there too is the site refusing (#3370), not an
     // address that expired.
     let first = !run.came.load(Ordering::SeqCst) && matches!(answer.status.as_u16(), 401 | 403);
     if first || browserlike::refuses_programs(answer.status, &answer.headers) {
-        return Err(PieceError::Refused(format!(
-            "{what}: the site refused it ({}), the way a browser connects too",
-            answer.status.as_u16()
-        )));
+        return Err(PieceError::Refused(match kept_back {
+            Some(why) => format!("{what}: {why}"),
+            None => format!(
+                "{what}: the site refused it ({}), the way a browser connects too",
+                answer.status.as_u16()
+            ),
+        }));
     }
-    Ok(Answer::Browser(answer))
+    match kept_back {
+        Some(why) => Err(PieceError::Forbidden(format!("{what}: {why}"))),
+        None => Ok(Answer::Browser(answer)),
+    }
 }
 
 /// A PNG's signature, and its end: the IEND chunk, whose CRC is a fixed constant.

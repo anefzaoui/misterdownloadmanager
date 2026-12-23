@@ -190,6 +190,59 @@ async fn the_choice_about_http_addresses() {
     }
 }
 
+/// A plain address that refuses programs, reached from an https one with the rule's sign-in kept
+/// back: the refusal isn't the sign-in's until the browser-like connection was tried too. It gets
+/// the file where no sign-in is wanted; where one is, or in a build without that connection, the
+/// refusal is told as the sign-in's.
+#[tokio::test]
+async fn a_refusal_of_programs_is_tried_as_a_browser_before_the_choice_is_named() {
+    let browser_like = mdm_engine::browserlike::AVAILABLE;
+    for (check, through, kept_back) in [
+        ("browser_only=1", browser_like, true),
+        ("browser_only=1&require_cookie=rule", false, true),
+        // 412 is no sign-in's refusal.
+        ("refuse_programs=412", browser_like, false),
+    ] {
+        let first = LabServer::start(Config {
+            tls: true,
+            ..Config::default()
+        })
+        .await
+        .unwrap();
+        let last = lab().await;
+        let file = last.url(&format!("/gen/1M/f.bin?seed=4&{check}"));
+        let dir = tempfile::tempdir().unwrap();
+        let req = Request {
+            url: first
+                .url(&format!("/logged/redirect?to={}", enc(&file)))
+                .parse()
+                .unwrap(),
+            headers: HeaderMap::new(),
+            dest: Destination::Dir(dir.path().to_owned()),
+        };
+        let options = Options {
+            extra_roots: first.ca_der().into_iter().collect(),
+            ..opts(rule_for(&last))
+        };
+        match Download::start(req, options).wait().await {
+            Ok(out) => assert!(through && out.size == 1 << 20, "{check}"),
+            Err(e) => {
+                assert!(!through, "{check}: {e}");
+                assert_eq!(
+                    matches!(e, mdm_engine::Error::RuleKeptBack(s) if s.as_u16() == 403),
+                    kept_back,
+                    "{check}: {e}"
+                );
+            }
+        }
+        last.settled().await;
+        for e in last.log() {
+            let [.., cookie, login] = carried(&e);
+            assert!(!cookie && !login, "{check}: {e:?}");
+        }
+    }
+}
+
 /// A link that expires while it downloads is renewed from the address it came from, and a
 /// stopped download goes on: each request still carries its own address's.
 #[tokio::test]

@@ -3445,14 +3445,14 @@ async fn run(
     });
     // Said as it stopped (`Shared::stopping`) when it was downloading.
     let said = shared.view.lock().unwrap().state == State::Stopping;
-    // Refused for want of what a site rule kept back: told as that, with the rule's box.
+    // Refused, every way tried, without what a site rule kept back: told as that, with the rule's
+    // box. A bot check too: a rule's Cookie can be what gets past it.
+    let kept_back = rules.as_ref().is_some_and(RuleHeaders::kept_back);
     let result = match result {
-        Err(Error::Status(s))
-            if matches!(s.as_u16(), 401 | 403)
-                && rules.as_ref().is_some_and(RuleHeaders::kept_back) =>
-        {
+        Err(Error::Status(s)) if kept_back && matches!(s.as_u16(), 401 | 403) => {
             Err(Error::RuleKeptBack(s))
         }
+        Err(Error::BotCheck) if kept_back => Err(Error::RuleKeptBack(StatusCode::FORBIDDEN)),
         other => other,
     };
     match &result {

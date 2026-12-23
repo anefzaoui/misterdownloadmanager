@@ -65,6 +65,19 @@ impl Helper {
             Helper::Refused(what) => format!("the site refused MDM's connection ({what})"),
         }
     }
+
+    /// The refusal, when what was refused went without a site rule's sign-in, kept back from its
+    /// http address (`pieces::refused_without`): it names the rule's box.
+    pub(crate) fn kept_back(&self) -> Option<&str> {
+        let Helper::Refused(what) = self else {
+            return None;
+        };
+        [401, 403]
+            .iter()
+            .filter_map(|s| reqwest::StatusCode::from_u16(*s).ok())
+            .any(|s| what.ends_with(&mdm_engine::Error::RuleKeptBack(s).to_string()))
+            .then_some(what)
+    }
 }
 
 /// One stream of a choice as the engine downloads it.
@@ -888,9 +901,10 @@ async fn list_pieces(
         .await
         .map_err(failed)?;
     let status = resp.status();
-    if let Some(why) = crate::pieces::refused_without(kept_back, status) {
-        return Err(failed(why));
-    }
+    let refusal = || {
+        crate::pieces::refused_without(kept_back, status)
+            .unwrap_or_else(|| format!("the server answered {status}"))
+    };
     // Ok: the playlist; Err: refused the way a site's bot check refuses a program's connection.
     let own = if status.is_success() {
         // Its pieces' addresses are taken from where it ended up, as hlsnative takes them.
@@ -907,9 +921,9 @@ async fn list_pieces(
             false => Ok((base, text)),
         }
     } else if refused_as_program(status, resp.headers()) {
-        Err(format!("the server answered {status}"))
+        Err(refusal())
     } else {
-        return Err(failed(format!("the server answered {status}")));
+        return Err(failed(refusal()));
     };
     let (base, text, browser) = match own {
         Ok((base, text)) => (base, text, None),
@@ -958,7 +972,8 @@ fn is_playlist(text: &str) -> bool {
 /// connects, as a download's file is (#668, #3370): where it ended up, its text, and that
 /// connection, which its pieces then go on. Refused that way too, or no such connection in this
 /// build (Windows 7's): the stream is yt-dlp's to download, as every stream was before MDM's
-/// engine took them ([`Helper::Refused`]).
+/// engine took them ([`Helper::Refused`]). Refused for want of a site rule's sign-in, the
+/// refusal ends with the rule's box ([`Helper::kept_back`]).
 async fn browser_playlist(
     s: &Stream,
     opts: &mdm_engine::Options,
@@ -966,12 +981,19 @@ async fn browser_playlist(
     secure: bool,
     why: &str,
 ) -> Result<(Url, String, Connection), Unlisted> {
-    let refused =
-        |more: &str| Unlisted::Helper(Helper::Refused(format!("the playlist: {why}{more}")));
+    let refused_as = |what: String| Unlisted::Helper(Helper::Refused(what));
+    let refused = |more: &str| refused_as(format!("the playlist: {why}{more}"));
     if !browserlike::AVAILABLE {
         return Err(refused(""));
     }
-    let as_browser = |e: mdm_engine::Error| refused(&format!("; the way a browser connects: {e}"));
+    let as_browser = |e: mdm_engine::Error| {
+        // No answer that way: MDM's own connection's refusal is the last one.
+        let own = refused("");
+        match &own {
+            Unlisted::Helper(h) if h.kept_back().is_some() => own,
+            _ => refused(&format!("; the way a browser connects: {e}")),
+        }
+    };
     let b = Connection::new(opts, &s.url, &headers).map_err(as_browser)?;
     let cancel = CancellationToken::new();
     let rules = crate::pieces::site_rules(secure);
@@ -980,7 +1002,7 @@ async fn browser_playlist(
         .await
         .map_err(as_browser)?;
     if let Some(why) = crate::pieces::refused_without(rules.kept_back(), answer.status) {
-        return Err(Unlisted::Failed(format!("the playlist: {why}")));
+        return Err(refused_as(format!("the playlist: {why}")));
     }
     if !answer.status.is_success() {
         return Err(refused(&format!(
@@ -1786,7 +1808,9 @@ mod tests {
     /// A site rule's box about http addresses, for a playlist, a key and a piece on plain HTTP:
     /// named over HTTPS (the page's, the playlist's address), they come with the box ticked or
     /// with a rule for `http://…` itself; without either, the failure names the box. Named over
-    /// plain HTTP, they come as they always did. On both connections.
+    /// plain HTTP, they come as they always did. On both connections. A server that refuses
+    /// programs is asked the way a browser connects before the box is named: it may want no
+    /// sign-in at all, and what was asked for then comes, whatever the box.
     #[test]
     fn a_site_rules_choice_about_http_addresses() {
         use mdm_ipc::siterules::SiteRule;
@@ -1807,6 +1831,16 @@ mod tests {
         } else {
             &[false]
         };
+        // What the plain address asks for: the sign-in, a browser's connection, both.
+        let checks = [
+            (true, false, "require_cookie=rule=1"),
+            (false, true, "refuse_programs=403"),
+            (true, true, "refuse_programs=403&require_cookie=rule=1"),
+        ];
+        let cases: Vec<_> = ways
+            .iter()
+            .flat_map(|way| checks.map(|check| (*way, check)))
+            .collect();
         let plain = lab(false);
         for from_https in [true, false] {
             let from = lab(from_https);
@@ -1816,9 +1850,9 @@ mod tests {
             };
             for (site, http_too) in [("", false), ("", true), ("http://", false)] {
                 for what in ["playlist", "key", "piece"] {
-                    for as_browser in ways {
+                    for (as_browser, (sign_in, no_programs, check)) in &cases {
                         let case = format!(
-                            "{what}, from https {from_https}, rule {site:?}, box {http_too}, as a browser {as_browser}"
+                            "{what}, from https {from_https}, rule {site:?}, box {http_too}, as a browser {as_browser}, {check}"
                         );
                         crate::proc::set_site_rules(&[SiteRule {
                             site: format!("{site}127.0.0.1:{}", plain.addr().port()),
@@ -1826,15 +1860,13 @@ mod tests {
                             http_too,
                             ..SiteRule::default()
                         }]);
-                        let check = if *as_browser {
-                            "refuse_programs=403"
-                        } else {
-                            "a=1"
-                        };
-                        let list = format!("/hls/720p/enc.m3u8?{check}");
-                        let url = match what {
-                            "playlist" => plain.url(&format!("{list}&require_cookie=rule=1")),
-                            _ => from.url(&list),
+                        // A key and a piece: on the browser-like connection from the start, when
+                        // their playlist needed it.
+                        let list = "/hls/720p/enc.m3u8";
+                        let url = match (what, *as_browser) {
+                            ("playlist", _) => plain.url(&format!("{list}?{check}")),
+                            (_, true) => from.url(&format!("{list}?refuse_programs=403")),
+                            (_, false) => from.url(list),
                         };
                         let s = Stream {
                             format_id: "hls-720p".into(),
@@ -1851,8 +1883,7 @@ mod tests {
                         };
                         let dir = tempfile::tempdir().unwrap();
                         let guarded = |u: &Url| {
-                            Url::parse(&plain.url(&format!("{}?require_cookie=rule=1", u.path())))
-                                .unwrap()
+                            Url::parse(&plain.url(&format!("{}?{check}", u.path()))).unwrap()
                         };
                         let ended = rt.block_on(async {
                             // The playlist's page is where it was named: `from`'s kind.
@@ -1864,6 +1895,7 @@ mod tests {
                             } = match list_pieces(&s, &opts, page).await {
                                 Ok(l) => l,
                                 Err(Unlisted::Failed(e)) => return Err(e),
+                                Err(Unlisted::Helper(Helper::Refused(e))) => return Err(e),
                                 Err(Unlisted::Helper(h)) => panic!("{case}: yt-dlp's: {h:?}"),
                             };
                             for p in &mut pieces {
@@ -1891,18 +1923,23 @@ mod tests {
                             .await;
                             match ended {
                                 crate::pieces::Ended::Done(_) => Ok(()),
-                                crate::pieces::Ended::Failed(e) => Err(e),
+                                crate::pieces::Ended::Failed(e)
+                                | crate::pieces::Ended::Refused(e) => Err(e),
                                 other => panic!("{case}: {other:?}"),
                             }
                         });
                         crate::proc::set_site_rules(&[]);
-                        match (ended, !from_https || http_too || !site.is_empty()) {
-                            (Ok(()), true) => {}
-                            (Err(e), false) => assert!(
-                                e.contains("Send the sign-in to http addresses too"),
-                                "{case}: {e}"
-                            ),
-                            (got, _) => panic!("{case}: {got:?}"),
+                        let sent = !from_https || http_too || !site.is_empty();
+                        let through =
+                            (sent || !sign_in) && (browserlike::AVAILABLE || !no_programs);
+                        match ended {
+                            Ok(()) => assert!(through, "{case}"),
+                            Err(e) => {
+                                assert!(!through, "{case}: {e}");
+                                // Its end: how the app knows it, to say it in its language.
+                                let named = Helper::Refused(e.clone()).kept_back().is_some();
+                                assert_eq!(named, !sent, "{case}: {e}");
+                            }
                         }
                     }
                 }
