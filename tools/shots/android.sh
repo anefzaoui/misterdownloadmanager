@@ -384,9 +384,13 @@ update_pictures() {
   adb shell svc wifi enable
 }
 echo "== the full edition's own update"
-adb uninstall "$PKG" > /dev/null
+# On an empty list and with MDM's transfer job over first: uninstalled while that job still ran, the
+# app took Android's system process with it (smoke.sh `uninstall_app`; CI run 51236249231).
+fresh_in "${LANGS%% *}"
+wait_for 30 no_transfer_job || fail "MDM's transfer job still runs 30 s after its list was cleared"
+adb uninstall "$PKG" > /dev/null || fail "adb uninstall failed before the update's pictures"
 # Slow enough for the download's pictures.
-update_server_start "$APK" 6000000
+update_server_start "$APK" 2000000
 adb install -r "$UPDATE_DIR/older.apk" > /dev/null
 for lang in $LANGS; do
   update_pictures "$lang"
