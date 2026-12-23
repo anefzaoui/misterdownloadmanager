@@ -9674,7 +9674,7 @@ const until = async (what, ms, check) => {
   };
   const page = "https://watch.test/ep/1";
   const tabs = { 4: { id: 4, url: page, title: "Episode 1", incognito: false } };
-  const { api, listeners } = fakeApi({
+  const { api, calls, listeners } = fakeApi({
     firefox: false,
     tabs,
     rules: { videoLookup: true },
@@ -9739,6 +9739,27 @@ const until = async (what, ms, check) => {
   assert.equal(await fresh(["https://streams.test/preview.m3u8", video, "https://streams.test/v/720p/index.m3u8"]), video);
   assert.equal(await fresh(["https://streams.test/preview.m3u8"]), "https://streams.test/preview.m3u8", "the only stream, not read");
   ok("video button: a preview that loaded first is read at the look-up, and the video sent");
+
+  // #3244: a post's video (12 s) and the one it quotes (4 s), whose stream loaded first: each
+  // sends its own, by its length. One player, no length, or two as long: the first, as before.
+  const long = "https://streams.test/long/master.m3u8";
+  const longOne = "https://streams.test/long/720p/index.m3u8";
+  served[long] = served[video];
+  served[longOne] = { body: "#EXTM3U\n#EXT-X-TARGETDURATION:12\n#EXTINF:12.0,\na.ts\n#EXT-X-ENDLIST\n" };
+  const quoted = [video, "https://streams.test/v/720p/index.m3u8", long, longOne];
+  await fresh(quoted);
+  const over = async (facts) => (await message({ type: "video-lookup", url: page, title: "Post", over: { height: 720, alone: false, ...facts } })).show;
+  assert.equal(await over({ duration: 12 }), long, "the post's own video");
+  assert.equal(await over({ duration: 4 }), video, "the quoted one");
+  assert.equal(await over({ duration: 0 }), video, "its length not known");
+  assert.equal(await over({ duration: 60 }), video, "none as long");
+  assert.equal(await over({ duration: 12, alone: true }), video, "the page's only player");
+  assert.equal((await message({ type: "video", url: page, title: "Post", over: { duration: 12, alone: false } })).ok, true);
+  assert.equal(natives(calls).filter((x) => x.video).at(-1).src, long, "MDM's window too");
+  served[longOne] = served["https://streams.test/v/720p/index.m3u8"];
+  await fresh(quoted);
+  assert.equal(await over({ duration: 4 }), video, "two as long: not guessed anew");
+  ok("video button: on a page of several players each video sends its own stream (#3244)");
 }
 assert.deepEqual(complaints, [], "nothing written to the console as an error or warning");
 

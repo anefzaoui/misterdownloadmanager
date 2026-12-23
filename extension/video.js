@@ -1901,6 +1901,7 @@ button:focus-visible { outline: none; }
       title: (og || document.title || "").trim(),
       url: c.d.url,
       at: c.d.at,
+      over: playedFacts(c.v),
       ...(c.d.embed ? { embed: true } : {}),
       ...(domSubs.length ? { subs: domSubs } : {}),
     };
@@ -3232,7 +3233,7 @@ button:focus-visible { outline: none; }
   async function useWindow(j, { direct = false, words = "" } = {}) {
     if (!firstWindow(j)) return;
     // Where the video is now, for the background to ask the page's player there.
-    const r = await send({ type: "video", ...j.asked, ...(direct ? { direct: true } : {}), at: middle(j.video, j.asked.at) });
+    const r = await send({ type: "video", ...j.asked, over: playedFacts(j.video), ...(direct ? { direct: true } : {}), at: middle(j.video, j.asked.at) });
     if (r.gone) return;
     if (r.ok) {
       lastShow = r.show || "";
