@@ -3,7 +3,10 @@
 [← Back to docs index](README.md)
 
 The same list is in MDM under **Help → Keyboard shortcuts**, and the menus show each command's
-keys beside it. On a Mac, **⌘** (Command) takes the place of **Ctrl**: **⌘N** adds a download.
+keys beside it. On a Mac, **⌘** (Command) takes the place of **Ctrl**: **⌘N** adds a download,
+and the Mac's own **Delete** key (**⌫**) is the **Delete** of this page. MDM shows the other keys
+there by their signs too: **⇧** Shift, **⌥** Option (**Alt** on this page), **↩** Enter, **⇥** Tab,
+**⎋** Esc, **↖** Home, **↘** End, **⇞** Page Up and **⇟** Page Down.
 
 Everything can be done from the keyboard, and MDM works with screen readers (such as
 Narrator and NVDA on Windows): its windows, dialogs and menus tell them what each control is
@@ -16,6 +19,11 @@ in each, the screen reader says the button, category or download the keys are on
 them as the arrows move.
 On Linux, screen readers (Orca) don't read MDM's windows yet; the keyboard works there as
 everywhere.
+
+**Less motion.** On Windows, MDM follows **Animation effects** (**Settings → Accessibility →
+Visual effects**; in Control Panel, **Animate controls and elements inside windows**): turn it
+off and MDM's own motion stops too, so a section folding open and a scroll come at once instead
+of sliding. Turn it back on and they slide again within 2 seconds, without restarting MDM.
 
 ![Keyboard shortcuts: every key the main window answers, group by group](images/help/keyboard-shortcuts-window.webp)
 *Help → Keyboard shortcuts: the same list, in MDM.*

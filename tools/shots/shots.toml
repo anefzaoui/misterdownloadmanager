@@ -14,7 +14,8 @@
 #   from     instead of take: a picture already in the repository (the browser's, made by
 #            tools/readme/browser-shots.mjs), and from_dark its night version if there is one
 #   crop     what to keep: [x, y, w, h] in the window's pixels (w or h 0: to the edge), or
-#            { around = ["control", ...], pad = 16 } the controls' area and a margin (an edge
+#            { around = ["control", ...], pad = 16 } the controls' area and a margin (pad =
+#            [top, right, bottom, left] for one per side; an edge
 #            within `snap`, 24 px, is kept whole; `full_width = true` keeps the window's whole
 #            width, a band across it). The whole window when absent.
 #   ring     controls to ring (by their accessible name, "Button:OK" by type too, "OK#2" the
@@ -273,8 +274,9 @@ caption = "It downloads like any other file, in its own row and window."
 id = "video-helpers"
 page = "video.md"
 under = "Use your own copies"
-take = "video-helpers"
-alt = "The video helpers window: yt-dlp and ffmpeg, each with its version and Use another program..."
+# The video window first, so the new window, the shot, is the Helpers window over it.
+take = "video-page+video-helpers"
+alt = "The Helpers window: yt-dlp, ffmpeg and gallery-dl, each with Use another program... and its Install button, and the JavaScript runtime for YouTube"
 caption = "Helpers...: use your own yt-dlp or ffmpeg instead."
 
 [[shot]]
@@ -335,8 +337,8 @@ caption = "RSS feeds, and the rules that pick what to download."
 id = "torrent-settings"
 page = "torrents.md"
 under = "Torrent settings"
-take = "torrent-settings"
-alt = "Torrent settings: sharing, limits and what others can see"
+take = "torrent-settings:sharing"
+alt = "Torrent settings, Sharing tab: keep sharing, where sharing stops and the upload speed"
 caption = "Tasks → Torrent settings..."
 
 # ---- Queues and the Scheduler -------------------------------------------------------------------
@@ -604,8 +606,8 @@ id = "general-keys"
 page = "options-general.md"
 under = "Let some downloads stay in the browser"
 take = "options:general+options:keys"
-alt = "The Keys window: hold Alt while clicking a link to let the browser download it, and Also take files the browser would open"
-caption = "Keys: Alt keeps a download in the browser; the box decides about PDF, music and video."
+alt = "The Keys window: the key to hold while clicking a link to let the browser download it, and Also take files the browser would open"
+caption = "Keys: the chosen key (Alt by default) keeps a download in the browser; the box decides about PDF, music and video."
 
 [[shot]]
 id = "general-panels"
@@ -670,7 +672,7 @@ id = "options-progress-dialog"
 page = "options-downloads.md"
 under = "Hide the progress window when a download starts"
 take = "options:progress"
-alt = "The Download progress window's settings: Show normally, Show minimized or Don't show, and Stack download windows in a corner of the screen"
+alt = "The Download progress window's settings: Show normally, Show minimized or Don't show, and how several download windows open"
 caption = "Customize \"Download progress\" dialog: show it, start it minimized or not at all."
 
 [[shot]]
@@ -974,15 +976,15 @@ id = "torrent-settings-window"
 page = "torrent-settings.md"
 under = "Torrent settings"
 take = "torrent-settings"
-alt = "Torrent settings: sharing, magnet links, peers, trackers and a watched folder"
+alt = "Torrent settings: its tabs, General shown: magnet links, .torrent files and a watched folder"
 caption = "Tasks → Torrent settings..."
 
 [[shot]]
 id = "torrent-settings-sharing"
 page = "torrent-settings.md"
 under = "Stop seeding when a torrent finishes"
-take = "torrent-settings"
-crop = { around = ["CheckBox:Keep sharing torrents after they finish", "Pause sharing on metered connections"], pad = 16, full_width = true }
+take = "torrent-settings:sharing"
+crop = { around = ["CheckBox:Keep sharing torrents after they finish", "Pause sharing on metered connections"], pad = [8, 16, 10, 16], full_width = true }
 arrow = [{ to = "CheckBox:Keep sharing torrents after they finish", from = "end" }]
 alt = "Torrent settings: Keep sharing torrents after they finish, and where sharing stops"
 caption = "Untick Keep sharing torrents after they finish to stop seeding."
@@ -991,8 +993,8 @@ caption = "Untick Keep sharing torrents after they finish to stop seeding."
 id = "torrent-settings-upload"
 page = "torrent-settings.md"
 under = "Limit torrent upload speed"
-take = "torrent-settings"
-crop = { around = ["CheckBox:Limit uploading for all torrents to", "Use at most half of my upload speed"], pad = 16, full_width = true }
+take = "torrent-settings:sharing"
+crop = { around = ["CheckBox:Limit uploading for all torrents to", "Use at most half of my upload speed"], pad = [8, 16, 24, 16], full_width = true }
 arrow = [{ to = "CheckBox:Limit uploading for all torrents to", from = "end" }]
 alt = "Torrent settings: Limit uploading for all torrents to, and Use at most half of my upload speed"
 caption = "Torrents' upload, capped by you or by half your connection."
@@ -1002,7 +1004,7 @@ id = "torrent-settings-magnets"
 page = "torrent-settings.md"
 under = "Stop MDM from taking magnet links"
 take = "torrent-settings"
-crop = { around = ["Open magnet links and .torrent files", "Leave magnet links to another program"], pad = 16, full_width = true }
+crop = { around = ["Open magnet links and .torrent files", "Leave magnet links to another program"], pad = [8, 16, 10, 16], full_width = true }
 arrow = [{ to = "Leave magnet links to another program", from = "end" }]
 alt = "Torrent settings: Open magnet links and .torrent files with Mister Download Manager, Save .torrent links as a normal download, and Leave magnet links to another program"
 caption = "Tick Leave magnet links to another program, then OK."
@@ -1011,21 +1013,21 @@ caption = "Tick Leave magnet links to another program, then OK."
 id = "torrent-settings-network"
 page = "torrent-settings.md"
 under = "Let other peers connect to MDM"
-take = "torrent-settings"
-crop = { around = ["CheckBox:Accept incoming connections", "Find peers on the local network"], pad = 16, full_width = true }
+take = "torrent-settings:connection"
+crop = { around = ["CheckBox:Accept incoming connections", "CheckBox:Stop the torrent engine"], pad = 12, full_width = true }
 arrow = [{ to = "CheckBox:Accept incoming connections", from = "end" }]
-alt = "Torrent settings: Accept incoming connections, its port, uTP and the firewall's line"
+alt = "Torrent settings, Connection tab: Accept incoming connections, its port, uTP and the firewall's line"
 caption = "How other peers reach MDM."
 
 [[shot]]
 id = "torrent-settings-trackers"
 page = "torrent-settings.md"
 under = "Block bad peers with a blocklist"
-take = "torrent-settings"
-crop = { around = ["Edit:Block the addresses in this list", "CheckBox:Add the trackers of this public list"], pad = 28, full_width = true }
+take = "torrent-settings:peers"
+crop = { around = ["Edit:Block the addresses in this list", "Button:Banned peers..."], pad = 24, full_width = true }
 ring = ["Edit:Block the addresses in this list"]
-alt = "Torrent settings: the blocklist and the public tracker list"
-caption = "A blocklist, and more trackers for public torrents."
+alt = "Torrent settings, Peers tab: the blocklist and Banned peers..."
+caption = "A blocklist, and the peers you banned."
 
 # ---- Tutorials ----------------------------------------------------------------------------------
 
@@ -1274,7 +1276,7 @@ id = "howto-magnet-leave"
 page = "guide-stop-magnet-links.md"
 under = "Steps"
 take = "torrent-settings"
-crop = [0, 0, 470, 265]
+crop = [0, 0, 0, 156]
 ring = ["Leave magnet links to another program"]
 alt = "Torrent settings with Leave magnet links to another program ringed"
 caption = "Tick Leave magnet links to another program, then OK."
@@ -1284,7 +1286,7 @@ id = "howto-magnet-open"
 page = "guide-stop-magnet-links.md"
 under = "How do I stop MDM from opening .torrent files too?"
 take = "torrent-settings"
-crop = [0, 0, 470, 265]
+crop = [0, 0, 0, 156]
 ring = ["Open magnet links and .torrent files with Mister Download Manager"]
 alt = "Torrent settings with Open magnet links and .torrent files with Mister Download Manager ringed"
 caption = "Untick it to leave both magnet links and .torrent files to another program."
@@ -1360,8 +1362,8 @@ caption = "Show minimized keeps it on the taskbar; Don't show leaves the downloa
 id = "howto-seeding-off"
 page = "guide-stop-seeding.md"
 under = "Steps"
-take = "torrent-settings"
-crop = [0, 0, 470, 190]
+take = "torrent-settings:sharing"
+crop = [0, 0, 0, 202]
 ring = ["Keep sharing torrents after they finish"]
 alt = "Torrent settings with Keep sharing torrents after they finish ringed"
 caption = "Untick it to stop every finished torrent from sharing."
@@ -1370,8 +1372,8 @@ caption = "Untick it to stop every finished torrent from sharing."
 id = "howto-seeding-upload"
 page = "guide-stop-seeding.md"
 under = "Limit the upload speed"
-take = "torrent-settings"
-crop = [0, 504, 470, 72]
+take = "torrent-settings:sharing"
+crop = { around = ["CheckBox:Limit uploading for all torrents to", "CheckBox:Use at most half of my upload speed"], pad = [10, 26, 26, 26], full_width = true }
 ring = ["Limit uploading for all torrents to", "Use at most half of my upload speed (measured automatically)"]
 alt = "Torrent settings with the upload limits ringed"
 caption = "Limit uploading for all torrents to caps them all together."
@@ -1399,7 +1401,7 @@ caption = "Allow lets peers reach MDM; Not now leaves the firewall as it is."
 id = "howto-video-helpers-update"
 page = "guide-youtube-video-fails.md"
 under = "2. Update yt-dlp"
-take = "video-helpers"
+take = "video-page"
 ring = ["Helpers..."]
 alt = "Download video from a page with its Helpers... button ringed"
 caption = "Helpers... opens the helpers' window, with Check for updates."
@@ -1525,3 +1527,75 @@ marks = [{ at = "Keep running when closing the window", side = "right" }, { at =
 ring = ["Keep running when closing the window", "Minimize to the notification area"]
 alt = "Options, General, with Keep running when closing the window and Minimize to the notification area ringed"
 caption = "1 untick to make X quit MDM, 2 untick to minimize to the taskbar instead of the tray."
+
+[[shot]]
+id = "howto-notcatching-general"
+page = "guide-mdm-not-catching-downloads.md"
+under = "Check these, in order"
+take = "options:general"
+ring = ["Use advanced browser integration", "List:Capture downloads from the following browsers:"]
+alt = "Options, General, with Use advanced browser integration and the list of browsers ringed"
+caption = "Use advanced browser integration must be ticked, and your browser too."
+
+[[shot]]
+id = "howto-video-playlist"
+page = "guide-video-playlist.md"
+under = "Steps"
+take = "video-playlist:8"
+ring = ["List:Videos", "ComboBox:Quality"]
+alt = "The video window listing a playlist's videos with the quality for all ringed"
+caption = "Every video ticked; one quality for all."
+
+[[shot]]
+id = "howto-retries"
+page = "guide-retry-failed-downloads.md"
+under = "Steps"
+take = "options:connection"
+ring = ["Edit:Retries when a download fails:"]
+alt = "Options, Connection, with Retries when a download fails ringed"
+caption = "Retries when a download fails: how many times it starts again by itself."
+
+[[shot]]
+id = "howto-update"
+page = "guide-update-mdm.md"
+under = "Steps"
+take = "updates"
+ring = ["Check for updates at every start"]
+alt = "Check for updates, here up to date, with Check for updates at every start ringed"
+caption = "Up to date here; when a newer version is out, this window shows Update now."
+
+[[shot]]
+id = "howto-settings-export"
+page = "guide-move-to-new-computer.md"
+under = "Only the settings"
+take = "options:general"
+ring = ["Export / Import..."]
+alt = "Options with the Export / Import... button ringed"
+caption = "Export / Import...: your settings in a file, or as text."
+
+[[shot]]
+id = "howto-language"
+page = "guide-change-language.md"
+under = "Change the language"
+take = "language"
+ring = ["Search", "OK"]
+alt = "The language list with the Search box and OK ringed"
+caption = "Search, pick your language, then OK."
+
+[[shot]]
+id = "howto-remote"
+page = "guide-send-to-phone.md"
+under = "Control MDM from your phone's browser"
+take = "options:remote"
+ring = ["Let phones and computers on the local network control MDM", "Pair a device...", "Send to devices..."]
+alt = "Options, Remote, with the remote control switch, Pair a device and Send to devices ringed"
+caption = "Turn the remote control on, then Pair a device...; Send to devices... lists where downloads can go."
+
+[[shot]]
+id = "howto-extract"
+page = "guide-extract-archives.md"
+under = "Steps"
+take = "options:archives"
+ring = ["Extract archives when their download completes"]
+alt = "Options, Archives, with Extract archives when their download completes ringed"
+caption = "Ticked, every archive is extracted when its download completes."

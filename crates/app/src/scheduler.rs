@@ -83,10 +83,25 @@ struct Form {
     files_at_once: String,
 }
 
+/// Today, as the Scheduler shows it: a queue without a date of its own shows today's in "Once
+/// at". Off-screen test runs only (MDM_OFFSCREEN): MDM_LAB_TODAY (`2026-06-01`) gives a fixed
+/// day instead, so the help pages' pictures (tools/lab/docs-shots.ps1) never show the day they
+/// were taken.
+fn today() -> NaiveDate {
+    if crate::offscreen()
+        && let Some(day) = std::env::var("MDM_LAB_TODAY")
+            .ok()
+            .and_then(|s| NaiveDate::parse_from_str(s.trim(), "%Y-%m-%d").ok())
+    {
+        return day;
+    }
+    crate::clock::now().date_naive()
+}
+
 impl Form {
     fn of(q: &Queue) -> Self {
         let s = &q.schedule;
-        let today = crate::clock::now().date_naive();
+        let today = today();
         Form {
             start_on_startup: s.start_on_startup,
             start_at_on: s.start_at.is_some(),
@@ -219,12 +234,6 @@ const WAKE_LABEL: &str = crate::i18n::mark("Wake the computer to run this queue"
 
 // i18n: the Scheduler's page (and checkbox) that caps how much is downloaded in a time
 const LIMITS_LABEL: &str = crate::i18n::mark("Download limits");
-
-/// A queue's icon: its list's here, and its choice's in Download Later's queue list (#2008). A
-/// synchronization queue has the linked folder.
-pub fn queue_icon(sync: bool) -> IconKey {
-    IconKey::Silk(if sync { "folder_link" } else { "folder" })
-}
 
 /// A new queue's proposed name: "Queue # 3".
 fn queue_name(n: usize) -> String {
@@ -675,6 +684,7 @@ impl Scheduler {
     /// list. True when Delete is pressed on it.
     fn tree(&mut self, ui: &mut Ui, icons: &mut ShellIcons, rc: Rect) -> bool {
         let queues = &self.queues;
+        let marks = crate::queue::marks(queues.iter().map(|q| q.sync));
         let n = queues.len() + 1;
         self.tree_rows.selected = Some(self.selected);
         // Named for screen readers (#102), as the tree's caption reads.
@@ -688,7 +698,7 @@ impl Scheduler {
             &mut self.tree_rows,
             |ui, clip, i, row, look| {
                 let (label, icon) = match queues.get(i) {
-                    Some(q) => (crate::i18n::t(q.name.as_str()), queue_icon(q.sync)),
+                    Some(q) => (crate::i18n::t(q.name.as_str()), IconKey::Queue(marks[i])),
                     None => (crate::i18n::t(LIMITS_LABEL), IconKey::Silk("folder_delete")),
                 };
                 look.name = label.to_owned();
@@ -836,7 +846,7 @@ impl Scheduler {
         }
         // A start that can never come says so where it is set (the queue just never ran).
         if f.start_at_on {
-            let today = crate::clock::now().date_naive();
+            let today = today();
             let (bad, rc, why) = if f.once {
                 (
                     f.date < today,
@@ -2196,7 +2206,7 @@ fn calendar(ui: &mut Ui, key: egui::Id, under: Rect, date: NaiveDate) -> (Option
     let (cw, ch) = (28.0, 19.0);
     let size = vec2(cw * 7.0 + 12.0, 26.0 + 18.0 + ch * 6.0 + 8.0 + 18.0);
     let mut picked = None;
-    let today = crate::clock::now().date_naive();
+    let today = today();
     // The keys (the week runs from the right in RTL: Left and Right swap there).
     let back = if winui::rtl() { 1 } else { -1 };
     let moves = [

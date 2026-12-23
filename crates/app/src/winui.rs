@@ -258,8 +258,7 @@ pub fn banner(
     // `r` gives the rect where it is on screen (mirrored in RTL): the logo at the start side.
     p.rect_filled(r(o, 0.0, 0.0, w, h), 0.0, FIELD());
     fill_l(p, o.x, o.y + h, o.x + w - 1.0, o.y + h, FIELD_EDGE());
-    egui::Image::new(egui::include_image!("../assets/icons/app/mdm-48.png"))
-        .paint_at(ui, r(o, 18.0, 18.0, 48.0, 48.0));
+    crate::logo::paint(ui, r(o, 18.0, 18.0, 48.0, 48.0));
     // The headline on one line: cut with "..." at the far edge (a long translation), whole on
     // hover.
     let bold = tahoma_title();
@@ -1232,7 +1231,7 @@ pub fn wrap_lines_font(p: &Painter, font: FontId, s: &str, room: f32) -> Vec<Str
             if line.is_empty()
                 || text_width(p, candidate.trim_end()) <= room
                 // Chinese and Japanese fill the line: broken between characters below.
-                || word.chars().next().is_some_and(cjk)
+                || word.chars().any(cjk)
             {
                 line = candidate;
             } else {
@@ -1252,20 +1251,18 @@ pub fn wrap_lines_font(p: &Painter, font: FontId, s: &str, room: f32) -> Vec<Str
                     }
                     n = k + 1;
                 }
-                let latin = |k: usize| g[k].chars().all(|c| c.is_ascii_alphanumeric());
-                // Not inside a Latin word ("Mister Download Manager" in Japanese): before it.
-                if n > 0
-                    && n < g.len()
-                    && latin(n - 1)
-                    && latin(n)
-                    && let Some(space) = g[..n].iter().rposition(|gr| *gr == " ")
-                {
-                    n = space + 1;
-                }
                 // A closing mark never starts a line (Japanese kinsoku): the character before
                 // it goes down with it.
                 if n > 1 && g.get(n).is_some_and(|gr| gr.chars().all(no_line_start)) {
                     n -= 1;
+                }
+                // Not inside a word that runs to a space or a Chinese or Japanese character
+                // ("Mister Download Manager" in Japanese, ".7z.001" in Chinese): before it.
+                let in_word = |gr: &str| gr != " " && !gr.chars().any(cjk);
+                if g.get(n).is_some_and(|gr| in_word(gr))
+                    && let Some(before) = g[..n].iter().rposition(|gr| !in_word(gr))
+                {
+                    n = before + 1;
                 }
                 if n == 0 {
                     break;
@@ -2094,7 +2091,7 @@ pub fn row_list(
             if take_key(ui, egui::Key::Space) {
                 ev.space = Some(s);
             }
-            if take_key(ui, egui::Key::Delete) {
+            if take_delete(ui, cfg!(target_os = "macos")) {
                 ev.delete = Some(s);
             }
         }
@@ -2467,8 +2464,12 @@ pub fn note_with_link(
     if cut {
         full_on_hover(ui, first_rect.union(rest_rect), (id, "note"), s);
     }
-    let rest_w = text_width(p, &rest).min(right - GAP - link_w - x);
-    link(ui, p, x + rest_w + GAP, second, label, id)
+    let link_x = if rest.is_empty() {
+        x
+    } else {
+        x + text_width(p, &rest).min(right - GAP - link_w - x) + GAP
+    };
+    link(ui, p, link_x, second, label, id)
 }
 
 /// A disabled control says why on hover: `reason` (English, translated here) while `disabled`.
@@ -6118,6 +6119,51 @@ pub fn take_key(ui: &Ui, key: egui::Key) -> bool {
     ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, key))
 }
 
+/// Whether the key labelled Delete was pressed, Shift or not. `mac`: this system's is a Mac's,
+/// which arrives as Backspace (#3562; only alone or with Shift: ⌘⌫ and ⌥⌫ are other keys), while
+/// its forward delete (Fn+Delete) arrives as Delete.
+pub fn delete_pressed(i: &egui::InputState, mac: bool) -> bool {
+    let m = i.modifiers;
+    // Not `shift_only`, which lets Ctrl through.
+    let alone = !(m.alt || m.ctrl || m.command || m.mac_cmd);
+    i.key_pressed(egui::Key::Delete) || mac && alone && i.key_pressed(egui::Key::Backspace)
+}
+
+/// [`take_key`] for Delete, as [`delete_pressed`] has it.
+fn take_delete(ui: &Ui, mac: bool) -> bool {
+    let pressed = ui.input(|i| delete_pressed(i, mac));
+    // Both taken, so neither goes on to what is behind the list.
+    let delete = take_key(ui, egui::Key::Delete);
+    delete || pressed && take_key(ui, egui::Key::Backspace)
+}
+
+#[cfg(test)]
+#[test]
+fn a_dialogs_list_takes_a_macs_delete_key() {
+    let taken = |key, mac| {
+        let raw = egui::RawInput {
+            events: vec![egui::Event::Key {
+                key,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            }],
+            ..Default::default()
+        };
+        let mut taken = false;
+        let mut out = egui::Context::default().run_ui(raw, |ui| taken = take_delete(ui, mac));
+        out.textures_delta.clear();
+        taken
+    };
+    assert!(
+        taken(egui::Key::Backspace, true),
+        "a Mac's Delete key (#3562)"
+    );
+    assert!(taken(egui::Key::Delete, true) && taken(egui::Key::Delete, false));
+    assert!(!taken(egui::Key::Backspace, false), "Backspace elsewhere");
+}
+
 /// A part clicked by the pointer that never takes the keyboard focus (egui's `click()` is also
 /// a Tab stop): spinner arrows, a combo's arrow, scroll bars, toolbar and menu-bar items, rows
 /// of a list that handles its own keys. Tab then only reaches real controls.
@@ -6796,12 +6842,16 @@ pub fn radio_light_until(
 
 /// A held button that repeats, as Windows' spinners and scroll-bar arrows do: true when it is
 /// pressed, then after 0.4 s every 50 ms while it stays held (redraws are asked for to keep
-/// time).
+/// time). A click whose press and release both came since the last frame counts too: the button
+/// is never seen held then.
 pub fn auto_repeat(ui: &Ui, resp: &Response) -> bool {
     let key = resp.id.with("repeat-at");
+    // A press that came since the last frame. The frame that ends a longer click has none, so
+    // that click, counted at its press, isn't counted again.
+    let pressed = ui.input(|i| i.pointer.primary_pressed());
     if !resp.is_pointer_button_down_on() {
         ui.data_mut(|d| d.remove::<f64>(key));
-        return false;
+        return pressed && resp.clicked();
     }
     // Paused while the pointer is off it (Windows' arrows wait for it to come back).
     if !resp.contains_pointer() {
@@ -6810,7 +6860,8 @@ pub fn auto_repeat(ui: &Ui, resp: &Response) -> bool {
         return false;
     }
     let now = ui.input(|i| i.time);
-    let due = ui.data(|d| d.get_temp::<f64>(key));
+    // A new press starts over, also in the frame of the last one's release.
+    let due = ui.data(|d| d.get_temp::<f64>(key)).filter(|_| !pressed);
     let (fire, next) = match due {
         None => (true, now + 0.4),
         Some(t) if now >= t => (true, t + 0.05),
@@ -6960,6 +7011,7 @@ pub fn empty_state(
 ) -> bool {
     let p = p.with_clip_rect(p.clip_rect().intersect(body));
     let (title, why) = (crate::i18n::t(title), crate::i18n::t(why));
+    let why = &*crate::chrome::keys_in_text(why);
     let title_font = tahoma_bold();
     // The reason wrapped to the list, 12 points in from each side.
     let lines = wrap_lines_font(&p, tahoma(), why, (body.width() - 24.0).max(40.0));
@@ -7675,8 +7727,18 @@ pub fn focus_on_press(resp: &Response) {
 /// Space only, as in Windows: Enter is the dialog's default button (it ticked the box and
 /// pressed OK). Links do open on Enter.
 pub fn enter_is_not_a_click(ui: &Ui, mut resp: Response) -> Response {
-    if resp.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-        resp.flags.remove(egui::response::Flags::CLICKED);
+    // egui marks a key's click FAKE_PRIMARY_CLICKED, not CLICKED (that one is the pointer's,
+    // kept). Space in the same pass, or a screen reader's Click, still clicks.
+    let enter_only = ui.input(|i| {
+        i.key_pressed(egui::Key::Enter)
+            && !i.key_pressed(egui::Key::Space)
+            && !i.has_accesskit_action_request(resp.id, egui::accesskit::Action::Click)
+    });
+    // The focus egui's key click reads: `Response::has_focus` also wants the window focused,
+    // which a window that takes keys without being activated is not (an off-screen copy).
+    if enter_only && ui.memory(|m| m.has_focus(resp.id)) {
+        resp.flags
+            .remove(egui::response::Flags::FAKE_PRIMARY_CLICKED);
     }
     resp
 }
@@ -10098,19 +10160,20 @@ pub mod caption {
         // Without an icon, the title keeps a little room from the bar's start.
         let icon_w = if st.icon { CAPTION_ICON_W } else { 12.0 };
         if st.icon {
-            let src = egui::include_image!("../assets/icons/app/mdm-32.png");
             match canvas.as_mut() {
-                // As egui's Image::paint_at would draw it: the picture in the icon's box on
-                // whole pixels, resampled here rather than by each renderer's filter.
+                // The picture made for the pixels the icon's box covers (#3294, #3521), put in
+                // pixel for pixel.
                 Some(cv) => {
                     use egui::emath::GuiRounding;
-                    let at = cv.to_px(icon_rect(rect, rtl).round_to_pixels(ppp));
-                    let px = [at.width().max(0) as u32, at.height().max(0) as u32];
-                    if let Some(img) = crate::pixels::load(ui.ctx(), &src, px, false) {
+                    let mut at = cv.to_px(icon_rect(rect, rtl).round_to_pixels(ppp));
+                    // A square, its size the same wherever the box falls on the pixels.
+                    let side = (16.0 * ppp).round().max(1.0) as i32;
+                    (at.x1, at.y1) = (at.x0 + side, at.y0 + side);
+                    if let Some(img) = crate::logo::pixels(ui.ctx(), side as u32) {
                         cv.picture(at, &img, Color32::WHITE);
                     }
                 }
-                None => egui::Image::new(src).paint_at(ui, icon_rect(rect, rtl)),
+                None => crate::logo::paint(ui, icon_rect(rect, rtl)),
             }
         }
         let font = if st.era == Some(Shine::Luna) {
@@ -10345,6 +10408,55 @@ pub mod caption {
     #[cfg(test)]
     mod tests {
         use super::*;
+
+        /// #3294, #3521: a drawn title bar's logo is the picture made for the pixels it covers at
+        /// each display scale, pixel for pixel: never a larger one shrunk where a hand-made one
+        /// exists, nor a smaller one enlarged.
+        #[test]
+        fn the_logo_is_the_picture_made_for_its_scale() {
+            for (scale, want) in [
+                (1.0f32, crate::logo::png(16)),
+                (1.25, crate::logo::png(20)),
+                (1.5, crate::logo::png(24)),
+                (2.0, crate::logo::png(32)),
+                (3.0, crate::logo::png(48)),
+            ] {
+                let ctx = egui::Context::default();
+                egui_extras::install_image_loaders(&ctx);
+                let mut defs = egui::FontDefinitions::default();
+                crate::winui::install_fonts(&mut defs, None);
+                ctx.set_fonts(defs);
+                let bar = Rect::from_min_size(Pos2::ZERO, vec2(300.0, CAPTION_H));
+                let shapes = crate::pixels::shapes_at(&ctx, scale, |ui| {
+                    title_bar(ui, bar, "", &[(CaptionButton::Close, true)]);
+                });
+                let drawn = crate::pixels::drawn(&shapes, scale);
+                let want = image::load_from_memory(want).unwrap().into_rgba8();
+                let at = icon_rect(bar, false);
+                let (x0, y0) = (
+                    (at.left() * scale).round() as i32,
+                    (at.top() * scale).round() as i32,
+                );
+                let mut off = 0;
+                for (x, y, p) in want.enumerate_pixels() {
+                    let (x, y) = (x0 + x as i32, y0 + y as i32);
+                    // The bar's own colour on this row, clear of the logo.
+                    let under = drawn[&(x0 - 1, y)];
+                    let [r, g, b, a] = p.0;
+                    let over = under.blend(Color32::from_rgba_unmultiplied(r, g, b, a));
+                    let got = drawn[&(x, y)];
+                    let far = (0..3).any(|i| got[i].abs_diff(over[i]) > 2);
+                    off += usize::from(far);
+                }
+                assert_eq!(
+                    off,
+                    0,
+                    "{scale}: pixels of {} that differ from the {} px picture",
+                    want.width() * want.height(),
+                    want.width()
+                );
+            }
+        }
 
         /// #2555: every drawn title bar's buttons start at the bar's top edge and are as tall as
         /// it (the bar the window's top: win32::sizable_client); Windows 7's tiles hang from that
@@ -11404,6 +11516,47 @@ mod tests {
             assert_eq!(
                 data_paragraph(p, 24.0, 100.0, report, TEXT(), 400.0, 14.0),
                 5
+            );
+        });
+    }
+
+    /// #3485 (in #2729): Chinese after a word that starts in Latin letters ("XZ；拆分…") fills the
+    /// line; a cut inside a file type goes before it, not back to the line's last space, which
+    /// left half the line empty; a cut right after a Latin word, or at the space after it, stays
+    /// there. Without Chinese or Japanese, a word wider than the line is still cut where the room
+    /// ends.
+    #[test]
+    fn chinese_after_a_latin_word_fills_the_line() {
+        with_painter(|p| {
+            // Options → Archives' first two paragraphs.
+            let zip = "ZIP、7Z、RAR、TAR、GZ 和 XZ；拆分压缩包（.part1.rar、.7z.001）仅在";
+            let seven = "7z 和 RAR 压缩包由 7-Zip（/usr/bin/7z）解压。";
+            let lines = |s, upto| wrap_lines(p, s, text_width(p, upto) + 1.0);
+            assert_eq!(
+                lines(
+                    zip,
+                    "ZIP、7Z、RAR、TAR、GZ 和 XZ；拆分压缩包（.part1.rar、.7z.0"
+                )[0],
+                "ZIP、7Z、RAR、TAR、GZ 和 XZ；拆分压缩包（.part1.rar、"
+            );
+            // After "XZ", "；" (never a line's start) would take the "Z" down with it: both go.
+            assert_eq!(
+                lines(zip, "ZIP、7Z、RAR、TAR、GZ 和 XZ")[0],
+                "ZIP、7Z、RAR、TAR、GZ 和"
+            );
+            assert_eq!(
+                lines(seven, "7z 和 RAR 压缩包由 7-Zip")[0],
+                "7z 和 RAR 压缩包由 7-Zip"
+            );
+            // Cut at the space after it, Japanese's "Mister Download Manager" stays on the line.
+            let ja = "どのブラウザーもまだ Mister Download Manager に到達できません。";
+            let mdm = "どのブラウザーもまだ Mister Download Manager";
+            assert_eq!(lines(ja, mdm)[0], mdm);
+            // A delete question's name: not cut after its opening „.
+            let de = "Möchten Sie „Ubuntu_Server_Installationsabbild_2024.iso“ wirklich löschen?";
+            assert_eq!(
+                lines(de, "„Ubuntu_Server_Installations")[1],
+                "„Ubuntu_Server_Installations"
             );
         });
     }
@@ -13890,6 +14043,167 @@ example.org"; // values typed in, not texts to translate
         assert_eq!(a, (first.to_owned(), Some(Toggled::True)));
         assert_eq!(b, (second.to_owned(), Some(Toggled::False)));
         assert_eq!(focus, ids[0].accesskit_id());
+    }
+
+    /// #2728: Enter on a focused check box or radio button is the dialog's (its default button),
+    /// as in Windows: it ticked the box and pressed OK, so Options closed and lost the tick. Space
+    /// ticks it; a pointer click and a screen reader's Click still do too.
+    #[test]
+    fn enter_on_a_focused_box_or_radio_is_the_dialogs() {
+        use egui::accesskit::Action;
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        // Labels from variables: the catalog's extractor takes literal ones as texts to translate.
+        let (box_label, first, second) = ("Box", "One", "Two");
+        // One pass: the box, a radio group, then the dialog's Enter check after them. Returns the
+        // controls' ids and whether the dialog saw Enter.
+        let run = |ticked: &mut bool, choice: &mut usize, events: Vec<egui::Event>| {
+            let mut ids = [egui::Id::NULL; 3];
+            let mut dialog_enter = false;
+            let mut out = ctx.run_ui(
+                egui::RawInput {
+                    events,
+                    focused: true,
+                    ..Default::default()
+                },
+                |ui| {
+                    let c = checkbox_light(ui, pos2(20.0, 20.0), ticked, box_label, true);
+                    let a = radio_light(ui, pos2(20.0, 60.0), *choice == 0, first, true);
+                    if a.clicked() {
+                        *choice = 0;
+                    }
+                    let b = radio_light(ui, pos2(140.0, 60.0), *choice == 1, second, true);
+                    if b.clicked() {
+                        *choice = 1;
+                    }
+                    ids = [c.id, a.id, b.id];
+                    dialog_enter = enter_pressed(ui);
+                },
+            );
+            out.textures_delta.clear();
+            (ids, dialog_enter)
+        };
+        let key = |key| egui::Event::Key {
+            key,
+            physical_key: Some(key),
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let focus = |id: egui::Id| ctx.memory_mut(|m| m.request_focus(id));
+        let (mut ticked, mut choice) = (false, 0);
+        let (ids, _) = run(&mut ticked, &mut choice, vec![]);
+
+        // The check box.
+        focus(ids[0]);
+        run(&mut ticked, &mut choice, vec![]);
+        let (_, dialog_enter) = run(&mut ticked, &mut choice, vec![key(egui::Key::Enter)]);
+        assert!(!ticked, "Enter ticked the focused box");
+        assert!(dialog_enter, "the dialog didn't see Enter");
+        run(&mut ticked, &mut choice, vec![key(egui::Key::Space)]);
+        assert!(ticked, "Space didn't tick the focused box");
+        // A screen reader's Click ticks it, even with an Enter in the same pass.
+        run(
+            &mut ticked,
+            &mut choice,
+            vec![ask(ids[0].accesskit_id(), Action::Click)],
+        );
+        assert!(!ticked, "a screen reader's Click didn't untick the box");
+        run(
+            &mut ticked,
+            &mut choice,
+            vec![
+                key(egui::Key::Enter),
+                ask(ids[0].accesskit_id(), Action::Click),
+            ],
+        );
+        assert!(
+            ticked,
+            "a screen reader's Click with Enter didn't tick the box"
+        );
+
+        // The radio button not chosen.
+        focus(ids[2]);
+        run(&mut ticked, &mut choice, vec![]);
+        let (_, dialog_enter) = run(&mut ticked, &mut choice, vec![key(egui::Key::Enter)]);
+        assert_eq!(choice, 0, "Enter chose the focused radio button");
+        assert!(dialog_enter, "the dialog didn't see Enter");
+        run(&mut ticked, &mut choice, vec![key(egui::Key::Space)]);
+        assert_eq!(choice, 1, "Space didn't choose the focused radio button");
+    }
+
+    /// #2728: the guard drops only a key's click on Enter: a pointer's click in the same pass
+    /// stays, and a focused control without Enter keeps its Space click (tabs use the guard too).
+    /// It holds in a window that gets keys without being the active one (egui clicks on Enter
+    /// there too; an off-screen test copy is such a window).
+    #[test]
+    fn enter_is_not_a_click_keeps_the_pointers_click() {
+        let ctx = egui::Context::default();
+        let id = egui::Id::unique("enter-guard");
+        let at = Rect::from_min_size(pos2(10.0, 10.0), vec2(40.0, 20.0));
+        let mut t = 0.0;
+        let mut window_focused = true;
+        let mut run = |events: Vec<egui::Event>, window_focused: bool| {
+            // Well within a click's longest press (0.8 s).
+            t += 0.05;
+            let mut clicked = false;
+            let mut out = ctx.run_ui(
+                egui::RawInput {
+                    time: Some(t),
+                    events,
+                    focused: window_focused,
+                    ..Default::default()
+                },
+                |ui| {
+                    let resp = ui.interact(at, id, Sense::click());
+                    clicked = enter_is_not_a_click(ui, resp).clicked();
+                },
+            );
+            out.textures_delta.clear();
+            clicked
+        };
+        let key = |key| egui::Event::Key {
+            key,
+            physical_key: Some(key),
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let press = |pressed| egui::Event::PointerButton {
+            pos: at.center(),
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        };
+        run(vec![egui::Event::PointerMoved(at.center())], window_focused);
+        ctx.memory_mut(|m| m.request_focus(id));
+        run(vec![], window_focused);
+        assert!(
+            !run(vec![key(egui::Key::Enter)], window_focused),
+            "Enter clicked"
+        );
+        assert!(
+            run(vec![key(egui::Key::Space)], window_focused),
+            "Space didn't click"
+        );
+        assert!(
+            !run(vec![press(true)], window_focused),
+            "a press clicked before its release"
+        );
+        assert!(
+            run(vec![press(false), key(egui::Key::Enter)], window_focused),
+            "Enter dropped the pointer's click"
+        );
+        // The window not the active one: egui still clicks the focused control on a key.
+        window_focused = false;
+        assert!(
+            run(vec![key(egui::Key::Space)], window_focused),
+            "Space didn't click in a window not active"
+        );
+        assert!(
+            !run(vec![key(egui::Key::Enter)], window_focused),
+            "Enter clicked in a window not active"
+        );
     }
 }
 

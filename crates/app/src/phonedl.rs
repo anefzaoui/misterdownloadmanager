@@ -111,6 +111,7 @@ impl App {
             || self.duplicate.is_some()
             || self.shown_existing.is_some()
             || self.limit_notice.is_some()
+            || self.cnl.ask.is_some()
             || !self.complete.is_empty()
             || !self.summaries.is_empty()
             || !self.checksums.is_empty()
@@ -256,6 +257,20 @@ impl App {
             self.remove_downloads(&done, trash.files);
         }
         self.dirty = true;
+    }
+
+    /// The screen goes to the background (Android's `onStop`): a delete still waiting on its
+    /// Undo goes for good, its snackbar with it, so a process ended from Recents can't bring the
+    /// downloads back. Another snackbar stays.
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    pub(crate) fn phone_leave(&mut self) {
+        if self.phone_trash.is_none() {
+            return;
+        }
+        self.phone_empty_trash();
+        if self.phone_snack_undo == Undo::Restore {
+            self.phone_snack = None;
+        }
     }
 
     /// Add to queue → Create new queue: its name asked; once given, the queue is made, the
@@ -534,6 +549,7 @@ impl App {
                 summary: r.summary,
                 icon: r.icon,
                 image: None,
+                square: false,
                 trailing: Trailing::None,
                 enabled: true,
                 danger: false,
@@ -733,22 +749,36 @@ impl App {
     /// Selection mode's bar at the bottom (`nav`, screen): what applies to the downloads picked,
     /// and only that: Open (one finished), Share (finished ones), Pause or Resume, Delete.
     pub(super) fn phone_pick_bar(&mut self, ui: &mut Ui, nav: egui::Rect) -> Option<Cmd> {
+        // The window has the focus back: files may have gone, or come back, meanwhile.
+        if std::mem::take(&mut self.recheck_visible_on_focus) {
+            self.recheck_chosen(None);
+        }
         let picked = self.chosen(None);
         let done = picked
             .iter()
             .filter(|i| i.status == Status::Complete)
             .count();
+        // Greyed while the file is gone, as in the desktop's right-click menu (#3674).
+        let can_open = picked.iter().any(|i| !self.is_item_missing(i));
+        let can_share = picked
+            .iter()
+            .any(|i| i.status == Status::Complete && !self.has_no_file(i));
         let running = picked.iter().any(|i| i.live.is_some());
         let resumable = picked.iter().any(|i| i.can_start());
         let deletable = picked.iter().any(|i| i.live.is_none());
         let mut buttons: Vec<(Ico, &str, bool, Cmd)> = Vec::new();
         if done == 1 && picked.len() == 1 {
             // i18n: verb: opens the downloaded file
-            buttons.push((Ico::File, crate::i18n::t("Open"), true, Cmd::Open));
+            buttons.push((Ico::File, crate::i18n::t("Open"), can_open, Cmd::Open));
         }
         if done > 0 {
-            // i18n: the phone's selection bar: send the file to another app
-            buttons.push((Ico::Share, crate::i18n::t("Share"), true, Cmd::ShareFile));
+            buttons.push((
+                Ico::Share,
+                // i18n: the phone's selection bar: send the file to another app
+                crate::i18n::t("Share"),
+                can_share,
+                Cmd::ShareFile,
+            ));
         }
         if running {
             // i18n: the phone's selection bar: pause the picked downloads
@@ -935,6 +965,40 @@ mod tests {
         assert!(!app.has_downloads());
         app.phone_trash = None;
         assert!(app.has_downloads(), "restored by Undo");
+    }
+
+    #[test]
+    fn empty_trash_removes_deleted_video_from_items() {
+        let url = "http://files.test/1/video.mp4".parse().unwrap();
+        let mut item = Item::new(1, url, PathBuf::from("video.mp4"), Category::Video);
+        item.status = Status::Complete;
+        let mut app = crate::app::start_disk_tests::app_with(vec![item]);
+        app.phone_remove(vec![1], false);
+        assert!(app.in_trash(1));
+        assert_eq!(app.items.len(), 1);
+        app.phone_empty_trash();
+        assert!(!app.in_trash(1));
+        assert!(app.items.is_empty());
+        assert!(app.dirty);
+    }
+
+    /// Leaving the screen with Undo still offered: the delete goes for good and its snackbar
+    /// with it; with no delete waiting, nothing changes.
+    #[test]
+    fn leaving_the_screen_ends_a_delete_waiting_on_undo() {
+        let url = "http://files.test/1/video.mp4".parse().unwrap();
+        let mut item = Item::new(1, url, PathBuf::from("video.mp4"), Category::Video);
+        item.status = Status::Complete;
+        let mut app = crate::app::start_disk_tests::app_with(vec![item]);
+        app.phone_leave();
+        assert_eq!(app.items.len(), 1, "nothing was waiting");
+        app.phone_remove(vec![1], false);
+        assert!(app.phone_snack.is_some(), "Undo offered");
+        app.phone_leave();
+        assert!(app.items.is_empty(), "deleted for good");
+        assert!(app.phone_snack.is_none(), "its Undo gone with it");
+        assert!(!app.in_trash(1));
+        assert!(app.dirty, "the list is saved");
     }
 }
 

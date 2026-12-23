@@ -1087,9 +1087,10 @@ pub fn part_path(dest: &Path) -> PathBuf {
 }
 
 /// Whether something is at the download place `p`: a file, its part file or its resume state
-/// ([`crate::state::place_has_state`]), another download's or anyone's.
+/// ([`crate::state::place_has_state`]), another download's or anyone's. Through a folder's granted
+/// access where it has one (`docs`, #3243).
 pub fn place_taken(p: &Path) -> bool {
-    p.exists() || part_path(p).exists() || crate::state::place_has_state(p)
+    crate::docs::exists(p) || crate::docs::exists(&part_path(p)) || crate::state::place_has_state(p)
 }
 
 /// A download's files gone, whatever is left of them: the file at `dest`, its part file and its
@@ -1127,8 +1128,8 @@ pub fn unique_path(dir: &Path, name: &str) -> PathBuf {
 /// free numbered name, as [`unique_path`] gives it.
 pub fn replacing_path(dir: &Path, name: &str) -> PathBuf {
     let first = dir.join(name);
-    if first.is_dir()
-        || part_path(&first).exists()
+    if crate::docs::is_dir(&first)
+        || crate::docs::exists(&part_path(&first))
         || crate::state::place_has_state(&first)
         || is_reserved(&first)
     {

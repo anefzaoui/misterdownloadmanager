@@ -268,7 +268,7 @@ fn replace_file(path: &Path, tmp: &Path, bytes: &[u8]) -> std::io::Result<()> {
     use std::io::Write;
     let written = std::fs::File::create(tmp).and_then(|mut f| {
         f.write_all(bytes)?;
-        f.sync_all()
+        mdm_engine::disk::flush(&f)
     });
     if let Err(e) = written {
         let _ = std::fs::remove_file(tmp);
@@ -656,6 +656,10 @@ pub struct Config {
     /// LSD, UDP trackers, UPnP and incoming connections around it, so with a proxy those are off
     /// and UDP trackers dropped (`trackers`).
     pub proxy: Option<String>,
+    /// Options → Proxy / Socks says "No proxy/socks" (#2730): without `proxy`, HTTP trackers
+    /// are asked directly, around the system's and the environment's proxy (which their client
+    /// takes otherwise, as reqwest does).
+    pub direct: bool,
     /// A blocklist MDM converted (`blocklist::convert`, P2P lines): peers in it are refused.
     pub blocklist: Option<PathBuf>,
     /// Peers banned by hand (#2738, Peers tab → Ban): never connected to, whoever names them,
@@ -798,6 +802,7 @@ impl Config {
             dht: true,
             lsd: true,
             proxy: None,
+            direct: false,
             blocklist: None,
             banned: Vec::new(),
             offline: false,
@@ -1280,7 +1285,7 @@ impl Torrents {
         let banned = Arc::new(std::sync::RwLock::new(
             cfg.banned.iter().copied().collect::<HashSet<IpAddr>>(),
         ));
-        let guard = tracker_http::Guard::new(cfg.proxy.as_deref());
+        let guard = tracker_http::Guard::new(cfg.proxy.as_deref(), cfg.direct);
         // `require_utp`: uTP's bind failing fails the start, so another port is tried (#1589).
         let opts = |port: u16, require_utp: bool| SessionOptions {
             dht: dht(),
@@ -6893,6 +6898,58 @@ mod tests {
         assert!(fetched >= data.len() as u64, "fetched {fetched}");
         let got = std::fs::read(out.join(&meta.files[0].path)).unwrap();
         assert!(got == data, "the file arrived whole");
+        seeder.stop().await;
+        leecher.stop().await;
+    }
+
+    /// #3670: what arrived and its speed are counted block by block, while the piece they
+    /// belong to isn't done: the app's speeds and the command line's are read from them.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn what_arrives_counts_before_its_piece_is_done() {
+        let tmp = tempfile::tempdir().unwrap();
+        let src = tmp.path().join("seed").join("big");
+        std::fs::create_dir_all(&src).unwrap();
+        let data: Vec<u8> = (0..4_194_304u32).map(|i| (i % 251) as u8).collect();
+        std::fs::write(src.join("data.bin"), &data).unwrap();
+        let spawner = librqbit::spawn_utils::BlockingSpawner::new(1);
+        let options = librqbit::CreateTorrentOptions {
+            name: Some("big"),
+            trackers: Vec::new(),
+            piece_length: Some(4 << 20),
+        };
+        let made = librqbit::create_torrent(&src, options, &spawner)
+            .await
+            .unwrap();
+        let torrent = made.as_bytes().unwrap().to_vec();
+
+        let seeder = Torrents::start(offline(&tmp.path().join("s1")))
+            .await
+            .unwrap();
+        let hash = seeder
+            .add(&torrent, &src, None, Vec::new(), false)
+            .await
+            .unwrap();
+        until("the seeder checked", 20, || {
+            seeder.stats(&hash).unwrap().phase == Phase::Finished
+        })
+        .await;
+        let addr = seeder.listen_addr().expect("seeder listens");
+
+        let leecher = Torrents::start(offline(&tmp.path().join("s2")))
+            .await
+            .unwrap();
+        // The one piece takes 7 s: a second's worth comes at once, the rest at this pace.
+        leecher.set_download_limit(Some(512 * 1024));
+        leecher
+            .add(&torrent, &tmp.path().join("got"), None, vec![addr], false)
+            .await
+            .unwrap();
+        until("blocks counted, with their speed", 30, || {
+            let s = leecher.stats(&hash).unwrap();
+            assert_eq!(s.done, 0, "the piece was done first: {s:?}");
+            s.fetched >= 1 << 20 && s.down_speed > 0.0
+        })
+        .await;
         seeder.stop().await;
         leecher.stop().await;
     }

@@ -22,6 +22,7 @@ Needs: pip install markdown
 from __future__ import annotations
 
 import datetime
+import functools
 import html
 import json
 import os
@@ -31,6 +32,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+from html import unescape
 from pathlib import Path
 
 import markdown
@@ -132,12 +134,23 @@ def latest_tag_from_web() -> dict:
 # MDM_SITE_RELEASED=1: the site as it will be the day Cargo.toml's version is released (its
 # banner says "is here", every file of the release counts as published; no release is read from GitHub).
 # For a local look and for translating that day's words before it (translate_site.py); never
-# deployed: on GitHub's runners the build refuses it.
+# deployed: on GitHub's runners the build refuses it, unless MDM_SITE_NOT_DEPLOYED=1 says the
+# pages are only read (translate_site.py's English builds, as the release workflow's
+# site_complete_check.py makes them).
 RELEASE_PREVIEW = os.environ.get("MDM_SITE_RELEASED") == "1"
-if RELEASE_PREVIEW and os.environ.get("GITHUB_ACTIONS"):
+if RELEASE_PREVIEW and os.environ.get("GITHUB_ACTIONS") and os.environ.get("MDM_SITE_NOT_DEPLOYED") != "1":
     sys.exit("error: MDM_SITE_RELEASED=1 is a local preview of a release that isn't out; never deployed")
 LATEST = ({"tag_name": f"v{mdm_version.current().base}", "assets": []} if RELEASE_PREVIEW else
           github(f"repos/{REPO.split('github.com/')[1]}/releases/latest") or latest_tag_from_web())
+
+# What this build couldn't read from GitHub, by name: each one leaves words off the pages (the
+# download rows of files not known to be published, the contributors' sections, the
+# maintainer's links). MDM_SITE_GAPS=<file> (translate_site.py, tools/website/site_complete_check.py)
+# gets them as a JSON list: a build with gaps doesn't show every text the site has, so it never
+# decides which translations are unused or complete.
+GAPS: list[str] = []
+if not RELEASE_PREVIEW and not LATEST.get("assets"):
+    GAPS.append("the latest release's files")
 
 
 def published_version() -> str:
@@ -179,12 +192,15 @@ def published(tail: str) -> bool:
 
 
 def mac_file(arch: str) -> str:
-    """The .dmg for a Mac with `arch` (arm64, x86_64): one per processor (#25), or the one
-    universal .dmg of a release from before."""
-    universal = f"MisterDownloadManager-{VERSION}-macos-universal-experimental.dmg"
-    if any(a.get("name") == universal for a in LATEST.get("assets", [])):
-        return f"{RELEASE}-macos-universal-experimental.dmg"
-    return f"{RELEASE}-macos-{arch}-experimental.dmg"
+    """The .dmg for a Mac with `arch` (arm64, x86_64): one per processor (#25), named without
+    "-experimental" from version 0.6.0 (tools/installer/build-macos.sh), with it in a release from
+    before, or the one universal .dmg of a release from before that."""
+    names = {a.get("name") for a in LATEST.get("assets", [])}
+    for tail in (f"macos-{arch}.dmg", f"macos-{arch}-experimental.dmg", "macos-universal-experimental.dmg"):
+        if f"MisterDownloadManager-{VERSION}-{tail}" in names:
+            return f"{RELEASE}-{tail}"
+    # The release's list isn't known (offline): the name its version had.
+    return f"{RELEASE}-macos-{arch}" + ("-experimental" if contributors.vparts(VERSION) < contributors.vparts("0.6.0") else "") + ".dmg"
 
 
 def linux_file(ext: str) -> str:
@@ -201,6 +217,9 @@ VERSION = published_version()
 SETUP_SIZE = setup_size()
 TODAY = datetime.date.today().isoformat()
 RELEASE = f"{REPO}/releases/download/v{VERSION}/MisterDownloadManager-{VERSION}"
+# The Android app's full edition: one APK for every phone, MisterDownloadManager-<version>-android-
+# universal.apk (the download page shows the name's end, as here).
+APK = "universal.apk"
 FILES = {
     "setup": f"{RELEASE}-setup.exe",
     "portable": f"{RELEASE}-portable.zip",
@@ -229,11 +248,10 @@ FILES = {
     "deb_arm64": f"{RELEASE}-linux-arm64.deb",
     "rpm_arm64": f"{RELEASE}-linux-arm64.rpm",
     "tar_arm64": f"{RELEASE}-linux-arm64.tar.gz",
-    # The Android app's full edition (android/RELEASING.md; from version 0.6.0): build.py APKS.
-    "apk_universal": f"{RELEASE}-android-universal.apk",
-    "apk_arm64": f"{RELEASE}-android-arm64-v8a.apk",
-    "apk_arm32": f"{RELEASE}-android-armeabi-v7a.apk",
-    "apk_x86_64": f"{RELEASE}-android-x86_64.apk",
+    # The Android app's full edition (android/RELEASING.md; from version 0.6.0): one universal
+    # APK, every processor's libraries in it (build.py APK). 0.6.0 and 0.6.1 also had one APK per
+    # processor; the site links the universal one only.
+    "apk_universal": f"{RELEASE}-android-{APK}",
     "chromium": f"{RELEASE}-extension-chromium.zip",
     "sums": f"{REPO}/releases/download/v{VERSION}/SHA256SUMS.txt",
     "sums_sig": f"{REPO}/releases/download/v{VERSION}/SHA256SUMS.txt.sig",
@@ -252,15 +270,13 @@ SOURCES: dict[str, list[str]] = {}
 
 
 DATED = ["docs", "website", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md", "LICENSE", "i18n/languages.tsv"]
-_DATES: dict[str, tuple[str, str]] = {}
 
 
-def git_dates(paths: list[str] = DATED) -> dict[str, tuple[str, str]]:
-    """Each file's (first, last) commit day (YYYY-MM-DD) under `paths`; the last is today for one
+@functools.cache
+def git_dates() -> dict[str, tuple[str, str]]:
+    """Each file's (first, last) commit day (YYYY-MM-DD) under DATED; the last is today for one
     changed and not yet committed. {} in a shallow clone (its one commit would date every file)
-    or without git. Read once per build."""
-    if _DATES or paths is not DATED:
-        return _DATES
+    or without git. Read once per build, even when there are no dates."""
     import subprocess
     def run(*args: str) -> str:
         return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True,
@@ -273,16 +289,15 @@ def git_dates(paths: list[str] = DATED) -> dict[str, tuple[str, str]]:
         dates: dict[str, tuple[str, str]] = {}
         day = ""
         # Newest commit first: a file's first line is its last change, its last line its first.
-        for line in run("log", "--format=%x00%cs", "--name-only", "--no-renames", "--", *paths).splitlines():
+        for line in run("log", "--format=%x00%cs", "--name-only", "--no-renames", "--", *DATED).splitlines():
             if line.startswith("\0"):
                 day = line[1:]
             elif line:
                 dates[line] = (day, dates[line][1] if line in dates else day)
-        for line in run("status", "--porcelain", "--", *paths).splitlines():
+        for line in run("status", "--porcelain", "--", *DATED).splitlines():
             f = line[3:].strip().strip('"')
             dates[f] = (dates[f][0] if f in dates else TODAY, TODAY)
-        _DATES.update(dates)
-        return _DATES
+        return dates
     except (OSError, subprocess.CalledProcessError):
         return {}
 
@@ -368,6 +383,18 @@ def load_crew() -> None:
     if CREW is None:
         print("warning: the contributors couldn't be read from GitHub; the site is built without "
               "them (set GITHUB_TOKEN if the rate limit ran out)", file=sys.stderr)
+        GAPS.append("the contributors")
+    elif CREW_RELEASES is None:
+        # The people read but not the releases: the News page's thanks and "since version" go.
+        GAPS.append("the releases list")
+    if LEAD is None:
+        GAPS.append("the maintainer's profile")
+
+
+def write_gaps() -> None:
+    """GAPS into the file MDM_SITE_GAPS names, if it names one."""
+    if os.environ.get("MDM_SITE_GAPS"):
+        Path(os.environ["MDM_SITE_GAPS"]).write_text(json.dumps(GAPS), "utf-8")
 
 
 def face(p: dict, size: int, href: str = "") -> str:
@@ -408,13 +435,32 @@ def crew_lead() -> str:
             f'<svg aria-hidden="true"><use href="#i-github"/></svg><span class="sr-only">{esc(lead["name"])} on GitHub</span></a></p></div>')
 
 
+def platforms_strip() -> str:
+    """The systems MDM runs on, above the maker on the home page: the README's strip
+    (docs/images/platforms.svg, the one source for both), straight on the board in one row, each
+    logo in board text (styles.css .runs-on) with its name under it; on a phone the names are the
+    hover title and screen-reader text. A field: "Runs on" over the row. The names are the
+    systems' own, never translated."""
+    svg = (ROOT / "docs" / "images" / "platforms.svg").read_text(encoding="utf-8")
+    items = re.findall(r'<g transform="translate\([\d.]+,[\d.]+\) scale\([\d.]+\)">(.*?)</g>'
+                       r'<text[^>]*>([^<]+)</text>', svg, re.S)
+    if not items:
+        sys.exit("error: docs/images/platforms.svg: no logo and name pairs found")
+    li = "".join(f'<li title="{esc(name)}"><svg viewBox="0 0 24 24" aria-hidden="true">{paths}</svg>'
+                 f'<span>{esc(name)}</span></li>' for paths, name in items)
+    # translate="no" on the list, a block: sitei18n skips inline elements' (an Arabic "Android"
+    # came through on the name's own span) and their title attributes.
+    return (f'<dl class="runs-on"><div><dt>Runs on</dt>'
+            f'<dd><ul class="runs-on-list" role="list" translate="no">{li}</ul></dd></div></dl>')
+
+
 def crew_pile() -> str:
     """The home page's thanks, on the board beside the hero's label (under the window; after the
     label on a phone): "Made possible by these amazing humans", a row of round photos, overlapping,
     and "+N" for the ones the row has no room for; then the tallies (what they made)."""
     if not CREW:
         board = tallies_board()
-        return f'<div class="parcel-crew">\n          {crew_lead()}\n          {board}\n        </div>'
+        return f'<div class="parcel-crew">\n          {platforms_strip()}\n          {crew_lead()}\n          {board}\n        </div>'
     n = len(CREW)
     shown = max(cap for _, cap in PILE_TIERS)
     # "+N" for each width where the row is full: its count there, and only there.
@@ -423,6 +469,7 @@ def crew_pile() -> str:
                f'<span class="sr-only">Everyone who helped</span></a></li>' if more else "")
     full = " ".join(f"pile-full-{cap}" for _, cap in PILE_TIERS if n > cap)
     return f"""<div class="parcel-crew">
+          {platforms_strip()}
           {crew_lead()}
           <p class="crew-title" id="crew-title">Made possible by these amazing humans</p>
           <ul class="faces pile {full}" style="--face: 44px" role="list" aria-labelledby="crew-title">{"".join(face(p, 44, "/contributors.html") for p in CREW[:shown])}{more_li}</ul>
@@ -588,6 +635,7 @@ NAV = [
     ("Themes", "/themes.html", "themes"),
     ("Download", "/download.html", "download"),
     ("Help", "/help/", "help"),
+    ("Guides", "/help/how-to.html", "guides"),
     ("FAQ", "/faq/", "faq"),
     ("Benchmark", "/benchmark.html", "bench"),
     ("News", "/news.html", "news"),
@@ -613,7 +661,7 @@ def os_menu() -> str:
         ("linux", "Linux AppImage", "any distribution", FILES["appimage"]),
         ("linux", "Linux .deb / .rpm", "Debian, Ubuntu · Fedora, openSUSE", "/download.html#linux"),
         # The phone: Play's edition (no YouTube downloads, Play's rules) and the full one, the
-        # universal APK that works on any phone (the smaller ones are on the download page).
+        # universal APK that works on any phone (the only one a release has).
         ("android", "Android · Google Play", "No YouTube downloads" + ("" if PLAY_LISTING else " · coming soon"), PLAY_HREF if PLAY_LISTING else ""),
         ("android", "Android · APK", "Full version · works on any phone"
          + ("" if apk_out() else f" · with version {ANNOUNCE[1]}"), apk_href() if apk_out() else "/download.html#android"),
@@ -814,20 +862,10 @@ PLAY_HREF = PLAY_LISTING or "/android.html#get-it"
 # filling the file's width; styles.css sizes each by the badge, so all are as tall on the page.
 PLAY_PADDED = {"en", "ar", "fa", "bn"}
 
-# The full edition's APKs (android/RELEASING.md; release.yml publishes them with 0.6.0): the
-# universal one, for any phone, then one per processor, smaller. (FILES key, the file's ending,
-# who it's for, in plain words.)
-APKS = [
-    ("apk_universal", "android-universal.apk", "Any phone or tablet: the one to take if you're not sure"),
-    ("apk_arm64", "android-arm64-v8a.apk", "Most phones (2017 and newer)"),
-    ("apk_arm32", "android-armeabi-v7a.apk", "Older phones"),
-    ("apk_x86_64", "android-x86_64.apk", "Chromebooks and emulators"),
-]
-
-
 def apk_out() -> bool:
-    """Whether the latest published release has the APKs (from version 0.6.0)."""
-    return published(APKS[0][1])
+    """Whether the latest published release has the full edition's APK (from version 0.6.0;
+    android-release.yml attaches it, then rebuilds the site: tools/android/attach-release.mjs)."""
+    return published(f"android-{APK}")
 
 
 def apk_href() -> str:
@@ -893,15 +931,12 @@ def android_credits() -> str:
 
 
 def android_files() -> str:
-    """The download page's Android rows: the universal APK first, then the smaller ones per
-    processor in plain words, then Google Play. Links only to files a release has; before that,
-    the names, and the "Coming with version" tag on the block (no dead links)."""
-    out = apk_out()
-    rows = []
-    for key, tail, who in APKS:
-        name = tail.removeprefix("android-")
-        label = f'<a class="file" href="{FILES[key]}">{name}</a>' if out else f'<span class="file">{name}</span>'
-        rows.append(f'<div><dt>{label}</dt><dd>{who}</dd></div>')
+    """The download page's Android rows: the full edition's one APK (universal, any phone), then
+    Google Play. Links only to a file a release has; before that, the name, and the "Coming with
+    version" tag on the block (no dead links)."""
+    label = (f'<a class="file" href="{FILES["apk_universal"]}">{APK}</a>' if apk_out()
+             else f'<span class="file">{APK}</span>')
+    rows = [f'<div><dt>{label}</dt><dd>Full version: works on any phone or tablet</dd></div>']
     play = (f'<a href="{PLAY_HREF}">Google Play</a>' if PLAY_LISTING
             else '<span class="file is-off" aria-disabled="true">Google Play</span>')
     rows.append(f'<div><dt>{play}</dt><dd>Everything except downloads '
@@ -1238,6 +1273,7 @@ def footer() -> str:
             <li><a href="/help/#tutorials">Tutorials</a></li>
             <li><a href="/faq/">FAQ</a></li>
             <li><a href="/help/troubleshooting.html">Troubleshooting</a></li>
+            <li><a href="/safety.html">Is it safe?</a></li>
             <li><a href="/help/keyboard-shortcuts.html">Keyboard shortcuts</a></li>
             <li><a href="/languages.html">Languages</a></li>
           </ul>
@@ -1413,12 +1449,16 @@ def cta_band(text: str = "Free, open source, no ads, no trial.") -> str:
 def waybill_fields() -> str:
     """The release's facts in the label's field grammar (the home page's waybill and the
     download page): what the visitor gets, for what, at what postage."""
-    size = f' <small>{SETUP_SIZE}</small>' if SETUP_SIZE else ""
+    # The version and the size's figure are kept whole (translate="no"), so the sentence is the
+    # same from one release to the next; the unit is translated ("MB", "МБ", "Mo") and the figure
+    # written the page language's way (num(): "33,6" in German).
+    figure, _, unit = SETUP_SIZE.partition(" ")
+    size = f' <small>{num(float(figure), 1)} {unit}</small>' if SETUP_SIZE else ""
     return (f'<dl class="fields">'
             f'<div><dt>Postage</dt><dd>Free</dd></div>'
             f'<div><dt>Delivery</dt><dd><a href="/benchmark.html">1 GiB in 1.0 s</a> <small>IDM: 5.5 s</small> <small class="wb-note">local test server</small></dd></div>'
             f'<div><dt>System</dt><dd>Windows 10 and 11</dd></div>'
-            f'<div><dt>Version</dt><dd><a href="/news.html">{VERSION}</a>{size}</dd></div></dl>')
+            f'<div><dt>Version</dt><dd><a href="/news.html" translate="no">{VERSION}</a>{size}</dd></div></dl>')
 
 
 SOFTWARE_LD = {
@@ -1642,6 +1682,75 @@ def on_this_page(body: str) -> str:
     return f'<nav class="on-page" aria-label="On this page"><p>On this page</p><ol>{items}</ol></nav>'
 
 
+# A question as people type it into a search box, the way the how-to guides' titles ask it
+# (docs/how-to.md): "How do I ...?", "Why doesn't MDM ...?", "What does ... mean?". A heading
+# that leans on the one before it ("Is the file damaged?", "Still not working?") isn't one.
+SEARCH_QUESTION = re.compile(r"(?:How do I|Why (?:does|doesn't|can't)|What does)\b.*\?")
+
+
+def section_text(part: str) -> str:
+    """Part of a help page's HTML as one line of plain text, without its pictures and their
+    captions (a figure's paragraph, a step strip's items) or comments. A table reads a row at a
+    time, its cells joined by colons, without its header row."""
+    part = re.sub(r"<!--.*?-->", "", part, flags=re.S)
+    part = re.sub(r"<p>\s*<img\b.*?</p>", "", part, flags=re.S)
+    part = re.sub(r"<li>\s*(?:<p>)?\s*<img\b.*?</li>", "", part, flags=re.S)
+    part = re.sub(r"<thead>.*?</thead>", "", part, flags=re.S)
+
+    def row(m: re.Match) -> str:
+        line = ": ".join(c for c in (plain(x) for x in re.findall(r"<t[dh]\b[^>]*>(.*?)</t[dh]>", m.group(1), re.S)) if c)
+        return f" {line}{'' if line[-1:] in '.?!' else '.'} " if line else " "
+
+    part = re.sub(r"<tr>(.*?)</tr>", row, part, flags=re.S)
+    return plain(part)
+
+
+def guide_ld(heading: str, desc: str, path: str, body: str, first_para: str) -> list[dict]:
+    """A help page's structured data besides its TechArticle, made from its own words (`body`,
+    the page's HTML before help_figures):
+
+    - HowTo, when the page is a procedure: its "Steps" list (a step for each item), or its
+      numbered sections from 1 on ("## 1. Put the downloads in a queue": a step for each,
+      named by its heading);
+    - FAQPage, when its title is a question people search for (SEARCH_QUESTION), as the how-to
+      guides' are: the title, answered by the first paragraph (the guide's short answer), and
+      each later heading that is such a question, answered by its section."""
+    out: list[dict] = []
+    # [before the first heading, heading 1, section 1, heading 2, section 2, ...]
+    parts = re.split(r'<h2 id="[^"]*">(.*?)</h2>', body, flags=re.S)
+    sections = [(plain(parts[i]), parts[i + 1]) for i in range(1, len(parts) - 1, 2)]
+    listed = re.search(r'<h2 id="steps">Steps</h2>\s*<ol>(.*?)</ol>', body, re.S)
+    steps: list[dict] = []
+    if listed:
+        items = [t for t in (plain(x) for x in re.findall(r"<li>(.*?)</li>", listed.group(1), re.S)) if t]
+        steps = [{"@type": "HowToStep", "position": i + 1, "text": t} for i, t in enumerate(items)]
+    else:
+        for h, part in sections:
+            m = re.fullmatch(r"(\d+)\.\s+(.+)", h)
+            if not m or int(m.group(1)) != len(steps) + 1:
+                if steps:
+                    break
+                continue
+            text = section_text(part)
+            if text:
+                steps.append({"@type": "HowToStep", "position": len(steps) + 1, "name": m.group(2),
+                              "text": text})
+        if len(steps) < 2:
+            steps = []
+    if steps:
+        out.append({"@context": "https://schema.org", "@type": "HowTo", "name": heading,
+                    "description": desc, "inLanguage": "en", "url": SITE + path, "step": steps})
+    if SEARCH_QUESTION.fullmatch(heading):
+        qa = [(heading, plain(md(first_para)))]
+        qa += [(h, section_text(part)) for h, part in sections if SEARCH_QUESTION.fullmatch(h)]
+        out.append({"@context": "https://schema.org", "@type": "FAQPage", "inLanguage": "en",
+                    "url": SITE + path,
+                    "mainEntity": [{"@type": "Question", "name": q,
+                                    "acceptedAnswer": {"@type": "Answer", "text": a}}
+                                   for q, a in qa if a]})
+    return out
+
+
 def build_help() -> None:
     sections = doc_sections()
     docs = sorted((ROOT / "docs").glob("*.md"))
@@ -1710,15 +1819,13 @@ def build_help() -> None:
                        "image": pics or [SITE + "/assets/social.png"],
                        "about": {"@type": "SoftwareApplication", "name": NAME},
                        "author": {"@type": "Person", "name": "Ahmed Nefzaoui", "url": "https://github.com/anefzaoui"}})
-            # A tutorial (docs/guide-*.md) is a HowTo too: its "Steps" list, each step's words.
-            steps = re.search(r'<h2 id="steps">Steps</h2>\s*<ol>(.*?)</ol>', md(rest), re.S)
-            if steps:
-                items = [t for t in (plain(x) for x in re.findall(r"<li>(.*?)</li>", steps.group(1), re.S)) if t]
-                ld.append({"@context": "https://schema.org", "@type": "HowTo", "name": heading,
-                           "description": desc, "inLanguage": "en", "url": SITE + path,
-                           "step": [{"@type": "HowToStep", "position": i + 1, "text": t}
-                                    for i, t in enumerate(items)]})
-        write(path, title, desc, body, section="help", jsonld=ld, og_type="article", src=[f"docs/{f.name}"],
+            # A tutorial or how-to guide (docs/guide-*.md) is a HowTo too, and one whose title is
+            # a question an FAQPage.
+            ld += guide_ld(heading, desc, path, md(rest), first_para)
+        # The how-to index and its guides light up Guides in the header; the rest, Help.
+        guides = f.stem == "how-to" or f.stem.startswith("guide-")
+        write(path, title, desc, body, section="guides" if guides else "help", jsonld=ld, og_type="article",
+              src=[f"docs/{f.name}"],
               priority="0.7" if f.stem.startswith("guide-") or is_index else "0.6",
               extra=f'\n  <link rel="alternate" type="text/markdown" href="{md_path}">')
     dst = OUT / "help" / "images"
@@ -1824,6 +1931,10 @@ def build_news() -> None:
         if ver.lower() == "unreleased" or (re.fullmatch(r"[\d.]+", ver) and vparts(ver) > vparts(VERSION)):
             continue
         body = re.sub(r"\]\((docs/[^)]+)\)", lambda x: "](" + doc_link(x.group(1).split("/", 1)[1], ROOT / "docs" / "x.md") + ")", body)
+        # Every other link to a file of the repository (CONTRIBUTING.md, android/README.md...)
+        # goes to its page here when it has one, else to the file on GitHub: the changelog's
+        # relative links have no page of their own on the site.
+        body = re.sub(r"\]\((?![a-z]+:|#|/)([^)\s]+)\)", lambda x: "](" + doc_link(x.group(1), ROOT / "CHANGELOG.md") + ")", body)
         releases.append((ver, date, body))
     trail = [("Home", "/"), ("News", "/news.html")]
     parts = []
@@ -2405,18 +2516,50 @@ def build_content_pages() -> None:
         if f.name == "faq.md":
             continue
         raw = f.read_text("utf-8").replace("{{VERSION}}", VERSION).replace("{{REPO}}", REPO)
-        meta, text = front(raw.replace("{{TODAY}}", TODAY))
+        meta, text = front(raw)
+        # The day under the title as a date kept whole (translate="no"): the sentence around it
+        # is then the same text every day, and its translations stay in use.
+        meta = {k: v.replace("{{TODAY}}", f'<time datetime="{TODAY}" translate="no">{TODAY}</time>'
+                             if k == "fine" else TODAY) for k, v in meta.items()}
+        text = text.replace("{{TODAY}}", TODAY)
         if "{{THIRD_PARTY}}" in text:
             text = text.replace("{{THIRD_PARTY}}", third_party_table())
         path = f"/{f.stem}.html"
         trail = [("Home", "/"), (meta["title"], path)]
+        html = md(text)
+        if meta.get("compare"):
+            html = pair_tables(html)
         body = f"""{page_head(esc(meta["title"]), meta.get("lede", ""), trail, meta.get("fine", ""))}
     <div class="wrap narrow prose page-body">
-      {md(text)}
+      {html}
       {page_tools(f"website/content/{f.name}", path, meta["title"])}
     </div>"""
         write(path, f'{meta["title"]} — {NAME}', meta["description"], body,
               jsonld=[crumbs_ld(trail)], priority=meta.get("priority", "0.3"), src=[f"website/content/{f.name}"])
+
+
+def pair_tables(html: str) -> str:
+    """A comparison page's tables (front matter `compare`), each row a field and two programs'
+    values: the field's cell becomes the row's header, and each value is named by its column's
+    heading (data-label), so a phone stacks the field over the two values side by side
+    (styles.css, .side-pair)."""
+    def one(m: re.Match) -> str:
+        table = m.group(0)
+        heads = [unescape(re.sub(r"<[^>]+>", "", h)).strip()
+                 for h in re.findall(r"<th\b[^>]*>(.*?)</th>", table.split("</thead>")[0], flags=re.S)]
+        def row(r: re.Match) -> str:
+            cells = re.findall(r"<td\b([^>]*)>(.*?)</td>", r.group(1), flags=re.S)
+            if not cells:
+                return r.group(0)
+            # A column's alignment (style="text-align: ...") stays on its cell.
+            out = f'<th scope="row"{cells[0][0]}>{cells[0][1]}</th>' + "".join(
+                f'<td{a} data-label="{esc(heads[i + 1]) if i + 1 < len(heads) else ""}">{c}</td>'
+                for i, (a, c) in enumerate(cells[1:]))
+            return f"<tr>{out}</tr>"
+        head, _, rest = table.partition("</thead>")
+        head = head.replace("<table>", '<table class="side-pair">', 1)
+        return head + "</thead>" + re.sub(r"<tr>(.*?)</tr>", row, rest, flags=re.S)
+    return re.sub(r"<table>.*?</table>", one, html, flags=re.S)
 
 
 def third_party_table() -> str:
@@ -3030,6 +3173,7 @@ def main() -> None:
     DOWNLOADS.update(tallies.downloads())
     RATINGS.update(tallies.ratings(RATINGS_API, save=RATINGS_API == RATINGS_API_LIVE))
     load_crew()
+    write_gaps()
     copy_static()
     build_templated("index.html", "/", "home", "1.0")
     build_templated("download.html", "/download.html", "download", "0.9")
@@ -3069,7 +3213,6 @@ def main() -> None:
     if seo_check.main([str(OUT), "--site", SITE]) and full:
         sys.exit("error: the built site fails the search-engine checks above (tools/website/seo_check.py)")
     if "--serve" in sys.argv:
-        import functools
         import http.server
         handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(OUT))
         print("http://127.0.0.1:8765/")

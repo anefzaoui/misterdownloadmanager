@@ -43,16 +43,194 @@ pub fn publish_main_rect(ctx: &egui::Context) {
 
 const STACKING: &str = "mdm-stack-download-windows";
 
-/// Options → Downloads → Customize "Download progress" dialog → "Stack download windows in a
-/// corner of the screen" (#3020), said each frame by the main window: off, download windows open
-/// as every other dialog does, over the main window. On until said otherwise.
+/// Options → Downloads → Customize "Download progress" dialog → "Side by side in a corner of the
+/// screen" (#3020), said each frame by the main window: off, download windows open over each
+/// other, a step apart. Turned on or off, the places the user moved them to are forgotten
+/// (#2728): the choice they just made decides where the next ones open.
 pub fn publish_stacking(ctx: &egui::Context, on: bool) {
-    ctx.data_mut(|d| d.insert_temp(egui::Id::unique(STACKING), on));
+    ctx.data_mut(|d| {
+        let id = egui::Id::unique(STACKING);
+        if d.get_temp::<bool>(id).is_some_and(|was| was != on) {
+            d.insert_temp(egui::Id::unique(DOWNLOAD_PLACES), Places::new());
+            d.insert_temp(egui::Id::unique(DOWNLOAD_PLACES_MOVED), true);
+        }
+        d.insert_temp(id, on);
+    });
 }
 
 fn stacking(ctx: &egui::Context) -> bool {
     ctx.data(|d| d.get_temp::<bool>(egui::Id::unique(STACKING)))
-        .unwrap_or(true)
+        .unwrap_or(false)
+}
+
+/// Where the user last moved each kind of download window (#2728): its kind and its top left
+/// corner in screen pixels, as the settings keep them (`download_window_places`).
+type Places = Vec<(String, [i32; 2])>;
+
+const DOWNLOAD_PLACES: &str = "mdm-download-window-places";
+const DOWNLOAD_PLACES_MOVED: &str = "mdm-download-window-places-moved";
+
+/// The places the settings remember for the download windows (#2728), given by the main window
+/// each frame: taken once, then kept here as the user moves windows ([`moved_download_places`]).
+pub fn seed_download_places(ctx: &egui::Context, places: &[(String, [i32; 2])]) {
+    let id = egui::Id::unique(DOWNLOAD_PLACES);
+    if ctx.data(|d| d.get_temp::<Places>(id)).is_none() {
+        ctx.data_mut(|d| d.insert_temp(id, places.to_vec()));
+    }
+}
+
+/// The download windows' places, when the user moved one since the last call: for the settings.
+pub fn moved_download_places(ctx: &egui::Context) -> Option<Vec<(String, [i32; 2])>> {
+    let moved = egui::Id::unique(DOWNLOAD_PLACES_MOVED);
+    if !ctx
+        .data_mut(|d| d.remove_temp::<bool>(moved))
+        .unwrap_or(false)
+    {
+        return None;
+    }
+    ctx.data(|d| d.get_temp::<Places>(egui::Id::unique(DOWNLOAD_PLACES)))
+}
+
+/// Where a download window of `kind` was last moved to (screen pixels), if it ever was.
+fn remembered_place(ctx: &egui::Context, kind: &str) -> Option<Pos2> {
+    ctx.data(|d| d.get_temp::<Places>(egui::Id::unique(DOWNLOAD_PLACES)))?
+        .into_iter()
+        .find(|(k, _)| k == kind)
+        .map(|(_, [x, y])| egui::pos2(x as f32, y as f32))
+}
+
+fn remember_place(ctx: &egui::Context, kind: &str, at: Pos2) {
+    let at = [at.x.round() as i32, at.y.round() as i32];
+    ctx.data_mut(|d| {
+        let places = d.get_temp_mut_or_default::<Places>(egui::Id::unique(DOWNLOAD_PLACES));
+        match places.iter_mut().find(|(k, _)| k == kind) {
+            Some((_, kept)) => *kept = at,
+            None => places.push((kind.to_owned(), at)),
+        }
+        d.insert_temp(egui::Id::unique(DOWNLOAD_PLACES_MOVED), true);
+    });
+}
+
+/// Whether a window at `r` can be on the main window's screen, when the screens' work areas
+/// aren't known (macOS): `r` and the main window `main` fit in one screen of the `monitor` size
+/// the main window is on (all in points). A place on a screen unplugged since doesn't.
+fn on_main_screen(r: egui::Rect, main: egui::Rect, monitor: egui::Vec2) -> bool {
+    let both = r.union(main);
+    both.width() <= monitor.x + 0.5 && both.height() <= monitor.y + 0.5
+}
+
+/// The kind of download window `id` is, for [`remembered_place`]: its id without the download's
+/// number (`complete-12` → `complete`, `group-done-3` → `group-done`).
+fn download_kind(id: &str) -> &str {
+    id.trim_end_matches(|c: char| c.is_ascii_digit())
+        .trim_end_matches('-')
+}
+
+/// How far (screen pixels) a download window must be from where it was to count as moved by the
+/// user: not a rounding of its place between scales.
+const MOVED_PX: f32 = 2.0;
+
+/// Download window `key` is at `at` (its top left corner, screen pixels) once placed: the first
+/// place seen is where MDM put it; a later one is where the user moved it (#2728), remembered for
+/// the next window of its kind, and its place in the stack follows it (the corner it left is
+/// free for the next one).
+fn note_download_window_at(ctx: &egui::Context, key: egui::Id, at: Pos2) {
+    let Some(kind) = ctx.data(|d| d.get_temp::<String>(key.with("download-kind"))) else {
+        return;
+    };
+    let from = key.with("moved-from");
+    match ctx.data(|d| d.get_temp::<Pos2>(from)) {
+        None => {
+            ctx.data_mut(|d| d.insert_temp(from, at));
+        }
+        Some(was) if (at - was).length() >= MOVED_PX => {
+            ctx.data_mut(|d| d.insert_temp(from, at));
+            remember_place(ctx, &kind, at);
+            Stack::moved(ctx, key, at);
+        }
+        Some(_) => {}
+    }
+}
+
+/// How many passes, and how long, a download window is left to settle after MDM placed it before
+/// a change of its place counts as the user's move (#2728): MDM's own placing (Windows'
+/// `keep_placed`, a new place after the interface size changed) and the window manager's (an X11
+/// frame put around it, macOS) arrive in the passes after the place was given, and none of them
+/// is the user's. Counted from the last place MDM gave it, in passes and in time both.
+const FOLLOW_SETTLE_PASSES: u32 = 8;
+const FOLLOW_SETTLE_SECS: f64 = 1.0;
+
+/// [`note_download_window_at`] for the window of viewport `vid`, where the system says it is.
+fn follow_download_window(ctx: &egui::Context, vid: ViewportId, key: egui::Id) {
+    if ctx
+        .data(|d| d.get_temp::<String>(key.with("download-kind")))
+        .is_none()
+    {
+        return;
+    }
+    // Windows: while `keep_placed` still places it (its own moves aren't the user's).
+    #[cfg(windows)]
+    let placing = !crate::offscreen()
+        && ctx.data(|d| d.get_temp::<u32>(key.with("placed-after")).unwrap_or(0))
+            < PLACED_AFTER_SHOWN;
+    #[cfg(not(windows))]
+    let placing = false;
+    // Minimized, Windows puts a window at -32000: not a place.
+    let at = ctx.input_for(vid, |i| {
+        let v = i.viewport();
+        if v.minimized == Some(true) {
+            return None;
+        }
+        v.outer_rect
+            .map(|r| (r.min.to_vec2() * i.pixels_per_point).to_pos2().round())
+    });
+    // Where the system doesn't say where windows are (Wayland), nothing is remembered.
+    if let Some(at) = at.filter(|at| at.x > -30000.0 && at.y > -30000.0) {
+        let now = ctx.input(|i| i.time);
+        follow_at(ctx, key, at, now, placing);
+    }
+}
+
+/// Download window `key` seen at `at` (screen pixels) at `now` (seconds): while MDM still places
+/// it (`placing`) and until it has settled after the last place MDM gave it
+/// ([`FOLLOW_SETTLE_PASSES`], [`FOLLOW_SETTLE_SECS`]), where it is now is only the start a move
+/// is measured from; after that a change is the user's move ([`note_download_window_at`]).
+fn follow_at(ctx: &egui::Context, key: egui::Id, at: Pos2, now: f64, placing: bool) {
+    let passes_key = key.with("follow-passes");
+    let since_key = key.with("follow-since");
+    if placing {
+        ctx.data_mut(|d| {
+            d.remove::<u32>(passes_key);
+            d.remove::<f64>(since_key);
+            d.insert_temp(key.with("moved-from"), at);
+        });
+        return;
+    }
+    let (passes, since) = ctx.data_mut(|d| {
+        let since = *d.get_temp_mut_or_insert_with(since_key, || now);
+        let passes = d.get_temp::<u32>(passes_key).unwrap_or(0) + 1;
+        d.insert_temp(passes_key, passes);
+        (passes, since)
+    });
+    let left = FOLLOW_SETTLE_SECS - (now - since);
+    if passes <= FOLLOW_SETTLE_PASSES || left > 0.0 {
+        ctx.data_mut(|d| d.insert_temp(key.with("moved-from"), at));
+        // Passes keep coming while it settles, so that it ends.
+        ctx.request_repaint_after(std::time::Duration::from_secs_f64(left.clamp(0.05, 1.0)));
+        return;
+    }
+    note_download_window_at(ctx, key, at);
+}
+
+/// MDM gives download window `key` a new place ([`place`]: as it opens, or again after the
+/// interface size changed): where it goes next is MDM's doing, so [`follow_at`] waits for it
+/// to settle again before a move counts as the user's.
+fn restart_follow(ctx: &egui::Context, key: egui::Id) {
+    ctx.data_mut(|d| {
+        d.remove::<Pos2>(key.with("moved-from"));
+        d.remove::<u32>(key.with("follow-passes"));
+        d.remove::<f64>(key.with("follow-since"));
+    });
 }
 
 /// The main window's outer rect as last published, in screen pixels.
@@ -81,17 +259,22 @@ fn main_rect(ctx: &egui::Context) -> Option<egui::Rect> {
 /// screen a new window opens on (the primary), not the main window's, which put a dialog of a
 /// main window on a screen of another scale out of sight (#1311).
 ///
-/// A download window (`stack`: a progress window, Download complete) opens instead in the stack
-/// of those open, in a corner of the main window's screen ([`Stack`]); `stack` is how much
-/// taller it may grow while open (a progress window's details), room kept for it. Unless the
-/// stack is turned off in Options ([`publish_stacking`]): then it opens as the others do.
+/// A download window (`download`: its kind, a progress window's or Download complete's, and how
+/// much taller it may grow while open, a progress window's details) opens there too when it is the
+/// only one, else a step further than those open, or beside them in a corner of the screen, as
+/// chosen in Options ([`Stack`], [`publish_stacking`]). Either way, a kind of window the user
+/// moved opens where they last moved one (#2728).
 pub fn place(
     ctx: &egui::Context,
     key: egui::Id,
     client: [f32; 2],
-    stack: Option<f32>,
+    download: Option<(&str, f32)>,
 ) -> Option<Pos2> {
-    let stack = stack.filter(|_| stacking(ctx));
+    if let Some((kind, _)) = download {
+        ctx.data_mut(|d| d.insert_temp(key.with("download-kind"), kind.to_owned()));
+    }
+    let remembered = download.and_then(|(kind, _)| remembered_place(ctx, kind));
+    let stack = download.map(|(_, grow)| grow);
     let zoom = ctx.zoom_factor();
     if let Some((p, z)) = ctx.data(|d| d.get_temp::<(Pos2, f32)>(key))
         && z == zoom
@@ -100,6 +283,10 @@ pub fn place(
             Stack::seen(ctx, key);
         }
         return Some(p);
+    }
+    // A new place from MDM: the window's next moves are MDM's until it settles (#2728).
+    if download.is_some() {
+        restart_follow(ctx, key);
     }
     // Where the main window is as the dialog opens, for keep_placed.
     if let Some(px) = main_rect_px(ctx) {
@@ -112,9 +299,12 @@ pub fn place(
     let mut p = (main.center() + cascade_offset(ctx, key) - outer / 2.0).round();
     let area = crate::scale::work_area(ctx, main.center());
     let whole = vec2(client[0], client[1]) + crate::scale::frame(ctx);
-    if let Some(grow) = stack {
+    let stacked = stack.map(|grow| {
         ctx.data_mut(|d| d.insert_temp(key.with("stack-grow"), grow));
-        p = Stack::open(ctx, key, p, whole + vec2(0.0, grow), area);
+        Stack::open(ctx, key, p, whole + vec2(0.0, grow), area, remembered)
+    });
+    if let Some(at) = stacked {
+        p = at;
     } else if let Some(area) = area {
         p = crate::scale::keep_inside(p, whole, area).round();
     }
@@ -128,7 +318,10 @@ pub fn forget_place(ctx: &egui::Context, key: egui::Id) {
         d.remove::<egui::Rect>(key.with("main-px"));
         d.remove::<f32>(key.with("stack-grow"));
         d.remove::<egui::Vec2>(key.with("stack-estimate"));
+        d.remove::<String>(key.with("download-kind"));
+        d.remove::<bool>(key.with("keeps-corner"));
     });
+    restart_follow(ctx, key);
     Stack::close(ctx, key);
 }
 
@@ -141,20 +334,36 @@ pub(crate) fn stack_after(ctx: &egui::Context, id: &str, before: egui::Id) {
     ctx.data_mut(|d| d.insert_temp(key.with("stack-after"), before));
 }
 
-/// The download windows open, as one stack (#3020): several downloads started together each
-/// open their progress window (and later their Download complete), and these opened all at the
-/// same place over the main window, the last one hiding the others. Each now opens in the bottom
-/// corner of the main window's screen on the trailing side, above the taskbar, a gap from the
-/// others, one column up from the corner, then the next ([`crate::scale::stacked`]). A window the
-/// user moves stays where they put it; one that closes leaves its place to the next one to
-/// open, and the others don't move (a window sliding under the pointer gets the click meant for
-/// the one that was there). Each window's place is kept here in screen pixels, with the pass it
-/// was last drawn in: a window no longer drawn (gone without its closing pass) doesn't hold its
-/// place. Where the screen's work area isn't known (macOS, Wayland, an off-screen test run) they
-/// cascade from the main window's centre instead ([`crate::scale::cascaded`]), so that none
-/// opens exactly over another.
+/// The download windows open (#3020): several downloads started together each open their progress
+/// window (and later their Download complete), and these opened all at the same place over the
+/// main window, the last one hiding the others. They open over each other, each a step further
+/// down and to the trailing side than the last, every title bar in sight
+/// ([`crate::scale::cascaded`]), from the first one's place over the main window; or, chosen in
+/// Options ([`stacking`]), side by side in the bottom corner of the main window's screen on the
+/// trailing side, above the taskbar, a gap from the others, one column up from the corner, then
+/// the next ([`crate::scale::stacked`]; over each other as well where the screen's work area isn't
+/// known: macOS, Wayland, an off-screen test run). A window the user moves stays where they put
+/// it; one that closes leaves its place to the next one to open, and the others don't move (a
+/// window sliding under the pointer gets the click meant for the one that was there). Each
+/// window's place is kept here in screen pixels, with the pass it was last drawn in: a window no
+/// longer drawn (gone without its closing pass) doesn't hold its place.
 #[derive(Clone, Default)]
 struct Stack(Vec<(egui::Id, egui::Rect, u64)>);
+
+/// Whether the interface is right to left, for the download windows' places.
+fn stack_rtl() -> bool {
+    #[cfg(test)]
+    if let Some(rtl) = TEST_RTL.get() {
+        return rtl;
+    }
+    crate::i18n::rtl()
+}
+
+#[cfg(test)]
+thread_local! {
+    /// A test's own direction: the interface language is shared by every test.
+    static TEST_RTL: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+}
 
 /// The space between download windows in the stack, and from the work area's edges, in points.
 const STACK_GAP: f32 = 8.0;
@@ -220,6 +429,14 @@ impl Stack {
         }
     }
 
+    /// Window `key` was moved by the user to `at` (screen pixels): its place follows it, its size
+    /// (and the room it may grow into) kept, so the place it left is free for the next one.
+    fn moved(ctx: &egui::Context, key: egui::Id, at: Pos2) {
+        if let Some((_, r, _)) = Self::get(ctx).0.into_iter().find(|(k, _, _)| *k == key) {
+            Self::hold(ctx, key, egui::Rect::from_min_size(at, r.size()));
+        }
+    }
+
     fn close(ctx: &egui::Context, key: egui::Id) {
         let mut stack = Self::get(ctx);
         let before = stack.0.len();
@@ -239,25 +456,82 @@ impl Stack {
             .map(|(_, r, _)| r)
     }
 
+    /// Where the cascade of the windows open begins (screen pixels): where its first one opened,
+    /// for as long as any is open. It began at that one's own centred place (`centred`), which
+    /// differs by the window's size.
+    fn cascade_from(ctx: &egui::Context, centred: Pos2, alone: bool, area: egui::Rect) -> Pos2 {
+        let id = egui::Id::unique("mdm-download-cascade");
+        ctx.data(|d| d.get_temp::<Pos2>(id))
+            // The main window went to another screen since: the next ones open with it.
+            .filter(|p| !alone && area.contains(*p))
+            .unwrap_or_else(|| {
+                ctx.data_mut(|d| d.insert_temp(id, centred));
+                centred
+            })
+    }
+
     /// Where download window `key`, of `whole` points with its frame (and the room it may grow
-    /// into), opens, in points: in the stack in the work `area` (points) when it is known, else
-    /// cascaded from `centred`, its place without the others.
+    /// into), opens, in points: where the user last moved a window of its kind (`remembered`,
+    /// screen pixels, #2728), else over the others or beside them in the work `area` (points), as
+    /// chosen in Options; `centred` is its place without the others.
     fn open(
         ctx: &egui::Context,
         key: egui::Id,
         centred: Pos2,
         whole: egui::Vec2,
         area: Option<egui::Rect>,
+        remembered: Option<Pos2>,
     ) -> Pos2 {
         let ppp = ctx.pixels_per_point();
-        let rtl = crate::i18n::rtl();
+        let rtl = stack_rtl();
         let taken = Self::others(ctx, key);
+        let in_px = |a: egui::Rect| egui::Rect::from_min_max(a.min * ppp, a.max * ppp);
         // Less what a window of its kind was found smaller than its estimate (Windows,
         // `settle`): the columns and rows then line up with the windows already settled, the
         // gaps as meant.
         let estimate = whole * ppp;
         ctx.data_mut(|d| d.insert_temp(key.with("stack-estimate"), estimate));
         let size = (estimate - Self::excess(ctx, estimate)).max(estimate / 2.0);
+        // The window as it opens, without the room kept for its details.
+        let grow = ctx
+            .data(|d| d.get_temp::<f32>(key.with("stack-grow")))
+            .unwrap_or(0.0)
+            * ppp;
+        let own = vec2(size.x, (size.y - grow).max(size.y / 2.0));
+        let step = (CASCADE_STEP * ppp).round();
+        // `settle` leaves its top left corner where it is put here, or finds it a place in the
+        // stack.
+        let put = |at: Pos2, keeps_corner: bool| {
+            ctx.data_mut(|d| d.insert_temp(key.with("keeps-corner"), keeps_corner));
+            Self::hold(ctx, key, egui::Rect::from_min_size(at, size));
+            at / ppp
+        };
+        // Where the user moved the last one: there, a step further for each one there already
+        // (several downloads at once), inside the work area of the screen it is on.
+        if let Some(at) = remembered {
+            let area = crate::scale::work_area(ctx, at / ppp).map(in_px);
+            // No work area known (macOS): the place only when it is on the main window's screen
+            // (not one unplugged since), else as one never moved. An off-screen test run
+            // keeps its windows where it puts them.
+            let usable = area.is_some()
+                || crate::offscreen()
+                || main_rect(ctx)
+                    .zip(
+                        ctx.input_for(ViewportId::ROOT, |i| i.viewport().monitor_size)
+                            .filter(|m| m.x > 0.0 && m.y > 0.0),
+                    )
+                    .is_some_and(|(main, monitor)| {
+                        on_main_screen(
+                            egui::Rect::from_min_size(at / ppp, own / ppp),
+                            main,
+                            monitor,
+                        )
+                    });
+            if usable {
+                let at = crate::scale::cascaded(at, own, &taken, step, rtl, area);
+                return put(at, true);
+            }
+        }
         // A download's Download complete in the place of its progress window, which closes as it
         // opens ([`stack_after`]): not in a place of its own beside it, left empty a moment later.
         let before = ctx
@@ -270,41 +544,51 @@ impl Stack {
                     .1;
                 Some((before, r))
             });
-        if let Some((before, r)) = before
-            && let Some(at) = crate::scale::in_place_of(r, size, rtl)
-        {
-            Self::close(ctx, before);
-            Self::hold(ctx, key, egui::Rect::from_min_size(at, size));
-            return at / ppp;
-        }
-        let at = match area {
-            Some(area) => crate::scale::stacked(
-                egui::Rect::from_min_max(area.min * ppp, area.max * ppp),
-                size,
-                &taken,
-                (STACK_GAP * ppp).round(),
-                (CASCADE_STEP * ppp).round(),
-                rtl,
-            ),
-            None => {
-                crate::scale::cascaded(centred * ppp, &taken, (CASCADE_STEP * ppp).round(), rtl)
+        let side_by_side = area.filter(|_| stacking(ctx)).map(in_px);
+        if let Some((before, r)) = before {
+            let at = if side_by_side.is_some() {
+                crate::scale::in_place_of(r, size, rtl)
+            } else {
+                // Its title bar where the progress window's was.
+                let area = crate::scale::work_area(ctx, r.min / ppp).map(in_px);
+                Some(area.map_or(r.min, |a| crate::scale::keep_inside(r.min, own, a).round()))
+            };
+            if let Some(at) = at {
+                Self::close(ctx, before);
+                return put(at, side_by_side.is_none());
             }
-        };
-        Self::hold(ctx, key, egui::Rect::from_min_size(at, size));
-        at / ppp
+        }
+        if let Some(area) = side_by_side {
+            let gap = (STACK_GAP * ppp).round();
+            let at = crate::scale::stacked(area, size, &taken, gap, step, rtl);
+            return put(at, false);
+        }
+        let area = area.map(in_px);
+        let first = Self::cascade_from(
+            ctx,
+            centred * ppp,
+            taken.is_empty(),
+            area.unwrap_or(egui::Rect::EVERYTHING),
+        );
+        put(
+            crate::scale::cascaded(first, own, &taken, step, rtl, area),
+            true,
+        )
     }
 
     /// Windows: download window `key` measured at `at` (screen pixels) once the system framed it
-    /// at its real size, on the screen with the work area `work`: where it belongs, in the corner
-    /// of the place `place` gave it when it still fits there at that size (with the room it may
-    /// grow into), else its place in the stack again at that size. None when it isn't a download
-    /// window.
+    /// at its real size, on the screen with the work area `work`: where it belongs. In the
+    /// cascade, and where the user last moved one of its kind, that is where it was put, on its
+    /// own screen of `screens`; side by side, the corner of the place `place` gave it when it
+    /// still fits there at that size (with the room it may grow into), else its place in the stack
+    /// again at that size. None when it isn't a download window.
     #[cfg(windows)]
     fn settle(
         ctx: &egui::Context,
         key: egui::Id,
         at: egui::Rect,
         work: egui::Rect,
+        screens: &[crate::scale::Screen],
     ) -> Option<Pos2> {
         let held = Self::held(ctx, key)?;
         let grow = ctx
@@ -313,7 +597,7 @@ impl Stack {
             * ctx.pixels_per_point();
         let size = at.size() + vec2(0.0, grow);
         let taken = Self::others(ctx, key);
-        let rtl = crate::i18n::rtl();
+        let rtl = stack_rtl();
         // In the bottom trailing corner of the place it was given: `place` gave it room for the
         // size it would have with a frame as large as any, and Windows 10's is smaller. Kept at
         // that place's top leading corner, it left larger gaps than meant to the windows beside
@@ -331,6 +615,22 @@ impl Stack {
                     found.push((estimate.x.round() as i32, excess));
                 });
             }
+        }
+        // In the cascade, or where the user last moved one of its kind (#2728): kept there at its
+        // real size, inside the work area of the screen it is on (the window itself; not the room
+        // for its details).
+        if ctx
+            .data(|d| d.get_temp::<bool>(key.with("keeps-corner")))
+            .unwrap_or(false)
+        {
+            let own = egui::Rect::from_min_size(held.min, at.size());
+            let p = crate::scale::screen_of(own, screens)
+                .map_or(held.min, |s| {
+                    crate::scale::keep_inside(held.min, at.size(), s.work)
+                })
+                .round();
+            Self::hold(ctx, key, egui::Rect::from_min_size(p, size));
+            return Some(p);
         }
         let there = egui::Rect::from_min_size(corner, size);
         let ppp = ctx.pixels_per_point();
@@ -467,10 +767,10 @@ fn keep_placed(ctx: &egui::Context, key: egui::Id, title: &str, shown: bool) {
     let main = ctx.data(|d| d.get_temp::<egui::Rect>(key.with("main-px")));
     // Its cascade step (#1741), in pixels at the main window's scale.
     let step = cascade_offset(ctx, key) * ctx.pixels_per_point();
-    // A download window: its place in the stack, on the main window's screen (#3020).
+    // A download window: its place among those open, on the main window's screen (#3020).
     let stacked = main
         .and_then(|m| crate::scale::screen_of(m, &screens))
-        .and_then(|s| Stack::settle(ctx, key, at, s.work));
+        .and_then(|s| Stack::settle(ctx, key, at, s.work, &screens));
     let want = stacked.unwrap_or_else(|| {
         main.map_or(at.min, |m| {
             crate::scale::centred_on(m.translate(step), at.size(), &screens)
@@ -592,6 +892,11 @@ pub fn keep_theme(
     }
     // The theme went out in an earlier frame: show the window now.
     let shown = ctx.data(|d| d.get_temp::<bool>(shown_key).unwrap_or(false));
+    // A download window moved by the user: its kind opens there next time (#2728). Before
+    // `keep_placed`, so that a pass in which it still places the window counts as MDM's.
+    if shown {
+        follow_download_window(ctx, vid, key);
+    }
     // Where it belongs on the screens before it is seen (#1311).
     #[cfg(windows)]
     keep_placed(ctx, key, title, shown);
@@ -1038,6 +1343,11 @@ fn dialog_window<T>(
         }
         return out;
     }
+    // A new window waits while the graphics card finishes MDM's earlier work: making it would
+    // hold the window thread until then (#3345). It opens in a later pass, as it is.
+    if !crate::renderer::window_may_open(ctx, vid) {
+        return Outcome::Open;
+    }
     // As large as the screen allows at the interface size (#262): the rest scrolls. A window the
     // user resizes keeps asking for the size it opened with: the builder asking for another one
     // would size it again.
@@ -1113,7 +1423,12 @@ fn dialog_window<T>(
         // One the user resizes can fill the screen too.
         .with_maximize_button(sizable);
     if let Some(least_win) = least_win {
-        builder = builder.with_min_inner_size(least_win);
+        let mapped = ctx.data(|d| d.get_temp::<bool>(key.with("mapped")).unwrap_or(false));
+        builder = floating(
+            builder.with_min_inner_size(least_win),
+            window_protocol(),
+            mapped,
+        );
     }
     // Every dialog carries the app icon: without one Windows draws its generic placeholder.
     builder = crate::quiet(builder.with_icon(crate::app_icon()));
@@ -1131,8 +1446,9 @@ fn dialog_window<T>(
     }
     // Its place in the cascade (#1741), for `place` and `keep_placed`.
     ctx.data_mut(|d| d.insert_temp(key.with("cascade"), nth.cascade()));
-    // A download's notice opens in the stack of download windows (#3020).
-    let stack = matches!(kind, Kind::Notice { stacked: true, .. }).then_some(0.0);
+    // A download's notice opens among the download windows (#3020).
+    let stack =
+        matches!(kind, Kind::Notice { stacked: true, .. }).then(|| (download_kind(id), 0.0));
     if let Some(p) = place(ctx, key, shown, stack) {
         builder = builder.with_position(p);
     }
@@ -1304,6 +1620,11 @@ fn dialog_window<T>(
         matches!(out, Outcome::Open),
         activate,
     );
+    // On the screen since an earlier pass: a window the user resizes may be resized from the next
+    // one on ([`floating`]).
+    if sizable && ctx.data(|d| d.get_temp::<bool>(key.with("shown")).unwrap_or(false)) {
+        ctx.data_mut(|d| d.insert_temp(key.with("mapped"), true));
+    }
     // A question takes the focus once it is shown (not while hidden for its theme), and so does
     // Download File Info on Linux (#484): asked for from the browser, it opened behind it.
     // Windows and macOS lift and focus in `keep_theme` once visible.
@@ -1339,6 +1660,67 @@ fn dialog_window<T>(
         forget_window(ctx, vid, key);
     }
     out
+}
+
+/// The protocol MDM's windows speak on Linux.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(not(any(target_os = "linux", test)), allow(dead_code))]
+enum Protocol {
+    /// X11's, XWayland's too.
+    X11,
+    Wayland,
+}
+
+/// [`Protocol`] of this start; None elsewhere than on Linux, and on a desktop, which floats every
+/// window: GNOME takes minimize and maximize away from one that says it is a dialog (X11, where
+/// the window manager tells: `unix::csd::tiling_window_manager`), and KDE Plasma cuts off the close
+/// button of one that can be resized only once it is on the screen (Wayland).
+fn window_protocol() -> Option<Protocol> {
+    #[cfg(test)]
+    if let Some(p) = TEST_PROTOCOL.get() {
+        return Some(p);
+    }
+    #[cfg(all(target_os = "linux", not(test)))]
+    return if crate::unix::on_wayland() {
+        (!crate::unix::desktop_has_taskbar()).then_some(Protocol::Wayland)
+    } else {
+        crate::unix::csd::tiling_window_manager().then_some(Protocol::X11)
+    };
+    #[cfg(not(all(target_os = "linux", not(test))))]
+    None
+}
+
+#[cfg(test)]
+thread_local! {
+    /// The protocol a test's dialogs are opened with.
+    static TEST_PROTOCOL: std::cell::Cell<Option<Protocol>> = const { std::cell::Cell::new(None) };
+}
+
+/// The builder of a dialog the user resizes, so that a tiling window manager floats it as it does
+/// the fixed ones (#3615, #3341). Hyprland, sway, i3 and their kind float a window whose size is
+/// fixed by themselves, and tile any other that doesn't say what it is; they decide once, when
+/// the window first comes on the screen.
+///
+/// - X11: the window says it is a dialog (EWMH's type). Not the main window's transient: a
+///   desktop brings the parent forward with its dialog, and a browser's download would bring the
+///   main window up.
+/// - Wayland, where a dialog can only be told by its parent (the same objection, and winit has
+///   none): it opens at a fixed size, and can be resized once it is on the screen (`mapped`).
+fn floating(
+    builder: egui::ViewportBuilder,
+    protocol: Option<Protocol>,
+    mapped: bool,
+) -> egui::ViewportBuilder {
+    match protocol {
+        None => builder,
+        Some(Protocol::X11) => builder.with_window_type(egui::X11WindowType::Dialog),
+        // winit kept the fixed size as the least and the largest: both are given again.
+        Some(Protocol::Wayland) if mapped => builder.with_max_inner_size(egui::Vec2::INFINITY),
+        Some(Protocol::Wayland) => egui::ViewportBuilder {
+            min_inner_size: None,
+            ..builder.with_resizable(false)
+        },
+    }
 }
 
 /// The least size of a window the user resizes (title bar included, `caption_h`) whose layout's
@@ -1378,6 +1760,7 @@ fn forget_window(ctx: &egui::Context, vid: ViewportId, key: egui::Id) {
         d.remove::<[f32; 2]>(key.with("start-size"));
         d.remove::<[f32; 2]>(key.with("size-now"));
         d.remove::<[f32; 2]>(key.with("least-was"));
+        d.remove::<bool>(key.with("mapped"));
         d.remove::<bool>(key.with("of-main"));
         d.remove::<u32>(key.with("of-main-tries"));
     });
@@ -1733,6 +2116,9 @@ pub struct AddUrl {
     /// "Add the page's files instead of the page" (`crate::pagefiles`): OK reads a web page's
     /// address for its files, to pick from in Link grabber. As it was last left.
     pub page_files: bool,
+    /// The web page OK gave is being read for its files (`crate::pagefiles`): the window
+    /// stays, says so, and OK waits for the answer.
+    pub reading: bool,
 }
 
 pub struct NewUrl {
@@ -1741,6 +2127,13 @@ pub struct NewUrl {
 }
 
 impl AddUrl {
+    /// The web page OK gave was read and had no files (or wasn't a page): why, in the window,
+    /// which stays open to change the address or untick the box.
+    pub fn not_read(&mut self, why: String) {
+        self.reading = false;
+        self.error = Some(why);
+    }
+
     /// Opens like IDM's: pre-filled with the clipboard's text when it is an http(s) URL (or a
     /// magnet link: OK then opens Add torrent). The clipboard is read off the window's thread,
     /// and the address put in the box on the frame it comes ([`AddUrl::fill_from_clipboard`]).
@@ -1973,8 +2366,14 @@ impl AddUrl {
                         .clicked(),
                     )
                 };
-                if let Some(e) = &self.error {
-                    let red = winui::ERROR();
+                // i18n: Add URL window: shown while the web page at the address is read for its files ("Add the page's files instead of the page" ticked)
+                let reading = self.reading.then(|| crate::i18n::t("Reading the page..."));
+                if let Some(e) = reading.or(self.error.as_deref()) {
+                    let color = if self.reading {
+                        winui::TEXT()
+                    } else {
+                        winui::ERROR()
+                    };
                     let (x, y, right) = at.error;
                     // Ends before the OK / Cancel buttons; whole on hover when cut.
                     // On the group box's top line, over a strip of the dialog's colour (as a
@@ -1993,7 +2392,7 @@ impl AddUrl {
                         o.x + x,
                         o.y + y,
                         e,
-                        red,
+                        color,
                         o.x + right,
                         false,
                         "add-url-error",
@@ -2003,7 +2402,8 @@ impl AddUrl {
                 if cancel || (!list_was_open && winui::escape_pressed(ui)) {
                     return Outcome::Closed;
                 }
-                if ok || (enter && !list_was_open) {
+                // While the page is read, OK waits: pressed again, it would read it twice.
+                if !self.reading && (ok || (enter && !list_was_open)) {
                     match crate::model::parse_address(&self.address) {
                         // A site this edition doesn't download from (edition.rs): why, here.
                         Ok(url) if crate::edition::refused(url.as_str()).is_some() => {
@@ -7627,7 +8027,7 @@ fn open_file_platform(path: &Path) -> Result<(), std::io::Error> {
 pub fn open_download_in_front(path: &Path, moved_away: bool) {
     let path = path.to_owned();
     crate::launch::spawn("open file", move || {
-        hand_over(&path, moved_away, |p| {
+        hand_over(&opens_as(&path), moved_away, |p| {
             #[cfg(windows)]
             let opened = crate::win32::open_file_in_front(p);
             #[cfg(not(windows))]
@@ -7641,9 +8041,22 @@ pub fn open_download_in_front(path: &Path, moved_away: bool) {
 /// other than the window's (Download complete asks it through `launch::Asked`: whether it
 /// failed decides whether the box stays open).
 pub fn open_download_now(path: &Path, moved_away: bool) -> bool {
-    hand_over(path, moved_away, |p| {
+    hand_over(&opens_as(path), moved_away, |p| {
         open_file_platform(p).map_err(|e| e.to_string())
     })
+}
+
+/// What Open opens for the download saved at `path`: its file; or, for an archive MDM extracted
+/// and then removed this session (#3391), the folder its files went to, while that folder is
+/// still there (moved or deleted since, the download is told missing, as any other). Open in the
+/// list, in Download complete and in the browser popup's list all ask it. Looks at the disk:
+/// never on the window's thread.
+fn opens_as(path: &Path) -> PathBuf {
+    (!path.exists())
+        .then(|| crate::extractq::extracted_to(path))
+        .flatten()
+        .filter(|folder| folder.is_dir())
+        .unwrap_or_else(|| path.to_owned())
 }
 
 /// Why a download's file isn't where MDM saved it, when it was dragged out of Download complete
@@ -7653,6 +8066,17 @@ fn moved_away_text(path: &Path) -> String {
     crate::i18n::fmt(
         crate::i18n::t(
             "{file} was moved elsewhere by dragging it out of MDM, and MDM couldn't learn where. Look for it where you dropped it.",
+        ),
+        &[("file", &name)],
+    )
+}
+
+/// That a download's file isn't where MDM saved it any more.
+pub fn gone_text(path: &Path) -> String {
+    let name = crate::i18n::isolate(&path.file_name().unwrap_or_default().to_string_lossy());
+    crate::i18n::fmt(
+        crate::i18n::t(
+            "{file} is no longer where it was saved (moved or deleted). Redownload, in its right-click menu, gets it again.",
         ),
         &[("file", &name)],
     )
@@ -7674,12 +8098,7 @@ fn hand_over(
     let failed = if !path.exists() && moved_away {
         moved_away_text(path)
     } else if !path.exists() {
-        crate::i18n::fmt(
-            crate::i18n::t(
-                "{file} is no longer where it was saved (moved or deleted). Redownload, in its right-click menu, gets it again.",
-            ),
-            &[("file", &name)],
-        )
+        gone_text(path)
     } else if let Err(e) = hand(path) {
         // The phone's message offers Share and Open folder for it instead (minor 24).
         *OPEN_FAILED.lock().unwrap_or_else(|e| e.into_inner()) = Some(path.to_owned());
@@ -7730,33 +8149,7 @@ fn show_in_folder_now(path: &Path) {
         return;
     }
     #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        if !path.exists() {
-            if let Some(dir) = path.parent().filter(|d| d.is_dir()) {
-                crate::launch::open(dir);
-            }
-            return;
-        }
-        // Another file manager set up to open folders (#446): Explorer's `/select` would start
-        // Explorer anyway. The folder goes to the system, which runs that one; it can't be told
-        // which file to select in a way every file manager reads.
-        if let Some(opener) = crate::win32::folder_opener() {
-            tracing::info!("show in folder: folders open with {opener}");
-            if let Some(dir) = path.parent().filter(|d| d.is_dir()) {
-                crate::launch::open(dir);
-                return;
-            }
-        }
-        // Explorer reads `/select,"C:\a b\c.mp4"` — quoted after the comma. Rust's own quoting
-        // would wrap the whole argument ("/select,C:\a b\c.mp4"), which Explorer doesn't
-        // understand: it opened its default folder for any path with a space (user report
-        // 2026-10-29, a user folder with a space in its name). Windows paths can't contain a
-        // quote.
-        let _ = std::process::Command::new("explorer")
-            .raw_arg(format!("/select,\"{}\"", path.display()))
-            .spawn();
-    }
+    crate::launch::folders::show_file(path, &crate::launch::folders::Windows);
     #[cfg(unix)]
     crate::unix::show_in_folder(path);
 }
@@ -8152,17 +8545,20 @@ pub struct QueuePick {
 #[derive(Clone, Default)]
 pub struct QueueChoices {
     names: Vec<String>,
+    marks: Vec<crate::queue::QueueMark>,
     icons: Vec<winui::ItemIcon>,
 }
 
 impl QueueChoices {
     /// The queues: each one's name, and whether it is a synchronization queue.
     pub fn new(queues: Vec<(String, bool)>) -> Self {
-        let icons = queues
+        let marks = crate::queue::marks(queues.iter().map(|(_, sync)| *sync));
+        let icons = marks
             .iter()
-            .map(|(_, sync)| winui::ItemIcon::Shell(crate::scheduler::queue_icon(*sync)))
+            .map(|m| winui::ItemIcon::Shell(crate::chrome::IconKey::Queue(*m)))
             .collect();
         QueueChoices {
+            marks,
             names: queues.into_iter().map(|(name, _)| name).collect(),
             icons,
         }
@@ -8192,13 +8588,19 @@ impl QueueChoices {
 }
 
 impl QueuePick {
-    /// The queues: each one's name, and whether it is a synchronization queue.
-    pub fn new(queues: Vec<(String, bool)>) -> Self {
+    /// `queues` to choose from, `chosen` offered first.
+    pub fn new(queues: QueueChoices, chosen: usize) -> Self {
         QueuePick {
-            queues: QueueChoices::new(queues),
-            chosen: 0,
+            queues,
+            chosen,
             start: false,
         }
+    }
+
+    /// The queue on offer now (the tests read it).
+    #[cfg(test)]
+    pub fn chosen(&self) -> usize {
+        self.chosen
     }
 
     pub fn show(&mut self, ctx: &egui::Context) -> Outcome<(usize, bool)> {
@@ -8266,9 +8668,9 @@ impl QueuePick {
 
     /// [`QueuePick::show`] on a phone: phonekit's sheet.
     fn phone(&mut self, ctx: &egui::Context) -> Outcome<(usize, bool)> {
-        use crate::app::phone::Ico;
         use crate::phonekit::{self as kit, Row, Trailing};
         let names = self.queues.names.clone();
+        let marks = self.queues.marks.clone();
         let (chosen, start) = (self.chosen, self.start);
         let mut pick = None;
         let mut flip = false;
@@ -8284,8 +8686,9 @@ impl QueuePick {
                 );
                 for (k, name) in names.iter().enumerate() {
                     let shown = crate::i18n::t(name);
+                    let (uri, bytes) = crate::icons::queue_svg(marks[k]);
                     let r = Row::new(shown)
-                        .icon(Ico::Queues)
+                        .picture(uri, bytes)
                         .trailing(Trailing::Radio(k == chosen));
                     if kit::row(ui, egui::Id::unique(("phone-queue-pick-row", k)), &r).clicked() {
                         pick = Some(k);
@@ -8412,6 +8815,121 @@ impl Confirm {
                     Outcome::Closed
                 } else if yes || winui::enter_pressed(ui) {
                     Outcome::Done(())
+                } else {
+                    Outcome::Open
+                }
+            },
+        )
+    }
+}
+
+/// A YouTube link that names a video and the playlist it was opened from (#2737,
+/// `pages::video_in_playlist`), asked before anything is looked up: this video, or the whole
+/// playlist. `Done(false)` for the video (Enter), `Done(true)` for the playlist; `Closed`
+/// (Escape, the window's X, Back on a phone) adds nothing. The caller keeps what it asks about.
+pub struct VideoOrPlaylist {
+    /// The link as it was given: "This video" looks it up as it is, as before the question.
+    pub page: String,
+    /// The playlist's own page, looked up for "The whole playlist".
+    pub playlist: String,
+    /// The link came with these (a phone's Share).
+    pub context: mdm_ipc::Command,
+}
+
+/// [`VideoOrPlaylist`]'s client width.
+const VIDEO_OR_LIST_W: f32 = 400.0;
+
+impl VideoOrPlaylist {
+    pub fn new(
+        page: &str,
+        found: mdm_tools::pages::VideoInPlaylist,
+        context: mdm_ipc::Command,
+    ) -> Self {
+        VideoOrPlaylist {
+            page: page.to_owned(),
+            playlist: found.playlist,
+            context,
+        }
+    }
+
+    /// The question, translated.
+    pub fn text(&self) -> &'static str {
+        crate::i18n::t(
+            // i18n: asked when a pasted YouTube link names a video and the playlist it was opened from: download the one video or every video of the playlist
+            "This link opens a video in a playlist. Download only this video, or every video of the playlist?",
+        )
+    }
+
+    pub fn show(&mut self, ctx: &egui::Context) -> Outcome<bool> {
+        // i18n: title of the question asked when a pasted YouTube link names a video and its playlist
+        let title = crate::i18n::mark("Video in a playlist");
+        // i18n: button: download only the video the pasted link opens, not its playlist
+        let one = crate::i18n::mark("This video");
+        // i18n: button: download every video of the playlist the pasted link names
+        let whole = crate::i18n::mark("The whole playlist");
+        // A phone: phonekit's choice (a tap chooses, Back cancels), not a desktop window.
+        if crate::app::phone::active(ctx) {
+            let mut d = crate::phonekit::Dialog::choice(
+                self.text(),
+                vec![
+                    crate::i18n::t(one).to_owned(),
+                    crate::i18n::t(whole).to_owned(),
+                ],
+                None,
+            );
+            return match crate::phonekit::dialog(
+                ctx,
+                egui::Id::unique("phone-video-or-playlist"),
+                &mut d,
+            ) {
+                crate::phonekit::DialogOut::Chose(k) => Outcome::Done(k == 1),
+                crate::phonekit::DialogOut::Cancelled => Outcome::Closed,
+                _ => Outcome::Open,
+            };
+        }
+        let text = self.text();
+        let key = "video-or-playlist";
+        let extra = grow_extra(ctx, key);
+        question(
+            ctx,
+            key,
+            title,
+            [VIDEO_OR_LIST_W, 96.0 + extra],
+            false,
+            winui::BG(),
+            |ui, o| {
+                let p = ui.painter().clone();
+                let right = VIDEO_OR_LIST_W - 11.0;
+                let lines = winui::readable_paragraph(
+                    ui,
+                    &p,
+                    o.x + 11.0,
+                    o.y + 22.0,
+                    text,
+                    winui::TEXT(),
+                    o.x + right,
+                    13.0,
+                    (key, "text"),
+                );
+                grow_to(ui.ctx(), key, lines, 3);
+                // Right-aligned, each as wide as its label; on two lines only where a language
+                // needs more room than the window has.
+                let need =
+                    winui::button_width(&p, one, 73.0) + winui::button_width(&p, whole, 73.0) + 8.0;
+                let row =
+                    winui::fit_button_row(&p, &[one, whole], (right - need).max(11.0), right, 8.0);
+                let top = 85.0 + extra - row.height;
+                let at = |i: usize| r(o, row.places[i].0, top, row.places[i].1, row.height);
+                let video =
+                    winui::button_shown(ui, at(0), &row.labels[0], ButtonKind::Default).clicked();
+                let list =
+                    winui::button_shown(ui, at(1), &row.labels[1], ButtonKind::Normal).clicked();
+                if winui::escape_pressed(ui) {
+                    Outcome::Closed
+                } else if list {
+                    Outcome::Done(true)
+                } else if video || winui::enter_pressed(ui) {
+                    Outcome::Done(false)
                 } else {
                     Outcome::Open
                 }
@@ -8933,7 +9451,7 @@ impl CreateFolder {
                     std::time::Duration::MAX,
                     std::time::Duration::ZERO,
                     Some(ui.ctx()),
-                    |f| std::fs::create_dir_all(f).map_err(|e| e.to_string()),
+                    |f| mdm_engine::docs::create_dir_all(f).map_err(|e| e.to_string()),
                 );
                 self.making = Some(making);
             }
@@ -9224,7 +9742,8 @@ pub fn ensure_folder<T>(
     out: Outcome<T>,
     folder: &Path,
 ) -> Outcome<T> {
-    ensure_folder_with(ctx, gate, out, folder, Nth::FIRST, |f| f.is_dir())
+    // A folder picked on a removable drive is looked at through its grant (#3243).
+    ensure_folder_with(ctx, gate, out, folder, Nth::FIRST, mdm_engine::docs::is_dir)
 }
 
 /// [`ensure_folder`] for window `nth` of its kind (#1741): its question numbered as it is.
@@ -9235,7 +9754,7 @@ pub fn ensure_folder_for<T>(
     folder: &Path,
     nth: Nth,
 ) -> Outcome<T> {
-    ensure_folder_with(ctx, gate, out, folder, nth, |f| f.is_dir())
+    ensure_folder_with(ctx, gate, out, folder, nth, mdm_engine::docs::is_dir)
 }
 
 /// [`ensure_folder`], the folder looked at with `is_dir` (a test's).
@@ -9639,7 +10158,7 @@ impl CreateFolder {
                     std::time::Duration::MAX,
                     std::time::Duration::ZERO,
                     Some(ctx),
-                    |f| std::fs::create_dir_all(f).map_err(|e| e.to_string()),
+                    |f| mdm_engine::docs::create_dir_all(f).map_err(|e| e.to_string()),
                 );
                 self.making = Some(making);
             }
@@ -9785,6 +10304,28 @@ impl GroupDone {
 mod tests {
     use super::*;
 
+    /// #3391: Open on an extracted and removed archive answers with the folder its files went
+    /// to only while that is a folder on the disk; else with the archive's own path, which is
+    /// then told missing.
+    #[test]
+    fn an_extracted_and_removed_archive_opens_only_a_folder_that_is_there() {
+        let d = tempfile::tempdir().unwrap();
+        // Never on the disk: as after its extraction removed it.
+        let archive = d.path().join("opens-as-3391.zip");
+        let folder = d.path().join("opens-as-3391");
+        assert_eq!(opens_as(&archive), archive, "nothing extracted");
+        crate::extractq::remember_gone(std::slice::from_ref(&archive), &folder);
+        assert_eq!(opens_as(&archive), archive, "the folder is missing");
+        std::fs::write(&folder, b"a file").unwrap();
+        assert_eq!(opens_as(&archive), archive, "a file has the folder's name");
+        std::fs::remove_file(&folder).unwrap();
+        std::fs::create_dir(&folder).unwrap();
+        assert_eq!(opens_as(&archive), folder, "the folder is there");
+        // The archive back at its place (downloaded again): itself, not the folder.
+        std::fs::write(&archive, b"an archive").unwrap();
+        assert_eq!(opens_as(&archive), archive, "the archive is there");
+    }
+
     /// Download complete's time line (#2433): none for a download whose time isn't known, the
     /// time alone without a speed, both when both are known, in the dialogs' own formats.
     #[test]
@@ -9827,43 +10368,590 @@ mod tests {
         assert_eq!(framed(497.0, 250.0), None);
     }
 
-    /// #3020: two download windows opened together each get a place of their own (the stack, or
-    /// where the screen isn't known a cascade step apart); with the stack turned off in Options,
-    /// both open as before, at the same place centred over the main window.
-    #[test]
-    fn download_windows_stack_unless_turned_off() {
-        let main = egui::Rect::from_min_size(egui::pos2(100.0, 100.0), vec2(800.0, 600.0));
-        let open_two = |on: Option<bool>| {
+    /// A test's desktop for the download windows: the screens' work areas (`areas`, the main
+    /// window's first) and the main window, in screen pixels, at the display scale `ppp`.
+    struct Desk {
+        ctx: egui::Context,
+        areas: Vec<egui::Rect>,
+        ppp: f32,
+        rtl: bool,
+    }
+
+    impl Drop for Desk {
+        fn drop(&mut self) {
+            crate::scale::TEST_WORK_AREAS.set(Vec::new());
+            TEST_RTL.set(None);
+        }
+    }
+
+    /// A progress window's client with its details hidden, and Download complete's, in points.
+    const PROGRESS: [f32; 2] = [548.0, 412.0];
+    const COMPLETE: [f32; 2] = [455.0, 215.0];
+
+    impl Desk {
+        fn new(areas: &[egui::Rect], main: egui::Rect, ppp: f32, rtl: bool) -> Desk {
             let ctx = egui::Context::default();
-            ctx.data_mut(|d| d.insert_temp(egui::Id::unique(MAIN_RECT), (main, 1.0_f32)));
-            if let Some(on) = on {
-                publish_stacking(&ctx, on);
+            let mut input = egui::RawInput::default();
+            input
+                .viewports
+                .entry(ViewportId::ROOT)
+                .or_default()
+                .native_pixels_per_point = Some(ppp);
+            ctx.run_ui(input, |_| {}).textures_delta.clear();
+            assert_eq!(ctx.pixels_per_point(), ppp);
+            let points = egui::Rect::from_min_max(main.min / ppp, main.max / ppp);
+            ctx.data_mut(|d| d.insert_temp(egui::Id::unique(MAIN_RECT), (points, 1.0_f32)));
+            let desk = Desk {
+                ctx,
+                areas: areas.to_vec(),
+                ppp,
+                rtl,
+            };
+            desk.sit_at();
+            desk
+        }
+
+        /// One screen, 48 points of it the taskbar's, the main window in its middle.
+        fn one(w: f32, h: f32, ppp: f32, rtl: bool) -> Desk {
+            let area = egui::Rect::from_min_size(Pos2::ZERO, vec2(w, h - 48.0 * ppp));
+            let main = egui::Rect::from_center_size(area.center(), area.size() * 0.6);
+            Desk::new(&[area], main, ppp, rtl)
+        }
+
+        /// This desktop's screens and direction are the ones the code under test sees.
+        fn sit_at(&self) {
+            crate::scale::TEST_WORK_AREAS.set(self.areas.clone());
+            TEST_RTL.set(Some(self.rtl));
+        }
+
+        /// A window's client in points, made no larger than the screen as its owner does, and its
+        /// whole size with its frame, in screen pixels.
+        fn size(&self, client: [f32; 2]) -> ([f32; 2], egui::Vec2) {
+            let frame = crate::scale::frame(&self.ctx);
+            let room = self.areas[0].size() / self.ppp - frame;
+            let c = crate::scale::fit(vec2(client[0], client[1]), Some(room));
+            ([c.x, c.y], (c + frame) * self.ppp)
+        }
+
+        /// Opens a window: where it is, in screen pixels.
+        fn open(&self, key: egui::Id, kind: &str, client: [f32; 2]) -> egui::Rect {
+            let (client, whole) = self.size(client);
+            let p = place(&self.ctx, key, client, Some((kind, 0.0))).unwrap();
+            egui::Rect::from_min_size(p * self.ppp, whole)
+        }
+
+        fn open_many(&self, n: usize, kind: &str, client: [f32; 2]) -> Vec<egui::Rect> {
+            (0..n)
+                .map(|k| self.open(egui::Id::unique(("desk", kind, k)), kind, client))
+                .collect()
+        }
+
+        /// Where a dialog of `client` opens on its own: centred over the main window.
+        fn centred(&self, client: [f32; 2]) -> Pos2 {
+            let (client, _) = self.size(client);
+            place(
+                &self.ctx,
+                egui::Id::unique(("desk-dialog", client[0] as i32)),
+                client,
+                None,
+            )
+            .unwrap()
+                * self.ppp
+        }
+
+        fn step(&self) -> f32 {
+            (CASCADE_STEP * self.ppp).round()
+        }
+
+        /// How many windows as large as `first`, the first of a cascade, can each keep an end of
+        /// their title bar in sight: those that go down from it a step apart, once for each step
+        /// there is to its leading side.
+        fn title_room(&self, first: egui::Rect) -> usize {
+            let area = self.areas[0];
+            let (left, right) = (first.min.x - area.min.x, area.max.x - first.max.x);
+            let (leading, trailing) = if self.rtl {
+                (right, left)
+            } else {
+                (left, right)
+            };
+            let steps = |room: f32| (room.max(0.0) / self.step()) as usize + 1;
+            steps((area.max.y - first.max.y).min(trailing)) * steps(leading)
+        }
+
+        /// Every window inside one of the screens, and none exactly over another.
+        fn assert_apart(&self, w: &[egui::Rect], what: &str) {
+            for (i, r) in w.iter().enumerate() {
+                assert!(
+                    self.areas.iter().any(|a| a.expand(1.0).contains_rect(*r)),
+                    "{what}: window {i} at {r:?} leaves the screen"
+                );
+                for (j, o) in w[..i].iter().enumerate() {
+                    assert!(
+                        (r.min - o.min).length() > 1.0,
+                        "{what}: window {i} exactly over window {j} at {r:?}"
+                    );
+                }
             }
-            let a = place(
-                &ctx,
-                egui::Id::unique("stack-test-a"),
-                [548.0, 412.0],
-                Some(0.0),
-            );
-            let b = place(
-                &ctx,
-                egui::Id::unique("stack-test-b"),
-                [548.0, 412.0],
-                Some(0.0),
-            );
-            (a.unwrap(), b.unwrap())
-        };
-        let (a, b) = open_two(None);
-        assert_ne!(a, b, "on until said otherwise");
-        let (a, b) = open_two(Some(true));
-        assert_ne!(a, b, "on");
-        let (a, b) = open_two(Some(false));
-        let centred = (main.center() - vec2(548.0 + 6.0, 412.0 + 29.0) / 2.0).round();
-        assert_eq!(
-            (a, b),
-            (centred, centred),
-            "off: over the main window, as before"
+        }
+
+        /// Each window of `w` (in the order they opened, the newest in front) shows enough of its
+        /// title bar to see and click it: 12 points of it at least.
+        fn assert_titles_show(&self, w: &[egui::Rect], what: &str) {
+            for (i, r) in w.iter().enumerate() {
+                let y = r.min.y + 8.0 * self.ppp;
+                let seen = (0..r.width() as i32)
+                    .map(|x| egui::pos2(r.min.x + x as f32 + 0.5, y))
+                    .filter(|p| w[i + 1..].iter().all(|over| !over.contains(*p)))
+                    .count();
+                assert!(
+                    seen as f32 >= 12.0 * self.ppp,
+                    "{what}: {seen} px of window {i}'s title bar can be seen"
+                );
+            }
+        }
+    }
+
+    /// The desktops a cascade is tried on: a small screen, a common one, and the main window on
+    /// one to the left of the primary and higher (negative coordinates).
+    fn desks(ppp: f32, rtl: bool) -> Vec<(&'static str, Desk)> {
+        let left = egui::Rect::from_min_max(
+            egui::pos2(-1920.0, -300.0),
+            egui::pos2(0.0, 780.0 - 48.0 * ppp),
         );
+        let primary = egui::Rect::from_min_size(Pos2::ZERO, vec2(1920.0, 1080.0 - 48.0 * ppp));
+        let on_left = egui::Rect::from_center_size(left.center(), vec2(1000.0, 600.0));
+        vec![
+            ("1366 x 768", Desk::one(1366.0, 768.0, ppp, rtl)),
+            ("1920 x 1080", Desk::one(1920.0, 1080.0, ppp, rtl)),
+            (
+                "the left screen",
+                Desk::new(&[left, primary], on_left, ppp, rtl),
+            ),
+        ]
+    }
+
+    /// `n` windows of `kind` opened one after the other on each of [`desks`].
+    fn cascade_of(n: usize) {
+        for rtl in [false, true] {
+            for ppp in [1.0, 1.25, 2.0] {
+                for (kind, client) in [("progress", PROGRESS), ("complete", COMPLETE)] {
+                    for (screen, desk) in desks(ppp, rtl) {
+                        desk.sit_at();
+                        let what = format!("{n} {kind} at {ppp} on {screen}, rtl {rtl}");
+                        let first = desk.centred(client);
+                        let w = desk.open_many(n, kind, client);
+                        assert!(
+                            (w[0].min - first).length() <= 1.5,
+                            "{what}: the first at {:?}, not centred at {first:?}",
+                            w[0].min
+                        );
+                        desk.assert_apart(&w, &what);
+                        let step = desk.step();
+                        let along = vec2(if rtl { -step } else { step }, step);
+                        let next = egui::Rect::from_min_size(w[0].min + along, w[0].size());
+                        let room = desk.areas[0].contains_rect(next);
+                        if n > 1 && room {
+                            assert!(
+                                (w[1].min - next.min).length() <= 1.0,
+                                "{what}: the second at {:?}, not {:?}",
+                                w[1].min,
+                                next.min
+                            );
+                        }
+                        // As many title bars in sight as the screen has room for.
+                        let titles = desk.title_room(w[0]);
+                        assert!(ppp == 2.0 || titles >= 8, "{what}: room for {titles}");
+                        if n <= titles {
+                            desk.assert_titles_show(&w, &what);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Download windows cascade unless told otherwise: the first centred over the main window,
+    /// each next one a step further down and to the trailing side, every title bar in sight; at
+    /// the screen's edge the cascade begins again beside its first place. None leaves the screen
+    /// or lies exactly over another.
+    #[test]
+    fn one_download_window_opens_over_the_main_window() {
+        cascade_of(1);
+    }
+
+    #[test]
+    fn two_download_windows_open_a_step_apart() {
+        cascade_of(2);
+    }
+
+    #[test]
+    fn eight_download_windows_cascade() {
+        cascade_of(8);
+    }
+
+    #[test]
+    fn thirty_download_windows_cascade() {
+        cascade_of(30);
+    }
+
+    /// A window closed in the middle of the cascade: the next one to open takes its place, and
+    /// the others stay where they are. All closed, the next begins at the first place again.
+    #[test]
+    fn a_freed_place_in_the_cascade_is_used_again() {
+        let desk = Desk::one(1920.0, 1080.0, 1.25, false);
+        let first = desk.centred(PROGRESS);
+        let w = desk.open_many(5, "progress", PROGRESS);
+        assert!((w[0].min - first).length() <= 1.5, "{:?}", w[0].min);
+        desk.assert_titles_show(&w, "five");
+        let key = |k: usize| egui::Id::unique(("desk", "progress", k));
+        forget_place(&desk.ctx, key(2));
+        let again = egui::Id::unique("desk-again");
+        assert_eq!(desk.open(again, "progress", PROGRESS), w[2]);
+        for k in [0, 1, 3, 4] {
+            assert_eq!(desk.open(key(k), "progress", PROGRESS), w[k], "window {k}");
+        }
+        // The first place, freed while the others are open.
+        forget_place(&desk.ctx, key(0));
+        assert_eq!(desk.open(key(0), "progress", PROGRESS), w[0]);
+        for k in [key(0), key(1), again, key(3), key(4)] {
+            forget_place(&desk.ctx, k);
+        }
+        assert_eq!(desk.open_many(2, "progress", PROGRESS), w[..2]);
+    }
+
+    /// Windows of both kinds in one cascade: none hides another's title bar, whichever opens
+    /// first (a progress window is wider and taller than Download complete).
+    #[test]
+    fn both_kinds_of_download_window_share_the_cascade() {
+        for rtl in [false, true] {
+            let desk = Desk::one(1366.0, 768.0, 1.0, rtl);
+            let first = desk.centred(COMPLETE);
+            let w: Vec<_> = (0..8)
+                .map(|k| {
+                    let key = egui::Id::unique(("mixed", k));
+                    if k % 3 == 2 {
+                        desk.open(key, "progress", PROGRESS)
+                    } else {
+                        desk.open(key, "complete", COMPLETE)
+                    }
+                })
+                .collect();
+            let what = format!("both kinds, rtl {rtl}");
+            assert!((w[0].min - first).length() <= 1.5, "{what}: {:?}", w[0].min);
+            desk.assert_apart(&w, &what);
+            desk.assert_titles_show(&w, &what);
+        }
+    }
+
+    /// In the cascade, Download complete opens where its own progress window was: the title bar
+    /// stays where the user saw it.
+    #[test]
+    fn download_complete_takes_its_progress_windows_place_in_the_cascade() {
+        for rtl in [false, true] {
+            let desk = Desk::one(1920.0, 1080.0, 1.0, rtl);
+            let w = desk.open_many(3, "progress", PROGRESS);
+            stack_after(
+                &desk.ctx,
+                "complete-7",
+                egui::Id::unique(("desk", "progress", 1_usize)),
+            );
+            let done = egui::Id::unique(("dialog-pos", "complete-7"));
+            let r = desk.open(done, "complete", COMPLETE);
+            assert_eq!(r.min, w[1].min, "rtl {rtl}");
+        }
+    }
+
+    /// A kind of window the user moved near the screen's edge: the next ones begin there, inside
+    /// the screen and apart; the kind they never moved still begins over the main window.
+    #[test]
+    fn the_cascade_begins_where_the_user_left_a_window_near_an_edge() {
+        for rtl in [false, true] {
+            let desk = Desk::one(1366.0, 768.0, 1.0, rtl);
+            let (_, whole) = desk.size(PROGRESS);
+            let corner = desk.areas[0].max - whole - vec2(5.0, 5.0);
+            let at = egui::pos2(if rtl { 5.0 } else { corner.x }, corner.y);
+            seed_download_places(
+                &desk.ctx,
+                &[("progress".to_owned(), [at.x as i32, at.y as i32])],
+            );
+            let first = desk.centred(COMPLETE);
+            let done = desk.open_many(1, "complete", COMPLETE);
+            assert!(
+                (done[0].min - first).length() <= 1.5,
+                "never moved: over the main window, not {:?}",
+                done[0].min
+            );
+            let w = desk.open_many(8, "progress", PROGRESS);
+            assert_eq!(w[0].min, at, "rtl {rtl}");
+            desk.assert_apart(&w, "near the corner");
+            desk.assert_titles_show(&w, "near the corner");
+        }
+    }
+
+    /// Windows frames a window smaller than MDM reckoned: in the cascade it stays where it was put,
+    /// its title bar in line with the others', and the next one is a step from it.
+    #[cfg(windows)]
+    #[test]
+    fn a_cascaded_window_keeps_its_corner_once_framed() {
+        for rtl in [false, true] {
+            let desk = Desk::one(1920.0, 1080.0, 1.25, rtl);
+            let screens = [crate::scale::Screen {
+                rect: egui::Rect::from_min_size(Pos2::ZERO, vec2(1920.0, 1080.0)),
+                work: desk.areas[0],
+            }];
+            let framed = |k: usize| {
+                let key = egui::Id::unique(("desk", "progress", k));
+                let r = desk.open(key, "progress", PROGRESS);
+                let real = egui::Rect::from_min_size(r.min, r.size() - vec2(12.0, 9.0));
+                let at = Stack::settle(&desk.ctx, key, real, desk.areas[0], &screens).unwrap();
+                assert!((at - r.min).length() <= 1.0, "{k}: {at:?}, not {:?}", r.min);
+                at
+            };
+            let (a, b, c) = (framed(0), framed(1), framed(2));
+            let step = vec2(if rtl { -desk.step() } else { desk.step() }, desk.step());
+            assert_eq!((b - a, c - b), (step, step), "rtl {rtl}");
+        }
+    }
+
+    /// Side by side, chosen in Options: from the bottom corner, none over another.
+    #[test]
+    fn side_by_side_keeps_download_windows_whole_in_the_corner() {
+        for (rtl, corner_x) in [(false, 1912.0), (true, 8.0)] {
+            let desk = Desk::one(1920.0, 1080.0, 1.0, rtl);
+            publish_stacking(&desk.ctx, true);
+            let w = desk.open_many(8, "complete", COMPLETE);
+            desk.assert_apart(&w, "side by side");
+            let edge = if rtl { w[0].min.x } else { w[0].max.x };
+            assert_eq!((edge, w[0].max.y), (corner_x, 1024.0));
+            for (i, r) in w.iter().enumerate() {
+                assert!(crate::scale::apart(*r, &w[..i], 8.0), "{i}: {r:?}");
+            }
+        }
+    }
+
+    /// #2728: a download window the user moved: the next window of its kind opens where they
+    /// moved it (a step further for each one there already), side by side or not, after a restart
+    /// too; a kind never moved still opens where it did.
+    #[test]
+    fn a_download_window_opens_where_the_user_last_moved_one() {
+        let main = egui::Rect::from_min_size(egui::pos2(100.0, 100.0), vec2(800.0, 600.0));
+        let fresh = |stack: bool| {
+            let ctx = egui::Context::default();
+            // The main window's screen, as the system says it: where no work area is known
+            // (macOS, a test without a desktop), a remembered place is used only on that screen.
+            let mut input = egui::RawInput::default();
+            input
+                .viewports
+                .entry(ViewportId::ROOT)
+                .or_default()
+                .monitor_size = Some(vec2(1920.0, 1080.0));
+            ctx.run_ui(input, |_| {}).textures_delta.clear();
+            ctx.data_mut(|d| d.insert_temp(egui::Id::unique(MAIN_RECT), (main, 1.0_f32)));
+            publish_stacking(&ctx, stack);
+            ctx
+        };
+        let progress = |ctx: &egui::Context, name: &str| {
+            place(
+                ctx,
+                egui::Id::unique(name),
+                [548.0, 412.0],
+                Some(("progress", 0.0)),
+            )
+            .unwrap()
+        };
+        let ctx = fresh(true);
+        let a = egui::Id::unique("moved-test-a");
+        let first = progress(&ctx, "moved-test-a");
+        // Shown where MDM put it, then moved by the user (screen pixels; the scale is 1 here).
+        note_download_window_at(&ctx, a, first);
+        let moved = egui::pos2(180.0, 120.0);
+        note_download_window_at(&ctx, a, moved);
+        forget_place(&ctx, a);
+        let next = progress(&ctx, "moved-test-b");
+        assert_eq!(
+            next, moved,
+            "the next progress window opens where the last was moved to"
+        );
+        let along = progress(&ctx, "moved-test-c");
+        assert_eq!(
+            along,
+            moved + vec2(CASCADE_STEP, CASCADE_STEP),
+            "one opened beside it a step further, not over it"
+        );
+        let done = place(
+            &ctx,
+            egui::Id::unique("moved-test-d"),
+            [455.0, 215.0],
+            Some(("complete", 0.0)),
+        )
+        .unwrap();
+        assert_ne!(
+            done, moved,
+            "Download complete was never moved: its own place"
+        );
+        assert_eq!(
+            moved_download_places(&ctx),
+            Some(vec![("progress".to_owned(), [180, 120])]),
+            "for the settings"
+        );
+        assert_eq!(moved_download_places(&ctx), None, "once per move");
+        // The stack turned off, and after a restart (the settings' places given again).
+        let ctx = fresh(false);
+        seed_download_places(&ctx, &[("progress".to_owned(), [180, 120])]);
+        assert_eq!(progress(&ctx, "moved-test-e"), moved);
+        // Its kind from its id: a download's number isn't part of it.
+        assert_eq!(download_kind("complete-12"), "complete");
+        assert_eq!(download_kind("group-done-3"), "group-done");
+    }
+
+    /// #2728 review: where MDM (or the window manager: an X11 frame, macOS) still moves a new
+    /// download window after placing it, that is no move of the user's; only one after it settled
+    /// is remembered. A new place from MDM (the interface size changed) starts the wait again.
+    #[test]
+    fn a_download_window_settling_is_not_the_users_move() {
+        let main = egui::Rect::from_min_size(egui::pos2(100.0, 100.0), vec2(800.0, 600.0));
+        let ctx = egui::Context::default();
+        ctx.data_mut(|d| d.insert_temp(egui::Id::unique(MAIN_RECT), (main, 1.0_f32)));
+        publish_stacking(&ctx, true);
+        let key = egui::Id::unique("settle-test-a");
+        let given = place(&ctx, key, [548.0, 412.0], Some(("progress", 0.0))).unwrap();
+        // Shown where MDM put it, then framed by the window manager and put again, within the
+        // first passes and the first second: none of it remembered.
+        let mut t = 0.0;
+        for at in [given, given + vec2(-4.0, -27.0), given + vec2(12.0, 30.0)] {
+            follow_at(&ctx, key, at, t, false);
+            t += 0.05;
+        }
+        let settled = given + vec2(12.0, 30.0);
+        for _ in 0..FOLLOW_SETTLE_PASSES {
+            follow_at(&ctx, key, settled, t, false);
+            t += 0.05;
+        }
+        follow_at(&ctx, key, settled, t + FOLLOW_SETTLE_SECS, false);
+        assert_eq!(
+            moved_download_places(&ctx),
+            None,
+            "MDM's and the window manager's own placing saved as the user's move"
+        );
+        assert_eq!(remembered_place(&ctx, "progress"), None);
+        // Then the user moves it: remembered.
+        t += FOLLOW_SETTLE_SECS + 0.1;
+        let moved = egui::pos2(180.0, 120.0);
+        follow_at(&ctx, key, moved, t, false);
+        assert_eq!(
+            moved_download_places(&ctx),
+            Some(vec![("progress".to_owned(), [180, 120])]),
+            "the user's move once it settled"
+        );
+        // The interface size changes: MDM places it again, and the wait starts again.
+        // (set_zoom_factor waits for the next pass; this test has none.)
+        ctx.options_mut(|o| o.zoom_factor = 1.25);
+        place(&ctx, key, [548.0, 412.0], Some(("progress", 0.0))).unwrap();
+        follow_at(&ctx, key, egui::pos2(300.0, 200.0), t + 0.1, false);
+        follow_at(&ctx, key, egui::pos2(310.0, 230.0), t + 0.2, false);
+        assert_eq!(
+            moved_download_places(&ctx),
+            None,
+            "a new place from MDM saved as the user's move"
+        );
+        // Windows: nothing counts while keep_placed still places it, however long.
+        let ctx = egui::Context::default();
+        ctx.data_mut(|d| d.insert_temp(egui::Id::unique(MAIN_RECT), (main, 1.0_f32)));
+        let key = egui::Id::unique("settle-test-b");
+        let given = place(&ctx, key, [548.0, 412.0], Some(("progress", 0.0))).unwrap();
+        for k in 0..20 {
+            follow_at(&ctx, key, given + vec2(k as f32 * 5.0, 0.0), k as f64, true);
+        }
+        assert_eq!(moved_download_places(&ctx), None);
+    }
+
+    /// #2728 review: a remembered place flush in a corner of the screen, and three windows of its
+    /// kind open at once: each inside the screen, none exactly over another (the cascade steps
+    /// back up once the corner stops it).
+    #[test]
+    fn remembered_windows_in_a_corner_never_open_on_one_another() {
+        let area = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1024.0, 728.0));
+        let own = vec2(550.0, 474.0);
+        let corner = area.max - own;
+        for rtl in [false, true] {
+            let at = if rtl {
+                egui::pos2(0.0, corner.y)
+            } else {
+                corner
+            };
+            let mut taken: Vec<egui::Rect> = Vec::new();
+            for _ in 0..3 {
+                let p = crate::scale::cascaded(at, own, &taken, 28.0, rtl, Some(area));
+                assert!(
+                    area.contains_rect(egui::Rect::from_min_size(p, own)),
+                    "{p:?} leaves the screen (rtl {rtl})"
+                );
+                assert!(
+                    taken.iter().all(|t| t.min != p),
+                    "{p:?} over another window: {taken:?} (rtl {rtl})"
+                );
+                taken.push(egui::Rect::from_min_size(p, own));
+            }
+            assert_eq!(taken[0].min, at, "the first where it was put");
+        }
+        // Anywhere else, a step further down for each one there, as before.
+        let at = egui::pos2(100.0, 100.0);
+        let first = crate::scale::cascaded(at, own, &[], 28.0, false, Some(area));
+        let next = crate::scale::cascaded(
+            at,
+            own,
+            &[egui::Rect::from_min_size(first, own)],
+            28.0,
+            false,
+            Some(area),
+        );
+        assert_eq!((first, next), (at, at + vec2(28.0, 28.0)));
+    }
+
+    /// #2728 review: with no work area known (macOS), a remembered place is used only on the main
+    /// window's screen: one on a screen unplugged since, or far off, takes the stack's way.
+    #[test]
+    fn a_remembered_place_off_the_main_screen_is_not_used_without_a_work_area() {
+        let main = egui::Rect::from_min_size(egui::pos2(100.0, 100.0), vec2(800.0, 600.0));
+        let monitor = vec2(1440.0, 900.0);
+        let window =
+            |x: f32, y: f32| egui::Rect::from_min_size(egui::pos2(x, y), vec2(550.0, 474.0));
+        assert!(on_main_screen(window(600.0, 300.0), main, monitor));
+        assert!(!on_main_screen(window(-3000.0, 200.0), main, monitor));
+        assert!(!on_main_screen(window(5000.0, 3000.0), main, monitor));
+        assert!(
+            !on_main_screen(window(1500.0, 100.0), main, monitor),
+            "the next screen"
+        );
+        // Used, it is not moved (nothing to keep it inside).
+        let at = egui::pos2(600.0, 300.0);
+        assert_eq!(
+            crate::scale::cascaded(at, vec2(550.0, 474.0), &[], 28.0, false, None),
+            at
+        );
+    }
+
+    /// #2728 decision: choosing side by side, or over each other again, forgets where download
+    /// windows were last moved, for the settings too; saying the same again forgets nothing.
+    #[test]
+    fn turning_the_stack_on_or_off_forgets_the_moved_places() {
+        for start in [true, false] {
+            let ctx = egui::Context::default();
+            publish_stacking(&ctx, start);
+            seed_download_places(&ctx, &[("progress".to_owned(), [180, 120])]);
+            publish_stacking(&ctx, start);
+            assert_eq!(moved_download_places(&ctx), None);
+            assert!(remembered_place(&ctx, "progress").is_some());
+            publish_stacking(&ctx, !start);
+            assert_eq!(
+                moved_download_places(&ctx),
+                Some(Vec::new()),
+                "for the settings"
+            );
+            assert_eq!(remembered_place(&ctx, "progress"), None);
+            publish_stacking(&ctx, !start);
+            assert_eq!(moved_download_places(&ctx), None);
+        }
     }
 
     /// #2848: a window the user resized follows its least size both ways, what the user added
@@ -10348,14 +11436,19 @@ mod tests {
         );
     }
 
-    /// #2008: Download later's queue list shows each queue's icon, the Scheduler's: the linked
-    /// folder for a synchronization queue.
+    /// #2008, #3611: Download later's queue list shows each queue's own icon, the one it has in
+    /// the list, the Categories pane and the Scheduler.
     #[test]
-    fn each_queue_in_the_pick_has_the_schedulers_icon() {
-        let q = QueuePick::new(vec![("Main".into(), false), ("Sync".into(), true)]);
-        assert_eq!(q.queues.names, ["Main", "Sync"]);
-        let silk = |name| winui::ItemIcon::Shell(crate::chrome::IconKey::Silk(name));
-        assert!(q.queues.icons == [silk("folder"), silk("folder_link")]);
+    fn each_queue_in_the_pick_has_its_own_icon() {
+        use crate::queue::QueueMark::{Main, Own, Sync};
+        let q = QueueChoices::new(vec![
+            ("Main".into(), false),
+            ("Sync".into(), true),
+            ("Tonight".into(), false),
+        ]);
+        assert_eq!(q.names, ["Main", "Sync", "Tonight"]);
+        let icon = |m| winui::ItemIcon::Shell(crate::chrome::IconKey::Queue(m));
+        assert!(q.icons == [icon(Main), icon(Sync), icon(Own(0))]);
     }
 
     /// #1741: the first Download File Info is the window it always was; the others are
@@ -10531,6 +11624,93 @@ mod tests {
         assert!(!pass(true), "again, first its theme");
         assert!(pass(true), "and then it is shown");
         assert!(!pass(true));
+    }
+
+    /// #3615, #3341: a dialog the user resizes says it is one (X11), or opens at a fixed size and
+    /// is resized once it is on the screen (Wayland), so that tiling window managers float it. The
+    /// next opening starts over, also when the last one ended without a closing pass.
+    #[test]
+    fn a_dialog_the_user_resizes_floats_on_tiling_window_managers() {
+        egui::Context::set_immediate_viewport_renderer(move |ctx, viewport| {
+            let input = egui::RawInput {
+                viewport_id: viewport.ids.this,
+                viewports: std::iter::once((viewport.ids.this, egui::ViewportInfo::default()))
+                    .collect(),
+                screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, vec2(300.0, 200.0))),
+                ..Default::default()
+            };
+            let mut ui_cb = viewport.viewport_ui_cb;
+            let mut out = ctx.run_ui(input, |ui| ui_cb(ui));
+            out.textures_delta.clear();
+        });
+        // A test-only title, kept out of the catalog (extract.py reads literal titles).
+        let title = String::from("test window 3615");
+        let title = title.as_str();
+        let id = "test-3615";
+        // A pass with the dialog (or not): its window as built then.
+        let pass = |ctx: &egui::Context, open: bool| {
+            let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+                if open {
+                    let _ = sizable_window(
+                        ui.ctx(),
+                        id,
+                        title,
+                        [200.0, 100.0],
+                        [300.0, 200.0],
+                        false,
+                        egui::Color32::LIGHT_GRAY,
+                        |_, _, _| Outcome::<()>::Open,
+                    );
+                }
+            });
+            out.textures_delta.clear();
+            out.viewport_output
+                .remove(&ViewportId::from_hash_of(id))
+                .map(|o| o.builder)
+        };
+        let new_context = || {
+            let ctx = egui::Context::default();
+            ctx.set_embed_viewports(false);
+            ctx
+        };
+
+        TEST_PROTOCOL.set(Some(Protocol::X11));
+        let ctx = new_context();
+        for n in 1..=4 {
+            let b = pass(&ctx, true).unwrap();
+            assert_eq!(b.window_type, Some(egui::X11WindowType::Dialog), "pass {n}");
+            assert_eq!(b.resizable, Some(true), "pass {n}");
+            assert_eq!(b.min_inner_size, Some(vec2(200.0, 100.0)), "pass {n}");
+        }
+
+        TEST_PROTOCOL.set(Some(Protocol::Wayland));
+        let ctx = new_context();
+        for opening in 1..=2 {
+            for n in 1..=5 {
+                let b = pass(&ctx, true).unwrap();
+                // Painted in the first pass, told to show in the second.
+                let mapped = n > 2;
+                let what = format!("opening {opening}, pass {n}");
+                assert_eq!(b.resizable, Some(mapped), "{what}");
+                assert_eq!(
+                    b.min_inner_size,
+                    mapped.then_some(vec2(200.0, 100.0)),
+                    "{what}"
+                );
+                assert_eq!(
+                    b.max_inner_size,
+                    mapped.then_some(egui::Vec2::INFINITY),
+                    "{what}"
+                );
+            }
+            // Gone without a closing pass.
+            assert!(pass(&ctx, false).is_none());
+        }
+
+        // Windows and macOS: as it was.
+        TEST_PROTOCOL.set(None);
+        let b = pass(&new_context(), true).unwrap();
+        assert_eq!((b.window_type, b.resizable), (None, Some(true)));
     }
 
     /// #394: the question's answers: Enter ("Yes", the default) cancels the waiting ones too,

@@ -225,6 +225,9 @@ try {
   if ($At) { $env:MDM_OFFSCREEN_AT = $At }
   # The app tells which theme is on its window (see Wait-Theme); off-screen runs only.
   $env:MDM_LAB_THEME = (Join-Path $work "theme-applied.txt")
+  # The Scheduler's "Once at" shows this day, not the day the pictures were taken (off-screen
+  # runs only, scheduler.rs).
+  $env:MDM_LAB_TODAY = "2026-06-01"
   $app = Start-Process -PassThru $Exe
   Wait-Until -What "the main window" -Seconds 60 -Test { @(Titles $app.Id | Where-Object { $_ -like "Mister Download Manager*" }).Count -gt 0 }
   $main = @(Titles $app.Id | Where-Object { $_ -like "Mister Download Manager*" })[0]
@@ -334,27 +337,25 @@ try {
       Shot $app.Id $main $name
       continue
     }
-    if ($what -like "@menu:*") {
-      & $Exe /show $what.Substring(6)
-      for ($i = 0; $i -lt 50 -and -not (@(Titles $app.Id) -like "misterdownloadmanager menu*"); $i++) { Start-Sleep -Milliseconds 200 }
-      Start-Sleep -Milliseconds 1200
-      Shot $app.Id "" $name -All
-      # The menu's windows are ours: closed like any other.
-      Close-Ours $app.Id "misterdownloadmanager menu*"
-      Start-Sleep -Milliseconds 800
-      continue
-    }
-    if ($what -like "@open:*") {
-      # A drop-down's list or another popup opened by the app's own command line over the
-      # window(s) opened first ("@download:...+@open:combo-open:category"): every window of
-      # ours composed, then the popup and those windows closed.
-      & $Exe /show $what.Substring(6)
-      for ($i = 0; $i -lt 50 -and -not (@(Titles $app.Id) -like "misterdownloadmanager menu*"); $i++) { Start-Sleep -Milliseconds 200 }
+    if ($what -like "@menu:*" -or $what -like "@open:*") {
+      # A menu or drop-down over the windows opened first. Each level has its own window
+      # (chrome.rs, popup_level). The parent alone can appear well before its submenu.
+      $command = $what.Substring(6)
+      $submenu = $command -match '^menu:(\d+:.+|torrent|sendto)$'
+      & $Exe /show $command
+      Wait-Until -What "$name ($command) menu windows" -Seconds 10 -Test {
+        $titles = @(Titles $app.Id)
+        $titles -contains "misterdownloadmanager menu 0" -and
+          (-not $submenu -or $titles -contains "misterdownloadmanager menu 1")
+      }
       Start-Sleep -Milliseconds 1200
       Shot $app.Id "" $name -All
       Close-Ours $app.Id "misterdownloadmanager menu*"
       foreach ($w in $first) { Close-Ours $app.Id ([WildcardPattern]::Escape($w)) }
-      Start-Sleep -Milliseconds 800
+      # WM_CLOSE is posted: the next shot must not find this shot's popup (#2916).
+      Wait-Until -What "$name popup and its windows closed" -Seconds 10 -Test {
+        -not (Titles $app.Id | Where-Object { $_ -like "misterdownloadmanager menu*" -or $first -contains $_ })
+      }
       continue
     }
     if ($what -eq "@torrent") {
@@ -435,7 +436,7 @@ try {
   # A copy started again by itself, and its crash monitor: ours as well.
   Ours | ForEach-Object { Stop-Process -Id $_.ProcessId -ErrorAction SilentlyContinue }
   if ($srv) { Stop-Process -Id $srv.Id -ErrorAction SilentlyContinue }
-  Remove-Item Env:MDM_DATA_DIR, Env:MDM_LAB_THEME, Env:MDM_ZOOM, Env:MDM_OFFSCREEN, Env:MDM_TEST_ACTIVE, Env:MDM_OFFSCREEN_AT, Env:MDM_CRASH_TEST -ErrorAction SilentlyContinue
+  Remove-Item Env:MDM_DATA_DIR, Env:MDM_LAB_THEME, Env:MDM_LAB_TODAY, Env:MDM_ZOOM, Env:MDM_OFFSCREEN, Env:MDM_TEST_ACTIVE, Env:MDM_OFFSCREEN_AT, Env:MDM_CRASH_TEST -ErrorAction SilentlyContinue
   # The downloads (a 6 GB file partly fetched) don't stay behind.
   Start-Sleep 1
   Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
