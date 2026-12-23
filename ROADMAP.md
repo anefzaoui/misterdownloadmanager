@@ -3778,6 +3778,8 @@ These ship in the next version.
 - ✅ Files of deleted downloads no longer stay behind when MDM closes, or the computer shuts down,
   in the middle of the delete: the next start finishes it, and keeps any file changed or replaced
   meanwhile
+- ✅ The same for deleted torrents, and for a file being replaced by a new download of it; a file the
+  Recycle Bin refused no longer goes with a video of a similar name
 - ✅ Add URL's page files: the window stays open while the page is read, a page without files
   adds nothing and says so there, a sign-in typed in Add URL goes with the page's files on the
   same site, and a file linked with different `#fragment`s is listed once
@@ -3792,6 +3794,8 @@ These ship in the next version.
 - ✅ Translations live in the repository only: Weblate is no longer used, its gettext copies and the
   tools for them are gone, and a translation is fixed in `i18n/<code>.tsv` with a pull request
   ([#3319](https://github.com/anefzaoui/misterdownloadmanager/issues/3319))
+- ✅ A very quick click beside a scroll bar's handle, on its arrows or on a number box's arrows is
+  never lost ([#2728](https://github.com/anefzaoui/misterdownloadmanager/issues/2728))
 - ✅ Translations by native speakers: Arabic's word for the browser is المتصفح everywhere (it was
   المستعرض), the progress window's last tab in Turkish is **Bitiş seçenekleri**, and the Persian and
   Swedish suggestions waiting on Weblate are in the app
