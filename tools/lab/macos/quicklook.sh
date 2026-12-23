@@ -1,13 +1,15 @@
 # Quick Look (crates/app/src/quicklook.rs), checked with real keys and the system's real panel:
 # sourced by verify.sh, with the lab server running. MDM's log says which file the panel itself
 # names as its current one ("Quick Look: shows", from currentPreviewItem) and when it closed.
-# Pictures: <out>/quicklook-*.png.
+# Pictures: <out>/quicklook-*.png. The log also has each Space, what it was taken for and what the
+# disk said (debug), and is kept (<out>/logs-quicklook) whatever the checks found.
+QL_LOG="warn,mdm_app=info,mdm_app::quicklook=debug,mdm_app::unix::quick_look=debug"
 SPACE=49; ESC=53; HOME_KEY=115; DOWN=125
 
 ql_main() {
   local DATA="$WORK/ql-data" DL="$WORK/ql-Downloads" first second
   mdm_settings "$DATA" "$DL" follow '"show_complete":false'
-  mdm_start "$OUT/mdm-stdout-ql.log" || { check FAIL "Quick Look: MDM started"; return; }
+  MDM_LOG="$QL_LOG" mdm_start "$OUT/mdm-stdout-ql.log" || { check FAIL "Quick Look: MDM started"; return; }
   # A space and letters of other alphabets in the names.
   mdm /d "$BASE/gen/4K/%C3%9Cbersicht%20%E6%97%A5%E6%9C%AC%201.txt" /p "$DL" /n
   first=$(ql_file '*1.txt') || { check FAIL "Quick Look: the first file downloaded"; mdm_exit; return; }
@@ -45,24 +47,29 @@ ql_main() {
   # Held down: opened once, not closed and opened by the key's repeats.
   mt activate "$PID" >/dev/null; sleep 0.3; mt hold "$SPACE" 12; sleep 1.5
   ql_is "$(ql_count 'Quick Look: shows') opened, $(ql_count 'Quick Look: closed') closed" "4 opened, 2 closed" "a held Space opened it once"
+  # The panel still knows a Space after a held one.
+  ql_key "$SPACE"
+  ql_is "$(ql_closed 3)" yes "the next Space closed it"
+  ql_key "$SPACE"
+  ql_is "$(ql_shows 5)" "$(nfc "$other")" "and the one after opened it again"
   # Its file deleted while it shows.
+  ql_is "$(ql_count 'Quick Look: closed')" 3 "it is still open before its file is deleted"
   rm -f "$other"
-  ql_is "$(ql_closed 3)" yes "it closed after its file was deleted"
+  ql_is "$(ql_closed 4)" yes "it closed after its file was deleted"
   ql_key "$SPACE"; sleep 2
-  ql_is "$(ql_count 'Quick Look: shows')" 4 "Space on the deleted file opened nothing"
+  ql_is "$(ql_count 'Quick Look: shows')" 5 "Space on the deleted file opened nothing"
 
   # Dark, and the keys' list in Help.
   mt appearance dark; sleep 2
   ql_key "$HOME_KEY"; ql_key "$SPACE"
-  [ "$(ql_count 'Quick Look: shows')" = 4 ] && { sleep 1; ql_key "$DOWN"; ql_key "$SPACE"; }
-  ql_is "$(ql_shows 5)" "$(nfc "$shown")" "the other file opened, in dark"
+  [ "$(ql_count 'Quick Look: shows')" = 5 ] && { sleep 1; ql_key "$DOWN"; ql_key "$SPACE"; }
+  ql_is "$(ql_shows 6)" "$(nfc "$shown")" "the other file opened, in dark"
   sleep 1.5; screen "$OUT/quicklook-dark.png"
-  ql_key "$ESC"; ql_closed 4 >/dev/null
+  ql_key "$ESC"; ql_closed 5 >/dev/null
   mt appearance light; sleep 2
   local keys
   if keys=$(opened mdm /show shortcuts); then sleep 2; park; shoot "$keys" "$OUT/shortcuts.png"; fi
   if mdm_exit; then check PASS "Quick Look: /exit quit MDM in $EXIT_SECONDS s after it"; else check FAIL "Quick Look: /exit quit MDM: $EXIT_SECONDS"; fi
-  mkdir -p "$OUT/logs-quicklook"; cp -R "$DATA/logs/." "$OUT/logs-quicklook/" 2>/dev/null
 }
 
 # A key for the window in front of MDM's (the panel, while it is open).
@@ -100,3 +107,4 @@ ql_is() { # <what was seen> <what should be> <text>
 }
 
 ql_main
+mkdir -p "$OUT/logs-quicklook"; cp -R "$WORK/ql-data/logs/." "$OUT/logs-quicklook/" 2>/dev/null

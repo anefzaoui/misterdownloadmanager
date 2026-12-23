@@ -10956,7 +10956,9 @@ pub mod quick_look {
     use std::cell::{Cell, OnceCell, RefCell};
     use std::path::Path;
     use std::ptr::NonNull;
+    use std::time::{Duration, Instant};
 
+    use crate::quicklook::{HeldSpace, Sent};
     use objc2::rc::Retained;
     use objc2::runtime::{NSObjectProtocol, ProtocolObject};
     use objc2::{DefinedClass as _, MainThreadMarker, MainThreadOnly, define_class, msg_send};
@@ -10982,9 +10984,10 @@ pub mod quick_look {
         file: RefCell<Option<Retained<NSURL>>>,
         /// The panel is MDM's to fill.
         controls: Cell<bool>,
-        /// Space was down as the panel opened or closed: its repeats belong to no window until
-        /// it is let go (a held Space would close the panel it opened, and open it again).
-        held: Cell<bool>,
+        /// The Space it opened or closed on.
+        held: RefCell<HeldSpace>,
+        /// Since when the panel owes its word that it shows `file` ([`say`]).
+        unsaid: Cell<Option<Instant>>,
         ctx: RefCell<Option<egui::Context>>,
     }
 
@@ -11023,7 +11026,8 @@ pub mod quick_look {
             fn ends(&self, panel: Option<&QLPreviewPanel>) {
                 let mine = self.ivars();
                 mine.controls.set(false);
-                mine.held.set(true);
+                mine.held.borrow_mut().turned();
+                mine.unsaid.set(None);
                 if let Some(panel) = panel {
                     // SAFETY: as in `begins`; the panel is still this controller's in here.
                     unsafe {
@@ -11121,7 +11125,7 @@ pub mod quick_look {
                 let this = Controller::alloc(mtm).set_ivars(Ivars::default());
                 // SAFETY: NSResponder's init, on the object just allocated with its ivars set.
                 let this: Retained<Controller> = unsafe { msg_send![super(this), init] };
-                drop_repeats(&this);
+                end_held_space(&this);
                 this
             })
             .clone()
@@ -11129,20 +11133,24 @@ pub mod quick_look {
     }
 
     /// From now on a Space held down since the panel opened or closed sends nothing more
-    /// ([`Ivars::held`]).
-    fn drop_repeats(controller: &Retained<Controller>) {
+    /// ([`HeldSpace`]).
+    fn end_held_space(controller: &Retained<Controller>) {
         let controller = controller.clone();
         let look = block2::RcBlock::new(move |event: NonNull<NSEvent>| -> *mut NSEvent {
             // SAFETY: AppKit hands the block a live event.
             let key = unsafe { event.as_ref() };
             if key.keyCode() == SPACE {
-                let held = &controller.ivars().held;
-                if key.r#type() == NSEventType::KeyDown && key.isARepeat() {
-                    if held.get() {
-                        return std::ptr::null_mut();
-                    }
+                let sent = if key.r#type() == NSEventType::KeyUp {
+                    Sent::Up
+                } else if key.isARepeat() {
+                    Sent::Repeat
                 } else {
-                    held.set(false);
+                    Sent::Down
+                };
+                let kept = controller.ivars().held.borrow_mut().keeps(sent);
+                tracing::debug!("Quick Look: Space {sent:?}, kept from the windows: {kept}");
+                if kept {
+                    return std::ptr::null_mut();
                 }
             }
             event.as_ptr()
@@ -11178,6 +11186,30 @@ pub mod quick_look {
         // SAFETY: plain getters, on the main thread (the panel can't be had elsewhere).
         let url = unsafe { panel.currentPreviewItem()?.previewItemURL()? };
         Some(url.path()?.to_string())
+    }
+
+    /// How long the panel may take to turn to another file, before the log says it didn't.
+    const TURN_WITHIN: Duration = Duration::from_secs(5);
+
+    /// Logs the file on show in the panel's own word, which the macOS checks read
+    /// (tools/lab/macos). The panel turns to a new file some time after it is told to, and
+    /// names the old one until then: asked again until it names the new one.
+    fn say(panel: &QLPreviewPanel, mine: &Ivars) {
+        let Some(since) = mine.unsaid.get() else {
+            return;
+        };
+        let file = mine.file.borrow().clone();
+        let file = file.and_then(|f| f.path()).map(|p| p.to_string());
+        let shows = current(panel);
+        if shows.is_some() && shows == file {
+            mine.unsaid.set(None);
+            tracing::info!("Quick Look: shows \"{}\"", shows.unwrap_or_default());
+        } else if since.elapsed() >= TURN_WITHIN {
+            mine.unsaid.set(None);
+            tracing::warn!("Quick Look: told to show {file:?}, the panel still names {shows:?}");
+        } else if let Some(ctx) = mine.ctx.borrow().as_ref() {
+            ctx.request_repaint_after(Duration::from_millis(100));
+        }
     }
 
     /// The shared panel, if this app has made it.
@@ -11219,7 +11251,7 @@ pub mod quick_look {
                     return false;
                 };
                 stand_behind(&window, &controller);
-                mine.held.set(true);
+                mine.held.borrow_mut().turned();
                 // SAFETY: on the main thread, with the controller in place.
                 unsafe { panel.updateController() };
                 panel.makeKeyAndOrderFront(None);
@@ -11232,9 +11264,8 @@ pub mod quick_look {
             }
             // SAFETY: the panel is the controller's now, which is what a reload asks for.
             unsafe { panel.reloadData() };
-            // The panel's own word for it, which the macOS checks read (tools/lab/macos).
-            let shows = current(&panel).unwrap_or_default();
-            tracing::info!("Quick Look: shows \"{shows}\"");
+            mine.unsaid.set(Some(Instant::now()));
+            say(&panel, mine);
             true
         }
 
@@ -11265,8 +11296,14 @@ pub mod quick_look {
             };
             // MDM hidden (Cmd+H) hides the panel with it, open as before when MDM is back.
             existing(mtm).is_some_and(|panel| {
-                controller(mtm).ivars().controls.get()
-                    && (panel.isVisible() || NSApplication::sharedApplication(mtm).isHidden())
+                let controller = controller(mtm);
+                let open = controller.ivars().controls.get()
+                    && (panel.isVisible() || NSApplication::sharedApplication(mtm).isHidden());
+                if open {
+                    // Asked at every tick while it is open: the time to hear its word.
+                    say(&panel, controller.ivars());
+                }
+                open
             })
         }
     }

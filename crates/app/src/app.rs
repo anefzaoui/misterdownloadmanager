@@ -17645,7 +17645,10 @@ impl App {
         use crate::quicklook::{Act, Press, act};
         let typing = self.list.typing(ctx.input(|i| i.time));
         Press::read(ctx, self.list.has_keys(), !free, typing).map_or(Act::Nothing, |press| {
-            act(press, &self.quick_look_picked(), self.quick_look.is_open())
+            let picked = self.quick_look_picked();
+            let act = act(press, &picked, self.quick_look.is_open());
+            tracing::debug!(target: "mdm_app::quicklook", "Quick Look: {press:?} on {picked:?}: {act:?}");
+            act
         })
     }
 

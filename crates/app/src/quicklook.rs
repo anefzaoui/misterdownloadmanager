@@ -139,6 +139,41 @@ pub fn act(press: Press, picked: &Picked, open: bool) -> Act {
     }
 }
 
+/// What the keyboard sends of a Space.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sent {
+    Down,
+    /// Still held down.
+    Repeat,
+    Up,
+}
+
+/// The Space the panel opened or closed on, until it is let go: what else it sends is kept from
+/// every window. Its repeats would close the panel it opened and open it again, and the panel
+/// takes its release after a long hold as the end of a short look and closes.
+#[derive(Default)]
+pub struct HeldSpace(bool);
+
+impl HeldSpace {
+    /// The panel opened or closed.
+    pub fn turned(&mut self) {
+        self.0 = true;
+    }
+
+    /// Whether this is kept from the windows.
+    pub fn keeps(&mut self, sent: Sent) -> bool {
+        match sent {
+            // A new press: the last one is over, wherever its release went.
+            Sent::Down => {
+                self.0 = false;
+                false
+            }
+            Sent::Repeat => self.0,
+            Sent::Up => std::mem::take(&mut self.0),
+        }
+    }
+}
+
 /// Why the disk was asked.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Why {
@@ -282,6 +317,7 @@ impl QuickLook {
                 };
                 let left = within.saturating_sub(ask.since.elapsed());
                 if left.is_zero() {
+                    tracing::debug!("Quick Look: no answer from the disk within {within:?}");
                     self.close();
                 } else {
                     ctx.request_repaint_after(left);
@@ -292,6 +328,9 @@ impl QuickLook {
         let Some(Ask { file, why, .. }) = self.ask.take() else {
             return;
         };
+        if why != Why::Watch {
+            tracing::debug!("Quick Look: the disk has the file: {there}");
+        }
         if !there {
             return self.close();
         }
@@ -333,6 +372,21 @@ pub mod tests {
 
     fn finished(name: &str) -> Picked {
         Picked::Finished(file(name))
+    }
+
+    /// A Space held down opens the panel once, and neither its repeats nor its release reach the
+    /// panel; the next Space is the panel's again.
+    #[test]
+    fn a_held_space_is_over_when_it_is_let_go() {
+        let mut held = HeldSpace::default();
+        assert!(!held.keeps(Sent::Down));
+        held.turned();
+        assert!(held.keeps(Sent::Repeat) && held.keeps(Sent::Repeat));
+        assert!(held.keeps(Sent::Up), "its release closes the panel");
+        assert!(!held.keeps(Sent::Down) && !held.keeps(Sent::Up), "the next");
+        // Opened after the key was let go (a slow disk): the next press is whole.
+        held.turned();
+        assert!(!held.keeps(Sent::Down) && !held.keeps(Sent::Repeat) && !held.keeps(Sent::Up));
     }
 
     // ---- which key does what ------------------------------------------------------------------
@@ -475,7 +529,17 @@ pub mod tests {
 
     pub fn fake() -> (QuickLook, Rc<RefCell<Seen>>) {
         let seen = Rc::new(RefCell::new(Seen::default()));
-        (QuickLook::new(Box::new(Fake(seen.clone()))), seen)
+        let mut q = QuickLook::new(Box::new(Fake(seen.clone())));
+        q.look = at_once;
+        (q, seen)
+    }
+
+    /// The real disk, its answer there before the next frame: on a busy machine it can take
+    /// longer than [`FOLLOW_WITHIN`], and an open panel then closes, as it should.
+    fn at_once(_: &egui::Context, file: &Path) -> Receiver<Presence> {
+        let (tx, rx) = channel();
+        let _ = tx.send(crate::preview::on_disk(file).0);
+        rx
     }
 
     /// Files of a folder of the test's own.
@@ -527,6 +591,7 @@ pub mod tests {
     fn it_opens_for_a_file_and_closes_again() {
         let dir = Dir::new("open");
         let (mut q, seen) = fake();
+        q.look = crate::preview::look_now;
         let f = dir.file("Übersicht 日本 1.txt");
         let picked = open(&mut q, &f);
         assert!(q.is_open());

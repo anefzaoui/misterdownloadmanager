@@ -166,7 +166,7 @@ pub fn look_now(ctx: &egui::Context, path: &Path) -> std::sync::mpsc::Receiver<P
 }
 
 /// Whether `path` is there, its size and date. Waits for the disk: never on the window's thread.
-fn on_disk(path: &Path) -> (Presence, Option<SystemTime>) {
+pub(crate) fn on_disk(path: &Path) -> (Presence, Option<SystemTime>) {
     match std::fs::metadata(path) {
         Ok(m) => (
             Presence::Found {
