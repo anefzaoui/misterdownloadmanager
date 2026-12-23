@@ -1913,6 +1913,35 @@ fn at_login(since: Duration, icon: Option<Duration>, host: bool) -> AtLogin {
     }
 }
 
+/// A window left in the taskbar, minimized, only because Windows had no icon of MDM's: closed, or
+/// started with the session, it belongs in the notification area, and goes there once the icon is
+/// there (#3409), unless the user opened it meanwhile.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum TrayOwed {
+    #[default]
+    No,
+    /// Asked to minimize, not seen minimized yet: the window says so a frame or two later.
+    Asked,
+    Minimized,
+}
+
+impl TrayOwed {
+    /// At each frame: `minimized` the window, `there` MDM's icon. True once it is time to hide.
+    #[cfg_attr(not(windows), allow(dead_code))]
+    fn step(&mut self, minimized: bool, there: bool) -> bool {
+        *self = match (*self, minimized) {
+            (TrayOwed::No, _) | (TrayOwed::Minimized, false) => TrayOwed::No,
+            (_, true) => TrayOwed::Minimized,
+            (TrayOwed::Asked, false) => TrayOwed::Asked,
+        };
+        let hide = *self == TrayOwed::Minimized && there;
+        if hide {
+            *self = TrayOwed::No;
+        }
+        hide
+    }
+}
+
 /// Hand the memory the process isn't using now back to the system (#72, #2446): Windows empties
 /// the working set (`win32::trim_working_set`); glibc's Linux gives the heap's free pages back
 /// (`unix::trim_heap`); macOS and the other allocators return them by themselves.
@@ -2507,6 +2536,9 @@ pub struct App {
     tray_wait_browser: bool,
     tray_wait_icon: Option<Instant>,
     tray_wait_checked: Option<Instant>,
+    /// Windows: the window waits in the taskbar for want of the icon ([`TrayOwed`]).
+    #[cfg_attr(not(windows), allow(dead_code))]
+    tray_owed: TrayOwed,
     exiting: bool,
     /// Run without a window (`--headless`, #157): nothing is shown or asked; what arrives is
     /// added as the remote control adds it.
@@ -3123,7 +3155,7 @@ fn file_icon(name: &str) -> IconKey {
 }
 
 /// Sort key for list column col: numbers where IDM sorts numerically, else text.
-/// `queued`: the download is in a queue (the Q column's mark).
+/// `queue`: the place of the queue the download is in (the Q column's mark).
 /// `asc`: sort direction, so unmeasured durations (`None`) always stay at the bottom.
 /// What the list's Status filter sees of a download (`list::Row::status_group`).
 fn status_group(status: Status) -> &'static str {
@@ -3141,12 +3173,12 @@ fn status_group(status: Status) -> &'static str {
     }
 }
 
-fn sort_key(it: &Item, col: usize, queued: bool, asc: bool) -> (f64, String) {
+fn sort_key(it: &Item, col: usize, queue: Option<usize>, asc: bool) -> (f64, String) {
     let frac = it.list_fraction().unwrap_or(0.0);
     match col {
         0 => (0.0, it.file_name.to_lowercase()),
-        // As the column shows it: in a queue or not.
-        1 => (f64::from(u8::from(queued)), String::new()),
+        // As the column shows it: in no queue, then queue by queue.
+        1 => (queue.map_or(0.0, |q| q as f64 + 1.0), String::new()),
         2 => (it.size.unwrap_or(0) as f64, String::new()),
         3 => (
             if it.status == Status::Complete {
@@ -3744,6 +3776,7 @@ impl App {
             tray_wait_browser: start == crate::Start::Hidden,
             tray_wait_icon: None,
             tray_wait_checked: None,
+            tray_owed: TrayOwed::No,
             exiting: false,
             headless: false,
             confirm_delete: None,
@@ -3962,6 +3995,12 @@ impl App {
             left += "   ";
             left += &crate::i18n::tn(selected, "{n} selected", "{n} selected");
         }
+        let mut whole = left.clone();
+        if let Some((short, why)) = self.tray_refused() {
+            whole = format!("{left}\n{why}");
+            left += "   ";
+            left += &short;
+        }
         let right = self.strip_right(p, w);
         // For screen readers, a status bar of what it says (#1190), read with the reader's status
         // bar key (NVDA+End); not a Tab stop, as Windows' status bars aren't. Made first, under
@@ -3982,12 +4021,13 @@ impl App {
             true,
             None,
         );
-        winui::fit(
+        winui::fit_whole(
             ui,
             p,
             o.x + 8.0,
             baseline,
             &left,
+            &whole,
             winui::MUTED(),
             o.x + w / 2.0,
             "strip-left",
@@ -3995,6 +4035,24 @@ impl App {
         if let Some(right) = right {
             winui::text_right(p, o.x + w - 10.0, baseline, &right, winui::MUTED());
         }
+    }
+
+    /// What the status strip says while Windows refuses MDM's icon (#3409), and why it matters, on
+    /// hover: closing and minimizing leave the window on the taskbar, and nothing said so. Only
+    /// where the user has either hide the window. It goes by itself once the icon is there.
+    fn tray_refused(&self) -> Option<(String, String)> {
+        #[cfg(windows)]
+        let refused = self.tray.as_ref().is_some_and(|t| t.refused());
+        #[cfg(not(windows))]
+        let refused = false;
+        (refused && (self.settings.close_to_tray || self.settings.minimize_to_tray)).then(|| {
+            (
+                // i18n: the status strip under the list: Windows hasn't accepted MDM's icon for the notification area (system tray), so the window can't be hidden there
+                crate::i18n::t("No icon in the notification area").into(),
+                // i18n: tooltip of "No icon in the notification area"
+                crate::i18n::t("Windows hasn't accepted Mister Download Manager's icon for the notification area, so closing or minimizing the window leaves it on the taskbar. Mister Download Manager keeps trying. If the icon doesn't come, restart Windows Explorer in Task Manager, or sign out of Windows and in again.").into(),
+            )
+        })
     }
 
     /// The status strip's right side, in its half of `w` (`p` measures): a list file Import is
@@ -4068,7 +4126,7 @@ impl App {
                 let it = &self.items[*k];
                 list::matches_by(
                     &self.list,
-                    queued.contains(&it.id),
+                    queued.contains_key(&it.id),
                     status_group(it.status),
                     |c| self.cell(it, c).into(),
                 )
@@ -4076,13 +4134,21 @@ impl App {
             .collect()
     }
 
-    /// The downloads in a queue (the Q column's icon, its filter and its sort), worked out once
-    /// for all the rows.
-    fn queued_ids(&self) -> std::collections::HashSet<u64> {
-        self.queues
-            .iter()
-            .flat_map(|q| q.items.iter().copied())
-            .collect()
+    /// The downloads in a queue, each with its queue's place (the Q column's icon, its filter
+    /// and its sort), worked out once for all the rows.
+    fn queued_ids(&self) -> std::collections::HashMap<u64, usize> {
+        let mut at = std::collections::HashMap::new();
+        for (q, queue) in self.queues.iter().enumerate() {
+            for id in &queue.items {
+                at.entry(*id).or_insert(q);
+            }
+        }
+        at
+    }
+
+    /// Each queue's icon, in the queues' order.
+    fn queue_marks(&self) -> Vec<crate::queue::QueueMark> {
+        crate::queue::marks(self.queues.iter().map(|q| q.sync))
     }
 
     /// The rows the list draws ([`Self::shown_ids`]), every one made with its cells (the
@@ -4100,8 +4166,13 @@ impl App {
     }
 
     /// One download's row in the list.
-    /// `queued`: the downloads in a queue (worked out once for all the rows).
-    fn row(&self, it: &Item, queued: &std::collections::HashSet<u64>, running: usize) -> list::Row {
+    /// `queued`: [`Self::queued_ids`], worked out once for all the rows.
+    fn row(
+        &self,
+        it: &Item,
+        queued: &std::collections::HashMap<u64, usize>,
+        running: usize,
+    ) -> list::Row {
         // Every byte in (#736): no rate, as once it is complete.
         let receiving = it.live.is_some() && !it.past_last_byte();
         let extracting = self.extracts.extracting(it.id);
@@ -4118,7 +4189,10 @@ impl App {
             // A video before its first byte ("Starting..."): a turning ring, not a still icon.
             busy: !extracting && it.video_start().is_some() && it.list_downloaded() == 0,
             icon: file_icon(&it.file_name),
-            queued: queued.contains(&it.id),
+            queue: queued.get(&it.id).map(|q| {
+                let name = crate::i18n::t(&self.queues[*q].name).to_owned();
+                (self.queue_marks()[*q], name)
+            }),
             // A progress bar only while the download is in flight: a finished file is whole, and
             // a bar at 100% on every row would only add words to it (#1190).
             progress: it.list_fraction().filter(|frac| *frac < 1.0),
@@ -4155,7 +4229,7 @@ impl App {
     fn cell(&self, it: &Item, col: usize) -> String {
         match col {
             0 => it.file_name.clone(),
-            // The queue icon (Row::queued).
+            // The queue icon (Row::queue).
             1 => String::new(),
             2 => it.size.map_or(String::new(), model::size_list),
             list::STATUS => {
@@ -4305,7 +4379,7 @@ impl App {
         };
         let queued = self.queued_ids();
         let mut keyed: Vec<((f64, String), usize)> = shown
-            .map(|(k, i)| (sort_key(i, col, queued.contains(&i.id), asc), k))
+            .map(|(k, i)| (sort_key(i, col, queued.get(&i.id).copied(), asc), k))
             .collect();
         keyed.sort_by(|(ka, _), (kb, _)| {
             let ord = ka.0.total_cmp(&kb.0).then_with(|| ka.1.cmp(&kb.1));
@@ -4625,12 +4699,8 @@ impl App {
         // a download waits in is the point of Download later there.
         let ask = ask || (cfg!(target_os = "android") && self.queues.len() > 2);
         if ask && self.queue_pick.is_none() {
-            let queues = self
-                .queues
-                .iter()
-                .map(|q| (q.name.clone(), q.sync))
-                .collect();
-            self.queue_pick = Some((ids, dialogs::QueuePick::new(queues)));
+            let pick = dialogs::QueuePick::new(self.queue_choices(), self.last_queue());
+            self.queue_pick = Some((ids, pick));
         } else {
             self.queues[0].items.extend(ids);
             // The phone says where it went (the Queues tab has it).
@@ -4648,6 +4718,21 @@ impl App {
                     Vec::new(),
                 ));
             }
+        }
+        self.dirty = true;
+    }
+
+    /// The selection panel's answer: `ids` wait in queue `q`, which starts when `start` and is
+    /// offered first the next time (#3611).
+    fn queue_picked(&mut self, ids: Vec<u64>, q: usize, start: bool) {
+        self.settings.last_queue = Some(self.queues[q].name.clone());
+        for id in ids {
+            if !self.queues[q].items.contains(&id) {
+                self.queues[q].items.push(id);
+            }
+        }
+        if start {
+            self.start_queue(q);
         }
         self.dirty = true;
     }
@@ -6829,13 +6914,13 @@ impl App {
         if self.take_fresh_address(&url, &cmd, ctx) {
             return;
         }
-        if !self.duplicate_gate(&url, captured_name(&cmd), || {
+        if !self.duplicate_gate(&url, captured_name(&cmd), cmd.ask_first, || {
             Pending::Command(Box::new(cmd.clone()))
         }) {
             return;
         }
         // Options → Downloads → "Show start download dialog" off: start (or only queue) at once.
-        let skip_dialog = !self.settings.show_start_dialog;
+        let skip_dialog = !self.settings.show_start_dialog && !cmd.ask_first;
         if cmd.later || cmd.silent || skip_dialog {
             let guessed = cmd.name.is_none();
             let name = cmd
@@ -8403,6 +8488,7 @@ impl App {
                     ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
                 }
                 crate::dialogs::minimize(ctx, self.main_hwnd);
+                self.tray_owed = TrayOwed::Asked;
             }
             OnClose::Quit => {
                 tracing::info!("close: quitting");
@@ -8463,6 +8549,7 @@ impl App {
     fn show_window(&mut self, ctx: &egui::Context) {
         // Asked for (a second launch, the tray icon): no start with the session or browser to settle.
         self.tray_wait = None;
+        self.tray_owed = TrayOwed::No;
         #[cfg(target_os = "macos")]
         if self.hidden {
             crate::unix::macos_show_in_dock(true);
@@ -8588,10 +8675,19 @@ impl App {
             return;
         }
         self.tray_wait_checked = Some(Instant::now());
-        if self.tray.is_some() && self.tray_wait_icon.is_none() {
+        // Windows: still being handed to a busy Explorer (#3183): its time starts after that.
+        #[cfg(windows)]
+        let making = self.tray.as_ref().is_some_and(|t| !t.made());
+        #[cfg(not(windows))]
+        let making = false;
+        if self.tray.is_some() && !making && self.tray_wait_icon.is_none() {
             self.tray_wait_icon = Some(Instant::now());
         }
-        let icon = self.tray_wait_icon.map(|t| t.elapsed());
+        let icon = if making {
+            Some(Duration::ZERO)
+        } else {
+            self.tray_wait_icon.map(|t| t.elapsed())
+        };
         let since = started.elapsed();
         let shown = icon.is_some() && self.tray_icon() == crate::tray::Icon::There;
         let why = if self.tray_wait_browser {
@@ -8626,6 +8722,7 @@ impl App {
                 #[cfg(target_os = "macos")]
                 crate::unix::macos_show_in_dock(true);
                 self.hidden = false;
+                self.tray_owed = TrayOwed::Asked;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
                 ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
                 // X11 and XWayland: left maximized, maximized again once the window manager has
@@ -8653,9 +8750,12 @@ impl App {
                 self.tray_setup =
                     Some(crate::tray::Setup::start(ctx, self.settings.speed_limit_on));
             }
+            // Windows: made beside the window too, which never waits for Explorer (#3183); the
+            // icon's state is unknown until the shell has answered.
             #[cfg(not(target_os = "linux"))]
             {
                 self.tray = crate::tray::Tray::new(ctx, self.settings.speed_limit_on);
+                #[cfg(not(windows))]
                 if self.tray.is_some() {
                     tracing::info!("tray icon shown");
                 }
@@ -8674,6 +8774,10 @@ impl App {
                 }
                 crate::tray::Came::Failed => self.tray_setup = None,
             }
+        }
+        #[cfg(windows)]
+        if self.tray.as_ref().is_some_and(|t| t.failed()) {
+            self.tray = None;
         }
         if !crate::offscreen() {
             let spec = self
@@ -8776,14 +8880,31 @@ impl App {
         // back to the taskbar, minimized. Never on no answer, or while Explorer isn't running
         // (it gives the icon back as it starts again).
         #[cfg(windows)]
-        if self.hidden && self.tray_wait.is_none() && self.tray.as_ref().is_some_and(|t| t.rescue())
+        if self.hidden
+            && self.tray_wait.is_none()
+            && self.tray.as_ref().is_some_and(|t| t.refused())
         {
             tracing::info!(
                 "hidden, and the shell has no tray icon of MDM's: back in the taskbar, minimized"
             );
             self.hidden = false;
+            self.tray_owed = TrayOwed::Asked;
             ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
             ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+        }
+        // And once the shell takes the icon, a window that waits there for want of it goes where
+        // it belongs (#3409).
+        #[cfg(windows)]
+        if self.tray_owed != TrayOwed::No {
+            let minimized = ctx.input(|i| i.viewport().minimized == Some(true));
+            let there = self
+                .tray
+                .as_ref()
+                .is_some_and(|t| t.icon() == crate::tray::Icon::There);
+            if self.tray_owed.step(minimized, there) {
+                tracing::info!("the tray icon is there now: from the taskbar to it");
+                self.hide_to_tray(ctx);
+            }
         }
         // When the window was last focused, for Toggle below. Kept every frame:
         // by the time a tray click arrives the taskbar already took the focus.
@@ -17316,7 +17437,6 @@ impl App {
             Branch::Finished,
             |c| View::Finished(Some(c)),
         );
-        let stack = IconKey::Silk("page_white_stack");
         rows.push((
             row(
                 0,
@@ -17332,6 +17452,7 @@ impl App {
         ));
         if self.queues_open {
             // Every queue, the user's too (IDM lists them all here).
+            let marks = self.queue_marks();
             for (q, queue) in self.queues.iter().enumerate() {
                 let view = Some(View::Queue(q));
                 rows.push((
@@ -17340,8 +17461,8 @@ impl App {
                         label: queue.name.clone().into(),
                         expander: None,
                         selected: view == Some(cur),
-                        icon: stack.clone(),
-                        badge: queue.sync.then_some("tick"),
+                        icon: IconKey::Queue(marks[q]),
+                        badge: None,
                         count: None,
                     },
                     view,
@@ -17489,6 +17610,8 @@ impl App {
                 self.main_hwnd = Some(h);
                 ui.ctx().request_repaint();
             }
+            // Its icon in the size its screen's scale asks for, again on another screen.
+            crate::win32::keep_window_icons(crate::MAIN_TITLE);
             if !want || self.drawn_frame != Some(true) {
                 return full;
             }
@@ -18602,11 +18725,13 @@ impl App {
 
     /// Options → Downloads → "If a duplicate download link is added": true when adding `url`
     /// goes on now. 0 asks (`pending` waits), 1 adds it with a numbered name, 2 replaces the
-    /// download already there, 3 opens that one (finished) or resumes it.
+    /// download already there, 3 opens that one (finished) or resumes it. `always_ask`: asked
+    /// whatever Options says (`ipc::Command::ask_first`), so nothing is replaced or resumed.
     fn duplicate_gate(
         &mut self,
         url: &url::Url,
         name: Option<&str>,
+        always_ask: bool,
         pending: impl FnOnce() -> Pending,
     ) -> bool {
         let same = |i: &Item| {
@@ -18619,7 +18744,7 @@ impl App {
                     _ => true,
                 }
         };
-        match self.duplicate_of(same, false) {
+        match self.duplicate_of(same, always_ask) {
             DupStep::Add | DupStep::Replace(..) => true,
             DupStep::Existing(_) => false,
             DupStep::Ask(dup) => {
@@ -18741,7 +18866,7 @@ impl App {
         match pending {
             Pending::Command(cmd) => self.handle_command(*cmd, ctx),
             Pending::Url(new) => {
-                if self.duplicate_gate(&new.url, None, || {
+                if self.duplicate_gate(&new.url, None, false, || {
                     Pending::Url(dialogs::NewUrl {
                         url: new.url.clone(),
                         login: new.login.clone(),
@@ -19002,8 +19127,7 @@ impl App {
         let dt = self
             .drop_target
             .get_or_insert_with(|| crate::droptarget::DropTarget::new(pos));
-        let icon = egui::include_image!("../assets/icons/app/mdm-48.png");
-        for ev in dt.show(ctx, &icon) {
+        for ev in dt.show(ctx) {
             use crate::droptarget::Event;
             match ev {
                 Event::Drop(s) => self.dropped(vec![s], ctx),
@@ -20104,17 +20228,12 @@ impl App {
         let known: std::collections::HashSet<String> =
             self.items.iter().map(|i| i.url.to_string()).collect();
         // The Queue row (#2678) while Options → Downloads shows the queue selection panel for
-        // batch dialogs; the queue chosen last time at first.
+        // batch dialogs; the queue chosen last at first.
         let queues = self
             .settings
             .queue_panel_batch
             .then(|| self.queue_choices());
-        let remembered = self
-            .settings
-            .grabber_queue
-            .as_deref()
-            .and_then(|name| self.queues.iter().position(|q| q.name == name))
-            .unwrap_or(0);
+        let remembered = self.last_queue();
         let (downloads, s) = (&self.downloads, &self.settings);
         let grabber = self.grabber.get_or_insert_with(|| {
             let mut g = crate::grabber::Grabber::new(
@@ -20130,6 +20249,16 @@ impl App {
         grabber.set_queues(queues);
         grabber.set_one_folder(s.one_folder);
         grabber.add(found, source, |u| known.contains(u.as_str()));
+    }
+
+    /// The queue everything that asks for one offers first (#3611): the one chosen last, the
+    /// main download queue when none was or it is gone.
+    fn last_queue(&self) -> usize {
+        self.settings
+            .last_queue
+            .as_deref()
+            .and_then(|name| self.queues.iter().position(|q| q.name == name))
+            .unwrap_or(0)
     }
 
     /// The queues, as the queue pickers list them.
@@ -20190,7 +20319,7 @@ impl App {
     /// An address Add URL gave, as any download: the duplicate check, then Download File Info.
     fn open_added_url(&mut self, new: dialogs::NewUrl, ctx: &egui::Context) {
         let url = new.url.clone();
-        if self.duplicate_gate(&url, None, || {
+        if self.duplicate_gate(&url, None, false, || {
             Pending::Url(dialogs::NewUrl {
                 url: new.url.clone(),
                 login: new.login.clone(),
@@ -21207,14 +21336,7 @@ impl App {
                     if let Some((ids, _)) = self.queue_pick.take()
                         && q < self.queues.len()
                     {
-                        for id in ids {
-                            if !self.queues[q].items.contains(&id) {
-                                self.queues[q].items.push(id);
-                            }
-                        }
-                        if start {
-                            self.start_queue(q);
-                        }
+                        self.queue_picked(ids, q, start);
                         if phone::active(ctx) {
                             self.phone_snack = Some(crate::phonekit::Snack::new(
                                 crate::i18n::fmt(
@@ -21244,15 +21366,15 @@ impl App {
                 self.dirty = true;
             }
             let listed = d.take_listed();
-            // The queue chosen in the Queue row (#2678), for the next time.
+            // The queue chosen in the Queue row (#2678), offered first the next time.
             let chosen = d.queues().and_then(|q| q.name(d.queue)).map(str::to_owned);
             match outcome {
                 Outcome::Open => {}
                 Outcome::Closed => self.grabber = None,
                 Outcome::Done(grabbed) => {
                     self.grabber = None;
-                    if chosen.is_some() && self.settings.grabber_queue != chosen {
-                        self.settings.grabber_queue = chosen;
+                    if chosen.is_some() && self.settings.last_queue != chosen {
+                        self.settings.last_queue = chosen;
                     }
                     self.add_grabbed(grabbed);
                 }
@@ -22762,7 +22884,7 @@ struct ListRows<'a> {
     app: &'a App,
     /// The rows' downloads, as places in `app.items` ([`App::list_order`]).
     order: &'a [usize],
-    queued: std::collections::HashSet<u64>,
+    queued: std::collections::HashMap<u64, usize>,
     running: usize,
 }
 
@@ -24366,6 +24488,37 @@ mod at_login_tests {
         // No icon at all (the tray couldn't be made): the grace from the start.
         assert_eq!(at_login(TRAY_GRACE, None, false), AtLogin::Minimize);
         assert_eq!(at_login(s(60), None, true), AtLogin::Minimize);
+    }
+}
+
+#[cfg(test)]
+mod tray_owed_tests {
+    use super::TrayOwed;
+
+    /// #3409: closed or started with the session while Windows has no icon of MDM's, the window
+    /// waits minimized, and goes to the notification area once the icon is there.
+    #[test]
+    fn a_window_waiting_for_the_icon_goes_to_it_once() {
+        let mut owed = TrayOwed::Asked;
+        // Not minimized yet, even with the icon there: nothing is hidden under the user's eyes.
+        assert!(!owed.step(false, false));
+        assert!(!owed.step(false, true));
+        assert!(!owed.step(true, false));
+        assert_eq!(owed, TrayOwed::Minimized);
+        assert!(owed.step(true, true));
+        // Once: minimized again by hand later, it stays in the taskbar.
+        assert_eq!(owed, TrayOwed::No);
+        assert!(!owed.step(true, true));
+    }
+
+    /// Opened from the taskbar meanwhile, the window is the user's: the icon coming hides nothing.
+    #[test]
+    fn a_window_opened_meanwhile_is_left_alone() {
+        let mut owed = TrayOwed::Asked;
+        assert!(!owed.step(true, false));
+        assert!(!owed.step(false, false));
+        assert_eq!(owed, TrayOwed::No);
+        assert!(!owed.step(true, true));
     }
 }
 
@@ -26298,7 +26451,7 @@ mod mark_hook_tests {
                 Queue::new("Tonight", false),
             ];
             // The queue chosen last time comes chosen.
-            app.settings.grabber_queue = Some("Tonight".into());
+            app.settings.last_queue = Some("Tonight".into());
             app.show_import(crate::transfer::import(&pasted), "Pasted".into());
             let g = app.grabber.as_ref().unwrap();
             assert_eq!(g.links.len(), 2, "the torrent once");
@@ -26332,7 +26485,7 @@ mod mark_hook_tests {
     fn no_queue_row_without_the_queue_panel() {
         let mut app = app();
         app.settings.queue_panel_batch = false;
-        app.settings.grabber_queue = Some("Gone".into());
+        app.settings.last_queue = Some("Gone".into());
         app.show_import(
             crate::transfer::import("https://a.example.org/one.zip"),
             "Pasted".into(),
@@ -26340,6 +26493,111 @@ mod mark_hook_tests {
         let g = app.grabber.as_ref().unwrap();
         assert!(g.queues().is_none());
         assert_eq!(g.queue, 0);
+    }
+
+    /// The four queues of #3611's tests: the two there from the start and two of the user's.
+    fn four_queues() -> Vec<Queue> {
+        vec![
+            Queue::new("Main download queue", false),
+            Queue::new("Synchronization queue", true),
+            Queue::new("Tonight", false),
+            Queue::new("Archive parts", false),
+        ]
+    }
+
+    /// #3611: Download later offers the queue chosen last, not the main one again; so does Link
+    /// grabber, whose own choice counts for Download later too. Cancel changes nothing.
+    #[test]
+    fn download_later_offers_the_queue_chosen_last() {
+        let mut app = app();
+        app.queues = four_queues();
+        let offered = |app: &mut TestApp, id: u64| {
+            app.queue_later(vec![id], true);
+            let (ids, pick) = app.queue_pick.take().expect("asked");
+            (ids, pick.chosen())
+        };
+        let (ids, first) = offered(&mut app, 1);
+        assert_eq!(first, 0, "nothing chosen yet: the main queue");
+        app.queue_picked(ids, 1, false);
+        assert_eq!(app.queues[1].items, [1]);
+        // The next part of the archive: the queue just chosen. Left with Cancel: the same again.
+        assert_eq!(offered(&mut app, 2).1, 1, "after Synchronization queue");
+        let (ids, again) = offered(&mut app, 3);
+        assert_eq!(again, 1, "after a Cancel");
+        app.queue_picked(ids, 3, false);
+        app.show_import(
+            crate::transfer::import("https://a.example.org/one.zip"),
+            "Pasted".into(),
+        );
+        assert_eq!(app.grabber.as_ref().unwrap().queue, 3, "Link grabber");
+        // Back to the main queue, by choice.
+        let (ids, _) = offered(&mut app, 4);
+        app.queue_picked(ids, 0, false);
+        assert_eq!(offered(&mut app, 5).1, 0, "after the main queue");
+    }
+
+    /// #3611: the queue chosen last is there after a restart, wherever it stands in the list by
+    /// then; deleted, the main queue is offered. A download that isn't asked about goes to the
+    /// main queue as before, whatever was chosen last.
+    #[test]
+    fn the_queue_chosen_last_outlives_a_restart_and_a_deleted_queue() {
+        let mut app = app();
+        app.queues = four_queues();
+        app.queue_picked(vec![1], 3, false);
+        let saved = serde_json::to_string(&app.settings).unwrap();
+        let mut next = self::app();
+        next.settings = serde_json::from_str(&saved).unwrap();
+        next.queues = four_queues();
+        next.queues.remove(2);
+        next.queue_later(vec![2], true);
+        let (_, pick) = next.queue_pick.take().expect("asked");
+        assert_eq!(pick.chosen(), 2, "Archive parts, a place up");
+        // Not asked (the panel off in Options).
+        next.queue_later(vec![3], false);
+        assert_eq!(next.queues[0].items, [3]);
+        // Its queue deleted.
+        next.queues.remove(2);
+        next.queue_later(vec![4], true);
+        let (_, pick) = next.queue_pick.take().expect("asked");
+        assert_eq!(pick.chosen(), 0, "the main queue");
+    }
+
+    /// #3611: the list's Q column says which queue: each queue's own icon, the Categories pane's
+    /// too, and its name; sorted by it, the downloads come queue by queue.
+    #[test]
+    fn the_q_column_tells_the_queues_apart() {
+        let mut app = app();
+        app.queues = four_queues();
+        for k in 0..5u64 {
+            let url = url::Url::parse(&format!("https://a.example.org/{k}.zip")).unwrap();
+            app.items.push(Item::new(
+                k,
+                url,
+                PathBuf::from(format!("{k}.zip")),
+                Category::Compressed,
+            ));
+        }
+        // Downloads 0 to 3 in the last queue to the first; 4 in none.
+        for q in 0..4 {
+            app.queues[3 - q].items.push(q as u64);
+        }
+        let (ids, rows) = app.list_rows();
+        let marks: Vec<_> = rows.iter().map(|r| r.queue.as_ref().map(|q| q.0)).collect();
+        let want: Vec<_> = ids
+            .iter()
+            .map(|id| {
+                let q = app.queues.iter().position(|q| q.items.contains(id))?;
+                Some(app.queue_marks()[q])
+            })
+            .collect();
+        assert_eq!(marks, want, "{ids:?}");
+        let names: Vec<_> = rows
+            .iter()
+            .filter_map(|r| r.queue.as_ref().map(|q| q.1.as_str()))
+            .collect();
+        assert!(names.contains(&"Tonight") && names.contains(&"Archive parts"));
+        app.list.sort = Some((1, true));
+        assert_eq!(app.shown_ids(), [4, 3, 2, 1, 0]);
     }
 
     /// #2676: Tasks → Add batch download and a copied numbered address open Link grabber's
@@ -28716,8 +28974,8 @@ mod start_disk_tests {
     fn a_download_waiting_for_its_queue_is_listed_once_one_is_chosen() {
         let dir = tempfile::tempdir().unwrap();
         let mut app = app_with(vec![row(1, dir.path().join("a.bin"), Status::Queued)]);
-        let queues = vec![("Main download queue".to_owned(), false)];
-        app.queue_pick = Some((vec![1], dialogs::QueuePick::new(queues)));
+        let pick = dialogs::QueuePick::new(app.queue_choices(), 0);
+        app.queue_pick = Some((vec![1], pick));
         let phone = phone::active(&app.ui_ctx);
         assert!(app.awaiting_queue(1));
         assert_eq!(
@@ -30122,7 +30380,7 @@ mod fresh_address_tests {
         app.show_private_notice();
         assert!(app.notice.is_none());
         // The rows' marks: none on the normal one, kept on the private ones.
-        let none = std::collections::HashSet::new();
+        let none = std::collections::HashMap::new();
         let marks: Vec<Option<String>> = app
             .items
             .iter()
@@ -32386,6 +32644,47 @@ mod torrent_save_file_tests {
         app.handle_command(torrent_cmd("http://127.0.0.1:9/distro.torrent", true), &ctx);
         assert!(app.duplicate.is_some());
         assert_eq!(app.items.len(), 1);
+    }
+
+    /// #2173: a download another app on the phone handed over is asked about whatever Options
+    /// says: no start, no replacing or resuming the one already in the list.
+    #[test]
+    fn a_download_asked_first_never_starts_by_itself() {
+        let rt = &runtime();
+        let ctx = egui::Context::default();
+        let cmd = |ask_first| ipc::Command {
+            url: Some("http://127.0.0.1:9/a.bin".into()),
+            name: Some("a.bin".into()),
+            ask_first,
+            ..Default::default()
+        };
+        for duplicate_action in 0..=3 {
+            let dir = tempfile::tempdir().unwrap();
+            let mut app = test_app(
+                rt,
+                Settings {
+                    show_start_dialog: false,
+                    only_add_to_queue: true,
+                    duplicate_action,
+                    ..Settings::default()
+                },
+                &dir,
+            );
+            app.handle_command(cmd(true), &ctx);
+            assert_eq!(app.file_infos.len(), 1, "its window opens");
+            assert_eq!(app.file_infos[0].context.name.as_deref(), Some("a.bin"));
+            assert!(app.items.is_empty(), "nothing is added before the answer");
+            app.file_infos.clear();
+
+            // The same address in the list already: added with no window, as Options says.
+            app.handle_command(cmd(false), &ctx);
+            assert_eq!((app.items.len(), app.file_infos.len()), (1, 0));
+            let id = app.items[0].id;
+            app.handle_command(cmd(true), &ctx);
+            assert!(app.duplicate.is_some(), "asked (action {duplicate_action})");
+            assert_eq!(app.items.iter().map(|i| i.id).collect::<Vec<_>>(), [id]);
+            assert!(app.items[0].live.is_none() && app.file_infos.is_empty());
+        }
     }
 
     #[test]
