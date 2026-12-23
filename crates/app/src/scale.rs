@@ -132,10 +132,34 @@ fn test_screen() -> Option<Vec2> {
     })
 }
 
+#[cfg(test)]
+thread_local! {
+    /// The work areas (screen pixels) of the screens a test has, instead of this computer's.
+    pub(crate) static TEST_WORK_AREAS: std::cell::RefCell<Vec<Rect>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The one of [`TEST_WORK_AREAS`] nearest to `at`, in points as [`work_area`] gives it.
+#[cfg(test)]
+fn test_work_area(ctx: &egui::Context, at: Pos2) -> Option<Rect> {
+    let ppp = ctx.pixels_per_point();
+    let far = |r: &Rect| r.distance_sq_to_pos(at * ppp);
+    TEST_WORK_AREAS.with_borrow(|areas| {
+        areas
+            .iter()
+            .min_by(|a, b| far(a).total_cmp(&far(b)))
+            .map(|a| Rect::from_min_max(a.min / ppp, a.max / ppp))
+    })
+}
+
 /// The monitor's work area around `at` (the screen without the taskbar), in points of the
 /// window being drawn; none where the window manager doesn't say (native Wayland, macOS),
 /// or in an off-screen test run (its windows are far off the screens and must stay there).
 pub fn work_area(ctx: &egui::Context, at: Pos2) -> Option<Rect> {
+    #[cfg(test)]
+    if let Some(area) = test_work_area(ctx, at) {
+        return Some(area);
+    }
     if crate::offscreen() {
         return None;
     }

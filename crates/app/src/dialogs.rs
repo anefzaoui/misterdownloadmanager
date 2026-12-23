@@ -378,6 +378,21 @@ pub(crate) fn stack_after(ctx: &egui::Context, id: &str, before: egui::Id) {
 #[derive(Clone, Default)]
 struct Stack(Vec<(egui::Id, egui::Rect, u64)>);
 
+/// Whether the interface is right to left, for the download windows' places.
+fn stack_rtl() -> bool {
+    #[cfg(test)]
+    if let Some(rtl) = TEST_RTL.get() {
+        return rtl;
+    }
+    crate::i18n::rtl()
+}
+
+#[cfg(test)]
+thread_local! {
+    /// A test's own direction: the interface language is shared by every test.
+    static TEST_RTL: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+}
+
 /// The space between download windows in the stack, and from the work area's edges, in points.
 const STACK_GAP: f32 = 8.0;
 
@@ -483,7 +498,7 @@ impl Stack {
         remembered: Option<Pos2>,
     ) -> Option<Pos2> {
         let ppp = ctx.pixels_per_point();
-        let rtl = crate::i18n::rtl();
+        let rtl = stack_rtl();
         let taken = Self::others(ctx, key);
         // Less what a window of its kind was found smaller than its estimate (Windows,
         // `settle`): the columns and rows then line up with the windows already settled, the
@@ -588,7 +603,7 @@ impl Stack {
             * ctx.pixels_per_point();
         let size = at.size() + vec2(0.0, grow);
         let taken = Self::others(ctx, key);
-        let rtl = crate::i18n::rtl();
+        let rtl = stack_rtl();
         // In the bottom trailing corner of the place it was given: `place` gave it room for the
         // size it would have with a frame as large as any, and Windows 10's is smaller. Kept at
         // that place's top leading corner, it left larger gaps than meant to the windows beside
@@ -10405,6 +10420,325 @@ mod tests {
             (centred, centred),
             "off: over the main window, as before"
         );
+    }
+
+    /// A test's desktop for the download windows: the screens' work areas (`areas`, the main
+    /// window's first) and the main window, in screen pixels, at the display scale `ppp`.
+    struct Desk {
+        ctx: egui::Context,
+        areas: Vec<egui::Rect>,
+        ppp: f32,
+        rtl: bool,
+    }
+
+    impl Drop for Desk {
+        fn drop(&mut self) {
+            crate::scale::TEST_WORK_AREAS.set(Vec::new());
+            TEST_RTL.set(None);
+        }
+    }
+
+    /// A progress window's client with its details hidden, and Download complete's, in points.
+    const PROGRESS: [f32; 2] = [548.0, 412.0];
+    const COMPLETE: [f32; 2] = [455.0, 215.0];
+
+    impl Desk {
+        fn new(areas: &[egui::Rect], main: egui::Rect, ppp: f32, rtl: bool) -> Desk {
+            let ctx = egui::Context::default();
+            let mut input = egui::RawInput::default();
+            input
+                .viewports
+                .entry(ViewportId::ROOT)
+                .or_default()
+                .native_pixels_per_point = Some(ppp);
+            ctx.run_ui(input, |_| {}).textures_delta.clear();
+            assert_eq!(ctx.pixels_per_point(), ppp);
+            let points = egui::Rect::from_min_max(main.min / ppp, main.max / ppp);
+            ctx.data_mut(|d| d.insert_temp(egui::Id::unique(MAIN_RECT), (points, 1.0_f32)));
+            let desk = Desk {
+                ctx,
+                areas: areas.to_vec(),
+                ppp,
+                rtl,
+            };
+            desk.sit_at();
+            desk
+        }
+
+        /// One screen, 48 points of it the taskbar's, the main window in its middle.
+        fn one(w: f32, h: f32, ppp: f32, rtl: bool) -> Desk {
+            let area = egui::Rect::from_min_size(Pos2::ZERO, vec2(w, h - 48.0 * ppp));
+            let main = egui::Rect::from_center_size(area.center(), area.size() * 0.6);
+            Desk::new(&[area], main, ppp, rtl)
+        }
+
+        /// This desktop's screens and direction are the ones the code under test sees.
+        fn sit_at(&self) {
+            crate::scale::TEST_WORK_AREAS.set(self.areas.clone());
+            TEST_RTL.set(Some(self.rtl));
+        }
+
+        /// A window's client in points, made no larger than the screen as its owner does, and its
+        /// whole size with its frame, in screen pixels.
+        fn size(&self, client: [f32; 2]) -> ([f32; 2], egui::Vec2) {
+            let frame = crate::scale::frame(&self.ctx);
+            let room = self.areas[0].size() / self.ppp - frame;
+            let c = crate::scale::fit(vec2(client[0], client[1]), Some(room));
+            ([c.x, c.y], (c + frame) * self.ppp)
+        }
+
+        /// Opens a window: where it is, in screen pixels.
+        fn open(&self, key: egui::Id, kind: &str, client: [f32; 2]) -> egui::Rect {
+            let (client, whole) = self.size(client);
+            let p = place(&self.ctx, key, client, Some((kind, 0.0))).unwrap();
+            egui::Rect::from_min_size(p * self.ppp, whole)
+        }
+
+        fn open_many(&self, n: usize, kind: &str, client: [f32; 2]) -> Vec<egui::Rect> {
+            (0..n)
+                .map(|k| self.open(egui::Id::unique(("desk", kind, k)), kind, client))
+                .collect()
+        }
+
+        /// Where a dialog of `client` opens on its own: centred over the main window.
+        fn centred(&self, client: [f32; 2]) -> Pos2 {
+            let (client, _) = self.size(client);
+            place(
+                &self.ctx,
+                egui::Id::unique(("desk-dialog", client[0] as i32)),
+                client,
+                None,
+            )
+            .unwrap()
+                * self.ppp
+        }
+
+        fn step(&self) -> f32 {
+            (CASCADE_STEP * self.ppp).round()
+        }
+
+        /// Every window inside one of the screens, and none exactly over another.
+        fn assert_apart(&self, w: &[egui::Rect], what: &str) {
+            for (i, r) in w.iter().enumerate() {
+                assert!(
+                    self.areas.iter().any(|a| a.expand(1.0).contains_rect(*r)),
+                    "{what}: window {i} at {r:?} leaves the screen"
+                );
+                for (j, o) in w[..i].iter().enumerate() {
+                    assert!(
+                        (r.min - o.min).length() > 1.0,
+                        "{what}: window {i} exactly over window {j} at {r:?}"
+                    );
+                }
+            }
+        }
+
+        /// Each window of `w` (in the order they opened, the newest in front) shows enough of its
+        /// title bar to see and click it: 12 points of it at least.
+        fn assert_titles_show(&self, w: &[egui::Rect], what: &str) {
+            for (i, r) in w.iter().enumerate() {
+                let y = r.min.y + 8.0 * self.ppp;
+                let seen = (0..r.width() as i32)
+                    .map(|x| egui::pos2(r.min.x + x as f32 + 0.5, y))
+                    .filter(|p| w[i + 1..].iter().all(|over| !over.contains(*p)))
+                    .count();
+                assert!(
+                    seen as f32 >= 12.0 * self.ppp,
+                    "{what}: {seen} px of window {i}'s title bar can be seen"
+                );
+            }
+        }
+    }
+
+    /// The desktops a cascade is tried on: a small screen, a common one, and the main window on
+    /// one to the left of the primary and higher (negative coordinates).
+    fn desks(ppp: f32, rtl: bool) -> Vec<(&'static str, Desk)> {
+        let left = egui::Rect::from_min_max(
+            egui::pos2(-1920.0, -300.0),
+            egui::pos2(0.0, 780.0 - 48.0 * ppp),
+        );
+        let primary = egui::Rect::from_min_size(Pos2::ZERO, vec2(1920.0, 1080.0 - 48.0 * ppp));
+        let on_left = egui::Rect::from_center_size(left.center(), vec2(1000.0, 600.0));
+        vec![
+            ("1366 x 768", Desk::one(1366.0, 768.0, ppp, rtl)),
+            ("1920 x 1080", Desk::one(1920.0, 1080.0, ppp, rtl)),
+            (
+                "the left screen",
+                Desk::new(&[left, primary], on_left, ppp, rtl),
+            ),
+        ]
+    }
+
+    /// `n` windows of `kind` opened one after the other on each of [`desks`].
+    fn cascade_of(n: usize) {
+        for rtl in [false, true] {
+            for ppp in [1.0, 1.25, 2.0] {
+                for (kind, client) in [("progress", PROGRESS), ("complete", COMPLETE)] {
+                    for (screen, desk) in desks(ppp, rtl) {
+                        desk.sit_at();
+                        let what = format!("{n} {kind} at {ppp} on {screen}, rtl {rtl}");
+                        let first = desk.centred(client);
+                        let w = desk.open_many(n, kind, client);
+                        assert!(
+                            (w[0].min - first).length() <= 1.5,
+                            "{what}: the first at {:?}, not centred at {first:?}",
+                            w[0].min
+                        );
+                        desk.assert_apart(&w, &what);
+                        let step = desk.step();
+                        let along = vec2(if rtl { -step } else { step }, step);
+                        let next = egui::Rect::from_min_size(w[0].min + along, w[0].size());
+                        let room = desk.areas[0].contains_rect(next);
+                        if n > 1 && room {
+                            assert!(
+                                (w[1].min - next.min).length() <= 1.0,
+                                "{what}: the second at {:?}, not {:?}",
+                                w[1].min,
+                                next.min
+                            );
+                        }
+                        // At 200 % these screens have no room for 8 or 30 title bars.
+                        if ppp < 2.0 || (n <= 2 && room) {
+                            desk.assert_titles_show(&w, &what);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Download windows cascade unless told otherwise: the first centred over the main window,
+    /// each next one a step further down and to the trailing side, every title bar in sight; at
+    /// the screen's edge the cascade begins again beside its first place. None leaves the screen
+    /// or lies exactly over another.
+    #[test]
+    fn one_download_window_opens_over_the_main_window() {
+        cascade_of(1);
+    }
+
+    #[test]
+    fn two_download_windows_open_a_step_apart() {
+        cascade_of(2);
+    }
+
+    #[test]
+    fn eight_download_windows_cascade() {
+        cascade_of(8);
+    }
+
+    #[test]
+    fn thirty_download_windows_cascade() {
+        cascade_of(30);
+    }
+
+    /// A window closed in the middle of the cascade: the next one to open takes its place, and
+    /// the others stay where they are. All closed, the next begins at the first place again.
+    #[test]
+    fn a_freed_place_in_the_cascade_is_used_again() {
+        let desk = Desk::one(1920.0, 1080.0, 1.25, false);
+        let first = desk.centred(PROGRESS);
+        let w = desk.open_many(5, "progress", PROGRESS);
+        assert!((w[0].min - first).length() <= 1.5, "{:?}", w[0].min);
+        desk.assert_titles_show(&w, "five");
+        let key = |k: usize| egui::Id::unique(("desk", "progress", k));
+        forget_place(&desk.ctx, key(2));
+        let again = egui::Id::unique("desk-again");
+        assert_eq!(desk.open(again, "progress", PROGRESS), w[2]);
+        for k in [0, 1, 3, 4] {
+            assert_eq!(desk.open(key(k), "progress", PROGRESS), w[k], "window {k}");
+        }
+        // The first place, freed while the others are open.
+        forget_place(&desk.ctx, key(0));
+        assert_eq!(desk.open(key(0), "progress", PROGRESS), w[0]);
+        for k in [key(0), key(1), again, key(3), key(4)] {
+            forget_place(&desk.ctx, k);
+        }
+        assert_eq!(desk.open_many(2, "progress", PROGRESS), w[..2]);
+    }
+
+    /// Windows of both kinds in one cascade: none hides another's title bar, whichever opens
+    /// first (a progress window is wider and taller than Download complete).
+    #[test]
+    fn both_kinds_of_download_window_share_the_cascade() {
+        for rtl in [false, true] {
+            let desk = Desk::one(1366.0, 768.0, 1.0, rtl);
+            let first = desk.centred(COMPLETE);
+            let w: Vec<_> = (0..8)
+                .map(|k| {
+                    let key = egui::Id::unique(("mixed", k));
+                    if k % 3 == 2 {
+                        desk.open(key, "progress", PROGRESS)
+                    } else {
+                        desk.open(key, "complete", COMPLETE)
+                    }
+                })
+                .collect();
+            let what = format!("both kinds, rtl {rtl}");
+            assert!((w[0].min - first).length() <= 1.5, "{what}: {:?}", w[0].min);
+            desk.assert_apart(&w, &what);
+            desk.assert_titles_show(&w, &what);
+        }
+    }
+
+    /// In the cascade, Download complete opens where its own progress window was: the title bar
+    /// stays where the user saw it.
+    #[test]
+    fn download_complete_takes_its_progress_windows_place_in_the_cascade() {
+        for rtl in [false, true] {
+            let desk = Desk::one(1920.0, 1080.0, 1.0, rtl);
+            let w = desk.open_many(3, "progress", PROGRESS);
+            stack_after(
+                &desk.ctx,
+                "complete-7",
+                egui::Id::unique(("desk", "progress", 1_usize)),
+            );
+            let done = egui::Id::unique(("dialog-pos", "complete-7"));
+            let r = desk.open(done, "complete", COMPLETE);
+            assert_eq!(r.min, w[1].min, "rtl {rtl}");
+        }
+    }
+
+    /// A kind of window the user moved near the screen's edge: the next ones begin there, inside
+    /// the screen and apart; the kind they never moved still begins over the main window.
+    #[test]
+    fn the_cascade_begins_where_the_user_left_a_window_near_an_edge() {
+        for rtl in [false, true] {
+            let desk = Desk::one(1366.0, 768.0, 1.0, rtl);
+            let (_, whole) = desk.size(PROGRESS);
+            let corner = desk.areas[0].max - whole - vec2(5.0, 5.0);
+            let at = egui::pos2(if rtl { 5.0 } else { corner.x }, corner.y);
+            seed_download_places(
+                &desk.ctx,
+                &[("progress".to_owned(), [at.x as i32, at.y as i32])],
+            );
+            let first = desk.centred(COMPLETE);
+            let done = desk.open_many(1, "complete", COMPLETE);
+            assert!(
+                (done[0].min - first).length() <= 1.5,
+                "never moved: over the main window, not {:?}",
+                done[0].min
+            );
+            let w = desk.open_many(8, "progress", PROGRESS);
+            assert_eq!(w[0].min, at, "rtl {rtl}");
+            desk.assert_apart(&w, "near the corner");
+            desk.assert_titles_show(&w, "near the corner");
+        }
+    }
+
+    /// Side by side, chosen in Options: from the bottom corner, none over another.
+    #[test]
+    fn side_by_side_keeps_download_windows_whole_in_the_corner() {
+        for (rtl, corner_x) in [(false, 1912.0), (true, 8.0)] {
+            let desk = Desk::one(1920.0, 1080.0, 1.0, rtl);
+            publish_stacking(&desk.ctx, true);
+            let w = desk.open_many(8, "complete", COMPLETE);
+            desk.assert_apart(&w, "side by side");
+            let edge = if rtl { w[0].min.x } else { w[0].max.x };
+            assert_eq!((edge, w[0].max.y), (corner_x, 1024.0));
+            for (i, r) in w.iter().enumerate() {
+                assert!(crate::scale::apart(*r, &w[..i], 8.0), "{i}: {r:?}");
+            }
+        }
     }
 
     /// #2728: a download window the user moved: the next window of its kind opens where they
