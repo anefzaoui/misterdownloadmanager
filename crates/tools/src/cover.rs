@@ -92,7 +92,7 @@ pub fn largest_first(info: &serde_json::Value) -> Vec<String> {
         .filter_map(|t| {
             let side = |k: &str| t.get(k).and_then(serde_json::Value::as_f64);
             let area = side("width")? * side("height")?;
-            Some((t.get("url")?.as_str()?, area)).filter(|_| area > 0.0)
+            (area > 0.0).then_some((t.get("url")?.as_str()?, area))
         })
         .collect();
     if out.iter().all(|u| sizes.contains_key(u.as_str())) {

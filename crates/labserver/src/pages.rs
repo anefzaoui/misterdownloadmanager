@@ -604,19 +604,27 @@ pub(crate) async fn ytmini() -> Response {
 }
 
 /// `/pictured?pic=no`: a video's page as a video site writes it (#3524): the page names its video
-/// and its picture (`og:video`, `og:image`: `/assets/picture.webp`), and its player plays from a
-/// MediaSource (blob:), so the video is looked up by the page's address. `pic=no` leaves the
-/// picture out.
-pub(crate) async fn pictured(RawQuery(q): RawQuery) -> Response {
+/// and its picture (`og:video`, `og:image`: `/assets/picture.webp`, whole addresses, as sites
+/// give them), and its player plays from a MediaSource (blob:), so the video is looked up by the
+/// page's address. `pic=no` leaves the picture out.
+pub(crate) async fn pictured(RawQuery(q): RawQuery, headers: HeaderMap) -> Response {
     let picture = !pairs(q).iter().any(|(k, v)| k == "pic" && v == "no");
+    let host = headers
+        .get(header::HOST)
+        .and_then(|h| h.to_str().ok())
+        .unwrap_or("127.0.0.1");
+    let named = |property: &str, content: &str| {
+        format!(
+            "<meta property=\"{property}\" content=\"{}\">",
+            esc(content)
+        )
+    };
     let mut body = head("The Pictured Film");
-    body += &format!(
-        "<meta property=og:title content=\"The Pictured Film\">\
-         <meta property=og:video content=\"{}\"><meta property=og:video:type content=video/mp4>",
-        esc(DECLARED_FILM)
-    );
+    body += &named("og:title", "The Pictured Film");
+    body += &named("og:video", &format!("http://{host}{DECLARED_FILM}"));
+    body += &named("og:video:type", "video/mp4");
     if picture {
-        body += "<meta property=og:image content=/assets/picture.webp>";
+        body += &named("og:image", &format!("http://{host}/assets/picture.webp"));
     }
     body += "<video id=player width=640 height=360 controls></video>\
              <script>document.getElementById('player').src=\
