@@ -363,8 +363,8 @@ right-to-left window.
 **Videos, galleries and torrents**
 
 - **Downloads videos** from web pages: pick the quality, the sound language, the subtitles (or
-  only the subtitles, in one click, from the window or the browser's button), a part of the
-  video, MP4 or MKV; playlists named from a template (a video opened from a playlist asks: this
+  only the subtitles, or only the thumbnail, in one click, from the window or the browser's
+  button), a part of the video, MP4 or MKV; playlists named from a template (a video opened from a playlist asks: this
   video or the whole playlist); a thumbnail as the cover
   ([how](docs/video.md)). Videos that need you signed in use your browser's cookies or a
   `cookies.txt`, which never leave your computer. **Image galleries** come with gallery-dl.
@@ -431,7 +431,8 @@ right-to-left window.
 - **Through your VPN only**, if you want: hold every download to one network adapter, with a kill
   switch, and choose an encrypted DNS.
 - **Stays out of your way**: pop-ups wait while a full-screen game, video or presentation is on;
-  a long list of 10,000 downloads still scrolls smoothly.
+  a long list of 10,000 downloads still scrolls smoothly; and it runs **without its tray icon** if
+  you'd rather ([how](docs/options-general.md#tray-icon)).
 - **Day and dark mode, and themes**: Classic, Native, High contrast, Metro, Adwaita, Breeze, Luna,
   Aero, Aqua and Emerald, or your own in a text file ([how](docs/themes.md)). 87 languages, and a
   portable version for USB sticks.
