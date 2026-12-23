@@ -7207,7 +7207,9 @@ thumb.addEventListener("mouseleave", () => { preview.classList.add("off"); docum
       const menuOf = async (address) => {
         await s.navigate(`${LAB}${address}`);
         const v = await until("the player's box", 10000, () => rect(s, "#player"));
-        if (!(await hover(s, v))) throw new Error(`no button over the player (${address})`);
+        // Its answer from MDM can take longer than hover() waits: the browser starts the host for
+        // it, 15 seconds on a busy computer.
+        await until(`the button over the player (${address})`, 60000, () => hover(s, v));
         await clickArrow(s);
         return until(`the menu, its look-up ended (${address})`, 60000, async () => {
           const p = await s.picks("open");

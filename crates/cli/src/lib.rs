@@ -1931,10 +1931,6 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
             if let Some(d) = &declared {
                 eprintln!("{}", declared_note(d));
             }
-            let (address, browser) = match &declared {
-                Some(d) => (d.address.clone(), d.browser(&Default::default())),
-                None => (url.clone(), Default::default()),
-            };
             let ffmpeg = mdm_tools::ffmpeg::installed_or_bundled(&dir).map(|f| f.exe);
             // The qualities Download video lists for it (#1240), and the one it starts on, or
             // the height asked's nearest.
@@ -1942,6 +1938,10 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
             let format = match format {
                 Some(f) => f,
                 None => pick_quality(&v, &choices, quality, ffmpeg.is_some(), json)?,
+            };
+            let (address, browser) = match declared.as_ref().filter(|d| d.serves(&format)) {
+                Some(d) => (d.address.clone(), d.browser(&Default::default())),
+                None => (url.clone(), Default::default()),
             };
             let container = video_container(container, ffmpeg.is_some(), &format)?;
             // A stem no file in the folder has, whatever the extension: yt-dlp takes any
