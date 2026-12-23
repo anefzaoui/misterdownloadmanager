@@ -1327,7 +1327,7 @@ impl VideoDialog {
         let declared = self
             .declared
             .as_ref()
-            .filter(|_| self.looked_up == self.page.trim())
+            .filter(|d| self.looked_up == self.page.trim() && d.serves(&c.selector))
             .and_then(|d| Some((url::Url::parse(&d.address).ok()?, d)));
         let (page, context) = match declared {
             Some((address, d)) => (address, declared_context(&self.context(), d)),
@@ -5981,6 +5981,7 @@ mod tests {
             address: "https://player.vimeo.com/video/1244858801".into(),
             page: page.into(),
             name: Some("Before".into()),
+            page_pictured: true,
         });
         let added = |d: &VideoDialog| match d.added() {
             Some(VideoOut::One(add)) => add,
@@ -5994,6 +5995,13 @@ mod tests {
         assert_eq!(add.context.referer.as_deref(), Some(page));
         assert_eq!(add.context.user_agent.as_deref(), Some("UA"));
         assert_eq!(add.context.cookies, None);
+        // The picture only the page has (#3524): the page itself, asked as the browser did.
+        let film = d.chosen;
+        d.video.as_mut().unwrap().1[film].selector = mdm_tools::resolve::THUMB_ONLY.into();
+        let add = added(&d);
+        assert_eq!(add.page.as_str(), page);
+        assert_eq!(add.context.cookies.as_deref(), Some("session=1"));
+        d.video.as_mut().unwrap().1[film].selector = "22".into();
         // An address edited since: that address, as typed.
         d.page = "https://films.example/films/other".into();
         let add = added(&d);
