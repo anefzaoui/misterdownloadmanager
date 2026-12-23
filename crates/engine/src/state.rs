@@ -101,31 +101,18 @@ impl ResumeState {
     }
 
     /// The newest whole state of the two slots, `path` (the first) and its [`alt_of`]; a torn
-    /// one is never taken, the other then is.
+    /// one is never taken, the other then is. A second slot that is there but can't be read is an
+    /// error: it may hold the newer save, and going on from the older one fetches again what came
+    /// between them.
     pub fn load(path: &Path) -> Result<Self, String> {
         let s0 = read_if_there(path).map_err(|e| format!("{}: {e}", path.display()))?;
-        // A second slot that can't be read is as good as a torn one: the first is taken alone.
-        // When that one is torn too, the error says why the second couldn't be read.
         let alt = alt_of(path);
-        let s1 = read_if_there(&alt);
-        let unread = s1
-            .as_ref()
-            .err()
-            .filter(|_| s0.is_some())
-            .map(|e| format!("{}: {e}", alt.display()));
-        let (at, mut s) = pick(path, s0, s1.ok().flatten()).map_err(|why| unread.unwrap_or(why))?;
-        // What this process wrote last is no longer trusted: something else may have saved since
-        // (the CLI's `resume`), or torn the slot it wrote, so the next save looks at the slots
-        // again. But a state from before slots reads as newest until this version's own save
-        // replaces it: then what this process wrote last stays, as it knows which save came last.
-        {
-            let mut known = newest();
-            if at.legacy {
-                known.entry(path.to_owned()).or_insert(at);
-            } else {
-                known.remove(path);
-            }
-        }
+        // Without a first slot there is no state, whatever the second is.
+        let s1 = match s0 {
+            Some(_) => read_second(&alt).map_err(|e| format!("{}: {e}", alt.display()))?,
+            None => Second::Absent,
+        };
+        let (at, mut s) = pick(path, s0, s1)?;
         if let Some(v) = s.legacy_validator.take()
             && s.validators == Validators::default()
         {
@@ -138,6 +125,11 @@ impl ResumeState {
                 s.version
             ));
         }
+        // What was just read replaces what this process knew: something else may have saved since
+        // its own last save (the CLI's `resume`), or torn the slot it wrote. The next save then
+        // needn't read both slots again, a whole read followed by a write, which is what
+        // anti-ransomware tools count.
+        newest().insert(path.to_owned(), at);
         Ok(s)
     }
 
@@ -157,14 +149,38 @@ impl ResumeState {
     /// Write as is (its segments must already be on disk), into the slot not holding the
     /// newest state, so a save cut short leaves that one whole: `path` (the first slot) or its
     /// [`alt_of`]. With no whole state there, the save goes to the first, after removing a second
-    /// slot an earlier download left; a file of someone else's at the second slot's name is an
-    /// error. A new download over a whole state still there goes on from its save number: its
-    /// callers make sure none is (a free name, [`crate::naming::unique_path`]; a state taken up
-    /// only for its own URL; a stream removing the state first).
+    /// slot an earlier download left. Where the second can't be used (a file of someone else's has
+    /// its name, or it can't be opened), the first is replaced whole instead. A new download over a
+    /// whole state still there goes on from its save number: its callers make sure none is (a free
+    /// name, [`crate::naming::unique_path`]; a state taken up only for its own URL; a stream
+    /// removing the state first).
     ///
-    /// One writer per path: the slot this process wrote last is taken as the newest, so two
-    /// writing one download's state at once may each write over the other's newest.
+    /// Over a state from before slots, which wins over any second slot, both are written, the
+    /// second first: the save counts once this returns, and one cut short leaves the old state or
+    /// this one.
+    ///
+    /// One writer per path: the slot this process read or wrote last is taken as the newest, so
+    /// two writing one download's state at once may each write over the other's newest.
     pub fn write(&self, path: &Path) -> io::Result<()> {
+        if self.write_next(path)? {
+            self.write_first(path)?;
+        }
+        Ok(())
+    }
+
+    /// This state, as [`ResumeState::write`] last wrote it, in the first slot too, when that save
+    /// went to the second: an MDM from before slots reads only the first, and one going back to
+    /// it then goes on from this save, not the one before.
+    pub fn write_first(&self, path: &Path) -> io::Result<()> {
+        if newest().get(path).is_some_and(|n| n.slot == 1) {
+            self.write_next(path)?;
+        }
+        Ok(())
+    }
+
+    /// One save of [`ResumeState::write`], into one slot: true when the newest state before it
+    /// was from before slots, which still wins over a second slot.
+    fn write_next(&self, path: &Path) -> io::Result<bool> {
         // The states' own folder (Android's), made again if something removed it since.
         if let Some(dir) = states_dir()
             && path.parent() == Some(dir)
@@ -173,45 +189,52 @@ impl ResumeState {
             std::fs::create_dir_all(dir)?;
         }
         let alt = alt_of(path);
-        let slot_file = |slot: u8| if slot == 0 { path } else { alt.as_path() };
         let known = newest().get(path).copied();
         let now = match known {
-            // Unless something removed that slot unseen since.
-            Some(n) if slot_file(n.slot).exists() => Some(n),
-            _ => pick(path, read_if_there(path)?, read_if_there(&alt)?)
+            // Unless something removed that slot unseen since, or the first, without which the
+            // second is no state: a new download there must not count it as its own.
+            Some(n) if path.exists() && (n.slot == 0 || alt.exists()) => Some(n),
+            _ => pick(path, read_if_there(path)?, read_second(&alt)?)
                 .ok()
                 .map(|(n, _)| n),
         };
-        // After a state from before slots (slot 0, save number 0): the second slot, save 1.
-        let (slot, seq) = now.map_or((0, 1), |n| (1 - n.slot, n.seq + 1));
+        let seq = now.map_or(1, |n| n.seq + 1);
         let bytes = encode_slot(self, seq)?;
-        let at_alt = if now.is_none() || slot == 1 {
-            alt_there(&alt)?
-        } else {
-            None
+        let slot = match now {
+            None => {
+                // An earlier download's: its save number must not win over this one's.
+                remove_own_alt(&alt)?;
+                put(path, &bytes)?;
+                0
+            }
+            Some(n) if n.slot == 1 => {
+                put(path, &bytes)?;
+                0
+            }
+            Some(_) => {
+                let second = match alt_there(&alt) {
+                    Ok(Some(false)) => Err(io::Error::other("a file MDM didn't make")),
+                    Ok(_) => put(&alt, &bytes),
+                    Err(e) => Err(e),
+                };
+                match second {
+                    Ok(()) => 1,
+                    // The first slot holds the newest state, so it is never written in place:
+                    // replaced whole, it holds that one or this one at any moment.
+                    Err(_) => {
+                        craft_atomic::atomic_write(path, &bytes)?;
+                        0
+                    }
+                }
+            }
         };
-        if at_alt == Some(false) {
-            return Err(io::Error::other(format!(
-                "{}: a file MDM didn't make",
-                alt.display()
-            )));
-        }
-        // An earlier download's: its save number must not win over this one's.
-        if now.is_none()
-            && at_alt == Some(true)
-            && let Err(e) = std::fs::remove_file(&alt)
-            && e.kind() != io::ErrorKind::NotFound
-        {
-            return Err(e);
-        }
-        put(slot_file(slot), &bytes)?;
         let saved = Newest {
             slot,
             seq,
             legacy: false,
         };
         newest().insert(path.to_owned(), saved);
-        Ok(())
+        Ok(now.is_some_and(|n| n.legacy))
     }
 
     /// Bytes already on disk.
@@ -481,9 +504,8 @@ fn decode_slot(bytes: &[u8]) -> Slot {
     }
 }
 
-/// Where a download's newest state is, by its first slot's path: as this process last wrote it
-/// (until [`ResumeState::load`] looks at the slots, which may have changed since), or a state from
-/// before slots found in the first. The next save goes to the other slot; without an entry, it
+/// Where a download's newest state is, by its first slot's path: as this process last read
+/// ([`ResumeState::load`]) or wrote it. The next save goes to the other slot; without an entry, it
 /// reads both slots first.
 static NEWEST: LazyLock<Mutex<HashMap<PathBuf, Newest>>> = LazyLock::new(Default::default);
 
@@ -492,7 +514,8 @@ static NEWEST: LazyLock<Mutex<HashMap<PathBuf, Newest>>> = LazyLock::new(Default
 struct Newest {
     /// 0 for the first slot (`.mdm.json`), 1 for the second (`.mdm.alt`).
     slot: u8,
-    /// Its save number.
+    /// Its save number; for a state from before slots, which has none, the second slot's (0
+    /// without one), so the next save's is higher than both.
     seq: u64,
     /// A state from before slots, in the first slot.
     legacy: bool,
@@ -502,92 +525,148 @@ fn newest() -> MutexGuard<'static, HashMap<PathBuf, Newest>> {
     NEWEST.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// `f`, tried again a few times while another program holds the file a moment (a sync client, a
+/// scanner; Windows), as the rename that replaced a state was.
+fn while_held<T>(mut f: impl FnMut() -> io::Result<T>) -> io::Result<T> {
+    let mut got = None;
+    craft_atomic::retry_rename(craft_atomic::RenameRetry::platform(), || {
+        got = Some(f()?);
+        Ok(())
+    })?;
+    got.ok_or_else(|| io::Error::other("nothing read"))
+}
+
 /// The file's bytes; None when there is none.
 fn read_if_there(path: &Path) -> io::Result<Option<Vec<u8>>> {
-    match std::fs::read(path) {
+    match while_held(|| std::fs::read(path)) {
         Ok(bytes) => Ok(Some(bytes)),
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(e),
     }
 }
 
-/// Whether bytes at a second slot's name are a slot MDM wrote ([`encode_slot`]), whole or torn
-/// (or empty).
-fn ours_at_alt(bytes: &[u8]) -> bool {
-    bytes.is_empty() || bytes.starts_with(SLOT_START)
+/// What is at the second slot's name.
+enum Second {
+    Absent,
+    /// A file MDM didn't make, or no plain file.
+    NotOurs,
+    /// A slot's bytes, whole or torn.
+    Slot(Vec<u8>),
 }
 
-/// Whether a file is at the second slot's name `alt`, and if so whether MDM made it: only its
-/// first bytes are read.
+fn read_second(alt: &Path) -> io::Result<Second> {
+    Ok(match alt_there(alt)? {
+        None => Second::Absent,
+        Some(false) => Second::NotOurs,
+        Some(true) => read_if_there(alt)?.map_or(Second::Absent, Second::Slot),
+    })
+}
+
+/// More zeros than a slot has bytes (about 100 KB for 1,000 parts).
+const ZEROS_MAX: u64 = 1 << 20;
+
+/// Whether a file is at the second slot's name `alt`, and if so whether MDM made it: a plain file
+/// that starts as [`encode_slot`] writes it, whole or torn, or that is empty or all zeros, as a
+/// power cut leaves a new one on a drive that didn't flush it. A link is not MDM's, whatever it
+/// names. Only its first bytes are read, unless they are zeros.
 fn alt_there(alt: &Path) -> io::Result<Option<bool>> {
-    match File::open(alt) {
-        Ok(file) => {
-            let mut head = Vec::new();
-            file.take(SLOT_START.len() as u64).read_to_end(&mut head)?;
-            Ok(Some(ours_at_alt(&head)))
+    match std::fs::symlink_metadata(alt) {
+        Ok(m) if !m.is_file() => return Ok(Some(false)),
+        Ok(_) => {}
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e),
+    }
+    let ours = while_held(|| {
+        let mut file = File::open(alt)?;
+        let mut head = Vec::new();
+        (&mut file)
+            .take(SLOT_START.len() as u64)
+            .read_to_end(&mut head)?;
+        if head.starts_with(SLOT_START) {
+            return Ok(true);
         }
+        if head.iter().any(|b| *b != 0) {
+            return Ok(false);
+        }
+        let mut rest = Vec::new();
+        file.take(ZEROS_MAX).read_to_end(&mut rest)?;
+        Ok((rest.len() as u64) < ZEROS_MAX && rest.iter().all(|b| *b == 0))
+    });
+    match ours {
+        Ok(ours) => Ok(Some(ours)),
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(e),
     }
+}
+
+/// Remove the second slot `alt` when MDM made it; one that isn't there is no error.
+fn remove_own_alt(alt: &Path) -> io::Result<()> {
+    if alt_there(alt)? != Some(true) {
+        return Ok(());
+    }
+    match std::fs::remove_file(alt) {
+        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
+    }
+}
+
+/// Remove a second slot MDM made that has no first beside it: an MDM from before slots finished
+/// or deleted its download, and knew only the first. Without a first it is no state.
+pub fn clear_lone_alt(state_file: &Path) -> io::Result<()> {
+    if std::fs::symlink_metadata(state_file).is_ok() {
+        return Ok(());
+    }
+    remove_own_alt(&alt_of(state_file))
 }
 
 /// The newest state of the two slots, `path` (`s0`, its bytes) and its [`alt_of`] (`s1`), and
 /// where it is. The first is the anchor: without it there is no state, whatever the second
 /// holds. A state from before slots in the first is newer than the second, whatever its save
 /// number (an older version saved last); else the whole slot with the higher save number.
-fn pick(
-    path: &Path,
-    s0: Option<Vec<u8>>,
-    s1: Option<Vec<u8>>,
-) -> Result<(Newest, ResumeState), String> {
+fn pick(path: &Path, s0: Option<Vec<u8>>, s1: Second) -> Result<(Newest, ResumeState), String> {
     let Some(s0) = s0 else {
         return Err(format!("{}: not found", path.display()));
     };
-    let s1 = s1.filter(|b| ours_at_alt(b)).map(|b| decode_slot(&b));
-    let at = |slot, seq| Newest {
-        slot,
-        seq,
-        legacy: false,
+    let foreign = matches!(s1, Second::NotOurs);
+    let s1 = match s1 {
+        Second::Slot(b) => Some(decode_slot(&b)),
+        Second::Absent | Second::NotOurs => None,
     };
+    let at = |slot, seq, legacy| Newest { slot, seq, legacy };
     match (decode_slot(&s0), s1) {
-        (Slot::Legacy(state), _) => Ok((
-            Newest {
-                slot: 0,
-                seq: 0,
-                legacy: true,
-            },
-            state,
-        )),
+        (Slot::Legacy(state), Some(Slot::Valid { seq, .. })) => Ok((at(0, seq, true), state)),
+        (Slot::Legacy(state), _) => Ok((at(0, 0, true), state)),
         (Slot::Valid { seq, .. }, Some(Slot::Valid { seq: seq1, state })) if seq1 > seq => {
-            Ok((at(1, seq1), state))
+            Ok((at(1, seq1, false), state))
         }
-        (Slot::Valid { seq, state }, _) => Ok((at(0, seq), state)),
-        (Slot::Bad(_), Some(Slot::Valid { seq, state })) => Ok((at(1, seq), state)),
+        (Slot::Valid { seq, state }, _) => Ok((at(0, seq, false), state)),
+        (Slot::Bad(_), Some(Slot::Valid { seq, state })) => Ok((at(1, seq, false), state)),
+        (Slot::Bad(why), _) if foreign => Err(format!(
+            "{}: {why}; {}: not a file MDM made",
+            path.display(),
+            alt_of(path).display()
+        )),
         (Slot::Bad(why), _) => Err(format!("{}: {why}", path.display())),
     }
 }
 
 /// `bytes` as the whole of the slot file at `path`: written into the file itself when it is
 /// there (no new file renamed over it, which anti-ransomware tools count against MDM), else
-/// made whole under its name at once, so a crash never leaves half of a new file. One another
-/// program holds a moment (a sync client, a scanner) is tried again a few times, as the rename
-/// that replaced it was (Windows).
+/// made whole under its name at once, so a crash never leaves half of a new file. A first slot
+/// that is a link isn't written through in place: the file it names is replaced whole, as before
+/// slots. One another program holds a moment is tried again ([`while_held`]).
 fn put(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let mut there = None;
-    let opened = craft_atomic::retry_rename(craft_atomic::RenameRetry::platform(), || {
-        there = Some(std::fs::OpenOptions::new().write(true).open(path)?);
-        Ok(())
-    });
-    match there {
-        Some(mut file) => {
+    if !std::fs::symlink_metadata(path).is_ok_and(|m| m.is_file()) {
+        return craft_atomic::atomic_write(path, bytes);
+    }
+    match while_held(|| std::fs::OpenOptions::new().write(true).open(path)) {
+        Ok(mut file) => {
             file.write_all(bytes)?;
             file.set_len(bytes.len() as u64)?;
             craft_atomic::sync_file(&file)
         }
-        None => match opened {
-            Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
-            _ => craft_atomic::atomic_write(path, bytes),
-        },
+        Err(e) if e.kind() == io::ErrorKind::NotFound => craft_atomic::atomic_write(path, bytes),
+        Err(e) => Err(e),
     }
 }
 
@@ -633,10 +712,11 @@ pub fn alt_is_ours(state_file: &Path) -> bool {
 }
 
 /// Whether either slot's name is taken (by a file of someone else's too), so a new download
-/// can't have this state's place.
+/// can't have this state's place. A second slot MDM made, with no first beside it, takes none: it
+/// is no state, and goes before the new download's first save ([`clear_lone_alt`]).
 pub fn state_taken(state_file: &Path) -> bool {
     std::fs::symlink_metadata(state_file).is_ok()
-        || std::fs::symlink_metadata(alt_of(state_file)).is_ok()
+        || (std::fs::symlink_metadata(alt_of(state_file)).is_ok() && !alt_is_ours(state_file))
 }
 
 /// Whether the download at `dest` has a resume state's name taken ([`state_taken`]).
@@ -1565,6 +1645,20 @@ mod slot_tests {
         sample(8).write(&p).unwrap();
         assert_valid(&p, 3, &sample(7));
         assert_valid(&alt_of(&p), 4, &sample(8));
+    }
+
+    /// An MDM from before slots reads the first slot alone.
+    #[test]
+    fn the_last_save_is_put_in_the_first_slot_too() {
+        let (_dir, p) = slots();
+        let (_, s2) = write_twice(&p);
+        s2.write_first(&p).unwrap();
+        assert_valid(&p, 3, &s2);
+        assert_valid(&alt_of(&p), 2, &s2);
+        let alone: ResumeState = serde_json::from_slice(&std::fs::read(&p).unwrap()).unwrap();
+        assert_eq!(alone, s2);
+        s2.write_first(&p).unwrap();
+        assert_valid(&p, 3, &s2);
     }
 
     /// The second slot held by another program: a moment, and a save and a load wait for it;

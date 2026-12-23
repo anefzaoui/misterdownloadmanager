@@ -9565,7 +9565,7 @@ impl App {
                     saved.final_url = url.clone();
                     saved.url = url;
                 }
-                let _ = saved.write(&state);
+                let _ = (saved.write(&state)).and_then(|()| saved.write_first(&state));
             }
         });
     }

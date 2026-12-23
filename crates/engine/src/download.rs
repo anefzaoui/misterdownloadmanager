@@ -5240,6 +5240,11 @@ async fn segmented(
         // crash in between still resumes (to an immediate rename).
         Ok(()) | Err(_) => save_state(&ctx, &mut saved, &path, &mut synced, true).await?,
     }
+    // It may go on later in an MDM from before the state's second file, which reads only the
+    // first: this last save goes there too. It is saved already, so an error here loses nothing.
+    if told || result.is_err() {
+        let _ = tokio::task::spawn_blocking(move || saved.write_first(&path)).await;
+    }
     // Said stopped, it stays stopped, even when its last bytes came in meanwhile: the next start
     // finds every byte in, checks and names the file (#1328).
     if told && result.is_ok() {

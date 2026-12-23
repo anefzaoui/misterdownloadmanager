@@ -198,7 +198,8 @@ def settle(limit=240):
 
 def one_run(client, exe, env, url, dest, name, timeout, handle, expected):
     final = dest / name
-    for p in (final, dest / (name + ".mdm.part"), dest / (name + ".mdm.json")):
+    for p in (final, dest / (name + ".mdm.part"), dest / (name + ".mdm.json"),
+              dest / (name + ".mdm.alt")):
         if p.exists():
             p.unlink()
     sampler = Sampler(handle)

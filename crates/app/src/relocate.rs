@@ -184,10 +184,16 @@ pub fn move_unfinished(old: &Path, new: &Path, had_data: bool, disk: &Disk) -> R
         ));
     }
     // Its new name was free when it was chosen; something written there since stays untouched.
+    // A second slot MDM made that lies there alone is no state: it goes first, or its save number
+    // could win over the state that comes.
     let new_alt = alt_of(&new_state);
-    if let Some(there) = [new, &new_part, &new_state, &new_alt]
+    if let Some(there) = [new, &new_part, &new_state]
         .into_iter()
         .find(|p| p.exists())
+        .or_else(|| {
+            let _ = state::clear_lone_alt(&new_state);
+            new_alt.exists().then_some(new_alt.as_path())
+        })
     {
         return Err(crate::i18n::fmt(
             // i18n: why a download could not be moved (after "The file could not be moved: "): a file of that name came into the new folder meanwhile; {file} is its name
