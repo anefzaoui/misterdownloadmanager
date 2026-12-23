@@ -2989,6 +2989,9 @@ pub struct FileInfo {
     /// The download already running while the dialog shows (Options → Downloads → "Start
     /// downloading immediately while displaying Download File Info dialog").
     pub early: Option<u64>,
+    /// Save As when that download started: left so, Start asks for no other place, even when the
+    /// engine numbered the file (its name was taken by then).
+    pub early_dest: Option<PathBuf>,
     /// The folders downloads were saved to before, newest first (the Save As drop list).
     pub folders: Vec<String>,
     folders_open: bool,
@@ -3253,6 +3256,7 @@ impl FileInfo {
             typed: false,
             replacing: ReplaceGate::default(),
             early: None,
+            early_dest: None,
             folders: Vec::new(),
             folders_open: false,
             new_category: false,

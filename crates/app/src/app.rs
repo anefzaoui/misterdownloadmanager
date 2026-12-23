@@ -2218,8 +2218,11 @@ pub struct App {
     options: Option<crate::options::OptionsDialog>,
     /// Downloads to finish off once stopped: Download File Info was cancelled after an early
     /// start (`None`: the download and its data go), or its file was given another place
-    /// (`Some((dest, start))`: the data so far goes, it starts over there when `start`).
+    /// (`Some((dest, start))`: a whole file moves there; else the data so far goes, and it
+    /// starts over there when `start`).
     after_stop: Vec<(u64, Option<(PathBuf, bool)>)>,
+    /// Downloads that finished behind Download File Info, told once it is answered (#3695).
+    held_finishes: Vec<HeldFinish>,
     /// The sounds asked for in a test ([`Self::sound`]), which plays none.
     #[cfg(test)]
     sounds_asked: std::cell::RefCell<Vec<usize>>,
@@ -3665,6 +3668,7 @@ impl App {
             drops: Default::default(),
             drop_reads: Default::default(),
             after_stop: Vec::new(),
+            held_finishes: Vec::new(),
             #[cfg(test)]
             sounds_asked: Default::default(),
             confirm_category_delete: None,
@@ -4605,6 +4609,7 @@ impl App {
             return;
         }
         let dest = fi.dest();
+        fi.early_dest = Some(dest.clone());
         let id = self.push_item(
             fi.url.clone(),
             dest,
@@ -4643,28 +4648,24 @@ impl App {
         let Some(item) = self.item(id) else { return };
         item.category = fi.category;
         item.description = fi.description.clone();
-        let moved = item.dest != dest || replace.is_some();
+        // Save As left as it was when it started names the same place, whatever free number the
+        // engine gave the file there (two windows whose files have one name, #3695).
+        let moved =
+            (item.dest != dest && fi.early_dest.as_ref() != Some(&dest)) || replace.is_some();
         item.replace_file = replace;
+        let complete = item.status == Status::Complete;
         self.selection.set(id);
         if moved {
-            // Another name or folder than the one it started at: the data so far goes and it
-            // starts over there.
+            // Another name or folder than the one it started at: a whole file moves there; else
+            // the data so far goes and it starts over there.
             self.stop(id);
             self.after_stop.push((id, Some((dest, now))));
+        } else if complete {
+            // It finished behind the dialog: told now.
+            self.answer_finish(id, now);
         } else if now {
-            let (live, complete) = self
-                .items
-                .iter()
-                .find(|i| i.id == id)
-                .map_or((false, false), |i| {
-                    (i.live.is_some(), i.status == Status::Complete)
-                });
-            if complete {
-                // It finished behind the dialog: its box now.
-                if self.settings.show_complete {
-                    self.complete_window(id);
-                }
-            } else if !live {
+            let live = self.item(id).is_some_and(|i| i.live.is_some());
+            if !live {
                 self.start(id, true);
             } else if self.settings.show_progress && !self.progress.iter().any(|p| p.id == id) {
                 self.progress.push(
@@ -4680,10 +4681,93 @@ impl App {
             // Later: paused, its data kept for the queue to resume.
             self.stop(id);
         }
-        if !now {
+        // A whole file has nothing left to wait in a queue for.
+        if !now && !complete {
             self.queue_later(vec![id], self.settings.queue_panel_later);
         }
         self.dirty = true;
+    }
+
+    /// Download File Info's answer for `id`, whose finish it held (`start`: Start, else Later):
+    /// the next [`Self::poll`] tells it.
+    fn answer_finish(&mut self, id: u64, start: bool) {
+        if let Some(h) = self.held_finishes.iter_mut().find(|h| h.id == id) {
+            h.answer = Some(start);
+            self.ui_ctx.request_repaint();
+        }
+    }
+
+    /// The downloads started early that Download File Info still asks about, or whose answer
+    /// (Cancel, another place) is still being carried out: nobody is told how they ended.
+    fn still_asked(&self) -> Vec<u64> {
+        self.file_infos
+            .iter()
+            .filter_map(|f| f.early)
+            .chain(self.after_stop.iter().map(|(id, _)| *id))
+            .collect()
+    }
+
+    /// Of the downloads that just `finished`, those Download File Info still asks about
+    /// (`asked`) are held (#3695): their sound, Download complete, extraction and the rest wait
+    /// for Start. The held ones answered since are put in, once their file is at the place
+    /// chosen; those answered with Later are given back: they make no sound and open no window.
+    /// One cancelled is off the list, and never told.
+    fn hold_finishes(&mut self, asked: &[u64], finished: &mut Vec<u64>) -> Vec<u64> {
+        let held = &mut self.held_finishes;
+        finished.retain(|id| {
+            let hold = asked.contains(id);
+            if hold && !held.iter().any(|h| h.id == *id) {
+                tracing::info!("download {id}: finished; told once Download File Info is answered");
+                held.push(HeldFinish {
+                    id: *id,
+                    answer: None,
+                });
+            }
+            !hold
+        });
+        let mut quiet = Vec::new();
+        held.retain(|h| {
+            let whole = |i: &Item| i.id == h.id && i.status == Status::Complete;
+            if !self.items.iter().any(whole) {
+                return false;
+            }
+            let Some(start) = h.answer else { return true };
+            if asked.contains(&h.id) || self.mover.is_moving(h.id) {
+                return true;
+            }
+            finished.push(h.id);
+            if !start {
+                quiet.push(h.id);
+            }
+            false
+        });
+        quiet
+    }
+
+    /// Download File Info gave a file that was whole by then another name or folder: it moves
+    /// there beside the window (`mover.rs`), not downloaded again (#3695). A file there that was
+    /// chosen to be replaced (#1088) is; any other keeps its name, and this one is numbered.
+    fn place_finished(&mut self, id: u64, dest: PathBuf, start: bool) {
+        let Some(item) = self.item(id) else { return };
+        let replaces = item.replace_file.take().is_some_and(|p| p == dest);
+        let from = item.dest.clone();
+        if dest != from {
+            if replaces {
+                self.start_move(id, dest);
+            } else if let (Some(dir), Some(name)) = (dest.parent(), dest.file_name()) {
+                item.note(crate::i18n::t("Moving the file..."));
+                let (listed, _) = self.listed_in(dir, &[id]);
+                self.mover.submit(vec![crate::mover::Step::InFolder {
+                    id,
+                    from,
+                    dir: dir.to_owned(),
+                    name: name.to_string_lossy().into_owned(),
+                    listed,
+                    around: None,
+                }]);
+            }
+        }
+        self.answer_finish(id, start);
     }
 
     /// Carry out `after_stop` for downloads that have stopped.
@@ -4693,7 +4777,11 @@ impl App {
         }
         let pending = std::mem::take(&mut self.after_stop);
         for (id, then) in pending {
-            if self.item(id).is_some_and(|i| i.live.is_some()) {
+            // One to be moved also waits for its archive's test, which reads the file.
+            if self
+                .item(id)
+                .is_some_and(|i| i.live.is_some() || (then.is_some() && i.testing))
+            {
                 self.after_stop.push((id, then));
                 continue;
             }
@@ -4706,16 +4794,18 @@ impl App {
                     self.complete.retain(|c| c.id != id);
                     self.remove_downloads(&[id], true);
                 }
+                Some((dest, start)) if item.status == Status::Complete => {
+                    self.place_finished(id, dest, start);
+                }
                 Some((dest, start)) => {
                     // A restart under another name: the old files go beside the window (#423,
                     // #1170), their name held until they are gone. Under the same name the new
                     // start waits for them on its own task (`Doomed::clearing`).
-                    let complete = item.status == Status::Complete;
                     let name = item.file_name.clone();
                     let doomed = if dest == old {
-                        crate::deleter::Doomed::clearing(name, old, complete, None)
+                        crate::deleter::Doomed::clearing(name, old, false, None)
                     } else {
-                        crate::deleter::Doomed::new(name, old, complete, None)
+                        crate::deleter::Doomed::new(name, old, false, None)
                     };
                     self.deleter.delete(vec![doomed]);
                     let item = self.item(id).expect("the download just found");
@@ -13692,10 +13782,12 @@ impl App {
         }
         // Finished here: their files go; failed here: said.
         for (id, peer) in std::mem::take(&mut self.send_after) {
+            // On its way to the place chosen in Download File Info: sent from there.
+            let moving = self.mover.is_moving(id);
             let state = self.item(id).map(|i| {
                 (
                     i.status,
-                    i.live.is_some(),
+                    i.live.is_some() || moving,
                     i.dest.clone(),
                     i.file_name.clone(),
                     file_origin(i),
@@ -15473,6 +15565,11 @@ impl App {
         self.retry_due(ctx);
         failed.extend(self.healed(ctx));
         failed.extend(self.relocated(ctx));
+        // A download started early behind Download File Info: nothing is told before Start
+        // (#3695). Its failure still counts for the checks below (the network's, the site's);
+        // Start tries it again.
+        let asked = self.still_asked();
+        let quiet = self.hold_finishes(&asked, &mut finished);
         self.record_stats(&finished, &failed);
         for id in &finished {
             self.heal_retry.remove(id);
@@ -15511,10 +15608,10 @@ impl App {
         self.network_check(ctx);
         let now = Instant::now();
         self.check_limits(now);
-        if !finished.is_empty() {
+        if finished.iter().any(|id| !quiet.contains(id)) {
             self.sound(0);
         }
-        if !failed.is_empty() {
+        if failed.iter().any(|id| !asked.contains(id)) {
             self.sound(1);
         }
         // Downloads added together (#766): their group is looked at until all of it is done, and
@@ -15588,9 +15685,6 @@ impl App {
         if let Some(end) = self.site_waits.next_end(now) {
             ctx.request_repaint_after(end - now + Duration::from_millis(250));
         }
-        // A download started early behind a Download File Info stays quiet until the dialog's
-        // answer (Start shows its box then; Cancel drops it).
-        let early: Vec<u64> = self.file_infos.iter().filter_map(|f| f.early).collect();
         let one_finished = !finished.is_empty();
         let close = finished_windows(
             finished,
@@ -15604,7 +15698,7 @@ impl App {
             now,
         );
         for id in close {
-            self.close_finished(id, &early);
+            self.close_finished(id, &quiet);
         }
         // Options → Downloads: "Exit MDM when all downloads finish" (#2487): one has just
         // finished and nothing is left, so MDM ends as a queue's "Exit when done" ends it.
@@ -16026,9 +16120,9 @@ impl App {
         }
     }
 
-    /// A finished download's progress window closes, and Download complete opens for it (`early`:
-    /// the download Download File Info started early, which stays quiet).
-    fn close_finished(&mut self, id: u64, early: &[u64]) {
+    /// A finished download's progress window closes, and Download complete opens for it, unless
+    /// it is one of `quiet` (whole before Later was pressed in Download File Info).
+    fn close_finished(&mut self, id: u64, quiet: &[u64]) {
         // This file's "Show download complete dialog" (its progress window's Options on
         // completion tab), read before the window closes.
         let window = self.progress.iter().find(|p| p.id == id);
@@ -16037,7 +16131,7 @@ impl App {
             self.when_done(w);
         }
         self.progress.retain(|p| p.id != id);
-        if early.contains(&id) {
+        if quiet.contains(&id) {
             return;
         }
         // One of a group: its summary speaks for it (#766).
@@ -22954,6 +23048,14 @@ fn files_change(live: bool, complete: bool, shared: bool, gains: bool) -> FilesC
 /// The wall clock, in unix seconds (a snooze's end, #741).
 fn unix_now() -> i64 {
     chrono::Utc::now().timestamp()
+}
+
+/// A download that finished behind Download File Info (started early), and the window's answer
+/// once it has one: Start (true) or Later. Told when its file is at the place chosen
+/// ([`App::hold_finishes`]).
+struct HeldFinish {
+    id: u64,
+    answer: Option<bool>,
 }
 
 /// The finished downloads whose progress windows close at `now` (then Download complete opens):
