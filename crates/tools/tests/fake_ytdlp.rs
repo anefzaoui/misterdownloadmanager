@@ -567,16 +567,17 @@ fn fake_ytdlp() -> ExitCode {
         );
         return ExitCode::FAILURE;
     }
-    // #94: a media server that resolved when looked up doesn't when downloading, once.
     // The site refuses yt-dlp as well.
     if mode == "refused" {
         eprintln!("ERROR: unable to download video data: HTTP Error 403: Forbidden");
         return ExitCode::FAILURE;
     }
+    // yt-dlp fails for a reason of its own: the disk is full.
     if mode == "full" {
         eprintln!("ERROR: unable to write data: [Errno 28] No space left on device");
         return ExitCode::FAILURE;
     }
+    // #94: a media server that resolved when looked up doesn't when downloading, once.
     if mode == "dns-once" && tried == 0 {
         eprintln!(
             "ERROR: [download] Got error: HTTPSConnection(host='rr1---sn-dead.googlevideo.com', port=443): Failed to resolve 'rr1---sn-dead.googlevideo.com' ([Errno 11004] getaddrinfo failed). Giving up after 10 retries"
