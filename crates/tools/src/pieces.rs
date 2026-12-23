@@ -1457,6 +1457,11 @@ async fn connection(run: Arc<Run>, c: usize) -> Result<(), PieceError> {
                 // browser connects.
                 Err(PieceError::Forbidden(e)) => {
                     run.shared.note(format!("Piece {}: {e}", i + 1));
+                    // Asked on MDM's own connection before another piece's refusal moved them all
+                    // to the browser-like one: on that one now, whatever came meanwhile.
+                    if !on_browser && run.browser().is_some() {
+                        continue;
+                    }
                     let listed_again = forbidden_in.is_some_and(|g| generation > g);
                     forbidden_in.get_or_insert(generation);
                     // Refused before any piece came, not on the browser-like connection: a bot
@@ -3650,6 +3655,74 @@ mod tests {
             other => panic!("{other:?} {notes:?}"),
         }
         assert_eq!(left(dir.path()), Vec::<String>::new(), "{notes:?}");
+    }
+
+    /// A piece refused to MDM's own connection whose answer comes only once another connection
+    /// went the way a browser connects and got pieces: it goes that way too, not taken for an
+    /// address that expired. The server answers it when piece 3 is asked for, so after piece 1
+    /// was saved.
+    #[test]
+    fn a_refusal_that_comes_late_goes_the_way_a_browser_connects_too() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        if !browserlike::AVAILABLE {
+            return;
+        }
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let listener = rt
+            .block_on(tokio::net::TcpListener::bind("127.0.0.1:0"))
+            .unwrap();
+        let addr = listener.local_addr().unwrap();
+        let piece = [0x47u8; 188 * 10];
+        let (second_asked, third_asked) = (CancellationToken::new(), CancellationToken::new());
+        rt.spawn(async move {
+            while let Ok((mut s, _)) = listener.accept().await {
+                let (second_asked, third_asked) = (second_asked.clone(), third_asked.clone());
+                tokio::spawn(async move {
+                    let mut req = Vec::new();
+                    while !req.windows(4).any(|w| w == b"\r\n\r\n") {
+                        match s.read_buf(&mut req).await {
+                            Ok(n) if n > 0 => {}
+                            _ => return,
+                        }
+                    }
+                    let req = String::from_utf8_lossy(&req).to_ascii_lowercase();
+                    let browser = req.contains("sec-fetch-mode:");
+                    if req.starts_with("get /s2.ts") {
+                        third_asked.cancel();
+                    }
+                    match (browser, req.starts_with("get /s1.ts")) {
+                        (false, true) => {
+                            second_asked.cancel();
+                            third_asked.cancelled().await;
+                        }
+                        (false, false) => second_asked.cancelled().await,
+                        _ => {}
+                    }
+                    let (status, body) = match browser {
+                        true => ("200 OK", &piece[..]),
+                        false => ("403 Forbidden", &[][..]),
+                    };
+                    let head = format!(
+                        "HTTP/1.1 {status}\r\nContent-Type: video/mp2t\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                        body.len()
+                    );
+                    let _ = s.write_all(head.as_bytes()).await;
+                    let _ = s.write_all(body).await;
+                    let _ = s.shutdown().await;
+                });
+            }
+        });
+        let list = (0..3)
+            .map(|i| Piece {
+                url: Url::parse(&format!("http://{addr}/s{i}.ts")).unwrap(),
+                range: None,
+                key: None,
+            })
+            .collect();
+        let dir = tempfile::tempdir().unwrap();
+        let (ended, notes, _) = pieces_of(list, dir.path(), 2, None);
+        assert!(matches!(ended, Ended::Done(_)), "{ended:?} {notes:?}");
+        assert!(std::fs::read(dir.path().join("v.ts")).unwrap() == piece.repeat(3));
     }
 
     /// `list`'s piece `i` (of [`lab_playlist`]) gone for good: the lab answers it with `status`.
