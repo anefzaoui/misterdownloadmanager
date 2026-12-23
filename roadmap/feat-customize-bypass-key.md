@@ -5,3 +5,4 @@
   Linux — not on a Mac, where Ctrl+click is the context menu; Alt by default). The browser
   extension follows the choice, the add-on's hint names it, and MDM's failure advice and Link
   grabber say the chosen key too; a change applies without reopening the extension's popup
+  ([#2741](https://github.com/anefzaoui/misterdownloadmanager/issues/2741))
