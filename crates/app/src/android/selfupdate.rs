@@ -1642,7 +1642,7 @@ mod tests {
 
     #[test]
     fn a_release_without_its_files_offers_nothing() {
-        let whole = release("9.0.0", RELEASES);
+        let whole = release("9.0.0", &format!("{RELEASES}v9.0.0/"));
         assert!(offer(&whole, false).is_some());
         for missing in 0..2 {
             let mut r = whole.clone();
@@ -1651,7 +1651,7 @@ mod tests {
         }
         // Another version's files are no better, nor 0.6.1's one per processor.
         let mut r = whole.clone();
-        r.assets = release("8.0.0", RELEASES).assets;
+        r.assets = release("8.0.0", &format!("{RELEASES}v8.0.0/")).assets;
         assert_eq!(offer(&r, false), None);
         let mut r = whole;
         r.assets[0].0 = "MisterDownloadManager-9.0.0-android-arm64-v8a.apk".into();
