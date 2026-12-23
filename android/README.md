@@ -348,8 +348,9 @@ its type, or with a file name, still goes to Add link). What it does for a user:
   (`LitPoints`): the WebView goes to `LAYER_TYPE_SOFTWARE`, and that is kept only if the page then
   shows. If not, the chip is back. A page that never answers is tried too, for that page alone.
   Nothing waits for Android's drawing thread or the main thread: both can hang on such a phone. No
-  answer from the drawing thread in 5 s writes the choice down at once, so the next start has it;
-  a late answer takes it back. A process whose drawing thread hangs for good can't be saved from
+  answer from the drawing thread in 5 s writes the choice down at once, so the next start has it
+  (9 s after the hang in the emulator: the first look comes 3 s after the page's start); a late
+  answer takes it back. A process whose drawing thread hangs for good can't be saved from
   within: Android's "isn't responding" still comes. The choice holds for one version of WebView
   and Android (`DrawChoice`). Pictures are only ever in memory. The log says each look's result
   and time (`mdm-browser`: `page look: …`). A debug build acts as such a phone:

@@ -108,8 +108,9 @@ You can also choose it yourself: the browser's **Settings**, **Draw pages withou
 chip**. Pages are slower that way, and a video inside a page shows only in full screen. If you turn
 off what MDM turned on, it stays off until the next update of Android or WebView.
 
-If MDM itself stopped responding on such a page, close it and open it again: where the phone's
-drawing was what hung, MDM has noted that and draws the next page without the chip.
+If MDM itself stopped responding on such a page, wait about ten seconds, then close it and open it
+again: where the phone's drawing was what hung, MDM has noted that by then and draws the next page
+without the chip.
 
 This was built from people's reports, not tried on one of the phones that have it. It comes in the version after 0.6.1. If your pages still stay black with the switch on,
 [say so here](https://github.com/anefzaoui/misterdownloadmanager/issues/2736).
