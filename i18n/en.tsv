@@ -4075,6 +4075,9 @@
 #. text in netcheck.rs
 #. the network notice's headline (#2545): servers' names (such as github.com) can't be turned into addresses
 	MDM can't find servers' addresses.	MDM can't find servers' addresses.
+#. message or event log entry in the main window
+#. Import refused a link container file (a list of links packed in one encrypted file, as file hosts' forums share them); {file} its name; .dlc, .ccf and .rsdf are the kinds
+	MDM can't open {file}. A .dlc file opens only with a key given to registered programs, and how a .ccf file is made isn't published. Ask for the links as text or as an .rsdf file.	MDM can't open {file}. A .dlc file opens only with a key given to registered programs, and how a .ccf file is made isn't published. Ask for the links as text or as an .rsdf file.
 #. text in phonebrowser.rs
 #. the phone's browser: a message: a page's Click'n'Load button (it sends a site's links to MDM) sent nothing MDM can use
 	MDM can't read the links this page sent.	MDM can't read the links this page sent.
@@ -9277,6 +9280,10 @@
 #. text in torrent downloads
 #. said after Delete with files when some files stayed on the disk; {file} is the download's name; the files' paths follow it
 	{file}: these files stayed on the disk, because MDM didn't create them or another download uses them:	{file}: these files stayed on the disk, because MDM didn't create them or another download uses them:
+#. message or event log entry in the main window
+#. Link grabber's Source line for a link container file (.rsdf, a list of links in one file): {file} its name, {n} how many of its links are damaged and left out
+#. {n} = a number (keep the braces as they are)
+	{file}: {n} link left out, it couldn't be read	{file}: {n} link left out, it couldn't be read
 #. text in partpack.rs
 #. Import unfinished download: what the file holds; {file} = the download's name; {so_far} = like "1.20 GB of 2.00 GB (60%)"; {site} = the site it comes from (like example.com); {version} = the MDM that exported it (like 0.6.0)
 #. {site} = a web site's name such as "example.com"; {version} = a version number (keep the braces as they are)

@@ -52,6 +52,7 @@ mod icons;
 mod interrupted;
 mod langpick;
 mod launch;
+mod linkfile;
 mod linkparts;
 mod list;
 mod listbackup;

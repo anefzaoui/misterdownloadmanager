@@ -31,6 +31,8 @@ android-core = []
 play = []
 
 [dependencies]
+# .rsdf link files (linkfile.rs); the crate mdm-cnl uses.
+aes = "0.9.4"
 base64.workspace = true
 chrono.workspace = true
 craft-atomic.workspace = true
