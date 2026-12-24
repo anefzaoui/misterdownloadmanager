@@ -52,7 +52,8 @@ choose.
 
 - The keyboard lifts the bar, so you see what you type. **Find in page** stands over it.
 - As you scroll down a page, the bar goes with the buttons and leaves the page the whole screen; scroll
-  up a little and it is back. It stays while you type or find in the page.
+  up a little and it is back. It stays while you type or find in the page, and when a page scrolls
+  by itself. It comes back for every new page, so you always see whose page you are on.
 - A private tab still says so at the top.
 
 ## Downloads and videos

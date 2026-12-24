@@ -6,9 +6,10 @@
 # A page longer than the screen.
 BAR_PAGE="http://10.0.2.2:8090/page?title=Field%20recordings&files=60"
 
+# The page opened in a new tab; `$1`: another one than BAR_PAGE.
 bar_open() {
   adb shell am start -n "$PKG/$ACTIVITY" --ez com.misterdownloadmanager.android.OPEN_BROWSER true \
-    --es com.misterdownloadmanager.android.BROWSER_URL "$(device_arg "$BAR_PAGE")" > /dev/null
+    --es com.misterdownloadmanager.android.BROWSER_URL "$(device_arg "${1:-$BAR_PAGE}")" > /dev/null
 }
 
 # Where the field typed in is, in thousandths of the screen's height: its top, its bottom. The last
@@ -93,6 +94,26 @@ bar_journey() {
   sleep 1
   adb shell input keyevent KEYCODE_BACK
   bar_expect "it isn't back down after the keyboard" bar_below 600
+
+  # Another page in the same tab, its address gone with a scroll: Back brings a page, and the bar.
+  bar_tap "10.0.2.2:8090/page?title=Field%20recordings&files=60"
+  adb shell input text "$(device_arg "10.0.2.2:8090/page?title=Second&files=60")"
+  adb shell input keyevent KEYCODE_ENTER
+  wait_for 30 view_there "10.0.2.2:8090/page?title=Second&files=60" || { shot failed-bar; fail "the address bar: the second page didn't open"; }
+  sleep 4
+  adb shell input swipe $((w / 2)) $((h * 6 / 10)) $((w / 2)) $((h * 2 / 10)) 400
+  bar_expect "it stays as the second page scrolls down" bar_gone
+  adb shell input keyevent KEYCODE_BACK
+  bar_expect "Back to another page doesn't bring it" bar_below 600
+  wait_for 20 view_there "10.0.2.2:8090/page?title=Field%20recordings&files=60" || { shot failed-bar; fail "the address bar: it doesn't say the page Back went to"; }
+
+  # A page that scrolls itself can't take the address away.
+  bar_open "$BAR_PAGE&selfscroll=1"
+  sleep 12
+  shot 12-bar-page-scrolls-itself
+  bar_at > /dev/null || fail "the address bar: a page that scrolls by itself took it away"
+  bar_open
+  sleep 6
 
   bar_tap Menu
   bar_tap "Find in page"

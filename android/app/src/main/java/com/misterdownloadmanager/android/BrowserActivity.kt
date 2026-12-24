@@ -98,6 +98,11 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
     private lateinit var addressBar: LinearLayout
     /** Where it is now: at the bottom. */
     private var barLow = false
+    /** The address it last showed, without its fragment ([keepBarInSight]). */
+    private var barUrl = ""
+    /** A finger moves up or down the page, or did until this moment (uptime, in ms): the page scrolls by hand. */
+    private var draggedUntil = 0L
+    private var dragFrom = 0f
     private var barsHidden = false
     /**
      * A phone on its side (or a tablet): MDM's pages on a rail along the reading's start, the
@@ -688,10 +693,38 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
      */
     private fun pageScrolled(w: WebView, dy: Int, y: Int) {
         if (wide) return
-        // With the bars go the address and find in page when they are there: not while one is used.
-        if (barLow && !barsHidden && (address.hasFocus() || findBar.visibility == View.VISIBLE)) return
+        // With the bars go the address and find in page when they are there: not while one is
+        // used, not before the page is there, and only by a finger. A page that scrolled itself
+        // could take the address away and draw one of its own.
+        if (barLow && !barsHidden) {
+            val t = BrowserTabs.current
+            if (address.hasFocus() || findBar.visibility == View.VISIBLE) return
+            if (t == null || t.loading || t.error != null) return
+            if (android.os.SystemClock.uptimeMillis() > draggedUntil) return
+        }
         if (dy > k.dp(6) && !barsHidden && y > k.dp(64) && roomBelow(w) > bars.height) barsShown(false)
         else if ((dy < -k.dp(6) || y <= 0) && barsHidden) barsShown(true)
+    }
+
+    /** The address bar at the bottom comes back for another address, a page on its way and an error: whose page it is, is always said. */
+    private fun keepBarInSight(tab: BrowserTab) {
+        val url = tab.url.substringBefore('#')
+        val other = url != barUrl
+        barUrl = url
+        if (barLow && barsHidden && (other || tab.loading || tab.error != null)) barsShown(true, animate = false)
+    }
+
+    /** Whether the page is scrolled by hand: from a finger's move of 8 dp until its fling is over. */
+    private fun dragged(e: android.view.MotionEvent) {
+        val now = android.os.SystemClock.uptimeMillis()
+        when (e.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> {
+                dragFrom = e.rawY
+                draggedUntil = 0
+            }
+            android.view.MotionEvent.ACTION_MOVE -> if (kotlin.math.abs(e.rawY - dragFrom) > k.dp(8)) draggedUntil = Long.MAX_VALUE
+            android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> if (draggedUntil > 0) draggedUntil = now + 1500
+        }
     }
 
     /** How much of `w`'s page is left below what it shows (a tab's are PageViews). */
@@ -841,7 +874,7 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
         pageHolder.addView(w, k.frameMatch())
         if (!t.painted) coverPage()
         w.setOnScrollChangeListener { _, _, y, _, oldY -> pageScrolled(w, y - oldY, y) }
-        w.setOnTouchListener { v, e -> pulled(v as WebView, e); false }
+        w.setOnTouchListener { v, e -> dragged(e); pulled(v as WebView, e); false }
         if (barsHidden) barsShown(true, animate = false)
         w.onResume()
         if (t.url.isEmpty() && t.private) privateIntro()
@@ -936,6 +969,7 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
             show(tab)
             return
         }
+        keepBarInSight(tab)
         showAddress(tab)
         val https = tab.url.startsWith("https://")
         val plain = tab.url.startsWith("http://")
