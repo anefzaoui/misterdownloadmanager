@@ -3761,28 +3761,38 @@ function byOtherExtension(item) {
   return Boolean(item.byExtensionId) && item.byExtensionId !== ext.runtime.id;
 }
 
-// The extensions whose downloads keep the browser's own name, as their last one here did (kept in
-// storage). Such a download is decided at once, as a page's is: the browser names it only after
-// its "Save As" window (its setting "Ask where to save each file before downloading"), so
-// waiting for a name that would be the same opened that window before MDM was asked (#3534).
-// Nothing says beforehand whether an extension asks for a name (Chromium's item doesn't), so its
-// first download is waited for, and every one of an extension that asks for names (#2896).
-const BROWSER_NAMED_MAX = 50;
+// The extensions that leave naming to the browser while it asks where to save each file (its
+// setting "Ask where to save each file before downloading"). The browser then names a download
+// only after its "Save As" window, so waiting for the name opened that window before MDM was
+// asked (#3534). Their downloads are decided at once, as a page's are.
+// Nothing says beforehand whether an extension asks for a name (Chromium's item doesn't), and a
+// name of one decided at once is never seen: so only after ASKED_TIMES downloads in a row that
+// kept the browser's own name and were named as late as a person answers a window. One that names
+// its files, now and then or always, is waited for (#2896), and so is every one while the browser
+// asks nothing (it names a download within a moment, and waiting costs nothing).
+const ASKED_TIMES = 3;
+const ASKED_MS = 1000;
+const ASKED_MAX = 50;
+// {id, times}: how many in a row, the latest extension last.
 async function readBrowserNamed() {
   const { browserNamed } = await ext.storage.local.get({ browserNamed: [] });
-  return Array.isArray(browserNamed) ? browserNamed : [];
+  return Array.isArray(browserNamed) ? browserNamed.filter((e) => e && typeof e.id === "string") : [];
 }
+const leavesNaming = (known, id) => known.some((e) => e.id === id && e.times >= ASKED_TIMES);
 
-// The browser named `item`, another extension's download, `path`: remembered whether that is the
-// browser's own name for it, give or take the number it adds to a name that is taken ("a (1).zip").
-async function noteBrowserNamed(item, path) {
+// The browser named `item`, another extension's download, `path`, `ms` after it was asked to:
+// counted when it is the browser's own name for it, give or take the number it adds to a name
+// that is taken ("a (1).zip"), else counted from none again.
+async function noteBrowserNamed(item, path, ms) {
   const last = (p) => String(p || "").split(/[\\/]/).pop();
   const [own, name] = [last(item.filename), last(path)];
   const same = Boolean(own) && (name === own || name.replace(/ \(\d+\)(?=(\.[^.\s]+){0,2}$)/, "") === own);
   const known = await readBrowserNamed();
-  if (known.includes(item.byExtensionId) === same) return;
-  const others = known.filter((id) => id !== item.byExtensionId);
-  await ext.storage.local.set({ browserNamed: same ? [...others, item.byExtensionId].slice(-BROWSER_NAMED_MAX) : others });
+  const before = known.find((e) => e.id === item.byExtensionId);
+  const times = same && ms >= ASKED_MS ? Math.min(ASKED_TIMES, (before ? before.times : 0) + 1) : 0;
+  if (times === (before ? before.times : 0)) return;
+  const others = known.filter((e) => e !== before);
+  await ext.storage.local.set({ browserNamed: times ? [...others, { id: item.byExtensionId, times }].slice(-ASKED_MAX) : others });
 }
 
 // Another extension's download, named now (`path`, the browser's whole path: the name that
@@ -3843,7 +3853,7 @@ if (SAFARI) {
       byOtherExtension(item)
         ? readBrowserNamed()
             .catch(() => [])
-            .then((known) => (known.includes(item.byExtensionId) ? decide() : waitForName()))
+            .then((known) => (leavesNaming(known, item.byExtensionId) ? decide() : waitForName()))
         : decide(),
     );
     return true; // suggest() comes later
@@ -3853,7 +3863,7 @@ if (SAFARI) {
     const waiting = named ? othersNamed.get(delta.id) : null;
     if (!waiting) return;
     othersNamed.delete(delta.id);
-    noteBrowserNamed(waiting.item, named).catch(() => {});
+    noteBrowserNamed(waiting.item, named, Date.now() - waiting.at).catch(() => {});
     // Kept up until the app answered, as above (Chrome 109).
     awake(namedByOther(waiting.item, waiting.url, named)).catch(() => {});
   });

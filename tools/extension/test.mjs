@@ -659,33 +659,48 @@ const ok = (what) => {
 
   // #3534: with Chrome's "Ask where to save each file before downloading" on, the browser says a
   // download's name only once its "Save As" window is answered (measured in Chrome 159: no
-  // `filename` in downloads.onChanged before it). An extension whose last download kept the
-  // browser's own name asks for none, so its next ones are decided before `suggest`, and no
-  // window opens. One that asks for names is still waited for, every time.
+  // `filename` in downloads.onChanged before it). An extension that left three in a row to the
+  // browser, each named as late as a person answers a window, asks for no names: its next ones are
+  // decided before `suggest`, and no window opens. Any other is waited for, every time (#2896).
   {
     const { api, calls, listeners, store } = fakeApi({ firefox: false, types: "ZIP" });
-    load(api, false);
+    let now = Date.now();
+    class FakeDate extends Date {
+      static now() {
+        return now;
+      }
+    }
+    load(api, false, { Date: FakeDate });
     // One download of `by`'s: its answers so far when `suggest` was called ("" not called), and
-    // what MDM was offered before the browser named it `path` (null: it never does).
+    // what MDM was offered before the browser named it `path`, `ms` later (null: it never does).
     let id = 90;
-    const started = async (by, own, path) => {
+    const started = async (by, own, path, ms = 3000) => {
       const item = { id: ++id, url: `https://files.test/${id}/${own}`, filename: own, byExtensionId: by };
       const before = natives(calls).length;
       let suggested = false;
       listeners.determining(item, () => (suggested = true));
       await settle();
       const atOnce = natives(calls).slice(before).map((m) => m.filename);
+      now += ms;
       if (path) listeners.downloadChanged({ id: item.id, filename: { previous: "", current: path } });
       await settle();
       return { suggested, atOnce, all: natives(calls).slice(before).map((m) => m.filename) };
     };
-    assert.deepEqual(await started("debrid", "film.zip", "C:\\dl\\film (1).zip"), { suggested: true, atOnce: [], all: ["film (1).zip"] }, "its first download: waited for");
-    assert.deepEqual(await started("debrid", "next.zip", null), { suggested: false, atOnce: ["next.zip"], all: ["next.zip"] }, "the next: taken before the browser may ask where to save it");
-    assert.deepEqual(await started("slidegrabber", "export.zip", "C:\\dl\\Deck 01.zip"), { suggested: true, atOnce: [], all: ["Deck 01.zip"] });
-    assert.deepEqual(await started("slidegrabber", "export.zip", "C:\\dl\\Deck 02.zip"), { suggested: true, atOnce: [], all: ["Deck 02.zip"] }, "one that names its files is waited for again");
-    assert.deepEqual(store.browserNamed, ["debrid"]);
+    const waited = (name) => ({ suggested: true, atOnce: [], all: [name] });
+    assert.deepEqual(await started("debrid", "film.zip", "C:\\dl\\film (1).zip"), waited("film (1).zip"), "its first download: waited for");
+    assert.deepEqual(await started("debrid", "b.zip", "D:\\films\\b.zip"), waited("b.zip"));
+    assert.deepEqual(await started("debrid", "c.zip", "C:\\dl\\c.zip"), waited("c.zip"));
+    assert.deepEqual(await started("debrid", "next.zip", null), { suggested: false, atOnce: ["next.zip"], all: ["next.zip"] }, "after three: taken before the browser may ask where to save it");
     // One of a type MDM leaves to the browser goes on, under the name its extension may give it.
     assert.deepEqual(await started("debrid", "page.html", null), { suggested: true, atOnce: [], all: [] }, "not MDM's: the browser goes on");
+    // One that names its files is waited for, also after some it left as they were.
+    for (const [own, name] of [["a.zip", "a.zip"], ["b.zip", "b.zip"], ["export.zip", "Deck 01.zip"], ["c.zip", "c.zip"], ["d.zip", "d.zip"], ["export.zip", "Deck 02.zip"]]) {
+      assert.deepEqual(await started("slidegrabber", own, `C:\\dl\\${name}`), waited(name), `one that names its files: ${name}`);
+    }
+    // The browser asking nothing: named at once, its folder the extension's, and never counted.
+    for (let i = 0; i < 5; i++) assert.deepEqual(await started("savein", `${i}.zip`, `C:\\dl\\Pic\\${i}.zip`, 90), waited(`${i}.zip`));
+    assert.deepEqual(await started("savein", "export.zip", "C:\\dl\\Mine.zip", 90), waited("Mine.zip"), "its own name kept");
+    assert.deepEqual(JSON.parse(JSON.stringify(store.browserNamed)), [{ id: "debrid", times: 3 }]);
     ok("Chrome: another extension's download is MDM's before the browser asks where to save it (#3534)");
   }
 }
