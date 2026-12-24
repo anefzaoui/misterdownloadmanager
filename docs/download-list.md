@@ -20,7 +20,7 @@ branches and the category or queue you were looking at.
 | Column | What it shows |
 |---|---|
 | **No.** | The row's place in the list as it is shown now: 1, 2, 3 from the top. The numbers follow the sorting, the category and the filters, so they always count what you see. It can't be sorted or filtered by. Hidden by default; enable it from the column header menu or **Columns...**. |
-| **Source** | **Web** (a web server) or **Torrent**. |
+| **Source** | **Web** (a web server), **Torrent** (added from a `.torrent` file) or **Magnet** (a torrent added from a magnet link). |
 | **File Name** | The file's name, after its type's icon: your system's own (Windows Explorer's, macOS Finder's, your Linux desktop's icon theme), or MDM's where the system has none. |
 | **Q** | The icon of the queue the download is in, the same as under **Queues** in the Categories pane: yellow sheets with an arrow for the **Main download queue**, green ones with two arrows for the **Synchronization queue**, and a shape and colour of its own for each queue you make. Point at it for the queue's name; sort by it to see the list queue by queue. |
 | **Size** | The file's size, when the server told it. |

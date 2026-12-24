@@ -3187,6 +3187,21 @@ fn status_group(status: Status) -> &'static str {
     }
 }
 
+/// Where a download comes from, as the Source column says it (one of its filter's values).
+fn source(it: &Item) -> &'static str {
+    if it.torrent.as_ref().is_some_and(|t| t.from_magnet) {
+        // i18n: where a download comes from: a magnet link (BitTorrent; shown on a small colored label)
+        "Magnet"
+    } else if it.torrent.is_some() || it.remote.is_some() {
+        // A torrent through a debrid account is a torrent too (#44).
+        // i18n: where a download comes from: BitTorrent (shown on a small colored label)
+        "Torrent"
+    } else {
+        // i18n: where a download comes from: a web or FTP server (shown on a small colored label)
+        "Web"
+    }
+}
+
 fn sort_key(it: &Item, col: usize, queue: Option<usize>, asc: bool) -> (f64, String) {
     let frac = it.list_fraction().unwrap_or(0.0);
     match col {
@@ -3221,7 +3236,14 @@ fn sort_key(it: &Item, col: usize, queue: Option<usize>, asc: bool) -> (f64, Str
         ),
         // Added: the order of addition itself (ids only grow), exact even without a time.
         list::ADDED => (it.id as f64, String::new()),
-        list::SOURCE => (f64::from(u8::from(it.torrent.is_some())), String::new()),
+        list::SOURCE => (
+            match source(it) {
+                "Web" => 0.0,
+                "Torrent" => 1.0,
+                _ => 2.0,
+            },
+            String::new(),
+        ),
         // A torrent's upload, its peers, and its share ratio (not the text: "10" would come
         // before "9"). Anything but a torrent, and a torrent that has taken nothing, sorts as
         // zero.
@@ -4299,13 +4321,7 @@ impl App {
                 .map_or(String::new(), model::date_text),
             7 => it.error.clone().unwrap_or_else(|| it.description.clone()),
             list::ADDED => it.added.as_deref().map_or(String::new(), model::date_text),
-            // A torrent through a debrid account is a torrent too (#44).
-            list::SOURCE if it.torrent.is_some() || it.remote.is_some() => {
-                // i18n: where a download comes from: BitTorrent (shown on a small colored label)
-                "Torrent".into()
-            }
-            // i18n: where a download comes from: a web or FTP server (shown on a small colored label)
-            list::SOURCE => "Web".into(),
+            list::SOURCE => source(it).into(),
             // A torrent's own numbers (#357): the peers it has, what it gave back against what
             // it took (as the General tab works it out), what it sends.
             list::PEERS => it
