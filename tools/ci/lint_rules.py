@@ -1153,7 +1153,7 @@ def check_unused_patch(tree: Tree) -> Iterator[Finding]:
 HEADER_TEXT = re.compile(
     r"\bHeaderValue\s*::\s*(from_str|try_from)\b"
     r"|\bparse\s*::\s*<\s*(?:\w+\s*::\s*)*(HeaderValue)\s*>"
-    r"|(?<!\bself)\.\s*(bearer_auth|user_agent)\s*\(")
+    r"|(\.\s*bearer_auth|(?<!\bself)\.\s*user_agent)\s*\(")
 ASCII_SAID = re.compile(r"""\s*\.\s*expect\s*\(\s*"ascii"\s*\)""")
 
 
@@ -1189,7 +1189,7 @@ def check_header_text(tree: Tree) -> Iterator[Finding]:
             n = code.count("\n", 0, m.start()) + 1
             if n in tests:
                 continue
-            name = m.group(1) or m.group(2) or m.group(3)
+            name = m.group(1) or m.group(2) or m.group(3).lstrip(". \n")
             start = m.end() - 1 if m.group(3) else m.end()
             end = after_call(code, start)
             # What MDM writes itself says so: `.expect("ascii")`.
