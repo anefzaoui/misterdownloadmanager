@@ -3206,16 +3206,8 @@ pub fn toolbar(
                 winui::fill_l(&p, x + bw - 1.0, y0, x + bw - 1.0, y1, shadow);
                 winui::fill_l(&p, x + bw, y0, x + bw, y1, light);
             }
-            for (row, half) in [3.0f32, 2.0, 1.0, 0.0].iter().enumerate() {
-                winui::fill_l(
-                    &p,
-                    ax + 3.0 - half,
-                    ay + row as f32,
-                    ax + 3.0 + half,
-                    ay + row as f32,
-                    TB_ARROW(),
-                );
-            }
+            let head = winui::rect(Rect::from_min_size(pos2(ax, ay), vec2(7.0, 4.0)));
+            winui::arrow_head(&p, head.min, true, TB_ARROW());
         }
         // No right-click menu: it would offer toolbar looks (sizes, styles) and only one is
         // built.

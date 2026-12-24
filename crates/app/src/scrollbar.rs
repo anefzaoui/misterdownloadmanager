@@ -232,6 +232,26 @@ pub fn bar(
             px(&p, q.x, q.y, ink.gamma_multiply(a));
         }
     };
+    // The measured greys are the pixels of a 100 % screen; at another scale each would be a
+    // square of several pixels, so the same shapes are drawn there instead (#3521).
+    let measured = (p.pixels_per_point() - 1.0).abs() < 0.01;
+    // The arrow whose tip's row is `tip`, its base toward `dir`; its corners cut as measured.
+    let arrow = |tip: f32, dir: f32, ink: Color32| {
+        let points = [
+            (-0.5, 2.8),
+            (3.8, -0.5),
+            (5.5, -0.5),
+            (5.5, 7.5),
+            (3.8, 7.5),
+            (-0.5, 4.2),
+        ]
+        .map(|(u, v)| at(tip + dir * u, 5.0 + v) + egui::vec2(0.5, 0.5));
+        p.add(egui::Shape::convex_polygon(
+            points.to_vec(),
+            ink,
+            egui::Stroke::NONE,
+        ));
+    };
     // Windows XP's: the arrows and the thumb on buttons of their own.
     let look = crate::theme::current().controls.scroll;
     if look == crate::palette::ScrollLook::Luna {
@@ -247,7 +267,14 @@ pub fn bar(
         luna_button(&p, tile(len - THICK, len - 1.0), ink_of(Part::Second));
         let glyph = crate::theme::colors().scroll_glyph;
         // Each arrow's tip 6 in from the bar's end.
-        for (k, across) in CHEVRON.iter().enumerate() {
+        if !measured {
+            for (tip, dir) in [(6.0, 1.0), (len - 7.0, -1.0)] {
+                let arms = [(4.3, -3.8), (0.4, 0.0), (4.3, 3.8)]
+                    .map(|(u, v)| at(tip + dir * u, 8.0 + v) + egui::vec2(0.5, 0.5));
+                p.line(arms.to_vec(), egui::Stroke::new(1.5, glyph));
+            }
+        }
+        for (k, across) in CHEVRON.iter().enumerate().filter(|_| measured) {
             for d in *across {
                 for u in [6.0 + k as f32, len - 7.0 - k as f32] {
                     let q = at(u, 8.0 + d);
@@ -281,6 +308,10 @@ pub fn bar(
         if thumb > 0.0 {
             if classic {
                 span(at(s, 2.0), at(e, THICK - 3.0), ink);
+            } else if !measured {
+                let (a, b) = (at(s, 6.0), at(e, 11.0));
+                let rc = Rect::from_min_max(a.min(b), a.max(b) + egui::vec2(1.0, 1.0));
+                p.rect_filled(rc, 3.0, ink);
             } else {
                 // 6 px thumb at v 6..11 with rounded caps.
                 for (i, row) in CAP.iter().enumerate() {
@@ -294,6 +325,11 @@ pub fn bar(
         }
         // Arrows: up/left tip at u 6 (left: 5), down/right tip at len − 6.
         let first = if vertical { 6.0 } else { 5.0 };
+        if !measured {
+            arrow(first, 1.0, ink_of(Part::First));
+            arrow(len - 6.0, -1.0, ink_of(Part::Second));
+            return *pos != before;
+        }
         for (i, row) in UP.iter().enumerate() {
             for (j, g) in row.iter().enumerate() {
                 dot(first + i as f32, 5.0 + j as f32, *g, ink_of(Part::First));
