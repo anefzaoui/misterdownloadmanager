@@ -1603,8 +1603,7 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
         }
         Cmd::VideoInfo { url, .. } => {
             let dir = mdm_tools::tools_dir().ok_or_else(|| anyhow::anyhow!("no data folder"))?;
-            let tool = mdm_tools::installed(&dir)
-                .ok_or_else(|| anyhow::anyhow!("yt-dlp is not installed (install-ytdlp)"))?;
+            let tool = ytdlp_in(&dir)?;
             // The page's own declared video when yt-dlp read it generically (#1076).
             let (looked, declared, _) = look_up_page(&tool.exe, &url, net_opts())?;
             let v = match looked {
@@ -1662,8 +1661,7 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
             url, from, count, ..
         } => {
             let dir = mdm_tools::tools_dir().ok_or_else(|| anyhow::anyhow!("no data folder"))?;
-            let tool = mdm_tools::installed(&dir)
-                .ok_or_else(|| anyhow::anyhow!("yt-dlp is not installed (install-ytdlp)"))?;
+            let tool = ytdlp_in(&dir)?;
             let to = count.map(|c| from.saturating_add(c).saturating_sub(1));
             let listing = mdm_tools::playlist::Listing::start(
                 &tool.exe,
@@ -1741,8 +1739,7 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
             let subs_only = mdm_tools::resolve::subtitles_only(&format);
             some_subs(subs_only, &subs)?;
             let dir = mdm_tools::tools_dir().ok_or_else(|| anyhow::anyhow!("no data folder"))?;
-            let tool = mdm_tools::installed(&dir)
-                .ok_or_else(|| anyhow::anyhow!("yt-dlp is not installed (install-ytdlp)"))?;
+            let tool = ytdlp_in(&dir)?;
             let ffmpeg = mdm_tools::ffmpeg::installed_or_bundled(&dir).map(|f| f.exe);
             let container = video_container(container, ffmpeg.is_some(), &format)?;
             let to = count.map(|c| from.saturating_add(c).saturating_sub(1));
@@ -2026,8 +2023,7 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
                 &subs,
             )?;
             let dir = mdm_tools::tools_dir().ok_or_else(|| anyhow::anyhow!("no data folder"))?;
-            let tool = mdm_tools::installed(&dir)
-                .ok_or_else(|| anyhow::anyhow!("yt-dlp is not installed (install-ytdlp)"))?;
+            let tool = ytdlp_in(&dir)?;
             if let Some(file) = from_file {
                 let urls = many::read_addresses(&file)?;
                 let ffmpeg = mdm_tools::ffmpeg::installed_or_bundled(&dir).map(|f| f.exe);
@@ -2741,6 +2737,30 @@ type LookedPage = (
     Option<mdm_tools::declared::Declared>,
     mdm_tools::proc::LookedUp,
 );
+
+/// The yt-dlp the video commands run. One of the person's too old for MDM is passed over (#2731),
+/// said plainly.
+fn ytdlp_in(dir: &std::path::Path) -> anyhow::Result<mdm_tools::Installed> {
+    use mdm_tools::chosen::{Helper, chosen, too_old};
+    let old = chosen(dir, Helper::YtDlp)
+        .filter(|mine| too_old(Helper::YtDlp, &mine.version))
+        .map(|old| {
+            format!(
+                "your yt-dlp {} ({}) is too old: MDM needs {} or newer",
+                old.version,
+                old.exe.display(),
+                mdm_tools::OLDEST_YTDLP
+            )
+        });
+    let tool = mdm_tools::installed(dir).ok_or_else(|| match &old {
+        Some(why) => anyhow::anyhow!("{why}; run install-ytdlp for MDM's own copy"),
+        None => anyhow::anyhow!("yt-dlp is not installed (install-ytdlp)"),
+    })?;
+    if let Some(why) = &old {
+        eprintln!("{why}: using {}", tool.exe.display());
+    }
+    Ok(tool)
+}
 
 /// yt-dlp's look-up of the page `url` as the app's Download video window makes it (#1076): the
 /// video the page declares its own when yt-dlp read it generically, the page read through
