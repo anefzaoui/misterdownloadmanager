@@ -869,9 +869,16 @@ enum Cmd {
 }
 
 /// The watched folder's .torrent files looked up to add without asking (`App::watch_tick`):
-/// each file and what it holds, or why it can't be read.
-type WatchEvents =
-    std::sync::Arc<std::sync::Mutex<Vec<(std::path::PathBuf, Result<mdm_torrent::Meta, String>)>>>;
+/// each file, what it holds or why it can't be read, and the files of its names already in the
+/// folder it goes to.
+type WatchEvents = std::sync::Arc<
+    std::sync::Mutex<
+        Vec<(
+            crate::torrentwatch::Found,
+            Result<(mdm_torrent::Meta, Vec<PathBuf>), String>,
+        )>,
+    >,
+>;
 
 /// What an RSS fetch or look-up sends back to the app (`App::rss_tick`).
 enum RssEvent {
@@ -2366,6 +2373,12 @@ pub struct App {
     torrent_watch: crate::torrentwatch::Watch,
     /// Its files added without asking, looked up off the window's thread (`watch_tick`).
     watch_events: WatchEvents,
+    /// One of its files is being looked up: they are added one after another.
+    watch_looking: bool,
+    /// The one whose Add torrent is open, or waits to open.
+    watch_asked: Option<crate::torrentwatch::Found>,
+    /// What to say about files that weren't added, once no other message is open.
+    watch_problems: Vec<String>,
     /// Torrents whose list numbers wait for the session after an action (Recheck, files
     /// chosen; `torrent_resync`), by info hash: true when what the check found goes in the
     /// event log.
@@ -3707,6 +3720,9 @@ impl App {
             rss_events: Default::default(),
             torrent_watch: Default::default(),
             watch_events: Default::default(),
+            watch_looking: false,
+            watch_asked: None,
+            watch_problems: Vec::new(),
             torrent_resync: HashMap::new(),
             torrent_idle_since: None,
             accountant: Default::default(),
@@ -6102,12 +6118,14 @@ impl App {
                     self.run(Cmd::TorrentSettings, None, ctx);
                 }
                 // torrent-settings:<tab> (general, sharing, connection, peers, trackers): that
-                // tab; :own-trackers and :banned: its Own trackers or Banned peers window over
+                // tab; :own-trackers, :banned and :watched: its Own trackers, Banned peers or
+                // Watched folder window over
                 // the tab with its button (#2738, the docs' screenshots).
                 if let Some(t) = &mut self.torrent_settings {
                     match tab {
                         "own-trackers" => t.open_own_trackers(),
                         "banned" => t.open_banned(),
+                        "watched" => t.open_watched(),
                         _ => {
                             t.open_tab(tab);
                         }
@@ -11722,22 +11740,30 @@ impl App {
             }
             return;
         }
-        self.torrent_dlg = Some(
-            crate::torrentdlg::TorrentDialog::new(
-                source,
-                remote,
-                self.torrent_host.clone(),
-                self.session_hashes(),
-                self.torrent_hashes(),
-                self.downloads.clone(),
-                self.settings.category_dirs.clone(),
-                &self.rt,
-                ctx,
-            )
-            .with_one_folder(self.settings.one_folder)
-            .with_excluded(self.settings.torrent_excluded.clone())
-            .with_create_folder(self.settings.torrent_create_folder),
-        );
+        // From the watched folder, with a Save to of its own (#2738).
+        let save = self.settings.torrent_watch_save.trim().to_owned();
+        let watched = self.watch_asked.as_ref().is_some_and(|f| {
+            !save.is_empty() && source.as_deref() == Some(&*f.path.display().to_string())
+        });
+        let dlg = crate::torrentdlg::TorrentDialog::new(
+            source,
+            remote,
+            self.torrent_host.clone(),
+            self.session_hashes(),
+            self.torrent_hashes(),
+            self.downloads.clone(),
+            self.settings.category_dirs.clone(),
+            &self.rt,
+            ctx,
+        )
+        .with_one_folder(self.settings.one_folder)
+        .with_excluded(self.settings.torrent_excluded.clone())
+        .with_create_folder(self.settings.torrent_create_folder);
+        self.torrent_dlg = Some(if watched {
+            dlg.with_save_to(&save)
+        } else {
+            dlg
+        });
     }
 
     /// The debrid account torrents go to (#44): Options → Accounts' "Torrents and magnet links
@@ -20087,115 +20113,275 @@ impl App {
         });
     }
 
-    /// The system dialogs opened from the main window, answered (winui::start_pick): their
-    /// work goes on.
-    /// Torrent settings' watched folder (#2738): each .torrent new there opens Add torrent, or,
-    /// with "Add them without asking", is looked up off the window's thread and added as RSS
-    /// rules add theirs (`watch_add`).
+    /// Torrent settings' watched folder (#2738): each .torrent its thread found
+    /// (torrentwatch.rs), one after the other, opens Add torrent, or, with "Add them without
+    /// asking" (and in a run without a window), is looked up off the window's thread and added
+    /// (`watch_add`). At every tick, so also hidden in the notification area or minimized.
     fn watch_tick(&mut self, ctx: &egui::Context) {
         let events = std::mem::take(&mut *self.watch_events.lock().unwrap());
-        for (path, res) in events {
-            self.watch_add(&path, res);
+        for (found, res) in events {
+            self.watch_looking = false;
+            self.watch_add(found, res);
         }
         let dir = self.settings.torrent_watch_dir.trim();
         if dir.is_empty() {
-            return;
-        }
-        let state = crate::torrents::state_dir();
-        let found = self.torrent_watch.due(
-            std::path::Path::new(dir),
-            state.as_deref(),
-            std::time::Instant::now(),
-        );
-        for path in found {
-            tracing::info!("watched folder: a .torrent to add");
-            if !self.settings.torrent_watch_quiet {
-                self.open_torrent_dialog(Some(path.display().to_string()), ctx);
-                continue;
-            }
-            let (host, known, out) = (
-                self.torrent_host.clone(),
-                self.session_hashes(),
-                self.watch_events.clone(),
+            self.torrent_watch.stop();
+            self.watch_asked = None;
+        } else {
+            let wake = ctx.clone();
+            self.torrent_watch.follow(
+                std::path::Path::new(dir),
+                crate::torrents::state_dir(),
+                move || wake.request_repaint_of(egui::ViewportId::ROOT),
             );
-            self.rt.spawn(async move {
-                let res = async {
-                    let bytes = mdm_torrent::read_file(&path).map_err(|e| e.to_string())?;
-                    let t = host.session(known).await?;
-                    let src = mdm_torrent::Source::File(bytes);
-                    t.metadata(&src, std::time::Duration::from_secs(60), None)
-                        .await
-                        .map_err(|e| crate::errors::torrent(&e))
-                }
-                .await;
-                out.lock().unwrap().push((path, res));
-            });
         }
-    }
-
-    /// A watched folder's .torrent, looked up, added without asking: every file, to the
-    /// Torrents category's folder, started. Not when the list has it, or files of its names are
-    /// already in the folder (#40: nothing is written into them unasked); what stops it is said.
-    fn watch_add(&mut self, path: &std::path::Path, res: Result<mdm_torrent::Meta, String>) {
-        let file = crate::i18n::isolate(&path.file_name().unwrap_or_default().to_string_lossy());
-        let why = match res {
-            Err(e) => e,
-            Ok(meta) if self.torrent_hashes().contains(&meta.info_hash) => {
-                tracing::info!("watched folder: already in the list");
-                return;
-            }
-            Ok(meta) => {
-                let dir = self.settings.save_dir(Category::Torrents, &self.downloads);
-                if meta.existing_in(&dir).is_empty() {
-                    let hash = meta.info_hash.clone();
-                    self.add_torrent(crate::torrentdlg::TorrentAdd {
-                        existing: Vec::new(),
-                        meta,
-                        dir,
-                        files: None,
-                        category: Category::Torrents,
-                        start_now: true,
-                        from_magnet: false,
-                        create_subfolder: true,
-                        in_order: false,
-                        priorities: Vec::new(),
-                        queue: None,
-                        quiet: false,
-                    });
-                    if let Some(item) = self
-                        .items
-                        .iter_mut()
-                        .find(|i| i.torrent.as_ref().is_some_and(|t| t.hash == hash))
-                    {
-                        item.note(crate::i18n::fmt(
-                            // i18n: event log entry: added from Torrent settings' watched folder; {file} is the .torrent's name
-                            crate::i18n::t("Added from the watched folder ({file})"),
-                            &[("file", &file)],
-                        ));
-                    }
-                    return;
-                }
-                crate::i18n::fmt(
-                    // i18n: why a .torrent from the watched folder wasn't added: files of its names are already in the folder (MDM never writes into them unasked)
-                    crate::i18n::t("files of its names are already in {folder}"),
-                    &[("folder", &crate::i18n::ltr(&dir.display().to_string()))],
-                )
-            }
-        };
-        tracing::warn!("watched folder: a .torrent was not added: {why}");
-        if self.notice.is_none() {
-            self.notice = Some((
-                // i18n: the title of the message saying a .torrent from the watched folder (Torrent settings) wasn't added
-                crate::i18n::mark("Watched folder"),
-                crate::i18n::fmt(
-                    // i18n: a .torrent from the watched folder wasn't added; {file} its name, {error} why
-                    crate::i18n::t("{file} was not added: {error}"),
-                    &[("file", &file), ("error", &why)],
-                ),
+        for (name, why) in self.torrent_watch.stayed() {
+            self.watch_problems.push(crate::i18n::fmt(
+                // i18n: Torrent settings' watched folder: the torrent was added, but its .torrent file couldn't be renamed or sent to the bin; {file} its name, {error} why
+                crate::i18n::t("{file} was added, but the file stays as it is: {error}"),
+                &[("file", &crate::i18n::isolate(&name)), ("error", &why)],
             ));
         }
+        // Its Add torrent closed without adding it: not asked about again. (Added, it was dealt
+        // with then: `watch_answered`.)
+        if let Some(asked) = &self.watch_asked {
+            let source = asked.path.display().to_string();
+            let waits = self.torrent_waiting.iter().any(|(s, _)| *s == source);
+            let open = waits
+                || self
+                    .torrent_dlg
+                    .as_ref()
+                    .is_some_and(|d| d.source() == source);
+            // Hidden or minimized, the pass that opens it runs only when asked for.
+            if waits && self.torrent_dlg.is_none() {
+                ctx.request_ui_pass(egui::ViewportId::ROOT);
+            }
+            if !open && let Some(asked) = self.watch_asked.take() {
+                self.torrent_watch
+                    .done(asked, crate::torrentwatch::After::Keep);
+            }
+        }
+        // The first start's questions come first.
+        if !self.commands_wait {
+            self.watch_next(ctx);
+        }
+        self.tell_watch_problems();
     }
 
+    /// The watched folder's next files, until one is being looked up or asked about.
+    fn watch_next(&mut self, ctx: &egui::Context) {
+        let quiet = self.settings.torrent_watch_quiet || self.headless;
+        let mut listed = None;
+        while !self.watch_looking && self.watch_asked.is_none() {
+            // Add torrent is open for another torrent, or others wait for it.
+            if !quiet && (self.torrent_dlg.is_some() || !self.torrent_waiting.is_empty()) {
+                return;
+            }
+            let Some(found) = self.torrent_watch.take() else {
+                return;
+            };
+            let hash = match &found.what {
+                Ok(hash) => hash,
+                Err(why) => {
+                    let (name, why) = (found.name.clone(), why.clone());
+                    self.watch_problem(&name, &why);
+                    continue;
+                }
+            };
+            if listed
+                .get_or_insert_with(|| self.torrent_hashes())
+                .contains(hash)
+            {
+                tracing::info!("watched folder: already in the list");
+                self.torrent_watch
+                    .done(found, self.settings.torrent_watch_after);
+                continue;
+            }
+            tracing::info!("watched folder: a .torrent to add");
+            if quiet {
+                self.watch_look_up(found);
+            } else {
+                // Opened by the window's own pass, a frame after another Add torrent closed.
+                self.torrent_waiting
+                    .push_back((found.path.display().to_string(), None));
+                self.watch_asked = Some(found);
+                ctx.request_ui_pass(egui::ViewportId::ROOT);
+            }
+        }
+    }
+
+    /// Where the watched folder's torrents go: its own Save to, else the Torrents category's.
+    fn watch_save_dir(&self) -> PathBuf {
+        match self.settings.torrent_watch_save.trim() {
+            "" => self.settings.save_dir(Category::Torrents, &self.downloads),
+            dir => PathBuf::from(dir),
+        }
+    }
+
+    /// What a watched folder's .torrent holds, and what is in its folder already, read off the
+    /// window's thread.
+    fn watch_look_up(&mut self, found: crate::torrentwatch::Found) {
+        self.watch_looking = true;
+        let (host, known, out, dir, wake) = (
+            self.torrent_host.clone(),
+            self.session_hashes(),
+            self.watch_events.clone(),
+            self.watch_save_dir(),
+            self.ui_ctx.clone(),
+        );
+        self.rt.spawn(async move {
+            let res = async {
+                let path = found.path.clone();
+                let bytes = tokio::task::spawn_blocking(move || mdm_torrent::read_file(&path))
+                    .await
+                    .map_err(|e| e.to_string())?
+                    .map_err(|e| e.to_string())?;
+                let t = host.session(known).await?;
+                let src = mdm_torrent::Source::File(bytes);
+                let meta = t
+                    .metadata(&src, std::time::Duration::from_secs(60), None)
+                    .await
+                    .map_err(|e| crate::errors::torrent(&e))?;
+                tokio::task::spawn_blocking(move || {
+                    let there = meta.existing_in(&dir);
+                    (meta, there)
+                })
+                .await
+                .map_err(|e| e.to_string())
+            }
+            .await;
+            out.lock().unwrap().push((found, res));
+            wake.request_repaint_of(egui::ViewportId::ROOT);
+        });
+    }
+
+    /// A watched folder's .torrent, looked up, added without asking, as its settings say: every
+    /// file but the excluded names', started or waiting in the main queue. Not when the list
+    /// has it, or files of its names are already in the folder (#40: nothing is written into
+    /// them unasked); what stops it is said.
+    fn watch_add(
+        &mut self,
+        found: crate::torrentwatch::Found,
+        res: Result<(mdm_torrent::Meta, Vec<PathBuf>), String>,
+    ) {
+        use crate::torrentwatch::After;
+        let after = self.settings.torrent_watch_after;
+        let (meta, there) = match res {
+            Ok(looked) => looked,
+            // Not dealt with: tried again at the next start.
+            Err(e) => return self.watch_problem(&found.name, &e),
+        };
+        if self.torrent_hashes().contains(&meta.info_hash) {
+            tracing::info!("watched folder: already in the list");
+            return self.torrent_watch.done(found, after);
+        }
+        let dir = self.watch_save_dir();
+        if !there.is_empty() {
+            let why = crate::i18n::fmt(
+                // i18n: why a .torrent from the watched folder wasn't added: files of its names are already in the folder (MDM never writes into them unasked)
+                crate::i18n::t("files of its names are already in {folder}"),
+                &[("folder", &crate::i18n::ltr(&dir.display().to_string()))],
+            );
+            self.watch_problem(&found.name, &why);
+            return self.torrent_watch.done(found, After::Keep);
+        }
+        // Excluded names (#2696), as RSS rules leave them out.
+        let chosen =
+            crate::filematch::Excluded::new(&self.settings.torrent_excluded).chosen(&meta.files);
+        let files = (!chosen.iter().zip(&meta.files).all(|(c, f)| *c || f.padding)).then(|| {
+            chosen
+                .iter()
+                .enumerate()
+                .filter(|(_, c)| **c)
+                .map(|(i, _)| i)
+                .collect::<Vec<_>>()
+        });
+        if files.as_ref().is_some_and(Vec::is_empty) {
+            // i18n: why a .torrent from the watched folder wasn't added: every file of it is named in Add torrent → Excluded names
+            let why = crate::i18n::t("every file of it is an excluded name").to_owned();
+            self.watch_problem(&found.name, &why);
+            return self.torrent_watch.done(found, After::Keep);
+        }
+        let later = self.settings.torrent_watch_later;
+        let (hash, before) = (meta.info_hash.clone(), self.items.len());
+        self.add_torrent(crate::torrentdlg::TorrentAdd {
+            existing: Vec::new(),
+            meta,
+            dir,
+            files,
+            category: Category::Torrents,
+            start_now: !later,
+            from_magnet: false,
+            create_subfolder: true,
+            in_order: false,
+            priorities: Vec::new(),
+            // The main queue, without the question Download Later may ask.
+            queue: later.then_some(0),
+            quiet: found.many,
+        });
+        // Not added (its files are another download's): `add_torrent` said why.
+        if self.items.len() == before {
+            return self.torrent_watch.done(found, After::Keep);
+        }
+        if let Some(item) = self
+            .items
+            .iter_mut()
+            .find(|i| i.torrent.as_ref().is_some_and(|t| t.hash == hash))
+        {
+            item.note(crate::i18n::fmt(
+                // i18n: event log entry: added from Torrent settings' watched folder; {file} is the .torrent's name
+                crate::i18n::t("Added from the watched folder ({file})"),
+                &[("file", &crate::i18n::isolate(&found.name))],
+            ));
+        }
+        self.torrent_watch.done(found, after);
+    }
+
+    /// Add torrent added the torrent `hash`: when it was the watched folder's, its .torrent is
+    /// dealt with as chosen.
+    fn watch_answered(&mut self, hash: &str) {
+        let same = |f: &mut crate::torrentwatch::Found| f.what.as_deref() == Ok(hash);
+        if let Some(found) = self.watch_asked.take_if(same) {
+            self.torrent_watch
+                .done(found, self.settings.torrent_watch_after);
+        }
+    }
+
+    /// The watched folder's `name` wasn't added: said with the others of its kind.
+    fn watch_problem(&mut self, name: &str, why: &str) {
+        tracing::warn!("watched folder: a .torrent was not added: {why}");
+        self.watch_problems.push(crate::i18n::fmt(
+            // i18n: a .torrent from the watched folder wasn't added; {file} its name, {error} why
+            crate::i18n::t("{file} was not added: {error}"),
+            &[("file", &crate::i18n::isolate(name)), ("error", why)],
+        ));
+    }
+
+    /// What happened to the watched folder's files, in one message, when no other is open. A
+    /// run without a window has it in its log.
+    fn tell_watch_problems(&mut self) {
+        const SHOWN: usize = 8;
+        if self.headless {
+            self.watch_problems.clear();
+        }
+        if self.watch_problems.is_empty() || self.notice.is_some() {
+            return;
+        }
+        let mut lines = std::mem::take(&mut self.watch_problems);
+        let more = lines.len().saturating_sub(SHOWN);
+        lines.truncate(SHOWN);
+        if more > 0 {
+            lines.push(crate::i18n::tn(more as u64, "and {n} more", "and {n} more"));
+        }
+        self.notice = Some((
+            // i18n: the title of the message saying a .torrent from the watched folder (Torrent settings) wasn't added
+            crate::i18n::mark("Watched folder"),
+            lines.join("\n\n"),
+        ));
+    }
+
+    /// The system dialogs opened from the main window, answered (winui::start_pick): their
+    /// work goes on.
     fn poll_picks(&mut self, ctx: &egui::Context) {
         for f in winui::picked_many(ctx, "app-torrent-file") {
             self.open_torrent_dialog(Some(f.display().to_string()), ctx);
@@ -22334,7 +22520,12 @@ impl App {
                 Outcome::Open => false,
                 Outcome::Closed => true,
                 Outcome::Done(add) => {
-                    if self.settings.changes_folder(add.category)
+                    // The watched folder's own Save to isn't the category's new folder (#2738).
+                    let its_own = self.watch_asked.is_some()
+                        && !self.settings.torrent_watch_save.trim().is_empty()
+                        && add.dir == self.watch_save_dir();
+                    if !its_own
+                        && self.settings.changes_folder(add.category)
                         && self
                             .settings
                             .keep_save_dir(add.category, &add.dir, &self.downloads)
@@ -22351,7 +22542,11 @@ impl App {
                         self.dirty = true;
                     }
                     self.torrent_dlg = None;
+                    let (hash, before) = (add.meta.info_hash.clone(), self.items.len());
                     self.add_torrent(add);
+                    if self.items.len() > before {
+                        self.watch_answered(&hash);
+                    }
                     true
                 }
             };
@@ -23397,6 +23592,7 @@ impl App {
         self.poll(ctx);
         crate::crash::step(crate::crash::Step::RemoteTorrents);
         self.poll_remote_torrents();
+        self.watch_tick(ctx);
         self.aria2_tick();
         self.poll_sends();
         // What failed in any window, told here (dialogs::tell).
@@ -23508,7 +23704,6 @@ impl App {
         // Incoming commands and the clock (downloads, queues, Scheduler, saving…): `logic`, just
         // before, which runs minimized too.
         self.poll_picks(&ctx);
-        self.watch_tick(&ctx);
         self.poll_cnl(&ctx);
         self.poll_imports();
         self.drop_target(&ctx);
@@ -33112,6 +33307,109 @@ mod torrent_save_file_tests {
         assert!(app.torrent_dlg.is_some());
         assert!(app.file_infos.is_empty());
         app.torrent_dlg = None;
+    }
+
+    /// A whole .torrent of one file named `name`.
+    fn small_torrent(name: &str) -> Vec<u8> {
+        let head = format!(
+            "d4:infod6:lengthi9e4:name{}:{name}12:piece lengthi16384e6:pieces20:",
+            name.len()
+        );
+        [head.as_bytes(), &[7; 20], b"ee"].concat()
+    }
+
+    /// The app's clock run, without a window's pass, until `there`.
+    fn tick_watch_until(app: &mut TestApp, there: impl Fn(&App) -> bool) {
+        let ctx = egui::Context::default();
+        let until = Instant::now() + Duration::from_secs(60);
+        while !there(app) {
+            assert!(
+                Instant::now() < until,
+                "the watched folder's file didn't come"
+            );
+            app.watch_tick(&ctx);
+            // sleep-ok: a pause between polls, bounded by the deadline above.
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    /// #2738: a watched folder's files are asked about one after the other, with no window of
+    /// MDM's drawn (hidden, minimized); one whose Add torrent is closed stays as it is, one that
+    /// is added is renamed as chosen.
+    #[test]
+    fn the_watched_folders_files_are_asked_about_one_by_one() {
+        let rt = &runtime();
+        let dir = tempfile::tempdir().unwrap();
+        let watched = dir.path().join("watched");
+        std::fs::create_dir(&watched).unwrap();
+        for name in ["a", "b"] {
+            let file = watched.join(format!("{name}.torrent"));
+            std::fs::write(file, small_torrent(name)).unwrap();
+        }
+        let mut app = test_app(
+            rt,
+            Settings {
+                torrent_watch_dir: watched.display().to_string(),
+                torrent_watch_after: crate::torrentwatch::After::Rename,
+                ..Settings::default()
+            },
+            &dir,
+        );
+        // Its record in the test's own folder.
+        let state = dir.path().join("state");
+        app.torrent_watch.follow(&watched, Some(state), || {});
+        let asked = |app: &App| app.watch_asked.as_ref().map(|f| f.name.clone());
+        tick_watch_until(&mut app, |app| app.watch_asked.is_some());
+        assert_eq!(asked(&app).as_deref(), Some("a.torrent"));
+        assert_eq!(app.torrent_waiting.len(), 1, "one at a time");
+        // Its Add torrent closed without adding it.
+        app.torrent_waiting.clear();
+        tick_watch_until(&mut app, |app| asked(app).as_deref() == Some("b.torrent"));
+        // Added.
+        app.torrent_waiting.clear();
+        let hash = mdm_torrent::info_hash_of(&small_torrent("b")).unwrap();
+        app.watch_answered(&hash);
+        assert!(app.watch_asked.is_none());
+        let renamed = watched.join("b.torrent.added");
+        tick_watch_until(&mut app, |_| renamed.exists());
+        assert!(watched.join("a.torrent").exists());
+        assert!(!watched.join("b.torrent").exists());
+        assert!(app.notice.is_none());
+    }
+
+    /// #2738: the reasons why several files weren't added come in one message, once.
+    #[test]
+    fn what_the_watched_folder_couldnt_add_is_said_in_one_message() {
+        let rt = &runtime();
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = test_app(rt, Settings::default(), &dir);
+        for n in 0..12 {
+            app.watch_problem(&format!("{n}.torrent"), "damaged");
+        }
+        app.tell_watch_problems();
+        let (title, text) = app.notice.take().unwrap();
+        assert_eq!(title, "Watched folder");
+        assert!(
+            text.contains("7.torrent") && !text.contains("8.torrent"),
+            "{text}"
+        );
+        assert!(text.ends_with("and 4 more"), "{text}");
+        app.tell_watch_problems();
+        assert!(app.notice.is_none(), "said once");
+    }
+
+    /// #2738: the watched folder's own Save to is where its torrents go; empty, the Torrents
+    /// category's folder, as before.
+    #[test]
+    fn the_watched_folders_save_to_is_its_own() {
+        let rt = &runtime();
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = test_app(rt, Settings::default(), &dir);
+        let category = app.settings.save_dir(Category::Torrents, &app.downloads);
+        assert_eq!(app.watch_save_dir(), category);
+        let own = dir.path().join("Shows");
+        app.settings.torrent_watch_save = format!(" {} ", own.display());
+        assert_eq!(app.watch_save_dir(), own);
     }
 }
 

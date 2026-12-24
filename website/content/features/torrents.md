@@ -85,6 +85,16 @@ get them, and `torrent-get` uses the same list.
 - [RSS feeds](/features/rss.html) that add new torrents by rule, and torrents sent to a
   [debrid account](/features/debrid.html) instead of to peers.
 
+<!--@coming 0.6.2-->
+
+## A folder that feeds MDM
+
+Choose a folder under **Tasks → Torrent settings...** and each `.torrent` file saved there is added
+by itself, once, also while MDM's window is hidden: ask first with **Add torrent**, or start
+straight away. **Watched folder...** says where its torrents are saved, whether they start or wait,
+and what becomes of the `.torrent` file: it stays, is renamed, or goes to the Recycle Bin
+([how it works](/help/torrent-settings.html#watch-folder)).
+
 <!--@coming 0.6.0-->
 
 ## Your files stay yours

@@ -188,6 +188,14 @@ pub fn magnet_link(torrent: &[u8]) -> Option<String> {
     Some(link)
 }
 
+/// A .torrent's info hash (as [`Meta::info_hash`] has it) without starting a session, or why MDM
+/// can't add it: a file still being written is `NotATorrent` until it is whole.
+pub fn info_hash_of(torrent: &[u8]) -> Result<String, TorrentError> {
+    check_bytes(torrent)?;
+    let meta = librqbit::torrent_from_bytes(torrent).map_err(|_| TorrentError::NotATorrent)?;
+    Ok(meta.info_hash.as_string())
+}
+
 /// Read the safe file list from a saved torrent without starting a session.
 pub fn files_from_bytes(torrent: &[u8]) -> Result<Vec<FileEntry>, TorrentError> {
     check_bytes(torrent)?;

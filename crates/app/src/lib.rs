@@ -156,6 +156,7 @@ mod videodlg;
 mod videolookup;
 mod videoplace;
 mod wake;
+mod watchdlg;
 mod webmark;
 mod whereis;
 #[cfg(windows)]
