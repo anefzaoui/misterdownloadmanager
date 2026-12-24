@@ -4189,7 +4189,7 @@ mod tests {
         ctx.set_fonts(defs);
         ctx.enable_accesskit();
         let ips = vec!["203.0.113.24".to_owned(); 200];
-        let mut frame = |events: Vec<egui::Event>| {
+        let frame = |events: Vec<egui::Event>| {
             let mut lift = false;
             let input = egui::RawInput {
                 screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(460.0, AUTO_BANNED_H))),
