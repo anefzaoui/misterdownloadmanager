@@ -1,5 +1,5 @@
-### Bugs being looked into
+### Being built
 
-- Mac: windows reported to open only once MDM is opened from the Dock: MDM now asks for them itself
-  while its main window is out of sight; the cause of the reports is not proven yet
+- Mac: MDM's windows open by themselves while its main window is in the Dock, covered or on another
+  desktop, and a main window back from the Dock is drawn anew
   ([#2735](https://github.com/anefzaoui/misterdownloadmanager/issues/2735))
