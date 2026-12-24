@@ -6189,69 +6189,124 @@ mod mach_usage_tests {
 /// driver installed (#3361): the loader takes them straight from MDM (its extension
 /// `VK_LUNARG_direct_driver_loading`, in "only these" mode). An older loader, or a driver that
 /// can't be given this way, is an error; the caller then starts Vulkan as usual.
+///
+/// The instance is made here, not by wgpu, which first asks the loader for the extensions there
+/// are: the loader opens every driver to answer. The given drivers are asked themselves.
 #[cfg(all(target_os = "linux", gpu))]
 #[allow(unsafe_code)]
 pub fn vulkan_with_drivers(drivers: &[PathBuf]) -> Result<eframe::wgpu::Instance, String> {
-    use ash::{lunarg::direct_driver_loading, vk};
+    use ash::{ext, khr, lunarg::direct_driver_loading, vk};
     use eframe::wgpu::{self, hal};
 
-    let given: Vec<vk::DirectDriverLoadingInfoLUNARG<'static>> = drivers
-        .iter()
-        .filter_map(|d| vulkan_driver(d))
-        .map(|start| {
-            vk::DirectDriverLoadingInfoLUNARG::default().pfn_get_instance_proc_addr(Some(start))
-        })
-        .collect();
-    if given.is_empty() {
+    let starts: Vec<VulkanDriver> = drivers.iter().filter_map(|d| vulkan_driver(d)).collect();
+    if starts.is_empty() {
         return Err("its library can't be loaded".into());
     }
-    let only = || {
-        vk::DirectDriverLoadingListLUNARG::default()
-            .mode(vk::DirectDriverLoadingModeLUNARG::EXCLUSIVE)
-            .drivers(&given)
+    let have: Vec<vk::ExtensionProperties> = starts
+        .iter()
+        .flat_map(|start| vulkan_driver_extensions(*start))
+        .collect();
+    // Those wgpu enables where there are any (its `desired_extensions`), without its debugging.
+    let mut extensions: Vec<&'static std::ffi::CStr> = vec![
+        khr::surface::NAME,
+        khr::xlib_surface::NAME,
+        khr::xcb_surface::NAME,
+        khr::wayland_surface::NAME,
+        ext::swapchain_colorspace::NAME,
+        khr::get_physical_device_properties2::NAME,
+    ];
+    extensions.retain(|e| have.iter().any(|h| h.extension_name_as_c_str() == Ok(*e)));
+    extensions.push(direct_driver_loading::NAME);
+    let names: Vec<_> = extensions.iter().map(|e| e.as_ptr()).collect();
+    let given: Vec<_> = starts
+        .iter()
+        .map(|start| {
+            vk::DirectDriverLoadingInfoLUNARG::default().pfn_get_instance_proc_addr(Some(*start))
+        })
+        .collect();
+    let mut only = vk::DirectDriverLoadingListLUNARG::default()
+        .mode(vk::DirectDriverLoadingModeLUNARG::EXCLUSIVE)
+        .drivers(&given);
+
+    // SAFETY: the system's own Vulkan loader, which wgpu opens the same way.
+    let entry = unsafe { ash::Entry::load() }.map_err(|e| e.to_string())?;
+    // SAFETY: a plain question, answered by the loader without a driver.
+    let version = unsafe { entry.try_enumerate_instance_version() }
+        .map_err(|e| e.to_string())?
+        .unwrap_or(vk::API_VERSION_1_0);
+    // As wgpu asks: a 1.0 loader takes nothing else, and wgpu knows no newer than 1.3.
+    let api = if version < vk::API_VERSION_1_1 {
+        vk::API_VERSION_1_0
+    } else {
+        vk::API_VERSION_1_3
     };
-    let mut list = only();
-    let asked = &mut list;
-    let desc = hal::InstanceDescriptor {
-        name: "wgpu",
-        flags: wgpu::InstanceFlags::from_build_config(),
-        memory_budget_thresholds: wgpu::MemoryBudgetThresholds::default(),
-        backend_options: wgpu::BackendOptions::default(),
-        telemetry: None,
-        display: None,
-    };
-    // SAFETY: the callback only adds an extension and its structure, and removes nothing; the
-    // structure and the drivers it points to outlive the call. A loader without the extension
+    let app = vk::ApplicationInfo::default()
+        .application_name(c"wgpu")
+        .application_version(1)
+        .engine_name(c"wgpu-hal")
+        .engine_version(2)
+        .api_version(api);
+    let info = vk::InstanceCreateInfo::default()
+        .application_info(&app)
+        .enabled_extension_names(&names)
+        .push_next(&mut only);
+    // SAFETY: everything `info` points to outlives the call. A loader without the extension
     // refuses the instance.
+    let raw = unsafe { entry.create_instance(&info, None) }.map_err(|e| e.to_string())?;
+    // SAFETY: made from `entry` just above with this version and these extensions, all of those
+    // wgpu wants that the drivers have; no debugging was asked for, so no flags. wgpu owns it from
+    // here and ends it.
     let instance = unsafe {
-        hal::vulkan::Instance::init_with_callback(
-            &desc,
-            Some(Box::new(move |args| {
-                args.extensions.push(direct_driver_loading::NAME);
-                *args.create_info = args.create_info.push_next(asked);
-            })),
+        hal::vulkan::Instance::from_raw(
+            entry,
+            raw,
+            version,
+            0,
+            None,
+            extensions,
+            wgpu::InstanceFlags::empty(),
+            wgpu::MemoryBudgetThresholds::default(),
+            // NVIDIA's laptop layer matters only with Intel's card there too: never here.
+            false,
+            None,
         )
     }
-    .map_err(|e| format!("{e}"))?;
-    // wgpu asked the loader for its extensions first, for which the loader opens every driver's
-    // library, and it lets go of them only when an instance ends. So a second one, as narrow,
-    // is made and ended.
-    let mut list = only();
-    let names = [direct_driver_loading::NAME.as_ptr()];
-    let info = vk::InstanceCreateInfo::default()
-        .enabled_extension_names(&names)
-        .push_next(&mut list);
-    // SAFETY: the loader is open already (the instance above holds it); the instance made here
-    // is ended at once and nothing was made from it.
-    unsafe {
-        if let Ok(entry) = ash::Entry::load()
-            && let Ok(brief) = entry.create_instance(&info, None)
-        {
-            brief.destroy_instance(None);
-        }
-    }
+    .map_err(|e| e.to_string())?;
     // SAFETY: a whole wgpu-hal instance, given away here.
     Ok(unsafe { wgpu::Instance::from_hal::<hal::api::Vulkan>(instance) })
+}
+
+/// The instance extensions of the driver at `start`, from itself. Empty when it doesn't say.
+#[cfg(all(target_os = "linux", gpu))]
+#[allow(unsafe_code)]
+fn vulkan_driver_extensions(start: VulkanDriver) -> Vec<ash::vk::ExtensionProperties> {
+    use ash::vk;
+    let name = c"vkEnumerateInstanceExtensionProperties";
+    // SAFETY: a driver gives this function without an instance.
+    let Some(ask) = (unsafe { start(vk::Instance::null(), name.as_ptr()) }) else {
+        return Vec::new();
+    };
+    // SAFETY: Vulkan gives this name this signature.
+    let ask = unsafe {
+        std::mem::transmute::<
+            unsafe extern "system" fn(),
+            vk::PFN_vkEnumerateInstanceExtensionProperties,
+        >(ask)
+    };
+    let mut count = 0;
+    // SAFETY: no array: only their number is written.
+    let said = unsafe { ask(std::ptr::null(), &mut count, std::ptr::null_mut()) };
+    if said != vk::Result::SUCCESS {
+        return Vec::new();
+    }
+    let mut out = vec![vk::ExtensionProperties::default(); count as usize];
+    // SAFETY: room for `count` of them; it is set to how many were written, never more.
+    let said = unsafe { ask(std::ptr::null(), &mut count, out.as_mut_ptr()) };
+    if said != vk::Result::SUCCESS {
+        return Vec::new();
+    }
+    out.truncate(count as usize);
+    out
 }
 
 /// A Vulkan driver's entry point: given a function's name, the function.

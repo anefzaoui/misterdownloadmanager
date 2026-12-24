@@ -20,44 +20,54 @@ struct Card {
     driver: String,
     /// The computer started its screen on it (`boot_vga`).
     boot: bool,
+    /// A screen is plugged into one of its outputs (the laptop's own counts).
+    screen: bool,
 }
 
-/// The cards under `drm` (`/sys/class/drm`): `card0`, `card1`, not their outputs (`card0-eDP-1`).
+/// The cards under `drm` (`/sys/class/drm`): `card0`, `card1`, each with its outputs' states
+/// (`card0-eDP-1/status`).
 fn cards(drm: &Path) -> Vec<Card> {
-    let mut names: Vec<PathBuf> = std::fs::read_dir(drm)
+    let mut names: Vec<String> = std::fs::read_dir(drm)
         .into_iter()
         .flatten()
-        .filter_map(|e| Some(e.ok()?.path()))
-        .filter(|p| {
-            p.file_name()
-                .and_then(|n| n.to_str())
-                .and_then(|n| n.strip_prefix("card"))
-                .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
-        })
+        .filter_map(|e| e.ok()?.file_name().into_string().ok())
         .collect();
     names.sort();
+    let is_card = |n: &str| {
+        n.strip_prefix("card")
+            .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+    };
     names
         .iter()
+        .filter(|n| is_card(n))
         .filter_map(|card| {
-            let device = card.join("device");
+            let device = drm.join(card).join("device");
+            let output = format!("{card}-");
             let driver = std::fs::canonicalize(device.join("driver")).ok()?;
             Some(Card {
                 driver: driver.file_name()?.to_str()?.to_owned(),
                 boot: std::fs::read_to_string(device.join("boot_vga"))
                     .is_ok_and(|s| s.trim() == "1"),
+                screen: names.iter().filter(|n| n.starts_with(&output)).any(|n| {
+                    std::fs::read_to_string(drm.join(n).join("status"))
+                        .is_ok_and(|s| s.trim() == "connected")
+                }),
             })
         })
         .collect()
 }
 
-/// The card the screen is on: the only one, or the only one the computer started on.
+/// The card the screen is on: the only card, or the one the computer started on while every
+/// screen is plugged into it. A screen on another card (a port wired to it, a card in a box of
+/// its own) may be the one that draws the desktop: which one isn't clear then.
 fn screen_card(cards: &[Card]) -> Option<&Card> {
     if let [one] = cards {
         return Some(one);
     }
     let mut boot = cards.iter().filter(|c| c.boot);
     let first = boot.next()?;
-    boot.next().is_none().then_some(first)
+    let alone = boot.next().is_none() && cards.iter().all(|c| c.screen == c.boot);
+    alone.then_some(first)
 }
 
 /// How the file names of a kernel driver's Vulkan drivers begin. None for one not known here.
@@ -192,10 +202,11 @@ pub fn drivers(software: bool) -> Vec<PathBuf> {
 mod tests {
     use super::*;
 
-    fn card(driver: &str, boot: bool) -> Card {
+    fn card(driver: &str, boot: bool, screen: bool) -> Card {
         Card {
             driver: driver.into(),
             boot,
+            screen,
         }
     }
 
@@ -223,8 +234,8 @@ mod tests {
 
     #[test]
     fn the_screens_card_is_the_only_one_or_the_one_started_on() {
-        let intel = card("i915", true);
-        let nvidia = card("nvidia", false);
+        let intel = card("i915", true, true);
+        let nvidia = card("nvidia", false, false);
         let both = [nvidia.clone(), intel.clone()];
         assert_eq!(screen_card(&both), Some(&intel));
         assert_eq!(
@@ -235,7 +246,13 @@ mod tests {
         assert_eq!(screen_card(&[]), None);
         // Two cards and no telling them apart: every driver is started, as before.
         assert_eq!(screen_card(&[nvidia.clone(), nvidia]), None);
-        assert_eq!(screen_card(&[intel.clone(), intel]), None);
+        assert_eq!(screen_card(&[intel.clone(), intel.clone()]), None);
+        // A screen on the other card, there too or there alone, or none seen on either.
+        let plugged = card("nvidia", false, true);
+        assert_eq!(screen_card(&[intel, plugged.clone()]), None);
+        let dark = card("i915", true, false);
+        assert_eq!(screen_card(&[dark.clone(), plugged]), None);
+        assert_eq!(screen_card(&[dark, card("nvidia", false, false)]), None);
     }
 
     /// #3361: Intel and NVIDIA in one laptop. Only Intel's drivers are started, never NVIDIA's,
@@ -255,9 +272,19 @@ mod tests {
             std::os::unix::fs::symlink(&kernel, device.join("driver")).unwrap();
         }
         // An output and a render node aren't cards.
-        std::fs::create_dir_all(drm.join("card1-eDP-1")).unwrap();
+        for (output, status) in [
+            ("card0-HDMI-A-1", "disconnected\n"),
+            ("card1-DP-1", "disconnected\n"),
+            ("card1-eDP-1", "connected\n"),
+        ] {
+            std::fs::create_dir_all(drm.join(output)).unwrap();
+            std::fs::write(drm.join(output).join("status"), status).unwrap();
+        }
         std::fs::create_dir_all(drm.join("renderD128")).unwrap();
-        assert_eq!(cards(&drm), [card("nvidia", false), card("i915", true)]);
+        assert_eq!(
+            cards(&drm),
+            [card("nvidia", false, false), card("i915", true, true)]
+        );
         assert_eq!(
             drivers_in(&drm, &folders, false),
             [
@@ -269,8 +296,12 @@ mod tests {
             drivers_in(&drm, &folders, true),
             [PathBuf::from("/usr/lib/libvulkan_lvp.so")]
         );
+        // A monitor on NVIDIA's port: every driver, as before.
+        std::fs::write(drm.join("card0-HDMI-A-1/status"), "connected\n").unwrap();
+        assert!(drivers_in(&drm, &folders, false).is_empty());
     }
 
+    #[cfg(unix)]
     #[test]
     fn each_card_has_its_own_driver_and_an_unknown_one_none() {
         let dir = tempfile::tempdir().unwrap();
