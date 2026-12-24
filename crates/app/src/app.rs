@@ -1544,7 +1544,9 @@ fn place_to_take(item: &Item, items: &[Item]) -> Option<PathBuf> {
 /// at (`number_at_start`: Download video's) is numbered on past what the folder holds and the
 /// stems of the other downloads there whose names are settled, as Download video named it at
 /// once before (#32, #1102); any other takes a free place when another row holds its own
-/// (`place_to_take`). None: it stays.
+/// (`place_to_take`), or when a file there isn't its own (`Item::own_files`): a video that failed
+/// or was stopped goes on from what it left, never over what another program saved under its name
+/// since. None: it stays.
 ///
 /// A file download's start asks the same when another row has its name (`claim_place`): it
 /// takes a free place when that row holds its own.
@@ -1558,10 +1560,22 @@ fn video_place(item: &Item, items: &[Item]) -> Option<PathBuf> {
             let _ = std::fs::create_dir_all(dir);
         }
     }
+    let dir = item.dest.parent();
     if !item.number_at_start {
-        return place_to_take(item, items);
+        let another_row = place_to_take(item, items);
+        let stays = another_row.is_some()
+            || item.replace_file.is_some()
+            || item.status == Status::Complete
+            || !item.video.as_ref().is_some_and(|v| {
+                let stem = item.dest.file_stem().map(|s| s.to_string_lossy());
+                dir.zip(stem)
+                    .is_some_and(|(dir, stem)| item.own_files.theirs(dir, &stem, &v.parts))
+            });
+        if stays {
+            return another_row;
+        }
     }
-    let dir = item.dest.parent()?;
+    let dir = dir?;
     let in_use = |stem: &str| {
         let stem = stem.to_lowercase();
         items.iter().any(|o| {
@@ -11649,6 +11663,7 @@ impl App {
                     &[("version", &tool.version), ("format", &spec.selector)],
                 ));
                 let url = item.url.clone();
+                item.own_files = job.own_files();
                 item.live = Some(Live::new(model::Job::Video { job, url }, item.downloaded));
                 // This run's stream addresses are new ones (signed, they expire): the windows
                 // show the page until the engine has the first (#795).
@@ -29938,6 +29953,36 @@ mod start_disk_tests {
         assert_eq!(item.file_name, "Talk (1).mp4");
         assert!(!item.number_at_start);
         assert!(app.quota.held.contains(&id), "its start went on");
+    }
+
+    /// A video that failed, started again: its name was taken on the disk since by another
+    /// program (the command line, a download no longer listed), which no row tells. It takes a
+    /// free one, for a whole video and for its subtitles alone; what it left itself, it goes on
+    /// from.
+    #[test]
+    fn a_failed_video_started_again_leaves_another_programs_file_alone() {
+        for (dest, theirs) in [
+            ("Talk.mp4", "Talk.mp4"),
+            ("Talk.mp4", "Talk.en.srt"),
+            ("Talk.srt", "Talk.en.srt"),
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            let mut item = row(1, dir.path().join(dest), Status::Error);
+            item.video = Some(model::VideoSpec::default());
+            let place = |item: &Item| video_place(&item.place_copy(), &[item.place_copy()]);
+            assert_eq!(place(&item), None, "nothing is there");
+            // Its own, part-way: gone on from.
+            let part = dir.path().join("Talk.f137.mp4.mdm.part");
+            std::fs::write(&part, b"its own").unwrap();
+            assert_eq!(place(&item), None);
+            std::fs::remove_file(&part).unwrap();
+            std::fs::write(dir.path().join(theirs), b"another's").unwrap();
+            let free = dest.replace("Talk", "Talk (1)");
+            assert_eq!(place(&item), Some(dir.path().join(free)), "{theirs}");
+            // A Redownload of it, chosen: it replaces the file.
+            item.replace_file = Some(item.dest.clone());
+            assert_eq!(place(&item), None);
+        }
     }
 
     /// Two videos of one name added together are looked at together: both may find the stem

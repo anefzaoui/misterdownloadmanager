@@ -862,6 +862,13 @@ pub struct Item {
     /// files there beside the window, before it starts (videoplace.rs); cleared then.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub number_at_start: bool,
+    /// What a video's last run left under its name: started again, it takes another name when a
+    /// file there isn't one of these (another program saved it since).
+    #[serde(
+        default,
+        skip_serializing_if = "mdm_tools::ownfiles::OwnFiles::is_unknown"
+    )]
+    pub(crate) own_files: mdm_tools::ownfiles::OwnFiles,
     /// The file the user chose to replace with this download (#1088: Download File Info's Save
     /// dialog asked "Replace?" and was answered Yes). While the download's place is that file
     /// ([`Item::replaces`]), the engine replaces it as the download completes, never before
@@ -2103,6 +2110,8 @@ impl Item {
         c.preexisting_folder = self.preexisting_folder;
         c.written_files.clone_from(&self.written_files);
         c.number_at_start = self.number_at_start;
+        c.own_files = self.own_files.clone();
+        c.replace_file.clone_from(&self.replace_file);
         c.state_here.clone_from(&self.state_here);
         c.live_copy = self.live.is_some() || self.live_copy;
         c
@@ -2140,6 +2149,7 @@ impl Item {
             browser_file_name: None,
             name_from_url: false,
             number_at_start: false,
+            own_files: Default::default(),
             replace_file: None,
             not_replaced: None,
             package: None,
