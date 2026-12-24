@@ -739,8 +739,10 @@ mod tests {
     /// Reset then OK is no choice at all.
     #[test]
     fn the_window_adds_removes_and_moves() {
-        let mut layout = Layout::default();
-        layout.small = true;
+        let layout = Layout {
+            small: true,
+            ..Layout::default()
+        };
         let mut c = Customize::new(&layout);
         assert!(c.off().is_empty());
         assert_eq!(c.off_rows.selected, None);
