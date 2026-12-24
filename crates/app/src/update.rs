@@ -482,7 +482,11 @@ pub fn tidy(after_update: bool) {
 /// first, as it ends a copy that still goes on.
 fn tidy_app(bundle: &Path, close: &dyn Fn()) {
     let _ = std::fs::remove_dir_all(bundle.with_extension("app.old"));
-    let _ = close;
+    close();
+    // Never the only app left: `replace_app` may have stopped between two renames.
+    if bundle.is_dir() {
+        let _ = std::fs::remove_dir_all(bundle.with_extension("app.new"));
+    }
 }
 
 /// In the program's folder `dir`, only what an update itself set aside goes, never a file or a
