@@ -4895,6 +4895,17 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
   }
   assert.ok(fn("placeMenu").includes("menuRoom("), "placeMenu gives the qualities the chips' room");
   assert.ok(fn("menuRoom").includes("menuFit("), "the menu is placed with menuFit");
+  // Opened over its own button there: the second click of a double-click on the arrow takes no line.
+  {
+    const stray = vm.runInNewContext(/const strayClick = ([^;]+);/.exec(source)[1]);
+    assert.equal(stray(2, 120), true, "a double-click's second click");
+    assert.equal(stray(1, 399), true, "counted anew on the menu's line");
+    assert.equal(stray(1, 400), false, "a click on a line");
+    assert.equal(stray(0, 5), false, "Enter on the line, at once");
+    assert.ok(/menu\.addEventListener\("click", \(e\) => \{\s*if \(!e\.isTrusted\) return;\s*if \(strayClick\(e\.detail, Date\.now\(\) - openedAt\)\) return;/.test(source), "every click in the menu goes through it");
+    assert.ok(fn("openMenu").includes("if (!menuOpen) openedAt = Date.now();"), "counted from the menu's opening");
+    assert.ok(/\.menu \{[^}]*overscroll-behavior: contain/.test(source), "the wheel past the menu's end doesn't scroll the page");
+  }
   // #1582: where the page is asked what lies under a spot the button would take (onControl).
   // Bilibili's player keeps a feedback button (54 x 24) at its top right, 12 px from its edge, in
   // view while the pointer moves over the player: on a 1550 px wide player the button's default

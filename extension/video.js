@@ -1524,7 +1524,7 @@ button:focus-visible { outline: none; }
   position: absolute; width: 318px; max-width: calc(100vw - 16px); padding: 4px; border-radius: 6px;
   background: var(--bg); color: var(--tx); border: 1px solid var(--edge); box-shadow: var(--sh);
   font: 400 12px/1.2 var(--font); display: none; white-space: nowrap;
-  scrollbar-width: thin; scrollbar-color: var(--thumb-rest) transparent;
+  scrollbar-width: thin; scrollbar-color: var(--thumb-rest) transparent; overscroll-behavior: contain;
 }
 .menu.open { display: block; }
 .menu:focus { outline: none; }
@@ -3583,8 +3583,13 @@ button:focus-visible { outline: none; }
     if (rows.contains(b)) for (const r of rows.querySelectorAll("button")) r.classList.toggle("sel", r === b);
   }
 
+  let openedAt = 0;
+  // A double-click on the arrow: in a short window the menu opens over its own button, and the
+  // second click would take the line that came under the pointer. `clicks`: 0 for a key's click.
+  const strayClick = (clicks, sinceOpen) => clicks > 0 && sinceOpen < 400;
   function openMenu() {
     if (pill.classList.contains("bare")) return;
+    if (!menuOpen) openedAt = Date.now();
     tipOff();
     // Its look-up, when none was asked yet (the menu opened at once), or asked again when the app
     // was too busy for it before.
@@ -3630,6 +3635,7 @@ button:focus-visible { outline: none; }
 
   menu.addEventListener("click", (e) => {
     if (!e.isTrusted) return;
+    if (strayClick(e.detail, Date.now() - openedAt)) return;
     runItem(e.target.closest("button"));
   });
 
