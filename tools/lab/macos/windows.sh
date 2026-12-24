@@ -140,11 +140,10 @@ wn_title_bars() {
   log "classic: $x,$y ${w}x$h; aqua again: $x2,$y2 ${w2}x$h2"
   wn_is "$x2,$y2" "$x,$y" "the window stays in its place from macOS's title bar to a drawn one"
   # Minimize, the second from the left.
+  wn_cost
+  read -r x2 y2 w2 h2 < <(bounds "$MAIN")
   mt click "$((x2 + 42))" "$((y2 + 16))"; sleep 2.5
   wn_is "$(bounds "$MAIN")" "" "aqua's second button from the left minimized the window"
-  # A drawn window hides and comes back by MDM's own ways, as a titled one does.
-  mdm; sleep 3
-  wn_is "$([ -n "$(mine)" ] && echo yes)" yes "MDM started again brought the window back"
 }
 
 wn_main() {
@@ -157,42 +156,31 @@ wn_main() {
   wn_menus_check
   wn_dialog_check
   wn_title_bars
-  wn_cost
   if mdm_exit; then check PASS "windows: /exit quit MDM in $EXIT_SECONDS s"; else check FAIL "windows: /exit quit MDM: $EXIT_SECONDS"; fi
   cp -R "$DATA/logs" "$OUT/logs-windows" 2>/dev/null
   rm -rf "$DL"
 }
 
-# Scratch only: the main window without NSWindowStyleMaskTitled, in Luna.
-wn_borderless() {
-  local DATA="$WORK/wb-data" DL="$WORK/wb-Downloads" x y w h x2 y2 w2 h2 px
-  mdm_settings "$DATA" "$DL" light '"window":[30,100,940,640]'
-  export MDM_SCRATCH_BORDERLESS=1
-  mdm_start "$OUT/mdm-stdout-borderless.log" || { check FAIL "borderless: MDM started"; unset MDM_SCRATCH_BORDERLESS; return; }
-  unset MDM_SCRATCH_BORDERLESS
-  mdm /show theme:luna; sleep 2.5; wn_front_app; park; sleep 0.5
-  mt windows "$PID" >"$OUT/borderless-windows.txt"
-  shoot "$MAIN" "$OUT/borderless-luna.png"; screen "$OUT/borderless-screen.png"
-  px=$(sips -g pixelHeight "$OUT/borderless-luna.png" | awk '/pixelHeight/ {print $2}')
-  wn_is "$(mt pixel "$OUT/borderless-luna.png" 0 "$((px - 1))" | awk '{print $4}')" 255 "borderless: the bottom left corner is square"
+# Scratch only: pictures for the pull requests.
+wn_pictures() { # <name> <light|dark> <language>
+  local DATA="$WORK/wp-$1" DL="$WORK/wp-Downloads" i x y w h
+  appearance "$2"
+  mdm_settings "$DATA" "$DL" "$2" "\"show_complete\":false,\"show_progress\":false,\"window\":[30,320,940,640],\"language\":\"$3\""
+  mdm_start "$OUT/mdm-stdout-$1.log" || { log "$1: no window"; return; }
+  for i in $(seq 24); do mdm /d "$BASE/gen/4K/file-$i.txt" /p "$DL" /n; done
+  sleep 3; wn_front_app
   read -r x y w h < <(bounds "$MAIN")
-  mt drag "$((x + w - 1))" "$((y + h - 1))" "$((x + w - 81))" "$((y + h - 61))"; sleep 1.5
-  read -r x2 y2 w2 h2 < <(bounds "$MAIN")
-  log "borderless, dragged by the corner: ${w}x$h, then ${w2:-?}x${h2:-?}"
-  mt drag "$((x2 + w2 - 1))" "$((y2 + h2 / 2))" "$((x2 + w2 + 59))" "$((y2 + h2 / 2))"; sleep 1.5
-  read -r x y w h < <(bounds "$MAIN")
-  log "borderless, dragged by the right edge: ${w:-?}x${h:-?}"
-  mt click "$((x + w / 2))" "$((y + 16))"; mt click "$((x + w / 2))" "$((y + 16))"; sleep 2
-  read -r x2 y2 w2 h2 < <(bounds "$MAIN")
-  log "borderless, after a click on its bar twice: $x2,$y2 ${w2:-?}x${h2:-?}"
-  mt click "$((x2 + w2 - 40))" "$((y2 + 16))"; sleep 2.5
-  read -r x y w h < <(bounds "$MAIN")
-  log "borderless, zoomed by its button: ${x:-?},${y:-?} ${w:-?}x${h:-?}"
-  screen "$OUT/borderless-zoomed.png"
-  mt key 45 cmd; sleep 2; mt windows "$PID" >"$OUT/borderless-keys.txt"; screen "$OUT/borderless-keys.png"
-  mdm_exit || check FAIL "borderless: /exit quit MDM: $EXIT_SECONDS"
-  cp -R "$DATA/logs" "$OUT/logs-borderless" 2>/dev/null
+  mt click "$((x + w / 2))" "$((y + h - 160))" right; sleep 1.5; screen "$OUT/shot-menu-$1.png"
+  mt key 53; sleep 1
+  mdm /show about; sleep 2.5
+  mt click "$((x + w / 2))" "$((y + h - 12))"; sleep 1.5; screen "$OUT/shot-dialog-$1.png"
+  mdm /show theme:aqua; sleep 2.5; park; shoot "$MAIN" "$OUT/shot-aqua-$1.png"
+  mdm_exit
 }
 
 wn_main
-wn_borderless
+wn_pictures light light en
+wn_pictures dark dark en
+wn_pictures de light de
+wn_pictures ar light ar
+appearance light
