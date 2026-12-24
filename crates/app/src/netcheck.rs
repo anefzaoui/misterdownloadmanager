@@ -418,7 +418,10 @@ pub fn diagnose(symptom: Symptom, f: &Facts) -> Option<Cause> {
             },
             _ => Cause::NoName,
         }),
-        Symptom::LocalNetwork if f.local_network_asked => Some(Cause::LocalNetwork),
+        // A VPN that is connected may lead those addresses elsewhere: it is named, below.
+        Symptom::LocalNetwork if f.local_network_asked && f.vpn.is_none() => {
+            Some(Cause::LocalNetwork)
+        }
         Symptom::Refused
         | Symptom::Reset
         | Symptom::TimedOut
@@ -970,7 +973,7 @@ pub fn steps(c: &Cause, program: &str) -> String {
         .to_owned(),
         Cause::LocalNetwork => t(
             // i18n: the network notice's steps (#2735) on a Mac; Allow is the button of macOS's own question; System Settings, Privacy & Security, Local Network are macOS's own names (use Apple's own translations)
-            "If macOS is asking about devices on your local network, choose Allow. Otherwise open System Settings → Privacy & Security → Local Network and turn on Mister Download Manager.",
+            "If macOS is asking about devices on your local network, choose Allow. Otherwise open System Settings → Privacy & Security → Local Network and turn on Mister Download Manager. If it is already on, check that the device is on and that no VPN is in the way.",
         )
         .to_owned(),
         Cause::NoName => t(
@@ -1745,6 +1748,14 @@ mod tests {
             Some(Cause::LocalNetwork)
         );
         assert_eq!(diagnose(Symptom::LocalNetwork, &Facts::default()), None);
+        let vpn = Facts {
+            vpn: Some("utun4".into()),
+            ..asked.clone()
+        };
+        assert!(matches!(
+            diagnose(Symptom::LocalNetwork, &vpn),
+            Some(Cause::Vpn { .. })
+        ));
         assert_eq!(diagnose(Symptom::Unreachable, &asked), None);
         for (version, asks) in [
             ("15.0", true),
