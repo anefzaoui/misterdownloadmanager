@@ -23170,6 +23170,38 @@ fn main_minimized(ctx: &egui::Context) -> bool {
     ctx.input(|i| i.viewport().minimized == Some(true))
 }
 
+/// How long the main window must read back from the Dock ([`say_it_is_back`]): longer than its way
+/// there, on which AppKit doesn't call it minimized yet.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+const BACK_FOR: Duration = Duration::from_secs(1);
+
+/// macOS: egui says the main window is minimized, as MDM last asked, and doesn't read it again
+/// (egui#3494), so a window that came back by itself (its picture in the Dock clicked, MDM unhidden)
+/// was drawn no more: it kept the picture it had when it was minimized. Once AppKit says
+/// for [`BACK_FOR`] that it isn't minimized (`system`; it says so while the window is still
+/// on its way to the Dock too), egui is told. Unknown (no such window): nothing is.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn say_it_is_back(ctx: &egui::Context, system: Option<bool>, now: Instant) {
+    let id = egui::Id::unique("main-is-back-since");
+    let stale = system == Some(false) && ctx.input(|i| i.viewport().minimized == Some(true));
+    if !stale {
+        ctx.data_mut(|d| d.remove::<Instant>(id));
+        return;
+    }
+    let since = ctx.data_mut(|d| *d.get_temp_mut_or_insert_with(id, || now));
+    let left = BACK_FOR.saturating_sub(now.duration_since(since));
+    if left.is_zero() {
+        ctx.data_mut(|d| d.remove::<Instant>(id));
+        ctx.send_viewport_cmd_to(
+            egui::ViewportId::ROOT,
+            egui::ViewportCommand::Minimized(false),
+        );
+        ctx.request_repaint_of(egui::ViewportId::ROOT);
+    } else {
+        ctx.request_repaint_after(left);
+    }
+}
+
 /// With the main window out of sight, the windows the clock opens (Download complete, a limit's
 /// notice, Download File Info for a copied link, an update) are made by a pass of its UI, which
 /// egui runs then only when asked: every 2 s, as the clock repaints. Out of sight is minimized,
@@ -23315,6 +23347,12 @@ impl App {
         // nobody (#1126, #1481).
         let windows = ctx.input(|i| i.raw.viewports.len());
         let down = !self.hidden && main_minimized(ctx);
+        #[cfg(target_os = "macos")]
+        say_it_is_back(
+            ctx,
+            crate::unix::macos_window_miniaturized(crate::MAIN_TITLE),
+            Instant::now(),
+        );
         // MDM started again (a lost graphics card) opens the window as it is now.
         crate::renderer::note_window(self.hidden, down);
         let minimized = down && windows <= 1;
@@ -29815,6 +29853,40 @@ mod start_disk_tests {
         assert!(asks(true, None), "minimized");
         assert!(!asks(false, Some(false)), "in sight: its own passes run");
         assert!(!asks(false, None));
+    }
+
+    /// A main window that came back from the Dock by itself is told to egui, which still says
+    /// minimized and draws it no more (#2735): once it has been back a moment, never while it is
+    /// on its way to the Dock, in it, or unknown.
+    #[test]
+    fn a_main_window_that_came_back_by_itself_is_drawn_again() {
+        let ctx = egui::Context::default();
+        let told = |minimized: bool, system: Option<bool>, now: Instant| {
+            let mut raw = egui::RawInput::default();
+            raw.viewports.insert(
+                egui::ViewportId::ROOT,
+                egui::ViewportInfo {
+                    minimized: Some(minimized),
+                    ..Default::default()
+                },
+            );
+            let mut out = ctx.run_ui(raw, |ui| say_it_is_back(ui.ctx(), system, now));
+            out.textures_delta.clear();
+            out.viewport_output[&egui::ViewportId::ROOT]
+                .commands
+                .contains(&egui::ViewportCommand::Minimized(false))
+        };
+        let start = Instant::now();
+        let later = start + BACK_FOR;
+        assert!(!told(true, Some(false), start), "still on its way, maybe");
+        assert!(!told(true, Some(true), later), "in the Dock");
+        assert!(!told(true, Some(false), later), "from the start again");
+        assert!(told(true, Some(false), later + BACK_FOR), "back");
+        let late = later + 5 * BACK_FOR;
+        for (minimized, system) in [(false, Some(false)), (true, None)] {
+            assert!(!told(minimized, system, late));
+            assert!(!told(minimized, system, late + BACK_FOR));
+        }
     }
 
     /// A download added again whose finished file was looked at first opens its window when the
