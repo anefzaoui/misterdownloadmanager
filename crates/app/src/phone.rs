@@ -141,6 +141,8 @@ pub(crate) fn sheet<R>(
     body: impl FnOnce(&mut Ui) -> R,
 ) -> (R, bool) {
     let _ = bg;
+    // Over what was open before it (Download complete, when another app hands over a download).
+    crate::phonekit::in_front(ctx, id, crate::phonekit::Over::Page);
     // A desktop window's fixed layout: drawn larger by the font scale (`legacy_zoom`), in a
     // room as much smaller.
     let screen_room = ctx.content_rect();

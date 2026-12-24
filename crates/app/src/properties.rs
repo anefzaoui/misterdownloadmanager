@@ -1275,7 +1275,7 @@ impl Properties {
             let f = *f;
             let mut out = kit::dialog(
                 ctx,
-                kit::on_top(ctx, egui::Id::unique(("phone-properties-dialog", self.id))),
+                egui::Id::unique(("phone-properties-dialog", self.id)),
                 d,
             );
             if out == DialogOut::Open && kit::back_pressed(ctx) {
@@ -1358,7 +1358,7 @@ impl Properties {
             let f = *f;
             let out = kit::form_sheet(
                 ctx,
-                kit::on_top(ctx, egui::Id::unique(("phone-properties-form", self.id))),
+                egui::Id::unique(("phone-properties-form", self.id)),
                 form,
             );
             match (f, out) {

@@ -1670,6 +1670,71 @@ fn float(ctx: &egui::Context) {
     ctx.data_mut(|d| d.insert_temp(floating_key(), pass));
 }
 
+/// A sheet, dialog, page or window over the app's pages, while it is drawn ([`in_front`]).
+#[derive(Clone, Copy)]
+struct Floating {
+    id: Id,
+    /// The passes it opened in and was last drawn in.
+    since: u64,
+    last: u64,
+    dialog: bool,
+}
+
+fn stack_key() -> Id {
+    Id::unique("phonekit-stack")
+}
+
+/// What `id` is, for [`in_front`].
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Over {
+    /// A sheet: over the page a tap raised, in every pass it is in front.
+    Sheet,
+    /// A dialog: as a sheet; its Back is its caller's to take, so a sheet under it keeps its own.
+    Dialog,
+    /// A page or a window: raised as it opens, then left where it is (its own sheets, menus and
+    /// selection handles come over it).
+    Page,
+}
+
+/// `id`, drawn in this pass, put over everything that was there when it opened: what opened last
+/// is in front, and it alone asks egui for the top. Each asking in every pass, egui kept the
+/// order they were first shown in, and a download handed over by another app opened its sheet
+/// under Download complete's (#2736). Returns whether Back is `id`'s: nothing but a dialog has
+/// opened after it.
+pub(crate) fn in_front(ctx: &egui::Context, id: Id, over: Over) -> bool {
+    let pass = ctx.cumulative_pass_nr();
+    let (front, since, back) = ctx.data_mut(|d| {
+        let stack = d.get_temp_mut_or_default::<Vec<Floating>>(stack_key());
+        // What wasn't drawn in the pass before has closed.
+        stack.retain(|f| f.last + 1 >= pass);
+        match stack.iter_mut().find(|f| f.id == id) {
+            Some(f) => f.last = pass,
+            None => stack.push(Floating {
+                id,
+                since: pass,
+                last: pass,
+                dialog: over == Over::Dialog,
+            }),
+        }
+        let at = stack.iter().position(|f| f.id == id).unwrap_or_default();
+        (
+            at + 1 == stack.len(),
+            stack.get(at).map_or(pass, |f| f.since),
+            stack.iter().skip(at + 1).all(|f| f.dialog),
+        )
+    });
+    // The pass it opens in isn't enough: what was in front until now may have asked for the top
+    // in it too. The next one is its own.
+    let opening = since + 1 >= pass;
+    if front && (over != Over::Page || opening) {
+        ctx.move_to_top(egui::LayerId::new(egui::Order::Foreground, id));
+    }
+    if since == pass {
+        ctx.request_repaint();
+    }
+    back
+}
+
 /// A [`sheet`] with a footer `footer_h` dp tall that stays at its bottom, above the system's
 /// bars, while the body scrolls under it (its main action: a full-width button always in
 /// reach). `footer` draws in its rect (screen); a hairline parts it from the body. Returns the
@@ -1688,8 +1753,12 @@ pub fn sheet_with_footer<R, F>(
     let room = room(ctx);
     let screen = ctx.viewport_rect();
     let shown = opening(ctx, id, 0.3);
-    // Back (Escape, `android.rs`) closes the sheet, not the page or the window under it.
-    let back = ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+    // Over the page it opened from, whatever was tapped on that page last (egui raises the
+    // area a tap lands in, which put the page over a sheet opened from one of its buttons).
+    let mine = in_front(ctx, id, Over::Sheet);
+    // Back (Escape, `android.rs`) closes the sheet, not the page or the window under it; what
+    // has opened over the sheet takes it first.
+    let back = mine && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
     // Its height from the last frame (its contents'), at most 90 % of the room.
     let hkey = id.with("kit-sheet-h");
     let want: f32 = ctx
@@ -1700,9 +1769,6 @@ pub fn sheet_with_footer<R, F>(
     let dkey = id.with("kit-sheet-drag");
     let drag: f32 = ctx.data(|d| d.get_temp(dkey)).unwrap_or(0.0);
     let top = room.max.y - height * shown + drag.max(0.0);
-    // Over the page it opened from, whatever was tapped on that page last (egui raises the
-    // area a tap lands in, which put the page over a sheet opened from one of its buttons).
-    ctx.move_to_top(egui::LayerId::new(egui::Order::Foreground, id));
     egui::Area::new(id)
         .order(egui::Order::Foreground)
         .fixed_pos(screen.min)
@@ -2512,7 +2578,7 @@ pub fn dialog(ctx: &egui::Context, id: Id, d: &mut Dialog) -> DialogOut {
     let rect = Rect::from_center_size(room.center(), vec2(w, h));
     let mut out = DialogOut::Open;
     // Over the page or sheet it opened from (see `sheet_with_footer`).
-    ctx.move_to_top(egui::LayerId::new(egui::Order::Foreground, id));
+    in_front(ctx, id, Over::Dialog);
     egui::Area::new(id)
         .order(egui::Order::Foreground)
         .fixed_pos(screen.min)
@@ -4631,9 +4697,7 @@ pub fn page<R, F>(
     // frame, it went over a sheet of its own that was shut for a while (Quality's, #2454): egui
     // keeps the order of the layers that all ask for the top in one frame, so the sheet,
     // opened again, stayed under the page, unseen, and its page looked dead to the touch.
-    if new {
-        ctx.move_to_top(egui::LayerId::new(egui::Order::Foreground, id));
-    }
+    in_front(ctx, id, Over::Page);
     ctx.data_mut(|d| d.insert_temp(gkey, (round, pass)));
     let out = egui::Area::new(id)
         .order(egui::Order::Foreground)
@@ -5025,16 +5089,10 @@ pub fn page_plain_footer<R, F>(
             *at = pass;
         }
         now.push(id);
-        (
-            last.last() == Some(&id) || !last.contains(&id),
-            !last.contains(&id),
-        )
+        last.last() == Some(&id) || !last.contains(&id)
     });
-    let (top, new) = top;
     // Opened over another page: drawn over it (egui keeps an area's place from its last time).
-    if new {
-        ctx.move_to_top(egui::LayerId::new(egui::Order::Foreground, id));
-    }
+    in_front(ctx, id, Over::Page);
     let going = leaving(ctx, id, false);
     let back_key =
         top && !modal && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
@@ -5158,13 +5216,6 @@ pub fn info_row(ui: &mut Ui, label: &str, value: &str, ink: Option<Color32>) {
     draw_from_start(ui, vg, at.x, at.y);
     let speech = format!("{label}: {value}");
     crate::winui::expose(&resp, egui::Role::Label, &speech, true, None);
-}
-
-/// `id`'s area (a dialog's, a sheet's over a [`page`]) put over everything shown before it, as
-/// egui keeps an area's place from the last time it was shown: `id`, to draw it with.
-pub fn on_top(ctx: &egui::Context, id: Id) -> Id {
-    ctx.move_to_top(egui::LayerId::new(egui::Order::Foreground, id));
-    id
 }
 
 /// A label without its colon ("Status:" as a row's title: "Status").
