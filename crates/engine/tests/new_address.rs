@@ -598,13 +598,13 @@ async fn a_redirect_that_leads_elsewhere_midway_is_compared() {
                 ..Options::default()
             },
         );
-        // Each of its 8 parts past the byte that differs in its first MiB.
+        // Some of the bytes that differ are on the disk, more are to come.
         let far = |p: &Path| {
             std::fs::read(p).is_ok_and(|got| {
-                (0..8).all(|i| {
-                    let at = i * 3 * MIB as usize + (700 << 10);
-                    got.get(at..at + 64).is_some_and(|x| *x == a[at..at + 64])
-                })
+                let at = (0..24).map(|i| i * MIB as usize + MIB as usize / 2);
+                at.filter(|i| got.get(*i..i + 64) == Some(&a[*i..i + 64]))
+                    .count()
+                    >= 4
             })
         };
         let part = mdm_engine::naming::part_path(&dest);
@@ -615,7 +615,7 @@ async fn a_redirect_that_leads_elsewhere_midway_is_compared() {
             }
         })
         .await
-        .expect("every part under way");
+        .expect("the download gets under way");
         s.change("/go", |c| c.leads_to = Some("/new"));
         s.change("/old", |c| c.gone = true);
         let (r, log) = ended(dl).await;
