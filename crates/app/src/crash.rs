@@ -393,14 +393,25 @@ fn stretch_end() {
         );
     }
     let graced = After::from_u8(GRACED.swap(0, Ordering::AcqRel));
-    if FROZEN.swap(false, Ordering::AcqRel) {
+    if !answers_again()
+        && let Some(after) = graced
+    {
+        tracing::warn!("the window answers again ({})", after.had_just());
+    }
+}
+
+/// The window answers again after a freeze that was reported: the monitor is told. Also as MDM
+/// starts again because the graphics card was lost, when the frame that froze never ends
+/// (renderer.rs). Whether there was one.
+pub fn answers_again() -> bool {
+    let froze = FROZEN.swap(false, Ordering::AcqRel);
+    if froze {
         tracing::warn!("the window answers again");
         if let Some(r) = REPORTER.get() {
             r.recovered();
         }
-    } else if let Some(after) = graced {
-        tracing::warn!("the window answers again ({})", after.had_just());
     }
+    froze
 }
 
 /// What a frame is doing, set as it goes (`step`): a freeze's log line and report name the one
