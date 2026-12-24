@@ -114,6 +114,8 @@ function Save-Language([string]$lang, [string]$hash, [string]$torrent) {
       size = 4194304; downloaded = 0; status = "Stopped"; category = "Documents"; description = ""
       last_try = $null; error = $null; resumable = $null }
   )
+  # /show progress opens the last one: the running torrent.
+  $items = @($items[1], $items[2], $items[0])
   $list = [ordered]@{
     next_id = 4; version = 2; items = $items
     settings = [ordered]@{
