@@ -2029,7 +2029,7 @@ impl OnAndroid {
             // The keyboard moved the cursor itself (Gboard's swipe along the space bar): the box's
             // cursor follows, a tap on the box no longer placing it (phonekit's `field`).
             if let Some((id, text, sel, start)) = &mut self.field
-                && holds_at(text, *start, &now)
+                && keyboard::stands(text, *start, &now)
             {
                 let (a, b) = (state.selection.start, state.selection.end);
                 let ime_sel = (a.min(b), a.max(b));
@@ -2055,7 +2055,7 @@ impl OnAndroid {
         let edit = self
             .field
             .as_ref()
-            .filter(|(_, text, _, start)| holds_at(text, *start, &self.typed))
+            .filter(|(_, text, _, start)| keyboard::stands(text, *start, &self.typed))
             .map(|(id, _, sel, start)| (*id, keyboard::edit(*sel, *start, &self.typed, &now)));
         let placed = edit
             .as_ref()
@@ -2230,17 +2230,6 @@ impl OnAndroid {
         }
         self.field = Some((id, text, sel, part.start));
     }
-}
-
-/// Whether `held` stands in `text` from character `start` on, all of a text that isn't long.
-#[cfg(target_os = "android")]
-fn holds_at(text: &str, start: usize, held: &str) -> bool {
-    if start == 0 && !keyboard::is_long(text) {
-        return text == held;
-    }
-    text.char_indices()
-        .nth(start)
-        .is_some_and(|(i, _)| text[i..].starts_with(held))
 }
 
 /// The keyboard's state for a text box: its text, its cursor or selection (`sel`, characters;

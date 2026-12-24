@@ -1,42 +1,42 @@
-//! What the soft keyboard is told of a long text box. The library between the app and Android's
-//! keyboard (GameTextInput) has room for 64 KiB of text and doesn't cope with more. A box may
-//! hold more (hundreds of pasted links), so the keyboard gets the part of such a text round the
-//! cursor, and what it changes there goes into the box's own text, which stays whole.
+//! What the soft keyboard is told of a text box. The library between the app and Android's
+//! keyboard (GameTextInput) takes 5,000 UTF-16 units at most and no line breaks: what is over is
+//! cut off and a break is dropped on its way to the keyboard, and what the keyboard sends back
+//! at the next letter then lacks them. A box may hold more (hundreds of pasted links, a line
+//! each), so the keyboard gets the part of a long text round the cursor, with a space where a
+//! line breaks, and what it changes there goes into the box's own text at that place: the rest
+//! stays as it is.
 //!
-//! Offsets are characters, as egui's cursors are.
+//! Offsets are characters, as egui's cursors are; sizes are UTF-16 units, as Java's are.
 
 use unicode_segmentation::GraphemeCursor;
 
-/// A text this long at most is told whole (bytes, as [`java_len`] counts).
-const WHOLE: usize = 32 * 1024;
+/// A text this long at most is told whole.
+const WHOLE: usize = 3000;
 /// A part told grows as the keyboard types into it, to this size; then a new one is cut. The
-/// rest of the 64 KiB is room for what one change brings (a paste from the keyboard).
-const KEEP: usize = 48 * 1024;
-/// The text on each side of the cursor in a part.
-const SIDE: usize = 8 * 1024;
+/// rest of the library's 5,000 is room for what one change brings (a paste from the keyboard).
+const KEEP: usize = 3500;
+/// The text before the cursor in a part: more than after it, as a held Delete goes there.
+const BEFORE: usize = 1500;
+/// The text after the cursor in a part.
+const AFTER: usize = 500;
 /// The longest selection told whole.
-const SELECTED: usize = 16 * 1024;
+const SELECTED: usize = 1000;
 /// The cursor this near a cut (characters) has a new part made round it.
-const MARGIN: usize = 256;
+const MARGIN: usize = 64;
 
-/// The bytes `c` takes in Java's modified UTF-8, which the buffer holds: two for a NUL, six for
-/// a character outside the basic plane (an emoji).
-fn java_len_of(c: char) -> usize {
-    match c {
-        '\0' => 2,
-        c if c.len_utf8() == 4 => 6,
-        c => c.len_utf8(),
-    }
-}
-
-/// The bytes `text` takes in the keyboard's buffer.
-fn java_len(text: &str) -> usize {
-    text.chars().map(java_len_of).sum()
+/// The UTF-16 units of `text`.
+fn units(text: &str) -> usize {
+    text.chars().map(char::len_utf16).sum()
 }
 
 /// Whether `text` is too long to be told whole.
 pub fn is_long(text: &str) -> bool {
-    java_len(text) > WHOLE
+    units(text) > WHOLE
+}
+
+/// `c` as the keyboard is told it: a line break as a space, one character for one.
+fn told(c: char) -> char {
+    if c == '\n' { ' ' } else { c }
 }
 
 /// The byte offset of character `n` of `text` (its end when it has fewer).
@@ -49,6 +49,7 @@ fn byte_at(text: &str, n: usize) -> usize {
 pub struct Part {
     /// Where it starts in the box's text.
     pub start: usize,
+    /// As the keyboard is told it: a space for each line break.
     pub text: String,
 }
 
@@ -59,24 +60,24 @@ pub fn part(text: &str, sel: (usize, usize)) -> Part {
     if !is_long(text) {
         return Part {
             start: 0,
-            text: text.to_owned(),
+            text: text.chars().map(told).collect(),
         };
     }
     let to = byte_at(text, sel.1);
     let from = byte_at(text, sel.0).min(to);
-    let from = if java_len(&text[from..to]) <= SELECTED {
+    let from = if units(&text[from..to]) <= SELECTED {
         from
     } else {
         to
     };
-    // As many characters as fit in SIDE, back from the selection and on from it.
+    // As many characters as fit, back from the selection and on from it.
     let fits = |room: &mut usize, c: char| {
-        let left = room.checked_sub(java_len_of(c));
+        let left = room.checked_sub(c.len_utf16());
         *room = left.unwrap_or_default();
         left.map(|_| c.len_utf8())
     };
-    let back: usize = text[..from].chars().rev().scan(SIDE, fits).sum();
-    let on: usize = text[to..].chars().scan(SIDE, fits).sum();
+    let back: usize = text[..from].chars().rev().scan(BEFORE, fits).sum();
+    let on: usize = text[to..].chars().scan(AFTER, fits).sum();
     let (cut_a, cut_b) = (from - back, to + on);
     // Moved towards the cursor to a whole character's edge, never past it.
     let whole = |at: usize| {
@@ -101,32 +102,39 @@ pub fn part(text: &str, sel: (usize, usize)) -> Part {
     };
     Part {
         start: text[..a].chars().count(),
-        text: text[a..b].to_owned(),
+        text: text[a..b].chars().map(told).collect(),
     }
+}
+
+/// Whether `held` is what stands in the box's `text` from `start` on, as the keyboard was told
+/// it; all of a text that isn't long.
+pub fn stands(text: &str, start: usize, held: &str) -> bool {
+    if start == 0 && !is_long(text) {
+        return text.chars().map(told).eq(held.chars());
+    }
+    let mut there = text.chars().skip(start).map(told);
+    held.chars().all(|c| there.next() == Some(c))
 }
 
 /// Whether the keyboard, holding `held` from `start` on, may go on with it for the box's `text`
 /// and selection `sel`: it is still what stands there, with room, and the cursor isn't near a
 /// cut.
 pub fn holds(text: &str, sel: (usize, usize), start: usize, held: &str) -> bool {
-    if !is_long(text) {
-        return start == 0 && held == text;
+    if !is_long(text) && start > 0 {
+        return false;
     }
-    let at = byte_at(text, start);
-    if !text[at..].starts_with(held) || java_len(held) > KEEP {
+    if !stands(text, start, held) || units(held) > KEEP {
         return false;
     }
     let end = start + held.chars().count();
     let near = (start > 0 && sel.0 < start + MARGIN)
-        || (at + held.len() < text.len() && sel.1 + MARGIN > end);
+        || (end < text.chars().count() && sel.1 + MARGIN > end);
     // Near a cut whatever is told (a selection longer than a part): the same part again is no
     // news.
-    !near
-        || part(text, sel)
-            == (Part {
-                start,
-                text: held.to_owned(),
-            })
+    !near || {
+        let p = part(text, sel);
+        p.start == start && p.text == held
+    }
 }
 
 /// The box's selection `sel` within the part `held` from `start` on: what of it is there.
@@ -138,19 +146,30 @@ pub fn sel_within(sel: (usize, usize), start: usize, held: &str) -> (usize, usiz
 
 /// What the keyboard changed, holding `held` from `start` on and now `now`: the characters of
 /// the box's text it replaced (`lo..hi`) and what came there. With a selection longer than the
-/// part, what replaced the selected text there replaces all that is selected.
+/// part, what replaced the selected text there replaces all that is selected; a change that
+/// left most of it standing (the selection let go and a letter typed, both within one frame) is
+/// that change alone.
 pub fn edit(sel: (usize, usize), start: usize, held: &str, now: &str) -> (usize, usize, String) {
-    let end = start + held.chars().count();
-    if sel.0 < start || sel.1 > end {
-        let (a, b) = sel_within(sel, start, held);
-        let (before, after) = (&held[..byte_at(held, a)], &held[byte_at(held, b)..]);
-        if let Some(came) = now
+    let (a, b) = sel_within(sel, start, held);
+    let (before, after) = (&held[..byte_at(held, a)], &held[byte_at(held, b)..]);
+    if (sel.0 < start || sel.1 > start + held.chars().count())
+        && let Some(came) = now
             .strip_prefix(before)
             .and_then(|rest| rest.strip_suffix(after))
-        {
+    {
+        let selected = &held[before.len()..held.len() - after.len()];
+        let (lo, hi, _) = super::typed_edit(selected, came);
+        let all = selected.chars().count();
+        if (all - (hi - lo)) * 2 < all {
             return (sel.0, sel.1, came.to_owned());
         }
     }
+    // What follows the cursor stayed: the change is before it. A space typed at the end of a
+    // line goes there, not after the break the keyboard was told as a space too.
+    let (held, now) = match now.strip_suffix(after) {
+        Some(rest) => (&held[..held.len() - after.len()], rest),
+        None => (held, now),
+    };
     let (lo, hi, came) = super::typed_edit(held, now);
     (start + lo, start + hi, came)
 }
@@ -171,8 +190,8 @@ mod tests {
     use super::*;
     use unicode_segmentation::UnicodeSegmentation;
 
-    /// GameTextInput's buffer (DEFAULT_MAX_STRING_SIZE), its closing NUL included.
-    const BUFFER: usize = 1 << 16;
+    /// The most the library's input connection takes (MAX_LENGTH_FOR_SINGLE_LINE_EDIT_TEXT).
+    const ROOM: usize = 5000;
     const FAMILY: &str = "👨‍👩‍👧‍👦";
 
     /// Long texts of many lines: links, emoji of several characters, Arabic with its marks, and
@@ -203,12 +222,12 @@ mod tests {
         }
     }
 
-    /// The keyboard's part of a long text fits its buffer, holds the cursor, and is cut between
+    /// The keyboard's part of a long text fits its room, holds the cursor, and is cut between
     /// whole characters, wherever the cursor is.
     #[test]
     fn a_long_text_is_told_round_the_cursor() {
         for text in texts() {
-            assert!(java_len(&text) >= BUFFER);
+            assert!(units(&text) > 10 * ROOM);
             // The byte offsets between two whole characters.
             let mut edges: std::collections::HashSet<usize> =
                 text.grapheme_indices(true).map(|(i, _)| i).collect();
@@ -218,9 +237,9 @@ mod tests {
             let places = [0, 1, n - 1, n].into_iter().chain(n / 2..n / 2 + 40);
             for c in places {
                 let p = part(&text, (c, c));
-                assert!(java_len(&p.text) <= WHOLE);
+                assert!(units(&p.text) <= WHOLE);
                 let a = byte_at(&text, p.start);
-                assert!(text[a..].starts_with(&p.text));
+                assert!(!p.text.contains('\n') && stands(&text, p.start, &p.text));
                 assert!(edges.contains(&a) && edges.contains(&(a + p.text.len())));
                 let (at, _) = sel_within((c, c), p.start, &p.text);
                 assert_eq!(p.start + at, c, "the cursor is in the part");
@@ -251,6 +270,7 @@ mod tests {
                     // The keyboard goes on with its part, the word it composes undisturbed.
                     let after = c + came.chars().count();
                     assert!(holds(&want, (after, after), p.start, &now));
+                    assert!(units(&now) < ROOM, "the library cuts nothing off");
                 }
                 if c > 0 {
                     let gone = byte_at(&p.text, at - 1);
@@ -293,7 +313,7 @@ mod tests {
             let n = text.chars().count();
             for sel in [(0, n), (10, n - 10)] {
                 let p = part(&text, sel);
-                assert!(java_len(&p.text) <= WHOLE);
+                assert!(units(&p.text) <= WHOLE);
                 assert!(holds(&text, sel, p.start, &p.text));
                 let (a, b) = sel_within(sel, p.start, &p.text);
                 assert!(a < b);
@@ -307,6 +327,53 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// The long selection let go and a letter typed, or one deleted, before the app looks: only
+    /// that changes, never the whole selection.
+    #[test]
+    fn a_selection_let_go_and_typed_after_stays() {
+        for text in texts() {
+            let n = text.chars().count();
+            let sel = (0, n);
+            let p = part(&text, sel);
+            let len = p.text.chars().count();
+            let typed = edit(sel, p.start, &p.text, &format!("{}x", p.text));
+            assert_eq!(splice(&text, &typed), format!("{text}x"));
+            let first = edit(sel, p.start, &p.text, &format!("x{}", p.text));
+            let at = byte_at(&text, p.start);
+            assert_eq!(
+                splice(&text, &first),
+                format!("{}x{}", &text[..at], &text[at..])
+            );
+            let fewer = &p.text[..byte_at(&p.text, len - 1)];
+            let deleted = edit(sel, p.start, &p.text, fewer);
+            assert_eq!(splice(&text, &deleted), text[..byte_at(&text, n - 1)]);
+        }
+    }
+
+    /// Lines stay lines: the keyboard, told a space for each break, types in one of them, or
+    /// deletes the break before the cursor, and the others are as they were.
+    #[test]
+    fn typing_leaves_the_line_breaks() {
+        let text = "https://a.b/1\nhttps://a.b/2\nhttps://a.b/3";
+        let p = part(text, (27, 27));
+        assert_eq!(p.text, "https://a.b/1 https://a.b/2 https://a.b/3");
+        assert!(holds(text, (27, 27), 0, &p.text));
+        let change = |c: usize, now: &str| splice(text, &edit((c, c), 0, &p.text, now));
+        assert_eq!(
+            change(27, "https://a.b/1 https://a.b/2x https://a.b/3"),
+            "https://a.b/1\nhttps://a.b/2x\nhttps://a.b/3"
+        );
+        // A space at the end of a line stays on that line.
+        assert_eq!(
+            change(27, "https://a.b/1 https://a.b/2  https://a.b/3"),
+            "https://a.b/1\nhttps://a.b/2 \nhttps://a.b/3"
+        );
+        assert_eq!(
+            change(14, "https://a.b/1https://a.b/2 https://a.b/3"),
+            "https://a.b/1https://a.b/2\nhttps://a.b/3"
+        );
     }
 
     /// The keyboard still holding the part before is no typing; typing on the new part is.
