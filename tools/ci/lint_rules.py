@@ -1150,6 +1150,10 @@ def check_unused_patch(tree: Tree) -> Iterator[Finding]:
 
 # reqwest and http make these from text, and refuse letters beyond ASCII from http 1.6.0 on. The
 # refusal is mostly swallowed (`if let Ok(v)`): the cookie or the header just isn't sent.
+# Not seen: text given straight to a request, `.header(name, text)`, whose type a script can't
+# tell. A reviewer looks there; four such places take text from outside: wetransfer_post in
+# crates/engine/src/download.rs, and in crates/tools/src the video's own requests (video.rs), the
+# streams' check (servers.rs) and the User-Agent list's (agents.rs).
 HEADER_TEXT = re.compile(
     r"\bHeaderValue\s*::\s*(from_str|try_from)\b"
     r"|\bparse\s*::\s*<\s*(?:\w+\s*::\s*)*(HeaderValue)\s*>"
