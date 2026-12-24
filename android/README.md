@@ -287,7 +287,9 @@ its type, or with a file name, still goes to Add link). What it does for a user:
   beside itself and then moved into place), and their pages (`BookmarksUi.kt`). Only `http` and
   `https` addresses are taken, from a file as well as by hand: a `javascript:` one would run in the
   page shown. Files come and go through Android's own pickers, with no storage permission. The tests'
-  `firefox.html` is Firefox 162's own export of `mdm.html`, which it had imported. A debug build shows
+  `firefox.html` is Firefox 162's own export of `mdm.html`, which it had imported. A file is held to `BookmarkFile.MOST`
+  items and `MOST_TEXT` letters, and so is the whole list, so that no file fills the app's memory now
+  or at a later start. A debug build shows
   each page by itself: `--es com.misterdownloadmanager.android.TEST_DOWNLOAD show:browser-bookmarks`
   (`-page-menu`, `-menu`, `-find`, `-edit`, `-delete`).
 - **Downloads** a page starts (WebView's `DownloadListener`), and a link or picture chosen from

@@ -18,13 +18,25 @@ class BookmarkStore(private val file: File, private val writer: Executor, privat
     private var tree: BookmarkTree? = null
     private var written: BookmarkTree? = null
 
-    /** The file was there and couldn't be read: it was put aside, and the list starts empty. */
-    @Volatile
-    var unreadable = false
-        private set
-
     /** What couldn't be read couldn't be put aside either: it isn't written over. */
     private var blocked = false
+
+    /**
+     * A file that couldn't be read, kept as it was until the person deletes it ([dropKept]): put
+     * aside at this start or an earlier one, the newest first; null when there is none.
+     */
+    @Synchronized
+    fun kept(): File? {
+        tree()
+        if (blocked) return file
+        return generateSequence(1) { it + 1 }.map(::aside).takeWhile { it.exists() }.lastOrNull()
+    }
+
+    @Synchronized
+    fun dropKept() {
+        val old = kept() ?: return
+        if (old.delete() && old == file) blocked = false
+    }
 
     @Synchronized
     fun tree(): BookmarkTree = tree ?: load().also {
@@ -45,19 +57,19 @@ class BookmarkStore(private val file: File, private val writer: Executor, privat
     private fun load(): BookmarkTree {
         if (!file.exists()) return BookmarkTree()
         val read = try {
-            file.reader().use { BookmarkFile.read(it, most = Int.MAX_VALUE) }
+            file.reader().use { BookmarkFile.read(it, most = Int.MAX_VALUE, text = Long.MAX_VALUE) }
         } catch (e: IOException) {
+            null
+        } catch (e: OutOfMemoryError) {
+            // More than this phone can hold: kept too, and the browser still opens.
             null
         }
         if (read != null) return BookmarkTree(read.root)
-        unreadable = true
-        blocked = !file.renameTo(aside())
+        blocked = !file.renameTo(generateSequence(1) { it + 1 }.map(::aside).first { !it.exists() })
         return BookmarkTree()
     }
 
-    /** A name no earlier unreadable file has. */
-    private fun aside(): File =
-        generateSequence(1) { it + 1 }.map { File("${file.path}.unreadable-$it") }.first { !it.exists() }
+    private fun aside(n: Int) = File("${file.path}.unreadable-$n")
 
     private fun save() {
         val now = synchronized(this) { tree.takeIf { it !== written } } ?: return
@@ -72,6 +84,9 @@ class BookmarkStore(private val file: File, private val writer: Executor, privat
             Files.move(part.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
             true
         } catch (e: IOException) {
+            part.delete()
+            false
+        } catch (e: OutOfMemoryError) {
             part.delete()
             false
         }

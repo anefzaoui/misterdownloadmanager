@@ -160,6 +160,30 @@ bookmarks_journey() {
   adb shell input keyevent KEYCODE_BACK
   sleep 1
   bookmarks_tap "Close private tabs"
+
+  echo "-- MDM's own file damaged: said, kept, and gone only when asked"
+  local warning="Your bookmarks couldn't be read, so the list started again. The old file is kept: tap here to export or delete it."
+  printf 'not bookmarks' > "$OUT/.damaged.html"
+  bookmarks_stop_first
+  bookmarks_seed "$OUT/.damaged.html"
+  rm -f "$OUT/.damaged.html"
+  # Twice: the second start has a list of its own, and says it still.
+  for _ in 1 2; do
+    bookmarks_stop_first
+    adb shell am start -W -n "$PKG/$ACTIVITY" > /dev/null
+    sleep 6
+    bookmarks_page Other
+    sleep 8
+    bookmarks_tap Menu
+    bookmarks_tap Bookmarks
+    bookmarks_see "$warning"
+  done
+  shot 11-bookmarks-damaged
+  bookmarks_tap "$warning"
+  bookmarks_tap "Delete the old file"
+  bookmarks_tap Delete
+  bookmarks_unsaid() { ! view_there "$1" && view_there "Find in bookmarks"; }
+  wait_for 10 bookmarks_unsaid "$warning" || { shot failed-bookmarks; fail "the damaged file is still said to be there"; }
   adb shell rm -f /sdcard/Download/bookmarks-firefox.html "$out"
   adb shell am start -n "$PKG/$ACTIVITY" > /dev/null
   sleep 3

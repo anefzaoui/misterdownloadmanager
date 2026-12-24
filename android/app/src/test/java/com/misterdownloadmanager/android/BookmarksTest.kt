@@ -145,7 +145,8 @@ class BookmarksTest {
     fun `a huge or endless file is held to a limit`() {
         val many = top + "<DL>" + "<DT><A HREF=\"https://a.example/\">a</A>\n".repeat(50) + "</DL>"
         assertEquals(20, read(many, most = 20)!!.root.children.size)
-        assertEquals(30, read(many, most = 20)!!.left)
+        assertEquals(30, read(many, most = 20)!!.over)
+        assertEquals(0, read(many, most = 20)!!.left)
         // Folders in folders without end: the bookmark is kept, the depth isn't.
         val deep = top + "<DL>" + "<DT><H3>f</H3><DL>".repeat(20_000) + "<DT><A HREF=\"https://a.example/\">a</A>"
         val r = read(deep)!!
@@ -153,7 +154,109 @@ class BookmarksTest {
         assertTrue(BookmarkTree(r.root).places().last().second <= 100)
     }
 
+    /** `head`, then `line` again and again, `times` of it: a file too big to hold. */
+    private fun long(head: String, line: String, times: Int) = object : java.io.Reader() {
+        private var at = 0L
+        override fun close() {}
+        override fun read(to: CharArray, off: Int, len: Int): Int {
+            val end = head.length + line.length.toLong() * times
+            if (at >= end) return -1
+            val n = minOf(len.toLong(), end - at).toInt()
+            for (i in 0 until n) {
+                val p = at + i
+                to[off + i] = if (p < head.length) head[p.toInt()] else line[((p - head.length) % line.length).toInt()]
+            }
+            at += n
+            return n
+        }
+    }
+
+    @Test
+    fun `a million folders are held to the same limit, and the rest is counted`() {
+        for (line in listOf("<DT><H3>f</H3>\n", "<DT><H3>f</H3><DL></DL>\n")) {
+            val r = BookmarkFile.read(long("$top<DL>", line, 1_000_000))!!
+            assertEquals(BookmarkFile.MOST, r.root.items())
+            assertEquals(1_000_000 - BookmarkFile.MOST, r.over)
+            assertEquals(0, r.left)
+        }
+        // One in the other, and lists without a name.
+        val deep = BookmarkFile.read(long("$top<DL>", "<DT><H3>f</H3><DL>", 1_000_000))!!
+        assertTrue(deep.root.items() <= 101)
+        assertEquals(0, BookmarkFile.read(long(top, "<DL>", 1_000_000))!!.root.items())
+    }
+
+    @Test
+    fun `an address of a megabyte isn't kept, and one browsers use is`() {
+        fun one(url: String) = read("$top<DL><DT><A HREF=\"$url\">x</A><DT><A HREF=\"https://ok.example/\">ok</A></DL>")!!
+        val big = one("https://a.example/" + "a".repeat(1 shl 20))
+        assertEquals("[ok=https://ok.example/@0]", shown(big.root))
+        assertEquals(1, big.over)
+        // Cut where it stops being read, it could look short again.
+        assertEquals(1, one("https://a.example/" + "&#0000097;".repeat(100_000)).over)
+        assertEquals(1, one("data:text/html," + "a".repeat(1 shl 20)).left)
+        val fits = "https://a.example/" + "a".repeat(BookmarkTree.MAX_ADDRESS - 18)
+        assertEquals(2, one(fits).root.count())
+        assertEquals(1, one(fits + "a").root.count())
+    }
+
+    @Test
+    fun `the letters of all of them together have a limit too`() {
+        val line = "<DT><A HREF=\"https://a.example/${"a".repeat(8000)}\">x</A>\n"
+        val r = BookmarkFile.read(long("$top<DL>", line, 10_000))!!
+        assertTrue(r.root.letters() <= BookmarkFile.MOST_TEXT)
+        assertEquals(10_000, r.root.count() + r.over)
+        assertTrue(r.over > 0)
+    }
+
+    @Test
+    fun `files in the encodings browsers and old programs write`() {
+        val page = "$top<DL><DT><A HREF=\"https://a.example/\">Café – “été” €</A></DL>"
+        val want = "[Café – “été” €=https://a.example/@0]"
+        fun of(bytes: ByteArray) = shown(BookmarkFile.read { bytes.inputStream() }!!.root)
+        assertEquals(want, of(page.toByteArray()))
+        assertEquals(want, of(("\uFEFF" + page).toByteArray()))
+        assertEquals(want, of(("\uFEFF" + page).toByteArray(Charsets.UTF_16LE)))
+        assertEquals(want, of(("\uFEFF" + page).toByteArray(Charsets.UTF_16BE)))
+        assertEquals(want, of(page.toByteArray(charset("windows-1252"))))
+        // It says UTF-8 and isn't.
+        assertEquals(want, of(page.replace("<TITLE>", "<META CONTENT=\"text/html; charset=UTF-8\"><TITLE>").toByteArray(charset("windows-1252"))))
+        val russian = "$top<META CONTENT=\"text/html; charset=windows-1251\"><DL><DT><A HREF=\"https://a.example/\">Закладки</A></DL>"
+        assertEquals("[Закладки=https://a.example/@0]", of(russian.toByteArray(charset("windows-1251"))))
+        // The letter that isn't UTF-8 far into the file.
+        val far = "$top<DL>${"<DT><A HREF=\"https://b.example/\">b</A>".repeat(5000)}<DT><A HREF=\"https://a.example/\">é</A></DL>"
+        assertTrue(of(far.toByteArray(charset("windows-1252"))).endsWith("é=https://a.example/@0]"))
+        assertNull(BookmarkFile.read { ByteArray(0).inputStream() })
+        assertNull(BookmarkFile.read { byteArrayOf(-1).inputStream() })
+        assertNull(BookmarkFile.read { byteArrayOf(-1, -2).inputStream() })
+    }
+
     // ---- the tree ----
+
+    @Test
+    fun `importing file after file doesn't grow the list past its limit`() {
+        fun file(n: Int) = dir("", *Array(10) { mark("m", "https://a.example/$n/$it") }, dir("f$n", mark("in", "https://b.example/")))
+        var t = BookmarkTree()
+        var over = 0
+        repeat(5) { t = t.merge(file(it), most = 25).also { m -> over += m.over }.tree }
+        assertEquals(25, t.root.items())
+        assertEquals(5 * 12 - 25, over)
+        val byText = BookmarkTree().merge(file(0), text = 60)
+        assertTrue(byText.tree.root.letters() <= 60 && byText.over > 0)
+        // What is there already is still known as such.
+        assertEquals(11, t.merge(file(0), most = 25).same)
+    }
+
+    @Test
+    fun `fifty thousand bookmarks are kept, found and changed`() {
+        val store = File(folder.root, "b.html")
+        val s = BookmarkStore(store, now) { throw AssertionError("trouble") }
+        s.change { t -> t.merge(dir("", *Array(500) { f -> dir("f$f", *Array(100) { mark("page $f-$it", "https://a.example/$f/$it") }) })).tree }
+        val next = BookmarkStore(store, now) {}
+        assertEquals(50_000, next.tree().root.count())
+        val hit = next.tree().search("page 499-99").single()
+        next.change { it.remove(hit.item.id) }
+        assertEquals(49_999, BookmarkStore(store, now) {}.tree().root.count())
+    }
 
     @Test
     fun `importing the same file twice adds nothing the second time`() {
@@ -218,7 +321,7 @@ class BookmarksTest {
         s.change { it.add(mark("B", "https://b.example/", 6), BookmarkTree.ROOT) }
         val next = BookmarkStore(file, now) {}
         assertEquals("[F@0[A=https://a.example/@5], B=https://b.example/@6]", shown(next.tree().root))
-        assertFalse(next.unreadable)
+        assertNull(next.kept())
         assertEquals(listOf("b.html"), folder.root.list()!!.toList())
     }
 
@@ -239,11 +342,20 @@ class BookmarksTest {
         repeat(2) { i ->
             file.writeText("rubbish $i")
             val s = BookmarkStore(file, now) {}
-            assertTrue(s.tree().isEmpty && s.unreadable)
+            assertTrue(s.tree().isEmpty)
+            assertEquals("rubbish $i", s.kept()!!.readText())
             s.change { it.add(mark("A", "https://a.example/"), BookmarkTree.ROOT) }
             assertEquals(1, BookmarkStore(file, now) {}.tree().root.count())
             assertEquals("rubbish $i", File(folder.root, "b.html.unreadable-${i + 1}").readText())
         }
+        // Said at every start until the person deletes them, the newest first.
+        val s = BookmarkStore(file, now) {}
+        assertEquals("rubbish 1", s.kept()!!.readText())
+        s.dropKept()
+        assertEquals("rubbish 0", s.kept()!!.readText())
+        s.dropKept()
+        assertNull(s.kept())
+        assertEquals(1, BookmarkStore(file, now) {}.tree().root.count())
     }
 
     @Test

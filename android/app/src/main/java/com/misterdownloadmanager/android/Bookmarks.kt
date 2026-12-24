@@ -1,6 +1,11 @@
 package com.misterdownloadmanager.android
 
+import java.io.InputStream
+import java.io.PushbackInputStream
 import java.io.Reader
+import java.nio.charset.CharacterCodingException
+import java.nio.charset.Charset
+import java.nio.charset.CodingErrorAction
 import java.text.Normalizer
 import java.util.concurrent.atomic.AtomicLong
 
@@ -29,13 +34,25 @@ data class BookmarkFolder(
 ) : BookmarkItem {
     /** How many bookmarks are in it, its folders' included. */
     fun count(): Int = children.sumOf { if (it is BookmarkFolder) it.count() else 1 }
+
+    /** How many items are in it, its folders and theirs included. */
+    fun items(): Int = children.sumOf { if (it is BookmarkFolder) 1 + it.items() else 1 }
+
+    /** How many letters their names and addresses have. */
+    fun letters(): Long = children.sumOf {
+        it.name.length + when (it) {
+            is Bookmark -> it.url.length.toLong()
+            is BookmarkFolder -> it.letters()
+        }
+    }
 }
 
 /** All the bookmarks. [root] is the list itself: it has no name, and can't be moved or deleted. */
 class BookmarkTree(val root: BookmarkFolder = BookmarkFolder(ROOT, "")) {
     class Hit(val item: BookmarkItem, val path: List<BookmarkFolder>)
 
-    class Merged(val tree: BookmarkTree, val added: Int, val same: Int)
+    /** `over`: what wasn't taken because the list is full. */
+    class Merged(val tree: BookmarkTree, val added: Int, val same: Int, val over: Int)
 
     val isEmpty: Boolean get() = root.children.isEmpty()
 
@@ -114,11 +131,21 @@ class BookmarkTree(val root: BookmarkFolder = BookmarkFolder(ROOT, "")) {
     /**
      * `other`'s items added to these: into the folder of the same name at the same place where
      * there is one, and without a bookmark whose address that folder has already. The same file
-     * taken twice adds nothing the second time.
+     * taken twice adds nothing the second time. The list grows to `most` items and `text` letters:
+     * one that only just fits the phone's memory would end the app at every later start.
      */
-    fun merge(other: BookmarkFolder): Merged {
+    fun merge(other: BookmarkFolder, most: Int = BookmarkFile.MOST, text: Long = BookmarkFile.MOST_TEXT): Merged {
         var added = 0
         var same = 0
+        var over = 0
+        var items = root.items()
+        var letters = root.letters()
+        fun fits(length: Int): Boolean {
+            if (items >= most || letters + length > text) return false
+            items++
+            letters += length
+            return true
+        }
         fun into(mine: BookmarkFolder, theirs: BookmarkFolder): BookmarkFolder {
             val children = ArrayList(mine.children)
             val known = children.filterIsInstance<Bookmark>().mapTo(HashSet()) { it.url }
@@ -126,14 +153,17 @@ class BookmarkTree(val root: BookmarkFolder = BookmarkFolder(ROOT, "")) {
             children.forEachIndexed { i, c -> if (c is BookmarkFolder) folders.putIfAbsent(c.name, i) }
             for (c in theirs.children) {
                 when (c) {
-                    is Bookmark -> if (known.add(c.url)) {
+                    is Bookmark -> if (c.url in known) same++ else if (fits(c.name.length + c.url.length)) {
+                        known += c.url
                         children += c
                         added++
-                    } else same++
+                    } else over++
                     is BookmarkFolder -> {
                         val at = folders[c.name]
                         if (at != null) {
                             children[at] = into(children[at] as BookmarkFolder, c)
+                        } else if (!fits(c.name.length)) {
+                            over += 1 + c.items()
                         } else {
                             folders[c.name] = children.size
                             children += into(c.copy(children = emptyList()), c)
@@ -144,7 +174,7 @@ class BookmarkTree(val root: BookmarkFolder = BookmarkFolder(ROOT, "")) {
             return mine.copy(children = children)
         }
         val root = into(root, other)
-        return Merged(BookmarkTree(root), added, same)
+        return Merged(BookmarkTree(root), added, same, over)
     }
 
     private fun edit(id: Long, change: (BookmarkFolder) -> BookmarkFolder): BookmarkTree {
@@ -163,6 +193,9 @@ class BookmarkTree(val root: BookmarkFolder = BookmarkFolder(ROOT, "")) {
     companion object {
         const val ROOT = 0L
         private const val MAX_NAME = 1000
+
+        /** The longest address a bookmark has; servers refuse longer ones. */
+        const val MAX_ADDRESS = 8192
         private val ids = AtomicLong(ROOT)
         private val marks = Regex("\\p{Mn}+")
         private val web = Regex("^https?://[^/?#\\\\\\s]+.*", RegexOption.IGNORE_CASE)
@@ -185,7 +218,7 @@ class BookmarkTree(val root: BookmarkFolder = BookmarkFolder(ROOT, "")) {
          * open nothing here.
          */
         fun webAddress(text: String): String? =
-            text.filterNot { it.isISOControl() }.trim().replace(" ", "%20").takeIf { web.matches(it) }
+            text.filterNot { it.isISOControl() }.trim().replace(" ", "%20").takeIf { it.length <= MAX_ADDRESS && web.matches(it) }
 
         private fun plain(s: String): String =
             marks.replace(Normalizer.normalize(s, Normalizer.Form.NFKD), "").lowercase(java.util.Locale.ROOT)
@@ -197,15 +230,22 @@ class BookmarkTree(val root: BookmarkFolder = BookmarkFolder(ROOT, "")) {
  * of nested lists). MDM keeps its own bookmarks in it too ([BookmarkStore]).
  */
 object BookmarkFile {
-    /** `left`: how many bookmarks weren't taken (not a web address, or past the most one file may bring). */
-    class Read(val root: BookmarkFolder, val left: Int)
+    /**
+     * What wasn't taken: `left`, not a web address; `over`, bookmarks and folders past the most
+     * one file may bring, and addresses that are too long.
+     */
+    class Read(val root: BookmarkFolder, val left: Int, val over: Int)
 
-    /** The most one imported file may bring, so that a broken one can't fill the phone's memory. */
+    /** The most a list may hold, bookmarks and folders together, so that a broken file can't fill the phone's memory. */
     const val MOST = 100_000
+
+    /** The most letters their names and addresses may have together. */
+    const val MOST_TEXT = 16_000_000L
 
     /** Folders deeper than this put their bookmarks in the last one. */
     private const val DEEPEST = 100
-    private const val LONGEST = 1 shl 20
+    /** An address as the file writes it, where one letter may take several. */
+    private const val LONGEST = 6 * BookmarkTree.MAX_ADDRESS
 
     fun write(root: BookmarkFolder, out: Appendable) {
         out.append("<!DOCTYPE NETSCAPE-Bookmark-file-1>\n")
@@ -237,7 +277,51 @@ object BookmarkFile {
      * A bookmarks file as folders and bookmarks; null when it isn't one. Read as it comes, so the
      * pictures browsers put in it (`ICON`) are never held in memory.
      */
-    fun read(input: Reader, most: Int = MOST): Read? = Reading(input.buffered(), most).run()
+    fun read(input: Reader, most: Int = MOST, text: Long = MOST_TEXT): Read? = Reading(input.buffered(), most, text).run()
+
+    /**
+     * [read] of a file from anywhere, `open`ed again when needed. UTF-8 as browsers write it now,
+     * UTF-16 by its mark; what isn't UTF-8 is an old program's file, in the encoding it names or
+     * else in windows-1252.
+     */
+    fun read(open: () -> InputStream): Read? {
+        try {
+            return open().use { raw ->
+                val input = PushbackInputStream(raw.buffered(), 3)
+                val head = ByteArray(3)
+                var n = 0
+                while (n < head.size) {
+                    val got = input.read(head, n, head.size - n)
+                    if (got < 0) break
+                    n += got
+                }
+                input.unread(head, 0, n)
+                val (a, b) = head[0].toInt() and 0xFF to (head[1].toInt() and 0xFF)
+                val wide = n >= 2 && ((a == 0xFF && b == 0xFE) || (a == 0xFE && b == 0xFF))
+                // Java's UTF-16 reads the mark itself; UTF-8 says when it isn't UTF-8.
+                val decoder = (if (wide) Charsets.UTF_16 else Charsets.UTF_8).newDecoder()
+                    .onMalformedInput(if (wide) CodingErrorAction.REPLACE else CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPLACE)
+                read(input.reader(decoder))
+            }
+        } catch (e: CharacterCodingException) {
+            val named = open().use { it.buffered().reader(Charsets.ISO_8859_1).run { CharArray(2048).let { c -> String(c, 0, maxOf(0, read(c))) } } }
+            return open().use { read(it.reader(encoding(named))) }
+        }
+    }
+
+    private val charset = Regex("charset\\s*=\\s*[\"']?([A-Za-z0-9_.:-]{1,40})", RegexOption.IGNORE_CASE)
+
+    private fun encoding(head: String): Charset {
+        val name = charset.find(head)?.groupValues?.get(1)
+        // UTF-8 and UTF-16 by name: it isn't, or its mark had said so.
+        if (name != null && !name.startsWith("utf", ignoreCase = true)) {
+            runCatching { Charset.forName(name) }.getOrNull()?.let { return it }
+        }
+        return Charset.forName("windows-1252")
+    }
+
+    private fun InputStream.reader(decoder: java.nio.charset.CharsetDecoder): Reader = java.io.InputStreamReader(this, decoder)
 
     private class Open(val name: String, val added: Long) {
         val children = ArrayList<Any>()
@@ -250,12 +334,17 @@ object BookmarkFile {
         )
     }
 
-    private class Reading(private val input: Reader, private val most: Int) {
+    private class Reading(private val input: Reader, private val most: Int, private val mostText: Long) {
         private var c = input.read()
         private var ours = false
         private var taken = 0
+        private var letters = 0L
         private var left = 0
+        private var over = 0
         private val stack = arrayListOf(Open("", 0))
+
+        /** Lists open deeper than the stack goes. */
+        private var deeper = 0
 
         /** The folder just named, whose list comes next. */
         private var named: Open? = null
@@ -264,6 +353,7 @@ object BookmarkFile {
         private var tag = ""
         private val text = StringBuilder()
         private var href = ""
+        private var cut = false
         private var date = 0L
 
         private fun next() {
@@ -291,7 +381,7 @@ object BookmarkFile {
                 }
             }
             finish()
-            return if (ours) Read(stack[0].done(BookmarkTree.ROOT), left) else null
+            return if (ours) Read(stack[0].done(BookmarkTree.ROOT), left, over) else null
         }
 
         private fun keep(ch: Char) {
@@ -352,6 +442,7 @@ object BookmarkFile {
                 }
                 if (quote != null) next()
                 if (wanted) out[key] = unescaped(value.toString())
+                if (key == "href" && value.length > LONGEST) out["cut"] = ""
             }
             next()
             return out
@@ -364,17 +455,21 @@ object BookmarkFile {
                     finish()
                     tag = name
                     href = with["href"].orEmpty()
+                    cut = "cut" in with
                     date = seconds(with["add_date"])
                 }
                 "dl" -> {
                     finish()
                     val into = named
                     named = null
-                    if (into == null) stack += stack.last()
-                    else if (stack.size > DEEPEST) {
-                        stack.last().children.remove(into)
-                        stack += stack.last()
-                    } else stack += into
+                    if (stack.size > DEEPEST) {
+                        // Its bookmarks go in the folder it is in (where it was the last put).
+                        if (into != null) {
+                            stack.last().children.run { removeAt(size - 1) }
+                            taken--
+                        }
+                        deeper++
+                    } else stack += into ?: stack.last()
                 }
                 "dt", "dd", "hr" -> finish()
             }
@@ -386,7 +481,7 @@ object BookmarkFile {
                 "dl" -> {
                     finish()
                     named = null
-                    if (stack.size > 1) stack.removeAt(stack.size - 1)
+                    if (deeper > 0) deeper-- else if (stack.size > 1) stack.removeAt(stack.size - 1)
                 }
             }
         }
@@ -398,16 +493,28 @@ object BookmarkFile {
             val into = stack.last().children
             named = null
             if (tag == "h3") {
-                named = Open(name, date).also { into += it }
+                if (fits(name.length)) named = Open(name, date).also { into += it } else over++
             } else {
-                val url = if (href.length > LONGEST) null else BookmarkTree.webAddress(href)
-                if (url == null || taken >= most) left++ else {
-                    taken++
-                    into += Bookmark(BookmarkTree.newId(), name.ifEmpty { url }, url, date)
+                val url = if (cut) null else BookmarkTree.webAddress(href)
+                when {
+                    url != null -> {
+                        val shown = name.ifEmpty { url.take(200) }
+                        if (fits(shown.length + url.length)) into += Bookmark(BookmarkTree.newId(), shown, url, date) else over++
+                    }
+                    // A web address after all, too long to keep.
+                    (cut || href.length > BookmarkTree.MAX_ADDRESS) && href.trimStart().startsWith("http", ignoreCase = true) -> over++
+                    else -> left++
                 }
             }
             tag = ""
             text.setLength(0)
+        }
+
+        private fun fits(length: Int): Boolean {
+            if (taken >= most || letters + length > mostText) return false
+            taken++
+            letters += length
+            return true
         }
 
         /** Some programs write milliseconds or microseconds where seconds belong. */

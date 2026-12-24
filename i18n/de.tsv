@@ -2792,6 +2792,14 @@
 #. remote control page (on a phone): checkbox when removing a download: delete its file from the computer too
 #, machine
 	Delete the file too	Datei ebenfalls löschen
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: a command: delete the file with the bookmarks that couldn't be read (asked first)
+#, machine
+	Delete the old file	Alte Datei löschen
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: a question; the old file holds the bookmarks that couldn't be read
+#, machine
+	Delete the old file?	Alte Datei löschen?
 #. message or event log entry in the main window; text in phonesystem.rs; text in the Scheduler window
 #. asked before deleting a queue; its downloads stay in the list
 #. {queue} = a queue name such as "Main queue" (keep the braces as they are)
@@ -3588,6 +3596,10 @@
 #. text in settingsio.rs
 #, machine
 	Export settings	Einstellungen exportieren
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: a command: save the file with the bookmarks that couldn't be read somewhere else
+#, machine
+	Export the old file	Alte Datei exportieren
 #. text in phonebrowser.rs
 #. the phone's browser's bookmarks: a command: write the bookmarks to a file other browsers read
 #, machine
@@ -5089,6 +5101,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 	Left out, not web pages: {n}	Ausgelassen, keine Webseiten: {n}
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: what the import did: entries past the most the list holds, or whose address is too long; {n} a number
+#. {n} = a number (keep the braces as they are)
+#, machine
+	Left out, too many or too long: {n}	Ausgelassen, zu viele oder zu lang: {n}
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -9535,6 +9552,10 @@
 #. the phone's browser's settings: the lists couldn't be downloaded
 #, machine
 	The block lists couldn't be downloaded. They are tried again later.	Die Blockierlisten konnten nicht heruntergeladen werden. Sie werden später erneut versucht.
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: under "Delete the old file?"
+#, machine
+	The bookmarks in it can't be brought back then. Export it first if you may need it.	Die Lesezeichen darin lassen sich dann nicht wiederherstellen. Exportieren Sie die Datei vorher, falls Sie sie noch brauchen könnten.
 #. text in phone.rs; text in phonesettings.rs
 #. the phone's Browser page, until the app's own browser comes
 #, machine
@@ -9950,6 +9971,10 @@
 #. Site rule / a download's Connection settings: the number of connections typed is out of range; {max} is 32 (or 128)
 #, machine
 	The number of connections must be from 1 to {max}	Die Anzahl der Verbindungen muss zwischen 1 und {max} liegen
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: the file with the bookmarks that couldn't be read was saved where the person chose
+#, machine
+	The old file was exported.	Die alte Datei wurde exportiert.
 #. text in settingsnames.rs
 #. Import settings: no 7-Zip program chosen: the one MDM finds
 #, machine
@@ -12050,7 +12075,7 @@
 #. text in phonebrowser.rs
 #. the phone's browser's bookmarks: a warning over the list: the file MDM keeps them in was damaged
 #, machine
-	Your bookmarks couldn't be read, so this list started empty. If you exported them once, import that file.	Ihre Lesezeichen konnten nicht gelesen werden, daher ist diese Liste zunächst leer. Falls Sie sie einmal exportiert haben, importieren Sie diese Datei.
+	Your bookmarks couldn't be read, so the list started again. The old file is kept: tap here to export or delete it.	Ihre Lesezeichen konnten nicht gelesen werden, daher beginnt die Liste von vorn. Die alte Datei bleibt erhalten: Tippen Sie hier, um sie zu exportieren oder zu löschen.
 #. text in extension.rs
 #. a row of the browser extension's window when no browser was found by name
 #, machine

@@ -40,6 +40,9 @@ object AppBookmarks {
     private val writer = Executors.newSingleThreadExecutor { Thread(it, "mdm-bookmarks") }
     private var screen = WeakReference<BookmarksUi>(null)
 
+    /** Searches run here: one through many thousands of bookmarks would hold the screen. */
+    val finder = Executors.newSingleThreadExecutor { Thread(it, "mdm-bookmarks-find") }
+
     lateinit var store: BookmarkStore
         private set
 
@@ -92,6 +95,9 @@ class BookmarksUi(private val screen: BrowserActivity) {
         override fun createIntent(context: Context, input: String): Intent =
             super.createIntent(context, input).putExtra(DocumentsContract.EXTRA_INITIAL_URI, downloads)
     }) { uri -> if (uri != null) sendOut(uri) }
+
+    /** What [saver] was opened for: the file that couldn't be read, not the bookmarks. */
+    private var sendKept = false
 
     // ---- the browser's menu ----
 
@@ -154,13 +160,8 @@ class BookmarksUi(private val screen: BrowserActivity) {
             textAlignment = View.TEXT_ALIGNMENT_CENTER
             setPadding(k.dp(32), k.dp(64), k.dp(32), k.dp(16))
         }
-        fun fill() {
-            val tree = store.tree()
-            val searching = s.words.isNotBlank()
-            rows.show(
-                if (searching) tree.search(s.words, s.folder)
-                else tree.folder(s.folder)?.children.orEmpty().map { BookmarkTree.Hit(it, emptyList()) },
-            )
+        fun shown(hits: List<BookmarkTree.Hit>, searching: Boolean) {
+            rows.show(hits)
             nothing.text = when {
                 searching -> tr("Nothing found")
                 home -> tr("No bookmarks yet. Open a page, then choose Add bookmark in the browser's menu.")
@@ -169,28 +170,55 @@ class BookmarksUi(private val screen: BrowserActivity) {
             nothing.visibility = if (rows.count == 0) View.VISIBLE else View.GONE
             list.visibility = if (rows.count == 0) View.GONE else View.VISIBLE
         }
+        var asked = 0
+        fun fill(then: () -> Unit = {}) {
+            val tree = store.tree()
+            val words = s.words
+            // An answer that comes after the words changed again isn't shown.
+            val mine = ++asked
+            if (words.isBlank()) {
+                shown(tree.folder(s.folder)?.children.orEmpty().map { BookmarkTree.Hit(it, emptyList()) }, searching = false)
+                then()
+                return
+            }
+            AppBookmarks.finder.execute {
+                val hits = if (mine == asked) tree.search(words, s.folder) else return@execute
+                screen.runOnUiThread {
+                    if (mine == asked) {
+                        shown(hits, searching = true)
+                        then()
+                    }
+                }
+            }
+        }
+        val warning = k.label(tr("Your bookmarks couldn't be read, so the list started again. The old file is kept: tap here to export or delete it."), 14f, k.warn).apply {
+            minHeight = k.dp(48)
+            gravity = Gravity.CENTER_VERTICAL
+            background = k.ripple(null)
+            setPaddingRelative(k.dp(16), k.dp(8), k.dp(16), k.dp(8))
+            setOnClickListener { keptMenu() }
+        }
         val field = field(tr("Find in bookmarks"), s.words) {
             s.words = it
-            fill()
-            list.setSelection(0)
+            fill { list.setSelection(0) }
         }.apply { imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI }
         val body = LinearLayout(screen).apply { orientation = LinearLayout.VERTICAL }
         body.addView(field, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             setMargins(k.dp(16), k.dp(12), k.dp(16), k.dp(8))
         })
-        if (home && store.unreadable) {
-            body.addView(k.label(tr("Your bookmarks couldn't be read, so this list started empty. If you exported them once, import that file."), 14f, k.warn).apply {
-                setPaddingRelative(k.dp(16), k.dp(4), k.dp(16), k.dp(8))
-            }, k.matchWrap())
-        }
+        body.addView(warning, k.matchWrap())
         body.addView(nothing, k.matchWrap())
         body.addView(list, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         val menu = k.iconButton(Glyph.Kind.MENU, tr("More")) { listMenu(s.folder) }
         layer.addView(screen.page(if (home) tr("Bookmarks") else folder.name, listOf(menu), body, scrolls = false), k.frameMatch())
-        layer.redraw = { fill() }
+        layer.redraw = {
+            warning.visibility = if (home && store.kept() != null) View.VISIBLE else View.GONE
+            fill()
+        }
         layer.list = list
-        fill()
-        list.setSelection(s.at)
+        val at = s.at
+        layer.redraw()
+        fill { list.setSelection(at) }
         screen.overlay(layer, "bookmarks", push)
     }
 
@@ -203,10 +231,40 @@ class BookmarksUi(private val screen: BrowserActivity) {
                 launch { opener.launch(arrayOf("text/html", "application/xhtml+xml", "text/plain", "application/octet-stream")) }
             }
             if (!store.tree().isEmpty) screen.sheetRow(s, Glyph.Kind.EXPORT, tr("Export to a file")) {
+                sendKept = false
                 launch { saver.launch("bookmarks-${java.time.LocalDate.now()}.html") }
             }
         }
     }
+
+    /** The file that couldn't be read: taken out, for a program that may still read it, or deleted. */
+    private fun keptMenu() {
+        screen.sheet { s ->
+            screen.sheetRow(s, Glyph.Kind.EXPORT, tr("Export the old file")) {
+                sendKept = true
+                launch { saver.launch("bookmarks-old.html") }
+            }
+            screen.sheetRow(s, Glyph.Kind.DELETE, tr("Delete the old file")) { askDropKept() }
+        }
+    }
+
+    private fun askDropKept() {
+        screen.sheet { s ->
+            s.addView(k.label(tr("Delete the old file?"), 22f).apply { setPaddingRelative(k.dp(24), 0, k.dp(24), k.dp(8)) }, k.matchWrap())
+            s.addView(k.label(tr("The bookmarks in it can't be brought back then. Export it first if you may need it."), 16f).apply {
+                setPaddingRelative(k.dp(24), 0, k.dp(24), k.dp(8))
+            }, k.matchWrap())
+            buttons(s, pill(tr("Delete"), k.grid, k.warn) {
+                (s.tag as? Dialog)?.dismiss()
+                store.dropKept()
+                redraw()
+            })
+        }
+    }
+
+    /** The browser's button, as tall as a finger needs (48 dp). */
+    private fun pill(label: String, fill: Int, ink: Int, onClick: () -> Unit) =
+        screen.pillButton(label, fill, ink, onClick).apply { minHeight = k.dp(48) }
 
     private fun itemMenu(item: BookmarkItem) {
         screen.sheet { s ->
@@ -260,7 +318,7 @@ class BookmarksUi(private val screen: BrowserActivity) {
                     setPaddingRelative(k.dp(24), 0, k.dp(24), k.dp(8))
                 }, k.matchWrap())
             }
-            buttons(s, screen.pillButton(tr("Delete"), k.grid, k.warn) {
+            buttons(s, pill(tr("Delete"), k.grid, k.warn) {
                 (s.tag as? Dialog)?.dismiss()
                 store.change { it.remove(item.id) }
                 redraw()
@@ -275,7 +333,7 @@ class BookmarksUi(private val screen: BrowserActivity) {
             gravity = Gravity.END
             setPaddingRelative(k.dp(24), k.dp(8), k.dp(24), 0)
         }
-        row.addView(screen.pillButton(tr("Cancel"), k.grid, k.text) { (s.tag as? Dialog)?.dismiss() })
+        row.addView(pill(tr("Cancel"), k.grid, k.text) { (s.tag as? Dialog)?.dismiss() })
         row.addView(act, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = k.dp(8) })
         s.addView(row, k.matchWrap())
     }
@@ -348,7 +406,7 @@ class BookmarksUi(private val screen: BrowserActivity) {
         }
         body.addView(k.label(tr("Folder"), 14f, k.muted).apply { setPadding(0, k.dp(16), 0, k.dp(6)) }, k.matchWrap())
         body.addView(place, k.matchWrap())
-        val save = screen.pillButton(tr("Save"), k.accent, k.onAccent) {
+        val save = pill(tr("Save"), k.accent, k.onAccent) {
             val why = save(e)
             if (why == null) {
                 screen.hideKeyboard()
@@ -427,19 +485,27 @@ class BookmarksUi(private val screen: BrowserActivity) {
     private fun bringIn(uri: Uri) {
         val app = screen.applicationContext
         thread(name = "mdm-bookmarks-import") {
-            var read: BookmarkFile.Read? = null
+            var left = 0
+            var over = 0
+            var merged: BookmarkTree.Merged? = null
             val opened = try {
-                read = app.contentResolver.openInputStream(uri)?.use { BookmarkFile.read(it.reader()) }
+                BookmarkFile.read { checkNotNull(app.contentResolver.openInputStream(uri)) }?.let { r ->
+                    left = r.left
+                    over = r.over
+                    store.change { t -> t.merge(r.root).also { merged = it }.tree }
+                }
                 true
             } catch (e: Exception) {
                 // Another app's file: it may be gone, or its app may fail in any way.
                 Log.w(Browser.TAG, "a bookmarks file", e)
                 false
+            } catch (e: OutOfMemoryError) {
+                // The list is as it was (a change that fails changes nothing), and downloads go on.
+                Log.w(Browser.TAG, "a bookmarks file too big for this phone")
+                false
             }
-            var merged: BookmarkTree.Merged? = null
-            read?.let { r -> store.change { t -> t.merge(r.root).also { merged = it }.tree } }
             val m = merged
-            val left = read?.left ?: 0
+            over += m?.over ?: 0
             screen.runOnUiThread {
                 if (screen.isFinishing || screen.isDestroyed) return@runOnUiThread
                 redraw()
@@ -452,6 +518,7 @@ class BookmarksUi(private val screen: BrowserActivity) {
                             tr("Bookmarks added: {n}", "n" to m.added),
                             if (m.same > 0) tr("Already in your bookmarks: {n}", "n" to m.same) else null,
                             if (left > 0) tr("Left out, not web pages: {n}", "n" to left) else null,
+                            if (over > 0) tr("Left out, too many or too long: {n}", "n" to over) else null,
                         ).joinToString("\n"),
                     )
                 }
@@ -462,13 +529,18 @@ class BookmarksUi(private val screen: BrowserActivity) {
     private fun sendOut(uri: Uri) {
         val app = screen.applicationContext
         val root = store.tree().root
+        val old = if (sendKept) store.kept() else null
+        val wanted = sendKept
+        sendKept = false
         thread(name = "mdm-bookmarks-export") {
             val done = try {
                 // "wt": a longer file chosen to be written over keeps nothing of its own.
                 checkNotNull(app.contentResolver.openOutputStream(uri, "wt")).use { out ->
-                    val w = out.writer().buffered()
-                    BookmarkFile.write(root, w)
-                    w.flush()
+                    if (wanted) checkNotNull(old).inputStream().use { it.copyTo(out) } else {
+                        val w = out.writer().buffered()
+                        BookmarkFile.write(root, w)
+                        w.flush()
+                    }
                 }
                 true
             } catch (e: Exception) {
@@ -479,7 +551,9 @@ class BookmarksUi(private val screen: BrowserActivity) {
                 if (screen.isFinishing || screen.isDestroyed) return@runOnUiThread
                 say(
                     tr("Export to a file"),
-                    if (done) tr("Bookmarks in the file: {n}", "n" to root.count()) else tr("The file couldn't be written."),
+                    if (!done) tr("The file couldn't be written.")
+                    else if (wanted) tr("The old file was exported.")
+                    else tr("Bookmarks in the file: {n}", "n" to root.count()),
                 )
             }
         }
@@ -497,7 +571,7 @@ class BookmarksUi(private val screen: BrowserActivity) {
             s.addView(k.label(title, 22f).apply { setPaddingRelative(k.dp(24), 0, k.dp(24), k.dp(8)) }, k.matchWrap())
             s.addView(k.label(text, 16f).apply { setPaddingRelative(k.dp(24), 0, k.dp(24), k.dp(16)) }, k.matchWrap())
             val row = LinearLayout(screen).apply { gravity = Gravity.END; setPaddingRelative(k.dp(24), 0, k.dp(24), 0) }
-            row.addView(screen.pillButton(tr("OK"), k.accent, k.onAccent) { (s.tag as? Dialog)?.dismiss() })
+            row.addView(pill(tr("OK"), k.accent, k.onAccent) { (s.tag as? Dialog)?.dismiss() })
             s.addView(row, k.matchWrap())
         }
     }

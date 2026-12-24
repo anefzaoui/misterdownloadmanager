@@ -46,7 +46,11 @@ They come in the version after 0.6.1.
 - **From another browser**: export its bookmarks there to an HTML file, then choose
   **Import from a file** (the three dots at the top of the list). Folders of the same name are joined,
   and an address already in the same folder isn't added again. Only web pages come in: scripts and
-  another browser's own pages are left out, and MDM says how many. One file brings 100,000 at most.
+  another browser's own pages are left out, and MDM says how many. The list
+  holds 100,000 bookmarks and folders, and addresses of up to 8,192 letters; MDM says how many
+  didn't fit.
+- If MDM can't read its own bookmarks when it starts, the list starts again and says so. The old file
+  is kept: tap the message to export or delete it.
 - **To another browser**, or to keep a copy: **Export to a file** writes them all as the HTML file that
   Firefox, Chrome and other browsers import.
 - They stay on your phone, and stay when the app updates. **Uninstalling MDM deletes them**: export

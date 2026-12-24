@@ -929,7 +929,7 @@ pub fn texts_json() -> String {
         // i18n: the phone's browser's bookmarks: a folder without anything in it
         "This folder is empty",
         // i18n: the phone's browser's bookmarks: a warning over the list: the file MDM keeps them in was damaged
-        "Your bookmarks couldn't be read, so this list started empty. If you exported them once, import that file.",
+        "Your bookmarks couldn't be read, so the list started again. The old file is kept: tap here to export or delete it.",
         // i18n: the phone's browser's bookmarks: a command, and its page's title
         "New folder",
         // i18n: the phone's browser's bookmarks: a command, and its page's title: change a folder's name or place
@@ -974,6 +974,18 @@ pub fn texts_json() -> String {
         "Already in your bookmarks: {n}",
         // i18n: the phone's browser's bookmarks: what the import did: entries that aren't web pages (scripts, another browser's own pages); {n} a number
         "Left out, not web pages: {n}",
+        // i18n: the phone's browser's bookmarks: what the import did: entries past the most the list holds, or whose address is too long; {n} a number
+        "Left out, too many or too long: {n}",
+        // i18n: the phone's browser's bookmarks: a command: save the file with the bookmarks that couldn't be read somewhere else
+        "Export the old file",
+        // i18n: the phone's browser's bookmarks: a command: delete the file with the bookmarks that couldn't be read (asked first)
+        "Delete the old file",
+        // i18n: the phone's browser's bookmarks: a question; the old file holds the bookmarks that couldn't be read
+        "Delete the old file?",
+        // i18n: the phone's browser's bookmarks: under "Delete the old file?"
+        "The bookmarks in it can't be brought back then. Export it first if you may need it.",
+        // i18n: the phone's browser's bookmarks: the file with the bookmarks that couldn't be read was saved where the person chose
+        "The old file was exported.",
         // i18n: the phone's browser's bookmarks: the export is done; {n} = how many it wrote
         "Bookmarks in the file: {n}",
         // i18n: the phone's browser's bookmarks: export failed
