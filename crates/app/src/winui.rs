@@ -2870,6 +2870,32 @@ pub fn fill(p: &Painter, x0: f32, y0: f32, x1: f32, y1: f32, c: Color32) {
     );
 }
 
+/// A small solid arrow head (a toolbar drop-down's, a sorted column's), 7 points wide and 4 high
+/// with its top-left corner at `min` on screen, its tip at the bottom (`down`) or the top. Drawn
+/// row by row in the screen's own pixels: in rows of a point its edges are steps of two pixels at
+/// 200 % (#3521). At 100 % its rows are 7, 5, 3 and 1 pixels wide.
+pub fn arrow_head(p: &Painter, min: Pos2, down: bool, c: Color32) {
+    let ppp = p.pixels_per_point();
+    let (x0, y0) = ((min.x * ppp).round(), (min.y * ppp).round());
+    let (w, rows) = ((7.0 * ppp).round(), (4.0 * ppp).round().max(1.0));
+    let mut mesh = egui::Mesh::default();
+    for row in 0..rows as usize {
+        let half = 4.0 * ppp * (1.0 - (row as f32 + 0.5) / rows);
+        let inset = (w / 2.0 - half + 0.01)
+            .floor()
+            .clamp(0.0, ((w - 1.0) / 2.0).floor());
+        let y = y0
+            + if down {
+                row as f32
+            } else {
+                rows - 1.0 - row as f32
+            };
+        let rc = Rect::from_min_max(pos2(x0 + inset, y), pos2(x0 + w - inset, y + 1.0));
+        mesh.add_colored_rect(rc / ppp, c);
+    }
+    p.add(egui::Shape::mesh(mesh));
+}
+
 pub fn px(p: &Painter, x: f32, y: f32, c: Color32) {
     fill(p, x, y, x, y, c);
 }
