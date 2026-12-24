@@ -417,9 +417,11 @@ async fn files(reader: &Reader<'_>, streamed: bool) -> Vec<Video> {
     let mut seen: HashSet<String> = HashSet::new();
     let mut left = MAX_READ;
     let mut videos = Vec::new();
-    let mut groups: Vec<(Option<&Player>, Vec<(Ask, String)>)> = Vec::new();
+    // An address and its label (a quality's name).
+    type Source = (Ask, String);
+    let mut groups: Vec<(Option<&Player>, Vec<Source>)> = Vec::new();
     for player in &page.players {
-        let own: Vec<(Ask, String)> = player
+        let own: Vec<Source> = player
             .sources
             .iter()
             .filter(|s| seen.insert(s.url.clone()))
@@ -1032,14 +1034,14 @@ fn read_hls(text: &str, at: &Url) -> Playlist {
 
 /// One line for each height, the best bitrate's.
 fn quality(all: &mut Vec<Quality>, height: Option<u32>, rate: Option<u64>) {
-    match all.iter_mut().find(|q| q.height == height) {
-        Some(q) => q.rate = q.rate.max(rate),
-        None if all.len() >= MAX_LISTED => {}
-        None => all.push(Quality {
+    if let Some(q) = all.iter_mut().find(|q| q.height == height) {
+        q.rate = q.rate.max(rate);
+    } else if all.len() < MAX_LISTED {
+        all.push(Quality {
             height,
             rate,
             ..Default::default()
-        }),
+        });
     }
 }
 
