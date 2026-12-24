@@ -5198,7 +5198,7 @@ impl VideoJob {
             return Err(ProcError::PathTooLong(folder.join(stem)));
         }
         // A folder yt-dlp can't write by path: made in MDM's own storage first.
-        let choice = format!("{selector} {subs:?} {part:?} {container:?}");
+        let choice = format!("{url} {selector} {subs:?} {part:?} {container:?}");
         let stage = crate::stage::Stage::of(&folder, stem, choice);
         let folder = stage.as_ref().map_or(folder, |s| s.dir.clone());
         let output = folder.join(format!("{}.%(ext)s", template_text(stem)));

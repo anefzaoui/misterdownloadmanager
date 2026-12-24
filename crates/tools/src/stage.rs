@@ -8,6 +8,7 @@
 
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use mdm_engine::{docs, naming};
 use serde::{Deserialize, Serialize};
@@ -15,6 +16,13 @@ use serde::{Deserialize, Serialize};
 /// The note of a finished video in its stage. Its name can't be a video's: yt-dlp's and MDM's
 /// files there all begin with the video's name and a dot, a space or a dash.
 const NOTE: &str = "finished.mdm";
+
+/// The record of a copy under way into the video's folder ([`Copying`]).
+const COPYING: &str = "copying.mdm";
+
+/// A stage no row in the list has any more is kept this long after its last change: the list may
+/// be an older one than the videos (one put back from its backup).
+const KEPT: Duration = Duration::from_secs(14 * 24 * 3600);
 
 /// One video's own folder in MDM's storage.
 #[derive(Debug, Clone)]
@@ -24,7 +32,7 @@ pub struct Stage {
     /// Where it goes, and its name there, without an extension.
     folder: PathBuf,
     stem: String,
-    /// What was chosen (the quality, the subtitles, the part, the container), in one text: a
+    /// What was chosen (the page's address, the quality, the subtitles, the part, the container), in one text: a
     /// finished video is copied as it is only for the same choice.
     choice: String,
 }
@@ -41,6 +49,13 @@ pub struct Finished {
 struct Note {
     choice: String,
     video: Finished,
+}
+
+/// The files a copy makes in the video's folder, written down before each is made: what a copy
+/// cut short left there is known by this record only, never by its name.
+#[derive(Debug, Default, Serialize, Deserialize)]
+struct Copying {
+    parts: Vec<PathBuf>,
 }
 
 /// Why a finished video isn't in its folder; it is still whole in its stage.
@@ -69,6 +84,83 @@ fn dir_in(root: &Path, folder: &Path, stem: &str) -> PathBuf {
     )
 }
 
+/// The stage's folder in `root` of the video that is to be `dest`.
+fn dir_of(root: &Path, dest: &Path) -> PathBuf {
+    let folder = dest.parent().unwrap_or(Path::new(""));
+    dir_in(root, folder, &stem_of(dest))
+}
+
+fn stem_of(dest: &Path) -> String {
+    (dest.file_stem().unwrap_or_default().to_string_lossy()).into_owned()
+}
+
+/// The name of a file of the video `old` once the video is called `new`; None when it stays. One
+/// renamed already (a move cut short that is gone on with) isn't renamed again.
+fn renamed(name: &str, old: &str, new: &str) -> Option<String> {
+    if old == new || new.starts_with(old) && name.starts_with(new) {
+        return None;
+    }
+    name.strip_prefix(old).map(|rest| format!("{new}{rest}"))
+}
+
+/// The unfinished or not yet copied video that was to be `old` is to be `new`: its stage goes
+/// along, whichever folder that is. False when it has none.
+pub fn move_to(old: &Path, new: &Path) -> io::Result<bool> {
+    root().map_or(Ok(false), |root| move_in(&root, old, new))
+}
+
+fn move_in(root: &Path, old: &Path, new: &Path) -> io::Result<bool> {
+    let (from, to) = (dir_of(root, old), dir_of(root, new));
+    if from != to && from.is_dir() {
+        if !files_in(&to).is_empty() {
+            return Err(io::ErrorKind::AlreadyExists.into());
+        }
+        // An empty one gives way; anything else in it keeps it, and the rename fails.
+        let _ = std::fs::remove_dir(&to);
+        std::fs::rename(&from, &to)?;
+    }
+    if !to.is_dir() {
+        return Ok(false);
+    }
+    let (was, is) = (stem_of(old), stem_of(new));
+    for file in files_in(&to) {
+        let name = file.file_name().unwrap_or_default().to_string_lossy();
+        if let Some(name) = renamed(&name, &was, &is) {
+            std::fs::rename(&file, to.join(name))?;
+        }
+    }
+    if let Some(mut note) = read_note(&to) {
+        let here = |p: &Path| {
+            let name = p.file_name().unwrap_or_default().to_string_lossy();
+            to.join(renamed(&name, &was, &is).unwrap_or_else(|| name.clone().into_owned()))
+        };
+        note.video = Finished {
+            file: here(&note.video.file),
+            chapters: note.video.chapters.iter().map(|c| here(c)).collect(),
+        };
+        craft_atomic::atomic_write(&to.join(NOTE), &serde_json::to_vec(&note)?)?;
+    }
+    Ok(true)
+}
+
+/// [`move_to`] cut short by MDM's end, at the next start: gone on with when it had begun. Where
+/// the video is to be now.
+pub fn settle(old: &Path, new: &Path) -> PathBuf {
+    let Some(root) = root() else {
+        return old.to_owned();
+    };
+    let begun = !dir_of(&root, old).is_dir() || dir_of(&root, old) == dir_of(&root, new);
+    if begun && matches!(move_in(&root, old, new), Ok(true)) {
+        new.to_owned()
+    } else {
+        old.to_owned()
+    }
+}
+
+fn read_note(dir: &Path) -> Option<Note> {
+    serde_json::from_slice(&std::fs::read(dir.join(NOTE)).ok()?).ok()
+}
+
 /// The files in `dir`; none when it isn't there.
 fn files_in(dir: &Path) -> Vec<PathBuf> {
     let mut files: Vec<PathBuf> = (std::fs::read_dir(dir).into_iter().flatten())
@@ -81,41 +173,57 @@ fn files_in(dir: &Path) -> Vec<PathBuf> {
 }
 
 /// Everything made so far of the video `stem` that goes into `folder`: what deleting it with its
-/// files takes from MDM's storage. None for a folder written by path.
+/// files takes from MDM's storage. None for a video made in its folder.
 pub fn files(folder: &Path, stem: &str) -> Vec<PathBuf> {
-    match root() {
-        Some(root) if docs::covered(folder) => files_in(&dir_in(&root, folder, stem)),
-        _ => Vec::new(),
-    }
+    root().map_or(Vec::new(), |root| files_in(&dir_in(&root, folder, stem)))
 }
 
-/// The stages of no video in the list removed (`listed`: each one's folder and name): nobody
-/// sees them, and a video can be large. At the start, before any download; how many went.
-pub fn sweep<'a>(listed: impl IntoIterator<Item = (&'a Path, &'a str)>) -> usize {
-    root().map_or(0, |root| sweep_in(&root, listed))
+/// The unfinished stages of no video in the list removed (`listed`: each one's place) once they
+/// are [`KEPT`] long: nobody sees them, and they can be large. A finished video stays. At the
+/// start, before any download; how many went.
+pub fn sweep<'a>(listed: impl IntoIterator<Item = &'a Path>) -> usize {
+    root().map_or(0, |root| sweep_in(&root, listed, KEPT))
 }
 
-fn sweep_in<'a>(root: &Path, listed: impl IntoIterator<Item = (&'a Path, &'a str)>) -> usize {
-    let kept: std::collections::HashSet<PathBuf> = listed
-        .into_iter()
-        .map(|(folder, stem)| dir_in(root, folder, stem))
-        .collect();
-    (std::fs::read_dir(root).into_iter().flatten())
+fn sweep_in<'a>(root: &Path, listed: impl IntoIterator<Item = &'a Path>, kept: Duration) -> usize {
+    let theirs: std::collections::HashSet<PathBuf> =
+        listed.into_iter().map(|dest| dir_of(root, dest)).collect();
+    // A time that can't be read, or is still to come, isn't old.
+    let old = |p: &Path| {
+        std::fs::metadata(p)
+            .and_then(|m| m.modified())
+            .is_ok_and(|t| t.elapsed().is_ok_and(|age| age >= kept))
+    };
+    let mut gone = 0;
+    for dir in (std::fs::read_dir(root).into_iter().flatten())
         .filter_map(Result::ok)
-        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()) && !kept.contains(&e.path()))
-        .filter(|e| std::fs::remove_dir_all(e.path()).is_ok())
-        .count()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+        .map(|e| e.path())
+        .filter(|dir| !theirs.contains(dir))
+    {
+        if dir.join(NOTE).exists() {
+            tracing::info!("a finished video of no row in the list stays in MDM's storage");
+        } else if old(&dir)
+            && files_in(&dir).iter().all(|f| old(f))
+            && std::fs::remove_dir_all(&dir).is_ok()
+        {
+            gone += 1;
+        }
+    }
+    gone
 }
 
 impl Stage {
     /// The stage of the video `stem` that goes into `folder`; None when `folder` is written by
-    /// path, where the video is made in place.
+    /// path, where the video is made in place, unless it was begun in a stage and moved there
+    /// since ([`move_to`]).
     pub fn of(folder: &Path, stem: &str, choice: String) -> Option<Stage> {
-        if !docs::covered(folder) {
+        let dir = dir_in(&root()?, folder, stem);
+        if !docs::covered(folder) && files_in(&dir).is_empty() {
             return None;
         }
         Some(Stage {
-            dir: dir_in(&root()?, folder, stem),
+            dir,
             folder: folder.to_owned(),
             stem: stem.to_owned(),
             choice,
@@ -133,12 +241,12 @@ impl Stage {
             choice: self.choice.clone(),
             video: video.clone(),
         };
-        std::fs::write(self.dir.join(NOTE), serde_json::to_vec(&note)?)
+        craft_atomic::atomic_write(&self.dir.join(NOTE), &serde_json::to_vec(&note)?)
     }
 
     /// The video an earlier run finished here and couldn't copy, when it is what is asked for.
     pub fn finished(&self) -> Option<Finished> {
-        let note: Note = serde_json::from_slice(&std::fs::read(self.dir.join(NOTE)).ok()?).ok()?;
+        let note = read_note(&self.dir)?;
         let here = note.choice == self.choice
             && note.video.file.parent() == Some(&self.dir)
             && note.video.file.is_file();
@@ -161,19 +269,28 @@ impl Stage {
     pub fn place(&self, stopped: &dyn Fn() -> bool) -> Result<Vec<(PathBuf, PathBuf)>, Unplaced> {
         let failed = |e: io::Error| {
             Unplaced::Failed(format!(
-                "The video is downloaded, but it couldn't be saved in {}: {e}. Resume saves it without downloading it again",
+                "The video is downloaded, but it couldn't be saved in {}: {e}. Resume saves it without downloading it again, in another folder if you move it there first",
                 self.folder.display()
             ))
         };
         let unfinished = crate::video::own_files(&self.dir, &self.stem, false);
         let from: Vec<PathBuf> = files_in(&self.dir)
             .into_iter()
-            .filter(|f| !unfinished.contains(f) && f.file_name() != Some(NOTE.as_ref()))
+            .filter(|f| {
+                let name = f.file_name().unwrap_or_default();
+                !unfinished.contains(f) && name != NOTE && name != COPYING
+            })
             .collect();
         docs::create_dir_all(&self.folder).map_err(failed)?;
-        // Beside a name that is free, its part file may be this video's (a copy cut short); beside
-        // a numbered one it may be another download's, so that name is passed over.
-        let (to, parts) = (0u32..1000)
+        let mut copying = self.cut_short();
+        // A name is free when nothing is there, no part file or resume state of another download
+        // is beside it, and nothing of MDM holds it: held from here until the files have it.
+        let free = |p: &Path| {
+            !docs::exists(p)
+                && !docs::exists(&naming::part_path(p))
+                && !docs::exists(&mdm_engine::state::state_path(p))
+        };
+        let (to, _held) = (0u32..1000)
             .find_map(|n| {
                 let stem = match n {
                     0 => self.stem.clone(),
@@ -183,37 +300,52 @@ impl Stage {
                     .map(|f| f.file_name().unwrap_or_default().to_string_lossy())
                     .map(|name| self.folder.join(self.named(&name, &stem)))
                     .collect();
-                let parts: Vec<PathBuf> = to.iter().map(|p| naming::part_path(p)).collect();
-                let taken = to.iter().any(|p| docs::exists(p))
-                    || (n > 0 && parts.iter().any(|p| docs::exists(p)));
-                (!taken).then_some((to, parts))
+                let held: Option<Vec<_>> = to.iter().map(|p| naming::reserve(p)).collect();
+                (to.iter().all(|p| free(p))).then_some((to, held?))
             })
             .ok_or_else(|| failed(io::ErrorKind::AlreadyExists.into()))?;
-        let mut named = 0;
+        // What this copy has made there: taken back when it isn't done whole.
+        let mut made: Vec<PathBuf> = Vec::new();
         let mut copy_all = || {
-            for (f, part) in from.iter().zip(&parts) {
-                if !copy(f, part, stopped).map_err(failed)? {
+            for (f, to) in from.iter().zip(&to) {
+                let part = naming::part_path(to);
+                copying.parts.push(part.clone());
+                self.note_copying(&copying).map_err(failed)?;
+                let write = docs::create_new(&part).map_err(failed)?;
+                made.push(part);
+                if !copy(f, write, stopped).map_err(failed)? {
                     return Err(Unplaced::Stopped);
                 }
             }
-            for (part, to) in parts.iter().zip(&to) {
-                let renamed = docs::rename_new(part, to)
-                    .unwrap_or_else(|| Err(io::ErrorKind::PermissionDenied.into()));
-                let at = renamed.map_err(failed)?;
-                if at != *to {
+            for (f, part) in from.iter().zip(&made) {
+                if docs::len(f).ok() != docs::len(part).ok() {
+                    return Err(failed(io::ErrorKind::UnexpectedEof.into()));
+                }
+            }
+            for (part, to) in made.iter_mut().zip(&to) {
+                let len = docs::len(part).map_err(failed)?;
+                let at = match rename_new(part, to) {
+                    // Done all the same: the part file is gone, and the file is there whole.
+                    Err(_) if !docs::exists(part) && docs::len(to).is_ok_and(|n| n == len) => {
+                        to.clone()
+                    }
+                    done => done.map_err(failed)?,
+                };
+                *part = at;
+                if part != to {
                     // Named otherwise by the drive: not the file said to be there.
-                    let _ = docs::remove_file(&at);
                     return Err(failed(io::ErrorKind::AlreadyExists.into()));
                 }
-                named += 1;
             }
             Ok(())
         };
-        if let Err(e) = copy_all() {
-            // Only what was made here: the names given, the part files not yet named.
-            for made in to[..named].iter().chain(&parts[named..]) {
-                let _ = docs::remove_file(made);
+        let done = copy_all();
+        if let Err(e) = done {
+            for file in &made {
+                let _ = docs::remove_file(file);
             }
+            copying.parts.retain(|p| docs::exists(p));
+            let _ = self.note_copying(&copying);
             return Err(e);
         }
         if let Err(e) = std::fs::remove_dir_all(&self.dir) {
@@ -221,13 +353,39 @@ impl Stage {
         }
         Ok(from.into_iter().zip(to).collect())
     }
+
+    /// The part files an earlier copy was cut short in, by its record, removed; what couldn't be
+    /// stays in the record.
+    fn cut_short(&self) -> Copying {
+        let mut copying: Copying = (std::fs::read(self.dir.join(COPYING)).ok())
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            .unwrap_or_default();
+        copying.parts.retain(|part| {
+            docs::remove_file(part).is_err_and(|e| e.kind() != io::ErrorKind::NotFound)
+        });
+        copying
+    }
+
+    fn note_copying(&self, copying: &Copying) -> io::Result<()> {
+        craft_atomic::atomic_write(&self.dir.join(COPYING), &serde_json::to_vec(copying)?)
+    }
 }
 
-/// `from` copied to the part file `to`, whole and on the disk when it returns; false when
+/// The part file `part` named `to`, which is free: through the folder's access or by path. Where
+/// it is now.
+fn rename_new(part: &Path, to: &Path) -> io::Result<PathBuf> {
+    docs::rename_new(part, to).unwrap_or_else(|| {
+        if to.exists() {
+            return Err(io::ErrorKind::AlreadyExists.into());
+        }
+        std::fs::rename(part, to).map(|()| to.to_owned())
+    })
+}
+
+/// `from` copied into the new file `write`, whole and on the disk when it returns; false when
 /// `stopped` said so on the way.
-fn copy(from: &Path, to: &Path, stopped: &dyn Fn() -> bool) -> io::Result<bool> {
+fn copy(from: &Path, mut write: std::fs::File, stopped: &dyn Fn() -> bool) -> io::Result<bool> {
     let mut read = std::fs::File::open(from)?;
-    let mut write = docs::create_truncate(to)?;
     let mut block = vec![0u8; 1 << 20];
     loop {
         if stopped() {
@@ -250,7 +408,8 @@ mod tests {
     use std::sync::Mutex;
 
     /// The provider of these tests: it covers the folders whose name begins with `ROOT` (in the
-    /// temporary folder), and can't write a file called `....full` (the drive is full).
+    /// temporary folder), can't write a file called `....full` (the drive is full), says a rename
+    /// of `....fails` failed though it was done, and is killed renaming `....killed`.
     struct Drive;
     const ROOT: &str = "mdm-stage-test-";
 
@@ -278,7 +437,12 @@ mod tests {
             (std::fs::OpenOptions::new().read(true).write(write)).open(path)
         }
         fn rename(&self, from: &Path, to: &Path) -> io::Result<PathBuf> {
+            let name = from.to_string_lossy();
+            assert!(!name.contains(".killed"), "killed");
             std::fs::rename(from, to)?;
+            if name.contains(".fails") {
+                return Err(io::Error::other("said to have failed"));
+            }
             Ok(to.to_owned())
         }
         fn remove(&self, path: &Path) -> io::Result<()> {
@@ -346,8 +510,7 @@ mod tests {
     }
 
     /// A name taken there is never written over: every file of the video is numbered alike, past
-    /// a number whose part file is another download's; its own part file, of a copy cut short, is
-    /// made anew.
+    /// a number whose part file is another download's.
     #[test]
     fn a_taken_name_is_numbered_for_all_the_files() {
         let (_own, _drive, stage) = staged(&["Talk.mp4", "Talk.en.srt"]);
@@ -366,16 +529,103 @@ mod tests {
             ]
         );
         assert_eq!(std::fs::read(there("Talk.en.srt")).unwrap(), b"the user's");
+    }
 
+    /// A part file of the same name that no record says is the copy's is somebody's: neither
+    /// written over nor deleted. One of a copy MDM was killed in goes, by its record.
+    #[test]
+    fn only_a_recorded_part_file_is_the_copys() {
         let (_own, _drive, stage) = staged(&["Talk.mp4"]);
         std::fs::create_dir_all(&stage.folder).unwrap();
-        std::fs::write(stage.folder.join("Talk.mp4.mdm.part"), "a longer copy cut").unwrap();
+        std::fs::write(stage.folder.join("Talk.mp4.mdm.part"), "another's").unwrap();
         stage.place(&|| false).unwrap();
-        assert_eq!(names(&stage.folder), ["Talk.mp4"]);
+        assert_eq!(names(&stage.folder), ["Talk (1).mp4", "Talk.mp4.mdm.part"]);
+
+        let (_own, _drive, stage) = staged(&["Talk.en.srt", "Talk.killed.mp4"]);
+        let killed = std::panic::AssertUnwindSafe(|| stage.place(&|| false));
+        assert!(std::panic::catch_unwind(killed).is_err());
         assert_eq!(
-            std::fs::read(stage.folder.join("Talk.mp4")).unwrap(),
-            b"Talk.mp4"
+            names(&stage.folder),
+            ["Talk.en.srt", "Talk.killed.mp4.mdm.part"]
         );
+        let went = stage.cut_short();
+        assert!(went.parts.is_empty());
+        assert_eq!(names(&stage.folder), ["Talk.en.srt"]);
+        assert_eq!(
+            files_in(&stage.dir).len(),
+            3,
+            "the video is whole in its stage"
+        );
+    }
+
+    /// A name something else of MDM holds (an engine download about to begin) is passed over.
+    #[test]
+    fn a_name_held_by_another_download_is_passed_over() {
+        let (_own, _drive, stage) = staged(&["Talk.mp4"]);
+        let held = naming::reserve(&stage.folder.join("Talk.mp4")).unwrap();
+        stage.place(&|| false).unwrap();
+        drop(held);
+        assert_eq!(names(&stage.folder), ["Talk (1).mp4"]);
+    }
+
+    /// The drive says the rename failed though it was done: the video is there, and counts.
+    #[test]
+    fn a_rename_done_but_said_to_have_failed_counts() {
+        let (_own, _drive, stage) = staged(&["Talk.fails.mp4"]);
+        stage.place(&|| false).unwrap();
+        assert_eq!(names(&stage.folder), ["Talk.fails.mp4"]);
+        assert!(!stage.dir.exists());
+    }
+
+    /// A finished video its drive has no room for goes along to another folder, under another
+    /// name, and is copied there; an unfinished one keeps what is downloaded.
+    #[test]
+    fn a_video_that_cant_be_copied_moves_to_another_folder() {
+        let root = tempfile::tempdir().unwrap();
+        let phone = tempfile::tempdir().unwrap();
+        let old = Path::new("/storage/4A60-E415/Films/Talk.mp4");
+        let new = phone.path().join("Talk (1).mp4");
+        let made = |dest: &Path| Stage {
+            dir: dir_of(root.path(), dest),
+            folder: dest.parent().unwrap().to_owned(),
+            stem: stem_of(dest),
+            choice: "b".into(),
+        };
+        let stage = made(old);
+        stage.make().unwrap();
+        for name in [
+            "Talk.mp4",
+            "Talk.en.srt",
+            "Talk - 001 Intro.mp4",
+            "Talk.f137.mp4.part",
+        ] {
+            std::fs::write(stage.dir.join(name), name).unwrap();
+        }
+        let video = Finished {
+            file: stage.dir.join("Talk.mp4"),
+            chapters: vec![stage.dir.join("Talk - 001 Intro.mp4")],
+        };
+        stage.note(&video).unwrap();
+        assert!(move_in(root.path(), old, &new).unwrap());
+        assert!(!stage.dir.exists());
+        // Gone on with after a start: nothing is renamed twice.
+        assert!(move_in(root.path(), old, &new).unwrap());
+        let there = made(&new);
+        assert!(there.dir.join("Talk (1).f137.mp4.part").is_file());
+        let video = there.finished().expect("still finished");
+        assert_eq!(video.file, there.dir.join("Talk (1).mp4"));
+        assert_eq!(video.chapters, [there.dir.join("Talk (1) - 001 Intro.mp4")]);
+        there.place(&|| false).unwrap();
+        assert_eq!(
+            names(phone.path()),
+            [
+                "Talk (1) - 001 Intro.mp4",
+                "Talk (1).en.srt",
+                "Talk (1).mp4"
+            ]
+        );
+        assert_eq!(std::fs::read(&new).unwrap(), b"Talk.mp4");
+        assert!(!move_in(root.path(), old, &new).unwrap(), "nothing left");
     }
 
     /// A copy that fails or is stopped leaves nothing in the folder and everything in the stage,
@@ -410,18 +660,23 @@ mod tests {
         assert_eq!(files_in(&stage.dir).len(), 3);
     }
 
-    /// Only the stages of no listed video go; a name's letter case doesn't matter.
+    /// Only an unfinished stage of no listed video goes, and only once it is old; a name's letter
+    /// case doesn't matter.
     #[test]
-    fn a_stage_of_no_video_in_the_list_is_removed() {
+    fn an_old_stage_of_no_video_in_the_list_is_removed() {
         let root = tempfile::tempdir().unwrap();
         let folder = Path::new("/storage/4A60-E415/Films");
-        for stem in ["Talk", "Gone"] {
-            let dir = dir_in(root.path(), folder, stem);
-            std::fs::create_dir_all(&dir).unwrap();
-            std::fs::write(dir.join("a.part"), b"x").unwrap();
+        let dir = |stem: &str| dir_in(root.path(), folder, stem);
+        for (stem, file) in [("Talk", "a.part"), ("Gone", "a.part"), ("Whole", NOTE)] {
+            std::fs::create_dir_all(dir(stem)).unwrap();
+            std::fs::write(dir(stem).join(file), b"x").unwrap();
         }
-        assert_eq!(sweep_in(root.path(), [(folder, "TALK")]), 1);
-        assert!(dir_in(root.path(), folder, "Talk").is_dir());
-        assert!(!dir_in(root.path(), folder, "Gone").exists());
+        let listed = folder.join("TALK.mp4");
+        assert_eq!(sweep_in(root.path(), [listed.as_path()], KEPT), 0);
+        assert!(dir("Gone").is_dir(), "kept some days");
+        assert_eq!(sweep_in(root.path(), [listed.as_path()], Duration::ZERO), 1);
+        assert!(dir("Talk").is_dir());
+        assert!(!dir("Gone").exists());
+        assert!(dir("Whole").is_dir(), "a finished video stays");
     }
 }

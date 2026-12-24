@@ -1940,6 +1940,7 @@ fn granted_checks(me: &Path) {
                 break p.state;
             }
             assert!(Instant::now() < end, "still running: {p:?}");
+            // sleep-ok: a pause between two looks, bounded by the deadline above.
             std::thread::sleep(Duration::from_millis(50));
         }
     };

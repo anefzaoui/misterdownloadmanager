@@ -2181,10 +2181,25 @@ impl Item {
             && self.zip.is_none()
     }
 
+    /// An unfinished video made in MDM's own storage first, as its folder can be written only
+    /// through the access given to it (Android's SD cards and USB drives, #2736): what there is of
+    /// it goes along to another folder (`mdm_tools::stage`), so one its drive has no room for
+    /// isn't stuck there.
+    pub fn staged_video(&self) -> bool {
+        #[cfg(target_os = "android")]
+        let drive = crate::android::removable;
+        #[cfg(not(target_os = "android"))]
+        let drive = mdm_engine::docs::covered;
+        self.video.is_some()
+            && self.status != Status::Complete
+            && self.downloaded > 0
+            && self.dest.parent().is_some_and(drive)
+    }
+
     /// Why Move/Rename (and File Properties → Move) can't take this download now, as a text
     /// marked for translation; None when it can (#1739): a finished download, one not started,
-    /// or one of MDM's own engine stopped part-way (its part file and resume state go along, and
-    /// it resumes from where it was). The same answer greys the commands and says why.
+    /// one of MDM's own engine stopped part-way (its part file and resume state go along, and
+    /// it resumes from where it was), or a video made in MDM's own storage. The same answer greys the commands and says why.
     pub fn move_refused(&self) -> Option<&'static str> {
         if self.live.is_some() {
             // i18n: tooltip of the greyed Move button in File Properties
@@ -2204,7 +2219,11 @@ impl Item {
                 "This torrent shares its destination folder",
             ));
         }
-        if self.status == Status::Complete || self.downloaded == 0 || self.engine_file() {
+        if self.status == Status::Complete
+            || self.downloaded == 0
+            || self.engine_file()
+            || self.staged_video()
+        {
             return None;
         }
         if self.zip.is_some() {

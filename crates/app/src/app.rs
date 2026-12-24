@@ -9894,7 +9894,8 @@ impl App {
         }
         // One of MDM's own engine that isn't finished: its part file and resume state go along,
         // and it resumes there from where it was (#1739).
-        if item.status != Status::Complete && item.engine_file() {
+        // So does what there is of a video made in MDM's own storage (#2736).
+        if item.status != Status::Complete && (item.engine_file() || item.staged_video()) {
             self.move_parts(id, target);
             return;
         }
@@ -10020,7 +10021,8 @@ impl App {
                 item.dest.clone(),
                 item.torrent.clone(),
             );
-            let (complete, engine) = (item.status == Status::Complete, item.engine_file());
+            let complete = item.status == Status::Complete;
+            let engine = item.engine_file() || item.staged_video();
             let video = item.video.as_ref().map(|v| v.named);
             if let Some(spec) = &torrent {
                 crate::torrents::revoke_grant(&spec.hash);
@@ -10194,6 +10196,7 @@ impl App {
         // It ran once (its folder was made then), or has bytes in: a folder of it that isn't
         // there now is a drive away, not one still to be made.
         let had_data = item.downloaded > 0 || item.last_try.is_some();
+        let video = item.video.is_some();
         self.state_reads.forget(id);
         let folder = crate::i18n::ltr(&dir.display().to_string());
         let Some(item) = self.item(id) else { return };
@@ -10241,6 +10244,14 @@ impl App {
                 if let Some(dir) = old.parent() {
                     mdm_engine::naming::wait_cleared(dir);
                 }
+                if video {
+                    return match mdm_tools::stage::move_to(&old, &target) {
+                        Ok(true) => Ok(()),
+                        Ok(false) => Err(std::io::Error::from(std::io::ErrorKind::NotFound)),
+                        Err(e) => Err(e),
+                    }
+                    .map_err(|e| e.to_string());
+                }
                 crate::relocate::move_unfinished(
                     &old,
                     &target,
@@ -10278,8 +10289,13 @@ impl App {
             };
             let (tx, rx) = std::sync::mpsc::channel();
             let wake = self.ui_ctx.clone();
+            let video = item.video.is_some();
             std::thread::spawn(move || {
-                let at = crate::relocate::settle(&old, &new, &crate::relocate::Disk::REAL);
+                let at = if video {
+                    mdm_tools::stage::settle(&old, &new)
+                } else {
+                    crate::relocate::settle(&old, &new, &crate::relocate::Disk::REAL)
+                };
                 tracing::info!("move: one cut short settled at {}", at.display());
                 let _ = tx.send(PartsMoved {
                     at,
