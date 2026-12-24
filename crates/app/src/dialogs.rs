@@ -3439,7 +3439,7 @@ impl FileInfo {
     /// `replace` (the dialog asked "Replace?" about that file and was answered Yes) the download
     /// replaces it as it completes, never before. Otherwise a name taken by the time the
     /// download starts is numbered then (`Item::number_at_start`), so nothing is overwritten.
-    fn set_saved(&mut self, path: &Path, replace: bool) {
+    pub(crate) fn set_saved(&mut self, path: &Path, replace: bool) {
         self.save_as = display_path(path);
         self.edited = true;
         // A look at the disk still under way for the name shown before would number this one

@@ -2218,12 +2218,17 @@ pub struct App {
     options: Option<crate::options::OptionsDialog>,
     /// Downloads to finish off once stopped: Download File Info was cancelled after an early
     /// start (`None`: the download and its data go), or its file was given another place
-    /// (`Some((dest, start))`: a whole file moves there; else the data so far goes, and it
-    /// starts over there when `start`).
-    after_stop: Vec<(u64, Option<(PathBuf, bool)>)>,
+    /// (`Some`: a whole file moves there; else the data so far goes, and it starts over there).
+    after_stop: Vec<(u64, Option<EarlyPlace>)>,
     /// Whole files on their way to the place chosen in Download File Info, and whether Start was
     /// pressed: told once there ([`Self::tell_early`]).
     early_moves: Vec<(u64, bool)>,
+    /// Downloads answered with Later in Download File Info before their run was over (its last
+    /// byte in, but its end not seen yet; its archive still tested): that run's end isn't heard.
+    early_later: Vec<u64>,
+    /// A download has finished since "Exit MDM when all downloads finish" last looked whether
+    /// anything is left (it waits for Download File Info's answer).
+    exit_look: bool,
     /// The sounds asked for in a test ([`Self::sound`]), which plays none.
     #[cfg(test)]
     sounds_asked: std::cell::RefCell<Vec<usize>>,
@@ -3674,6 +3679,8 @@ impl App {
             drop_reads: Default::default(),
             after_stop: Vec::new(),
             early_moves: Vec::new(),
+            early_later: Vec::new(),
+            exit_look: false,
             #[cfg(test)]
             sounds_asked: Default::default(),
             confirm_category_delete: None,
@@ -4677,18 +4684,27 @@ impl App {
         let moved =
             (item.dest != dest && fi.early_dest.as_ref() != Some(&dest)) || replace.is_some();
         let complete = item.status == Status::Complete;
-        item.replace_file = replace;
+        // Kept with the place it is for: on the row, the end of the run behind the dialog would
+        // take it as its own and forget it.
+        item.replace_file = None;
         self.selection.set(id);
         if moved {
             // Another name or folder than the one it started at: a whole file moves there; else
             // the data so far goes and it starts over there.
             self.stop(id);
-            self.after_stop.push((id, Some((dest, now))));
+            let place = EarlyPlace {
+                dest,
+                start: now,
+                replace: replace.is_some(),
+            };
+            self.after_stop.push((id, Some(place)));
         } else if complete {
             // It finished behind the dialog. An archive held for its test is told when the test
             // lets it go (`poll_tests`).
             if !self.held_for_test(id) {
                 self.tell_early(id, now);
+            } else if !now {
+                self.early_later.push(id);
             }
         } else if now {
             let live = self.item(id).is_some_and(|i| i.live.is_some());
@@ -4704,9 +4720,11 @@ impl App {
             // Later, with the queue selection panel: it stops once a queue is picked; Cancel
             // there leaves it running as it was (#2203).
             self.queue_pick_stops.push(id);
+            self.early_later.push(id);
         } else {
             // Later: paused, its data kept for the queue to resume.
             self.stop(id);
+            self.early_later.push(id);
         }
         // A whole file has nothing left to wait in a queue for.
         if !now && !complete {
@@ -4728,6 +4746,14 @@ impl App {
             || self.early_moves.iter().any(|(i, _)| *i == id)
     }
 
+    /// A download started early whose Download File Info isn't answered, or whose answer is
+    /// still being carried out.
+    fn early_unanswered(&self) -> bool {
+        self.file_infos.iter().any(|f| f.early.is_some())
+            || !self.after_stop.is_empty()
+            || !self.early_moves.is_empty()
+    }
+
     /// What waited for Download File Info's answer (#3695) about a file that finished behind it:
     /// its extraction and, after Start, its sound and Download complete.
     fn tell_early(&mut self, id: u64, start: bool) {
@@ -4735,6 +4761,8 @@ impl App {
             return;
         }
         self.extracts.finished(id, &self.items, &self.settings);
+        self.exit_look = true;
+        self.ui_ctx.request_repaint();
         if start {
             self.sound(0);
             if self.settings.show_complete {
@@ -4747,15 +4775,19 @@ impl App {
     /// beside the window (`mover.rs`), never downloaded again (its address may give it only
     /// once). A file there that was chosen to be replaced (#1088) is; any other keeps its name,
     /// and this one is numbered.
-    fn move_early(&mut self, id: u64, dest: PathBuf, start: bool) {
+    fn move_early(&mut self, id: u64, place: EarlyPlace) {
+        let EarlyPlace {
+            dest,
+            start,
+            replace,
+        } = place;
         let Some(item) = self.item(id) else { return };
-        let replaces = item.replace_file.take().is_some_and(|p| p == dest);
         let from = item.dest.clone();
         if dest != from {
-            // Only its letters' case changed: the file Windows finds there is this one.
-            let same_file = cfg!(windows)
+            // Only its letters' case changed: the file Windows or macOS finds there is this one.
+            let same_file = cfg!(any(windows, target_os = "macos"))
                 && dest.to_string_lossy().to_lowercase() == from.to_string_lossy().to_lowercase();
-            if replaces || same_file {
+            if replace || same_file {
                 self.start_move(id, dest);
             } else if let (Some(dir), Some(name)) = (dest.parent(), dest.file_name()) {
                 item.note(crate::i18n::t("Moving the file..."));
@@ -4805,10 +4837,14 @@ impl App {
                     self.complete.retain(|c| c.id != id);
                     self.remove_downloads(&[id], true);
                 }
-                Some((dest, start)) if item.status == Status::Complete => {
-                    self.move_early(id, dest, start);
+                Some(place) if item.status == Status::Complete => {
+                    self.move_early(id, place);
                 }
-                Some((dest, start)) => {
+                Some(EarlyPlace {
+                    dest,
+                    start,
+                    replace,
+                }) => {
                     // A restart under another name: the old files go beside the window (#423,
                     // #1170), their name held until they are gone. Under the same name the new
                     // start waits for them on its own task (`Doomed::clearing`).
@@ -4823,6 +4859,7 @@ impl App {
                     if let Some(name) = dest.file_name() {
                         item.file_name = name.to_string_lossy().into_owned();
                     }
+                    item.replace_file = replace.then(|| dest.clone());
                     item.dest = dest;
                     item.downloaded = 0;
                     item.status = Status::Stopped;
@@ -15625,12 +15662,23 @@ impl App {
         // A download started early behind a Download File Info stays quiet until the dialog's
         // answer, and while that is carried out (#3695): `tell_early` tells a whole file then,
         // Start tries a failed one again, Cancel drops either.
-        let early: Vec<u64> = self
+        let mut early: Vec<u64> = self
             .file_infos
             .iter()
             .filter_map(|f| f.early)
             .chain(self.after_stop.iter().map(|(id, _)| *id))
             .collect();
+        // Answered with Later before its run was over: quiet as it ends, and only then (its
+        // queue may start it again).
+        let mut later_whole = Vec::new();
+        for id in std::mem::take(&mut self.early_later) {
+            early.push(id);
+            if finished.contains(&id) {
+                later_whole.push(id);
+            } else if self.held_for_test(id) || self.item(id).is_some_and(|i| i.live.is_some()) {
+                self.early_later.push(id);
+            }
+        }
         if finished.iter().any(|id| !early.contains(id)) {
             self.sound(0);
         }
@@ -15708,7 +15756,7 @@ impl App {
         if let Some(end) = self.site_waits.next_end(now) {
             ctx.request_repaint_after(end - now + Duration::from_millis(250));
         }
-        let one_finished = !finished.is_empty();
+        self.exit_look |= finished.iter().any(|id| !early.contains(id));
         let close = finished_windows(
             finished,
             |id| self.progress.iter().any(|p| p.id == id && !p.hidden),
@@ -15723,9 +15771,18 @@ impl App {
         for id in close {
             self.close_finished(id, &early);
         }
+        for id in later_whole {
+            self.tell_early(id, false);
+        }
         // Options → Downloads: "Exit MDM when all downloads finish" (#2487): one has just
-        // finished and nothing is left, so MDM ends as a queue's "Exit when done" ends it.
-        if one_finished && self.settings.exit_when_all_done && self.all_done() {
+        // finished and nothing is left, so MDM ends as a queue's "Exit when done" ends it. Never
+        // behind a Download File Info that asks about a download started early: once answered.
+        if self.exit_look
+            && !self.early_unanswered()
+            && std::mem::take(&mut self.exit_look)
+            && self.settings.exit_when_all_done
+            && self.all_done()
+        {
             tracing::info!("exit when all downloads finish: nothing is left");
             self.when_done(crate::queue::WhenDone {
                 exit: true,
@@ -21683,7 +21740,8 @@ impl App {
                 }
                 Outcome::Closed => {
                     self.queue_pick = None;
-                    self.queue_pick_stops.clear();
+                    let goes_on = std::mem::take(&mut self.queue_pick_stops);
+                    self.early_later.retain(|id| !goes_on.contains(id));
                 }
                 Outcome::Done((q, start)) => {
                     // Download later, now that a queue is picked: what started behind Download
@@ -21691,9 +21749,13 @@ impl App {
                     for id in std::mem::take(&mut self.queue_pick_stops) {
                         self.stop(id);
                     }
-                    if let Some((ids, _)) = self.queue_pick.take()
+                    if let Some((mut ids, _)) = self.queue_pick.take()
                         && q < self.queues.len()
                     {
+                        // One that finished while it was asked has nothing left to wait for.
+                        ids.retain(|id| {
+                            self.item(*id).is_none_or(|i| i.status != Status::Complete)
+                        });
                         self.queue_picked(ids, q, start);
                         if phone::active(ctx) {
                             self.phone_snack = Some(crate::phonekit::Snack::new(
@@ -23146,6 +23208,16 @@ fn files_change(live: bool, complete: bool, shared: bool, gains: bool) -> FilesC
         pause: !live && (gains || !shared),
         reopens: !live && complete && gains,
     }
+}
+
+/// The place Download File Info gave a download it had started early, other than the one it
+/// started at.
+struct EarlyPlace {
+    dest: PathBuf,
+    /// Start was pressed (else Later).
+    start: bool,
+    /// The file there was chosen to be replaced (#1088).
+    replace: bool,
 }
 
 /// The wall clock, in unix seconds (a snooze's end, #741).
@@ -28891,7 +28963,12 @@ mod start_disk_tests {
         let (held, seen) = slow_deletes(&mut app, dir.path());
         let at = Instant::now();
         app.redownload(1);
-        app.after_stop.push((2, Some((b.clone(), true))));
+        let place = EarlyPlace {
+            dest: b.clone(),
+            start: true,
+            replace: false,
+        };
+        app.after_stop.push((2, Some(place)));
         app.finish_stopped();
         assert!(at.elapsed() < AT_ONCE, "the window doesn't wait");
         assert!(get(&app, 1).live.is_some() && get(&app, 2).live.is_some());
@@ -29958,11 +30035,13 @@ mod early_finish_tests {
     /// Download File Info for the lab's file `seed`, handed over by the browser with its name
     /// and size (no look-up: every request the server sees is the download's).
     fn open(app: &mut App, s: &LabServer, name: &str, seed: u64) {
+        open_at(app, s, &format!("/gen/{SIZE}/{name}?seed={seed}"), name);
+    }
+
+    /// [`open`] for the lab's file at `path`.
+    fn open_at(app: &mut App, s: &LabServer, path: &str, name: &str) {
         let new = dialogs::NewUrl {
-            url: s
-                .url(&format!("/gen/{SIZE}/{name}?seed={seed}"))
-                .parse()
-                .unwrap(),
+            url: s.url(path).parse().unwrap(),
             login: None,
         };
         let context = ipc::Command {
@@ -30006,7 +30085,11 @@ mod early_finish_tests {
             app.after_stop.is_empty()
                 && app.early_moves.is_empty()
                 && !app.mover.has_moves()
-                && app.items.iter().all(|i| i.live.is_none())
+                && app.extracts.busy_ids().next().is_none()
+                && app
+                    .items
+                    .iter()
+                    .all(|i| i.live.is_none() && !app.held_for_test(i.id))
         });
         for _ in 0..20 {
             frame(app);
@@ -30201,7 +30284,7 @@ mod early_finish_tests {
             (7, "renamed.bin", true),
             (8, "other/small.bin", true),
             (10, "renamed.bin", false),
-            #[cfg(windows)]
+            #[cfg(any(windows, target_os = "macos"))]
             (14, "SMALL.bin", true),
         ] {
             let s = server(rt, "");
@@ -30254,30 +30337,212 @@ mod early_finish_tests {
     }
 
     /// A name someone's file has by then: kept, and the finished file is numbered beside it.
-    /// Chosen to be replaced (#1088): replaced.
+    /// Chosen to be replaced (#1088): replaced, also when Start is pressed as the last byte is in,
+    /// before a frame has seen the end.
     #[test]
     fn a_whole_file_replaces_another_only_when_told_to() {
         let rt = &TestRuntime::running(2);
         let s = server(rt, "");
-        for (seed, replace) in [(16, false), (17, true)] {
+        for (seed, replace, seen) in [
+            (16, false, true),
+            (17, true, true),
+            (20, false, false),
+            (21, true, false),
+        ] {
             let dir = tempfile::tempdir().unwrap();
             let mut app = app_in(rt, dir.path());
             open(&mut app, &s, "small.bin", seed);
-            all_at(&mut app, Status::Complete);
+            if seen {
+                all_at(&mut app, Status::Complete);
+            } else {
+                whole_unseen(&mut app);
+            }
             let taken = dir.path().join("taken.bin");
             std::fs::write(&taken, b"someone's").unwrap();
-            let id = app.file_infos[0].early.unwrap();
-            app.file_infos.clear();
-            app.item(id).unwrap().replace_file = replace.then(|| taken.clone());
-            app.after_stop.push((id, Some((taken, true))));
+            app.file_infos[0].set_saved(&taken, replace);
+            answer(&mut app, Some(Start::Now));
             settle(&mut app);
             let want = if replace {
                 file("taken.bin")
             } else {
                 vec![("taken (1).bin".into(), true), ("taken.bin".into(), false)]
             };
-            assert_eq!(files(dir.path(), seed), want, "replace: {replace}");
+            assert_eq!(
+                files(dir.path(), seed),
+                want,
+                "replace: {replace}, its end seen: {seen}"
+            );
             assert_eq!((heard(&app), asked(&s, seed)), (vec![COMPLETE], 1));
+        }
+    }
+
+    /// A move that fails: the finished file stays where it was, whole, its row names it there,
+    /// and the user is told why.
+    #[test]
+    fn a_move_that_fails_leaves_the_file_where_it_was() {
+        let rt = &TestRuntime::running(2);
+        let s = server(rt, "");
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir(dir.path().join("other")).unwrap();
+        let mut app = app_in(rt, dir.path());
+        app.mover = crate::mover::Mover::with(|_| {}, |_, _, _| Err("disk full".into()), || {});
+        open(&mut app, &s, "small.bin", 22);
+        all_at(&mut app, Status::Complete);
+        let to = dir.path().join("other").join("small.bin");
+        app.file_infos[0].save_as = to.display().to_string();
+        answer(&mut app, Some(Start::Now));
+        settle(&mut app);
+        let from = dir.path().join("small.bin");
+        assert_eq!((&app.items[0].dest, &app.complete[0].path), (&from, &from));
+        assert_eq!(files(dir.path(), 22), file("small.bin"));
+        assert!(!to.exists());
+        let said = app.notice.as_ref().map(|n| n.1.clone()).unwrap_or_default();
+        assert!(said.contains("disk full"), "said: {said:?}");
+        assert_eq!((heard(&app), asked(&s, 22)), (vec![COMPLETE], 1));
+    }
+
+    /// Later as the last byte is in, before a frame has seen the end: not heard, in no queue.
+    #[test]
+    fn later_as_it_ends_is_not_heard() {
+        let rt = &TestRuntime::running(2);
+        let s = server(rt, "");
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = app_in(rt, dir.path());
+        open(&mut app, &s, "small.bin", 23);
+        whole_unseen(&mut app);
+        answer(&mut app, Some(Start::Later));
+        settle(&mut app);
+        assert_eq!((heard(&app), app.complete.len()), (vec![], 0));
+        assert_eq!(app.queues[0].items, [0u64; 0], "the queue");
+        assert_eq!(files(dir.path(), 23), file("small.bin"));
+    }
+
+    /// Later while it still downloads stops it; started again since, its end is heard as any
+    /// other's.
+    #[test]
+    fn later_then_started_is_heard() {
+        let rt = &TestRuntime::running(2);
+        let s = server(rt, &format!("stall_at={}", SIZE / 2));
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = app_in(rt, dir.path());
+        open(&mut app, &s, "small.bin", 24);
+        until(&mut app, "its first bytes", |app| {
+            app.items.first().is_some_and(|i| i.downloaded > 0)
+        });
+        answer(&mut app, Some(Start::Later));
+        settle(&mut app);
+        assert_eq!(app.items[0].status, Status::Stopped);
+        assert_eq!(heard(&app), [0usize; 0], "stopped");
+        s.set_faults(Faults::default());
+        let id = app.items[0].id;
+        app.start(id, false);
+        settle(&mut app);
+        assert_eq!((heard(&app), app.complete.len()), (vec![COMPLETE], 1));
+        assert_eq!(files(dir.path(), 24), file("small.bin"));
+    }
+
+    /// A real ZIP, its archive test under way as the window is answered: told once the test is
+    /// over, and only after Start; extracted then, at the place chosen; after Cancel nothing
+    /// stays.
+    #[test]
+    fn an_archive_waits_for_its_test_and_the_answer() {
+        let rt = &TestRuntime::running(2);
+        let s = server(rt, "");
+        for (start, to, want) in [
+            (Some(Start::Now), "photos.zip", (vec![COMPLETE], 1)),
+            (Some(Start::Now), "other/photos.zip", (vec![COMPLETE], 1)),
+            (Some(Start::Later), "photos.zip", (vec![], 0)),
+            (Some(Start::Later), "other/photos.zip", (vec![], 0)),
+            (None, "photos.zip", (vec![], 0)),
+        ] {
+            let what = format!(
+                "{to}, {}",
+                match start {
+                    Some(Start::Now) => "Start",
+                    Some(Start::Later) => "Later",
+                    None => "Cancel",
+                }
+            );
+            let kept = start.is_some();
+            let dir = tempfile::tempdir().unwrap();
+            std::fs::create_dir(dir.path().join("other")).unwrap();
+            let mut app = app_in(rt, dir.path());
+            app.settings.extract_auto = true;
+            open_at(
+                &mut app,
+                &s,
+                &format!("/zipgen/{SIZE}/photos.zip"),
+                "photos.zip",
+            );
+            until(&mut app, "its end", |app| {
+                app.items
+                    .first()
+                    .is_some_and(|i| i.status == Status::Complete)
+            });
+            assert!(app.held_for_test(app.items[0].id), "{what}: its test");
+            let dest = dir.path().join(to);
+            app.file_infos[0].save_as = dest.display().to_string();
+            answer(&mut app, start);
+            settle(&mut app);
+            assert!(app.deleter.finish(Duration::from_secs(10)));
+            assert_eq!((heard(&app), app.complete.len()), want, "{what}");
+            let count = |d: &Path| {
+                std::fs::read_dir(d)
+                    .unwrap()
+                    .filter(|e| e.as_ref().unwrap().path().is_file())
+                    .count()
+            };
+            let other = dir.path().join("other");
+            let (here, there) = (count(dir.path()), count(&other));
+            let both = if kept { 2 } else { 0 };
+            assert_eq!(
+                (here, there),
+                if dest.starts_with(&other) {
+                    (0, both)
+                } else {
+                    (both, 0)
+                },
+                "{what}: the ZIP and the file extracted from it"
+            );
+            assert_eq!(dest.exists(), kept, "{what}");
+            assert!(app.items.iter().all(|i| !i.damaged), "{what}");
+        }
+    }
+
+    /// "Exit MDM when all downloads finish" waits for the window's answer: no countdown behind
+    /// it, whether its own file finished or another; one after Start, or once it is cancelled
+    /// when another download finished meanwhile. Its own cancelled is no reason to exit.
+    #[test]
+    fn exit_when_all_done_waits_for_the_answer() {
+        let rt = &TestRuntime::running(2);
+        let s = server(rt, "");
+        for (start, another, exits) in [
+            (Some(Start::Now), false, true),
+            (None, false, false),
+            (None, true, true),
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            let mut app = app_in(rt, dir.path());
+            app.settings.exit_when_all_done = true;
+            open(&mut app, &s, "small.bin", 25);
+            all_at(&mut app, Status::Complete);
+            if another {
+                open(&mut app, &s, "another.bin", 26);
+                all_at(&mut app, Status::Complete);
+                let first = app.file_infos.remove(0);
+                answer(&mut app, Some(Start::Now));
+                app.file_infos.push(first);
+                settle(&mut app);
+            }
+            let behind = app.turn_off.is_some();
+            let kept = start.is_some();
+            answer(&mut app, start);
+            settle(&mut app);
+            assert_eq!(
+                (behind, app.turn_off.is_some()),
+                (false, exits),
+                "countdown before and after the answer; Start: {kept}, another finished: {another}"
+            );
         }
     }
 
@@ -30317,32 +30582,37 @@ mod early_finish_tests {
     }
 
     /// An archive finishes once its test lets it go (#1661): Start pressed before that is heard
-    /// then, once, with one Download complete.
+    /// then, once, with one Download complete; Later is never heard.
     #[test]
-    fn start_during_an_archives_test_is_heard_once_after_it() {
+    fn an_answer_during_an_archives_test_is_told_after_it() {
         let rt = &TestRuntime::running(2);
         let s = server(rt, "");
-        let dir = tempfile::tempdir().unwrap();
-        let mut app = app_in(rt, dir.path());
-        open(&mut app, &s, "small.bin", 9);
-        whole_unseen(&mut app);
-        assert!(app.items[0].poll(), "its end");
-        // Held: its damaged parts are being fetched again.
-        let (tx, rx) = std::sync::mpsc::channel();
-        let id = app.items[0].id;
-        app.refetching.push((id, rx));
-        answer(&mut app, Some(Start::Now));
-        for _ in 0..5 {
-            frame(&mut app);
+        for (start, want) in [
+            (Start::Now, (vec![COMPLETE], 1)),
+            (Start::Later, (vec![], 0)),
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            let mut app = app_in(rt, dir.path());
+            open(&mut app, &s, "small.bin", 9);
+            whole_unseen(&mut app);
+            assert!(app.items[0].poll(), "its end");
+            // Held: its damaged parts are being fetched again.
+            let (tx, rx) = std::sync::mpsc::channel();
+            let id = app.items[0].id;
+            app.refetching.push((id, rx));
+            answer(&mut app, Some(start));
+            for _ in 0..5 {
+                frame(&mut app);
+            }
+            let held = (heard(&app), app.complete.len());
+            tx.send(Err(std::io::Error::other("test"))).unwrap();
+            settle(&mut app);
+            assert_eq!(
+                (held, (heard(&app), app.complete.len())),
+                ((vec![], 0), want),
+                "(sounds, Download complete windows) during the test, and in all"
+            );
         }
-        let held = (heard(&app), app.complete.len());
-        tx.send(Err(std::io::Error::other("test"))).unwrap();
-        settle(&mut app);
-        assert_eq!(
-            (held, (heard(&app), app.complete.len())),
-            ((vec![], 0), (vec![COMPLETE], 1)),
-            "(sounds, Download complete windows) during the test, and in all"
-        );
     }
 
     /// Failed before Start: not heard until Start tries it again and that try fails too;
