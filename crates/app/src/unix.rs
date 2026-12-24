@@ -6542,6 +6542,44 @@ fn ns_app() -> Option<*mut objc2::runtime::AnyObject> {
     (!app.is_null()).then_some(app)
 }
 
+/// macOS: every screen without its menu bar and Dock (`NSScreen.visibleFrame`), in AppKit's
+/// points from the first screen's top-left corner, as window places are; the first screen (the
+/// one places count from) first. Empty off the main thread.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+pub fn macos_work_areas() -> Vec<egui::Rect> {
+    use objc2::msg_send;
+    use objc2::runtime::{AnyClass, AnyObject};
+    use objc2_foundation::NSRect;
+    let (Some(_), Some(cls)) = (ns_app(), AnyClass::get(c"NSScreen")) else {
+        return Vec::new();
+    };
+    let mut areas = Vec::new();
+    // SAFETY: on the main thread (`ns_app`); `screens` is an NSArray of NSScreens, asked within
+    // its count, and both frames are NSRects. All are only read, within this call.
+    unsafe {
+        let screens: *mut AnyObject = msg_send![cls, screens];
+        if screens.is_null() {
+            return areas;
+        }
+        let count: usize = msg_send![screens, count];
+        let mut first_height = 0.0;
+        for i in 0..count {
+            let screen: *mut AnyObject = msg_send![screens, objectAtIndex: i];
+            if i == 0 {
+                let frame: NSRect = msg_send![screen, frame];
+                first_height = frame.size.height;
+            }
+            let v: NSRect = msg_send![screen, visibleFrame];
+            areas.push(crate::scale::from_appkit(
+                first_height,
+                [v.origin.x, v.origin.y, v.size.width, v.size.height],
+            ));
+        }
+    }
+    areas
+}
+
 /// macOS: whether the system's appearance is dark now (System Settings → Appearance, Auto
 /// included), from `NSApplication.effectiveAppearance`, which follows it live; `None` off the
 /// main thread or before macOS 10.14. Not the window's: MDM sets the window's own appearance to
@@ -7571,6 +7609,7 @@ mod macos_focus_tests {
             super::macos_hide_main_window();
             super::macos_activate_and_show();
             assert!(!super::macos_is_active_and_visible());
+            assert!(super::macos_work_areas().is_empty());
             assert_eq!(
                 super::macos_bring_window_forward("Download File Info"),
                 None

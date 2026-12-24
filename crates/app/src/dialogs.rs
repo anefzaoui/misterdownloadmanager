@@ -510,7 +510,7 @@ impl Stack {
         // (several downloads at once), inside the work area of the screen it is on.
         if let Some(at) = remembered {
             let area = crate::scale::work_area(ctx, at / ppp).map(in_px);
-            // No work area known (macOS): the place only when it is on the main window's screen
+            // No work area known (native Wayland): the place only when it is on the main window's screen
             // (not one unplugged since), else as one never moved. An off-screen test run
             // keeps its windows where it puts them.
             let usable = area.is_some()
