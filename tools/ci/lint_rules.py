@@ -1146,6 +1146,65 @@ def check_unused_patch(tree: Tree) -> Iterator[Finding]:
                                   f"{', '.join(wrong)}", text)
 
 
+# ---- a header's value made from text that isn't only ASCII --------------------------------------
+
+# reqwest and http make these from text, and refuse letters beyond ASCII from http 1.6.0 on. The
+# refusal is mostly swallowed (`if let Ok(v)`): the cookie or the header just isn't sent.
+HEADER_TEXT = re.compile(
+    r"\bHeaderValue\s*::\s*(from_str|try_from)\b"
+    r"|\bparse\s*::\s*<\s*(?:\w+\s*::\s*)*(HeaderValue)\s*>"
+    r"|(?<!\bself)\.\s*(bearer_auth|user_agent)\s*\(")
+ASCII_SAID = re.compile(r"""\s*\.\s*expect\s*\(\s*"ascii"\s*\)""")
+
+
+def after_call(code: str, i: int) -> int:
+    """From a call's name at i (comments and strings blanked), the index after its `)`."""
+    j = i
+    while j < len(code) and code[j].isspace():
+        j += 1
+    if j == len(code) or code[j] != "(":
+        return i  # the function itself, passed on: `.map(HeaderValue::from_str)`
+    depth = 0
+    for k in range(j, len(code)):
+        depth += {"(": 1, ")": -1}.get(code[k], 0)
+        if depth == 0:
+            return k + 1
+    return len(code)
+
+
+def check_header_text(tree: Tree) -> Iterator[Finding]:
+    files = [p for p in tree.paths() if CRATE_SRC.match(p) and not TEST_PATH.search(p)]
+    parsed, test_files = {}, set()
+    for path in files:
+        text = tree.text(path) or ""
+        lines, mods, whole = rust_test_lines(text)
+        test_files |= test_module_files(path, mods)
+        if not whole and HEADER_TEXT.search(text):
+            parsed[path] = (text, lines)
+    for path, (text, tests) in parsed.items():
+        if path in test_files:
+            continue
+        code, lines = rust_blank(text), text.splitlines()
+        for m in HEADER_TEXT.finditer(code):
+            n = code.count("\n", 0, m.start()) + 1
+            if n in tests:
+                continue
+            name = m.group(1) or m.group(2) or m.group(3)
+            start = m.end() - 1 if m.group(3) else m.end()
+            end = after_call(code, start)
+            # What MDM writes itself says so: `.expect("ascii")`.
+            if ASCII_SAID.match(text, end):
+                continue
+            # A User-Agent given as its bytes, or written in the code.
+            given = text[start + 1:end - 1].strip()
+            if name == "user_agent" and re.search(
+                    r'^(?:concat!|b?")|\.(?:as|into)_bytes\(\)$', given):
+                continue
+            what = f"HeaderValue::{name}" if m.group(1) else f".{name}" if m.group(3) else "parse"
+            yield Finding("header-text", path, n, f"`{what}` makes a header's value from text",
+                          lines[n - 1])
+
+
 # ---- the rules --------------------------------------------------------------------------------
 
 
@@ -1295,6 +1354,13 @@ RULES = [
          "keep the crate, and those that ask for its newer version, where main has them "
          "(`cargo update -p <crate> --precise <version>`), or move the patch to the new version; "
          "drop the entry only once the published crate has the fix."),
+    Rule("header-text", check_header_text,
+         "a header's value made from text is refused when it holds a letter beyond ASCII (http "
+         "1.6.0), and browsers, sites and people do use such letters: the cookie or header is "
+         "left out without a word, or every download fails.",
+         "make it with mdm_engine::header_value, which keeps the letters and refuses line "
+         "breaks (`.user_agent(text.as_bytes())` for a client); a value MDM writes itself, "
+         "always ASCII (a range, a date), ends in `.expect(\"ascii\")`."),
 ]
 BY_ID = {r.id: r for r in RULES}
 

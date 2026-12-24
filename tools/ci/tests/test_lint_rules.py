@@ -704,6 +704,55 @@ class UnusedPatch(unittest.TestCase):
         self.assertEqual(self.found("[package]\n", lock), [])
 
 
+class HeaderText(unittest.TestCase):
+    def found(self, code, path="crates/engine/src/a.rs", **more):
+        tree = L.Tree(files={path: code, **{k.replace("__", "/") + ".rs": v
+                                            for k, v in more.items()}})
+        return [(f.line, f.what.split("`")[1]) for f in L.check_header_text(tree)]
+
+    def test_text_made_a_header_fails(self):
+        self.assertEqual(self.found(
+            "fn f() {\n"
+            "    let a = HeaderValue::from_str(cookie).ok();\n"
+            "    let b = header::HeaderValue::try_from(v.trim())?;\n"
+            "    let c = text.parse::<reqwest::header::HeaderValue>();\n"
+            "    let d = list.map(HeaderValue::from_str);\n"
+            "    client.get(url).bearer_auth(key);\n"
+            "    builder.user_agent(&opts.user_agent);\n"
+            "    let e = HeaderValue::from_str(\n        &format!(\"{a} (x\"),\n    ).unwrap();\n"
+            "}\n"), [
+                (2, "HeaderValue::from_str"), (3, "HeaderValue::try_from"), (4, "parse"),
+                (5, "HeaderValue::from_str"), (6, ".bearer_auth"), (7, ".user_agent"),
+                (8, "HeaderValue::from_str")])
+
+    def test_bytes_own_ascii_values_and_tests_pass(self):
+        self.assertEqual(self.found(
+            "/// `HeaderValue::from_str` refuses them.\n"
+            "fn f() {\n"
+            "    let a = HeaderValue::from_bytes(cookie.as_bytes());\n"
+            "    let b = header_value(cookie);\n"
+            "    let c = HeaderValue::from_str(&format!(\"bytes={from}-\")).expect(\"ascii\");\n"
+            "    let d = HeaderValue::from_str(\n        &range(1),\n    )\n    .expect(\"ascii\");\n"
+            "    builder.user_agent(opts.user_agent.as_bytes());\n"
+            "    builder.user_agent(concat!(\"MDM/\", env!(\"CARGO_PKG_VERSION\")));\n"
+            "    self.user_agent(ui, o);\n"
+            "}\n"
+            "#[cfg(test)]\nmod tests {\n    fn g() { HeaderValue::from_str(v).unwrap(); }\n}\n"),
+            [])
+        bad = "fn f() { HeaderValue::from_str(v).unwrap(); }\n"
+        self.assertEqual(self.found(bad, "crates/engine/tests/a.rs"), [])
+        self.assertEqual(self.found("#[cfg(test)]\nmod made;\n", "crates/engine/src/lib.rs",
+                                    crates__engine__src__made=bad), [])
+
+    def test_the_places_that_lost_letters_are_seen(self):
+        """As they stood before mdm_engine::header_value."""
+        for line in ("if let Some(v) = v.and_then(|v| HeaderValue::from_str(v).ok()) {}",
+                     "let Ok(if_range) = HeaderValue::from_str(validator) else { return Ok(None) };",
+                     "HeaderValue::from_str(&value),",
+                     "map.insert(REFERER, HeaderValue::try_from(r.trim())?);"):
+            self.assertEqual(len(self.found(f"fn f() {{\n{line}\n}}\n")), 1, line)
+
+
 class Repository(unittest.TestCase):
     def test_the_tree_passes_every_rule(self):
         allow = (ROOT / L.ALLOWLIST).read_text(encoding="utf-8")
