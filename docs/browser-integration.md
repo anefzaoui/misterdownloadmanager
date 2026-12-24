@@ -269,7 +269,7 @@ After a click it says what happened, in its own colour:
 
 - **Added to MDM** (green), with the quality: **Show** brings MDM's window up with that download selected.
 - **Open the post to download it** (amber): the video sits in a feed and can't be downloaded from there. **Open post** opens the post in a new tab, when the button knows it; use the button there.
-- **MDM didn't answer** (red): MDM isn't installed or didn't start. **Get MDM** opens its download page; **Retry** tries again.
+- **MDM didn't answer** (red): MDM isn't installed, didn't start or can't be reached from this browser. **Get MDM** opens its download page; when MDM is on this computer, **How to fix it** opens the help page's section for what went wrong instead. **Retry** tries again.
 - **Off on this site** (grey): after **Never on** the site, or when Options keep it off there. **Turn on** shows it on the site again.
 - **Protected video · can't be saved** (grey, with a lock): a copy-protected video (DRM), which no tool may save.
 

@@ -69,6 +69,7 @@
     video_show: "Show",
     video_no_answer: "MDM didn't answer",
     video_get_mdm: "Get MDM",
+    popup_fix: "How to fix it",
     video_retry: "Retry",
     video_turn_on: "Turn on",
     video_best: "best",
@@ -3246,11 +3247,13 @@ button:focus-visible { outline: none; }
     }
     if (r.why === "options") return offStatus();
     if (r.why === "unnamed" || r.why === "feed") return showFlash({ kind: "warn", text: t(r.why === "unnamed" ? "video_unnamed" : "video_open_post") }, null);
-    // MDM isn't there or didn't start: red, with the way to get it and another try.
-    setStatus({ state: "err", text: t("video_no_answer"), acts: [["get", t("video_get_mdm")], ["retry", t("video_retry")]], again: { row: j.row, toWindow: j.toWindow } }, 9000);
+    // MDM isn't there or didn't start: red, with another try and the way to get it, only when none
+    // is found; when MDM is known to be here, what to do about it instead (#3412).
+    const help = r.fix ? [["fix", t("popup_fix")]] : r.why === "not-installed" ? [["get", t("video_get_mdm")]] : [];
+    setStatus({ state: "err", text: t("video_no_answer"), acts: [...help, ["retry", t("video_retry")]], again: { row: j.row, toWindow: j.toWindow } }, 9000);
   }
 
-  // A status's buttons: "Show", "Open post", "Get MDM", "Retry", "Turn on". Only the user's own.
+  // A status's buttons: "Show", "Open post", "Get MDM", "How to fix it", "Retry", "Turn on". Only the user's own.
   let lastShow = "";
   acts.addEventListener("click", async (e) => {
     if (!e.isTrusted) return;
@@ -3265,6 +3268,8 @@ button:focus-visible { outline: none; }
       endStatus(true);
     } else if (name === "get") {
       send({ type: "get-mdm" });
+    } else if (name === "fix") {
+      send({ type: "fix-mdm" });
     } else if (name === "retry") {
       endStatus(true);
       download(s.again && s.again.row, Boolean(s.again && s.again.toWindow));

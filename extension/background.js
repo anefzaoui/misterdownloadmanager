@@ -5122,6 +5122,15 @@ async function videoPick(m, sender) {
 const isWeb = (u) => typeof u === "string" && /^https?:\/\//i.test(u);
 // Where the button's "Get MDM" goes.
 const GET_MDM = "https://misterdownloadmanager.com/download";
+// The help page's section for why this computer's MDM couldn't be reached ("" when it could, or
+// when no MDM ever answered this browser and none is found: then it is likely not installed, and
+// the button offers to get it).
+const CONNECTION_HELP = ["not-installed", "not-running", "host-failed", "forbidden", "too-large"];
+async function connectionHelp() {
+  const s = await readStatus();
+  if (!CONNECTION_HELP.includes(s.why) || (s.why === "not-installed" && !s.app)) return "";
+  return s.why;
+}
 // A new tab next to `tab`, opened from it.
 const beside = (tab) => ({
   ...(Number.isInteger(tab.id) ? { openerTabId: tab.id } : {}),
@@ -5244,7 +5253,9 @@ async function pageMessage(m, sender) {
       // #1662: "Download a part from here...": the window with Part ticked, From at this second.
       ...(!direct && Number.isInteger(m.part) && m.part >= 0 ? { part: m.part } : {}),
     });
-    return { ok: Boolean(reply.ok), why: reply.why, ...(reply.ok && direct ? { show: v.src } : {}) };
+    // MDM is here but wasn't reached: the button says how to fix that, not where to get it (#3412).
+    const fix = !reply.ok && reply.why === (await readStatus()).why && Boolean(await connectionHelp());
+    return { ok: Boolean(reply.ok), why: reply.why, ...(fix ? { fix } : {}), ...(reply.ok && direct ? { show: v.src } : {}) };
   }
   if (m.type === "video-lookup" && page) return videoLookup(m, page, sender);
   // #1092: what the tab played for the video under the button, its page found nothing.
@@ -5262,6 +5273,11 @@ async function pageMessage(m, sender) {
   // The button's "Get MDM" (MDM didn't answer): its download page, beside this tab.
   if (m.type === "get-mdm") {
     await ext.tabs.create({ url: GET_MDM, ...beside(tab) });
+    return { ok: true };
+  }
+  // The button's "How to fix it": the help page's section for what went wrong, beside this tab.
+  if (m.type === "fix-mdm") {
+    await ext.tabs.create({ url: `${HELP}#${(await connectionHelp()) || "not-installed"}`, ...beside(tab) });
     return { ok: true };
   }
   // The button's "Open post": the post a video in a feed sits in (#689), on this page's site.
