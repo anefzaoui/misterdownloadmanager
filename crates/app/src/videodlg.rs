@@ -4677,6 +4677,47 @@ mod tests {
         );
     }
 
+    /// #2731: YouTube giving no format, or asking for the page to be reloaded, with nothing MDM
+    /// knows to be missing: what may be why and what to try, yt-dlp's words kept; the cookies
+    /// setting named only to one it can help.
+    #[test]
+    fn youtube_giving_nothing_says_what_to_try() {
+        use mdm_tools::proc::FromBrowser;
+        let nothing = [
+            "yt-dlp failed: [youtube] x: Requested format is not available. Use --list-formats for a list of available formats",
+            "yt-dlp failed: [youtube] x: The page needs to be reloaded.",
+        ];
+        let had = FromBrowser {
+            cookies: Some("a=1".into()),
+            ..Default::default()
+        };
+        let private = FromBrowser {
+            private: true,
+            ..Default::default()
+        };
+        for e in nothing {
+            let none = request_error(e, &FromBrowser::default());
+            assert!(none.contains("VPN"), "{none}");
+            assert!(none.contains("Cookies for video sites"), "{none}");
+            assert!(none.contains(&plain_tool_error(e)), "{none}");
+            for browser in [&had, &private] {
+                let said = request_error(e, browser);
+                assert!(said.contains("VPN"), "{said}");
+                assert!(!said.contains("Cookies for video sites"), "{said}");
+                assert!(said.contains(&plain_tool_error(e)), "{said}");
+            }
+        }
+        // A JavaScript runtime missing has its own note, another site or refusal its own words.
+        for other in [
+            format!("{} ({})", nothing[0], mdm_tools::proc::NO_JS_RUNTIME),
+            "yt-dlp failed: [vimeo] x: Requested format is not available".to_owned(),
+            "yt-dlp failed: [youtube] x: Video unavailable".to_owned(),
+        ] {
+            let said = request_error(&other, &FromBrowser::default());
+            assert_eq!(said, plain_tool_error(&other));
+        }
+    }
+
     /// #955: a certificate trusted neither by yt-dlp nor by the computer (asked again with its
     /// certificates) says what reads HTTPS on the way; an expired one stays yt-dlp's own words.
     #[test]
