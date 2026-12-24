@@ -4065,7 +4065,7 @@ mod tests {
         egui_extras::install_image_loaders(&ctx);
         let mut wrong = Vec::new();
         for theme in ["metro", "adwaita", "breeze", "luna", "aero", "aqua"] {
-            crate::theme::set_here(theme);
+            crate::theme::set_here(Some(theme));
             for scale in SCALES {
                 let key = super::IconKey::Themed("cat-music", "music");
                 let (edges, _) = small_icon(&ctx, scale, &key, 16.0);
@@ -4076,7 +4076,7 @@ mod tests {
                 }
             }
         }
-        crate::theme::set_here(&crate::palette::CLASSIC.id);
+        crate::theme::set_here(None);
         assert!(wrong.is_empty(), "{}:\n{}", wrong.len(), wrong.join("\n"));
     }
 
@@ -4104,7 +4104,7 @@ mod tests {
         // From a variable: the catalog's extractor takes a literal one as a text to translate.
         let label = "Resume";
         for theme in ["luna", "aero", "aqua"] {
-            crate::theme::set_here(theme);
+            crate::theme::set_here(Some(theme));
             for scale in [1.0f32, 1.25, 1.5] {
                 let buttons = [(crate::icons::Icon::Resume, label, true)];
                 let shapes = crate::pixels::shapes_at(&ctx, scale, |ui| {
@@ -4121,7 +4121,7 @@ mod tests {
                 }
             }
         }
-        crate::theme::set_here(&crate::palette::CLASSIC.id);
+        crate::theme::set_here(None);
         assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     }
 

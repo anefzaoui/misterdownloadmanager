@@ -34,6 +34,10 @@ thread_local! {
 
 /// The active theme.
 pub fn current() -> &'static Theme {
+    #[cfg(test)]
+    if let Some(theme) = HERE.get() {
+        return theme;
+    }
     let generation = GENERATION.load(Ordering::Acquire);
     SEEN.with(|seen| {
         let (at, theme) = seen.get();
@@ -75,15 +79,22 @@ pub fn set(theme: Theme) {
     GENERATION.fetch_add(1, Ordering::AcqRel);
 }
 
-/// Makes the built-in theme `id` the active one for this thread alone: the tests beside it keep
-/// theirs.
 #[cfg(test)]
-pub(crate) fn set_here(id: &str) {
-    let theme = crate::palette::builtins()
-        .into_iter()
-        .find(|b| b.id == id)
-        .expect("a built-in theme");
-    SEEN.with(|seen| seen.set((GENERATION.load(Ordering::Acquire), theme)));
+thread_local! {
+    /// The theme a test chose for its own thread ([`set_here`]).
+    static HERE: Cell<Option<&'static Theme>> = const { Cell::new(None) };
+}
+
+/// Makes the built-in theme `id` the active one for this thread alone, whatever theme the tests
+/// beside it choose meanwhile; None: the one they all share again.
+#[cfg(test)]
+pub(crate) fn set_here(id: Option<&str>) {
+    HERE.set(id.map(|id| {
+        crate::palette::builtins()
+            .into_iter()
+            .find(|b| b.id == id)
+            .expect("a built-in theme")
+    }));
 }
 
 /// Makes the theme with this id the active one: a built-in, or a file in the themes folder
