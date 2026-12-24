@@ -3379,9 +3379,10 @@ impl App {
         let remote = crate::remote::start(&rt, sink.clone(), &settings);
         // The aria2 RPC (#2171): off unless Options → Remote → aria2 RPC... turned it on.
         let aria2_server = aria2::start(&rt, sink, &settings);
-        // Started with the session where a window can't be hidden (Wayland, #226): minimized.
+        // Started with the session where a window can't be hidden (Wayland, #226), or again while
+        // it was minimized: minimized.
         if start == crate::Start::Minimized {
-            tracing::info!("started with the session: minimized (a window can't be hidden here)");
+            tracing::info!("started minimized (as it was, or a window can't be hidden here)");
             ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
         }
         let mut app = Self::assemble(
@@ -6766,13 +6767,14 @@ impl App {
             // Drive names its file itself; its page's title ("… - Google Drive") doesn't.
             cmd.video_title = None;
         }
-        // The button over a video that plays a plain file (#703): downloaded as any file, at
-        // once and without a window (its page the referrer), as Download File Info's Start would.
+        // The button over a video that plays a plain file (#703): downloaded as any file (its
+        // page the referrer), without the Download video window. Through Download File Info as a
+        // caught download is, when Options says to show it (#3383); at once otherwise.
         if cmd.video_direct
             && let Some(file) = cmd.video_page.take()
         {
             cmd.url = Some(file);
-            cmd.silent = true;
+            cmd.silent = !self.settings.show_start_dialog;
         }
         // Without a window (#157): an address, magnet or .torrent is added as a paired device's
         // is (no Download File Info, no Add torrent), a video's page as a video at its best
@@ -18751,10 +18753,14 @@ impl App {
             &self.rt,
             ctx,
         )
-        .with_one_folder(self.settings.one_folder);
+        .with_one_folder(self.settings.one_folder)
+        .with_change_folder(
+            self.settings.change_folder_on_last,
+            self.settings.category_change_folder.clone(),
+        );
         // A folder the command line gave (`/p`, #2633) doesn't become the category's unless
         // ticked: it is a script's choice, not the user's.
-        fi.remember = self.settings.change_folder_on_last && !fi.folder_given();
+        fi.remember = self.settings.changes_folder(fi.category) && !fi.folder_given();
         fi.folders = self.settings.folder_history.clone();
         // As large as the last one was left at this display scale (#2488).
         let scale = (ctx.pixels_per_point() * 100.0).round() as u32;
@@ -22328,7 +22334,7 @@ impl App {
                 Outcome::Open => false,
                 Outcome::Closed => true,
                 Outcome::Done(add) => {
-                    if self.settings.change_folder_on_last
+                    if self.settings.changes_folder(add.category)
                         && self
                             .settings
                             .keep_save_dir(add.category, &add.dir, &self.downloads)
@@ -22409,7 +22415,7 @@ impl App {
                     // Options' "Change folder for this category on last selected", which
                     // Download File Info follows through its box (#475): Music's for a
                     // sound-only choice (#611).
-                    if self.settings.change_folder_on_last
+                    if self.settings.changes_folder(v.category())
                         && self.settings.keep_save_dir(
                             v.category(),
                             &v.save_folder(),
@@ -23277,7 +23283,10 @@ impl App {
         // in the notification area or minimized to the taskbar, no other window open) is felt by
         // nobody (#1126, #1481).
         let windows = ctx.input(|i| i.raw.viewports.len());
-        let minimized = !self.hidden && windows <= 1 && main_minimized(ctx);
+        let down = !self.hidden && main_minimized(ctx);
+        // MDM started again (a lost graphics card) opens the window as it is now.
+        crate::renderer::note_window(self.hidden, down);
+        let minimized = down && windows <= 1;
         let away = crate::crash::out_of_sight(self.hidden, minimized, windows);
         crate::crash::hidden(away);
         crate::crash::armed();
@@ -32809,6 +32818,40 @@ mod torrent_save_file_tests {
             name: Some("distro.torrent".into()),
             later,
             ..Default::default()
+        }
+    }
+
+    /// #3383: the browser's video button over a plain file goes through Download File Info when
+    /// Options shows it, and starts at once when it doesn't.
+    #[test]
+    fn a_direct_video_from_the_button_follows_show_start_dialog() {
+        let rt = &runtime();
+        let ctx = egui::Context::default();
+        for (show, dialogs, rows) in [(true, 1, 0), (false, 0, 1)] {
+            let dir = tempfile::tempdir().unwrap();
+            let mut app = test_app(
+                rt,
+                Settings {
+                    show_start_dialog: show,
+                    ..Settings::default()
+                },
+                &dir,
+            );
+            app.handle_command(
+                ipc::Command {
+                    video_page: Some("http://127.0.0.1:9/clip.mp4".into()),
+                    video_direct: true,
+                    name: Some("clip.mp4".into()),
+                    ..Default::default()
+                },
+                &ctx,
+            );
+            assert_eq!(
+                (app.file_infos.len(), app.items.len()),
+                (dialogs, rows),
+                "show_start_dialog: {show}"
+            );
+            app.file_infos.clear();
         }
     }
 
