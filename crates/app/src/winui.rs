@@ -2449,27 +2449,101 @@ pub fn note_with_link(
     label: &str,
     id: &str,
 ) -> bool {
+    note_with_link_below(
+        ui,
+        p,
+        x,
+        baseline,
+        line_h,
+        s,
+        color,
+        right,
+        (right, 2),
+        label,
+        id,
+    )
+    .0
+}
+
+/// [`note_with_link`] where only the first line stops at `right` (a button beside it): `below` is
+/// where the lines under it end, and the most lines the note takes, the link's included (at the
+/// end of the last one, or on a line of its own when that is full). Whether the link was clicked,
+/// and the lines taken.
+#[allow(clippy::too_many_arguments)]
+pub fn note_with_link_below(
+    ui: &Ui,
+    p: &Painter,
+    x: f32,
+    baseline: f32,
+    line_h: f32,
+    s: &str,
+    color: Color32,
+    right: f32,
+    below: (f32, usize),
+    label: &str,
+    id: &str,
+) -> (bool, usize) {
     const GAP: f32 = 8.0;
     let link_w = text_width(p, crate::i18n::t(label));
     if text_width(p, s) + GAP + link_w <= right - x {
         text(p, x, baseline, s, color);
-        return link(ui, p, x + text_width(p, s) + GAP, baseline, label, id);
+        let clicked = link(ui, p, x + text_width(p, s) + GAP, baseline, label, id);
+        return (clicked, 1);
     }
-    let lines = wrap_lines(p, s, (right - x).max(1.0));
-    let first = lines.first().map_or("", String::as_str);
-    let first_rect = text(p, x, baseline, first, color);
-    let rest = lines.get(1..).unwrap_or_default().join(" ");
-    let second = baseline + line_h;
-    let (rest_rect, cut) = text_fit(p, x, second, &rest, color, right - GAP - link_w);
-    if cut {
-        full_on_hover(ui, first_rect.union(rest_rect), (id, "note"), s);
-    }
-    let link_x = if rest.is_empty() {
-        x
-    } else {
-        x + text_width(p, &rest).min(right - GAP - link_w - x) + GAP
+    let (below_right, most) = below;
+    let wrapped = wrap_lines(p, s, (right - x).max(1.0));
+    let first = wrapped.first().map_or("", String::as_str);
+    let mut rect = text(p, x, baseline, first, color);
+    // What the first line left, as written: joined again with spaces, Chinese would get some.
+    let rest = match s.strip_prefix(first) {
+        Some(rest) => rest.trim_start().to_owned(),
+        None => wrapped.get(1..).unwrap_or_default().join(" "),
     };
-    link(ui, p, link_x, second, label, id)
+    let mut lines = if rest.is_empty() {
+        Vec::new()
+    } else {
+        wrap_lines(p, &rest, (below_right - x).max(1.0))
+    };
+    // The room a line leaves for text when the link is on it.
+    let before_link = below_right - GAP - link_w;
+    if lines
+        .last()
+        .is_none_or(|l| x + text_width(p, l) > before_link)
+    {
+        lines.push(String::new());
+    }
+    if lines.len() + 1 > most {
+        let tail = lines.split_off(most.saturating_sub(2)).join(" ");
+        lines.push(tail.trim_end().to_owned());
+    }
+    // Clear of what is beside the first line, when the lines under it run below that.
+    let mut y = baseline + if below_right > right { 3.0 } else { 0.0 };
+    let mut link_x = x;
+    let mut cut = false;
+    for (i, l) in lines.iter().enumerate() {
+        y += line_h;
+        if l.is_empty() {
+            continue;
+        }
+        let last = i + 1 == lines.len();
+        let (rc, shortened) = text_fit(
+            p,
+            x,
+            y,
+            l,
+            color,
+            if last { before_link } else { below_right },
+        );
+        rect = rect.union(rc);
+        cut |= shortened;
+        if last {
+            link_x = x + text_width(p, l).min(before_link - x) + GAP;
+        }
+    }
+    if cut {
+        full_on_hover(ui, rect, (id, "note"), s);
+    }
+    (link(ui, p, link_x, y, label, id), lines.len() + 1)
 }
 
 /// A disabled control says why on hover: `reason` (English, translated here) while `disabled`.
@@ -11033,6 +11107,91 @@ mod tests {
         assert_eq!(saved("name. . "), dir.join("name.7z"));
         // A download without an extension adds none.
         assert_eq!(saved_name("README", &dir.join("notes")), dir.join("notes"));
+    }
+
+    /// #2731: Download video's notes with a link, beside their button in a window at its least
+    /// width: whole in every language, on as many lines as it needs (German's and Dutch's second
+    /// line ended "..." before the link, kept short of the button that is only beside the first).
+    #[test]
+    fn a_note_with_a_link_is_whole_under_its_button() {
+        let ctx = egui::Context::default();
+        let mut defs = egui::FontDefinitions::default();
+        install_fonts(&mut defs, None);
+        ctx.set_fonts(defs);
+        // The texts drawn, in order, and the lines taken.
+        let draw = |note: &str, link: &str, below: (f32, usize)| {
+            let mut taken = 0;
+            let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+                let p = ui.painter().clone();
+                (_, taken) = note_with_link_below(
+                    ui,
+                    &p,
+                    31.0,
+                    70.0,
+                    16.0,
+                    note,
+                    ERROR(),
+                    280.0,
+                    below,
+                    link,
+                    "test-note",
+                );
+            });
+            out.textures_delta.clear();
+            let texts: Vec<String> = out
+                .shapes
+                .iter()
+                .filter_map(|c| match &c.shape {
+                    egui::Shape::Text(t) => Some(t.galley.text().to_owned()),
+                    _ => None,
+                })
+                .collect();
+            (texts, taken)
+        };
+        let bare = |s: &str| {
+            s.chars()
+                .filter(|c| {
+                    !c.is_whitespace()
+                        && !matches!(*c, '\u{200E}' | '\u{200F}' | '\u{2066}'..='\u{2069}')
+                })
+                .collect::<String>()
+        };
+        let notes = [
+            (
+                "Your system's yt-dlp may be out of date; MDM updates its own copy.",
+                "How to fix it",
+            ),
+            (
+                "YouTube needs a JavaScript runtime to list its video qualities: install Node.js or Deno, then look it up again",
+                "How to install one",
+            ),
+        ];
+        let mut cut = Vec::new();
+        for (lang, code, _) in crate::i18n::languages() {
+            if ![
+                "en", "de", "nl", "fr", "es", "pt", "pl", "cs", "hu", "el", "ru", "uk", "bg", "ar",
+                "fa", "ja", "zh-hans",
+            ]
+            .contains(&code)
+            {
+                continue;
+            }
+            let i = crate::i18n::i18n_with(lang);
+            for (note, link) in notes {
+                let (note, link) = (i.t(lang, note), i.t(lang, link));
+                let (texts, lines) = draw(note, link, (489.0, 5));
+                let drawn = bare(&texts.concat());
+                assert_eq!(drawn, bare(&format!("{note}{link}")), "{code}: {texts:?}");
+                assert!((1..=5).contains(&lines), "{code}: {lines} lines");
+                // Two lines, both short of the button: what was drawn before.
+                let (texts, lines) = draw(note, link, (280.0, 2));
+                assert!(lines <= 2, "{code}: {lines} lines");
+                if texts.iter().any(|t| t.contains("...")) {
+                    cut.push(code);
+                }
+            }
+        }
+        assert!(cut.contains(&"de"), "cut before in: {cut:?}");
     }
 
     /// #1088: the Save dialog's answer replaces a file only when it is the file the dialog asked
