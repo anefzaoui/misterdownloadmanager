@@ -126,6 +126,14 @@ wn_title_bars() {
   # Minimize, the second from the left.
   mt click "$((x2 + 42))" "$((y2 + 16))"; sleep 2.5
   wn_is "$(bounds "$MAIN")" "" "aqua's second button from the left minimized the window"
+  # Known until its fix is in (#2735): MDM started again leaves the minimized window out of
+  # sight. Said, not failed; make it a wn_is once it passes.
+  mdm; sleep 5
+  if [ -n "$(bounds "$MAIN")" ]; then
+    check PASS "windows: MDM started again brought the minimized window back"
+  else
+    log "KNOWN windows: MDM started again left the minimized window out of sight"
+  fi
 }
 
 wn_main() {
