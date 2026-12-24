@@ -1247,4 +1247,79 @@ mod tests {
         );
         std::fs::remove_dir_all(&dir).unwrap();
     }
+
+    /// #3526: whatever the pane's size, it comes to rest and stays there: the scroll bar takes
+    /// room from the picture, whose height must not decide in turn whether the bar is there (it
+    /// came and went with every frame, the picture and the lines under it moving each time).
+    #[test]
+    fn the_pane_stays_still_beside_a_picture() {
+        let ctx = egui::Context::default();
+        let mut defs = egui::FontDefinitions::default();
+        winui::install_fonts(&mut defs, None);
+        ctx.set_fonts(defs);
+        let path = PathBuf::from("no-such-folder/A video with a rather long name, part 2.mp4");
+        let texture = ctx.load_texture(
+            "t",
+            egui::ColorImage::filled([4, 4], Color32::WHITE),
+            Default::default(),
+        );
+        {
+            // A finished video whose picture is made, at every size the pane asks for.
+            let mut d = disk();
+            d.seen.insert(
+                path.clone(),
+                Seen {
+                    presence: Presence::Found { len: 5, dir: false },
+                    modified: None,
+                    asked: Instant::now(),
+                    out: true,
+                },
+            );
+            for px in (64..=1024).step_by(64) {
+                let shown = Shown {
+                    texture: texture.clone(),
+                    size: [px, px * 9 / 16],
+                    icon: false,
+                };
+                let key = PicKey {
+                    path: path.clone(),
+                    len: 5,
+                    modified: None,
+                    px,
+                };
+                d.pics.insert(key, Some(Some(shown)));
+            }
+        }
+        let url = url::Url::parse("https://example.com/watch/video.mp4").unwrap();
+        let mut item = Item::new(1, url, path, crate::model::Category::Video);
+        item.size = Some(5);
+        item.status = Status::Complete;
+        let (mut moving, mut barred) = (Vec::new(), 0);
+        for width in [180.0, 220.0, 260.0, 330.0] {
+            for height in (200..560).step_by(4) {
+                let mut pane = Pane::default();
+                let mut drawn = Vec::new();
+                for frame in 0..8 {
+                    // The pointer moves over the window, which draws it again.
+                    let input = egui::RawInput {
+                        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(400.0, 600.0))),
+                        events: vec![egui::Event::PointerMoved(pos2(20.0 + frame as f32, 9.0))],
+                        ..Default::default()
+                    };
+                    let mut out = ctx.run_ui(input, |ui| {
+                        let shows = Shows::One(&item);
+                        pane.show(ui, 0.0, width, 0.0, height as f32, &shows, false);
+                    });
+                    out.textures_delta.clear();
+                    drawn.push(pane.content_h);
+                }
+                if drawn[4..].windows(2).any(|w| w[0] != w[1]) {
+                    moving.push((width, height, drawn[4..].to_vec()));
+                }
+                barred += usize::from(pane.content_h > height as f32);
+            }
+        }
+        assert!(moving.is_empty(), "{} sizes: {:?}", moving.len(), moving[0]);
+        assert!(barred > 0, "some sizes need the scroll bar");
+    }
 }
