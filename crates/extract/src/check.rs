@@ -107,11 +107,22 @@ pub fn test(archive: &Path, how: &Test<'_>) -> Result<Verdict, Error> {
         Said::CantTest(why) => Err(Error::Damaged(why)),
         Said::MissingVolume => Err(Error::MissingVolume(0)),
         Said::Damaged { ended: true, .. } if several => Err(Error::MissingVolume(0)),
-        Said::Damaged { entries, said, .. } => {
+        Said::Damaged {
+            entries,
+            said,
+            ended,
+        } => {
             // Where the damage is: a ZIP in one file, read by MDM's own reader, which must find
             // every entry 7-Zip named (7-Zip may read a method MDM doesn't).
             let ranges = if format == Format::Zip && !several {
                 match zip_damage(archive, how.cancel, how.progress) {
+                    // 7-Zip also fails a ZIP whose headers only disagree with its directory (a
+                    // site's own ZIP writer): every file of it reads back with its own CRC, and
+                    // extracts, so it is no damage (#3448).
+                    Ok(found) if found.reads_whole() && !ended => {
+                        tracing::info!("archive test: every file reads back whole, though: {said}");
+                        return Ok(Verdict::Whole);
+                    }
                     Ok(found) if covers(&found.bad, &entries) => found.ranges(),
                     Err(Error::Cancelled) => return Err(Error::Cancelled),
                     _ => None,
@@ -278,6 +289,12 @@ fn read_said(code: Option<i32>, errors: &str) -> Said {
             return Said::CantTest(first());
         }
     }
+    // It ended without a word about the archive: the system refused it the file, or a read of it
+    // ("The process cannot access the file because it is being used by another process", an
+    // antivirus still at it), in the system's language. That is no test, so no damage (#3448).
+    if entries.is_empty() && !password && (!whole_archive || refused(errors).is_some()) {
+        return Said::CantTest(first());
+    }
     // A damaged encrypted archive's headers ("Cannot open encrypted archive. Wrong password?")
     // read as its password: only damage it can show without one counts.
     if entries.is_empty() && password {
@@ -288,6 +305,17 @@ fn read_said(code: Option<i32>, errors: &str) -> Said {
         said: first(),
         ended,
     }
+}
+
+/// The system's reason, when 7-Zip couldn't open the file at all: a line of its own under its
+/// "Cannot open the file as archive". It adds nothing for a file that opens and is no archive,
+/// only its "ERRORS:" list or the next "ERROR: ".
+pub(crate) fn refused(errors: &str) -> Option<&str> {
+    let mut lines = errors.lines().map(str::trim).filter(|l| !l.is_empty());
+    lines.find(|l| l.ends_with("open the file as archive"))?;
+    lines
+        .next()
+        .filter(|l| !l.starts_with("ERROR") && !l.starts_with("WARNING"))
 }
 
 /// An entry MDM's reader found damaged.
@@ -310,13 +338,11 @@ struct ZipFound {
     /// can be trusted.
     placed: bool,
     /// The entries fill the file up to its directory, which so leaves none of them out.
-    #[cfg_attr(not(test), allow(dead_code))]
     filled: bool,
 }
 
 impl ZipFound {
     /// Every file in it read back with its CRC, and none is left out of its directory.
-    #[cfg(test)]
     fn reads_whole(&self) -> bool {
         self.bad.is_empty() && !self.encrypted && !self.unread && self.placed && self.filled
     }
