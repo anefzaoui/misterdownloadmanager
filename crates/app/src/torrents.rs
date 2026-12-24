@@ -4390,6 +4390,53 @@ mod tests {
         assert_eq!(ours.len(), 1);
     }
 
+    /// #2728: MDM's end drops its runtime, which waits for the work its own threads have begun:
+    /// not for a torrent's delete, however far it is. What is left is on record, and the next
+    /// start's.
+    #[test]
+    fn mdms_end_doesnt_wait_for_a_torrents_delete() {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let t = rt.block_on(OnDisk::new(true));
+        let host = Host::new(None);
+        let (go_on, held) = mpsc::channel::<()>();
+        let (begin, begun) = mpsc::channel();
+        host.start_delete(
+            rt.handle(),
+            DeleteRequest {
+                spec: t.spec.clone(),
+                dest: t.folder.clone(),
+                files: true,
+                // Asked for as its files are about to go: a disk that takes long over them.
+                protected: Box::new(move || {
+                    let _ = begin.send(());
+                    let _ = held.recv();
+                    Vec::new()
+                }),
+                name: "Set".into(),
+                file: Some(t.torrent()),
+                data: Some(t.data.clone()),
+                records: Some(t.records.clone()),
+                left: None,
+            },
+        );
+        let long = std::time::Duration::from_secs(60);
+        begun.recv_timeout(long).expect("the delete never began");
+        let (end, ended) = mpsc::channel();
+        std::thread::spawn(move || {
+            drop(rt);
+            let _ = end.send(());
+        });
+        let waited = ended.recv_timeout(long / 3).is_err();
+        assert!(!waited, "MDM's end waited for the delete");
+        assert_eq!(t.left(), ["a.bin", "b.bin", "sub/c.bin"]);
+        assert!(t.recorded());
+        let next = tokio::runtime::Runtime::new().unwrap();
+        next.block_on(t.next_start(&[], Vec::new()));
+        assert_eq!(t.left(), [""; 0]);
+        assert!(!t.recorded());
+        drop(go_on);
+    }
+
     /// A delete is written down before a file goes and its record goes at its end; one that
     /// keeps the files writes none, and drops an older one's.
     #[tokio::test]
