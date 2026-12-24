@@ -78,6 +78,7 @@ pub(crate) fn zoomed<R>(
     let zoom = egui::emath::TSTransform::new(rect.min.to_vec2() * (1.0 - s), s);
     ui.ctx().set_transform_layer(layer, parent * zoom);
     ui.ctx().set_sublayer(ui.layer_id(), layer);
+    crate::phonekit::drawn_in(ui.ctx(), layer.id, ui.layer_id().id);
     let room = egui::Rect::from_min_size(rect.min, rect.size() / s);
     let mut inner = ui.new_child(egui::UiBuilder::new().layer_id(layer).max_rect(room));
     inner.set_clip_rect(room);
@@ -494,6 +495,7 @@ pub(crate) fn fitted<R>(
     let to_screen = parent * fit;
     ui.ctx().set_transform_layer(layer, to_screen);
     ui.ctx().set_sublayer(ui.layer_id(), layer);
+    crate::phonekit::drawn_in(ui.ctx(), layer.id, ui.layer_id().id);
     let room = egui::Rect::from_min_size(view.min, view.size() / s);
     let mut inner = ui.new_child(egui::UiBuilder::new().layer_id(layer).max_rect(room));
     inner.set_clip_rect(room);
@@ -903,6 +905,12 @@ pub(crate) fn set_tab(ctx: &egui::Context, tab: Tab) {
 }
 
 impl App {
+    /// Whether something is over the tabs and the page stack, which Back is for then: a desktop
+    /// window's page, one of the app's own windows, or a question, a sheet or a page of the kit.
+    fn phone_under(&self, ctx: &egui::Context) -> bool {
+        crate::crash::other_windows() || self.phone_modal() || crate::phonekit::covered(ctx)
+    }
+
     /// The main window in the phone's layout ([`active`]): the page the bottom bar has chosen,
     /// the bar, and a menu sheet over them when one is open.
     pub(super) fn paint_phone(&mut self, ui: &mut Ui) {
@@ -985,7 +993,7 @@ impl App {
         // page itself; a desktop window's page over everything takes its own Back (Esc).
         // (A window of the app's own over the pages, drawn after them, takes Back itself: the
         // delete sheet, a question; phonedl.rs.)
-        let legacy = crate::crash::other_windows() || self.phone_modal();
+        let legacy = self.phone_under(&ctx);
         if !legacy && !self.phone_pages.is_empty() && self.popup.is_none() {
             let back = ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
             if back {
@@ -3944,8 +3952,10 @@ fn menu_sheet<C: Clone>(
         && !scrim
             .interact_pointer_pos()
             .is_some_and(|p| sheet.contains(p));
-    // Back: out of the submenu, else the menu closes.
-    let back = live && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+    // Back: out of the submenu, else the menu closes; what opened over the menu takes it first.
+    let back = live
+        && !crate::phonekit::covered(&ctx)
+        && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
     if back && path.len() > base {
         path.pop();
     } else if back || outside {
@@ -4392,6 +4402,71 @@ mod page_stack_tests {
         // It goes out in the passes after, over what is under it.
         for _ in 0..3 {
             pass(&ctx, &mut app, vec![]);
+        }
+    }
+
+    /// A question that opens over the pages and an open menu (a shared link's "this video or the
+    /// playlist") takes Back: the pages and the menu leave it, and have it back once it closed.
+    #[test]
+    fn back_is_for_a_question_over_the_menu_and_the_pages() {
+        use crate::phonekit::{Dialog, DialogOut, dialog};
+        let ctx = egui::Context::default();
+        let app = app();
+        let entries = [MenuEntry::Item("Sort", 1u8, true, false)];
+        let mut question = Some(Dialog::choice(
+            "Download only this video?",
+            vec!["This video".into(), "The whole playlist".into()],
+            None,
+        ));
+        let mut menu = true;
+        // Back pressed or not; then: whether the pages are under something (None: as it opens or
+        // closes), the question is open, the menu is.
+        for (n, (back, under, asked, listed)) in [
+            (false, None, true, true),
+            (false, Some(true), true, true),
+            (true, Some(true), false, true),
+            (false, None, false, true),
+            (false, Some(false), false, true),
+            (true, Some(false), false, false),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let events = back
+                .then_some(egui::Event::Key {
+                    key: egui::Key::Escape,
+                    physical_key: None,
+                    pressed: true,
+                    repeat: false,
+                    modifiers: egui::Modifiers::NONE,
+                })
+                .into_iter()
+                .collect();
+            let input = egui::RawInput {
+                screen_rect: Some(FULL),
+                events,
+                ..Default::default()
+            };
+            let mut was_under = false;
+            let mut out = ctx.run_ui(input, |ui| {
+                let ctx = ui.ctx().clone();
+                was_under = app.phone_under(&ctx);
+                if menu && !matches!(menu_sheet(ui, FULL, &entries, 1, 0.0), PopupResult::Open) {
+                    menu = false;
+                }
+                // Drawn after the pages, as the app does.
+                if let Some(d) = &mut question
+                    && dialog(&ctx, egui::Id::unique("test-question"), d) != DialogOut::Open
+                {
+                    question = None;
+                }
+            });
+            out.textures_delta.clear();
+            assert_eq!((question.is_some(), menu), (asked, listed), "pass {n}");
+            assert!(
+                under.is_none_or(|u| u == was_under),
+                "pass {n}: {was_under}"
+            );
         }
     }
 }

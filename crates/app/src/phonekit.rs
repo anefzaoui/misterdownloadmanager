@@ -1727,6 +1727,13 @@ pub(crate) fn in_front(ctx: &egui::Context, id: Id, over: Over) -> bool {
         ctx.move_to_top(egui::LayerId::new(egui::Order::Foreground, id));
     }
     if since == pass {
+        // A text box under it gives up the keyboard, which went on typing into it unseen. The
+        // box of what opens asks for it after this.
+        ctx.memory_mut(|m| {
+            if let Some(field) = m.focused() {
+                m.surrender_focus(field);
+            }
+        });
         ctx.request_repaint();
     }
     front
@@ -1739,10 +1746,25 @@ pub(crate) fn covered(ctx: &egui::Context) -> bool {
         .is_some_and(|stack| stack.iter().any(|f| f.last + 1 >= pass))
 }
 
-/// Whether the layer `id` is under something that opened after it ([`in_front`]). False for a
-/// layer that isn't one of those (every window of the desktop).
+fn drawn_in_key(layer: Id) -> Id {
+    layer.with("kit-drawn-in")
+}
+
+/// The layer `layer` is a scaled part of the layer `of` (`phone::fitted`, `phone::zoomed`):
+/// [`covered_layer`] answers for it as for that one.
+pub(crate) fn drawn_in(ctx: &egui::Context, layer: Id, of: Id) {
+    ctx.data_mut(|d| d.insert_temp(drawn_in_key(layer), of));
+}
+
+/// Whether the layer `id` (or the one it is a part of, [`drawn_in`]) is under something that
+/// opened after it ([`in_front`]). False for a layer that isn't one of those (every window of
+/// the desktop).
 pub(crate) fn covered_layer(ctx: &egui::Context, id: Id) -> bool {
     let pass = ctx.cumulative_pass_nr();
+    // A scaled part within a scaled part at most.
+    let id = (0..2).fold(id, |id, _| {
+        ctx.data(|d| d.get_temp(drawn_in_key(id))).unwrap_or(id)
+    });
     ctx.data(|d| d.get_temp::<Vec<Floating>>(stack_key()))
         .is_some_and(|stack| {
             let mut live = stack.iter().filter(|f| f.last + 1 >= pass);
@@ -4575,6 +4597,105 @@ mod tests {
             // The first Back is the dialog's, the second the window's.
             assert_eq!((rename.is_some(), closed), (renaming, shut));
         }
+    }
+
+    /// Helpers open, a link shared: Back closes Add a link, then Helpers. On a computer, Escape
+    /// in Video Helpers goes no further.
+    #[test]
+    fn back_over_helpers_is_for_the_window() {
+        let ctx = egui::Context::default();
+        let mut t = 0.0;
+        let (mut helpers, mut link) = (true, false);
+        let mut closed: Vec<&str> = Vec::new();
+        for step in 0..4usize {
+            link |= step == 1;
+            passes(&ctx, &mut t, 4, step >= 2, |ctx| {
+                if helpers {
+                    let id = Id::unique("test-helpers");
+                    if page(ctx, id, "Helpers", false, false, |_| (), 0.0, |_, _| ()).back {
+                        helpers = false;
+                        closed.push("helpers");
+                    }
+                    crate::app::helpers_had_back(ctx, true);
+                }
+                if link && window(ctx, "test-helpers-link") {
+                    link = false;
+                    closed.push("link");
+                }
+            });
+            assert_eq!(closed, ["link", "helpers"][..step.saturating_sub(1)]);
+        }
+        passes(&ctx, &mut t, 1, true, |ctx| {
+            crate::app::helpers_had_back(ctx, false);
+            assert!(!ctx.input(|i| i.key_pressed(egui::Key::Escape)));
+        });
+    }
+
+    /// A desktop window's layout drawn smaller to fit the phone (the Scheduler) is in a layer of
+    /// its own: under a window that opened over it, it doesn't read Back either.
+    #[test]
+    fn a_covered_window_drawn_smaller_leaves_back() {
+        let ctx = egui::Context::default();
+        let mut t = 0.0;
+        let (mut wide, mut link) = (true, false);
+        let mut closed: Vec<&str> = Vec::new();
+        for step in 0..4usize {
+            link |= step == 1;
+            passes(&ctx, &mut t, 4, step >= 2, |ctx| {
+                let id = Id::unique("test-wide");
+                let width = ctx.content_rect().width() * 2.0;
+                if wide
+                    && crate::app::phone::sheet(ctx, id, "", Color32::WHITE, |ui| {
+                        crate::app::phone::fitted(ui, id.with("fit"), width, |ui| {
+                            assert_ne!(ui.layer_id().id, id, "not drawn smaller");
+                            crate::winui::escape_pressed(ui)
+                        })
+                    })
+                    .0
+                {
+                    wide = false;
+                    closed.push("wide");
+                }
+                if link && window(ctx, "test-wide-link") {
+                    link = false;
+                    closed.push("link");
+                }
+            });
+            assert_eq!(closed, ["link", "wide"][..step.saturating_sub(1)]);
+        }
+    }
+
+    /// A text box has the keyboard and a window opens over it: the box gives the keyboard up (it
+    /// went on taking what was typed, unseen), and the box of a dialog that opens has it.
+    #[test]
+    fn a_box_under_what_opens_gives_up_the_keyboard() {
+        let ctx = egui::Context::default();
+        let mut t = 0.0;
+        let field = Id::unique("test-covered-box");
+        let draw_box = |ctx: &egui::Context| {
+            egui::Area::new(Id::unique("test-covered-page")).show(ctx, |ui| {
+                let at = Rect::from_min_size(Pos2::ZERO, vec2(200.0, 48.0));
+                ui.interact(at, field, Sense::click())
+            });
+        };
+        passes(&ctx, &mut t, 2, false, draw_box);
+        ctx.memory_mut(|m| m.request_focus(field));
+        passes(&ctx, &mut t, 2, false, draw_box);
+        assert_eq!(ctx.memory(|m| m.focused()), Some(field));
+        passes(&ctx, &mut t, 3, false, |ctx| {
+            draw_box(ctx);
+            window(ctx, "test-covering-link");
+        });
+        assert_eq!(ctx.memory(|m| m.focused()), None);
+        ctx.memory_mut(|m| m.request_focus(field));
+        let mut rename = Dialog::text("Rename", "Name", "archive.zip", false, None);
+        passes(&ctx, &mut t, 3, false, |ctx| {
+            draw_box(ctx);
+            window(ctx, "test-covering-link");
+            dialog(ctx, Id::unique("test-covering-dialog"), &mut rename);
+        });
+        let has = ctx.memory(|m| m.focused());
+        assert!(has.is_some_and(|id| id != field), "{has:?}");
     }
 
     /// A short wait shows no loader; a longer one shows it after 300 ms and keeps it 500 ms at
