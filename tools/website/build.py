@@ -42,6 +42,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import barcode  # noqa: E402
 import fonts  # noqa: E402  (tools/website/fonts.py: the fonts for scripts Archivo lacks, per language)
 import contributors  # noqa: E402  (tools/contributors.py: the people the site thanks)
+import linuxsources  # noqa: E402  (tools/website/linuxsources.py: /linux/, the package sources of the release)
 import vitrine  # noqa: E402  (tools/website/vitrine.py: the lightbox and dialogs, website/vitrine/)
 import sitei18n  # noqa: E402
 import tallies  # noqa: E402  (tools/website/tallies.py: the stores' figures and our own ratings)
@@ -3175,6 +3176,8 @@ def main() -> None:
     load_crew()
     write_gaps()
     copy_static()
+    if not RELEASE_PREVIEW:
+        linuxsources.publish(RELEASE, OUT)
     build_templated("index.html", "/", "home", "1.0")
     build_templated("download.html", "/download.html", "download", "0.9")
     build_templated("benchmark.html", "/benchmark.html", "bench", "0.8")
