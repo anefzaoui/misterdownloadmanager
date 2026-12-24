@@ -43,8 +43,11 @@ pub trait Folders: Send + Sync + 'static {
     /// `AlreadyExists` when `to` is taken. Where the file is now.
     fn rename(&self, from: &Path, to: &Path) -> io::Result<PathBuf>;
     /// The file at `from` moved into the folder `dir` under the name it has, without copying it.
-    /// An error when the provider can't (another drive, a name taken there): the caller copies.
-    fn move_into(&self, from: &Path, dir: &Path) -> io::Result<()>;
+    /// An error when the provider can't (another drive, a name taken there), as one that never
+    /// can: the caller copies.
+    fn move_into(&self, _from: &Path, _dir: &Path) -> io::Result<()> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
     /// The file at `path` deleted.
     fn remove(&self, path: &Path) -> io::Result<()>;
 }
