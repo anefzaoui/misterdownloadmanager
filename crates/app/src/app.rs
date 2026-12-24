@@ -23199,6 +23199,7 @@ impl eframe::App for App {
         #[cfg(target_os = "macos")]
         if !crate::offscreen() {
             crate::unix::macos_step_back_if_lifted();
+            crate::dialogs::keep_above_main(ctx);
         }
         crate::renderer::own_work_end();
     }

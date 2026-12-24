@@ -1609,6 +1609,22 @@ fn dialog_window<T>(
             }
         }
     }
+    // Asked while the window is still hidden, as on Windows; the title as it is now.
+    #[cfg(target_os = "macos")]
+    if matches!(out, Outcome::Open)
+        && owned_by_main(ctx, key, || {
+            works_in_main(
+                crate::unix::macos_front_window().as_deref(),
+                &owned_dialogs(ctx),
+            )
+        })
+    {
+        ctx.data_mut(|d| {
+            let all = d.get_temp_mut_or_default::<OwnedDialogs>(egui::Id::unique(OWNED_DIALOGS));
+            all.retain(|(v, _)| *v != vid);
+            all.push((vid, crate::i18n::os_text(title)));
+        });
+    }
     let activate = dialog_activates_on_open(kind);
     keep_theme(
         ctx,
@@ -1769,11 +1785,66 @@ fn forget_window(ctx: &egui::Context, vid: ViewportId, key: egui::Id) {
     ctx.data_mut(|d| {
         d.remove::<[f32; 2]>(key.with("framed"));
         d.remove::<isize>(key.with("hwnd"));
-        d.remove::<bool>(key.with("owned"));
+    });
+    #[cfg(any(windows, target_os = "macos"))]
+    ctx.data_mut(|d| d.remove::<bool>(key.with("owned")));
+    #[cfg(target_os = "macos")]
+    ctx.data_mut(|d| {
+        d.get_temp_mut_or_default::<OwnedDialogs>(egui::Id::unique(OWNED_DIALOGS))
+            .retain(|(v, _)| *v != vid);
     });
 }
 
-/// Whether this opening of a dialog is owned by the main window (Windows, `win32::dialog_frame`):
+/// The open dialogs that belong to the main window ([`owned_by_main`]) on macOS, and their
+/// titles as the system has them. AppKit has no owned windows as Windows has: a child window moves and hides with its
+/// parent, which these don't.
+#[cfg(target_os = "macos")]
+type OwnedDialogs = Vec<(ViewportId, String)>;
+#[cfg(target_os = "macos")]
+const OWNED_DIALOGS: &str = "mdm-owned-dialogs";
+
+#[cfg(target_os = "macos")]
+fn owned_dialogs(ctx: &egui::Context) -> Vec<String> {
+    ctx.data(|d| d.get_temp::<OwnedDialogs>(egui::Id::unique(OWNED_DIALOGS)))
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(_, title)| title)
+        .collect()
+}
+
+/// macOS, each frame: the main window's dialogs stay above it, as Windows keeps an owned window
+/// (a click on the main window put it over them, and a dialog left open was lost behind it).
+#[cfg(target_os = "macos")]
+pub fn keep_above_main(ctx: &egui::Context) {
+    let owned = owned_dialogs(ctx);
+    if !owned.is_empty() {
+        crate::unix::macos_keep_above_main(&owned);
+    }
+}
+
+/// Whether the user works in the main window: the window in front (`front`, its title) is the
+/// main one or one of its dialogs (`owned`), as `win32::main_in_front` says it on Windows.
+#[cfg(any(target_os = "macos", test))]
+fn works_in_main(front: Option<&str>, owned: &[String]) -> bool {
+    front.is_some_and(|f| f == crate::MAIN_TITLE || owned.iter().any(|o| o == f))
+}
+
+/// Of MDM's windows on the screen, front to back (`order`, their titles): which of the main
+/// window's dialogs (`owned`) are behind it, front to back. Each put right above the main window
+/// in that order, they keep their own.
+#[cfg(any(target_os = "macos", test))]
+pub(crate) fn behind_main(order: &[String], owned: &[String]) -> Vec<usize> {
+    let main = order.iter().position(|t| t == crate::MAIN_TITLE);
+    let Some(main) = main else {
+        return Vec::new();
+    };
+    (main + 1..order.len())
+        .filter(|i| owned.contains(&order[*i]))
+        .collect()
+}
+
+/// Whether this opening of a dialog is owned by the main window (Windows, `win32::dialog_frame`;
+/// macOS, [`keep_above_main`]):
 /// when it opens while the user works in the main window (`main_in_front`: it, or a dialog it
 /// owns, in front), as IDM's dialogs are. One that opens over another program (Download File
 /// Info or the duplicate question the browser asked for, a notice) or over a window of ours that
@@ -1781,7 +1852,7 @@ fn forget_window(ctx: &egui::Context, vid: ViewportId, key: egui::Id) {
 /// window brings its owner forward with it, so the main window came up behind it. Asked once per
 /// opening, while the window is still hidden (before it takes the focus itself); a frame applied
 /// again (a new size, another monitor's scale) keeps the answer.
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 fn owned_by_main(ctx: &egui::Context, key: egui::Id, main_in_front: impl FnOnce() -> bool) -> bool {
     let owned = key.with("owned");
     if let Some(known) = ctx.data(|d| d.get_temp::<bool>(owned)) {
@@ -11572,7 +11643,7 @@ mod tests {
     /// A dialog that opened over the browser stays on its own for as long as it is open, even
     /// once it is the window in front (its frame applied again at a new size); the next opening
     /// asks again.
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     #[test]
     fn a_dialog_is_owned_or_not_once_per_opening() {
         let ctx = egui::Context::default();
@@ -11588,6 +11659,39 @@ mod tests {
         forget_window(&ctx, ViewportId::from_hash_of("owned-test"), key);
         assert!(owned_by_main(&ctx, key, || true), "opened from MDM: owned");
         assert!(owned_by_main(&ctx, key, || panic!("asked again")));
+    }
+
+    /// macOS, the main window clicked while its dialogs are open: those behind it go above it,
+    /// in their own order; a window that stands on its own (a progress window, a dialog opened
+    /// over the browser) stays where it is, and nothing is done once they are all above.
+    #[test]
+    fn the_main_windows_dialogs_go_above_it() {
+        let s = |t: &[&str]| t.iter().map(|t| t.to_string()).collect::<Vec<_>>();
+        let main = crate::MAIN_TITLE;
+        let owned = s(&["Options", "About", "Find"]);
+        let order = s(&[
+            main,
+            "50% file.zip",
+            "About",
+            "Download File Info",
+            "Options",
+        ]);
+        assert_eq!(behind_main(&order, &owned), [2, 4]);
+        let order = s(&["Find", main, "Options"]);
+        assert_eq!(behind_main(&order, &owned), [2]);
+        let order = s(&["Options", "About", main, "50% file.zip"]);
+        assert!(behind_main(&order, &owned).is_empty());
+        // The main window hidden or minimized: nothing to be above.
+        assert!(behind_main(&s(&["About", "Options"]), &owned).is_empty());
+    }
+
+    #[test]
+    fn a_dialog_is_the_main_windows_when_opened_from_it() {
+        let owned = vec!["Options".to_owned()];
+        assert!(works_in_main(Some(crate::MAIN_TITLE), &owned));
+        assert!(works_in_main(Some("Options"), &owned), "from its dialog");
+        assert!(!works_in_main(Some("50% file.zip"), &owned));
+        assert!(!works_in_main(None, &owned), "another app in front");
     }
 
     /// #440: Download File Info behind the Create folder question ended without a closing pass,
