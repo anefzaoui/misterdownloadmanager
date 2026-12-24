@@ -149,7 +149,8 @@ ql_windows() {
   # Hidden with Cmd+H, and back.
   ql_hide
   screen "$OUT/quicklook-hidden.png"
-  ql_is "$HIDDEN" "$PLAIN_HIDDEN" "Cmd+H does what it does without the panel"
+  ql_is "$HIDDEN" "hidden true, the main window gone" "Cmd+H hid MDM"
+  ql_is "$(ql_state), $([ -n "$(ql_panel)" ] && echo on screen)" "closed, " "the panel went with it"
   mt unhide "$PID" >/dev/null; sleep 2; screen "$OUT/quicklook-unhidden.png"
   ql_is "$([ -n "$(bounds "$MAIN")" ] && echo yes)" yes "MDM came back"
   ql_agree "after Cmd+H"
@@ -174,11 +175,12 @@ ql_windows() {
     ql_shut
   done
 
-  # Minimized, and back.
+  # Minimized, and back. The first row's file is a text, whose panel leaves the button free.
+  ql_key "$HOME_KEY"
   ql_open "before minimizing"
   ql_minimize; screen "$OUT/quicklook-minimized.png"
   ql_is "$(bounds "$MAIN")" "" "the main window is minimized"
-  ql_is "$(ql_state), $([ -n "$(ql_panel)" ] && echo on screen)" "closed, " "the panel went with it"
+  ql_is "$(ql_state), $([ -n "$(ql_panel)" ] && echo on screen)" "closed, " "the panel went to the Dock with it"
   mdm; sleep 3
   ql_is "$([ -n "$(bounds "$MAIN")" ] && echo yes)" "$PLAIN_BACK" "MDM started again brings its window back as it does without the panel"
   if [ -n "$(bounds "$MAIN")" ]; then ql_open "after minimizing"; ql_shut; fi
@@ -206,7 +208,7 @@ ql_plain() {
   local DATA="$WORK/ql-data-plain" DL="$WORK/ql-Files"
   mdm_settings "$DATA" "$DL" follow '"show_complete":false'
   mdm_start "$OUT/mdm-stdout-ql-plain.log" || { check FAIL "Quick Look: MDM started for its windows alone"; return; }
-  ql_hide; PLAIN_HIDDEN=$HIDDEN
+  sleep 5; ql_hide; PLAIN_HIDDEN=$HIDDEN
   screen "$OUT/plain-hidden.png"
   mt unhide "$PID" >/dev/null; sleep 2
   ql_minimize; mdm; sleep 3

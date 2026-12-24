@@ -11008,12 +11008,13 @@ pub mod quick_look {
     use crate::quicklook::{HeldSpace, Sent};
     use objc2::rc::Retained;
     use objc2::runtime::{NSObjectProtocol, ProtocolObject};
-    use objc2::{DefinedClass as _, MainThreadMarker, MainThreadOnly, define_class, msg_send};
+    use objc2::{DefinedClass as _, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
     use objc2_app_kit::{
-        NSApplication, NSEvent, NSEventMask, NSEventModifierFlags, NSEventType, NSResponder,
-        NSWindow, NSWindowDelegate,
+        NSApplication, NSApplicationWillHideNotification, NSEvent, NSEventMask,
+        NSEventModifierFlags, NSEventType, NSResponder, NSWindow, NSWindowDelegate,
+        NSWindowWillMiniaturizeNotification,
     };
-    use objc2_foundation::{NSInteger, NSString, NSURL};
+    use objc2_foundation::{NSInteger, NSNotification, NSNotificationCenter, NSString, NSURL};
     use objc2_quick_look_ui::{
         QLPreviewItem, QLPreviewPanel, QLPreviewPanelDataSource, QLPreviewPanelDelegate,
     };
@@ -11087,6 +11088,21 @@ pub mod quick_look {
                 let ctx = mine.ctx.borrow().clone();
                 if let Some(ctx) = ctx {
                     ctx.request_repaint();
+                }
+            }
+        }
+
+        impl Controller {
+            /// MDM is about to hide (Cmd+H) or a window of its to go to the Dock. The panel goes
+            /// first: with it open macOS showed MDM's windows again at once after Cmd+H, and it
+            /// stayed on the screen by itself without the minimized window, which draws nothing
+            /// and so can't close it.
+            #[unsafe(method(mdmLeaves:))]
+            fn leaves(&self, _note: Option<&NSNotification>) {
+                if self.ivars().controls.get()
+                    && let Some(panel) = existing(self.mtm())
+                {
+                    panel.orderOut(None);
                 }
             }
         }
@@ -11173,6 +11189,21 @@ pub mod quick_look {
                 // SAFETY: NSResponder's init, on the object just allocated with its ivars set.
                 let this: Retained<Controller> = unsafe { msg_send![super(this), init] };
                 end_held_space(&this);
+                // SAFETY: `leaves` takes a notification, and the controller lives as long as MDM.
+                unsafe {
+                    let center = NSNotificationCenter::defaultCenter();
+                    for name in [
+                        NSApplicationWillHideNotification,
+                        NSWindowWillMiniaturizeNotification,
+                    ] {
+                        center.addObserver_selector_name_object(
+                            &this,
+                            sel!(mdmLeaves:),
+                            Some(name),
+                            None,
+                        );
+                    }
+                }
                 this
             })
             .clone()
@@ -11341,6 +11372,7 @@ pub mod quick_look {
             // went without them being given on.
             let app = NSApplication::sharedApplication(mtm);
             if app.isActive()
+                && !app.isHidden()
                 && app.keyWindow().is_none()
                 && let Some(window) = app.mainWindow()
             {
@@ -11352,7 +11384,6 @@ pub mod quick_look {
             let Some(mtm) = MainThreadMarker::new() else {
                 return false;
             };
-            // MDM hidden (Cmd+H) hides the panel with it, open as before when MDM is back.
             existing(mtm).is_some_and(|panel| {
                 let controller = controller(mtm);
                 let app = NSApplication::sharedApplication(mtm);
@@ -11361,9 +11392,7 @@ pub mod quick_look {
                 let elsewhere = app
                     .mainWindow()
                     .is_some_and(|w| !stands_behind(&w, &controller));
-                let open = controller.ivars().controls.get()
-                    && !elsewhere
-                    && (panel.isVisible() || app.isHidden());
+                let open = controller.ivars().controls.get() && !elsewhere && panel.isVisible();
                 if open {
                     // Asked at every tick while it is open: the time to hear its word.
                     say(&panel, controller.ivars());
