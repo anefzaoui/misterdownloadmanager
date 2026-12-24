@@ -3019,7 +3019,9 @@ impl BarMetrics {
         let alone = icon + 12.0;
         let (base_w, pad, least_w) = match look.text {
             Text::Under => (50.0, 12.0, 50.0),
-            Text::Beside => (alone, alone + 6.0, alone + 36.0),
+            // Room for 150 px of text: a wide button whose text is cut to "Ad..." says nothing,
+            // so the last ones go to the menu instead.
+            Text::Beside => (alone, alone + 6.0, alone + 156.0),
             Text::None => (alone, alone, alone),
         };
         BarMetrics {
@@ -5772,6 +5774,24 @@ mod tests {
         // The toolbar's own menu from the keyboard.
         let (ev, ..) = pass(600.0, Some(1), press(Key::Menu));
         assert!(matches!(ev, Some(ToolbarEvent::Context(_))), "{ev:?}");
+    }
+
+    /// Text beside the icons stays whole in a narrow window: the last buttons go to the "»" menu
+    /// rather than every text being cut to a few letters.
+    #[test]
+    fn text_beside_the_icons_is_not_cut_for_more_buttons() {
+        for small in [false, true] {
+            let m = super::BarMetrics::of(crate::toolbar::Look {
+                small,
+                text: crate::toolbar::Text::Beside,
+            });
+            // 13 buttons, the longest text 110 px ("Delete Completed" is 85 in English).
+            let natural = vec![(110.0 + m.pad - 12.0, 0.0); 13];
+            let cap = super::label_cap(&natural, m.base_w, 930.0).max(m.least_w);
+            let widths = vec![m.base_w.max((110.0 + m.pad).min(cap)); 13];
+            assert_eq!(widths[0], 110.0 + m.pad, "cut to {cap}");
+            assert!((4..13).contains(&super::fitting(&widths, 930.0)));
+        }
     }
 
     /// #1190: the toolbar is a toolbar of named buttons (greyed ones said so) that a screen
