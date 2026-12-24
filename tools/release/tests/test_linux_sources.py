@@ -93,7 +93,7 @@ class Texts(Folder):
                       "Suites: latest/download/\nSigned-By:\n -----BEGIN X-----\n .\n abc\n -----END X-----\n", text)
 
     def test_dnf_checks_the_index_and_the_packages(self):
-        text = sources.rpm_repo(sources.SITE)
+        text = sources.rpm_repo(sources.SITE, sources.RELEASES)
         for line in ("gpgcheck=1", "repo_gpgcheck=1", "baseurl=https://misterdownloadmanager.com/linux/rpm/",
                      "gpgkey=https://misterdownloadmanager.com/linux/misterdownloadmanager.asc"):
             self.assertIn(line, text.splitlines())

@@ -16,7 +16,7 @@ url='https://misterdownloadmanager.com/'
 license=('GPL-3.0-or-later')
 # The programs link little; the window opens the rest at run time (OpenGL, Wayland or X11, the
 # keyboard, D-Bus), so namcap can't see that these are needed.
-depends=('glibc' 'libgcc' 'ca-certificates' 'dbus' 'gtk3' 'hicolor-icon-theme' 'libglvnd' 'libx11'
+depends=('glibc' 'libgcc' 'libstdc++' 'ca-certificates' 'dbus' 'gtk3' 'hicolor-icon-theme' 'libglvnd' 'libx11'
   'libxcb' 'libxcursor' 'libxi' 'libxkbcommon' 'libxkbcommon-x11' 'libxrender' 'wayland')
 optdepends=('xdg-desktop-portal: file and folder pickers, and the dark or light theme'
   'zenity: file and folder pickers without a portal'

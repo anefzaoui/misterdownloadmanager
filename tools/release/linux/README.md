@@ -1,7 +1,7 @@
 # Linux package sources
 
 So that MDM installs and updates with the system's own tools: an APT source (Debian, Ubuntu, Mint),
-an RPM source (Fedora, RHEL 10) and an Arch package. **Prepared, not live**: they start with the
+an RPM source (Fedora, RHEL 10, openSUSE) and an Arch package. **Prepared, not live**: they start with the
 first release made after the steps under [Going live](#going-live). Until then no release has them,
 the website has no `/linux/`, and no guide mentions them.
 
@@ -29,8 +29,9 @@ release:
   one file a person adds. The packages themselves come from GitHub, never from the website.
 - **`...-arch-pkgbuild.tar.gz`**, the PKGBUILD and `.SRCINFO` with this release's checksums.
 
-It also signs each `.rpm` inside the file. dnf and zypper check that signature and the index's; APT
-checks the index, which has each `.deb`'s SHA-256.
+It also signs each `.rpm` inside the file: dnf and zypper check that signature and the index's. APT
+checks the index, which has each `.deb`'s SHA-256. The RPM index gives each package's address on
+GitHub; zypper doesn't read it, so the `.repo` file has the latest release as a second address.
 
 A release that lacks one processor's packages still gets its sources, with a warning. A key that
 can't be read, a package that isn't the release's version or a signature that doesn't verify stops

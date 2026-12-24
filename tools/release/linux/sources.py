@@ -206,10 +206,12 @@ def build_apt(dist: Path, version: str, key: Key, now: float | None) -> list[str
 # ---- RPM ----------------------------------------------------------------------------------------
 
 
-def rpm_repo(site: str) -> str:
+def rpm_repo(site: str, releases: str) -> str:
     """misterdownloadmanager.repo, for /etc/yum.repos.d/ (dnf) and `zypper addrepo`: the index and
-    each package are both checked against the key."""
-    return (f"[{PACKAGE}]\nname=Mister Download Manager\nbaseurl={site}/rpm/\nenabled=1\n"
+    each package are both checked against the key. The second address is zypper's way to the
+    packages: it doesn't read the one the index gives each of them, and looks beside the index."""
+    return (f"[{PACKAGE}]\nname=Mister Download Manager\nbaseurl={site}/rpm/\n"
+            f"        {releases}/{APT_SUITE}/\nenabled=1\n"
             f"gpgcheck=1\nrepo_gpgcheck=1\ngpgkey={site}/{PACKAGE}.asc\n")
 
 
@@ -312,7 +314,7 @@ def build(dist: Path, version: str, armored: str, *, releases: str = RELEASES, s
         if deb_arches:
             (web / f"{PACKAGE}.sources").write_text(apt_source(key.public, releases), "utf-8", newline="\n")
         if rpm_arches:
-            (web / f"{PACKAGE}.repo").write_text(rpm_repo(site), "utf-8", newline="\n")
+            (web / f"{PACKAGE}.repo").write_text(rpm_repo(site, releases), "utf-8", newline="\n")
         if not deb_arches and not rpm_arches:
             raise Problem(f"no Linux .deb or .rpm of {version} in {dist}")
         pack(web, dist / f"MisterDownloadManager-{version}-linux-sources.tar.gz")

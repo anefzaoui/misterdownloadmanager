@@ -6,13 +6,14 @@ have, with each system's own tools and the commands the guides give.
     python3 -I tools/release/linux/try.py --serve   # no container: for a person on a test machine
 
 The sources are made by sources.py with a throwaway key, from the latest release's real packages;
-the release after it is made up. Served on 127.0.0.1 (lab.py). Needs docker, gpg, dpkg-deb, rpm with
+the release after it is made up, with the real one's requirements. Served on 127.0.0.1 (lab.py). Needs docker, gpg, dpkg-deb, rpm with
 rpmbuild and rpmsign, and createrepo_c. CI runs it (tools/release/tests/test_linux_sources.py).
 """
 
 from __future__ import annotations
 
 import concurrent.futures
+import hashlib
 import re
 import shutil
 import subprocess
@@ -30,10 +31,12 @@ import sources  # noqa: E402
 
 # A download by the installed program itself, with a data folder of its own: the libraries the
 # package asked for are there.
+SAMPLE = bytes(range(256)) * 20_000
 RUNS = """
 export MDM_DATA_DIR=/tmp/mdm-data
+mkdir /tmp/saved
 misterdownloadmanager-cli get $SITE/sample.bin -o /tmp/saved
-cmp /tmp/saved/sample.bin <(curl -fsS $SITE/sample.bin 2>/dev/null || wget -qO- $SITE/sample.bin)
+echo "$SAMPLE  /tmp/saved/sample.bin" | sha256sum -c
 """
 
 APT = {
@@ -81,20 +84,22 @@ test ! -e /usr/bin/misterdownloadmanager-mcp
 }
 ZYPPER = {
     "prepare": "true",
-    # The .rpm asks for the libraries by Fedora's names, so installing the real one is only looked
-    # at here (docs/linux-fedora-opensuse.md says the same); the source itself has to work.
+    # The releases up to 0.6.1 ask for the libraries by Fedora's names only, so both releases are
+    # made up here, with the requirements build-linux.sh gives the next one.
     "install": """
 zypper --non-interactive addrepo $SITE/misterdownloadmanager.repo
-zypper --non-interactive --gpg-auto-import-keys refresh misterdownloadmanager
-zypper --non-interactive download misterdownloadmanager
-zypper --non-interactive search --details misterdownloadmanager | grep "$VERSION"
-zypper --non-interactive install --dry-run misterdownloadmanager 2>&1 | tail -15 | sed 's/^/(only looked at) /' || true
+zypper --non-interactive --gpg-auto-import-keys refresh >/tmp/refresh.txt 2>&1 || tail -20 /tmp/refresh.txt
+zypper --non-interactive install misterdownloadmanager >/tmp/install.txt 2>&1 || { tail -40 /tmp/install.txt; exit 1; }
+test "$(rpm -q --qf '%{VERSION}' misterdownloadmanager)" = $VERSION
+rpm -q --whatprovides libgtk-3-0 Mesa-libGL1 Mesa-libEGL1 libxkbcommon0 libxkbcommon-x11-0
 """,
     "update": """
 zypper --non-interactive refresh misterdownloadmanager
-zypper --non-interactive install misterdownloadmanager
+zypper --non-interactive update misterdownloadmanager | tail -15
 test "$(rpm -q --qf '%{VERSION}' misterdownloadmanager)" = $VERSION
 misterdownloadmanager-mcp
+zypper --non-interactive remove misterdownloadmanager >/dev/null
+test ! -e /usr/bin/misterdownloadmanager-mcp
 """,
 }
 PACMAN = {
@@ -130,7 +135,7 @@ SYSTEMS = {
     "debian:13": APT,
     "fedora:latest": DNF,
     "almalinux:10": DNF,  # RHEL 10's rebuild, with the older dnf 4
-    "opensuse/tumbleweed": ZYPPER,
+    "opensuse/leap:16.0": ZYPPER,
     "archlinux:base-devel": PACMAN,
 }
 
@@ -172,7 +177,7 @@ class System:
         shutil.rmtree(web / "linux", ignore_errors=True)
         archive = dist / f"MisterDownloadManager-{version}-linux-sources.tar.gz"
         linuxsources.unpack(archive.read_bytes(), web)
-        (web / "linux" / "sample.bin").write_bytes(bytes(range(256)) * 20_000)
+        (web / "linux" / "sample.bin").write_bytes(SAMPLE)
         arch = self.folder / "work" / "arch"
         shutil.rmtree(arch, ignore_errors=True)
         shutil.unpack_archive(dist / f"MisterDownloadManager-{version}-arch-pkgbuild.tar.gz", arch, filter="data")
@@ -180,7 +185,8 @@ class System:
 
     def step(self, name: str, version: str, host: lab.Host, container: str) -> bool:
         start = time.monotonic()
-        env = {"VERSION": version, "SITE": host.site, "RELEASES": host.releases, "LC_ALL": "C.UTF-8"}
+        env = {"VERSION": version, "SITE": host.site, "RELEASES": host.releases,
+               "SAMPLE": hashlib.sha256(SAMPLE).hexdigest(), "LC_ALL": "C.UTF-8"}
         p = subprocess.run(
             ["docker", "exec", *(x for k, v in env.items() for x in ("-e", f"{k}={v}")), container,
              "bash", "-euo", "pipefail", "-c", self.steps[name]],
@@ -240,16 +246,17 @@ def main(names: list[str]) -> int:
         real = work / "real"
         real.mkdir()
         version = latest_release(real)
-        nxt = work / "next"
-        nxt.mkdir()
-        for arch in ("x86_64", "arm64"):
-            lab.made_up_deb(nxt, after(version), arch)
-            lab.made_up_rpm(nxt, after(version), arch)
-        packages = {version: real, after(version): nxt}
+        made_up = {after(version): work / "next", after(after(version)): work / "later"}
+        for v, folder in made_up.items():
+            folder.mkdir()
+            for arch in ("x86_64", "arm64"):
+                lab.made_up_deb(folder, v, arch)
+                lab.made_up_rpm(folder, v, arch)
+        packages = {version: real, after(version): made_up[after(version)]}
         if serve:
             System("this computer", work, packages, key).serve()
             return 0
-        systems = [System(n, work, packages, key) for n in names or SYSTEMS]
+        systems = [System(n, work, made_up if SYSTEMS[n] is ZYPPER else packages, key) for n in names or SYSTEMS]
         with concurrent.futures.ThreadPoolExecutor(4) as pool:
             results = list(pool.map(System.run, systems))
     for system, ok in zip(systems, results):
