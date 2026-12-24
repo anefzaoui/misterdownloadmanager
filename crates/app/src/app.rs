@@ -8666,8 +8666,29 @@ impl App {
             d.get_temp_mut_or_default::<MinimizeWatch>(minimize_watch())
                 .shown();
         });
-        for back in shown_again(cfg!(target_os = "macos")) {
-            ctx.send_viewport_cmd(back);
+        // Scratch only: MDM_SCRATCH_SHOW=old-commands sends the two in main's order,
+        // old-steps and new-steps make the calls here, one by one, in main's or this order.
+        #[cfg(target_os = "macos")]
+        let scratch = {
+            let how = std::env::var("MDM_SCRATCH_SHOW").unwrap_or_default();
+            tracing::info!(
+                "scratch show ({how}): before: {}, egui minimized {:?}",
+                crate::unix::scratch_main_state(),
+                ctx.input_for(egui::ViewportId::ROOT, |i| i.viewport().minimized)
+            );
+            ctx.data_mut(|d| d.insert_temp(egui::Id::unique("scratch-show"), Instant::now()));
+            how
+        };
+        #[cfg(not(target_os = "macos"))]
+        let scratch = "";
+        #[cfg(target_os = "macos")]
+        if scratch.ends_with("-steps") {
+            crate::unix::scratch_show_steps(scratch == "new-steps");
+        }
+        if !scratch.ends_with("-steps") {
+            for back in shown_again(cfg!(target_os = "macos") && scratch != "old-commands") {
+                ctx.send_viewport_cmd(back);
+            }
         }
         // X11 and XWayland: the window manager forgot the window was maximized when it was taken
         // out of the window list (EWMH drops a withdrawn window's state; KDE Plasma and GNOME
@@ -9191,6 +9212,14 @@ impl App {
         };
         if minimize && !self.hidden {
             tracing::info!("minimized to the notification area");
+            #[cfg(target_os = "macos")]
+            {
+                tracing::info!(
+                    "scratch hide: before: {}",
+                    crate::unix::scratch_main_state()
+                );
+                ctx.data_mut(|d| d.insert_temp(egui::Id::unique("scratch-show"), Instant::now()));
+            }
             ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
             // X11: a minimized window stays in the window list unless withdrawn (#1255).
             #[cfg(target_os = "linux")]
@@ -23218,6 +23247,25 @@ impl eframe::App for App {
         if !crate::offscreen() {
             crate::unix::macos_step_back_if_lifted();
             crate::dialogs::keep_above_main(ctx);
+            // Scratch only: the main window's state in the frames after it was hidden or shown,
+            // each time it changes. One frame is asked for, a second later.
+            let at = egui::Id::unique("scratch-show");
+            if let Some(since) = ctx.data(|d| d.get_temp::<Instant>(at)) {
+                let ms = since.elapsed().as_millis();
+                if ms > 6000 {
+                    ctx.data_mut(|d| d.remove::<Instant>(at));
+                } else {
+                    let state = crate::unix::scratch_main_state();
+                    let last = at.with("state");
+                    if ctx.data(|d| d.get_temp::<String>(last)).as_ref() != Some(&state) {
+                        tracing::info!("scratch state after {ms} ms: {state}");
+                        ctx.data_mut(|d| d.insert_temp(last, state));
+                    }
+                    if ms < 1000 {
+                        ctx.request_repaint_after(Duration::from_millis(1100));
+                    }
+                }
+            }
         }
         crate::renderer::own_work_end();
     }

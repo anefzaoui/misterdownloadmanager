@@ -116,6 +116,9 @@ wn_dialog_check() {
   mt click "$((x + 60))" "$((y + h - 12))"; sleep 0.4
   mt click "$((x + w - 60))" "$((y + 14))"; sleep 2
   wn_is "$(wn_front "$about" "$MAIN")" first "it is still above it after a click on macOS's title bar"
+  # Scratch only: the same after 5 s with nothing happening (no frame may come).
+  sleep 5; mt click "$((x + w - 60))" "$((y + 14))"; sleep 2.5
+  log "SCRATCH title bar clicked after 5 s of nothing: About is $(wn_front "$about" "$MAIN")"
   # The main window has the keys: Cmd+N opens Add URL from it.
   local add
   if add=$(opened mt key 45 cmd); then
@@ -259,3 +262,70 @@ wn_main() {
 
 wn_main
 wn_many
+
+# Scratch only: how a minimized window comes back, with the two steps in main's order and in this
+# change's, sent as commands or called one by one. Said, not checked.
+wn_steps() { # <old-commands|old-steps|new-steps>
+  local DATA="$WORK/ws-$1" DL="$WORK/ws-Downloads" x y w h
+  mdm_settings "$DATA" "$DL" light '"show_complete":false,"show_progress":false,"window":[30,320,940,640]'
+  export MDM_SCRATCH_SHOW="$1"
+  mdm_start "$OUT/mdm-stdout-$1.log" || { log "SCRATCH $1: no window"; unset MDM_SCRATCH_SHOW; return; }
+  mdm /show theme:aqua; sleep 2.5; wn_front_app
+  read -r x y w h < <(bounds "$MAIN")
+  mt click "$((x + 42))" "$((y + 16))"; sleep 2.5
+  log "SCRATCH $1: minimized, on the screen: '$(bounds "$MAIN")'"
+  mdm; sleep 5
+  log "SCRATCH $1: MDM started again, on the screen: '$(bounds "$MAIN")'"
+  grep -rhE 'scratch (show|hide|step|state)' "$DATA/logs" | sed 's/^/    /'
+  mdm_exit
+  cp -R "$DATA/logs" "$OUT/logs-$1" 2>/dev/null
+  unset MDM_SCRATCH_SHOW
+}
+
+# Scratch only: About above the clicked main window, for pull request 3773's pictures.
+wn_picture() { # <name> <light|dark> <language>
+  local DATA="$WORK/wp-$1" DL="$WORK/wp-Downloads" i x y w h
+  appearance "$2"
+  mdm_settings "$DATA" "$DL" "$2" "\"show_complete\":false,\"show_progress\":false,\"window\":[30,320,940,640],\"language\":\"$3\""
+  mdm_start "$OUT/mdm-stdout-$1.log" || { log "$1: no window"; return; }
+  for i in $(seq 24); do mdm /d "$BASE/gen/4K/file-$i.txt" /p "$DL" /n; done
+  sleep 3; wn_front_app
+  read -r x y w h < <(bounds "$MAIN")
+  mdm /show about; sleep 2.5
+  mt click "$((x + w / 2))" "$((y + h - 12))"; sleep 1.5; screen "$OUT/shot-dialog-$1.png"
+  mdm_exit
+  rm -rf "$DL"
+}
+
+# Scratch only: a first start on a Mac set to Portuguese (discussion 3104): the language window's
+# first view.
+wn_first_start() {
+  local DATA="$WORK/wf-data" DL="$WORK/wf-Downloads" was
+  was=$(defaults read -g AppleLanguages 2>/dev/null)
+  defaults write -g AppleLanguages -array pt-BR en
+  mdm_settings "$DATA" "$DL" light '"language":null,"language_asked":false,"window":[30,320,940,640]'
+  if mdm_start "$OUT/mdm-stdout-first.log"; then
+    sleep 3; wn_front_app; park; sleep 0.5
+    screen "$OUT/shot-first-start-pt.png"
+    mt windows "$PID" >"$OUT/windows-first-start.txt"
+    mdm_exit
+  fi
+  cp -R "$DATA/logs" "$OUT/logs-first" 2>/dev/null
+  if [ -n "$was" ]; then defaults write -g AppleLanguages "$was"; else defaults delete -g AppleLanguages; fi
+}
+
+echo; echo "SCRATCH the order, asked for (windows, then ten dialogs):"
+grep -rhE 'order asked|scratch order' "$OUT/logs-windows" "$OUT/logs-many" | sed 's/^/    /' | tail -150
+echo "SCRATCH what the menus saw of the focus:"
+grep -rh ', verdict ' "$OUT/logs-windows" | sed 's/^/    /' | tail -60
+echo "SCRATCH how the window came back:"
+grep -rhE 'scratch (show|hide|step|state)' "$OUT/logs-windows" | sed 's/^/    /' | tail -60
+wn_steps old-commands
+wn_steps old-steps
+wn_steps new-steps
+wn_picture light light en
+wn_picture dark dark en
+wn_picture de light de
+wn_picture ar light ar
+appearance light
+wn_first_start

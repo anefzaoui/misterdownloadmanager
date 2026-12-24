@@ -1914,8 +1914,19 @@ pub fn keep_above_main(ctx: &egui::Context) {
         d.get_temp_mut_or_default::<OrderWatch>(egui::Id::unique("mdm-owned-dialogs-seen"))
             .frame(key, &owned, press, std::time::Instant::now())
     });
+    // Scratch only: why it is asked, how many frames were skipped since, and what it costs.
+    let skips = egui::Id::unique("scratch-order-skips");
     if ask {
+        let skipped = ctx.data_mut(|d| std::mem::take(d.get_temp_mut_or_default::<u32>(skips)));
+        let started = std::time::Instant::now();
         crate::unix::macos_keep_above_main(&owned.numbers());
+        tracing::info!(
+            "order asked with {} dialogs: {} us (press {press:?}, key {key:x}, {skipped} frames skipped before, again {again:?})",
+            owned.0.len(),
+            started.elapsed().as_micros()
+        );
+    } else {
+        ctx.data_mut(|d| *d.get_temp_mut_or_default::<u32>(skips) += 1);
     }
     if let Some(after) = again {
         ctx.request_repaint_after_for(after, ViewportId::ROOT);

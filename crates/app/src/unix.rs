@@ -7264,14 +7264,101 @@ pub fn macos_keep_above_main(owned: &[isize]) {
     let (wins, order): (Vec<*mut AnyObject>, Vec<crate::dialogs::MacWindow>) =
         macos_windows(true).into_iter().unzip();
     let Some(main) = order.iter().find(|w| w.title == crate::MAIN_TITLE) else {
+        tracing::info!("scratch order: no main window among {}", order.len());
         return;
     };
-    for i in crate::dialogs::behind_main(&order, owned) {
+    // Scratch only: the order as AppKit says it, before and after.
+    let numbers = |all: &[crate::dialogs::MacWindow]| -> Vec<isize> {
+        all.iter().map(|w| w.number).collect()
+    };
+    let behind = crate::dialogs::behind_main(&order, owned);
+    let moved = behind.len();
+    let before = numbers(&order);
+    for i in behind {
         // SAFETY: on the main thread (`macos_windows` gives windows only there), an NSWindow of
         // ours still on the screen, ordered by the number of another; NSWindowAbove = 1.
         unsafe {
             let _: () = msg_send![wins[i], orderWindow: 1isize, relativeTo: main.number];
         }
+    }
+    if moved > 0 {
+        let after: Vec<_> = macos_windows(true).into_iter().map(|(_, w)| w).collect();
+        tracing::info!(
+            "scratch order: main {}, before {before:?}, moved {moved}, after {:?}",
+            main.number,
+            numbers(&after)
+        );
+    } else {
+        tracing::info!(
+            "scratch order: main {}, {before:?}, nothing behind",
+            main.number
+        );
+    }
+}
+
+/// Scratch only: what AppKit says of the main window.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+pub fn scratch_main_state() -> String {
+    use objc2::msg_send;
+    use objc2::runtime::Bool;
+    let (Some(app), Some(win)) = (ns_app(), macos_titled_window(crate::MAIN_TITLE)) else {
+        return "no main window".to_owned();
+    };
+    // SAFETY: on the main thread (`ns_app`); each call reads one BOOL.
+    unsafe {
+        let mini: Bool = msg_send![win, isMiniaturized];
+        let visible: Bool = msg_send![win, isVisible];
+        let here: Bool = msg_send![win, isOnActiveSpace];
+        let hidden: Bool = msg_send![app, isHidden];
+        let active: Bool = msg_send![app, isActive];
+        format!(
+            "isMiniaturized {}, isVisible {}, on this Space {}, app hidden {}, app active {}",
+            mini.as_bool(),
+            visible.as_bool(),
+            here.as_bool(),
+            hidden.as_bool(),
+            active.as_bool()
+        )
+    }
+}
+
+/// Scratch only: the two steps that bring the main window back, called one by one as winit calls
+/// them (`set_visible`, `set_minimized`), what AppKit says logged between them.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+pub fn scratch_show_steps(minimized_first: bool) {
+    use objc2::msg_send;
+    use objc2::runtime::{AnyObject, Bool};
+    let Some(win) = macos_titled_window(crate::MAIN_TITLE) else {
+        return;
+    };
+    let null: *mut AnyObject = std::ptr::null_mut();
+    // SAFETY: on the main thread (`macos_titled_window` gives a window only there), an NSWindow
+    // of ours, told what winit tells it.
+    let front = || unsafe {
+        let _: () = msg_send![win, makeKeyAndOrderFront: null];
+        tracing::info!(
+            "scratch step makeKeyAndOrderFront: {}",
+            scratch_main_state()
+        );
+    };
+    // SAFETY: as above.
+    let restore = || unsafe {
+        let mini: Bool = msg_send![win, isMiniaturized];
+        if mini.as_bool() {
+            let _: () = msg_send![win, deminiaturize: null];
+            tracing::info!("scratch step deminiaturize: {}", scratch_main_state());
+        } else {
+            tracing::info!("scratch step deminiaturize: skipped, not minimized (as winit does)");
+        }
+    };
+    if minimized_first {
+        restore();
+        front();
+    } else {
+        front();
+        restore();
     }
 }
 
