@@ -7126,14 +7126,30 @@ pub fn status_mark(ui: &Ui, p: &Painter, mark: crate::icons::Mark, min: Pos2, on
 /// An SVG icon in `rc` (on screen) through `p` (so it keeps to a list's clip), rasterized at the
 /// screen's pixel size on whole pixels, so it stays sharp at every scale.
 pub(crate) fn paint_icon(ui: &Ui, p: &Painter, src: egui::ImageSource<'static>, rc: Rect) {
+    paint_icon_tinted(ui, p, src, rc, Color32::WHITE);
+}
+
+/// [`paint_icon`] in `tint` (a theme set's one-colour picture, or an icon faded). The one place a
+/// small icon is put on the screen: drawn at `rc` as it comes, one between two pixels is smeared
+/// over both (#3554).
+pub(crate) fn paint_icon_tinted(
+    ui: &Ui,
+    p: &Painter,
+    src: egui::ImageSource<'static>,
+    rc: Rect,
+    tint: Color32,
+) {
     use egui::emath::GuiRounding as _;
-    let rc = rc.round_to_pixels(ui.ctx().pixels_per_point());
+    let ppp = ui.ctx().pixels_per_point();
+    // Its place, then its size: rounded edge by edge, a square could come out a pixel wider than
+    // it is high.
+    let rc = Rect::from_min_size(rc.min.round_to_pixels(ppp), (rc.size() * ppp).round() / ppp);
     let img = egui::Image::new(src)
         .fit_to_exact_size(rc.size())
         .texture_options(egui::TextureOptions::LINEAR);
     if let Ok(egui::load::TexturePoll::Ready { texture }) = img.load_for_size(ui.ctx(), rc.size()) {
         let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
-        p.image(texture.id, rc, uv, Color32::WHITE);
+        p.image(texture.id, rc, uv, tint);
     }
 }
 

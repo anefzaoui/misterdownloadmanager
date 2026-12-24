@@ -70,12 +70,17 @@ pub enum IconKey {
     Queue(crate::queue::QueueMark),
 }
 
-/// The embedded Silk icons (XP-era look, like IDM's tree icons).
-fn silk(name: &str) -> Option<egui::ImageSource<'static>> {
+/// The embedded Silk icons (XP-era look, like IDM's tree icons) for `px` pixels on screen: the
+/// set's own 16-pixel picture at that size, else MDM's drawing of the same icon, which has as
+/// many pixels as it covers (the set has no other size, and a picture enlarged is coarse: #3312).
+fn silk(name: &str, px: u32) -> Option<egui::ImageSource<'static>> {
     macro_rules! icons {
         ($($n:literal),*) => {
             match name {
-                $($n => Some(egui::include_image!(concat!("../assets/icons/silk/", $n, ".png"))),)*
+                $($n if px == 16 => {
+                    Some(egui::include_image!(concat!("../assets/icons/silk/", $n, ".png")))
+                })*
+                $($n => Some(egui::include_image!(concat!("../assets/icons/silk/", $n, ".svg"))),)*
                 _ => None,
             }
         };
@@ -83,7 +88,6 @@ fn silk(name: &str) -> Option<egui::ImageSource<'static>> {
     icons!(
         "folder",
         "folder_go",
-        "folder_page",
         "page_white_zip",
         "page_white",
         "music",
@@ -127,16 +131,10 @@ impl ShellIcons {
     /// out on screen already).
     pub fn paint_rect(ui: &Ui, painter: &egui::Painter, key: &IconKey, rc: Rect) {
         match key {
-            IconKey::Silk(name) => {
-                if let Some(src) = silk(name) {
-                    paint_image(ui, painter, src, rc);
-                }
-            }
+            IconKey::Silk(name) => paint_silk(ui, painter, name, rc),
             IconKey::Themed(need, name) => {
-                if !crate::themeicons::paint(ui, painter, need, rc, true)
-                    && let Some(src) = silk(name)
-                {
-                    paint_image(ui, painter, src, rc);
+                if !crate::themeicons::paint(ui, painter, need, rc, true) {
+                    paint_silk(ui, painter, name, rc);
                 }
             }
             IconKey::Queue(mark) => {
@@ -155,16 +153,11 @@ impl ShellIcons {
     }
 }
 
-/// An image source drawn in `rc` through `painter` (its clip), pixel-sharp.
-pub fn paint_image(ui: &Ui, painter: &egui::Painter, src: egui::ImageSource<'static>, rc: Rect) {
-    let img = egui::Image::new(src).texture_options(egui::TextureOptions::NEAREST);
-    if let Ok(egui::load::TexturePoll::Ready { texture }) = img.load_for_size(ui.ctx(), rc.size()) {
-        painter.image(
-            texture.id,
-            rc,
-            Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
-            Color32::WHITE,
-        );
+/// The Silk icon `name` in the screen rect `rc` through `painter` (its clip).
+fn paint_silk(ui: &Ui, painter: &egui::Painter, name: &str, rc: Rect) {
+    let px = (rc.width() * ui.ctx().pixels_per_point()).round() as u32;
+    if let Some(src) = silk(name, px) {
+        winui::paint_icon(ui, painter, src, rc);
     }
 }
 
@@ -3178,7 +3171,8 @@ pub fn toolbar(
         .translate(vec2(0.0, 0.0));
         let icon_rect = Rect::from_center_size(pos2(cx, top + 25.5), icon_rect.size());
         // Placed, not mirrored: an icon keeps its look.
-        icon.image(*enabled).paint_at(ui, winui::rect(icon_rect));
+        icon.image_at(*enabled, 32.0 * ui.pixels_per_point())
+            .paint_at(ui, winui::rect(icon_rect));
         // Label: x = btn.x + floor((w − ext)/2), +1 for drop-downs, last ink row 58. Every label
         // on one line (IDM draws the drop-downs' 1 px lower: in one row it read as a mistake).
         let mut lx = x + ((bw - ext) / 2.0).floor();
@@ -3665,8 +3659,8 @@ pub fn categories(
             // The check badge from the theme's icon set, where it has one.
             let themed =
                 name == "tick" && crate::themeicons::paint(ui, &tp, "misc-emblem-ok", rc, true);
-            if !themed && let Some(src) = silk(name) {
-                paint_image(ui, &tp, src, rc);
+            if !themed {
+                paint_silk(ui, &tp, name, rc);
             }
         }
         text_font(
