@@ -1692,10 +1692,13 @@ mod tests {
                     vec!["Open", "OK"]
                 };
                 assert_eq!(foot.buttons.len(), labels.len(), "{code} {kind}");
-                let (on, lines): (Vec<_>, Vec<_>) = foot
-                    .texts
-                    .iter()
-                    .partition(|(_, rc)| foot.buttons.iter().any(|(_, b)| b.contains_rect(*rc)));
+                // A button's own label is inside its sides, and in the middle of its height (a
+                // script's line can be taller than the button).
+                let (on, lines): (Vec<_>, Vec<_>) = foot.texts.iter().partition(|(_, rc)| {
+                    foot.buttons.iter().any(|(_, b)| {
+                        b.contains(rc.center()) && b.left() <= rc.left() && rc.right() <= b.right()
+                    })
+                });
                 assert_eq!(lines.len(), 2, "{code} {kind}: {:?}", foot.texts);
                 for label in labels {
                     let whole = crate::i18n::t(label).replace('&', "");
