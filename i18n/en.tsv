@@ -3308,8 +3308,8 @@
 	How to allow it	How to allow it
 #. button in the Options window; text in the Download video window; text in videolookup.rs
 #. button in Test browser integration: open the help page's section for the problem
-#. link after the note that a failed video look-up used the system's yt-dlp: opens the help page that explains how MDM updates its own helpers
-#. link in the browser's video menu, after the note that a failed look-up used the system's yt-dlp: opens the help page that explains how MDM updates its own helpers
+#. link after the note that a failed video look-up used the system's yt-dlp, or one the person picked: opens the help page that explains how MDM updates its own helpers
+#. link in the browser's video menu, after the note that a failed look-up used the system's yt-dlp, or one the person picked: opens the help page that explains how MDM updates its own helpers
 	How to fix it	How to fix it
 #. text in the Download video window; text in videolookup.rs; text in videophone.rs
 #. link after the note that YouTube needs a JavaScript runtime: opens the help page that says how to install Node.js or Deno
@@ -7745,6 +7745,9 @@
 #. text in a dialog box
 #. button: download every video of the playlist the pasted link names
 	The whole playlist	The whole playlist
+#. text in the Download video window
+#. in Download video and the browser's video menu: the look-up failed with an error typical of an outdated yt-dlp, and MDM ran the yt-dlp the person picked with "Use another program..." (not MDM's auto-updated copy); yt-dlp is a program name
+	The yt-dlp you picked may be out of date; MDM updates its own copy.	The yt-dlp you picked may be out of date; MDM updates its own copy.
 #. text in errors.rs
 #. why a file can't be taken out of a ZIP on its server (#1775): the ZIP was replaced on the server after its files were listed; Zip preview is the window that lists them
 	the ZIP changed on the server since its files were listed: open its Zip preview again	the ZIP changed on the server since its files were listed: open its Zip preview again
@@ -8537,7 +8540,7 @@
 	Use FTP in PASV mode	Use FTP in PASV mode
 #. text in helpers.rs; text in the Download video window
 #. Video helpers: button: go back to the copy MDM downloads and checks itself
-#. button in Download video: install MDM's own yt-dlp instead of the system's copy
+#. button in Download video: use MDM's own yt-dlp instead of the system's copy or the one the person picked
 	Use MDM's own copy	Use MDM's own copy
 #. text in helpers.rs
 #. Helpers: the "Use MDM's own copy" button's name for a screen reader; {name} = the helper (yt-dlp, ffmpeg, gallery-dl)
@@ -9052,7 +9055,7 @@
 #. crash report window, under the note box when reports are sent automatically: the note isn't public
 	Your note stays private: only MDM's developer reads it, it is never posted on GitHub.	Your note stays private: only MDM's developer reads it, it is never posted on GitHub.
 #. text in helpers.rs
-#. Video helpers: the person's own gallery-dl is too old and not used; {version} = its version, {oldest} = the oldest MDM can use
+#. Video helpers: the person's own program (yt-dlp or gallery-dl) is too old and not used; {version} = its version, {oldest} = the oldest MDM can use
 #. {version} = a version number (keep the braces as they are)
 	Your own program ({version}) is too old: MDM needs {oldest} or newer	Your own program ({version}) is too old: MDM needs {oldest} or newer
 #. text in helpers.rs

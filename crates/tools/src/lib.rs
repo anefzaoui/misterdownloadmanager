@@ -93,7 +93,8 @@ pub enum Error {
     /// A program chosen as yt-dlp or ffmpeg (`chosen`) didn't answer as one.
     #[error("this program isn't {0}")]
     NotTheProgram(&'static str),
-    /// A program chosen as a helper is a release MDM can't drive (#236: gallery-dl before 1.20).
+    /// A program chosen as a helper is a release MDM can't drive (#236: gallery-dl before 1.20;
+    /// #2731: yt-dlp before 2023.03.03).
     #[error("{name} {version} is too old: it needs {oldest} or newer")]
     TooOld {
         name: &'static str,
@@ -434,7 +435,24 @@ pub fn sum_for(sums: &str, name: &str) -> Option<[u8; 32]> {
     })
 }
 
-/// The yt-dlp to use: the person's own (`chosen`), else MDM's install in `dir`
+/// The oldest yt-dlp MDM can drive: the first release that knows every option MDM passes (each
+/// release's `options.py` read, 2026-12-24). `--no-update`, on every run, came in 2022.06.22 and
+/// `--break-match-filters`, on every run through a proxy, in 2023.03.03; an older one ends at once
+/// with "no such option". (The JavaScript runtime's options are passed only to one that has them.)
+pub const OLDEST_YTDLP: &str = "2023.03.03";
+
+/// Whether a yt-dlp of `version` (its release's date) is older than [`OLDEST_YTDLP`]. One that
+/// can't be read as a date isn't.
+pub(crate) fn ytdlp_too_old(version: &str) -> bool {
+    let dated = version
+        .split('.')
+        .take(3)
+        .filter(|p| p.parse::<u64>().is_ok());
+    dated.count() == 3 && newer(OLDEST_YTDLP, version)
+}
+
+/// The yt-dlp to use: the person's own (`chosen`), unless it is too old for MDM
+/// ([`OLDEST_YTDLP`]), else MDM's install in `dir`
 /// (`dir/yt-dlp/current.json`), if any and still there; else the system's, only where MDM has
 /// no build of its own for this system and processor (#2731, `system::without_own`).
 pub fn installed(dir: &Path) -> Option<Installed> {
@@ -447,7 +465,7 @@ pub fn installed(dir: &Path) -> Option<Installed> {
             exe,
         });
     }
-    let own = chosen::chosen(dir, chosen::Helper::YtDlp).or_else(|| own_ytdlp(dir));
+    let own = chosen::in_use(dir, chosen::Helper::YtDlp).or_else(|| own_ytdlp(dir));
     own.or_else(|| system::without_own("yt-dlp", ytdlp_asset().is_some()))
 }
 
@@ -484,11 +502,33 @@ pub async fn install_latest(
     progress: Option<&update::Progress>,
 ) -> Result<Installed, Error> {
     // The person's own copy: theirs to update (#51).
-    if let Some(mine) = chosen::chosen(dir, chosen::Helper::YtDlp) {
+    if let Some(mine) = chosen::in_use(dir, chosen::Helper::YtDlp) {
         return Ok(mine);
     }
     install_with(dir, net, progress, None).await?;
     own_ytdlp(dir).ok_or_else(|| Error::Missing("yt-dlp after its install".into()))
+}
+
+/// MDM's own yt-dlp from now on, in place of the one the person chose, if any: the newest, as
+/// [`install_latest`] gets it, or the copy already in `dir` when that fails. The choice is
+/// forgotten only once MDM's own is there: with none, a failed install leaves everything as it was.
+pub async fn use_own(
+    dir: &Path,
+    net: &mdm_engine::Options,
+    progress: Option<&update::Progress>,
+) -> Result<Installed, Error> {
+    if chosen::in_use(dir, chosen::Helper::YtDlp).is_none() {
+        return install_latest(dir, net, progress).await;
+    }
+    if let Err(e) = install_with(dir, net, progress, None).await {
+        if own_ytdlp(dir).is_none() {
+            return Err(e);
+        }
+        tracing::info!("the newest yt-dlp could not be had: {e}; MDM's copy here is used");
+    }
+    let own = own_ytdlp(dir).ok_or_else(|| Error::Missing("yt-dlp after its install".into()))?;
+    chosen::forget(dir, chosen::Helper::YtDlp)?;
+    Ok(own)
 }
 
 /// [`install_latest`] for `autoupdate`: the newest release, installed when it is newer than the

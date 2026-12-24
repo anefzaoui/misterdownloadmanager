@@ -79,6 +79,9 @@ fn check_windows(root: &std::path::Path) {
     assert_eq!(mdm_tools::installed(&dir), Some(own.clone()));
     assert!(mdm_tools::refreshable(&dir), "a managed copy is refreshed");
 
+    ancient_not_taken(&dir, &root.join("bin/yt-dlp.exe"));
+    assert_eq!(mdm_tools::installed(&dir), Some(own.clone()));
+
     // Once MDM's own copy is gone: as on a fresh MDM.
     std::fs::remove_file(&own.exe).unwrap();
     assert_eq!(
@@ -141,6 +144,8 @@ fn main() {
 
 #[cfg(unix)]
 fn check(root: &std::path::Path) {
+    use std::os::unix::fs::PermissionsExt;
+
     use mdm_tools::{Installed, chosen::Helper};
 
     let dir = root.join("data");
@@ -197,8 +202,13 @@ fn check(root: &std::path::Path) {
         "a managed copy still takes its ordinary update path"
     );
 
-    let picked =
-        mdm_tools::chosen::choose(&dir, Helper::YtDlp, &root.join("package/yt-dlp")).unwrap();
+    ancient_not_taken(&dir, &root.join("package/yt-dlp"));
+    assert_eq!(mdm_tools::installed(&dir), Some(own.clone()));
+
+    let recent = root.join("package/recent-yt-dlp");
+    std::fs::write(&recent, "#!/bin/sh\necho 2025.06.30\n").unwrap();
+    std::fs::set_permissions(&recent, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let picked = mdm_tools::chosen::choose(&dir, Helper::YtDlp, &recent).unwrap();
     assert_eq!(mdm_tools::installed(&dir), Some(picked.clone()));
     assert_eq!(
         rt.block_on(mdm_tools::install_latest(&dir, &net, None))
@@ -276,6 +286,24 @@ fn gallery_dl(
     mdm_tools::chosen::forget(dir, Helper::GalleryDl).unwrap();
     std::fs::remove_file(&own.exe).unwrap();
     assert_eq!(gallery::installed(dir), without_own.then_some(system));
+}
+
+/// The ancient yt-dlp picked in Helpers ("Use another program..."): refused, saying which release
+/// MDM needs, and nothing chosen.
+fn ancient_not_taken(dir: &std::path::Path, exe: &std::path::Path) {
+    use mdm_tools::chosen::{Helper, choose, chosen};
+    match choose(dir, Helper::YtDlp, exe) {
+        Err(mdm_tools::Error::TooOld {
+            name,
+            version,
+            oldest,
+        }) => assert_eq!(
+            (name, version.as_str(), oldest),
+            ("yt-dlp", ANCIENT, mdm_tools::OLDEST_YTDLP)
+        ),
+        other => panic!("an ancient yt-dlp taken: {other:?}"),
+    }
+    assert_eq!(chosen(dir, Helper::YtDlp), None);
 }
 
 /// What the ancient yt-dlp answers: `--version` as a 2021 release, and a look-up (which passes
