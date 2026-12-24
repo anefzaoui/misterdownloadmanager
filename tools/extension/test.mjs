@@ -5342,7 +5342,15 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
   // Where it sits (#1735): a spot on the video's edge, or outside the player next to it; snapped to
   // the edge's corners and middle; remembered per site; mirrored for right to left.
   {
-    const w = make(["edgeOf", "snap", "spotAt", "dragAt"], "{ edgeOf, snap, spotAt, dragAt }");
+    const w = make(["edgeOf", "snap", "spotAt", "resizedAt", "dragAt"], "{ edgeOf, snap, spotAt, resizedAt, dragAt }");
+    // Its words grew under the pointer (#3412): its start or its end stays, inside the window.
+    assert.equal(w.resizedAt(100, 150, 320, false, 1100), 100, "room at its end: its start stays");
+    assert.equal(w.resizedAt(700, 150, 320, true, 1100), 530, "its end stays");
+    assert.equal(w.resizedAt(860, 150, 320, false, 1100), 780, "past the right edge: pulled back in");
+    assert.equal(w.resizedAt(100, 150, 320, true, 1100), 0, "past the left edge: pulled back in");
+    assert.equal(w.resizedAt(1000, 150, 170, false, 1100), 980, "partly outside before: only by what it grew");
+    assert.equal(w.resizedAt(780, 320, 150, false, 1100), 780, "shrunk: where it was");
+    assert.equal(w.resizedAt(10, 150, 320, false, 300), 0, "wider than the window: its start shows");
     const r = { left: 100, top: 200, right: 740, bottom: 560, width: 640, height: 360 };
     const view = { width: 1280, height: 800 };
     const plain = (x) => JSON.parse(JSON.stringify(x));
