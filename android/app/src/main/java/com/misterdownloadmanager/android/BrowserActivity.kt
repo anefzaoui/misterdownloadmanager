@@ -63,7 +63,7 @@ import java.net.URLEncoder
  * address), and a page's video opens MDM's Download video window; the Google Play edition
  * offers neither on YouTube (edition.rs, asked through [BrowserNative.nativeRefused]).
  */
-class BrowserActivity : AppCompatActivity(), TabScreen {
+class BrowserActivity : AppCompatActivity(), TabScreen, VideoScreen {
     private lateinit var k: Tokens
     /** What the browser's lists tell this screen when they change (Browser.onChange). */
     private val onChange: () -> Unit = { refresh() }
@@ -1050,7 +1050,7 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
         errorView.visibility = if (tab.error != null) View.VISIBLE else View.GONE
         errorText.text = tab.error.orEmpty()
         // A video found: the chip, never where this edition offers none.
-        val found = tab.player || tab.media.isNotEmpty()
+        val found = tab.player || tab.media.isNotEmpty() || tab.videos.found
         chip.visibility = if (found && offered(tab.url) && tab.media.all { offered(it) }) View.VISIBLE else View.GONE
     }
 
@@ -1386,7 +1386,7 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
     // ---- sheets: the menu, the shield, a link's, a download's ----
 
     /** A sheet rising from the bottom (28 dp corners, a handle), filled by `fill`. */
-    private fun sheet(fill: (LinearLayout) -> Unit): Dialog {
+    override fun sheet(fill: (LinearLayout) -> Unit): Dialog {
         val d = Dialog(this)
         d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
         val body = LinearLayout(this).apply {
@@ -1690,6 +1690,8 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
      */
     private fun video() {
         val t = BrowserTabs.current ?: return
+        // The page's own streams and files with their qualities, where this edition looks for them.
+        if (t.videos.show(this)) return
         val files = t.media.filter { directFile(it) && offered(it) }.sorted().take(3)
         if (files.isEmpty()) {
             videoPage(t)
@@ -1711,6 +1713,13 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
         }
     }
 
+    // What the sheet of the page's own videos uses ([VideoScreen]).
+    override val tokens get() = k
+    override fun say(text: String) = snackbar(text, null, null)
+    override fun started(name: String) = snackbar(tr("Downloading {name}", "name" to name), tr("View")) { toApp("downloads") }
+    override fun front() = toMdm()
+    override fun byPage(tab: BrowserTab) = videoPage(tab)
+
     /** A video file's own address (not a stream's playlist: HLS, DASH), which MDM's engine downloads. */
     private fun directFile(url: String): Boolean {
         if (!url.startsWith("http://") && !url.startsWith("https://")) return false
@@ -1730,7 +1739,7 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
             .put("user_agent", tab.userAgent())
             .put("private", tab.private)
         val err = BrowserNative.nativeDownload(json.toString())
-        if (err != null) snackbar(err, null, null) else snackbar(tr("Downloading {name}", "name" to name), tr("View")) { toApp("downloads") }
+        if (err != null) snackbar(err, null, null) else started(name)
     }
 
     /**

@@ -11,6 +11,9 @@
 use std::path::PathBuf;
 
 mod browser;
+// Not in the Google Play edition (crates/app/src/edition.rs).
+#[cfg(not(feature = "play"))]
+mod pagevideo;
 
 use egui_winit::winit::platform::android::activity::AndroidApp;
 use jni::objects::{JObject, JString, JValue};

@@ -5,7 +5,7 @@
 use jni::objects::{JObject, JString};
 
 /// A Java string argument as Rust's, "" for null.
-fn text(env: &mut jni::Env, s: &JString) -> jni::errors::Result<String> {
+pub(crate) fn text(env: &mut jni::Env, s: &JString) -> jni::errors::Result<String> {
     if s.is_null() {
         return Ok(String::new());
     }
@@ -13,7 +13,10 @@ fn text(env: &mut jni::Env, s: &JString) -> jni::errors::Result<String> {
 }
 
 /// Rust's string to Java's; `None` as null.
-fn java<'a>(env: &mut jni::Env<'a>, s: Option<String>) -> jni::errors::Result<JString<'a>> {
+pub(crate) fn java<'a>(
+    env: &mut jni::Env<'a>,
+    s: Option<String>,
+) -> jni::errors::Result<JString<'a>> {
     match s {
         Some(s) => env.new_string(s),
         None => Ok(JString::default()),

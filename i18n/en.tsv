@@ -616,7 +616,7 @@
 #. text in whereis.rs
 #. a download's server's round trip: {ms} a number of milliseconds, {reach} near, medium or far
 	about {ms} ms ({reach})	about {ms} ms ({reach})
-#. text in the Download video window; text in videophone.rs
+#. text in android/pagevideo.rs; text in the Download video window; text in videophone.rs
 #. in Download video beside the part's From and To: the part's size, estimated from the whole video's; {size} is "12.3 MB"
 #. a file size that is only an estimate, as a screen reader says it in the Download video window's list of qualities; {size} is "532 MB"
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
@@ -11207,6 +11207,18 @@ menubar	&Tasks	&Tasks
 #. menu bar title in the main window (menus, toolbar, Categories pane)
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menubar	&View	&View
+#. text in android/pagevideo.rs
+#. the phone's browser: Video found's sheet: a video to tap, whose quality isn't known
+page video	Download this video	Download this video
+#. text in android/pagevideo.rs
+#. the phone's browser: Video found's sheet, under a video that is being broadcast now, where another says its length
+page video	Live	Live
+#. text in android/pagevideo.rs
+#. the phone's browser: Video found's sheet, while MDM reads which qualities the page's videos have
+page video	Looking at this page's videos…	Looking at this page's videos…
+#. text in android/pagevideo.rs
+#. the phone's browser: Video found's sheet, under a video that can't be downloaded; DRM is the copy protection film services use
+page video	Protected by DRM: only its own site or app can play it. MDM can't download it.	Protected by DRM: only its own site or app can play it. MDM can't download it.
 #. text in preview.rs
 #. noun: title of the side pane beside the download list that shows the selected download's picture and details (#1368)
 pane	Preview	Preview

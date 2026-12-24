@@ -283,7 +283,7 @@ impl Caught {
 }
 
 /// A file name a page gave, as a name only: no folder in it, nothing a file system refuses.
-fn plain_name(name: &str) -> String {
+pub(crate) fn plain_name(name: &str) -> String {
     let last = name.rsplit(['/', '\\']).next().unwrap_or("");
     let cleaned: String = last
         .chars()
@@ -973,12 +973,17 @@ mod tests {
     /// browser's words, so it is translated: a text missing here shows in English.
     #[test]
     fn every_text_the_browser_shows_is_listed() {
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../android/app/src/main/java/com/misterdownloadmanager/android");
+        // Whole paths: tools/ci's tests find from them what these tests read.
+        let dirs = [
+            "../../android/app/src/main/java/com/misterdownloadmanager/android",
+            "../../android/app/src/full/java/com/misterdownloadmanager/android",
+            "../../android/app/src/play/java/com/misterdownloadmanager/android",
+        ]
+        .map(|d| std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(d));
         let json: serde_json::Value = serde_json::from_str(&texts_json()).unwrap();
         let listed = json.as_object().unwrap();
         let mut missing = Vec::new();
-        for entry in std::fs::read_dir(&dir).unwrap() {
+        for entry in dirs.iter().flat_map(|d| std::fs::read_dir(d).unwrap()) {
             let path = entry.unwrap().path();
             if path.extension().and_then(|e| e.to_str()) != Some("kt") {
                 continue;

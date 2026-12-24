@@ -227,6 +227,14 @@ class OtherJobs(unittest.TestCase):
             self.assertEqual(run(f).outputs()["android"], "true", f)
         self.assertEqual(run("crates/nmhost/src/main.rs").outputs()["android"], "false")
 
+    def test_the_browsers_texts_are_the_apps_tests(self):
+        # phonebrowser.rs reads the Kotlin of every edition.
+        for edition in ("main", "full", "play"):
+            f = f"android/app/src/{edition}/java/com/misterdownloadmanager/android/PageVideos.kt"
+            d = run(f)
+            self.assertIn("mdm-app", d.changed_crates, f)
+            self.assertEqual(d.outputs()["android"], "true", f)
+
     def test_phone_shots(self):
         # What the phone's screens show: the app, the Android project, the catalogs, the script.
         for f in ("crates/app/src/phonekit.rs", "crates/app/src/theme.rs", "crates/android/src/lib.rs",

@@ -187,7 +187,9 @@ try:
 except tree.ParseError:  # no file, or half of one
     sys.exit(1)
 for n in views.iter("node"):
-    if sys.argv[1] in (n.get("text"), n.get("content-desc")):
+    # Without the marks that set the direction (a size, a quality, in every language).
+    said = [re.sub("[\u2066-\u2069]", "", n.get(k) or "") for k in ("text", "content-desc")]
+    if sys.argv[1] in said:
         l, t, r, b = map(int, re.findall(r"-?\d+", n.get("bounds")))
         if r > l and b > t:
             print((l + r) // 2, (t + b) // 2)

@@ -8,8 +8,9 @@
 //! only with the app (`mdm_tools::freeze_helpers`). Every other build is the full one.
 //!
 //! Code that differs by edition asks here, never `cfg!(feature = "play")` itself, so the next
-//! difference is one more line here. One is also a `cfg` (`self_update`, build.rs): the full
-//! edition's updater on Android, whose code and texts the Play edition doesn't carry at all.
+//! difference is one more line here. Two are also a `cfg` (build.rs), Android's, whose code and
+//! texts the Play edition doesn't carry at all: the full edition's updater (`self_update`), and its
+//! browser's own look for a page's videos (`page_video`, android/pagevideo.rs).
 
 /// The Google Play edition ([`self`]).
 pub const PLAY: bool = cfg!(feature = "play");

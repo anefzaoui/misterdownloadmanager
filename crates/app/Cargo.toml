@@ -25,7 +25,7 @@ browser-connection = ["mdm-engine/browser-connection"]
 test-update = ["mdm-tools/test-update"]
 # The Android platform calls (src/android.rs) on this system too, for their tests:
 # `cargo test -p mdm-app --features android-core --lib android`.
-android-core = []
+android-core = ["dep:psl"]
 # The Android app's Google Play edition (edition.rs): no YouTube, no yt-dlp, no self-updating.
 # Its Gradle build turns it on for the `play` flavor; every other build is the full edition.
 play = []
@@ -87,6 +87,8 @@ brotli-decompressor = "6.2.0"
 # in the tree (resvg's SVG, the engine's dependencies).
 roxmltree = "0.20.0"
 regex = "1.13.1"
+# Android's (its own section below): here for `android-core`'s tests alone.
+psl = { version = "2.1.267", optional = true }
 # The preview pane's thumbnails on Linux (#1368): the freedesktop cache names them by their
 # file's address's MD5 (preview.rs); the engine's checksums already build it.
 md-5.workspace = true
@@ -188,6 +190,9 @@ security-framework = "3.7.0"
 # The phone's Download video sheet shows the video's thumbnail (videodlg.rs): the sites' JPEG
 # and WebP pictures decoded; both decoders already in the tree for Linux's preview pane.
 [target.'cfg(target_os = "android")'.dependencies]
+# Which hosts are one site's (android/pagevideo.rs): the public suffix list, already in the tree
+# (the ad blocker's); optional below for the tests on a computer.
+psl = "2.1.267"
 image = { workspace = true, features = ["jpeg", "webp"] }
 
 # Crash reports on Linux and macOS: thread and process ids, signals (unix.rs).

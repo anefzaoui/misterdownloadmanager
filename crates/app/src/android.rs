@@ -14,6 +14,9 @@ use std::time::Duration;
 
 pub mod handed;
 pub mod notices;
+// The videos of a page in the browser: not in the Google Play edition (build.rs, edition.rs).
+#[cfg(page_video)]
+pub mod pagevideo;
 // The full edition's own updater: not in the Google Play edition (build.rs, edition.rs).
 #[cfg(self_update)]
 pub mod selfupdate;

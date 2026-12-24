@@ -178,6 +178,11 @@ pub struct Command {
     /// opens with Part ticked, From this many seconds into the video (where its player was).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub video_part_from: Option<u32>,
+    /// With `video_page`, from the phone's own browser (android/pagevideo.rs): the quality chosen
+    /// there, which the Download video window starts on. Only inside MDM: never read from a
+    /// message, nor part of the automation API.
+    #[serde(skip)]
+    pub video_height: Option<u32>,
     /// From the browser's quality menu over a video (the button's click): look this video up
     /// with yt-dlp, off the window, and answer at once with a token to ask about it
     /// ([`api::VideoLookupAnswer`], `pending`). The browser's request context (`referer`,
