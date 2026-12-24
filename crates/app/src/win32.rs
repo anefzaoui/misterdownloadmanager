@@ -691,7 +691,7 @@ mod event_target_tests {
         // The only event loop of this test program (winit makes one per process).
         let mut builder = EventLoop::<eframe::UserEvent>::with_user_event();
         event_loop_hook()(&mut builder);
-        let event_loop = builder.with_any_thread(true).build().unwrap();
+        let mut event_loop = builder.with_any_thread(true).build().unwrap();
         assert!(
             CBT_HOOK.with(|h| h.get()).is_null(),
             "the hook goes once winit's window is made"
@@ -733,14 +733,15 @@ mod event_target_tests {
                 "still painted where it is"
             );
         }
-        the_wheel_reaches_a_popup_through_winit(event_loop);
+        the_wheel_reaches_a_popup_through_winit(&mut event_loop);
+        a_pointer_back_where_it_left_is_told(&mut event_loop);
     }
 
     /// [`event_loop_hook`] in winit's own loop (here, as a test program has only one): the wheel
     /// queued for a dialog while a popup is under the pointer is the popup's, once, and one
     /// queued for the popup itself too.
     fn the_wheel_reaches_a_popup_through_winit(
-        mut event_loop: egui_winit::winit::event_loop::EventLoop<eframe::UserEvent>,
+        event_loop: &mut egui_winit::winit::event_loop::EventLoop<eframe::UserEvent>,
     ) {
         use super::wheel_to_popup_tests::{Off, at, got};
         use egui_winit::winit::platform::pump_events::EventLoopExtPumpEvents;
@@ -757,6 +758,70 @@ mod event_target_tests {
         event_loop.pump_events(Some(std::time::Duration::ZERO), |_, _| {});
         let once = (popup.0 as isize, WM_MOUSEWHEEL, turn, over);
         assert_eq!(got(), [once, once]);
+    }
+
+    /// The pointer leaves a window and comes back to the very point it left from (a remote
+    /// desktop's jumps, #2728): winit says where it is again. It took that move for one of
+    /// Windows' spurious ones, and egui, which forgets the place as the pointer leaves, dropped
+    /// the next click: an open drop-down list stayed open.
+    fn a_pointer_back_where_it_left_is_told(
+        event_loop: &mut egui_winit::winit::event_loop::EventLoop<eframe::UserEvent>,
+    ) {
+        use super::wheel_to_popup_tests::at;
+        use egui_winit::winit::dpi::{PhysicalPosition, PhysicalSize};
+        use egui_winit::winit::event::{Event, WindowEvent};
+        use egui_winit::winit::platform::pump_events::EventLoopExtPumpEvents;
+        use egui_winit::winit::window::Window;
+        use windows_sys::Win32::UI::Controls::WM_MOUSELEAVE;
+        use windows_sys::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_MOUSEMOVE};
+        let title = format!("mdm pointer test {}", std::process::id());
+        let mut window: Option<Window> = None;
+        #[allow(deprecated)] // the closure form, as above
+        event_loop.pump_events(Some(std::time::Duration::ZERO), |_, target| {
+            window.get_or_insert_with(|| {
+                target
+                    .create_window(
+                        Window::default_attributes()
+                            .with_title(title.as_str())
+                            .with_visible(false)
+                            .with_position(PhysicalPosition::new(-24000, -24000))
+                            .with_inner_size(PhysicalSize::new(300, 200)),
+                    )
+                    .unwrap()
+            });
+        });
+        let window = window.expect("made in the loop's first event");
+        let hwnd = find_own_window(&title).expect("found by its title");
+        for (msg, place) in [
+            (WM_MOUSEMOVE, at(20, 10)),
+            (WM_MOUSELEAVE, 0),
+            (WM_MOUSEMOVE, at(20, 10)),
+        ] {
+            // SAFETY: a message posted to a window of this thread.
+            assert_ne!(unsafe { PostMessageW(hwnd, msg, 0, place) }, 0);
+        }
+        // Where the pointer is after each event; none: gone. (Windows may add a leave of its own:
+        // the real pointer isn't there.)
+        let mut told = Vec::new();
+        #[allow(deprecated)]
+        event_loop.pump_events(Some(std::time::Duration::ZERO), |event, _| {
+            let Event::WindowEvent { window_id, event } = event else {
+                return;
+            };
+            if window_id != window.id() {
+                return;
+            }
+            match event {
+                WindowEvent::CursorMoved { position, .. } => {
+                    told.push(Some((position.x as i32, position.y as i32)));
+                }
+                WindowEvent::CursorLeft { .. } => told.push(None),
+                _ => {}
+            }
+        });
+        told.dedup();
+        let here = Some((20, 10));
+        assert!(told.starts_with(&[here, None, here]), "told: {told:?}");
     }
 }
 
