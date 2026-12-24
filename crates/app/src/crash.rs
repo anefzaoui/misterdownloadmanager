@@ -1035,12 +1035,12 @@ fn computers_for(
         .max_by_key(|c| c.ends())
 }
 
-/// Watch the window's frames: a stretch of one (its logic or its UI) running past FREEZE_AFTER
-/// is reported once. Time the computer spent asleep isn't counted, nor the computer's time: the
-/// first minute after it woke ([`WAKE_GRACE`]), the first three of a start with the session
-/// (`at_login`, [`LOGIN_GRACE`]) and the first minute of a stall nobody could see, every window
-/// hidden and the window thread waiting ([`HIDDEN_GRACE`]), when a stall is logged, and reported
-/// only if it lasts past them. Nor are the waits between frames (no stretch runs then), nor the
+/// Watch the window's frames: a stretch of one (its logic, its UI or, on Windows, its showing:
+/// [`show_begin`]) running past FREEZE_AFTER is reported once. Time the computer spent asleep
+/// isn't counted, nor the computer's time: the first minute after it woke ([`WAKE_GRACE`]), the
+/// first three of a start with the session (`at_login`, [`LOGIN_GRACE`]) and the first minute of a
+/// stall nobody could see, every window hidden and the window thread waiting ([`HIDDEN_GRACE`]),
+/// when a stall is logged, and reported only if it lasts past them. Nor are the waits between frames (no stretch runs then), nor the
 /// time a system dialog runs on the window thread ([`dialog_from`]: macOS), nor the time the
 /// window thread is back in the system's event loop with a stretch open ([`loop_from`]: macOS),
 /// which are logged instead.

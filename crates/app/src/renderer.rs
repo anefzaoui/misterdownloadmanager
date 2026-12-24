@@ -1828,7 +1828,56 @@ pub fn remember_gl_froze(module: &str, seconds: u64, llvmpipe: bool) {
     let (way, name) = gl_way(llvmpipe);
     let details = format!("the window froze for {seconds} s inside {module} as {name} drew");
     tracing::warn!("{name} can't draw MDM here: {details}; passed over from the next start");
-    remember_failure(way, Why::FrozeInDriver, &details);
+    remember_freeze(way, &details);
+}
+
+/// The freeze this process remembered last, until the window answers again ([`forget_freeze`]).
+static FREEZE_NOTED: Mutex<Option<FreezeNote>> = Mutex::new(None);
+
+/// A freeze written to a way's file: what the file said before, and what it says since.
+struct FreezeNote {
+    file: std::path::PathBuf,
+    before: Option<String>,
+    ours: String,
+}
+
+impl FreezeNote {
+    /// The file as it was before the freeze, unless something else was written there since.
+    /// Whether it was put back.
+    fn undo(&self) -> bool {
+        let now = std::fs::read_to_string(&self.file).ok();
+        if now.as_deref() != Some(self.ours.as_str()) {
+            return false;
+        }
+        match &self.before {
+            Some(text) => std::fs::write(&self.file, text).is_ok(),
+            None => std::fs::remove_file(&self.file).is_ok(),
+        }
+    }
+}
+
+/// [`remember_failure`] for a freeze inside `way`'s driver, which can end by itself
+/// ([`forget_freeze`]).
+fn remember_freeze(way: Way, details: &str) {
+    let file = way.files().map(|(_, failed)| failed);
+    let read = |f: &std::path::PathBuf| std::fs::read_to_string(f).ok();
+    let before = file.as_ref().and_then(read);
+    remember_failure(way, Why::FrozeInDriver, details);
+    let ours = file.as_ref().and_then(read);
+    if let (Some(file), Some(ours), Ok(mut noted)) = (file, ours, FREEZE_NOTED.lock()) {
+        *noted = Some(FreezeNote { file, before, ours });
+    }
+}
+
+/// The window answers again after the freeze remembered last: a graphics reset or a driver's
+/// update held it, not a driver that can't draw MDM, so the next start draws as this one (#2729).
+/// The crash report's window calls it: the freeze is remembered as soon as its report is read,
+/// while the window may still be stuck, as a stuck MDM is often ended there.
+pub fn forget_freeze() {
+    let noted = FREEZE_NOTED.lock().ok().and_then(|mut n| n.take());
+    if noted.is_some_and(|n| n.undo()) {
+        tracing::info!("the window answers again: its freeze isn't held against the driver");
+    }
 }
 
 /// Where a frozen window thread's stack (its frames' modules, top first) shows it stuck inside
@@ -1998,7 +2047,7 @@ pub fn remember_d3d_froze(place: &str, seconds: u64) {
     let name = Way::Card.name();
     let details = format!("the window froze for {seconds} s inside {place} as {name} drew");
     tracing::warn!("{name} can't draw MDM here: {details}; passed over from the next start");
-    remember_failure(Way::Card, Why::FrozeInDriver, &details);
+    remember_freeze(Way::Card, &details);
 }
 
 /// MDM crashed inside the card maker's Direct3D 12 driver (the crash report's window read it from
@@ -2031,7 +2080,8 @@ fn gl_way(llvmpipe: bool) -> (Way, &'static str) {
 
 /// `MDM_TEST_GL_STALL=1` (off-screen test copies): once, a few seconds after the first frame
 /// drawn with OpenGL, the window stalls past the freeze watchdog's limit, as in a driver's
-/// present (#847's freezes), and the crash report's window takes it for one.
+/// present (#847's freezes), and the crash report's window takes it for one, until the window
+/// answers again ([`forget_freeze`]).
 fn stall_test() {
     static DONE: AtomicBool = AtomicBool::new(false);
     if !testing("MDM_TEST_GL_STALL")
@@ -4240,6 +4290,31 @@ mod tests {
         assert_eq!(plan(Some(api), None, NONE).watch, [card]);
         assert!(!plan(Some(Api::OpenGl), None, NONE).watched());
         assert!(!plan(Some(api), None, k(true, false, false)).watched());
+    }
+
+    /// #2729: a freeze that ended by itself leaves the way's file as it was before it: gone when
+    /// there was none, an earlier failure's text else, and what was written since stays.
+    #[test]
+    fn a_freeze_that_ended_is_taken_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("direct3d-failed.txt");
+        let note = |before: Option<&str>| super::FreezeNote {
+            file: file.clone(),
+            before: before.map(str::to_owned),
+            ours: "froze-in-driver\nthis one".to_owned(),
+        };
+        let write = |text: &str| std::fs::write(&file, text).unwrap();
+        write("froze-in-driver\nthis one");
+        assert!(note(None).undo());
+        assert!(!file.exists());
+        write("froze-in-driver\nthis one");
+        assert!(note(Some("lost-twice\nan earlier one")).undo());
+        assert_eq!(
+            std::fs::read_to_string(&file).unwrap(),
+            "lost-twice\nan earlier one"
+        );
+        assert!(!note(None).undo(), "another failure was written since");
+        assert!(file.exists());
     }
 
     /// A freeze's window thread inside Direct3D 12's driver (#807's stack), and not in the

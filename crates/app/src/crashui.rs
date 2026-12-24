@@ -235,6 +235,10 @@ struct Job {
 #[derive(Default)]
 struct Shared {
     made: Option<Made>,
+    /// The report's failure was remembered against a way of drawing ([`note_gl_failure`]).
+    noted: bool,
+    /// The window answered again since the freeze.
+    recovered: bool,
     /// Fetching the symbols: (bytes so far, total).
     fetching: Option<(u64, Option<u64>)>,
     /// The symbols couldn't be fetched (why).
@@ -354,7 +358,7 @@ fn prepare(job: &Job, shared: Arc<Mutex<Shared>>, ctx: egui::Context) {
         let made = report::make(dump.as_deref(), kind, notes.clone(), &data, &stores);
         // Once per report: noted again after the symbols, it would count as a second failure
         // in a row and be passed over twice as long (renderer.rs `remember`).
-        let noted = note_gl_failure(&made);
+        let noted = note_unless_recovered(&made, &shared);
         let missing = made
             .analysis
             .as_ref()
@@ -407,7 +411,7 @@ fn prepare(job: &Job, shared: Arc<Mutex<Shared>>, ctx: egui::Context) {
                 Ok(()) => {
                     let made = report::make(dump.as_deref(), kind, notes, &data, &stores);
                     if !noted {
-                        note_gl_failure(&made);
+                        note_unless_recovered(&made, &shared);
                     }
                     let payload = automatic(&made);
                     set(&shared, &ctx, |s| {
@@ -437,12 +441,38 @@ fn prepare(job: &Job, shared: Arc<Mutex<Shared>>, ctx: egui::Context) {
     });
 }
 
+/// [`note_gl_failure`], taken back when the window answered again meanwhile, and for that to be
+/// done when it does later ([`Shared::noted`]). Whether it was remembered.
+fn note_unless_recovered(made: &Made, shared: &Mutex<Shared>) -> bool {
+    let noted = note_gl_failure(made);
+    let recovered = shared.lock().is_ok_and(|mut s| {
+        s.noted |= noted;
+        s.recovered
+    });
+    if noted && recovered && made.kind == Kind::Freeze {
+        crate::renderer::forget_freeze();
+    }
+    noted
+}
+
+/// The window answered again: a freeze remembered against the graphics driver no longer is.
+fn note_recovered(shared: &Mutex<Shared>) {
+    let noted = shared.lock().is_ok_and(|mut s| {
+        s.recovered = true;
+        s.noted
+    });
+    if noted {
+        crate::renderer::forget_freeze();
+    }
+}
+
 /// A freeze while OpenGL drew, its window thread stuck inside OpenGL's driver (#847), or a crash
 /// while OpenGL drew, its crashed thread inside OpenGL's driver (#1659), and the same two while
 /// Direct3D 12 drew on a graphics card (#847, #3345, #3292): remembered, so the app's next start
 /// draws another way (renderer.rs; Windows only). Read from the stack's modules, which need no
 /// symbols, except a wait of wgpu's for the card ([`crate::renderer::d3d_wait_frame`]), known by
-/// its function's name once the symbols are there. Whether it was remembered.
+/// its function's name once the symbols are there. A freeze that ended by itself isn't: a graphics
+/// reset or a driver's update held the window (#2729). Whether it was remembered.
 fn note_gl_failure(made: &Made) -> bool {
     // Off-screen test copies: the app's own stall (MDM_TEST_GL_STALL=1) or, in a debug build,
     // crash (MDM_TEST_GL_CRASH=1) stands for a driver's.
@@ -487,6 +517,9 @@ fn d3d_failure(made: &Made, software_card: bool) -> Option<DriverFailure> {
         return None;
     }
     if let Some(thread) = made.frozen_window_thread() {
+        if made.notes.recovered {
+            return None;
+        }
         let place = crate::renderer::d3d_driver_frame(modules(thread)).or_else(|| {
             crate::renderer::d3d_wait_frame(
                 thread
@@ -529,6 +562,9 @@ fn gl_failure(made: &Made, stall: bool, crash: bool) -> Option<DriverFailure> {
         return None;
     }
     if let Some(thread) = made.frozen_window_thread() {
+        if made.notes.recovered {
+            return None;
+        }
         let test = stall.then_some("MDM_TEST_GL_STALL");
         let module = crate::renderer::gl_driver_frame(modules(thread), test)?;
         let seconds = made.notes.freeze.as_ref().map_or(0, |f| f.seconds);
@@ -585,6 +621,7 @@ impl eframe::App for ReportWindow {
         while let Ok(e) = self.events.try_recv() {
             if matches!(e, Event::Recovered) {
                 self.recovered = true;
+                note_recovered(&self.shared);
             }
         }
         // MDM's state is checked now and then (a frozen one may recover or be ended).
@@ -1360,6 +1397,14 @@ mod tests {
         assert_eq!(d3d_failure(&froze(NVIDIA_GL, wait), false), None);
         let own = Some("std::thread::functions::sleep()");
         assert_eq!(d3d_failure(&froze(card, own), false), None);
+        // #2729: over by the time its report is read, it isn't held against the driver.
+        let mut over = froze(card, wait);
+        over.notes.recovered = true;
+        assert_eq!(d3d_failure(&over, false), None);
+        let mut over = report(Kind::Freeze, NVIDIA_GL, &["nvoglv64.dll", mdm]);
+        assert!(gl_failure(&over, false, false).is_some());
+        over.notes.recovered = true;
+        assert_eq!(gl_failure(&over, false, false), None);
     }
 
     /// #3292: a crash inside the card maker's Direct3D 12 driver counts when the session drew
