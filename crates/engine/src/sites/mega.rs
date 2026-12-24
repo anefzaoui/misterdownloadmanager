@@ -228,6 +228,16 @@ impl Link {
     }
 }
 
+/// `url`, a folder's link or one in it, without its key: that opens everything in the folder, not
+/// only the file downloaded. None for any other address, a file's own link among them, whose key
+/// opens that file alone.
+pub(crate) fn without_folder_key(url: &Url) -> Option<Url> {
+    match parse(url)? {
+        link @ Link::Folder { key: Some(_), .. } => Some(link.address(url, false)),
+        _ => None,
+    }
+}
+
 /// The refusal of a MEGA address that isn't a file's before anything is asked: a folder, a link
 /// that came without its key, one protected by a password (its page opens it).
 pub(crate) fn not_a_file(url: &Url) -> Option<Refusal> {

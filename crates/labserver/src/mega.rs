@@ -57,7 +57,7 @@ pub mod kind {
     pub const LIMITED: char = 'q';
     /// The API itself says the limit is reached, for two hours.
     pub const LIMITED_API: char = 'l';
-    /// One bit of what is stored is wrong.
+    /// One bit of what is stored is wrong, and it comes slowly.
     pub const DAMAGED: char = 'x';
     /// The API says "try again" twice.
     pub const BUSY: char = 'b';
@@ -395,7 +395,7 @@ fn storage(shared: Arc<Shared>, mut entry: LogEntry, token: &str, part: Option<&
     }
     entry.body_len = to - from;
     let pace = match does {
-        kind::SHORT_LIVED | kind::SLOW | kind::LIMITED => Duration::from_millis(20),
+        kind::SHORT_LIVED | kind::SLOW | kind::LIMITED | kind::DAMAGED => Duration::from_millis(20),
         _ => Duration::ZERO,
     };
     shared.record(entry, 200, "file");

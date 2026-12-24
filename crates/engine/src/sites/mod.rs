@@ -143,6 +143,12 @@ pub fn without_key(url: &Url) -> Url {
     mega::parse(url).map_or_else(|| url.clone(), |link| link.address(url, false))
 }
 
+/// `url` without a key that opens more than the file it is for (a MEGA folder's, #2740): for what
+/// is made to be handed on. None when it holds none.
+pub fn without_shared_key(url: &Url) -> Option<Url> {
+    mega::without_folder_key(url)
+}
+
 /// `url` is a site's link to a file or a folder, though nothing in it says a file's type (a
 /// MEGA link, #2740).
 pub fn is_share_link(url: &Url) -> bool {

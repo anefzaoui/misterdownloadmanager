@@ -265,6 +265,20 @@ async fn a_damaged_file_fails_its_check() {
     assert!(!dir.path().join(mega::FILE_NAME).exists());
 }
 
+/// The same for a download stopped and resumed: it ends as failed, never as done.
+#[tokio::test]
+async fn a_damaged_file_fails_its_check_after_a_resume_too() {
+    let (_s, port) = server().await;
+    let dir = tempfile::tempdir().unwrap();
+    let link = mega::link(port, &mega::file("6M", kind::DAMAGED));
+    let state = stopped_at(&link, dir.path(), 700_001).await;
+    let (out, snap) = ended(Download::resume(state, Default::default(), opts()).unwrap()).await;
+    let err = out.unwrap_err();
+    assert!(matches!(err, Error::ChecksumMismatch("MEGA")), "{err}");
+    assert!(matches!(snap.state, State::Failed), "{:?}", snap.events);
+    assert!(!dir.path().join(mega::FILE_NAME).exists());
+}
+
 /// What MEGA refuses, each with its own words; an API that says "again" is asked again.
 #[tokio::test]
 async fn refusals_are_told_apart() {

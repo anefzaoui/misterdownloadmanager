@@ -214,6 +214,58 @@ fn headers_and_cookies_go_only_when_ticked() {
     assert_eq!(item.context.cookies.as_deref(), Some("sid=c00kie"));
 }
 
+/// A stopped download of the MEGA link `link`, exported: its description, and the package read and
+/// taken elsewhere.
+fn mega_package(link: &str, private: bool) -> (String, Incoming) {
+    let (here, there) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let mut src = stopped(here.path(), "report.bin", 300_000, &SEGS);
+    let state_file = state_path(&src.dest);
+    let mut state = ResumeState::load(&state_file).unwrap();
+    state.url = link.parse().unwrap();
+    state.write(&state_file).unwrap();
+    src.referer = Some(link.into());
+    src.page = Some(link.into());
+    src.private.headers = vec![("Referer".into(), link.into())];
+    let pkg = here.path().join("p.mdmpart");
+    exported(&src, private, &pkg);
+    let text = serde_json::to_string(&unpack(&pkg).0).unwrap();
+    let inc = read(&pkg).unwrap();
+    let dest = take(&inc, there.path(), &Copying::default()).unwrap();
+    let kept = ResumeState::load(&state_path(&dest)).unwrap();
+    assert_eq!(kept.segments, inc.state.segments, "its part goes along");
+    assert!(item(&inc, 7, dest).can_start());
+    (text, inc)
+}
+
+/// A MEGA file's own link goes along whole: its key opens that file alone, and without it nobody
+/// could go on (#2740).
+#[test]
+fn a_mega_files_key_goes_along() {
+    let link = format!("https://mega.nz/file/AbCdEf01#{}", "K".repeat(43));
+    let (_, inc) = mega_package(&link, false);
+    assert_eq!(inc.state.url.as_str(), link);
+}
+
+/// A MEGA folder's key opens everything in it: never in the package of one of its files, private
+/// data ticked or not, in either form of its links. The package still opens (#2740).
+#[test]
+fn a_mega_folders_key_never_goes_along() {
+    let key = "K".repeat(22);
+    for link in [
+        format!("https://mega.nz/folder/AbCdEf01#{key}/file/GhIjKl02"),
+        format!("https://mega.nz/#F!AbCdEf01!{key}?GhIjKl02"),
+    ] {
+        for private in [false, true] {
+            let (text, inc) = mega_package(&link, private);
+            assert!(!text.contains(&key), "{text}");
+            assert_eq!(
+                inc.state.url.as_str(),
+                "https://mega.nz/folder/AbCdEf01#/file/GhIjKl02"
+            );
+        }
+    }
+}
+
 /// A package cut short (a copy to a USB drive pulled out too early) is refused.
 #[test]
 fn a_package_cut_short_is_refused() {

@@ -288,6 +288,7 @@ fn manifest(src: &Source, state: &ResumeState, private: bool) -> Result<Vec<u8>,
         private: (private && !src.private.is_empty()).then(|| src.private.clone()),
     };
     let mut v = serde_json::to_value(&m).map_err(|e| Refused::Io(e.to_string()))?;
+    drop_shared_keys(&mut v);
     if !private && let Some(o) = v.as_object_mut() {
         o.remove("private");
         // `https://me:pw@host/...` in its address, the referrer or the page.
@@ -296,6 +297,22 @@ fn manifest(src: &Source, state: &ResumeState, private: bool) -> Result<Vec<u8>,
         }
     }
     serde_json::to_vec_pretty(&v).map_err(|e| Refused::Io(e.to_string()))
+}
+
+/// Every address in `v` without the key of a whole folder (MEGA's, #2740): the package is of one
+/// file, and made to be handed on. The part goes along; whoever goes on with it gives the link.
+fn drop_shared_keys(v: &mut Value) {
+    match v {
+        Value::String(s) => {
+            let url = url::Url::parse(s).ok();
+            if let Some(clean) = url.and_then(|u| mdm_engine::sites::without_shared_key(&u)) {
+                *s = clean.into();
+            }
+        }
+        Value::Array(a) => a.iter_mut().for_each(drop_shared_keys),
+        Value::Object(o) => o.values_mut().for_each(drop_shared_keys),
+        _ => {}
+    }
 }
 
 /// Progress of a copy beside the window: bytes done, and a stop asked.
