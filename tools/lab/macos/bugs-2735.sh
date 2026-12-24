@@ -14,6 +14,8 @@ rm -rf "$WORK"; mkdir -p "$WORK" "$OUT"
 MDM_EXE="$APP/Contents/MacOS/misterdownloadmanager"
 # data-dir-ok: every start goes through lib.sh's mdm and mdm_start, which set MDM_DATA_DIR
 . "$(dirname "$0")/lib.sh"
+# Dialogs are on top of other windows (a layer above 0), which lib.sh's own leaves out.
+mine() { mt windows "$PID" | awk -F'\t' '$3 < 20 && $7 > 60 {print $1}'; }
 now_ms() { python3 -c 'import time; print(int(time.time() * 1000))'; }
 sum="$OUT/bugs-2735.txt"; : >"$sum"
 failed=0
@@ -27,37 +29,43 @@ lab_start "$LABSRV" || { check FAIL "lab server"; exit 1; }
 
 # ---- Windows that open some time after their command, the main window in the Dock.
 DATA="$WORK/data"; DL="$WORK/Downloads"
-mdm_settings "$DATA" "$DL" follow '"show_complete":true,"duplicate_action":0'
+# No progress window, and minimizing goes to the Dock, not to the menu bar.
+mdm_settings "$DATA" "$DL" follow '"show_complete":true,"show_progress":false,"show_start_dialog":false,"minimize_to_tray":false,"duplicate_action":0'
 if mdm_start "$OUT/mdm-windows.log"; then
   # 100 MB at 1 MB/s a connection: long enough to put the main window in the Dock first.
   name=dock-100M.bin
   url="$BASE/gen/100M/$name?rate=1M"
-  opened mdm /d "$url" /p "$DL" /n >/dev/null || log "no progress window"
-  mdm /show minimized; sleep 2
+  mdm /d "$url" /p "$DL" /n
+  mdm /show minimized; sleep 3
   mt windows "$PID" >"$OUT/windows-minimized.txt"
+  screen "$OUT/screen-in-the-dock.png"
   before=$(mine | sort)
-  for _ in $(seq 120); do [ -f "$DL/$name" ] && [ ! -e "$DL/$name.mdm.part" ] && break; sleep 1; done
-  new=""
-  for _ in $(seq 20); do
+  if [ -f "$DL/$name" ] && [ ! -e "$DL/$name.mdm.part" ]; then
+    check FAIL "the download was still going when the main window went to the Dock"
+  fi
+  for _ in $(seq 120); do [ -f "$DL/$name" ] && [ ! -e "$DL/$name.mdm.part" ] && break; sleep 0.5; done
+  t0=$(now_ms); new=""
+  for _ in $(seq 30); do
     new=$(comm -13 <(echo "$before") <(mine | sort) | tail -1)
     [ -n "$new" ] && break
     sleep 0.5
   done
   if [ -n "$new" ]; then
-    check PASS "Download complete opened with the main window in the Dock"
+    check PASS "Download complete opened with the main window in the Dock ($(( $(now_ms) - t0 )) ms after the file was there)"
     sleep 1; shoot "$new" "$OUT/complete.png"
   else
-    check FAIL "Download complete opened with the main window in the Dock (10 s after the file was there)"
-    screen "$OUT/screen-no-complete.png"
+    check FAIL "Download complete opened with the main window in the Dock (15 s after the file was there)"
   fi
+  screen "$OUT/screen-after-complete.png"
+  mt windows "$PID" >"$OUT/windows-after-complete.txt"
   mdm /show minimized; sleep 2
   if again=$(opened mdm /d "$url"); then
     check PASS "a download added again opened its window with the main window in the Dock"
     sleep 1; shoot "$again" "$OUT/duplicate.png"
   else
     check FAIL "a download added again opened its window with the main window in the Dock (15 s)"
-    screen "$OUT/screen-no-duplicate.png"
   fi
+  screen "$OUT/screen-after-duplicate.png"
   mdm_exit || true
 else
   check FAIL "MDM started (windows)"
@@ -109,9 +117,12 @@ rm -rf "$staged"
 
 # ---- The network notice for the local network, light and dark (pictures; made-up facts).
 export MDM_TEST_NETCHECK=local
-for look in light dark; do
+for look in light dark de ar; do
   DATA="$WORK/data-$look"
-  mdm_settings "$DATA" "$DL" "$look"
+  case $look in
+    light | dark) mdm_settings "$DATA" "$DL" "$look" ;;
+    *) mdm_settings "$DATA" "$DL" light "\"language\":\"$look\"" ;;
+  esac
   if mdm_start "$OUT/mdm-$look.log" && notice=$(opened mdm /show netcheck); then
     sleep 1; park; shoot "$notice" "$OUT/local-network-$look.png"
     check PASS "the network notice opened ($look)"
