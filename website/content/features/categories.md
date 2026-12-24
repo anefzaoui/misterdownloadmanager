@@ -62,6 +62,12 @@ to show or hide it, and drag it where you want it. **Columns...** in that menu (
 Customize URL List...**) opens a window to choose them all and their order at once, from the
 keyboard too.
 
+## A toolbar with your buttons
+
+The version after 0.6.1 lets you choose the toolbar's buttons and their order: **View → Toolbar →
+Customize...**. Icons are large or small, with their text under them, beside them or not at all, and
+you can hide the whole toolbar. **Reset** in that window brings the standard one back.
+
 ## Make your own
 
 Right-click → **Add category** makes one for what you collect, say **Books** for `EPUB MOBI`:

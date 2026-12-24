@@ -79,6 +79,33 @@ const WATCH_AFTER: &[(&str, &str)] = &[
     ),
 ];
 
+/// View → Toolbar (toolbar.rs).
+const TOOLBAR: &[(&str, &str, How)] = &[
+    // i18n: Import settings: Toolbar: whether the toolbar shows (On / Off)
+    ("shown", crate::i18n::mark("Shown"), How::Plain),
+    // i18n: Import settings: Toolbar: small icons rather than large ones (On / Off)
+    ("small", crate::i18n::mark("Small icons"), How::Plain),
+    (
+        "text",
+        // i18n: Import settings: Toolbar: where a button's text is (Under the icons, Beside the icons, No text)
+        crate::i18n::mark("Button text"),
+        How::Words(
+            &[
+                ("under", crate::i18n::mark("Under the icons")),
+                ("beside", crate::i18n::mark("Beside the icons")),
+                ("none", crate::i18n::mark("No text")),
+            ],
+            false,
+        ),
+    ),
+    (
+        "buttons",
+        // i18n: Import settings: Toolbar: the buttons it shows, by name
+        crate::i18n::mark("Buttons"),
+        How::With(crate::toolbar::in_words),
+    ),
+];
+
 const PROXY_MODES: &[(&str, &str)] = &[
     ("0", crate::i18n::mark("No proxy/socks")),
     ("1", crate::i18n::mark("Use system settings")),
@@ -417,6 +444,12 @@ pub const NAMES: &[(&str, &str, How)] = &[
         // i18n: Import settings: View → Preview pane, shown or not
         crate::i18n::mark("Preview pane"),
         How::Plain,
+    ),
+    (
+        "toolbar",
+        // i18n: Import settings: the main window's toolbar (View → Toolbar): its buttons and their look
+        crate::i18n::mark("Toolbar"),
+        How::Fields(TOOLBAR),
     ),
     (
         "dark_mode_support",
