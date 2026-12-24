@@ -74,6 +74,12 @@ fn main() -> ExitCode {
             println!("fake_ytdlp: the thumbnail's checks ok");
             return ExitCode::SUCCESS;
         }
+        // `MDM_FAKE_ONLY=one_page`: only the videos of a page that is a list (#2731).
+        if std::env::var_os("MDM_FAKE_ONLY").is_some_and(|o| o == "one_page") {
+            one_page_checks(&me);
+            println!("fake_ytdlp: the checks of one page's videos ok");
+            return ExitCode::SUCCESS;
+        }
         private_cookie_checks(&me);
         proxy_checks(&me);
         held_output_checks(&me);
@@ -84,6 +90,7 @@ fn main() -> ExitCode {
         merge_checks(&me);
         container_checks(&me);
         list_checks(&me);
+        one_page_checks(&me);
         preloaded_checks(&me);
         engine_checks(&me);
         unmerged_checks(&me);
@@ -305,6 +312,16 @@ fn fake_ytdlp() -> ExitCode {
     if has("-J") && video.ends_with("v=members0000") {
         eprint!("{}", include_str!("fixtures/ytdlp-refusals/members.stderr"));
         return ExitCode::FAILURE;
+    }
+    // #2731: a page that is itself a list (`page.json` with entries), listed: a line for each.
+    if has("-j") && has("--flat-playlist") {
+        let page = std::fs::read_to_string(home.join("page.json")).expect("a page of videos");
+        let page: serde_json::Value = serde_json::from_str(&page).expect("json");
+        for mut entry in page["entries"].as_array().expect("entries").clone() {
+            entry["playlist_webpage_url"] = entry["webpage_url"].clone();
+            println!("{entry}");
+        }
+        return ExitCode::SUCCESS;
     }
     if has("-J") {
         // Each look-up counted beside the fake: the quality menu's is taken instead (A2).
@@ -1492,6 +1509,107 @@ fn fake_list(list: &str, whole: bool, items: Option<String>, quiet: bool) -> Exi
         }
     }
     ExitCode::SUCCESS
+}
+
+/// #2731: a page that is itself a list of videos, all with the page's own address (a Steam store
+/// page's trailers): listed, then the second and the third downloaded, each saves its own bytes;
+/// still its own once a new video at the top has moved them; and none once it is gone.
+fn one_page_checks(me: &Path) {
+    use mdm_labserver::{Config, LabServer, content};
+    use mdm_tools::playlist::Listing;
+    const SIZE: u64 = 1 << 20;
+    const PAGE_URL: &str = "https://store.example/app/105600/";
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let lab = rt.block_on(LabServer::start(Config::default())).unwrap();
+    // The videos `seeds`, in this order: their ids and titles count, as yt-dlp's for Steam.
+    let page = |seeds: &[u64]| {
+        let entries: Vec<_> = (1..)
+            .zip(seeds)
+            .map(|(place, seed)| {
+                serde_json::json!({
+                    "id": format!("105600-{place}"),
+                    "title": format!("A game video {place}"),
+                    "ext": "mp4",
+                    "webpage_url": PAGE_URL,
+                    "playlist_index": place,
+                    "thumbnail": format!("https://cdn.example/apps/{seed}/movie.jpg?t={place}"),
+                    "formats": [{"format_id": "18", "ext": "mp4", "protocol": "https",
+                        "filesize": SIZE, "vcodec": "avc1", "acodec": "mp4a", "height": 360,
+                        "url": lab.url(&format!("/gen/1M/v.mp4?seed={seed}"))}],
+                })
+            })
+            .collect();
+        serde_json::json!({"_type": "playlist", "title": "A game", "entries": entries}).to_string()
+    };
+    let tools = tempfile::tempdir().unwrap();
+    let exe = fake_in(me, tools.path());
+    let shows =
+        |seeds: &[u64]| std::fs::write(tools.path().join("page.json"), page(seeds)).unwrap();
+    let ends = Instant::now() + Duration::from_secs(120);
+    let download = |url: &str| {
+        let out = tempfile::tempdir().unwrap();
+        let engine = mdm_tools::streams::Engine {
+            handle: rt.handle().clone(),
+            opts: Default::default(),
+            named_over_https: false,
+        };
+        let job = VideoJob::start(
+            &exe,
+            url,
+            "18",
+            out.path(),
+            "Trailer",
+            None,
+            None,
+            None,
+            &Default::default(),
+            &Subs::default(),
+            Some(engine),
+        )
+        .expect("started");
+        loop {
+            let p = job.progress();
+            match &p.state {
+                State::Running => {}
+                State::Done(file) => return Ok(std::fs::read(file).unwrap()),
+                State::Failed(e) => return Err(e.clone()),
+                other => panic!("{other:?}"),
+            }
+            assert!(Instant::now() < ends, "still running: {:?}", log_of(&p));
+            // sleep-ok: a pause between polls, bounded by the deadline above.
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    };
+    let bytes = |seed: u64| {
+        let mut b = vec![0; SIZE as usize];
+        content::fill(seed, 0, &mut b);
+        b
+    };
+
+    shows(&[1, 2, 3]);
+    let list = Listing::start(&exe, PAGE_URL, &Default::default(), 1, None).unwrap();
+    while !list.progress().done {
+        assert!(Instant::now() < ends, "still listing");
+        // sleep-ok: a pause between polls, bounded by the deadline above.
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let listed = list.entries_from(0);
+    assert_eq!(listed.len(), 3, "{:?}", list.progress());
+    // As listed, then with a new video at the top.
+    for seeds in [&[1, 2, 3][..], &[9, 1, 2, 3]] {
+        shows(seeds);
+        for seed in [2, 3] {
+            let saved = download(&listed[seed as usize - 1].url).expect("saved");
+            assert!(
+                saved == bytes(seed),
+                "video {seed} of {seeds:?} saved another's bytes"
+            );
+        }
+    }
+    // The second gone, the third in its place.
+    shows(&[1, 3]);
+    let e = download(&listed[1].url).expect_err("another video saved");
+    assert!(e.contains("Add the page again"), "{e}");
 }
 
 /// What the fake MP4s start with (not MPEG-TS): not counted as what they play.
