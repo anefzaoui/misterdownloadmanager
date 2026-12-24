@@ -4348,6 +4348,18 @@ impl App {
         it.status == Status::Complete && !it.moved_away && self.missing.no_file(&it.dest)
     }
 
+    /// What Share hands over of downloads `ids` (#2736: every one picked, not only a single one):
+    /// the finished ones' files, in their order, each with whether it was moved away.
+    fn to_share(&self, ids: &[u64]) -> Vec<(PathBuf, bool)> {
+        // As it was: only when exactly one is picked.
+        let one = ids.first().filter(|_| ids.len() == 1);
+        one.into_iter()
+            .filter_map(|id| self.item(*id))
+            .filter(|i| i.status == Status::Complete)
+            .map(|i| (i.dest.clone(), i.moved_away))
+            .collect()
+    }
+
     /// The files of the downloads a menu on `target` acts on (the selection's, with None), looked
     /// at again beside the window as it opens: its entries follow the answer (#3674).
     fn recheck_chosen(&self, target: Option<u64>) {
@@ -14631,7 +14643,7 @@ impl App {
         }
     }
 
-    /// `target`: the right-clicked download, if any. Stop, Resume, Remove and the queue
+    /// `target`: the right-clicked download, if any. Stop, Resume, Remove, Share and the queue
     /// commands act on every selected download (or the right-clicked one outside the
     /// selection); the others on one download.
     fn run(&mut self, cmd: Cmd, target: Option<u64>, ctx: &egui::Context) {
@@ -14982,11 +14994,7 @@ impl App {
                     dialogs::preview_download(&file, link.is_some());
                 }
             }
-            Cmd::ShareFile => {
-                if let Some(d) = dest {
-                    dialogs::share_download(&d, moved_away);
-                }
-            }
+            Cmd::ShareFile => dialogs::share_downloads(self.to_share(&many)),
             Cmd::OpenFolder => {
                 if let Some(d) = dest {
                     dialogs::show_download_in_folder(&d, moved_away);
@@ -31448,6 +31456,39 @@ mod delete_missing_tests {
             !app.settings.confirm_delete,
             "confirm_delete setting unchanged"
         );
+    }
+
+    /// #2736: Share with several downloads picked did nothing: it took the picked one only when
+    /// there was exactly one. It hands over every finished one's file that is there.
+    #[test]
+    fn share_takes_every_finished_download_picked() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = |name: &str| dir.path().join(name);
+        for name in ["a.jpg", "b.jpg", "moved-back.mp4", "half.bin"] {
+            std::fs::write(at(name), b"ok").unwrap();
+        }
+        std::fs::create_dir(at("torrent")).unwrap();
+        let mut app = app_with_items(
+            vec![
+                make_item(1, at("a.jpg"), Status::Complete, false),
+                make_item(2, at("gone.jpg"), Status::Complete, false),
+                make_item(3, at("half.bin"), Status::Stopped, false),
+                make_item(4, at("b.jpg"), Status::Complete, false),
+                make_item(5, at("moved-back.mp4"), Status::Complete, true),
+                make_item(6, at("torrent"), Status::Complete, false),
+            ],
+            true,
+        );
+        app.selection.set_many(&[1, 2, 3, 4, 5, 6]);
+        let picked = app.to_share(&app.targets(None));
+        assert_eq!(
+            dialogs::shareable(&picked),
+            [at("a.jpg"), at("b.jpg"), at("moved-back.mp4")]
+        );
+        // One picked, or a menu on a download outside the selection: that one.
+        app.selection.set(4);
+        assert_eq!(app.to_share(&app.targets(None)), [(at("b.jpg"), false)]);
+        assert_eq!(app.to_share(&app.targets(Some(1))), [(at("a.jpg"), false)]);
     }
 
     #[test]
