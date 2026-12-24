@@ -2055,6 +2055,8 @@ pub struct App {
     list_view: View,
     /// The download Move/Rename's dialog is for (winui::start_pick answers later).
     move_rename_for: Option<u64>,
+    /// Its Save As box asked about replacing the file it answered with (set on the box's thread).
+    move_rename_replaces: Arc<std::sync::atomic::AtomicBool>,
     /// The torrent (its info hash) whose .torrent Save .torrent file as... saves (winui::start_pick
     /// answers later).
     save_torrent_for: Option<String>,
@@ -3560,6 +3562,7 @@ impl App {
             menubar_at: 0,
             toolbar_at: 0,
             move_rename_for: None,
+            move_rename_replaces: Default::default(),
             save_torrent_for: None,
             phone_move: None,
             move_many_for: Vec::new(),
@@ -9870,8 +9873,15 @@ impl App {
     /// Move a download to `target` (its name too, from Save As): a finished file moves beside
     /// the window, after the moves asked before it (`mover.rs`), `target` held from now on; one
     /// of MDM's own engine that isn't finished takes its part file and resume state along
-    /// (#1739); another not started just takes the new place. A failure says why.
+    /// (#1739); another not started just takes the new place. A failure says why. A file at
+    /// `target` is never replaced: the moved one is numbered beside it.
     fn start_move(&mut self, id: u64, target: PathBuf) {
+        self.start_move_over(id, target, false);
+    }
+
+    /// [`Self::start_move`]; `replace`: the user was asked about the file at `target` and agreed
+    /// to replace it.
+    fn start_move_over(&mut self, id: u64, target: PathBuf, replace: bool) {
         if self.mover.is_moving(id) {
             return;
         }
@@ -9919,6 +9929,7 @@ impl App {
             id,
             from,
             to: target,
+            replace,
             hold,
             around: torrent_around(torrent),
         }]);
@@ -20232,7 +20243,8 @@ impl App {
         if let Some(target) = winui::picked(ctx, "app-move-rename")
             && let Some(id) = self.move_rename_for.take()
         {
-            self.start_move(id, target);
+            let replace = (self.move_rename_replaces).load(std::sync::atomic::Ordering::Relaxed);
+            self.start_move_over(id, target, replace);
         }
         if let Some(dir) = winui::picked(ctx, "app-move-many") {
             let ids = std::mem::take(&mut self.move_many_for);
@@ -21055,15 +21067,23 @@ impl App {
             return;
         }
         self.move_rename_for = Some(id);
+        let replaces = self.move_rename_replaces.clone();
+        replaces.store(false, std::sync::atomic::Ordering::Relaxed);
         winui::start_pick(&self.ui_ctx, "app-move-rename", move || {
             // Off-screen test runs have no Save As box to answer: that folder, the same name.
             if let Some(dir) = std::env::var_os("MDM_TEST_MOVE_TO") {
                 return Some(PathBuf::from(dir).join(&name));
             }
-            crate::winui::file_dialog(&title)
+            let picked = crate::winui::file_dialog(&title)
                 .set_directory(from)
                 .set_file_name(name)
-                .save_file()
+                .save_file()?;
+            // The box asked "Replace?" about a file that is there before it answered with it.
+            replaces.store(
+                winui::replaces_picked(&picked, &picked),
+                std::sync::atomic::Ordering::Relaxed,
+            );
+            Some(picked)
         });
     }
 
@@ -31809,6 +31829,12 @@ mod move_unfinished_tests {
         let numbered = root.path().join("b (1).bin");
         assert_eq!(get(&app, 1).dest, numbered);
         assert_eq!(std::fs::read(&numbered).unwrap(), b"a");
+        // Asked, and agreed: replaced.
+        app.start_move_over(1, b.clone(), true);
+        until_all_moved(&mut app);
+        assert_eq!(get(&app, 1).dest, b);
+        assert_eq!(std::fs::read(&b).unwrap(), b"a");
+        assert!(!numbered.exists());
     }
 
     /// A finished file's move that lands after its row was taken off the list, or changed, is
