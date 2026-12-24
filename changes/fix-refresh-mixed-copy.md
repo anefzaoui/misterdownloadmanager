@@ -6,4 +6,5 @@
   before it goes on, and says the file changed on the server when they differ. Up to 8 MB is
   compared whole; of more, 4 MB in places spread over it, so a copy that differs in only a few
   bytes can still pass there. Before, such a copy passed for the same file whatever the size, and
-  the finished file could hold parts of both.
+  the finished file could hold parts of both. When a site's links keep ending before the
+  comparison does, the download stops and says that the link has expired.

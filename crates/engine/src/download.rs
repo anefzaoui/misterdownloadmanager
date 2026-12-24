@@ -2756,13 +2756,25 @@ struct Ctx {
     probe_answered: Option<std::time::Instant>,
 }
 
+/// How many comparisons with new addresses (`compare_kept`) are begun while nothing new gets on
+/// the disk. A site may give links that each end before the comparison does: without an end to it
+/// the download asked for link after link for ever.
+const COMPARISONS: u32 = 5;
+
 /// How far a comparison with a new address (`compare_kept`) got: a connection that takes it over
-/// after a failure goes on there.
+/// after a failure goes on there, and so does the next address when it gives the same copy.
 struct Comparing {
     /// The target's generation.
     generation: u64,
     /// The pieces left, the next one last.
     left: Vec<(u64, u64)>,
+    /// The marks every answer compared so far carried: the copy they came from. Empty when they
+    /// had none, or not the same ones. None: no answer yet.
+    marks: Option<Validators>,
+    /// The bytes on disk when it began.
+    on_disk: u64,
+    /// The comparisons begun with this much on disk, this one included.
+    begun: u32,
     /// It is another copy: the connections that waited for the outcome don't ask again.
     differs: bool,
 }
@@ -2777,6 +2789,9 @@ struct Vouched {
     /// `per_node_etag`): they tell nothing of the bytes on disk until those were compared, and
     /// aren't saved before.
     doubtful: bool,
+    /// The marks of the copy a comparison last found the same (empty: it had none): the next
+    /// address that gives that copy isn't compared again.
+    marks: Validators,
 }
 
 impl Vouched {
@@ -2786,6 +2801,7 @@ impl Vouched {
             generation: u64::from(known),
             bytes_from: from,
             doubtful: false,
+            marks: Validators::default(),
         }
     }
 }
@@ -2908,6 +2924,15 @@ impl Ctx {
 
     fn target(&self) -> Target {
         self.target.lock().unwrap().clone()
+    }
+
+    /// The download's own address now, when `target` is one it had before.
+    fn newest(&self, target: &Target) -> Target {
+        let now = self.target.lock().unwrap();
+        match now.generation > target.generation {
+            true => now.clone(),
+            false => target.clone(),
+        }
     }
 
     /// Where connection `id` fetches its next part (#1693): None for the download's own
@@ -3139,14 +3164,16 @@ impl Ctx {
     }
 
     /// The copy at `target` is the download's file; its answer came from `at` (after redirects).
-    fn vouch(&self, target: &Target, at: &Url) {
+    /// `marks`: its marks, when a comparison said so.
+    fn vouch(&self, target: &Target, at: &Url, marks: Option<Validators>) {
         let mut v = self.vouched.lock().unwrap();
         if v.generation <= target.generation {
-            *v = Vouched {
-                generation: target.generation + 1,
-                bytes_from: Some(at.clone()),
-                doubtful: false,
-            };
+            v.generation = target.generation + 1;
+            v.bytes_from = Some(at.clone());
+            v.doubtful = false;
+            if let Some(marks) = marks {
+                v.marks = marks;
+            }
         }
     }
 
@@ -3156,6 +3183,9 @@ impl Ctx {
     fn may_tell(&self, target: &Target) -> bool {
         {
             let vouched = self.vouched.lock().unwrap();
+            if vouched.marks != Validators::default() {
+                return true;
+            }
             if vouched.doubtful {
                 return false;
             }
@@ -3169,9 +3199,11 @@ impl Ctx {
 
     /// Whether an answer from a new address is of the download's file: it came from the address
     /// the bytes on disk came from (an address that redirects may lead elsewhere now), or it
-    /// carries the file's marks (`same_marks`).
+    /// carries the file's marks (`same_marks`) or those of the copy a comparison found the same.
     fn tells_same(&self, answer: &PartAnswer) -> bool {
-        answer.same || self.holds_from(&answer.at)
+        answer.same
+            || self.holds_from(&answer.at)
+            || (self.vouched.lock().unwrap().marks).same_copy(&answer.marks)
     }
 
     /// Whether the bytes on disk came from `at`, where an answer came from.
@@ -7737,17 +7769,20 @@ async fn request(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Result<Body,
         ctx.answered_in(asked.elapsed());
         return Ok(body);
     }
-    if !ctx.vouched(target) {
-        if ctx.may_tell(target) {
-            let answer = request_part(ctx, target, from, to).await?;
-            if ctx.tells_same(&answer) {
-                ctx.vouch(target, &answer.at);
-                return Ok(answer.body);
-            }
-        }
-        compare_kept(ctx, target).await?;
+    // Another connection may have found the address ended and gone on to the next one.
+    let target = ctx.newest(target);
+    if ctx.vouched(&target) {
+        return Ok(request_part(ctx, &target, from, to).await?.body);
     }
-    Ok(request_part(ctx, target, from, to).await?.body)
+    if ctx.may_tell(&target) {
+        let answer = request_part(ctx, &target, from, to).await?;
+        if ctx.tells_same(&answer) {
+            ctx.vouch(&target, &answer.at, None);
+            return Ok(answer.body);
+        }
+    }
+    let target = compare_kept(ctx, target).await?;
+    Ok(request_part(ctx, &target, from, to).await?.body)
 }
 
 /// Compare what is on disk with the copy at `target`, a new address whose server gives nothing
@@ -7763,56 +7798,88 @@ async fn request(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Result<Body,
 /// that limits connections has no more of them than it had. A failure is the connection's, tried
 /// again as any; what was compared until then isn't asked again, and counts as progress
 /// (`Ctx::compared`), so a line that cuts every answer short still gets there.
-async fn compare_kept(ctx: &Ctx, target: &Target) -> Result<(), Error> {
+///
+/// An address may end before the comparison does (a file host's link good for a while). The next
+/// one goes on with it only when its answer carries the marks all the answers before carried: the
+/// same copy. Else it begins again, for what was compared says nothing of another copy, and so at
+/// most [`COMPARISONS`] times while nothing new gets on the disk; then the download stops, its
+/// link expired.
+///
+/// The target compared: the download's newest, when another connection went on from `target`.
+async fn compare_kept(ctx: &Ctx, target: Target) -> Result<Target, Error> {
     let mut comparing = ctx.comparing.lock().await;
-    if ctx.vouched(target) {
-        return Ok(());
+    let target = ctx.newest(&target);
+    if ctx.vouched(&target) {
+        return Ok(target);
     }
     if ctx.cancel.is_cancelled() {
         return Err(Error::Cancelled);
     }
-    let host = target.url.host_str().unwrap_or("?");
-    let mut left = match comparing.take() {
-        Some(c) if c.generation == target.generation && c.differs => {
-            *comparing = Some(c);
-            return Err(Error::FileChanged);
-        }
-        Some(c) if c.generation == target.generation => c.left,
-        _ => {
+    let generation = target.generation;
+    let before = comparing.take();
+    if before
+        .as_ref()
+        .is_some_and(|c| c.generation == generation && c.differs)
+    {
+        *comparing = before;
+        return Err(Error::FileChanged);
+    }
+    let mut c = match before {
+        Some(c) if c.generation == generation && !c.left.is_empty() => c,
+        before => {
             let saved = ctx.shared.with_planner(|p| p.save());
-            let mut pieces = crate::kept::pieces(&saved, ctx.opts.cap());
-            if !pieces.is_empty() {
-                ctx.shared.event(format!(
-                    "Nothing {host} says tells whether its copy is this file: comparing {} of the {} on disk with it",
-                    disk::human(pieces.iter().map(|(from, to)| to - from).sum()),
-                    disk::human(saved.iter().map(|s| s.cursor - s.start).sum()),
-                ));
+            let on_disk = saved.iter().map(|s| s.cursor - s.start).sum();
+            match before.filter(|c| on_disk <= c.on_disk) {
+                Some(c)
+                    if !c.left.is_empty()
+                        && c.marks
+                            .as_ref()
+                            .is_some_and(|m| *m != Validators::default()) =>
+                {
+                    c
+                }
+                c => begin_comparing(ctx, &target, &saved, on_disk, c.map_or(0, |c| c.begun)),
             }
-            pieces.reverse();
-            pieces
         }
     };
     let mut at = target.url.clone();
     let result = loop {
-        let Some((from, to)) = left.last().copied() else {
+        if c.begun > COMPARISONS && !c.left.is_empty() {
+            break Err(Error::LinkExpired);
+        }
+        let Some((from, to)) = c.left.last().copied() else {
             break Ok(());
         };
-        match compare_piece(ctx, target, from, to).await {
+        // Another address than the pieces before were compared with: the same copy?
+        let same_as = c.marks.as_ref().filter(|_| c.generation != generation);
+        match compare_piece(ctx, &target, from, to, same_as).await {
             // Told by the answer itself.
             Ok(Compared::Known(from_there)) => {
                 at = from_there;
+                c.marks = None;
                 break Ok(());
+            }
+            Ok(Compared::Another) => {
+                let saved = ctx.shared.with_planner(|p| p.save());
+                c = begin_comparing(ctx, &target, &saved, c.on_disk, c.begun);
             }
             Ok(Compared::Same {
                 upto,
                 from_there,
+                marks,
                 ended,
             }) => {
                 at = from_there;
+                c.generation = generation;
+                c.marks = Some(match c.marks.take() {
+                    None => marks,
+                    Some(m) if m.same_copy(&marks) => m,
+                    Some(_) => Validators::default(),
+                });
                 ctx.compared.fetch_add(upto - from, Ordering::Relaxed);
-                left.pop();
+                c.left.pop();
                 if upto < to {
-                    left.push((upto, to));
+                    c.left.push((upto, to));
                 }
                 if let Err(e) = ended {
                     break Err(e);
@@ -7821,46 +7888,91 @@ async fn compare_kept(ctx: &Ctx, target: &Target) -> Result<(), Error> {
             Err(e) => {
                 if matches!(e, Error::FileChanged) {
                     ctx.shared.event(format!(
-                        "The copy at {host} is another one: it differs from what is on disk"
+                        "The copy at {} is another one: it differs from what is on disk",
+                        target.url.host_str().unwrap_or("?")
                     ));
+                    c.generation = generation;
+                    c.differs = true;
                 }
                 break Err(e);
             }
         }
     };
-    match result {
-        // Nothing of this comparison stays: another copy met at this address later
-        // (`other_server_copy`) is compared from the start.
-        Ok(()) => ctx.vouch(target, &at),
-        Err(ref e) => {
-            *comparing = Some(Comparing {
-                generation: target.generation,
-                left,
-                differs: matches!(e, Error::FileChanged),
-            })
-        }
+    if result.is_ok() {
+        ctx.vouch(&target, &at, c.marks.clone());
+        // Nothing of this comparison stays but how many were begun: another copy met at this
+        // address later (`other_server_copy`) is compared from the start.
+        c.left.clear();
     }
-    result
+    *comparing = Some(c);
+    result.map(|()| target)
+}
+
+/// The comparison of what is `saved` with the copy at `target`, from the start, after `begun`
+/// others with as much on the disk.
+fn begin_comparing(
+    ctx: &Ctx,
+    target: &Target,
+    saved: &[crate::planner::SavedSegment],
+    on_disk: u64,
+    begun: u32,
+) -> Comparing {
+    let host = target.url.host_str().unwrap_or("?");
+    let mut left = crate::kept::pieces(saved, ctx.opts.cap());
+    left.reverse();
+    if begun == COMPARISONS && !left.is_empty() {
+        ctx.shared.event(format!(
+            "The addresses of {host} end before what is on disk was compared with their copy ({begun} tries): a fresh one is needed"
+        ));
+    } else if begun < COMPARISONS && !left.is_empty() {
+        ctx.shared.event(format!(
+            "Nothing {host} says tells whether its copy is this file: comparing {} of the {} on disk with it",
+            disk::human(left.iter().map(|(from, to)| to - from).sum()),
+            disk::human(on_disk),
+        ));
+    }
+    Comparing {
+        generation: target.generation,
+        left,
+        marks: None,
+        on_disk,
+        begun: begun.saturating_add(1),
+        differs: false,
+    }
 }
 
 /// What [`compare_piece`] found.
 enum Compared {
     /// The answer, from this address, tells by itself that it is the download's file.
     Known(Url),
+    /// The answer comes from another copy than the pieces compared before; none of it was read.
+    Another,
     /// The bytes up to `upto` are those on disk; `ended`: why the answer stopped there, if that
     /// is before the piece's end.
     Same {
         upto: u64,
         from_there: Url,
+        /// What the answer says its copy is.
+        marks: Validators,
         ended: Result<(), Error>,
     },
 }
 
 /// One piece `[from, to)` of [`compare_kept`]: what arrives of it is compared, all of it or not.
-async fn compare_piece(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Result<Compared, Error> {
+/// `same_as`: the marks of the copy the pieces before were compared with, at another address.
+async fn compare_piece(
+    ctx: &Ctx,
+    target: &Target,
+    from: u64,
+    to: u64,
+    same_as: Option<&Validators>,
+) -> Result<Compared, Error> {
     let mut answer = request_part(ctx, target, from, to).await?;
     if ctx.tells_same(&answer) {
         return Ok(Compared::Known(answer.at));
+    }
+    if same_as.is_some_and(|m| !m.same_copy(&answer.marks)) {
+        return Ok(Compared::Another);
     }
     let _ours = crate::hosts::OwnConnection::open(&crate::hosts::server_of(&target.url));
     let want = (to - from) as usize;
@@ -7903,6 +8015,7 @@ async fn compare_piece(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Result
     Ok(Compared::Same {
         upto: from + got as u64,
         from_there: answer.at,
+        marks: answer.marks,
         ended,
     })
 }
@@ -7912,6 +8025,8 @@ struct PartAnswer {
     body: Body,
     /// It carries the marks of the download's file (`Ctx::same_marks`).
     same: bool,
+    /// Its copy's own marks.
+    marks: Validators,
     /// Where it came from, after redirects.
     at: Url,
 }
@@ -7929,6 +8044,7 @@ async fn request_part(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Result<
                 Ok(PartAnswer {
                     body: Body::Ftp(t),
                     same: false,
+                    marks: Validators::default(),
                     at: target.url.clone(),
                 })
             }
@@ -8107,6 +8223,7 @@ async fn request_part(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Result<
     Ok(PartAnswer {
         body,
         same,
+        marks: marks_of(&head),
         at: head.url,
     })
 }
@@ -8543,6 +8660,19 @@ fn per_node_etag(ctx: &Ctx, target: &Target, sent: Option<&HeaderValue>, resp: &
     same
 }
 
+/// The validators and digests an answer carries.
+fn marks_of(resp: &Head) -> Validators {
+    Validators {
+        digests: digests_of(&resp.headers),
+        ..Validators::from_response(
+            header_str(&resp.headers, header::ETAG),
+            header_str(&resp.headers, header::LAST_MODIFIED),
+            header_str(&resp.headers, header::DATE),
+            resp.url.host_str(),
+        )
+    }
+}
+
 /// A full answer from a server other than the one the download's validators came from (its
 /// address moved: Rapidgator's fresh link may be on another of its servers, whose copy of the
 /// file has its own ETag and date), with the file's length and validators of its own: that
@@ -8551,15 +8681,7 @@ fn per_node_etag(ctx: &Ctx, target: &Target, sent: Option<&HeaderValue>, resp: &
 fn other_server_copy(ctx: &Ctx, resp: &Head) -> bool {
     let mut v = ctx.validators.lock().unwrap();
     let host = resp.url.host_str();
-    let theirs = Validators {
-        digests: digests_of(&resp.headers),
-        ..Validators::from_response(
-            header_str(&resp.headers, header::ETAG),
-            header_str(&resp.headers, header::LAST_MODIFIED),
-            header_str(&resp.headers, header::DATE),
-            host,
-        )
-    };
+    let theirs = marks_of(resp);
     let same = is_other_server_copy(&v, &theirs, &resp.url, resp.len == Some(ctx.size));
     if same {
         ctx.shared.event(format!(

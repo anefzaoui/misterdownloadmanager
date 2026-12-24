@@ -248,6 +248,18 @@ impl Validators {
         same
     }
 
+    /// Whether the marks of two answers say one copy: the same digest, else the same ETag, else
+    /// the same date when one of the two has no ETag. Marks that aren't there say nothing.
+    pub(crate) fn same_copy(&self, theirs: &Validators) -> bool {
+        if let Some(same) = self.same_digest(&theirs.digests) {
+            return same;
+        }
+        match (&self.etag, &theirs.etag) {
+            (Some(a), Some(b)) => a == b,
+            _ => self.last_modified.is_some() && self.last_modified == theirs.last_modified,
+        }
+    }
+
     /// The `If-Range` value for a request to `host`: the ETag only to the host that issued it,
     /// else the date; none once copies under other validators are known to be the same file
     /// (`same_dates`, `same_etags`), which an `If-Range` by one of them would have answered in

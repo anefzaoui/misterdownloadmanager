@@ -87,7 +87,10 @@ answer, which costs nothing (`Ctx::same_marks`), else by comparing what is on di
 another on one connection. A difference fails as `FileChanged`. It can't find one that falls between
 the places, or in what isn't on disk yet; only a checksum can. An address is told once a run: one
 that redirects each request, and changes where it leads between two of them, has only the 64 bytes
-before each part compared after that.
+before each part compared after that. When the address ends before the comparison does, the next one
+goes on with it if its answers carry the same digest, ETag or date as those before, and else begins
+again: at most `COMPARISONS` times while nothing new gets on the disk, then the download stops as
+`LinkExpired`, so links that each last a moment can't be asked for without end.
 
 A download's first request (`get`) follows redirects and the pages that lead on to a file by
 themselves (a waiting page's refresh). Sites whose links aren't the file's address have a module
