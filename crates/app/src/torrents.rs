@@ -23,6 +23,10 @@ use crate::torrentsleft::{Record, Turn};
 pub struct TorrentSpec {
     /// The info hash, 40 hex digits; the .torrent itself is in [`torrent_file`].
     pub hash: String,
+    /// Added from a magnet link, not a .torrent file (its row's address is a magnet link either
+    /// way). False on rows added before this was kept.
+    #[serde(default)]
+    pub from_magnet: bool,
     /// The chosen files (indexes into the torrent's list); None: all of them.
     pub files: Option<Vec<usize>>,
     /// Where its files go (a multi-file torrent's own folder included).
@@ -3513,6 +3517,7 @@ mod tests {
 
     fn a_spec() -> TorrentSpec {
         TorrentSpec {
+            from_magnet: false,
             ownership: None,
             hash: "h".into(),
             files: None,
@@ -4795,6 +4800,7 @@ mod tests {
     #[test]
     fn seeding_limits_are_reached() {
         let spec = |uploaded, seeded_secs| TorrentSpec {
+            from_magnet: false,
             ownership: None,
             hash: "h".into(),
             files: None,
@@ -4854,6 +4860,7 @@ mod tests {
     #[test]
     fn enough_other_seeds_stop_sharing() {
         let mut spec = TorrentSpec {
+            from_magnet: false,
             ownership: None,
             hash: "h".into(),
             files: None,

@@ -134,7 +134,8 @@ pub fn finishing_texts(code: &str, full: &str) -> Vec<String> {
 }
 /// The "Added" column's data slot.
 pub const ADDED: usize = 8;
-/// The "Source" column's data slot: its cell is "Web" or "Torrent", painted as a chip.
+/// The "Source" column's data slot: its cell is "Web", "Torrent" or "Magnet" (a torrent
+/// added from a magnet link), painted as a chip.
 pub const SOURCE: usize = 9;
 /// The "Peers" column's data slot (a torrent's connected peers; blank for anything else).
 pub const PEERS: usize = 10;
@@ -214,8 +215,8 @@ pub enum Filter {
 /// The values a column filters by, for columns that have a few (None: a text search).
 pub fn filter_values(col: usize) -> Option<&'static [&'static str]> {
     match col {
-        // i18n: where a download comes from: Web (web or FTP server) or Torrent (BitTorrent)
-        SOURCE => Some(&["Web", "Torrent"]),
+        // i18n: where a download comes from: Web (web or FTP server), Torrent (BitTorrent) or Magnet (a torrent added from a magnet link)
+        SOURCE => Some(&["Web", "Torrent", "Magnet"]),
         1 => Some(&["In a queue", "Not in a queue"]),
         // i18n: a download's status (state it is in, not a command)
         3 => Some(&["Downloading", "Stopped", "Waiting", "Complete", "Error"]),
@@ -1775,8 +1776,8 @@ fn dotted(p: &egui::Painter, l: f32, t: f32, r: f32, b: f32, color: Color32) {
     }
 }
 
-/// A Source chip: a rounded pill, green "Web" or purple "Torrent", white text, at the cell's
-/// left of the cell `x0..x1`. A label too long for the cell (a translation in a narrow column)
+/// A Source chip: a rounded pill, green "Web" or purple "Torrent" and "Magnet", white text, at
+/// the cell's left of the cell `x0..x1`. A label too long for the cell (a translation in a narrow column)
 /// is cut with "..."; returns whether it was.
 fn chip(
     p: &egui::Painter,
@@ -1788,7 +1789,7 @@ fn chip(
     if label.is_empty() {
         return false;
     }
-    let fill = if label == "Torrent" {
+    let fill = if matches!(label, "Torrent" | "Magnet") {
         crate::theme::colors().chip_torrent
     } else {
         crate::theme::colors().chip_web

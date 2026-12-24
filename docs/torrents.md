@@ -2,7 +2,7 @@
 
 [← Back to docs index](README.md)
 
-MDM downloads BitTorrent files from magnet links and `.torrent` files. Torrents appear in the same list as other downloads, marked **Torrent** in the **Source** column, and can be queued and scheduled like them.
+MDM downloads BitTorrent files from magnet links and `.torrent` files. Torrents appear in the same list as other downloads, marked **Magnet** or **Torrent** in the **Source** column, and can be queued and scheduled like them.
 
 ## Add a torrent
 

@@ -4056,6 +4056,10 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Madagascar	Madagascar
+#. message or event log entry in the main window; value in a column's filter list in the download list
+#. where a download comes from: a magnet link (BitTorrent; shown on a small colored label)
+#. where a download comes from: Web (web or FTP server), Torrent (BitTorrent) or Magnet (a torrent added from a magnet link)
+	Magnet	Magnet
 #. text in the Link grabber window
 #. Link grabber, a link's status: a magnet link (a torrent, its files looked up once it is added)
 	Magnet link	Magnet link
@@ -8292,8 +8296,9 @@
 #. text in phonesettings.rs; text in settingsnames.rs
 #. the phone's Settings → Connection → Speed limiter: the most each download may take (its value in KB/s under it)
 	Top speed for each download	Top speed for each download
-#. value in a column's filter list in the download list; text in the Add torrent window; text in torrentphone.rs
-#. where a download comes from: Web (web or FTP server) or Torrent (BitTorrent)
+#. message or event log entry in the main window; value in a column's filter list in the download list; text in the Add torrent window; text in torrentphone.rs
+#. where a download comes from: BitTorrent (shown on a small colored label)
+#. where a download comes from: Web (web or FTP server), Torrent (BitTorrent) or Magnet (a torrent added from a magnet link)
 #. noun: label before the torrent file or magnet link
 	Torrent	Torrent
 #. text in settingsnames.rs
@@ -8937,8 +8942,9 @@
 #. text in the Scheduler window
 #. Wednesday, as short as a calendar's column head (two letters in English)
 	We	We
-#. value in a column's filter list in the download list
-#. where a download comes from: Web (web or FTP server) or Torrent (BitTorrent)
+#. message or event log entry in the main window; value in a column's filter list in the download list
+#. where a download comes from: a web or FTP server (shown on a small colored label)
+#. where a download comes from: Web (web or FTP server), Torrent (BitTorrent) or Magnet (a torrent added from a magnet link)
 	Web	Web
 #. text in preview.rs
 #. label in the preview pane: the web page the download was found on
