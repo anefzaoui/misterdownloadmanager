@@ -6619,6 +6619,13 @@ mod tests {
         assert_eq!(phone_default(&list[..2], &[]), 0);
         // Only the sound: it.
         assert_eq!(phone_default(&list[6..], &[]), 0);
+        // A height chosen before the look-up, in the phone's browser (#2743): that one, or the
+        // nearest, in H.264 when there is one.
+        assert_eq!(best_at(&list, 1080), 4);
+        assert_eq!(best_at(&list, 720), 5);
+        assert_eq!(best_at(&list, 480), 5);
+        assert_eq!(best_at(&no_h264, 1080), 2);
+        assert_eq!(best_at(&list[6..], 720), 0);
         // The desktop's own default stays the best (#1240).
         assert_eq!(
             mdm_tools::resolve::pick(&list, None).map(|p| p.index),

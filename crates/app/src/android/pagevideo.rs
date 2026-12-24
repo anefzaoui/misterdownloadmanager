@@ -1049,7 +1049,7 @@ fn read_dash(text: &str) -> Option<Playlist> {
                 };
                 let rate = node.attribute("bandwidth").and_then(|b| b.parse().ok());
                 let height = said("height")
-                    .and_then(|h| h.parse().ok())
+                    .and_then(|h| h.parse::<u32>().ok())
                     .filter(|h| *h > 0);
                 let kind = said("contentType")
                     .or_else(|| said("mimeType"))
