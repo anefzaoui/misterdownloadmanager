@@ -885,7 +885,8 @@ fn finish(
     let address = (one && code == Some(0))
         .then(|| shared.lock().unwrap().listed_one.clone())
         .flatten();
-    let picture = address.and_then(|a| Some((a, take_out(&folder)?)));
+    let known = shared.lock().unwrap().known.clone();
+    let picture = address.and_then(|a| Some((a, take_out(&folder, &known)?)));
     let size = (picture.as_ref())
         .and_then(|(_, at)| std::fs::metadata(at).ok())
         .map(|m| m.len());
@@ -928,14 +929,18 @@ fn finish(
 
 /// The only file in `folder` moved beside it, under its name or the next free numbered one, and
 /// the folder, empty then, removed; where the file is now. None, with everything left as it is,
-/// when anything else is in the folder or the file can't be moved. Nothing is ever replaced.
-fn take_out(folder: &Path) -> Option<PathBuf> {
+/// when anything else is in the folder, the file isn't one of `known` (those this download
+/// saved) or it can't be moved. Nothing is ever replaced.
+fn take_out(folder: &Path, known: &[PathBuf]) -> Option<PathBuf> {
     let mut entries = std::fs::read_dir(folder).ok()?;
     let entry = entries.next()?.ok()?;
     if entries.next().is_some() || !entry.file_type().ok()?.is_file() {
         return None;
     }
     let (from, name) = (entry.path(), entry.file_name());
+    if !known.iter().any(|k| k.file_name() == Some(&name)) {
+        return None;
+    }
     let (name, dir) = (name.to_str()?, folder.parent()?);
     for _ in 0..100 {
         let to = mdm_engine::naming::unique_path(dir, name);
@@ -994,9 +999,13 @@ mod tests {
                 std::fs::write(folder.join(n), n).unwrap();
             }
         };
+        let known = ["pin_1.jpg", "pin_2_1.jpg"].map(|n| folder.join(n));
+        fill(&["someone's.jpg"]);
+        assert_eq!(take_out(&folder, &known), None);
+        std::fs::remove_file(folder.join("someone's.jpg")).unwrap();
         fill(&["pin_1.jpg"]);
         std::fs::write(save_to.join("pin_1.jpg"), "a stranger's").unwrap();
-        let at = take_out(&folder).unwrap();
+        let at = take_out(&folder, &known).unwrap();
         assert_eq!(at, save_to.join("pin_1 (1).jpg"));
         assert_eq!(std::fs::read(&at).unwrap(), b"pin_1.jpg");
         assert!(!folder.exists());
@@ -1004,15 +1013,15 @@ mod tests {
         assert_eq!(kept, b"a stranger's");
 
         fill(&["pin_2_1.jpg", "pin_2_2.jpg"]);
-        assert_eq!(take_out(&folder), None);
+        assert_eq!(take_out(&folder, &known), None);
         assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 2);
         assert_eq!(std::fs::read_dir(&save_to).unwrap().count(), 3);
 
         let nested = save_to.join("nested");
         std::fs::create_dir_all(nested.join("inside")).unwrap();
-        assert_eq!(take_out(&nested), None);
+        assert_eq!(take_out(&nested, &known), None);
         assert!(nested.join("inside").is_dir());
-        assert_eq!(take_out(&save_to.join("gone")), None);
+        assert_eq!(take_out(&save_to.join("gone"), &known), None);
     }
 
     #[test]
