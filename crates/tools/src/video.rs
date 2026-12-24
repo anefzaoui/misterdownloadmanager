@@ -3229,8 +3229,33 @@ fn supervise(
     let mut p = progress.lock().unwrap();
     if p.state != State::Stopped {
         p.speed = 0.0;
+        // yt-dlp refused too, after MDM's own requests went without a site rule's sign-in (which
+        // yt-dlp never has): the rule's box is what helps.
+        let kept_back = p.helper.as_ref().and_then(|h| h.kept_back());
+        let last = match kept_back.filter(|_| refused_ytdlp(&last)) {
+            Some(why) => {
+                tracing::info!("yt-dlp was refused too");
+                why.to_owned()
+            }
+            None => last,
+        };
         p.state = State::Failed(last);
     }
+}
+
+/// Whether yt-dlp's `error` is a server refusing it (401, 403) what it downloads: the file or the
+/// playlist, or a stream's pieces, whose refusals it only counts as missing pieces.
+fn refused_ytdlp(error: &str) -> bool {
+    [
+        "HTTP Error 401",
+        "HTTP Error 403",
+        "401 Unauthorized",
+        "403 Forbidden",
+        "not found, unable to continue",
+        "The downloaded file is empty",
+    ]
+    .iter()
+    .any(|k| error.contains(k))
 }
 
 /// A run that began at `began` failed for want of the ffmpeg it was given: when that is MDM's own
@@ -5872,6 +5897,7 @@ mod tests {
                 .is_none()
                 .then(|| crate::streams::Engine {
                     handle: rt.handle().clone(),
+                    named_over_https: false,
                     opts: mdm_engine::Options::default(),
                 });
         let job = VideoJob::start(

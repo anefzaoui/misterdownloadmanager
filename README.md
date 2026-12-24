@@ -352,7 +352,8 @@ right-to-left window.
 - **Mirrors**: give a download other addresses of the same file and parts come from all of them,
   each checked to be the same file ([how](docs/connections-and-speed.md#mirrors)).
 - **Site rules**: a User-Agent, headers, a number of connections, "connect the way a browser
-  does" and a proxy for every download from a site (`*.example.com`)
+  does", a proxy and a choice about unprotected (http) addresses for every download from a site
+  (`*.example.com`)
   ([how](docs/connections-and-speed.md#site-rules)).
 - **Leaves you some speed**: limit one download or all of them, and see what the limit does. Speeds
   can show in Kbit/s, Mbit/s and Gbit/s if you like ([how](docs/options-regional.md#speed-in-bits)).
