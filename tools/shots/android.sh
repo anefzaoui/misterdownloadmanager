@@ -162,6 +162,25 @@ handed() {
   back
 }
 
+# The browser's own settings page (docs/android-browser.md), in light and dark, once its block
+# lists are there: their line says when they were updated, in the app's language (#2736). The
+# lists come from easylist.to over the runner's network: without them the pictures show that.
+browser_settings() {
+  local lang=$1 mode m had
+  # Counted: the log holds the languages before this one too.
+  lists_loaded() { adb logcat -d | grep -cE "the ad blocker: loaded in .* \([1-9][0-9]* rules compiled\)" || true; }
+  had=$(lists_loaded)
+  lists_there() { [ "$(lists_loaded)" -gt "$had" ]; }
+  show browser-settings 3
+  wait_for 60 lists_there || echo "note: the block lists didn't load within 60 s ($lang)"
+  for mode in yes no; do
+    night "$mode"
+    [ "$mode" = yes ] && m=dark || m=light
+    shot "$lang-$m-browser-settings"
+  done
+  back
+}
+
 # Click'n'Load (docs/android-browser.md), in light and dark: its switch in Settings → Link
 # grabber, the question about the site whose page sent links, and Link grabber with them. The page
 # is opened once: a site brings MDM in front once a minute.
@@ -227,6 +246,7 @@ for lang in $LANGS; do
   sleep 3
   night no
   handed "$lang"
+  browser_settings "$lang"
   click_n_load "$lang"
   if [ "$lang" = en ]; then
     echo "== en, a tablet's screen (800 x 1280 dp)"
