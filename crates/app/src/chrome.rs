@@ -3988,6 +3988,48 @@ mod tests {
     use egui::vec2;
     use egui::{Pos2, Rect, pos2};
 
+    /// #3521: a toolbar drop-down's arrow narrows on every row of the screen's pixels but one, not
+    /// in steps of a point enlarged; at 100 % it is 7, 5, 3 and 1 pixels wide.
+    #[test]
+    fn a_drop_down_arrow_uses_every_pixel_row() {
+        let ctx = egui::Context::default();
+        egui_extras::install_image_loaders(&ctx);
+        let mut defs = egui::FontDefinitions::default();
+        crate::winui::install_fonts(&mut defs, None);
+        ctx.set_fonts(defs);
+        // From a variable: the catalog's extractor takes a literal one as a text to translate.
+        let label = "Start Queue";
+        for scale in [1.0f32, 1.25, 1.5, 2.0, 2.25, 3.0] {
+            let buttons = [(crate::icons::Icon::StartQueue, label, true)];
+            let shapes = crate::pixels::shapes_at(&ctx, scale, |ui| {
+                super::toolbar(ui, Pos2::ZERO, 900.0, &buttons, None, None);
+            });
+            let mut rows = std::collections::BTreeMap::<i32, usize>::new();
+            for ((_, y), c) in crate::pixels::drawn(&shapes, scale) {
+                if c == super::TB_ARROW() {
+                    *rows.entry(y).or_default() += 1;
+                }
+            }
+            let widths: Vec<usize> = rows.into_values().collect();
+            assert_eq!(
+                widths.len(),
+                (4.0 * scale).round() as usize,
+                "{scale}: {widths:?}"
+            );
+            let same = widths.windows(2).filter(|w| w[0] == w[1]).count();
+            assert!(same <= 1, "{scale}: {widths:?}");
+            assert!(widths.is_sorted_by(|a, b| a >= b), "{scale}: {widths:?}");
+            assert_eq!(
+                widths[0],
+                (7.0 * scale).round() as usize,
+                "{scale}: {widths:?}"
+            );
+            if scale == 1.0 {
+                assert_eq!(widths, [7, 5, 3, 1]);
+            }
+        }
+    }
+
     /// Regression: Linux used to return no work area, leaving a menu below the screen.
     #[cfg(target_os = "linux")]
     #[test]

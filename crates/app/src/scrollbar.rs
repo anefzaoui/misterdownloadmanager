@@ -384,6 +384,38 @@ mod thumb_tests {
         assert_eq!(thumb_len(100.0, 0.0, 0.0), 100.0);
     }
 
+    /// #3521: under the pointer at 200 % the bar's arrows and its thumb's round ends are drawn as
+    /// shapes, not as the greys measured at 100 % enlarged, each to a square of 2 × 2 pixels.
+    #[test]
+    fn the_arrows_are_not_an_enlarged_picture() {
+        let ctx = egui::Context::default();
+        let track = Rect::from_min_size(pos2(50.0, 0.0), egui::vec2(THICK, 200.0));
+        let colours = |scale: f32| {
+            ctx.set_pixels_per_point(scale);
+            let mut shapes = Vec::new();
+            for _ in 0..3 {
+                let input = egui::RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(300.0, 300.0))),
+                    events: vec![egui::Event::PointerMoved(pos2(58.0, 100.0))],
+                    ..Default::default()
+                };
+                let mut out = ctx.run_ui(input, |ui| {
+                    let id = egui::Id::unique("bar");
+                    bar(ui, id, track, true, 100.0, 10.0, 1.0, &mut 0.0);
+                });
+                out.textures_delta.clear();
+                shapes = out.shapes.into_iter().map(|s| s.shape).collect();
+            }
+            let drawn = crate::pixels::drawn(&shapes, scale);
+            drawn
+                .into_values()
+                .collect::<std::collections::HashSet<_>>()
+                .len()
+        };
+        assert!(colours(1.0) > 4, "the measured greys at 100 %");
+        assert_eq!(colours(2.0), 1, "the track alone in plain boxes");
+    }
+
     /// Runs a vertical bar 200 px long (100 rows, 10 in view, an arrow click 1) through `frames`,
     /// each its pointer events (pressed or let go, at this y on the bar), from row `pos`;
     /// where it ends.
