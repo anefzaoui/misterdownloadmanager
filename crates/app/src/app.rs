@@ -18908,6 +18908,7 @@ impl App {
         if !crate::offscreen() {
             crate::unix::macos_unhide_app();
         }
+        ctx.request_ui_pass(egui::ViewportId::ROOT);
     }
 
     /// "Duplicate download link" about `dup`, for `pending`. One question at a time; the others
@@ -23173,7 +23174,7 @@ fn main_minimized(ctx: &egui::Context) -> bool {
 /// or hidden (macOS's `minimized` isn't read again while running, egui#3494). Those windows
 /// waited there until MDM was opened from the Dock.
 fn open_out_of_sight(ctx: &egui::Context) {
-    if ctx.input(|i| i.viewport().minimized == Some(true)) {
+    if ctx.input(|i| i.viewport().visible() == Some(false)) {
         ctx.request_ui_pass(egui::ViewportId::ROOT);
     }
 }
