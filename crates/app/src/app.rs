@@ -33846,7 +33846,8 @@ mod remaximize_wiring_tests {
             for &(minimized, there) in frames {
                 let mut raw = egui::RawInput::default();
                 raw.viewports.entry(raw.viewport_id).or_default().minimized = Some(minimized);
-                let _ = ctx.run_ui(raw, |_| {});
+                let mut out = ctx.run_ui(raw, |_| {});
+                out.textures_delta.clear();
                 app.settle_tray_owed(there, &ctx);
             }
             app.hidden
