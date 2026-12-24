@@ -192,6 +192,50 @@ click_n_load() {
   show phone-tab:downloads 2
 }
 
+# Settings → Browser add-on (#2743), in light and dark: nothing connected, with a code (made up,
+# crates/remote/testdata/addon.json, written into the app's file while it is stopped), then with a
+# browser connected; and Add a link's sheet for a download the add-on sends.
+browser_addon() {
+  local lang=$1 vector=crates/remote/testdata/addon.json key code
+  key=$(printf '5a%.0s' $(seq 32))
+  code=$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["code"])' "$vector")
+  addon_page() {
+    show phone-settings:addon 3
+    shot "$lang-light-addon-$1"
+    night yes
+    shot "$lang-dark-addon-$1"
+    night no
+  }
+  addon_open() {
+    adb shell am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE \
+      -d "$(device_arg "$1")" -p "$PKG" > /dev/null
+  }
+  addon_page empty
+  adb shell am force-stop "$PKG"
+  python3 -I -c '
+import json, sys, time
+seed = json.load(open(sys.argv[1], encoding="utf-8"))["seed"]
+json.dump({"code": {"seed": seed, "until": int(time.time()) + 590}}, open(sys.argv[2], "w"))' "$vector" "$OUT/.addon.json"
+  adb push "$OUT/.addon.json" /data/local/tmp/mdm-addon.json > /dev/null
+  adb shell chmod 644 /data/local/tmp/mdm-addon.json
+  adb shell run-as "$PKG" mkdir -p files/mdm/addon
+  adb shell run-as "$PKG" cp /data/local/tmp/mdm-addon.json files/mdm/addon/browsers.json
+  rm -f "$OUT/.addon.json"
+  adb shell am start -W -n "$PKG/$ACTIVITY" > /dev/null
+  sleep 8
+  addon_page code
+  addon_open "$(node tools/extension/phone-link.mjs hello "$code" Firefox "$key")"
+  sleep 3
+  shot "$lang-light-addon-message"
+  sleep 5
+  addon_page connected
+  show phone-tab:downloads 2
+  addon_open "$(node tools/extension/phone-link.mjs items "$key" "[{\"kind\":\"file\",\"url\":\"$LAB/gen/48M/get\",\"filename\":\"field-recordings-2026.zip\",\"cookies\":\"sid=1\"}]")"
+  sleep 5
+  shot "$lang-light-addon-asks"
+  back
+}
+
 adb install -r "$APK" > /dev/null
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 0
@@ -228,6 +272,7 @@ for lang in $LANGS; do
   night no
   handed "$lang"
   click_n_load "$lang"
+  browser_addon "$lang"
   if [ "$lang" = en ]; then
     echo "== en, a tablet's screen (800 x 1280 dp)"
     adb shell wm size 1600x2560

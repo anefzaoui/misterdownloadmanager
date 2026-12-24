@@ -29,6 +29,8 @@ pub(crate) enum MoreEdit {
     Account(usize),
     /// An allowed certificate's place in the list: removed once confirmed.
     Cert(usize),
+    /// A browser whose add-on is connected (its id): disconnected once confirmed.
+    Browser(u32),
     /// A category (its place in `Category::all()`): its properties, or its deletion.
     Category(usize),
 }
@@ -744,6 +746,7 @@ impl App {
                         crate::i18n::t("Remove"),
                         true,
                     ),
+                    MoreEdit::Browser(id) => crate::app::phoneaddon::disconnect_dialog(id),
                     MoreEdit::Account(i) => Dialog::choice(
                         s.debrid_accounts.get(i).map_or("", |a| a.service.name()),
                         vec![
@@ -913,6 +916,8 @@ impl App {
                     {
                         new.allowed_certs.remove(i);
                         self.phone_apply(new);
+                    } else if let MoreEdit::Browser(id) = edit {
+                        crate::addon::browsers(|b| b.remove(id));
                     }
                     true
                 }

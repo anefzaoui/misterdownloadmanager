@@ -10,6 +10,13 @@
 // (docs/browser-help.md). The browser may stop this script whenever it is idle: what must last
 // (the rules, the status, the pause) is kept in storage, not in memory.
 
+// Its part for a phone's browser (phone.js, #2743): Chromium's worker loads it here, Firefox by its
+// manifest; Safari has none.
+if (typeof importScripts === "function") importScripts("phone.js");
+// On a phone there is no native host: MDM's Android app gets each download in a sealed link, and
+// is asked nothing.
+const PHONE = typeof mdmPhone === "object" && mdmPhone.here;
+
 const ext = globalThis.browser ?? globalThis.chrome;
 const HOST = "com.misterdownloadmanager.host";
 // The version as people read it ("0.6.0-pre.1", "0.6.0"): sent to the app with every message and
@@ -25,7 +32,7 @@ const action = ext.action ?? ext.browserAction;
 // the links clicked in a page are handed over instead (`link`, below; page.js).
 const SAFARI = !ext.downloads;
 // Firefox has no pause before the file name (onDeterminingFilename): its own paths below.
-const FIREFOX = !SAFARI && !ext.downloads.onDeterminingFilename;
+const FIREFOX = !SAFARI && (!ext.downloads.onDeterminingFilename || (PHONE && Boolean(ext.runtime.getBrowserInfo)));
 // Brave and Opera say who they are only in the client hints, Firefox's forks (Zen, LibreWolf,
 // Floorp, Waterfox) only in runtime.getBrowserInfo, which only Firefox's family has. Both go to
 // the host as `brands` (Options lists them by name; crates/ipc capture::browser_named).
@@ -95,6 +102,7 @@ async function stamped(message) {
 // which browser and extension version it comes from (the app keeps each browser's status, and
 // the rules depend on the browser). Never throws: failures come back as `{ok: false, why}`.
 async function native(message, ms = HOST_WAIT) {
+  if (PHONE) return { ok: false, why: "phone" };
   const sent = await stamped(message);
   try {
     const reply = (await withTimeout(ext.runtime.sendNativeMessage(HOST, sent), ms)) || {};
@@ -177,6 +185,7 @@ function download(kind, message) {
   return awake(sendDownload(kind, message));
 }
 async function sendDownload(kind, message) {
+  if (PHONE) return mdmPhone.send(kind, message);
   const prev = await readStatus();
   if (prev && prev.notice) {
     status = { ...prev, notice: "" };
@@ -516,7 +525,7 @@ const AWAKE_GRACE = 3000;
 const KEEP_AWAKE = (() => {
   try {
     const background = ext.runtime.getManifest().background || {};
-    return Boolean(background.service_worker) && !SAFARI && typeof ext.runtime.connectNative === "function";
+    return Boolean(background.service_worker) && !SAFARI && !PHONE && typeof ext.runtime.connectNative === "function";
   } catch {
     return false;
   }
@@ -681,6 +690,7 @@ async function recentList(ask) {
 // Ask again now, then every RECENT_EVERY while a popup is open, every BADGE_EVERY while this
 // computer's MDM runs a download; else the watch ends (and the helper with it).
 function watchRecent(now = true) {
+  if (PHONE) return;
   if (recentTimer) clearTimeout(recentTimer);
   recentTimer = setTimeout(recentTick, now ? 0 : recentPorts.size ? RECENT_EVERY : BADGE_EVERY);
 }
@@ -834,6 +844,7 @@ async function noteLookup(on) {
 // The badge: "!" while MDM can't be reached, "II" while paused, else how many downloads run in
 // this computer's MDM (#1496), in MDM's blue.
 async function showStatus() {
+  if (PHONE) return; // phone.html says it
   const remote = await remoteTarget();
   const s = await readStatus();
   const NOTICE_TTL_MS = 10000;
@@ -1073,9 +1084,9 @@ async function askRules() {
     await syncOpenedRule();
     return rules;
   }
-  // No MDM on this computer, another one chosen: the app's default file types (the browser
-  // keeps the files it would open).
-  if (await remoteTarget()) {
+  // No MDM on this computer, another one chosen, or a phone (its MDM can't be asked): the app's
+  // default file types (the browser keeps the files it would open).
+  if (PHONE || (await remoteTarget())) {
     // `guessed`: no MDM said them (the media list keeps its own floor, `listedFrom`).
     rules = { types: DEFAULT_TYPES, capture: true, excludedSites: "", excludedAddresses: [], opened: false, minKb: 0, torrents: true, magnets: true, guessed: true, bypassKey: "Alt", at: Date.now() };
     // Kept as the app's are: Safari's page.js holds links by the stored copy.
@@ -3525,6 +3536,7 @@ async function candidate(item, url, clicked = false) {
   if (colabRuntimeProxy(first, url)) return null;
   if (telegramWebStream(first, url)) return null;
   if (weTransferWorkerOnly(first, url)) return null;
+  if (PHONE && !(postOf(first) === undefined && (await mdmPhone.takes(item, [first, url])))) return null;
   const r = await currentRules();
   if (!r) return null;
   const name = (item.filename || "").split(/[\\/]/).pop() || url.split(/[?#]/)[0].split("/").pop() || "";
@@ -4202,6 +4214,7 @@ if (FIREFOX && ext.webRequest && ext.webRequest.onHeadersReceived) {
 // Created at install and update (removed first: they persist, and a second create fails), in
 // the browser's language (_locales, from the app's catalogs by tools/extension/locales.py).
 function createMenus() {
+  if (!ext.contextMenus) return; // Firefox for Android has none
   ext.contextMenus.removeAll(() => {
     const add = (id, contexts, key) =>
       ext.contextMenus.create({ id, title: t(key), contexts }, () => void ext.runtime.lastError);
@@ -4605,6 +4618,7 @@ async function selectedAddresses(info, tab) {
 // MDM refused has none of its own: the connection's).
 const SECTIONS = ["not-installed", "forbidden", "not-running", "host-failed", "too-large", "update-app", "options", "no-links"];
 function explain(why) {
+  if (PHONE) return; // the page that asked says it
   const at = SECTIONS.includes(why) ? why : "host-failed";
   ext.tabs.create({ url: `${HELP}#${at}` }).catch(() => {});
 }
@@ -4693,20 +4707,27 @@ async function menuClicked(info, tab) {
     const images = found.images.filter((i) => !i.link && !listed.has(i.url)).map((i) => i.url);
     if (!links.length && !images.length) {
       explain("no-links");
-      return;
+      return { ok: false, why: "no-links" };
     }
     const cookies = (await remoteTarget()) ? "" : await cookieHeader(info.pageUrl, { incognito, storeId });
     const reply = await download("links", { links: [...links, ...images], ...(images.length ? { pageImages: images } : {}), referrer: info.pageUrl, cookies, private: incognito });
     // Sent, but a link longer than a whole message was left out: the help page says so.
     if (!reply.notice && (!reply.ok || reply.left)) explain(reply.ok ? "too-large" : reply.why);
+    return reply;
   }
 }
-ext.contextMenus.onClicked.addListener((info, tab) => awake(menuClicked(info, tab)).catch(() => {}));
+ext.contextMenus?.onClicked.addListener((info, tab) => awake(menuClicked(info, tab)).catch(() => {}));
 
 // ---- install, start, the toolbar popup ------------------------------------------------------
 
 ext.runtime.onInstalled.addListener(async (details) => {
   createMenus();
+  if (PHONE) {
+    // Nothing goes to MDM before it is connected: its page says how.
+    if (details.reason === "install") ext.tabs.create({ url: ext.runtime.getURL(mdmPhone.PAGE) }).catch(() => {});
+    injectOpenTabs();
+    return;
+  }
   // Hello: the app learns the extension is there (its offer window says Connected).
   const r = await refreshRules();
   if (details.reason === "install" && !r) {
@@ -5342,10 +5363,12 @@ ext.runtime.onMessage.addListener((m, sender, sendResponse) => {
   // pages; content scripts send from the web page they are in.
   const own = String(sender.url || "").startsWith(ext.runtime.getURL(""));
   const fromPage = Boolean(sender.tab) && !own;
-  (fromPage ? pageMessage(m, sender) : popupMessage(m)).then(sendResponse, () => sendResponse({ ok: false }));
+  const ours = () => (PHONE && m.type.startsWith("phone-") ? mdmPhone.message(m, sender) : popupMessage(m));
+  (fromPage ? pageMessage(m, sender) : ours()).then(sendResponse, () => sendResponse({ ok: false }));
   return true; // answered later
 });
 
+if (PHONE) action?.setPopup?.({ popup: mdmPhone.PAGE })?.catch(() => {});
 showStatus();
 // This script started again while MDM ran downloads (the browser stops it when idle): counted on.
 if (ext.storage.session) {

@@ -1488,6 +1488,20 @@ pub fn file_given(path: &str) {
     hand_link(path.to_owned());
 }
 
+/// What the browser add-on hands over (#2743; `MainActivity`: the sealed part of its link): each
+/// thing in it to the sheet that asks about it, through the same gate as every link ([`hand`]).
+pub fn addon_given(sealed: &str) {
+    let (commands, said) = crate::addon::take(sealed);
+    for cmd in commands {
+        hand(cmd);
+    }
+    if let Some(text) = said {
+        crate::dialogs::tell("Mister Download Manager", text);
+    }
+    // The page of the connected browsers may be open.
+    wake();
+}
+
 /// The emulator's smoke test (android/README.md): `url` downloaded at once, with no Download File
 /// Info, as the desktop's `/n` does. `MainActivity` takes it only in a debug build.
 /// `show:<window>` instead opens that window, as the desktop's `/show <window>` does (the

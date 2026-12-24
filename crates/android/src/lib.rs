@@ -737,6 +737,22 @@ pub extern "system" fn Java_com_misterdownloadmanager_android_MainActivity_nativ
     .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
 }
 
+/// `MainActivity.nativeAddOn(sealed)`: what the browser add-on hands over, sealed
+/// ([`mdm_app::android::addon_given`]).
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_misterdownloadmanager_android_MainActivity_nativeAddOn<'local>(
+    mut env: jni::EnvUnowned<'local>,
+    _this: JObject<'local>,
+    sealed: JString<'local>,
+) {
+    env.with_env(|env| -> jni::errors::Result<()> {
+        let sealed = sealed.try_to_string(env)?;
+        mdm_app::android::addon_given(&sealed);
+        Ok(())
+    })
+    .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
+}
+
 /// `StopReceiver.nativeStopAll()`: the service's notification's Stop All. The downloads stop at
 /// once, the app in front or not (`mdm_app::android::notices`).
 #[unsafe(no_mangle)]

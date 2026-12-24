@@ -13,9 +13,12 @@
 //! * Send to device (#2141): this MDM pairs with another one's remote control and hands it
 //!   downloads, as addresses or as files ([`client`], [`files`]); the MDMs on the network are
 //!   found by DNS-SD ([`discovery`]), which only lists them.
+//! * The browser add-on on a phone (#2743, [`addon`]): what it hands the phone's MDM in a link,
+//!   sealed, without the remote control or any network.
 //!
 //! The threats and how each is handled: docs/remote-control.md#security.
 
+pub mod addon;
 pub mod addrs;
 pub mod client;
 pub mod devices;

@@ -787,6 +787,89 @@ wait_for 20 app_on || fail "MDM's screen didn't come back"
 sleep 2
 echo "handed over: asked about each time, started only on Start download, with its cookies and Referer; nothing of it logged"
 
+# The browser add-on (#2743, extension/phone.js, crates/remote/src/addon.rs): a phone's browser gives
+# MDM a download in a sealed link, made here by the add-on's own code (phone-link.mjs). The code
+# MDM would show is written into its file, the app stopped (crates/remote/testdata/addon.json: made
+# up). Each download is asked about, and nothing is in the list before Start download.
+ADDON_FILE="$APPDATA/addon/browsers.json"
+ADDON_VECTOR=crates/remote/testdata/addon.json
+ADDON_KEY=$(printf '5a%.0s' $(seq 32))
+ADDON_OTHER=$(printf 'c3%.0s' $(seq 32))
+addon_said() { app_log | grep -cF "the browser add-on: $1" || true; }
+addon_says() { [ "$(addon_said "$1")" -ge "$2" ]; }
+addon_link() { node tools/extension/phone-link.mjs "$@"; }
+# As a browser opens the add-on's link: by its address and MDM's package, no screen named.
+addon_open() {
+  adb shell am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE \
+    -d "$(device_arg "$1")" -p "$PKG" > /dev/null
+}
+# One download named `$1`, which wants the cookie it comes with, as the add-on's JSON.
+addon_item() {
+  printf '[{"kind":"file","url":"http://10.0.2.2:8090/gen/2M/%s?require_cookie=sid=addon1","filename":"%s","cookies":"sid=addon1; own=kept88","userAgent":"Browser/2 (Android)","mime":"application/octet-stream","size":2097152}]' "$1" "$1"
+}
+addon_nothing_added() {
+  as_app cat "$APPDATA/downloads.json" > "$OUT/addon-list.json"
+  python3 -I -c '
+import json, sys
+sys.exit(any("addon-" in json.dumps(i) for i in json.load(open(sys.argv[1], encoding="utf-8"))["items"]))' "$OUT/addon-list.json" \
+    && ! dl_files | grep -q "/addon-"
+}
+
+echo "== the browser add-on, not connected: nothing is taken, and MDM says so"
+addon_open "$(addon_link items "$ADDON_KEY" "$(addon_item addon-1.bin)")"
+wait_for 30 addon_says "not taken (Unknown)" 1 || { shot failed-addon; fail "the add-on's link didn't reach MDM"; }
+sleep 2
+shot 10-addon-unknown
+addon_open "mdm-addon://handoff/not-a-link"
+wait_for 20 addon_says "not taken" 2 || fail "an address that isn't the add-on's wasn't refused"
+addon_nothing_added || fail "a browser that isn't connected added a download"
+
+echo "== the browser add-on, connected with MDM's code"
+adb shell am force-stop "$PKG"
+python3 -I -c '
+import json, sys, time
+seed = json.load(open(sys.argv[1], encoding="utf-8"))["seed"]
+json.dump({"code": {"seed": seed, "until": int(time.time()) + 500}}, open(sys.argv[2], "w"))' "$ADDON_VECTOR" "$OUT/.addon.json"
+adb push "$OUT/.addon.json" /data/local/tmp/mdm-addon.json > /dev/null
+adb shell chmod 644 /data/local/tmp/mdm-addon.json
+as_app mkdir -p "$APPDATA/addon"
+as_app cp /data/local/tmp/mdm-addon.json "$ADDON_FILE"
+rm -f "$OUT/.addon.json"
+# MDM isn't running: the link starts it.
+ADDON_CODE=$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["code"])' "$ADDON_VECTOR")
+addon_open "$(addon_link hello "$ADDON_CODE" Firefox "$ADDON_KEY")"
+wait_for 60 addon_says "connected" 1 || { shot failed-addon; fail "MDM's code didn't connect the add-on"; }
+sleep 3
+shot 10-addon-connected
+# The code connects one browser.
+addon_open "$(addon_link hello "$ADDON_CODE" Other "$ADDON_OTHER")"
+wait_for 20 addon_says "not taken (Again)" 1 || fail "one code connected a second browser"
+[ "$(addon_said "connected")" = 1 ] || fail "one code connected a second browser"
+
+echo "== a download from the add-on: asked about, then downloaded with its cookies"
+ADDON_LINK=$(addon_link items "$ADDON_KEY" "$(addon_item addon-1.bin)")
+addon_open "$ADDON_LINK"
+wait_for 30 addon_says "1 to ask about" 1 || { shot failed-addon; fail "the add-on's download didn't reach MDM"; }
+sleep 4
+shot 10-addon-asks
+addon_nothing_added || fail "a download from the add-on started, or was added, by itself"
+tap_sheet_start
+addon_done() { in_downloads addon-1.bin; }
+wait_for 60 addon_done || { shot failed-addon; fail "Start download didn't download it with its cookies"; }
+sleep 2
+# The same link again, and after a restart: taken once.
+addon_open "$ADDON_LINK"
+wait_for 20 addon_says "not taken (Again)" 2 || fail "the same link was taken twice"
+adb shell am force-stop "$PKG"
+addon_open "$ADDON_LINK"
+wait_for 60 addon_says "not taken (Again)" 3 || fail "the same link was taken again after a restart"
+addon_open "$(addon_link items "$ADDON_OTHER" "$(addon_item addon-2.bin)")"
+wait_for 20 addon_says "not taken (Unknown)" 3 || fail "another key's link was taken"
+[ "$(addon_said "1 to ask about")" = 1 ] || fail "a link was asked about twice"
+# No value of what came, nor a key or the code, is in the app's log.
+if app_log | grep -nE "kept88|Browser/2|addon1|$ADDON_KEY|$ADDON_CODE"; then fail "what the add-on sent is in the log (above)"; fi
+echo "the browser add-on: connected once, asked about each time, taken once; nothing of it logged"
+
 # Click'n'Load in the browser (crates/cnl, ClickNLoad.kt): a link site's page posts its links to
 # 127.0.0.1:9666; the browser hands them to MDM, no port opened. Off, nothing is taken. On (the
 # setting written into the app's list, the app stopped), the site is asked about, Allow opens Link

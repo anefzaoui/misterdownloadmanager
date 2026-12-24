@@ -1,5 +1,6 @@
 //! Mister Download Manager's app as a library: `main.rs` is the desktop program that runs it.
 
+mod addon;
 mod app;
 mod archtest;
 mod batch;

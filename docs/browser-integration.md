@@ -8,6 +8,8 @@ The extension works in **Google Chrome** and **Microsoft Edge** 109 or later, **
 
 Browsers built on them work too: Chromium and Helium take the extension as Chrome does, Brave Origin as Brave does, Zen and LibreWolf as Firefox does. On Windows, Zen has a bug of its own (see [The browser and MDM aren't connected](browser-help.md#not-installed)).
 
+On a phone, the version after 0.6.1 works in Firefox for Android, and in browsers such as Quetta that take add-ons: it hands downloads to MDM's Android app. See [The browser add-on, in Firefox and Quetta](android.md#add-on).
+
 ## Set it up
 
 Browser integration has two parts: a small helper program that the browser talks to, and the extension itself.

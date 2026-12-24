@@ -40,13 +40,15 @@ pub(crate) enum Section {
     SiteRule,
     /// Sites Logins → Allowed certificates.
     Certs,
+    /// The browsers whose add-on hands its downloads here (#2743).
+    AddOn,
     /// Export and import (#1891): the settings to a file or as text, and back.
     Transfer,
 }
 
 impl Section {
     /// The categories Settings lists.
-    const ALL: [Section; 12] = [
+    const ALL: [Section; 13] = [
         Section::General,
         Section::Downloads,
         Section::Connection,
@@ -55,6 +57,7 @@ impl Section {
         Section::Archives,
         Section::Grabber,
         Section::Browser,
+        Section::AddOn,
         Section::Notifications,
         Section::Appearance,
         Section::Transfer,
@@ -62,7 +65,7 @@ impl Section {
     ];
 
     /// Every page, those a category opens too (for `/show phone-settings:<name>`).
-    const PAGES: [Section; 19] = [
+    const PAGES: [Section; 20] = [
         Section::General,
         Section::Downloads,
         Section::Connection,
@@ -82,6 +85,7 @@ impl Section {
         Section::SiteRule,
         Section::Certs,
         Section::Transfer,
+        Section::AddOn,
     ];
 
     fn title(self) -> &'static str {
@@ -93,6 +97,8 @@ impl Section {
             Section::Torrents => t("Torrents"),
             Section::Videos => t("Videos"),
             Section::Browser => t("Browser"),
+            // i18n: the phone's Settings: the page of the browsers whose add-on (extension) sends its downloads to MDM
+            Section::AddOn => t("Browser add-on"),
             // i18n: the phone's Settings: the page of the notifications' settings
             Section::Notifications => t("Notifications"),
             Section::Appearance => t("Look"),
@@ -130,6 +136,7 @@ impl Section {
             Section::Logins | Section::Accounts | Section::AccountAdd => Ico::Shield,
             Section::SiteRules | Section::SiteRule => Ico::Globe,
             Section::Certs => Ico::Shield,
+            Section::AddOn => Ico::Link,
             Section::Transfer => Ico::Copy,
         }
     }
@@ -315,6 +322,8 @@ const SEARCHED: &[(Option<Section>, &str)] = &[
         Some(Section::Grabber),
         crate::app::phoneoptions::CLICK_N_LOAD,
     ),
+    (Some(Section::AddOn), "Browser add-on"),
+    (Some(Section::AddOn), "Connect a browser"),
     (
         Some(Section::Notifications),
         "Android's notification settings",
@@ -1276,6 +1285,7 @@ impl App {
             | Section::AccountAdd
             | Section::SiteRules
             | Section::SiteRule
+            | Section::AddOn
             | Section::Certs => {
                 let more = match section {
                     Section::Archives => self.archives_rows(ui),
@@ -1284,6 +1294,7 @@ impl App {
                     Section::Accounts => self.accounts_rows(ui),
                     Section::SiteRules => self.site_rules_rows(ui),
                     Section::Certs => self.certs_rows(ui),
+                    Section::AddOn => self.addon_rows(ui),
                     _ => self.logins_rows(ui),
                 };
                 if !matches!(more, MoreTap::None) {

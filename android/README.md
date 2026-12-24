@@ -298,6 +298,17 @@ its type, or with a file name, still goes to Add link). What it does for a user:
   address alone; ordinary links offer MDM no more than before. Any app can send one, so the core checks each part,
   logs only which parts came, and always asks (`ipc::Command::ask_first`), whatever Settings say
   about the start window and duplicates.
+- **The browser add-on** (`extension/phone.js`, `AddOnLink.kt`, `mdm_remote::addon`, the app's
+  `addon.rs`; #2743): a phone's browser has no native messaging, so the add-on opens
+  `intent://handoff/<sealed>` with MDM's package named, and no fallback address. What is sealed
+  (AES-256-GCM) is the native message's fields a phone uses. A code MDM shows for ten minutes seals
+  the add-on's first letter, which carries a key of the add-on's own; that key seals the rest, and
+  the code is worth nothing more. Any app or page can open such a link, so MDM takes only what a
+  connected browser sealed, at most ten minutes old and once (the letters taken are remembered
+  over a restart), checks every field as a stranger's and always asks. Both sides are held to
+  `crates/remote/testdata/addon.json`. The connected browsers are in `addon/browsers.json`, apart
+  from the settings. A listener on 127.0.0.1 would need MDM awake, and any app could reach it or
+  sit on its port first.
 - **Click'n'Load** (`ClickNLoad.kt`, off until Settings → Link grabber turns it on; the full
   edition only, `edition::CLICK_N_LOAD`): a script at each document's start takes what a page
   posts to `127.0.0.1:9666/flash/add` and `/flash/addcrypted2` (a form, `fetch`,

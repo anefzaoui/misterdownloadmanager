@@ -36,6 +36,10 @@ foreach ($kind in "chromium", "firefox", "safari") {
   New-Item -ItemType Directory -Force $dir | Out-Null
   # The background part; the download button over videos and the Alt-click watcher (content
   # scripts in every page); the toolbar button's popup (its shared pieces, its Downloads tab).
+  # Not Safari's: the phone's part (Firefox for Android, Quetta, #2743), its page.
+  if ($kind -ne "safari") {
+    foreach ($f in "phone.js", "phone.html", "phone.css", "phone-page.js") { Copy-Item (Join-Path $src $f) $dir }
+  }
   foreach ($f in "background.js", "video.js", "page.js", "popup.html", "popup.css", "popup.js", "popup-ui.js", "popup-downloads.js") {
     Copy-Item (Join-Path $src $f) $dir
   }

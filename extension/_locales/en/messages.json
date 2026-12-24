@@ -1226,5 +1226,139 @@
   "popup_video_qualities": {
     "message": "Video on this page",
     "description": "Heading in the toolbar button's popup, This page tab: the page's video with its qualities (1080p, 720p, audio only...) to download, as the Download video button's menu lists them"
+  },
+  "phone_title": {
+    "message": "Downloads for Mister Download Manager",
+    "description": "the add-on's page in a phone's browser: its title; keep the name Mister Download Manager as it is"
+  },
+  "phone_connected": {
+    "message": "Connected to the app",
+    "description": "the add-on's page in a phone's browser: under the title: this browser is connected to Mister Download Manager on the same phone"
+  },
+  "phone_not_connected": {
+    "message": "Not connected yet",
+    "description": "the add-on's page in a phone's browser: under the title: this browser isn't connected to the app, so its downloads stay in the browser"
+  },
+  "phone_going": {
+    "message": "Going to Mister Download Manager",
+    "description": "the add-on's page in a phone's browser: heading over the downloads about to be sent to the app"
+  },
+  "phone_hello": {
+    "message": "Connecting this browser",
+    "description": "the add-on's page in a phone's browser: in the list of what is sent to the app: the message that connects the two"
+  },
+  "phone_links": {
+    "message": "$count$ links and pictures",
+    "description": "the add-on's page in a phone's browser: in the list of what is sent to the app: a web page's links and pictures, sent together",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "phone_left_out": {
+    "message": "$count$ more didn't fit",
+    "description": "the add-on's page in a phone's browser: beside \"links and pictures\": how many links were too many to send at once",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "phone_cookies": {
+    "message": "with sign-in cookies",
+    "description": "the add-on's page in a phone's browser: beside a download: the site's cookies are sent to the app with it, so that it may download what the person is signed in for"
+  },
+  "phone_note": {
+    "message": "Your browser may ask to open the app: allow it. Only Mister Download Manager can read what is sent, and it asks you before each download.",
+    "description": "the add-on's page in a phone's browser: under the downloads about to be sent to the app"
+  },
+  "phone_open": {
+    "message": "Open in Mister Download Manager",
+    "description": "the add-on's page in a phone's browser: button: opens the app with the downloads listed"
+  },
+  "phone_keep": {
+    "message": "Keep in the browser",
+    "description": "the add-on's page in a phone's browser: button beside a download: the browser downloads it instead of the app"
+  },
+  "phone_drop": {
+    "message": "Don't send",
+    "description": "the add-on's page in a phone's browser: button beside a video or a page's links about to be sent to the app: they are not sent"
+  },
+  "phone_sent": {
+    "message": "Sent",
+    "description": "the add-on's page in a phone's browser: heading over the downloads sent to the app in the last hour"
+  },
+  "phone_sent_note": {
+    "message": "Not in the app? Send it again, or download it here.",
+    "description": "the add-on's page in a phone's browser: under the heading \"Sent\""
+  },
+  "phone_again": {
+    "message": "Send again",
+    "description": "the add-on's page in a phone's browser: button beside a download already sent to the app"
+  },
+  "phone_here": {
+    "message": "Download here",
+    "description": "the add-on's page in a phone's browser: button beside a download already sent to the app: the browser downloads it too"
+  },
+  "phone_none": {
+    "message": "Nothing is waiting. You can close this page.",
+    "description": "the add-on's page in a phone's browser: no download is waiting to be sent to the app"
+  },
+  "phone_page_links": {
+    "message": "Send this page's links",
+    "description": "the add-on's page in a phone's browser: button: sends the web page's links and pictures to the app, which lists them to choose from"
+  },
+  "phone_connect": {
+    "message": "Connect to the app",
+    "description": "the add-on's page in a phone's browser: heading over the steps that connect this browser to Mister Download Manager on the same phone"
+  },
+  "phone_step_1": {
+    "message": "Open Mister Download Manager on this phone, then Settings, then Browser add-on.",
+    "description": "the add-on's page in a phone's browser: the first step to connect; Settings and \"Browser add-on\" are the names of the app's pages"
+  },
+  "phone_step_2": {
+    "message": "Tap Make a code, then Copy code.",
+    "description": "the add-on's page in a phone's browser: the second step to connect; \"Make a code\" and \"Copy code\" are the app's buttons"
+  },
+  "phone_step_3": {
+    "message": "Paste the code here and tap Connect.",
+    "description": "the add-on's page in a phone's browser: the third step to connect; Connect is the button below"
+  },
+  "phone_code": {
+    "message": "Code from the app",
+    "description": "the add-on's page in a phone's browser: the text field for the code the app shows"
+  },
+  "phone_connect_do": {
+    "message": "Connect",
+    "description": "the add-on's page in a phone's browser: button: connects this browser to the app with the code; verb"
+  },
+  "phone_code_bad": {
+    "message": "That isn't the whole code. Copy it in the app and paste it again.",
+    "description": "the add-on's page in a phone's browser: the code typed or pasted has a mistake or a part missing"
+  },
+  "phone_disconnect": {
+    "message": "Disconnect",
+    "description": "the add-on's page in a phone's browser: button: this browser's downloads stay in the browser from then on; verb"
+  },
+  "phone_disconnect_ask": {
+    "message": "Disconnect from the app?",
+    "description": "the add-on's page in a phone's browser: question before this browser is disconnected"
+  },
+  "phone_disconnect_text": {
+    "message": "Downloads stay in the browser until you connect again with a new code.",
+    "description": "the add-on's page in a phone's browser: what disconnecting means"
+  },
+  "phone_too_large": {
+    "message": "This is too much to send at once. The browser keeps it.",
+    "description": "the add-on's page in a phone's browser: a download that couldn't be sent to the app because what goes with it is too long"
+  },
+  "phone_failed": {
+    "message": "That couldn't be sent.",
+    "description": "the add-on's page in a phone's browser: a download, video or page that couldn't be sent to the app, no reason known"
+  },
+  "phone_no_links": {
+    "message": "This page has no links to send.",
+    "description": "the add-on's page in a phone's browser: the web page has no links or pictures"
   }
 }

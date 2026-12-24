@@ -437,6 +437,15 @@ class MainActivity : GameActivity() {
             Browser.open(this, intent.getStringExtra(Browser.EXTRA_URL), Motion.SECTION)
             return
         }
+        // The browser add-on's download (AddOnLink.kt): sealed, so the app opens it or takes nothing.
+        val sealed = AddOnLink.sealed(intent?.action, intent?.dataString)
+        if (sealed != null) {
+            // Once: this intent is read again if the activity starts again.
+            intent?.setData(null)
+            intent?.action = Intent.ACTION_MAIN
+            nativeAddOn(sealed)
+            return
+        }
         // A download another app hands over (a browser's, with MDM picked as its download app):
         // to Add link's sheet with what came with it, which asks before anything starts.
         val handed = handed(intent)
@@ -713,6 +722,9 @@ class MainActivity : GameActivity() {
 
     /** A download another app handed over ([HandedDownload]), as JSON. */
     private external fun nativeHanded(json: String)
+
+    /** What the browser add-on hands over, sealed ([AddOnLink]). */
+    private external fun nativeAddOn(sealed: String)
 
     /** The selection toolbar's tap (`cut`, `copy`, `paste`, `selectAll`, `closed`) or an app's text (`replace`). */
     private external fun nativeSelection(what: String, text: String?)
