@@ -902,7 +902,7 @@ impl ImportWindow {
         let mut out = vec![fmt(
             &holds,
             &[
-                ("file", &isolate(&name)),
+                ("file", &file_name(&name)),
                 (
                     "version",
                     &ltr(self.incoming.version.as_deref().unwrap_or("?")),
