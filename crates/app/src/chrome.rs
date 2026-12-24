@@ -9,6 +9,7 @@ use egui::{Color32, Pos2, Rect, Stroke, Ui, pos2, vec2};
 
 use crate::icons::Icon;
 use crate::scrollbar;
+use crate::toolbar::{Look, Text};
 use crate::winui::{self, text_font, text_width_font};
 
 /// Height of our menu bar band incl. its #f0f0f0 bottom line (IDM: non-client y −20…−1).
@@ -2963,18 +2964,119 @@ pub enum ToolbarEvent {
     /// The toolbar takes the keys at this button: the arrows, Home or End moved them there, or
     /// a screen reader moved its focus there (#1190).
     Keys(usize),
+    /// The "»" at the end of a toolbar wider than the window: a menu of the buttons from this
+    /// one on, at this point.
+    More(usize, Pos2),
+    /// A right-click on the toolbar (or Shift+F10, the Menu key): its menu, at this point.
+    Context(Pos2),
 }
 
-/// Paint the etch (y 20, 21) and the toolbar band (y 22–91).
-/// Client y where the panes (Categories, list) start: below the toolbar band, in both modes.
-pub fn pane_top() -> f32 {
-    70.0
+/// How far below the menu bar the panes (Categories, list) start: under the toolbar band, in
+/// both modes; a small gap under the etch where there is no toolbar (`look` None).
+pub fn pane_top(look: Option<Look>) -> f32 {
+    look.map_or(6.0, |l| 2.0 + BarMetrics::of(l).band_h)
 }
 
-/// The main toolbar: `buttons` (icon, English label, enabled), `toggle` a toggle button at its
-/// trailing end (icon, English label, on: the preview pane's, #1368; after the last button when
-/// the window is too narrow), its index after the buttons', and `keys`, the button that has
-/// the keys while the toolbar has them (Tab reaches it: #1190). With the keys, Left / Right
+/// Where a toolbar of some [`Look`] puts what it shows; y from the band's top.
+struct BarMetrics {
+    icon: f32,
+    /// The icon's middle.
+    icon_y: f32,
+    band_h: f32,
+    /// How tall a button lights up.
+    hot_h: f32,
+    baseline: f32,
+    arrow_y: f32,
+    /// The narrowest a button is, whatever its text.
+    base_w: f32,
+    /// What a button takes besides its text.
+    pad: f32,
+    /// The narrowest a long text is cut to before the last buttons go to the "»" menu.
+    least_w: f32,
+}
+
+impl BarMetrics {
+    fn of(look: Look) -> Self {
+        // The classic toolbar (light-main.md; dark changes only colours): 66 px buttons, a
+        // 68 px band.
+        if look == Look::default() {
+            return BarMetrics {
+                icon: 32.0,
+                icon_y: 23.5,
+                band_h: 68.0,
+                hot_h: 65.0,
+                baseline: 56.0,
+                arrow_y: 29.0,
+                base_w: 66.0,
+                pad: 12.0,
+                least_w: 66.0,
+            };
+        }
+        let icon = if look.small { 20.0 } else { 32.0 };
+        // 5 px over the icon; the text's line under it, or 5 px again.
+        let hot_h = icon + if look.text == Text::Under { 25.0 } else { 10.0 };
+        // Alone or beside its text, the icon has 6 px at each end.
+        let alone = icon + 12.0;
+        let (base_w, pad, least_w) = match look.text {
+            Text::Under => (50.0, 12.0, 50.0),
+            Text::Beside => (alone, alone + 6.0, alone + 36.0),
+            Text::None => (alone, alone, alone),
+        };
+        BarMetrics {
+            icon,
+            icon_y: 5.0 + icon / 2.0,
+            band_h: hot_h + 3.0,
+            hot_h,
+            baseline: if look.text == Text::Under {
+                icon + 19.0
+            } else {
+                5.0 + icon / 2.0 + 4.0
+            },
+            arrow_y: (hot_h / 2.0).floor() - 2.0,
+            base_w,
+            pad,
+            least_w,
+        }
+    }
+}
+
+/// How wide the "»" is, at the end of a toolbar whose buttons don't all fit.
+const MORE_W: f32 = 16.0;
+
+/// How many of the buttons `widths` show in `width`: all where they fit, else as many as leave
+/// room for the "»".
+fn fitting(widths: &[f32], width: f32) -> usize {
+    if widths.iter().sum::<f32>() <= width {
+        return widths.len();
+    }
+    let mut x = 0.0;
+    widths
+        .iter()
+        .take_while(|w| {
+            x += **w;
+            x <= width - MORE_W
+        })
+        .count()
+}
+
+/// The etched line under the menu bar.
+pub fn etch(p: &Painter, o: Pos2, width: f32) {
+    let (top, c) = (o.y + MENU_H, crate::theme::colors());
+    fill(p, o.x, top, o.x + width - 1.0, top, c.toolbar_line);
+    fill(
+        p,
+        o.x,
+        top + 1.0,
+        o.x + width - 1.0,
+        top + 1.0,
+        c.toolbar_line_light,
+    );
+}
+
+/// The main toolbar in `look`: `all` its buttons (icon, English label, enabled, and for a toggle
+/// whether it is on: the preview pane's, #1368, at the trailing end while it is the last), those
+/// a narrow window has no room for in the menu of a "»" at its end, and `keys`, the button that
+/// has the keys (the "»" after the last one that shows) while the toolbar has them (Tab reaches it: #1190). With the keys, Left / Right
 /// (mirrored right to left), Home and End move along the buttons, greyed ones too (a screen
 /// reader says they are unavailable); Enter or Space presses the button; Down, Alt+Down or F4
 /// opens a drop-down button's menu. A thin focus ring shows the button once the keyboard is in
@@ -2984,31 +3086,18 @@ pub fn toolbar(
     ui: &mut Ui,
     o: Pos2,
     width: f32,
-    buttons: &[(Icon, &str, bool)],
-    toggle: Option<(Icon, &str, bool)>,
+    look: Look,
+    all: &[(Icon, &str, bool, Option<bool>)],
     keys: Option<usize>,
 ) -> Option<ToolbarEvent> {
-    // The toggle after the buttons, with its state: (icon, label, enabled, on).
-    let all: Vec<(Icon, &str, bool, Option<bool>)> = buttons
-        .iter()
-        .map(|(i, l, e)| (*i, *l, *e, None))
-        .chain(toggle.map(|(i, l, on)| (i, l, true, Some(on))))
-        .collect();
     let p = ui.painter().clone();
     let top = o.y + MENU_H;
     let c = crate::theme::colors();
-    fill(&p, o.x, top, o.x + width - 1.0, top, c.toolbar_line);
-    fill(
-        &p,
-        o.x,
-        top + 1.0,
-        o.x + width - 1.0,
-        top + 1.0,
-        c.toolbar_line_light,
-    );
-    // Both modes (light-main.md; dark changes only colours): Tahoma labels, 66 px buttons, a
-    // 68 px band.
-    let (font, base_w, band_h) = (winui::tahoma(), 66.0f32, 68.0);
+    etch(&p, o, width);
+    let m = BarMetrics::of(look);
+    let (font, base_w, band_h, hot_h) = (winui::tahoma(), m.base_w, m.band_h, m.hot_h);
+    // Where a button's menu opens, on its lower edge.
+    let menu_y = top + hot_h;
     let band = Rect::from_min_size(pos2(o.x, top + 2.0), vec2(width, band_h));
     p.rect_filled(band, 0.0, WINDOW_BG());
     let mut x = o.x;
@@ -3020,11 +3109,28 @@ pub fn toolbar(
     let natural: Vec<(f32, f32)> = all
         .iter()
         .map(|(icon, label, ..)| {
-            let ext = text_width_font(&p, font.clone(), crate::i18n::tc("toolbar", label)).round();
-            (ext, if is_dropdown(icon) { 15.0 } else { 0.0 })
+            let ext = if look.text == Text::None {
+                0.0
+            } else {
+                text_width_font(&p, font.clone(), crate::i18n::tc("toolbar", label)).round()
+            };
+            // What it takes besides, as `label_cap` counts it (12 px in it).
+            (
+                ext + m.pad - 12.0,
+                if is_dropdown(icon) { 15.0 } else { 0.0 },
+            )
         })
         .collect();
-    let cap = label_cap(&natural, base_w, width);
+    let cap = label_cap(&natural, base_w, width).max(m.least_w);
+    let widths: Vec<f32> = natural
+        .iter()
+        .map(|(ext, drop)| base_w.max((ext + 12.0).min(cap)) + drop)
+        .collect();
+    // Still too wide: the last ones are in the "»" menu.
+    let shows = fitting(&widths, width);
+    let more = shows < all.len();
+    // The parts the keys go along: the buttons that show, then the "»".
+    let stops = shows + usize::from(more);
     // For screen readers (#1190: the buttons weren't there at all): a toolbar, named as View's
     // menu item names it, its buttons inside it.
     let bar = ui.interact(
@@ -3045,28 +3151,29 @@ pub fn toolbar(
         event = Some(ToolbarEvent::Keys(keys.unwrap_or(0)));
     }
     let bar_ui = ui.new_child(egui::UiBuilder::new().accessibility_parent(bar.id));
-    let keys = keys.map(|k| k.min(all.len().saturating_sub(1)));
+    let keys = keys.map(|k| k.min(stops.saturating_sub(1)));
     // Each button's leading x, for its drop-down menu opened from the keys.
-    let mut lefts = Vec::with_capacity(all.len());
-    for (i, (icon, label, enabled, on)) in all.iter().enumerate() {
+    let mut lefts = Vec::with_capacity(stops);
+    for (i, (icon, label, enabled, on)) in all.iter().enumerate().take(shows) {
         let full = crate::i18n::tc("toolbar", label);
         let dropdown = is_dropdown(icon);
         // IDM's buttons are 66 px; ours grow only when a full label needs it (user
         // decision), up to the cap that keeps the toolbar inside the window.
-        let full_ext = text_width_font(&p, font.clone(), full).round();
-        let bw = base_w.max((full_ext + 12.0).min(cap));
-        let cut = full_ext + 12.0 > bw;
-        let shown = if cut {
-            winui::ellipsize(&p, &font, full, bw - 12.0)
+        let total = widths[i];
+        let bw = total - if dropdown { 15.0 } else { 0.0 };
+        let cut = natural[i].0 + 12.0 > bw;
+        let shown = if look.text == Text::None {
+            String::new()
+        } else if cut {
+            winui::ellipsize(&p, &font, full, bw - m.pad)
         } else {
             full.to_owned()
         };
         let label = &shown;
         let ext = text_width_font(&p, font.clone(), label).round();
-        let total = bw + if dropdown { 15.0 } else { 0.0 };
-        // The toggle at the band's trailing end, as Explorer's pane buttons are; right after the
-        // last button when there is no room for that.
-        if on.is_some() {
+        // The toggle at the band's trailing end while it is the last, as Explorer's pane
+        // buttons are.
+        if on.is_some() && i + 1 == all.len() {
             x = x.max(o.x + width - total);
         }
         lefts.push(x);
@@ -3077,7 +3184,11 @@ pub fn toolbar(
             vec2(total, band_h),
         ));
         let resp = bar_ui.interact(rc, egui::Id::unique(("tb", i)), winui::pointer_only());
-        let resp = if cut { resp.on_hover_text(full) } else { resp };
+        let resp = if cut || look.text == Text::None {
+            resp.on_hover_text(full)
+        } else {
+            resp
+        };
         // A button named as its whole label, greyed or not; a drop-down's arrow is its Expand
         // (its menu); a screen reader can move its focus to it (the toolbar takes the keys).
         winui::expose(&resp, egui::Role::Button, full, *enabled, None);
@@ -3098,7 +3209,7 @@ pub fn toolbar(
                 n.set_expanded(false);
             });
             if ui.input(|inp| inp.has_accesskit_action_request(resp.id, Action::Expand)) {
-                event = Some(ToolbarEvent::Drop(i, pos2(winui::mx(x), o.y + 85.0)));
+                event = Some(ToolbarEvent::Drop(i, pos2(winui::mx(x), menu_y)));
             }
         }
         if winui::focus_target(ui.ctx(), resp.id) {
@@ -3108,7 +3219,7 @@ pub fn toolbar(
         // The toggle while on: pushed in, as a checked toolbar button is (a hover lights it as
         // any button's, below).
         if *on == Some(true) && !resp.hovered() {
-            let rc = winui::rect(Rect::from_min_size(pos2(x, band.top()), vec2(bw, 65.0)));
+            let rc = winui::rect(Rect::from_min_size(pos2(x, band.top()), vec2(bw, hot_h)));
             p.rect_filled(rc, 0.0, c.toolbar_pressed);
             p.rect_stroke(
                 rc,
@@ -3125,7 +3236,7 @@ pub fn toolbar(
             // band. Beyond IDM (which lights only the button part, user
             // request 2026-10-29): a drop-down is a split button — the part under the pointer is
             // lit (pressed while the mouse is down), the other part faintly, a 1 px divider between.
-            let h = 65.0;
+            let h = hot_h;
             let (hot_c, faint_c, down_c, edge_c, border_c) = (
                 c.toolbar_hot,
                 c.toolbar_hot_faint,
@@ -3170,22 +3281,26 @@ pub fn toolbar(
                 );
             }
         }
-        let cx = x + bw / 2.0;
-        let icon_rect = Rect::from_min_size(
-            pos2(cx - 16.0, top + 9.5 + 20.0 - 20.0 + 0.0),
-            vec2(32.0, 32.0),
-        )
-        .translate(vec2(0.0, 0.0));
-        let icon_rect = Rect::from_center_size(pos2(cx, top + 25.5), icon_rect.size());
+        let beside = look.text == Text::Beside;
+        let cx = if beside {
+            x + 6.0 + m.icon / 2.0
+        } else {
+            x + bw / 2.0
+        };
+        let icon_rect =
+            Rect::from_center_size(pos2(cx, band.top() + m.icon_y), vec2(m.icon, m.icon));
         // Placed, not mirrored: an icon keeps its look.
-        icon.image(*enabled).paint_at(ui, winui::rect(icon_rect));
+        icon.image_at(m.icon, *enabled)
+            .paint_at(ui, winui::rect(icon_rect));
         // Label: x = btn.x + floor((w − ext)/2), +1 for drop-downs, last ink row 58. Every label
         // on one line (IDM draws the drop-downs' 1 px lower: in one row it read as a mistake).
         let mut lx = x + ((bw - ext) / 2.0).floor();
-        if dropdown {
+        if beside {
+            lx = x + 6.0 + m.icon + 5.0;
+        } else if dropdown {
             lx += 1.0;
         }
-        let ly = top + 58.0;
+        let ly = band.top() + m.baseline;
         text_font(
             &p,
             font.clone(),
@@ -3196,7 +3311,7 @@ pub fn toolbar(
         );
         if dropdown {
             let ax = x + bw + 4.0;
-            let ay = top + 31.0;
+            let ay = band.top() + m.arrow_y;
             // The split's divider at rest (user choice 2026-10-29, "B"): a classic etched
             // toolbar separator — a shadow line and a highlight beside it — 24 px tall, centred
             // on the arrow; the hover draws the full divider instead.
@@ -3217,18 +3332,16 @@ pub fn toolbar(
                 );
             }
         }
-        // No right-click menu: it would offer toolbar looks (sizes, styles) and only one is
-        // built.
         // Not a `let` inside the `if`: in a let-chain `&&` ends the binding, so the pointer test
         // became a condition of its own and only the arrow part ever clicked (0.2.3).
         let on_arrow = dropdown && resp.interact_pointer_pos().is_some_and(past_button);
         // The arrow is a button of its own (a split button): its menu lists every queue, so it
         // works while the main one's button is greyed.
         if resp.clicked() && (*enabled || on_arrow) {
-            // The drop-down menu's top-left is the button's left edge at client y 85; in RTL its
-            // top-right at the button's right edge.
+            // The drop-down menu's top-left is the button's left edge at its foot (client y 85 on
+            // the classic toolbar); in RTL its top-right at the button's right edge.
             event = Some(if on_arrow {
-                ToolbarEvent::Drop(i, pos2(winui::mx(x), o.y + 85.0))
+                ToolbarEvent::Drop(i, pos2(winui::mx(x), menu_y))
             } else {
                 ToolbarEvent::Click(i)
             });
@@ -3238,20 +3351,104 @@ pub fn toolbar(
         // use (winui::focus_ring).
         if keys == Some(i) {
             winui::keys_with(ui.ctx(), resp.id);
-            let square = Rect::from_min_size(pos2(x, band.top()), vec2(total, 65.0));
+            let square = Rect::from_min_size(pos2(x, band.top()), vec2(total, hot_h));
             winui::focus_ring(&p, winui::rect(square.shrink(3.0)));
         }
         x += total;
     }
+    if more {
+        let x = o.x + width - MORE_W;
+        lefts.push(x);
+        let at = pos2(winui::mx(x), menu_y);
+        let square = Rect::from_min_size(pos2(x, band.top()), vec2(MORE_W, hot_h));
+        // i18n: the toolbar's "»" button in a narrow window: a menu of the buttons that don't fit
+        let name = crate::i18n::t("More buttons");
+        if more_button(&bar_ui, square, name, keys == Some(shows)) {
+            event = Some(ToolbarEvent::More(shows, at));
+        }
+        if winui::focus_target(ui.ctx(), egui::Id::unique("tb-more")) {
+            event = Some(ToolbarEvent::Keys(shows));
+        }
+    }
+    // Its own menu: a right-click anywhere on it.
+    if event.is_none()
+        && ui.rect_contains_pointer(winui::rect(band))
+        && let Some(at) = ui.input(|i| {
+            i.pointer
+                .secondary_clicked()
+                .then(|| i.pointer.interact_pos())
+                .flatten()
+        })
+    {
+        event = Some(ToolbarEvent::Context(at));
+    }
     if let Some(k) = keys
         && event.is_none()
     {
-        let enabled = all.get(k).is_some_and(|b| b.2);
-        let dropdown = all.get(k).is_some_and(|b| is_dropdown(&b.0));
-        let at = pos2(winui::mx(lefts.get(k).copied().unwrap_or(o.x)), o.y + 85.0);
-        event = ui.input_mut(|i| toolbar_keys(i, k, all.len(), enabled, dropdown, at));
+        let on_more = more && k == shows;
+        let enabled = on_more || all.get(k).is_some_and(|b| b.2);
+        let dropdown = on_more || all.get(k).is_some_and(|b| is_dropdown(&b.0));
+        let at = pos2(winui::mx(lefts.get(k).copied().unwrap_or(o.x)), menu_y);
+        event = ui.input_mut(|i| {
+            let menu = i.consume_key(egui::Modifiers::SHIFT, egui::Key::F10)
+                || i.consume_key(egui::Modifiers::NONE, egui::Key::Menu);
+            if menu {
+                return Some(ToolbarEvent::Context(at));
+            }
+            toolbar_keys(i, k, stops, enabled, dropdown, at)
+        });
+        // Pressed or opened, the "»" has one thing to do.
+        if on_more && matches!(event, Some(ToolbarEvent::Click(_) | ToolbarEvent::Drop(..))) {
+            event = Some(ToolbarEvent::More(shows, at));
+        }
     }
     event
+}
+
+/// The "»" at the end of a toolbar wider than the window, in `square` (English), lit under the
+/// pointer as the buttons are: whether it was pressed. `keys`: it has the toolbar's keys.
+fn more_button(ui: &Ui, square: Rect, name: &str, keys: bool) -> bool {
+    use egui::accesskit::{Action, HasPopup};
+    let (p, c) = (ui.painter(), crate::theme::colors());
+    let id = egui::Id::unique("tb-more");
+    let rc = winui::rect(square);
+    let resp = ui
+        .interact(rc, id, winui::pointer_only())
+        .on_hover_text(name);
+    winui::expose(&resp, egui::Role::Button, name, true, None);
+    ui.ctx().accesskit_node_builder(id, |n| {
+        n.set_has_popup(HasPopup::Menu);
+        n.add_action(Action::Expand);
+        n.set_expanded(false);
+    });
+    if resp.hovered() {
+        let down = resp.is_pointer_button_down_on();
+        let fill = if down {
+            c.toolbar_pressed
+        } else {
+            c.toolbar_hot
+        };
+        p.rect_filled(rc, 0.0, fill);
+        p.rect_stroke(
+            rc,
+            0.0,
+            egui::Stroke::new(1.0, c.toolbar_hot_border),
+            egui::StrokeKind::Inside,
+        );
+    }
+    // Two chevrons, five rows each, pointing to the trailing end.
+    let y = (square.center().y - 2.0).floor();
+    for x in [square.left() + 4.0, square.left() + 8.0] {
+        for (row, step) in [0.0f32, 1.0, 2.0, 1.0, 0.0].iter().enumerate() {
+            let y = y + row as f32;
+            winui::fill_l(p, x + step, y, x + step + 1.0, y, TB_ARROW());
+        }
+    }
+    if keys {
+        winui::keys_with(ui.ctx(), id);
+        winui::focus_ring(p, winui::rect(square.shrink(2.0)));
+    }
+    resp.clicked() || ui.input(|i| i.has_accesskit_action_request(id, Action::Expand))
 }
 
 /// The toolbar's keys while button `k` of `n` has them ([`toolbar`]): what they do, the keys
@@ -3446,9 +3643,11 @@ pub fn categories(
     keys: bool,
     // Downloads dragged from the list, if any.
     mut drop: Option<&mut TreeDrop<'_>>,
+    // The toolbar over it ([`pane_top`]).
+    look: Option<Look>,
 ) -> Option<TreeEvent> {
     let p = ui.painter().clone();
-    let y0 = o.y + pane_top() + MENU_H; // frame top
+    let y0 = o.y + pane_top(look) + MENU_H; // frame top
     // i18n: title of the side pane that lists the categories
     let caption = crate::i18n::t("Categories");
     let mut event = None;
@@ -5434,12 +5633,15 @@ mod tests {
         let ctx = a11y_ctx();
         // Labels from variables: the catalog's extractor takes literal ones as texts to translate.
         let (add, preview) = ("Add URL", "Preview");
-        let buttons = [(Icon::AddUrl, add, true)];
         let pass = |on: bool, keys: Option<usize>, events: Vec<egui::Event>| {
             let mut ev = None;
             let update = a11y_pass(&ctx, events, |ui| {
-                let toggle = Some((Icon::PreviewPane, preview, on));
-                ev = super::toolbar(ui, pos2(0.0, 0.0), 900.0, &buttons, toggle, keys);
+                let all = [
+                    (Icon::AddUrl, add, true, None),
+                    (Icon::PreviewPane, preview, true, Some(on)),
+                ];
+                let look = crate::toolbar::Look::default();
+                ev = super::toolbar(ui, pos2(0.0, 0.0), 900.0, look, &all, keys);
             });
             (ev, update)
         };
@@ -5465,6 +5667,113 @@ mod tests {
         );
     }
 
+    /// #2741: every look of the toolbar: the classic one keeps its measures to the pixel, the
+    /// others are lower, and all their buttons are inside the band, one after the other.
+    #[test]
+    fn every_look_of_the_toolbar_holds_its_buttons() {
+        use super::BarMetrics;
+        use crate::icons::Icon;
+        use crate::toolbar::{Look, Text};
+        let classic = BarMetrics::of(Look::default());
+        assert_eq!(
+            (classic.icon, classic.base_w, classic.band_h, classic.hot_h),
+            (32.0, 66.0, 68.0, 65.0)
+        );
+        assert_eq!(super::pane_top(Some(Look::default())), 70.0);
+        let label = "Delete Completed";
+        let buttons = [
+            (Icon::AddUrl, label, true, None),
+            (Icon::StartQueue, label, true, None),
+            (Icon::Stop, label, false, None),
+        ];
+        for small in [false, true] {
+            for text in [Text::Under, Text::Beside, Text::None] {
+                let look = Look { small, text };
+                let m = BarMetrics::of(look);
+                assert!(
+                    m.hot_h < m.band_h && m.icon_y + m.icon / 2.0 < m.hot_h,
+                    "{look:?}"
+                );
+                assert!(m.baseline < m.hot_h, "{look:?}");
+                if look != Look::default() {
+                    assert!(m.band_h < classic.band_h, "{look:?}");
+                }
+                let ctx = a11y_ctx();
+                let update = a11y_pass(&ctx, vec![], |ui| {
+                    super::toolbar(ui, pos2(0.0, 0.0), 900.0, look, &buttons, None);
+                });
+                let mut at = 0.0;
+                for i in 0..buttons.len() {
+                    let id = egui::Id::unique(("tb", i)).accesskit_id();
+                    let node = &update.nodes.iter().find(|(n, _)| *n == id).unwrap().1;
+                    // Named whole, with or without its text.
+                    assert_eq!(node.label(), Some(label), "{look:?}");
+                    let b = node.bounds().expect("a place");
+                    assert!((b.x0 - at).abs() < 0.01, "{look:?}: {b:?} at {at}");
+                    assert!(b.x1 - b.x0 >= f64::from(m.base_w), "{look:?}: {b:?}");
+                    at = b.x1;
+                }
+            }
+        }
+    }
+
+    /// #2741: in a window too narrow for every button, the last ones go to the "»" menu, which
+    /// the keys and a screen reader reach after the buttons that show.
+    #[test]
+    fn a_narrow_toolbar_ends_in_a_menu_of_the_rest() {
+        use super::ToolbarEvent;
+        use crate::icons::Icon;
+        use egui::accesskit::Action;
+        use egui::{Key, Modifiers};
+        assert_eq!(super::fitting(&[50.0, 50.0], 100.0), 2);
+        assert_eq!(super::fitting(&[50.0, 50.0], 99.0), 1);
+        assert_eq!(super::fitting(&[50.0, 50.0], 10.0), 0);
+        let ctx = a11y_ctx();
+        let label = "Stop";
+        let buttons = [(Icon::Stop, label, true, None); 13];
+        let mut pass = |width: f32, keys: Option<usize>, events: Vec<egui::Event>| {
+            let mut ev = None;
+            let update = a11y_pass(&ctx, events, |ui| {
+                let look = crate::toolbar::Look::default();
+                ev = super::toolbar(ui, pos2(0.0, 0.0), width, look, &buttons, keys);
+            });
+            let more = egui::Id::unique("tb-more").accesskit_id();
+            let shows = update
+                .nodes
+                .iter()
+                .filter(|(_, n)| n.label() == Some(label))
+                .count();
+            (ev, shows, update.nodes.iter().any(|(id, _)| *id == more))
+        };
+        // 13 buttons of 66: 858 px. At the window's narrowest, 600, 8 fit beside the "»".
+        let (_, shows, more) = pass(858.0, None, vec![]);
+        assert_eq!((shows, more), (13, false));
+        let (_, shows, more) = pass(600.0, None, vec![]);
+        assert_eq!((shows, more), (8, true));
+        let press = |k| vec![key(k, Modifiers::NONE)];
+        assert_eq!(
+            pass(600.0, Some(0), press(Key::End)).0,
+            Some(ToolbarEvent::Keys(8))
+        );
+        for k in [Key::Enter, Key::Space, Key::ArrowDown] {
+            let (ev, ..) = pass(600.0, Some(8), press(k));
+            assert!(
+                matches!(ev, Some(ToolbarEvent::More(8, _))),
+                "{k:?}: {ev:?}"
+            );
+        }
+        let more = egui::Id::unique("tb-more").accesskit_id();
+        assert_eq!(
+            pass(600.0, None, vec![ask(more, Action::Focus)]).0,
+            Some(ToolbarEvent::Keys(8))
+        );
+        let (ev, ..) = pass(600.0, None, vec![ask(more, Action::Expand)]);
+        assert!(matches!(ev, Some(ToolbarEvent::More(8, _))), "{ev:?}");
+        // The toolbar's own menu from the keyboard.
+        let (ev, ..) = pass(600.0, Some(1), press(Key::Menu));
+        assert!(matches!(ev, Some(ToolbarEvent::Context(_))), "{ev:?}");
+    }
+
     /// #1190: the toolbar is a toolbar of named buttons (greyed ones said so) that a screen
     /// reader can move its focus to, which gives the toolbar the keys; with them, the arrows
     /// move along the buttons, Enter presses one (not a greyed one), Down opens a drop-down's
@@ -5479,14 +5788,15 @@ mod tests {
         // Labels from variables: the catalog's extractor takes literal ones as texts to translate.
         let (add, resume, queue) = ("Add URL", "Resume", "Start Queue");
         let buttons = [
-            (Icon::AddUrl, add, true),
-            (Icon::Resume, resume, false),
-            (Icon::StartQueue, queue, true),
+            (Icon::AddUrl, add, true, None),
+            (Icon::Resume, resume, false, None),
+            (Icon::StartQueue, queue, true, None),
         ];
         let pass = |keys: Option<usize>, events: Vec<egui::Event>| {
             let mut ev = None;
             let update = a11y_pass(&ctx, events, |ui| {
-                ev = super::toolbar(ui, pos2(0.0, 0.0), 900.0, &buttons, None, keys);
+                let look = crate::toolbar::Look::default();
+                ev = super::toolbar(ui, pos2(0.0, 0.0), 900.0, look, &buttons, keys);
             });
             (ev, update)
         };
@@ -5626,6 +5936,7 @@ mod tests {
                     &rows,
                     keys,
                     None,
+                    Some(Default::default()),
                 );
             });
             (ev, update)
@@ -5688,7 +5999,7 @@ mod tests {
         let at = |k: f32| {
             pos2(
                 100.0,
-                super::pane_top() + super::MENU_H + 18.0 + 16.0 * k + 8.0,
+                super::pane_top(Some(Default::default())) + super::MENU_H + 18.0 + 16.0 * k + 8.0,
             )
         };
         let takes = |k: usize| k == 2;
@@ -5707,6 +6018,7 @@ mod tests {
                     &rows,
                     false,
                     Some(&mut drop),
+                    Some(Default::default()),
                 );
             });
             assert_eq!(drop.over, over, "row {k}");

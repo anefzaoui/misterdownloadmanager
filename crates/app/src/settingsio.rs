@@ -1811,6 +1811,10 @@ mod tests {
                 bounded: false,
             }],
             start_checks_off: vec!["helpers".into()],
+            toolbar: crate::toolbar::Layout {
+                buttons: vec![("resume".into(), true), ("stop".into(), false)],
+                ..Default::default()
+            },
             moved_places: vec![mdm_ipc::writable::Moved {
                 what: "helpers".into(),
                 original: "/data/tools".into(),
