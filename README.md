@@ -421,7 +421,9 @@ right-to-left window.
   app (after 0.6.1), and nothing is installed before you confirm ([how](docs/android.md#update-it)).
   Control MDM on your computer
   from a phone's browser, or **Send to** another MDM on your network
-  ([how](docs/remote-control.md#send-downloads-to-a-phone-or-another-computer)).
+  ([how](docs/remote-control.md#send-downloads-to-a-phone-or-another-computer)). Its browser's
+  address bar can stand at the bottom, in a thumb's reach (after 0.6.1)
+  ([how](docs/android-browser.md#the-address-bar-at-the-bottom)).
 - **On a server**: run it without a window on a NAS (Docker, Unraid) ([how](docs/server.md)).
 - **Works from scripts and assistants**: IDM's command-line switches, a command-line tool, a local
   API ([how](docs/command-line.md)), **aria2's RPC** for AriaNg and other tools

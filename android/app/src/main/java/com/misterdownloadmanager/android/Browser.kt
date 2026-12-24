@@ -99,10 +99,14 @@ object Browser {
         get() = prefs.getBoolean("tabsGrid", true)
         set(v) = prefs.edit().putBoolean("tabsGrid", v).apply()
 
+    /** The address bar over the browser's buttons, in a thumb's reach, instead of at the top. */
+    val barAtBottom: Boolean get() = prefs.getBoolean("barAtBottom", false)
+
     fun get(key: String): String? = when (key) {
         "adblock" -> if (adBlock) "1" else "0"
         "search" -> engine.id
         "home" -> prefs.getString("home", "").orEmpty()
+        "barAtBottom" -> if (barAtBottom) "1" else "0"
         "listsUpdated" -> prefs.getLong("listsUpdated", 0).takeIf { it > 0 }?.toString()
         "listRules" -> prefs.getInt("listRules", 0).takeIf { it > 0 }?.toString()
         "listsStatus" -> Lists.status
@@ -112,6 +116,7 @@ object Browser {
     fun set(key: String, value: String) {
         when (key) {
             "adblock" -> prefs.edit().putBoolean("adblock", value == "1" || value == "true").apply()
+            "barAtBottom" -> prefs.edit().putBoolean("barAtBottom", value == "1").apply()
             "search" -> if (engines.any { it.id == value }) prefs.edit().putString("search", value).apply()
             "home" -> {
                 val v = value.trim()

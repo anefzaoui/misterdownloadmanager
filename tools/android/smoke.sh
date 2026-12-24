@@ -41,6 +41,8 @@ PKG=com.misterdownloadmanager.android.debug
 [ "$RELEASE" = 1 ] && PKG=com.misterdownloadmanager.android
 # Every adb call bounded, `wait_for`, MDM's transfer job.
 . "$(dirname "$0")/device.sh"
+# The browser's address bar at the bottom.
+. "$(dirname "$0")/bar-steps.sh"
 # The full edition's update to a newer build.
 . "$(dirname "$0")/update-steps.sh"
 # The app's own storage (getFilesDir()/mdm: the list, the settings, the logs, ipc.json).
@@ -786,6 +788,8 @@ adb shell am start -n "$PKG/$ACTIVITY" > /dev/null
 wait_for 20 app_on || fail "MDM's screen didn't come back"
 sleep 2
 echo "handed over: asked about each time, started only on Start download, with its cookies and Referer; nothing of it logged"
+
+bar_journey
 
 # Click'n'Load in the browser (crates/cnl, ClickNLoad.kt): a link site's page posts its links to
 # 127.0.0.1:9666; the browser hands them to MDM, no port opened. Off, nothing is taken. On (the

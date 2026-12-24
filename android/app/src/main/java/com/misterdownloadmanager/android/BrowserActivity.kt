@@ -94,6 +94,10 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
     /** The browser's own bar and MDM's bottom bar under it: hidden while the page scrolls down. */
     private lateinit var bars: LinearLayout
     private lateinit var nav: LinearLayout
+    /** The address bar (the lock, the address, the shield), at the top or at the bottom ([placeBar]). */
+    private lateinit var addressBar: LinearLayout
+    /** Where it is now: at the bottom. */
+    private var barLow = false
     private var barsHidden = false
     /**
      * A phone on its side (or a tablet): MDM's pages on a rail along the reading's start, the
@@ -375,6 +379,8 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
             marginStart = k.dp(4)
         })
         column.addView(top, k.matchWrap())
+        addressBar = top
+        barLow = false
 
         // The loading bar: real progress (WebView's), shown after 300 ms, for 500 ms at least.
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
@@ -547,6 +553,7 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
             bars.addView(nav, k.matchWrap())
             column.addView(bars, k.matchWrap())
         }
+        placeBar()
         // Edge to edge: the bars stand clear of the status and navigation bars and the keyboard.
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -569,6 +576,31 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
         }
         root.setBackgroundColor(k.surface)
         setContentView(root)
+    }
+
+    /**
+     * The address bar where the setting has it. At the bottom, it stands over the browser's
+     * buttons with the loading bar on it and find in page above it; on its side the screen has
+     * no bars below, so they stand under the page themselves. The keyboard lifts all of it
+     * (the insets), and a private tab still says so at the top.
+     */
+    private fun placeBar() {
+        val low = Browser.barAtBottom
+        if (low == barLow) return
+        barLow = low
+        if (barsHidden) barsShown(true, animate = false)
+        val moved = listOf(findBar, progress, addressBar)
+        // Each keeps its size where it goes (addView takes a view's own LayoutParams).
+        moved.forEach { (it.parent as? ViewGroup)?.removeView(it) }
+        when {
+            !low -> {
+                column.addView(addressBar, 0)
+                column.addView(progress, 1)
+                column.addView(findBar, column.indexOfChild(privateBar) + 1)
+            }
+            wide -> moved.forEach { column.addView(it) }
+            else -> moved.forEachIndexed { i, v -> bars.addView(v, i) }
+        }
     }
 
     /**
@@ -656,6 +688,8 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
      */
     private fun pageScrolled(w: WebView, dy: Int, y: Int) {
         if (wide) return
+        // With the bars go the address and find in page when they are there: not while one is used.
+        if (barLow && !barsHidden && (address.hasFocus() || findBar.visibility == View.VISIBLE)) return
         if (dy > k.dp(6) && !barsHidden && y > k.dp(64) && roomBelow(w) > bars.height) barsShown(false)
         else if ((dy < -k.dp(6) || y <= 0) && barsHidden) barsShown(true)
     }
@@ -958,6 +992,7 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
     private fun offered(url: String): Boolean = url.isEmpty() || BrowserNative.nativeRefused(url) == null
 
     private fun refresh() {
+        placeBar()
         BrowserTabs.current?.let { tabChanged(it) }
         overlays.lastOrNull()?.let { top ->
             when (top.tag) {
@@ -1228,6 +1263,13 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
         val custom = Browser.get("home").orEmpty()
         body.addView(k.row(null, tr("The search engine's page"), Browser.engine.home, if (custom.isEmpty()) checkView() else null) { Browser.set("home", "") }, k.matchWrap())
         body.addView(k.row(null, tr("An address"), custom.ifEmpty { null }, if (custom.isNotEmpty()) checkView() else null) { homeDialog(custom) }, k.matchWrap())
+        header(tr("Address bar"))
+        for ((name, low) in listOf(tr("At the top") to false, tr("At the bottom") to true)) {
+            val on = low == Browser.barAtBottom
+            body.addView(k.row(null, name, null, if (on) checkView() else null) {
+                Browser.set("barAtBottom", if (low) "1" else "0")
+            }.apply { if (on) contentDescription = "$name ✓" }, k.matchWrap())
+        }
         header(tr("History"))
         body.addView(k.row(Glyph.Kind.HISTORY, tr("Clear history"), null) {
             Browser.History.clear()
