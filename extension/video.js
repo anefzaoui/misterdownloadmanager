@@ -733,6 +733,7 @@
         const named = timed.size ? timed : sure;
         return named.size === 1 ? [...named.values()][0] : null;
       },
+      several: (v) => (postAround(v, (node) => node.localName === "article")?.querySelectorAll("video").length || 0) > 1,
       read(node) {
         const sure = new Map();
         const timed = new Map();
@@ -2906,9 +2907,11 @@ button:focus-visible { outline: none; }
     // What plays: a page's own sound player's <audio> for its box (soundIn).
     const m = mediaOf(v);
     // Its own plain file (not a stream the page assembles, blob:). Not beside a post a big site's
-    // reader knows (#689): the app would take the file over the post, its title and qualities.
+    // reader knows (#689): the app would take the file over the post, its title and qualities. A
+    // post of several videos names them all, never which: there the file is the one asked for.
     const file = /^https?:/i.test(m.currentSrc || "") ? m.currentSrc : "";
-    const post = Boolean(url) && url !== location.href && SITES.some((s) => s.hosts.test(siteName(host)));
+    const site = SITES.find((s) => s.hosts.test(siteName(host)));
+    const post = Boolean(url) && url !== location.href && Boolean(site) && !(file && site.several?.(v));
     // A YouTube player embedded under the page's layer (#1965): its video is another site's, and
     // nothing the page itself plays or wrote is it.
     const embed = Boolean(embeddedYouTube(v));

@@ -3515,6 +3515,29 @@ function samplePage(html) {
   assert.equal(send(article({ videos: 2 }) + article({ head: link(B, true) })), null, "nor one of two videos");
   assert.equal(send(article({ videos: 2, foot: '<a href="/reels/audio/1234567890123456/">Original audio</a>' })), null, "its sound's page is no post");
   assert.equal(send(deep(`<video></video>`, 20) + link(B, true)), null, "outside any post: the walk's own reach only");
+  // Of several videos, one that plays a plain file is that file: the post would name them all. What
+  // plays no file (a stream the page feeds), or is alone in its post, is the post.
+  {
+    const source = readText("../../extension/video.js");
+    const own = source.slice(source.indexOf("function videoPage(v) {"), source.indexOf("// ---- the video's own address: end."));
+    const start = source.indexOf("  function describe(v, r) {");
+    const describe = source.slice(start, source.indexOf("\n  }\n", start) + 4);
+    const at = "https://www.instagram.com/";
+    const asked = (html, n, currentSrc) => {
+      const { document, videos } = samplePage(`<html><head><meta name="mdm-page" content="${at}"></head><body><main>${html}</main></body></html>`);
+      videos[n].currentSrc = currentSrc;
+      const run = new Function("location", "document", "host", "mediaOf", "playedFacts", `${own}; ${describe}; return describe;`);
+      const d = run(new URL(at), document, "www.instagram.com", (v) => v, () => ({ alone: false }))(videos[n], { left: 0, top: 0, width: 640, height: 360 });
+      return [d.src, d.url];
+    };
+    const two = article({ videos: 2, head: link(A, true) });
+    const one = article({ head: link(A, true) });
+    const file = (n) => `https://cdn.test/v/${n}.mp4`;
+    for (const n of [0, 1]) assert.deepEqual(asked(two, n, file(n)), [file(n), post(A)], `video ${n + 1} of two: its own file`);
+    assert.deepEqual(asked(two, 1, "blob:https://www.instagram.com/1"), ["", post(A)], "a stream: the post");
+    assert.deepEqual(asked(one, 0, file(0)), ["", post(A)], "alone in its post: the post, as before");
+    assert.deepEqual(asked(one + two, 0, file(0)), ["", post(A)], "the next post's videos aren't its own");
+  }
   ok("#2731: an Instagram post further up than the walk goes, or of several videos, names its video's post and only that one");
 }
 
