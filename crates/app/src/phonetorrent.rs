@@ -337,7 +337,7 @@ impl App {
                             if f.padding {
                                 continue;
                             }
-                            let fname = crate::i18n::isolate(&f.path.to_string_lossy());
+                            let fname = crate::i18n::file_name(&f.path.to_string_lossy());
                             let pct = if f.size > 0 {
                                 crate::i18n::percent(*done as f64 / f.size as f64, 0)
                             } else {
