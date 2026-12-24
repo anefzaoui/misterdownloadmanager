@@ -41,6 +41,8 @@ mod firewall;
 mod freshlink;
 mod gallerydlg;
 mod grabber;
+#[cfg(test)]
+mod granted;
 mod headless;
 mod help;
 mod helpers;
