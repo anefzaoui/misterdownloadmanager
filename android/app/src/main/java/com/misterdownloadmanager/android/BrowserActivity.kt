@@ -311,7 +311,12 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
             nav = navBar(rail = true)
             root.addView(LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
-                addView(nav, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                // Its five pages need more height than a small phone on its side has: it scrolls.
+                addView(ScrollView(context).apply {
+                    setBackgroundColor(k.sheet)
+                    isVerticalScrollBarEnabled = false
+                    addView(nav, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT))
                 addView(column, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
             }, k.frameMatch())
         } else {
@@ -574,8 +579,7 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
     /**
      * MDM's bottom bar (phone.rs's nav_bar, its look and its pages): Downloads, Home, Browser
      * (chosen), Queues, Settings; `rail`: the same stacked from the top on a rail (phonekit's
-     * nav_rail), as wide as
-     * its widest label (80 to 128 dp), each label on up to two lines.
+     * nav_rail), as wide as its widest label (80 to 128 dp), each label on up to two lines.
      */
     private fun navBar(rail: Boolean): LinearLayout = LinearLayout(this).apply {
         orientation = if (rail) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
