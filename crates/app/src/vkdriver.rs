@@ -211,6 +211,7 @@ mod tests {
     }
 
     /// A drivers' folder as Ubuntu has it, with NVIDIA's own driver installed.
+    #[cfg(unix)]
     fn laptop_drivers(dir: &Path) -> Vec<PathBuf> {
         let icd = dir.join("share/vulkan/icd.d");
         std::fs::create_dir_all(&icd).unwrap();
