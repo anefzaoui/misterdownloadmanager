@@ -53,7 +53,7 @@ pub fn note(out: usize) -> Option<String> {
     (out > 0).then(|| {
         crate::i18n::tn(
             out as u64,
-            // i18n: event log entry of a torrent added without asking (an RSS rule, the watched folder, a magnet link): {n} of its files have a name listed in Add torrent → Excluded names, so they are not downloaded
+            // i18n: event log entry of a torrent added without asking (an RSS rule, the watched folder, a magnet link): {n} of its files have a name listed in Add torrent → Excluded names and are not downloaded
             "{n} file left out: its name is in Excluded file names",
             "{n} files left out: their names are in Excluded file names",
         )
