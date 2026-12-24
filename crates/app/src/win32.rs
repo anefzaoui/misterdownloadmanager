@@ -12860,7 +12860,10 @@ pub fn text_rasterizer(
                 glyphs.lock().ok()?.glyph(req, rtl, smooth)
             },
         )
-        .with_priority(egui::epaint::text::FontPriority::Highest),
+        .with_priority(egui::epaint::text::FontPriority::Highest)
+        // The smooth look's widths have fractions: its letters go between two pixels too, or some
+        // of a word touch and others stand apart (#2729).
+        .with_subpixel_positioning(smooth),
     )
 }
 
@@ -13835,6 +13838,37 @@ mod classic_text_tests {
         let moved = g.glyph(&shifted, false, true).unwrap();
         assert_eq!(moved.advance_px, smooth.advance_px);
         assert_ne!(moved.bitmap.image.pixels, smooth.bitmap.image.pixels);
+    }
+
+    /// #2729: at 100 % a smooth word's letters are drawn where they are laid out: rounded to whole
+    /// pixels, "advanced" had a gap in one place and letters touching in another. The classic
+    /// look's widths are whole pixels, and so are its letters' places.
+    #[test]
+    fn smooth_letters_are_asked_for_between_two_pixels() {
+        let dir = std::env::var_os("WINDIR")
+            .map(|w| std::path::PathBuf::from(w).join("Fonts"))
+            .unwrap();
+        for smooth in [false, true] {
+            let r = super::text_rasterizer(dir.clone(), false, smooth).unwrap();
+            assert_eq!(r.subpixel_positioning, smooth);
+        }
+        // Where the ink of an l is, across: half a pixel further for half a pixel asked.
+        let mut g = glyphs();
+        let f = FontFamily::Name("tahoma".into());
+        let mut centre = |offset: f32| {
+            let mut asked = req("l", &f, 11.0);
+            asked.subpixel_offset_px = offset;
+            let b = g.glyph(&asked, false, true).unwrap().bitmap;
+            let (mut sum, mut at) = (0.0, 0.0);
+            for (i, p) in b.image.pixels.iter().enumerate() {
+                let ink = f32::from(p.a());
+                sum += ink;
+                at += ink * ((i % b.image.size[0]) as f32 + b.offset_px.x);
+            }
+            at / sum
+        };
+        let moved = centre(0.5) - centre(0.0);
+        assert!((moved - 0.5).abs() < 0.2, "moved by {moved}");
     }
 
     #[test]
