@@ -581,10 +581,12 @@ impl Pane {
         let y0 = area.top() + PAD - self.scroll;
         let x0 = area.left() + PAD;
         let x1 = area.right() - PAD;
+        // The room across without the scroll bar.
+        let whole = inner.width() - 2.0 * PAD;
         let end = match shows {
             Shows::Nothing => nothing(&body, x0, x1, area),
             Shows::Many(s) => many(&mut body, x0, x1, y0, s),
-            Shows::One(item) => one(&mut body, x0, x1, y0, item),
+            Shows::One(item) => one(&mut body, x0, x1, whole, y0, item),
         };
         self.content_h = (end - y0 + 2.0 * PAD).ceil();
 
@@ -858,7 +860,8 @@ fn field(ui: &mut Ui, c: Cols, y: f32, label: &str, value: &str, how: Value, id:
 }
 
 /// The picture's box for an inside `room` wide: a picture's (three quarters as tall as wide,
-/// within bounds), or an icon's.
+/// within bounds), or an icon's. `room` never counts the scroll bar: a height that followed it
+/// would decide whether the bar is needed, and the bar the height, over and over (#3526).
 pub fn picture_box(room: f32, picture: bool) -> Rect {
     let w = room.max(1.0);
     let h = if picture {
@@ -872,8 +875,9 @@ pub fn picture_box(room: f32, picture: bool) -> Rect {
 /// A file's icon in the pane, when it has no picture (points).
 const ICON: f32 = 96.0;
 
-/// One download: its picture, its name and type, then what MDM knows of it.
-fn one(ui: &mut Ui, x0: f32, x1: f32, y0: f32, item: &Item) -> f32 {
+/// One download: its picture, its name and type, then what MDM knows of it. `whole`: the room
+/// across without the scroll bar ([`picture_box`]).
+fn one(ui: &mut Ui, x0: f32, x1: f32, whole: f32, y0: f32, item: &Item) -> f32 {
     let p = ui.painter().clone();
     let ctx = ui.ctx().clone();
     let complete = item.status == Status::Complete;
@@ -883,7 +887,7 @@ fn one(ui: &mut Ui, x0: f32, x1: f32, y0: f32, item: &Item) -> f32 {
     } else {
         (Presence::Looking, None)
     };
-    let boxed = picture_box(x1 - x0, true).translate(vec2(x0, y0));
+    let boxed = picture_box(whole, true);
     let ppp = ctx.pixels_per_point();
     let px =
         ((boxed.width().max(boxed.height()) * ppp / 64.0).ceil() * 64.0).clamp(64.0, 1024.0) as u32;
@@ -891,7 +895,8 @@ fn one(ui: &mut Ui, x0: f32, x1: f32, y0: f32, item: &Item) -> f32 {
         Presence::Found { len, .. } if complete => picture(&ctx, &item.dest, len, modified, px),
         _ => None,
     };
-    let boxed = picture_box(x1 - x0, pic.as_ref().is_some_and(|s| !s.icon)).translate(vec2(x0, y0));
+    let tall = picture_box(whole, pic.as_ref().is_some_and(|s| !s.icon)).height();
+    let boxed = Rect::from_min_size(pos2(x0, y0), vec2(x1 - x0, tall));
     let dir = matches!(presence, Presence::Found { dir: true, .. })
         || item.gallery.is_some()
         || item.zip.is_some()
