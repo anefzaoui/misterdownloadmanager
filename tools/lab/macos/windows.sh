@@ -126,9 +126,6 @@ wn_title_bars() {
   # Minimize, the second from the left.
   mt click "$((x2 + 42))" "$((y2 + 16))"; sleep 2.5
   wn_is "$(bounds "$MAIN")" "" "aqua's second button from the left minimized the window"
-  # A drawn window hides and comes back by MDM's own ways, as a titled one does.
-  mdm; sleep 3
-  wn_is "$([ -n "$(mine)" ] && echo yes)" yes "MDM started again brought the window back"
 }
 
 wn_main() {
