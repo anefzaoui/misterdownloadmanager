@@ -132,6 +132,7 @@ What to expect:
 
 - A file still being copied waits until it is whole. One that stays unreadable for half a minute is said not to be a torrent.
 - A file is offered once, also after MDM starts again. It is offered again when it changes, or when it comes back after it was gone. Files already there when you choose the folder count as new.
+- MDM [without a window](server.md) (`--headless`) has nobody to ask: it adds and starts the files without asking, also with **Add them without asking** off. With **Add them without starting them** ticked, they wait in the main queue.
 - A torrent already in your list isn't added twice. When files of its names are already in **Save to**, a torrent isn't added without asking, and MDM says so.
 - The system tells MDM when the folder changes, so MDM doesn't keep reading the disk. On a network folder or a removable drive it looks every 15 seconds instead.
 - A folder that isn't there (a drive taken out, a server that is off) is looked for again by itself, and its old files aren't offered again when it is back.

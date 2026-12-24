@@ -8,4 +8,6 @@
   to end in `.torrent.added`, or goes to the Recycle Bin. A file still being copied waits until it
   is whole, several at once come one after the other, excluded file names are left out, and a drive
   or server that comes back doesn't bring its old files again. MDM no longer lists the folder every
-  5 seconds: the system tells it when something changed.
+  5 seconds: the system tells it when something changed. MDM without a window (`--headless`) now
+  follows the folder too, and adds and starts its torrents without asking, as nobody is there to
+  answer.
