@@ -370,8 +370,16 @@ impl Stage {
         copying
     }
 
+    /// The record as it is now; none when no part file is left.
     fn note_copying(&self, copying: &Copying) -> io::Result<()> {
-        craft_atomic::atomic_write(&self.dir.join(COPYING), &serde_json::to_vec(copying)?)
+        let record = self.dir.join(COPYING);
+        if copying.parts.is_empty() {
+            return match std::fs::remove_file(&record) {
+                Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+                _ => Ok(()),
+            };
+        }
+        craft_atomic::atomic_write(&record, &serde_json::to_vec(copying)?)
     }
 }
 
@@ -402,7 +410,7 @@ fn copy(from: &Path, mut write: std::fs::File, stopped: &dyn Fn() -> bool) -> io
             Err(e) => return Err(e),
         }
     }
-    write.sync_all()?;
+    mdm_engine::disk::flush(&write)?;
     Ok(true)
 }
 
@@ -661,7 +669,11 @@ mod tests {
             ..stage.clone()
         };
         assert_eq!(other.finished(), None);
-        assert_eq!(files_in(&stage.dir).len(), 3);
+        assert_eq!(
+            names(&stage.dir),
+            ["Talk.en.srt", "Talk.full.mp4", NOTE],
+            "no record of a copy stays once nothing of it is left in the folder"
+        );
     }
 
     /// Only an unfinished stage of no listed video goes, and only once it is old; a name's letter
