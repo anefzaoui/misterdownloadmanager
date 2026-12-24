@@ -1246,6 +1246,19 @@ mod tests {
         assert!(signed.login.is_none() && signed.context.cookies.is_none());
     }
 
+    /// A person's own backup keeps the page a purchase was started from whole, its key too:
+    /// without it the restored download can't be given a fresh address (#2730). A package made to
+    /// be handed on leaves it out (`partpack`).
+    #[test]
+    fn a_backup_keeps_the_page_of_a_purchase_whole() {
+        let (mut items, queues, settings) = home();
+        let page = "https://maker.itch.io/ui-pack/download/buyers-own";
+        items[0].page = Some(page.into());
+        let back = read(&export(&items, &queues, &settings)).unwrap();
+        let row = back.items.iter().find(|i| i.id == items[0].id).unwrap();
+        assert_eq!(row.page.as_deref(), Some(page));
+    }
+
     #[test]
     fn every_row_comes_back_intact_into_an_empty_list() {
         let (items, _, settings) = home();

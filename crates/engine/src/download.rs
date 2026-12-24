@@ -3204,7 +3204,9 @@ impl Ctx {
             // The original address's own page was asked already (origin).
             if page == *old
                 || !matches!(page.scheme(), "http" | "https")
-                || self.origin.as_ref().is_some_and(|(o, _)| *o == page)
+                || self.origin.as_ref().is_some_and(|(o, _)| {
+                    o[..url::Position::AfterQuery] == page[..url::Position::AfterQuery]
+                })
             {
                 continue;
             }
@@ -3346,14 +3348,16 @@ fn origin_of(
     pages: &[Url],
 ) -> Option<(Url, HeaderMap)> {
     if browser_like {
-        None
-    } else if given != target {
-        Some((given.clone(), headers.clone()))
-    } else {
-        sites::origin(target, pages).map(|page| {
+        return None;
+    }
+    // An address that expires is no origin itself once a fresh one took its place (#2730).
+    match sites::origin(given, pages) {
+        Some(page) => {
             let headers = scoped_headers(headers, given, &page);
-            (page, headers)
-        })
+            Some((page, headers))
+        }
+        None if given != target => Some((given.clone(), headers.clone())),
+        None => None,
     }
 }
 
@@ -3856,6 +3860,34 @@ async fn run_fresh(
             if asked_own && own.as_deref() != Some(opts.user_agent.as_str()) {
                 asked_own = false;
                 as_given = opts.clone();
+            }
+            // #2730: a site's address that expired before the download started (it waited in a
+            // queue): the page that gives a fresh one is asked at once.
+            if let Err(e) = &first
+                && link_refused(e)
+                && unlocked.is_none()
+                && opts.post.is_none()
+                && sites::expiring(&target)
+                && let pages = pages_of(&opts, &opts.headers_at(&target, &asked))
+                && let Some((page, headers)) = origin_of(&target, &asked, &target, false, &pages)
+            {
+                shared.event(format!(
+                    "{}: {e}; asking the page it came from for a fresh address ({})",
+                    target.host_str().unwrap_or("?"),
+                    page.host_str().unwrap_or("?"),
+                ));
+                let mut again = as_given.clone();
+                match ask.at(&mut again, &page, &headers).await {
+                    Ok((client1, Ok(answer), as_mdm)) => {
+                        (opts, client0, first, asked_as_mdm) = (again, client1, Ok(answer), as_mdm);
+                    }
+                    Ok((_, Err(Error::Cancelled), _)) | Err(Error::Cancelled) => {
+                        return Err(Error::Cancelled);
+                    }
+                    Ok((_, Err(e), _)) | Err(e) => {
+                        shared.event(format!("{}: {e}", page.host_str().unwrap_or("?")));
+                    }
+                }
             }
             // #630: the link refused, where the browser's own download of it ended is asked
             // once, as the link was (the browser's User-Agent first). The link's refusal is
@@ -6423,6 +6455,12 @@ async fn get(
             headers = scoped_headers(&headers, &url, &next);
             url = next;
         }
+        // A game's page on itch.io (#2730): its button gives the file's address.
+        if let Some(file) = sites::itch::file_of(&url) {
+            let next = itch_file(client, &url, file, &headers, site_agent, jar, cancel).await?;
+            headers = scoped_headers(&headers, &url, &next);
+            url = next;
+        }
     }
     // After a page's redirect, a page read but leading nowhere is asked for again, as is.
     let mut hops = 0;
@@ -6697,6 +6735,46 @@ async fn wetransfer_post(
     let answer = read_up_to(resp, API_INFO_MAX, cancel).await?;
     Ok((status, wait, answer))
 }
+
+/// The address of the file number `file` of a game's `page` on itch.io (#2730, `sites::itch`):
+/// the page asked with the download's headers there, then what its Download button asks, with the
+/// cookies the page set.
+async fn itch_file(
+    client: &Client,
+    page: &Url,
+    file: &str,
+    headers: &HeaderMap,
+    site_agent: bool,
+    jar: Option<&crate::cookies::CookieJar>,
+    cancel: &CancellationToken,
+) -> Result<Url, Error> {
+    let mut with = headers.clone();
+    for name in [header::RANGE, header::IF_RANGE] {
+        with.remove(name);
+    }
+    let answered = |resp: Response| match resp.status() {
+        StatusCode::OK => Ok(resp),
+        s if is_bot_check(s, resp.headers()) => Err(Error::BotCheck),
+        s => Err(Error::Status(s)),
+    };
+    let ask = build(client, page.clone(), None, &with, site_agent, jar).timeout(SITE_API_WAIT);
+    let resp = answered(cancellable(cancel, async { Ok(ask.send().await?) }).await?)?;
+    let at = resp.url().clone();
+    let mut with = scoped_headers(&with, page, &at);
+    add_cookies(&mut with, &set_cookies(resp.headers()));
+    let html = read_up_to(resp, PAGE_PEEK, cancel).await?;
+    let (to, form) = sites::itch::request(&at, &String::from_utf8_lossy(&html), file)
+        .ok_or(Error::GotWebPage)?;
+    let ask = build(client, to, Some(&Bytes::from(form)), &with, site_agent, jar)
+        .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+        .timeout(SITE_API_WAIT);
+    let resp = answered(cancellable(cancel, async { Ok(ask.send().await?) }).await?)?;
+    let answer = read_up_to(resp, API_INFO_MAX, cancel).await?;
+    sites::itch::read_answer(&answer).map_err(Error::Refused)
+}
+
+/// How long a site's own page or API may take to give a file's address (`itch_file`).
+const SITE_API_WAIT: Duration = Duration::from_secs(30);
 
 /// How long WeTransfer's API may take to give a file's address (`wetransfer_file`).
 const WETRANSFER_API_WAIT: Duration = Duration::from_secs(30);
@@ -7722,7 +7800,10 @@ async fn worker(ctx: Arc<Ctx>, id: WorkerId, mut first: Option<Body>) -> Result<
                 // others fill the cap. Below it the server most likely still counts a connection
                 // of ours that just closed (a shed or a split reconnects at once): retry as usual
                 // (benchmark 2026-10-29: retiring here left 50 MiB on one connection for 12 s).
+                // An expired address's refusal says nothing about connections (#2730): below.
+                let expired = e.link_dead() && sites::expiring(&target.url);
                 if e.refused()
+                    && !expired
                     && others
                     && let Some(limits) = &ctx.opts.host_limits
                 {
