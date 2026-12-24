@@ -4457,6 +4457,36 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
       assert.ok(/if \(row && row\.subsOnly\) \{\s*if \(!subsOnlyOffered\(l\)\) return setStatus\([^;]*;\s*return await pick\(j, l, SUBS_ONLY_CHOICE, true\);/.test(fn("download")), "as the window's Subtitles only, only where the app offered it");
       ok("#2731: the video button's menu offers Subtitles only when its look-up found subtitles, and sends it with the language picked, else none");
     }
+    // #3524: the menu's Thumbnail only: the video's picture alone, from the same look-up, without
+    // the subtitles picked among the chips.
+    {
+      const THUMB = 1048577;
+      const look = (token) => ({ state: "ready", thumb_only: true, subs_only: true, token, picked: false, choices: [{ label: "720p MP4" }], subtitles: [{ code: "de", label: "German" }] });
+      const sent = [];
+      const said = [];
+      const c3 = { ...context, subPick: "de", subPickAuto: false, showFlash: (a, l, words) => said.push(words), send: async (m) => { sent.push({ ...m }); return { lookup: { state: "sent" } }; } };
+      vm.createContext(c3);
+      vm.runInContext(["qualityName", "replyState", "lookupAction", "playedJob", "pick", "subsOnlyOffered", "thumbOnlyOffered"].map(fn).join("\n"), c3);
+      await c3.pick({}, look("p1"), THUMB, false, true);
+      assert.deepEqual(sent, [{ type: "video-pick", token: "p1", choice: THUMB, thumbOnly: true }]);
+      assert.deepEqual(said, ["video_thumb_only"], "the button says what it saved");
+      // An older MDM's look-up never says thumb_only: nothing is sent.
+      const older = { ...look("old"), thumb_only: undefined };
+      await c3.pick({}, older, THUMB, false, true);
+      assert.equal(sent.length, 1);
+      assert.equal(older.picked, false);
+      assert.ok(source.includes("const THUMB_ONLY_CHOICE = 1048577;"), "a place no menu has");
+      const offered = c3.thumbOnlyOffered;
+      assert.equal(offered({ state: "ready", token: "t", thumb_only: true }), true);
+      for (const l of [null, { state: "pending", token: "t", thumb_only: true }, { state: "ready", token: "t" }, { state: "ready", token: "", thumb_only: true }, { state: "ready", token: "t", thumb_only: true, file: "a.mp4" }]) {
+        assert.equal(offered(l), false, JSON.stringify(l));
+      }
+      assert.ok(/data-act="subs" hidden>[\s\S]*?<\/button>\s*<button role="menuitem" data-act="thumb" hidden>/.test(source), "its item, hidden, under Subtitles only");
+      assert.ok(source.includes('item("thumb").hidden = !thumbOnlyOffered(look);'), "shown as the look-up says");
+      assert.ok(/if \(act === "thumb"\) return download\(\{ thumbOnly: true, token:/.test(source), "its click downloads from the look-up");
+      assert.ok(/if \(row && row\.thumbOnly\) \{\s*if \(!thumbOnlyOffered\(l\)\) return setStatus\([^;]*;\s*return await pick\(j, l, THUMB_ONLY_CHOICE, false, true\);/.test(fn("download")), "only where the app offered it");
+      ok("#3524: the video button's menu offers Thumbnail only when its look-up found a picture, and sends it alone");
+    }
     assert.equal(statuses.at(-1).text, "video_sent");
     const busyLook = { token: "lookup-two", picked: false, choices: [{}] };
     context.send = async () => ({ lookup: { state: "busy" } });
@@ -4909,6 +4939,14 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
   // #703: asked as the button shows, once it stayed a moment over the same video (previews the
   // pointer only crosses aren't), one per video for the page's life; a plain file never.
   assert.ok(fn("startLook").includes('"video-lookup"'), "sent by startLook alone");
+  // #3244: two players named by one page (a post's video and the one it quotes): a look-up each.
+  {
+    const lookKey = new Function("location", `${/const lookKey = [^]*?;\n/.exec(source)[0]} return lookKey;`)({ href: "https://x.test/a/status/1" });
+    const d = { url: "https://x.test/a/status/1", src: "", blob: "blob:1", beside: true };
+    assert.notEqual(lookKey(d), lookKey({ ...d, blob: "blob:2" }), "beside another player: its own");
+    assert.equal(lookKey({ ...d, beside: false }), lookKey({ ...d, beside: false, blob: "blob:2" }), "the page's only player: the page's");
+    assert.ok(/url === location\.href && !playedFacts\(v\)\.alone/.test(fn("describe")), "describe says which");
+  }
   assert.ok(/if \(lookingFor === v\) return;[^]*setTimeout\(\(\) => \{[^]*if \(video === v && v\.isConnected && pill\.classList\.contains\("shown"\)\) startLook\(describeNow\(v\)\);\s*\/\/[^\n]*\s*if \(video === v\) render\(\);\s*\}, LOOK_DELAY_MS\)/.test(fn("scheduleLook")), "scheduleLook: after LOOK_DELAY_MS, the same video still shown, not put off by each move (#2635: its skeleton redrawn)");
   assert.ok(fn("startLook").includes("if (usable(kept) && !(byUser && kept.state === \"busy\")) return kept;"), "one look-up per video, kept");
   assert.ok(fn("startLook").includes("!STREAM.test(c.d.src)"), "none for a plain file");
@@ -4938,6 +4976,8 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
       const within = (p) => p;
       // #1092: what the tab played, never asked for here.
       const playedLook = async () => null;
+      // #3244: what the player is, for the background to know its stream by.
+      const playedFacts = (v) => ({ of: v.id });
       ${["pollDelay", "followLookup", "replyState", "playedWanted", "lookOf", "startLook", "restWait"].map(fn).join("\n")}
       return { REST_MS, looks, usable, lookOf, startLook, restWait };`,
     );
@@ -4985,6 +5025,7 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
     to(5000 + w.REST_MS);
     assert.equal(asked.length, 1, "after REST_MS: the look-up");
     assert.equal(asked[0].type, "video-lookup");
+    assert.deepEqual(asked[0].over, { of: "video" }, "with what the player is");
     to(60000);
     assert.equal(asked.length, 1, "once");
     // The click, as download() takes it: the rest's look-up, still running, and no second one.
@@ -9317,6 +9358,11 @@ const until = async (what, ms, check) => {
   // #2731: the menu's Subtitles only goes to the host as asked; nothing else turns it on.
   await askMsg(listeners, { type: "video-pick", token: "t-sub", choice: 1048576, subsOnly: true }, from);
   assert.deepEqual(natives(calls).filter((x) => x.videoPick).at(-1).videoPick, { token: "t-sub", choice: 1048576, subsOnly: true });
+  // #3524: its Thumbnail only the same way.
+  await askMsg(listeners, { type: "video-pick", token: "t-sub", choice: 1048577, thumbOnly: true }, from);
+  assert.deepEqual(natives(calls).filter((x) => x.videoPick).at(-1).videoPick, { token: "t-sub", choice: 1048577, thumbOnly: true });
+  await askMsg(listeners, { type: "video-pick", token: "t-sub", choice: 0, thumbOnly: "yes" }, from);
+  assert.deepEqual(natives(calls).filter((x) => x.videoPick).at(-1).videoPick, { token: "t-sub", choice: 0 });
   await askMsg(listeners, { type: "video-pick", token: "t-sub", choice: 0, subsOnly: "yes" }, from);
   assert.deepEqual(natives(calls).filter((x) => x.videoPick).at(-1).videoPick, { token: "t-sub", choice: 0 });
 }
@@ -9639,7 +9685,7 @@ const until = async (what, ms, check) => {
   };
   const page = "https://watch.test/ep/1";
   const tabs = { 4: { id: 4, url: page, title: "Episode 1", incognito: false } };
-  const { api, listeners } = fakeApi({
+  const { api, calls, listeners } = fakeApi({
     firefox: false,
     tabs,
     rules: { videoLookup: true },
@@ -9704,6 +9750,27 @@ const until = async (what, ms, check) => {
   assert.equal(await fresh(["https://streams.test/preview.m3u8", video, "https://streams.test/v/720p/index.m3u8"]), video);
   assert.equal(await fresh(["https://streams.test/preview.m3u8"]), "https://streams.test/preview.m3u8", "the only stream, not read");
   ok("video button: a preview that loaded first is read at the look-up, and the video sent");
+
+  // #3244: a post's video (12 s) and the one it quotes (4 s), whose stream loaded first: each
+  // sends its own, by its length. One player, no length, or two as long: the first, as before.
+  const long = "https://streams.test/long/master.m3u8";
+  const longOne = "https://streams.test/long/720p/index.m3u8";
+  served[long] = served[video];
+  served[longOne] = { body: "#EXTM3U\n#EXT-X-TARGETDURATION:12\n#EXTINF:12.0,\na.ts\n#EXT-X-ENDLIST\n" };
+  const quoted = [video, "https://streams.test/v/720p/index.m3u8", long, longOne];
+  await fresh(quoted);
+  const over = async (facts) => (await message({ type: "video-lookup", url: page, title: "Post", over: { height: 720, alone: false, ...facts } })).show;
+  assert.equal(await over({ duration: 12 }), long, "the post's own video");
+  assert.equal(await over({ duration: 4 }), video, "the quoted one");
+  assert.equal(await over({ duration: 0 }), video, "its length not known");
+  assert.equal(await over({ duration: 60 }), video, "none as long");
+  assert.equal(await over({ duration: 12, alone: true }), video, "the page's only player");
+  assert.equal((await message({ type: "video", url: page, title: "Post", over: { duration: 12, alone: false } })).ok, true);
+  assert.equal(natives(calls).filter((x) => x.video).at(-1).src, long, "MDM's window too");
+  served[longOne] = served["https://streams.test/v/720p/index.m3u8"];
+  await fresh(quoted);
+  assert.equal(await over({ duration: 4 }), video, "two as long: not guessed anew");
+  ok("video button: on a page of several players each video sends its own stream (#3244)");
 }
 assert.deepEqual(complaints, [], "nothing written to the console as an error or warning");
 

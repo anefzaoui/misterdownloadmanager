@@ -469,6 +469,11 @@ pub const NAMES: &[(&str, &str, How)] = &[
         How::Plain,
     ),
     (
+        "tray_icon",
+        crate::i18n::mark("Show the icon in the notification area"),
+        How::Plain,
+    ),
+    (
         "hide_dock_on_close",
         crate::i18n::mark("Hide the Dock icon when closing the main window"),
         How::Plain,
@@ -590,6 +595,11 @@ pub const NAMES: &[(&str, &str, How)] = &[
         "change_folder_on_last",
         crate::i18n::mark("Change folder for this category on last selected"),
         How::Plain,
+    ),
+    (
+        "category_change_folder",
+        crate::i18n::mark("Change folder for this category on last selected"),
+        How::Pair(&How::Translated, &How::Plain),
     ),
     (
         "one_folder",
