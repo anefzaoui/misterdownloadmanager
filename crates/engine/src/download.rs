@@ -2763,6 +2763,8 @@ struct Comparing {
     generation: u64,
     /// The pieces left, the next one last.
     left: Vec<(u64, u64)>,
+    /// It is another copy: the connections that waited for the outcome don't ask again.
+    differs: bool,
 }
 
 /// Which of the download's addresses is known to give the file its bytes on disk are of.
@@ -3169,11 +3171,11 @@ impl Ctx {
     /// the bytes on disk came from (an address that redirects may lead elsewhere now), or it
     /// carries the file's marks (`same_marks`).
     fn tells_same(&self, answer: &PartAnswer) -> bool {
-        answer.same || self.from_there(&answer.at)
+        answer.same || self.holds_from(&answer.at)
     }
 
     /// Whether the bytes on disk came from `at`, where an answer came from.
-    fn from_there(&self, at: &Url) -> bool {
+    fn holds_from(&self, at: &Url) -> bool {
         let v = self.vouched.lock().unwrap();
         !v.doubtful && v.bytes_from.as_ref() == Some(at)
     }
@@ -7771,6 +7773,10 @@ async fn compare_kept(ctx: &Ctx, target: &Target) -> Result<(), Error> {
     }
     let host = target.url.host_str().unwrap_or("?");
     let mut left = match comparing.take() {
+        Some(c) if c.generation == target.generation && c.differs => {
+            *comparing = Some(c);
+            return Err(Error::FileChanged);
+        }
         Some(c) if c.generation == target.generation => c.left,
         _ => {
             let saved = ctx.shared.with_planner(|p| p.save());
@@ -7826,10 +7832,11 @@ async fn compare_kept(ctx: &Ctx, target: &Target) -> Result<(), Error> {
         // Nothing of this comparison stays: another copy met at this address later
         // (`other_server_copy`) is compared from the start.
         Ok(()) => ctx.vouch(target, &at),
-        Err(_) => {
+        Err(ref e) => {
             *comparing = Some(Comparing {
                 generation: target.generation,
                 left,
+                differs: matches!(e, Error::FileChanged),
             })
         }
     }
@@ -8026,7 +8033,7 @@ async fn request_part(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Result<
     // Only a part known to be the file's teaches its digest: a new address's may be another
     // copy's, which would then pass for the file by it.
     let validated =
-        if_range.is_some() && (same || ctx.vouched(target) || ctx.from_there(&head.url));
+        if_range.is_some() && (same || ctx.vouched(target) || ctx.holds_from(&head.url));
     match head.status {
         // A part of another file: its whole file's digest isn't the download's (#1577).
         StatusCode::PARTIAL_CONTENT if !digest_agrees(ctx, validated, &head) => {
