@@ -12102,6 +12102,7 @@ impl App {
                 item.file_name = meta.name.clone();
             }
             item.torrent = Some(crate::torrents::TorrentSpec {
+                from_magnet: add.from_magnet,
                 ownership: Some(ownership),
                 hash: meta.info_hash.clone(),
                 files: add.files.clone(),
@@ -27092,6 +27093,7 @@ mod deferred_rename_guard_tests {
         let dir = tempfile::tempdir().unwrap();
         let mut item = test_item(1, dir.path().to_owned());
         item.torrent = Some(crate::torrents::TorrentSpec {
+            from_magnet: false,
             ownership: None,
             hash: "0".repeat(40),
             files: None,
@@ -27154,6 +27156,7 @@ mod deferred_rename_guard_tests {
 
         let mut single_torrent = test_item(3, downloads.join("ubuntu.iso"));
         single_torrent.torrent = Some(crate::torrents::TorrentSpec {
+            from_magnet: false,
             ownership: None,
             hash: "0123456789abcdef0123456789abcdef01234567".into(),
             folder: downloads.clone(),
@@ -27177,6 +27180,7 @@ mod deferred_rename_guard_tests {
         std::fs::create_dir_all(&pack_dir).unwrap();
         let mut folder_torrent = test_item(4, pack_dir.clone());
         folder_torrent.torrent = Some(crate::torrents::TorrentSpec {
+            from_magnet: false,
             ownership: None,
             hash: "fedcba9876543210fedcba9876543210fedcba98".into(),
             folder: pack_dir,
@@ -27987,6 +27991,7 @@ mod live_save_tests {
             );
             i.status = Status::Downloading;
             i.torrent = Some(crate::torrents::TorrentSpec {
+                from_magnet: false,
                 hash: hash.to_owned(),
                 ..serde_json::from_str(r#"{"hash":"","files":null,"folder":"set"}"#).unwrap()
             });
@@ -31905,6 +31910,7 @@ mod move_unfinished_tests {
         );
         let mut torrent = stopped(2, &dir.path().join("t"));
         torrent.torrent = Some(crate::torrents::TorrentSpec {
+            from_magnet: false,
             ownership: None,
             hash: "0".repeat(40),
             files: None,
@@ -32712,6 +32718,7 @@ mod duration_column_tests {
         item.status = Status::Complete;
         item.active_ms = Some(42_000);
         item.torrent = Some(crate::torrents::TorrentSpec {
+            from_magnet: false,
             hash: "0123456789abcdef0123456789abcdef01234567".into(),
             files: None,
             folder: dir.path().join("seed"),
@@ -33614,6 +33621,7 @@ mod finished_torrent_files_tests {
         );
         (item.status, item.size, item.downloaded) = (Status::Complete, Some(100), 100);
         item.torrent = Some(crate::torrents::TorrentSpec {
+            from_magnet: false,
             hash,
             files: Some(vec![0]),
             folder: dir.join("set"),
@@ -33637,6 +33645,42 @@ mod finished_torrent_files_tests {
 
     fn one(app: &App) -> &Item {
         app.items.iter().find(|i| i.id == 1).unwrap()
+    }
+
+    /// The Source column (#3707) says Magnet for a torrent added from a magnet link, Torrent for
+    /// one from a .torrent file, though both rows' address is a magnet link; it sorts and
+    /// filters by those words, and a row kept from before says Torrent.
+    #[test]
+    fn the_source_column_tells_a_magnet_from_a_torrent_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = finished(dir.path());
+        let mut magnet = finished(dir.path());
+        magnet.id = 2;
+        magnet.torrent.as_mut().unwrap().from_magnet = true;
+        let mut web = finished(dir.path());
+        (web.id, web.torrent) = (3, None);
+        let app = app_with(vec![file, magnet, web]);
+        let says: Vec<String> = app
+            .items
+            .iter()
+            .map(|i| app.cell(i, list::SOURCE))
+            .collect();
+        assert_eq!(says, ["Torrent", "Magnet", "Web"]);
+        let mut by_key: Vec<&Item> = app.items.iter().collect();
+        by_key.sort_by(|a, b| {
+            let key = |i: &Item| sort_key(i, list::SOURCE, None, true).0;
+            key(a).total_cmp(&key(b))
+        });
+        assert_eq!(by_key.iter().map(|i| i.id).collect::<Vec<_>>(), [3, 1, 2]);
+        let offered = list::filter_values(list::SOURCE).unwrap();
+        assert!(says.iter().all(|s| offered.contains(&s.as_str())));
+
+        let kept = |i: &Item| serde_json::to_value(i.torrent.as_ref().unwrap()).unwrap();
+        let back = |v| serde_json::from_value::<crate::torrents::TorrentSpec>(v).unwrap();
+        let mut row = kept(&app.items[1]);
+        assert!(back(row.clone()).from_magnet, "kept with the list");
+        row.as_object_mut().unwrap().remove("from_magnet");
+        assert!(!back(row).from_magnet, "a row from before");
     }
 
     #[test]
@@ -34447,6 +34491,7 @@ mod tracker_remove_tests {
         let url = url::Url::parse(&format!("magnet:?xt=urn:btih:{HASH}")).unwrap();
         let mut item = Item::new(1, url, dir.join("t"), Category::Torrents);
         item.torrent = Some(crate::torrents::TorrentSpec {
+            from_magnet: false,
             hash: HASH.into(),
             files: None,
             folder: dir.join("t"),
@@ -34918,6 +34963,7 @@ mod missing_file_menu_tests {
         let gone = dir.path().join("film.zip");
         let mut item = finished(1, gone.clone());
         item.torrent = Some(crate::torrents::TorrentSpec {
+            from_magnet: false,
             ownership: None,
             hash: "0".repeat(40),
             files: None,
