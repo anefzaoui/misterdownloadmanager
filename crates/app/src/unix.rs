@@ -6542,20 +6542,6 @@ fn ns_app() -> Option<*mut objc2::runtime::AnyObject> {
     (!app.is_null()).then_some(app)
 }
 
-/// macOS: whether another app is the active one now (Cmd+Tab, the Dock, a click on its window);
-/// false off the main thread.
-#[cfg(target_os = "macos")]
-#[allow(unsafe_code)]
-pub fn macos_another_app_active() -> bool {
-    use objc2::msg_send;
-    use objc2::runtime::Bool;
-    ns_app().is_some_and(|app| {
-        // SAFETY: on the main thread (`ns_app`); reads whether the application is active.
-        let active: Bool = unsafe { msg_send![app, isActive] };
-        !active.as_bool()
-    })
-}
-
 /// macOS: whether the system's appearance is dark now (System Settings → Appearance, Auto
 /// included), from `NSApplication.effectiveAppearance`, which follows it live; `None` off the
 /// main thread or before macOS 10.14. Not the window's: MDM sets the window's own appearance to
@@ -6583,6 +6569,20 @@ pub fn macos_system_dark() -> Option<bool> {
         // NSAppearanceNameDarkAqua, its high-contrast and vibrant variants.
         Some(name.as_ref()?.to_string().contains("Dark"))
     }
+}
+
+/// macOS: whether another app is the active one now (Cmd+Tab, the Dock, a click on its window);
+/// false off the main thread.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+pub fn macos_another_app_active() -> bool {
+    use objc2::msg_send;
+    use objc2::runtime::Bool;
+    ns_app().is_some_and(|app| {
+        // SAFETY: on the main thread (`ns_app`); reads whether the application is active.
+        let active: Bool = unsafe { msg_send![app, isActive] };
+        !active.as_bool()
+    })
 }
 
 /// macOS: whether `NSApplication.sharedApplication` is currently the active foreground app with a
@@ -7579,13 +7579,13 @@ mod macos_focus_tests {
     fn appkit_off_the_main_thread_does_nothing() {
         std::thread::spawn(|| {
             assert!(super::ns_app().is_none());
+            assert!(!super::macos_another_app_active());
             super::macos_activate_app();
             super::macos_unhide_app();
             super::macos_hide_window();
             super::macos_hide_main_window();
             super::macos_activate_and_show();
             assert!(!super::macos_is_active_and_visible());
-            assert!(!super::macos_another_app_active());
             assert_eq!(
                 super::macos_bring_window_forward("Download File Info"),
                 None
