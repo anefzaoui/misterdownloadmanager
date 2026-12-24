@@ -4280,6 +4280,32 @@ mod tab_tests {
         }
         assert_eq!(Tab::named("nope"), None);
     }
+
+    /// The browser draws the bottom bar itself (BrowserActivity.kt, `navBar`): the same pages, in
+    /// the same order, each opening the app's page of that name (#2736: it had no Home).
+    #[test]
+    fn the_browsers_bottom_bar_has_the_apps_pages() {
+        let source = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(
+            "../../android/app/src/main/java/com/misterdownloadmanager/android/BrowserActivity.kt",
+        ))
+        .unwrap();
+        let bar = source.split("val dests = listOf(").nth(1).unwrap();
+        let bar = bar.split("val railWidth").next().unwrap();
+        // `Triple(Glyph.Kind.HOME, tr("Home"), "home"),`, Browser's own with null.
+        let shown: Vec<(&str, Option<Tab>)> = bar
+            .lines()
+            .filter_map(|l| l.trim().strip_prefix("Triple("))
+            .map(|l| {
+                let mut quoted = l.split('"').skip(1).step_by(2);
+                (quoted.next().unwrap(), quoted.next().and_then(Tab::named))
+            })
+            .collect();
+        let pages: Vec<(&str, Option<Tab>)> = Tab::ALL
+            .iter()
+            .map(|t| (t.label(), (*t != Tab::Browser).then_some(*t)))
+            .collect();
+        assert_eq!(shown, pages);
+    }
 }
 
 #[cfg(test)]
