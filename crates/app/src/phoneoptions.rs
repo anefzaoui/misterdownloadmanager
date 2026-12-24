@@ -1597,10 +1597,23 @@ fn linked_line(ui: &mut Ui, id: egui::Id, parts: &[(&str, bool)]) -> Option<usiz
     let (rect, _) = ui.allocate_exact_size(egui::vec2(w, h), egui::Sense::hover());
     let mut x = kit::start_x(rect, kit::dp::MARGIN);
     let mut y = rect.min.y + (h - line_h * rows as f32) / 2.0;
+    // On one line, the pieces run as the line reads: from its far end where that is against the
+    // layout.
+    let line: String = parts.iter().map(|(s, _)| *s).collect();
+    let turned = one && crate::direction::turned(&line);
+    let from_right = crate::direction::mirrored() != turned;
+    if turned {
+        x = if from_right { x + total } else { x - total };
+    }
     let mut tapped = None;
     for (k, (g, (text, link))) in galleys.into_iter().zip(parts).enumerate() {
         let gw = g.size().x;
-        let at = kit::from_start(x, y, gw, line_h);
+        let at = if one {
+            let left = if from_right { x - gw } else { x };
+            egui::Rect::from_min_size(egui::pos2(left, y), egui::vec2(gw, line_h))
+        } else {
+            kit::from_start(x, y, gw, line_h)
+        };
         if *link {
             let hit = at.expand2(egui::vec2(4.0, ((kit::dp::TOUCH - line_h) / 2.0).max(0.0)));
             let r = ui.interact(hit, id.with(("link", k)), egui::Sense::click());
@@ -1617,7 +1630,7 @@ fn linked_line(ui: &mut Ui, id: egui::Id, parts: &[(&str, bool)]) -> Option<usiz
         }
         ui.painter().galley(at.min, g, t.on_surface);
         if one {
-            x = if crate::i18n::rtl() { x - gw } else { x + gw };
+            x = if from_right { x - gw } else { x + gw };
         } else {
             y += line_h;
         }

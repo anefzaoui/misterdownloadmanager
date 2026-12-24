@@ -933,10 +933,10 @@ pub fn texts_json() -> String {
         "__cnl".to_owned(),
         serde_json::Value::Bool(click_n_load_now().on),
     );
-    // The interface's direction (the app's language, which may differ from the phone's).
+    // The layout's direction (the app's own, which may differ from the phone's).
     map.insert(
         "__rtl".to_owned(),
-        serde_json::Value::Bool(crate::i18n::rtl()),
+        serde_json::Value::Bool(crate::direction::mirrored()),
     );
     // The interface's language: the dates the browser writes itself (a certificate's).
     map.insert(

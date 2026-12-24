@@ -3249,6 +3249,8 @@ impl VideoDialog {
             // i18n: in Download video after "Only a part": {from} and {to} are boxes where times are typed (1:30, 1:02:03), drawn where they stand in the translation
             crate::i18n::t("from {from} to {to}");
         let after = winui::checkbox_caption_end(&p, o.x + bx, ONLY) + 6.0;
+        // Where the sentence's words end, for what follows it.
+        let mut words_end = after;
         let shade = if active {
             winui::TEXT()
         } else {
@@ -3270,6 +3272,7 @@ impl VideoDialog {
                 ("to", egui::vec2(64.0, 21.0)),
             ],
             |p, x, baseline, s| {
+                words_end = words_end.max(x + winui::text_width(p, s));
                 text(p, x, baseline, s, shade);
             },
         );
@@ -3308,7 +3311,8 @@ impl VideoDialog {
             winui::mx(boxes[1].min.x.min(boxes[0].min.x))
         } else {
             ends
-        };
+        }
+        .max(words_end);
         if let (true, Ok(Some(part))) = (active, self.part())
             && let Some(c) = self.video.as_ref().and_then(|(_, c)| c.get(self.chosen))
             && let Some(bytes) = part.estimate(c.size, duration)

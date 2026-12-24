@@ -1201,7 +1201,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Austria	Austria
-#. checkbox in the Options window; text in the Options window; text in settingsnames.rs
+#. text in direction.rs; checkbox in the Options window; text in the Options window; text in settingsnames.rs
 #. Options → Download panels → Button size: the round button in a feed and over a small video, the button with its words over a big one (the default)
 #. checkbox: the User-Agent is the default browser's, which MDM finds itself
 	Automatic	Automatic
@@ -3785,6 +3785,8 @@
 	Latvia	Latvia
 #. text in the Options window; text in settingsnames.rs
 	Launch Mister Download Manager on startup	Launch Mister Download Manager on startup
+#. text in phonesettings.rs; text in settingsnames.rs
+	Layout direction	Layout direction
 #. text in settingsnames.rs; checkbox in the Add torrent window
 #. Torrent settings: MDM doesn't take magnet links (from the browser or the system); another torrent program gets them
 	Leave magnet links to another program	Leave magnet links to another program
@@ -3795,6 +3797,9 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Lebanon	Lebanon
+#. text in direction.rs; text in settingsnames.rs
+#. a choice of the layout's direction: menus, lists and buttons start at the left, as in English
+	Left to right	Left to right
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Lesotho	Lesotho
@@ -5984,6 +5989,9 @@
 #. a connection's state: it failed and tries again, with the reason
 #. {error} = an error message (keep the braces as they are)
 	Retrying: {error}	Retrying: {error}
+#. text in direction.rs; text in settingsnames.rs
+#. a choice of the layout's direction: menus, lists and buttons start at the right, as in Arabic
+	Right to left	Right to left
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Romania	Romania
@@ -10567,6 +10575,7 @@ menu	&About Mister Download Manager	&About Mister Download Manager
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menu	&Add new download	&Add new download
 #. menu command in the main window
+#. View → Layout direction: menus, lists and buttons run as the interface language is written (right to left in Arabic, Hebrew, Persian...). Also Window system → Automatic
 #. View → Window system: MDM chooses the window system itself at each start
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menu	&Automatic	&Automatic
@@ -10628,6 +10637,10 @@ menu	&Keyboard shortcuts	&Keyboard shortcuts
 #. the trailing ... means it opens a window: keep it
 menu	&Language...	&Language...
 #. menu command in the main window
+#. View → Layout direction: menus, lists and buttons start at the left, as in English, whatever the language
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+menu	&Left to right	&Left to right
+#. menu command in the main window
 #. Tasks menu: open Link grabber (links in packages, to tick before adding)
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #. the trailing ... means it opens a window: keep it
@@ -10656,6 +10669,10 @@ menu	&Reset columns	&Reset columns
 #. the window menu (a right-click on the title bar): the window back to its size before it was maximized
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menu	&Restore	&Restore
+#. menu command in the main window
+#. View → Layout direction: menus, lists and buttons start at the right, as in Arabic, whatever the language
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+menu	&Right to left	&Right to left
 #. menu command in the main window
 #. Tasks menu: the RSS feeds window (feeds of torrents, and rules that add them)
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -10926,6 +10943,10 @@ menu	Its first frame didn't show within 10 seconds	Its first frame didn't show w
 #. menu command in the main window
 #. View → Draw with: a greyed note under "… didn't start here"; why: MDM crashed or was closed while starting with it
 menu	Its last start ended before its first frame	Its last start ended before its first frame
+#. menu command in the main window
+#. View menu: submenu choosing which side the windows' menus, lists and buttons start at (left to right or right to left); the text itself doesn't change
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+menu	Layout &direction	Layout &direction
 #. menu command in the main window
 #. View → Theme: a style theme's name (Windows XP's look), a name: keep "Luna" as written
 menu	Luna	Luna

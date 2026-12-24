@@ -778,6 +778,9 @@ enum Cmd {
     SmoothText(bool),
     /// View → Language: a catalog's code, or follow Windows (`None`).
     Language(Option<&'static str>),
+    /// View → Layout direction (#2741): the windows laid out as the language is written, or
+    /// always one way.
+    LayoutDirection(crate::direction::Layout),
     /// View → Language...: the language picker.
     ChooseLanguage,
     Open,
@@ -3338,6 +3341,7 @@ impl App {
             settings.language_asked = true;
         }
         crate::i18n::set_lang(settings.language.as_deref());
+        crate::direction::set(settings.layout_direction);
         crate::theme::language_fonts(ctx);
         crate::regional::set(&settings.regional);
         crate::model::set_speed_bits(settings.speed_bits);
@@ -14057,6 +14061,7 @@ impl App {
             }
             self.settings.language_asked = true;
         }
+        crate::direction::set(now.layout_direction);
         if now.theme != before.theme && crate::theme::pick(&now.theme, ctx) {
             crate::theme::apply_theme(ctx);
             crate::theme::apply_mode(ctx);
@@ -14747,6 +14752,12 @@ impl App {
                 if let Some(tray) = &self.tray {
                     tray.relabel();
                 }
+                self.dirty = true;
+                ctx.request_repaint();
+            }
+            Cmd::LayoutDirection(layout) => {
+                self.settings.layout_direction = layout;
+                crate::direction::set(layout);
                 self.dirty = true;
                 ctx.request_repaint();
             }
@@ -16544,6 +16555,8 @@ impl App {
                 // IDM's place for it; a window rather than IDM's submenu, which 86 languages
                 // would make taller than the screen (langpick.rs).
                 I("&Language...", Cmd::ChooseLanguage, true, false),
+                // MDM's (#2741): beside it, whether the windows follow the language's direction.
+                self.layout_direction_menu(),
             ],
             // IDM's Help menu, ours (D-020): pages of the user guide (docs/); "Video downloads" stands
             // where IDM has "Grabber Help"; "Report a problem" where "Contact IDM Support";
@@ -16679,6 +16692,38 @@ impl App {
             .collect();
         // i18n: View menu: submenu choosing how large MDM draws its windows and text (100 % to 200 %), as a browser's zoom
         MenuEntry::Sub("&Interface size", true, items)
+    }
+
+    /// View → Layout direction (#2741). Applies at once.
+    fn layout_direction_menu(&self) -> MenuEntry<Cmd> {
+        use crate::direction::Layout;
+        let now = self.settings.layout_direction;
+        let cmd = Cmd::LayoutDirection;
+        let items = vec![
+            // i18n: View → Layout direction: menus, lists and buttons run as the interface language is written (right to left in Arabic, Hebrew, Persian...). Also Window system → Automatic
+            MenuEntry::Radio(
+                "&Automatic",
+                cmd(Layout::Automatic),
+                true,
+                now == Layout::Automatic,
+            ),
+            // i18n: View → Layout direction: menus, lists and buttons start at the left, as in English, whatever the language
+            MenuEntry::Radio(
+                "&Left to right",
+                cmd(Layout::LeftToRight),
+                true,
+                now == Layout::LeftToRight,
+            ),
+            // i18n: View → Layout direction: menus, lists and buttons start at the right, as in Arabic, whatever the language
+            MenuEntry::Radio(
+                "&Right to left",
+                cmd(Layout::RightToLeft),
+                true,
+                now == Layout::RightToLeft,
+            ),
+        ];
+        // i18n: View menu: submenu choosing which side the windows' menus, lists and buttons start at (left to right or right to left); the text itself doesn't change
+        MenuEntry::Sub("Layout &direction", true, items)
     }
 
     /// View → Font (#1489): the file the interface's text is drawn in, and its own size, both
@@ -25989,6 +26034,37 @@ mod add_batch_tests {
             app.queue_pick.is_none(),
             "the browser pick asks no queue panel"
         );
+    }
+
+    /// #2741: View → Layout direction lays the windows out at once and is what the settings save;
+    /// an import that changes it shows at once too. The language stays.
+    #[test]
+    fn the_layout_direction_applies_at_once() {
+        use crate::direction::{Layout, Testing, mirrored};
+        let _t = Testing::new(true, Layout::Automatic);
+        let mut app = app();
+        let ctx = egui::Context::default();
+        assert!(mirrored(), "as the language is written");
+        for layout in [Layout::LeftToRight, Layout::RightToLeft, Layout::Automatic] {
+            app.dirty = false;
+            app.run(Cmd::LayoutDirection(layout), None, &ctx);
+            assert_eq!(app.settings.layout_direction, layout);
+            assert!(app.dirty, "saved");
+            assert_eq!(mirrored(), layout != Layout::LeftToRight);
+            assert!(crate::i18n::rtl(), "the text still reads right to left");
+            let MenuEntry::Sub(_, true, items) = app.layout_direction_menu() else {
+                panic!("a submenu");
+            };
+            let ticked: Vec<bool> = items
+                .iter()
+                .map(|e| matches!(e, MenuEntry::Radio(_, _, true, true)))
+                .collect();
+            assert_eq!(ticked, Layout::ALL.map(|l| l == layout));
+        }
+        let before = app.settings.clone();
+        app.settings.layout_direction = Layout::LeftToRight;
+        app.follow_look(&before, &ctx);
+        assert!(!mirrored());
     }
 
     /// A run without a window (`--headless`), its videos in a folder of the test's own; a choice

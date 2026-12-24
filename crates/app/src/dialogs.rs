@@ -356,7 +356,7 @@ fn stack_rtl() -> bool {
     if let Some(rtl) = TEST_RTL.get() {
         return rtl;
     }
-    crate::i18n::rtl()
+    crate::direction::mirrored()
 }
 
 #[cfg(test)]
@@ -654,7 +654,11 @@ const CASCADE_STEP: f32 = 28.0;
 /// given by `dialog_window` before it is placed) times [`CASCADE_STEP`]; nothing for the first.
 fn cascade_offset(ctx: &egui::Context, key: egui::Id) -> egui::Vec2 {
     let k = ctx.data(|d| d.get_temp::<usize>(key.with("cascade")).unwrap_or(0)) as f32;
-    let along = if crate::i18n::rtl() { -1.0 } else { 1.0 };
+    let along = if crate::direction::mirrored() {
+        -1.0
+    } else {
+        1.0
+    };
     vec2(along * CASCADE_STEP * k, CASCADE_STEP * k)
 }
 
@@ -9020,15 +9024,15 @@ impl Choice {
                     &self.heading,
                     right - (o.x + 20.0),
                 );
-                for line in &heads {
-                    winui::text_font(
-                        &p,
-                        winui::tahoma_title(),
-                        o.x + 20.0,
-                        o.y + y,
-                        line,
-                        winui::TEXT(),
-                    );
+                let pens = winui::line_pens(
+                    &p,
+                    &winui::tahoma_title(),
+                    &self.heading,
+                    &heads,
+                    o.x + 20.0,
+                );
+                for (line, x) in heads.iter().zip(pens) {
+                    winui::text_font(&p, winui::tahoma_title(), x, o.y + y, line, winui::TEXT());
                     y += 22.0;
                 }
                 winui::readable(

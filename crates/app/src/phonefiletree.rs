@@ -1369,7 +1369,7 @@ fn row(
     };
     let mut tap = RowTap::None;
     if is_dir {
-        let rest = if crate::i18n::rtl() {
+        let rest = if crate::direction::mirrored() {
             Rect::from_min_max(r.min, pos2(check_hit.min.x, r.max.y))
         } else {
             Rect::from_min_max(pos2(check_hit.max.x, r.min.y), r.max)

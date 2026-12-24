@@ -24,6 +24,7 @@ mod deferred_rename;
 mod deleter;
 mod derive;
 mod dialogs;
+mod direction;
 mod diskwatch;
 mod dropread;
 mod droptarget;
@@ -790,6 +791,7 @@ fn app() -> eframe::Result {
     // Its language and Options' subtitles: the menu's answers about found videos are given
     // from now on (before, they are `pending`, and the browser asks again).
     i18n::set_lang(loaded.settings.language.as_deref());
+    direction::set(loaded.settings.layout_direction);
     menu.lock().set_sub_pref(&loaded.settings.video_subs);
     // View → Interface size (#262), or MDM_ZOOM=2 (everything drawn twice as large: sharp 2×
     // screenshots, the windows' sizing at high display scaling). The window is made before the

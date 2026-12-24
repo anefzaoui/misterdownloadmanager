@@ -707,8 +707,9 @@ fn many(ui: &mut Ui, x0: f32, x1: f32, y0: f32, s: &Summary) -> f32 {
         "{n} downloads selected",
     );
     let shown = winui::wrap_lines_font(&p, winui::tahoma_bold(), &n, (x1 - tx).max(20.0));
-    for l in &shown {
-        winui::text_font(&p, winui::tahoma_bold(), tx, y, l, ink());
+    let pens = winui::line_pens(&p, &winui::tahoma_bold(), &n, &shown, tx);
+    for (l, x) in shown.iter().zip(pens) {
+        winui::text_font(&p, winui::tahoma_bold(), x, y, l, ink());
         y += LINE;
     }
     let complete = crate::i18n::tn(s.complete as u64, "{n} finished", "{n} finished");
