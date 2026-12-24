@@ -1560,6 +1560,8 @@ struct Recorder {
     /// MDM's ffmpeg, which makes the recording an MP4; without it the recording is kept as the
     /// MPEG-TS it is.
     ffmpeg: Option<PathBuf>,
+    /// Where the video is made when its folder can't be written by path ([`crate::stage`]).
+    stage: Option<crate::stage::Stage>,
 }
 
 impl Recorder {
@@ -3106,14 +3108,14 @@ fn supervise(
                     lacks_a_picture(progress, &f, q, &tracks);
                     return;
                 }
-                done(progress, saved, f, problems, chapter_files);
+                done(progress, saved, recorder, f, problems, chapter_files);
                 return;
             }
             Attempt::Save(said) => {
                 // Every process of yt-dlp's ended first: until then its ffmpeg holds the file.
                 end(child);
                 match finish_recording(&ours, said, recorder.ffmpeg.as_deref(), progress) {
-                    Saved::Done(f) => done(progress, saved, f, Vec::new(), Vec::new()),
+                    Saved::Done(f) => done(progress, saved, recorder, f, Vec::new(), Vec::new()),
                     Saved::Stopped => {
                         let mut p = progress.lock().unwrap();
                         p.speed = 0.0;
@@ -3298,6 +3300,7 @@ fn mend_ffmpeg(
 fn done(
     progress: &Mutex<Progress>,
     saved: Option<&mdm_engine::FileHook>,
+    recorder: &Recorder,
     f: PathBuf,
     problems: Vec<SubProblem>,
     chapter_files: Vec<PathBuf>,
@@ -3324,6 +3327,18 @@ fn done(
             (hook.0)(file);
         }
     }
+    // Until its files are in the folder chosen, or not, a Stop isn't over ([`VideoJob::progress`]).
+    let _over = (recorder.stage.as_ref()).map(|_| {
+        recorder.set_finishing(true);
+        Finishing(recorder)
+    });
+    let (f, side, chapter_files) = match &recorder.stage {
+        None => (f, side, chapter_files),
+        Some(stage) => match placed(stage, progress, f, side, chapter_files) {
+            Some(there) => there,
+            None => return,
+        },
+    };
     let mut p = progress.lock().unwrap();
     if p.state != State::Stopped {
         p.speed = 0.0;
@@ -3335,6 +3350,56 @@ fn done(
             p.downloaded = len;
         }
         p.state = State::Done(f);
+    }
+}
+
+/// The finished video `f`, the subtitles beside it and its chapters, made in `stage`, copied into
+/// the folder chosen: where they are there. None when they aren't, the job then stopped, or failed
+/// with why; the finished video stays in the stage, and starting again copies it.
+fn placed(
+    stage: &crate::stage::Stage,
+    progress: &Mutex<Progress>,
+    f: PathBuf,
+    side: Vec<PathBuf>,
+    chapters: Vec<PathBuf>,
+) -> Option<(PathBuf, Vec<PathBuf>, Vec<PathBuf>)> {
+    use crate::stage::{Finished, Unplaced};
+    let video = Finished {
+        file: f.clone(),
+        chapters: chapters.clone(),
+    };
+    if let Err(e) = stage.note(&video) {
+        // Not noted: a copy that fails downloads it again, nothing worse.
+        tracing::warn!("a finished video couldn't be noted: {e}");
+    }
+    note(progress, "Saving it to the folder chosen".into());
+    let stopped = || progress.lock().unwrap().state == State::Stopped;
+    match stage.place(&stopped) {
+        Ok(places) => {
+            let there = |p: PathBuf| {
+                (places.iter().find(|(from, _)| *from == p)).map_or(p, |(_, to)| to.clone())
+            };
+            // In the folder now: a Stop since the last byte comes too late, or starting again
+            // would download it a second time.
+            let mut p = progress.lock().unwrap();
+            if p.state == State::Stopped {
+                p.state = State::Running;
+            }
+            Some((
+                there(f),
+                side.into_iter().map(there).collect(),
+                chapters.into_iter().map(there).collect(),
+            ))
+        }
+        Err(Unplaced::Stopped) => None,
+        Err(Unplaced::Failed(why)) => {
+            let mut p = progress.lock().unwrap();
+            if p.state != State::Stopped {
+                p.speed = 0.0;
+                p.state = State::Failed(why);
+            }
+            None
+        }
     }
 }
 
@@ -5132,6 +5197,10 @@ impl VideoJob {
         if !mdm_engine::naming::stem_fits(&folder, stem) {
             return Err(ProcError::PathTooLong(folder.join(stem)));
         }
+        // A folder yt-dlp can't write by path: made in MDM's own storage first.
+        let choice = format!("{url} {selector} {subs:?} {part:?} {container:?}");
+        let stage = crate::stage::Stage::of(&folder, stem, choice);
+        let folder = stage.as_ref().map_or(folder, |s| s.dir.clone());
         let output = folder.join(format!("{}.%(ext)s", template_text(stem)));
         // Subtitles only (#2542): the page looked up and its subtitles saved, as beside a video
         // (yt-dlp fetches them, as it does for a video); no video or sound asked for.
@@ -5336,6 +5405,7 @@ impl VideoJob {
             finishing: std::sync::atomic::AtomicBool::new(false),
             live_finishing: std::sync::atomic::AtomicBool::new(false),
             ffmpeg: ffmpeg.map(Path::to_owned),
+            stage,
         });
         let child: Child = Arc::new(Mutex::new(None));
         let current = Arc::new(crate::streams::Current::new(
@@ -5375,6 +5445,17 @@ impl VideoJob {
                 let _hold = hold_helpers(&helpers);
                 // A panic in here must not leave the download "running" forever.
                 let run = std::panic::AssertUnwindSafe(|| {
+                    if let Some(stage) = &recorder.stage {
+                        // Finished by an earlier run, its copy into the folder not made: only that.
+                        if let Some(video) = stage.finished() {
+                            let saved = saved.as_ref();
+                            let (f, chapters) = (video.file, video.chapters);
+                            return done(&progress, saved, &recorder, f, Vec::new(), chapters);
+                        }
+                        if let Err(e) = stage.make() {
+                            tracing::warn!("a video's working folder couldn't be made: {e}");
+                        }
+                    }
                     supervise(
                         &exe,
                         &url,
@@ -7430,6 +7511,7 @@ mod tests {
             finishing: std::sync::atomic::AtomicBool::new(false),
             live_finishing: std::sync::atomic::AtomicBool::new(false),
             ffmpeg,
+            stage: None,
         }
     }
 

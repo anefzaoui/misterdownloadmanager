@@ -1064,6 +1064,19 @@ fn open_list(data: &std::path::Path, what: &str) -> crate::store::Loaded {
         crate::help::VERSION,
         crate::help::COMMIT
     );
+    // Videos made for a folder on a removable drive and left unfinished by a row no longer in the
+    // list (#2736): nobody sees them there. Only with the list read as it stood, and not without
+    // one: a missing list says nothing about them.
+    if !crate::store::in_trouble() && !loaded.items.is_empty() {
+        let videos = (loaded.items.iter())
+            .filter(|i| i.video.is_some())
+            .flat_map(|i| std::iter::once(&i.dest).chain(&i.move_from))
+            .map(|dest| dest.as_path());
+        let gone = mdm_tools::stage::sweep(videos);
+        if gone > 0 {
+            tracing::info!("{gone} unfinished video(s) of no row removed from MDM's storage");
+        }
+    }
     if adopted > 0 {
         tracing::info!("{adopted} resume state(s) moved from beside their downloads");
     }

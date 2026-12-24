@@ -46,6 +46,8 @@ pub mod roots;
 // The site rules' headers as the engine asks for them (#1778).
 pub mod ruleheaders;
 pub mod servers;
+// Videos for a folder on an SD card or a USB drive on Android (#2736).
+pub mod stage;
 pub mod streams;
 // System helper discovery, on every system (#452): a copy found on the PATH (a package manager's,
 // Homebrew's, pip's or an installer's), used only where MDM has no build of its own (#2731).
