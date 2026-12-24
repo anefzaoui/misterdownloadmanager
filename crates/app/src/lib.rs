@@ -1133,6 +1133,7 @@ impl eframe::App for Shared {
     /// API step 8), and macOS's while a theme draws its title bar (step 9): cleared to nothing, so its corners' outside and its shadow's margin show what
     /// is under the window; MDM paints the rest. Elsewhere eframe's own.
     fn clear_color(&self, visuals: &egui::Visuals) -> [f32; 4] {
+        crash::showing();
         #[cfg(target_os = "linux")]
         if unix::csd::transparent() {
             return [0.0; 4];

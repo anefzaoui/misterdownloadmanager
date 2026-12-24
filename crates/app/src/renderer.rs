@@ -2587,6 +2587,18 @@ fn pace(ctx: &egui::Context) {
 /// The first frame was drawn (presented).
 static DRAWN: AtomicBool = AtomicBool::new(false);
 
+/// Whether the first frame was drawn: until then its own watch looks ([`run`]).
+#[cfg(windows)]
+pub fn drawn() -> bool {
+    DRAWN.load(Ordering::Relaxed)
+}
+
+/// As if the first frame was drawn, for a test of what comes after it.
+#[cfg(all(test, windows))]
+pub fn set_drawn_for_test() {
+    DRAWN.store(true, Ordering::Relaxed);
+}
+
 /// The end of every main-window pass. Once a frame has been completed before this one (egui's
 /// frame count, not its passes: a first frame can run two), the first was drawn: a watched
 /// start made it.
