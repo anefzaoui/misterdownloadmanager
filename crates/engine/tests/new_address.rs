@@ -1,12 +1,12 @@
 //! A download that goes on from a new address (Refresh download address, a link the browser hands
-//! over, a redirect that leads elsewhere now) never ends as a file made of two copies. When
-//! nothing the server says tells the copy there for the download's own, what is on the disk is
-//! compared with it first: all of it up to `kept::WHOLE`, places spread over it beyond that.
-//! Another copy that differs in a few bytes only had passed for the same file: the check before
-//! each part looked at 64 bytes.
+//! over, a redirect that leads elsewhere now) first makes sure the copy there is its own file.
+//! When nothing the server says tells it, what is on the disk is compared with it: all of it up
+//! to 8 MiB, places spread over it beyond that (`kept.rs`), where a copy that differs in a few
+//! bytes only can still pass. Such a copy had passed whatever the size: the check before each part
+//! looked at 64 bytes, and the finished file held parts of both.
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -29,14 +29,25 @@ struct Copy {
     data: Arc<Vec<u8>>,
     etag: Option<&'static str>,
     dated: Option<&'static str>,
+    /// The whole file's digest (`x-oss-hash-crc64ecma`), on every answer.
+    digest: Option<&'static str>,
     /// It answers a `Range` with the whole file.
     no_ranges: bool,
     /// It answers a part whatever `If-Range` says.
     ignores_if_range: bool,
     /// It redirects there instead.
     leads_to: Option<&'static str>,
-    /// Bytes a second, each answer.
-    rate: Option<u64>,
+    /// What it sends in all, over its answers: they then stand still until it is `gone`.
+    budget: Option<u64>,
+    /// Each answer's connection is closed after this many bytes of it.
+    cut: Option<u64>,
+    /// Its first answers wait this long: how many of them, and how long.
+    late: Option<(usize, Duration)>,
+    /// The first answer from here on, once the late ones are over, stands still for good after
+    /// 64 KiB.
+    stuck_from: Option<u64>,
+    /// So many of its first answers are a 503.
+    busy: usize,
     /// It answers 403 from now on, its answers under way cut.
     gone: bool,
 }
@@ -56,6 +67,8 @@ struct Shared {
     /// Answers it gives at once; more get a 503.
     limit: Option<usize>,
     answering: usize,
+    /// When an answer stood still (`Copy::stuck_from`).
+    stuck_at: Option<std::time::Instant>,
 }
 
 struct Server {
@@ -139,8 +152,15 @@ async fn answer(stream: &mut TcpStream, shared: &Arc<Mutex<Shared>>, head: &str)
     let (copy, _answering, busy) = {
         let mut s = shared.lock().unwrap();
         s.answering += 1;
-        let busy = s.limit.is_some_and(|n| s.answering > n);
+        let mut busy = s.limit.is_some_and(|n| s.answering > n);
         let copy = s.copies.get(path.as_str()).cloned();
+        if let Some(c) = s.copies.get_mut(path.as_str()) {
+            busy |= c.busy > 0;
+            c.busy = c.busy.saturating_sub(1);
+            if let Some((n, _)) = &mut c.late {
+                *n = n.saturating_sub(1);
+            }
+        }
         (copy, Answering(shared.clone()), busy)
     };
     let size = copy.as_ref().map_or(0, |c| c.data.len() as u64);
@@ -168,6 +188,11 @@ async fn answer(stream: &mut TcpStream, shared: &Arc<Mutex<Shared>>, head: &str)
         range,
         status,
     });
+    let late = copy.as_ref().and_then(|c| c.late).filter(|(n, _)| *n > 0);
+    if let Some((_, wait)) = late {
+        // sleep-ok: the server's slow answer
+        tokio::time::sleep(wait).await;
+    }
     let mut out = format!(
         "HTTP/1.1 {status} X\r\nContent-Length: {}\r\nDate: Wed, 21 Oct 2026 07:20:00 GMT\r\n",
         part.1 - part.0
@@ -187,22 +212,53 @@ async fn answer(stream: &mut TcpStream, shared: &Arc<Mutex<Shared>>, head: &str)
         if let Some(d) = copy.dated {
             out += &format!("Last-Modified: {d}\r\n");
         }
+        if let Some(d) = copy.digest {
+            out += &format!("x-oss-hash-crc64ecma: {d}\r\n");
+        }
     }
     if status == 206 {
         out += &format!("Content-Range: bytes {}-{}/{size}\r\n", part.0, part.1 - 1);
     }
     stream.write_all((out + "\r\n").as_bytes()).await.ok()?;
-    let step = copy.rate.map_or(256 << 10, |r| r / 50) as usize;
-    for piece in copy.data[part.0 as usize..part.1 as usize].chunks(step) {
-        if copy.rate.is_some() {
-            // sleep-ok: the server's pace
-            tokio::time::sleep(Duration::from_millis(20)).await;
-            let s = shared.lock().unwrap();
-            if s.copies.get(path.as_str()).is_some_and(|c| c.gone) {
-                return None;
+    let stuck =
+        status == 206 && late.is_none() && copy.stuck_from.is_some_and(|at| part.0 >= at) && {
+            let mut s = shared.lock().unwrap();
+            let first = s.stuck_at.is_none();
+            s.stuck_at.get_or_insert_with(std::time::Instant::now);
+            first
+        };
+    let mut sent = 0;
+    for piece in copy.data[part.0 as usize..part.1 as usize].chunks(64 << 10) {
+        if stuck && sent > 0 {
+            std::future::pending::<()>().await;
+        }
+        if copy.cut.is_some_and(|n| sent >= n) {
+            return None;
+        }
+        // Its share of the budget, or a wait for its end.
+        loop {
+            {
+                let mut s = shared.lock().unwrap();
+                let Some(c) = s.copies.get_mut(path.as_str()) else {
+                    return None;
+                };
+                if c.gone {
+                    return None;
+                }
+                match &mut c.budget {
+                    Some(left) if *left < piece.len() as u64 => {}
+                    Some(left) => {
+                        *left -= piece.len() as u64;
+                        break;
+                    }
+                    None => break,
+                }
             }
+            // sleep-ok: a poll interval
+            tokio::time::sleep(Duration::from_millis(10)).await;
         }
         stream.write_all(piece).await.ok()?;
+        sent += piece.len() as u64;
     }
     Some(())
 }
@@ -221,6 +277,12 @@ fn few_bytes_differ(of: &[u8]) -> Arc<Vec<u8>> {
         data[at] ^= 0xff;
     }
     Arc::new(data)
+}
+
+/// The marks of the first copy's server.
+fn ours(etag: Option<&str>, dated: Option<&str>) -> Validators {
+    let date = Some("Wed, 21 Oct 2026 07:20:00 GMT");
+    Validators::from_response(etag, dated, date, Some("127.0.0.1"))
 }
 
 fn plain(data: &Arc<Vec<u8>>) -> Copy {
@@ -275,13 +337,27 @@ fn stopped(s: &Server, data: &[u8], each: u64, marks: Validators) -> Stopped {
 
 impl Stopped {
     async fn resume(&self) -> (Result<Outcome, Error>, Vec<String>) {
+        self.resume_over(8).await
+    }
+
+    async fn resume_over(&self, connections: u32) -> (Result<Outcome, Error>, Vec<String>) {
+        ended(self.start(connections)).await
+    }
+
+    fn start(&self, connections: u32) -> Download {
         let opts = Options {
-            max_connections: 8,
+            max_connections: connections,
             retry_delay: Duration::from_millis(20),
             max_retries: 3,
             ..Options::default()
         };
-        ended(Download::resume(self.state.clone(), Default::default(), opts).unwrap()).await
+        Download::resume(self.state.clone(), Default::default(), opts).unwrap()
+    }
+
+    /// The bytes that were saved are as they were.
+    #[track_caller]
+    fn untouched(&self, before: &[u8]) {
+        assert!(self.part() == before, "the part file is as it was");
     }
 
     fn part(&self) -> Vec<u8> {
@@ -447,13 +523,7 @@ async fn the_same_marks_at_a_new_address_cost_nothing() {
     };
     for (etag, dated) in [(Some("\"v1\""), None), (None, Some(DATED))] {
         let s = Server::start(&[("/new", marked(etag, dated))]).await;
-        let marks = Validators::from_response(
-            etag,
-            dated,
-            Some("Wed, 21 Oct 2026 07:20:00 GMT"),
-            Some("127.0.0.1"),
-        );
-        let d = stopped(&s, &a, 700_000, marks);
+        let d = stopped(&s, &a, 700_000, ours(etag, dated));
         let (r, log) = d.resume().await;
         let out = r.unwrap_or_else(|e| panic!("{e}: {log:#?}"));
         assert!(std::fs::read(&out.path).unwrap() == *a, "the file is whole");
@@ -470,16 +540,10 @@ async fn the_same_marks_at_a_new_address_cost_nothing() {
 async fn other_marks_never_mix_two_copies() {
     let a = first(24 * MIB);
     let b = few_bytes_differ(&a);
-    let ours = || {
-        Validators::from_response(
-            Some("\"v1\""),
-            Some(DATED),
-            Some("Wed, 21 Oct 2026 07:20:00 GMT"),
-            Some("127.0.0.1"),
-        )
-    };
     for (etag, dated) in [
         (Some("\"v2\""), Some(DATED_LATER)),
+        // The same date under two ETags: two copies, whatever the date.
+        (Some("\"v2\""), Some(DATED)),
         (Some("W/\"v1\""), None),
         (None, None),
     ] {
@@ -491,7 +555,7 @@ async fn other_marks_never_mix_two_copies() {
                 ..plain(&b)
             };
             let s = Server::start(&[("/new", new)]).await;
-            let d = stopped(&s, &a, 700_000, ours());
+            let d = stopped(&s, &a, 700_000, ours(Some("\"v1\""), Some(DATED)));
             let before = d.part();
             let (r, mut log) = d.resume().await;
             log.push(format!(
@@ -567,6 +631,167 @@ async fn the_same_address_is_not_compared() {
     assert!(asked.iter().all(|x| d.kept_in(x) <= OVERLAP), "{asked:?}");
 }
 
+/// The digest of a copy that isn't told for the file yet is never taken for the file's: it would
+/// make that copy pass by it, in this run or, saved, in the next one.
+#[tokio::test]
+async fn another_copys_digest_is_not_learned() {
+    let a = first(24 * MIB);
+    let b = few_bytes_differ(&a);
+    for (connections, busy) in [(1, 0), (8, 0), (1, 1)] {
+        let new = Copy {
+            etag: Some("\"v2\""),
+            dated: Some(DATED_LATER),
+            digest: Some("222"),
+            ignores_if_range: true,
+            busy,
+            ..plain(&b)
+        };
+        let s = Server::start(&[("/new", new)]).await;
+        let d = stopped(&s, &a, 700_000, ours(Some("\"v1\""), Some(DATED)));
+        let before = d.part();
+        for run in 1..=2 {
+            let (r, mut log) = d.resume_over(connections).await;
+            log.push(format!(
+                "run {run}, {connections} connections, {busy} busy answers"
+            ));
+            refused(&d, &before, r, &log, &b);
+            let saved = ResumeState::load(&d.state).unwrap();
+            assert!(
+                saved.validators.digests.is_empty(),
+                "{:?}; {log:#?}",
+                saved.validators
+            );
+        }
+    }
+}
+
+/// The new address redirects, and between two runs leads to another copy: where an answer came
+/// from counts, not the address asked.
+#[tokio::test]
+async fn an_address_that_redirects_elsewhere_later_is_compared() {
+    let a = first(24 * MIB);
+    let b = few_bytes_differ(&a);
+    let to = |path| Copy {
+        leads_to: Some(path),
+        ..Copy::default()
+    };
+    // The first run compares what it has, and gets on by a little before it stands still.
+    let one = Copy {
+        budget: Some(7 * MIB),
+        ..plain(&a)
+    };
+    let s = Server::start(&[("/new", to("/one")), ("/one", one), ("/two", plain(&b))]).await;
+    let d = stopped(&s, &a, 700_000, Validators::default());
+    let dl = d.start(8);
+    tokio::time::timeout(PATIENCE, async {
+        while dl.snapshot().downloaded <= d.saved.downloaded() {
+            // sleep-ok: a poll interval
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("the first run gets on");
+    dl.cancel();
+    assert!(matches!(dl.wait().await, Err(Error::Cancelled)));
+    let before = d.part();
+    // Led to the same place still, a run asks nothing it had again.
+    let known = ResumeState::load(&d.state).unwrap();
+    assert_eq!(
+        known.final_url,
+        s.url("/new"),
+        "the address asked stays the user's"
+    );
+    s.change("/new", |c| c.leads_to = Some("/two"));
+    let (r, log) = d.resume().await;
+    match r {
+        Err(Error::FileChanged) => d.untouched(&before),
+        Err(e) => panic!("{e}: {log:#?}"),
+        Ok(o) => {
+            let got = std::fs::read(&o.path).unwrap();
+            panic!("mixed (old, new): {:?}; {log:#?}", made_of(&got, &a, &b));
+        }
+    }
+}
+
+/// Where every answer is cut short, sooner than a piece of the comparison is long, the same file
+/// goes on all the same: what arrived is compared and not asked again.
+#[tokio::test]
+async fn answers_cut_short_are_compared_as_far_as_they_came() {
+    let a = first(24 * MIB);
+    let new = Copy {
+        cut: Some(128 << 10),
+        ..plain(&a)
+    };
+    let s = Server::start(&[("/new", new)]).await;
+    let d = stopped(&s, &a, 700_000, Validators::default());
+    let (r, log) = d.resume().await;
+    let out = r.unwrap_or_else(|e| panic!("{e}: {log:#?}"));
+    assert!(std::fs::read(&out.path).unwrap() == *a, "the file is whole");
+    // Of a copy that differs, nothing is written then either.
+    let b = few_bytes_differ(&a);
+    s.change("/new", |c| c.data = b.clone());
+    let d = stopped(&s, &a, 700_000, Validators::default());
+    let before = d.part();
+    let (r, log) = d.resume().await;
+    refused(&d, &before, r, &log, &b);
+}
+
+/// The time the comparison takes isn't the server's answer time: a connection that stands still
+/// after it is noticed as soon as in any resume (about 2 s; it took over 12 s here).
+#[tokio::test]
+async fn a_slow_comparison_does_not_hide_a_stalled_connection() {
+    let a = first(24 * MIB);
+    let new = Copy {
+        late: Some((8, Duration::from_millis(400))),
+        stuck_from: Some(21 * MIB),
+        ..plain(&a)
+    };
+    let s = Server::start(&[("/new", new)]).await;
+    let d = stopped(&s, &a, 700_000, Validators::default());
+    let (r, log) = d.resume().await;
+    let out = r.unwrap_or_else(|e| panic!("{e}: {log:#?}"));
+    assert!(std::fs::read(&out.path).unwrap() == *a, "the file is whole");
+    let stuck = s.shared.lock().unwrap().stuck_at.expect("one stood still");
+    let took = stuck.elapsed();
+    assert!(
+        took < Duration::from_secs(9),
+        "taken over after {took:?}: {log:#?}"
+    );
+}
+
+/// Over FTP, from a server whose date doesn't tell the file (none saved): compared too, on a
+/// session or two, not a new login for each place.
+#[tokio::test]
+async fn an_ftp_address_is_compared_on_the_sessions_it_has() {
+    use mdm_labserver::ftp::{FtpConfig, FtpServer};
+    let a = first(32 * MIB);
+    let here = "127.0.0.1:0".parse().unwrap();
+    let ftp = FtpServer::start(here, FtpConfig::default()).await.unwrap();
+    let web = Server::start(&[]).await;
+    for (seed, same) in [(7, true), (8, false)] {
+        let d = stopped(&web, &a, 3 * MIB, Validators::default());
+        let mut state = ResumeState::load(&d.state).unwrap();
+        state.url = ftp
+            .url(&format!("/gen/32M/s{seed}/new.bin"))
+            .parse()
+            .unwrap();
+        state.final_url = state.url.clone();
+        state.write(&d.state).unwrap();
+        let before = d.part();
+        let sessions = ftp.sessions();
+        let (r, log) = d.resume_over(2).await;
+        let sessions = ftp.sessions() - sessions;
+        if same {
+            let out = r.unwrap_or_else(|e| panic!("{e}: {log:#?}"));
+            assert!(std::fs::read(&out.path).unwrap() == *a, "the file is whole");
+        } else {
+            assert!(matches!(r, Err(Error::FileChanged)), "{log:#?}");
+            d.untouched(&before);
+        }
+        assert!(sessions <= 6, "{sessions} sessions (logins): {log:#?}");
+    }
+}
+
 /// The address a redirect led to stops working while the download runs, and the redirect leads to
 /// another address now, by itself: the copy there is compared as well.
 #[tokio::test]
@@ -574,8 +799,10 @@ async fn a_redirect_that_leads_elsewhere_midway_is_compared() {
     let a = first(24 * MIB);
     let b = few_bytes_differ(&a);
     for same in [true, false] {
+        // It stands still after 6 MiB, over 4 connections at most: whatever the machine's pace, a
+        // byte that differs is among them, and the end isn't.
         let old = Copy {
-            rate: Some(MIB),
+            budget: Some(6 * MIB),
             ..plain(&a)
         };
         let go = Copy {
@@ -593,29 +820,26 @@ async fn a_redirect_that_leads_elsewhere_midway_is_compared() {
                 dest: Destination::File(dest.clone()),
             },
             Options {
-                max_connections: 8,
+                max_connections: 4,
                 retry_delay: Duration::from_millis(20),
                 ..Options::default()
             },
         );
-        // Some of the bytes that differ are on the disk, more are to come.
-        let far = |p: &Path| {
-            std::fs::read(p).is_ok_and(|got| {
-                let at = (0..24).map(|i| i * MIB as usize + MIB as usize / 2);
-                at.filter(|i| got.get(*i..i + 64) == Some(&a[*i..i + 64]))
-                    .count()
-                    >= 4
+        let part = mdm_engine::naming::part_path(&dest);
+        let differs_on_disk = || {
+            std::fs::read(&part).is_ok_and(|got| {
+                let mut at = (0..24).map(|i| i * MIB as usize + MIB as usize / 2);
+                at.any(|i| got.get(i..i + 64) == Some(&a[i..i + 64]))
             })
         };
-        let part = mdm_engine::naming::part_path(&dest);
         tokio::time::timeout(PATIENCE, async {
-            while !far(&part) {
+            while !differs_on_disk() {
                 // sleep-ok: a poll interval
                 tokio::time::sleep(Duration::from_millis(50)).await;
             }
         })
         .await
-        .expect("the download gets under way");
+        .expect("a byte that differs is on the disk");
         s.change("/go", |c| c.leads_to = Some("/new"));
         s.change("/old", |c| c.gone = true);
         let (r, log) = ended(dl).await;

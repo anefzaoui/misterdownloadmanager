@@ -2728,8 +2728,10 @@ struct Ctx {
     vouched: Mutex<Vouched>,
     /// The comparison of what is on disk with a new address's copy (`compare_kept`), one at a
     /// time: the target's generation and the pieces left, so a connection that takes it over
-    /// after a failure goes on where it stopped.
+    /// after a failure goes on where it stopped. None: none under way.
     comparing: tokio::sync::Mutex<Option<(u64, Vec<(u64, u64)>)>>,
+    /// The bytes it has compared: a connection that failed since they grew did get on.
+    compared: std::sync::atomic::AtomicU64,
     /// One comparison of another copy with the download's at a time (`vet_copy`,
     /// #2730): the connections that meet it meanwhile wait for its outcome.
     vetting: tokio::sync::Mutex<()>,
@@ -2759,11 +2761,12 @@ struct Ctx {
 struct Vouched {
     /// The generation of the target it is known of, plus one (0: none yet).
     generation: u64,
-    /// That address, for the resume state (`ResumeState::bytes_from`).
+    /// Where the bytes on disk came from, after redirects (`ResumeState::bytes_from`).
     bytes_from: Option<Url>,
-    /// The new address's own marks were taken for the download's (`other_server_copy`): they
-    /// tell nothing of the bytes on disk until those were compared, and aren't saved before.
-    adopted: bool,
+    /// The download's marks were changed for a new address's answer (`other_server_copy`,
+    /// `per_node_etag`): they tell nothing of the bytes on disk until those were compared, and
+    /// aren't saved before.
+    doubtful: bool,
 }
 
 impl Vouched {
@@ -2772,7 +2775,7 @@ impl Vouched {
         Vouched {
             generation: u64::from(known),
             bytes_from: from,
-            adopted: false,
+            doubtful: false,
         }
     }
 }
@@ -3118,52 +3121,74 @@ impl Ctx {
     }
 
     /// Whether the copy at `target`, one of the download's own addresses, is known to be the
-    /// file its bytes on disk are of. An address it goes on from isn't at first (a new one the
-    /// user or the browser gave, or where a redirect or a page leads now): the server's marks
-    /// say so (`same_marks`), else a comparison does (`compare_kept`).
+    /// file its bytes on disk are of. An address it goes on from isn't at first (a resume's, or
+    /// where a redirect or a page leads now): where its first answer comes from or the marks it
+    /// carries say so (`tells_same`), else a comparison does (`compare_kept`).
     fn vouched(&self, target: &Target) -> bool {
         self.opts.verify_overlap == 0 || self.vouched.lock().unwrap().generation > target.generation
     }
 
-    /// The copy at `target` is the download's file.
-    fn vouch(&self, target: &Target) {
+    /// The copy at `target` is the download's file; its answer came from `at` (after redirects).
+    fn vouch(&self, target: &Target, at: &Url) {
         let mut v = self.vouched.lock().unwrap();
         if v.generation <= target.generation {
             *v = Vouched {
                 generation: target.generation + 1,
-                bytes_from: Some(target.url.clone()),
-                adopted: false,
+                bytes_from: Some(at.clone()),
+                doubtful: false,
             };
         }
     }
 
-    /// Whether the download has marks an answer from a new address can be told by.
-    fn has_marks(&self) -> bool {
-        if self.vouched.lock().unwrap().adopted {
-            return false;
+    /// Whether the first answer from `target` may tell its copy for the download's by itself:
+    /// the bytes on disk came from that very address, or the download has marks. When neither,
+    /// the parts wait for the comparison, and one connection asks.
+    fn may_tell(&self, target: &Target) -> bool {
+        {
+            let vouched = self.vouched.lock().unwrap();
+            if vouched.doubtful {
+                return false;
+            }
+            if vouched.bytes_from.as_ref() == Some(&target.url) {
+                return true;
+            }
         }
         let v = self.validators.lock().unwrap();
         v.etag.is_some() || v.last_modified.is_some() || !v.digests.is_empty() || v.by_copies()
     }
 
-    /// Whether an answer carries the marks of the download's file: its digest, its ETag, or its
-    /// date (another server of a CDN may give the same file an ETag of its own, `per_node_etag`).
-    /// Asked before the answer teaches the download anything (`digest_agrees`). An `If-Range`
-    /// answered with a part says nothing by itself: some servers ignore it.
+    /// Whether an answer from a new address is of the download's file: it came from the address
+    /// the bytes on disk came from (an address that redirects may lead elsewhere now), or it
+    /// carries the file's marks (`same_marks`).
+    fn tells_same(&self, answer: &PartAnswer) -> bool {
+        answer.same || self.from_there(&answer.at)
+    }
+
+    /// Whether the bytes on disk came from `at`, where an answer came from.
+    fn from_there(&self, at: &Url) -> bool {
+        let v = self.vouched.lock().unwrap();
+        !v.doubtful && v.bytes_from.as_ref() == Some(at)
+    }
+
+    /// Whether an answer carries the marks of the download's file: its digest, else its ETag, else
+    /// its date when one of the two has no ETag (two ETags that differ are two copies, whatever
+    /// their date). Asked before the answer teaches the download anything (`digest_agrees`). An
+    /// `If-Range` answered with a part says nothing by itself: some servers ignore it.
     fn same_marks(&self, head: &Head) -> bool {
-        if self.vouched.lock().unwrap().adopted {
+        if self.vouched.lock().unwrap().doubtful {
             return false;
         }
         let v = self.validators.lock().unwrap();
         if let Some(same) = v.same_digest(&digests_of(&head.headers)) {
             return same;
         }
-        let etag = header_str(&head.headers, header::ETAG).map(str::trim);
-        if etag.is_some_and(|e| !crate::state::is_strong_etag(e)) {
-            return false;
+        match header_str(&head.headers, header::ETAG).map(str::trim) {
+            Some(e) if !crate::state::is_strong_etag(e) => return false,
+            Some(e) if v.knows_etag(e) => return true,
+            Some(_) if v.etag.is_some() => return false,
+            _ => {}
         }
-        etag.is_some_and(|e| v.knows_etag(e))
-            || header_str(&head.headers, header::LAST_MODIFIED).is_some_and(|d| v.knows_date(d))
+        header_str(&head.headers, header::LAST_MODIFIED).is_some_and(|d| v.knows_date(d))
     }
 
     /// Whether ranges work, learned from the first answer that tells; true when this one did.
@@ -4046,6 +4071,7 @@ async fn run_fresh(
             vetting: Default::default(),
             vouched: Mutex::new(Vouched::new(saved.bytes_from.clone(), true)),
             comparing: Default::default(),
+            compared: Default::default(),
             as_get,
             web_page_ok: expects_web_page(&dest, content_type.as_deref()),
             never_page,
@@ -4345,6 +4371,7 @@ async fn run_fresh_ftp(
             vetting: Default::default(),
             vouched: Mutex::new(Vouched::new(saved.bytes_from.clone(), true)),
             comparing: Default::default(),
+            compared: Default::default(),
             as_get: AsGet::default(),
             web_page_ok: true,
             never_page: false,
@@ -4515,9 +4542,9 @@ async fn run_resume(
     if file.metadata()?.len() != saved.size {
         return Err(bad("part file has the wrong size"));
     }
-    // Whether the address is the one the bytes on disk came from; a new one's copy is told for
-    // the same file first (`Ctx::vouched`).
-    let mut known = saved.bytes_from.as_ref() == Some(&url);
+    // Whether FTP's server already tells the file for the one on disk; else the first answer
+    // tells it, or a comparison (`Ctx::vouched`).
+    let mut known = false;
     // FTP: the server's size and modification time must still be those of the data on disk.
     let ftp = if crate::ftp::is_ftp(&url) {
         let site = Arc::new(crate::ftp::Site::new(&url, &headers, &opts)?);
@@ -4531,7 +4558,7 @@ async fn run_resume(
                 if time_changed || facts.size.is_some_and(|n| n != saved.size) {
                     return Err(Error::FileChanged);
                 }
-                known |= !opts.ignore_mtime
+                known = !opts.ignore_mtime
                     && modified.is_some()
                     && modified == saved.validators.last_modified;
             }
@@ -4612,6 +4639,7 @@ async fn run_resume(
         vetting: Default::default(),
         vouched: Mutex::new(Vouched::new(saved.bytes_from.clone(), known)),
         comparing: Default::default(),
+        compared: Default::default(),
         as_get,
         web_page_ok,
         never_page,
@@ -5396,12 +5424,12 @@ async fn save_state(
     force: bool,
 ) -> Result<(), Error> {
     let segments = ctx.shared.with_planner(|p| p.save());
-    let (bytes_from, adopted) = {
+    let (bytes_from, doubtful) = {
         let v = ctx.vouched.lock().unwrap();
-        (v.bytes_from.clone(), v.adopted)
+        (v.bytes_from.clone(), v.doubtful)
     };
-    // Marks taken from a new address aren't the saved bytes' until those were compared.
-    let validators = match adopted {
+    // Marks changed for a new address aren't the saved bytes' until those were compared.
+    let validators = match doubtful {
         true => saved.validators.clone(),
         false => ctx.validators.lock().unwrap().clone(),
     };
@@ -7562,6 +7590,8 @@ async fn worker(ctx: Arc<Ctx>, id: WorkerId, mut first: Option<Body>) -> Result<
                 }
                 let mut received = 0;
                 ctx.shared.conn(id, |c| received = c.downloaded);
+                // What was compared with a new address arrived too (`compare_kept`).
+                received += ctx.compared.load(Ordering::Relaxed);
                 if received > at_last_failure {
                     failures = 0;
                     busy.reset();
@@ -7657,10 +7687,7 @@ async fn receive_all(
                 if let Some(cap) = ctx.opts.cap().filter(|c| overlap < *c && ctx.ftp.is_none()) {
                     to = to.min(from - overlap + cap);
                 }
-                let asked = std::time::Instant::now();
-                let b = request(ctx, target, from - overlap, to).await?;
-                ctx.answered_in(asked.elapsed());
-                b
+                request(ctx, target, from - overlap, to).await?
             }
         };
         // One of our connections to the server until its body ends: a busy server's refused
@@ -7691,23 +7718,26 @@ enum Received {
 }
 
 /// `GET` bytes `[from, to)`; checks the server returned exactly that range of the same file.
-/// From a new address, nothing is taken before its copy is known to be the download's file: by
-/// its marks, which cost nothing, else by comparing what is on disk with it.
+/// From a new address, nothing is taken before its copy is told for the download's file: by its
+/// first answer, which costs nothing, else by comparing what is on disk with it.
 async fn request(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Result<Body, Error> {
     if target.mirror.is_some() {
-        return request_mirror(ctx, target, from, to).await;
+        let asked = std::time::Instant::now();
+        let body = request_mirror(ctx, target, from, to).await?;
+        ctx.answered_in(asked.elapsed());
+        return Ok(body);
     }
     if !ctx.vouched(target) {
-        if ctx.has_marks() {
-            let (body, same) = request_part(ctx, target, from, to).await?;
-            if same {
-                ctx.vouch(target);
-                return Ok(body);
+        if ctx.may_tell(target) {
+            let answer = request_part(ctx, target, from, to).await?;
+            if ctx.tells_same(&answer) {
+                ctx.vouch(target, &answer.at);
+                return Ok(answer.body);
             }
         }
         compare_kept(ctx, target).await?;
     }
-    Ok(request_part(ctx, target, from, to).await?.0)
+    Ok(request_part(ctx, target, from, to).await?.body)
 }
 
 /// Compare what is on disk with the copy at `target`, a new address whose server gives nothing
@@ -7721,7 +7751,8 @@ async fn request(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Result<Body,
 ///
 /// One request after another, on one connection: the others wait for its outcome, so a server
 /// that limits connections has no more of them than it had. A failure is the connection's, tried
-/// again as any, and the pieces already compared aren't asked again.
+/// again as any; what was compared until then isn't asked again, and counts as progress
+/// (`Ctx::compared`), so a line that cuts every answer short still gets there.
 async fn compare_kept(ctx: &Ctx, target: &Target) -> Result<(), Error> {
     let mut comparing = ctx.comparing.lock().await;
     if ctx.vouched(target) {
@@ -7731,68 +7762,155 @@ async fn compare_kept(ctx: &Ctx, target: &Target) -> Result<(), Error> {
         return Err(Error::Cancelled);
     }
     let host = target.url.host_str().unwrap_or("?");
-    if !matches!(&*comparing, Some((generation, _)) if *generation == target.generation) {
-        let saved = ctx.shared.with_planner(|p| p.save());
-        let mut left = crate::kept::pieces(&saved, ctx.opts.cap());
-        if !left.is_empty() {
-            ctx.shared.event(format!(
-                "Nothing {host} says tells whether its copy is this file: comparing {} of the {} on disk with it",
-                disk::human(left.iter().map(|(from, to)| to - from).sum()),
-                disk::human(saved.iter().map(|s| s.cursor - s.start).sum()),
-            ));
-        }
-        left.reverse();
-        *comparing = Some((target.generation, left));
-    }
-    while let Some((from, to)) = comparing
-        .as_ref()
-        .and_then(|(_, left)| left.last().copied())
-    {
-        let (body, _) = request_part(ctx, target, from, to).await?;
-        let _ours = crate::hosts::OwnConnection::open(&crate::hosts::server_of(&target.url));
-        let theirs = take_bytes(ctx, body, (to - from) as usize).await?;
-        let file = ctx.file.clone();
-        let ours = tokio::task::spawn_blocking(move || read_at(&file, from, (to - from) as usize))
-            .await
-            .expect("reader panicked")?;
-        if ours != theirs {
-            ctx.shared.event(format!(
-                "The copy at {host} is another one: its bytes differ from those on disk"
-            ));
-            return Err(Error::FileChanged);
-        }
-        if let Some((_, left)) = comparing.as_mut() {
-            left.pop();
-        }
-        // They came over the network like any: the speed limits count them.
-        cancellable(&ctx.cancel, async {
-            ctx.shared.limiter.acquire(to - from).await;
-            if let Some(g) = &ctx.opts.global {
-                g.acquire(to - from).await;
+    let mut left = match comparing.take() {
+        Some((generation, left)) if generation == target.generation => left,
+        _ => {
+            let saved = ctx.shared.with_planner(|p| p.save());
+            let mut pieces = crate::kept::pieces(&saved, ctx.opts.cap());
+            if !pieces.is_empty() {
+                ctx.shared.event(format!(
+                    "Nothing {host} says tells whether its copy is this file: comparing {} of the {} on disk with it",
+                    disk::human(pieces.iter().map(|(from, to)| to - from).sum()),
+                    disk::human(saved.iter().map(|s| s.cursor - s.start).sum()),
+                ));
             }
-            Ok(())
-        })
-        .await?;
+            pieces.reverse();
+            pieces
+        }
+    };
+    let mut at = target.url.clone();
+    let result = loop {
+        let Some((from, to)) = left.last().copied() else {
+            break Ok(());
+        };
+        match compare_piece(ctx, target, from, to).await {
+            // Told by the answer itself.
+            Ok(Compared::Known(from_there)) => {
+                at = from_there;
+                break Ok(());
+            }
+            Ok(Compared::Same {
+                upto,
+                from_there,
+                ended,
+            }) => {
+                at = from_there;
+                ctx.compared.fetch_add(upto - from, Ordering::Relaxed);
+                left.pop();
+                if upto < to {
+                    left.push((upto, to));
+                }
+                if let Err(e) = ended {
+                    break Err(e);
+                }
+            }
+            Err(e) => {
+                if matches!(e, Error::FileChanged) {
+                    ctx.shared.event(format!(
+                        "The copy at {host} is another one: it differs from what is on disk"
+                    ));
+                }
+                break Err(e);
+            }
+        }
+    };
+    match result {
+        // Nothing of this comparison stays: another copy met at this address later
+        // (`other_server_copy`) is compared from the start.
+        Ok(()) => ctx.vouch(target, &at),
+        Err(_) => *comparing = Some((target.generation, left)),
     }
-    ctx.vouch(target);
-    Ok(())
+    result
 }
 
-/// One request of [`request`], and whether its answer carries the marks of the download's file
-/// (`Ctx::same_marks`). FTP: `REST from` and `RETR`.
-async fn request_part(
-    ctx: &Ctx,
-    target: &Target,
-    from: u64,
-    to: u64,
-) -> Result<(Body, bool), Error> {
+/// What [`compare_piece`] found.
+enum Compared {
+    /// The answer, from this address, tells by itself that it is the download's file.
+    Known(Url),
+    /// The bytes up to `upto` are those on disk; `ended`: why the answer stopped there, if that
+    /// is before the piece's end.
+    Same {
+        upto: u64,
+        from_there: Url,
+        ended: Result<(), Error>,
+    },
+}
+
+/// One piece `[from, to)` of [`compare_kept`]: what arrives of it is compared, all of it or not.
+async fn compare_piece(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Result<Compared, Error> {
+    let mut answer = request_part(ctx, target, from, to).await?;
+    if ctx.tells_same(&answer) {
+        return Ok(Compared::Known(answer.at));
+    }
+    let _ours = crate::hosts::OwnConnection::open(&crate::hosts::server_of(&target.url));
+    let want = (to - from) as usize;
+    let mut theirs = Vec::with_capacity(want);
+    let ended = loop {
+        if theirs.len() >= want {
+            theirs.truncate(want);
+            break Ok(());
+        }
+        match cancellable(&ctx.cancel, answer.body.chunk()).await {
+            Ok(Some(chunk)) => theirs.extend_from_slice(&chunk),
+            Ok(None) => break Err(Error::ShortBody),
+            Err(Error::Cancelled) => return Err(Error::Cancelled),
+            Err(e) => break Err(e),
+        }
+    };
+    // The connection (an FTP session, its login) serves the next piece.
+    if ended.is_ok() {
+        tokio::select! {
+            _ = ctx.cancel.cancelled() => return Err(Error::Cancelled),
+            () = answer.body.done(false) => {}
+        }
+    }
+    let (file, got) = (ctx.file.clone(), theirs.len());
+    let ours = tokio::task::spawn_blocking(move || read_at(&file, from, got))
+        .await
+        .expect("reader panicked")?;
+    if ours != theirs {
+        return Err(Error::FileChanged);
+    }
+    // They came over the network like any: the speed limits count them.
+    cancellable(&ctx.cancel, async {
+        ctx.shared.limiter.acquire(got as u64).await;
+        if let Some(g) = &ctx.opts.global {
+            g.acquire(got as u64).await;
+        }
+        Ok(())
+    })
+    .await?;
+    Ok(Compared::Same {
+        upto: from + got as u64,
+        from_there: answer.at,
+        ended,
+    })
+}
+
+/// An answer to one request of [`request`].
+struct PartAnswer {
+    body: Body,
+    /// It carries the marks of the download's file (`Ctx::same_marks`).
+    same: bool,
+    /// Where it came from, after redirects.
+    at: Url,
+}
+
+/// One request of [`request`]. FTP: `REST from` and `RETR`.
+async fn request_part(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Result<PartAnswer, Error> {
+    let asked = std::time::Instant::now();
     if let Some(site) = &ctx.ftp {
         return match cancellable(&ctx.cancel, site.open_at(from, Some(ctx.size))).await {
             Ok(t) => {
                 if from > 0 {
                     ctx.learn_ranges(true);
                 }
-                Ok((Body::Ftp(t), false))
+                ctx.answered_in(asked.elapsed());
+                Ok(PartAnswer {
+                    body: Body::Ftp(t),
+                    same: false,
+                    at: target.url.clone(),
+                })
             }
             // REST refused ("not implemented", "syntax error") where it wasn't known to work.
             Err(Error::FtpReply {
@@ -7842,6 +7960,7 @@ async fn request_part(
             (Head::of(&resp), Body::Http(resp))
         }
     };
+    let took = asked.elapsed();
     // A resumed download asks nothing before its connections: the first one's answer is the
     // first it gets (#954).
     if let Some(seen) = ctx.shared.seen.get() {
@@ -7891,9 +8010,13 @@ async fn request_part(
         None => {}
     }
     let same = ctx.same_marks(&head);
+    // Only a part known to be the file's teaches its digest: a new address's may be another
+    // copy's, which would then pass for the file by it.
+    let validated =
+        if_range.is_some() && (same || ctx.vouched(target) || ctx.from_there(&head.url));
     match head.status {
         // A part of another file: its whole file's digest isn't the download's (#1577).
-        StatusCode::PARTIAL_CONTENT if !digest_agrees(ctx, if_range.is_some(), &head) => {
+        StatusCode::PARTIAL_CONTENT if !digest_agrees(ctx, validated, &head) => {
             return Err(Error::FileChanged);
         }
         StatusCode::PARTIAL_CONTENT => {
@@ -7901,7 +8024,7 @@ async fn request_part(
             ctx.range_answered.notify_one();
         }
         // The same file under another ETag (each CDN node has its own): go on with the date.
-        StatusCode::OK if per_node_etag(ctx, if_range.as_ref(), &head) => {
+        StatusCode::OK if per_node_etag(ctx, target, if_range.as_ref(), &head) => {
             return Err(Error::RangesUnavailable);
         }
         // Another server's copy, after the address moved there (a file host's fresh link):
@@ -7959,7 +8082,13 @@ async fn request_part(
     }
     ctx.answered
         .fetch_max(target.generation + 1, Ordering::SeqCst);
-    Ok((body, same))
+    // The answer's own time: a comparison before it (`compare_kept`) isn't the server's.
+    ctx.answered_in(took);
+    Ok(PartAnswer {
+        body,
+        same,
+        at: head.url,
+    })
 }
 
 /// `GET` bytes `[from, to)` of a mirror (#1693, `Target::mirror`): only its part of the same file
@@ -8366,8 +8495,9 @@ fn same_file(ctx: &Ctx, resp: &Head) -> bool {
 
 /// A full answer to an ETag `If-Range` that still matches by length and Last-Modified: the
 /// ETag differs per node (CDNs, mirrors), not the file. The ETag is dropped for the rest of the
-/// download, so the next request validates with the date (and the overlap check).
-fn per_node_etag(ctx: &Ctx, sent: Option<&HeaderValue>, resp: &Head) -> bool {
+/// download, so the next request validates with the date (and the overlap check). At a new
+/// address, what is on disk is compared first: the date alone doesn't tell for two ETags.
+fn per_node_etag(ctx: &Ctx, target: &Target, sent: Option<&HeaderValue>, resp: &Head) -> bool {
     let mut v = ctx.validators.lock().unwrap();
     // Sent with an ETag (dates never start with a quote) — possibly one another connection has
     // just dropped, so don't compare it with the current one.
@@ -8386,6 +8516,9 @@ fn per_node_etag(ctx: &Ctx, sent: Option<&HeaderValue>, resp: &Head) -> bool {
     if same {
         v.etag = None;
         v.etag_host = None;
+        if !ctx.vouched(target) {
+            ctx.vouched.lock().unwrap().doubtful = true;
+        }
     }
     same
 }
@@ -8416,7 +8549,7 @@ fn other_server_copy(ctx: &Ctx, resp: &Head) -> bool {
         // Its marks say nothing of the bytes on disk: those are compared first (`compare_kept`).
         let mut vouched = ctx.vouched.lock().unwrap();
         vouched.generation = 0;
-        vouched.adopted = true;
+        vouched.doubtful = true;
         *v = theirs;
     }
     same

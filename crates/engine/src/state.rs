@@ -72,10 +72,10 @@ pub struct ResumeState {
     /// session, asks so too.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub request_cap: Option<u64>,
-    /// The address the bytes on disk came from, or whose copy was found to be theirs. Whoever
-    /// gives the download a new address changes `url` and `final_url` and leaves this: a resume
-    /// then knows the copy there hasn't been told for the same file yet (`Ctx::vouched`). None
-    /// in a state from before it was kept: not known either.
+    /// Where the bytes on disk came from, or whose copy was found to be theirs: the address that
+    /// answered, after redirects. Whoever gives the download a new address changes `url` and
+    /// `final_url` and leaves this: a resume then knows the copy there hasn't been told for the
+    /// same file yet (`Ctx::vouched`). None in a state from before it was kept: not known either.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bytes_from: Option<Url>,
 }
