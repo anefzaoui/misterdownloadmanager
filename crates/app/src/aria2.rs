@@ -833,7 +833,10 @@ mod tests {
         };
         // A program here: anywhere on the disk; others: MDM's folders only.
         assert_eq!(dir_refused(&elsewhere, true, &roots), None);
-        assert!(dir_refused(&elsewhere, false, &roots).is_some());
+        let why = dir_refused(&elsewhere, false, &roots).unwrap();
+        // The log says it too (its words are listed there).
+        let logged = mdm_aria2::refusal::Refusal::of("aria2.addUri", why).to_string();
+        assert_eq!(logged, format!("aria2.addUri, option {why}"));
         assert_eq!(dir_refused(&root.join("Video"), false, &roots), None);
         if cfg!(windows) {
             let share = PathBuf::from("\\\\fileserver\\drop");
