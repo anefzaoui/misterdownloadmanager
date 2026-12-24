@@ -11443,7 +11443,7 @@ impl App {
             String::new(),
             None,
             None,
-            Default::default(),
+            add.context,
             // i18n: where a download came from, in its log: an image gallery, by gallery-dl
             crate::i18n::mark("from a gallery (gallery-dl)"),
         );
@@ -22407,7 +22407,20 @@ impl App {
                 self.dirty = true;
             }
             match outcome {
-                Outcome::Open => {}
+                // A post of photos (Instagram's, #2730): gallery-dl's, in this window's place.
+                Outcome::Open => {
+                    if let Some((page, context)) = v.take_photos() {
+                        tracing::info!("video: a post of photos, taken to Download a gallery");
+                        self.video_dlg = None;
+                        let dir = self
+                            .settings
+                            .category_dir(Category::General, &self.downloads);
+                        self.gallery_dlg = Some(
+                            crate::gallerydlg::GalleryDialog::new(dir, &page).with_context(context),
+                        );
+                        ctx.request_repaint();
+                    }
+                }
                 Outcome::Closed => self.video_dlg = None,
                 Outcome::Done(out) => {
                     let send_to = v.send_to.take().and_then(|i| peers.get(i).cloned());

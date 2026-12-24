@@ -180,6 +180,9 @@ pub struct VideoDialog {
     /// (#2973, #2731, `mdm_tools::autoupdate::outdated`): when MDM ran the system's copy (which
     /// MDM never updates automatically), MDM's own copy is offered with it.
     outdated_failed: bool,
+    /// The look-up found an Instagram post of photos ([`photo_post`]): Download a gallery's
+    /// (`take_photos`).
+    photos: bool,
     focused: bool,
     /// Download Now (true) or Later, once chosen.
     start_now: Option<bool>,
@@ -424,6 +427,7 @@ impl VideoDialog {
             error: None,
             runtime_failed: false,
             outdated_failed: false,
+            photos: false,
             focused: false,
             start_now: None,
             auto_look: false,
@@ -2736,6 +2740,15 @@ impl VideoDialog {
         self.outdated_failed = !self.runtime_failed
             && mdm_tools::autoupdate::outdated(mdm_tools::autoupdate::Tool::YtDlp, e);
         self.error = Some(request_error(e, &browser));
+        self.photos = photo_post(&self.looked_up, e);
+    }
+
+    /// The page and the browser's context for it, once, when its look-up found a post of photos
+    /// (#2730): gallery-dl saves those, so Download a gallery takes it on in this window's place.
+    /// None when the address was changed since.
+    pub fn take_photos(&mut self) -> Option<(String, mdm_ipc::Command)> {
+        (std::mem::take(&mut self.photos) && self.page.trim() == self.looked_up)
+            .then(|| (self.looked_up.clone(), self.context()))
     }
 
     /// A YouTube Look up that failed with YouTube's "The page needs to be reloaded" on an
@@ -4082,6 +4095,25 @@ pub(crate) fn private_auth_error(e: &str) -> Option<String> {
     })
 }
 
+/// Whether yt-dlp's `error` for `page` says it is an Instagram post of photos (#2730): "There is
+/// no video in this post", or, for a post of several that starts with a photo (looked up signed
+/// in), "No video formats found". A post's address (`/p/`) says neither which it is.
+fn photo_post(page: &str, error: &str) -> bool {
+    let Ok(url) = url::Url::parse(page) else {
+        return false;
+    };
+    let host = url.host_str().unwrap_or_default();
+    if host.strip_prefix("www.").unwrap_or(host) != "instagram.com" {
+        return false;
+    }
+    let lower = error.to_ascii_lowercase();
+    lower.contains("there is no video in this post")
+        || (lower.contains("no video formats found")
+            && url
+                .path_segments()
+                .is_some_and(|mut s| s.any(|part| part == "p")))
+}
+
 /// Whose cookies a look-up actually used, for its error message as well as its arguments.
 pub(crate) fn request_error(e: &str, browser: &mdm_tools::proc::FromBrowser) -> String {
     if browser.private
@@ -4637,6 +4669,45 @@ mod tests {
 
     /// #359: a Dailymotion player embedded in another site is looked up at the video's own page,
     /// without that site as its Referer (Dailymotion answers 403); any other page keeps it.
+    /// #2730: an Instagram post of photos goes on to Download a gallery, with the browser's
+    /// sign-in for it; any other failure stays in this window.
+    #[test]
+    fn a_post_of_photos_goes_on_to_the_gallery() {
+        let after = |page: &str, error: &str| {
+            let context = mdm_ipc::Command {
+                cookies: Some("sessionid=1".into()),
+                ..Default::default()
+            };
+            let mut d = VideoDialog::for_page(PathBuf::from("v"), page, context);
+            d.looked_up = d.page.clone();
+            d.look_up_failed(error);
+            d
+        };
+        let post = "https://www.instagram.com/p/DDmBy_zRria/";
+        let none = "yt-dlp failed: [Instagram] DDmBy_zRria: There is no video in this post";
+        let several = "yt-dlp failed: [Instagram] DDmBy_zRria: No video formats found!";
+        for said in [none, several] {
+            let mut d = after(post, said);
+            let (page, context) = d.take_photos().expect(said);
+            assert_eq!(page, post);
+            assert_eq!(context.cookies.as_deref(), Some("sessionid=1"));
+            assert!(d.take_photos().is_none(), "handed on once");
+        }
+        let sign_in = "yt-dlp failed: [Instagram] DDmBy_zRria: This content is only available for registered users";
+        assert!(after(post, sign_in).take_photos().is_none());
+        let reel = "https://www.instagram.com/reel/DDmBy_zRria/";
+        assert!(after(reel, several).take_photos().is_none());
+        assert!(
+            after("https://video.example/p/1", several)
+                .take_photos()
+                .is_none()
+        );
+        // Another address typed since: that one is looked up here.
+        let mut d = after(post, none);
+        d.page = "https://www.instagram.com/p/OTHER/".into();
+        assert!(d.take_photos().is_none());
+    }
+
     #[test]
     fn an_embedded_player_taken_to_its_page_drops_the_embedding_sites_referer() {
         let from = |page: &str| {

@@ -38,6 +38,7 @@ Add URL sends these to the gallery window:
 - Flickr photographers and albums;
 - DeviantArt and ArtStation galleries;
 - Imgur albums;
+- Instagram posts of photos, once **Download video from a page** finds no video in them;
 - Pixiv artists and works;
 - Pinterest boards and pins;
 - Danbooru and Gelbooru searches;
