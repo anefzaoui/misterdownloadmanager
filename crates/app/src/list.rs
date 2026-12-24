@@ -218,6 +218,12 @@ pub fn filters_missing(st: &ListState) -> bool {
             if keep.contains(&MISSING) != keep.contains(&"Complete"))
 }
 
+impl ListState {
+    pub fn show_status_filter(&mut self, on: bool) {
+        self.filter_open = on.then(|| (STATUS, pos2(520.0, 130.0)));
+    }
+}
+
 /// The values a column filters by, for columns that have a few (None: a text search).
 pub fn filter_values(col: usize) -> Option<&'static [&'static str]> {
     match col {

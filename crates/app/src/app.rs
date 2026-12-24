@@ -6543,6 +6543,23 @@ impl App {
             }
             "delete-completed" => self.run(Cmd::DeleteCompleted, None, ctx),
             "delete-missing" => self.run(Cmd::DeleteMissing, None, ctx),
+            "shot-filter" => self.list.show_status_filter(tab != "off"),
+            "shot-select" | "shot-menu" | "shot-properties" | "shot-locate" => {
+                let Some(id) = (self.items.iter())
+                    .find(|i| i.file_name.eq_ignore_ascii_case(tab))
+                    .map(|i| i.id)
+                else {
+                    return;
+                };
+                self.popup = None;
+                self.selection.set(id);
+                match window {
+                    "shot-menu" => self.open_popup(Popup::Item(Some(id)), egui::pos2(360.0, 160.0)),
+                    "shot-properties" => self.run(Cmd::Properties, Some(id), ctx),
+                    "shot-locate" => self.locate_files(&[id]),
+                    _ => {}
+                }
+            }
             // Off-screen test copies: Locate file... on every download that can use it, its
             // dialog answered by MDM_TEST_LOCATE.
             "locate" if crate::offscreen() => {
