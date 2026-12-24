@@ -13852,10 +13852,11 @@ mod classic_text_tests {
             let r = super::text_rasterizer(dir.clone(), false, smooth).unwrap();
             assert_eq!(r.subpixel_positioning, smooth);
         }
-        // Where the ink of an l is, across: half a pixel further for half a pixel asked.
+        // A whole pixel asked is the same picture one pixel further, and between the two the ink
+        // goes on to the right. How far isn't measured: the greys aren't linear.
         let mut g = glyphs();
         let f = FontFamily::Name("tahoma".into());
-        let mut centre = |offset: f32| {
+        let mut drawn = |offset: f32| {
             let mut asked = req("l", &f, 11.0);
             asked.subpixel_offset_px = offset;
             let b = g.glyph(&asked, false, true).unwrap().bitmap;
@@ -13865,10 +13866,13 @@ mod classic_text_tests {
                 sum += ink;
                 at += ink * ((i % b.image.size[0]) as f32 + b.offset_px.x);
             }
-            at / sum
+            (b, at / sum)
         };
-        let moved = centre(0.5) - centre(0.0);
-        assert!((moved - 0.5).abs() < 0.2, "moved by {moved}");
+        let [(start, a), (_, b), (_, c), (_, d), (whole, e)] =
+            [0.0, 0.25, 0.5, 0.75, 1.0].map(&mut drawn);
+        assert!(a < b && b < c && c < d && d < e, "{:?}", [a, b, c, d, e]);
+        assert_eq!(whole.image.pixels, start.image.pixels);
+        assert_eq!(whole.offset_px.x, start.offset_px.x + 1.0);
     }
 
     #[test]
