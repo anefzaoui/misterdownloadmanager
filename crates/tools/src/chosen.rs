@@ -271,6 +271,34 @@ mod tests {
         );
     }
 
+    /// A yt-dlp chosen before MDM checked its age, too old for the options MDM passes (it stops at
+    /// "no such option"), gives way to MDM's own copy; one of any age MDM can drive stays, and so
+    /// does one whose version can't be read.
+    #[test]
+    fn a_chosen_ytdlp_too_old_gives_way_to_mdms_own() {
+        let dir = tempfile::tempdir().unwrap();
+        let exe = dir.path().join("my-yt-dlp");
+        std::fs::write(&exe, b"x").unwrap();
+        let pick = |version: &str| {
+            let ytdlp = Some(Installed {
+                version: version.into(),
+                exe: exe.clone(),
+            });
+            let p = Programs {
+                ytdlp,
+                ..Default::default()
+            };
+            write(dir.path(), &p).unwrap();
+            crate::installed(dir.path()).map(|i| i.version)
+        };
+        for old in ["2021.12.27", "2022.05.18", "2023.02.17"] {
+            assert_ne!(pick(old).as_deref(), Some(old), "used all the same");
+        }
+        for fine in ["2023.03.03", "2023.03.04", "2026.12.12", "git-0f1e2d"] {
+            assert_eq!(pick(fine).as_deref(), Some(fine));
+        }
+    }
+
     /// A chosen runtime is kept beside the other choices, read back only while it is there, and
     /// forgotten alone.
     #[test]
