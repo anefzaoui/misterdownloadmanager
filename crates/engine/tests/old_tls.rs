@@ -193,6 +193,8 @@ impl Old {
             let head = head.to_ascii_lowercase();
             let agent = format!("user-agent: {}\r\n", AGENT.to_ascii_lowercase());
             assert!(head.contains(&agent), "{head}");
+            assert!(head.contains("accept: */*\r\n"), "{head}");
+            assert!(!head.contains("gzip"), "{head}");
             assert!(!head.contains("sec-"), "{head}");
         }
     }

@@ -405,12 +405,23 @@ mod imp {
         let (proxy, through_local_proxy) = proxy_for(opts, url)?;
         let b = wreq::Client::builder();
         let b = match opts.old_tls {
-            true => b.http1_only().tls_options(
-                wreq::tls::TlsOptions::builder()
-                    .min_tls_version(wreq::tls::TlsVersion::TLS_1_2)
-                    .cipher_list(OLD_SUITES)
-                    .build(),
-            ),
+            // Asked as MDM's own connection asks: any type, the file's bytes as they are.
+            true => b
+                .http1_only()
+                .default_headers(HeaderMap::from_iter([(
+                    header::ACCEPT,
+                    HeaderValue::from_static("*/*"),
+                )]))
+                .no_gzip()
+                .no_brotli()
+                .no_zstd()
+                .no_deflate()
+                .tls_options(
+                    wreq::tls::TlsOptions::builder()
+                        .min_tls_version(wreq::tls::TlsVersion::TLS_1_2)
+                        .cipher_list(OLD_SUITES)
+                        .build(),
+                ),
             false => b.emulation(emulation_for(agent)),
         };
         let mut b = b
