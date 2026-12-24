@@ -90,7 +90,7 @@ fn chosen_by_user(mut names: impl Iterator<Item = OsString>) -> bool {
 
 /// The folders the loader reads drivers' descriptions from, in its order.
 fn folders(var: impl Fn(&str) -> Option<OsString>) -> Vec<PathBuf> {
-    let list = |name: &str, default: &str| -> Vec<PathBuf> {
+    let set_or = |name: &str, default: &str| -> Vec<PathBuf> {
         let value = var(name)
             .filter(|v| !v.is_empty())
             .unwrap_or_else(|| default.into());
@@ -104,10 +104,10 @@ fn folders(var: impl Fn(&str) -> Option<OsString>) -> Vec<PathBuf> {
     };
     let mut out = Vec::new();
     out.extend(home("XDG_CONFIG_HOME", ".config"));
-    out.extend(list("XDG_CONFIG_DIRS", "/etc/xdg"));
+    out.extend(set_or("XDG_CONFIG_DIRS", "/etc/xdg"));
     out.push("/etc".into());
     out.extend(home("XDG_DATA_HOME", ".local/share"));
-    out.extend(list("XDG_DATA_DIRS", "/usr/local/share:/usr/share"));
+    out.extend(set_or("XDG_DATA_DIRS", "/usr/local/share:/usr/share"));
     out.into_iter()
         .filter(|p| p.is_absolute())
         .map(|p| p.join("vulkan/icd.d"))
