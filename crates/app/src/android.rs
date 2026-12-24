@@ -423,8 +423,8 @@ impl DocFolders {
 /// Give back, beside the start, the access to folders picked on a removable drive that nothing
 /// uses any more (#2736): each folder ever picked kept it for good, and Android keeps a limited
 /// number for an app. In use is every path MDM's files in `data` name ([`named_paths`]): the
-/// download folders, the last folders used, every download's place. A folder picked since this
-/// start is kept whatever they say (`Docs.kt`).
+/// download folders, every download's place. A folder picked since this start is kept whatever
+/// they say (`Docs.kt`).
 #[cfg(target_os = "android")]
 fn release_unused_folders(data: &std::path::Path) {
     let data = data.to_owned();
@@ -446,8 +446,9 @@ fn release_unused_folders(data: &std::path::Path) {
 
 /// Every path under `/storage/` that MDM's own files name: the `.json` files in `data` and in
 /// the folders right under it, whichever setting or record holds it, so that one added later is
-/// never missed. None when the list and settings (`downloads.json`) aren't there or a file
-/// doesn't read: what is in use isn't known then.
+/// never missed. Only the drop list of folders used before (`folder_history`) isn't use: it keeps
+/// twenty, and nobody can take one off it. None when the list and settings (`downloads.json`)
+/// aren't there or a file doesn't read: what is in use isn't known then.
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
 fn named_paths(data: &std::path::Path) -> Option<std::collections::BTreeSet<String>> {
     fn gather(v: &serde_json::Value, found: &mut std::collections::BTreeSet<String>) {
@@ -462,7 +463,8 @@ fn named_paths(data: &std::path::Path) -> Option<std::collections::BTreeSet<Stri
             Value::Array(a) => a.iter().for_each(|v| gather(v, found)),
             Value::Object(o) => {
                 o.keys().for_each(|k| text(k));
-                o.values().for_each(|v| gather(v, found));
+                (o.iter().filter(|(k, _)| *k != "folder_history"))
+                    .for_each(|(_, v)| gather(v, found));
             }
             _ => {}
         }
@@ -1152,6 +1154,12 @@ fn open_list(data: &std::path::Path, what: &str) -> crate::store::Loaded {
         }
         Err(e) => tracing::warn!("resume states kept beside the downloads: {e}"),
     }
+    // A folder whose access went leaves the drop list of folders used before: choosing it there
+    // would only fail.
+    (loaded.settings.folder_history).retain(|d| {
+        let dir = std::path::Path::new(d);
+        !removable(dir) || mdm_engine::docs::covered(dir)
+    });
     release_unused_folders(data);
     loaded
 }
@@ -3054,7 +3062,7 @@ mod tests {
         std::fs::write(
             data.join("downloads.json"),
             r#"{"settings": {"category_dirs": [["Video", "/storage/4A60-E415/Cinema"]],
-                "folder_history": ["/storage/emulated/0/Download"], "zoom": 1},
+                "folder_history": ["/storage/7777-7777/Old"], "general": "/storage/emulated/0/Download"},
                 "items": [{"dest": "/storage/1234-ABCD/a \"b\"/c.zip"}]}"#,
         )
         .unwrap();

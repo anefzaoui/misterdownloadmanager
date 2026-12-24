@@ -64,7 +64,7 @@ download, and **Repair**; and **Replace existing** saves a numbered copy there i
 the file.
 
 MDM gives that permission back the next time it starts after nothing uses the folder any more: no
-setting, none of the folders last used, and no download in the list.
+setting and no download in the list.
 
 Downloads go on in the background. The notification says how they are going ("2 downloading,
 1.25 MB/sec") and has **Stop All**; each finished or failed download gets one that says what
