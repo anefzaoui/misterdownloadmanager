@@ -109,8 +109,9 @@ pub enum Setting {
     ListsUpdated,
     /// How many rules the block lists hold, read only.
     ListRules,
-    /// Where the lists are, read only: `ready` (loaded), `updating`, `failed` (none ever loaded,
-    /// and the last try failed; tried again by itself) or `none` (not downloaded yet). Until
+    /// Where the lists are, read only: `ready` (on the phone, whether or not the browser has opened
+    /// since the app started), `updating`, `failed` (none here, and the last try failed; tried
+    /// again by itself) or `none` (not downloaded yet). Until
     /// `ready`, nothing is blocked, and Settings → Browser says so ("Ad blocking starts once its
     /// lists have downloaded.") with Update now ([`Action::UpdateLists`]).
     ListsStatus,

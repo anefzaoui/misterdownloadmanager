@@ -1205,13 +1205,14 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
         val updated = Browser.get("listsUpdated")?.toLongOrNull()
         val rules = Browser.get("listRules")
         val listsLine = when {
-            // Nothing is blocked until a list has loaded: said first, whatever else is going on.
-            !Browser.Lists.ready -> tr("Ad blocking starts once its lists have downloaded.") + when {
+            // Nothing is blocked until there is a list: said first, whatever else is going on.
+            Browser.adBlock && Browser.Lists.status != "ready" -> tr("Ad blocking starts once its lists have downloaded.") + when {
                 Browser.Lists.updating -> " " + tr("Updating…")
                 Browser.Lists.failed -> " " + tr("The block lists couldn't be downloaded. They are tried again later.")
                 else -> ""
             }
             Browser.Lists.updating -> tr("Updating…")
+            Browser.Lists.status == "failed" -> tr("The block lists couldn't be downloaded. They are tried again later.")
             updated != null -> tr("Updated {when}, {n} rules", "when" to DateUtils.getRelativeTimeSpanString(updated * 1000), "n" to (rules ?: "0"))
             else -> tr("Not downloaded yet")
         }
