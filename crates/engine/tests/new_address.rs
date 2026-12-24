@@ -262,9 +262,7 @@ async fn answer(stream: &mut TcpStream, shared: &Arc<Mutex<Shared>>, head: &str)
         loop {
             {
                 let mut s = shared.lock().unwrap();
-                let Some(c) = s.copies.get_mut(path.as_str()) else {
-                    return None;
-                };
+                let c = s.copies.get_mut(path.as_str())?;
                 if c.gone {
                     return None;
                 }
