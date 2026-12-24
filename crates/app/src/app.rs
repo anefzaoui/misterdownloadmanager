@@ -1814,6 +1814,19 @@ impl MinimizeWatch {
     }
 }
 
+/// What brings the main window back from the notification area and from minimized
+/// ([`App::show_window`]), in order. On macOS (`mac`) out of the Dock first: Minimize to the
+/// notification area leaves the window minimized and taken off the screen, and AppKit orders no
+/// window to the front while it is minimized (as `unix::macos_activate_and_show` does it too).
+fn shown_again(mac: bool) -> [egui::ViewportCommand; 2] {
+    use egui::ViewportCommand::{Minimized, Visible};
+    if mac {
+        [Minimized(false), Visible(true)]
+    } else {
+        [Visible(true), Minimized(false)]
+    }
+}
+
 /// Where the main window keeps its [`MinimizeWatch`].
 #[cfg_attr(windows, allow(dead_code))]
 fn minimize_watch() -> egui::Id {
@@ -8653,8 +8666,9 @@ impl App {
             d.get_temp_mut_or_default::<MinimizeWatch>(minimize_watch())
                 .shown();
         });
-        ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
-        ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+        for back in shown_again(cfg!(target_os = "macos")) {
+            ctx.send_viewport_cmd(back);
+        }
         // X11 and XWayland: the window manager forgot the window was maximized when it was taken
         // out of the window list (EWMH drops a withdrawn window's state; KDE Plasma and GNOME
         // brought it back from the tray at its maximized size but no longer maximized, #2418).
@@ -29763,6 +29777,30 @@ mod start_disk_tests {
             app.setup.is_some(),
             "opening the window must offer language setup"
         );
+    }
+
+    /// MDM started again while its window is minimized in the notification area: on macOS the
+    /// window leaves the Dock before it is ordered to the front.
+    #[test]
+    fn a_second_start_brings_a_minimized_window_back() {
+        use egui::ViewportCommand::{Minimized, Visible};
+        assert_eq!(super::shown_again(true), [Minimized(false), Visible(true)]);
+        assert_eq!(super::shown_again(false), [Visible(true), Minimized(false)]);
+        let mut app = app_with(vec![]);
+        app.hidden = true;
+        let ctx = egui::Context::default();
+        let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            app.handle_command(mdm_ipc::Command::default(), ui.ctx());
+        });
+        out.textures_delta.clear();
+        assert!(!app.hidden);
+        let sent: Vec<_> = out.viewport_output[&egui::ViewportId::ROOT]
+            .commands
+            .iter()
+            .filter(|c| matches!(c, Minimized(_) | Visible(_)))
+            .cloned()
+            .collect();
+        assert_eq!(sent, super::shown_again(cfg!(target_os = "macos")));
     }
 
     #[test]
