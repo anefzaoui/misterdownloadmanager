@@ -6642,6 +6642,8 @@ impl App {
                     "theme" => "Theme",
                     "size" => "&Interface size",
                     "font" => "&Font",
+                    // menu:3:toolbar: View → Toolbar (#2741).
+                    "toolbar" => "Toolbar",
                     // menu:0:export / menu:0:import: Tasks → Export / Import (#2723).
                     "export" => "E&xport",
                     "import" => "&Import",
@@ -6667,6 +6669,17 @@ impl App {
                 if let Some(id) = self.shown_ids().first().copied() {
                     self.open_popup(Popup::Item(Some(id)), egui::pos2(360.0, 220.0));
                 }
+            }
+            // The toolbar's right-click menu, and its "»" menu from a button on (#2741), for
+            // screenshots.
+            "context" if tab.starts_with("toolbar") => {
+                self.open_menu = None;
+                let more = tab.strip_prefix("toolbar-more-").map(str::parse);
+                let kind = match more {
+                    Some(Ok(first)) => Popup::ToolbarMore(first),
+                    _ => Popup::Toolbar,
+                };
+                self.open_popup(kind, egui::pos2(360.0, 60.0));
             }
             // A finished archive's right-click menu (Extract, #37), for screenshots.
             "context" => {
