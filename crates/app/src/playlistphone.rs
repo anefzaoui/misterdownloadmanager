@@ -15,6 +15,7 @@ impl PlaylistView {
         if let Some(p) = picks.get(pick) {
             self.ext = p.ext;
             self.sound = p.sound_only();
+            self.codec_on = p.takes_codec();
         }
         (picks.into_iter().map(|p| p.label).collect(), pick)
     }
@@ -26,6 +27,43 @@ impl PlaylistView {
             self.pick = i;
             self.ext = p.ext;
             self.sound = p.sound_only();
+        }
+    }
+
+    /// The codecs to choose from (#3552), the one shown, and whether the quality chosen has one to
+    /// choose.
+    pub fn phone_codecs(&self) -> (Vec<String>, usize, bool) {
+        let labels = crate::videocodec::labels();
+        let shown = if self.codec_on {
+            self.codec
+        } else {
+            Codec::Any
+        };
+        (
+            labels.into_iter().map(str::to_owned).collect(),
+            crate::videocodec::place(shown),
+            self.codec_on,
+        )
+    }
+
+    /// The codec `i` preferred for every video.
+    pub fn phone_pick_codec(&mut self, i: usize) {
+        if let Some(c) = Codec::ALL.get(i) {
+            self.codec = *c;
+        }
+    }
+
+    /// What a video without the codec chosen comes in, under the codec's row.
+    pub fn phone_codec_note(&self, ui: &mut Ui) {
+        if let Some(text) = self.codec_note() {
+            kit::paragraph(
+                ui,
+                &text,
+                Type::BodyMedium.font(),
+                kit::tones().on_surface_variant,
+                0.0,
+                8.0,
+            );
         }
     }
 

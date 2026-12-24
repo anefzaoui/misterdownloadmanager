@@ -57,6 +57,8 @@ pub struct Progress {
     /// stays as it is, named in [`Progress::merge_failed`] (deleting the download with its files
     /// removes it).
     pub no_picture: Option<String>,
+    /// It came in another picture codec than the one asked for (#3552): the video has none in it.
+    pub codec_instead: Option<crate::codec::Instead>,
     /// It failed for want of MDM's own ffmpeg, which can't start and couldn't be repaired (#3540).
     pub ffmpeg: Option<FfmpegTrouble>,
     /// The chapter files yt-dlp wrote when split-chapters was used: exact paths, collected from
@@ -3050,6 +3052,10 @@ fn supervise(
                 {
                     note(progress, format!("Downloaded {q} instead"));
                 }
+                let instead = progress.lock().unwrap().codec_instead.clone();
+                if let Some(instead) = instead {
+                    note(progress, instead.english());
+                }
                 let f = match &live {
                     Some(run) => finished_live(run, f, quality.as_deref(), recorder, progress),
                     None => f,
@@ -4301,6 +4307,10 @@ fn attempt(
         return Attempt::Save(ran.saved);
     }
     let quality = ran.quality.clone();
+    // A playlist's codec this video hasn't (#3552): the one yt-dlp took, said once it is saved.
+    let instead = selector_of(ours)
+        .and_then(|s| crate::codec::instead(s, &info, &chosen_ids(quality.as_deref())));
+    progress.lock().unwrap().codec_instead = instead;
     let chapter_files = ran.chapters;
     let video = match (&ran.status, ran.saved) {
         // Subtitles only (#2542): where the video would be, the subtitles beside it
@@ -5325,6 +5335,7 @@ impl VideoJob {
             merging: None,
             merge_failed: None,
             no_picture: None,
+            codec_instead: None,
             ffmpeg: None,
             chapter_files: Vec::new(),
             recorded: 0,
@@ -5624,6 +5635,7 @@ mod tests {
             merging: None,
             merge_failed: None,
             no_picture: None,
+            codec_instead: None,
             ffmpeg: None,
             chapter_files: Vec::new(),
             recorded: 0,
@@ -5682,6 +5694,7 @@ mod tests {
             merging: None,
             merge_failed: None,
             no_picture: None,
+            codec_instead: None,
             ffmpeg: None,
             chapter_files: Vec::new(),
             recorded: 0,
@@ -6003,6 +6016,7 @@ mod tests {
             merging: None,
             merge_failed: None,
             no_picture: None,
+            codec_instead: None,
             ffmpeg: None,
             chapter_files: Vec::new(),
             recorded: 0,

@@ -216,6 +216,9 @@ pub struct VideoDialog {
     /// The file name template a playlist's videos are named with (#2653;
     /// settings.playlist_name_template): handed to the list when one is looked up.
     playlist_template: String,
+    /// The codec preferred for a playlist's videos (#3552; settings.playlist_codec): handed to
+    /// the list as the template is.
+    playlist_codec: mdm_tools::codec::Codec,
     /// The languages the looked-up video's sound comes in (#1961; none for one language) and
     /// the one its choices are in.
     sound_langs: Vec<SoundLanguage>,
@@ -440,6 +443,7 @@ impl VideoDialog {
             cover: true,
             container: Container::Mp4,
             playlist_template: mdm_tools::playlist::TEMPLATE.into(),
+            playlist_codec: Default::default(),
             sound_langs: Vec::new(),
             sound_pick: 0,
             pref: Subs::default(),
@@ -510,6 +514,17 @@ impl VideoDialog {
     pub fn with_playlist_template(mut self, template: &str) -> Self {
         self.playlist_template = template.to_owned();
         self
+    }
+
+    /// `codec` preferred for a playlist's videos (settings.playlist_codec, #3552).
+    pub fn with_playlist_codec(mut self, codec: mdm_tools::codec::Codec) -> Self {
+        self.playlist_codec = codec;
+        self
+    }
+
+    /// The codec preferred for the playlist's videos, for the settings (none: no playlist).
+    pub fn playlist_codec(&self) -> Option<mdm_tools::codec::Codec> {
+        self.list.as_ref().map(|l| l.codec())
     }
 
     /// The playlist's file name template as the window has it, for the settings (none: no
@@ -1058,13 +1073,17 @@ impl VideoDialog {
     }
 
     /// A listed playlist, as [`crate::playlistdlg::PlaylistView::sample`] makes it, its quality
-    /// the one at position `pick` (`/show video-playlist:7`).
+    /// the one at position `pick` (`/show video-playlist:7`), with a codec after a `+`
+    /// (`video-playlist:4+av1`).
     pub fn show_sample_list(&mut self, pick: &str) {
         self.page = "https://video.example/playlist".into();
         self.looked_up = self.page.clone();
         self.auto_look = false;
+        let (pick, codec) = pick.split_once('+').unwrap_or((pick, ""));
         self.list = Some(
-            crate::playlistdlg::PlaylistView::sample(pick).with_template(&self.playlist_template),
+            crate::playlistdlg::PlaylistView::sample(pick)
+                .with_template(&self.playlist_template)
+                .with_codec(mdm_tools::codec::Codec::parse(codec).unwrap_or(self.playlist_codec)),
         );
         self.list_listed();
     }
@@ -1177,7 +1196,8 @@ impl VideoDialog {
                                 browser,
                                 l,
                             )
-                            .with_template(&self.playlist_template),
+                            .with_template(&self.playlist_template)
+                            .with_codec(self.playlist_codec),
                         );
                         self.list_listed();
                     }

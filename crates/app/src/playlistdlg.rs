@@ -10,6 +10,7 @@
 use std::path::{Path, PathBuf};
 
 use egui::{Pos2, Ui, pos2};
+use mdm_tools::codec::Codec;
 use mdm_tools::playlist::{Entry, Listing, PAGE};
 use mdm_tools::resolve::ListPage;
 
@@ -54,6 +55,11 @@ struct Pick {
 impl Pick {
     fn sound_only(&self) -> bool {
         mdm_tools::resolve::sound_only(&self.selector, self.ext)
+    }
+
+    /// The Codec box has something to choose for it (#3552).
+    fn takes_codec(&self) -> bool {
+        mdm_tools::codec::with_codec(&self.selector, Codec::H264).is_some()
     }
 }
 
@@ -177,6 +183,10 @@ pub struct PlaylistView {
     /// The videos go into MKVs (#2667): the window's file type, for a video quality with
     /// ffmpeg ([`Self::set_container`]); the preview and the rows' icons say `.mkv` then.
     mkv: bool,
+    /// The codec preferred for every video (#3552), and whether the quality chosen has one to
+    /// choose (not a sound alone, nor Most compatible).
+    codec: Codec,
+    codec_on: bool,
 }
 
 // The phone's rows for a playlist (Download video's page, videophone.rs).
@@ -212,6 +222,8 @@ impl PlaylistView {
             confirm: None,
             template: mdm_tools::playlist::TEMPLATE.into(),
             mkv: false,
+            codec: Codec::Any,
+            codec_on: true,
         };
         v.list_from(1);
         v
@@ -273,6 +285,8 @@ impl PlaylistView {
             confirm: None,
             template: mdm_tools::playlist::TEMPLATE.into(),
             mkv: false,
+            codec: Codec::Any,
+            codec_on: picks[pick].takes_codec(),
         }
     }
 
@@ -283,6 +297,17 @@ impl PlaylistView {
             self.template = template.to_owned();
         }
         self
+    }
+
+    /// Prefer `codec` for every video (the last one chosen, settings.playlist_codec).
+    pub fn with_codec(mut self, codec: Codec) -> Self {
+        self.codec = codec;
+        self
+    }
+
+    /// The codec preferred, for the settings.
+    pub fn codec(&self) -> Codec {
+        self.codec
     }
 
     /// The sample with these videos listed instead, all ticked, the list's size unsaid (tests).
@@ -603,7 +628,16 @@ impl PlaylistView {
         }
     }
 
-    /// Why nothing is listed, or that the list was cut at the most MDM lists.
+    /// What a video without the codec chosen comes in (#3552); none while none is chosen, or the
+    /// quality has none to choose.
+    fn codec_note(&self) -> Option<String> {
+        self.codec_on
+            .then(|| crate::videocodec::fallback(self.codec))
+            .flatten()
+    }
+
+    /// Why nothing is listed, that the list was cut at the most MDM lists, or what a video
+    /// without the codec chosen comes in.
     fn notes(&self, ui: &mut Ui, o: Pos2, width: f32) {
         let p = ui.painter().clone();
         let (text, color) = if let Some(e) = &self.error {
@@ -617,6 +651,8 @@ impl PlaylistView {
                     &crate::i18n::integer(mdm_tools::playlist::MAX_ENTRIES as u64),
                 )],
             );
+            (text, winui::MUTED())
+        } else if let Some(text) = self.codec_note() {
             (text, winui::MUTED())
         } else {
             return;
@@ -801,8 +837,14 @@ impl PlaylistView {
         winui::text_right(&p, o.x + width - 11.0, o.y + 235.0, &chosen, winui::MUTED());
     }
 
-    /// The Quality drop-down (where a single video has its File name).
+    /// The Quality drop-down (where a single video has its File name), and the Codec one after it
+    /// (#3552), both in `rc`.
     pub fn quality_row(&mut self, ui: &mut Ui, rc: egui::Rect, merge: bool) {
+        // Taken apart in the window's own coordinates: the codec at the row's end.
+        let row = winui::rect(rc);
+        let codec_x = row.right() - crate::videocodec::width(ui.painter());
+        let rc = winui::rect(row.with_max_x(codec_x - 6.0));
+        let codec_rc = winui::rect(row.with_min_x(codec_x));
         let picks = picks(merge);
         let labels: Vec<&str> = picks.iter().map(|p| p.label.as_str()).collect();
         let pick = self.pick.min(labels.len().saturating_sub(1));
@@ -812,6 +854,10 @@ impl PlaylistView {
         if let Some(p) = picks.get(self.pick.min(picks.len().saturating_sub(1))) {
             self.ext = p.ext;
             self.sound = p.sound_only();
+            self.codec_on = p.takes_codec();
+        }
+        if let Some(c) = crate::videocodec::codec_box(ui, codec_rc, self.codec, self.codec_on) {
+            self.codec = c;
         }
     }
 
@@ -863,8 +909,13 @@ impl PlaylistView {
         category: crate::model::Category,
         container: mdm_tools::video::Container,
     ) -> PlaylistAdd {
-        let picks = picks(merge);
-        let pick = &picks[self.pick.min(picks.len() - 1)];
+        let mut picks = picks(merge);
+        let at = self.pick.min(picks.len() - 1);
+        // In the codec chosen first (#3552), where the quality has one to choose.
+        if let Some(s) = mdm_tools::codec::with_codec(&picks[at].selector, self.codec) {
+            picks[at].selector = s;
+        }
+        let pick = &picks[at];
         let container = self.container_for(merge, container);
         let width = self.number_width();
         let entries = self
@@ -1009,6 +1060,52 @@ mod tests {
             let audio = p.selector == "ba" || p.ext != "mp4";
             assert_eq!(p.sound_only(), audio, "{}", p.selector);
         }
+    }
+
+    /// #3552: the codec chosen goes with every video at the quality chosen, its sound's language
+    /// kept; no preference leaves the selector as before; a sound alone and Most compatible take
+    /// none and grey the box, the choice staying.
+    #[test]
+    fn a_codec_goes_with_the_quality() {
+        let selector = |pick: usize, codec: Codec, merge: bool| {
+            let v = PlaylistView::sample(&pick.to_string()).with_codec(codec);
+            assert_eq!(v.codec(), codec, "the choice stays");
+            v.add(
+                Path::new("Saved"),
+                merge,
+                false,
+                &Default::default(),
+                crate::model::Category::Video,
+                Default::default(),
+            )
+            .selector
+        };
+        let plain = |pick: usize, merge: bool| selector(pick, Codec::Any, merge);
+        assert_eq!(
+            plain(DEFAULT_PICK, true),
+            picks(true)[DEFAULT_PICK].selector
+        );
+        for merge in [true, false] {
+            for codec in [Codec::Av1, Codec::Vp9, Codec::H264] {
+                for pick in [0, DEFAULT_PICK] {
+                    let s = selector(pick, codec, merge);
+                    assert_eq!(mdm_tools::codec::wished(&s), Some(codec), "{s}");
+                    assert!(s.ends_with(&plain(pick, merge)), "{s}");
+                }
+                // Most compatible; Audio only, original.
+                for pick in [1, 8] {
+                    assert_eq!(selector(pick, codec, merge), plain(pick, merge));
+                }
+            }
+        }
+        let on = |pick: &str| {
+            let v = PlaylistView::sample(pick).with_codec(Codec::Av1);
+            (v.codec_on, v.codec_note().is_some())
+        };
+        assert_eq!(on("4"), (true, true));
+        assert_eq!(on("1"), (false, false));
+        assert_eq!(on("8"), (false, false));
+        assert_eq!(PlaylistView::sample("4").codec_note(), None);
     }
 
     /// #2731: yt-dlp that gives up on a list's next page only warns and ends as if the list were

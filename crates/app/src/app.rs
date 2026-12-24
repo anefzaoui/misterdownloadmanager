@@ -10960,6 +10960,7 @@ impl App {
             .with_cover(self.settings.video_cover)
             .with_container(self.settings.video_container)
             .with_playlist_template(&self.settings.playlist_name_template)
+            .with_playlist_codec(self.settings.playlist_codec)
             .with_music_folder(music)
             .with_shared_lookup(shared)
             .with_size(self.settings.video_size)
@@ -22452,6 +22453,13 @@ impl App {
                         && self.settings.playlist_name_template != t
                     {
                         self.settings.playlist_name_template = t.to_owned();
+                        self.dirty = true;
+                    }
+                    // And its codec (#3552).
+                    if let Some(c) = v.playlist_codec()
+                        && self.settings.playlist_codec != c
+                    {
+                        self.settings.playlist_codec = c;
                         self.dirty = true;
                     }
                     self.video_dlg = None;

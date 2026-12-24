@@ -20,6 +20,7 @@ pub(super) enum Pick {
     Subtitles,
     Cut,
     PlaylistQuality,
+    PlaylistCodec,
 }
 
 /// The page's own state (the rest is the window's, `VideoDialog`).
@@ -902,6 +903,22 @@ impl VideoDialog {
                 Dialog::choice(crate::i18n::t("Quality"), labels, Some(pick)),
             ));
         }
+        // The codec for all of them (#3552), greyed for a quality that has none to choose.
+        if let Some(list) = &self.list {
+            let (labels, pick, on) = list.phone_codecs();
+            let row = Row::new(crate::i18n::t("Codec"))
+                .summary(labels.get(pick).map_or("", String::as_str))
+                .icon(Ico::Sliders)
+                .trailing(Trailing::Chevron)
+                .enabled(on);
+            if kit::row(ui, id.with("codec"), &row).clicked() && on {
+                self.phone_ui.dialog = Some((
+                    Pick::PlaylistCodec,
+                    Dialog::choice(crate::i18n::t("Codec"), labels, Some(pick)),
+                ));
+            }
+            list.phone_codec_note(ui);
+        }
         if let Some(list) = &mut self.list {
             list.phone_rows(ui, id);
         }
@@ -960,6 +977,11 @@ impl VideoDialog {
                     Pick::Sound => self.choose_sound(i),
                     Pick::Subtitles => self.sub_pick = i,
                     Pick::Cut => self.part_exact = i == 1,
+                    Pick::PlaylistCodec => {
+                        if let Some(l) = &mut self.list {
+                            l.phone_pick_codec(i);
+                        }
+                    }
                     Pick::PlaylistQuality => {
                         let merge = self.tools.as_ref().is_some_and(|t| t.2.is_some());
                         if let Some(l) = &mut self.list {

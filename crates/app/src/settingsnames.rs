@@ -55,6 +55,14 @@ const VIDEO_COOKIES: &[(&str, &str)] = &[
     ("file", crate::i18n::mark("From a file")),
 ];
 
+/// The codec preferred for a playlist's videos: none, else its name, the same everywhere.
+const PLAYLIST_CODECS: &[(&str, &str)] = &[
+    ("any", crate::i18n::mark("Any codec")),
+    ("av1", "AV1"),
+    ("vp9", "VP9"),
+    ("h264", "H.264"),
+];
+
 const ON_OFF_ALLOWED: &[(&str, &str)] = &[
     // i18n: Import settings: a site Click'n'Load may send links from
     ("true", crate::i18n::mark("Allowed")),
@@ -1077,6 +1085,12 @@ pub const NAMES: &[(&str, &str, How)] = &[
         // i18n: Import settings: the template a playlist's videos are named with (Download video, File names)
         crate::i18n::mark("Playlist file names"),
         How::Plain,
+    ),
+    (
+        "playlist_codec",
+        // i18n: Import settings: the video codec preferred for a playlist's videos (Download video, Codec: AV1, VP9, H.264)
+        crate::i18n::mark("Playlist codec"),
+        How::Words(PLAYLIST_CODECS, false),
     ),
     (
         "video_sound_language",

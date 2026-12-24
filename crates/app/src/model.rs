@@ -2487,6 +2487,8 @@ impl Item {
                             .map(|p| sub_notice(p, site))
                             .collect();
                     }
+                    // The codec chosen for its playlist isn't one it has (#3552).
+                    notices.extend(done.codec_instead.as_ref().map(crate::videocodec::notice));
                     self.side_files = done.side_files;
                     if let Some(v) = self.video.as_mut()
                         && !done.chapter_files.is_empty()
@@ -3603,6 +3605,7 @@ mod file_address_tests {
             merging: None,
             merge_failed: None,
             no_picture: None,
+            codec_instead: None,
             ffmpeg: None,
             chapter_files: Vec::new(),
             recorded: 0,
@@ -4423,6 +4426,7 @@ mod helper_connection_tests {
             merging: None,
             merge_failed: None,
             no_picture: None,
+            codec_instead: None,
             ffmpeg: None,
             chapter_files: Vec::new(),
             recorded: 0,
@@ -5173,6 +5177,7 @@ mod duration_tests {
             merging: None,
             merge_failed: None,
             no_picture: None,
+            codec_instead: None,
             ffmpeg: None,
             chapter_files: Vec::new(),
             recorded: 0,
