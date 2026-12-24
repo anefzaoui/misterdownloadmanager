@@ -188,7 +188,8 @@ needed are left out.
    - **Installed with the setup:** MDM starts in the language you chose in the setup, and this
      step is left out.
    - **Otherwise:** the list of languages, each with its flag and its own name. Click yours: the
-     window switches to it at once, right to left for Arabic, Hebrew, Persian and Urdu.
+     window switches to it at once, right to left for Arabic, Hebrew, Persian and Urdu (or as you choose in **View → Layout
+     direction**).
 
    You can change it at any time in **View → Language**. More in [Languages](languages.md).
 
