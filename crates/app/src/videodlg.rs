@@ -4195,7 +4195,57 @@ pub(crate) fn request_error(e: &str, browser: &mdm_tools::proc::FromBrowser) -> 
     let store = (!browser.private && !sent)
         .then(mdm_tools::proc::browser_cookies)
         .flatten();
-    lookup_error(e, sent, store.as_ref())
+    explained(e, sent, browser.private, store.as_ref())
+}
+
+/// [`request_error`] with whose cookies the look-up had worked out: `sent` by the browser, for a
+/// `private` window, or read from `store`.
+fn explained(
+    e: &str,
+    sent: bool,
+    private: bool,
+    store: Option<&mdm_tools::proc::BrowserCookies>,
+) -> String {
+    // Cookies that couldn't be read have their own remedy (`lookup_error`).
+    let unread = store.is_some() && mdm_tools::proc::cookie_trouble(e);
+    if !unread && youtube_gave_nothing(e) {
+        // A page to reload is most likely an answer to the cookies: they are no remedy for it. A
+        // phone has no such setting; a private window's look-up never uses it.
+        let can_choose_cookies = !page_to_reload(e)
+            && !sent
+            && store.is_none()
+            && !private
+            && mdm_tools::cookiefile::chosen().is_none()
+            && !cfg!(target_os = "android");
+        let text = if can_choose_cookies {
+            // i18n: the Download video window: YouTube listed no format for the video, or asked for the page to be reloaded, and no browser cookies were used; {error} = yt-dlp's words
+            crate::i18n::t(
+                "YouTube didn't give this video. yt-dlp may be out of date (Helpers... → Check for updates), or a VPN or a network many people share may be why: look it up again without it, or choose your browser in Options → Sites Logins → Cookies for video sites. ({error})",
+            )
+        } else {
+            // i18n: the Download video window: YouTube listed no format for the video, or asked for the page to be reloaded, though it had the browser's cookies (or none may be used); {error} = yt-dlp's words
+            crate::i18n::t(
+                "YouTube didn't give this video. yt-dlp may be out of date (Helpers... → Check for updates), or a VPN or a network many people share may be why: look it up again without it, or later. ({error})",
+            )
+        };
+        return crate::i18n::fmt(text, &[("error", &plain_tool_error(e))]);
+    }
+    lookup_error(e, sent, store)
+}
+
+/// YouTube's "The page needs to be reloaded".
+fn page_to_reload(e: &str) -> bool {
+    e.to_ascii_lowercase().contains("page needs to be reloaded")
+}
+
+/// Whether `e` is YouTube giving nothing to choose from, or asking for the page to be reloaded,
+/// with no missing JavaScript runtime to explain it (#2731): what it does to a viewer it doubts,
+/// many of them behind a VPN. yt-dlp doesn't say why, so the message says "may".
+fn youtube_gave_nothing(e: &str) -> bool {
+    let lower = e.to_ascii_lowercase();
+    lower.contains("[youtube]")
+        && (lower.contains("requested format is not available") || page_to_reload(e))
+        && !mdm_tools::proc::runtime_missing_failure(e)
 }
 
 /// The size the server says for a plain file at `page`, asked as the browser would (its Referer,
@@ -4776,6 +4826,67 @@ mod tests {
             lookup_error("yt-dlp failed: Video unavailable", false, None),
             "yt-dlp failed: Video unavailable"
         );
+    }
+
+    /// #2731: YouTube giving no format, or asking for the page to be reloaded, with nothing MDM
+    /// knows to be missing: what may be why and what to try, yt-dlp's words kept; the cookies
+    /// setting named only for the first, and only to one it can help.
+    #[test]
+    fn youtube_giving_nothing_says_what_to_try() {
+        use mdm_tools::proc::FromBrowser;
+        let nothing = [
+            "yt-dlp failed: [youtube] x: Requested format is not available. Use --list-formats for a list of available formats",
+            "yt-dlp failed: [youtube] x: The page needs to be reloaded.",
+        ];
+        let had = FromBrowser {
+            cookies: Some("a=1".into()),
+            ..Default::default()
+        };
+        let private = FromBrowser {
+            private: true,
+            ..Default::default()
+        };
+        for e in nothing {
+            let none = request_error(e, &FromBrowser::default());
+            let old = none.find("yt-dlp may be out of date");
+            assert!(old.is_some() && old < none.find("VPN"), "{none}");
+            assert_eq!(
+                none.contains("Cookies for video sites"),
+                !page_to_reload(e),
+                "{none}"
+            );
+            assert!(none.contains(&plain_tool_error(e)), "{none}");
+            for browser in [&had, &private] {
+                let said = request_error(e, browser);
+                assert!(said.contains("VPN"), "{said}");
+                assert!(!said.contains("Cookies for video sites"), "{said}");
+                assert!(said.contains(&plain_tool_error(e)), "{said}");
+            }
+        }
+        // The chosen browser's cookies couldn't be read: that has its own remedy, kept.
+        let chrome = mdm_tools::proc::BrowserCookies::new("chrome", "").unwrap();
+        for e in nothing {
+            let locked = format!("{e} (cookies are not decrypted: v20)");
+            let said = explained(&locked, false, false, Some(&chrome));
+            assert_eq!(said, lookup_error(&locked, false, Some(&chrome)));
+            assert!(!said.contains("VPN"), "{said}");
+            if cfg!(windows) {
+                assert!(said.contains("Choose Firefox"), "{said}");
+            }
+            // Read well, they were no help: what else to try.
+            let read = explained(e, false, false, Some(&chrome));
+            assert!(read.contains("VPN"), "{read}");
+            assert!(!read.contains("Cookies for video sites"), "{read}");
+        }
+        // A JavaScript runtime missing has its own note, another site or refusal its own words.
+        for other in [
+            format!("{} ({})", nothing[0], mdm_tools::proc::NO_JS_RUNTIME),
+            "yt-dlp failed: [vimeo] x: Requested format is not available".to_owned(),
+            "yt-dlp failed: [youtube] x: Video unavailable".to_owned(),
+        ] {
+            let said = request_error(&other, &FromBrowser::default());
+            assert_eq!(said, plain_tool_error(&other));
+        }
     }
 
     /// #955: a certificate trusted neither by yt-dlp nor by the computer (asked again with its
