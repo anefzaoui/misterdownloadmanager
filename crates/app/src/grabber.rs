@@ -1308,7 +1308,7 @@ impl Grabber {
                 .links
                 .iter()
                 .map(|l| match c {
-                    0 => crate::i18n::isolate(&l.shown_name()),
+                    0 => crate::i18n::file_name(&l.shown_name()),
                     1 => l.size.map(crate::dialogs::dialog_size).unwrap_or_default(),
                     _ => state_text(&l.state),
                 })
@@ -1510,7 +1510,7 @@ impl Grabber {
                                 16.0,
                             );
                             let left = glyph.x + 19.0 + crate::fileicons::INDENT;
-                            let name = crate::i18n::isolate(&l.shown_name());
+                            let name = crate::i18n::file_name(&l.shown_name());
                             winui::fit(
                                 ui,
                                 clip,

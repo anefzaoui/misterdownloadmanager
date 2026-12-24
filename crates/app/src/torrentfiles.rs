@@ -420,7 +420,7 @@ impl TorrentFiles {
                     let prompt = crate::i18n::fmt(
                         // i18n: Rename inside a torrent: above the box; {name} the file's or folder's name now. On the disk too, while it downloads or shares
                         crate::i18n::t("New name for {name}:"),
-                        &[("name", &crate::i18n::isolate(&b.old))],
+                        &[("name", &crate::i18n::file_name(&b.old))],
                     );
                     winui::fit(
                         ui,
@@ -666,7 +666,7 @@ fn phone_rename(
             Form::new(
                 kit::no_colon(&crate::i18n::fmt(
                     crate::i18n::t("New name for {name}:"),
-                    &[("name", &crate::i18n::isolate(&b.old))],
+                    &[("name", &crate::i18n::file_name(&b.old))],
                 )),
                 vec![FormField::new(
                     crate::i18n::t("Name"),

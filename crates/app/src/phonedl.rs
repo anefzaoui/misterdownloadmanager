@@ -186,13 +186,13 @@ impl App {
             crate::i18n::fmt(
                 // i18n: the phone's message after a download and its file were deleted, with Undo
                 crate::i18n::t("Deleted \"{name}\" and its file"),
-                &[("name", &crate::i18n::isolate(&name))],
+                &[("name", &crate::i18n::file_name(&name))],
             )
         } else if n == 1 {
             crate::i18n::fmt(
                 // i18n: the phone's message after a download was removed from the list, with Undo
                 crate::i18n::t("Removed \"{name}\""),
-                &[("name", &crate::i18n::isolate(&name))],
+                &[("name", &crate::i18n::file_name(&name))],
             )
         } else if files {
             crate::i18n::fmt(
@@ -415,7 +415,7 @@ impl App {
             )
         };
         let t = kit::tones();
-        let name = crate::i18n::isolate(&ask.name);
+        let name = crate::i18n::file_name(&ask.name);
         let lines: Vec<(&str, egui::Color32)> = if n == 1 {
             vec![(name.as_str(), t.on_surface)]
         } else {

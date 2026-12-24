@@ -125,7 +125,7 @@ impl TorrentDialog {
         // not that path (#2481). An address or a magnet is typed in the field.
         let submitted = match opened_file_name(&self.source) {
             Some(name) => {
-                let name = crate::i18n::isolate(&name);
+                let name = crate::i18n::file_name(&name);
                 // i18n: the phone's Add torrent: under the name of the .torrent file opened with Android's picker
                 let r = Row::new(&name)
                     .summary(crate::i18n::t("Torrent file"))
@@ -309,7 +309,7 @@ impl TorrentDialog {
             };
             let label = crate::torrent_rename::TorrentRenamePlugin::label();
             let label = label.trim_end_matches([':', '：']);
-            let shown = crate::i18n::isolate(&current);
+            let shown = crate::i18n::file_name(&current);
             let row = Row::new(label)
                 .summary(&shown)
                 .icon(Ico::Pencil)

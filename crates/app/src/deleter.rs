@@ -423,7 +423,7 @@ pub fn failures_text(failures: &[Failure]) -> Option<String> {
         // i18n: a message: a deleted download's file stayed on the disk; {file} = its name
         crate::i18n::t("{file} could not be deleted from the disk: {error}"),
         &[
-            ("file", &crate::i18n::isolate(&first.name)),
+            ("file", &crate::i18n::file_name(&first.name)),
             ("error", &first.error),
         ],
     );

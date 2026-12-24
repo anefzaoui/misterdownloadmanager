@@ -684,12 +684,12 @@ impl ExportWindow {
 
     /// The window's text above its check box.
     pub fn lines(&self) -> Vec<String> {
-        use crate::i18n::{fmt, isolate, t};
+        use crate::i18n::{file_name, fmt, t};
         let mut out = vec![fmt(
             // i18n: Export unfinished download: the download and how much of it is on the disk; {file} = its name; {so_far} = like "1.20 GB of 2.00 GB (60%)"
             t("{file}: {so_far} downloaded."),
             &[
-                ("file", &isolate(&self.src.file_name)),
+                ("file", &file_name(&self.src.file_name)),
                 (
                     "so_far",
                     &so_far(self.src.downloaded, self.src.size.unwrap_or(0)),
@@ -853,7 +853,7 @@ impl ImportWindow {
 
     /// The window's text above the folder.
     pub fn lines(&self) -> Vec<String> {
-        use crate::i18n::{fmt, isolate, ltr, t};
+        use crate::i18n::{file_name, fmt, ltr, t};
         let inc = &self.incoming;
         let host = inc.state.url.host_str().unwrap_or_default();
         let mut out = vec![fmt(
@@ -862,7 +862,7 @@ impl ImportWindow {
                 "{file}: {so_far} downloaded from {site}, exported by Mister Download Manager {version}.",
             ),
             &[
-                ("file", &isolate(&inc.file_name)),
+                ("file", &file_name(&inc.file_name)),
                 ("so_far", &so_far(inc.held(), inc.state.size)),
                 ("site", &ltr(host)),
                 ("version", &ltr(inc.version.as_deref().unwrap_or("?"))),
@@ -1066,7 +1066,7 @@ pub fn saved_text(path: &Path, src: &Source) -> String {
         &[
             (
                 "file",
-                &crate::i18n::isolate(
+                &crate::i18n::file_name(
                     &path
                         .file_name()
                         .map(|n| n.to_string_lossy().into_owned())
@@ -1084,7 +1084,7 @@ pub fn imported_text(inc: &Incoming) -> String {
         // i18n: Import unfinished download is done; {file} = the download's name; {percent} = how much of it was downloaded, like 78%
         crate::i18n::t("{file} is in the list, stopped at {percent}: Resume goes on from there."),
         &[
-            ("file", &crate::i18n::isolate(&inc.file_name)),
+            ("file", &crate::i18n::file_name(&inc.file_name)),
             (
                 "percent",
                 &crate::i18n::ltr(&crate::i18n::percent(
@@ -1104,7 +1104,7 @@ pub fn changed_text(name: &str) -> String {
         crate::i18n::t(
             "{file} changed on the server since it was exported, so the data brought with it can't be used: it is downloading again from the beginning.",
         ),
-        &[("file", &crate::i18n::isolate(name))],
+        &[("file", &crate::i18n::file_name(name))],
     )
 }
 

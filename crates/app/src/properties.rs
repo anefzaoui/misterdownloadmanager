@@ -886,7 +886,7 @@ impl Properties {
         kit::info_row(
             ui,
             &file_type(&item.file_name, &ext),
-            &crate::i18n::isolate(&item.file_name),
+            &crate::i18n::file_name(&item.file_name),
             None,
         );
         if complete {

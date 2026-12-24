@@ -283,7 +283,7 @@ impl FileTreeView {
                     // After its arrow, box and icon.
                     0 => (
                         6.0 + 16.0 * f32::from(tree.depth(m)) + 35.0 + crate::fileicons::INDENT,
-                        crate::i18n::isolate(tree.name(m)),
+                        crate::i18n::file_name(tree.name(m)),
                     ),
                     1 => (8.0, crate::dialogs::dialog_size(tree.counts(m).1)),
                     c if priorities && c == prio_col => (8.0, tree.priority_text(m).to_string()),
@@ -443,7 +443,7 @@ impl FileTreeView {
                 );
                 let left = glyph.x + 19.0 + crate::fileicons::INDENT;
                 // A name keeps its own direction (cut inside its isolate), whole on hover.
-                let shown = crate::i18n::isolate(name);
+                let shown = crate::i18n::file_name(name);
                 let max = cols.first().map_or(row.right(), |c| c.1) - 3.0;
                 winui::fit(
                     ui,

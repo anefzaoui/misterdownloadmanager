@@ -749,7 +749,7 @@ impl FileTree {
             && let Some(k) = keep
         {
             self.set_subtree(k, true);
-            let name = crate::i18n::isolate(&self.nodes[k as usize].name);
+            let name = crate::i18n::file_name(&self.nodes[k as usize].name);
             self.note = Some(crate::i18n::fmt(
                 // i18n: the phone's torrent files: said when an action would leave no file chosen; a torrent already added downloads one file at least; {file} is the file kept
                 crate::i18n::t("One file stays chosen: {file}"),
@@ -1277,7 +1277,7 @@ fn priority_sheet(ctx: &egui::Context, id: Id, tree: &mut FileTree) {
         tree.sheet = None;
         return;
     };
-    let title = crate::i18n::isolate(&tree.nodes[m as usize].name);
+    let title = crate::i18n::file_name(&tree.nodes[m as usize].name);
     let now = tree.priority(m);
     let mut picked = None;
     let mut rename = false;
@@ -1398,7 +1398,7 @@ fn row(
     };
     let check_hit = kit::from_start(kit::start_x(r, indent), r.min.y, dp::TOUCH, r.height());
     let check_c = check_hit.center();
-    let name = crate::i18n::isolate(&n.name);
+    let name = crate::i18n::file_name(&n.name);
     let sub = match n.file {
         Some(i) => summary(i, state == Tri::All),
         None => folder_text(tree, m),
@@ -2090,7 +2090,7 @@ mod tests {
         let named = |name: &str, p: &str| {
             crate::i18n::fmt(
                 "Priority of {file}: {priority}",
-                &[("file", &crate::i18n::isolate(name)), ("priority", p)],
+                &[("file", &crate::i18n::file_name(name)), ("priority", p)],
             )
         };
         assert_eq!(

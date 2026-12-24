@@ -9067,7 +9067,7 @@ mod taskbar_tests {
                     let vid = ViewportId::from_hash_of(("progress", item.id));
                     let expected = crate::i18n::os_text(&format!(
                         "25% {}",
-                        crate::i18n::isolate(&item.file_name)
+                        crate::i18n::file_name(&item.file_name)
                     ));
                     if pass == 0 {
                         assert_eq!(*title, format!("mdm-progress-{}", item.id));

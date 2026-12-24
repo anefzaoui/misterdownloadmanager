@@ -456,7 +456,7 @@ fn draw_row(
         p,
         o.x + 12.0 + crate::fileicons::INDENT,
         o.y + y + 16.0,
-        &crate::i18n::isolate(&row.name),
+        &crate::i18n::file_name(&row.name),
         winui::TEXT(),
         o.x + w - 12.0,
         (salt, "name", row.id),
