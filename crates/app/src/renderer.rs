@@ -1838,20 +1838,29 @@ pub fn remember_gl_froze(module: &str, seconds: u64, llvmpipe: bool) {
 /// AMD's `amdxc*.dll` or Intel's `igd12um*.dll`. Its module's name, if so. Below the program's
 /// code they don't count (a window's message handling), and neither does WARP's `d3d10warp.dll`:
 /// a software renderer has no other card to move to.
+///
+/// As for a crash ([`d3d_crash_frame`]), another program's module above the program's code makes
+/// the freeze that program's: an overlay or a recorder hooks the call that shows a frame and waits
+/// there itself, `dxgi.dll` on the stack or not, and the card would be given up for nothing
+/// (#2729). A frame of no known module says nothing either way (#1914's report has some between
+/// Direct3D's own).
 pub fn d3d_driver_frame<'a>(modules: impl IntoIterator<Item = Option<&'a str>>) -> Option<String> {
-    let driver = |m: &str| {
-        let m = m.to_ascii_lowercase();
-        m == "d3d12.dll" || m == "d3d12core.dll" || m == "dxgi.dll" || d3d_maker_driver(&m)
-    };
+    let mut place: Option<String> = None;
     for m in modules.into_iter().flatten() {
-        if driver(m) {
-            return Some(m.to_owned());
+        let name = m.to_ascii_lowercase();
+        if name.ends_with(".exe") {
+            break;
         }
-        if m.to_ascii_lowercase().ends_with(".exe") {
+        if !d3d_maker_driver(&name) && !beside_d3d_driver(&name) {
             return None;
         }
+        if d3d_maker_driver(&name)
+            || matches!(name.as_str(), "d3d12.dll" | "d3d12core.dll" | "dxgi.dll")
+        {
+            place.get_or_insert_with(|| m.to_owned());
+        }
     }
-    None
+    place
 }
 
 /// Where a frozen window thread's stack (its frames' modules and functions, top first) shows it in
@@ -1962,14 +1971,16 @@ fn d3d_maker_driver(module: &str) -> bool {
 }
 
 /// Modules (lower case) that stand on a Direct3D 12 driver's stack without being another
-/// program's: Direct3D itself, Windows' runtime, and the makers' shader compilers and memory
-/// managers.
+/// program's: Direct3D itself and what it shows frames with, Windows' runtime, and the makers'
+/// shader compilers and memory managers.
 fn beside_d3d_driver(module: &str) -> bool {
     matches!(
         module,
         "d3d12.dll"
             | "d3d12core.dll"
             | "dxgi.dll"
+            | "dxcore.dll"
+            | "dcomp.dll"
             | "ntdll.dll"
             | "kernelbase.dll"
             | "kernel32.dll"
@@ -4256,6 +4267,100 @@ mod tests {
             vec![None, None],
         ] {
             assert_eq!(d3d_driver_frame(stack), None);
+        }
+    }
+
+    /// A freeze inside another program's overlay or recorder, hooked between MDM, Direct3D and
+    /// the driver, is that program's: the card isn't given up for it (#2729). The freezes the
+    /// reports show inside Direct3D and the driver still count.
+    #[test]
+    fn a_freeze_inside_another_programs_hook_is_not_the_drivers() {
+        let mdm = "misterdownloadmanager.exe";
+        let at = |modules: &[&'static str]| {
+            modules
+                .iter()
+                .map(|m| (*m != "?").then_some(*m))
+                .collect::<Vec<_>>()
+        };
+        for stack in [
+            // The overlay waits in its own code, called by MDM's present or from inside DXGI's.
+            at(&["ntdll.dll", "KERNELBASE.dll", "RTSSHooks64.dll", mdm]),
+            at(&[
+                "ntdll.dll",
+                "KERNELBASE.dll",
+                "RTSSHooks64.dll",
+                "dxgi.dll",
+                mdm,
+            ]),
+            // It called Direct3D or the driver itself: its own work, or MDM's, can't be told.
+            at(&[
+                "win32u.dll",
+                "D3D12Core.dll",
+                "dxgi.dll",
+                "bdcam64.dll",
+                mdm,
+            ]),
+            at(&[
+                "win32u.dll",
+                "nvwgf2umx.dll",
+                "D3D12Core.dll",
+                "?",
+                "nvspcap64.dll",
+                "dxgi.dll",
+                mdm,
+            ]),
+        ] {
+            assert_eq!(d3d_driver_frame(stack.clone()), None, "{stack:?}");
+        }
+        for (stack, place) in [
+            // #807, #1456, #2163: Intel's driver.
+            (
+                at(&[
+                    "win32u.dll",
+                    "D3D12Core.dll",
+                    "igd12um64xel.dll",
+                    "D3D12Core.dll",
+                    "D3D12.dll",
+                    "D3D12Core.dll",
+                    mdm,
+                ]),
+                "D3D12Core.dll",
+            ),
+            // #1838, #2958: showing a frame, no driver's module.
+            (
+                at(&[
+                    "win32u.dll",
+                    "D3D12Core.dll",
+                    "dxgi.dll",
+                    "D3D12Core.dll",
+                    mdm,
+                ]),
+                "D3D12Core.dll",
+            ),
+            // #1914: frames of no known module between DXGI's.
+            (
+                at(&[
+                    "win32u.dll",
+                    "D3D12Core.dll",
+                    "dxgi.dll",
+                    "?",
+                    "dxgi.dll",
+                    "?",
+                    mdm,
+                ]),
+                "D3D12Core.dll",
+            ),
+            // Below MDM's own code, an overlay's window hook says nothing.
+            (
+                at(&["ntdll.dll", "dxgi.dll", mdm, "RTSSHooks64.dll", mdm]),
+                "dxgi.dll",
+            ),
+        ] {
+            assert_eq!(
+                d3d_driver_frame(stack.clone()).as_deref(),
+                Some(place),
+                "{stack:?}"
+            );
         }
     }
 
