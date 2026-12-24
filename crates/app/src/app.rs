@@ -1918,7 +1918,11 @@ fn at_login(since: Duration, icon: Option<Duration>, host: bool) -> AtLogin {
     }
 }
 
-/// A window left in the taskbar, minimized, only because Windows had no icon of MDM's: closed, or
+/// Linux: how long after it was asked to minimize the window's own word on it is waited for
+/// ([`App::settle_tray_owed`]).
+const MINIMIZE_SETTLES: Duration = Duration::from_secs(2);
+
+/// A window left in the taskbar, minimized, only because the system had no icon of MDM's: closed, or
 /// started with the session, it belongs in the notification area, and goes there once the icon is
 /// there (#3409), unless the user opened it meanwhile.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -8829,12 +8833,28 @@ impl App {
     }
 
     /// The window that waits in the taskbar for want of the icon ([`TrayOwed`]) goes to the
-    /// notification area once the icon is `there` (#3409).
+    /// notification area once the icon is `there`: Windows (#3409), and Linux after a start with
+    /// the session, whose tray can come after [`TRAY_GRACE`] (#3329).
     fn settle_tray_owed(&mut self, there: bool, ctx: &egui::Context) {
-        if !cfg!(windows) || self.tray_owed == TrayOwed::No {
+        let linux = cfg!(target_os = "linux");
+        if !(cfg!(windows) || linux) || self.tray_owed == TrayOwed::No {
+            return;
+        }
+        // X11: the window manager minimizes the window when it gets to it. How the window reads
+        // just after it was asked says nothing.
+        if linux
+            && self
+                .tray_wait_checked
+                .is_some_and(|t| t.elapsed() < MINIMIZE_SETTLES)
+        {
             return;
         }
         let minimized = ctx.input(|i| i.viewport().minimized == Some(true));
+        // Not minimized by then: the user opened it, or nothing minimizes here. It stays.
+        if linux && !minimized {
+            self.tray_owed = TrayOwed::No;
+            return;
+        }
         if self.tray_owed.step(minimized, there) {
             tracing::info!("the tray icon is there now: from the taskbar to it");
             self.hide_to_tray(ctx);
