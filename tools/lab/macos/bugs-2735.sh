@@ -12,7 +12,9 @@ APP=$1; LABSRV=$2; OUT=$3
 WORK="$HOME/Bugs2735"
 rm -rf "$WORK"; mkdir -p "$WORK" "$OUT"
 MDM_EXE="$APP/Contents/MacOS/misterdownloadmanager"
+# data-dir-ok: every start goes through lib.sh's mdm and mdm_start, which set MDM_DATA_DIR
 . "$(dirname "$0")/lib.sh"
+now_ms() { python3 -c 'import time; print(int(time.time() * 1000))'; }
 sum="$OUT/bugs-2735.txt"; : >"$sum"
 failed=0
 check() { # <PASS|FAIL> <text>
@@ -73,7 +75,20 @@ if hdiutil makehybrid -hfs -o "$WORK/update.dmg" "$WORK/image" >"$OUT/hdiutil.tx
    && hdiutil attach -nobrowse -readonly -mountpoint "$mount" "$WORK/update.dmg" >>"$OUT/hdiutil.txt" 2>&1; then
   tail -f "$mount/app.bin" >/dev/null 2>&1 &
   reader=$!
+  # When the image is gone, whether or not MDM has its window yet.
+  : >"$OUT/image-closed-at.txt"; t0=$(now_ms)
+  ( for _ in $(seq 300); do
+      mount | grep -q "updates/mount" || { now_ms >"$OUT/image-closed-at.txt"; break; }
+      sleep 0.1
+    done ) &
+  watcher=$!
   if mdm_start "$OUT/mdm-update.log"; then
+    # mdm_start waits 2 s once the window is there.
+    echo "main window after about $(( $(now_ms) - t0 - 2000 )) ms" | tee "$OUT/start-times.txt"
+    wait "$watcher"
+    closed=$(cat "$OUT/image-closed-at.txt")
+    [ -n "$closed" ] && echo "image closed after $(( closed - t0 )) ms" | tee -a "$OUT/start-times.txt"
+    sleep 2 # the half-copied app and the folder go right after it
     if mount | grep -q "updates/mount"; then
       check FAIL "MDM's start closed the disk image of a stopped update ($(mount | grep 'updates/mount'))"
     else
