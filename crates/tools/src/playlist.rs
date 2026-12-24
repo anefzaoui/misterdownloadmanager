@@ -27,7 +27,8 @@ pub const PAGE: u64 = 50;
 pub struct Entry {
     /// Its place in the list, from 1.
     pub index: u64,
-    /// The video's own page (what a download looks up).
+    /// The video's own page (what a download looks up); the list's page with the video's id
+    /// ([`in_list`]) when it has no page of its own.
     pub url: String,
     pub title: String,
     /// Seconds, when the site says.
@@ -67,6 +68,7 @@ struct RawEntry {
     id: Option<String>,
     url: Option<String>,
     webpage_url: Option<String>,
+    playlist_webpage_url: Option<String>,
     title: Option<String>,
     duration: Option<f64>,
     playlist_index: Option<u64>,
@@ -126,6 +128,42 @@ pub fn clock(secs: f64) -> String {
     }
 }
 
+/// What an address's fragment starts with when it names one video of the page's list.
+const ITEM: &str = "mdm-item=";
+
+/// The address of the video `id` of a page that is itself its list (#2731: a Steam store page's
+/// trailers, a post's several videos): yt-dlp gives each of them the page's own address, so each
+/// one's download read the whole list again and saved its first video. The id goes in the
+/// fragment, which no site is sent; [`one_of_list`] reads it.
+fn in_list(page: &str, id: &str) -> String {
+    let id = percent_encoding::utf8_percent_encode(id, percent_encoding::NON_ALPHANUMERIC);
+    let page = page.split('#').next().unwrap_or(page);
+    format!("{page}#{ITEM}{id}")
+}
+
+/// `url` without the video it names ([`in_list`]), and that video's id.
+pub(crate) fn item_of(url: &str) -> (&str, Option<String>) {
+    match url.split_once('#') {
+        Some((page, fragment)) if fragment.starts_with(ITEM) => {
+            let id = percent_encoding::percent_decode_str(&fragment[ITEM.len()..]);
+            (page, Some(id.decode_utf8_lossy().into_owned()))
+        }
+        _ => (url, None),
+    }
+}
+
+/// The video `id` in yt-dlp's answer `info` for its page: that entry of the list, or the answer
+/// itself when it is one video. None when the list no longer has it: never another of its videos.
+pub(crate) fn one_of_list(mut info: serde_json::Value, id: &str) -> Option<serde_json::Value> {
+    let Some(entries) = info.get_mut("entries").and_then(|e| e.as_array_mut()) else {
+        return Some(info);
+    };
+    let at = entries
+        .iter()
+        .position(|e| e.get("id").and_then(|i| i.as_str()) == Some(id))?;
+    Some(entries.swap_remove(at))
+}
+
 /// One line of `--flat-playlist -j`: the entry, and what it says of the list.
 fn parse_line(line: &[u8], fallback_index: u64) -> Option<(Entry, Option<u64>, Option<String>)> {
     let raw: RawEntry = serde_json::from_slice(line).ok()?;
@@ -134,6 +172,10 @@ fn parse_line(line: &[u8], fallback_index: u64) -> Option<(Entry, Option<u64>, O
         .or(raw.url)
         .filter(|u| u.starts_with("http://") || u.starts_with("https://"))?;
     let id = said(raw.id);
+    let url = match &id {
+        Some(id) if raw.playlist_webpage_url.as_ref() == Some(&url) => in_list(&url, id),
+        _ => url,
+    };
     let title = said(raw.title)
         .or_else(|| id.clone())
         .unwrap_or_else(|| url.clone());
@@ -458,6 +500,46 @@ mod tests {
         assert_eq!(clock(558.0), "9:18");
         assert_eq!(clock(3725.4), "1:02:05");
         assert_eq!(clock(7.0), "0:07");
+    }
+
+    /// #2731: a Steam store page's trailers, as yt-dlp lists them: videos whose address is the
+    /// page's own. Each keeps its own, and its download takes that very one from the page's list.
+    #[test]
+    fn videos_of_one_page_are_told_apart() {
+        let page = "https://store.example.test/app/105600/";
+        let line = |id: &str| {
+            format!(
+                r#"{{"id": "{id}", "title": "A game video {id}", "webpage_url": "{page}", "playlist_webpage_url": "{page}", "playlist_index": 1, "playlist_count": 3}}"#
+            )
+        };
+        let ids = ["105600-1", "105600-2", "a b/#&3"];
+        let urls: Vec<String> = ids
+            .iter()
+            .map(|id| {
+                let line = line(id);
+                parse_line(line.as_bytes(), 1).unwrap().0.url
+            })
+            .collect();
+        assert_eq!(urls[1], format!("{page}#mdm-item=105600%2D2"));
+        let list = serde_json::json!({"_type": "playlist", "entries": [
+            {"id": ids[0], "title": "one"}, {"id": ids[1], "title": "two"},
+            {"id": ids[2], "title": "three"}]});
+        for ((id, url), title) in ids.iter().zip(&urls).zip(["one", "two", "three"]) {
+            url::Url::parse(url).unwrap();
+            let (asked, item) = item_of(url);
+            assert_eq!(asked, page, "the site is asked for its page");
+            assert_eq!(item.as_deref(), Some(*id));
+            let video = one_of_list(list.clone(), id).unwrap();
+            assert_eq!(video["title"], title);
+        }
+        assert!(one_of_list(list, "gone").is_none(), "never another video");
+        // The page became one video: that one.
+        let one = serde_json::json!({"id": "x", "formats": []});
+        assert_eq!(one_of_list(one.clone(), "105600-1"), Some(one));
+        // Any other address, with a fragment of the site's own or none, is as it was.
+        for url in ["https://site.test/v/1", "https://site.test/v/1#t=30"] {
+            assert_eq!(item_of(url), (url, None));
+        }
     }
 
     #[test]

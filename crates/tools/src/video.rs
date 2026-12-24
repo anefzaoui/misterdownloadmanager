@@ -2822,7 +2822,9 @@ fn look_up(
         .map(String::from)
         .to_vec();
     args.extend(browser.iter().cloned());
-    let out = proc::look_up(exe, &args, url, std::time::Duration::from_secs(90))
+    // One video of a page that is a list (#2731): the page is asked for, that video taken.
+    let (page, item) = crate::playlist::item_of(url);
+    let out = proc::look_up(exe, &args, page, std::time::Duration::from_secs(90))
         .map_err(|e| e.to_string())?;
     if out.impersonated
         && let Some(progress) = progress
@@ -2833,7 +2835,12 @@ fn look_up(
         );
     }
     let info = serde_json::from_slice(&out.json)
-        .map_err(|_| "yt-dlp gave no video information".to_owned())?;
+        .ok()
+        .and_then(|info| match &item {
+            Some(id) => crate::playlist::one_of_list(info, id),
+            None => Some(info),
+        })
+        .ok_or_else(|| "yt-dlp gave no video information".to_owned())?;
     Ok((info, out.without_cookies))
 }
 
