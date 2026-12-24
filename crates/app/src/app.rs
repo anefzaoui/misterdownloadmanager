@@ -433,6 +433,8 @@ fn video_leftovers(items: &[Item], id: u64, outputs: bool) -> Vec<PathBuf> {
 struct LeftoverSearch {
     dir: PathBuf,
     stem: String,
+    /// Its page: the resume states of its streams are for it.
+    page: url::Url,
     outputs: bool,
     /// The downloads in that folder, itself among them (`id`): shared by those deleted together,
     /// never a copy each (#3368: 5,000 videos deleted together held 12 million of them).
@@ -507,13 +509,15 @@ fn held_by(items: &[Item], begun: impl Fn(&Item) -> bool) -> crate::deleter::Lis
     let held: HashSet<String> = held.iter().map(|p| low(p)).collect();
     let places = Places::of(items.iter().filter(|i| begun(i)), &Default::default());
     Box::new(move |file, by_name| {
+        let own = held.contains(&low(file));
+        // A piece is whose its folder is.
+        let file = mdm_tools::pieces::folder_of(file).unwrap_or(file);
         let path = low(file);
         let name = file.file_name().map(|n| n.to_string_lossy().to_lowercase());
-        held.contains(&path)
-            || by_name
-                && (file.parent().and_then(|f| places.0.get(&low(f))))
-                    .zip(name)
-                    .is_some_and(|(there, name)| there.iter().any(|o| o.may_own(&path, &name)))
+        own || by_name
+            && (file.parent().and_then(|f| places.0.get(&low(f))))
+                .zip(name)
+                .is_some_and(|(there, name)| there.iter().any(|o| o.may_own(&path, &name)))
     })
 }
 
@@ -585,6 +589,7 @@ impl LeftoverSearch {
         Some(LeftoverSearch {
             dir: dir.to_owned(),
             stem,
+            page: item.url.clone(),
             outputs,
             places: places.0.get(&folder).cloned().unwrap_or_default(),
             id: item.id,
@@ -598,6 +603,11 @@ impl LeftoverSearch {
     fn find(&self, looks: &mut mdm_tools::video::Looks) -> Vec<PathBuf> {
         let low = |p: &std::path::Path| p.to_string_lossy().to_lowercase();
         let mut found = looks.own_files(&self.dir, &self.stem, self.outputs);
+        for f in looks.own_streams(&self.dir, &self.stem, &self.page) {
+            if !found.contains(&f) {
+                found.push(f);
+            }
+        }
         for p in &self.kept {
             if p.is_file() && !found.iter().any(|f| low(f) == low(p)) {
                 found.push(p.clone());
@@ -612,6 +622,8 @@ impl LeftoverSearch {
         found
             .into_iter()
             .filter(|f| {
+                // A piece is whose its folder is.
+                let f = mdm_tools::pieces::folder_of(f).unwrap_or(f);
                 let name = f
                     .file_name()
                     .map(|n| n.to_string_lossy().to_lowercase())
@@ -26333,6 +26345,84 @@ mod duplicate_tests {
             names(&video_leftovers(&items, 1, false)),
             ["Clip.f1280.mp4", "Clip.faud-English.mp4"]
         );
+    }
+
+    /// #2731: a video paused while its streams come, removed with its files, leaves nothing: not
+    /// the pieces of a stream that comes in pieces, nor the part of a stream saved under another
+    /// extension than the video's (a sound to convert). Another download's stay, and so does a
+    /// file MDM didn't make, with its folder.
+    #[test]
+    fn a_paused_videos_pieces_go_with_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let d = dir.path();
+        let put = |f: &str| {
+            let f = d.join(f);
+            std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+            std::fs::write(f, b"x").unwrap();
+        };
+        let state = |f: &str, url: &str| {
+            let state = serde_json::json!({
+                "version": 1, "url": url, "final_url": "https://cdn.example/1",
+                "dest": d.join(f), "size": 9, "segments": [],
+            });
+            std::fs::write(state_path(&d.join(f)), state.to_string()).unwrap();
+            put(&format!("{f}.mdm.part"));
+        };
+        for f in [
+            "Clip.f137.mp4.mdm.part",
+            "Clip.f137.mp4.mdm.pieces/list",
+            "Clip.f137.mp4.mdm.pieces/joined",
+            "Clip.f137.mp4.mdm.pieces/000007",
+            "Clip.f137.mp4.mdm.pieces/000009.mdm.part",
+            "Clip.fhls-English.mp4.mdm.part",
+            "Clip.webm.mdm.pieces/000001",
+            "Clip.f140.m4a.mdm.pieces/000001",
+            "Clip.f140.m4a.mdm.pieces/mine.txt",
+            // Not this video's.
+            "Clip.final.mp4.mdm.pieces/000001",
+            "Clip.v2.f137.mp4.mdm.pieces/000001",
+            "Clip (1).f137.mp4.mdm.pieces/000001",
+        ] {
+            put(f);
+        }
+        let list = d.join("Clip.fhls-English.mp4.mdm.pieces");
+        std::fs::create_dir_all(&list).unwrap();
+        std::fs::write(list.join("list"), "stream hls-English\na.ts").unwrap();
+        state("Clip.m4a", page().as_str());
+        state("Clip.opus", "https://example.com/another");
+
+        let items = [
+            video_row(1, d, "Clip.mp3", Status::Stopped),
+            // On the list too: its stream is named as one of the first's could be.
+            video_row(2, d, "Clip (1).mp4", Status::Stopped),
+        ];
+        let search = LeftoverSearch::of(&items, 1, false).unwrap();
+        let deleter = crate::deleter::Deleter::with(|p| std::fs::remove_file(p), |_| {});
+        deleter.delete(vec![crate::deleter::Doomed::new(
+            "Clip.mp3".into(),
+            d.join("Clip.mp3"),
+            false,
+            Some(Box::new(move |looks: &mut _| search.find(looks))),
+        )]);
+        assert!(deleter.finish(Duration::from_secs(60)));
+        let mut left: Vec<String> = std::fs::read_dir(d)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        left.sort();
+        assert_eq!(
+            left,
+            [
+                "Clip (1).f137.mp4.mdm.pieces",
+                "Clip.f140.m4a.mdm.pieces",
+                "Clip.final.mp4.mdm.pieces",
+                "Clip.opus.mdm.json",
+                "Clip.opus.mdm.part",
+                "Clip.v2.f137.mp4.mdm.pieces",
+            ]
+        );
+        assert!(d.join("Clip.f140.m4a.mdm.pieces/mine.txt").exists());
+        assert!(!d.join("Clip.f140.m4a.mdm.pieces/000001").exists());
     }
 
     /// A running download is left alone; #342's automatic replacement (its finished file gone)
