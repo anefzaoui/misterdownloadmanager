@@ -50,6 +50,8 @@ struct Copy {
     busy: usize,
     /// It answers 403 from now on, its answers under way cut.
     gone: bool,
+    /// So many requests are answered, then 403 (a link that is good for a while only).
+    uses: Option<u64>,
 }
 
 #[derive(Clone, Debug)]
@@ -62,7 +64,11 @@ struct Asked {
 
 #[derive(Default)]
 struct Shared {
-    copies: HashMap<&'static str, Copy>,
+    copies: HashMap<String, Copy>,
+    /// What `/go` leads to: each time a new link (`/link/0`, `/link/1`, ...) to the next of
+    /// these, the last one from there on.
+    links: Vec<Copy>,
+    links_made: usize,
     log: Vec<Asked>,
     /// Answers it gives at once; more get a 503.
     limit: Option<usize>,
@@ -81,7 +87,10 @@ impl Server {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = listener.local_addr().unwrap().port();
         let shared = Arc::new(Mutex::new(Shared {
-            copies: copies.iter().cloned().collect(),
+            copies: copies
+                .iter()
+                .map(|(p, c)| (p.to_string(), c.clone()))
+                .collect(),
             ..Shared::default()
         }));
         let s = shared.clone();
@@ -149,14 +158,26 @@ async fn answer(stream: &mut TcpStream, shared: &Arc<Mutex<Shared>>, head: &str)
             n.eq_ignore_ascii_case(name).then(|| v.trim().to_owned())
         })
     };
+    let mut leads_to = None;
     let (copy, _answering, busy) = {
         let mut s = shared.lock().unwrap();
         s.answering += 1;
         let mut busy = s.limit.is_some_and(|n| s.answering > n);
-        let copy = s.copies.get(path.as_str()).cloned();
+        if path == "/go" && !s.links.is_empty() {
+            let n = s.links_made;
+            s.links_made += 1;
+            let link = s.links[n.min(s.links.len() - 1)].clone();
+            s.copies.insert(format!("/link/{n}"), link);
+            leads_to = Some(format!("/link/{n}"));
+        }
+        let mut copy = s.copies.get(path.as_str()).cloned();
+        if let Some(c) = &mut copy {
+            c.gone |= c.uses == Some(0);
+        }
         if let Some(c) = s.copies.get_mut(path.as_str()) {
             busy |= c.busy > 0;
             c.busy = c.busy.saturating_sub(1);
+            c.uses = c.uses.map(|n| n.saturating_sub(1));
             if let Some((n, _)) = &mut c.late {
                 *n = n.saturating_sub(1);
             }
@@ -175,6 +196,7 @@ async fn answer(stream: &mut TcpStream, shared: &Arc<Mutex<Shared>>, head: &str)
     };
     let (status, part) = match &copy {
         _ if busy => (503, (0, 0)),
+        _ if leads_to.is_some() => (302, (0, 0)),
         None => (404, (0, 0)),
         Some(c) if c.gone => (403, (0, 0)),
         Some(c) if c.leads_to.is_some() => (302, (0, 0)),
@@ -198,7 +220,8 @@ async fn answer(stream: &mut TcpStream, shared: &Arc<Mutex<Shared>>, head: &str)
         part.1 - part.0
     );
     let copy = copy.unwrap_or_default();
-    if let Some(to) = copy.leads_to.filter(|_| status == 302) {
+    let leads_to = leads_to.or(copy.leads_to.map(str::to_owned));
+    if let Some(to) = leads_to.filter(|_| status == 302) {
         out += &format!("Location: {to}\r\n");
     }
     if matches!(status, 200 | 206) {
@@ -856,4 +879,131 @@ async fn a_redirect_that_leads_elsewhere_midway_is_compared() {
             }
         }
     }
+}
+
+/// `d` goes on from links that `/go` hands out, one after another, the next when one has ended.
+fn from_links(s: &Server, d: &Stopped, links: Vec<Copy>) {
+    s.shared.lock().unwrap().links = links;
+    let mut state = ResumeState::load(&d.state).unwrap();
+    state.url = s.url("/go");
+    state.final_url = s.url("/ended");
+    state.write(&d.state).unwrap();
+}
+
+/// Links that each end before what is on the disk is compared, to one copy that says so by its
+/// ETag: the comparison goes on over them, and nothing is compared twice.
+#[tokio::test]
+async fn a_comparison_goes_on_over_links_that_end() {
+    let a = first(24 * MIB);
+    let link = Copy {
+        etag: Some("\"v2\""),
+        uses: Some(4),
+        ..plain(&a)
+    };
+    let s = Server::start(&[]).await;
+    let d = stopped(&s, &a, 700_000, Validators::default());
+    from_links(&s, &d, vec![link]);
+    let (r, log) = d.resume().await;
+    let out = r.unwrap_or_else(|e| panic!("{e}: {log:#?}"));
+    assert!(std::fs::read(&out.path).unwrap() == *a, "the file is whole");
+    let asked = s.shared.lock().unwrap().log.clone();
+    let compared: Vec<_> = asked
+        .iter()
+        .filter(|x| x.status == 206 && d.kept_in(x) > OVERLAP)
+        .collect();
+    let bytes: u64 = compared.iter().map(|x| d.kept_in(x)).sum();
+    assert_eq!(
+        bytes,
+        d.saved.downloaded(),
+        "each saved byte once: {compared:?}"
+    );
+}
+
+/// Links that each end before what is on the disk is compared, and nothing says they lead to one
+/// copy: the download ends, saying that the address is the trouble, and nothing is written.
+#[tokio::test]
+async fn links_that_all_end_too_soon_end_the_download() {
+    let a = first(24 * MIB);
+    let link = Copy {
+        uses: Some(4),
+        ..plain(&a)
+    };
+    let s = Server::start(&[]).await;
+    let d = stopped(&s, &a, 700_000, Validators::default());
+    from_links(&s, &d, vec![link]);
+    let before = d.part();
+    let (r, log) = d.resume().await;
+    match r {
+        Err(Error::LinkExpired) => {}
+        Err(e) => panic!("another error: {e}; {log:#?}"),
+        Ok(_) => panic!("finished without a whole comparison; {log:#?}"),
+    }
+    d.untouched(&before);
+    let links = s.shared.lock().unwrap().links_made;
+    assert!(links <= 8, "{links} links asked for: {log:#?}");
+}
+
+/// Whatever the links' lives, marks and copies: the download ends, whole or with a reason, and
+/// no byte of another copy is on the disk.
+#[tokio::test]
+async fn links_that_end_never_mix_two_copies_nor_go_round_for_ever() {
+    const A: Leads = Leads { other: false };
+    const B: Leads = Leads { other: true };
+    let a = first(6 * MIB);
+    // The other copy differs in the first part's saved bytes, and in what every part misses:
+    // whoever compares only the later parts with it takes it for the first.
+    let mut b = a.to_vec();
+    b[1000] ^= 0xff;
+    for part in (0..b.len()).step_by(b.len() / 8) {
+        b[part + 500_000] ^= 0xff;
+    }
+    let b = Arc::new(b);
+    let mut finished = 0;
+    for order in [&[A][..], &[A, B], &[A, A, B], &[A, B, A]] {
+        for marks in ["none", "ETag", "date", "ETag of each link"] {
+            for uses in [2, 3, 5, 12] {
+                let links: Vec<Copy> = order
+                    .iter()
+                    .enumerate()
+                    .map(|(i, to)| {
+                        let mut c = plain(if to.other { &b } else { &a });
+                        c.uses = Some(uses);
+                        match marks {
+                            "ETag" => c.etag = Some(if to.other { "\"b\"" } else { "\"a\"" }),
+                            "date" => c.dated = Some(if to.other { DATED_LATER } else { DATED }),
+                            "none" => {}
+                            _ => c.etag = Some(["\"0\"", "\"1\"", "\"2\""][i]),
+                        }
+                        c
+                    })
+                    .collect();
+                let s = Server::start(&[]).await;
+                let d = stopped(&s, &a, 200_000, Validators::default());
+                from_links(&s, &d, links);
+                let (r, log) = d.resume().await;
+                let case = format!("{order:?}, marks: {marks}, {uses} uses: {log:#?}");
+                let got = match &r {
+                    Ok(o) => std::fs::read(&o.path).unwrap(),
+                    Err(_) => d.part(),
+                };
+                let (_, of_b) = made_of(&got, &a, &b);
+                assert_eq!(of_b, 0, "bytes of the other copy written; {case}");
+                match r {
+                    Ok(_) => {
+                        assert!(got == *a, "the file is whole; {case}");
+                        finished += 1;
+                    }
+                    Err(Error::LinkExpired | Error::FileChanged) => {}
+                    Err(e) => panic!("another error: {e}; {case}"),
+                }
+            }
+        }
+    }
+    assert!(finished > 0, "some of them finish");
+}
+
+/// Whether a link leads to the other copy.
+#[derive(Clone, Copy, Debug)]
+struct Leads {
+    other: bool,
 }
