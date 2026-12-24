@@ -605,10 +605,14 @@ impl LeftoverSearch {
         }
         // The chapter files its split made, by their recorded paths (never a pattern).
         for p in &self.chapter_files {
-            if p.is_file() && !found.iter().any(|f| low(f) == low(p)) {
+            let there = p.is_file() || mdm_engine::docs::covered(p) && mdm_engine::docs::exists(p);
+            if there && !found.iter().any(|f| low(f) == low(p)) {
                 found.push(p.clone());
             }
         }
+        // What is made of it in MDM's own storage, when its folder can't be written by path
+        // (Android's SD cards and USB drives, #2736): in a folder of its own, all of it its.
+        let made = mdm_tools::stage::files(&self.dir, &self.stem);
         found
             .into_iter()
             .filter(|f| {
@@ -621,6 +625,7 @@ impl LeftoverSearch {
                     .filter(|o| o.id != self.id && o.turn > self.turn)
                     .any(|o| o.may_own(&path, &name))
             })
+            .chain(made)
             .collect()
     }
 }
@@ -1528,7 +1533,7 @@ fn video_place(item: &Item, items: &[Item]) -> Option<PathBuf> {
     if let Some(dir) = item.dest.parent().filter(|d| !d.as_os_str().is_empty()) {
         mdm_engine::naming::wait_cleared(dir);
         if item.video.is_some() {
-            let _ = std::fs::create_dir_all(dir);
+            let _ = mdm_engine::docs::create_dir_all(dir);
         }
     }
     if !item.number_at_start {
