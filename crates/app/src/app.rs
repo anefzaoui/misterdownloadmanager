@@ -4352,7 +4352,7 @@ impl App {
     /// the finished ones' files, in their order, each with whether it was moved away.
     fn to_share(&self, ids: &[u64]) -> Vec<(PathBuf, bool)> {
         ids.iter()
-            .filter_map(|id| self.item(*id))
+            .filter_map(|id| self.items.iter().find(|i| i.id == *id))
             .filter(|i| i.status == Status::Complete)
             .map(|i| (i.dest.clone(), i.moved_away))
             .collect()
