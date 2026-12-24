@@ -91,6 +91,9 @@ object Browser {
     val home: String
         get() = prefs.getString("home", "").orEmpty().ifBlank { engine.home }
 
+    /** The address bar over the browser's buttons, in a thumb's reach, instead of at the top. */
+    val barAtBottom: Boolean get() = prefs.getBoolean("barAtBottom", false)
+
     var desktopDefault: Boolean
         get() = prefs.getBoolean("desktop", false)
         set(v) = prefs.edit().putBoolean("desktop", v).apply()
@@ -98,9 +101,6 @@ object Browser {
     var tabLayoutGrid: Boolean
         get() = prefs.getBoolean("tabsGrid", true)
         set(v) = prefs.edit().putBoolean("tabsGrid", v).apply()
-
-    /** The address bar over the browser's buttons, in a thumb's reach, instead of at the top. */
-    val barAtBottom: Boolean get() = prefs.getBoolean("barAtBottom", false)
 
     fun get(key: String): String? = when (key) {
         "adblock" -> if (adBlock) "1" else "0"
