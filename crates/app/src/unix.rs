@@ -6185,6 +6185,105 @@ mod mach_usage_tests {
     }
 }
 
+/// Vulkan started with `drivers` alone (their libraries, `crate::vkdriver`), instead of every
+/// driver installed (#3361): the loader takes them straight from MDM (its extension
+/// `VK_LUNARG_direct_driver_loading`, in "only these" mode). An older loader, or a driver that
+/// can't be given this way, is an error; the caller then starts Vulkan as usual.
+#[cfg(all(target_os = "linux", gpu))]
+#[allow(unsafe_code)]
+pub fn vulkan_with_drivers(drivers: &[PathBuf]) -> Result<eframe::wgpu::Instance, String> {
+    use ash::{lunarg::direct_driver_loading, vk};
+    use eframe::wgpu::{self, hal};
+
+    let given: Vec<vk::DirectDriverLoadingInfoLUNARG<'static>> = drivers
+        .iter()
+        .filter_map(|d| vulkan_driver(d))
+        .map(|start| {
+            vk::DirectDriverLoadingInfoLUNARG::default().pfn_get_instance_proc_addr(Some(start))
+        })
+        .collect();
+    if given.is_empty() {
+        return Err("its library can't be loaded".into());
+    }
+    let only = || {
+        vk::DirectDriverLoadingListLUNARG::default()
+            .mode(vk::DirectDriverLoadingModeLUNARG::EXCLUSIVE)
+            .drivers(&given)
+    };
+    let mut list = only();
+    let asked = &mut list;
+    let desc = hal::InstanceDescriptor {
+        name: "wgpu",
+        flags: wgpu::InstanceFlags::from_build_config(),
+        memory_budget_thresholds: wgpu::MemoryBudgetThresholds::default(),
+        backend_options: wgpu::BackendOptions::default(),
+        telemetry: None,
+        display: None,
+    };
+    // SAFETY: the callback only adds an extension and its structure, and removes nothing; the
+    // structure and the drivers it points to outlive the call. A loader without the extension
+    // refuses the instance.
+    let instance = unsafe {
+        hal::vulkan::Instance::init_with_callback(
+            &desc,
+            Some(Box::new(move |args| {
+                args.extensions.push(direct_driver_loading::NAME);
+                *args.create_info = args.create_info.push_next(asked);
+            })),
+        )
+    }
+    .map_err(|e| format!("{e}"))?;
+    // wgpu asked the loader for its extensions first, for which the loader opens every driver's
+    // library, and it lets go of them only when an instance ends. So a second one, as narrow,
+    // is made and ended.
+    let mut list = only();
+    let names = [direct_driver_loading::NAME.as_ptr()];
+    let info = vk::InstanceCreateInfo::default()
+        .enabled_extension_names(&names)
+        .push_next(&mut list);
+    // SAFETY: the loader is open already (the instance above holds it); the instance made here
+    // is ended at once and nothing was made from it.
+    unsafe {
+        if let Ok(entry) = ash::Entry::load()
+            && let Ok(brief) = entry.create_instance(&info, None)
+        {
+            brief.destroy_instance(None);
+        }
+    }
+    // SAFETY: a whole wgpu-hal instance, given away here.
+    Ok(unsafe { wgpu::Instance::from_hal::<hal::api::Vulkan>(instance) })
+}
+
+/// A Vulkan driver's entry point: given a function's name, the function.
+#[cfg(all(target_os = "linux", gpu))]
+type VulkanDriver = unsafe extern "system" fn(
+    ash::vk::Instance,
+    *const std::ffi::c_char,
+) -> ash::vk::PFN_vkVoidFunction;
+
+/// The entry point of the Vulkan driver in `library`, opened as the loader opens it and kept open
+/// for the rest of MDM's run (it draws MDM). None: it can't be opened, or isn't a driver.
+#[cfg(all(target_os = "linux", gpu))]
+#[allow(unsafe_code)]
+fn vulkan_driver(library: &Path) -> Option<VulkanDriver> {
+    use std::os::unix::ffi::OsStrExt;
+    let name = std::ffi::CString::new(library.as_os_str().as_bytes()).ok()?;
+    // SAFETY: NUL-ended names; the library is one the system lists as a Vulkan driver, which the
+    // loader would open the same way.
+    let start = unsafe {
+        let open = libc::dlopen(name.as_ptr(), libc::RTLD_LAZY | libc::RTLD_LOCAL);
+        if open.is_null() {
+            return None;
+        }
+        libc::dlsym(open, c"vk_icdGetInstanceProcAddr".as_ptr())
+    };
+    if start.is_null() {
+        return None;
+    }
+    // SAFETY: the loader's driver interface gives this name this signature.
+    Some(unsafe { std::mem::transmute::<*mut libc::c_void, VulkanDriver>(start) })
+}
+
 /// While the window is hidden (#72): glibc hands the heap's free pages back to the system
 /// (`malloc_trim`); it keeps them otherwise. Other systems: nothing to do here, since macOS and
 /// non-glibc allocators return free pages by themselves, and neither has a working set to trim

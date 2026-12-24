@@ -2897,7 +2897,8 @@ pub fn run<A: eframe::App + 'static>(
     let mut instead: Option<String> = None;
     // Windows' own OpenGL was tried in this start (and loaded: Mesa's can't take its place now).
     let mut gl_tried = false;
-    for &attempt in &plan.attempts {
+    let mut attempts = std::collections::VecDeque::from(plan.attempts.clone());
+    while let Some(attempt) = attempts.pop_front() {
         // Windows 7's build (#2651): OpenGL failed before llvmpipe in this start. Mesa's llvmpipe
         // draws from a fresh start, which now passes over OpenGL (its failure is remembered); a
         // failure not remembered (just after a lost card) would only come back, so nothing more.
@@ -2979,6 +2980,14 @@ pub fn run<A: eframe::App + 'static>(
         }
         let why = format!("{} didn't start: {e}", attempt.name());
         tracing::warn!("{why}");
+        // Linux: one graphics driver alone (#3361) couldn't draw to the window. The same way
+        // once more, with every driver, before it counts as failed.
+        #[cfg(gpu)]
+        if matches!(attempt, Attempt::Gpu(_)) && gpu::with_every_driver() {
+            tracing::info!("trying again with every graphics driver");
+            attempts.push_front(attempt);
+            continue;
+        }
         let reason = why_failed(e);
         // Just after a lost card (#1974): the driver resetting, not this way failing here.
         let passing = after_loss(reason, unix_now(), &losses());
@@ -3193,6 +3202,8 @@ mod gpu {
         busy_between, clock_counted, file, processor_times, remember, remember_failure,
         start_again, testing,
     };
+    #[cfg(target_os = "linux")]
+    use eframe::egui_wgpu::WgpuSetupExisting;
     use eframe::egui_wgpu::{WgpuConfiguration, WgpuSetup, WgpuSetupCreateNew};
     use eframe::wgpu;
     use std::sync::Arc;
@@ -3615,10 +3626,132 @@ mod gpu {
         if testing("MDM_TEST_SOFTWARE_CARD") {
             tracing::info!("testing: a software renderer counts as a graphics card");
         }
+        #[cfg(target_os = "linux")]
+        if let Some(ready) = one_driver(adapters, &setup) {
+            return WgpuConfiguration {
+                wgpu_setup: WgpuSetup::Existing(ready),
+                ..Default::default()
+            };
+        }
         WgpuConfiguration {
             wgpu_setup: WgpuSetup::CreateNew(setup),
             ..Default::default()
         }
+    }
+
+    /// This start draws with one graphics driver alone ([`one_driver`]).
+    #[cfg(target_os = "linux")]
+    static ONE_DRIVER: AtomicBool = AtomicBool::new(false);
+    /// One driver alone didn't open MDM's window: every driver is started from now on.
+    #[cfg(target_os = "linux")]
+    static EVERY_DRIVER: AtomicBool = AtomicBool::new(false);
+
+    /// The try that just failed had one graphics driver alone (Linux, [`one_driver`]): true once,
+    /// and the next try starts them all.
+    pub fn with_every_driver() -> bool {
+        #[cfg(target_os = "linux")]
+        {
+            ONE_DRIVER.swap(false, Ordering::Relaxed) && !EVERY_DRIVER.swap(true, Ordering::Relaxed)
+        }
+        #[cfg(not(target_os = "linux"))]
+        false
+    }
+
+    /// Linux: Vulkan with the driver of the card the screen is on alone, or of the software
+    /// renderer (#3361). Vulkan's loader otherwise starts every driver installed and keeps them
+    /// while MDM runs, which holds a laptop's other card awake and takes tens of MB. None when
+    /// which driver isn't clear (`crate::vkdriver`), or it has no adapter that will do: Vulkan
+    /// then starts as usual, with all of them.
+    #[cfg(target_os = "linux")]
+    fn one_driver(adapters: Adapters, setup: &WgpuSetupCreateNew) -> Option<WgpuSetupExisting> {
+        if EVERY_DRIVER.load(Ordering::Relaxed)
+            || adapters == Adapters::Nothing
+            // The lab's switches choose among every adapter there is.
+            || testing("MDM_TEST_NO_HARDWARE")
+            || testing("MDM_TEST_SOFTWARE_CARD")
+        {
+            return None;
+        }
+        let drivers = crate::vkdriver::drivers(adapters == Adapters::Software);
+        if drivers.is_empty() {
+            return None;
+        }
+        let names = drivers
+            .iter()
+            .filter_map(|d| Some(d.file_name()?.to_string_lossy()))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let started = crate::unix::vulkan_with_drivers(&drivers).and_then(|instance| {
+            let select = setup
+                .native_adapter_selector
+                .as_ref()
+                .ok_or("no adapter selector")?;
+            let list = at_once(instance.enumerate_adapters(wgpu::Backends::VULKAN));
+            let adapter = select(&list, None)?;
+            let (device, queue) =
+                at_once(adapter.request_device(&(setup.device_descriptor)(&adapter)))
+                    .map_err(|e| e.to_string())?;
+            Ok(WgpuSetupExisting {
+                instance,
+                adapter,
+                device,
+                queue,
+            })
+        });
+        match started {
+            Ok(ready) => {
+                tracing::info!("Vulkan started with one card's driver alone ({names})");
+                ONE_DRIVER.store(true, Ordering::Relaxed);
+                Some(ready)
+            }
+            Err(e) => {
+                tracing::info!("Vulkan starts every driver: {names} alone didn't do ({e})");
+                None
+            }
+        }
+    }
+
+    /// What `future` gives: wgpu's are ready at once on native systems.
+    #[cfg(target_os = "linux")]
+    fn at_once<F: Future>(future: F) -> F::Output {
+        let mut future = std::pin::pin!(future);
+        let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
+        loop {
+            if let std::task::Poll::Ready(out) = future.as_mut().poll(&mut cx) {
+                return out;
+            }
+            std::thread::yield_now();
+        }
+    }
+
+    /// The Vulkan drivers' libraries in this process.
+    #[cfg(all(test, target_os = "linux"))]
+    fn drivers_open() -> Vec<String> {
+        let maps = std::fs::read_to_string("/proc/self/maps").unwrap();
+        let mut names: Vec<String> = maps
+            .lines()
+            .filter_map(|l| l.rsplit('/').next())
+            .filter(|n| n.starts_with("libvulkan_") || n.starts_with("libGLX_nvidia"))
+            .map(str::to_owned)
+            .collect();
+        names.sort();
+        names.dedup();
+        names
+    }
+
+    /// #3361, with this computer's own drivers: the software renderer started alone draws, and
+    /// no other driver stays open. Run by hand where Mesa's Vulkan drivers are installed (CI's
+    /// machines have none), alone in its process: `--ignored --exact`.
+    #[cfg(target_os = "linux")]
+    #[test]
+    #[ignore = "needs Mesa's Vulkan drivers installed"]
+    fn one_vulkan_driver_stays_open() {
+        let config = options(Adapters::Software);
+        let WgpuSetup::Existing(ready) = &config.wgpu_setup else {
+            panic!("every driver was started: {:?}", drivers_open());
+        };
+        assert_eq!(ready.adapter.get_info().device_type, wgpu::DeviceType::Cpu);
+        assert_eq!(drivers_open(), ["libvulkan_lvp.so"]);
     }
 
     /// The adapter's vendor and driver as words ("NVIDIA", "radv", "Intel open-source Mesa
