@@ -1207,7 +1207,7 @@ impl About {
 // Keyboard shortcuts
 
 /// Every shortcut the main window answers (keep in step with `app.rs` and `list.rs`).
-const SHORTCUTS: [(&str, &str); 30] = [
+const SHORTCUTS: [(&str, &str); 32] = [
     ("Ctrl+N", "Add a download (Add URL)"),
     (
         "Ctrl+B",
@@ -1235,6 +1235,9 @@ const SHORTCUTS: [(&str, &str); 30] = [
         "Make the selection longer or shorter",
     ),
     ("Ctrl+Up / Ctrl+Down", "Move without changing the selection"),
+    // #2739, as the Columns window's.
+    ("Alt+Up", "In a queue: run the selected downloads earlier"),
+    ("Alt+Down", "In a queue: run the selected downloads later"),
     (
         "Ctrl+Space",
         "Select or unselect the download with the dotted outline",

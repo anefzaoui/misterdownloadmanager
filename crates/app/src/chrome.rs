@@ -674,6 +674,8 @@ mod key_label_tests {
                     "Tab / Shift+Tab" => "⇥ / ⇧⇥".to_owned(),
                     "Left / Right" => "← / →".to_owned(),
                     "Down / Alt+Down" => "↓ / ⌥↓".to_owned(),
+                    "Alt+Up" => "⌥↑".to_owned(),
+                    "Alt+Down" => "⌥↓".to_owned(),
                     "Esc" => "⎋".to_owned(),
                     "Ctrl++ / Ctrl+-" => "⌘+ / ⌘-".to_owned(),
                     // The language's own word, after the signs.

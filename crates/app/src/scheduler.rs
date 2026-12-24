@@ -1408,14 +1408,9 @@ impl Scheduler {
             }
         }
         if let Some(order) = reorder {
-            // Rewrite only the visible files' places: a missing item keeps its queue position.
-            let places = self.queues[self.selected]
-                .items
-                .iter_mut()
-                .filter(|id| by_id.contains_key(*id));
-            for (place, &index) in places.zip(&order) {
-                *place = rows[index].id;
-            }
+            // Only the visible files' places: a missing item keeps its queue position.
+            let shown: Vec<u64> = rows.iter().map(|r| r.id).collect();
+            crate::queue::reorder_shown(&mut self.queues[self.selected].items, &shown, &order);
             let at = |r: Option<usize>| r.and_then(|r| order.iter().position(|j| *j == r));
             self.files_rows.selected = at(self.files_rows.selected);
             self.files_anchor = at(self.files_anchor);
@@ -2384,7 +2379,7 @@ fn calendar(ui: &mut Ui, key: egui::Id, under: Rect, date: NaiveDate) -> (Option
 
 /// The rows' new order after the marked ones each move one place up (or down): a marked row
 /// steps past the unmarked one next to it, and a block of marked rows moves as one.
-fn move_marked(marks: &[bool], up: bool) -> Vec<usize> {
+pub(crate) fn move_marked(marks: &[bool], up: bool) -> Vec<usize> {
     let n = marks.len();
     let mut order: Vec<usize> = (0..n).collect();
     for k in 0..n {
@@ -2405,7 +2400,7 @@ fn move_marked(marks: &[bool], up: bool) -> Vec<usize> {
 }
 
 /// Drop the marked rows together before the original row at `slot`, in their original order.
-fn drop_marked(marks: &[bool], slot: usize) -> Vec<usize> {
+pub(crate) fn drop_marked(marks: &[bool], slot: usize) -> Vec<usize> {
     let slot = slot.min(marks.len());
     (0..slot)
         .filter(|&i| !marks[i])
@@ -2415,19 +2410,32 @@ fn drop_marked(marks: &[bool], slot: usize) -> Vec<usize> {
 }
 
 /// A queue's downloads after a three-way merge: the draft's order, less what left the list
-/// since `base`, plus what was added to the queue since (at the end).
+/// since `base`, plus what was added to the queue since (at the end). A draft whose files weren't
+/// moved takes the live order: files moved in the main window's list (#2739) while the Scheduler
+/// is open stay moved when it closes.
 fn merge_items(base: &[u64], draft: &[u64], live: &[u64]) -> Vec<u64> {
-    let mut out: Vec<u64> = draft
+    let set = |ids: &[u64]| -> std::collections::HashSet<u64> { ids.iter().copied().collect() };
+    let (in_base, in_draft, in_live) = (set(base), set(draft), set(live));
+    let kept = |ids: &[u64]| -> Vec<u64> {
+        ids.iter()
+            .copied()
+            .filter(|i| in_base.contains(i) && in_draft.contains(i))
+            .collect()
+    };
+    let (first, then) = if kept(base) == kept(draft) {
+        (live, draft)
+    } else {
+        (draft, live)
+    };
+    // Neither removed in the draft nor gone from the list since.
+    let stays = |i: &u64| !in_base.contains(i) || (in_draft.contains(i) && in_live.contains(i));
+    let mut seen = std::collections::HashSet::new();
+    first
         .iter()
+        .chain(then)
         .copied()
-        .filter(|i| live.contains(i) || !base.contains(i))
-        .collect();
-    for i in live {
-        if !base.contains(i) && !out.contains(i) {
-            out.push(*i);
-        }
-    }
-    out
+        .filter(|i| stays(i) && seen.insert(*i))
+        .collect()
 }
 
 #[cfg(test)]
@@ -2599,6 +2607,27 @@ mod tests {
         assert_eq!(merge_items(&[1, 2, 3], &[3, 2], &[1, 3, 4]), vec![3, 4]);
         // Nothing changed elsewhere: the draft as it is.
         assert_eq!(merge_items(&[1, 2], &[2, 1], &[1, 2]), vec![2, 1]);
+    }
+
+    /// #2739: files moved in the main window's list while the Scheduler is open. Its draft, which
+    /// Close applies, follows them unless its own files were moved; what it removed or added
+    /// stays removed or added.
+    #[test]
+    fn an_unmoved_draft_follows_the_main_lists_order() {
+        assert_eq!(
+            merge_items(&[1, 2, 3], &[1, 2, 3], &[3, 1, 2]),
+            vec![3, 1, 2]
+        );
+        // 1 removed in the draft; 4 added to the queue meanwhile.
+        assert_eq!(
+            merge_items(&[1, 2, 3], &[2, 3], &[3, 1, 2, 4]),
+            vec![3, 2, 4]
+        );
+        // Moved in the draft too: the draft's order.
+        assert_eq!(
+            merge_items(&[1, 2, 3], &[2, 1, 3], &[3, 1, 2]),
+            vec![2, 1, 3]
+        );
     }
 
     #[test]

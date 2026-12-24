@@ -734,6 +734,8 @@ enum Cmd {
     /// Right-click → Add to queue → queue index; Delete from queue.
     AddToQueue(usize),
     RemoveFromQueue,
+    /// A queue's list: the selected downloads a place up (true) or down in it (#2739).
+    MoveInQueue(bool),
     ToggleCategories,
     /// View → Preview pane, the toolbar's toggle, Alt+P (#1368).
     TogglePreview,
@@ -1209,6 +1211,19 @@ struct RowDrag {
     /// The shut Queues branch under the pointer, since when: it opens after a moment, as a
     /// tree's branches do under a drag.
     opening: Option<std::time::Instant>,
+    /// Where they are over the list: in a queue's, the place they would take (#2739).
+    place: queuedrag::ListPlace,
+}
+
+/// The tip beside the pointer while downloads are dragged from the list.
+fn drag_tip(ctx: &egui::Context, text: String) {
+    egui::Tooltip::always_open(
+        ctx.clone(),
+        egui::LayerId::background(),
+        egui::Id::unique("row-drag-tip"),
+        egui::PopupAnchor::Pointer,
+    )
+    .show(|ui| ui.label(text));
 }
 
 /// Downloads `ids` as they go to a queue (#2692), each with whether it is finished: in the list's
@@ -1606,6 +1621,8 @@ impl Cmd {
             Cmd::Open => "Enter",
             Cmd::SelectAll => "Ctrl+A",
             Cmd::Properties => "Alt+Enter",
+            Cmd::MoveInQueue(true) => "Alt+Up",
+            Cmd::MoveInQueue(false) => "Alt+Down",
             Cmd::TogglePreview if preview_key_free() => "Alt+P",
             Cmd::InterfaceSize(100) => "Ctrl+0",
             _ => return None,
@@ -1652,6 +1669,10 @@ pub(crate) mod phonetorrent;
 #[cfg(self_update)]
 #[path = "phoneupdate.rs"]
 mod phoneupdate;
+
+// A queue's downloads put in order in the list (#2739).
+#[path = "queuedrag.rs"]
+mod queuedrag;
 
 // The aria2 RPC's questions (#2171), answered from the list.
 #[path = "aria2.rs"]
@@ -4424,23 +4445,29 @@ impl App {
     /// once, not at every comparison). Places, not the downloads themselves, so the window can
     /// go on changing its state while the list draws them (#2726).
     fn view_order(&self) -> Vec<usize> {
-        // A queue's downloads looked up once, not through the whole queue for every download.
-        let queue: Option<std::collections::HashSet<u64>> = match self.view {
+        // A queue's downloads looked up once, not through the whole queue for every download,
+        // each with its place in it.
+        let queue: Option<HashMap<u64, usize>> = match self.view {
             View::Queue(q) => self
                 .queues
                 .get(q)
-                .map(|q| q.items.iter().copied().collect()),
+                .map(|q| q.items.iter().enumerate().map(|(n, id)| (*id, n)).collect()),
             _ => None,
         };
         let shown = self.items.iter().enumerate().filter(|(_, i)| match &queue {
             // As `in_view` decides a queue's: hidden while its phone Undo is offered.
             Some(ids) => {
-                ids.contains(&i.id) && !(self.phone_trash.is_some() && self.in_trash(i.id))
+                ids.contains_key(&i.id) && !(self.phone_trash.is_some() && self.in_trash(i.id))
             }
             None => self.in_view(self.view, i),
         });
         let Some((col, asc)) = self.list.sort else {
-            return shown.map(|(k, _)| k).collect();
+            let mut order: Vec<usize> = shown.map(|(k, _)| k).collect();
+            // A queue in the order its downloads run (#2739); any other view as added.
+            if let Some(place) = &queue {
+                order.sort_by_cached_key(|k| place[&self.items[*k].id]);
+            }
+            return order;
         };
         let queued = self.queued_ids();
         let mut keyed: Vec<((f64, String), usize)> = shown
@@ -14716,6 +14743,7 @@ impl App {
                 }
                 self.dirty = true;
             }
+            Cmd::MoveInQueue(up) => self.move_in_queue(&many, up),
             Cmd::ToggleCategories => self.show_categories = !self.show_categories,
             Cmd::TogglePreview => {
                 self.settings.preview_pane = !self.settings.preview_pane;
@@ -17066,7 +17094,13 @@ impl App {
             let sorted = self.list.sort.map(|s| s.0);
             let by = |label, col: Option<usize>| I(label, Cmd::Arrange(col), true, sorted == col);
             vec![
-                by("By &Order Of Addition", None),
+                // Not sorted, a queue shows its own order (#2739).
+                if matches!(self.view, View::Queue(_)) {
+                    // i18n: View → Arrange files, while the list shows a queue: in the order the queue's downloads run
+                    by("By &Queue Order", None)
+                } else {
+                    by("By &Order Of Addition", None)
+                },
                 by("By &File Name", Some(0)),
                 by("By &Size", Some(2)),
                 by("By Stat&us", Some(3)),
@@ -17379,6 +17413,32 @@ impl App {
             // i18n: noun: opens the download's Properties window
             I("Properties", Cmd::Properties, sel, false),
         ];
+        // A queue's own list: their place in it (#2739), as dragging them sets it.
+        if matches!(self.view, View::Queue(_))
+            && !phone::active(&self.ui_ctx)
+            && let Some(k) = entries
+                .iter()
+                .position(|e| matches!(e, I(_, Cmd::RemoveFromQueue, ..)))
+        {
+            let ids: Vec<u64> = chosen.iter().map(|i| i.id).collect();
+            let [can_up, can_down] = self.can_move_in_queue(&ids);
+            // i18n: right-click menu in a queue's list: the selected downloads run earlier, before the one above them
+            let up = I(
+                "Move up in the queue",
+                Cmd::MoveInQueue(true),
+                can_up,
+                false,
+            );
+            // i18n: right-click menu in a queue's list: the selected downloads run later, after the one below them
+            let down = I(
+                "Move down in the queue",
+                Cmd::MoveInQueue(false),
+                can_down,
+                false,
+            );
+            entries.insert(k + 1, up);
+            entries.insert(k + 2, down);
+        }
         // Android: Share..., after Open folder (its share sheet: another app, a message).
         if cfg!(target_os = "android")
             && let Some(k) = entries
@@ -18590,9 +18650,13 @@ impl App {
                 ids: self.selection.ids().to_vec(),
                 over: None,
                 opening: None,
+                place: Default::default(),
             });
         }
+        // In a queue's list they can be put in order as well (#2739; queuedrag.rs).
+        self.drag_over_list(ui, r.body, &ids);
         self.follow_row_drag(&ctx, &ids);
+        self.queue_order_keys(&ctx);
         // Something droppable over the window: the list is where it goes.
         let dragging = self.drops.over() || ctx.input(|i| !i.raw.hovered_files.is_empty());
         if dragging {
@@ -19875,10 +19939,11 @@ impl App {
     /// Rows dragged from the list (#2692), each frame until the button is let go. In the window
     /// the drag is MDM's own: a queue in the Categories pane that takes at least one of them is
     /// the target (the pane paints it, a tip under the pointer says what a drop does); let go
-    /// there, they move into it as Move to queue moves them; let go anywhere else, or Escape,
-    /// and nothing happens. A drop never stops, restarts or deletes a download. Once the pointer
-    /// leaves the window, the drag becomes the system's and the finished ones' files go out as
-    /// Explorer's do (#1210): Windows, Linux on X11 and XWayland, macOS
+    /// there, they move into it as Move to queue moves them; let go on a line between two rows of
+    /// a queue's own list, they take that place in it (#2739, queuedrag.rs); let go anywhere else,
+    /// or Escape, and nothing happens. A drop never stops, restarts or deletes a download. Once
+    /// the pointer leaves the window, the drag becomes the system's and the finished ones' files
+    /// go out as Explorer's do (#1210): Windows, Linux on X11 and XWayland, macOS
     /// (`dialogs::drag_downloads_out` says how, and why not on MDM's own Wayland windows).
     /// Android has no such drag out: there the pointer never leaves the window.
     fn follow_row_drag(&mut self, ctx: &egui::Context, shown: &[u64]) {
@@ -19892,7 +19957,7 @@ impl App {
                 i.key_pressed(egui::Key::Escape),
             )
         });
-        let over = drag.over;
+        let (over, slot) = (drag.over, drag.place.slot);
         if escape {
             self.row_drag = None;
             return;
@@ -19902,6 +19967,8 @@ impl App {
             if let Some(q) = over {
                 let moved = self.move_to_queue(&ids, q);
                 tracing::info!("{moved} downloads dragged onto queue {q}");
+            } else if let Some(slot) = slot {
+                self.drop_in_queue(&ids, slot, shown);
             }
             return;
         }
@@ -19909,6 +19976,14 @@ impl App {
         // it while the button is held. A pointer that is only "gone" for a moment (Windows says
         // so when the pointer leaves, before its next place) is not yet out.
         if at.is_some_and(|p| !ctx.viewport_rect().contains(p)) {
+            // No file to give another program: a queue being put in order goes on when the
+            // pointer comes back.
+            if self.keeps_drag_outside()
+                && drag_carries(&self.items, shown, |id| self.selection.contains(id)).is_empty()
+            {
+                ctx.set_cursor_icon(egui::CursorIcon::NoDrop);
+                return;
+            }
             self.row_drag = None;
             // Never from an off-screen test copy: its pointer may be played (testpointer.rs), and
             // the system's drag would follow the real one, button up, and drop where it is.
@@ -19928,10 +20003,10 @@ impl App {
             let _ = shown;
             return;
         }
-        // Over a target, the pointer as it is and a tip; anywhere else, "no drop", as Windows'
-        // own drags show.
+        // Over a target, the pointer as it is and a tip; over a place in a queue's list, a hand;
+        // anywhere else, "no drop", as Windows' own drags show.
         let Some(q) = over else {
-            ctx.set_cursor_icon(egui::CursorIcon::NoDrop);
+            self.show_list_place(ctx);
             return;
         };
         let n = self.queue_takes(&drag.ids, q);
@@ -19945,13 +20020,7 @@ impl App {
             ),
             &[("queue", &crate::i18n::isolate(name))],
         );
-        egui::Tooltip::always_open(
-            ctx.clone(),
-            egui::LayerId::background(),
-            egui::Id::unique("row-drag-tip"),
-            egui::PopupAnchor::Pointer,
-        )
-        .show(|ui| ui.label(tip));
+        drag_tip(ctx, tip);
     }
 
     /// What was dropped on the main window (its OLE target on Windows; winit's dropped files on

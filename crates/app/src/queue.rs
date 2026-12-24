@@ -291,6 +291,21 @@ pub fn move_into(queues: &mut [Queue], ids: &[(u64, bool)], to: usize) -> usize 
     moved
 }
 
+/// Puts the downloads `shown` (some of a queue's `items`, in the queue's order) in `order`: places
+/// in `shown`, each once. They share out the places they had, so the queue's other downloads (a
+/// filter hides them, or they aren't in the list) keep theirs. The one path for the Scheduler's
+/// files and the main window's list (#2739). Returns whether anything moved.
+pub fn reorder_shown(items: &mut [u64], shown: &[u64], order: &[usize]) -> bool {
+    let theirs: std::collections::HashSet<u64> = shown.iter().copied().collect();
+    let places = items.iter_mut().filter(|id| theirs.contains(*id));
+    let mut moved = false;
+    for (place, &k) in places.zip(order) {
+        moved |= *place != shown[k];
+        *place = shown[k];
+    }
+    moved
+}
+
 /// Did the clock pass `t` (h, m, s) between `prev` and `now` (seconds since midnight)? `day`:
 /// today's date against the date at `prev`. Only a date that moved forward crosses midnight; a
 /// clock that went back (summer time's fall-back, an NTP step, the user setting it) passed
@@ -328,6 +343,21 @@ mod tests {
         );
         assert_eq!(marks([false, false, true]), [Main, Own(0), Sync]);
         assert!(marks([]).is_empty());
+    }
+
+    /// #2739: downloads moved among those shown take each other's places; one that isn't shown
+    /// keeps its own, wherever it is.
+    #[test]
+    fn a_new_order_leaves_the_hidden_ones_in_their_places() {
+        // 2 and 5 are hidden.
+        let mut items = vec![1, 2, 3, 4, 5, 6];
+        assert!(reorder_shown(&mut items, &[1, 3, 4, 6], &[3, 0, 1, 2]));
+        assert_eq!(items, [6, 2, 1, 3, 5, 4]);
+        // The order they are in: nothing to save.
+        assert!(!reorder_shown(&mut items, &[6, 1, 3, 4], &[0, 1, 2, 3]));
+        assert_eq!(items, [6, 2, 1, 3, 5, 4]);
+        assert!(!reorder_shown(&mut items, &[], &[]));
+        assert!(!reorder_shown(&mut [], &[], &[]));
     }
 
     #[test]

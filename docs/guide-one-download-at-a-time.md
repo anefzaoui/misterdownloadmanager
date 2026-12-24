@@ -16,7 +16,7 @@ Put the downloads in a queue, open the **Scheduler**, and on the queue's **Files
 ![The Scheduler's Files in the queue tab with the number of files at the same time ringed](images/help/howto-one-at-a-time.webp)
 *Download 1 files at the same time: one after the other.*
 
-The list in that tab shows the order they run in. Drag a file to the line where you want it, or use the arrow buttons, then click **Apply**.
+The list in that tab shows the order they run in. Drag a file to the line where you want it, or use the arrow buttons, then click **Apply**. Or select the queue under **Queues** in the main window and [drag its downloads into order](queues-and-scheduler.md#put-a-queue-in-order) there.
 
 ## Stop MDM from asking which queue
 
