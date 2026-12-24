@@ -4086,6 +4086,51 @@ mod tests {
         assert!(wrong.is_empty(), "{}:\n{}", wrong.len(), wrong.join("\n"));
     }
 
+    /// A toolbar button takes the picture of its theme's set for the pixels it covers, not one
+    /// enlarged: up to 150 %, where 32 points are the sets' largest, 48 pixels.
+    #[test]
+    fn a_theme_s_toolbar_icon_is_not_enlarged() {
+        fn textured(s: &egui::Shape, out: &mut Vec<(Rect, egui::TextureId)>) {
+            match s {
+                egui::Shape::Rect(r) => {
+                    if let Some(b) = &r.brush {
+                        out.push((r.rect, b.fill_texture_id));
+                    }
+                }
+                egui::Shape::Vec(v) => v.iter().for_each(|s| textured(s, out)),
+                _ => {}
+            }
+        }
+        let ctx = egui::Context::default();
+        egui_extras::install_image_loaders(&ctx);
+        let mut defs = egui::FontDefinitions::default();
+        crate::winui::install_fonts(&mut defs, None);
+        ctx.set_fonts(defs);
+        let mut wrong = Vec::new();
+        // From a variable: the catalog's extractor takes a literal one as a text to translate.
+        let label = "Resume";
+        for theme in ["luna", "aero", "aqua"] {
+            crate::theme::set_here(theme);
+            for scale in [1.0f32, 1.25, 1.5] {
+                let buttons = [(crate::icons::Icon::Resume, label, true)];
+                let shapes = crate::pixels::shapes_at(&ctx, scale, |ui| {
+                    super::toolbar(ui, Pos2::ZERO, 900.0, &buttons, None, None);
+                });
+                let mut drawn = Vec::new();
+                shapes.iter().for_each(|s| textured(s, &mut drawn));
+                assert_eq!(drawn.len(), 1, "one icon in {theme} at {scale}");
+                let (at, texture) = drawn[0];
+                let size = ctx.tex_manager().read().meta(texture).unwrap().size;
+                let covers = (at.width() * scale).round() as usize;
+                if size[0] < covers {
+                    wrong.push(format!("{theme} at {scale}: {size:?} over {covers} pixels"));
+                }
+            }
+        }
+        crate::theme::set_here(&crate::palette::CLASSIC.id);
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    }
+
     /// Regression: Linux used to return no work area, leaving a menu below the screen.
     #[cfg(target_os = "linux")]
     #[test]
