@@ -1722,30 +1722,33 @@ impl App {
                     ui.add_space(h);
                 } else {
                     // Nothing running, paused or failed: a card saying so, and Add link — the
-                    // one thing left to do (MDM's green: it starts a download).
-                    let idle_h = 104.0;
-                    let card = winui::rect(egui::Rect::from_min_size(
-                        at.min,
-                        egui::vec2(card_w, idle_h),
-                    ));
-                    ui.painter().rect_filled(card, 16.0, t.container);
-                    let x0 = kit::start_x(card, 16.0);
+                    // one thing left to do (MDM's green: it starts a download). As tall as its
+                    // text, in full, and the button under it: a long language or a large font
+                    // takes more lines, which ran under the button of a card of one height
+                    // (#2736).
                     let text_w = (card_w - 32.0).max(40.0);
                     // i18n: the phone's Home page, once nothing is left to download
                     let title = crate::i18n::t("Everything is downloaded");
                     // i18n: the phone's Home page, under "Everything is downloaded"
                     let sub = crate::i18n::t("Add a link to start another download.");
                     let tg =
-                        kit::layout(ui, title, Type::TitleMedium.font(), t.on_surface, text_w, 1);
+                        kit::layout(ui, title, Type::TitleMedium.font(), t.on_surface, text_w, 0);
                     let sg = kit::layout(
                         ui,
                         sub,
                         Type::BodySmall.font(),
                         t.on_surface_variant,
                         text_w,
-                        2,
+                        0,
                     );
-                    let tg_h = tg.size().y;
+                    let (tg_h, sg_h) = (tg.size().y, sg.size().y);
+                    let idle_h = 14.0 + tg_h + 2.0 + sg_h + 12.0 + 40.0 + 16.0;
+                    let card = winui::rect(egui::Rect::from_min_size(
+                        at.min,
+                        egui::vec2(card_w, idle_h),
+                    ));
+                    ui.painter().rect_filled(card, 16.0, t.container);
+                    let x0 = kit::start_x(card, 16.0);
                     kit::draw_from_start(ui, tg, x0, card.min.y + 14.0);
                     kit::draw_from_start(ui, sg, x0, card.min.y + 14.0 + tg_h + 2.0);
                     // i18n: the phone's main button: add a download by its address (opens Add a link)
