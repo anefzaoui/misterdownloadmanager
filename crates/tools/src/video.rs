@@ -1538,6 +1538,8 @@ pub struct VideoJob {
     /// The engine's download of a stream, while one is under way (#769).
     current: Arc<crate::streams::Current>,
     recorder: Arc<Recorder>,
+    /// What it leaves under its name, noted as it ends.
+    own: crate::ownfiles::OwnFiles,
 }
 
 /// A live stream's recording, stopped and saved ([`VideoJob::save`]): yt-dlp is ended as a Stop
@@ -5365,10 +5367,13 @@ impl VideoJob {
             external: external_subs,
             enabled: !converted && part.is_none() && !thumb_only,
         };
+        let (own, ending) = crate::ownfiles::OwnFiles::starting(&folder, stem);
         {
             let (progress, child, recorder) = (progress.clone(), child.clone(), recorder.clone());
             let (exe, url) = (exe.to_owned(), url.to_owned());
             std::thread::spawn(move || {
+                // Its files noted at the very end, when nothing of it runs any more.
+                let _ending = ending;
                 // The cookie file lives as long as the run, and so do the helpers held: taken
                 // here, before anything runs.
                 let _cookies = cookies;
@@ -5414,7 +5419,14 @@ impl VideoJob {
             progress,
             current,
             recorder,
+            own,
         })
+    }
+
+    /// What it leaves under its name, known once it has ended: a start again asks whether the
+    /// files there are still these.
+    pub fn own_files(&self) -> crate::ownfiles::OwnFiles {
+        self.own.clone()
     }
 
     /// Its progress. Stopped only once the engine's download has saved where it stopped, and
