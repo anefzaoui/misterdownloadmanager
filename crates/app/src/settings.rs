@@ -251,6 +251,11 @@ pub struct Settings {
     /// The phone's delete sheet's last answer: the finished files go too (asked again each
     /// time; it only picks the choice shown first).
     pub phone_delete_files: bool,
+    /// The phone's Settings → Look: the colours Android 12 and later makes from the wallpaper,
+    /// instead of MDM's own (phonelook.rs). Off; nothing changes on a phone without them.
+    pub phone_system_colors: bool,
+    /// The phone's Settings → Look: the dark look on pure black. Off.
+    pub phone_pure_black: bool,
     /// Categories pane frame width (IDM: 143, frame x 6..149); dragged with the splitter.
     pub categories_width: u32,
     /// The main window as last left: position and size (x, y, width, height, in points at 100 %
@@ -934,6 +939,8 @@ impl Default for Settings {
             delete_unfinished_files: false,
             delete_for_good: false,
             phone_delete_files: false,
+            phone_system_colors: false,
+            phone_pure_black: false,
             categories_width: 143,
             window: None,
             window_maximized: false,

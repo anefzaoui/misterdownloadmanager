@@ -7,4 +7,16 @@
         <item name="android:windowSplashScreenBackground">@color/mdm_page</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_icon</item>
     </style>
+
+    <!-- The same in the looks of Settings → Look, which Android keeps for the next start
+         (Look.kt). -->
+    <style name="Theme.Mdm.Starting.Black">
+        <item name="android:windowSplashScreenBackground">@color/mdm_page_black</item>
+    </style>
+    <style name="Theme.Mdm.Starting.Phone">
+        <item name="android:windowSplashScreenBackground">@color/mdm_page_phone</item>
+    </style>
+    <style name="Theme.Mdm.Starting.PhoneBlack">
+        <item name="android:windowSplashScreenBackground">@color/mdm_page_phone_black</item>
+    </style>
 </resources>

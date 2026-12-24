@@ -224,6 +224,8 @@ enum Tap {
     Folder(Category),
     More(MoreTap),
     Theme(u8),
+    /// A switch of Settings → Look (`phonelook::rows`): the settings with it changed.
+    Look(Box<Settings>),
     Notifications,
 }
 
@@ -321,6 +323,8 @@ const SEARCHED: &[(Option<Section>, &str)] = &[
     ),
     (Some(Section::Appearance), "Look"),
     (Some(Section::Appearance), "Dark"),
+    (Some(Section::Appearance), crate::phonelook::COLORS),
+    (Some(Section::Appearance), crate::phonelook::BLACK),
     (Some(Section::Transfer), crate::settingsio::EXPORT_FILE),
     (Some(Section::Transfer), crate::settingsio::COPY_TEXT),
     (Some(Section::Transfer), crate::settingsio::IMPORT_FILE),
@@ -447,6 +451,10 @@ impl App {
                         if *words == crate::app::phoneoptions::CLICK_N_LOAD
                             && !crate::edition::CLICK_N_LOAD
                         {
+                            continue;
+                        }
+                        // Not on a phone without colours to give (before Android 12).
+                        if *words == crate::phonelook::COLORS && !crate::phonelook::offered() {
                             continue;
                         }
                         let shown = no_colon(crate::i18n::t(words)).trim_end_matches(['.', '…']);
@@ -709,6 +717,10 @@ impl App {
                 };
                 self.theme_checked = None;
                 self.phone_apply(new);
+            }
+            Tap::Look(new) => {
+                self.theme_checked = None;
+                self.phone_apply(*new);
             }
             Tap::Notifications => {
                 open_notification_settings();
@@ -1263,6 +1275,9 @@ impl App {
             }
             Section::Appearance => {
                 tap = theme_cards(ui, &s).map_or(Tap::None, Tap::Theme);
+                if let Some(new) = crate::phonelook::rows(ui, &s) {
+                    tap = Tap::Look(Box::new(new));
+                }
             }
             // MDM itself: the desktop's About window and Help menu's links, as one page.
             Section::About => self.about_rows(ui),
@@ -1577,16 +1592,10 @@ fn theme_cards(ui: &mut Ui, s: &Settings) -> Option<u8> {
         crate::i18n::t("Dark"),
     ];
     // Each picture in its own mode's palette, whatever mode the app is in now.
-    let light = (
-        kit::LIGHT.surface,
-        kit::LIGHT.container_highest,
-        kit::LIGHT.primary,
-    );
-    let dark = (
-        kit::DARK.surface,
-        kit::DARK.container_highest,
-        kit::DARK.primary,
-    );
+    let [light, dark] = [false, true].map(|dark| {
+        let t = crate::phonelook::tones(dark);
+        (t.surface, t.container_highest, t.primary)
+    });
     let mut picked = None;
     for k in 0..3u8 {
         let x = kit::dp::MARGIN + (card_w + gap) * f32::from(k);

@@ -252,6 +252,8 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
         // (Android hands the change to onConfigurationChanged).
         Browser.loadTexts()
         if (delegate.localNightMode != Browser.nightMode) delegate.localNightMode = Browser.nightMode
+        // The same light or dark, but other colours (Settings → Look; a new wallpaper).
+        if (::root.isInitialized && Browser.tones?.toString() != k.tones?.toString()) redraw()
         BrowserTabs.current?.web?.onResume()
         // Back from Download video (opened here): what it added, with View.
         if (::snack.isInitialized) {
@@ -283,8 +285,14 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        // The phone turned dark or light, or its font size changed: the chrome is drawn again
-        // around the same pages.
+        redraw()
+    }
+
+    /**
+     * The phone turned dark or light, its font size or MDM's Look changed: the chrome is drawn
+     * again around the same pages.
+     */
+    private fun redraw() {
         val current = BrowserTabs.current
         BrowserTabs.all().forEach { it.detach(applicationContext) }
         k = Tokens(this)
@@ -484,7 +492,7 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
         snack = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = k.round(if (k.dark) 0xFFE6E9F0.toInt() else 0xFF2B2B2B.toInt(), 8f)
+            background = k.round(k.snack, 8f)
             setPaddingRelative(k.dp(16), k.dp(6), k.dp(8), k.dp(6))
             minimumHeight = k.dp(48)
             elevation = k.dp(6).toFloat()
@@ -1680,12 +1688,11 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
 
     private fun snackbar(text: String, action: String?, onAction: (() -> Unit)?) {
         snack.removeAllViews()
-        val ink = if (k.dark) 0xFF1A1A1A.toInt() else 0xFFF2F2F2.toInt()
-        snack.addView(k.label(text, 14f, ink).apply { maxLines = 3 }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(0, k.dp(8), 0, k.dp(8)) })
+        snack.addView(k.label(text, 14f, k.onSnack).apply { maxLines = 3 }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(0, k.dp(8), 0, k.dp(8)) })
         if (action != null && onAction != null) {
             snack.addView(TextView(this).apply {
                 this.text = action
-                setTextColor(if (k.dark) 0xFF0067C0.toInt() else 0xFF60CDFF.toInt())
+                setTextColor(k.snackAction)
                 setTypeface(typeface, android.graphics.Typeface.BOLD)
                 setPadding(k.dp(12), k.dp(12), k.dp(12), k.dp(12))
                 minHeight = k.dp(48)

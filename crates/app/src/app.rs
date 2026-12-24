@@ -14065,6 +14065,8 @@ impl App {
         if now.theme != before.theme
             || now.dark_mode_support != before.dark_mode_support
             || now.always_dark != before.always_dark
+            || now.phone_system_colors != before.phone_system_colors
+            || now.phone_pure_black != before.phone_pure_black
         {
             self.theme_checked = None;
         }
@@ -23555,6 +23557,7 @@ impl App {
             // pywal's colours the colours `wal` writes for each new wallpaper.
             let changed = if crate::theme::follow_system(&ctx)
                 || crate::theme::follow_pywal(files.as_ref().map(|(_, f)| f))
+                || crate::phonelook::follow(&self.settings, &ctx)
             {
                 crate::theme::apply_theme(&ctx);
                 true

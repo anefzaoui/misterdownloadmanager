@@ -419,6 +419,8 @@ right-to-left window.
   downloads of phone browsers that hand them to another app, such as Kiwi and Firefox (after 0.6.1)
   ([how](docs/android.md#downloads-from-your-browser)). The APK from GitHub updates itself in the
   app (after 0.6.1), and nothing is installed before you confirm ([how](docs/android.md#update-it)).
+  It can take the phone's own colours (Android 12 and later) or a pure black background (after
+  0.6.1) ([how](docs/android.md#colours-and-dark-look)).
   Control MDM on your computer
   from a phone's browser, or **Send to** another MDM on your network
   ([how](docs/remote-control.md#send-downloads-to-a-phone-or-another-computer)).

@@ -139,6 +139,14 @@ object Browser {
     var nightMode = androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
         private set
 
+    /**
+     * The colours of the look chosen on Settings → Look, `light` and `dark` by name
+     * (crates/app/src/phonelook.rs `browser_tones`); null: MDM's own, the resources'.
+     */
+    @Volatile
+    var tones: JSONObject? = null
+        private set
+
     @Volatile
     private var texts: Map<String, String> = emptyMap()
 
@@ -166,6 +174,7 @@ object Browser {
                 "light" -> androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO
                 else -> androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
             }
+            tones = o.optJSONObject("__tones")
             texts = m
             rtl = o.optBoolean("__rtl", false)
             clickNLoad = o.optBoolean("__cnl", false)

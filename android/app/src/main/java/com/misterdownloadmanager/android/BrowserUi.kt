@@ -20,32 +20,48 @@ import android.widget.TextView
 
 /**
  * The browser's look: MDM's phone colours and sizes, the app's design tokens (`@color/mdm_*`,
- * tools/android/phone-tokens.py), light or dark as the phone is.
+ * tools/android/phone-tokens.py), light or dark as the phone is; or the look's chosen on
+ * Settings → Look, which the app sends by name ([Browser.tones], crates/app/src/phonelook.rs).
  */
 class Tokens(val context: Context) {
     val dark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
         Configuration.UI_MODE_NIGHT_YES
 
-    private fun c(id: Int) = context.getColor(id)
+    /** The look's colours these were made with (null: MDM's own). */
+    val tones = Browser.tones
+
+    private val look = tones?.optJSONObject(if (dark) "dark" else "light")
+
+    /** The look's colour of this name, or MDM's own. */
+    private fun tone(name: String, own: Int) =
+        look?.optString(name)?.let { Look.color(it) } ?: context.getColor(own)
 
     // The design tokens (res/values/mdm_tokens.xml and colors.xml, values-night for dark),
     // written by tools/android/phone-tokens.py from phonekit.rs and palette.rs.
-    val window = c(R.color.mdm_page)
-    val surface = c(R.color.mdm_surface)
-    val sheet = c(R.color.mdm_container)
-    val line = c(R.color.mdm_outline_variant)
-    val grid = c(R.color.mdm_container_high)
-    val text = c(R.color.mdm_on_surface)
-    val muted = c(R.color.mdm_on_surface_variant)
-    val accent = c(R.color.mdm_primary)
-    val accentText = c(R.color.mdm_primary_text)
-    val onAccent = c(R.color.mdm_on_primary)
-    val field = c(R.color.mdm_container)
-    val secondary = c(R.color.mdm_secondary_container)
-    val go = c(R.color.mdm_go)
-    val onGo = c(R.color.mdm_on_go)
-    val warn = c(R.color.mdm_error)
-    val handle = c(R.color.mdm_outline)
+    val window = tone("surface", R.color.mdm_page)
+    val surface = tone("surface", R.color.mdm_surface)
+    val sheet = tone("container", R.color.mdm_container)
+    val line = tone("outline_variant", R.color.mdm_outline_variant)
+    val grid = tone("container_high", R.color.mdm_container_high)
+    val text = tone("on_surface", R.color.mdm_on_surface)
+    val muted = tone("on_surface_variant", R.color.mdm_on_surface_variant)
+    val accent = tone("primary", R.color.mdm_primary)
+    val accentText = tone("primary", R.color.mdm_primary_text)
+    val onAccent = tone("on_primary", R.color.mdm_on_primary)
+    val field = tone("container", R.color.mdm_container)
+    val secondary = tone("secondary_container", R.color.mdm_secondary_container)
+    val go = tone("go", R.color.mdm_go)
+    val onGo = tone("on_go", R.color.mdm_on_go)
+    val warn = tone("error", R.color.mdm_error)
+    val handle = tone("outline", R.color.mdm_outline)
+
+    // The notice at the bottom: its face, its text and its button's.
+    val snack = inverse("inverse", 0xFFE6E9F0, 0xFF2B2B2B)
+    val onSnack = inverse("on_inverse", 0xFF1A1A1A, 0xFFF2F2F2)
+    val snackAction = inverse("inverse_primary", 0xFF0067C0, 0xFF60CDFF)
+
+    private fun inverse(role: String, ownDark: Long, ownLight: Long) =
+        look?.optString(role)?.let { Look.color(it) } ?: (if (dark) ownDark else ownLight).toInt()
 
     fun dp(v: Float): Int = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, context.resources.displayMetrics).toInt()
     fun dp(v: Int): Int = dp(v.toFloat())
