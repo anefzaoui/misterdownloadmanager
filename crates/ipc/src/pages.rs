@@ -48,16 +48,17 @@ pub fn is_video_page(url: &Url) -> bool {
         "vm.tiktok.com" | "vt.tiktok.com" => segs.len() == 1,
         "x.com" | "twitter.com" => matches!(segs.as_slice(), [_, "status", _, ..]),
         "instagram.com" => matches!(segs.as_slice(), ["reel" | "reels" | "p" | "tv", _, ..]),
-        // Every address a video of Facebook's has, as yt-dlp's reader knows them: its own page, a
-        // live one's, the old `video.php`; a post's (in the feed a video is a post, and its page
+        // The addresses a video of Facebook's has, as yt-dlp's reader knows them: its own page, a
+        // live one's, the old `video.php` and `photo.php`, the embedded player's; a post's (in the feed a video is a post, and its page
         // may hold one, as X's does), in a group too; and what the app's Share copies, which
         // leads to one of those and which yt-dlp follows there. Taken as a file, it
         // is answered 400 or with a web page (#3277, discussion #3337): none is ever a file.
         h if facebook(h) => {
             (matches!(
                 segs.as_slice(),
-                ["watch"] | ["watch", "live"] | ["video.php"]
+                ["watch"] | ["watch", "live"] | ["video.php" | "photo.php"]
             ) && query("v"))
+                || (matches!(segs.as_slice(), ["plugins", "video.php"]) && query("href"))
                 || (matches!(segs.as_slice(), ["permalink.php" | "story.php"])
                     && query("story_fbid"))
                 || matches!(
@@ -367,14 +368,16 @@ mod tests {
     }
 
     /// Discussion #3337: one Facebook link downloaded, the next was taken as a file and Facebook
-    /// answered 400. Each address a video there has goes to the video look-up.
+    /// answered 400. The addresses yt-dlp reads a video at there go to the video look-up.
     #[test]
-    fn every_address_of_a_facebook_video_is_a_video_page() {
+    fn a_facebook_videos_addresses_are_video_pages() {
         for video in [
             "https://www.facebook.com/watch/?v=647537299265662",
             "https://www.facebook.com/watch?v=647537299265662&ref=sharing",
             "https://www.facebook.com/watch/live/?v=1823658634322275",
             "https://www.facebook.com/video.php?v=274175099429670",
+            "https://www.facebook.com/photo.php?v=10153665526681749",
+            "https://www.facebook.com/plugins/video.php?href=https%3A%2F%2Fwww.facebook.com%2Fsomeone%2Fvideos%2F1%2F&width=560",
             "https://www.facebook.com/someone/videos/1417995061575415/",
             "https://www.facebook.com/someone/videos/a-title/1417995061575415/",
             "https://www.facebook.com/someone/posts/10153664894881749",
@@ -394,6 +397,8 @@ mod tests {
             "https://www.facebook.com/watch/",
             "https://www.facebook.com/watch/live/",
             "https://www.facebook.com/photo/?fbid=1234567890",
+            "https://www.facebook.com/photo.php?fbid=1234567890",
+            "https://www.facebook.com/plugins/video.php",
             "https://www.facebook.com/groups/somegroup/",
             "https://www.facebook.com/someone/posts/",
             "https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fexample.com",
