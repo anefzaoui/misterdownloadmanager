@@ -382,7 +382,7 @@ impl App {
                             let url = crate::i18n::ltr(&w.url);
                             let sum = format!(
                                 "{} · ↓ {}",
-                                crate::torrents::web_seed_text(w),
+                                crate::torrents::web_seed_text(w, d.blocked.contains(&w.url)),
                                 crate::i18n::ltr(&model::size(w.fetched)),
                             );
                             let r = Row::new(&url).summary(&sum).icon(Ico::Link);
@@ -415,7 +415,10 @@ impl App {
                         // A tracker tapped: Edit tracker (an empty box removes it), #2738.
                         for (k, u) in d.trackers.iter().enumerate() {
                             let url = crate::i18n::ltr(u);
-                            let r = Row::new(&url).icon(Ico::Link).trailing(Trailing::Chevron);
+                            let mut r = Row::new(&url).icon(Ico::Link).trailing(Trailing::Chevron);
+                            if d.blocked.contains(u) {
+                                r = r.summary(crate::torrents::blocked_text());
+                            }
                             if kit::row(ui, egui::Id::unique(("phone-torrent-tracker", k)), &r)
                                 .clicked()
                             {

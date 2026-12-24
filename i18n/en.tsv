@@ -1248,6 +1248,9 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Bangladesh	Bangladesh
+#. text in the Add torrent window
+#. Banned peers window, second part: above the addresses MDM banned by itself because they sent bad data several times; the bans end when the torrent engine stops
+	Banned by MDM for sending bad data, until the torrent engine stops:	Banned by MDM for sending bad data, until the torrent engine stops:
 #. text in settingsnames.rs; text in the Add torrent window
 #. Import settings: Torrent settings: the peers' addresses torrents never connect to
 #. Banned peers window title
@@ -1256,6 +1259,9 @@
 #. Torrent settings: button opening the Banned peers window (the addresses torrents never connect to)
 #. the trailing ... means it opens a window: keep it
 	Banned peers...	Banned peers...
+#. message or event log entry in the main window
+#. event log entry: MDM banned a peer by itself because it sent bad data for this torrent several times; {address} is the peer's IP address
+	Banned {address} until the torrent engine stops: it kept sending bad data	Banned {address} until the torrent engine stops: it kept sending bad data
 #. message or event log entry in the main window
 #. event log entry: Ban this peer; {address} is the peer's IP address
 	Banned {address}: torrents never connect to it again	Banned {address}: torrents never connect to it again
@@ -2768,7 +2774,7 @@
 	Feeds:	Feeds:
 #. text in the Add torrent window
 #. Torrent settings, under the blocklist's address
-	Fetched again every 7 days. Changes apply when no torrent is running.	Fetched again every 7 days. Changes apply when no torrent is running.
+	Fetched again every 7 days. A change applies at once.	Fetched again every 7 days. A change applies at once.
 #. text in the Add torrent window
 #. Torrent settings, under the public tracker list's address
 	Fetched once a day. Never added to private torrents.	Fetched once a day. Never added to private torrents.
@@ -3833,6 +3839,9 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Liechtenstein	Liechtenstein
+#. text in the Add torrent window
+#. Banned peers window: button that lifts the bans MDM made by itself (the addresses listed above it)
+	Lift these bans	Lift these bans
 #. text in phonesettings.rs
 #. the phone's Settings → Look: the light theme
 	Light	Light
@@ -5128,6 +5137,9 @@
 #. text in the Options window
 #. Options → Sites Logins → Cookies for video sites, a Chrome-like browser chosen on Windows
 	On Windows, Chrome, Edge and Brave may lock their cookies. Firefox works.	On Windows, Chrome, Edge and Brave may lock their cookies. Firefox works.
+#. text in torrent downloads
+#. a torrent's Trackers and Peers tabs: this tracker or web seed is at an address in the person's blocklist (Torrent settings), so MDM doesn't contact it
+	On your blocklist, not asked	On your blocklist, not asked
 #. text in the Options window
 #. Options → Remote → Status: on; the address follows in a box below
 	On. On the phone, open this address:	On. On the phone, open this address:

@@ -2730,6 +2730,15 @@ fn public_list_note(added: Option<usize>) -> Option<String> {
     }
 }
 
+/// A torrent's event log line for a peer banned by itself (#2738).
+fn auto_ban_note(ip: std::net::IpAddr) -> String {
+    crate::i18n::fmt(
+        // i18n: event log entry: MDM banned a peer by itself because it sent bad data for this torrent several times; {address} is the peer's IP address
+        crate::i18n::t("Banned {address} until the torrent engine stops: it kept sending bad data"),
+        &[("address", &crate::i18n::ltr(&ip.to_string()))],
+    )
+}
+
 /// Event log line for user's own trackers from Torrent settings (#1959) on a new torrent.
 fn extra_trackers_note(added: Option<usize>) -> Option<String> {
     match added {
@@ -5709,6 +5718,7 @@ impl App {
         let cfg = crate::torrents::state_dir().and_then(|d| self.settings.torrent_config(d));
         self.torrent_host.set_config(cfg);
         self.torrent_outcomes();
+        self.note_auto_bans();
         // Finished, never asked: "Keep sharing?" (one question for all of them), before their
         // rows are read, so none counts as shared meanwhile.
         let waiting = self.torrent_host.take_waiting();
@@ -6108,6 +6118,15 @@ impl App {
                     match tab {
                         "own-trackers" => t.open_own_trackers(),
                         "banned" => t.open_banned(),
+                        // As after some peers sent bad data (off-screen copies, screenshots).
+                        "auto-banned" if crate::offscreen() => {
+                            t.set_auto_banned(
+                                ["203.0.113.24", "198.51.100.7", "2001:db8::51"]
+                                    .map(String::from)
+                                    .to_vec(),
+                            );
+                            t.open_banned();
+                        }
                         _ => {
                             t.open_tab(tab);
                         }
@@ -12836,6 +12855,22 @@ impl App {
             };
             item.note(note);
             self.dirty = true;
+        }
+    }
+
+    /// The peers banned by themselves since the last tick, each a line in the event log of the
+    /// torrent it sent bad data to (#2738).
+    fn note_auto_bans(&mut self) {
+        for ban in self.torrent_host.take_auto_bans() {
+            let item = self.items.iter_mut().find(|i| {
+                i.torrent
+                    .as_ref()
+                    .is_some_and(|t| t.hash.eq_ignore_ascii_case(&ban.hash))
+            });
+            if let Some(item) = item {
+                item.note(auto_ban_note(ban.ip));
+                self.dirty = true;
+            }
         }
     }
 
@@ -22195,7 +22230,17 @@ impl App {
             }
         }
         if let Some(t) = &mut self.torrent_settings {
+            // Those banned by themselves (#2738), as they are now, and lifted at once.
+            if !crate::offscreen() || self.torrent_host.get().is_some() {
+                t.set_auto_banned(self.torrent_host.auto_banned());
+            }
             let out = t.show(ctx);
+            if t.take_lift_auto() {
+                if let Some(session) = self.torrent_host.get() {
+                    session.lift_auto_banned();
+                }
+                t.set_auto_banned(Vec::new());
+            }
             // A phone's page applies each change at once (torrentdlg.rs).
             let applied = t.take_applied();
             match out {

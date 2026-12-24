@@ -23,6 +23,8 @@
 //! each seeder on a loopback address of its own (127.0.0.1, 127.0.0.2, ...): the app counts
 //! other seeds by address (discussion #2746), so seeders sharing 127.0.0.1 count once. Windows
 //! and Linux answer on all of 127.0.0.0/8; macOS only on the addresses given to its `lo0`.
+//! A fourth, `MDM_SWARM_BAD=3` (without `lsd`), adds that many peers at 127.0.0.250 that say
+//! they have everything and send wrong data, for the ban MDM makes by itself (#2738).
 
 use std::io::Write;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
@@ -112,6 +114,45 @@ async fn main() {
         peers.push(t.listen_addr().expect("listening"));
         sessions.push(t);
     }
+    // Peers that send wrong data: seeders of a copy that is overwritten once it was checked.
+    let bad: usize = std::env::var("MDM_SWARM_BAD")
+        .ok()
+        .filter(|_| !lsd)
+        .and_then(|n| n.parse().ok())
+        .unwrap_or(0);
+    if bad > 0 {
+        let copy = out.join("data-bad").join(NAME);
+        copy_all(&data, &copy);
+        let mut wrong = Vec::new();
+        for n in 0..bad {
+            let t = Torrents::start(Config {
+                dht: false,
+                upnp: false,
+                lsd: false,
+                offline: true,
+                require_authorization: false,
+                encryption,
+                listen_ip: Some(IpAddr::V4(Ipv4Addr::new(127, 0, 0, 250))),
+                ..Config::new(out.join(format!("bad{n}")))
+            })
+            .await
+            .expect("bad peer started");
+            let hash = t
+                .add(&torrent, &copy, None, Vec::new(), false)
+                .await
+                .expect("seeding");
+            while t.stats(&hash).expect("listed").phase != Phase::Finished {
+                tokio::time::sleep(Duration::from_millis(200)).await;
+            }
+            wrong.push(t.listen_addr().expect("listening"));
+            sessions.push(t);
+        }
+        spoil(&copy);
+        println!("{bad} peers at 127.0.0.250 send wrong data");
+        // Named first, so they are asked first.
+        wrong.append(&mut peers);
+        peers = wrong;
+    }
     println!("{}", file.display());
     // 0 seeders: only the .torrent and its files (for the app to seed them itself).
     if let Some(first) = sessions.first() {
@@ -173,6 +214,42 @@ fn make_files(dir: &Path, total: u64) {
             }
             let n = left.min(buf.len() as u64) as usize;
             f.write_all(&buf[..n]).expect("written");
+            left -= n as u64;
+        }
+    }
+}
+
+/// `from`'s files, in `to`.
+fn copy_all(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).expect("folder");
+    for e in std::fs::read_dir(from).expect("listed") {
+        let e = e.expect("listed");
+        let at = to.join(e.file_name());
+        if e.path().is_dir() {
+            copy_all(&e.path(), &at);
+        } else {
+            std::fs::copy(e.path(), at).expect("copied");
+        }
+    }
+}
+
+/// Every file in `dir` overwritten with other bytes, its size kept.
+fn spoil(dir: &Path) {
+    for e in std::fs::read_dir(dir).expect("listed") {
+        let path = e.expect("listed").path();
+        if path.is_dir() {
+            spoil(&path);
+            continue;
+        }
+        let mut left = path.metadata().expect("size").len();
+        let mut f = std::fs::OpenOptions::new()
+            .write(true)
+            .open(&path)
+            .expect("file");
+        let wrong = vec![0xA5u8; 1 << 20];
+        while left > 0 {
+            let n = left.min(wrong.len() as u64) as usize;
+            f.write_all(&wrong[..n]).expect("written");
             left -= n as u64;
         }
     }

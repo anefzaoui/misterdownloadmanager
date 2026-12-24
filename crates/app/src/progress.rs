@@ -2459,7 +2459,8 @@ impl Progress {
                     .chain(d.web_seeds.iter().map(|w| {
                         vec![
                             w.url.clone(),
-                            crate::torrents::web_seed_text(w).to_owned(),
+                            crate::torrents::web_seed_text(w, d.blocked.contains(&w.url))
+                                .to_owned(),
                             String::new(),
                             model::size(w.fetched),
                             String::new(),
@@ -2507,7 +2508,10 @@ impl Progress {
                         crate::i18n::t("None: peers come from the DHT and other peers").into(),
                     ]]
                 } else {
-                    d.trackers.iter().map(|t| vec![t.clone()]).collect()
+                    d.trackers
+                        .iter()
+                        .map(|t| vec![crate::torrents::tracker_text(t, d.blocked.contains(t))])
+                        .collect()
                 };
                 // i18n: column title: a server that lists the peers
                 let head = [(25.0, crate::i18n::mark("Tracker"))];

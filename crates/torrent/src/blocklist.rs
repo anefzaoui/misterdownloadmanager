@@ -2,7 +2,8 @@
 //! (`name:1.2.3.4-1.2.3.255`) or eMule's `.dat` (`001.002.003.004 - 001.002.003.255 , 000 , name`),
 //! often gzipped. librqbit reads only the first, rejects zero-padded addresses, and a list it
 //! can't read stops the whole torrent session from starting: MDM converts a list itself, to
-//! plain P2P lines it has checked, and hands librqbit that file.
+//! plain P2P lines it has checked, and holds the session to them (`refused`), a list that
+//! changes while it runs too.
 
 use std::io::Read;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
@@ -58,7 +59,7 @@ pub fn convert(bytes: &[u8]) -> Option<Converted> {
 
 /// One line's range: Some(Some) blocked, Some(None) an eMule range marked allowed, None not a
 /// range.
-fn range(line: &str) -> Option<Option<(IpAddr, IpAddr)>> {
+pub(crate) fn range(line: &str) -> Option<Option<(IpAddr, IpAddr)>> {
     // eMule: "start - end , level , description" (a level above 127 is allowed), told apart
     // from a P2P line whose name has a comma by the range before the first comma.
     let emule = line.split_once(',').filter(|(span, _)| {
