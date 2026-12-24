@@ -10,9 +10,10 @@
 //! - with the Referer and Origin the page itself sent, and only to a host the page used: a
 //!   playlist's own list on another host, or a redirect to one, gets neither;
 //! - with the page's cookies only on the page's own site, for the address the browser gave them
-//!   for: the browser sends no cookies to other sites from a page (third-party cookies are off),
-//!   so neither does this;
-//! - never at an address on this phone or its network, unless the page is there itself.
+//!   for, and only when that site asked (the request's own Referer says so): the browser sends no
+//!   cookies with what a frame of another site asks for, so neither does this;
+//! - never at an address on this phone or its network, unless the page is there itself: such an
+//!   address isn't offered either.
 //!
 //! A video protected by DRM is listed with that said, and nothing to tap: MDM never works around
 //! it. Clips of a moment, an advertisement's short film beside a long video and a site's silent
@@ -42,6 +43,11 @@ const EACH: Duration = Duration::from_secs(5);
 const MAX_TEXT: usize = 2 * 1024 * 1024;
 const MAX_READ: usize = 12;
 const MAX_REDIRECTS: usize = 5;
+/// The most addresses taken from one playlist, for its qualities and for its other tracks each,
+/// and the longest address of a playlist read: a list can name a hundred thousand, each made
+/// whole with its own.
+const MAX_LISTED: usize = 200;
+const MAX_ADDRESS: usize = 8 * 1024;
 /// The most qualities and videos listed.
 const MAX_QUALITIES: usize = 24;
 const MAX_VIDEOS: usize = 40;
@@ -161,6 +167,10 @@ struct Take {
     page: String,
     user_agent: String,
     private: bool,
+    /// The captions of the page's player, as the browser noted them; put in by the sheet when a
+    /// row is tapped (`PageVideos.kt`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    captions: Vec<serde_json::Value>,
 }
 
 /// The sheet's own words, for the Kotlin side (`PageVideos.kt`), in the interface's language.
@@ -232,6 +242,7 @@ impl Take {
             cmd.video_title = blank(self.title);
             cmd.video_height = self.height;
             cmd.origin = self.origin;
+            // `self.captions` go here as `external_subs`, by the rules `phonebrowser` has for them.
         } else {
             cmd.url = Some(self.url);
             cmd.name = self.name;
@@ -305,6 +316,9 @@ async fn streams(reader: &Reader<'_>) -> Vec<Video> {
             continue;
         }
         let Some(url) = web(&ask.url) else { continue };
+        if !reader.allowed(&url) {
+            continue;
+        }
         if children.contains(url.as_str()) || !seen.insert(url.to_string()) || left == 0 {
             continue;
         }
@@ -432,7 +446,9 @@ async fn files(reader: &Reader<'_>, streamed: bool) -> Vec<Video> {
         };
         let single = own.len() == 1;
         for (ask, label) in own {
-            let Some(url) = web(&ask.url) else { continue };
+            let Some(url) = web(&ask.url).filter(|u| reader.allowed(u)) else {
+                continue;
+            };
             let mut take = reader.taken(&ask, &url, false);
             let got = if left > 0 && !video.protected {
                 left -= 1;
@@ -666,6 +682,11 @@ impl<'a> Reader<'a> {
         }
     }
 
+    /// Whether the page may name `url`: one on this phone or its network only from a page there.
+    fn allowed(&self, url: &Url) -> bool {
+        mdm_ipc::capture::local_allowed(url, Some(&self.at))
+    }
+
     /// The Referer for `url`: the one its request had, else what a browser sends by default (the
     /// page's address on its own site, its origin elsewhere, nothing from https to http).
     fn referer(&self, ask: &Ask, url: &Url) -> Option<String> {
@@ -702,17 +723,19 @@ impl<'a> Reader<'a> {
         (from != url.origin()).then(|| from.ascii_serialization())
     }
 
-    /// The page's cookies for `url`, on the page's own site only. An address only a script of the
-    /// page named gets them where that script's own frame is.
+    /// The page's cookies for `url`: on the page's own site only, and only for what that site
+    /// asked for itself, by the Referer of its request. A frame of another site can ask for any
+    /// address of this one, which the browser sends without cookies; a request that doesn't say
+    /// who asked gets none either. An address only a script named gets them where that script's
+    /// own frame is.
     fn cookies(&self, ask: &Ask, url: &Url) -> Option<String> {
         let cookies = ask.cookies.as_deref().filter(|c| !c.trim().is_empty())?;
         let asked = web(&ask.url)?;
         if asked.origin() != url.origin() || !same_site(url, &self.at) {
             return None;
         }
-        if ask.claimed
-            && ask.referer.as_deref().and_then(web).map(|r| r.origin()) != Some(url.origin())
-        {
+        let from = ask.referer.as_deref().and_then(web)?;
+        if !same_site(&from, url) || (ask.claimed && from.origin() != url.origin()) {
             return None;
         }
         Some(cookies.to_owned())
@@ -746,9 +769,7 @@ impl<'a> Reader<'a> {
         // Once a redirect left for a host the page never used, nothing of the page goes on.
         let mut ours = true;
         for _ in 0..=MAX_REDIRECTS {
-            if !matches!(url.scheme(), "http" | "https")
-                || !mdm_ipc::capture::local_allowed(&url, Some(&self.at))
-            {
+            if !matches!(url.scheme(), "http" | "https") || !self.allowed(&url) {
                 return None;
             }
             ours &= url.host_str().is_some_and(|h| self.hosts.contains(h));
@@ -831,12 +852,13 @@ impl<'a> Reader<'a> {
     }
 }
 
-/// Whether two addresses are one site's, as cookies go (`cdn.example.com`, `www.example.com`).
+/// Whether two addresses are one site's, as cookies go (`cdn.example.com`, `www.example.com`), by
+/// the public suffix list: two people's pages on `github.io` are two sites.
 fn same_site(a: &Url, b: &Url) -> bool {
     let (Some(url::Host::Domain(x)), Some(url::Host::Domain(y))) = (a.host(), b.host()) else {
         return a.host() == b.host();
     };
-    mdm_engine::download::registrable_domain(x) == mdm_engine::download::registrable_domain(y)
+    x == y || psl::domain_str(x).is_some_and(|site| psl::domain_str(y) == Some(site))
 }
 
 /// The answer's text when it starts as a playlist does; a file, a page or a script's data is let
@@ -879,8 +901,12 @@ enum Playlist {
     Nothing,
 }
 
-/// The playlist `text` from `at`; None when it isn't one.
+/// The playlist `text` from `at`; None when it isn't one, or its address is too long to join
+/// others to.
 fn read_playlist(text: &str, at: &Url) -> Option<Playlist> {
+    if at.as_str().len() > MAX_ADDRESS {
+        return None;
+    }
     if text.starts_with("#EXTM3U") {
         Some(read_hls(text, at))
     } else {
@@ -936,7 +962,9 @@ fn read_hls(text: &str, at: &Url) -> Playlist {
             .or_else(|| line.strip_prefix("#EXT-X-I-FRAME-STREAM-INF:"))
         {
             master = true;
-            if let Some(u) = attribute(&attributes(rest), "URI").and_then(|u| at.join(u).ok()) {
+            if others.len() < MAX_LISTED
+                && let Some(u) = attribute(&attributes(rest), "URI").and_then(|u| at.join(u).ok())
+            {
                 others.push(u);
             }
         } else if let Some(rest) = line
@@ -957,6 +985,7 @@ fn read_hls(text: &str, at: &Url) -> Playlist {
         } else if line.starts_with("#EXT-X-ENDLIST") {
             ended = true;
         } else if !line.starts_with('#')
+            && listed.len() < MAX_LISTED
             && let Some(attrs) = variant.take()
             && let Ok(url) = at.join(line)
         {
@@ -975,7 +1004,9 @@ fn read_hls(text: &str, at: &Url) -> Playlist {
                     })
                 });
             if sound_only {
-                others.push(url);
+                if others.len() < MAX_LISTED {
+                    others.push(url);
+                }
                 continue;
             }
             listed.push(url);
@@ -1003,6 +1034,7 @@ fn read_hls(text: &str, at: &Url) -> Playlist {
 fn quality(all: &mut Vec<Quality>, height: Option<u32>, rate: Option<u64>) {
     match all.iter_mut().find(|q| q.height == height) {
         Some(q) => q.rate = q.rate.max(rate),
+        None if all.len() >= MAX_LISTED => {}
         None => all.push(Quality {
             height,
             rate,

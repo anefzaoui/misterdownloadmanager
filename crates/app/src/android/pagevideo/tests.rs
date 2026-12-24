@@ -38,7 +38,10 @@ impl Lab {
         let asks: Vec<_> = asks
             .iter()
             .map(|(kind, path)| {
-                serde_json::json!({"url": self.at(path), "kind": kind, "fetched": true})
+                serde_json::json!({
+                    "url": self.at(path), "kind": kind, "fetched": true,
+                    "referer": self.at("/page?hls=1"),
+                })
             })
             .collect();
         serde_json::json!({
@@ -274,19 +277,69 @@ fn cookies_go_on_the_pages_own_site_only() {
         mdm_engine::Options::default(),
     );
     let cookies = |a: &Ask, to: &str| reader.cookies(a, &Url::parse(to).unwrap());
-    let own = ask("https://cdn.site.test/a.m3u8", None, false);
+    let own = ask(
+        "https://cdn.site.test/a.m3u8",
+        Some("https://www.site.test/"),
+        false,
+    );
     assert!(cookies(&own, "https://cdn.site.test/a.m3u8").is_some());
     // The same request's redirect, or a quality's playlist, on another host.
     assert!(cookies(&own, "https://other.test/a.m3u8").is_none());
     assert!(cookies(&own, "https://www.site.test/a.m3u8").is_none());
     // Another site's cookies, which the browser keeps from a page's requests too.
-    let other = ask("https://cdn.test/a.m3u8", None, false);
-    assert!(cookies(&other, "https://cdn.test/a.m3u8").is_none());
+    for from in ["https://www.site.test/", "https://cdn.test/"] {
+        let other = ask("https://cdn.test/a.m3u8", Some(from), false);
+        assert!(cookies(&other, "https://cdn.test/a.m3u8").is_none());
+    }
+    // The page's own site, asked by another site's frame, or by nobody knows whom.
+    for from in [Some("https://ads.test/"), Some("about:blank"), None] {
+        let framed = ask("https://www.site.test/a.m3u8", from, false);
+        assert!(cookies(&framed, "https://www.site.test/a.m3u8").is_none());
+    }
     // An address only a script names: from its own origin's frame alone.
     let url = "https://www.site.test/a.m3u8";
     let from = |r| ask(url, Some(r), true);
     assert!(cookies(&from("https://www.site.test/"), url).is_some());
     assert!(cookies(&from("https://ads.test/"), url).is_none());
+}
+
+#[test]
+fn one_site_is_what_the_public_suffix_list_says() {
+    let same = |a: &str, b: &str| same_site(&Url::parse(a).unwrap(), &Url::parse(b).unwrap());
+    assert!(same("https://www.site.test/", "https://cdn.site.test/"));
+    assert!(same("https://a.example.co.uk/", "https://example.co.uk/"));
+    assert!(same("https://one.github.io/a", "https://one.github.io/b"));
+    assert!(same("http://127.0.0.1:1/", "http://127.0.0.1:2/"));
+    assert!(!same("https://one.github.io/", "https://two.github.io/"));
+    assert!(!same("https://github.io/", "https://two.github.io/"));
+    assert!(!same("https://one.co.uk/", "https://two.co.uk/"));
+    assert!(!same("https://site.test/", "https://ads.test/"));
+    assert!(!same("http://127.0.0.1/", "http://127.0.0.2/"));
+}
+
+#[test]
+fn a_playlist_of_a_hundred_thousand_addresses_is_cut_short() {
+    let long = format!("https://site.test/{}/a.m3u8", "x".repeat(8000));
+    let at = Url::parse(&long).unwrap();
+    let mut text = String::from("#EXTM3U\n");
+    let mut n = 0;
+    while text.len() < MAX_TEXT {
+        n += 1;
+        text.push_str(&format!(
+            "#EXT-X-MEDIA:URI=\"s{n}\"\n#EXT-X-STREAM-INF:RESOLUTION=1x{n}\n{n}\n"
+        ));
+    }
+    // Said after the last address taken, it still counts.
+    text.push_str("#EXT-X-SESSION-KEY:METHOD=SAMPLE-AES,URI=\"skd://1\"\n");
+    let Some(Playlist::Video(video, listed)) = read_playlist(&text, &at) else {
+        panic!()
+    };
+    assert_eq!(listed.len(), 2 * MAX_LISTED);
+    assert_eq!(video.qualities.len(), MAX_QUALITIES);
+    assert!(video.protected);
+    // An address too long to join others to.
+    let at = Url::parse(&format!("https://site.test/{}", "x".repeat(MAX_ADDRESS))).unwrap();
+    assert!(read_playlist(&text, &at).is_none());
 }
 
 #[test]
@@ -371,6 +424,7 @@ fn a_host_the_page_never_used_gets_nothing_of_the_page() {
             url: master,
             kind: Kind::Stream,
             cookies: Some("sid=1".into()),
+            referer: Some(format!("http://127.0.0.1:{port}/watch")),
             ..Default::default()
         }],
     );
@@ -395,12 +449,39 @@ fn a_host_the_page_never_used_gets_nothing_of_the_page() {
 #[test]
 fn a_page_on_the_web_cannot_name_an_address_on_this_network() {
     let lab = Lab::new();
-    let mut page = lab.page(&[("stream", "/hls/master.m3u8")]);
+    let mut page = lab.page(&[("stream", "/hls/master.m3u8"), ("file", "/gen/3M/film.mp4")]);
+    page["asks"][1]["fetched"] = false.into();
+    let film = lab.at("/gen/3M/film.mp4");
+    page["players"] = serde_json::json!([{"sources": [{"url": film, "label": "720p"}]}]);
     page["page"] = "https://site.test/watch".into();
     let found = lab.look(&page);
     assert!(lab.server.log().is_empty(), "nothing was asked");
-    // Offered unread, as the page's stream: Download video has the same rule.
-    assert_eq!(titles(&found, 0), ["Download this video"]);
+    assert_eq!(found["videos"], serde_json::json!([]), "nor offered");
+}
+
+/// Another site's frame asks for an address of the page's site, and the browser has that site's
+/// cookies: they are sent when the page asks, never when the frame does.
+#[test]
+fn a_foreign_frames_request_is_repeated_without_the_pages_cookies() {
+    let lab = Lab::new();
+    for (from, sent) in [
+        (lab.at("/page?hls=1"), true),
+        ("http://ads.test/".to_owned(), false),
+    ] {
+        let mut page = lab.page(&[("stream", "/hls/master.m3u8"), ("file", "/gen/3M/film.mp4")]);
+        page["asks"][1]["fetched"] = false.into();
+        for i in 0..2 {
+            page["asks"][i]["cookies"] = "sid=1".into();
+            page["asks"][i]["referer"] = from.clone().into();
+        }
+        let found = lab.look(&page);
+        let videos = found["videos"].as_array().unwrap();
+        assert_eq!(videos.len(), 2, "{found:#}");
+        // The browser's cookies go on to the download or not, as they went with the look.
+        for row in videos.iter().flat_map(|v| v["rows"].as_array().unwrap()) {
+            assert_eq!(row["take"]["cookies"] == "sid=1", sent, "{from}: {row}");
+        }
+    }
 }
 
 #[test]
@@ -427,6 +508,13 @@ fn a_row_tapped_becomes_the_command() {
             .unwrap()
             .contains("video_height")
     );
+    // The captions the sheet put in come back whole.
+    let captions = serde_json::json!([{"url": "https://cdn.test/en.vtt", "track": true}]);
+    let mut json = serde_json::to_value(&take).unwrap();
+    assert!(json.get("captions").is_none());
+    json["captions"] = captions.clone();
+    let back: Take = serde_json::from_value(json).unwrap();
+    assert_eq!(serde_json::Value::Array(back.captions), captions);
     let file = Take {
         stream: false,
         name: Some("a.mp4".into()),

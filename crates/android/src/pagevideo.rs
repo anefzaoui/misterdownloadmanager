@@ -5,6 +5,14 @@ use jni::objects::{JObject, JString};
 
 use crate::browser::{java, text};
 
+/// `work`, or None when it panicked: a page's notes and its servers' answers are any site's, and
+/// a panic that reached Java would end the app. The log says where, not what (no address).
+fn caught<T>(name: &str, work: impl FnOnce() -> T) -> Option<T> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(work))
+        .inspect_err(|_| log::error!("page videos: {name} panicked"))
+        .ok()
+}
+
 /// `PageVideoNative.texts()`: the sheet's own words, in the interface's language (JSON).
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_misterdownloadmanager_android_PageVideoNative_texts<'local>(
@@ -25,13 +33,15 @@ pub extern "system" fn Java_com_misterdownloadmanager_android_PageVideoNative_kn
 ) -> jni::sys::jint {
     env.with_env(|env| {
         let url = text(env, &url)?;
-        Ok::<_, jni::errors::Error>(i32::from(mdm_app::android::pagevideo::known(&url)))
+        let known = caught("known", || mdm_app::android::pagevideo::known(&url));
+        Ok::<_, jni::errors::Error>(i32::from(known.unwrap_or(false)))
     })
     .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
 }
 
-/// `PageVideoNative.find(json)`: the page's videos (JSON), null when its notes can't be read. It
-/// asks the page's servers: never on the main thread.
+/// `PageVideoNative.find(json)`: the page's videos (JSON), null when its notes can't be read (or
+/// the look failed: the page is then looked up as before). It asks the page's servers: never on
+/// the main thread.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_misterdownloadmanager_android_PageVideoNative_find<'local>(
     mut env: jni::EnvUnowned<'local>,
@@ -40,7 +50,8 @@ pub extern "system" fn Java_com_misterdownloadmanager_android_PageVideoNative_fi
 ) -> JString<'local> {
     env.with_env(|env| {
         let json = text(env, &json)?;
-        java(env, mdm_app::android::pagevideo::find(&json).ok())
+        let found = caught("find", || mdm_app::android::pagevideo::find(&json));
+        java(env, found.and_then(Result::ok))
     })
     .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
 }
@@ -54,7 +65,13 @@ pub extern "system" fn Java_com_misterdownloadmanager_android_PageVideoNative_ta
 ) -> JString<'local> {
     env.with_env(|env| {
         let json = text(env, &json)?;
-        java(env, mdm_app::android::pagevideo::take(&json).err())
+        let taken = caught("take", || mdm_app::android::pagevideo::take(&json));
+        java(
+            env,
+            taken
+                .unwrap_or_else(|| Err("MDM couldn't take it".into()))
+                .err(),
+        )
     })
     .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
 }

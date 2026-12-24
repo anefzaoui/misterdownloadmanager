@@ -115,7 +115,7 @@ internal class PageVideos(private val tab: BrowserTab) {
      * up as before.
      */
     fun show(screen: VideoScreen): Boolean {
-        val page = tab.url
+        val page = shown()
         if (!notes.found() || PageVideoNative.known(page) == 1) return false
         val k = screen.tokens
         val words = JSONObject(PageVideoNative.texts())
@@ -140,23 +140,42 @@ internal class PageVideos(private val tab: BrowserTab) {
         for (f in frames.values) runCatching { f.postMessage("look") }
         main.postDelayed({
             if (!dialog.isShowing) return@postDelayed
-            val json = describe(page)
-            Thread({
-                val found = PageVideoNative.find(json)
-                main.post { fill(screen, dialog, list, page, found) }
-            }, "page-videos").start()
+            captions { captions ->
+                if (!dialog.isShowing) return@captions
+                val json = describe(page)
+                Thread({
+                    val found = PageVideoNative.find(json)
+                    main.post { fill(screen, dialog, list, page, found, captions) }
+                }, "page-videos").start()
+            }
         }, ANSWER)
         return true
     }
 
-    /** What the page asked for, for the native side; each address with the cookies the browser has for it. */
+    /**
+     * The address of the page WebView has: `tab.url` is already the next one's while a slow page
+     * loads, and what was noted is this one's.
+     */
+    private fun shown(): String = tab.web?.url ?: tab.url
+
+    /**
+     * The captions of the page's player, to `then` on the main thread, for the video tapped:
+     * none yet. The tab's own (`BrowserTab.captions`) go here, and from the row's `captions` to
+     * the command in `Take::command` (crates/app/src/android/pagevideo.rs).
+     */
+    private fun captions(then: (JSONArray) -> Unit) = then(JSONArray())
+
+    /**
+     * What the page asked for, for the native side; each address with the cookies the browser has
+     * for it, unless its request didn't say who asked: whose they are to send is told there.
+     */
     private fun describe(page: String): String {
         val asks = JSONArray()
         for (a in notes.asks()) {
             asks.put(
                 JSONObject().put("url", a.url).put("kind", a.kind.name.lowercase(java.util.Locale.ROOT))
                     .put("referer", a.referer ?: JSONObject.NULL).put("origin", a.origin ?: JSONObject.NULL)
-                    .put("cookies", tab.cookies(a.url) ?: JSONObject.NULL)
+                    .put("cookies", a.referer?.let { tab.cookies(a.url) } ?: JSONObject.NULL)
                     .put("fetched", a.fetched).put("claimed", a.claimed),
             )
         }
@@ -174,11 +193,11 @@ internal class PageVideos(private val tab: BrowserTab) {
             .toString()
     }
 
-    private fun fill(screen: VideoScreen, dialog: Dialog, list: LinearLayout, page: String, found: String?) {
+    private fun fill(screen: VideoScreen, dialog: Dialog, list: LinearLayout, page: String, found: String?, captions: JSONArray) {
         // Closed meanwhile, its screen gone, or the page left: nothing opens by itself.
         if (!dialog.isShowing || !list.isAttachedToWindow) return
         val videos = objects(found?.let { JSONObject(it).optJSONArray("videos") })
-        val here = tab.url.substringBefore('#') == page.substringBefore('#') && tab.screen === screen
+        val here = shown().substringBefore('#') == page.substringBefore('#') && tab.screen === screen
         if (!here || videos.isEmpty()) {
             dialog.dismiss()
             if (here) screen.byPage(tab)
@@ -204,7 +223,7 @@ internal class PageVideos(private val tab: BrowserTab) {
                 val detail = if (r.isNull("detail")) null else r.optString("detail")
                 list.addView(k.row(if (stream) Glyph.Kind.VIDEO else Glyph.Kind.DOWNLOAD, label, detail, null) {
                     dialog.dismiss()
-                    val why = PageVideoNative.take(take.toString())
+                    val why = PageVideoNative.take(take.put("captions", captions).toString())
                     if (why != null) screen.say(why) else if (stream) screen.front() else screen.started(title)
                 }.apply { contentDescription = listOfNotNull(label, detail, title).joinToString(", ") }, k.matchWrap())
             }

@@ -141,6 +141,10 @@ RULES = [
     # phonebrowser.rs' tests check every text the browser's Kotlin side shows is translated.
     Rule("android/app/src/main/java/com/misterdownloadmanager/android/*.kt", crates=("mdm-app",),
          flags=("android", "phone-shots"), why="phonebrowser.rs' tests read the browser's texts"),
+    Rule("android/app/src/full/java/com/misterdownloadmanager/android/*.kt", crates=("mdm-app",),
+         flags=("android", "phone-shots"), why="phonebrowser.rs' tests read the full edition's texts too"),
+    Rule("android/app/src/play/java/com/misterdownloadmanager/android/*.kt", crates=("mdm-app",),
+         flags=("android", "phone-shots"), why="phonebrowser.rs' tests read the Play edition's texts too"),
     Rule("android/**", flags=("android", "phone-shots"), why="the Android project",
          unless=("**/*.md",)),
     Rule("tools/android/**", flags=("android",), why="the Android build tools"),

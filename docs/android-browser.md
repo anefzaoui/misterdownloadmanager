@@ -69,8 +69,10 @@ What it does and doesn't do:
 - **Nothing is asked before you tap.** While you browse, MDM only notes the addresses the page
   loads, and forgets them with the page. After the tap it reads those playlists again, and the
   first byte of those files for their size.
-- **The page's cookies stay on its own site**, and its referrer goes only to servers the page
-  itself used.
+- **The page's cookies stay on its own site**, and go only with what that site asked for itself,
+  not with what another site's frame in the page did. The page's referrer goes only to servers the
+  page itself used.
+- **Addresses on your own network**, named by a page on the web, aren't offered.
 - **Protected videos are refused.** A video under DRM, as film services use, is listed with that
   said and nothing to tap. MDM doesn't work around it.
 - **Advertisements and tiny clips are left out**: what the ad blocker stops, a short film beside a

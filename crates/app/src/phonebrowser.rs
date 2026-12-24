@@ -965,11 +965,13 @@ mod tests {
     /// browser's words, so it is translated: a text missing here shows in English.
     #[test]
     fn every_text_the_browser_shows_is_listed() {
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../android/app/src");
-        let dirs = ["main", "full", "play"].map(|edition| {
-            dir.join(edition)
-                .join("java/com/misterdownloadmanager/android")
-        });
+        // Whole paths: tools/ci's tests find from them what these tests read.
+        let dirs = [
+            "../../android/app/src/main/java/com/misterdownloadmanager/android",
+            "../../android/app/src/full/java/com/misterdownloadmanager/android",
+            "../../android/app/src/play/java/com/misterdownloadmanager/android",
+        ]
+        .map(|d| std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(d));
         let json: serde_json::Value = serde_json::from_str(&texts_json()).unwrap();
         let listed = json.as_object().unwrap();
         let mut missing = Vec::new();
