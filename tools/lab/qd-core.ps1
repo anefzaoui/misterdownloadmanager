@@ -282,6 +282,7 @@ public static class QD {
   Start-Sleep 4; Shot $app.Id $m "$pre-drag-mark"
   Start-Sleep 9; Shot $app.Id $m "$pre-dropped"
   $rows = Get-Rows "$pre-2"
+  & $Exe /show "pointer:m:600,420"; Start-Sleep 2
   & $Exe /show "select:3"; Start-Sleep 1
   & $Exe /show context; Start-Sleep 3
   Shot $app.Id "" "$pre-context" -All
@@ -290,12 +291,12 @@ public static class QD {
   Shot $app.Id "" "$pre-arrange" -All
   Close-Ours $app.Id "misterdownloadmanager menu*"; Start-Sleep 1
   # File Name's title: sorted by it, then a drag that can't land.
-  $hy = $rows[0].y - 10
-  & $Exe /show "pointer:m:$($rows[0].x),$hy;w:200;d:$($rows[0].x),$hy;w:100;u:$($rows[0].x),$hy"
+  $hy = $rows[0].y - 12; $hx = if ($Lang -eq "ar") { $rows[0].x - 50 } else { $rows[0].x + 50 }
+  & $Exe /show "pointer:m:$hx,$hy;w:300;d:$hx,$hy;w:200;u:$hx,$hy;w:200;m:600,420"
   Start-Sleep 3
   $rows = Get-Rows "$pre-3"
   Send-Drag $rows 5 1 9000
-  Start-Sleep 4; Shot $app.Id $m "$pre-sorted-tip"
+  Start-Sleep 4; Shot $app.Id "" "$pre-sorted-tip" -All
   Start-Sleep 8
   & $Exe /show shortcuts; Start-Sleep 3
   $t = @(Titles $app.Id | Where-Object { $_ -ne $m })[0]
