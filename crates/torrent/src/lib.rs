@@ -3337,94 +3337,84 @@ mod tests {
         seed.stop().await;
     }
 
-    /// #2738: an address whose peers send wrong data is banned by itself, for the torrent it was
-    /// caught in, and the torrent goes on to the end from the good one, which isn't. The peers
-    /// at one address are three, so the third bad piece needn't wait for a peer to be asked
-    /// again. Not on macOS, where 127.0.0.2 isn't there.
+    /// #2738: an address that sends wrong data for three torrents is banned by itself, and each
+    /// goes on to the end from the good peer, which isn't. The good one comes to each torrent
+    /// only once the bad one's piece failed, so three bad pieces are certain. Not on macOS,
+    /// where 127.0.0.2 isn't there.
     #[cfg(not(target_os = "macos"))]
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn peers_sending_wrong_data_are_banned_by_themselves() {
+    async fn an_address_sending_wrong_data_is_banned_by_itself() {
         let tmp = tempfile::tempdir().unwrap();
-        let (source, copy) = (tmp.path().join("source"), tmp.path().join("copy"));
-        for dir in [&source, &copy] {
-            std::fs::create_dir_all(dir).unwrap();
-            let data: Vec<u8> = (0..1_500_000u32).map(|n| (n % 251) as u8).collect();
-            std::fs::write(dir.join("a.bin"), data).unwrap();
-            std::fs::write(dir.join("b.bin"), vec![5u8; 50_000]).unwrap();
-        }
-        let bytes = make_torrent(&source).await;
-        let seeding = async |state: &str, ip: [u8; 4], from: &Path| {
-            let t = Torrents::start(Config {
-                listen_ip: Some(IpAddr::from(ip)),
+        let bad_ip = IpAddr::from([127, 0, 0, 2]);
+        let start = async |state: &str, listen_ip: Option<IpAddr>| {
+            Torrents::start(Config {
+                listen_ip,
                 ..offline(&tmp.path().join(state))
             })
             .await
-            .unwrap();
-            let hash = t.add(&bytes, from, None, Vec::new(), false).await.unwrap();
-            until("it has it all", 30, || {
-                t.stats(&hash).is_ok_and(|s| s.phase == Phase::Finished)
+            .unwrap()
+        };
+        let good = start("good", None).await;
+        let bad = start("bad", Some(bad_ip)).await;
+        let t = start("one", None).await;
+        let finished =
+            |t: &Torrents, hash: &str| t.stats(hash).is_ok_and(|s| s.phase == Phase::Finished);
+
+        let mut hashes = Vec::new();
+        for n in 1..=3u8 {
+            let at = |what: &str| tmp.path().join(format!("{what}{n}"));
+            let (source, copy, out) = (at("source"), at("copy"), at("out"));
+            for dir in [&source, &copy] {
+                std::fs::create_dir_all(dir).unwrap();
+                std::fs::write(dir.join("a.bin"), vec![n; 300_000]).unwrap();
+                std::fs::write(dir.join("b.bin"), vec![n + 10; 50_000]).unwrap();
+            }
+            let bytes = make_torrent(&source).await;
+            let hash = bad
+                .add(&bytes, &copy, None, Vec::new(), false)
+                .await
+                .unwrap();
+            until("the bad peer has it all", 30, || finished(&bad, &hash)).await;
+            // Checked, and wrong from now on.
+            for (name, size) in [("a.bin", 300_000), ("b.bin", 50_000)] {
+                use std::io::Write;
+                std::fs::OpenOptions::new()
+                    .write(true)
+                    .open(copy.join(name))
+                    .unwrap()
+                    .write_all(&vec![0xA5u8; size])
+                    .unwrap();
+            }
+
+            let from = vec![bad.listen_addr().unwrap()];
+            t.add(&bytes, &out, None, from, false).await.unwrap();
+            // Its piece fails its check, and it is let go (to be asked again much later).
+            until("a bad piece came", 30, || {
+                t.stats(&hash)
+                    .is_ok_and(|s| s.fetched >= 16 * 1024 && s.peers_live == 0)
             })
             .await;
-            t
-        };
-        let good = seeding("good", [127, 0, 0, 1], &source).await;
-        let mut bad = Vec::new();
-        for state in ["bad0", "bad1", "bad2"] {
-            bad.push(seeding(state, [127, 0, 0, 2], &copy).await);
-        }
-        // Checked, and wrong from now on.
-        for (name, size) in [("a.bin", 1_500_000), ("b.bin", 50_000)] {
-            use std::io::Write;
-            std::fs::OpenOptions::new()
-                .write(true)
-                .open(copy.join(name))
-                .unwrap()
-                .write_all(&vec![0xA5u8; size])
-                .unwrap();
-        }
-        // A piece a second, until each of the others has sent something.
-        good.set_upload_limit(Some(16 * 1024));
 
-        let t = Torrents::start(offline(&tmp.path().join("one")))
-            .await
-            .unwrap();
-        let out = tmp.path().join("out");
-        let peers = bad
-            .iter()
-            .chain([&good])
-            .map(|p| p.listen_addr().unwrap())
-            .collect();
-        let hash = t.add(&bytes, &out, None, peers, false).await.unwrap();
-        until("the bad peers send", 60, || {
-            bad.iter()
-                .all(|p| p.stats(&hash).is_ok_and(|s| s.uploaded >= 16 * 1024))
-        })
-        .await;
-        good.set_upload_limit(None);
-        until("it finishes from the good peer", 60, || {
-            t.stats(&hash).is_ok_and(|s| s.phase == Phase::Finished)
-        })
-        .await;
-        assert_eq!(
-            std::fs::read(out.join("a.bin")).unwrap(),
-            std::fs::read(source.join("a.bin")).unwrap()
-        );
-        let ip = IpAddr::from([127, 0, 0, 2]);
-        assert_eq!(t.auto_banned(), [ip]);
-        assert_eq!(
-            t.take_auto_bans(),
-            [AutoBan {
-                ip,
-                hash: hash.clone()
-            }]
-        );
-        assert!(!t.may_ask(bad[0].listen_addr().unwrap()));
-        assert!(t.may_ask(good.listen_addr().unwrap()));
+            let to = vec![t.listen_addr().unwrap()];
+            good.add(&bytes, &source, None, to, false).await.unwrap();
+            until("it finishes from the good peer", 60, || finished(&t, &hash)).await;
+            assert_eq!(
+                std::fs::read(out.join("a.bin")).unwrap(),
+                std::fs::read(source.join("a.bin")).unwrap()
+            );
+            hashes.push(hash);
+        }
+
+        assert_eq!(t.auto_banned(), [bad_ip]);
+        let told = t.take_auto_bans();
+        assert_eq!(told.len(), 1);
+        assert!(told[0].ip == bad_ip && hashes.contains(&told[0].hash));
+        let (bad_at, good_at) = (bad.listen_addr().unwrap(), good.listen_addr().unwrap());
+        assert!(!t.may_ask(bad_at) && t.may_ask(good_at));
         t.lift_auto_banned();
-        assert!(t.auto_banned().is_empty());
-        assert!(t.may_ask(bad[0].listen_addr().unwrap()));
-        for p in bad.iter().chain([&good, &t]) {
-            p.stop().await;
+        assert!(t.auto_banned().is_empty() && t.may_ask(bad_at));
+        for session in [&t, &good, &bad] {
+            session.stop().await;
         }
     }
 
