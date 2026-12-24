@@ -246,8 +246,9 @@ fn pinterest(host: &str) -> bool {
     }
 }
 
-/// Whether the gallery page `url` is one picture's: a Pinterest pin. Its file goes right into the
-/// folder chosen, not into one of its own (#2730). A pin's related ones (`#related`) are many.
+/// Whether the gallery page `url` is one picture's: a Pinterest pin. When its file comes alone it
+/// goes right into the folder chosen, not into one of its own (#2730); a story or a carousel pin
+/// has several, which keep their folder. A pin's related ones (`#related`) are many.
 pub fn is_one_picture(url: &Url) -> bool {
     let host = url.host_str().unwrap_or_default().to_ascii_lowercase();
     is_gallery_page(url)

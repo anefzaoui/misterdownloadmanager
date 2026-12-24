@@ -1115,15 +1115,12 @@ impl Claims {
     }
 }
 
-/// What one row claims on the disk: the files of a torrent with a record, those of a picture
-/// saved in a folder that isn't its own (#2730), else its path.
+/// What one row claims on the disk: the files of a torrent with a record, else its path.
 fn item_claims(item: &Item, paths: &mut Vec<PathBuf>) {
     if let Some(spec) = &item.torrent
         && let Some(owner) = &spec.ownership
     {
         paths.extend(owner.paths(&spec.folder, &item.dest));
-    } else if item.gallery.as_ref().is_some_and(|g| g.one) {
-        paths.extend(item.written_files.iter().flatten().cloned());
     } else if !item.dest.as_os_str().is_empty() {
         paths.push(item.dest.clone());
     }
@@ -11439,7 +11436,9 @@ impl App {
     /// own.
     fn add_gallery(&mut self, add: crate::gallerydlg::GalleryAdd) {
         let preexisting = crate::deferred_rename::folder_has_any_entries(&add.folder);
-        let one = mdm_tools::pages::is_one_picture(&add.page);
+        // One picture comes out of the folder made for it (#2730): never out of one that was
+        // there with something in it.
+        let one = !preexisting && mdm_tools::pages::is_one_picture(&add.page);
         let id = self.push_item(
             add.page,
             add.folder,
@@ -11453,13 +11452,11 @@ impl App {
         );
         if let Some(item) = self.items.last_mut() {
             item.file_name = add.name;
-            // One picture goes into a folder that isn't its own (#2730), even one empty now:
-            // never renamed with it.
-            item.preexisting_folder = preexisting || one;
             item.gallery = Some(model::GallerySpec {
                 limit: add.limit,
                 one,
             });
+            item.preexisting_folder = preexisting;
         }
         self.selection.set(id);
         if add.start_now {
@@ -11553,6 +11550,7 @@ impl App {
         let ask = mdm_tools::gallery::Ask {
             limit: spec.limit,
             rate,
+            one: spec.one,
         };
         let started = mdm_tools::gallery::GalleryJob::start(
             &tool,
@@ -26965,6 +26963,21 @@ mod mark_hook_tests {
     }
 }
 
+/// A Pinterest pin whose picture is at `picture` now, as [`Item::poll`] leaves it (#2730).
+#[cfg(test)]
+fn finished_pin(id: u64, picture: &std::path::Path) -> Item {
+    let page = "https://www.pinterest.com/pin/1/".parse().unwrap();
+    let mut item = Item::new(id, page, picture.to_owned(), Category::General);
+    item.gallery = Some(model::GallerySpec {
+        limit: None,
+        one: true,
+    });
+    item.status = Status::Complete;
+    item.context.cookies = Some("signed=in".into());
+    item.becomes_picture("https://i.pinimg.com/originals/1.jpg".parse().unwrap());
+    item
+}
+
 #[cfg(test)]
 mod deferred_rename_guard_tests {
     use super::*;
@@ -27094,44 +27107,6 @@ mod deferred_rename_guard_tests {
             deferred_rename_disabled_reason_with(&moved_item, &downloads, &settings, &rss, &items),
             None
         );
-    }
-
-    /// #2730: a pin's picture is saved right in Save to. That folder isn't the download's: it
-    /// can't be renamed with it, even when it was empty, and another download's files there stay
-    /// free to go with that one; only the picture is claimed.
-    #[test]
-    fn a_pins_folder_is_not_its_own() {
-        let dir = tempfile::tempdir().unwrap();
-        let save_to = dir.path().join("Pictures");
-        std::fs::create_dir_all(&save_to).unwrap();
-        let mut pin = test_item(1, save_to.clone());
-        pin.gallery = Some(model::GallerySpec {
-            limit: None,
-            one: true,
-        });
-        pin.preexisting_folder = true;
-        assert!(
-            deferred_rename_disabled_reason_with(
-                &pin,
-                dir.path(),
-                &Settings::default(),
-                &crate::rss::Store::default(),
-                &[],
-            )
-            .is_some()
-        );
-        let claims = |item: &Item| {
-            let mut paths = Vec::new();
-            item_claims(item, &mut paths);
-            paths
-        };
-        assert!(claims(&pin).is_empty());
-        let picture = save_to.join("pinterest_1.jpg");
-        pin.written_files = Some(vec![picture.clone()]);
-        assert_eq!(claims(&pin), [picture]);
-        // A gallery's own folder is claimed whole, as before.
-        pin.gallery = Some(Default::default());
-        assert_eq!(claims(&pin), [save_to]);
     }
 
     #[test]
@@ -31253,6 +31228,28 @@ mod delete_tests {
         assert!(files.iter().all(|f| f.exists()));
     }
 
+    /// #2730: a finished pin is its picture's file, an ordinary download in Save to: every
+    /// command works on that file, and deleting it leaves the strangers' files and the folder.
+    #[test]
+    fn a_finished_pin_is_only_its_picture() {
+        let dir = tempfile::tempdir().unwrap();
+        let picture = dir.path().join("pinterest_1.jpg");
+        let strangers = [dir.path().join("letter.txt"), dir.path().join("photos")];
+        std::fs::write(&picture, b"picture").unwrap();
+        std::fs::write(&strangers[0], b"mine").unwrap();
+        std::fs::create_dir_all(&strangers[1]).unwrap();
+        let pin = finished_pin(1, &picture);
+        assert!(pin.engine_file() && pin.move_refused().is_none());
+        assert!(!crate::deferred_rename::is_folder_target(&pin));
+
+        let mut app = app_from_052(vec![pin], false);
+        app.run(Cmd::RemoveWithFiles, Some(1), &egui::Context::default());
+        app.confirmed_delete(true, false);
+        assert!(app.deleter.finish(Duration::from_secs(10)));
+        assert!(!picture.exists());
+        assert!(strangers.iter().all(|s| s.exists()));
+    }
+
     #[test]
     fn delete_with_files_leaves_unrelated_files_beside_split_video() {
         let dir = tempfile::tempdir().unwrap();
@@ -31865,6 +31862,33 @@ mod move_unfinished_tests {
         assert_eq!(get(&app, 2).dest, elsewhere, "changed meanwhile: kept");
         assert_eq!(std::fs::read(dst.join("a.bin")).unwrap(), b"a");
         assert_eq!(std::fs::read(dst.join("b.bin")).unwrap(), b"b");
+    }
+
+    /// #2730: Move/Rename and Move many on a finished pin move its picture, never the folder it
+    /// was saved in or a stranger's file there.
+    #[test]
+    fn a_finished_pin_moves_and_is_renamed_as_one_file() {
+        let _saves = saving();
+        let dir = tempfile::tempdir().unwrap();
+        let (save_to, other) = (dir.path().join("Pictures"), dir.path().join("Other"));
+        std::fs::create_dir_all(&save_to).unwrap();
+        std::fs::create_dir_all(&other).unwrap();
+        let picture = save_to.join("pinterest_1.jpg");
+        std::fs::write(&picture, b"picture").unwrap();
+        std::fs::write(save_to.join("letter.txt"), b"mine").unwrap();
+        let mut app = app_with(vec![finished_pin(1, &picture)]);
+        app.start_move(1, save_to.join("renamed.jpg"));
+        until_all_moved(&mut app);
+        assert_eq!(get(&app, 1).dest, save_to.join("renamed.jpg"));
+        app.move_many_to(vec![1], other.clone());
+        until_all_moved(&mut app);
+        assert_eq!(get(&app, 1).dest, other.join("renamed.jpg"));
+        assert_eq!(
+            std::fs::read(other.join("renamed.jpg")).unwrap(),
+            b"picture"
+        );
+        assert_eq!(std::fs::read(save_to.join("letter.txt")).unwrap(), b"mine");
+        assert_eq!(std::fs::read_dir(&save_to).unwrap().count(), 1);
     }
 
     #[test]
