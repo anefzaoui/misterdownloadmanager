@@ -7,6 +7,7 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
 use anyhow::Context;
+use mdm_tools::ownfiles::{OwnFile, all_own, found};
 use mdm_tools::video::{Progress, State, SubReason};
 use serde_json::{Value, json};
 
@@ -84,8 +85,8 @@ pub(crate) struct Item {
 impl Item {
     fn name(&self) -> String {
         match &self.title {
-            Some(t) => format!("{}  {t}", self.url),
-            None => self.url.clone(),
+            Some(t) => format!("{}  {}", shown(&self.url), shown(t)),
+            None => shown(&self.url),
         }
     }
 
@@ -94,9 +95,16 @@ impl Item {
     }
 }
 
+/// A site's text as a terminal may show it: no control characters, which could move its cursor,
+/// recolour it or hide what stands before.
+pub(crate) fn shown(text: &str) -> String {
+    let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    mdm_engine::naming::clean_display_text(&line, 1000)
+}
+
 /// `item`, and `why` in brackets.
 fn named(item: &Item, why: Option<&str>) -> String {
-    let why = why.map_or(String::new(), |w| format!("  ({w})"));
+    let why = why.map_or(String::new(), |w| format!("  ({})", shown(w)));
     format!("{}{why}", item.name())
 }
 
@@ -108,8 +116,9 @@ pub(crate) enum Ended {
         side_files: Vec<PathBuf>,
         problems: Vec<mdm_tools::video::SubProblem>,
     },
-    /// Saved by an earlier run of the same command, and still there.
-    AlreadySaved(PathBuf),
+    /// Saved by an earlier run of the same command, and still there; and what still didn't come
+    /// with it, when this run asked for that alone.
+    AlreadySaved(PathBuf, Option<String>),
     /// It has none of those asked for; why, when more is known.
     NoSubtitles(Option<String>),
     Failed(String),
@@ -151,6 +160,16 @@ pub(crate) fn why(s: &mdm_tools::video::SubProblem) -> String {
     }
 }
 
+/// The languages that didn't come, and why, in words.
+pub(crate) fn missing(problems: &[mdm_tools::video::SubProblem]) -> Option<String> {
+    let of: Vec<String> = problems
+        .iter()
+        .filter(|p| !p.beside)
+        .map(|p| format!("{} ({}): {}", p.name, p.code, why(p)))
+        .collect();
+    (!of.is_empty()).then(|| of.join("; "))
+}
+
 /// The languages the site refused, as `--json` gives them.
 pub(crate) fn problems_json(problems: &[mdm_tools::video::SubProblem]) -> Vec<Value> {
     problems
@@ -163,6 +182,9 @@ pub(crate) fn problems_json(problems: &[mdm_tools::video::SubProblem]) -> Vec<Va
 #[derive(Default)]
 pub(crate) struct Tally {
     json: bool,
+    /// Subtitles alone are asked for: a language refused is then part of what was asked. Beside
+    /// a video it is said, and the video counts as saved.
+    subs_only: bool,
     /// How many there are.
     of: usize,
     said: usize,
@@ -177,10 +199,41 @@ pub(crate) struct Tally {
     left_out: Vec<Item>,
 }
 
+/// The languages of [`Short`] asked for alone, their download ended so: what came is saved now,
+/// and else the video is as it was.
+pub(crate) fn ended_short(ended: Ended, short: &Short) -> Ended {
+    let video = short.files.first().cloned().unwrap_or_default();
+    match ended {
+        Ended::Saved {
+            path,
+            side_files,
+            problems,
+        } => {
+            let mut new = std::iter::once(path)
+                .chain(side_files)
+                .filter(|f| !short.files.contains(f));
+            match new.next() {
+                Some(path) => Ended::Saved {
+                    path,
+                    side_files: new.collect(),
+                    problems,
+                },
+                None => Ended::AlreadySaved(video, missing(&problems)),
+            }
+        }
+        Ended::Failed(e) | Ended::NoSubtitles(Some(e)) => {
+            Ended::AlreadySaved(video, Some(format!("{}: {e}", short.missing.join(", "))))
+        }
+        // It has them no more.
+        _ => Ended::AlreadySaved(video, None),
+    }
+}
+
 impl Tally {
-    pub(crate) fn new(json: bool, of: usize) -> Self {
+    pub(crate) fn new(json: bool, subs_only: bool, of: usize) -> Self {
         Tally {
             json,
+            subs_only,
             of,
             ..Default::default()
         }
@@ -212,9 +265,9 @@ impl Tally {
                 }),
                 Some(format!("{at} saved {}", path.display())),
             ),
-            Ended::AlreadySaved(path) => (
+            Ended::AlreadySaved(path, missing) => (
                 "skipped",
-                json!({ "path": path }),
+                json!({ "path": path, "error": missing }),
                 Some(format!("{at} already saved: {}", path.display())),
             ),
             Ended::NoSubtitles(why) => (
@@ -226,11 +279,11 @@ impl Tally {
                 )),
             ),
             Ended::Failed(e) => {
-                let name = item.title.as_deref().unwrap_or(&item.url);
+                let name = shown(item.title.as_deref().unwrap_or(&item.url));
                 (
                     "failed",
                     json!({ "error": e }),
-                    Some(format!("{at} failed: {name} ({e})")),
+                    Some(format!("{at} failed: {name} ({})", shown(e))),
                 )
             }
             // Named at the end, together.
@@ -258,16 +311,16 @@ impl Tally {
                         println!("{at} saved {}", f.display());
                     }
                 }
-                let refused: Vec<String> = problems
-                    .iter()
-                    .filter(|p| !p.beside)
-                    .map(|p| format!("{} ({}): {}", p.name, p.code, why(p)))
-                    .collect();
-                if !refused.is_empty() {
-                    self.incomplete.push((item, refused.join("; ")));
+                if let Some(refused) = missing(&problems) {
+                    self.incomplete.push((item, refused));
                 }
             }
-            Ended::AlreadySaved(_) => self.already += 1,
+            Ended::AlreadySaved(_, missing) => {
+                self.already += 1;
+                if let Some(refused) = missing {
+                    self.incomplete.push((item, refused));
+                }
+            }
             Ended::NoSubtitles(why) => self.without.push((item, why)),
             Ended::Failed(e) => self.failed.push((item, e)),
             Ended::NotTried => self.not_tried.push(item),
@@ -309,8 +362,12 @@ impl Tally {
         } else {
             print!("{}", self.words());
         }
-        let short =
-            self.without.len() + self.failed.len() + self.not_tried.len() + self.incomplete.len();
+        let incomplete = if self.subs_only {
+            self.incomplete.len()
+        } else {
+            0
+        };
+        let short = self.without.len() + self.failed.len() + self.not_tried.len() + incomplete;
         match (short, self.saved + self.already) {
             (0, _) => Ok(()),
             (_, 0) => anyhow::bail!(Reported),
@@ -348,7 +405,8 @@ impl Tally {
                 .collect(),
         );
         part("Failed", whys(&self.failed));
-        part("Saved without a language", whys(&self.incomplete));
+        let without = "Saved without a language the site refused; run the same command again later";
+        part(without, whys(&self.incomplete));
         part(
             "Not tried, as the site refuses more for now; run the same command again later",
             self.not_tried.iter().map(Item::name).collect(),
@@ -375,6 +433,9 @@ pub(crate) struct Saved {
     names: HashMap<String, String>,
     /// The file's last line was cut short by a stop: the next one starts below it.
     cut: bool,
+    /// Held while this run saves into the folder: two lists at once would give two videos of one
+    /// title one name.
+    _lock: Option<std::fs::File>,
 }
 
 /// What [`Saved`] knows of a page.
@@ -384,80 +445,45 @@ struct Page {
     /// Its files, once it was saved whole.
     files: Option<Vec<String>>,
     /// Until then: what there was of it when last noted.
-    begun: Vec<Begun>,
+    begun: Vec<OwnFile>,
+    /// The languages the site refused: saved without them, and they alone are asked for again.
+    missing: Vec<String>,
 }
 
-/// A file of a video not saved whole yet. A finished one (a language's subtitles) is known again
-/// by its size and time; one still being written by its name alone.
+/// A video saved without some of its subtitles.
 #[derive(Clone, Debug, PartialEq)]
-struct Begun {
-    file: String,
-    /// Its size, and when it was written (milliseconds since 1970).
-    finished: Option<(u64, u64)>,
+pub(crate) struct Short {
+    pub name: String,
+    pub files: Vec<PathBuf>,
+    pub missing: Vec<String>,
 }
 
-impl Begun {
-    fn to_json(&self) -> Value {
-        let (size, time) = self.finished.unzip();
-        json!({ "file": self.file, "size": size, "time": time })
+/// How [`Saved`]'s file is written once the command is stopped: what the video under way has.
+type LastNote = Box<dyn Fn() + Send>;
+static LAST_NOTE: std::sync::Mutex<Option<LastNote>> = std::sync::Mutex::new(None);
+
+/// The command is ending: the list goes on to no other video.
+static STOPPING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub(crate) fn stopping() -> bool {
+    STOPPING.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// The command was stopped (Ctrl+C): the video under way is stopped and noted as it is, so that
+/// the next run goes on from it.
+pub(crate) fn note_last() {
+    STOPPING.store(true, std::sync::atomic::Ordering::Relaxed);
+    if let Ok(mut last) = LAST_NOTE.lock()
+        && let Some(note) = last.take()
+    {
+        note();
     }
+}
 
-    fn of_json(v: &Value) -> Option<Begun> {
-        Some(Begun {
-            file: v["file"].as_str()?.to_owned(),
-            finished: v["size"].as_u64().zip(v["time"].as_u64()),
-        })
+fn set_last_note(note: Option<LastNote>) {
+    if let Ok(mut last) = LAST_NOTE.lock() {
+        *last = note;
     }
-}
-
-/// The files in `folder` that a video saved as `name` writes or would take for its own: those an
-/// unfinished run leaves, and the finished ones. Not every `<name>.*`: "Talk 1" is not the start
-/// of "Talk 1.5 live".
-fn files_of(folder: &Path, name: &str) -> Vec<Begun> {
-    let working = mdm_tools::video::own_files(folder, name, false);
-    let outputs = mdm_tools::video::own_files(folder, name, true);
-    let prefix = format!("{}.", name.to_lowercase());
-    let entries = std::fs::read_dir(folder).into_iter().flatten().flatten();
-    let mut found: Vec<Begun> = entries
-        .filter_map(|e| {
-            let file = e.file_name().to_string_lossy().into_owned();
-            let lower = file.to_lowercase();
-            let rest = lower.strip_prefix(&prefix)?;
-            let path = e.path();
-            if working.contains(&path) {
-                return Some(Begun {
-                    file,
-                    finished: None,
-                });
-            }
-            if rest.contains('.') && !outputs.contains(&path) {
-                return None;
-            }
-            // Asked of the file, not of the folder's list, which Windows brings up to date late.
-            let meta = std::fs::metadata(&path).ok()?;
-            let time = meta.modified().ok()?.duration_since(std::time::UNIX_EPOCH);
-            let time = time.map_or(0, |t| t.as_millis() as u64);
-            Some(Begun {
-                file,
-                finished: Some((meta.len(), time)),
-            })
-        })
-        .collect();
-    found.sort_by(|a, b| a.file.cmp(&b.file));
-    found
-}
-
-/// Whether all that is there now (`now`) is what the video itself had begun (`begun`): each
-/// finished file as it left it; and of the unfinished ones at least one it had, since MDM gives
-/// no other video a name that has files.
-fn all_its_own(now: &[Begun], begun: &[Begun]) -> bool {
-    let unfinished = |b: &&Begun| b.finished.is_none();
-    let finished_known = now
-        .iter()
-        .filter(|b| b.finished.is_some())
-        .all(|b| begun.contains(b));
-    let mut parts = now.iter().filter(unfinished).peekable();
-    finished_known && (parts.peek().is_none() || parts.any(|b| begun.contains(b)))
 }
 
 /// The file of [`Saved`] in the data folder.
@@ -465,13 +491,84 @@ const SAVED_FILE: &str = "video-lists.jsonl";
 /// Past this many lines, only the newest half is kept.
 const SAVED_LINES: usize = 100_000;
 
+/// A folder's lock files, in the data folder.
+const LOCKS: &str = "video-lists";
+
+/// `folder` held by this run ([`Saved`]'s lock) until its file closes, however the run ends. None:
+/// this system has no such locks, or the data folder can't be written.
+fn lock_folder(locks: &Path, folder: &str) -> anyhow::Result<Option<std::fs::File>> {
+    use std::hash::{Hash, Hasher};
+    // The same for every run of this build; two builds at once are told apart at worst.
+    let mut hash = std::hash::DefaultHasher::new();
+    if cfg!(windows) {
+        folder.to_lowercase().hash(&mut hash);
+    } else {
+        folder.hash(&mut hash);
+    }
+    let path = locks.join(format!("{:016x}.lock", hash.finish()));
+    let file = std::fs::create_dir_all(locks).and_then(|()| {
+        std::fs::OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(path)
+    });
+    let Ok(file) = file else { return Ok(None) };
+    match file.try_lock() {
+        Ok(()) => Ok(Some(file)),
+        Err(std::fs::TryLockError::WouldBlock) => anyhow::bail!(
+            "another list is being saved into {folder}: run this one once that has ended, or \
+             choose another folder (-o)"
+        ),
+        Err(std::fs::TryLockError::Error(_)) => Ok(None),
+    }
+}
+
+/// A line of [`Saved`]'s file.
+fn line(
+    folder: &str,
+    want: &str,
+    page: &str,
+    name: &str,
+    files: Option<&[String]>,
+    begun: &[OwnFile],
+    missing: &[String],
+) -> Value {
+    json!({
+        "folder": folder, "want": want, "page": page, "name": name, "files": files,
+        "begun": begun, "missing": missing,
+    })
+}
+
+fn append(file: &Path, text: &str) -> std::io::Result<()> {
+    if let Some(dir) = file.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(file)?
+        .write_all(text.as_bytes())
+}
+
 impl Saved {
-    pub(crate) fn open(data: Option<PathBuf>, folder: &Path, want: String) -> Saved {
+    /// An error while another list is being saved into `folder`.
+    pub(crate) fn open(
+        data: Option<PathBuf>,
+        folder: &Path,
+        want: String,
+    ) -> anyhow::Result<Saved> {
+        let folder = mdm_tools::workdir::absolute(folder)
+            .to_string_lossy()
+            .into_owned();
+        let lock = match &data {
+            Some(d) => lock_folder(&d.join(LOCKS), &folder)?,
+            None => None,
+        };
         let mut saved = Saved {
+            _lock: lock,
             file: data.map(|d| d.join(SAVED_FILE)),
-            folder: mdm_tools::workdir::absolute(folder)
-                .to_string_lossy()
-                .into_owned(),
+            folder,
             want,
             pages: HashMap::new(),
             names: HashMap::new(),
@@ -503,9 +600,15 @@ impl Saved {
                         .filter_map(|f| f.as_str().map(str::to_owned))
                         .collect()
                 });
-                let begun = v["begun"].as_array().into_iter().flatten();
-                let begun = begun.filter_map(Begun::of_json).collect();
-                saved.pages.insert(page, Page { name, files, begun });
+                let begun = serde_json::from_value(v["begun"].clone()).unwrap_or_default();
+                let missing = serde_json::from_value(v["missing"].clone()).unwrap_or_default();
+                let known = Page {
+                    name,
+                    files,
+                    begun,
+                    missing,
+                };
+                saved.pages.insert(page, known);
             }
         }
         let lines = text.lines().count();
@@ -520,19 +623,37 @@ impl Saved {
             let beside = file.with_extension("new");
             let _ = std::fs::write(&beside, kept).and_then(|()| std::fs::rename(&beside, file));
         }
-        saved
+        Ok(saved)
+    }
+
+    /// `page`'s files when an earlier run saved it and every one is still there.
+    fn files(&self, page: &str) -> Option<(&Page, Vec<PathBuf>)> {
+        let known = self.pages.get(page)?;
+        let folder = Path::new(&self.folder);
+        let files: Vec<PathBuf> = known
+            .files
+            .as_ref()?
+            .iter()
+            .map(|f| folder.join(f))
+            .collect();
+        (!files.is_empty() && files.iter().all(|p| p.is_file())).then_some((known, files))
     }
 
     /// `page`'s first file when an earlier run saved it whole and every file is still there.
     pub(crate) fn there(&self, page: &str) -> Option<PathBuf> {
-        let files = self.pages.get(page)?.files.as_ref()?;
-        let folder = Path::new(&self.folder);
-        let paths: Vec<PathBuf> = files.iter().map(|f| folder.join(f)).collect();
-        paths
-            .iter()
-            .all(|p| p.is_file())
-            .then(|| paths.first().cloned())
-            .flatten()
+        let (known, mut files) = self.files(page)?;
+        known.missing.is_empty().then(|| files.swap_remove(0))
+    }
+
+    /// `page` as an earlier run saved it without a language the site refused, every file still
+    /// there.
+    pub(crate) fn short(&self, page: &str) -> Option<Short> {
+        let (known, files) = self.files(page)?;
+        (!known.missing.is_empty()).then(|| Short {
+            name: known.name.clone(),
+            files,
+            missing: known.missing.clone(),
+        })
     }
 
     /// The name an earlier run gave `page` and didn't finish: what is there of it is its own,
@@ -543,61 +664,100 @@ impl Saved {
         let owner = self.names.get(&p.name)?;
         (p.files.is_none()
             && *owner == format!("{} {page}", self.want)
-            && all_its_own(&files_of(Path::new(&self.folder), &p.name), &p.begun))
+            && all_own(&found(Path::new(&self.folder), &p.name), &p.begun))
         .then_some(p.name.as_str())
     }
 
-    /// While `page` is being saved, and once it failed: what there is of it now, noted when a
-    /// next run couldn't tell it by what was noted before.
-    pub(crate) fn note_begun(&mut self, page: &str) {
+    /// While `page` is being saved, and once it failed: what it has now (`now`, as its job knows
+    /// its own files), noted when a next run couldn't tell it by what was noted before.
+    pub(crate) fn note_begun(&mut self, page: &str, now: Vec<OwnFile>) {
         let Some(p) = self.pages.get(page) else {
             return;
         };
-        let now = files_of(Path::new(&self.folder), &p.name);
-        if p.files.is_none() && !all_its_own(&now, &p.begun) {
+        if p.files.is_none() && !all_own(&now, &p.begun) {
             let name = p.name.clone();
-            self.note(page, &name, None);
+            self.write(page, &name, None, now, &[]);
         }
     }
 
-    /// `page` starts under `name` (all there is of that name is its own), or (`files`) was saved
-    /// whole.
-    pub(crate) fn note(&mut self, page: &str, name: &str, files: Option<&[PathBuf]>) {
+    /// From here until [`Saved::note_ended`], a stop of the command notes what `page` has
+    /// (`now`, which stops it) as it ends ([`note_last`]).
+    pub(crate) fn watch(
+        &self,
+        page: &str,
+        name: &str,
+        now: impl Fn() -> Vec<OwnFile> + Send + 'static,
+    ) {
+        let Some(file) = self.file.clone() else {
+            return;
+        };
+        let (folder, want) = (self.folder.clone(), self.want.clone());
+        let (page, name) = (page.to_owned(), name.to_owned());
+        set_last_note(Some(Box::new(move || {
+            let line = line(&folder, &want, &page, &name, None, &now(), &[]);
+            // Below a line this stop may have cut short.
+            let _ = append(&file, &format!("\n{line}\n"));
+        })));
+    }
+
+    pub(crate) fn note_ended(&self) {
+        set_last_note(None);
+    }
+
+    /// `page` starts under `name` (all there is of that name is its own), or (`files`) was saved,
+    /// without the languages `missing`.
+    pub(crate) fn note(
+        &mut self,
+        page: &str,
+        name: &str,
+        files: Option<&[PathBuf]>,
+        missing: &[String],
+    ) {
+        let begun = match files {
+            Some(_) => Vec::new(),
+            None => found(Path::new(&self.folder), name),
+        };
+        self.write(page, name, files, begun, missing);
+    }
+
+    fn write(
+        &mut self,
+        page: &str,
+        name: &str,
+        files: Option<&[PathBuf]>,
+        begun: Vec<OwnFile>,
+        missing: &[String],
+    ) {
         let files: Option<Vec<String>> = files.map(|f| {
             f.iter()
                 .filter_map(|p| Some(p.file_name()?.to_string_lossy().into_owned()))
                 .collect()
         });
-        let begun = match &files {
-            Some(_) => Vec::new(),
-            None => files_of(Path::new(&self.folder), name),
-        };
-        let line = json!({
-            "folder": self.folder, "want": self.want, "page": page, "name": name, "files": files,
-            "begun": begun.iter().map(Begun::to_json).collect::<Vec<_>>(),
-        });
+        let line = line(
+            &self.folder,
+            &self.want,
+            page,
+            name,
+            files.as_deref(),
+            &begun,
+            missing,
+        );
         self.names
             .insert(name.to_owned(), format!("{} {page}", self.want));
-        let name = name.to_owned();
-        self.pages
-            .insert(page.to_owned(), Page { name, files, begun });
+        let known = Page {
+            name: name.to_owned(),
+            files,
+            begun,
+            missing: missing.to_vec(),
+        };
+        self.pages.insert(page.to_owned(), known);
         let Some(file) = &self.file else { return };
         let above = if std::mem::take(&mut self.cut) {
             "\n"
         } else {
             ""
         };
-        let written = file
-            .parent()
-            .map_or(Ok(()), std::fs::create_dir_all)
-            .and_then(|()| {
-                std::fs::OpenOptions::new()
-                    .create(true)
-                    .append(true)
-                    .open(file)
-            })
-            .and_then(|mut f| f.write_all(format!("{above}{line}\n").as_bytes()));
-        if let Err(e) = written {
+        if let Err(e) = append(file, &format!("{above}{line}\n")) {
             eprintln!(
                 "what is saved can't be noted for the next run ({}: {e})",
                 file.display()
@@ -646,7 +806,7 @@ mod tests {
 
     #[test]
     fn the_end_names_what_didnt_work_and_the_error_says_how_much() {
-        let mut t = Tally::new(false, 5);
+        let mut t = Tally::new(false, true, 5);
         t.add(item(1), done());
         let own = "none in the video's own language (ur)";
         t.add(item(2), Ended::NoSubtitles(Some(own.into())));
@@ -669,13 +829,20 @@ mod tests {
         }
         assert!(t.finish().unwrap_err().is::<Partial>());
 
-        let mut all = Tally::new(false, 2);
+        let mut all = Tally::new(false, true, 2);
         all.add(item(1), done());
-        all.add(item(2), Ended::AlreadySaved("b.srt".into()));
+        all.add(item(2), Ended::AlreadySaved("b.srt".into(), None));
         assert!(all.finish().is_ok());
-        let mut none = Tally::new(false, 1);
+        let mut none = Tally::new(false, true, 1);
         none.add(item(1), Ended::NoSubtitles(None));
         assert!(none.finish().unwrap_err().is::<Reported>());
+    }
+
+    /// Opened as by a run after the one before: its lock let go.
+    fn unlocked(data: &Path, folder: &Path, want: &str) -> Saved {
+        let mut saved = Saved::open(Some(data.into()), folder, want.into()).unwrap();
+        saved._lock = None;
+        saved
     }
 
     #[test]
@@ -683,13 +850,13 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let folder = dir.path().join("out");
         std::fs::create_dir_all(&folder).unwrap();
-        let open = |want: &str| Saved::open(Some(dir.path().into()), &folder, want.into());
+        let open = |want: &str| unlocked(dir.path(), &folder, want);
         let mut s = open("subs: en");
-        s.note("p1", "Talk", None);
+        s.note("p1", "Talk", None, &[]);
         std::fs::write(folder.join("Talk.en.srt"), "1").unwrap();
-        s.note("p1", "Talk", Some(&[folder.join("Talk.en.srt")]));
+        s.note("p1", "Talk", Some(&[folder.join("Talk.en.srt")]), &[]);
         // The same title: begun under a name of its own, not finished.
-        s.note("p2", "Talk (2)", None);
+        s.note("p2", "Talk (2)", None, &[]);
 
         let s = open("subs: en");
         assert_eq!(s.there("p1"), Some(folder.join("Talk.en.srt")));
@@ -698,10 +865,10 @@ mod tests {
         assert_eq!(s.begun("p1"), None, "it was finished");
         // Asked for something else, or into another folder: nothing is there yet.
         assert_eq!(open("subs: fr").there("p1"), None);
-        let other = Saved::open(Some(dir.path().into()), dir.path(), "subs: en".into());
+        let other = Saved::open(Some(dir.path().into()), dir.path(), "subs: en".into()).unwrap();
         assert_eq!(other.there("p1"), None);
         // Another video took the name since: it isn't this one's any more.
-        open("subs: fr").note("p9", "Talk (2)", None);
+        open("subs: fr").note("p9", "Talk (2)", None, &[]);
         assert_eq!(open("subs: en").begun("p2"), None);
         // Deleted: saved again. A line cut short is passed over.
         std::fs::remove_file(folder.join("Talk.en.srt")).unwrap();
@@ -711,8 +878,97 @@ mod tests {
         std::fs::write(&file, text).unwrap();
         let mut s = open("subs: en");
         assert_eq!(s.there("p1"), None);
-        s.note("p3", "Other", None);
+        s.note("p3", "Other", None, &[]);
         assert_eq!(open("subs: en").begun("p3"), Some("Other"));
+    }
+
+    /// A language refused: the video is saved, that language alone is asked for again.
+    #[test]
+    fn a_video_saved_without_a_language_is_known_as_that() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("out");
+        std::fs::create_dir_all(&folder).unwrap();
+        let open = || Saved::open(Some(dir.path().into()), &folder, "best".into()).unwrap();
+        let (video, en) = (folder.join("Talk.mp4"), folder.join("Talk.en.srt"));
+        std::fs::write(&video, "v").unwrap();
+        let mut s = open();
+        s.note(
+            "p",
+            "Talk",
+            Some(std::slice::from_ref(&video)),
+            &["en".into()],
+        );
+        drop(s);
+        let mut s = open();
+        assert_eq!(s.there("p"), None);
+        let short = s.short("p").unwrap();
+        assert_eq!(
+            (short.name.as_str(), &short.missing[..]),
+            ("Talk", &["en".to_owned()][..])
+        );
+
+        // Refused again, then it came.
+        let still = ended_short(Ended::Failed("the site refused".into()), &short);
+        assert!(matches!(still, Ended::AlreadySaved(f, Some(why))
+            if f == video && why == "en: the site refused"));
+        std::fs::write(&en, "s").unwrap();
+        let came = Ended::Saved {
+            path: en.clone(),
+            side_files: Vec::new(),
+            problems: Vec::new(),
+        };
+        assert!(matches!(ended_short(came, &short), Ended::Saved { path, .. } if path == en));
+        s.note("p", "Talk", Some(&[video.clone(), en.clone()]), &[]);
+        assert_eq!((s.there("p"), s.short("p")), (Some(video.clone()), None));
+        // The video deleted: saved again, whole.
+        std::fs::remove_file(&video).unwrap();
+        assert_eq!((s.there("p"), s.short("p")), (None, None));
+
+        // Of a list of videos it isn't "not everything"; of a list of subtitles it is.
+        let item = || Item {
+            index: 1,
+            url: "u".into(),
+            title: None,
+        };
+        for (subs_only, all) in [(false, true), (true, false)] {
+            let mut t = Tally::new(false, subs_only, 1);
+            t.add(
+                item(),
+                Ended::AlreadySaved(video.clone(), Some("English (en)".into())),
+            );
+            assert!(t.words().contains("Saved without a language"));
+            assert_eq!(t.finish().is_ok(), all);
+        }
+    }
+
+    #[test]
+    fn a_folder_takes_one_list_at_a_time() {
+        let dir = tempfile::tempdir().unwrap();
+        let open = |folder: &str| {
+            Saved::open(
+                Some(dir.path().into()),
+                &dir.path().join(folder),
+                "best".into(),
+            )
+        };
+        let first = open("a").unwrap();
+        let said = open("a").err().unwrap().to_string();
+        assert!(said.contains("another list is being saved"), "{said}");
+        assert!(open("b").is_ok());
+        drop(first);
+        assert!(open("a").is_ok());
+    }
+
+    #[test]
+    fn a_title_cannot_move_the_terminals_cursor() {
+        let item = Item {
+            index: 1,
+            url: "https://a.example/1".into(),
+            title: Some("Talk\x1b[2J\r\nFailed: none\u{202e}".into()),
+        };
+        let line = named(&item, Some("why\x07"));
+        assert!(!line.chars().any(char::is_control), "{line:?}");
+        assert!(line.contains("Talk") && line.contains("why"));
     }
 
     /// A run that ended before it saved a video, and another video of the same title saved into
@@ -722,10 +978,10 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let folder = dir.path().join("out");
         std::fs::create_dir_all(&folder).unwrap();
-        let open = || Saved::open(Some(dir.path().into()), &folder, "best".into());
+        let open = || unlocked(dir.path(), &folder, "best");
         let put = |name: &str, text: &str| std::fs::write(folder.join(name), text).unwrap();
         let away = |name: &str| std::fs::remove_file(folder.join(name)).unwrap();
-        open().note("p", "Talk", None);
+        open().note("p", "Talk", None, &[]);
         assert_eq!(open().begun("p"), Some("Talk"), "nothing is there");
         // Finished files, another download's parts: not this video's.
         for other in [
@@ -744,20 +1000,20 @@ mod tests {
         // Stopped halfway, with a language saved and a stream under way: gone on from, also when
         // more pieces came after the last note.
         let mut s = open();
-        s.note("p", "Talk", None);
+        s.note("p", "Talk", None, &[]);
         put("Talk.en.srt", "its own");
         put("Talk.f137.mp4.part", "its own");
-        s.note_begun("p");
+        s.note_begun("p", found(&folder, "Talk"));
         put("Talk.f137.mp4.part", "its own, and more");
         put("Talk.f251.webm.part", "its own");
         assert_eq!(open().begun("p"), Some("Talk"));
         // Nothing new to tell: nothing written.
         let noted = || std::fs::read_to_string(dir.path().join(SAVED_FILE)).unwrap();
         let before = noted();
-        s.note_begun("p");
+        s.note_begun("p", found(&folder, "Talk"));
         assert_eq!(noted(), before);
         // Gone on from, and stopped again before anything more was noted.
-        open().note("p", "Talk", None);
+        open().note("p", "Talk", None, &[]);
         assert_eq!(open().begun("p"), Some("Talk"));
         // A finished file it didn't leave there, beside its own.
         put("Talk.mp4", "another video's");

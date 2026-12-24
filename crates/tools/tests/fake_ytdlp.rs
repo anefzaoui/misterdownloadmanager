@@ -56,6 +56,12 @@ fn main() -> ExitCode {
             repair_checks(&me);
             return ExitCode::SUCCESS;
         }
+        // `MDM_FAKE_ONLY=subs`: only the subtitles saved alone (#2542).
+        if std::env::var_os("MDM_FAKE_ONLY").is_some_and(|o| o == "subs") {
+            subs_only_checks(&me);
+            println!("fake_ytdlp: the subtitles' checks ok");
+            return ExitCode::SUCCESS;
+        }
         // `MDM_FAKE_ONLY=tracks`: only the saved file's tracks (#3527).
         if std::env::var_os("MDM_FAKE_ONLY").is_some_and(|o| o == "tracks") {
             tracks_checks(&me);
@@ -2393,6 +2399,54 @@ fn thumbnail_only_checks(me: &Path) {
     assert!(files.is_empty(), "{files:?}");
 }
 
+/// The subtitles are refused, and asked for again after a pause: a file of the same name that
+/// another program saved meanwhile is neither written over nor said to be this download's.
+fn name_taken_check(me: &Path) {
+    let tools = tempfile::tempdir().unwrap();
+    let out = tempfile::tempdir().unwrap();
+    std::fs::write(out.path().join("mode.txt"), "refuse-once").unwrap();
+    let job = VideoJob::start(
+        &fake_in(me, tools.path()),
+        "https://video.example/talk",
+        "subs:",
+        out.path(),
+        "Talk",
+        None,
+        None,
+        None,
+        &Default::default(),
+        &Subs {
+            langs: vec!["en".into()],
+            automatic: true,
+            embed: false,
+        },
+        None,
+    )
+    .expect("started");
+    let theirs = out.path().join("Talk.en.srt");
+    let end = Instant::now() + Duration::from_secs(120);
+    let p = loop {
+        let p = job.progress();
+        let waits = log_of(&p).iter().any(|t| t.contains("subtitles again in"));
+        if waits && !theirs.exists() {
+            std::fs::write(&theirs, "another program's").unwrap();
+        }
+        if p.state != State::Running {
+            break p;
+        }
+        assert!(Instant::now() < end, "still running: {p:?}");
+        std::thread::sleep(Duration::from_millis(20)); // sleep-ok: polls the job
+    };
+    assert_eq!(
+        p.state,
+        State::Failed(mdm_tools::ownfiles::NAME_TAKEN.into())
+    );
+    assert_eq!(
+        std::fs::read_to_string(&theirs).unwrap(),
+        "another program's"
+    );
+}
+
 /// #79 and #94: the job never gives up while yt-dlp works, never leaves it running when it does
 /// give up, and mends what a new look-up or a nearby quality can mend.
 /// #2542: Subtitles only saves the subtitles chosen and nothing else: yt-dlp is asked for no
@@ -2567,6 +2621,15 @@ fn subs_only_checks(me: &Path) {
         assert!(files.is_empty(), "{files:?}");
     }
     assert!(mdm_tools::subs::gave_up("busy.example"));
+    // Nor by a download whose turn comes now (the window starts several).
+    let (p, files, out) = download_as(me, "refuse-for:7200", &en, SUBS_ONLY, "Talk");
+    assert!(
+        matches!(&p.state, State::Failed(e) if e.contains("refuses more for now")),
+        "{:?}",
+        p.state
+    );
+    assert!(files.is_empty() && asked(&out).is_empty(), "{files:?}");
+    mdm_tools::subs::answered("busy.example");
     // A translation refused, however often, is no sign of that.
     let translation = page(r#""language": "pt","#, "").replace(
         r#""en": [{"name": "English"}]"#,
@@ -2590,6 +2653,9 @@ fn subs_only_checks(me: &Path) {
         );
     }
     mdm_tools::subs::save_a_list(false);
+
+    // Another program saves a file of that name while it waits: it stays as it is.
+    name_taken_check(me);
 
     // Refused once: asked again after the pause, as beside a video.
     let (p, files, _o) = download_as(me, "refuse-once", &subs(&["en"]), SUBS_ONLY, "Talk");

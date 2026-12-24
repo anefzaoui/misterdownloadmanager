@@ -1313,6 +1313,10 @@ pub fn main_with(args: Vec<OsString>, accounts: Option<&dyn Accounts>, net: Net)
     if runs_helpers(&cli.cmd) {
         end_helpers_when_stopped(&rt, json);
     }
+    #[cfg(windows)]
+    if saves_a_list(&cli.cmd) {
+        note_when_stopped(&rt);
+    }
     match rt.block_on(run(cli.cmd, json, accounts)) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) if e.is::<Reported>() => ExitCode::FAILURE,
@@ -1374,12 +1378,50 @@ fn end_helpers_when_stopped(rt: &tokio::runtime::Runtime, json: bool) {
             _ = hup.recv() => 1,
         };
         mdm_tools::proc::end_all();
+        many::note_last();
         if json {
             emit(json!({ "event": "stopped" }));
         } else {
             eprintln!("\nstopped");
         }
         std::process::exit(128 + number);
+    });
+}
+
+/// Whether `cmd` saves many videos, and keeps note of them ([`many::Saved`]).
+#[cfg(windows)]
+fn saves_a_list(cmd: &Cmd) -> bool {
+    matches!(
+        cmd,
+        Cmd::PlaylistGet { .. }
+            | Cmd::VideoGet {
+                from_file: Some(_),
+                ..
+            }
+    )
+}
+
+/// Windows: once a list's command is asked to stop (Ctrl+C, Ctrl+Break, its console closed), the
+/// video under way is noted before the command ends, with the code it ends with by itself. The
+/// helpers' job objects end them with it.
+#[cfg(windows)]
+fn note_when_stopped(rt: &tokio::runtime::Runtime) {
+    use tokio::signal::windows::{ctrl_break, ctrl_c, ctrl_close};
+    /// STATUS_CONTROL_C_EXIT.
+    const STOPPED: i32 = 0xC000_013A_u32 as i32;
+    let _in = rt.enter();
+    let (Ok(mut c), Ok(mut brk), Ok(mut close)) = (ctrl_c(), ctrl_break(), ctrl_close()) else {
+        return;
+    };
+    rt.spawn(async move {
+        tokio::select! {
+            _ = c.recv() => {}
+            _ = brk.recv() => {}
+            _ = close.recv() => {}
+        }
+        mdm_tools::proc::end_all();
+        many::note_last();
+        std::process::exit(STOPPED);
     });
 }
 
@@ -1737,17 +1779,16 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
             let n = entries.len();
             let last = entries.iter().map(|e| e.index).max().unwrap_or(0);
             let width = mdm_tools::playlist::number_width(p.total.unwrap_or(0).max(last));
-            let mut tally = many::Tally::new(json, n);
+            let mut tally = many::Tally::new(json, subs_only, n);
             mdm_tools::subs::save_a_list(true);
             // Subtitles are quick to ask for by the hundred: what an earlier run saved is not
             // asked for again.
-            let mut saved = subs_only.then(|| {
-                many::Saved::open(
-                    mdm_ipc::data_dir(),
-                    &folder,
-                    wanted(&format, &subs, container),
-                )
-            });
+            let mut saved = if subs_only {
+                let want = wanted(&format, &subs, container);
+                Some(many::Saved::open(mdm_ipc::data_dir(), &folder, want)?)
+            } else {
+                None
+            };
             for e in &entries {
                 let item = many::Item {
                     index: e.index,
@@ -1755,45 +1796,70 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
                     title: Some(e.title.clone()),
                 };
                 let ended = if let Some(f) = saved.as_ref().and_then(|s| s.there(&e.url)) {
-                    many::Ended::AlreadySaved(f)
+                    many::Ended::AlreadySaved(f, None)
                 } else if many::given_up(&e.url) {
                     many::Ended::NotTried
+                } else if let (Some(short), Some(s)) =
+                    (saved.as_ref().and_then(|s| s.short(&e.url)), saved.as_mut())
+                {
+                    let with = Missing {
+                        exe: &tool.exe,
+                        ffmpeg: ffmpeg.as_deref(),
+                        folder: &folder,
+                        subs: &subs,
+                        container,
+                        connections,
+                        json,
+                    };
+                    with.save(&e.url, e.index, &short, s, &[&e.url]).await
                 } else {
                     let named = mdm_tools::playlist::fill(&name_template, e, width);
-                    let stem = saved
-                        .as_ref()
-                        .and_then(|s| s.begun(&e.url))
-                        .map_or_else(|| free_stem(&folder, &named, ext), str::to_owned);
-                    if let Some(s) = &mut saved {
-                        s.note(&e.url, &stem, None);
-                    }
-                    let job = mdm_tools::video::VideoJob::start_with(
-                        &tool.exe,
-                        &e.url,
-                        &format,
-                        &folder,
-                        &stem,
-                        None,
-                        ffmpeg.as_deref(),
-                        None,
-                        &Default::default(),
-                        &subs,
-                        Vec::new(),
-                        None,
-                        Some(video_engine(connections, &e.url)),
-                        None,
-                        None,
-                        container,
-                    )?;
-                    let seen = || {
+                    loop {
+                        let stem = saved
+                            .as_ref()
+                            .and_then(|s| s.begun(&e.url))
+                            .map_or_else(|| free_stem(&folder, &named, ext), str::to_owned);
                         if let Some(s) = &mut saved {
-                            s.note_begun(&e.url);
+                            s.note(&e.url, &stem, None, &[]);
                         }
-                    };
-                    let p = follow(&job, json, Some(e.index), false, seen).await;
-                    let ended = many::ended(p, subs_only);
-                    note_saved(saved.as_mut(), &[&e.url], &stem, &ended);
-                    ended
+                        let job = mdm_tools::video::VideoJob::start_with(
+                            &tool.exe,
+                            &e.url,
+                            &format,
+                            &folder,
+                            &stem,
+                            None,
+                            ffmpeg.as_deref(),
+                            None,
+                            &Default::default(),
+                            &subs,
+                            Vec::new(),
+                            None,
+                            Some(video_engine(connections, &e.url)),
+                            None,
+                            None,
+                            container,
+                        );
+                        let job = match job {
+                            Ok(job) => job,
+                            // This one's alone: the list goes on.
+                            Err(e) => break many::Ended::Failed(e.to_string()),
+                        };
+                        if let Some(s) = &saved {
+                            s.watch(&e.url, &stem, job.stopper());
+                        }
+                        let seen = || {
+                            if let Some(s) = &mut saved {
+                                s.note_begun(&e.url, job.files_now());
+                            }
+                        };
+                        let p = follow(&job, json, Some(e.index), false, seen).await;
+                        let ended = many::ended(p, subs_only);
+                        note_saved(saved.as_mut(), &[&e.url], &stem, &ended);
+                        if !name_taken(&ended) {
+                            break ended;
+                        }
+                    }
                 };
                 tally.add(item, ended);
             }
@@ -2046,7 +2112,6 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
                             "subtitle_problems": many::problems_json(&p.sub_problems),
                         }));
                     } else {
-                        eprintln!();
                         println!("saved {}", f.display());
                         for s in &p.side_files {
                             println!("saved {}", s.display());
@@ -2249,8 +2314,97 @@ fn free_stem(folder: &std::path::Path, named: &str, ext: &str) -> String {
         .unwrap_or_else(|| "video".into())
 }
 
-/// `ended` kept for the next run of the same list when the video was saved whole, under each of
-/// its addresses `pages`.
+/// Another file took the video's name while it waited: it is saved under another.
+fn name_taken(ended: &many::Ended) -> bool {
+    matches!(ended, many::Ended::Failed(e) if e == mdm_tools::ownfiles::NAME_TAKEN)
+}
+
+/// The languages a video was saved without ([`many::Short`]), asked for alone.
+struct Missing<'a> {
+    exe: &'a std::path::Path,
+    ffmpeg: Option<&'a std::path::Path>,
+    folder: &'a std::path::Path,
+    subs: &'a mdm_tools::video::Subs,
+    container: mdm_tools::video::Container,
+    connections: u32,
+    json: bool,
+}
+
+impl Missing<'_> {
+    /// Those of the video at `url`, saved beside it; noted under each of its addresses `pages`.
+    async fn save(
+        &self,
+        url: &str,
+        index: u64,
+        short: &many::Short,
+        saved: &mut many::Saved,
+        pages: &[&str],
+    ) -> many::Ended {
+        // The video's own language is asked for as such: the uploader's or the automatic ones.
+        let own = self.subs.langs == [mdm_tools::video::ORIGINAL];
+        let langs = if own {
+            self.subs.langs.clone()
+        } else {
+            short.missing.clone()
+        };
+        let subs = mdm_tools::video::Subs {
+            langs,
+            automatic: self.subs.automatic,
+            embed: false,
+        };
+        let job = mdm_tools::video::VideoJob::start_with(
+            self.exe,
+            url,
+            "subs:",
+            self.folder,
+            &short.name,
+            None,
+            self.ffmpeg,
+            None,
+            &Default::default(),
+            &subs,
+            Vec::new(),
+            None,
+            Some(video_engine(self.connections, url)),
+            None,
+            None,
+            self.container,
+        );
+        let p = match job {
+            Ok(job) => follow(&job, self.json, Some(index), false, || ()).await,
+            Err(e) => return many::Ended::Failed(e.to_string()),
+        };
+        let ended = many::ended_short(many::ended(p, true), short);
+        if let many::Ended::Saved {
+            path,
+            side_files,
+            problems,
+        } = &ended
+        {
+            let new = std::iter::once(path).chain(side_files);
+            let files: Vec<PathBuf> = short.files.iter().chain(new).cloned().collect();
+            for page in pages {
+                saved.note(page, &short.name, Some(&files), &refused(problems));
+            }
+        }
+        // The site has them no more, or gave them already: nothing is left to ask for.
+        if let many::Ended::AlreadySaved(_, None) = &ended {
+            for page in pages {
+                saved.note(page, &short.name, Some(&short.files), &[]);
+            }
+        }
+        ended
+    }
+}
+
+/// The codes of the languages that didn't come.
+fn refused(problems: &[mdm_tools::video::SubProblem]) -> Vec<String> {
+    let of = problems.iter().filter(|p| !p.beside);
+    of.map(|p| p.code.clone()).collect()
+}
+
+/// `ended` kept for the next run of the same list when the video was saved, under each of its
+/// addresses `pages`; with the languages that didn't come, for them to be asked for alone.
 fn note_saved(saved: Option<&mut many::Saved>, pages: &[&str], stem: &str, ended: &many::Ended) {
     if let (
         Some(saved),
@@ -2260,11 +2414,11 @@ fn note_saved(saved: Option<&mut many::Saved>, pages: &[&str], stem: &str, ended
             problems,
         },
     ) = (saved, ended)
-        && problems.iter().all(|p| p.beside)
     {
+        saved.note_ended();
         let files: Vec<PathBuf> = std::iter::once(path).chain(side_files).cloned().collect();
         for page in pages {
-            saved.note(page, stem, Some(&files));
+            saved.note(page, stem, Some(&files), &refused(problems));
         }
     }
 }
@@ -2289,6 +2443,10 @@ async fn follow(
     let mut said = 0;
     loop {
         tokio::time::sleep(Duration::from_millis(500)).await;
+        if many::stopping() {
+            // The command ends once this video is noted ([`many::note_last`]).
+            std::future::pending::<()>().await;
+        }
         let p = job.progress();
         seen();
         for (_, text) in p.events.iter().skip(said) {
@@ -2315,11 +2473,8 @@ async fn follow(
                 p.total.map_or("?".into(), |t| t.to_string()),
                 p.speed / 1024.0
             );
-            // The error below the progress line, not at its end.
-            if matches!(
-                p.state,
-                mdm_tools::video::State::Failed(_) | mdm_tools::video::State::Stopped
-            ) {
+            // What is said of its end stands below the progress line.
+            if p.state != mdm_tools::video::State::Running {
                 eprintln!();
             }
         }
@@ -2356,8 +2511,9 @@ impl Asked {
             mdm_ipc::data_dir(),
             &self.output,
             wanted(&format, &self.subs, self.container),
-        );
-        let mut tally = many::Tally::new(self.json, urls.len());
+        )?;
+        let subs_only = mdm_tools::resolve::subtitles_only(&format);
+        let mut tally = many::Tally::new(self.json, subs_only, urls.len());
         mdm_tools::subs::save_a_list(true);
         let width = mdm_tools::playlist::number_width(urls.len() as u64);
         for (i, url) in urls.into_iter().enumerate() {
@@ -2367,9 +2523,14 @@ impl Asked {
                 title: None,
             };
             let ended = if let Some(f) = saved.there(&item.url) {
-                many::Ended::AlreadySaved(f)
+                many::Ended::AlreadySaved(f, None)
             } else if many::given_up(&item.url) {
                 many::Ended::NotTried
+            } else if let Some(short) = saved.short(&item.url) {
+                item.title = Some(short.name.clone());
+                self.missing()
+                    .save(&item.url, item.index, &short, &mut saved, &[&item.url])
+                    .await
             } else {
                 match self.save(&mut item, width, &mut saved).await {
                     Ok(ended) => ended,
@@ -2386,6 +2547,19 @@ impl Asked {
             tally.add(item, ended);
         }
         tally.finish()
+    }
+
+    /// What its videos' missing subtitles are asked for with.
+    fn missing(&self) -> Missing<'_> {
+        Missing {
+            exe: &self.exe,
+            ffmpeg: self.ffmpeg.as_deref(),
+            folder: &self.output,
+            subs: &self.subs,
+            container: self.container,
+            connections: self.connections,
+            json: self.json,
+        }
     }
 
     async fn save(
@@ -2411,7 +2585,14 @@ impl Asked {
         let own = mdm_tools::playlist::entry_of_page(&page.json).map(|e| e.url);
         let own = own.unwrap_or_else(|| item.url.clone());
         if let Some(f) = saved.there(&own) {
-            return Ok(many::Ended::AlreadySaved(f));
+            return Ok(many::Ended::AlreadySaved(f, None));
+        }
+        if let Some(short) = saved.short(&own) {
+            let pages = [item.url.as_str(), &own];
+            return Ok(self
+                .missing()
+                .save(&item.url, item.index, &short, saved, &pages)
+                .await);
         }
         let merge = self.ffmpeg.is_some();
         let format = match &self.format {
@@ -2426,46 +2607,50 @@ impl Asked {
             None => (item.url.clone(), Default::default()),
         };
         let container = video_container(self.container, merge, &format)?;
-        let stem = match saved.begun(&own) {
-            Some(name) => name.to_owned(),
-            None => {
-                let named = page_name(&self.name_template, &page.json, &v.title, item.index, width);
-                free_stem(&self.output, &named, saved_as(&format, container))
-            }
-        };
-        saved.note(&own, &stem, None);
+        let subs_only = mdm_tools::resolve::subtitles_only(&format);
+        let named = page_name(&self.name_template, &page.json, &v.title, item.index, width);
         // The page as just read: the download doesn't ask the site for it a second time.
         let slot = mdm_tools::video::InfoSlot::new(Instant::now());
         slot.fill(page.json, page.without_cookies);
-        let job = mdm_tools::video::VideoJob::start_with(
-            &self.exe,
-            &address,
-            &format,
-            &self.output,
-            &stem,
-            None,
-            self.ffmpeg.as_deref(),
-            None,
-            &browser,
-            &self.subs,
-            Vec::new(),
-            Some(mdm_tools::video::Preloaded {
-                slot,
-                selector: format.clone(),
-                label: String::new(),
-                merge,
-            }),
-            Some(video_engine(self.connections, &address)),
-            None,
-            None,
-            container,
-        )?;
-        let subs_only = mdm_tools::resolve::subtitles_only(&format);
-        let seen = || saved.note_begun(&own);
-        let p = follow(&job, self.json, Some(item.index), !subs_only, seen).await;
-        let ended = many::ended(p, subs_only);
-        note_saved(Some(saved), &[&item.url, &own], &stem, &ended);
-        Ok(ended)
+        let mut read = Some(mdm_tools::video::Preloaded {
+            slot,
+            selector: format.clone(),
+            label: String::new(),
+            merge,
+        });
+        loop {
+            let stem = match saved.begun(&own) {
+                Some(name) => name.to_owned(),
+                None => free_stem(&self.output, &named, saved_as(&format, container)),
+            };
+            saved.note(&own, &stem, None, &[]);
+            let job = mdm_tools::video::VideoJob::start_with(
+                &self.exe,
+                &address,
+                &format,
+                &self.output,
+                &stem,
+                None,
+                self.ffmpeg.as_deref(),
+                None,
+                &browser,
+                &self.subs,
+                Vec::new(),
+                read.take(),
+                Some(video_engine(self.connections, &address)),
+                None,
+                None,
+                container,
+            )?;
+            saved.watch(&own, &stem, job.stopper());
+            let seen = || saved.note_begun(&own, job.files_now());
+            let p = follow(&job, self.json, Some(item.index), !subs_only, seen).await;
+            let ended = many::ended(p, subs_only);
+            note_saved(Some(saved), &[&item.url, &own], &stem, &ended);
+            if !name_taken(&ended) {
+                return Ok(ended);
+            }
+        }
     }
 
     /// The page `url`, asked for again after a wait while its site says "too many requests".
@@ -2476,6 +2661,18 @@ impl Asked {
             let page = look_up_page(&self.exe, url, net_opts());
             match &page {
                 Err(e) if mdm_tools::subs::too_many_requests(&e.to_string()) => {}
+                // Of a whole video, that is the site's answer: refusals before it weren't in a
+                // row. Subtitles are refused after it (video.rs counts those).
+                Ok(_) => {
+                    if !self
+                        .format
+                        .as_deref()
+                        .is_some_and(mdm_tools::resolve::subtitles_only)
+                    {
+                        mdm_tools::subs::answered(&site);
+                    }
+                    return Ok(page?);
+                }
                 _ => return Ok(page?),
             }
             let mdm_tools::subs::Refused::Wait(wait) =

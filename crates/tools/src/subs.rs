@@ -91,6 +91,18 @@ impl Pace {
         if s.refused < SEVERAL {
             return Refused::One;
         }
+        // Refused while a wait is on already (several were under way in the window): the same
+        // wait, not one more of the few.
+        if s.held > now {
+            let left = s.held - now;
+            let wait = left.max(after.unwrap_or_default());
+            if wait <= LONGEST {
+                s.held = now + wait;
+                s.next = s.next.max(s.held);
+                s.last = s.held;
+                return Refused::Wait(wait);
+            }
+        }
         let wait = (base * 3u32.pow(s.waits)).max(after.unwrap_or_default());
         if s.waits >= TRIES || wait > LONGEST {
             s.given_up = true;
@@ -104,9 +116,12 @@ impl Pace {
         Refused::Wait(wait)
     }
 
-    fn gave_up(&mut self, site: &str, now: Instant) -> bool {
+    /// For how long yet `site` isn't asked, once given up on.
+    fn given_up_for(&mut self, site: &str, now: Instant) -> Option<Duration> {
         let s = self.site(site, now);
-        s.given_up && now.saturating_duration_since(s.last) <= LONGEST
+        LONGEST
+            .checked_sub(now.saturating_duration_since(s.last))
+            .filter(|_| s.given_up)
     }
 
     /// Whether `site` was refusing requests since a turn was taken: another turn is needed.
@@ -162,7 +177,20 @@ pub fn refused(site: &str, again: bool, after: Option<Duration>, base: Duration)
 
 /// Whether `site` was given up on for now ([`Refused::GiveUp`]).
 pub fn gave_up(site: &str) -> bool {
-    paced(|p| p.gave_up(site, Instant::now()))
+    paced(|p| p.given_up_for(site, Instant::now())).is_some()
+}
+
+/// Given up on for so many minutes yet.
+pub(crate) fn given_up_for(site: &str) -> Option<u64> {
+    let left = paced(|p| p.given_up_for(site, Instant::now()))?;
+    Some(left.as_secs().div_ceil(60).max(1))
+}
+
+/// Said of a video whose site was given up on: it isn't asked for.
+pub(crate) fn refuses_for_now(minutes: u64) -> String {
+    format!(
+        "The site refuses more for now (too many requests): start it again in {minutes} minutes"
+    )
 }
 
 /// What is said of a wait for a site that slows MDM down.
@@ -329,20 +357,30 @@ mod tests {
         assert_eq!(p.turn("a", t), 20 * S, "every other download waits too");
         assert!(p.held("a", t + 19 * S), "one that had its turn as well");
         assert!(!p.held("a", t + 20 * S));
+        // Others under way meanwhile, refused too: the same wait, none of the three used up.
+        for _ in 0..5 {
+            let other = p.refused("a", false, None, base, t + 5 * S);
+            assert_eq!(other, Refused::Wait(15 * S));
+        }
+        let t = t + 20 * S;
+        let none = |p: &mut Pace, again: bool| p.refused("a", again, None, base, t);
         assert_eq!(none(&mut p, true), Refused::Wait(60 * S), "it grows");
+        let t = t + 60 * S;
         let said = p.refused("a", true, Some(300 * S), base, t);
         assert_eq!(said, Refused::Wait(300 * S), "the site's own");
-        assert!(!p.gave_up("a", t));
+        assert_eq!(p.given_up_for("a", t), None);
+        let t = t + 300 * S;
+        let none = |p: &mut Pace, again: bool| p.refused("a", again, None, base, t);
         assert_eq!(none(&mut p, true), Refused::GiveUp(None));
-        assert!(p.gave_up("a", t));
-        assert!(!p.gave_up("b", t));
+        assert_eq!(p.given_up_for("a", t), Some(LONGEST));
+        assert_eq!(p.given_up_for("b", t), None);
         assert_eq!(none(&mut p, false), Refused::GiveUp(None), "no more waits");
         // Until it answers, or a while later.
-        assert!(!p.gave_up("a", t + 2 * LONGEST));
+        assert_eq!(p.given_up_for("a", t + 2 * LONGEST), None);
         let later = p.refused("a", false, None, base, t + 2 * LONGEST);
         assert_eq!(later, Refused::One);
         p.answered("a");
-        assert!(!p.gave_up("a", t));
+        assert_eq!(p.given_up_for("a", t), None);
         // A day asked for: told, and nobody is held that long.
         let day = |p: &mut Pace| p.refused("c", false, Some(86_400 * S), base, t);
         assert_eq!((day(&mut p), day(&mut p)), (Refused::One, Refused::One));
