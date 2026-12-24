@@ -10,7 +10,7 @@ use url::Url;
 
 /// Whether `url` is a video's page on a site yt-dlp reads (YouTube, Vimeo, Dailymotion, Twitch,
 /// TikTok, X, Instagram, Facebook, Reddit, SoundCloud, Bilibili, Rumble), and the share links
-/// that lead to one video there (TikTok's short links, Facebook's `share/r/`, `share/v/`).
+/// that lead to one video there (TikTok's short links, Facebook's).
 pub fn is_video_page(url: &Url) -> bool {
     let Some(host) = site(url) else {
         return false;
@@ -48,16 +48,27 @@ pub fn is_video_page(url: &Url) -> bool {
         "vm.tiktok.com" | "vt.tiktok.com" => segs.len() == 1,
         "x.com" | "twitter.com" => matches!(segs.as_slice(), [_, "status", _, ..]),
         "instagram.com" => matches!(segs.as_slice(), ["reel" | "reels" | "p" | "tv", _, ..]),
-        // `web.facebook.com` is the address Facebook gives in some countries. A reel's or a
-        // video's share link (`share/r/<code>`, `share/v/<code>`, what the app's Share copies)
-        // leads to the reel or video: yt-dlp follows it there. Taken as a file, Facebook answered
-        // 400 (#3277).
-        "facebook.com" | "web.facebook.com" => {
-            (path == "/watch" || path == "/watch/") && query("v")
+        // Every address a video of Facebook's has, as yt-dlp's reader knows them: its own page, a
+        // live one's, the old `video.php`; a post's (in the feed a video is a post, and its page
+        // may hold one, as X's does), in a group too; and what the app's Share copies, which
+        // leads to one of those and which yt-dlp follows there. Taken as a file, it
+        // is answered 400 or with a web page (#3277, discussion #3337): none is ever a file.
+        h if facebook(h) => {
+            (matches!(
+                segs.as_slice(),
+                ["watch"] | ["watch", "live"] | ["video.php"]
+            ) && query("v"))
+                || (matches!(segs.as_slice(), ["permalink.php" | "story.php"])
+                    && query("story_fbid"))
                 || matches!(
                     segs.as_slice(),
-                    [_, "videos", ..] | ["reel", _, ..] | ["share", "r" | "v", _, ..]
+                    [_, "videos", ..]
+                        | [_, "posts", _, ..]
+                        | ["groups", _, "posts" | "permalink", _, ..]
+                        | ["reel", _, ..]
+                        | ["share", "r" | "v" | "p", _, ..]
                 )
+                || matches!(segs.as_slice(), ["share", code] if code.len() > 1)
         }
         "fb.watch" => segs.len() == 1,
         "reddit.com" | "old.reddit.com" => matches!(segs.as_slice(), ["r", _, "comments", _, ..]),
@@ -68,6 +79,26 @@ pub fn is_video_page(url: &Url) -> bool {
             .first()
             .is_some_and(|s| s.starts_with('v') && s.contains('-')),
         _ => false,
+    }
+}
+
+/// Whether `host` ([`site`]) is one of the addresses Facebook's own pages have: also
+/// `web.facebook.com`, which it gives in some countries, its plain pages' (`mbasic.`, `touch.`)
+/// and a language's (`ar-ar.`, `es-la.`); not its other sites' (`developers.facebook.com`).
+fn facebook(host: &str) -> bool {
+    let Some(rest) = host.strip_suffix("facebook.com") else {
+        return false;
+    };
+    let language = |s: &str| {
+        s.split_once('-').is_some_and(|(a, b)| {
+            [a, b]
+                .iter()
+                .all(|p| p.len() == 2 && p.chars().all(|c| c.is_ascii_lowercase()))
+        })
+    };
+    match rest.strip_suffix('.') {
+        Some(sub) => matches!(sub, "web" | "mbasic" | "touch") || language(sub),
+        None => rest.is_empty(),
     }
 }
 
@@ -319,17 +350,56 @@ mod tests {
         ] {
             assert!(page(share), "{share} should be a video page");
         }
-        // A share link that isn't one video (a post, a profile), a short link with no code,
-        // TikTok's and Facebook's home pages and a profile.
+        // A share link or a short link with no code, TikTok's and Facebook's home pages and a
+        // profile.
         for not in [
-            "https://www.facebook.com/share/p/1AbCdEfGhI/",
             "https://www.facebook.com/share/",
+            "https://www.facebook.com/share/r/",
             "https://vm.tiktok.com/",
             "https://www.tiktok.com/t/",
             "https://www.tiktok.com/",
             "https://www.tiktok.com/@someone",
             "https://www.facebook.com/",
             "https://web.facebook.com/someone",
+        ] {
+            assert!(!page(not), "{not} should not be a video page");
+        }
+    }
+
+    /// Discussion #3337: one Facebook link downloaded, the next was taken as a file and Facebook
+    /// answered 400. Each address a video there has goes to the video look-up.
+    #[test]
+    fn every_address_of_a_facebook_video_is_a_video_page() {
+        for video in [
+            "https://www.facebook.com/watch/?v=647537299265662",
+            "https://www.facebook.com/watch?v=647537299265662&ref=sharing",
+            "https://www.facebook.com/watch/live/?v=1823658634322275",
+            "https://www.facebook.com/video.php?v=274175099429670",
+            "https://www.facebook.com/someone/videos/1417995061575415/",
+            "https://www.facebook.com/someone/videos/a-title/1417995061575415/",
+            "https://www.facebook.com/someone/posts/10153664894881749",
+            "https://www.facebook.com/someone/posts/pfbid0j1Czf2gGDVqeQ8KiMLFm3pWN8Gx",
+            "https://www.facebook.com/permalink.php?story_fbid=pfbid0fqQuVEQyXRa9&id=1000",
+            "https://m.facebook.com/story.php?story_fbid=1035862816472149&id=116132035111903",
+            "https://www.facebook.com/groups/1024490957622648/permalink/1396382447100162/",
+            "https://www.facebook.com/groups/somegroup/posts/3737828833107051/",
+            "https://www.facebook.com/share/1AbCdEfGhI/",
+            "https://www.facebook.com/share/p/1AbCdEfGhI/",
+            "https://ar-ar.facebook.com/someone/videos/1135894589806027/",
+            "https://mbasic.facebook.com/reel/1234567890",
+        ] {
+            assert!(page(video), "{video} should be a video page");
+        }
+        for not in [
+            "https://www.facebook.com/watch/",
+            "https://www.facebook.com/watch/live/",
+            "https://www.facebook.com/photo/?fbid=1234567890",
+            "https://www.facebook.com/groups/somegroup/",
+            "https://www.facebook.com/someone/posts/",
+            "https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fexample.com",
+            "https://developers.facebook.com/docs/videos",
+            "https://notfacebook.com/reel/1234567890",
+            "https://www.facebook.com.example/reel/1234567890",
         ] {
             assert!(!page(not), "{not} should not be a video page");
         }
