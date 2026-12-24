@@ -646,6 +646,64 @@ class EnglishRow(unittest.TestCase):
         self.assertEqual(len(reviewed_guard.english_rows("fr.tsv", {}, new, [])), 1)
 
 
+class UnusedPatch(unittest.TestCase):
+    FORK = "https://example.test/fork.git"
+    REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
+
+    def lock(self, *packages, unused=()):
+        """A Cargo.lock's text: `packages` as (name, version, source or None: a folder's)."""
+        def entry(head, name, version, source):
+            line = f'source = "{source}"\n' if source else ""
+            return f'[[{head}]]\nname = "{name}"\nversion = "{version}"\n{line}\n'
+        return ("version = 4\n\n" + "".join(entry("package", *p) for p in packages)
+                + "".join(entry("patch.unused", *p) for p in unused))
+
+    def found(self, manifest, lock, folder=""):
+        tree = L.Tree(files={folder + "Cargo.toml": manifest, folder + "Cargo.lock": lock})
+        return [(f.path, f.line, f.what) for f in L.check_unused_patch(tree)]
+
+    def forked(self, rev):
+        return f"git+{self.FORK}?rev={rev}#{rev}"
+
+    def test_an_update_past_the_patch_fails(self):
+        manifest = ('[dependencies]\nviews = "0.35"\n\n[patch.crates-io]\n'
+                    f'views = {{ git = "{self.FORK}", rev = "abc" }}\n')
+        lock = self.lock(("views", "0.35.3", self.REGISTRY),
+                         unused=[("views", "0.35.2", self.forked("abc"))])
+        self.assertEqual(self.found(manifest, lock, "fuzz/"), [
+            ("fuzz/Cargo.toml", 5, "`views` patches views, but fuzz/Cargo.lock uses 0.35.3 from "
+             + self.REGISTRY)])
+        used = self.lock(("views", "0.35.2", self.forked("abc")))
+        self.assertEqual(self.found(manifest, used), [])
+
+    def test_a_published_copy_beside_the_patched_one_fails(self):
+        manifest = f'[patch.crates-io]\nviews = {{ git = "{self.FORK}", rev = "abc" }}\n'
+        lock = self.lock(("views", "0.35.2", self.forked("abc")),
+                         ("views", "0.36.0", self.REGISTRY))
+        self.assertEqual([w for *_, w in self.found(manifest, lock)], [
+            "beside the patched views, Cargo.lock also uses 0.36.0 from " + self.REGISTRY])
+
+    def test_another_commit_or_no_crate_at_all_fails(self):
+        manifest = f'[patch.crates-io]\nviews = {{ git = "{self.FORK}", rev = "abc" }}\n'
+        other = self.lock(("views", "0.35.2", self.forked("def")))
+        self.assertIn(f"uses 0.35.2 from git+{self.FORK}?rev=def",
+                      self.found(manifest, other)[0][2])
+        self.assertIn("uses no such crate", self.found(manifest, self.lock())[0][2])
+
+    def test_two_versions_a_folder_a_branch_and_no_patch_pass(self):
+        manifest = ("[patch.crates-io]\n"
+                    f'link = {{ git = "{self.FORK}", rev = "a1" }}\n'
+                    f'link-2 = {{ git = "{self.FORK}", rev = "b2", package = "link" }}\n'
+                    'dumper = { path = "third_party/dumper" }\n'
+                    f'winit = {{ git = "{self.FORK}", branch = "fix" }}\n')
+        lock = self.lock(("link", "0.2.1", self.forked("a1")), ("link", "0.101.0", self.forked("b2")),
+                         ("dumper", "0.11.0", None),
+                         ("winit", "0.30.13", f"git+{self.FORK}?branch=fix#c3"),
+                         ("serde", "1.0.0", self.REGISTRY))
+        self.assertEqual(self.found(manifest, lock), [])
+        self.assertEqual(self.found("[package]\n", lock), [])
+
+
 class Repository(unittest.TestCase):
     def test_the_tree_passes_every_rule(self):
         allow = (ROOT / L.ALLOWLIST).read_text(encoding="utf-8")

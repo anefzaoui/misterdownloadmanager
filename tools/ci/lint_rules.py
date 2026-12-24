@@ -32,6 +32,7 @@ import posixpath
 import re
 import subprocess
 import sys
+import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Iterable, Iterator
@@ -1089,6 +1090,62 @@ def check_test_app(tree: Tree) -> Iterator[Finding]:
                     yield Finding("test-app", path, n, what, lines[n - 1])
 
 
+# ---- a patched crate the build doesn't use ----------------------------------------------------
+
+# A dependency update can move a crate past the version its [patch] entry holds. Cargo then takes
+# the published crate, writes the patch under [[patch.unused]] and only warns: the fix the patch
+# is there for is gone, and every build and test still passes.
+
+
+def patch_source(entry: dict) -> str | None:
+    """How Cargo.lock names the source of a [patch] entry, up to its commit; None: a path's."""
+    if "git" not in entry:
+        return None
+    ref = next((f"?{k}={entry[k]}" for k in ("rev", "branch", "tag") if k in entry), "")
+    return f"git+{entry['git']}{ref}"
+
+
+def check_unused_patch(tree: Tree) -> Iterator[Finding]:
+    for lock_path in tree.paths():
+        if posixpath.basename(lock_path) != "Cargo.lock":
+            continue
+        path = posixpath.join(posixpath.dirname(lock_path), "Cargo.toml")
+        try:
+            manifest = tomllib.loads(tree.text(path) or "")
+            lock = tomllib.loads(tree.text(lock_path) or "")
+        except tomllib.TOMLDecodeError as e:
+            yield Finding("unused-patch", lock_path, 0, f"it or its Cargo.toml doesn't read: {e}")
+            continue
+        # Each patched crate: the keys that patch it, and the sources they give (a crate patched
+        # at two versions has two entries, the second renamed with `package`).
+        patched: dict[str, dict[str, str | None]] = {}
+        for entries in manifest.get("patch", {}).values():
+            for key, entry in entries.items():
+                if isinstance(entry, dict):
+                    name = entry.get("package", key)
+                    patched.setdefault(name, {})[key] = patch_source(entry)
+        lines = tree.lines(path)
+        for name, keys in patched.items():
+            used = [(p["version"], p.get("source")) for p in lock.get("package", [])
+                    if p["name"] == name]
+            sources = {s and s.split("#")[0] for _, s in used}
+            wrong = [f"{v} from {s.split('#')[0] if s else 'a folder'}" for v, s in used
+                     if (s and s.split("#")[0]) not in keys.values()]
+            for key, source in keys.items():
+                rx = re.compile(rf"""\s*["']?{re.escape(key)}["']?\s*=""")
+                # The last such line: a dependency of the same name comes before the patches.
+                n = max((i for i, line in enumerate(lines, 1) if rx.match(line)), default=0)
+                text = lines[n - 1] if n else key
+                if source not in sources:
+                    yield Finding("unused-patch", path, n,
+                                  f"`{key}` patches {name}, but {lock_path} uses "
+                                  f"{', '.join(wrong) or 'no such crate'}", text)
+                elif wrong:
+                    yield Finding("unused-patch", path, n,
+                                  f"beside the patched {name}, {lock_path} also uses "
+                                  f"{', '.join(wrong)}", text)
+
+
 # ---- the rules --------------------------------------------------------------------------------
 
 
@@ -1231,6 +1288,13 @@ RULES = [
          "run on main only.",
          "make it with `TestApp` and `TestRuntime` (crates/app/src/testapp.rs), which end with "
          "the test and save nothing; a runtime that must outlive its test is marked."),
+    Rule("unused-patch", check_unused_patch,
+         "Cargo takes the published crate when an update moves it past the version a [patch] "
+         "entry holds, and only warns: the fix the patch is there for is lost, and every test "
+         "still passes.",
+         "keep the crate, and those that ask for its newer version, where main has them "
+         "(`cargo update -p <crate> --precise <version>`), or move the patch to the new version; "
+         "drop the entry only once the published crate has the fix."),
 ]
 BY_ID = {r.id: r for r in RULES}
 
