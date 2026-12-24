@@ -1417,7 +1417,13 @@ impl VideoDialog {
                         .map(|slot| Preloaded {
                             slot: slot.clone(),
                             selector: c.selector.clone(),
-                            label: c.label.clone(),
+                            // As the look-up offers it: this window's own words for the picture
+                            // alone matched none of its lines, and the page was read once more.
+                            label: c
+                                .label
+                                .strip_prefix(SILENT_LABEL)
+                                .unwrap_or(&c.label)
+                                .to_owned(),
                             merge: self.tools.as_ref().is_some_and(|t| t.2.is_some()),
                         })
                 }),
@@ -5563,6 +5569,18 @@ mod tests {
                 assert!(said.starts_with("Video only, no sound"), "{said}");
                 assert!(said.contains(&choice.label), "{said}");
             }
+            // Looked up again in the window: the download starts from that look-up, which knows
+            // the line by the label it offers it under.
+            d.preloaded = None;
+            d.info = Some(InfoSlot::new(std::time::Instant::now()));
+            let Some(VideoOut::One(add)) = d.added() else {
+                panic!("not added: {}", choice.label)
+            };
+            let again = add.preloaded.expect("the window's look-up goes with it");
+            assert_eq!(
+                (&again.selector, &again.label),
+                (&choice.selector, &choice.label)
+            );
         }
     }
 
