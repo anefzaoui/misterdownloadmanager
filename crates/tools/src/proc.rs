@@ -230,12 +230,16 @@ pub fn look_up(
     url: &str,
     timeout: Duration,
 ) -> Result<LookedUp, ProcError> {
-    // A plain file a server's program sends gets its real type (#695).
-    let once = |args: &[String]| {
-        quick_first(args, |args| {
+    // A plain file a server's program sends gets its real type (#695), and a manifest taken for a
+    // plain file is read as a manifest.
+    let once = |args: &[String]| -> Result<_, ProcError> {
+        let until = Instant::now() + timeout;
+        let (json, warnings) = quick_first(args, |args| {
             output_warned(ytdlp(exe, &[], args, url)?, "yt-dlp", timeout)
-                .map(|(json, warnings)| (crate::resolve::typed_scripts(json), warnings))
-        })
+        })?;
+        let left = until.saturating_duration_since(Instant::now());
+        let json = crate::dashtype::read_as_dash(exe, args, &json, left)?.unwrap_or(json);
+        Ok((crate::resolve::typed_scripts(json), warnings))
     };
     // A page cut short on its way (Instagram's `IncompleteRead`, #2205) is read once more.
     let run = |args: &[String]| match once(args) {
