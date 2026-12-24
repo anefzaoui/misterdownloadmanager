@@ -994,6 +994,36 @@ pub fn scoped_headers(headers: &HeaderMap, from: &Url, to: &Url) -> HeaderMap {
     h
 }
 
+/// The headers of the browser's `link` as they go on to `end`, where the browser's own download of
+/// it ended (`Options::browser_final`): credentials as anywhere ([`scoped_headers`]), and the
+/// Referer the browser sent there.
+fn headers_at_end(headers: &HeaderMap, link: &Url, end: &Url) -> HeaderMap {
+    let mut h = scoped_headers(headers, link, end);
+    referer_as_browsers(&mut h, end);
+    h
+}
+
+/// The Referer cut for a request to `to` as browsers cut it (strict-origin-when-cross-origin,
+/// their default): the whole page to its own origin, only the page's origin to another, none from
+/// https to http. A file's server may let only its site's Referer through as browsers send it,
+/// and the page's address is no other site's business.
+fn referer_as_browsers(headers: &mut HeaderMap, to: &Url) {
+    let Some(page) = header_str(headers, header::REFERER).and_then(|r| Url::parse(r).ok()) else {
+        return;
+    };
+    if page.origin() == to.origin() {
+        return;
+    }
+    headers.remove(header::REFERER);
+    let downgrade = page.scheme() == "https" && to.scheme() != "https";
+    if !downgrade
+        && let Ok(site) =
+            HeaderValue::from_str(&format!("{}/", page.origin().ascii_serialization()))
+    {
+        headers.insert(header::REFERER, site);
+    }
+}
+
 /// Takes the credentials out of a request's headers: the one list of them, for a request's own
 /// headers ([`scoped_headers`]) and the site rules' (`ruleheaders::for_connection`).
 pub(crate) fn drop_credentials(headers: &mut HeaderMap) {
@@ -1535,7 +1565,7 @@ pub async fn probe_kept(
     };
     // As the download asks it: the link's cookies and logins only if it is the same site; the
     // browser's cookies for its host from the jar (#1540).
-    let mut headers = scoped_headers(&headers, &url, &other);
+    let mut headers = headers_at_end(&headers, &url, &other);
     post_for(opts, true, &mut headers);
     let once = Options {
         browser_final: None,
@@ -3627,7 +3657,7 @@ async fn run_fresh(
                 // Post/Redirect/Get), so it is asked so, without the form's body or its headers;
                 // the rest of the download asks that address with GET too (`as_get`).
                 let mut again = as_given.clone();
-                let mut headers = scoped_headers(&asked, &target, &other);
+                let mut headers = headers_at_end(&asked, &target, &other);
                 post_for(&again, true, &mut headers);
                 again.post = None;
                 match ask.at(&mut again, &other, &headers).await {
@@ -4428,7 +4458,11 @@ async fn run_resume(
     );
     // Credentials stay with the host they were given for (the refresh's own way there scoped
     // them as it went).
-    headers = refreshed_headers.unwrap_or_else(|| scoped_headers(&headers, &saved.url, &url));
+    headers = refreshed_headers.unwrap_or_else(|| match opts.browser_final {
+        // Where the browser's download ended, perhaps: asked as the first time.
+        Some(_) => headers_at_end(&headers, &saved.url, &url),
+        None => scoped_headers(&headers, &saved.url, &url),
+    });
     let post = post_for(&opts, final_get, &mut headers);
     let file = crate::docs::open_rw(&part).map_err(|e| bad(&format!("part file: {e}")))?;
     if file.metadata()?.len() != saved.size {
@@ -10596,6 +10630,33 @@ mod tests {
         assert!(
             !port.contains_key(header::COOKIE),
             "another port is another origin"
+        );
+    }
+
+    /// To where the browser's download ended, the Referer goes as the browser sent it there.
+    #[test]
+    fn the_referer_goes_where_the_browser_ended_as_browsers_send_it() {
+        let page = "https://site.test/f/7?step=2";
+        let link: Url = "https://site.test/d/7".parse().unwrap();
+        let sent = |referer: &'static str, end: &str| {
+            let mut h = HeaderMap::new();
+            h.insert(header::REFERER, HeaderValue::from_static(referer));
+            let h = headers_at_end(&h, &link, &end.parse().unwrap());
+            h.get(header::REFERER)
+                .map(|v| v.to_str().unwrap().to_owned())
+        };
+        assert_eq!(sent(page, "https://site.test/a.zip").as_deref(), Some(page));
+        for end in ["https://files.test/a.zip", "https://site.test:8443/a.zip"] {
+            assert_eq!(
+                sent(page, end).as_deref(),
+                Some("https://site.test/"),
+                "{end}"
+            );
+        }
+        assert_eq!(sent(page, "http://files.test/a.zip"), None);
+        assert_eq!(
+            sent("http://site.test:81/f", "http://files.test/a.zip").as_deref(),
+            Some("http://site.test:81/")
         );
     }
 
