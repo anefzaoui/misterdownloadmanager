@@ -135,8 +135,10 @@ impl Job {
         let ticker = ctx.clone();
         let net = crate::settings::own_net();
         let task = rt.spawn(async move {
-            let _ = tokio::task::spawn_blocking(tidied).await;
             let fetched = match folder() {
+                Some(_) if !tidied(TIDY_LIMIT).await => {
+                    Err("an earlier update is still being cleaned up".into())
+                }
                 Some(dir) => mdm_tools::update::fetch(&assets, &name, &dir, &net, &p)
                     .await
                     .map_err(|e| e.to_string()),
@@ -495,12 +497,23 @@ fn tidy_rest(image_open: bool, work: impl FnOnce() + Send + 'static) {
     }
 }
 
-/// Wait for the clean-up at start: a new update puts its files where that one removes them. The
-/// lock is held meanwhile, so an update started again after Cancel waits too.
-fn tidied() {
-    let mut going = TIDYING.lock().unwrap();
-    if let Some(going) = going.take() {
-        let _ = going.join();
+/// Longer than closing a disk image twice ([`close_image`]).
+const TIDY_LIMIT: Duration = Duration::from_secs(30);
+
+/// Wait for the clean-up at start, at most `limit`: a new update puts its files where that one
+/// removes them. False: it still goes on.
+async fn tidied(limit: Duration) -> bool {
+    let start = Instant::now();
+    loop {
+        let going = TIDYING.lock().unwrap().as_ref().map(|t| !t.is_finished());
+        if going != Some(true) {
+            return true;
+        }
+        if start.elapsed() >= limit {
+            tracing::warn!("the clean-up of an earlier update still goes on after {limit:?}");
+            return false;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
     }
 }
 
@@ -962,8 +975,14 @@ mod tests {
             d.store(true, Ordering::Release);
         });
         assert!(!done.load(Ordering::Acquire), "back before it is done");
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_time()
+            .build()
+            .unwrap();
+        let tidied = |limit| rt.block_on(tidied(limit));
+        assert!(!tidied(Duration::ZERO), "one that hangs is not waited for");
         go.send(()).unwrap();
-        tidied();
+        assert!(tidied(Duration::from_secs(60)));
         assert!(done.load(Ordering::Acquire), "an update waits for it");
         let d = done.clone();
         tidy_rest(false, move || d.store(false, Ordering::Release));
