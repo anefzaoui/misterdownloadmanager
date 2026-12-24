@@ -4048,10 +4048,13 @@ impl App {
 
 impl App {
     /// Whether there is work for the background runner (android.rs `background`): a download
-    /// running, or a queue running with downloads still to start.
+    /// running, a file being moved (cut short, a copy starts over), or a queue running with downloads
+    /// still to start.
     #[cfg_attr(not(target_os = "android"), allow(dead_code))]
     pub(crate) fn background_busy(&self) -> bool {
-        self.items.iter().any(|i| i.live.is_some()) || self.queues.iter().any(|q| q.running)
+        self.items.iter().any(|i| i.live.is_some())
+            || self.moving()
+            || self.queues.iter().any(|q| q.running)
     }
 
     /// The Scheduler's clock as of `since` (local time), when it hasn't ticked yet: an app

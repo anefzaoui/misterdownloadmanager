@@ -10298,6 +10298,11 @@ impl App {
         }
     }
 
+    /// Whether a file is on its way to another place.
+    fn moving(&self) -> bool {
+        self.mover.has_moves() || !self.moving_parts.is_empty()
+    }
+
     /// Unfinished downloads' moves that are done: each row at the place its files are, the list
     /// saved; a failure said.
     fn poll_part_moves(&mut self) {
@@ -14315,7 +14320,8 @@ impl App {
         let downloading = self
             .items
             .iter()
-            .any(|i| i.status == Status::Downloading || i.testing);
+            .any(|i| i.status == Status::Downloading || i.testing)
+            || self.moving();
         let why = crate::wake::why_awake(&self.queues, downloading);
         self.wake.keep_awake(why);
     }
@@ -15456,8 +15462,7 @@ impl App {
         self.poll_deferred_torrent_renames();
         self.poll_refresh_addrs(ctx);
         self.poll_previews();
-        if self.mover.has_moves()
-            || !self.moving_parts.is_empty()
+        if self.moving()
             || !self.renaming.is_empty()
             || !self.rename_checks.is_empty()
             || !self.deferred_torrent_queue.is_empty()

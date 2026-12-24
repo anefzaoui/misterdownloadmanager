@@ -381,7 +381,7 @@ pub trait Host: Send + Sync + 'static {
     /// A file or folder in a folder picked on a removable drive, through the grant the picker
     /// gave (`Docs.kt`, [`DocFolders`]): `op` is `covers` (`1` or `0`), `stat` (`d` a folder,
     /// `f<size>` a file), `mkdirs`, `rename` (to the name `arg`: the name it has now), `move`
-    /// (into the folder `arg`, its name kept) or `delete`.
+    /// (into the folder `arg`, its name kept), `list` (a folder's names) or `delete`.
     /// `Ok(None)`: nothing is there; `Err("exists")`: the name is taken.
     fn doc(&self, _op: &str, _path: &str, _arg: Option<&str>) -> Result<Option<String>, String> {
         Err("no documents here".into())
@@ -475,9 +475,41 @@ fn doc_entry(answer: &str) -> std::io::Result<mdm_engine::docs::Entry> {
     }
 }
 
+/// `Docs.kt`'s `list`: a JSON list of each name and what it is, as `stat` says it.
+fn doc_list(answer: &str) -> std::io::Result<Vec<(String, mdm_engine::docs::Entry)>> {
+    let names: Vec<(String, String)> = serde_json::from_str(answer)?;
+    (names.into_iter())
+        .map(|(name, what)| Ok((name, doc_entry(&what)?)))
+        .collect()
+}
+
 impl mdm_engine::docs::Folders for DocFolders {
     fn covers(&self, path: &std::path::Path) -> bool {
         removable(path) && matches!(Self::ask("covers", path, None), Ok(Some(a)) if a == "1")
+    }
+    fn same(&self, a: &std::path::Path, b: &std::path::Path) -> std::io::Result<bool> {
+        if a.to_string_lossy().to_lowercase() != b.to_string_lossy().to_lowercase() {
+            return Ok(false);
+        }
+        if self.stat(a)?.is_none() || self.stat(b)?.is_none() {
+            return Ok(false);
+        }
+        // The drive says whether it tells the two apart: one file, open twice, has one number.
+        // Folders, and what can't be opened, are taken for one: nothing is copied over then.
+        #[cfg(unix)]
+        if let (Ok(a), Ok(b)) = (self.open(a, false), self.open(b, false)) {
+            use std::os::unix::fs::MetadataExt;
+            let (a, b) = (a.metadata()?, b.metadata()?);
+            return Ok((a.dev(), a.ino()) == (b.dev(), b.ino()));
+        }
+        Ok(true)
+    }
+    fn list(
+        &self,
+        dir: &std::path::Path,
+    ) -> std::io::Result<Vec<(String, mdm_engine::docs::Entry)>> {
+        let answer = Self::ask("list", dir, None)?.ok_or(std::io::ErrorKind::NotFound)?;
+        doc_list(&answer)
     }
     fn stat(&self, path: &std::path::Path) -> std::io::Result<Option<mdm_engine::docs::Entry>> {
         Self::ask("stat", path, None)?
@@ -1042,6 +1074,7 @@ fn open_list(data: &std::path::Path, what: &str) -> crate::store::Loaded {
     let states_kept = mdm_engine::state::keep_states_in(states.clone());
     // Folders picked on a removable drive, written through their grants (#3243).
     mdm_engine::docs::set(Box::new(DocFolders));
+    mdm_engine::docs::keep_steps_in(data.join("steps"));
     let mut loaded = crate::store::load();
     // An earlier build kept them beside the files: those of unfinished downloads move in once,
     // so the downloads go on from where they were.
@@ -1081,6 +1114,20 @@ fn open_list(data: &std::path::Path, what: &str) -> crate::store::Loaded {
             }
         }
         Err(e) => tracing::warn!("resume states kept beside the downloads: {e}"),
+    }
+    // What MDM was killed in the middle of (a file replaced or moved): finished or undone before
+    // anything else touches a file. Not while the list couldn't be read: it says whose a part
+    // file is.
+    if !crate::store::in_trouble() {
+        let part = |p: &std::path::Path| mdm_engine::naming::part_path(p);
+        let settled = mdm_engine::docs::finish_steps(&|p| {
+            (loaded.items.iter())
+                .filter(|i| i.status != crate::model::Status::Complete)
+                .any(|i| part(&i.dest) == p || i.move_from.as_deref().is_some_and(|d| part(d) == p))
+        });
+        if settled > 0 {
+            tracing::info!("{settled} step(s) cut short with a file are settled");
+        }
     }
     loaded
 }
@@ -2970,6 +3017,19 @@ mod tests {
             doc_error("no access".into()).kind(),
             std::io::ErrorKind::PermissionDenied
         );
+    }
+
+    #[test]
+    fn a_folders_names_are_read_from_the_providers_answer() {
+        use mdm_engine::docs::Entry;
+        let got = doc_list(r#"[["a.001", "f12"], ["Old", "d"]]"#).unwrap();
+        let want = [
+            ("a.001".to_owned(), Entry::File(12)),
+            ("Old".into(), Entry::Dir),
+        ];
+        assert_eq!(got, want);
+        assert!(doc_list("[]").unwrap().is_empty());
+        assert!(doc_list(r#"[["a", "?"]]"#).is_err());
     }
 
     /// A part file gone before its rename (the drive pulled, the file deleted): the rename

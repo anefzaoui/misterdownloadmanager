@@ -195,6 +195,13 @@ fn files_in(dir: &Path) -> io::Result<Vec<(String, PathBuf)>> {
         dir
     };
     let mut out = Vec::new();
+    if mdm_engine::docs::covered(dir) {
+        let there = mdm_engine::docs::list(dir)?.into_iter();
+        return Ok(there
+            .filter(|(_, what)| matches!(what, mdm_engine::docs::Entry::File(_)))
+            .map(|(name, _)| (name.clone(), dir.join(name)))
+            .collect());
+    }
     for e in std::fs::read_dir(dir)? {
         let e = e?;
         if e.file_type().is_ok_and(|t| t.is_file()) {

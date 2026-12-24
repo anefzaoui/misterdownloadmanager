@@ -160,6 +160,9 @@ fn fake() -> &'static Fake {
         let states = Path::new(env!("CARGO_TARGET_TMPDIR"))
             .join(format!("mdm-docs-states-{}", std::process::id()));
         mdm_engine::state::keep_states_in(states).unwrap();
+        let steps = Path::new(env!("CARGO_TARGET_TMPDIR"))
+            .join(format!("mdm-docs-steps-{}", std::process::id()));
+        assert!(mdm_engine::docs::keep_steps_in(steps));
         f
     })
 }
