@@ -1932,7 +1932,6 @@ enum TrayOwed {
 
 impl TrayOwed {
     /// At each frame: `minimized` the window, `there` MDM's icon. True once it is time to hide.
-    #[cfg_attr(not(windows), allow(dead_code))]
     fn step(&mut self, minimized: bool, there: bool) -> bool {
         *self = match (*self, minimized) {
             (TrayOwed::No, _) | (TrayOwed::Minimized, false) => TrayOwed::No,
@@ -2550,8 +2549,7 @@ pub struct App {
     tray_wait_browser: bool,
     tray_wait_icon: Option<Instant>,
     tray_wait_checked: Option<Instant>,
-    /// Windows: the window waits in the taskbar for want of the icon ([`TrayOwed`]).
-    #[cfg_attr(not(windows), allow(dead_code))]
+    /// The window waits in the taskbar for want of the icon ([`TrayOwed`]).
     tray_owed: TrayOwed,
     exiting: bool,
     /// Run without a window (`--headless`, #157): nothing is shown or asked; what arrives is
@@ -8830,6 +8828,19 @@ impl App {
         }
     }
 
+    /// The window that waits in the taskbar for want of the icon ([`TrayOwed`]) goes to the
+    /// notification area once the icon is `there` (#3409).
+    fn settle_tray_owed(&mut self, there: bool, ctx: &egui::Context) {
+        if !cfg!(windows) || self.tray_owed == TrayOwed::No {
+            return;
+        }
+        let minimized = ctx.input(|i| i.viewport().minimized == Some(true));
+        if self.tray_owed.step(minimized, there) {
+            tracing::info!("the tray icon is there now: from the taskbar to it");
+            self.hide_to_tray(ctx);
+        }
+    }
+
     /// The tray icon turned off while MDM runs (#2741): it goes at once, and what hangs on it. A
     /// window waiting in the taskbar for the icon stays there; one hidden stays hidden. Turned on
     /// again, [`Self::tray`] makes a new one.
@@ -9012,18 +9023,8 @@ impl App {
         }
         // And once the shell takes the icon, a window that waits there for want of it goes where
         // it belongs (#3409).
-        #[cfg(windows)]
-        if self.tray_owed != TrayOwed::No {
-            let minimized = ctx.input(|i| i.viewport().minimized == Some(true));
-            let there = self
-                .tray
-                .as_ref()
-                .is_some_and(|t| t.icon() == crate::tray::Icon::There);
-            if self.tray_owed.step(minimized, there) {
-                tracing::info!("the tray icon is there now: from the taskbar to it");
-                self.hide_to_tray(ctx);
-            }
-        }
+        let there = self.tray.is_some() && self.tray_icon() == crate::tray::Icon::There;
+        self.settle_tray_owed(there, ctx);
         // When the window was last focused, for Toggle below. Kept every frame:
         // by the time a tray click arrives the taskbar already took the focus.
         if ctx.input(|i| i.viewport().focused) == Some(true) {
@@ -33803,6 +33804,42 @@ mod remaximize_wiring_tests {
         app.settle_at_login(&ctx);
         assert!(!app.hidden && app.tray_wait.is_none());
         assert_eq!(asked(), ["shown minimized, no notification area"]);
+    }
+
+    /// #3329: a desktop's tray that comes after the wait at sign-in (GNOME's extension turned on
+    /// or started late) takes the window out of the dock, unless the user opened it meanwhile.
+    #[test]
+    fn a_tray_that_comes_after_the_wait_takes_the_window_out_of_the_dock() {
+        asked();
+        // Whether the window is hidden after frames with it minimized or not, and the tray there
+        // or not.
+        let hidden_after = |frames: &[(bool, bool)]| {
+            let ctx = egui::Context::default();
+            let mut app = app(false, crate::Start::Session);
+            app.tray_wait = Instant::now().checked_sub(TRAY_GRACE + Duration::from_secs(5));
+            app.settle_at_login(&ctx);
+            assert!(!app.hidden && app.tray_owed == TrayOwed::Asked);
+            // Just asked to minimize: how the window reads says nothing yet.
+            app.settle_tray_owed(false, &ctx);
+            assert_eq!(app.tray_owed, TrayOwed::Asked);
+            app.tray_wait_checked = Instant::now().checked_sub(Duration::from_secs(5));
+            for &(minimized, there) in frames {
+                let mut raw = egui::RawInput::default();
+                raw.viewports.entry(raw.viewport_id).or_default().minimized = Some(minimized);
+                let _ = ctx.run_ui(raw, |_| {});
+                app.settle_tray_owed(there, &ctx);
+            }
+            app.hidden
+        };
+        assert!(hidden_after(&[(true, false), (true, true)]));
+        assert!(!hidden_after(&[(true, false), (true, false)]));
+        assert!(!hidden_after(&[
+            (true, false),
+            (false, false),
+            (true, true)
+        ]));
+        // Opened before it was looked at again.
+        assert!(!hidden_after(&[(false, false), (true, true)]));
     }
 
     /// The layout isn't saved while hidden, while the wait runs, nor in the frame after it.
