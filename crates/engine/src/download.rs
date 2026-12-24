@@ -7492,7 +7492,10 @@ async fn worker(ctx: Arc<Ctx>, id: WorkerId, mut first: Option<Body>) -> Result<
                 // others fill the cap. Below it the server most likely still counts a connection
                 // of ours that just closed (a shed or a split reconnects at once): retry as usual
                 // (benchmark 2026-10-29: retiring here left 50 MiB on one connection for 12 s).
+                // An expired address's refusal says nothing about connections (#2730): below.
+                let expired = e.link_dead() && sites::expiring(&target.url);
                 if e.refused()
+                    && !expired
                     && others
                     && let Some(limits) = &ctx.opts.host_limits
                 {

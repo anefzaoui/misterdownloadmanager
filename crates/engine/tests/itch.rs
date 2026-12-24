@@ -4,13 +4,18 @@
 //! port. The browser hands over the signed address; the game's page comes as the tab the download
 //! was started from (`Options::page`).
 
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use mdm_engine::hosts::HostLimits;
 use mdm_engine::{Destination, Download, Error, Options, Outcome, Request};
 use mdm_labserver::{Config, Faults, LabServer, LogEntry, content, itch};
 use reqwest::header::{HeaderMap, HeaderValue, REFERER};
 
 const SIZE: usize = 3 << 20;
+/// The requests an address answers: the look for a fresh one, both connections, and one more, so
+/// that a fresh one is always good for something. `SIZE` takes more.
+const USES: u64 = 4;
 
 async fn server(faults: &str) -> LabServer {
     LabServer::start(Config {
@@ -43,10 +48,10 @@ fn headers(s: &LabServer) -> HeaderMap {
     h
 }
 
-/// The browser's address of the file, good for `ttl_ms` from its first request.
-fn request(s: &LabServer, ttl_ms: u64, dir: &std::path::Path) -> Request {
+/// The browser's address of the file, good for `uses` requests.
+fn request(s: &LabServer, uses: u64, dir: &std::path::Path) -> Request {
     Request {
-        url: itch::link(s.addr().port(), ttl_ms, SIZE).parse().unwrap(),
+        url: itch::link(s.addr().port(), uses, SIZE).parse().unwrap(),
         headers: headers(s),
         dest: Destination::Dir(dir.to_owned()),
     }
@@ -71,15 +76,22 @@ fn count(s: &LabServer, outcome: &str) -> usize {
 #[tokio::test]
 async fn an_address_that_expires_mid_download_is_renewed_from_the_games_page() {
     for bought in [false, true] {
-        let s = server("rate=1M&drop_after=384K").await;
-        let game = itch::game(700, bought);
+        let s = server("rate=1M&drop_after=256K").await;
+        let game = itch::game(USES, bought);
         let dir = tempfile::tempdir().unwrap();
-        let out = Download::start(request(&s, 700, dir.path()), opts(&s, Some(&game)))
+        let limits = Arc::new(HostLimits::default());
+        let options = Options {
+            host_limits: Some(limits.clone()),
+            ..opts(&s, Some(&game))
+        };
+        let out = Download::start(request(&s, USES, dir.path()), options)
             .wait()
             .await
             .unwrap_or_else(|e| panic!("bought {bought}: {e}"));
         check(&out);
-        assert!(count(&s, "expired") > 0, "the address expired on the way");
+        assert!(count(&s, "expired") > 1, "addresses expired on the way");
+        // Their refusals taught nothing about how many connections the host allows.
+        assert_eq!(limits.learned(), vec![]);
         // The page and its button, once for each address.
         assert!(count(&s, "api") > 0);
         assert_eq!(count(&s, "api"), count(&s, "page"));
@@ -91,7 +103,7 @@ async fn an_address_that_expires_mid_download_is_renewed_from_the_games_page() {
 #[tokio::test]
 async fn a_download_started_late_begins_with_a_fresh_address() {
     let s = server("rate=1M&drop_after=384K").await;
-    let game = itch::game(700, false);
+    let game = itch::game(USES, false);
     let dir = tempfile::tempdir().unwrap();
     let out = Download::start(request(&s, 0, dir.path()), opts(&s, Some(&game)))
         .wait()
@@ -106,9 +118,9 @@ async fn a_download_started_late_begins_with_a_fresh_address() {
 #[tokio::test]
 async fn a_resumed_download_is_renewed_again() {
     let s = server("rate=512K&drop_after=384K").await;
-    let game = itch::game(400, false);
+    let game = itch::game(USES, false);
     let dir = tempfile::tempdir().unwrap();
-    let dl = Download::start(request(&s, 400, dir.path()), opts(&s, Some(&game)));
+    let dl = Download::start(request(&s, USES, dir.path()), opts(&s, Some(&game)));
     let deadline = Instant::now() + Duration::from_secs(20);
     while count(&s, "api") == 0 {
         assert!(Instant::now() < deadline, "the address was never renewed");
@@ -122,8 +134,7 @@ async fn a_resumed_download_is_renewed_again() {
         .map(|e| e.unwrap().path())
         .find(|p| p.to_string_lossy().ends_with(".mdm.json"))
         .expect("a resume state");
-    // sleep-ok: the last address lasts 400 ms from its first request.
-    tokio::time::sleep(Duration::from_millis(500)).await;
+    itch::expire(s.addr().port());
     let before = count(&s, "api");
     let out = Download::resume(state, headers(&s), opts(&s, Some(&game)))
         .unwrap()
@@ -143,12 +154,12 @@ async fn without_a_page_that_gives_it_the_address_has_expired() {
         "http://{}:{}/{}",
         itch::SITE,
         s.addr().port(),
-        itch::game(300, true)
+        itch::game(USES, true)
     );
     signed_out.page = Some(shop.parse().unwrap());
     for options in [opts(&s, None), signed_out] {
         let dir = tempfile::tempdir().unwrap();
-        let end = Download::start(request(&s, 300, dir.path()), options)
+        let end = Download::start(request(&s, USES, dir.path()), options)
             .wait()
             .await;
         assert!(matches!(end, Err(Error::LinkExpired)), "{end:?}");

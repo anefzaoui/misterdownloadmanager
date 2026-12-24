@@ -93,6 +93,20 @@ pub(crate) fn file_of(page: &Url) -> Option<&str> {
         .filter(|f| is_number(f))
 }
 
+/// A game's page without the key of a purchase or of an unlisted page in its address: the game's
+/// own page (`/<game>`). None when `url` holds none.
+pub(crate) fn without_key(url: &Url) -> Option<Url> {
+    let game = game(url)?;
+    let download = url.path_segments()?.nth(1) == Some("download");
+    if !download && url.query().is_none() {
+        return None;
+    }
+    let mut page = url.clone();
+    page.set_path(&format!("/{game}"));
+    page.set_query(None);
+    Some(page)
+}
+
 /// What the Download button of `page` (answered at `at`) asks for the file number `file`: where
 /// to post it, and the form. None when `at` isn't a game's page.
 pub(crate) fn request(at: &Url, page: &str, file: &str) -> Option<(Url, String)> {
@@ -189,6 +203,23 @@ mod tests {
     }
 
     #[test]
+    fn a_page_is_handed_on_without_its_key() {
+        let clean = |s: &str| without_key(&url(s)).map(|u| u.to_string());
+        let game = "https://maker.itch.io/ui-pack";
+        for keyed in ["/download/a%2Fb%3D", "/download/abc?x=1", "?secret=abc"] {
+            assert_eq!(clean(&format!("{game}{keyed}")).as_deref(), Some(game));
+        }
+        for other in [
+            game,
+            "https://maker.itch.io/ui-pack/devlog/1/news",
+            "https://example.com/ui-pack/download/abc",
+            FILE,
+        ] {
+            assert_eq!(clean(other), None, "{other}");
+        }
+    }
+
+    #[test]
     fn the_button_is_asked_as_the_page_asks_it() {
         let at = url("https://maker.itch.io/ui-pack/download/abc?x=1#mdm-upload-7");
         let free = r#"<meta name="csrf_token" value="a+b&amp;c" /><script>init_GameDownload('#game_download_1', {"game":{"id":1,"slug":"ui-pack"},"show_download_lightbox":true});init_Header('#h', {"key":"no"});</script>"#;
@@ -198,11 +229,11 @@ mod tests {
             "https://maker.itch.io/ui-pack/file/7?source=game_download"
         );
         assert_eq!(form, "csrf_token=a%2Bb%26c");
-        let bought = r#"init_GameDownload('#g', {"key":"k/1=","bundle_id":520,"game":{}});"#;
+        let bought = r#"init_GameDownload('#g', {"key":"a/1=","bundle_id":520,"game":{}});"#;
         let (to, form) = request(&at, bought, "7").unwrap();
         assert_eq!(
             to.query(),
-            Some("source=game_download&key=k%2F1%3D&bundle_id=520")
+            Some("source=game_download&key=a%2F1%3D&bundle_id=520")
         );
         assert_eq!(form, "");
         for cut in [

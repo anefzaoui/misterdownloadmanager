@@ -1,22 +1,23 @@
 //! A fake itch.io for the engine's tests. Its host names are told apart by the `Host` header (the
 //! tests resolve them to the lab server, `HOSTS`), and each answers as itch.io does: a game's page
 //! and its download page hold no address of a file, only the token its button sends back
-//! (`POST /<game>/file/<file>`), which answers one on the storage host that lasts a while (from
-//! its first request) and is refused 403 after. The pages are written here, not copied.
+//! (`POST /<game>/file/<file>`), which answers one on the storage host that is refused 403 after a
+//! while: here after a number of requests, never a time, so that no test races a clock. The pages
+//! are written here, not copied.
 //!
-//! A game's name says how long an address lasts and whether it was bought ([`game`]): a bought
-//! game gives its file for the key in its download page alone. A file's number is its size.
+//! A game's name says how many requests an address answers and whether it was bought ([`game`]): a
+//! bought game gives its file for the key in its download page alone. A file's number is its size.
 
+use std::collections::HashMap;
 use std::net::SocketAddr;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, LazyLock, Mutex};
 
 use axum::body::{Bytes, HttpBody};
 use axum::http::{HeaderMap, Method, StatusCode, Uri, header};
 use axum::response::{Html, IntoResponse, Response};
 
-use crate::rapidgator::expiry;
-use crate::server::{LogEntry, Shared, serve, unix_ms};
+use crate::server::{LogEntry, Shared, serve};
 
 /// A maker's host, and the storage its files' addresses lead to.
 pub const SITE: &str = "lab-maker.itch.io";
@@ -28,17 +29,17 @@ pub const FILE_NAME: &str = "Lab Game.zip";
 /// The key of every purchase, in its download page only.
 const KEY: &str = "lab/key=";
 
-/// A game whose files' addresses last `ttl_ms` (`free700`, `bought700`).
-pub fn game(ttl_ms: u64, bought: bool) -> String {
-    format!("{}{ttl_ms}", if bought { "bought" } else { "free" })
+/// A game whose files' addresses answer `uses` requests each (`free4`, `bought4`).
+pub fn game(uses: u64, bought: bool) -> String {
+    format!("{}{uses}", if bought { "bought" } else { "free" })
 }
 
 fn parse(game: &str) -> Option<(u64, bool)> {
-    let (ttl, bought) = match game.strip_prefix("bought") {
-        Some(ttl) => (ttl, true),
+    let (uses, bought) = match game.strip_prefix("bought") {
+        Some(uses) => (uses, true),
         None => (game.strip_prefix("free")?, false),
     };
-    Some((ttl.parse().ok()?, bought))
+    Some((uses.parse().ok()?, bought))
 }
 
 /// The page of `game` its download was started from, at the lab's `port`: its download page.
@@ -47,13 +48,36 @@ pub fn page(port: u16, game: &str) -> String {
 }
 
 static LINKS: AtomicU64 = AtomicU64::new(0);
+/// How many requests each address still answers.
+static LEFT: LazyLock<Mutex<HashMap<String, u64>>> = LazyLock::new(Default::default);
 
-/// A new address of a file of `size` bytes, good for `ttl_ms` from its first request (0: expired).
-pub fn link(port: u16, ttl_ms: u64, size: usize) -> String {
+/// A new address of a file of `size` bytes, which answers `uses` requests (0: expired).
+pub fn link(port: u16, uses: u64, size: usize) -> String {
     let n = LINKS.fetch_add(1, Ordering::SeqCst);
-    format!(
-        "http://{FILES}:{port}/upload2/game/7/{size}?X-Amz-Expires=60&X-Amz-Signature=f{ttl_ms}-itch-{n}"
-    )
+    let token = format!("{port}-itch-{n}");
+    LEFT.lock().unwrap().insert(token.clone(), uses);
+    format!("http://{FILES}:{port}/upload2/game/7/{size}?X-Amz-Expires=60&X-Amz-Signature={token}")
+}
+
+/// Every address given so far at the lab's `port` expires now.
+pub fn expire(port: u16) {
+    let of = format!("{port}-");
+    for (token, left) in LEFT.lock().unwrap().iter_mut() {
+        if token.starts_with(&of) {
+            *left = 0;
+        }
+    }
+}
+
+/// One request of an address: whether it still answers.
+fn take_use(token: &str) -> bool {
+    match LEFT.lock().unwrap().get_mut(token) {
+        Some(left) if *left > 0 => {
+            *left -= 1;
+            true
+        }
+        _ => false,
+    }
 }
 
 /// Every request on itch.io's host names (`server::by_host`).
@@ -100,8 +124,8 @@ pub(crate) async fn handle(
                 (Some((_, true)), _) if asked("key") != Some(KEY) => {
                     r#"{"errors":["invalid key"]}"#.to_owned()
                 }
-                (Some((ttl, _)), Ok(size)) if known => {
-                    let url = link(port.parse().unwrap_or(80), ttl, size);
+                (Some((uses, _)), Ok(size)) if known => {
+                    let url = link(port.parse().unwrap_or(80), uses, size);
                     format!(r#"{{"url":"{url}","external":false}}"#)
                 }
                 _ => r#"{"errors":["invalid request"]}"#.to_owned(),
@@ -130,8 +154,7 @@ pub(crate) async fn handle(
         // The file, while its address lasts; refused after, as the storage does.
         (FILES, ["upload2", "game", _, size]) => {
             let token = asked("X-Amz-Signature").unwrap_or_default();
-            let until = token.split('-').next().and_then(|e| expiry(token, e));
-            if until.is_none_or(|until| unix_ms() >= until) {
+            if !take_use(token) {
                 let resp = (
                     StatusCode::FORBIDDEN,
                     "<Error><Code>ExpiredRequest</Code></Error>",
@@ -162,9 +185,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_games_name_says_its_addresses_life_and_whether_it_was_bought() {
-        assert_eq!(parse(&game(700, false)), Some((700, false)));
-        assert_eq!(parse(&game(60_000, true)), Some((60_000, true)));
+    fn a_games_name_says_its_addresses_uses_and_whether_it_was_bought() {
+        assert_eq!(parse(&game(4, false)), Some((4, false)));
+        assert_eq!(parse(&game(60, true)), Some((60, true)));
         assert_eq!(parse("ui-pack"), None);
     }
 }

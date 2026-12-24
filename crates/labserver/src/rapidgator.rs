@@ -143,7 +143,7 @@ pub fn lasting_link(port: u16, id: &str, ttl_ms: u64) -> String {
 
 /// When the link `token` expires: its `expires` part (unix ms), or `f<ttl>` after its first
 /// request ([`lasting_link`]), this one when it is the first.
-pub(crate) fn expiry(token: &str, expires: &str) -> Option<u64> {
+fn expiry(token: &str, expires: &str) -> Option<u64> {
     match expires.strip_prefix('f') {
         Some(ttl) => {
             let ttl: u64 = ttl.parse().ok()?;

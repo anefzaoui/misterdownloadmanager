@@ -359,8 +359,8 @@ computer has the faster connection.
 
 Request headers and cookies hold your sign-ins on the site, so they stay out of the file unless
 you tick **Include request headers and cookies** in the export window (a sign-in written in an
-address, `user:password@host`, stays out too unless you tick it). A "Use authorization" password
-never goes in the file. Without the cookies, a site that needs you signed in may refuse the
+address, `user:password@host`, stays out too unless you tick it). A "Use authorization" password and the
+key of an itch.io purchase never go in the file. Without the cookies, a site that needs you signed in may refuse the
 download on the other computer: download it once from the browser there, or tick the box.
 
 If the file changed on the server since you exported it (a new version under the same address),

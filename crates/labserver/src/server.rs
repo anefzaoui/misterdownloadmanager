@@ -1146,11 +1146,12 @@ LULUSTREAM  a fake one for the engine's tests, on LuluStream's host names (resol
 
 ITCH.IO  a fake one for the engine's tests, on itch.io's host names (resolve lab-maker.itch.io and
     itchio-mirror.lab.r2.cloudflarestorage.com to this server); hand-made pages (src/itch.rs)
-  games: free<TTL ms>, bought<TTL ms>; a file's number is its size in bytes
+  games: free<USES>, bought<USES>; a file's number is its size in bytes
   lab-maker.itch.io         /GAME, /GAME/download/ANY: a page with a token and its cookie (and, on
                             a bought game's download page, the key); POST /GAME/file/SIZE with them:
-                            {"url": the file's address lasting TTL ms} or {"errors": [...]}
-  itchio-mirror.lab...      /upload2/game/7/SIZE?...: the file until then, 403 after
+                            {"url": the file's address, good for USES requests} or
+                            {"errors": [...]}
+  itchio-mirror.lab...      /upload2/game/7/SIZE?...: the file so many times, 403 after
 
 WETRANSFER  a fake one for the engine's tests, on WeTransfer's host names (resolve wetransfer.com,
     we.tl and download.wetransfer.com to this server); hand-made answers (src/wetransfer.rs)
