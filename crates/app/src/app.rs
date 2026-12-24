@@ -24561,6 +24561,14 @@ impl App {
             let most = deadline.map_or(Duration::from_secs(3), |_| SESSION_END_LIST / 2);
             self.deleter.write_down(left(most));
             self.torrent_host.write_deletes_down(left(most));
+            // One the disk refused to write down: no start would go on with it, so an Exit gives
+            // it more time.
+            if deadline.is_none() && (self.deleter.refused() || self.torrent_host.refused_deletes())
+            {
+                let by = Instant::now() + EXIT_STOP_WAIT;
+                self.deleter.finish(EXIT_STOP_WAIT);
+                (self.torrent_host).finish_deletes(by.saturating_duration_since(Instant::now()));
+            }
         }
         // The feeds as last handed to their saver.
         if !self.rss_saver.flush_until(deadline) {

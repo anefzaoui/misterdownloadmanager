@@ -959,6 +959,9 @@ struct Unrecorded {
     record: Option<Record>,
     /// Written down without a look at its files ([`Host::write_deletes_down`]).
     bare: bool,
+    /// The disk refused to write it down (a full one): tried again as its files go
+    /// ([`Host::write_refused`]).
+    refused: bool,
 }
 
 /// The deletes not written down yet, by info hash.
@@ -1912,7 +1915,7 @@ impl Host {
             let _writing = host.writing.lock().unwrap();
             let recording = host.recording.lock().unwrap().clone();
             if let Some(dir) = crate::torrentsleft::folder() {
-                for (hash, r) in recording.into_iter().filter(|(_, r)| !r.bare) {
+                for (hash, r) in recording.into_iter().filter(|(_, r)| !r.bare && !r.refused) {
                     write_record(&dir, &hash, r.record.as_ref());
                     if let Some(r) = host.recording.lock().unwrap().get_mut(&hash) {
                         r.bare = true;
@@ -1930,7 +1933,48 @@ impl Host {
 
     /// Whether [`Host::write_deletes_down`] has something to write.
     pub fn unwritten_deletes(&self) -> bool {
-        self.recording.lock().unwrap().values().any(|r| !r.bare)
+        (self.recording.lock().unwrap().values()).any(|r| !r.bare && !r.refused)
+    }
+
+    /// Whether a delete under way is one the disk refused to write down: no later start would
+    /// know of what is left of it.
+    pub fn refused_deletes(&self) -> bool {
+        self.recording.lock().unwrap().values().any(|r| r.refused)
+    }
+
+    /// The deletes the disk refused to write down in `dir` are written down once it takes them:
+    /// the files that go make room. Tried now and then beside the deletes, on one thread for all
+    /// of them, until none is left.
+    fn write_refused(&self, dir: &Path) {
+        let (host, dir) = (self.clone(), dir.to_owned());
+        let trying = std::thread::Builder::new()
+            .name("delete records".into())
+            .spawn(move || {
+                let mut pause = crate::deleter::TRY_AGAIN;
+                loop {
+                    std::thread::sleep(pause);
+                    let _writing = host.writing.lock().unwrap_or_else(|e| e.into_inner());
+                    let refused: Vec<Record> = (host.recording.lock().unwrap().values())
+                        .filter(|r| r.refused)
+                        .filter_map(|r| r.record.clone())
+                        .collect();
+                    if refused.is_empty() {
+                        return;
+                    }
+                    let began = std::time::Instant::now();
+                    for record in refused {
+                        if record.write(&dir).is_err() {
+                            break;
+                        }
+                        (host.recording.lock().unwrap()).remove(&record.spec.hash);
+                    }
+                    // Long records are a small part of the work, however often they are refused.
+                    pause = crate::deleter::TRY_AGAIN.max(10 * began.elapsed());
+                }
+            });
+        if let Err(e) = trying {
+            tracing::warn!("torrents: no thread to write the deletes down on ({e})");
+        }
     }
 
     /// The delete of `hash` written down in `dir`, its files as they are now.
@@ -1940,8 +1984,21 @@ impl Host {
             r.note(payload(&r.spec, &r.dest, file));
         }
         let _writing = self.writing.lock().unwrap();
-        write_record(dir, hash, record.as_ref());
-        self.recording.lock().unwrap().remove(hash);
+        let written = write_record(dir, hash, record.as_ref());
+        let mut recording = self.recording.lock().unwrap();
+        if written {
+            recording.remove(hash);
+        } else {
+            let first = !recording.values().any(|r| r.refused);
+            if let Some(r) = recording.get_mut(hash) {
+                r.record = record.clone();
+                r.refused = true;
+            }
+            if first {
+                self.write_refused(dir);
+            }
+        }
+        drop(recording);
         record
     }
 
@@ -1966,6 +2023,7 @@ impl Host {
                     since: std::time::Instant::now(),
                     record,
                     bare: false,
+                    refused: false,
                 },
             );
         }
@@ -2090,8 +2148,13 @@ impl Host {
             }
             // Its files are gone, or were said to stay.
             if let Some(dir) = records {
-                let hash = spec.hash.clone();
-                let over = move || crate::torrentsleft::remove(&dir, &hash);
+                let (host, hash) = (host.clone(), spec.hash.clone());
+                let over = move || {
+                    // One the disk refused to the end: not written any more from here on.
+                    let _writing = host.writing.lock().unwrap_or_else(|e| e.into_inner());
+                    host.recording.lock().unwrap().remove(&hash);
+                    crate::torrentsleft::remove(&dir, &hash);
+                };
                 let _ = tokio::task::spawn_blocking(over).await;
             }
             // Keep both the hash and its paths reserved until every old side effect is done.
@@ -2122,16 +2185,20 @@ fn payload(spec: &TorrentSpec, dest: &Path, file: Option<&Path>) -> Vec<PathBuf>
     }
 }
 
-/// `record` written in `dir`; None: an older one of that torrent goes.
-fn write_record(dir: &Path, hash: &str, record: Option<&Record>) {
+/// `record` written in `dir`; None: an older one of that torrent goes. False when the disk
+/// refused it.
+fn write_record(dir: &Path, hash: &str, record: Option<&Record>) -> bool {
     match record {
         // The files go all the same (a full disk is why they are deleted, maybe).
-        Some(r) => {
-            if let Err(e) = r.write(dir) {
+        Some(r) => (r.write(dir))
+            .inspect_err(|e| {
                 tracing::warn!("torrents: what is being deleted can't be written down ({e})");
-            }
+            })
+            .is_ok(),
+        None => {
+            crate::torrentsleft::remove(dir, hash);
+            true
         }
-        None => crate::torrentsleft::remove(dir, hash),
     }
 }
 
@@ -4438,6 +4505,55 @@ mod tests {
                 assert_eq!(seen.try_recv(), Ok((true, true)));
             }
         }
+    }
+
+    /// #2728: a delete the disk has no room to write down (a file stands where the records go)
+    /// keeps the list's save waiting, and is written down once there is room.
+    #[tokio::test]
+    async fn a_torrents_delete_a_full_disk_refused_to_record_is_recorded_later() {
+        let t = OnDisk::new(true).await;
+        std::fs::write(&t.records, b"in the way").unwrap();
+        let host = Host::new(None);
+        let (records, hash, asked) = (t.records.clone(), t.spec.hash.clone(), host.clone());
+        let (tx, seen) = mpsc::channel();
+        host.start_delete(
+            &tokio::runtime::Handle::current(),
+            DeleteRequest {
+                spec: t.spec.clone(),
+                dest: t.folder.clone(),
+                files: true,
+                // Asked for as its files are about to go.
+                protected: Box::new(move || {
+                    let waits = asked.recording_deletes();
+                    std::fs::remove_file(&records).unwrap();
+                    let record = records.join(format!("{hash}.json"));
+                    let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
+                    while !record.exists() && std::time::Instant::now() < until {
+                        // sleep-ok: a poll interval
+                        std::thread::sleep(std::time::Duration::from_millis(5));
+                    }
+                    let _ = tx.send((waits, record.exists()));
+                    Vec::new()
+                }),
+                name: "Set".into(),
+                file: Some(t.torrent()),
+                data: Some(t.data.clone()),
+                records: Some(t.records.clone()),
+                left: None,
+            },
+        );
+        let over = host.clone();
+        let over = tokio::task::spawn_blocking(move || {
+            over.finish_deletes(std::time::Duration::from_secs(60))
+        });
+        assert!(over.await.unwrap());
+        assert_eq!(
+            seen.try_recv(),
+            Ok((true, true)),
+            "(the list waits, recorded)"
+        );
+        assert_eq!(t.left(), [""; 0]);
+        assert!(!host.recording_deletes() && !t.recorded());
     }
 
     /// A file ticked on a torrent out of the session (finished, its session stopped while
