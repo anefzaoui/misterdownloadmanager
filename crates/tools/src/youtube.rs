@@ -104,7 +104,12 @@ mod tests {
             std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
         };
         // Refused as a signed-in viewer: a private window gets past these.
-        for name in ["stream-403.stderr", "bot-check.stderr", "api-403.stderr"] {
+        for name in [
+            "stream-403.stderr",
+            "bot-check.stderr",
+            "api-403.stderr",
+            "page-reload.stderr",
+        ] {
             let e = error(&fixture(name));
             assert!(refused_signed_in(&e), "{name}: {e}");
             assert!(!needs_sign_in(&e), "{name}: {e}");
