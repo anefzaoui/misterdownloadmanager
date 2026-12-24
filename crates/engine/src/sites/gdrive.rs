@@ -260,6 +260,8 @@ fn on(url: &Url, host: &str, path: &str, pairs: &[(&str, &str)]) -> Option<Url> 
 pub(crate) fn rewrite(url: &Url) -> Option<Url> {
     let l = parse(url)?;
     let key = l.resource_key.as_deref();
+    // Which signed-in account asks: another one may not see the file (#3343).
+    let user = l.authuser.as_deref().map(|u| ("authuser", u));
     let next = match l.kind {
         Kind::File => {
             let mut pairs = vec![
@@ -268,18 +270,23 @@ pub(crate) fn rewrite(url: &Url) -> Option<Url> {
                 ("confirm", "t"),
             ];
             pairs.extend(key.map(|k| ("resourcekey", k)));
-            pairs.extend(l.authuser.as_deref().map(|u| ("authuser", u)));
+            pairs.extend(user);
             on(url, USERCONTENT, "/download", &pairs)?
         }
         Kind::Doc(DocKind::Drawing) => {
             let path = format!("/drawings/d/{}/export/{}", l.id, DocKind::Drawing.format());
-            let pairs: Vec<_> = key.map(|k| ("resourcekey", k)).into_iter().collect();
+            let pairs: Vec<_> = key
+                .map(|k| ("resourcekey", k))
+                .into_iter()
+                .chain(user)
+                .collect();
             on(url, DOCS, &path, &pairs)?
         }
         Kind::Doc(doc) => {
             let path = format!("/{}/d/{}/export", doc.path(), l.id);
             let mut pairs = vec![("format", doc.format())];
             pairs.extend(key.map(|k| ("resourcekey", k)));
+            pairs.extend(user);
             on(url, DOCS, &path, &pairs)?
         }
         Kind::Folder => return None,
@@ -306,8 +313,10 @@ fn file_id(url: &Url) -> Option<(String, Option<String>)> {
 /// file back to its viewer. Asked once; it goes to drive.google.com, not to the limited file.
 pub(crate) fn second_look(at: &Url) -> Option<Url> {
     let (id, key) = file_id(at)?;
+    let user = query(at, "authuser").or_else(|| parse(at)?.authuser);
     let mut pairs = vec![("id", id.as_str())];
     pairs.extend(key.as_deref().map(|k| ("resourcekey", k)));
+    pairs.extend(user.as_deref().map(|u| ("authuser", u)));
     on(at, DRIVE, "/open", &pairs)
 }
 
@@ -908,6 +917,15 @@ mod tests {
             at("https://docs.google.com/drawings/d/ID/edit").as_deref(),
             Some("https://docs.google.com/drawings/d/ID/export/png")
         );
+        // The account goes with an export too (#3343), as Docs' own address names it.
+        assert_eq!(
+            at("https://docs.google.com/document/u/1/d/ID/edit").as_deref(),
+            Some("https://docs.google.com/document/d/ID/export?format=docx&authuser=1")
+        );
+        assert_eq!(
+            at("https://docs.google.com/drawings/d/ID/edit?authuser=2&resourcekey=0-K").as_deref(),
+            Some("https://docs.google.com/drawings/d/ID/export/png?resourcekey=0-K&authuser=2")
+        );
         assert_eq!(at("https://drive.google.com/drive/folders/ID"), None);
         assert_eq!(
             not_a_file(&url("https://drive.google.com/drive/folders/ID")),
@@ -933,6 +951,13 @@ mod tests {
             second_look(&at).unwrap().as_str(),
             format!("http://drive.google.com:81/open?id={ID}&resourcekey=0-K")
         );
+        let second = url("https://drive.usercontent.google.com/download?id=ID&authuser=1");
+        assert_eq!(
+            second_look(&second).unwrap().as_str(),
+            format!("https://drive.google.com/open?id={ID}&authuser=1")
+        );
+        let viewer = url("https://drive.google.com/u/1/file/d/ID/view");
+        assert_eq!(second_look(&viewer), second_look(&second));
         assert!(expects_file(&at));
         assert!(expects_file(&url(
             "https://docs.google.com/document/d/ID/edit"
