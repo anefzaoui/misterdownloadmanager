@@ -4097,7 +4097,38 @@ pub(crate) fn request_error(e: &str, browser: &mdm_tools::proc::FromBrowser) -> 
     let store = (!browser.private && !sent)
         .then(mdm_tools::proc::browser_cookies)
         .flatten();
+    if youtube_gave_nothing(e) {
+        // A phone has no such setting; a private window's look-up never uses it.
+        let can_choose_cookies = !sent
+            && store.is_none()
+            && !browser.private
+            && mdm_tools::cookiefile::chosen().is_none()
+            && !cfg!(target_os = "android");
+        let text = if can_choose_cookies {
+            // i18n: the Download video window: YouTube listed no format for the video, or asked for the page to be reloaded, and no browser cookies were used; {error} = yt-dlp's words
+            crate::i18n::t(
+                "YouTube didn't give this video. A VPN, or a network many people share, may be why: look it up again without it, or choose your browser in Options → Sites Logins → Cookies for video sites. ({error})",
+            )
+        } else {
+            // i18n: the Download video window: YouTube listed no format for the video, or asked for the page to be reloaded, though it had the browser's cookies (or none may be used); {error} = yt-dlp's words
+            crate::i18n::t(
+                "YouTube didn't give this video. A VPN, or a network many people share, may be why: look it up again without it, or later. ({error})",
+            )
+        };
+        return crate::i18n::fmt(text, &[("error", &plain_tool_error(e))]);
+    }
     lookup_error(e, sent, store.as_ref())
+}
+
+/// Whether `e` is YouTube giving nothing to choose from, or asking for the page to be reloaded,
+/// with no missing JavaScript runtime to explain it (#2731): what it does to a viewer it doubts,
+/// many of them behind a VPN. yt-dlp doesn't say why, so the message says "may".
+fn youtube_gave_nothing(e: &str) -> bool {
+    let lower = e.to_ascii_lowercase();
+    lower.contains("[youtube]")
+        && (lower.contains("requested format is not available")
+            || lower.contains("page needs to be reloaded"))
+        && !mdm_tools::proc::runtime_missing_failure(e)
 }
 
 /// The size the server says for a plain file at `page`, asked as the browser would (its Referer,
