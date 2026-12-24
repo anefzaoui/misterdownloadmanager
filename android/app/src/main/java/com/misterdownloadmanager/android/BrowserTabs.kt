@@ -148,6 +148,10 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
      */
     var painted = false
         private set
+
+    /** The graphics chip got this page back after a try without it (PageLook): once a page is enough. */
+    @Volatile
+    var givenBack = false
     var desktop = Browser.desktopDefault
     var error: String? = null
     var certError = false
@@ -538,6 +542,7 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
             tab.url = url
             tab.loading = true
             tab.screen?.tabChanged(tab)
+            tab.givenBack = false
             tab.screen?.pageStarted(tab)
         }
 

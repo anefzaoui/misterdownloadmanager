@@ -112,6 +112,9 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
     /** What's over the page (the tab switcher, the history, the settings), the top one last. */
     private val overlays = ArrayList<View>()
 
+    /** The overlay closed last, until its way out is over ([closeOverlay]). */
+    private var leaving: View? = null
+
     /** Opened for its settings alone, no page shown yet ([BrowserOpening.Page.NONE]): none is made for them. */
     private var pageless = false
 
@@ -844,7 +847,10 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
         val w = tab.web as? PageView ?: return
         if (!Browser.looksAtPages || !inFront) return
         lateinit var mine: PageLook<PagePlace>
-        mine = PageLooks.watch(window, w, { placeOf(tab, w) }) { v -> decided(mine, w, v) }
+        mine = PageLooks.watch(window, w, tab.givenBack, { placeOf(tab, w) }) { v ->
+            if (v == PageLook.Verdict.AGAIN) tab.givenBack = true
+            decided(mine, w, v)
+        }
         look = mine
     }
 
@@ -859,10 +865,20 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
         if (t.painted) pageShown(t)
     }
 
+    /** What lay over the page (the tabs, the settings, a full screen video) is gone: on with its look, or a new one. */
+    private fun uncovered() {
+        if (overlays.isNotEmpty() || fullView != null) return
+        val l = look
+        if (l != null && !l.isOver) l.uncovered()
+        // A page that needed the try stays as it is.
+        else if (tried == null) BrowserTabs.current?.let { lookAgain(it) }
+    }
+
     /** Where `w`'s page is in the window, and what of MDM's own lies over it; null while it isn't what the person sees. */
     private fun placeOf(t: BrowserTab, w: WebView): PagePlace? {
         if (t !== BrowserTabs.current || w.parent !== pageHolder || cover != null || t.error != null) return null
-        if (overlays.isNotEmpty() || fullView != null || w.width < k.dp(48) || w.height < k.dp(48)) return null
+        // An overlay on its way out is drawn until it is gone.
+        if (overlays.isNotEmpty() || leaving?.parent != null || fullView != null || w.width < k.dp(48) || w.height < k.dp(48)) return null
         fun rect(v: View) = IntArray(2).let { at ->
             v.getLocationInWindow(at)
             android.graphics.Rect(at[0], at[1], at[0] + v.width, at[1] + v.height)
@@ -891,7 +907,7 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
             } else if (look === from) {
                 when (v) {
                     PageLook.Verdict.TRY -> { tried = w; w.software(true) }
-                    PageLook.Verdict.BACK -> { tried = null; w.software(Browser.softwareDrawing) }
+                    PageLook.Verdict.BACK, PageLook.Verdict.AGAIN -> { tried = null; w.software(Browser.softwareDrawing) }
                     else -> Unit
                 }
             }
@@ -1106,10 +1122,13 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
             v.animate().cancel()
             v.animate().alpha(0f).translationX(side() * 0.25f * root.width).setDuration(200)
                 .setInterpolator(android.view.animation.AnimationUtils.loadInterpolator(this, android.R.interpolator.fast_out_linear_in))
-                .withEndAction { root.removeView(v) }
+                .withEndAction { root.removeView(v); uncovered() }
                 .start()
+            leaving = v
         } else {
             root.removeView(v)
+            // After what the caller puts in its place, if anything.
+            root.post { if (!isDestroyed) uncovered() }
         }
         // Drawn again in place (refresh) over no page: still none.
         if (pageless) return
@@ -1304,7 +1323,7 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
         body.addView(k.row(
             Glyph.Kind.GLOBE,
             tr("Draw pages without the graphics chip"),
-            if (Browser.softwareFound) tr("MDM turned this on because pages stayed black on this phone. Pages are slower, and videos inside a page show only in full screen.")
+            if (Browser.softwareFound) tr("MDM turned this on because pages weren't drawn on this phone. Pages are slower, and videos inside a page show only in full screen.")
             else tr("Turn this on if pages stay black. Pages are slower, and videos inside a page show only in full screen."),
             k.switchView(Browser.softwareDrawing),
         ) {
@@ -1882,6 +1901,7 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
             fullDone = null
             c.show(WindowInsetsCompat.Type.systemBars())
             ViewCompat.requestApplyInsets(root)
+            uncovered()
         }
     }
 

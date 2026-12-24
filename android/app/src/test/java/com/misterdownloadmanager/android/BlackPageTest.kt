@@ -30,7 +30,7 @@ class BlackPageTest {
     }
 
     /** A phone, its time run by hand: what it shows and says at each moment (null: no answer, ever). */
-    private class Phone {
+    private class Phone(givenBack: Boolean = false) {
         var now = 0L
         private val due = java.util.PriorityQueue<Triple<Long, Int, () -> Unit>>(compareBy({ it.first }, { it.second }))
         private var n = 0
@@ -64,11 +64,12 @@ class BlackPageTest {
                     says()?.let { answer(it()) }
                 }
             },
+            givenBack,
             ::after,
         ) { v ->
             verdicts += v to now
-            if (v == Verdict.TRY || v == Verdict.HUNG) software = true
-            if (v == Verdict.BACK || v == Verdict.NOT_HUNG) software = false
+            if (v == Verdict.TRY || v == Verdict.KEEP || v == Verdict.HUNG) software = true
+            if (v == Verdict.BACK || v == Verdict.AGAIN || v == Verdict.NOT_HUNG) software = false
         }
 
         fun run(until: Long): Phone {
@@ -89,6 +90,9 @@ class BlackPageTest {
         }
 
         fun names() = verdicts.map { it.first }
+
+        /** What lay over the page is gone (BrowserActivity). */
+        fun uncovered() = look.uncovered()
     }
 
     // ---- the picture ----
@@ -142,11 +146,55 @@ class BlackPageTest {
     // ---- the decision ----
 
     @Test
-    fun `a page that stays black is drawn without the chip, and that is kept once it shows`() {
+    fun `a page that stays black is drawn without the chip, and that is kept once the chip fails it again`() {
         val p = Phone()
         p.picture = { { if (p.software) drawn else black } }
         p.shown()
+        assertEquals(listOf(Verdict.TRY to 5_000L, Verdict.AGAIN to 6_500L, Verdict.KEEP to 9_000L), p.verdicts)
+        assertTrue(p.software)
+    }
+
+    @Test
+    fun `the chip gets a page back once, never twice`() {
+        val p = Phone(givenBack = true)
+        p.picture = { { if (p.software) drawn else black } }
+        p.shown()
         assertEquals(listOf(Verdict.TRY to 5_000L, Verdict.KEEP to 6_500L), p.verdicts)
+    }
+
+    @Test
+    fun `given back, a page that turned black by itself keeps nothing`() {
+        val p = Phone()
+        p.picture = { { if (p.software) drawn else black } }
+        p.says = { { if (p.now > 6_500) "\"\"" else LIT } }
+        p.shown()
+        assertEquals(listOf(Verdict.TRY, Verdict.AGAIN, Verdict.CHIP), p.names())
+        assertFalse(p.software)
+    }
+
+    @Test
+    fun `a first frame that is only late keeps nothing`() {
+        // Black on the chip past the third look, then drawn: the try shows the page, but so does the chip.
+        for (at in listOf(5_100L, 6_000L, 7_000L)) {
+            val p = Phone()
+            p.picture = { { if (p.software || p.now >= at) drawn else black } }
+            p.shown()
+            assertFalse("drawn at $at ms: ${p.verdicts}", Verdict.KEEP in p.names())
+            assertFalse("drawn at $at ms: ends with the chip", p.software)
+        }
+    }
+
+    @Test
+    fun `however long something lay over the page, it is looked at once it is gone`() {
+        val p = Phone()
+        p.picture = { { if (p.software) drawn else black } }
+        p.place = { { if (p.now in 2_000L..200_000L) null else "here" } }
+        p.shown()
+        assertEquals(emptyList<Verdict>(), p.names())
+        p.run(200_001)
+        p.uncovered()
+        p.run(260_000)
+        assertEquals("${p.verdicts}", Verdict.KEEP, p.names().lastOrNull())
     }
 
     @Test
@@ -250,7 +298,7 @@ class BlackPageTest {
         p.picture = { { if (p.software) drawn else black } }
         p.place = { { if (p.now < 10_000) null else "here" } }
         p.shown()
-        assertEquals(listOf(Verdict.TRY, Verdict.KEEP), p.names())
+        assertEquals(listOf(Verdict.TRY, Verdict.AGAIN, Verdict.KEEP), p.names())
         val left = Phone().apply { picture = { { black } } }
         left.look.start()
         left.look.shown()
@@ -283,6 +331,13 @@ class BlackPageTest {
         assertFalse("no: MDM doesn't turn it on again", DrawChoice.looks(no, "133 a"))
         assertTrue("until an update", DrawChoice.looks(no, "134 a"))
         assertFalse(DrawChoice.software(null, "133 a"))
+        // Settings opened on their own: no WebView has started, so its version isn't known yet.
+        val early = DrawChoice.byHand(false, null)
+        assertFalse("a No from before the version is known holds too", DrawChoice.looks(early, "133 a"))
+        val whole = DrawChoice.completed(early, "133 a")
+        assertEquals("and becomes one of that version", no, whole)
+        assertTrue("until an update", DrawChoice.looks(whole, "134 a"))
+        for (kept in listOf(null, no, yes, DrawChoice.found("133 a"))) assertEquals("$kept", null, DrawChoice.completed(kept, "134 a"))
         assertTrue(DrawChoice.looks(null, "133 a"))
     }
 }

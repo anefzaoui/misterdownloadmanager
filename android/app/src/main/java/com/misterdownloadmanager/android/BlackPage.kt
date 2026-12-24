@@ -111,17 +111,20 @@ object LitPoints {
 /**
  * Watches one page until it is known to be drawn, or not (#2736). On some phones WebView loads a
  * page and its area stays pure black; the likely place is WebView's drawing with the phone's
- * graphics chip, so the page is then tried without it ([Verdict.TRY]), and that is kept only when
- * the page shows.
+ * graphics chip, so the page is then tried without it ([Verdict.TRY]). A page that then shows may
+ * only have been late, so the chip gets it back once ([Verdict.AGAIN]), and drawing without the
+ * chip is kept only when the page turns black again.
  *
  * On such a phone Android's drawing thread can hang, and the app's main thread with it (#3694), so
  * nothing here waits for either: every question ([Side]) is a call that returns at once, its answer
  * comes back whenever it comes, and the time it may take is counted here, on a thread of its own
  * (`after`: runs a block on it, so many ms later). `start`, `shown` and `stop` may be called from
- * any thread.
+ * any thread. `givenBack`: the chip already had this page back once, so a try that shows it is
+ * enough: a page never goes back and forth twice.
  */
 class PageLook<P : Any>(
     private val side: Side<P>,
+    private val givenBack: Boolean,
     private val after: (Long, () -> Unit) -> Unit,
     private val decided: (Verdict) -> Unit,
 ) {
@@ -140,8 +143,14 @@ class PageLook<P : Any>(
         /** The page isn't drawn: try it without the graphics chip. */
         TRY,
 
-        /** Tried, and there it is: pages are drawn so from now on. */
+        /** Tried, and there it is: the chip once more, as the page may only have been late. */
+        AGAIN,
+
+        /** Black again with the chip, or shown by a second try: pages are drawn without it from now on. */
         KEEP,
+
+        /** The chip shows it after all: nothing is kept. */
+        CHIP,
 
         /** Tried, and there it is, but the page never answered (it may only have been slow): this page alone. */
         ONCE,
@@ -160,7 +169,7 @@ class PageLook<P : Any>(
     @Volatile
     private var over = false
     private var shown = false
-    private var trying = false
+    private var phase = Phase.FIRST
     private var hung = false
     private var pageSilent = false
     private var looks = 0
@@ -169,6 +178,11 @@ class PageLook<P : Any>(
     private var hidden = 0
     private var place: P? = null
     private var round = 0
+
+    private enum class Phase { FIRST, TRYING, AGAIN }
+
+    /** Nothing more is looked at: decided, or its looks are used up. */
+    val isOver: Boolean get() = over
 
     /** From the page's start: until it is [shown], only a drawing thread that hangs counts. */
     fun start() = after(0) { next() }
@@ -182,15 +196,26 @@ class PageLook<P : Any>(
         }
     }
 
+    /** What lay over the page is gone: on with the looks where they were. */
+    fun uncovered() = after(0) {
+        hidden = 0
+        if (!over && !hung) next()
+    }
+
     fun stop() {
         over = true
     }
 
     private fun next() {
         val mine = ++round
-        val wait = (if (shown) LOOKS else BEFORE).getOrNull(looks)
+        val wait = (if (phase == Phase.AGAIN) ONCE_MORE else if (shown) LOOKS else BEFORE).getOrNull(looks)
         if (wait == null) {
-            if (trying) end(Verdict.BACK)
+            when {
+                phase == Phase.TRYING -> end(Verdict.BACK)
+                phase == Phase.AGAIN -> end(Verdict.CHIP)
+                // A page that isn't shown yet is still to come.
+                shown -> over = true
+            }
             return
         }
         after(wait) { if (mine == round && !over) look(mine) }
@@ -200,10 +225,12 @@ class PageLook<P : Any>(
         await(PLACE_MS, side::place) { answered, at ->
             if (mine != round) return@await
             if (answered && at == null) {
-                // The tabs, the settings or a video over the page: later, with nothing counted.
+                // The tabs, the settings or a video over the page: later, with nothing counted;
+                // after a while, not before it is [uncovered].
                 if (++hidden <= HIDDEN) next()
                 return@await
             }
+            if (answered) hidden = 0
             // The main thread hangs: the picture is asked for where the page was, as it tells
             // whether the drawing thread is what it waits for.
             val where = at ?: place
@@ -225,10 +252,19 @@ class PageLook<P : Any>(
 
     private fun seen(mine: Int, undrawn: Float) {
         if (undrawn == 0f) {
-            if (trying) end(if (pageSilent) Verdict.ONCE else Verdict.KEEP) else over = true
+            when {
+                phase == Phase.FIRST -> over = true
+                phase == Phase.AGAIN -> end(Verdict.CHIP)
+                pageSilent -> end(Verdict.ONCE)
+                givenBack -> end(Verdict.KEEP)
+                else -> {
+                    turn(Phase.AGAIN, Verdict.AGAIN)
+                    next()
+                }
+            }
             return
         }
-        if (trying) return next()
+        if (phase == Phase.TRYING) return next()
         await(PAGE_MS, side::ask) { answered, points ->
             if (mine != round) return@await
             when {
@@ -240,14 +276,22 @@ class PageLook<P : Any>(
                     silent = 0
                 }
             }
-            if (lit >= SURE || silent >= SURE) {
+            if (phase == Phase.AGAIN) {
+                if (lit >= SURE_AGAIN) return@await end(Verdict.KEEP)
+            } else if (lit >= SURE || silent >= SURE) {
                 pageSilent = lit < SURE
-                trying = true
-                looks = 0
-                decided(Verdict.TRY)
+                turn(Phase.TRYING, Verdict.TRY)
             }
             next()
         }
+    }
+
+    private fun turn(to: Phase, v: Verdict) {
+        phase = to
+        looks = 0
+        lit = 0
+        silent = 0
+        decided(v)
     }
 
     private fun end(v: Verdict) {
@@ -293,8 +337,12 @@ class PageLook<P : Any>(
         /** Before it is: only whether the drawing thread answers. */
         val BEFORE = longArrayOf(3000, 3000, 5000)
 
+        /** With the chip once more: the page is there to be drawn, so soon. */
+        val ONCE_MORE = longArrayOf(1000, 1500, 1500)
+
         /** Looks that must all say so. */
         const val SURE = 3
+        const val SURE_AGAIN = 2
         const val HIDDEN = 20
         const val STEP_MS = 250L
         const val PLACE_MS = 1500L
@@ -326,6 +374,9 @@ object DrawChoice {
     /** Whether pages are looked at: not where they are drawn without the chip already, or a person said No. */
     fun looks(kept: String?, version: String?): Boolean = !software(kept, version) && !holds(kept, CHIP, version)
 
+    /** A choice made before the version was known (Settings open with no page yet), now that it is; null: nothing to write. */
+    fun completed(kept: String?, version: String): String? = if (kept == AUTO || kept == CHIP) kept + version else null
+
     private fun holds(kept: String?, how: String, version: String?) =
-        kept != null && kept.startsWith(how) && (version == null || kept == how + version)
+        kept != null && kept.startsWith(how) && (version == null || kept == how || kept == how + version)
 }

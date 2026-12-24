@@ -16,23 +16,33 @@ import android.view.View
  * - `black`: what the graphics chip draws of a page is pure black; without the chip it is the page.
  * - `strip`: the same, but white in the lowest fifth (#3694's third picture).
  * - `black-all`: black either way.
+ * - `late`: a page's first frame with the chip comes 6 s late, and stays: a slow phone, not a broken one.
  * - `picture-silent`, `page-silent`: `black`, and the screen's picture or the page never answers.
  * - `hang`: Android's drawing thread stops for good at the next page drawn (Android 14 and later).
  */
 internal object DrawFault {
     @Volatile
     private var fault = ""
+    private var since = 0L
     private val white = Paint().apply { color = Color.WHITE }
 
     fun set(name: String) {
         Log.i(Browser.TAG, "test fault: $name")
         fault = if (name == "none") "" else name
+        since = 0L
         BrowserTabs.all().forEach { it.web?.invalidate() }
     }
 
     fun draw(view: PageView, canvas: Canvas) {
         if (fault.isEmpty()) return
         if (!canvas.isHardwareAccelerated && fault != "black-all") return
+        if (fault == "late") {
+            val now = android.os.SystemClock.uptimeMillis()
+            if (since == 0L) {
+                since = now
+                view.postInvalidateDelayed(LATE_MS)
+            } else if (now - since >= LATE_MS) return
+        }
         // The canvas moves with the page's scroll: the fault stays with the view.
         canvas.save()
         canvas.translate(view.scrollX.toFloat(), view.scrollY.toFloat())
@@ -41,6 +51,8 @@ internal object DrawFault {
         canvas.restore()
         if (fault == "hang") hang(view)
     }
+
+    private const val LATE_MS = 6_000L
 
     fun pictureSilent() = fault == "picture-silent"
     fun pageSilent() = fault == "page-silent"

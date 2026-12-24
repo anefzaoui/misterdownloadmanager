@@ -106,7 +106,10 @@ object Browser {
     @Volatile
     private var drawingVersion: String? = null
 
-    /** Asked of Android in the background, before the first page is made (BrowserStart). */
+    /**
+     * Asked of Android in the background: before the first page is made (BrowserStart), or when a
+     * choice is saved before that. A choice that had to be saved without it gets it now.
+     */
     fun learnDrawingVersion() {
         val webView = try {
             WebViewCompat.getCurrentWebViewPackage(app)?.versionName
@@ -114,8 +117,15 @@ object Browser {
             Log.w(TAG, "WebView's version", e)
             null
         }
-        drawingVersion = "$webView ${android.os.Build.FINGERPRINT}"
+        val version = "$webView ${android.os.Build.FINGERPRINT}"
+        synchronized(drawingLock) {
+            drawingVersion = version
+            DrawChoice.completed(drawing, version)?.let { prefs.edit().putString("drawing", it).apply() }
+        }
     }
+
+    /** Held while the choice is read and written: the person and [learnDrawingVersion] may both be at it. */
+    private val drawingLock = Any()
 
     private val drawing: String? get() = prefs.getString("drawing", null)
 
@@ -129,7 +139,10 @@ object Browser {
 
     /** The person's choice (the browser's settings), for the open pages too. */
     fun setSoftwareDrawing(on: Boolean) {
-        prefs.edit().putString("drawing", DrawChoice.byHand(on, drawingVersion)).apply()
+        synchronized(drawingLock) {
+            prefs.edit().putString("drawing", DrawChoice.byHand(on, drawingVersion)).apply()
+        }
+        if (drawingVersion == null) kotlin.concurrent.thread(name = "mdm-webview-version") { learnDrawingVersion() }
         BrowserTabs.drawAll(on)
         changed()
     }
@@ -139,11 +152,13 @@ object Browser {
      * returns, never on the main thread: the app may hang and be closed the next moment (#3694).
      */
     fun foundDrawing(on: Boolean) {
-        // Taking it back takes back MDM's own choice, never one the person made meanwhile.
-        if (!on && !softwareFound) return
-        val e = prefs.edit()
-        if (on) e.putString("drawing", DrawChoice.found(drawingVersion)) else e.remove("drawing")
-        e.commit()
+        synchronized(drawingLock) {
+            // Taking it back takes back MDM's own choice, never one the person made meanwhile.
+            if (!on && !softwareFound) return
+            val e = prefs.edit()
+            if (on) e.putString("drawing", DrawChoice.found(drawingVersion)) else e.remove("drawing")
+            e.commit()
+        }
     }
 
     fun get(key: String): String? = when (key) {
