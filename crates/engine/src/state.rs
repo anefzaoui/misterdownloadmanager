@@ -76,6 +76,12 @@ pub struct ResumeState {
     /// site rule's sign-in from plain HTTP as the first run did (`ruleheaders::for_connection`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub came_over_https: bool,
+    /// Where the bytes on disk came from, or whose copy was found to be theirs: the address that
+    /// answered, after redirects. Whoever gives the download a new address changes `url` and
+    /// `final_url` and leaves this: a resume then knows the copy there hasn't been told for the
+    /// same file yet (`Ctx::vouched`). None in a state from before it was kept: not known either.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bytes_from: Option<Url>,
 }
 
 impl ResumeState {
@@ -83,6 +89,7 @@ impl ResumeState {
         ResumeState {
             version: VERSION,
             url,
+            bytes_from: Some(final_url.clone()),
             final_url,
             dest,
             size,
@@ -252,6 +259,18 @@ impl Validators {
             }
         }
         same
+    }
+
+    /// Whether the marks of two answers say one copy: the same digest, else the same ETag, else
+    /// the same date when one of the two has no ETag. Marks that aren't there say nothing.
+    pub(crate) fn same_copy(&self, theirs: &Validators) -> bool {
+        if let Some(same) = self.same_digest(&theirs.digests) {
+            return same;
+        }
+        match (&self.etag, &theirs.etag) {
+            (Some(a), Some(b)) => a == b,
+            _ => self.last_modified.is_some() && self.last_modified == theirs.last_modified,
+        }
     }
 
     /// The `If-Range` value for a request to `host`: the ETag only to the host that issued it,

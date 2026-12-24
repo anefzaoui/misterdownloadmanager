@@ -14,6 +14,7 @@ pub mod ftp;
 pub mod headertext;
 pub mod hosts;
 pub mod hub;
+mod kept;
 // Public for the fuzz targets (fuzz/): `links` and `declared_videos` without a network.
 pub mod html;
 pub mod limiter;
