@@ -4890,6 +4890,15 @@ fn finish(
             }
         }
     };
+    // Over the file there. Through a folder's granted access it is set aside first and deleted
+    // after (`docs::rename`).
+    let rename_over = |to: &Path| {
+        if crate::docs::covered(to) {
+            crate::docs::rename(&part, to).map(|()| to.to_owned())
+        } else {
+            rename(to)
+        }
+    };
     let dest = match final_place(dest, replace) {
         // Through a folder's granted access a file that took the name meanwhile isn't replaced
         // (`docs::rename_new`): the next free numbered name instead.
@@ -4902,7 +4911,7 @@ fn finish(
         // The user chose to replace it (`Options::replace_existing`): renamed over it (on every
         // system `rename` replaces a file). One that can't be (open in another program,
         // read-only) is kept: the download is saved beside it, numbered.
-        Final::Replace => match rename(dest) {
+        Final::Replace => match rename_over(dest) {
             Ok(at) if at == dest => {
                 shared.event(format!("Replaced the file that was at {}", dest.display()));
                 at
@@ -5125,7 +5134,7 @@ enum Final {
 fn final_place(dest: &Path, replace: bool) -> Final {
     if !crate::docs::exists(dest) {
         Final::Free
-    } else if replace && !crate::docs::is_dir(dest) && !crate::docs::covered(dest) {
+    } else if replace && !crate::docs::is_dir(dest) {
         Final::Replace
     } else {
         Final::Numbered

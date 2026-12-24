@@ -7,12 +7,17 @@
 //! system's for any other, unchanged.
 //!
 //! The provider never replaces a file: making a name that is taken and renaming onto one fail
-//! with `AlreadyExists`, so a failure can't overwrite a file that was there.
+//! with `AlreadyExists`, so a failure can't overwrite a file that was there. A file the person
+//! chose to replace is set aside first, and put back when the new one can't take its place
+//! ([`rename`]).
 
 use std::fs::File;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
+use std::time::SystemTime;
+
+use crate::steps::{Noted, Step, Steps};
 
 /// What is at a path, as a provider says it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -39,8 +44,30 @@ pub trait Folders: Send + Sync + 'static {
     /// The file at `from` renamed to `to`'s name (in the same folder), never over another file:
     /// `AlreadyExists` when `to` is taken. Where the file is now.
     fn rename(&self, from: &Path, to: &Path) -> io::Result<PathBuf>;
+    /// The file at `from` moved into the folder `dir` under the name it has, without copying it.
+    /// An error when the provider can't (another drive, a name taken there), as one that never
+    /// can: the caller copies.
+    fn move_into(&self, _from: &Path, _dir: &Path) -> io::Result<()> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
     /// The file at `path` deleted.
     fn remove(&self, path: &Path) -> io::Result<()>;
+    /// Whether `a` and `b` are one file or folder: on the file systems removable drives have (FAT,
+    /// exFAT) letter case doesn't count, in the folders' names either.
+    fn same(&self, a: &Path, b: &Path) -> io::Result<bool> {
+        Ok(low(a.as_os_str()) == low(b.as_os_str())
+            && self.stat(a)?.is_some()
+            && self.stat(b)?.is_some())
+    }
+    /// The names in the folder `dir`, and what each is.
+    fn list(&self, _dir: &Path) -> io::Result<Vec<(String, Entry)>> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
+}
+
+/// A name or path, letter case aside.
+fn low(s: &std::ffi::OsStr) -> String {
+    s.to_string_lossy().to_lowercase()
 }
 
 static FOLDERS: OnceLock<Box<dyn Folders>> = OnceLock::new();
@@ -76,6 +103,28 @@ pub fn is_dir(path: &Path) -> bool {
         Some(f) => matches!(f.stat(path), Ok(Some(Entry::Dir))),
         None => path.is_dir(),
     }
+}
+
+/// Whether `path` is a file.
+pub fn is_file(path: &Path) -> bool {
+    match route(path) {
+        Some(f) => matches!(f.stat(path), Ok(Some(Entry::File(_)))),
+        None => path.is_file(),
+    }
+}
+
+/// The length of the file at `path`, and when it was last written if the system says. An error
+/// for a folder.
+pub fn look(path: &Path) -> io::Result<(u64, Option<SystemTime>)> {
+    // Through the provider the open file says it: its own answer has no such fine time.
+    let meta = match route(path) {
+        Some(f) => f.open(path, false)?.metadata()?,
+        None => std::fs::metadata(path)?,
+    };
+    if !meta.is_file() {
+        return Err(io::Error::other("not a file"));
+    }
+    Ok((meta.len(), meta.modified().ok()))
 }
 
 /// The length of the file at `path`.
@@ -167,11 +216,364 @@ pub fn open_read(path: &Path) -> io::Result<File> {
 /// caller renames it as it does by path.
 pub fn rename_new(from: &Path, to: &Path) -> Option<io::Result<PathBuf>> {
     let f = route(from)?;
-    Some(if exists(to) {
+    Some(if only_case_differs(from, to) {
+        rename_case(f, STEPS.get(), from, to).map(|()| to.to_owned())
+    } else if exists(to) {
         Err(io::ErrorKind::AlreadyExists.into())
     } else {
         f.rename(from, to)
     })
+}
+
+/// [`rename_new`] to `to`'s very name: a file the provider named otherwise (something took `to`
+/// meanwhile) goes back under its own, and the answer is `AlreadyExists`.
+pub fn rename_exact(from: &Path, to: &Path) -> Option<io::Result<()>> {
+    let f = route(from)?;
+    Some(rename_new(from, to)?.and_then(|at| named(f, from, to, at)))
+}
+
+/// Whether `from` and `to`, in a folder reached through the provider, are one name written with
+/// other letters' case: one file, on the file systems such drives have (FAT, exFAT).
+pub fn only_case_differs(from: &Path, to: &Path) -> bool {
+    let name = |p: &Path| p.file_name().map(low);
+    from != to && from.parent() == to.parent() && name(from) == name(to) && covered(from)
+}
+
+/// Whether `a` and `b` are one file, however its path is written: moving it from one to the other
+/// must never copy it over itself, nor delete it as what is left behind.
+pub fn same_file(a: &Path, b: &Path) -> bool {
+    if a == b {
+        return true;
+    }
+    match (route(a), route(b)) {
+        // An answer that doesn't come: taken for one file, which nothing is then done to.
+        (Some(f), Some(_)) => f.same(a, b).unwrap_or(true),
+        (None, None) => same_by_path(a, b),
+        _ => low(a.as_os_str()) == low(b.as_os_str()),
+    }
+}
+
+/// [`same_file`] by path. By the files' numbers where the system has them: Android and Linux
+/// don't write a path's letters as the disk has them.
+fn same_by_path(a: &Path, b: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if let (Ok(a), Ok(b)) = (std::fs::metadata(a), std::fs::metadata(b)) {
+            return (a.dev(), a.ino()) == (b.dev(), b.ino());
+        }
+    }
+    matches!((std::fs::canonicalize(a), std::fs::canonicalize(b)), (Ok(a), Ok(b)) if a == b)
+}
+
+/// Whether something is, or may be, at `path`: an answer that doesn't come isn't a free name.
+pub fn taken(path: &Path) -> bool {
+    match route(path) {
+        Some(f) => !matches!(f.stat(path), Ok(None)),
+        None => path.exists(),
+    }
+}
+
+/// The names in the folder `dir`, and what each is.
+pub fn list(dir: &Path) -> io::Result<Vec<(String, Entry)>> {
+    if let Some(f) = route(dir) {
+        return f.list(dir);
+    }
+    let mut out = Vec::new();
+    for e in std::fs::read_dir(dir)? {
+        let e = e?;
+        let what = match e.file_type() {
+            Ok(t) if t.is_file() => Entry::File(e.metadata().map_or(0, |m| m.len())),
+            Ok(t) if t.is_dir() => Entry::Dir,
+            _ => continue,
+        };
+        out.push((e.file_name().to_string_lossy().into_owned(), what));
+    }
+    Ok(out)
+}
+
+/// Where what is under way is written down ([`crate::steps`]), given once, before anything moves.
+static STEPS: OnceLock<Steps> = OnceLock::new();
+
+/// Keep the records of what is under way in the folder `dir`. False when a folder was given
+/// already (the first stays).
+pub fn keep_steps_in(dir: PathBuf) -> bool {
+    STEPS.set(Steps::new(dir)).is_ok()
+}
+
+/// At the start: what an earlier run was cut short in finished or undone ([`Steps::finish`]).
+pub fn finish_steps(claimed: &dyn Fn(&Path) -> bool) -> usize {
+    let at = |p: &Path| route(p).unwrap_or(&ByPath);
+    STEPS.get().map_or(0, |s| s.finish(&at, claimed))
+}
+
+/// A copy into the new file `part` is about to begin: written down, when records are kept (on
+/// Android). `AlreadyExists` when something is there: it isn't the copy's to write over.
+pub fn note_copy(part: &Path) -> io::Result<Option<Noted>> {
+    if taken(part) {
+        return Err(io::ErrorKind::AlreadyExists.into());
+    }
+    let f = route(part).unwrap_or(&ByPath);
+    (STEPS.get())
+        .map(|steps| copy_note_in(f, steps, part))
+        .transpose()
+}
+
+pub(crate) fn copy_note_in(f: &dyn Folders, steps: &Steps, part: &Path) -> io::Result<Noted> {
+    if f.stat(part)?.is_some() {
+        return Err(io::ErrorKind::AlreadyExists.into());
+    }
+    steps.note(&Step::Copy {
+        part: part.to_owned(),
+    })
+}
+
+/// The files that aren't reached through the provider, for [`finish_steps`].
+struct ByPath;
+
+impl Folders for ByPath {
+    fn covers(&self, _: &Path) -> bool {
+        true
+    }
+    fn stat(&self, path: &Path) -> io::Result<Option<Entry>> {
+        match std::fs::metadata(path) {
+            Ok(m) if m.is_dir() => Ok(Some(Entry::Dir)),
+            Ok(m) => Ok(Some(Entry::File(m.len()))),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+    fn make_dirs(&self, dir: &Path) -> io::Result<()> {
+        std::fs::create_dir_all(dir)
+    }
+    fn create_new(&self, path: &Path) -> io::Result<File> {
+        File::create_new(path)
+    }
+    fn open(&self, path: &Path, write: bool) -> io::Result<File> {
+        std::fs::OpenOptions::new()
+            .read(true)
+            .write(write)
+            .open(path)
+    }
+    fn rename(&self, from: &Path, to: &Path) -> io::Result<PathBuf> {
+        if self.stat(to)?.is_some() {
+            return Err(io::ErrorKind::AlreadyExists.into());
+        }
+        std::fs::rename(from, to).map(|()| to.to_owned())
+    }
+    fn remove(&self, path: &Path) -> io::Result<()> {
+        std::fs::remove_file(path)
+    }
+}
+
+/// The file at `from` moved to `to`, without copying it, a file at `to` replaced: as
+/// `std::fs::rename`, whichever of the two is reached through the provider. `CrossesDevices` when
+/// only one is, or when it would take two steps (another folder and another name), which a crash
+/// could cut in the middle: the caller copies.
+///
+/// The provider replaces nothing, so the file at `to` is renamed aside (`<name>.mdm.old`),
+/// deleted once `from` is in its place, and put back when it can't be. Written down first
+/// ([`Step::Replace`]): stopped in between (a crash, a drive pulled), the next start finishes or
+/// undoes it.
+pub fn rename(from: &Path, to: &Path) -> io::Result<()> {
+    match route(from) {
+        Some(f) => rename_in(f, STEPS.get(), from, to),
+        None if covered(to) => Err(io::ErrorKind::CrossesDevices.into()),
+        None => std::fs::rename(from, to),
+    }
+}
+
+pub(crate) fn rename_in(
+    f: &dyn Folders,
+    steps: Option<&Steps>,
+    from: &Path,
+    to: &Path,
+) -> io::Result<()> {
+    if from == to {
+        return Ok(());
+    }
+    // Its folder, its name or both in other letters' case: the file itself. Only its name changes.
+    if f.same(from, to)? {
+        let named = from.with_file_name(to.file_name().unwrap_or_default());
+        return if named == from {
+            Ok(())
+        } else {
+            rename_case(f, steps, from, &named)
+        };
+    }
+    let same_folder = from.parent() == to.parent();
+    if !same_folder && (from.file_name() != to.file_name() || !f.covers(to)) {
+        return Err(io::ErrorKind::CrossesDevices.into());
+    }
+    // Nothing to put there: the file at `to` isn't touched.
+    let what = f.stat(from)?.ok_or(io::ErrorKind::NotFound)?;
+    let put = || {
+        if same_folder {
+            renamed(f, from, to, what).and_then(|at| named(f, from, to, at))
+        } else {
+            let done = f.move_into(from, to.parent().unwrap_or(Path::new("")));
+            done.or_else(|e| {
+                if came(f, from, to, what) {
+                    Ok(())
+                } else {
+                    Err(e)
+                }
+            })
+        }
+    };
+    let (old_len, new_len) = match (f.stat(to)?, what) {
+        (None, _) => return put(),
+        (Some(Entry::File(old)), Entry::File(new)) => (old, new),
+        _ => return Err(io::ErrorKind::IsADirectory.into()),
+    };
+    let (aside, noted) = set_aside(f, steps, to, &|aside| Step::Replace {
+        new: from.to_owned(),
+        new_len,
+        old: to.to_owned(),
+        old_len,
+        aside,
+    })?;
+    match put() {
+        Ok(()) => {
+            // One that can't be deleted now goes at the next start: its record stays.
+            if f.remove(&aside).is_ok() || matches!(f.stat(&aside), Ok(None)) {
+                noted.done();
+            }
+            Ok(())
+        }
+        Err(e) => Err(match renamed(f, &aside, to, Entry::File(old_len)) {
+            Ok(at) => {
+                noted.done();
+                if at == to { e } else { left(&e, &at) }
+            }
+            Err(_) => left(&e, &aside),
+        }),
+    }
+}
+
+/// `e`, saying where the file that was to be replaced is now.
+fn left(e: &io::Error, at: &Path) -> io::Error {
+    io::Error::new(
+        e.kind(),
+        format!("{e}; the file that was there is {}", at.display()),
+    )
+}
+
+/// Whether `what` went from `from` to `to`, whatever the provider said of it.
+fn came(f: &dyn Folders, from: &Path, to: &Path, what: Entry) -> bool {
+    matches!(f.stat(from), Ok(None)) && matches!(f.stat(to), Ok(Some(there)) if there == what)
+}
+
+/// The provider's rename, one it says failed though it was done taken as done. The name `to` was
+/// free just before.
+fn renamed(f: &dyn Folders, from: &Path, to: &Path, what: Entry) -> io::Result<PathBuf> {
+    f.rename(from, to).or_else(|e| {
+        if came(f, from, to, what) {
+            Ok(to.to_owned())
+        } else {
+            Err(e)
+        }
+    })
+}
+
+/// The provider named `from` `at` when asked for `to`: Ok when it is `to`, else back under its
+/// own name.
+fn named(f: &dyn Folders, from: &Path, to: &Path, at: PathBuf) -> io::Result<()> {
+    if at == to {
+        return Ok(());
+    }
+    match f.rename(&at, from) {
+        Ok(_) => Err(io::ErrorKind::AlreadyExists.into()),
+        Err(e) => Err(io::Error::other(format!("it is at {} ({e})", at.display()))),
+    }
+}
+
+/// The user's file at `path` under a free name of MDM's beside it (`<name>.mdm.old`), `step` (with
+/// that name) written down first: where it is now, and the record. An error: it is where it was,
+/// or its record stays. Without a place for the record nothing is set aside.
+fn set_aside(
+    f: &dyn Folders,
+    steps: Option<&Steps>,
+    path: &Path,
+    step: &dyn Fn(PathBuf) -> Step,
+) -> io::Result<(PathBuf, Noted)> {
+    let steps = steps.ok_or(io::ErrorKind::Unsupported)?;
+    let what = f.stat(path)?.ok_or(io::ErrorKind::NotFound)?;
+    for n in 0..100u32 {
+        let mut name = path.as_os_str().to_owned();
+        name.push(".mdm.old");
+        if n > 0 {
+            name.push(n.to_string());
+        }
+        let aside = PathBuf::from(name);
+        if f.stat(&aside)?.is_some() {
+            continue;
+        }
+        let noted = steps.note(&step(aside.clone()))?;
+        let e = match renamed(f, path, &aside, what) {
+            Ok(at) if at == aside => return Ok((aside, noted)),
+            // Another name: something took it meanwhile. Back, and the next one.
+            Ok(at) => match renamed(f, &at, path, what) {
+                Ok(back) if back == path => {
+                    noted.done();
+                    continue;
+                }
+                _ => {
+                    noted.done();
+                    let said = format!("the file is at {}", at.display());
+                    return Err(io::Error::other(said));
+                }
+            },
+            Err(e) => e,
+        };
+        if matches!(f.stat(path), Ok(Some(there)) if there == what) {
+            noted.done();
+        }
+        if e.kind() != io::ErrorKind::AlreadyExists {
+            return Err(e);
+        }
+    }
+    Err(io::ErrorKind::AlreadyExists.into())
+}
+
+/// `from` renamed to `to`, the same name in other letters' case: the drive finds `to` taken (by
+/// the file itself), so by way of a name of MDM's, written down first ([`Step::Case`]). A drive
+/// that tells the two apart may have another file at `to`: then nothing changes.
+fn rename_case(f: &dyn Folders, steps: Option<&Steps>, from: &Path, to: &Path) -> io::Result<()> {
+    let what = f.stat(from)?.ok_or(io::ErrorKind::NotFound)?;
+    let (hop, noted) = set_aside(f, steps, from, &|aside| Step::Case {
+        from: from.to_owned(),
+        to: to.to_owned(),
+        aside,
+    })?;
+    let done = match f.stat(to) {
+        Ok(None) => renamed(f, &hop, to, what).and_then(|at| named(f, &hop, to, at)),
+        Ok(Some(_)) => Err(io::ErrorKind::AlreadyExists.into()),
+        Err(e) => Err(e),
+    };
+    let Err(e) = done else {
+        noted.done();
+        return Ok(());
+    };
+    Err(match renamed(f, &hop, from, what) {
+        Ok(at) => {
+            noted.done();
+            if at == from { e } else { left(&e, &at) }
+        }
+        Err(_) => left(&e, &hop),
+    })
+}
+
+/// `from`'s bytes copied to the new file `to` (the caller made sure nothing is there) and flushed, whichever of the two is reached through the provider: a power cut after the original
+/// is deleted must not leave a copy whose bytes were still in the cache.
+pub fn copy(from: &Path, to: &Path) -> io::Result<()> {
+    if !covered(from) && !covered(to) {
+        std::fs::copy(from, to)?;
+        return crate::disk::flush(&std::fs::OpenOptions::new().write(true).open(to)?);
+    }
+    let mut out = create_new(to)?;
+    io::copy(&mut open_read(from)?, &mut out)?;
+    crate::disk::flush(&out)
 }
 
 /// A download's own file `from` put in the place of its own file `to` (the uncompressed part
@@ -332,9 +734,27 @@ pub mod test {
             std::fs::rename(from, &at)?;
             Ok(at)
         }
+        fn move_into(&self, from: &Path, dir: &Path) -> io::Result<()> {
+            log("move_into", from);
+            let to = dir.join(from.file_name().unwrap());
+            if to.exists() {
+                return Err(io::ErrorKind::AlreadyExists.into());
+            }
+            std::fs::rename(from, to)
+        }
         fn remove(&self, path: &Path) -> io::Result<()> {
             log("remove", path);
             std::fs::remove_file(path)
+        }
+        fn list(&self, dir: &Path) -> io::Result<Vec<(String, Entry)>> {
+            log("list", dir);
+            (std::fs::read_dir(dir)?)
+                .map(|e| {
+                    let e = e?;
+                    let what = self.stat(&e.path())?.unwrap_or(Entry::Dir);
+                    Ok((e.file_name().to_string_lossy().into_owned(), what))
+                })
+                .collect()
         }
     }
 
@@ -343,6 +763,10 @@ pub mod test {
         static ONCE: OnceLock<()> = OnceLock::new();
         ONCE.get_or_init(|| {
             let _ = set(Box::new(Fake));
+            // Kept: the records of every test of this process go there.
+            let build = std::env::current_exe().unwrap();
+            let steps = format!("mdm-docs-steps-{}", std::process::id());
+            let _ = keep_steps_in(build.with_file_name(steps));
         });
     }
 
@@ -409,6 +833,50 @@ pub mod test {
         std::fs::write(&temp, b"plain").unwrap();
         assert!(super::replace_own(&temp, &part).is_err());
         assert_eq!(std::fs::read(&temp).unwrap(), b"plain");
+    }
+
+    /// The new file can't take the place of the one the person chose to replace: that one is
+    /// back under its name, with its bytes, and the new one is where it was.
+    #[test]
+    fn a_failed_replace_puts_the_old_file_back() {
+        let dir = folder();
+        let old = dir.path().join("film.mkv");
+        // One the provider refuses to rename, one it names otherwise.
+        for new in ["film.refuse", "film.elsewhere"] {
+            let new = dir.path().join(new);
+            std::fs::write(&old, b"old").unwrap();
+            std::fs::write(&new, b"new").unwrap();
+            assert!(super::rename(&new, &old).is_err());
+            assert_eq!(std::fs::read(&old).unwrap(), b"old", "{}", new.display());
+            assert_eq!(std::fs::read(&new).unwrap(), b"new");
+            std::fs::remove_file(&new).unwrap();
+        }
+        // The new file isn't there at all (the drive pulled): the old one isn't touched.
+        let asked = calls("rename", dir.path());
+        assert!(super::rename(&dir.path().join("gone"), &old).is_err());
+        assert_eq!(calls("rename", dir.path()), asked);
+        assert_eq!(std::fs::read(&old).unwrap(), b"old");
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
+
+    /// Another folder of the drive under the same name: moved, never copied. Another name too, or
+    /// a place outside: left to the caller, which copies.
+    #[test]
+    fn a_move_on_the_drive_is_one_step_or_none() {
+        let dir = folder();
+        let (a, sub) = (dir.path().join("a.bin"), dir.path().join("sub"));
+        std::fs::write(&a, b"new").unwrap();
+        std::fs::create_dir(&sub).unwrap();
+        std::fs::write(sub.join("a.bin"), b"old").unwrap();
+        for to in [sub.join("b.bin"), std::env::temp_dir().join("a.bin")] {
+            let e = super::rename(&a, &to).unwrap_err();
+            assert_eq!(e.kind(), io::ErrorKind::CrossesDevices, "{}", to.display());
+        }
+        super::rename(&a, &sub.join("a.bin")).unwrap();
+        assert!(!a.exists());
+        assert_eq!(std::fs::read(sub.join("a.bin")).unwrap(), b"new");
+        assert_eq!(std::fs::read_dir(&sub).unwrap().count(), 1);
+        assert_eq!(calls("move_into", dir.path()), 1);
     }
 
     /// The provider renames the uncompressed file to another name than the part file's: it goes

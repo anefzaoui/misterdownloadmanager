@@ -17,6 +17,7 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
+use mdm_engine::docs;
 use mdm_engine::naming::part_path;
 use mdm_engine::state::{ResumeState, state_path};
 
@@ -33,31 +34,18 @@ pub struct Disk {
 }
 
 impl Disk {
+    /// By path, and through a folder's granted access (an SD card on Android) where that is how
+    /// it is reached ([`mdm_engine::docs`]).
     pub const REAL: Disk = Disk {
-        rename: real_rename,
-        copy: copy_flushed,
-        remove: real_remove,
+        rename: docs::rename,
+        copy: docs::copy,
+        remove: docs::remove_file,
         free: real_free,
     };
 }
 
-fn real_rename(from: &Path, to: &Path) -> io::Result<()> {
-    std::fs::rename(from, to)
-}
-
-fn real_remove(p: &Path) -> io::Result<()> {
-    std::fs::remove_file(p)
-}
-
 fn real_free(dir: &Path) -> Option<u64> {
     mdm_engine::disk::volume_of(dir).map(|v| v.free)
-}
-
-/// A copy, flushed to the disk before it counts: a power cut after the original is deleted
-/// must not leave a copy whose bytes were still in the cache.
-fn copy_flushed(from: &Path, to: &Path) -> io::Result<()> {
-    std::fs::copy(from, to)?;
-    mdm_engine::disk::flush(&std::fs::OpenOptions::new().write(true).open(to)?)
 }
 
 /// The folder `to` goes into, made if it isn't there (as a download's folder is made as it
@@ -65,7 +53,7 @@ fn copy_flushed(from: &Path, to: &Path) -> io::Result<()> {
 fn make_folder(to: &Path) -> Result<(), String> {
     match to.parent() {
         Some(dir) if !dir.as_os_str().is_empty() => {
-            std::fs::create_dir_all(dir).map_err(|e| e.to_string())
+            docs::create_dir_all(dir).map_err(|e| e.to_string())
         }
         _ => Ok(()),
     }
@@ -126,32 +114,78 @@ impl Gate {
 /// fits) under a temporary name beside `to` (`<name>.mdm.part`, held with `to`), which takes `to`'s
 /// name only once it is whole, then the original deleted. A copy cut short (MDM closed, a drive
 /// unplugged) never leaves a short file under the final name. A copy whose original can't go
-/// (open in another program) is taken back: the file stays in one place. The folder is made if it
-/// isn't there. The file lands (the rename, or the whole copy taking its name) only through
-/// `gate`.
+/// (open in another program) is taken back: the file stays in one place. Only while the original
+/// is seen whole there: one that is gone, or can't be looked at (its drive pulled), leaves the
+/// copy, perhaps the only one. The folder is made if it isn't there. The file lands (the rename,
+/// or the whole copy taking its name) only through `gate`.
 pub fn move_file(from: &Path, to: &Path, disk: &Disk, gate: &Gate) -> Result<(), String> {
     make_folder(to)?;
-    if gate.land(|| Ok((disk.rename)(from, to).is_ok()))? {
-        return Ok(());
+    match gate.land(|| Ok((disk.rename)(from, to)))? {
+        Ok(()) => return Ok(()),
+        // Copied over itself and then deleted as what was left behind, the file would be gone:
+        // `to` may be `from`, its folders or its name written in other letters' case. In one
+        // folder reached through its granted access a copy helps nothing either.
+        Err(e)
+            if docs::same_file(from, to) || from.parent() == to.parent() && docs::covered(from) =>
+        {
+            return Err(e.to_string());
+        }
+        Err(_) => {}
     }
-    let len = std::fs::metadata(from).map_err(|e| e.to_string())?.len();
+    let whole = |p: &Path, len: u64| matches!(docs::look(p), Ok((n, _)) if n == len);
+    let (len, _) = docs::look(from).map_err(|e| e.to_string())?;
     fits(to, len, disk)?;
     let temp = part_path(to);
-    if let Err(e) = (disk.copy)(from, &temp) {
-        let _ = (disk.remove)(&temp);
+    // On a phone, MDM killed on the way: the next start finds the copy by this record.
+    let noted = docs::note_copy(&temp).map_err(|e| e.to_string())?;
+    let copied = (disk.copy)(from, &temp);
+    if let Err(e) = &copied
+        && e.kind() == io::ErrorKind::AlreadyExists
+    {
+        // Somebody's file took the name since: not this copy's to delete, now or at a start.
+        if let Some(noted) = noted {
+            noted.done();
+        }
         return Err(e.to_string());
     }
-    gate.land(|| {
-        // Beside it in its own folder: always a rename, never a copy.
-        std::fs::rename(&temp, to).map_err(|e| e.to_string())?;
-        (disk.remove)(from).map_err(|e| {
-            let _ = (disk.remove)(to);
-            e.to_string()
+    let landed = copied
+        .map_err(|e| e.to_string())
+        .and_then(|()| {
+            if whole(&temp, len) && whole(from, len) {
+                Ok(())
+            } else {
+                Err(io::Error::from(io::ErrorKind::UnexpectedEof).to_string())
+            }
         })
-    })
-    .inspect_err(|_| {
+        .and_then(|()| {
+            gate.land(|| {
+                // Beside it in its own folder: always a rename, never a copy.
+                docs::rename(&temp, to).map_err(|e| e.to_string())?;
+                match (disk.remove)(from) {
+                    Err(e) if whole(from, len) => {
+                        let _ = (disk.remove)(to);
+                        Err(e.to_string())
+                    }
+                    Err(e) => {
+                        let old = from.display();
+                        tracing::warn!("move: what was at {old} is gone or can't be read: {e}");
+                        Ok(())
+                    }
+                    Ok(()) => Ok(()),
+                }
+            })
+        });
+    if landed.is_err() {
+        // This copy's own: nothing was there as it began.
         let _ = (disk.remove)(&temp);
-    })
+    }
+    // One that couldn't be deleted now goes at the next start.
+    if let Some(noted) = noted
+        && !docs::taken(&temp)
+    {
+        noted.done();
+    }
+    landed
 }
 
 /// Move an unfinished download from `old` to `new` (its finished file's places, which aren't
@@ -167,7 +201,7 @@ pub fn move_unfinished(old: &Path, new: &Path, had_data: bool, disk: &Disk) -> R
     // A folder that isn't there (a drive taken out, a network share away): its files can't be
     // told from files that are gone, and the download keeps its place until it is back.
     if let Some(dir) = old.parent().filter(|d| !d.as_os_str().is_empty())
-        && !dir.is_dir()
+        && !docs::is_dir(dir)
     {
         if !had_data {
             return make_folder(new);
@@ -181,7 +215,7 @@ pub fn move_unfinished(old: &Path, new: &Path, had_data: bool, disk: &Disk) -> R
     // Its new name was free when it was chosen; something written there since stays untouched.
     if let Some(there) = [new, &new_part, &new_state]
         .into_iter()
-        .find(|p| p.exists())
+        .find(|p| docs::exists(p))
     {
         return Err(crate::i18n::fmt(
             // i18n: why a download could not be moved (after "The file could not be moved: "): a file of that name came into the new folder meanwhile; {file} is its name
@@ -193,8 +227,8 @@ pub fn move_unfinished(old: &Path, new: &Path, had_data: bool, disk: &Disk) -> R
         ));
     }
     make_folder(new)?;
-    let part = old_part.is_file();
-    let state = old_state.is_file();
+    let part = docs::is_file(&old_part);
+    let state = docs::is_file(&old_state);
     // The state as it is to be at the new place. One that can't be read goes as it is: it
     // couldn't be resumed where it was either, and the engine says so.
     let rewritten = state
@@ -210,9 +244,7 @@ pub fn move_unfinished(old: &Path, new: &Path, had_data: bool, disk: &Disk) -> R
         if (disk.rename)(&old_part, &new_part).is_ok() {
             renamed = true;
         } else {
-            let len = std::fs::metadata(&old_part)
-                .map_err(|e| e.to_string())?
-                .len();
+            let len = docs::len(&old_part).map_err(|e| e.to_string())?;
             fits(new, len, disk)?;
             if let Err(e) = (disk.copy)(&old_part, &new_part) {
                 let _ = (disk.remove)(&new_part);
@@ -263,24 +295,32 @@ pub fn move_unfinished(old: &Path, new: &Path, had_data: bool, disk: &Disk) -> R
 /// [`crate::model::Item::move_from`] at start): its new place when its resume state was written
 /// there (its part file came before it, whole), and what is left of it at the old place goes;
 /// else its old place, and what the move had put at the new one is taken back. Only the
-/// download's own part files and resume states are touched.
+/// download's own part files and resume states are touched, and none while the old place can't be
+/// looked at (its drive is out): a copy at the new one may be cut short.
 pub fn settle(old: &Path, new: &Path, disk: &Disk) -> PathBuf {
     let (old_part, old_state) = (part_path(old), state_path(old));
     let (new_part, new_state) = (part_path(new), state_path(new));
-    if new_state.is_file() {
+    // One place written two ways: each file here is both the old and the new one.
+    if docs::same_file(&old_part, &new_part) {
+        return old.to_owned();
+    }
+    if docs::is_file(&new_state) {
         for f in [&old_part, &old_state] {
-            if f.exists() {
+            if docs::exists(f) {
                 let _ = (disk.remove)(f);
             }
         }
         return new.to_owned();
     }
-    if old_part.exists() {
+    if old.parent().is_some_and(|dir| !docs::is_dir(dir)) {
+        return old.to_owned();
+    }
+    if docs::exists(&old_part) {
         // A copy cut short (or whole, but its state never came): the original is whole.
-        if new_part.exists() {
+        if docs::exists(&new_part) {
             let _ = (disk.remove)(&new_part);
         }
-    } else if new_part.exists() && (disk.rename)(&new_part, &old_part).is_err() {
+    } else if docs::exists(&new_part) && (disk.rename)(&new_part, &old_part).is_err() {
         // Renamed there, and it can't come back now: the part file is where it is.
         return new.to_owned();
     }

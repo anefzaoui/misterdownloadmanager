@@ -31,6 +31,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
+use mdm_engine::docs;
 use mdm_engine::naming::{self, Reservation};
 
 use crate::relocate::Gate;
@@ -52,11 +53,14 @@ pub fn move_file(from: &Path, to: &Path, gate: &Gate) -> Result<(), String> {
 pub enum Step {
     /// A finished download moved to an exact path chosen in Save As. `hold`: `to`, reserved on
     /// the window's thread as it was asked (None: another download of this process holds it, so
-    /// it is numbered on).
+    /// it is numbered on). `replace`: the user was asked about the file at `to` and agreed to
+    /// replace it. Never guessed from a file being there: without it the move numbers on past
+    /// that file.
     Exact {
         id: u64,
         from: PathBuf,
         to: PathBuf,
+        replace: bool,
         hold: Option<Reservation>,
         around: Option<Around>,
     },
@@ -227,7 +231,19 @@ pub fn guess_video_in(
 
 /// Something of another download, or a file, is at `p` on the disk.
 fn disk_taken(p: &Path) -> bool {
-    p.exists() || naming::part_path(p).exists() || mdm_engine::state::state_path(p).exists()
+    docs::exists(p) || beside_taken(p)
+}
+
+/// Another download's part file or resume state is beside `p`.
+fn beside_taken(p: &Path) -> bool {
+    docs::exists(&naming::part_path(p)) || docs::exists(&mdm_engine::state::state_path(p))
+}
+
+/// Whether moving the file `from` to `to` would replace another file; one that can't be looked at
+/// counts. A name in other letters' case is the file itself where case doesn't count (NTFS, APFS,
+/// Android's storage, an SD card). Looks at the disk: not on the window's thread.
+pub fn would_replace(from: &Path, to: &Path) -> bool {
+    docs::taken(to) && !(low(from) == low(to) && docs::same_file(from, to))
 }
 
 /// Pick and reserve a free path in `dir` for `name` (fitted, then numbered), skipping `taken`,
@@ -259,8 +275,8 @@ struct Job {
     id: u64,
     from: PathBuf,
     to: PathBuf,
-    /// The user chose `to` in Save As while a file was there (and agreed to replace it): it is
-    /// replaced. Otherwise a file there now came meanwhile, and the move numbers on past it.
+    /// The user agreed to replace the file at `to` ([`Step::Exact`]). Otherwise a file there is
+    /// kept, and the move numbers on past it.
     replace: bool,
     hold: Option<Reservation>,
     around: Option<Around>,
@@ -340,12 +356,11 @@ fn name_step(
             id,
             from,
             to,
+            replace,
             hold,
             around,
         } => {
             (shared.touch)(to.parent().unwrap_or(&to));
-            // Whether a file was there as it was chosen: Save As asked about replacing it then.
-            let replace = to.exists();
             forward(Job {
                 id,
                 from,
@@ -442,12 +457,9 @@ fn file_job(job: Job, shared: &Shared) -> Outcome {
     } = job;
     let dir = to.parent().unwrap_or(Path::new("")).to_owned();
     (shared.touch)(&dir);
-    let came = if replace {
-        // Only the file the user agreed to replace: another download's files beside it are not.
-        naming::part_path(&to).exists() || mdm_engine::state::state_path(&to).exists()
-    } else {
-        disk_taken(&to)
-    };
+    // Only the file the user agreed to replace is replaced: another download's files beside it
+    // are not.
+    let came = beside_taken(&to) || (!replace && would_replace(&from, &to));
     if came || hold.is_none() {
         let name = to
             .file_name()
@@ -960,7 +972,8 @@ mod tests {
     }
 
     /// A Save As target that something took while the move waited its turn is numbered on, not
-    /// replaced; one that was there as it was chosen (Save As asked) is replaced.
+    /// replaced, and so is one that was there when nobody asked; one the user agreed to replace
+    /// is replaced.
     #[test]
     fn a_file_that_came_at_a_save_as_target_meanwhile_is_kept() {
         let src = tempfile::tempdir().unwrap();
@@ -979,6 +992,7 @@ mod tests {
             id: 2,
             from: doc.clone(),
             to: target.clone(),
+            replace: false,
             hold: naming::reserve(&target),
             around: None,
         }]);
@@ -1009,15 +1023,30 @@ mod tests {
             b"moved"
         );
 
-        // There as it was chosen: replaced, as Save As asked.
+        // There as it was chosen, and nobody asked: kept.
         let again = dst.path().join("report (1).pdf");
-        mover.submit(vec![Step::Exact {
+        let exact = |from: &Path, replace| Step::Exact {
             id: 4,
-            from: again.clone(),
+            from: from.to_owned(),
             to: target.clone(),
+            replace,
             hold: naming::reserve(&target),
             around: None,
-        }]);
+        };
+        mover.submit(vec![exact(&again, false)]);
+        let numbered = dst.path().join("report (2).pdf");
+        assert_eq!(
+            take_n(&mut mover, 1),
+            vec![Outcome::Moved {
+                id: 4,
+                from: again,
+                result: Ok(numbered.clone()),
+            }]
+        );
+        assert_eq!(std::fs::read(&target).unwrap(), b"someone's");
+        // The user agreed: replaced.
+        let again = numbered;
+        mover.submit(vec![exact(&again, true)]);
         assert_eq!(
             take_n(&mut mover, 1),
             vec![Outcome::Moved {
@@ -1027,6 +1056,39 @@ mod tests {
             }]
         );
         assert_eq!(std::fs::read(&target).unwrap(), b"moved");
+    }
+
+    /// A name that differs only in its letters' case is the file itself where case doesn't count:
+    /// it is renamed, not numbered. Another file is another file.
+    #[test]
+    fn a_file_is_not_in_its_own_way() {
+        let dir = tempfile::tempdir().unwrap();
+        let (a, b) = (dir.path().join("film.mkv"), dir.path().join("b.mkv"));
+        std::fs::write(&a, b"film").unwrap();
+        std::fs::write(&b, b"another").unwrap();
+        assert!(would_replace(&a, &b));
+        assert!(!would_replace(&a, &dir.path().join("free.mkv")));
+        let to = dir.path().join("Film.mkv");
+        let mut mover = Mover::new(|| {});
+        mover.submit(vec![Step::Exact {
+            id: 1,
+            from: a,
+            to: to.clone(),
+            replace: false,
+            hold: naming::reserve(&to),
+            around: None,
+        }]);
+        let out = take_n(&mut mover, 1);
+        assert!(
+            matches!(&out[0], Outcome::Moved { result: Ok(at), .. } if *at == to),
+            "{out:?}"
+        );
+        let mut names: Vec<String> = (std::fs::read_dir(dir.path()).unwrap())
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        assert_eq!(names, ["Film.mkv", "b.mkv"]);
+        assert_eq!(std::fs::read(&to).unwrap(), b"film");
     }
 
     /// MDM's end during a move: no step begins after it, and the copy under way doesn't land once

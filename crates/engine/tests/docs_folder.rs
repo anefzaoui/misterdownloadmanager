@@ -135,6 +135,14 @@ impl Folders for &'static Fake {
         std::fs::rename(f, &at)?;
         Ok(self.granted(&at))
     }
+    fn move_into(&self, from: &Path, dir: &Path) -> io::Result<()> {
+        self.log("move_into", from);
+        let to = self.backing(dir)?.join(from.file_name().unwrap());
+        if to.exists() {
+            return Err(io::ErrorKind::AlreadyExists.into());
+        }
+        std::fs::rename(self.backing(from)?, to)
+    }
     fn remove(&self, path: &Path) -> io::Result<()> {
         self.log("remove", path);
         std::fs::remove_file(self.backing(path)?)
@@ -152,6 +160,9 @@ fn fake() -> &'static Fake {
         let states = Path::new(env!("CARGO_TARGET_TMPDIR"))
             .join(format!("mdm-docs-states-{}", std::process::id()));
         mdm_engine::state::keep_states_in(states).unwrap();
+        let steps = Path::new(env!("CARGO_TARGET_TMPDIR"))
+            .join(format!("mdm-docs-steps-{}", std::process::id()));
+        assert!(mdm_engine::docs::keep_steps_in(steps));
         f
     })
 }
@@ -301,14 +312,14 @@ async fn a_file_of_the_same_name_is_never_overwritten() {
     assert!(!tmp.path().join("granted").exists());
 }
 
-/// Saved to a place named exactly (Save as), where a file is: it is kept, and the download
-/// finishes numbered beside it, even when replacing was asked for (the provider can't replace).
+/// Saved to a place named exactly (Save as), where a file is that the person chose to replace: it
+/// is replaced once the download is whole, under its own name, and nothing else is left there.
 #[tokio::test]
-async fn a_named_place_that_is_taken_finishes_numbered_beside_it() {
+async fn a_file_the_person_chose_to_replace_is_replaced() {
     let s = server().await;
     let tmp = tempfile::tempdir().unwrap();
     let (granted, backing) = grant(tmp.path());
-    std::fs::write(backing.join("notes.txt"), b"keep me").unwrap();
+    std::fs::write(backing.join("notes.txt"), b"the old one").unwrap();
     let dl = Download::start(
         Request {
             url: s.url("/gen/200K/notes.txt?seed=5").parse().unwrap(),
@@ -321,12 +332,79 @@ async fn a_named_place_that_is_taken_finishes_numbered_beside_it() {
         },
     );
     let out = to_the_end(dl).await.expect("the download finishes");
+    assert_eq!(out.path, granted.join("notes.txt"));
+    same_content(&backing.join("notes.txt"), 5, 200 << 10);
+    assert_eq!(names(&backing), ["notes.txt"], "nothing else is left");
+    assert!(!tmp.path().join("granted").exists());
+}
+
+/// The same place, not asked to replace: the file there is kept, the download numbered beside it.
+#[tokio::test]
+async fn a_named_place_that_is_taken_finishes_numbered_beside_it() {
+    let s = server().await;
+    let tmp = tempfile::tempdir().unwrap();
+    let (granted, backing) = grant(tmp.path());
+    std::fs::write(backing.join("notes.txt"), b"keep me").unwrap();
+    let out = to_the_end(start(
+        &s,
+        "/gen/200K/notes.txt?seed=5",
+        Destination::File(granted.join("notes.txt")),
+    ))
+    .await
+    .expect("the download finishes");
     assert_eq!(out.path, granted.join("notes (1).txt"));
     assert_eq!(
         std::fs::read(backing.join("notes.txt")).unwrap(),
         b"keep me"
     );
     same_content(&backing.join("notes (1).txt"), 5, 200 << 10);
+    assert!(!tmp.path().join("granted").exists());
+}
+
+/// Repair: the damaged part of a finished file is downloaded again. The file becomes a part file
+/// through the provider, and the resume finishes it in its place.
+#[tokio::test]
+async fn a_damaged_finished_file_is_repaired_through_the_provider() {
+    let s = server().await;
+    let tmp = tempfile::tempdir().unwrap();
+    let (granted, backing) = grant(tmp.path());
+    let dl = Download::start(
+        Request {
+            url: s.url("/gen/3M/pack.zip?seed=61").parse().unwrap(),
+            headers: Default::default(),
+            dest: Destination::Dir(granted.clone()),
+        },
+        Options {
+            keep_state: true,
+            ..opts()
+        },
+    );
+    let (kept, out) = {
+        let deadline = std::time::Instant::now() + Duration::from_secs(60);
+        let kept = loop {
+            // sleep-ok: the pause between looks for the kept state, under a deadline.
+            tokio::time::sleep(Duration::from_millis(20)).await;
+            if let Some(k) = dl.snapshot().kept {
+                break k;
+            }
+            assert!(std::time::Instant::now() < deadline, "no state kept");
+        };
+        (kept, to_the_end(dl).await.expect("the download finishes"))
+    };
+    let file = backing.join("pack.zip");
+    let mut data = std::fs::read(&file).unwrap();
+    data[1_000_000..1_000_500].fill(0);
+    std::fs::write(&file, &data).unwrap();
+    let missing = mdm_engine::repair::reopen(&kept, &[(1_000_000, 1_000_500)], None)
+        .expect("the finished file is a part file again");
+    assert_eq!(missing, 500);
+    assert_eq!(names(&backing), ["pack.zip.mdm.part"]);
+    let state = mdm_engine::state::state_path(&out.path);
+    let dl = Download::resume(state, Default::default(), opts()).expect("a resume state");
+    let out = to_the_end(dl).await.expect("the repair finishes");
+    assert_eq!(out.path, granted.join("pack.zip"));
+    same_content(&file, 61, 3 << 20);
+    assert_eq!(names(&backing), ["pack.zip"]);
     assert!(!tmp.path().join("granted").exists());
 }
 

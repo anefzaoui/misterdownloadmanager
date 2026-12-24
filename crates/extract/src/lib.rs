@@ -54,7 +54,7 @@ impl Format {
     pub fn detect(path: &Path) -> std::io::Result<Option<Format>> {
         use std::io::Read;
         let mut head = [0u8; 512];
-        let mut f = std::fs::File::open(path)?;
+        let mut f = mdm_engine::docs::open_read(path)?;
         let mut n = 0;
         while n < head.len() {
             let got = f.read(&mut head[n..])?;

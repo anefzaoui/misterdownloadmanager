@@ -37,6 +37,13 @@ class DocsTest {
     }
 
     @Test
+    fun `a file moves without a copy only on its own drive`() {
+        assertTrue(Docs.sameVolume("/storage/4A60-E415/Cinema/a.mkv", "/storage/4A60-E415/Music"))
+        assertFalse(Docs.sameVolume("/storage/4A60-E415/Cinema/a.mkv", "/storage/1234-ABCD/Cinema"))
+        assertFalse(Docs.sameVolume("/storage/emulated/0/a", "/storage/emulated/0/b"))
+    }
+
+    @Test
     fun `inside a tree means the tree or below it, never a neighbour of the same start`() {
         assertTrue(Docs.within("/storage/4A60-E415/Cinema", "/storage/4A60-E415/Cinema"))
         assertTrue(Docs.within("/storage/4A60-E415/Cinema/a.mkv", "/storage/4A60-E415/Cinema"))

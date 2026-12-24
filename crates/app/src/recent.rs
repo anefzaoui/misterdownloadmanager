@@ -167,7 +167,7 @@ impl OnDisk {
 
     /// Look at `paths` now (waits on the disk) and keep what was seen.
     pub fn look_now(&self, paths: &[PathBuf]) {
-        let found: Vec<bool> = paths.iter().map(|p| p.exists()).collect();
+        let found: Vec<bool> = paths.iter().map(|p| mdm_engine::docs::exists(p)).collect();
         let now = Instant::now();
         let mut seen = self.seen.lock().unwrap_or_else(|e| e.into_inner());
         for (p, there) in paths.iter().zip(found) {

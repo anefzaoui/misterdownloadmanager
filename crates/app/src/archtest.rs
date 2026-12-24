@@ -663,7 +663,7 @@ fn look_at(dest: &Path) -> Looked {
     let sizes = match &disk {
         Ok(mdm_extract::OnDisk::Complete { files, .. }) => files
             .iter()
-            .map(|f| std::fs::metadata(f).map(|m| m.len()).ok())
+            .map(|f| mdm_engine::docs::len(f).ok())
             .collect(),
         _ => Vec::new(),
     };
@@ -836,7 +836,8 @@ fn start(job: Job, progress: Arc<AtomicU32>, ctx: &egui::Context) -> Running {
     let spawned = std::thread::Builder::new()
         .name("archive-test".into())
         .spawn(move || {
-            let modified = std::fs::metadata(&archive).and_then(|m| m.modified()).ok();
+            let written = || mdm_engine::docs::look(&archive).ok().and_then(|(_, at)| at);
+            let modified = written();
             let tool = crate::extractq::seven_zip();
             let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 mdm_extract::check::test(
@@ -850,7 +851,7 @@ fn start(job: Job, progress: Arc<AtomicU32>, ctx: &egui::Context) -> Running {
             }))
             .unwrap_or_else(|_| Err(Error::Damaged("the test failed".into())));
             // Changed while it was read (another program wrote to it): not the file tested.
-            let after = std::fs::metadata(&archive).and_then(|m| m.modified()).ok();
+            let after = written();
             let modified = modified.filter(|m| Some(*m) == after);
             *slot.lock().unwrap() = Some((r, modified));
             ctx.request_repaint();

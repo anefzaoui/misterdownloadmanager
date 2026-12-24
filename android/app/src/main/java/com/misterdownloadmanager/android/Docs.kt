@@ -7,6 +7,7 @@ import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.util.Log
 import java.io.FileNotFoundException
+import org.json.JSONArray
 
 /**
  * A folder picked on a removable drive (an SD card, a USB drive), written through the access the
@@ -142,9 +143,10 @@ object Docs {
     /**
      * `Platform.call("doc", op, path, arg)`: `covers` (`1` or `0`), `stat` (`d` a folder, `f<size>`
      * a file, `none`), `mkdirs`, `create` (a new file's descriptor), `open` (a descriptor,
-     * `arg` `r` or `rw`), `rename` (to the name `arg`; the name it has now), `delete`. `err:exists`
-     * when a name is taken, `err:name` for a name the drive doesn't allow, `err:refused` when
-     * nothing was made, `err:gone` when what a change is asked of isn't there (any more),
+     * `arg` `r` or `rw`), `rename` (to the name `arg`; the name it has now), `move` (into the
+     * folder `arg` of the same drive, its name kept), `list` (a folder's names, each with what
+     * `stat` says of it, as JSON), `delete`. `err:exists` when a name is taken, `err:name` for a
+     * name the drive doesn't allow, `err:refused` when nothing was made, `err:gone` when what a change is asked of isn't there (any more),
      * `err:not a folder` for a file where a folder is asked for, `err:no access` without a grant,
      * `err:<why>` for the rest.
      */
@@ -194,6 +196,11 @@ object Docs {
                         ?: throw Gone()
                     "ok:$named"
                 }
+                "move" -> {
+                    move(context, path, arg.orEmpty())
+                    "ok:"
+                }
+                "list" -> "ok:" + list(context, uri)
                 "delete" -> if (stat(context, uri) == null) {
                     "none"
                 } else {
@@ -244,6 +251,55 @@ object Docs {
                 else -> throw NotAFolder()
             }
         }
+    }
+
+    /**
+     * The file `path` moved into the folder `dir` under its own name, without copying it; a
+     * failure for one on another drive, or a name taken there. Whether it moved is read from
+     * where the file is: the provider's answer names a document of the tree it came from.
+     */
+    private fun move(context: Context, path: String, dir: String) {
+        val uri = uriFor(context, path) ?: throw SecurityException("no access")
+        val from = uriFor(context, parent(path)) ?: throw SecurityException("no access")
+        val into = uriFor(context, dir) ?: throw SecurityException("no access")
+        val there = uriFor(context, dir.trimEnd('/') + "/" + name(path)) ?: throw SecurityException("no access")
+        if (!sameVolume(path, dir)) throw Refused()
+        if (stat(context, uri) == null) throw Gone()
+        if (stat(context, there) != null) throw Taken()
+        try {
+            DocumentsContract.moveDocument(context.contentResolver, uri, from, into)
+        } catch (e: Exception) {
+            if (stat(context, there) == null || stat(context, uri) != null) throw e
+        }
+        if (stat(context, there) == null) throw Refused()
+    }
+
+    /** The names in the folder `uri`, as JSON: `[["a.zip", "f12"], ["Old", "d"]]`. */
+    private fun list(context: Context, uri: Uri): String {
+        val inside = DocumentsContract.buildChildDocumentsUriUsingTree(uri, DocumentsContract.getDocumentId(uri))
+        val names = JSONArray()
+        val cursor = context.contentResolver.query(
+            inside,
+            arrayOf(
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_MIME_TYPE,
+                DocumentsContract.Document.COLUMN_SIZE,
+            ),
+            null, null, null,
+        ) ?: throw Gone()
+        cursor.use {
+            while (it.moveToNext()) {
+                val folder = it.getString(1) == DocumentsContract.Document.MIME_TYPE_DIR
+                names.put(JSONArray().put(it.getString(0)).put(if (folder) "d" else "f${it.getLong(2)}"))
+            }
+        }
+        return names.toString()
+    }
+
+    /** Whether two paths are on one removable volume. */
+    fun sameVolume(a: String, b: String): Boolean {
+        val volume = documentId(a)?.substringBefore(':') ?: return false
+        return volume == documentId(b)?.substringBefore(':')
     }
 
     /** The folder at `path` as Files opens it; null for a path not on a removable volume. */

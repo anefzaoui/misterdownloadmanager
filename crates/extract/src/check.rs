@@ -368,7 +368,7 @@ fn zip_overlaps(archive: &Path, split: bool) -> Result<bool, Error> {
     Ok(if split {
         read(MultiFile::open(archive)?.map_err(Error::MissingVolume)?)
     } else {
-        read(std::fs::File::open(archive)?)
+        read(mdm_engine::docs::open_read(archive)?)
     })
 }
 
@@ -389,7 +389,8 @@ fn zip_damage(
         let multi = MultiFile::open(archive)?.map_err(Error::MissingVolume)?;
         read_zip(multi, cancel, progress, None)
     } else {
-        read_zip(std::fs::File::open(archive)?, cancel, progress, None)
+        let file = mdm_engine::docs::open_read(archive)?;
+        read_zip(file, cancel, progress, None)
     }
 }
 
