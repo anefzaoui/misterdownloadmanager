@@ -139,8 +139,7 @@ Description: Download manager
 EOF
 dpkg-deb --root-owner-group --build "$deb" "$dist/$name.deb"
 
-# .rpm, from the same tree (nothing is compiled by rpmbuild). Each library by Fedora's name or
-# openSUSE's (tools/release/linux/try.py installs a package with this same line on both).
+# .rpm, from the same tree (nothing is compiled by rpmbuild).
 rpm="$stage/rpm"
 mkdir -p "$rpm"/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
 cat > "$rpm/SPECS/mdm.spec" <<EOF
@@ -150,7 +149,7 @@ Release: 1
 Summary: Download manager
 License: GPL-3.0-or-later
 URL: https://github.com/anefzaoui/misterdownloadmanager
-Requires: glibc >= $glibc, (gtk3 or libgtk-3-0), (mesa-libGL or Mesa-libGL1), (mesa-libEGL or Mesa-libEGL1), (libxkbcommon or libxkbcommon0), (libxkbcommon-x11 or libxkbcommon-x11-0), ca-certificates
+Requires: glibc >= $glibc, gtk3, mesa-libGL, mesa-libEGL, libxkbcommon, libxkbcommon-x11, ca-certificates
 AutoReqProv: no
 
 %description

@@ -13,7 +13,7 @@
                                                  that add either source to a system
   MisterDownloadManager-<v>-arch-pkgbuild.tar.gz the PKGBUILD for this release and its .SRCINFO
 
-and signs the .rpm files in place (dnf and zypper check each package's own signature), so it runs
+and signs the .rpm files in place (dnf checks each package's own signature), so it runs
 before anything takes the files' checksums. The packages stay GitHub's to serve: both indexes name
 them at <repository>/releases/download/v<version>/.
 
@@ -206,12 +206,10 @@ def build_apt(dist: Path, version: str, key: Key, now: float | None) -> list[str
 # ---- RPM ----------------------------------------------------------------------------------------
 
 
-def rpm_repo(site: str, releases: str) -> str:
-    """misterdownloadmanager.repo, for /etc/yum.repos.d/ (dnf) and `zypper addrepo`: the index and
-    each package are both checked against the key. The second address is zypper's way to the
-    packages: it doesn't read the one the index gives each of them, and looks beside the index."""
-    return (f"[{PACKAGE}]\nname=Mister Download Manager\nbaseurl={site}/rpm/\n"
-            f"        {releases}/{APT_SUITE}/\nenabled=1\n"
+def rpm_repo(site: str) -> str:
+    """misterdownloadmanager.repo, for /etc/yum.repos.d/ (dnf): the index and each package are
+    both checked against the key."""
+    return (f"[{PACKAGE}]\nname=Mister Download Manager\nbaseurl={site}/rpm/\nenabled=1\n"
             f"gpgcheck=1\nrepo_gpgcheck=1\ngpgkey={site}/{PACKAGE}.asc\n")
 
 
@@ -314,7 +312,7 @@ def build(dist: Path, version: str, armored: str, *, releases: str = RELEASES, s
         if deb_arches:
             (web / f"{PACKAGE}.sources").write_text(apt_source(key.public, releases), "utf-8", newline="\n")
         if rpm_arches:
-            (web / f"{PACKAGE}.repo").write_text(rpm_repo(site, releases), "utf-8", newline="\n")
+            (web / f"{PACKAGE}.repo").write_text(rpm_repo(site), "utf-8", newline="\n")
         if not deb_arches and not rpm_arches:
             raise Problem(f"no Linux .deb or .rpm of {version} in {dist}")
         pack(web, dist / f"MisterDownloadManager-{version}-linux-sources.tar.gz")
@@ -345,7 +343,7 @@ def main(argv: list[str]) -> int:
                 raise Problem(f"no x86_64 .deb of {version} in {args.dist}")
             print(f"PKGBUILD and .SRCINFO for {version}: {args.out}")
             return 0
-        armored = os.environ.get(KEY_ENV, "")
+        armored = os.environ.pop(KEY_ENV, "")  # no program started from here inherits it
         if not armored.strip():
             print(f"::notice::Linux package sources skipped: the secret {KEY_ENV} isn't set, so the APT and "
                   "RPM sources aren't published (tools/release/linux/README.md).")

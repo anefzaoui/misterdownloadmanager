@@ -49,13 +49,6 @@ Replaces **Install on Fedora**'s steps; the `.rpm` from the Releases page stays 
 > 2. Install MDM: `sudo dnf install misterdownloadmanager`. The first time, dnf shows the key that
 >    signs the packages: its fingerprint is `<fingerprint>`.
 
-Replaces **On openSUSE** (only after a release newer than 0.6.1: older ones can't be installed by zypper):
-
-> Add the source with
-> `sudo zypper addrepo https://misterdownloadmanager.com/linux/misterdownloadmanager.repo`, then
-> `sudo zypper install misterdownloadmanager`. zypper asks whether to trust the key: compare its
-> fingerprint with the one above. Updates come with `sudo zypper update` (Tumbleweed: `sudo zypper dup`).
-
 Replaces **Update**:
 
 > MDM updates with the rest of your system: `sudo dnf upgrade`, or your desktop's software updater.

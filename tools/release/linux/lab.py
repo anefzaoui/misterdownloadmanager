@@ -53,13 +53,6 @@ def made_up_deb(dist: Path, version: str, arch: str) -> Path:
     return out
 
 
-def rpm_requires() -> str:
-    """The real .rpm's Requires line (build-linux.sh), so a made-up one needs what it needs."""
-    script = Path(__file__).resolve().parents[2] / "installer" / "build-linux.sh"
-    line = re.search(r"(?m)^Requires: .*$", script.read_text("utf-8"))[0]
-    return line.replace("$glibc", "2.35")
-
-
 def made_up_rpm(dist: Path, version: str, arch: str) -> Path:
     rpm_arch = {"x86_64": "x86_64", "arm64": "aarch64"}[arch]
     with tempfile.TemporaryDirectory() as d:
@@ -67,7 +60,7 @@ def made_up_rpm(dist: Path, version: str, arch: str) -> Path:
         program(top / "tree", version)
         (top / "mdm.spec").write_text(
             f"Name: {PACKAGE}\nVersion: {version}\nRelease: 1\nSummary: Download manager\n"
-            f"License: GPL-3.0-or-later\n{rpm_requires()}\nAutoReqProv: no\n\n%description\nMade up for a test.\n\n"
+            "License: GPL-3.0-or-later\nAutoReqProv: no\n\n%description\nMade up for a test.\n\n"
             f"%install\ncp -a {top}/tree/. %{{buildroot}}/\n\n%files\n/usr/bin/{PACKAGE}-mcp\n", "utf-8")
         subprocess.run(["rpmbuild", "--define", f"_topdir {top}/build", "--define", "_build_id_links none",
                         "--target", rpm_arch, "-bb", str(top / "mdm.spec")], check=True, capture_output=True)
