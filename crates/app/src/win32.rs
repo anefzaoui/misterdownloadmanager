@@ -431,6 +431,21 @@ pub fn being_sized(title: &str) -> bool {
 /// The main window of this run, once it exists ([`set_main_window`]). 0: not known yet.
 static MAIN_WINDOW: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
 
+/// Whether `hwnd` is the main window.
+fn is_main_window(hwnd: HWND) -> bool {
+    #[cfg(test)]
+    if MAIN_HERE.with(|m| m.get()) == hwnd as isize {
+        return true;
+    }
+    MAIN_WINDOW.load(std::sync::atomic::Ordering::Relaxed) == hwnd as isize
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Tests: the window that stands for the main one on this thread.
+    static MAIN_HERE: std::cell::Cell<isize> = const { std::cell::Cell::new(0) };
+}
+
 /// Whether the main window is in front: no visible window of another program covers any part
 /// of it from above. A tray click asks (#520): the click itself takes the focus first, and with
 /// the icon under the taskbar's ^ the focus went to the flyout well before, so focus alone
@@ -1521,6 +1536,11 @@ pub fn forget_caption(hwnd: isize) {
             m.remove(&hwnd);
         }
     });
+    MEASURED.with(|m| {
+        if let Ok(mut m) = m.try_borrow_mut() {
+            m.remove(&hwnd);
+        }
+    });
     REGIONS.with(|m| {
         if let Ok(mut m) = m.try_borrow_mut() {
             m.remove(&hwnd);
@@ -2440,6 +2460,43 @@ thread_local! {
         Default::default();
 }
 
+thread_local! {
+    /// Each resizable window whose title bar is ours: whether the desktop was composed when its
+    /// frame was last measured, and the client it had before a measuring that found this changed,
+    /// until [`measure_frame_again`] has put that right.
+    static MEASURED: std::cell::RefCell<std::collections::HashMap<isize, Measured>> =
+        Default::default();
+}
+
+/// See [`MEASURED`]: composed, and the client kept.
+type Measured = (bool, Option<[i32; 2]>);
+
+/// The frame of our resizable window `hwnd` is about to be measured (WM_NCCALCSIZE), its client
+/// still the old one. Composition turned on or off since the last time: that client is kept for
+/// [`measure_frame_again`], since the system measures the frame before the window is told.
+///
+/// # Safety
+/// `hwnd` is a window of this thread.
+unsafe fn note_measuring(hwnd: HWND) {
+    let now = composed();
+    MEASURED.with_borrow_mut(|m| {
+        let (was, client) = m.entry(hwnd as isize).or_insert((now, None));
+        if *was != now {
+            *was = now;
+            if client.is_none() {
+                let mut c: RECT = unsafe { zeroed() };
+                // SAFETY: (the caller's) our own window; the rectangle is a local.
+                if unsafe {
+                    windows_sys::Win32::UI::WindowsAndMessaging::GetClientRect(hwnd, &mut c)
+                } != 0
+                {
+                    *client = Some([c.right, c.bottom]);
+                }
+            }
+        }
+    });
+}
+
 /// [`frame_apply`] on our window `hwnd`: kept for its frame's measuring and painting, and
 /// carried out where it changed: Windows 11's corner preference; without composition the frame
 /// measured again (its widths, [`sizable_client`]), painted again (its rings,
@@ -2498,17 +2555,23 @@ unsafe fn measure_frame_again(hwnd: HWND) {
     // SAFETY: (the caller's) our own window, on its thread; the rectangle is a local.
     unsafe {
         let sizable = GetWindowLongPtrW(hwnd, GWL_STYLE) as u32 & WS_THICKFRAME != 0;
+        // The client before composition changed, where the system has measured the frame since.
+        let before = MEASURED.with_borrow_mut(|m| {
+            let m = m.get_mut(&(hwnd as isize))?;
+            m.0 = composed();
+            m.1.take()
+        });
         let mut c: RECT = zeroed();
-        let main = MAIN_WINDOW.load(std::sync::atomic::Ordering::Relaxed);
         let own_size = sizable
-            && hwnd as isize != main
+            && !is_main_window(hwnd)
             && IsIconic(hwnd) == 0
             && IsZoomed(hwnd) == 0
             && GetClientRect(hwnd, &mut c) != 0;
+        let client = before.unwrap_or([c.right, c.bottom]);
         let edges = drawn_frame_edges(hwnd, Drawn::Sizable);
         let [l, t, r, b] = sizable_kept_frame(edges, composed(), drawn_border(hwnd));
         let (size, keep) = if own_size {
-            ([c.right + l + r, c.bottom + t + b], 0)
+            ([client[0] + l + r, client[1] + t + b], 0)
         } else {
             ([0, 0], SWP_NOSIZE)
         };
@@ -2523,7 +2586,7 @@ unsafe fn measure_frame_again(hwnd: HWND) {
         );
         // Measured, where the frame isn't the one worked out above.
         if own_size {
-            correct_client(hwnd, [c.right, c.bottom]);
+            correct_client(hwnd, client);
         }
     }
 }
@@ -3011,6 +3074,9 @@ unsafe extern "system" fn caption_less_proc(
                     lparam as *mut RECT
                 };
                 let window = *r;
+                if sizable {
+                    note_measuring(hwnd);
+                }
                 if animating(hwnd) {
                     let [l, t, rt, b] = drawn_frame_edges(hwnd, kind);
                     (*r).left += l;
@@ -4237,6 +4303,19 @@ mod caption_less_tests {
                 SendMessageW(hwnd, WM_DWMCOMPOSITIONCHANGED, 0, 0);
                 assert_eq!(client(), [500, 524], "composition off: {plain}");
             }
+            // The main window has no layout to fit: it keeps the size the person gave it.
+            let outer = || {
+                let mut w: RECT = zeroed();
+                GetWindowRect(hwnd, &mut w);
+                [w.right - w.left, w.bottom - w.top]
+            };
+            let size = outer();
+            MAIN_HERE.with(|m| m.set(hwnd as isize));
+            NO_COMPOSITION.with(|c| c.set(false));
+            SendMessageW(hwnd, WM_DWMCOMPOSITIONCHANGED, 0, 0);
+            MAIN_HERE.with(|m| m.set(0));
+            assert_eq!(outer(), size, "the main window");
+            assert_ne!(client(), [500, 524], "the main window's client");
             DestroyWindow(hwnd);
         }
     }
