@@ -108,6 +108,7 @@ impl App {
             || self.notice.is_some()
             || self.confirm_delete.is_some()
             || self.confirm_delete_missing.is_some()
+            || self.locate.asking()
             || self.duplicate.is_some()
             || self.shown_existing.is_some()
             || self.limit_notice.is_some()
@@ -881,6 +882,8 @@ fn plain_command(cmd: Cmd, label: &str) -> (Ico, String) {
         // i18n: the phone's selection menu: give the download a new address (its old one expired)
         Cmd::RefreshAddress => own(Ico::Link, crate::i18n::t("Refresh the address")),
         Cmd::VerifyChecksum => own(Ico::Shield, crate::i18n::t("Verify checksum")),
+        // i18n: the phone's selection menu: find a finished download's file that was moved
+        Cmd::Locate => own(Ico::Folder, crate::i18n::t("Locate the file")),
         Cmd::Extract => own(Ico::Download, crate::i18n::t("Extract")),
         Cmd::TestArchive => own(Ico::Check, crate::i18n::t("Test archive")),
         // i18n: the phone's selection menu: take the download out of its queue

@@ -394,7 +394,8 @@ right-to-left window.
   a category can take files from some sites only ([how](docs/options-save-to.md#category-sites)).
 - **A list laid out your way**: columns you choose (**Save To**, **Download duration**, **Average
   speed**, or **No.** to number the downloads), a preview pane, drag finished files out,
-  greyed-out downloads whose file is gone ([how](docs/download-list.md)). Deleted files go to the
+  downloads whose file is gone marked **Missing**, and **Locate file...** to find one you moved, with
+  the others of its folder ([how](docs/download-list.md#locate-a-file-you-moved)). Deleted files go to the
   **Recycle Bin** (the Trash on macOS and Linux), or for good if you ask.
 - **Mini mode**: a small window of the running downloads that stays on top
   ([how](docs/getting-started.md#mini-mode)).

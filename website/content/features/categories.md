@@ -61,6 +61,14 @@ to show or hide it, and drag it where you want it. **Columns...** in that menu (
 Customize URL List...**) opens a window to choose them all and their order at once, from the
 keyboard too.
 
+## A file you moved yourself
+
+A finished download whose file was moved or deleted outside MDM is greyed in the list. The version
+after 0.6.1 also says **Missing** in its Status, and right-click → **Locate file...** points MDM at
+the file's new place: the download works again, and the others that moved with it are found in the
+same go. A file of another size or type asks first, and a download on an unplugged drive isn't
+called missing.
+
 ## Make your own
 
 Right-click → **Add category** makes one for what you collect, say **Books** for `EPUB MOBI`:

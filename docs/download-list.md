@@ -260,15 +260,37 @@ A download that is running isn't deleted. Stop it first.
 ### Downloads whose file is gone
 
 A finished download whose file was moved or deleted outside MDM shows greyed out in the list,
-and its tip (and a screen reader) says **File is missing**. A file only counts as missing when
+its **Status** says **Missing**, and its tip (and a screen reader) says **File is missing**. To see
+only these, tick only **Missing** in the Status column's filter. A file only counts as missing when
 its folder is still there: a download on an unplugged drive or a network share that is offline
-isn't greyed out, since its file may come back. MDM looks only at the rows you see, without
+stays **Complete**, since its file may come back. MDM looks only at the rows you see, without
 holding up the window, and again each time you come back to the window.
 
 While the file is missing, what needs it is greyed in the right-click menu: **Open**, **Open
 with...**, **Move/Rename**, **Verify checksum...**, **Extract**, **Test archive** and the devices
 under **Send to**. Opening the menu looks for the file again, so they work as soon as it is back.
-**Open folder** still shows where the file was, and **Redownload** gets it again.
+**Open folder** still shows where the file was, **Locate file...** finds it where it is now, and
+**Redownload** gets it again.
+
+#### Locate a file you moved
+
+Right-click the download, choose **Locate file...** and pick the file where it is now (on a phone:
+hold the download, then **⋮ → Locate the file**, and choose the folder it is in). The download
+follows it: **Open**, **Open folder** and the rest work again. MDM only changes its list; it never
+moves or changes a file for this.
+
+- **The others that moved with it** are found in one go: when a folder went from `Downloads\Video`
+  to `Old\Video`, one of its files is enough. MDM takes only those with their own name and size at
+  the new place.
+- **Several selected**: MDM asks for one folder and finds each of them in it, by name and size.
+- **A file of another size or type** is never taken by itself: MDM says what differs and asks; **No**
+  is the default. If you use it anyway, it becomes this download's file: **Redownload** replaces it,
+  and **Remove with files** deletes it.
+- **A torrent with several files, or a gallery**: pick its folder. When only some of its files are
+  there, MDM says how many and asks. A torrent's files are checked at their new place before they are
+  shared again.
+- **A drive that has another letter now**, or a folder moved as a whole: the download isn't marked
+  missing, and **Locate file...** still works for it.
 
 **Delete Missing** takes these downloads off the list: on the toolbar next to **Delete
 Completed**, in the **Downloads** menu, in the list's right-click menu, and in the phone's ⋮

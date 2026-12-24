@@ -239,6 +239,10 @@
 #. count in phonesettings.rs; count in settingsnames.rs
 #. {n} = a number (keep the braces as they are)
 @plural	{n} minute|{n} minutes	{n} minute|{n} minutes
+#. count in locate.rs
+#. message after Locate file: other downloads whose files had moved the same way (the same folder) were found too
+#. {n} = a number (keep the braces as they are)
+@plural	{n} more download was found there too.|{n} more downloads were found there too.	{n} more download was found there too.|{n} more downloads were found there too.
 #. count in the main window's messages (deleting downloads' files)
 #. the message's next line: how many more deleted files stayed on the disk
 #. {n} = a number (keep the braces as they are)
@@ -910,7 +914,7 @@
 #. text in phoneoptions.rs; text in settingsnames.rs
 #. the phone's Settings → Link grabber → "Only these file types": none chosen, every type is kept
 	All file types	All file types
-#. message or event log entry in the main window; text in the Options window; text in settingsio.rs; text in standard windows
+#. message or event log entry in the main window; text in locate.rs; text in the Options window; text in settingsio.rs; text in standard windows
 	All files	All files
 #. text in galleryphone.rs
 #. the phone's Download a gallery: no limit on how many files
@@ -1781,7 +1785,6 @@
 #. Options → Download panels → Button size: only the round button (the logo, the arrow, the close mark) over every video
 	Compact	Compact
 #. item in the Categories tree in the download list; value in a column's filter list in the download list; text in the download list (sizes, speeds, status); text in a download's progress window; text in remote.rs
-#. a download's status (state it is in, not a command)
 #. a download's status (state it is in, not a command): finished
 	Complete	Complete
 #. text in the download list (sizes, speeds, status)
@@ -2589,7 +2592,6 @@
 	Eritrea	Eritrea
 #. text in a dialog box; item in the Categories tree in the download list; value in a column's filter list in the download list; text in the download list (sizes, speeds, status); text in phonetorrent.rs; text in a download's progress window; text in remote.rs
 #. in Download File Info, where the size goes: the address didn't answer
-#. a download's status (state it is in, not a command)
 #. a download's status (state it is in, not a command): it failed
 	Error	Error
 #. text in a download's progress window
@@ -2977,6 +2979,10 @@
 #. text in the Options window
 #. Options → Remote → Send to devices: label above the list of MDMs found on the local network (not paired yet)
 	Found on this network:	Found on this network:
+#. text in locate.rs
+#. message after Locate file on several downloads: {n} of {total} files were found in the folder picked
+#. {n} = a number (keep the braces as they are)
+	Found {n} of {total} files. The others aren't in that folder, or their size changed.	Found {n} of {total} files. The others aren't in that folder, or their size changed.
 #. text in the Scheduler window
 #. Friday, as short as a calendar's column head (two letters in English)
 	Fr	Fr
@@ -3528,12 +3534,21 @@
 #. message or event log entry in the main window
 #. "Keep sharing?" window, a point: no limit is set, sharing goes on until the user stops it
 	It goes on until you stop it.	It goes on until you stop it.
+#. text in locate.rs
+#. Locate file's question about a folder: it holds files that aren't this download's; Remove with files is a command of its right-click menu
+	It holds other files too, and Remove with files deletes the whole folder.	It holds other files too, and Remove with files deletes the whole folder.
 #. text in partpack.rs
 #. Import unfinished download: the file carries request headers or cookies (sign-ins) from the computer it was exported on
 	It holds request headers or cookies (private data, sign-ins) from the computer it was exported on: they are used for this download only.	It holds request headers or cookies (private data, sign-ins) from the computer it was exported on: they are used for this download only.
 #. text in extracting archives (a download's log, the Archive password window)
 #. why an archive wasn't extracted (after "Couldn't extract {name}: ")
 	it holds too many files or folders	it holds too many files or folders
+#. text in locate.rs
+#. Locate file's question about a folder (a torrent's, a gallery's): {have} and {total} = numbers of files
+	It holds {have} of the download's {total} files.	It holds {have} of the download's {total} files.
+#. text in locate.rs
+#. Locate file's question: the file picked has another extension than the download's; {file} = the download's file name
+	It is another type of file than {file}.	It is another type of file than {file}.
 #. text in extracting archives (a download's log, the Archive password window)
 #. why an archive wasn't extracted (after "Couldn't extract {name}: ")
 	it is damaged, or not the archive its name says	it is damaged, or not the archive its name says
@@ -3615,6 +3630,9 @@
 #. text in phonesystem.rs
 #. the phone's first start: under "Browse with the built-in browser"
 	Its downloads and videos come straight here, with ads blocked.	Its downloads and videos come straight here, with ads blocked.
+#. text in locate.rs
+#. a download's event log: Locate file found its file, moved outside MDM, in {folder}
+	Its file was located in {folder}	Its file was located in {folder}
 #. text in extracting archives (a download's log, the Archive password window)
 #. why an archive wasn't extracted in place (after "Couldn't extract {name}: "); HatchZip took its files out (the archive is gone), but moving them stopped: {to} holds those moved, {left} the others, {error} the system's reason
 #. {error} = an error message (keep the braces as they are)
@@ -3921,6 +3939,18 @@
 #. text in the Add torrent window
 #. where a magnet's peers came from: computers on your own network; {peers} = "3 peers"
 	Local network: {peers}	Local network: {peers}
+#. text in locate.rs
+#. title of Locate file's messages
+	Locate file	Locate file
+#. text in phonedl.rs
+#. the phone's selection menu: find a finished download's file that was moved
+	Locate the file	Locate the file
+#. text in locate.rs
+#. title of the system's folder dialog: find the folder several downloads' files were moved to
+	Locate the files' folder	Locate the files' folder
+#. text in locate.rs
+#. title of the system's Open dialog: find where a download's file was moved to; {file} = its name
+	Locate {file}	Locate {file}
 #. text in the Batch download window; text in batchphone.rs; text in a dialog box; text in a download's Properties window
 #. noun: the user name for the server (an input box follows)
 #. noun: the user name and password section
@@ -4282,7 +4312,8 @@
 #. text in requestedit.rs
 #. a download's Connection settings: label above the box of its mirrors, other addresses of the same file that parts of it may come from, one a line
 	Mirrors, other addresses of the same file, one a line:	Mirrors, other addresses of the same file, one a line:
-#. text in a download's progress window
+#. text in the download list; text in preview.rs; text in a download's progress window; text in a download's Properties window
+#. a download's status (state it is in, not a command): finished, but its file was deleted or moved since
 #. legend: pieces not downloaded yet
 	Missing	Missing
 #. message or event log entry in the main window; window title in a dialog box; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phoneoptions.rs
@@ -7314,6 +7345,9 @@
 	The download list was damaged. An earlier copy is open; the damaged one is kept as {file}.	The download list was damaged. An earlier copy is open; the damaged one is kept as {file}.
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phoneoptions.rs
 	The download manager you already know, rebuilt to be faster. Free and open source under the GNU GPL, version 3 or later. Videos are found by yt-dlp; torrents run on librqbit.	The download manager you already know, rebuilt to be faster. Free and open source under the GNU GPL, version 3 or later. Videos are found by yt-dlp; torrents run on librqbit.
+#. text in locate.rs
+#. Locate file's question: {was} = the size the download had when it finished, {now} = the size of the file picked, like "28.61 MB (30,000,000 bytes)"
+	The download was {was}; this one is {now}.	The download was {was}; this one is {now}.
 #. text in errors.rs
 #. error installing ffmpeg: the file downloaded isn't the build named in the list of builds MDM accepts (its checksum differs), so it was thrown away
 	the downloaded ffmpeg isn't the build MDM's list of checked builds names, so it wasn't installed	the downloaded ffmpeg isn't the build MDM's list of checked builds names, so it wasn't installed
@@ -8535,6 +8569,15 @@
 	Use existing torrent files	Use existing torrent files
 #. checkbox in the Options window; text in settingsnames.rs
 	Use FTP in PASV mode	Use FTP in PASV mode
+#. text in locate.rs
+#. button, verb: take the file picked as the download's file
+	Use it	Use it
+#. text in locate.rs
+#. Locate file's question: Yes makes the file picked this download's file; Redownload and Remove with files are commands of its right-click menu
+	Use it anyway? It becomes this download's file: Redownload replaces it, and Remove with files deletes it.	Use it anyway? It becomes this download's file: Redownload replaces it, and Remove with files deletes it.
+#. text in locate.rs
+#. Locate file's question: Yes makes the folder picked this download's folder
+	Use it anyway? It becomes this download's folder.	Use it anyway? It becomes this download's folder.
 #. text in helpers.rs; text in the Download video window
 #. Video helpers: button: go back to the copy MDM downloads and checks itself
 #. button in Download video: install MDM's own yt-dlp instead of the system's copy
@@ -8576,6 +8619,9 @@
 	Use the token	Use the token
 #. text in a dialog box
 	Use them for this torrent? What matches it is kept, the rest replaced.	Use them for this torrent? What matches it is kept, the rest replaced.
+#. text in locate.rs
+#. title of Locate file's question: the file picked isn't like the one the download saved
+	Use this file?	Use this file?
 #. text in moved.rs
 #. button in the window that says a download went to another folder because its own can't be written: that folder becomes its category's folder
 	Use this folder from now on	Use this folder from now on
@@ -9235,12 +9281,21 @@
 #. message or event log entry in the main window
 #. a message after a download (Redownload) was to replace the file it had: {file} = that file's name, still there; {new} = the name the new copy was saved under, in the same folder
 	{file} could not be replaced: another program may have it open. The new download is saved beside it as {new}, and both files are kept.	{file} could not be replaced: another program may have it open. The new download is saved beside it as {new}, and both files are kept.
+#. text in locate.rs
+#. Locate file: the file picked isn't like the one the download saved (its size or type differs, said next); {file} = its name
+	{file} doesn't look like what this download saved.	{file} doesn't look like what this download saved.
 #. text in a dialog box
 #. Preview of a live stream being recorded: the video tool records it, and its file can't be opened before the recording ends
 	{file} is a live stream being recorded: it can be played once the recording ends.	{file} is a live stream being recorded: it can be played once the recording ends.
 #. text in relocate.rs
 #. why a download could not be moved (after "The file could not be moved: "): a file of that name came into the new folder meanwhile; {file} is its name
 	{file} is already there	{file} is already there
+#. text in locate.rs
+#. message after Locate file: the file picked is another download's in the list
+	{file} is another download's file already.	{file} is another download's file already.
+#. text in locate.rs
+#. message after Locate file: the file is at its old place again (its drive was plugged back in), so the download stays as it was
+	{file} is back where it was saved.	{file} is back where it was saved.
 #. text in a dialog box
 #. Preview of a video whose every byte is in, while its file is being made (joined, remade)
 	{file} is being finished: it can be played once it is done.	{file} is being finished: it can be played once it is done.
@@ -9251,11 +9306,14 @@
 #. Import unfinished download is done; {file} = the download's name; {percent} = how much of it was downloaded, like 78%
 	{file} is in the list, stopped at {percent}: Resume goes on from there.	{file} is in the list, stopped at {percent}: Resume goes on from there.
 #. text in a dialog box
-	{file} is no longer where it was saved (moved or deleted). Redownload, in its right-click menu, gets it again.	{file} is no longer where it was saved (moved or deleted). Redownload, in its right-click menu, gets it again.
+	{file} is no longer where it was saved (moved or deleted). In its right-click menu, Locate file finds it where it is now, and Redownload gets it again.	{file} is no longer where it was saved (moved or deleted). In its right-click menu, Locate file finds it where it is now, and Redownload gets it again.
 #. message or event log entry in the main window
 #. Import refused a file; {size} = its size and {limit} = the largest Import reads, like "4.50 GB" and "64.00 MB"
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
 	{file} is too large to be a list of addresses ({size}). Import reads text files, web pages and .ef2 exports of up to {limit}.	{file} is too large to be a list of addresses ({size}). Import reads text files, web pages and .ef2 exports of up to {limit}.
+#. text in locate.rs
+#. message after Locate file: the download's file isn't in the folder picked
+	{file} isn't there.	{file} isn't there.
 #. text in a dialog box
 #. Preview of a download with no data on the disk yet (or already finished)
 	{file} isn't there: nothing of it is on the disk yet.	{file} isn't there: nothing of it is on the disk yet.
@@ -9639,7 +9697,7 @@
 #. text in a download's Properties window
 #. {size} = a file size such as "4.2 MB"; {bytes} = a number of bytes (keep the braces as they are)
 	{size} ({bytes} Bytes)	{size} ({bytes} Bytes)
-#. text in a download's Properties window
+#. text in locate.rs; text in a download's Properties window
 #. the phone's Properties: a file's size, then its bytes in full: "28.61 MB (30,000,000 bytes)"
 #. {size} = a file size such as "4.2 MB"; {bytes} = a number of bytes (keep the braces as they are)
 	{size} ({bytes} bytes)	{size} ({bytes} bytes)
@@ -10926,6 +10984,10 @@ menu	Its first frame didn't show within 10 seconds	Its first frame didn't show w
 #. menu command in the main window
 #. View → Draw with: a greyed note under "… didn't start here"; why: MDM crashed or was closed while starting with it
 menu	Its last start ended before its first frame	Its last start ended before its first frame
+#. menu command in the main window
+#. verb: right-click menu of a finished download whose file was moved: point MDM at the file's new place
+#. the trailing ... means it opens a window: keep it
+menu	Locate file...	Locate file...
 #. menu command in the main window
 #. View → Theme: a style theme's name (Windows XP's look), a name: keep "Luna" as written
 menu	Luna	Luna

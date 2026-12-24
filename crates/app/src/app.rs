@@ -682,6 +682,8 @@ enum Cmd {
     ResumeAll,
     DeleteCompleted,
     DeleteMissing,
+    /// Locate file... (#3474): finished downloads whose file was moved find it again.
+    Locate,
     /// Start / stop a queue (index into `App::queues`).
     StartQueue(usize),
     StopQueue(usize),
@@ -1635,6 +1637,8 @@ enum Popup {
 }
 
 // The main window in a phone's layout (Android).
+#[path = "locate.rs"]
+mod locate;
 #[path = "phone.rs"]
 pub(crate) mod phone;
 #[path = "phonedl.rs"]
@@ -2449,6 +2453,8 @@ pub struct App {
     /// Move/Rename asked for downloads whose files were all missing as last seen: them, and the
     /// look at the disk that decides (#3674).
     move_look: Option<(Vec<u64>, crate::recent::MissingScan)>,
+    /// Locate file... (#3474): its dialog, looks and questions.
+    locate: locate::Locate,
     /// Last observed main-window focus state, to refresh visible completed rows on refocus (#2574).
     last_window_focused: Option<bool>,
     /// Set on an unfocused -> focused transition and consumed after the next list draw (#2574).
@@ -3745,6 +3751,7 @@ impl App {
             missing: Default::default(),
             missing_scan: None,
             move_look: None,
+            locate: Default::default(),
             last_window_focused: None,
             recheck_visible_on_focus: false,
             netwatch: Default::default(),
@@ -4167,6 +4174,8 @@ impl App {
             return order;
         }
         let queued = self.queued_ids();
+        // Whether a file is missing is looked up only for a filter that asks.
+        let missing = list::filters_missing(&self.list);
         order
             .into_iter()
             .filter(|k| {
@@ -4174,7 +4183,11 @@ impl App {
                 list::matches_by(
                     &self.list,
                     queued.contains_key(&it.id),
-                    status_group(it.status),
+                    if missing {
+                        self.status_group_of(it)
+                    } else {
+                        status_group(it.status)
+                    },
                     |c| self.cell(it, c).into(),
                 )
             })
@@ -4224,15 +4237,16 @@ impl App {
         let receiving = it.live.is_some() && !it.past_last_byte();
         let extracting = self.extracts.extracting(it.id);
         list::Row {
-            status_group: status_group(it.status),
+            status_group: self.status_group_of(it),
             // Extracting an archive is still under way, as checking it is.
             status_icon: if extracting {
                 crate::icons::StatusIcon::Checking
             } else {
                 it.status_icon()
             },
-            // Its server's checksum didn't match the file kept (#2064).
-            warned: !extracting && it.checksum_warning_text(true).is_some(),
+            // Its server's checksum didn't match the file kept (#2064), or its file is gone.
+            warned: !extracting
+                && (it.checksum_warning_text(true).is_some() || self.is_item_missing(it)),
             // A video before its first byte ("Starting..."): a turning ring, not a still icon.
             busy: !extracting && it.video_start().is_some() && it.list_downloaded() == 0,
             icon: file_icon(&it.file_name),
@@ -4283,6 +4297,8 @@ impl App {
                 if self.extracts.extracting(it.id) {
                     // i18n: a download's status: its archive is being extracted (#37)
                     crate::i18n::t("Extracting...").to_owned()
+                } else if self.is_item_missing(it) {
+                    crate::i18n::t(list::MISSING).to_owned()
                 } else {
                     it.status_text()
                 }
@@ -4338,6 +4354,15 @@ impl App {
         }
     }
 
+    /// [`status_group`], a finished download whose file is gone told apart (#3474).
+    fn status_group_of(&self, it: &Item) -> &'static str {
+        if self.is_item_missing(it) {
+            list::MISSING
+        } else {
+            status_group(it.status)
+        }
+    }
+
     fn is_item_missing(&self, it: &Item) -> bool {
         it.status == Status::Complete && !it.moved_away && self.missing.is_missing(&it.dest)
     }
@@ -4370,20 +4395,25 @@ impl App {
         ctx: &egui::Context,
     ) {
         let recheck = std::mem::take(&mut self.recheck_visible_on_focus);
-        let paths: Vec<PathBuf> = visible
-            .filter_map(|idx| order.get(idx))
-            .filter_map(|k| self.items.get(*k))
-            .filter(|it| it.status == Status::Complete && !it.moved_away)
-            .map(|it| it.dest.clone())
-            .collect();
-        if paths.is_empty() {
-            return;
-        }
-        let refs: Vec<&std::path::Path> = paths.iter().map(PathBuf::as_path).collect();
-        if recheck {
-            self.missing.invalidate_and_request(&refs, &self.rt, ctx);
+        let finished = |it: &&Item| it.status == Status::Complete && !it.moved_away;
+        // The Status filter told to show only the missing ones, or all but them (#3474): then the
+        // finished files out of view are looked at too, once each, or the filter would only know
+        // the rows scrolled past. Nothing else asks the disk about rows nobody sees.
+        let paths: Vec<&std::path::Path> = if list::filters_missing(&self.list) {
+            let all = self.items.iter().filter(finished);
+            all.map(|it| it.dest.as_path()).collect()
         } else {
-            self.missing.request_unseen(&refs, &self.rt, ctx);
+            visible
+                .filter_map(|idx| order.get(idx))
+                .filter_map(|k| self.items.get(*k))
+                .filter(finished)
+                .map(|it| it.dest.as_path())
+                .collect()
+        };
+        if recheck {
+            self.missing.invalidate_and_request(&paths, &self.rt, ctx);
+        } else if !self.missing.all_asked(&paths) {
+            self.missing.request_unseen(&paths, &self.rt, ctx);
         }
     }
 
@@ -6513,6 +6543,12 @@ impl App {
             }
             "delete-completed" => self.run(Cmd::DeleteCompleted, None, ctx),
             "delete-missing" => self.run(Cmd::DeleteMissing, None, ctx),
+            // Off-screen test copies: Locate file... on every download that can use it, its
+            // dialog answered by MDM_TEST_LOCATE.
+            "locate" if crate::offscreen() => {
+                let all: Vec<u64> = self.items.iter().map(|i| i.id).collect();
+                self.locate_files(&all);
+            }
             // File Properties' Refresh download address on the first download, OK pressed:
             // `properties-address:<address>` (checks of a slow disk: the window never waits for
             // its resume state to be rewritten).
@@ -14695,6 +14731,7 @@ impl App {
             }
             Cmd::DeleteCompleted => self.delete_completed(),
             Cmd::DeleteMissing => self.delete_missing(ctx),
+            Cmd::Locate => self.locate_files(&many),
             Cmd::StartQueue(q) => self.start_queue(q),
             Cmd::StopQueue(q) => self.stop_queue(q),
             Cmd::Browse(c) => {
@@ -17259,6 +17296,7 @@ impl App {
         let open = self.settings.double_click_open;
         // Several selected: enabled when one of them can go; the others are said to stay (#333).
         let movable = chosen.iter().any(|i| can_move(i) && !self.has_no_file(i));
+        let locatable = chosen.iter().any(|i| self.can_locate(i));
         // What needs the finished file is greyed while it is gone (#3674); Open still opens the
         // folder of an archive that was extracted and then removed (#3391).
         let missing = it.is_some_and(|i| self.is_item_missing(i));
@@ -17308,6 +17346,8 @@ impl App {
             ),
             Sep,
             I("Move/Rename (Ctrl-M)", Cmd::MoveRename, movable, false),
+            // i18n: verb: right-click menu of a finished download whose file was moved: point MDM at the file's new place
+            I("Locate file...", Cmd::Locate, locatable, false),
             Sep,
             // i18n: verb: download the file again from the start
             I("Redownload", Cmd::Redownload, redo, false),
@@ -21010,7 +21050,10 @@ impl App {
             return;
         };
         self.keep_seen(&results);
-        let there = |found: &crate::recent::Found| *found == crate::recent::Found::There;
+        let there = |found: &crate::recent::Found| {
+            use crate::recent::Found;
+            matches!(found, Found::There | Found::Away)
+        };
         match results.first() {
             Some((_, path, _)) if !results.iter().any(|(_, _, found)| there(found)) => {
                 self.notice = Some((
@@ -21896,6 +21939,7 @@ impl App {
                 Outcome::Done(()) => self.confirmed_delete_missing(ctx),
             }
         }
+        self.show_locate(ctx);
         if let Some(d) = &mut self.columns_dialog {
             match d.show(ctx) {
                 Outcome::Open => {}
@@ -21942,10 +21986,15 @@ impl App {
         let items = &self.items;
         let icons = &mut self.icons;
         let settings = &self.settings;
+        let missing = &self.missing;
         self.properties.retain_mut(|pr| {
             let Some(item) = items.iter().find(|i| i.id == pr.id) else {
                 return false;
             };
+            // As its row says (#3474); known from there, never looked at for this.
+            pr.missing = item.status == Status::Complete
+                && !item.moved_away
+                && missing.is_missing(&item.dest);
             match pr.show(ctx, icons, item) {
                 Outcome::Open => {
                     // A phone's page applies each change at once (properties.rs).
@@ -23394,6 +23443,7 @@ impl App {
         self.track_window_focus(ctx);
         self.poll_missing_scan();
         self.poll_move_look();
+        self.poll_locate(ctx);
         self.poll(ctx);
         crate::crash::step(crate::crash::Step::RemoteTorrents);
         self.poll_remote_torrents();

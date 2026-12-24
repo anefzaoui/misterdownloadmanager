@@ -1,0 +1,3 @@
+### Added
+
+- **Missing, in words, and Locate file...** ([#3474](https://github.com/anefzaoui/misterdownloadmanager/issues/3474)): a finished download whose file was deleted or moved outside MDM now says **Missing** in its Status, in the preview pane and in Properties, and the Status column's filter can show only those. If you moved the file, right-click the download, choose **Locate file...** and point MDM at it: the download follows it, and the others that moved with it are found in the same go. A file of another size or type asks first. It works for torrents, galleries and joined videos too, for several downloads selected together, and on the phone. A download on an unplugged drive is not called missing.
