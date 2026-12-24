@@ -1115,12 +1115,15 @@ impl Claims {
     }
 }
 
-/// What one row claims on the disk: the files of a torrent with a record, else its path.
+/// What one row claims on the disk: the files of a torrent with a record, those of a picture
+/// saved in a folder that isn't its own (#2730), else its path.
 fn item_claims(item: &Item, paths: &mut Vec<PathBuf>) {
     if let Some(spec) = &item.torrent
         && let Some(owner) = &spec.ownership
     {
         paths.extend(owner.paths(&spec.folder, &item.dest));
+    } else if item.gallery.as_ref().is_some_and(|g| g.one) {
+        paths.extend(item.written_files.iter().flatten().cloned());
     } else if !item.dest.as_os_str().is_empty() {
         paths.push(item.dest.clone());
     }
@@ -11436,6 +11439,7 @@ impl App {
     /// own.
     fn add_gallery(&mut self, add: crate::gallerydlg::GalleryAdd) {
         let preexisting = crate::deferred_rename::folder_has_any_entries(&add.folder);
+        let one = mdm_tools::pages::is_one_picture(&add.page);
         let id = self.push_item(
             add.page,
             add.folder,
@@ -11449,8 +11453,13 @@ impl App {
         );
         if let Some(item) = self.items.last_mut() {
             item.file_name = add.name;
-            item.gallery = Some(model::GallerySpec { limit: add.limit });
-            item.preexisting_folder = preexisting;
+            // One picture goes into a folder that isn't its own (#2730), even one empty now:
+            // never renamed with it.
+            item.preexisting_folder = preexisting || one;
+            item.gallery = Some(model::GallerySpec {
+                limit: add.limit,
+                one,
+            });
         }
         self.selection.set(id);
         if add.start_now {
@@ -27085,6 +27094,44 @@ mod deferred_rename_guard_tests {
             deferred_rename_disabled_reason_with(&moved_item, &downloads, &settings, &rss, &items),
             None
         );
+    }
+
+    /// #2730: a pin's picture is saved right in Save to. That folder isn't the download's: it
+    /// can't be renamed with it, even when it was empty, and another download's files there stay
+    /// free to go with that one; only the picture is claimed.
+    #[test]
+    fn a_pins_folder_is_not_its_own() {
+        let dir = tempfile::tempdir().unwrap();
+        let save_to = dir.path().join("Pictures");
+        std::fs::create_dir_all(&save_to).unwrap();
+        let mut pin = test_item(1, save_to.clone());
+        pin.gallery = Some(model::GallerySpec {
+            limit: None,
+            one: true,
+        });
+        pin.preexisting_folder = true;
+        assert!(
+            deferred_rename_disabled_reason_with(
+                &pin,
+                dir.path(),
+                &Settings::default(),
+                &crate::rss::Store::default(),
+                &[],
+            )
+            .is_some()
+        );
+        let claims = |item: &Item| {
+            let mut paths = Vec::new();
+            item_claims(item, &mut paths);
+            paths
+        };
+        assert!(claims(&pin).is_empty());
+        let picture = save_to.join("pinterest_1.jpg");
+        pin.written_files = Some(vec![picture.clone()]);
+        assert_eq!(claims(&pin), [picture]);
+        // A gallery's own folder is claimed whole, as before.
+        pin.gallery = Some(Default::default());
+        assert_eq!(claims(&pin), [save_to]);
     }
 
     #[test]

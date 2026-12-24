@@ -1155,6 +1155,10 @@ pub struct GallerySpec {
     /// At most this many files (the first the site lists, on most the newest); none: all.
     #[serde(default)]
     pub limit: Option<u64>,
+    /// One picture, saved right in the folder chosen (#2730): `dest` isn't the gallery's own
+    /// folder, so only the files it wrote there are this download's.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub one: bool,
 }
 
 /// Why a video failed when joining its picture and sound did (ffmpeg's `error`, in English),

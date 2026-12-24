@@ -311,6 +311,16 @@ pub fn name_of(page: &url::Url) -> String {
     mdm_engine::naming::sanitize(&name)
 }
 
+/// Where `page`'s files go when `save_to` is chosen: a folder of the gallery's own there, named
+/// after it; a single picture's right there (#2730).
+pub fn folder_of(save_to: &Path, page: &url::Url) -> PathBuf {
+    if crate::pages::is_one_picture(page) {
+        save_to.to_owned()
+    } else {
+        save_to.join(name_of(page))
+    }
+}
+
 /// What a gallery download is asked for.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Ask {
@@ -1197,6 +1207,16 @@ mod tests {
             "flickr.com - 72177720313923911"
         );
         assert_eq!(name_of(&u("https://imgur.com/")), "imgur.com");
+        // A pin's picture goes right where it was asked; a board has its folder (#2730).
+        let to = Path::new("pictures");
+        assert_eq!(
+            folder_of(to, &u("https://www.pinterest.com/pin/858146903966145189/")),
+            to
+        );
+        assert_eq!(
+            folder_of(to, &u("https://www.pinterest.com/someone/a-board/")),
+            to.join("pinterest.com - a-board")
+        );
     }
 
     #[test]

@@ -17,7 +17,8 @@ type Slot<T> = Arc<Mutex<Option<Result<T, String>>>>;
 /// What Download Now or Later adds.
 pub struct GalleryAdd {
     pub page: url::Url,
-    /// The gallery's own folder (Save to, then its name).
+    /// The gallery's own folder (Save to, then its name), or Save to itself for one picture
+    /// (`mdm_tools::gallery::folder_of`).
     pub folder: PathBuf,
     /// Its name in the list.
     pub name: String,
@@ -149,7 +150,7 @@ impl GalleryDialog {
                 };
                 let name = mdm_tools::gallery::name_of(&page);
                 Outcome::Done(GalleryAdd {
-                    folder: folder.join(&name),
+                    folder: mdm_tools::gallery::folder_of(&folder, &page),
                     name,
                     page,
                     limit: self.limit.trim().parse().ok().filter(|n| *n > 0),

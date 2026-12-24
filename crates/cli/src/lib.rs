@@ -1494,8 +1494,7 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
             if !mdm_tools::gallery::handles(&tool, &url)? {
                 anyhow::bail!("gallery-dl can't read this address");
             }
-            let name = mdm_tools::gallery::name_of(&url::Url::parse(&url)?);
-            let folder = output.join(name);
+            let folder = mdm_tools::gallery::folder_of(&output, &url::Url::parse(&url)?);
             let ask = mdm_tools::gallery::Ask { limit, rate: None };
             let job = mdm_tools::gallery::GalleryJob::start(
                 &tool,
