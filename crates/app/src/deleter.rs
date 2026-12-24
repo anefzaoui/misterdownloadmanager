@@ -1378,13 +1378,16 @@ mod tests {
         let places: Vec<PathBuf> = batch.iter().map(|b| b.place.clone()).collect();
         let gone = Arc::new(AtomicUsize::new(0));
         let ended = Arc::new(AtomicBool::new(false));
-        let end = ended.clone();
+        let (end, full) = (ended.clone(), records.to_owned());
         let one = move |p: &Path, go: &dyn Fn() -> io::Result<()>| {
             if p.exists() && gone.fetch_add(1, Ordering::SeqCst) >= cut {
                 end.store(true, Ordering::SeqCst);
                 panic!("MDM ends here (the test's)");
             }
-            go()
+            go()?;
+            // A file gone makes room for the records ([`no_room`]); their folder stays.
+            let _ = std::fs::remove_file(&full);
+            Ok(())
         };
         let one = Arc::new(one);
         let (bin, other) = (d.join("bin"), one.clone());
@@ -1465,6 +1468,60 @@ mod tests {
             assert_eq!(said, [""; 0], "ended after {cut}");
             assert_eq!(names(&records), [""; 0], "ended after {cut}");
         }
+    }
+
+    /// Nothing can be written down in `records`, as on a full disk: a file is in its place.
+    fn no_room(records: &Path) {
+        std::fs::write(records, b"in the way").unwrap();
+    }
+
+    /// #2728: a delete the disk has no room to write down is written down as its files go and
+    /// make room: wherever MDM ends after that, the next start deletes the rest.
+    #[test]
+    fn a_delete_a_full_disk_refused_to_record_is_recorded_as_it_goes() {
+        for cut in 1..=7 {
+            let (_dir, d, records) = folders();
+            std::fs::write(d.join("film.txt"), b"the person's").unwrap();
+            no_room(&records);
+            let (batch, _) = several(&d);
+            ends_after(cut, &d, &records, batch);
+            let (said, _) = next_start(&d, &records, none_listed());
+            assert_eq!(names(&d), ["bin", "film.txt"], "ended after {cut}");
+            assert_eq!(names(&d.join("bin")), ["binned.pdf"], "ended after {cut}");
+            assert_eq!(said, [""; 0], "ended after {cut}");
+            assert_eq!(names(&records), [""; 0], "ended after {cut}");
+        }
+    }
+
+    /// As long as it isn't written down the list isn't saved without its rows, so that a crash
+    /// leaves them there; once its files are gone, it is.
+    #[test]
+    fn the_list_waits_for_a_delete_that_cant_be_recorded() {
+        let (_dir, d, records) = folders();
+        no_room(&records);
+        let file = d.join("a.zip");
+        std::fs::write(&file, b"x").unwrap();
+        let (begin, begun) = mpsc::channel();
+        let (go_on, held) = mpsc::channel::<()>();
+        let (begin, held) = (Mutex::new(begin), Mutex::new(held));
+        let deleter = Deleter::recording_in(
+            Some(records.clone()),
+            move |p| {
+                if p.exists() {
+                    begin.lock().unwrap().send(()).unwrap();
+                    let _ = held.lock().unwrap().recv();
+                }
+                std::fs::remove_file(p)
+            },
+            |_| Ok(()),
+            |_| {},
+        );
+        deleter.delete(vec![doomed(&file, true)]);
+        begun.recv_timeout(Duration::from_secs(30)).unwrap();
+        assert!(deleter.recording(), "the list is saved without its row");
+        drop(go_on);
+        assert!(deleter.finish(Duration::from_secs(30)));
+        assert!(!deleter.recording() && !file.exists());
     }
 
     /// What is not the deleted file any more stays at the next start, and is said: another file

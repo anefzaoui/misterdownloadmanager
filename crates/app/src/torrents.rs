@@ -4436,6 +4436,55 @@ mod tests {
         }
     }
 
+    /// #2728: a delete the disk has no room to write down (a file stands where the records go)
+    /// keeps the list's save waiting, and is written down once there is room.
+    #[tokio::test]
+    async fn a_torrents_delete_a_full_disk_refused_to_record_is_recorded_later() {
+        let t = OnDisk::new(true).await;
+        std::fs::write(&t.records, b"in the way").unwrap();
+        let host = Host::new(None);
+        let (records, hash, asked) = (t.records.clone(), t.spec.hash.clone(), host.clone());
+        let (tx, seen) = mpsc::channel();
+        host.start_delete(
+            &tokio::runtime::Handle::current(),
+            DeleteRequest {
+                spec: t.spec.clone(),
+                dest: t.folder.clone(),
+                files: true,
+                // Asked for as its files are about to go.
+                protected: Box::new(move || {
+                    let waits = asked.recording_deletes();
+                    std::fs::remove_file(&records).unwrap();
+                    let record = records.join(format!("{hash}.json"));
+                    let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
+                    while !record.exists() && std::time::Instant::now() < until {
+                        // sleep-ok: a poll interval
+                        std::thread::sleep(std::time::Duration::from_millis(5));
+                    }
+                    let _ = tx.send((waits, record.exists()));
+                    Vec::new()
+                }),
+                name: "Set".into(),
+                file: Some(t.torrent()),
+                data: Some(t.data.clone()),
+                records: Some(t.records.clone()),
+                left: None,
+            },
+        );
+        let over = host.clone();
+        let over = tokio::task::spawn_blocking(move || {
+            over.finish_deletes(std::time::Duration::from_secs(60))
+        });
+        assert!(over.await.unwrap());
+        assert_eq!(
+            seen.try_recv(),
+            Ok((true, true)),
+            "(the list waits, recorded)"
+        );
+        assert_eq!(t.left(), [""; 0]);
+        assert!(!host.recording_deletes() && !t.recorded());
+    }
+
     /// A file ticked on a torrent out of the session (finished, its session stopped while
     /// idle, or after MDM starts again) whose bytes are in a parts file needs the session: its
     /// parts file on the disk says so.
