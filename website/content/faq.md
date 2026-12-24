@@ -121,6 +121,10 @@ From version 0.6.0, yes. **Options → Connection → Site rules...** gives one 
 
 From version 0.6.0, yes. Paste a folder's address, a shared Google Drive folder, a Hugging Face model or a GitHub release and MDM lists every file with its size. Tick the ones you want. For a ZIP on a web server, MDM can fetch just the files you tick, if the server can send parts of a file. See [Folders, Drive, GitHub and ZIPs](/features/pick-files.html).
 
+### Can I download from MEGA? {#mega}
+
+In the version after 0.6.1, yes. Paste a file's or a folder's whole link, with the key after the `#`. You need no account and no other app. MDM decrypts the file on your computer as it arrives, can pause and resume it, and checks that it is whole at the end. When MEGA's transfer limit is reached, MDM says when it ends and goes on by itself then. See [MEGA links](/help/adding-downloads.html#mega-links).
+
 ## Video and torrents
 
 ### How do I download a video from YouTube or another site? {#download-video}

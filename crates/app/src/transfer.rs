@@ -495,14 +495,14 @@ pub fn magnet_hash(magnet: &str) -> Option<String> {
 }
 
 /// What makes two found addresses one download: the same torrent for magnet links, else the
-/// same address but for a `#fragment`.
+/// same address but for a `#fragment` (which a MEGA link needs: `sites::drop_fragment`).
 pub fn same_key(address: &str) -> String {
     if let Some(hash) = magnet_hash(address) {
         return format!("magnet:{hash}");
     }
     match url::Url::parse(address) {
         Ok(mut u) => {
-            u.set_fragment(None);
+            mdm_engine::sites::drop_fragment(&mut u);
             u.into()
         }
         Err(_) => address.to_owned(),
@@ -512,6 +512,25 @@ pub fn same_key(address: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// #2740: two MEGA links in a text are two downloads (their `#` part names the file and is
+    /// kept); the same one in its older form is one.
+    #[test]
+    fn mega_links_keep_what_follows_the_hash() {
+        let key = "A".repeat(43);
+        let text = format!(
+            "https://mega.nz/file/AbCdEf01#{key}\nhttps://mega.nz/#!AbCdEf01!{key}\n\
+             https://mega.nz/#!AbCdEf02!{key}."
+        );
+        let urls: Vec<String> = import(&text).into_iter().map(|d| d.url).collect();
+        assert_eq!(
+            urls,
+            [
+                format!("https://mega.nz/file/AbCdEf01#{key}"),
+                format!("https://mega.nz/#!AbCdEf02!{key}"),
+            ]
+        );
+    }
 
     #[test]
     fn idm_export_files_round_trip() {

@@ -18,6 +18,7 @@ Short answers to the questions people ask about Mister Download Manager, each wi
 ## Adding downloads
 
 - [How do I download from Google Drive?](adding-downloads.md#google-drive-links) Also: Docs, Sheets and Slides, and "Google Drive won't give this file now".
+- [How do I download from MEGA?](adding-downloads.md#mega-links) Also: MEGA folders, and "Transfer limit reached".
 - [How do I download every file in a folder (an FTP folder, an "Index of" page)?](link-grabber.md#folders)
 
 ## Torrents and magnet links

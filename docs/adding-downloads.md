@@ -116,6 +116,35 @@ A transfer that expired or that its sender deleted says **this WeTransfer link h
 deleted**: ask the sender for a new one. An end-to-end encrypted transfer can only be opened by
 the browser, so the add-on leaves it there.
 
+## MEGA links
+
+The version of MDM after 0.6.1 downloads a file someone shares on MEGA from its link, without an
+account and without MEGA's own app. Paste the link in **Add URL**, copy it, or right-click it in
+the browser and choose **Download with Mister Download Manager**:
+
+- a file's link, `https://mega.nz/file/…#…`, or the older `https://mega.nz/#!…!…`;
+- a folder's link, `https://mega.nz/folder/…#…`: Link grabber lists its files. See
+  [MEGA folders](link-grabber.md#mega-folders).
+
+**Copy the whole link.** MEGA stores files encrypted, and the part after the `#` is the key that
+opens them. MDM uses the key on your computer only: it never sends it anywhere and never writes it
+in a log. A link without its key, or with a wrong one, says **this MEGA link's key is missing or
+wrong**. A link protected with a password opens only in your browser.
+
+MDM decrypts the file as it arrives, over up to 6 connections, and saves it under its own name. You
+can pause it and go on later, also after MDM was closed. When every byte is in, MDM checks the
+whole file against the check value in the link's key, so a file that was damaged on its way is never
+given as finished.
+
+**MEGA's transfer limit.** MEGA lets each visitor download only so much in a few hours. When that
+is used up, the download says **Transfer limit reached** with the time MEGA gives, keeps what it
+has, and goes on by itself when the time is over, if MDM is still open. Your other MEGA downloads
+in a queue wait with it, and the queue's other files go on. MDM doesn't try to get around the
+limit.
+
+With a debrid account that takes MEGA links ([Accounts](options-accounts.md)), MDM asks that
+service first.
+
 ## Download File Info
 
 MDM asks the server for the file's name and size, and shows them in **Download File Info**. Drag its edges to make it larger: **URL**, **Save to**, **File name** and **Description** widen with it, the buttons stay at its bottom, and the next one opens at the size you left it (each display scale keeps its own size; a window never opens larger than the screen). Hold the pointer over **Save to** or **File name** to see the whole path.

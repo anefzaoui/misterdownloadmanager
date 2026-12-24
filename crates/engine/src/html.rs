@@ -206,7 +206,7 @@ pub fn links(page: &str, at: &Url) -> Vec<Url> {
             if !(served || url.scheme() == "magnet") {
                 return None;
             }
-            url.set_fragment(None);
+            crate::sites::drop_fragment(&mut url);
             seen.insert(url.clone()).then_some(url)
         })
         .collect()

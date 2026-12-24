@@ -38,6 +38,8 @@
 //!   links answer 404 once they expire
 //! - WeTransfer's on its own (`wetransfer`): short links, transfer pages, its API, a file host
 //!   whose signed addresses answer 403 once they expire
+//! - MEGA's on its own (`mega`): its API, a shared folder, a storage server that gives parts of
+//!   encrypted files
 //! - `GET /_log` — the request log as JSON; `DELETE /_log` clears it
 //!
 //! Every request is logged except `/`, `/_log` and `/redirect` (the engine's tests read the log
@@ -67,7 +69,7 @@ use tokio::task::JoinHandle;
 
 use crate::content;
 use crate::faults::{CLEARANCE, Faults, challenge_page, every, has_cookie, parse_flag};
-use crate::{debrid, drive, lulustream, mediafire, pages, rapidgator, streams, wetransfer};
+use crate::{debrid, drive, lulustream, mediafire, mega, pages, rapidgator, streams, wetransfer};
 
 const CHUNK: u64 = 64 * 1024;
 
@@ -299,6 +301,8 @@ pub(crate) struct Shared {
     pub(crate) drive_uuids: Mutex<HashSet<String>>,
     /// The fake LuluStream's form posts, per video code (`lulustream`).
     pub(crate) lulu_posts: Mutex<HashMap<String, u32>>,
+    /// What the fake MEGA was asked for (`mega`).
+    pub(crate) mega: mega::Seen,
     files: Option<std::path::PathBuf>,
     /// Over HTTPS: each connection's ClientHello, browser-like or not (`LogEntry::browser_tls`),
     /// by the client's address.
@@ -451,6 +455,7 @@ impl LabServer {
             on_log: cfg.on_log,
             drive_uuids: Mutex::default(),
             lulu_posts: Mutex::default(),
+            mega: Default::default(),
             files: cfg.files,
             browser_tls: Mutex::default(),
             link_free: Mutex::new(Instant::now()),
@@ -779,7 +784,8 @@ impl Drop for LabServer {
 /// MediaFire (`mediafire`), Rapidgator's to the fake Rapidgator (`rapidgator`), the rest to the
 /// fake Google Drive (`drive`, which answers 404 for any host but Google's). LuluStream's go to
 /// the fake LuluStream (`lulustream`), with the request's body (its form's POST), and
-/// WeTransfer's to the fake WeTransfer (`wetransfer`), with its API's JSON.
+/// WeTransfer's to the fake WeTransfer (`wetransfer`), with its API's JSON; so do MEGA's
+/// (`mega`).
 async fn by_host(
     State(shared): State<Arc<Shared>>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
@@ -807,6 +813,10 @@ async fn by_host(
     if wetransfer::HOSTS.contains(&name) {
         let (name, port) = (name.to_owned(), port.to_owned());
         return wetransfer::handle(shared, peer, method, uri, headers, &body, &name, &port).await;
+    }
+    if mega::HOSTS.contains(&name) {
+        let (name, port) = (name.to_owned(), port.to_owned());
+        return mega::handle(shared, peer, method, uri, headers, &body, &name, &port).await;
     }
     drive::handle(State(shared), ConnectInfo(peer), method, uri, headers).await
 }
@@ -1149,6 +1159,16 @@ WETRANSFER  a fake one for the engine's tests, on WeTransfer's host names (resol
                             browser's service worker answers it)
   download.wetransfer.com   /t<expiry unix ms>/ID/NAME (file params and faults as /gen): the file
                             until then, 403 after
+
+MEGA  a fake one for the engine's tests, on MEGA's host names (resolve mega.nz, g.api.mega.co.nz
+    and gfs1.userstorage.mega.co.nz to this server); files encrypted here (src/mega.rs)
+  file ids: <SIZE> padded with - to 7, then a: plain, s: its address lasts under a second,
+    p: slow, q: the transfer limit after 1 MiB for 1.5 s, l: the API says the limit, x: one bit
+    wrong, b: the API is busy twice, d: deleted, t: taken down; e.g. 4M-----a
+  g.api.mega.co.nz          POST /cs [{"a":"g","p":ID}] or, with ?n=LabFoldr, [{"a":"f"}] (the
+                            folder's list) and [{"a":"g","n":ID}]
+  gfs1.userstorage...       /dl/TOKEN/<from>-<to>: that part of the file, 200; 403 once the
+                            address expired, 509 while the limit lasts
 
 HTTPS  --tls serves all of it over HTTPS as localhost, its certificate from a test CA made at start
   (written next to the log, or printed); --tls-cert picks a faulty one (a connection's fault,

@@ -366,6 +366,34 @@ fn refusal(r: &Refusal) -> String {
             t("{site} didn't give the file this time: try again in a moment"),
             &[("site", &ltr(site))],
         ),
+        Refusal::NoKey { site } => fmt(
+            // i18n: a download's error: a MEGA link whose files are encrypted came without the key that opens them, or with a wrong one; the key is the part of the link after the # sign. {site} = the site's name (MEGA)
+            t(
+                "this {site} link's key is missing or wrong: copy the whole link again, with everything after the #",
+            ),
+            &[("site", &ltr(site))],
+        ),
+        Refusal::FolderOf { site } => fmt(
+            // i18n: a download's error: the address is a site's shared folder, which isn't one file; Link grabber is MDM's window that lists a folder's files (keep its name as in its menu). {site} = the site's name (MEGA)
+            t("this is a {site} folder, not a file: open it in Link grabber"),
+            &[("site", &ltr(site))],
+        ),
+        Refusal::Limit {
+            site,
+            wait: Some(wait),
+        } => fmt(
+            // i18n: a download's error: the site lets each visitor download only so much in a while, and that is used up; {site} = the site's name (MEGA), {time} = how long until it is over ("2 hour(s) 5 min")
+            t("{site}'s transfer limit is reached: it ends in {time}"),
+            &[
+                ("site", &ltr(site)),
+                ("time", &crate::model::time(wait.as_secs_f64())),
+            ],
+        ),
+        Refusal::Limit { site, wait: None } => fmt(
+            // i18n: a download's error: the site lets each visitor download only so much in a while, and that is used up; it didn't say until when. {site} = the site's name (MEGA)
+            t("{site}'s transfer limit is reached: it ends in a few hours"),
+            &[("site", &ltr(site))],
+        ),
         Refusal::Service { service, fault } => self::service(service, fault),
     }
 }
@@ -814,6 +842,20 @@ fn os_text(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// #2740: a site's transfer limit says when it ends, when the site did.
+    #[test]
+    fn a_transfer_limit_says_when_it_ends() {
+        let limit = |wait| {
+            describe(&Error::Refused(Refusal::Limit {
+                site: "MEGA".into(),
+                wait,
+            }))
+        };
+        let two_hours = std::time::Duration::from_secs(7500);
+        assert!(limit(Some(two_hours)).ends_with("ends in 2 hour(s) 5 min"));
+        assert!(limit(None).ends_with("ends in a few hours"));
+    }
 
     /// #2730: a download's network failure names its server and what happened, in the words
     /// the list, the download's window and Properties show; never the path or query.

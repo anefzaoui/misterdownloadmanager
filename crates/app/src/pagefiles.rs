@@ -57,8 +57,8 @@ fn percent_decode(s: &str) -> String {
 /// The same address but for its `#fragment`.
 fn same_place(a: &Url, b: &Url) -> bool {
     let (mut a, mut b) = (a.clone(), b.clone());
-    a.set_fragment(None);
-    b.set_fragment(None);
+    mdm_engine::sites::drop_fragment(&mut a);
+    mdm_engine::sites::drop_fragment(&mut b);
     a == b
 }
 
@@ -77,7 +77,8 @@ pub fn files(links: &[Url], page: &Url, asked: &Url) -> Vec<Imported> {
         })
         .filter(|u| !same_place(u, page) && !same_place(u, asked))
         .filter_map(|u| {
-            let name = if u.scheme() == "magnet" {
+            // A MEGA link (#2740) names no file; Link grabber's look does.
+            let name = if u.scheme() == "magnet" || mdm_engine::sites::is_share_link(u) {
                 None
             } else {
                 Some(file_name(u)?)
@@ -108,6 +109,25 @@ pub fn same_site<'a>(files: &'a [Imported], asked: &Url) -> Vec<&'a str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// #2740: MEGA links on a page are files, each its own, unnamed until they are looked at.
+    #[test]
+    fn mega_links_on_a_page_are_files() {
+        let key = "A".repeat(43);
+        let link = |id: &str| at(&format!("https://mega.nz/file/{id}#{key}"));
+        let page = at("https://site.test/post");
+        let found = files(
+            &[link("AbCdEf01"), link("AbCdEf02"), link("AbCdEf01")],
+            &page,
+            &page,
+        );
+        assert_eq!(found.len(), 2);
+        assert!(
+            found
+                .iter()
+                .all(|f| f.name.is_none() && f.url.ends_with(&key))
+        );
+    }
 
     fn at(s: &str) -> Url {
         Url::parse(s).unwrap()

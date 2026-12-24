@@ -45,6 +45,12 @@ impl SiteWaits {
         rest
     }
 
+    /// `site` said when it gives files again (MEGA's transfer limit, #2740): it rests until then.
+    pub fn rest_until(&mut self, site: &str, until: Instant) {
+        let (rest, _) = self.sites.entry(site.to_owned()).or_insert((until, 0));
+        *rest = (*rest).max(until);
+    }
+
     /// A download of `site` finished: the site lets files through again.
     pub fn worked(&mut self, site: &str) {
         self.sites.remove(site);

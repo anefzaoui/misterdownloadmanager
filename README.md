@@ -377,6 +377,8 @@ right-to-left window.
   enough other seeds have them ([safety](docs/torrent-security.md)).
 - **Debrid accounts** (Real-Debrid, AllDebrid, Premiumize, TorBox, Mega-Debrid; experimental)
   download file-host links through your own account ([how](docs/debrid.md)).
+- **MEGA links** of files and folders, decrypted as they arrive, resumed and checked at the end,
+  without an account ([how](docs/adding-downloads.md#mega-links)).
 
 **Many links, the way you work**
 
@@ -386,8 +388,8 @@ right-to-left window.
   site, and **all the images on a page**, are in the extension
   ([how](docs/browser-integration.md)).
 - **Link grabber**: sorts links into packages, lists magnet links next to web links, takes an FTP
-  folder or an "Index of" page, a Hugging Face model or a GitHub release, and adds them **to the
-  queue you choose**. **Batch download** is a tab of the same window ([how](docs/link-grabber.md)).
+  folder or an "Index of" page, a MEGA folder, a Hugging Face model or a GitHub release, and adds
+  them **to the queue you choose**. **Batch download** is a tab of the same window ([how](docs/link-grabber.md)).
 - **Only some files from inside a `.zip`**: **Preview** lists them, you tick the ones you want.
   Archives are tested when their download completes.
 - **Categories** by file type, each with its own folder (or **one folder for every download**), and

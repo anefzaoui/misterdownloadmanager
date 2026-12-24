@@ -661,6 +661,17 @@ impl Error {
         }
     }
 
+    /// A site's transfer limit (MEGA's, #2740) stopped the download: how long until it is over,
+    /// as the site says, else an hour. The app starts it again by itself then, not before.
+    pub fn limited_for(&self) -> Option<Duration> {
+        match self {
+            Error::Refused(Refusal::Limit { wait, .. }) => {
+                Some(wait.unwrap_or(Duration::from_secs(3600)))
+            }
+            _ => None,
+        }
+    }
+
     /// The server stayed silent for a whole timeout: no connection within `connect_timeout`, or
     /// no answer within `read_timeout`.
     fn silent(&self) -> bool {
@@ -1742,6 +1753,23 @@ async fn probe_kept_with(
     // Through a service account (#44): its direct link is looked at instead, without the host's
     // cookies or logins.
     let unlocked = unlock_origin(opts, &url, None, cancel).await?;
+    // A MEGA link (#2740): its API says the name and the size.
+    if unlocked.is_none()
+        && let Some(link) = mega_file(&url, opts)
+    {
+        let given = cancellable(cancel, sites::mega::ask(&link, &url, opts)).await?;
+        return Ok((
+            ProbeInfo {
+                file_name: mega_name(&given, &url),
+                final_url: url,
+                size: Some(given.size),
+                server: None,
+                web_page: false,
+            },
+            None,
+            Validators::default(),
+        ));
+    }
     let (target, mut headers) = match &unlocked {
         Some(u) => (u.url.clone(), HeaderMap::new()),
         None => (url.clone(), headers),
@@ -2736,6 +2764,9 @@ struct Ctx {
     never_page: bool,
     /// An FTP download's server and its idle sessions (else HTTP through `client`).
     ftp: Option<Arc<crate::ftp::Site>>,
+    /// A MEGA download's link and key (#2740): the target is a storage server's address, asked
+    /// for parts its own way, their bytes decrypted as they arrive (`request_mega`).
+    mega: Option<Arc<sites::mega::Source>>,
     /// The browser-like connection every request goes through instead of `client`, when only it
     /// got past the site's bot check (#668).
     browser: Option<Arc<crate::browserlike::Browser>>,
@@ -2759,6 +2790,8 @@ pub(crate) enum Body {
     /// A body whose first bytes were read already (to know the file's type, #800): they come
     /// first, then the rest.
     Prefixed(Option<bytes::Bytes>, Box<Body>),
+    /// A body whose bytes are decrypted as they come (a MEGA file's, #2740).
+    Decrypted(Box<(Body, sites::mega::Decipher)>),
 }
 
 impl Body {
@@ -2778,6 +2811,17 @@ impl Body {
                 Some(b) => Ok(Some(b)),
                 None => Box::pin(rest.chunk()).await,
             },
+            Body::Decrypted(d) => {
+                let (body, decipher) = &mut **d;
+                let Some(bytes) = Box::pin(body.chunk()).await? else {
+                    return Ok(None);
+                };
+                let mut bytes = bytes
+                    .try_into_mut()
+                    .unwrap_or_else(|shared| bytes::BytesMut::from(&shared[..]));
+                decipher.apply(&mut bytes);
+                Ok(Some(bytes.freeze()))
+            }
         }
     }
 
@@ -2793,6 +2837,7 @@ impl Body {
                 .len()
                 .map(|n| n.saturating_add(first.as_ref().map_or(0, |b| b.len() as u64))),
             Body::Prefixed(_, rest) => rest.len(),
+            Body::Decrypted(d) => d.0.len(),
         }
     }
 
@@ -2803,6 +2848,7 @@ impl Body {
             Body::Http(_) => true,
             Body::Ftp(_) | Body::Browser(_) => false,
             Body::Prefixed(_, rest) => rest.counts_down(),
+            Body::Decrypted(d) => d.0.counts_down(),
         }
     }
 
@@ -2823,6 +2869,7 @@ impl Body {
                 }
             }
             Body::Prefixed(_, rest) => Box::pin(rest.done(at_end)).await,
+            Body::Decrypted(d) => Box::pin(d.0.done(at_end)).await,
         }
     }
 }
@@ -2953,7 +3000,10 @@ impl Ctx {
     async fn refresh_target(&self, generation: u64) -> bool {
         // No original address to ask (the address the user gave is the expired one, and no
         // site's rules know its page): the page it was started from may list it again (#2739).
-        if self.origin.is_none() && pages_of(&self.opts, &self.target_headers()).is_empty() {
+        if self.origin.is_none()
+            && self.mega.is_none()
+            && pages_of(&self.opts, &self.target_headers()).is_empty()
+        {
             return false;
         }
         let mut refreshes = self.refreshed.lock().await;
@@ -2985,8 +3035,14 @@ impl Ctx {
             return false;
         }
         let current = self.target.lock().unwrap().url.clone();
-        let mut found = match &self.origin {
-            Some((origin, headers)) => refresh_final_url(
+        let mut found = match (&self.mega, &self.origin) {
+            // A MEGA file's address lasts for a while (#2740): its API gives another.
+            (Some(mega), _) => self
+                .fresh_from_mega(mega)
+                .await
+                .filter(|u| *u != current)
+                .map(|u| ((u, HeaderMap::new()), false)),
+            (None, Some((origin, headers))) => refresh_final_url(
                 &self.client,
                 origin,
                 headers,
@@ -3001,9 +3057,9 @@ impl Ctx {
             .await
             .filter(|(u, _)| *u != current)
             .map(|f| (f, false)),
-            None => None,
+            (None, None) => None,
         };
-        if found.is_none() && self.opts.post.is_none() {
+        if found.is_none() && self.opts.post.is_none() && self.mega.is_none() {
             found = self
                 .fresh_from_page(&current)
                 .await
@@ -3034,6 +3090,19 @@ impl Ctx {
         t.url = url;
         t.generation += 1;
         true
+    }
+
+    /// Today's address of a MEGA file, from its API: the same file's, by its size. Why it gave
+    /// none is kept for the download to say (`sites::mega::Source::refused`).
+    async fn fresh_from_mega(&self, mega: &sites::mega::Source) -> Option<Url> {
+        let asked = sites::mega::ask(&mega.link, &mega.site, &self.opts);
+        let (url, why) = match cancellable(&self.cancel, asked).await {
+            Ok(given) if given.size == self.size => (Some(given.url), None),
+            Ok(_) => (None, Some(Error::FileChanged)),
+            Err(e) => (None, Some(e)),
+        };
+        *mega.refused.lock().unwrap() = why;
+        url
     }
 
     /// The headers the download asks its target with now.
@@ -3545,6 +3614,12 @@ async fn run_fresh(
             // or logins. The host's link stays the download's origin, asked again (through the
             // service) when the direct link dies.
             unlocked = unlock_origin(&opts, &req.url, Some(shared), cancel).await?;
+            // A MEGA link (#2740) no account unlocks: its own way, decrypted as it arrives.
+            if unlocked.is_none()
+                && let Some(link) = mega_file(&req.url, &opts)
+            {
+                return Box::pin(run_fresh_mega(link, req, opts, shared, cancel)).await;
+            }
             let (target, mut asked) = match &unlocked {
                 Some(u) => (u.url.clone(), u.headers.clone()),
                 None => (req.url.clone(), req.headers.clone()),
@@ -3971,6 +4046,7 @@ async fn run_fresh(
             web_page_ok: expects_web_page(&dest, content_type.as_deref()),
             never_page,
             ftp: None,
+            mega: None,
             browser: browser.clone(),
             answer_time_unknown: AtomicBool::new(false),
             probe_answered: Some(probe_answered),
@@ -4268,6 +4344,7 @@ async fn run_fresh_ftp(
             web_page_ok: true,
             never_page: false,
             ftp: Some(site.clone()),
+            mega: None,
             browser: None,
             answer_time_unknown: AtomicBool::new(false),
             probe_answered: Some(probe_answered),
@@ -4376,7 +4453,9 @@ async fn run_resume(
     // it, at the address it had (MDM's own connection would be refused); its first connection
     // asks for its part before the others follow (`wait_for_ranges`).
     // So does one whose site rule asks for it (#1778).
-    let browser_like = saved.browser_like || opts.browser_first && opts.post.is_none();
+    let mega_link = mega_file(&saved.url, &opts);
+    let browser_like =
+        mega_link.is_none() && (saved.browser_like || opts.browser_first && opts.post.is_none());
     let browser = match browser_like && crate::browserlike::AVAILABLE {
         true => Some(Arc::new(crate::browserlike::Browser::new(
             &opts,
@@ -4414,18 +4493,36 @@ async fn run_resume(
         } else {
             None
         };
+    // A MEGA link (#2740) no account unlocks now: its API is asked for today's address and the
+    // key opens the rest, whoever gave what is on disk (it holds the file itself, decrypted).
+    let mega = match mega_link.filter(|_| refreshed.is_none()) {
+        Some(link) => {
+            let (given, _) = ask_mega(&link, &saved.url, &opts, &shared, &cancel).await?;
+            if given.size != saved.size {
+                return Err(Error::FileChanged);
+            }
+            opts.max_connections = opts.max_connections.min(sites::mega::CONNECTIONS);
+            Some((given.url, mega_source(link, &saved.url, given.key)))
+        }
+        None => None,
+    };
+    let (mega_url, mega) = mega.unzip();
+    let refreshed = refreshed.or_else(|| mega_url.map(|url| (url, HeaderMap::new())));
     // A POST download's target is asked with GET when its redirects turned it into one.
     let (url, final_get, refreshed_headers) = match refreshed {
         Some((url, h)) => (url.clone(), as_get.contains(&url), Some(h)),
         None => (saved.final_url.clone(), saved.final_get, None),
     };
-    let origin = origin_of(
-        &saved.url,
-        &headers,
-        &url,
-        browser.is_some(),
-        &pages_of(&opts, &opts.headers_at(&saved.url, &headers)),
-    );
+    let origin = match &mega {
+        Some(_) => None,
+        None => origin_of(
+            &saved.url,
+            &headers,
+            &url,
+            browser.is_some(),
+            &pages_of(&opts, &opts.headers_at(&saved.url, &headers)),
+        ),
+    };
     // Credentials stay with the host they were given for (the refresh's own way there scoped
     // them as it went).
     headers = refreshed_headers.unwrap_or_else(|| scoped_headers(&headers, &saved.url, &url));
@@ -4527,6 +4624,7 @@ async fn run_resume(
         web_page_ok,
         never_page,
         ftp,
+        mega: mega.clone(),
         browser,
         answer_time_unknown: AtomicBool::new(true),
         probe_answered: None,
@@ -4539,9 +4637,135 @@ async fn run_resume(
         .and_then(|lm| httpdate::parse_http_date(&lm).ok());
     let keep = ctx.opts.keep_state;
     segmented(ctx, saved, None).await?;
+    if let Some(mega) = &mega {
+        verify_mega(&shared, &dest, &mega.key).await?;
+    }
     verify_part(&shared, &dest, checksum.as_ref()).await?;
     let (file, size) = decode_part(&shared, file, &dest, size, checksum.as_ref()).await?;
     finish(&shared, file, &dest, size, stamp, replace, keep)
+}
+
+/// What `url` names on MEGA when it is a file there (#2740), for a download MDM asks MEGA for
+/// itself: no form's POST.
+fn mega_file(url: &Url, opts: &Options) -> Option<sites::mega::Link> {
+    sites::mega::parse(url).filter(|link| link.is_file() && opts.post.is_none())
+}
+
+/// A MEGA file's name: its owner's, safe as a file's; without one, its link's id.
+fn mega_name(given: &sites::mega::Given, link: &Url) -> String {
+    match given.name.as_deref().filter(|n| !n.trim().is_empty()) {
+        Some(name) => naming::sanitize(name),
+        None => naming::file_name(None, link),
+    }
+}
+
+/// Asks MEGA's API about `link`'s file, tried as any first request is; with how long it took.
+async fn ask_mega(
+    link: &sites::mega::Link,
+    site: &Url,
+    opts: &Options,
+    shared: &Shared,
+    cancel: &CancellationToken,
+) -> Result<(sites::mega::Given, Duration), Error> {
+    let server = crate::hosts::server_of(site);
+    first_try(opts, shared, cancel, &server, || {
+        sites::mega::ask(link, site, opts)
+    })
+    .await
+}
+
+fn mega_source(
+    link: sites::mega::Link,
+    site: &Url,
+    key: sites::mega::FileKey,
+) -> Arc<sites::mega::Source> {
+    Arc::new(sites::mega::Source {
+        link,
+        site: site.clone(),
+        key,
+        refused: Default::default(),
+    })
+}
+
+/// A new download of a MEGA link's file (#2740): as `run_fresh_ftp`, with the API's answer for
+/// the size and the name. Its storage server is asked for parts from the first request on, and
+/// what is written is the file itself, decrypted.
+async fn run_fresh_mega(
+    link: sites::mega::Link,
+    req: Request,
+    mut opts: Options,
+    shared: &Arc<Shared>,
+    cancel: &CancellationToken,
+) -> Result<Outcome, Error> {
+    let (given, ttfb) = ask_mega(&link, &req.url, &opts, shared, cancel).await?;
+    let size = given.size;
+    let name = mega_name(&given, &req.url);
+    shared.event(format!(
+        "MEGA gives the file: {name}, size {}, from {}",
+        disk::human(size),
+        given.url.host_str().unwrap_or("?"),
+    ));
+    not_the_file(opts.expected_size, size)?;
+    opts.max_connections = opts.max_connections.min(sites::mega::CONNECTIONS);
+    let (dest, _held, file) = open_destination(&req.dest, Some(size), &opts, || name).await?;
+    downloading(shared, &dest, Some(size), RANGES_YES);
+    let file = Arc::new(file);
+    let mut planner = Planner::new(size, opts.min_split);
+    planner.set_preempt_after((ttfb * PREEMPT_TTFB).max(PREEMPT_MIN));
+    planner.set_sequential(shared.sequential.load(Ordering::Relaxed));
+    *shared.planner.lock().unwrap() = Some(planner);
+    let mut saved = ResumeState::new(
+        req.url.clone(),
+        given.url.clone(),
+        dest.clone(),
+        size,
+        Validators::default(),
+    );
+    saved.checksum = opts.checksum.clone();
+    saved.request_cap = opts.cap();
+    let seen = shared.seen.get_or_init(Default::default).clone();
+    let source = mega_source(link, &req.url, given.key);
+    let ctx = Arc::new(Ctx {
+        client: client(&opts, &given.url, &AsGet::default(), &seen)?,
+        validators: Default::default(),
+        // None of the user's headers: they are for MEGA's site, not its storage servers.
+        target: Mutex::new(Target {
+            url: given.url,
+            headers: HeaderMap::new(),
+            post: None,
+            generation: 0,
+            mirror: None,
+        }),
+        origin: None,
+        refreshed: Default::default(),
+        answered: Default::default(),
+        size,
+        file: file.clone(),
+        opts: opts.clone(),
+        shared: shared.clone(),
+        cancel: cancel.child_token(),
+        stop: cancel.clone(),
+        ranges: AtomicU8::new(RANGES_YES),
+        advertised: true,
+        wait_for_ranges: false,
+        range_answered: Default::default(),
+        digest_learned: Default::default(),
+        vetting: Default::default(),
+        as_get: AsGet::default(),
+        web_page_ok: true,
+        never_page: false,
+        ftp: None,
+        mega: Some(source.clone()),
+        browser: None,
+        // The API's answer time says little of the storage server's: its own first answer does.
+        answer_time_unknown: AtomicBool::new(true),
+        probe_answered: None,
+    });
+    segmented(ctx, saved, None).await?;
+    verify_mega(shared, &dest, &source.key).await?;
+    verify_part(shared, &dest, opts.checksum.as_ref()).await?;
+    let replace = replaces(&req.dest, &opts);
+    finish(shared, file, &dest, size, None, replace, opts.keep_state)
 }
 
 /// Follow the original address again (with its own headers, and a POST download's body) as the
@@ -4571,6 +4795,10 @@ async fn refresh_final_url(
             .flatten(),
         None => None,
     };
+    // MEGA's own address for the file is its API's to give (`ask_mega`), not its page's.
+    if unlocked.is_none() && sites::mega::parse(origin).is_some() {
+        return None;
+    }
     let (target, mut asked) = match &unlocked {
         Some(u) => (u.url.clone(), u.headers.clone()),
         None => (origin.clone(), headers.clone()),
@@ -4620,6 +4848,33 @@ async fn verify_part(
     check_part(shared, dest, hash).await
 }
 
+/// Finished files checked at once: each is read whole.
+static CHECKS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
+
+/// Check the finished part file against the check value in its MEGA link's key (#2740), as
+/// [`check_part`] does a checksum: the decrypted file is the one its owner uploaded, or the
+/// download fails.
+async fn verify_mega(
+    shared: &Shared,
+    dest: &Path,
+    key: &sites::mega::FileKey,
+) -> Result<(), Error> {
+    shared.every_byte_in();
+    shared.set_state(State::Verifying);
+    let _slot = CHECKS.acquire().await.map_err(|_| Error::Cancelled)?;
+    let (part, key) = (naming::part_path(dest), *key);
+    let checked = shared.checked.clone();
+    checked.store(0, Ordering::Relaxed);
+    let ok = tokio::task::spawn_blocking(move || key.matches(&part, &checked))
+        .await
+        .expect("verifier panicked")?;
+    if !ok {
+        return Err(Error::ChecksumMismatch(sites::mega::NAME));
+    }
+    shared.event("Checked: the file is whole, as its MEGA link's key says");
+    Ok(())
+}
+
 /// Check the finished part file against `hash` (at most two files at once: it reads them
 /// whole). No hash, nothing to do. A file that doesn't match a hash the user gave or the site
 /// published fails ([`Error::ChecksumMismatch`]); one that doesn't match the server's own
@@ -4629,7 +4884,6 @@ async fn check_part(
     dest: &Path,
     hash: Option<&crate::verify::Hash>,
 ) -> Result<(), Error> {
-    static SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
     shared.every_byte_in();
     let Some(hash) = hash.cloned() else {
         return Ok(());
@@ -4641,7 +4895,7 @@ async fn check_part(
         return Ok(());
     }
     shared.set_state(State::Verifying);
-    let _slot = SLOTS.acquire().await.map_err(|_| Error::Cancelled)?;
+    let _slot = CHECKS.acquire().await.map_err(|_| Error::Cancelled)?;
     let part = naming::part_path(dest);
     let (algo, binding) = (hash.algo, hash.binding());
     // Counted as it reads (#736): the progress window and the list show how far it is.
@@ -7440,8 +7694,11 @@ async fn worker(ctx: Arc<Ctx>, id: WorkerId, mut first: Option<Body>) -> Result<
                 if e.link_dead() {
                     // A redirected address that expired (signed CDN links): go where the
                     // original address leads now, if that is still this file.
-                    if !matches!(e, Error::LinkExpired)
-                        && ctx.refresh_target(target.generation).await
+                    // A site's limit (MEGA's, #2740) isn't the address's: another has it too.
+                    if !matches!(
+                        e,
+                        Error::LinkExpired | Error::Refused(Refusal::Limit { .. })
+                    ) && ctx.refresh_target(target.generation).await
                     {
                         ctx.shared.conn(id, |c| c.status = ConnStatus::Connecting);
                         continue;
@@ -7455,6 +7712,11 @@ async fn worker(ctx: Arc<Ctx>, id: WorkerId, mut first: Option<Body>) -> Result<
                             Error::LinkExpired
                         }
                         e => e,
+                    };
+                    // MEGA said why it gives no new address: that is what stopped it.
+                    let e = match &ctx.mega {
+                        Some(mega) => mega.why(e),
+                        None => e,
                     };
                     ctx.shared
                         .conn(id, |c| c.status = ConnStatus::Failed(e.clone()));
@@ -7615,6 +7877,9 @@ async fn request(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Result<Body,
     if target.mirror.is_some() {
         return request_mirror(ctx, target, from, to).await;
     }
+    if let Some(mega) = &ctx.mega {
+        return request_mega(ctx, mega, target, from, to).await;
+    }
     let if_range = ctx
         .validators
         .lock()
@@ -7771,6 +8036,46 @@ async fn request(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Result<Body,
     Ok(body)
 }
 
+/// `GET` bytes `[from, to)` of a MEGA file (#2740) from its storage server, decrypted as they are
+/// read. The part is named in the address, and the answer is a 200 of the part's length.
+async fn request_mega(
+    ctx: &Ctx,
+    mega: &sites::mega::Source,
+    target: &Target,
+    from: u64,
+    to: u64,
+) -> Result<Body, Error> {
+    let url = sites::mega::part(&target.url, from, to);
+    let req = build(&ctx.client, url, None, &target.headers, false, None);
+    let resp = cancellable(&ctx.cancel, async { Ok(req.send().await?) }).await?;
+    let head = Head::of(&resp);
+    if let Some(seen) = ctx.shared.seen.get() {
+        seen.connection_answered(&head);
+    }
+    if let Some(e) = sites::mega::storage_refusal(head.status, &head.headers) {
+        return Err(e);
+    }
+    match head.status {
+        StatusCode::OK | StatusCode::PARTIAL_CONTENT => {}
+        s if s == StatusCode::TOO_MANY_REQUESTS || s == StatusCode::SERVICE_UNAVAILABLE => {
+            return Err(Error::Throttled(s, retry_after(&head.headers)));
+        }
+        s => return Err(Error::Status(s)),
+    }
+    if let Some(len) = head.len.filter(|n| *n != to - from) {
+        return Err(Error::BadRange(format!(
+            "asked {from}-{}, got {len} bytes",
+            to - 1
+        )));
+    }
+    ctx.answered
+        .fetch_max(target.generation + 1, Ordering::SeqCst);
+    Ok(Body::Decrypted(Box::new((
+        Body::Http(resp),
+        mega.key.decipher(from),
+    ))))
+}
+
 /// `GET` bytes `[from, to)` of a mirror (#1693, `Target::mirror`): only its part of the same file
 /// is taken. What it answers never changes what the download knows of its own server (its
 /// ranges, its validators, where it is).
@@ -7841,6 +8146,7 @@ async fn vet_mirrors(ctx: &Ctx) {
         }
     };
     if ctx.ftp.is_some()
+        || ctx.mega.is_some()
         || ctx.browser.is_some()
         || own.post.is_some()
         || ctx.size == 0
@@ -7848,7 +8154,7 @@ async fn vet_mirrors(ctx: &Ctx) {
     {
         (0..n).for_each(|i| set(i, MirrorState::Dropped(MirrorProblem::Unsupported)));
         ctx.shared.event(
-            "This download can't take parts from other addresses (FTP, a form, the browser-like connection or a server without ranges): its mirrors aren't used",
+            "This download can't take parts from other addresses (FTP, a MEGA link, a form, the browser-like connection or a server without ranges): its mirrors aren't used",
         );
         return;
     }

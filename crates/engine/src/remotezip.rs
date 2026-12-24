@@ -584,6 +584,10 @@ pub async fn look(
     opts: &Options,
     size: Option<u64>,
 ) -> Result<Option<Listing>, Error> {
+    // A MEGA link's file is encrypted on its server, and the link isn't its address (#2740).
+    if crate::sites::is_share_link(url) {
+        return Err(Error::Zip(Problem::NoRanges));
+    }
     Server::new(url, headers, opts)?.list(size, true).await
 }
 

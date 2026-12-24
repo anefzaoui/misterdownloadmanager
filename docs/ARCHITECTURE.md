@@ -83,7 +83,7 @@ themselves (a waiting page's refresh). Sites whose links aren't the file's addre
 in `sites/` (Google Drive: `sites/gdrive.rs`, its shared folders' pages read there and listed by `hub.rs`; MediaFire: `sites/mediafire.rs`; Rapidgator:
 `sites/rapidgator.rs`; LuluStream: `sites/lulustream.rs`; WeTransfer: `sites/wetransfer.rs`, whose
 transfer pages and Download button addresses are turned into the file's signed address by its API,
-`download::wetransfer_file`): it turns the link into the file's
+`download::wetransfer_file`; MEGA: `sites/mega.rs`, below): it turns the link into the file's
 address, reads the site's own pages (a confirmation form, a download button, an error page),
 names its refusals (`Error::Refused`) and,
 where the file's addresses expire, the page that gives a fresh one (`sites::origin`, asked again
@@ -98,6 +98,21 @@ pause (`FORM_REPOST_PAUSE`), up to `MAX_FORM_POSTS`, and then refuses in the sit
 plays such a site on its real host names for the end-to-end tests (`labserver/src/drive.rs`,
 `labserver/src/mediafire.rs`, `labserver/src/rapidgator.rs`, `labserver/src/lulustream.rs`,
 `labserver/src/wetransfer.rs`).
+
+A **MEGA** link (`sites/mega.rs`, #2740) has a path of its own, as FTP has: its file is stored
+encrypted and its key is in the link's `#` part. `download::run_fresh_mega` asks MEGA's API for the
+size, the encrypted name and a storage address that lasts for a while; `Ctx::mega` then makes every
+range request the storage server's way (`request_mega`: the part at the address's end) and wraps
+its body in `Body::Decrypted`, AES-CTR from the part's own offset (`sites/megacipher.rs`). So the
+part file holds the plain file: segments, the overlap check and resume work as for any download,
+and a debrid account's link to the same file can go on with it. A storage address that expired is
+asked again of the API (`Ctx::fresh_from_mega`); the finished file is checked against the check
+value in the key (`verify_mega`). The transfer limit is `Refusal::Limit`: the engine stops, the app
+starts the download again when it is over and rests the site until then (`App::retry_later`,
+`sitewait`). A folder is listed by `hub.rs` from the API. The key is never printed (`Debug` of the
+link and key types), and `sites::drop_fragment` keeps the `#` part wherever addresses are compared
+or read from a page. The lab's fake MEGA (`labserver/src/mega.rs`) encrypts with AWS-LC, the engine
+decrypts with the `aes` crate.
 
 FTP and FTPS (`ftp.rs`) go through the same planner, workers and state: a segment is `REST` +
 `RETR` on a control session instead of a ranged `GET`, `SIZE` and `MDTM` stand in for the

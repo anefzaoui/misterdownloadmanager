@@ -8,6 +8,8 @@ pub mod gdrive;
 mod gofile;
 mod lulustream;
 mod mediafire;
+pub(crate) mod mega;
+mod megacipher;
 mod rapidgator;
 mod samefile;
 pub(crate) mod wetransfer;
@@ -36,6 +38,17 @@ pub enum Refusal {
     /// A site kept answering its download form with the form again (`site`, its name): it didn't
     /// give the file this time, and asking again in a moment usually does (LuluStream's).
     NotTaken { site: String },
+    /// A site's link without the key that opens its files, or with one that isn't theirs (`site`,
+    /// its name): the key is the part after the `#` (MEGA's, #2740).
+    NoKey { site: String },
+    /// A folder of a site (`site`, its name) where a file was asked: Link grabber lists it.
+    FolderOf { site: String },
+    /// A site's transfer limit is reached (`site`, its name), over in `wait` when it says so
+    /// (MEGA's for visitors, #2740). Only time helps.
+    Limit {
+        site: String,
+        wait: Option<std::time::Duration>,
+    },
     /// A service account's refusal to unlock the link (#44, `crate::unlock`).
     Service {
         service: String,
@@ -73,6 +86,19 @@ impl std::fmt::Display for Refusal {
                 f,
                 "{site} didn't give the file this time: try again in a moment"
             ),
+            Refusal::NoKey { site } => write!(
+                f,
+                "this {site} link's key is missing or wrong: copy the whole link again, with \
+                 everything after the #"
+            ),
+            Refusal::FolderOf { site } => write!(f, "this is a {site} folder, not a file"),
+            Refusal::Limit { site, wait } => {
+                write!(f, "{site}'s transfer limit is reached")?;
+                match wait {
+                    Some(d) => write!(f, ": it is over in {} min", d.as_secs().div_ceil(60)),
+                    None => write!(f, ": try again in a few hours"),
+                }
+            }
             Refusal::Service { service, fault } => write!(f, "{service}: {fault}"),
         }
     }
@@ -97,7 +123,30 @@ pub(crate) enum PageSays {
 /// The file's name a site's link carries in its address where its last part doesn't name it
 /// (MediaFire's `/file/<key>/<name>/file`), for `naming::address_name`.
 pub(crate) fn name_in_address(url: &Url) -> Option<String> {
-    mediafire::name_in_address(url)
+    mediafire::name_in_address(url).or_else(|| mega::name_in_address(url))
+}
+
+/// Takes `url`'s `#` part off, which names a place in a page and never reaches a server; except
+/// where it is part of what the address names (a MEGA link's key and file, #2740): that link is
+/// kept whole, in one form however it was written. For telling whether two addresses are the
+/// same, and for the links read from a page.
+pub fn drop_fragment(url: &mut Url) {
+    match mega::parse(url) {
+        Some(link) => *url = link.address(url, true),
+        None => url.set_fragment(None),
+    }
+}
+
+/// `url` without the secret its `#` part carries (a MEGA link's key): for what others read
+/// (the Mark of the Web). Any other address is unchanged.
+pub fn without_key(url: &Url) -> Url {
+    mega::parse(url).map_or_else(|| url.clone(), |link| link.address(url, false))
+}
+
+/// `url` is a site's link to a file or a folder, though nothing in it says a file's type (a
+/// MEGA link, #2740).
+pub fn is_share_link(url: &Url) -> bool {
+    mega::parse(url).is_some()
 }
 
 /// A site's API that tells a link's file name and size without its web page (MediaFire's):
@@ -117,6 +166,7 @@ pub(crate) fn not_a_file(url: &Url) -> Option<Refusal> {
     gdrive::not_a_file(url)
         .or_else(|| gofile::not_a_file(url))
         .or_else(|| wetransfer::not_a_file(url))
+        .or_else(|| mega::not_a_file(url))
 }
 
 /// The address to ask instead of `url`, when `url` is a site's link to a file rather than the

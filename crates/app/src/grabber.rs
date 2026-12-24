@@ -278,7 +278,8 @@ pub struct Listed {
 pub type Read = Arc<Mutex<Option<Listed>>>;
 
 /// An address Link grabber reads for its files rather than downloads: an FTP folder (#1774), a
-/// Hugging Face repository or a GitHub release (#1772), a Google Drive folder (#2032).
+/// Hugging Face repository or a GitHub release (#1772), a Google Drive folder (#2032), a MEGA
+/// folder (#2740).
 pub fn is_listing(url: &Url) -> bool {
     mdm_engine::folder::is_ftp_folder(url) || mdm_engine::hub::Source::of(url).is_some()
 }
@@ -1923,7 +1924,8 @@ impl Grabber {
     }
 }
 
-/// A link's address as Link grabber tells links apart: without its `#fragment` (the same file);
+/// A link's address as Link grabber tells links apart: without its `#fragment` (the same file; a
+/// MEGA link's names the file and stays, #2740);
 /// a magnet link by its torrent's hash alone (its name and trackers aside).
 fn address_key(u: &Url) -> Url {
     if let Some(hash) = crate::transfer::magnet_hash(u.as_str())
@@ -1932,7 +1934,7 @@ fn address_key(u: &Url) -> Url {
         return key;
     }
     let mut u = u.clone();
-    u.set_fragment(None);
+    mdm_engine::sites::drop_fragment(&mut u);
     u
 }
 
@@ -2001,6 +2003,13 @@ pub fn state_of(e: &mdm_engine::Error) -> LinkState {
             short: bypass_remedy(),
             full: crate::errors::describe(e),
         },
+        mdm_engine::Error::Refused(mdm_engine::Refusal::NoKey { .. }) => {
+            // i18n: Link grabber, a link's status: the remedy from the failure's sentence, for a MEGA link copied without its key (the part after the #). The sentence is the cell's hover tip
+            failed(e, Some(crate::i18n::t("Copy the whole link")))
+        }
+        mdm_engine::Error::Refused(mdm_engine::Refusal::Limit { .. }) => {
+            failed(e, Some(crate::i18n::t("Try again later")))
+        }
         mdm_engine::Error::Refused(mdm_engine::Refusal::NeedsBrowser { .. }) => {
             // i18n: Link grabber, a link's status: the remedy from the failure's sentence, for a site link that is a web page, not the file (and a server that sent a web page instead of it). The sentence is the cell's hover tip
             failed(e, Some(crate::i18n::t("Open in browser")))
@@ -2024,7 +2033,8 @@ pub fn state_of(e: &mdm_engine::Error) -> LinkState {
 /// path under the download folder, each file with its folders inside it, its size and its
 /// site's digest, unticked, the package's page its referer. A Google Drive folder's (#2032):
 /// its folder's name the package's folder, each file named as Drive has it, ticked, with the
-/// browser's sign-in when it came with one (`from`'s cookies). The Source line says what was
+/// browser's sign-in when it came with one (`from`'s cookies). A MEGA folder's (#2740) the
+/// same, without a sign-in. The Source line says what was
 /// left out, and that a gated repository needs an access token when there is none (`token`).
 pub fn package_read(
     listed: Result<mdm_engine::hub::Package, mdm_engine::hub::HubError>,
@@ -2049,6 +2059,9 @@ pub fn package_read(
         if p.refused > 0 { ", some left out" } else { "" },
     );
     let drive = p.site == mdm_engine::hub::Site::GoogleDrive;
+    let mega = p.site == mdm_engine::hub::Site::Mega;
+    // A shared folder, whose files' addresses name nothing.
+    let shared = drive || mega;
     let mut notes = Vec::new();
     if p.capped && drive {
         notes.push(crate::i18n::fmt(
@@ -2073,7 +2086,17 @@ pub fn package_read(
             ],
         ));
     }
-    if p.refused > 0 {
+    if p.refused > 0 && mega {
+        notes.push(crate::i18n::fmt(
+            &crate::i18n::tn(
+                p.refused as u64,
+                // i18n: Link grabber's Source line: a MEGA folder's ({package}: its name) items that the link's key doesn't open, or that have no usable name, are left out; {n} how many
+                "{package}: {n} item left out, it couldn't be read",
+                "{package}: {n} items left out, they couldn't be read",
+            ),
+            &[("package", &p.name)],
+        ));
+    } else if p.refused > 0 {
         notes.push(crate::i18n::fmt(
             &crate::i18n::tn(
                 p.refused as u64,
@@ -2110,10 +2133,10 @@ pub fn package_read(
         .into_iter()
         .map(|f| Imported {
             url: f.url.into(),
-            // A Drive file's link names nothing (`…/view`): its name is the folder's.
-            name: drive.then_some(f.name),
+            // A Drive or MEGA file's link names nothing (`…/view`): its name is the folder's.
+            name: shared.then_some(f.name),
             // And the package is named after the folder, not its page's address (an ID).
-            package: drive.then(|| p.name.clone()),
+            package: shared.then(|| p.name.clone()),
             referer: Some(page.clone()),
             // The browser's Google sign-in, for a folder shared with the account only: its
             // files are Drive's too.
@@ -2126,7 +2149,7 @@ pub fn package_read(
             checksum: f.digest,
             // A repository's or a release's files are ticked as wanted (#1772); a folder's
             // link is for its files (#2032).
-            unticked: !drive,
+            unticked: !shared,
             ..Default::default()
         })
         .collect();
@@ -2180,10 +2203,10 @@ pub fn hub_state(e: &mdm_engine::hub::HubError) -> LinkState {
                 full,
             }
         }
-        HubError::NotFound(s @ Site::GoogleDrive) => LinkState::Failed {
+        HubError::NotFound(s @ (Site::GoogleDrive | Site::Mega)) => LinkState::Failed {
             short: crate::i18n::t("Not found").to_owned(),
             full: crate::i18n::fmt(
-                // i18n: Link grabber, the hover tip of a Google Drive folder's status ({site}: "Google Drive"): no folder at this link, or one the signed-in account may not open
+                // i18n: Link grabber, the hover tip of a Google Drive or MEGA folder's status ({site}: "Google Drive", "MEGA"): no folder at this link, or one the signed-in account may not open
                 crate::i18n::t("{site} has no such folder, or it isn't shared with you."),
                 &[("site", site(*s))],
             ),
@@ -2258,6 +2281,46 @@ mod tests {
 
     fn grabber() -> Grabber {
         Grabber::new(PathBuf::from("D:\\dl"), Vec::new(), true, false, None)
+    }
+
+    /// #2740: a MEGA folder's files come ticked, named, in their folders, each its own row though
+    /// their addresses differ only after the `#`; what couldn't be read is said.
+    #[test]
+    fn a_mega_folders_files_are_rows_of_their_own() {
+        use mdm_engine::hub::{File, Package, Site};
+        let folder = format!("https://mega.nz/folder/AbCdEf01#{}", "A".repeat(22));
+        let file = |id: &str, name: &str, folders: &[&str]| File {
+            url: Url::parse(&format!("{folder}/file/{id}")).unwrap(),
+            folders: folders.iter().map(|f| (*f).to_owned()).collect(),
+            name: name.to_owned(),
+            size: Some(5),
+            digest: None,
+        };
+        let package = Package {
+            site: Site::Mega,
+            name: "Holiday".into(),
+            page: Url::parse("https://mega.nz/folder/AbCdEf01").unwrap(),
+            folder: vec!["Holiday".into()],
+            files: vec![
+                file("NoDe0001", "a.jpg", &[]),
+                file("NoDe0002", "b.jpg", &["Day 2"]),
+            ],
+            capped: false,
+            refused: 2,
+            gated: false,
+            not_files: 0,
+        };
+        let listed = package_read(Ok(package), &link(&folder, None), false);
+        assert_eq!(
+            listed.note,
+            "Holiday: 2 items left out, they couldn't be read"
+        );
+        let mut g = grabber();
+        g.add(listed.links, String::new(), |_| false);
+        let names: Vec<String> = g.links.iter().map(|l| l.shown_name()).collect();
+        assert_eq!(names, ["a.jpg", "Day 2/b.jpg"]);
+        assert!(g.links.iter().all(|l| l.on));
+        assert!(is_listing(&Url::parse(&folder).unwrap()));
     }
 
     /// #715: the highlighted rows are ticked or unticked together, the rest left as they are; a
