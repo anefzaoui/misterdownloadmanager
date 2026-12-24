@@ -71,6 +71,27 @@ screens_stopped() {
     END { for (i = 1; i <= n; i++) if (!stopped[i]) exit 1; exit 0 }' <<< "$dump"
 }
 
+# Settings → Browser in an app started anew, its browser not opened since (#2736): the block lists
+# an earlier run downloaded are there, and it says when they were updated. The run before this one
+# opened the browser (click_n_load); without the runner's network the pictures show that instead.
+settings_after_start() {
+  local lang=$1 mode m
+  lists_kept() { adb shell run-as "$PKG" ls files/adblock 2> /dev/null | grep -q .; }
+  wait_for 60 lists_kept || echo "note: the block lists didn't download within 60 s ($lang)"
+  sleep 5
+  adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME > /dev/null
+  wait_for 30 screens_stopped || true
+  adb shell am force-stop "$PKG"
+  adb shell am start -W -n "$PKG/$ACTIVITY" > /dev/null
+  sleep 12
+  for mode in yes no; do
+    night "$mode"
+    [ "$mode" = yes ] && m=dark || m=light
+    show phone-settings:browser 3
+    shot "$lang-$m-settings-browser"
+  done
+}
+
 # The app with its data cleared, in language `$1` (the first start's setup already answered),
 # started on an empty list.
 #
@@ -254,6 +275,7 @@ for lang in $LANGS; do
     adb shell wm density reset
     sleep 4
   fi
+  settings_after_start "$lang"
   adb shell run-as "$PKG" cat files/mdm/logs/mdm.log > "$OUT/$lang-app.log" 2> /dev/null || true
 done
 # What TalkBack reads (#2492): the app fresh on its empty Downloads screen and on Settings, with

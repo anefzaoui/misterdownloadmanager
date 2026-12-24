@@ -109,8 +109,9 @@ pub enum Setting {
     ListsUpdated,
     /// How many rules the block lists hold, read only.
     ListRules,
-    /// Where the lists are, read only: `ready` (loaded), `updating`, `failed` (none ever loaded,
-    /// and the last try failed; tried again by itself) or `none` (not downloaded yet). Until
+    /// Where the lists are, read only: `ready` (on the phone, whether or not the browser has opened
+    /// since the app started), `updating`, `failed` (none here, and the last try failed; tried
+    /// again by itself) or `none` (not downloaded yet). Until
     /// `ready`, nothing is blocked, and Settings → Browser says so ("Ad blocking starts once its
     /// lists have downloaded.") with Update now ([`Action::UpdateLists`]).
     ListsStatus,
@@ -584,6 +585,11 @@ impl SettingsRows {
             }
             // The lists' own state only (the switch above says what it means for blocking).
             "updating" => t("Updating…").to_owned(),
+            // Nothing tries again by itself while blocking is off.
+            "failed" if setting(Setting::AdBlock).as_deref() == Some("0") => {
+                // i18n: the phone's browser's settings: the lists couldn't be downloaded, and ad blocking is off (nothing tries again by itself)
+                t("The block lists couldn't be downloaded.").to_owned()
+            }
             "failed" => {
                 t("The block lists couldn't be downloaded. They are tried again later.").to_owned()
             }
@@ -894,6 +900,8 @@ pub fn texts_json() -> String {
         "MDM turned this on because pages weren't drawn on this phone. Pages are slower, and videos inside a page show only in full screen.",
         // i18n: the phone's browser: a snackbar: MDM turned "Draw pages without the graphics chip" on by itself
         "Pages stayed black on this phone, so MDM now draws them without the graphics chip.",
+        // i18n: the phone's browser's settings: the lists couldn't be downloaded, and ad blocking is off (nothing tries again by itself)
+        "The block lists couldn't be downloaded.",
         // i18n: the phone's browser's settings: the search engine
         "Search engine",
         // i18n: the phone's browser's settings: the page new tabs open
