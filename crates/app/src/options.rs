@@ -195,14 +195,39 @@ const REMOTE_PAGE: usize = 11;
 /// The most tries Options → Connection's "Retries when a download fails" allows (#2694).
 const RETRIES_MAX: u32 = 20;
 
-/// Where General's checkboxes start, and how far apart they are (14, were 15; macOS has a row
-/// more): Send crash reports automatically, the last, still ends before the shortcut's row.
+/// Options → General on macOS (#1125, #2742): the list of when the Dock has MDM's icon, `y` down
+/// the page. `on` false, greyed: without the menu bar's icon the Dock's is the way back, and
+/// stays.
+#[cfg(any(target_os = "macos", test))]
+fn dock_list(ui: &mut Ui, o: Pos2, y: f32, s: &mut Settings, on: bool) {
+    use crate::dockicon::Dock;
+    let at = Dock::ALL.iter().position(|d| *d == Dock::of(s));
+    if let Some(i) = winui::combo_light_named(
+        ui,
+        r(o, 30.0, y, 362.0, 21.0),
+        &Dock::LABELS,
+        at.unwrap_or(0),
+        on,
+        "opt-dock-icon",
+        // i18n: Options → General on macOS: what a screen reader calls the drop-down list that says when MDM's icon is in the Dock
+        crate::i18n::mark("Dock icon"),
+    ) {
+        Dock::ALL[i].save(s);
+    }
+}
+
+/// Where General's checkboxes start, and how far apart they are (14, were 15; macOS has the Dock
+/// icon's list more): Send crash reports automatically, the last, still ends before the
+/// shortcut's row.
 const GENERAL_TOP: f32 = if cfg!(target_os = "macos") {
-    78.0
+    70.0
 } else {
     91.0
 };
 const GENERAL_STEP: f32 = 14.0;
+/// The room of the Dock icon's list (macOS, #2742), after the checkboxes and before Send crash
+/// reports automatically.
+const GENERAL_DOCK: f32 = if cfg!(target_os = "macos") { 22.0 } else { 0.0 };
 /// How far down General goes from the shortcut's row on (for "Delete files for good", #2661).
 const GENERAL_REST: f32 = 15.0;
 /// Test browser integration: from a check's line to the path under it (#818).
@@ -1530,8 +1555,6 @@ impl OptionsDialog {
             s.launch_on_startup = false;
         }
         let wanted = s.tray_icon;
-        #[cfg(target_os = "macos")]
-        let can_hide_dock = s.close_to_tray && wanted;
         let checks = [
             (
                 &mut s.launch_on_startup,
@@ -1612,12 +1635,6 @@ impl OptionsDialog {
                 // i18n: checkbox: a click on MDM's icon in the notification area (system tray) shows a small panel over it with the downloads now running, their progress, Pause and Cancel; unticked, the click shows or hides the main window
                 crate::i18n::mark("Show downloads when the notification area icon is clicked"),
             ),
-            #[cfg(target_os = "macos")]
-            (
-                &mut s.hide_dock_on_close,
-                // i18n: General checkbox on macOS: closing the main window also hides its Dock icon; downloads continue in the menu bar
-                crate::i18n::mark("Hide the Dock icon when closing the main window"),
-            ),
         ];
         // Greyed where no tray shows MDM's icon (some Linux desktops): nothing could bring the
         // window back from there.
@@ -1641,8 +1658,6 @@ impl OptionsDialog {
                 9 => tray || !wanted,
                 // Minimize to the notification area, and what a click on the icon does.
                 8 | 11 => tray && wanted,
-                #[cfg(target_os = "macos")]
-                12 => tray && can_hide_dock,
                 _ => true,
             };
             let check = winui::checkbox_light(ui, o + vec2(30.0, y), v, label, enabled);
@@ -1701,6 +1716,14 @@ impl OptionsDialog {
                 ));
             }
         }
+        #[cfg(target_os = "macos")]
+        dock_list(
+            ui,
+            o,
+            GENERAL_TOP + row_step * rows as f32,
+            s,
+            tray && wanted,
+        );
         // Unticked: whether the statistics kept so far go too (they do on OK, if so).
         if was_on && !s.stats_record {
             self.stats_ask = Some(crate::dialogs::Confirm::new(
@@ -1717,7 +1740,7 @@ impl OptionsDialog {
         }
         // MDM's (#2707): the answer to the crash report window's "Send crash reports
         // automatically?", changed here; the last report filed, to follow on GitHub.
-        let y = GENERAL_TOP + row_step * rows as f32;
+        let y = GENERAL_TOP + row_step * rows as f32 + GENERAL_DOCK;
         let last = crate::crashsend::last_issue()
             .filter(|_| self.crash_read)
             .map(|n| {
@@ -9363,26 +9386,56 @@ mod tests {
         }
     }
 
+    /// #2742: the Dock icon's list goes through its choices with the arrow keys and keeps the one
+    /// it has greyed. Drawn on every system here; only macOS's General page has it.
+    #[test]
+    fn the_dock_icons_list_picks_each_choice() {
+        use crate::dockicon::Dock;
+        let ctx = context();
+        let mut s = Settings::default();
+        let key = |key| egui::Event::Key {
+            key,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let press = |s: &mut Settings, events: Vec<egui::Event>, on: bool| {
+            frame(&ctx, events, |ui| dock_list(ui, Pos2::ZERO, 100.0, s, on));
+        };
+        press(&mut s, Vec::new(), true);
+        assert_eq!(Dock::of(&s), Dock::Always);
+        let list = ("combo-light", "opt-dock-icon");
+        let list = egui::Id::unique((egui::ViewportId::ROOT, list)).with("button");
+        ctx.memory_mut(|m| m.request_focus(list));
+        for want in [Dock::WhileOpen, Dock::Never, Dock::Never] {
+            press(&mut s, vec![key(egui::Key::ArrowDown)], true);
+            assert_eq!(Dock::of(&s), want);
+        }
+        press(&mut s, vec![key(egui::Key::Home)], false);
+        assert_eq!(Dock::of(&s), Dock::Never, "greyed");
+        ctx.memory_mut(|m| m.request_focus(list));
+        press(&mut s, vec![key(egui::Key::Home)], true);
+        assert_eq!(Dock::of(&s), Dock::Always);
+    }
+
+    /// macOS's General page: the tray panel's checkbox, the last before the Dock icon's list,
+    /// changes its own setting only, and the rows end before the shortcut's.
     #[cfg(target_os = "macos")]
     #[test]
     fn general_keeps_panel_and_dock_settings_separate() {
+        use crate::dockicon::Dock;
         let ctx = context();
         let settings = Settings::default();
         let mut dlg = OptionsDialog::new(&settings, std::path::Path::new("."), Vec::new());
-        // The tray panel's row is the 12th, the Dock's the 13th (then Send crash reports
-        // automatically, #2707), after Show the icon in the notification area (#2741).
-        let row = |k: f32| GENERAL_TOP + GENERAL_STEP * k + 6.0;
-        let (panel, dock) = (row(11.0), row(12.0));
+        Dock::Never.save(&mut dlg.s);
+        let panel = GENERAL_TOP + GENERAL_STEP * 11.0 + 6.0;
         frame(&ctx, Vec::new(), |ui| dlg.general(ui, Pos2::ZERO));
-        click(&ctx, pos2(36.0, dock), |ui| dlg.general(ui, Pos2::ZERO));
-        assert!(dlg.s.hide_dock_on_close);
-        assert!(dlg.s.tray_panel);
         click(&ctx, pos2(36.0, panel), |ui| dlg.general(ui, Pos2::ZERO));
         assert!(!dlg.s.tray_panel);
-        assert!(dlg.s.hide_dock_on_close);
-        dlg.s.close_to_tray = false;
-        click(&ctx, pos2(36.0, dock), |ui| dlg.general(ui, Pos2::ZERO));
-        assert!(dlg.s.hide_dock_on_close, "disabled while closing quits");
+        assert_eq!(Dock::of(&dlg.s), Dock::Never);
+        // Send crash reports automatically, 13 high, over the shortcut's box.
+        const { assert!(GENERAL_TOP + GENERAL_STEP * 12.0 + GENERAL_DOCK + 13.0 <= 258.0 + GENERAL_REST) }
     }
 
     /// #2741: Show the icon in the notification area, unticked: Minimize to the notification area

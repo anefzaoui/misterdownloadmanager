@@ -6616,26 +6616,28 @@ pub fn macos_is_active_and_visible() -> bool {
     }
 }
 
-/// A login item starts directly in the menu bar, without a Dock tile or a foreground launch.
+/// A start directly in the menu bar, without a Dock tile: a login item's, which stays in the
+/// background (`front` false), or that of an MDM that lives in the menu bar only (#2742).
 #[cfg(target_os = "macos")]
-pub fn login_event_loop_hook() -> eframe::EventLoopBuilderHook {
+pub fn accessory_event_loop_hook(front: bool) -> eframe::EventLoopBuilderHook {
     use egui_winit::winit::platform::macos::{ActivationPolicy, EventLoopBuilderExtMacOS};
 
-    Box::new(|builder| {
+    Box::new(move |builder| {
         builder
             .with_activation_policy(ActivationPolicy::Accessory)
-            .with_activate_ignoring_other_apps(false);
+            .with_activate_ignoring_other_apps(front);
     })
 }
 
 /// An accessory app can present windows and keep its status item while absent from the Dock.
+/// True when this changed it.
 #[cfg(target_os = "macos")]
-pub fn macos_show_in_dock(show: bool) {
+pub fn macos_show_in_dock(show: bool) -> bool {
     use objc2::MainThreadMarker;
     use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy as Policy};
 
     let Some(mtm) = MainThreadMarker::new() else {
-        return;
+        return false;
     };
     let app = NSApplication::sharedApplication(mtm);
     let policy = if show {
@@ -6643,8 +6645,86 @@ pub fn macos_show_in_dock(show: bool) {
     } else {
         Policy::Accessory
     };
-    if app.activationPolicy() != policy && !app.setActivationPolicy(policy) {
+    if app.activationPolicy() == policy {
+        return false;
+    }
+    let done = app.setActivationPolicy(policy);
+    if !done {
         tracing::warn!("macOS declined the Dock visibility change (show: {show})");
+    }
+    done
+}
+
+/// A window of MDM's with the keyboard (its address, only compared, never used).
+#[cfg(target_os = "macos")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct KeyWindow(usize);
+
+/// macOS: MDM's window with the keyboard; None while another app is the active one.
+#[cfg(target_os = "macos")]
+pub fn macos_key_window() -> Option<KeyWindow> {
+    let mtm = objc2::MainThreadMarker::new()?;
+    let app = objc2_app_kit::NSApplication::sharedApplication(mtm);
+    let key = app.isActive().then(|| app.keyWindow()).flatten()?;
+    Some(KeyWindow(objc2::rc::Retained::as_ptr(&key) as usize))
+}
+
+/// macOS: MDM in front again after [`macos_show_in_dock`] changed the Dock (macOS deactivates an
+/// app then), and `key` with the keyboard, or the main window when that one closed meanwhile.
+/// Nothing is asked while MDM is active with a window that has the keyboard.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+pub fn macos_refront(key: KeyWindow) {
+    if macos_key_window().is_some() {
+        return;
+    }
+    let Some(mtm) = objc2::MainThreadMarker::new() else {
+        return;
+    };
+    let mut windows = objc2_app_kit::NSApplication::sharedApplication(mtm)
+        .windows()
+        .to_vec();
+    windows.retain(|w| w.isVisible() && !w.isMiniaturized());
+    let main = crate::i18n::os_text(crate::MAIN_TITLE);
+    let target = windows
+        .iter()
+        .find(|w| objc2::rc::Retained::as_ptr(w) as usize == key.0)
+        .or_else(|| windows.iter().find(|w| w.title().to_string() == main));
+    // SAFETY: `ns_app` gives NSApp on the main thread only.
+    unsafe {
+        if let Some(app) = ns_app() {
+            activate_nsapp(app, true);
+        }
+    }
+    if let Some(w) = target {
+        w.makeKeyAndOrderFront(None);
+    }
+}
+
+/// macOS: the main window, just minimized, goes to the menu bar (#2742): off the Dock, and with
+/// none of MDM's other windows on screen MDM steps back, so the app used before gets the keyboard
+/// (as closing the window does, [`macos_hide_main_window`]).
+#[cfg(target_os = "macos")]
+pub fn macos_minimized_to_menu_bar() {
+    let Some(mtm) = objc2::MainThreadMarker::new() else {
+        return;
+    };
+    let app = objc2_app_kit::NSApplication::sharedApplication(mtm);
+    let titled = objc2_app_kit::NSWindowStyleMask::Titled;
+    let main = crate::i18n::os_text(crate::MAIN_TITLE);
+    let mut others = false;
+    for w in app.windows().to_vec() {
+        if !w.styleMask().contains(titled) {
+            continue;
+        }
+        if w.title().to_string() == main {
+            w.orderOut(None);
+        } else if w.isVisible() && !w.isMiniaturized() {
+            others = true;
+        }
+    }
+    if !others {
+        app.hide(None);
     }
 }
 

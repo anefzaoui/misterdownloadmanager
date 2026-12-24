@@ -5,7 +5,8 @@
 # its file checked against the server's (SHA-256), the automation API's answer about it, the
 # command line's own download (`--cli get`) checked the same way, pictures of the main window and
 # the progress window, MDM's log, and MDM quit with /exit, timed: once with only the main window,
-# once with a dialog open and the main window minimized (#1651).
+# once with a dialog open and the main window minimized (#1651). Then MDM in the menu bar only
+# (menubar.sh, #2742).
 #
 #   verify.sh <Mister Download Manager.app> <labserver program> <out folder>
 #
@@ -17,6 +18,7 @@ WORK="$HOME/Verify"
 rm -rf "$WORK"; mkdir -p "$WORK" "$OUT"
 MDM_EXE="$APP/Contents/MacOS/misterdownloadmanager"
 . "$(dirname "$0")/lib.sh"
+. "$(dirname "$0")/menubar.sh"
 sum="$OUT/verify.txt"; : >"$sum"
 failed=0
 check() { # <PASS|FAIL> <text>
@@ -123,6 +125,9 @@ elif [ -n "$see_through" ]; then
 else
   check PASS "every window with macOS's title bar is opaque ($(echo "$titled" | wc -l | tr -d ' ') windows: $(echo "$titled" | cut -d: -f1 | tr '\n' ' '))"
 fi
+
+# ---- MDM in the menu bar only (#2742).
+menubar_checks "$OUT/menubar"
 
 lab_stop
 cp -R "$DATA/logs" "$OUT/logs" 2>/dev/null

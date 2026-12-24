@@ -831,7 +831,7 @@ impl Progress {
                 if !close
                     && !self.minimized
                     && minimize_hides
-                    && ui.ctx().input(|i| i.viewport().minimized == Some(true))
+                    && crate::dockicon::minimized(ui.ctx())
                 {
                     return Action::Hide;
                 }

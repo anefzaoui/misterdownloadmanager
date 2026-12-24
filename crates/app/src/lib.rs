@@ -25,6 +25,7 @@ mod deleter;
 mod derive;
 mod dialogs;
 mod diskwatch;
+mod dockicon;
 mod dropread;
 mod droptarget;
 mod edition;
@@ -958,7 +959,10 @@ fn app() -> eframe::Result {
         renderer::Known::read(),
     );
     #[cfg(target_os = "macos")]
-    let menu_bar_only = start == Start::Session;
+    let at_session = start == Start::Session;
+    // The menu bar only (#2742): out of the Dock from the start, but in front as any start.
+    #[cfg(target_os = "macos")]
+    let menu_bar_only = at_session || dockicon::Dock::starts_out(&loaded.settings);
     let options = || eframe::NativeOptions {
         viewport: viewport.clone(),
         // Linux: X11 (XWayland) over Wayland when both are there, so menus open where clicked.
@@ -969,7 +973,7 @@ fn app() -> eframe::Result {
         #[cfg(windows)]
         event_loop_builder: Some(win32::event_loop_hook()),
         #[cfg(target_os = "macos")]
-        event_loop_builder: menu_bar_only.then(unix::login_event_loop_hook),
+        event_loop_builder: menu_bar_only.then(|| unix::accessory_event_loop_hook(!at_session)),
         ..Default::default()
     };
     let result = renderer::run(APP_ID, &plan, options, move |cc| {

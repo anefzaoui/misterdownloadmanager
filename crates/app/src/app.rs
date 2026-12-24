@@ -2553,6 +2553,9 @@ pub struct App {
     /// Windows: the window waits in the taskbar for want of the icon ([`TrayOwed`]).
     #[cfg_attr(not(windows), allow(dead_code))]
     tray_owed: TrayOwed,
+    /// Whether the Dock has MDM's icon (Options → General, #2742).
+    #[cfg(target_os = "macos")]
+    dock_icon: crate::dockicon::DockIcon,
     exiting: bool,
     /// Run without a window (`--headless`, #157): nothing is shown or asked; what arrives is
     /// added as the remote control adds it.
@@ -3796,6 +3799,8 @@ impl App {
             tray_wait_icon: None,
             tray_wait_checked: None,
             tray_owed: TrayOwed::No,
+            #[cfg(target_os = "macos")]
+            dock_icon: Default::default(),
             exiting: false,
             headless: false,
             confirm_delete: None,
@@ -8639,7 +8644,7 @@ impl App {
         self.tray_wait = None;
         self.tray_owed = TrayOwed::No;
         #[cfg(target_os = "macos")]
-        if self.hidden {
+        if self.hidden && !self.dock_icon.menu_bar_only() {
             crate::unix::macos_show_in_dock(true);
         }
         #[cfg(target_os = "linux")]
@@ -9161,11 +9166,12 @@ impl App {
         // Elsewhere: on the change to minimized (brought back, the window may still read
         // minimized for a frame or two). It is seen at the next frame the app runs; macOS doesn't
         // report it at all while running (egui#3494), so there Minimize stays in the Dock.
+        // An MDM in the menu bar only (#2742) asks AppKit itself: there it is seen.
         // A change to minimized is confirmed a moment later (`MinimizeWatch`): read just as the
         // window came back, it was stale, and hid the window again at once (#1405).
         #[cfg(not(windows))]
         let minimize = {
-            let minimized = ctx.input(|i| i.viewport().minimized == Some(true));
+            let minimized = crate::dockicon::minimized(ctx);
             let step = ctx.data_mut(|d| {
                 d.get_temp_mut_or_default::<MinimizeWatch>(minimize_watch())
                     .frame(wanted, minimized, Instant::now())
@@ -9182,21 +9188,31 @@ impl App {
             #[cfg(target_os = "linux")]
             crate::unix::withdraw_main_window();
             self.hidden = true;
+            #[cfg(target_os = "macos")]
+            if self.dock_icon.menu_bar_only() && !crate::offscreen() {
+                crate::unix::macos_minimized_to_menu_bar();
+            }
+        }
+        // macOS: the Dock icon as the user chose (#1125, #2742), while the menu bar shows MDM's
+        // icon, the way back. A start at login begins without it (no Dock tile bouncing as the
+        // session opens) and gets it here once the menu bar answered.
+        #[cfg(target_os = "macos")]
+        {
+            let icon = self
+                .tray
+                .as_ref()
+                .map_or(crate::tray::Icon::Gone, |t| t.icon());
+            self.dock_icon.tick(
+                ctx,
+                &self.settings,
+                icon,
+                self.hidden,
+                self.tray_wait.is_some(),
+            );
         }
         // Hidden, the window gets no paint messages: keep the clock (queues, scheduler,
         // download limits) running.
         if self.hidden {
-            // macOS, hidden: the Dock icon shows (#1125) unless the user asked to hide it and the
-            // menu bar shows MDM's icon, the way back. A start at login begins without it (no
-            // Dock tile bouncing as the session opens) and gets it here once the menu bar answered.
-            #[cfg(target_os = "macos")]
-            if self.tray_wait.is_none() {
-                let icon_there = self
-                    .tray
-                    .as_ref()
-                    .is_some_and(|t| t.icon() == crate::tray::Icon::There);
-                crate::unix::macos_show_in_dock(!(self.settings.hide_dock_on_close && icon_there));
-            }
             ctx.request_repaint_after(self.hidden_tick());
         }
     }

@@ -478,6 +478,7 @@ pub const NAMES: &[(&str, &str, How)] = &[
         crate::i18n::mark("Hide the Dock icon when closing the main window"),
         How::Plain,
     ),
+    ("menu_bar_only", crate::dockicon::MENU_BAR_ONLY, How::Plain),
     (
         "tray_panel",
         crate::i18n::mark("Show downloads when the notification area icon is clicked"),

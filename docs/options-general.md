@@ -91,7 +91,24 @@ It is on in a new copy of MDM; a copy set up before the panel existed keeps its 
 
 ## Hide the Dock icon on a Mac {#hide-dock-icon}
 
-**Hide the Dock icon when closing the main window** (macOS only) hides MDM's Dock icon while it keeps downloading in the menu bar. Off by default. It needs **Keep running when closing the window**; reopening the main window brings its Dock icon back.
+On macOS, the list under the checkboxes says when MDM's icon is in the Dock:
+
+| Choice | What it does |
+|---|---|
+| **Keep the icon in the Dock** | The icon is there while MDM runs, as for most Mac apps. The default. |
+| **Hide the Dock icon when closing the main window** | Closing the main window takes the icon away, and MDM goes on in the menu bar. Opening the window brings the icon back. It needs **Keep running when closing the window**. |
+| **Menu bar only: not in the Dock or Cmd+Tab** | No Dock icon at all, with the window open or closed. MDM's icon in the menu bar opens it. |
+
+The choice works as soon as you click **OK**, without a restart.
+
+With **Menu bar only**:
+
+- macOS leaves MDM out of **Cmd+Tab**, as it does every app without a Dock icon. MDM's windows still open in front and take the keyboard.
+- With **Minimize to the notification area** on, minimizing the main window or a download's progress window hides it in the menu bar instead of the Dock. Click MDM's icon there to open the main window; right-click it and choose a download to open its progress window.
+- If you can't see the icon (a full menu bar hides some behind a MacBook's notch), start MDM again from Applications or Spotlight: its window comes back.
+- If macOS gives the icon no place in the menu bar, the Dock icon comes back by itself.
+
+The list is greyed while **Show the icon in the notification area** is unticked: the Dock icon then stays, so there is always a way back to MDM.
 
 ## Send crash reports by themselves {#crash-reports}
 
