@@ -2727,9 +2727,8 @@ struct Ctx {
     /// The address whose copy is known to be the download's file (`Ctx::vouched`).
     vouched: Mutex<Vouched>,
     /// The comparison of what is on disk with a new address's copy (`compare_kept`), one at a
-    /// time: the target's generation and the pieces left, so a connection that takes it over
-    /// after a failure goes on where it stopped. None: none under way.
-    comparing: tokio::sync::Mutex<Option<(u64, Vec<(u64, u64)>)>>,
+    /// time. None: none under way.
+    comparing: tokio::sync::Mutex<Option<Comparing>>,
     /// The bytes it has compared: a connection that failed since they grew did get on.
     compared: std::sync::atomic::AtomicU64,
     /// One comparison of another copy with the download's at a time (`vet_copy`,
@@ -2755,6 +2754,15 @@ struct Ctx {
     /// shared storage), and what the server sent meanwhile is read in a burst: its pace counts
     /// from here (`receive`), over the time those bytes took to come (#2547).
     probe_answered: Option<std::time::Instant>,
+}
+
+/// How far a comparison with a new address (`compare_kept`) got: a connection that takes it over
+/// after a failure goes on there.
+struct Comparing {
+    /// The target's generation.
+    generation: u64,
+    /// The pieces left, the next one last.
+    left: Vec<(u64, u64)>,
 }
 
 /// Which of the download's addresses is known to give the file its bytes on disk are of.
@@ -7763,7 +7771,7 @@ async fn compare_kept(ctx: &Ctx, target: &Target) -> Result<(), Error> {
     }
     let host = target.url.host_str().unwrap_or("?");
     let mut left = match comparing.take() {
-        Some((generation, left)) if generation == target.generation => left,
+        Some(c) if c.generation == target.generation => c.left,
         _ => {
             let saved = ctx.shared.with_planner(|p| p.save());
             let mut pieces = crate::kept::pieces(&saved, ctx.opts.cap());
@@ -7818,7 +7826,12 @@ async fn compare_kept(ctx: &Ctx, target: &Target) -> Result<(), Error> {
         // Nothing of this comparison stays: another copy met at this address later
         // (`other_server_copy`) is compared from the start.
         Ok(()) => ctx.vouch(target, &at),
-        Err(_) => *comparing = Some((target.generation, left)),
+        Err(_) => {
+            *comparing = Some(Comparing {
+                generation: target.generation,
+                left,
+            })
+        }
     }
     result
 }
