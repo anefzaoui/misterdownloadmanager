@@ -128,5 +128,6 @@ lab_stop
 cp -R "$DATA/logs" "$OUT/logs" 2>/dev/null
 ls "$DATA"/*.log >/dev/null 2>&1 && cp "$DATA"/*.log "$OUT/"
 rm -rf "$DL" "$WORK/cli"
+bash "$(dirname "$0")/bugs-2735.sh" "$APP" "$LABSRV" "$OUT/bugs-2735" || failed=1
 echo; cat "$sum"
 exit $failed
