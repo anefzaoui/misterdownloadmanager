@@ -1385,11 +1385,7 @@ unsafe fn size_to_client_with_excess(
     client: [i32; 2],
     excess: [i32; 2],
 ) {
-    use windows_sys::Win32::UI::WindowsAndMessaging::{
-        GetClientRect, GetWindowRect, IsIconic, IsZoomed,
-    };
-    // SAFETY: (the caller's) our own window, on its thread; the rectangles are locals written
-    // during the calls.
+    // SAFETY: (the caller's) our own window, on its thread; the rectangle is a local.
     unsafe {
         let mut rc = RECT {
             left: 0,
@@ -1407,6 +1403,23 @@ unsafe fn size_to_client_with_excess(
             (rc.bottom - rc.top - excess[1]).max(1),
             SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE,
         );
+        correct_client(hwnd, client);
+    }
+}
+
+/// Our window `hwnd` made larger or smaller by what its client, as it is now, is short of or over
+/// `client` pixels: measured, whatever frame it has. Not while minimized or maximized, whose
+/// client isn't the window's own size.
+///
+/// # Safety
+/// `hwnd` is a window of this thread.
+unsafe fn correct_client(hwnd: HWND, client: [i32; 2]) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetClientRect, GetWindowRect, IsIconic, IsZoomed,
+    };
+    // SAFETY: (the caller's) our own window, on its thread; the rectangles are locals written
+    // during the calls.
+    unsafe {
         if IsIconic(hwnd) != 0 || IsZoomed(hwnd) != 0 {
             return;
         }
@@ -2470,9 +2483,9 @@ fn apply_frame(hwnd: HWND, f: &crate::chromeapply::FrameApply) {
 /// The frame of our window `hwnd` measured again, its widths changed (another theme's, or
 /// composition turned on or off). A resizable window's is taken out of its client
 /// ([`sizable_client`]): the window is made larger or smaller by what changed, so its client
-/// stays as it was. The theme's frame is asked for
-/// once the window has its first one ([`PLAIN_BORDER`]), and a dialog opened a few pixels short
-/// of its layout, more with a theme of wider rings (#2733). Maximized or minimized, the size
+/// stays as it was. The theme's frame is asked for once the window has its first one
+/// ([`PLAIN_BORDER`]), and a dialog opened a few pixels short of its layout, more with a theme of
+/// wider rings (#2733). Maximized or minimized, the size
 /// isn't the window's own and stays the system's; the main window keeps the place and size the
 /// person gave it (it has no layout to fit); the other windows' frame is their styles'.
 ///
@@ -2508,6 +2521,10 @@ unsafe fn measure_frame_again(hwnd: HWND) {
             size[1],
             SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | keep,
         );
+        // Measured, where the frame isn't the one worked out above.
+        if own_size {
+            correct_client(hwnd, [c.right, c.bottom]);
+        }
     }
 }
 
