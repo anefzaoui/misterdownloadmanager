@@ -65,6 +65,7 @@ impl Early {
 /// `sealed` came: given back when the app runs, else kept until [`ready`]. A link starts MDM when
 /// it is closed, and comes before the data folder is known (the connected browsers would read as
 /// none), the log has begun and the language is set.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 pub(crate) fn came(sealed: &str) -> Option<String> {
     EARLY.lock().unwrap_or_else(|e| e.into_inner()).came(sealed)
 }
