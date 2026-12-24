@@ -7643,11 +7643,46 @@ pub fn minimize(ctx: &egui::Context, hwnd: Option<isize>) {
     ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
 }
 
+/// Whether `viewport`'s window, asked to come to the front, is taken off the screen and shown
+/// again to get there: in MDM's own Wayland windows on a desktop with a dock or a taskbar. A
+/// Wayland program can't bring its minimized window back nor put a window in front (winit does
+/// nothing for either) and isn't told whether it is minimized; a window that comes new on the
+/// screen is shown. Not the window with the keyboard, which is in front already, and once for
+/// several calls in a row (the window has no keyboard yet).
+pub fn comes_back_anew(ctx: &egui::Context, viewport: ViewportId) -> bool {
+    let _ = (ctx, viewport);
+    false
+}
+
+/// Whether a minimized window can't be brought back by MDM ([`comes_back_anew`]).
+#[cfg_attr(not(test), allow(dead_code))]
+fn stays_minimized() -> bool {
+    #[cfg(test)]
+    if let Some(stays) = TEST_STAYS_MINIMIZED.get() {
+        return stays;
+    }
+    #[cfg(target_os = "linux")]
+    return !crate::unix::can_hide_main_window();
+    #[cfg(not(target_os = "linux"))]
+    false
+}
+
+#[cfg(test)]
+thread_local! {
+    /// [`stays_minimized`], as a test says.
+    pub(crate) static TEST_STAYS_MINIMIZED: std::cell::Cell<Option<bool>> =
+        const { std::cell::Cell::new(None) };
+}
+
 /// Select the file in Explorer (Finder, the Linux file manager). A file that is gone: its
 /// folder, if that is still there.
 /// Bring an open window to the front (and back from the taskbar): asked for again, it came
 /// to nothing while it sat behind the main window.
 pub fn raise(ctx: &egui::Context, viewport: ViewportId) {
+    if comes_back_anew(ctx, viewport) {
+        ctx.send_viewport_cmd_to(viewport, egui::ViewportCommand::Visible(false));
+        ctx.send_viewport_cmd_to(viewport, egui::ViewportCommand::Visible(true));
+    }
     ctx.send_viewport_cmd_to(viewport, egui::ViewportCommand::Minimized(false));
     // Off-screen test runs never take the focus (lib.rs `offscreen`), as the other paths here.
     if !crate::offscreen() {

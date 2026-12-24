@@ -8653,6 +8653,9 @@ impl App {
             d.get_temp_mut_or_default::<MinimizeWatch>(minimize_watch())
                 .shown();
         });
+        if crate::dialogs::comes_back_anew(ctx, egui::ViewportId::ROOT) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+        }
         ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
         ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
         // X11 and XWayland: the window manager forgot the window was maximized when it was taken
@@ -33733,6 +33736,73 @@ mod layout_tests {
         assert_eq!(frame_origin(client, client, None), pos2(66.0, 106.0));
         // No frame of the window manager's (a theme that draws its own title bar): the same place.
         assert_eq!(frame_origin(first, first, Some(vec2(0.0, 0.0))), first);
+    }
+}
+
+/// #2734: MDM's own Wayland windows on a desktop with a dock or a taskbar.
+#[cfg(test)]
+mod show_minimized_on_wayland_tests {
+    use super::*;
+    use crate::dialogs::{TEST_STAYS_MINIMIZED, dialog_viewport, raise};
+    use egui::ViewportCommand::Visible;
+
+    /// What `viewport`'s window is told about being on the screen when `ask` runs in a frame,
+    /// with the keyboard in it or not.
+    fn told(viewport: egui::ViewportId, focused: bool, ask: impl Fn(&egui::Context)) -> Vec<bool> {
+        let ctx = egui::Context::default();
+        ctx.set_embed_viewports(false);
+        let mut raw = egui::RawInput::default();
+        raw.viewports.entry(viewport).or_default().focused = Some(focused);
+        let mut out = ctx.run_ui(raw, |ui| {
+            let ctx = ui.ctx().clone();
+            if viewport != egui::ViewportId::ROOT {
+                let shown = egui::ViewportBuilder::default();
+                ctx.show_viewport_deferred(viewport, shown, |_, _| {});
+            }
+            ask(&ctx);
+        });
+        out.textures_delta.clear();
+        let commands = &out.viewport_output[&viewport].commands;
+        commands
+            .iter()
+            .filter_map(|c| match c {
+                Visible(on) => Some(*on),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_minimized_window_asked_for_is_shown_as_a_new_one() {
+        let loaded = store::Loaded {
+            next_id: 1,
+            items: Vec::new(),
+            columns: None,
+            settings: Settings::default(),
+            queues: Vec::new(),
+        };
+        let app = TestApp::new(TestRuntime::idle(), loaded, crate::Start::Shown);
+        let app = std::cell::RefCell::new(app);
+        let main = |focused| {
+            told(egui::ViewportId::ROOT, focused, |ctx| {
+                // Asked twice in a row, as `/show` does.
+                app.borrow_mut().show_window(ctx);
+                app.borrow_mut().show_window(ctx);
+            })
+        };
+        let options = dialog_viewport("options");
+        let dialog = |focused| told(options, focused, |ctx| raise(ctx, options));
+        TEST_STAYS_MINIMIZED.set(Some(true));
+        assert_eq!(main(false), [false, true, true]);
+        assert_eq!(dialog(false), [false, true]);
+        // In front already: left alone.
+        assert_eq!(main(true), [true, true]);
+        assert!(dialog(true).is_empty());
+        // Where a minimized window can be brought back: as before.
+        TEST_STAYS_MINIMIZED.set(Some(false));
+        assert_eq!(main(false), [true, true]);
+        assert!(dialog(false).is_empty());
+        TEST_STAYS_MINIMIZED.set(None);
     }
 }
 
