@@ -8,6 +8,7 @@
 //   mactool click <x> <y> [right]    a click at that point (screen points, top left 0,0)
 //   mactool move <x> <y>             the pointer there
 //   mactool drag <x> <y> <x2> <y2>   the left button held from one point to the other
+//   mactool hold <x> <y> <seconds>    the left button held at that point for so long
 //   mactool work                     the main screen without its menu bar and Dock: x y w h
 //   mactool cover <seconds>          an app of its own in front, its window over the whole screen
 //   mactool key <code> [cmd]         a key press (virtual key code: 53 Escape, 36 Return)
@@ -124,6 +125,19 @@ func drag(_ from: CGPoint, _ to: CGPoint) {
     mouse(.leftMouseUp, to)
 }
 
+func hold(_ x: Double, _ y: Double, _ seconds: Double) {
+    let p = CGPoint(x: x, y: y)
+    let src = CGEventSource(stateID: .hidSystemState)
+    func mouse(_ type: CGEventType) {
+        post(CGEvent(mouseEventSource: src, mouseType: type, mouseCursorPosition: p, mouseButton: .left))
+    }
+    mouse(.mouseMoved)
+    usleep(200_000)
+    mouse(.leftMouseDown)
+    usleep(UInt32(seconds * 1_000_000))
+    mouse(.leftMouseUp)
+}
+
 // The screen with the menu bar is the first one; AppKit counts from its bottom.
 func work() {
     guard let s = NSScreen.screens.first else { return }
@@ -193,6 +207,8 @@ case "move":
     move(Double(arg(2)) ?? 0, Double(arg(3)) ?? 0)
 case "drag":
     drag(CGPoint(x: Double(arg(2)) ?? 0, y: Double(arg(3)) ?? 0), CGPoint(x: Double(arg(4)) ?? 0, y: Double(arg(5)) ?? 0))
+case "hold":
+    hold(Double(arg(2)) ?? 0, Double(arg(3)) ?? 0, Double(arg(4)) ?? 1)
 case "work":
     work()
 case "cover":
@@ -210,6 +226,6 @@ case "activate":
 case "appearance":
     appearance(dark: arg(2) == "dark")
 default:
-    say("mactool displays | mode <w> <h> <pixel w> | windows [pid] | click <x> <y> [right] | move <x> <y> | drag <x> <y> <x2> <y2> | work | cover <seconds> | key <code> [cmd] | access | activate <pid> | appearance <dark|light>")
+    say("mactool displays | mode <w> <h> <pixel w> | windows [pid] | click <x> <y> [right] | move <x> <y> | drag <x> <y> <x2> <y2> | hold <x> <y> <seconds> | work | cover <seconds> | key <code> [cmd] | access | activate <pid> | appearance <dark|light>")
     exit(2)
 }
