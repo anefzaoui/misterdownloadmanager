@@ -30,6 +30,9 @@
 //! A stream's pieces (mdm-tools' `pieces`, #1289) use it through [`Connection`] once a piece was
 //! refused as a program's ([`refuses_programs`]).
 //!
+//! With `Options::old_tls` (#3323) it is no browser's connection: MDM's own requests, under the
+//! download's own name, over the TLS suites of older servers, which rustls leaves out.
+//!
 //! Built with the `browser-connection` feature (on by default; BoringSSL needs CMake, a C
 //! compiler, libclang and, on Windows, NASM to build). Without it, `AVAILABLE` is false and the
 //! bot check's refusal stands.
@@ -81,6 +84,8 @@ pub(crate) struct Browser {
     /// The site rules' headers (`Options::rule_headers`): each request's are its address's.
     #[cfg_attr(not(feature = "browser-connection"), allow(dead_code))]
     rules: Option<crate::ruleheaders::RuleHeaders>,
+    /// Not as a browser: with the older TLS suites (`Options::old_tls`).
+    pub(crate) old_tls: bool,
 }
 
 /// One connection of a [`Browser`], taken for one request and its answer: the lowest number no
@@ -181,6 +186,7 @@ impl Browser {
                 in_use: Default::default(),
                 jar: opts.cookie_jar.clone(),
                 rules: opts.rule_headers.clone(),
+                old_tls: opts.old_tls,
             })
         }
         #[cfg(not(feature = "browser-connection"))]
@@ -377,6 +383,16 @@ mod imp {
     /// How long an idle connection is kept (as the download client's).
     const POOL_IDLE: std::time::Duration = std::time::Duration::from_secs(15);
 
+    /// The TLS 1.2 suites of an [`Options::old_tls`] connection: today's first, then those
+    /// browsers still offer for older servers and rustls doesn't have (CBC, and RSA key exchange:
+    /// all a Windows Server up to 2012 R2 has for an RSA certificate). Nothing browsers gave up
+    /// (RC4, 3DES), and the certificate is checked as ever.
+    const OLD_SUITES: &str = "ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:\
+        ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:\
+        ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:\
+        ECDHE-ECDSA-AES128-SHA:ECDHE-RSA-AES128-SHA:ECDHE-ECDSA-AES256-SHA:ECDHE-RSA-AES256-SHA:\
+        AES128-GCM-SHA256:AES256-GCM-SHA384:AES128-SHA:AES256-SHA";
+
     /// The client, and whether its connections stay on this computer (unbound).
     pub(super) fn client(
         opts: &Options,
@@ -387,8 +403,17 @@ mod imp {
         net::check_url(route, url)?;
         let port = url.port_or_known_default().unwrap_or(443);
         let (proxy, through_local_proxy) = proxy_for(opts, url)?;
-        let mut b = wreq::Client::builder()
-            .emulation(emulation_for(agent))
+        let b = wreq::Client::builder();
+        let b = match opts.old_tls {
+            true => b.http1_only().tls_options(
+                wreq::tls::TlsOptions::builder()
+                    .min_tls_version(wreq::tls::TlsVersion::TLS_1_2)
+                    .cipher_list(OLD_SUITES)
+                    .build(),
+            ),
+            false => b.emulation(emulation_for(agent)),
+        };
+        let mut b = b
             // Followed in `get`, where credentials are scoped as everywhere in MDM.
             .redirect(wreq::redirect::Policy::none())
             .connect_timeout(opts.connect_timeout)

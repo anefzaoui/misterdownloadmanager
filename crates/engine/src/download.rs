@@ -182,6 +182,10 @@ pub struct Options {
     /// 403 over the other one (#1660, a link signed for one family's address). The download's
     /// own: every client it makes follows it, and no other download does. Set by the engine.
     pub family: Vec<(String, bool)>,
+    /// The server has none of the TLS suites of MDM's own connection (#3323): the download's
+    /// connections offer the older ones browsers still do (`browserlike`), under its own name as
+    /// ever. Set by the engine, once the server refused the first.
+    pub old_tls: bool,
     /// Options → Connection → DNS: who answers the names (#36).
     pub dns: crate::dns::DnsChoice,
     /// Options → Proxy / Socks → Network adapter (#35): the adapter every connection goes
@@ -355,6 +359,7 @@ impl Default for Options {
             verify_overlap: 64,
             hosts: Vec::new(),
             family: Vec::new(),
+            old_tls: false,
             dns: Default::default(),
             route: Default::default(),
             unlocker: None,
@@ -1905,6 +1910,26 @@ async fn probe_kept_with(
                         }
                         None => return Err(e),
                     },
+                }
+            }
+            // #3323: a server with older TLS suites only.
+            Err(e)
+                if no_shared_suite(&e, &asked_at)
+                    && crate::browserlike::AVAILABLE
+                    && unlocked.is_none()
+                    && opts.post.is_none() =>
+            {
+                let old = Options {
+                    old_tls: true,
+                    ..opts.clone()
+                };
+                match browser_ask(&old, &asked_at, &asked_with, expects, cancel).await {
+                    Ok((b, (head, body, headers, took), switch)) => {
+                        family = switch;
+                        (head, body, Some(b), headers, took)
+                    }
+                    Err(other @ (Error::Cancelled | Error::Adapter(_))) => return Err(other),
+                    Err(_) => return Err(e),
                 }
             }
             Err(e) => return Err(enrich_cert(e, &seen)),
@@ -3770,6 +3795,21 @@ async fn run_fresh(
                         Err(e) => return Err(enrich_cert(e, &seen)),
                     }
                 }
+                // #3323: a server with older TLS suites only.
+                Err(e)
+                    if no_shared_suite(&e, &target)
+                        && unlocked.is_none()
+                        && opts.post.is_none() =>
+                {
+                    opts.old_tls = true;
+                    let (b, head, body, headers, ttfb, switch) =
+                        browser_first(&opts, &target, &asked, e, expects, shared, cancel).await?;
+                    if let Some(switch) = switch {
+                        switch.keep(&mut opts);
+                    }
+                    browser = Some(b);
+                    (as_get, client0, (head, body), headers, ttfb)
+                }
                 Err(e) => return Err(enrich_cert(e, &seen)),
             }
         }
@@ -3932,6 +3972,7 @@ async fn run_fresh(
         saved.asked_as_mdm = asked_as_mdm;
         saved.asked_as_own = asked_own;
         saved.browser_like = browser.is_some();
+        saved.old_tls = browser.as_ref().is_some_and(|b| b.old_tls);
         saved.ipv4 = final_url.host_str().and_then(|h| opts.family_of(h));
         saved.request_cap = opts.cap();
         let ctx = Arc::new(Ctx {
@@ -4376,7 +4417,9 @@ async fn run_resume(
     // it, at the address it had (MDM's own connection would be refused); its first connection
     // asks for its part before the others follow (`wait_for_ranges`).
     // So does one whose site rule asks for it (#1778).
+    // And one whose server has older TLS suites only (#3323), as itself.
     let browser_like = saved.browser_like || opts.browser_first && opts.post.is_none();
+    opts.old_tls = saved.old_tls;
     let browser = match browser_like && crate::browserlike::AVAILABLE {
         true => Some(Arc::new(crate::browserlike::Browser::new(
             &opts,
@@ -4386,7 +4429,9 @@ async fn run_resume(
         false => None,
     };
     if browser.is_some() {
-        shared.event(if saved.browser_like {
+        shared.event(if saved.old_tls {
+            "Going on with older TLS suites, as its server needed before"
+        } else if saved.browser_like {
             "Going on the way a browser connects, as the site's bot check asked"
         } else {
             "Going on the way a browser connects, as its site rule says"
@@ -5891,6 +5936,31 @@ fn cut_off(e: &Error) -> bool {
             || failure.cause.as_deref() == Some("connection closed before message completed"))
 }
 
+/// The server ended the secure connection's handshake before its certificate was looked at (it
+/// reset or closed the connection, or named no reason but the handshake): what one that shares no
+/// TLS suite with MDM's own connection does (#3323: Windows Server up to 2012 R2, whose suites for
+/// an RSA certificate rustls doesn't have). `target`: the address asked.
+fn no_shared_suite(e: &Error, target: &Url) -> bool {
+    use crate::fault::Fault;
+    use rustls::AlertDescription::{HandshakeFailure, InsufficientSecurity};
+    let Error::Http(h) = e else {
+        return false;
+    };
+    if !h.is_connect() || h.url().unwrap_or(target).scheme() != "https" {
+        return false;
+    }
+    match crate::fault::of_causes(&**h) {
+        Fault::Reset | Fault::CutShort => true,
+        Fault::Secure => crate::fault::tls_error(&**h).is_some_and(|e| {
+            matches!(
+                e,
+                rustls::Error::AlertReceived(HandshakeFailure | InsufficientSecurity)
+            )
+        }),
+        _ => false,
+    }
+}
+
 /// The piece a server that serves its file only in bounded ranges is asked for at a time
 /// (#2996): as large as yt-dlp's usual `http_chunk_size`, well below the sizes such servers
 /// refuse (Bilibili's Akamai mirrors took 50 MB and refused 200 MB).
@@ -5933,7 +6003,8 @@ fn speaking_own(opts: &Options, own: String) -> Options {
 /// (`crate::browserlike`), at the same address with the same headers, once, its answer checked
 /// as the first one is. When that fails too, `refused` is what is told (the error users know,
 /// with its way out: the browser), the reason in the event log. With the answer, the connection
-/// the download goes on with.
+/// the download goes on with. With `Options::old_tls`, the same for a server that shares no TLS
+/// suite with MDM's own connection (`no_shared_suite`, #3323).
 async fn browser_first(
     opts: &Options,
     url: &Url,
@@ -5957,14 +6028,16 @@ async fn browser_first(
         return Err(refused);
     }
     let host = url.host_str().unwrap_or("?");
-    shared.event(format!(
-        "{host}: {refused}; asking once more the way a browser connects"
-    ));
+    let way = match opts.old_tls {
+        true => "with older TLS suites",
+        false => "the way a browser connects",
+    };
+    shared.event(format!("{host}: {refused}; asking once more {way}"));
     let (b, asked, switch) = match browser_ask(opts, url, headers, expects, cancel).await {
         Ok(got) => got,
         Err(e @ (Error::Cancelled | Error::Adapter(_))) => return Err(e),
         Err(e) => {
-            shared.event(format!("{host}, asked the way a browser connects: {e}"));
+            shared.event(format!("{host}, asked {way}: {e}"));
             return Err(refused);
         }
     };
@@ -5972,9 +6045,10 @@ async fn browser_first(
     if let Some(switch) = &switch {
         shared.event(switch.said());
     }
-    shared.event(format!(
-        "{host}: the browser-like connection got through; downloading on it"
-    ));
+    shared.event(match opts.old_tls {
+        true => format!("{host}: connected with older TLS suites; downloading so"),
+        false => format!("{host}: the browser-like connection got through; downloading on it"),
+    });
     Ok((b, head, body, headers, took, switch))
 }
 
