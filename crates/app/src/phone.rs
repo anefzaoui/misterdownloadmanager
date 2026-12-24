@@ -4374,4 +4374,56 @@ mod page_stack_tests {
             pass(&ctx, &mut app, vec![]);
         }
     }
+
+    /// The bottom of `text` where it is drawn in `out` (all its lines).
+    fn text_bottom(out: &egui::FullOutput, text: &str) -> f32 {
+        out.shapes
+            .iter()
+            .find_map(|s| match &s.shape {
+                egui::Shape::Text(t) if t.galley.text() == text => {
+                    Some(t.pos.y + t.galley.rect.max.y)
+                }
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("{text:?} isn't drawn"))
+    }
+
+    /// Home with nothing left to download: the card is as tall as its text and its button, on a
+    /// wide window and on one so narrow that the text takes more lines, as a long language or a
+    /// large font makes it (German and Chinese ran under Add link, #2736).
+    #[test]
+    fn the_idle_cards_text_ends_above_its_button() {
+        for width in [400.0, 220.0, 160.0] {
+            let ctx = egui::Context::default();
+            let mut app = app();
+            let full = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(width, 800.0));
+            let mut chosen = None;
+            let mut out = None;
+            for _ in 0..2 {
+                let input = egui::RawInput {
+                    screen_rect: Some(full),
+                    ..Default::default()
+                };
+                let mut o = ctx.run_ui(input, |ui| app.phone_home(ui, full, &mut chosen));
+                o.textures_delta.clear();
+                out = Some(o);
+            }
+            let out = out.unwrap();
+            let button = ctx
+                .read_response(egui::Id::unique("phone-home-add"))
+                .expect("Add link isn't there")
+                .rect;
+            let title = text_bottom(&out, crate::i18n::t("Everything is downloaded"));
+            let sub = text_bottom(
+                &out,
+                crate::i18n::t("Add a link to start another download."),
+            );
+            assert!(
+                title < button.min.y && sub < button.min.y,
+                "{width} wide: the title ends at {title}, the line under it at {sub}, \
+                 the button starts at {}",
+                button.min.y
+            );
+        }
+    }
 }
