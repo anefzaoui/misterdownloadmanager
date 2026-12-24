@@ -22,7 +22,7 @@ object AddOnLink {
      */
     fun sealed(action: String?, address: String?): String? {
         if (action != VIEW || address == null) return null
-        if (!address.substringBefore(':').equals(SCHEME, ignoreCase = true)) return null
+        if (!address.startsWith("$SCHEME:", ignoreCase = true)) return null
         val text = address.removePrefix(START)
         val whole = text.length in 1..MAX && text.all { it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' || it == '-' || it == '_' }
         return if (whole) text else ""
