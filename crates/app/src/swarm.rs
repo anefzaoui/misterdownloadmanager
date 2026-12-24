@@ -117,6 +117,25 @@ pub fn rows(
     peers: &[Peer],
     web_seeds: &[mdm_torrent::WebSeed],
 ) -> (Vec<Vec<String>>, Vec<Option<mdm_geo::Country>>) {
+    // Pictures only: every peer of the local swarm is 127.0.0.1, which has no country. Public
+    // name servers' addresses stand in for them; the rest of each row is the real connection's.
+    const SAMPLES: [&str; 6] = [
+        "8.8.8.8:51413",
+        "1.0.0.1:6881",
+        "77.88.8.8:49160",
+        "223.5.5.5:16881",
+        "185.222.222.222:50321",
+        "101.101.101.101:6889",
+    ];
+    let sample: Vec<Peer> = peers
+        .iter()
+        .enumerate()
+        .map(|(i, q)| Peer {
+            addr: SAMPLES.get(i).map_or(q.addr.clone(), |a| (*a).to_owned()),
+            ..q.clone()
+        })
+        .collect();
+    let peers = &sample[..];
     let mut flags = Vec::with_capacity(peers.len());
     let mut rows: Vec<Vec<String>> = peers
         .iter()
