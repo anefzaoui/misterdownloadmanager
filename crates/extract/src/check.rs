@@ -257,6 +257,9 @@ fn read_said(code: Option<i32>, errors: &str) -> Said {
             None if l.contains("headers error")
                 || l.contains("unexpected end")
                 || l.contains("cannot open")
+                || l.contains("can not open")
+                || l.contains("unavailable")
+                || l.contains("unconfirmed start")
                 || l.contains("is not archive")
                 || l.contains("data error")
                 || l.contains("crc failed") =>
@@ -306,9 +309,18 @@ struct ZipFound {
     /// Every entry's range is its own (no two at one place, all inside the file): the ranges
     /// can be trusted.
     placed: bool,
+    /// The entries fill the file up to its directory, which so leaves none of them out.
+    #[cfg_attr(not(test), allow(dead_code))]
+    filled: bool,
 }
 
 impl ZipFound {
+    /// Every file in it read back with its CRC, and none is left out of its directory.
+    #[cfg(test)]
+    fn reads_whole(&self) -> bool {
+        self.bad.is_empty() && !self.encrypted && !self.unread && self.placed && self.filled
+    }
+
     /// Without 7-Zip: its verdict. Damage found is damage; none found is whole only when every
     /// entry was checked.
     fn verdict(self, split: bool) -> Result<Verdict, Error> {
@@ -440,6 +452,8 @@ fn read_zip<R: Read + Seek>(
         }
         range[*i] = (*start, end);
     }
+    // Where each entry's data ends, as its local header places it.
+    let mut ends = vec![0u64; zip.len()];
     let total: u64 = (0..zip.len())
         .filter_map(|i| zip.by_index_data(i).ok().map(|e| e.compressed_size()))
         .sum::<u64>()
@@ -493,6 +507,7 @@ fn read_zip<R: Read + Seek>(
                 continue;
             }
         };
+        ends[i] = entry.data_start().unwrap_or(0).saturating_add(csize);
         // Read to its end: the reader checks the CRC there.
         let ok = loop {
             if cancel.is_some_and(|c| c.load(Ordering::Relaxed)) {
@@ -521,6 +536,13 @@ fn read_zip<R: Read + Seek>(
             p.store(((done.min(total) * 1000) / total) as u32, Ordering::Relaxed);
         }
     }
+    // Between two entries only a data descriptor (24 bytes at most); an entry the directory
+    // leaves out takes more (its header alone is 30).
+    found.filled = starts.first().is_some_and(|(s, _)| *s == 0)
+        && starts.iter().enumerate().all(|(k, (_, i))| {
+            let next = starts.get(k + 1).map_or(dir, |(s, _)| *s);
+            next.checked_sub(ends[*i]).is_some_and(|gap| gap <= 24)
+        });
     Ok(found)
 }
 
@@ -592,6 +614,101 @@ mod tests {
             Said::CantTest(_)
         ));
         assert!(matches!(read_said(None, ""), Said::CantTest(_)));
+    }
+
+    /// #3448: 7-Zip that couldn't open the file (its words, then the system's, in the system's
+    /// language) didn't test it; a file that opens and is no archive is still damaged.
+    #[test]
+    fn a_file_seven_zip_cant_open_is_not_damaged() {
+        for said in [
+            "\nERROR: C:\\d\\g.zip\nCannot open the file as archive\nThe process cannot access the file because it is being used by another process.\n",
+            "\nERROR: C:\\d\\g.zip\nCannot open the file as archive\nDer Prozess kann nicht auf die Datei zugreifen.\n",
+            "\nERROR: The system cannot find the file specified.\nC:\\d\\g.zip\n\n\nSystem ERROR:\nThe system cannot find the file specified.\n",
+        ] {
+            let r = read_said(Some(2), said);
+            assert!(matches!(r, Said::CantTest(_)), "{r:?}");
+        }
+        for said in [
+            "\nERROR: C:\\d\\g.rar\nCannot open the file as archive\n",
+            "\nERROR: C:\\d\\g.zip\nC:\\d\\g.zip\nOpen ERROR: Cannot open the file as [zip] archive\n\n\nERRORS:\nIs not archive\n",
+        ] {
+            let r = read_said(Some(2), said);
+            assert!(matches!(r, Said::Damaged { .. }), "{r:?}");
+        }
+    }
+
+    /// The real 7-Zip on a file another program holds open for writing: not tested, never
+    /// damaged (#3448). Windows only: elsewhere an open file can be read by anyone.
+    #[cfg(windows)]
+    #[test]
+    fn an_archive_in_use_is_not_damaged() {
+        let Some(tool) = crate::find_7zip() else {
+            return;
+        };
+        let t = tempfile::tempdir().unwrap();
+        let p = t.path().join("used.zip");
+        zip_of(&p, None);
+        let held = std::fs::File::options().write(true).open(&p).unwrap();
+        let r = tested(&p, Some(&tool));
+        assert!(matches!(r, Err(Error::Damaged(_))), "not tested: {r:?}");
+        drop(held);
+        assert_eq!(tested(&p, Some(&tool)).unwrap(), Verdict::Whole);
+    }
+
+    /// #3448: a ZIP whose headers and directory disagree (7-Zip: "Headers Error") but whose
+    /// every file reads back with its CRC is whole, as it extracts. Not when a file is damaged as
+    /// well, or left out of the directory.
+    #[test]
+    fn a_zip_whose_headers_only_disagree_is_whole() {
+        let t = tempfile::tempdir().unwrap();
+        let good = t.path().join("good.zip");
+        let heads = zip_of(&good, None);
+        let data = std::fs::read(&good).unwrap();
+        // "Has a data descriptor" in the directory's flags of each entry, not in the entry's own.
+        let mut flagged = data.clone();
+        let dir = zip::ZipArchive::new(std::fs::File::open(&good).unwrap())
+            .unwrap()
+            .central_directory_start() as usize;
+        let entries: Vec<usize> = (dir..data.len() - 4)
+            .filter(|at| data[*at..].starts_with(b"PK\x01\x02"))
+            .collect();
+        assert_eq!(entries.len(), 3);
+        for at in &entries {
+            flagged[at + 8] |= 8;
+        }
+        // An entry named otherwise in its own header.
+        let mut renamed = data.clone();
+        renamed[heads[0].1 as usize + 30] = b'A';
+        for (name, bytes) in [("flagged.zip", &flagged), ("renamed.zip", &renamed)] {
+            let p = t.path().join(name);
+            std::fs::write(&p, bytes).unwrap();
+            for tool in [None, crate::find_7zip()] {
+                if let Some(tool) = &tool {
+                    let said = run_7zip(tool, &p, None, None).unwrap();
+                    assert!(matches!(said, Said::Damaged { .. }), "{name}: {said:?}");
+                }
+                let r = tested(&p, tool.as_deref()).unwrap();
+                assert_eq!(r, Verdict::Whole, "{name} ({tool:?})");
+            }
+        }
+        // The same, with a file really damaged: found.
+        let bad = t.path().join("bad.zip");
+        std::fs::write(&bad, &flagged).unwrap();
+        spoil(&bad, heads[1].1 + 5_000, 64);
+        for tool in [None, crate::find_7zip()] {
+            let r = tested(&bad, tool.as_deref()).unwrap();
+            assert!(matches!(r, Verdict::Damaged(_)), "{r:?} ({tool:?})");
+        }
+        // A directory that leaves the last file out says nothing of it.
+        let left_out = t.path().join("left-out.zip");
+        let mut short = data[..entries[2]].to_vec();
+        let mut end = data[data.len() - 22..].to_vec();
+        end[8..12].copy_from_slice(&[2, 0, 2, 0]);
+        end[12..16].copy_from_slice(&((entries[2] - dir) as u32).to_le_bytes());
+        short.extend_from_slice(&end);
+        std::fs::write(&left_out, short).unwrap();
+        let found = zip_damage(&left_out, None, None).unwrap();
+        assert!(found.bad.is_empty() && !found.reads_whole(), "{found:?}");
     }
 
     #[test]
