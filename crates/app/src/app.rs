@@ -25808,6 +25808,67 @@ mod add_batch_tests {
         (token, index, selector)
     }
 
+    /// #2731 (#3570): the picture alone, picked in the browser's menu, opens the window on that
+    /// line; answered `use-window`, the add-on opened it for the whole page.
+    #[test]
+    fn browser_pick_of_the_picture_alone_opens_the_dialog() {
+        let mut app = app();
+        let root =
+            std::env::temp_dir().join(format!("mdm-browser-silent-{}", mdm_ipc::random_token()));
+        app.downloads = root.clone();
+        app.settings.category_dirs = vec![(
+            Category::Video.key().into_owned(),
+            root.join("video").display().to_string(),
+        )];
+        app.settings.show_start_dialog = true;
+        app.hidden = true;
+        let ask = ipc::VideoLookup {
+            address: "https://videos.test/watch?v=1".into(),
+            title: None,
+            store_id: None,
+            silent: true,
+        };
+        let job = app
+            .lookups
+            .lock()
+            .begin(
+                &ask,
+                &ipc::Command::default(),
+                true,
+                std::time::Instant::now(),
+            )
+            .unwrap();
+        let video = mdm_tools::resolve::parse(
+            br#"{"title":"A test film","formats":[
+            {"format_id":"a","ext":"m4a","vcodec":"none","acodec":"mp4a"},
+            {"format_id":"v720","ext":"mp4","height":720,"vcodec":"avc1","acodec":"none"}]}"#,
+        )
+        .unwrap();
+        *job.found.lock().unwrap() =
+            crate::videolookup::Found::of(Ok(mdm_tools::resolve::Looked::Video(video)), true);
+        let token = job.token.clone();
+        drop(job);
+        let offered = app.lookups.lock().poll(&token, std::time::Instant::now());
+        let choice = offered.choices.iter().position(|c| c.silent).unwrap();
+        let answer = app.quality_menu(
+            &ipc::Command {
+                video_pick: Some(ipc::VideoPick {
+                    token,
+                    choice,
+                    store_id: None,
+                    sub_lang: None,
+                    sub_auto: None,
+                    subs_only: false,
+                    thumb_only: false,
+                }),
+                ..Default::default()
+            },
+            &egui::Context::default(),
+        );
+        assert_eq!(answer.state, ipc::api::lookup::SENT);
+        assert!(app.video_dlg.is_some());
+    }
+
     #[test]
     fn browser_pick_opens_native_dialog_and_preserves_token_while_busy() {
         let mut app = app();

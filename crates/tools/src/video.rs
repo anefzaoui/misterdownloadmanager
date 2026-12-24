@@ -6829,6 +6829,13 @@ mod tests {
             .is_some()
         );
         assert!(offered(b"not json", "b", "b", false).is_none());
+        // The picture alone, as the browser's menu offers it (#1735): its look-up is used too.
+        let apart = br#"{"title":"A talk","formats":[
+            {"format_id":"a","ext":"m4a","vcodec":"none","acodec":"mp4a"},
+            {"format_id":"v","ext":"mp4","height":720,"vcodec":"avc1","acodec":"none"}]}"#;
+        let silent = crate::resolve::silent_choices(&crate::resolve::parse(apart).unwrap(), true);
+        assert_eq!(silent.len(), 1);
+        assert!(offered(apart, &silent[0].selector, &silent[0].label, true).is_some());
 
         let slot = InfoSlot::new(Instant::now());
         let filler = slot.clone();

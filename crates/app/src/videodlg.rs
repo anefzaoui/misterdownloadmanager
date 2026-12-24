@@ -5453,6 +5453,73 @@ mod tests {
         assert_eq!(d.name, expected);
     }
 
+    /// #2731 (#3570): every line the browser's menu offers opens this window on that line. The
+    /// pictures alone and the other languages' sounds weren't in its list: the pick was refused,
+    /// and the add-on opened the window for the whole page instead.
+    #[test]
+    fn every_line_of_the_browsers_menu_opens_on_that_line() {
+        const DUBBED: &str = r#"{"title":"A talk","language":"en","formats":[
+            {"format_id":"a-en","ext":"m4a","vcodec":"none","acodec":"mp4a","language":"en","filesize":1000},
+            {"format_id":"a-de","ext":"m4a","vcodec":"none","acodec":"mp4a","language":"de","filesize":1000},
+            {"format_id":"v360","ext":"mp4","height":360,"vcodec":"avc1","acodec":"none","filesize":3000},
+            {"format_id":"v720","ext":"mp4","height":720,"vcodec":"avc1","acodec":"none","filesize":7000}]}"#;
+        let video = mdm_tools::resolve::parse(DUBBED.as_bytes()).unwrap();
+        let ffmpeg = || {
+            Some(mdm_tools::Installed {
+                version: "test".into(),
+                exe: PathBuf::from("ffmpeg"),
+            })
+        };
+        let silent = mdm_tools::resolve::silent_choices(&video, true);
+        assert_eq!(silent.len(), 2);
+        let mut offered = mdm_tools::resolve::choices_by_language(&video, true, None);
+        assert!(offered.iter().any(|c| c.language.as_deref() == Some("de")));
+        offered.extend(silent.iter().cloned());
+        for choice in &offered {
+            let add = VideoAdd {
+                page: url::Url::parse("https://video.example/talk").unwrap(),
+                selector: choice.selector.clone(),
+                dest: std::env::temp_dir().join("mdm-browser-video").join("t.mp4"),
+                category: Category::Video,
+                size: choice.size,
+                start_now: false,
+                context: Default::default(),
+                subs: Subs::default(),
+                remember: None,
+                preloaded: Some(mdm_tools::video::Preloaded {
+                    slot: mdm_tools::video::InfoSlot::new(std::time::Instant::now()),
+                    selector: choice.selector.clone(),
+                    label: choice.label.clone(),
+                    merge: true,
+                }),
+                named: false,
+                duration: None,
+                part: None,
+                container: Default::default(),
+            };
+            let mut d = VideoDialog::blank(PathBuf::from("."))
+                .with_lookup(add, video.clone())
+                .unwrap_or_else(|| panic!("refused: {}", choice.label));
+            let line = |d: &VideoDialog| d.video.as_ref().unwrap().1[d.chosen].clone();
+            assert_eq!(line(&d).selector, choice.selector);
+            if let Some(code) = &choice.language {
+                assert_eq!(d.sound_code(), Some(code.as_str()));
+            }
+            // Its helpers read a moment later: still that line, and the menu's own look-up kept.
+            d.tools = Some((None, None, ffmpeg(), None));
+            d.refresh_video();
+            assert_eq!(line(&d).selector, choice.selector, "{}", choice.label);
+            assert!(d.preloaded.is_some());
+            assert!(d.error.is_none());
+            // The picture alone says so, not read as the same quality with its sound.
+            if silent.contains(choice) {
+                let said = choice_label(&line(&d).label);
+                assert!(said.starts_with("Video only, no sound"), "{said}");
+                assert!(said.contains(&choice.label), "{said}");
+            }
+        }
+    }
+
     #[test]
     fn browser_lookup_rejects_a_selector_absent_from_its_metadata() {
         const TALK: &str = r#"{"title":"A talk","formats":[{"format_id":"18","ext":"mp4","height":360,"vcodec":"avc1","acodec":"mp4a"}]}"#;
