@@ -950,6 +950,28 @@ impl StayedAtStart {
     }
 }
 
+/// The disk work of a torrent's delete, on a thread of its own. MDM's end drops the runtime,
+/// which waits for all that its own threads have begun, and one torrent's files can take minutes
+/// (#2728); this one ends with the process, and what it hadn't done is on record for the next
+/// start. An error when it couldn't start or broke. So many at once at most: thousands of
+/// torrents deleted together wait their turn (#3368).
+async fn on_own_thread<T: Send + 'static>(
+    work: impl FnOnce() -> T + Send + 'static,
+) -> Result<T, String> {
+    static TURNS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(64);
+    let turn = TURNS.acquire().await.map_err(|e| e.to_string())?;
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    std::thread::Builder::new()
+        .name("delete torrent".into())
+        .spawn(move || {
+            let _turn = turn;
+            let _ = tx.send(work());
+        })
+        .map_err(|e| e.to_string())?;
+    rx.await
+        .map_err(|_| "the delete stopped on an internal error".to_owned())
+}
+
 /// A delete not written down yet.
 #[derive(Clone)]
 struct Unrecorded {
@@ -1981,7 +2003,7 @@ impl Host {
             let (turn, record) = {
                 let (host, records, file) = (host.clone(), records.clone(), file.clone());
                 let hash = spec.hash.clone();
-                tokio::task::spawn_blocking(move || {
+                on_own_thread(move || {
                     let on = Turn::On(Vec::new());
                     match (records, left) {
                         (Some(dir), Some(mut r)) => {
@@ -1994,10 +2016,10 @@ impl Host {
                 })
                 .await
                 .unwrap_or_else(|e| {
-                    // It broke (MDM's own fault): nothing goes, and that is said. Ended with MDM:
-                    // the next start's, by its record.
-                    if e.is_panic() && stayed.is_none() {
-                        broke = Some(e.to_string());
+                    // It broke (MDM's own fault): nothing goes, and that is said; an earlier
+                    // run's is the next start's, by its record.
+                    if stayed.is_none() {
+                        broke = Some(e);
                         (Turn::On(Vec::new()), None)
                     } else {
                         (Turn::Away, None)
@@ -2156,7 +2178,7 @@ async fn forget_torrent(
     }
     // Nothing of this torrent may be opened by the engine on an old grant from now on.
     revoke_grant(&spec.hash);
-    tokio::task::spawn_blocking(move || {
+    on_own_thread(move || {
         let mut kept = Vec::new();
         if files {
             let protected = protected();
@@ -2241,8 +2263,7 @@ async fn forget_torrent(
         }
         Ok(kept)
     })
-    .await
-    .map_err(|e| e.to_string())?
+    .await?
 }
 
 /// A torrent added before ownership records whose files MDM's own engine wrote: it has its
