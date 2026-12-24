@@ -13,6 +13,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 pub mod handed;
+pub mod keyboard;
 pub mod notices;
 // The full edition's own updater: not in the Google Play edition (build.rs, edition.rs).
 #[cfg(self_update)]
@@ -1243,6 +1244,7 @@ pub fn run(
                 frames: 0,
                 keyboard: None,
                 field: None,
+                told: None,
             }))
         }),
     );
@@ -1740,8 +1742,12 @@ struct OnAndroid {
     /// The soft keyboard's kind last told to the activity (phonekit's `Keyboard`).
     keyboard: Option<crate::phonekit::Keyboard>,
     /// The text box with the keys as the keyboard was last told it ([`sync_field`]): its id,
-    /// its text and its cursor (characters).
-    field: Option<(egui::Id, String, (usize, usize))>,
+    /// its text and its cursor (characters), and where in it the keyboard's text (`typed`)
+    /// starts: a long box's is only the part round the cursor ([`keyboard`]).
+    field: Option<(egui::Id, String, (usize, usize), usize)>,
+    /// What the keyboard held before it was last told a long box's text, and when: until it
+    /// has the new one, what it holds is nothing typed ([`keyboard::not_yet_told`]).
+    told: Option<(String, std::time::Instant)>,
 }
 
 /// The app, waited for if the background runner is ticking it.
@@ -1957,6 +1963,7 @@ impl OnAndroid {
             }
             self.keyboard = None;
             self.field = None;
+            self.told = None;
             if !self.typed.is_empty() {
                 self.typed.clear();
                 activity.set_text_input_state(TextInputState {
@@ -1998,24 +2005,38 @@ impl OnAndroid {
             );
             self.keyboard = Some(kind);
             // The keyboard starts again: it is told the box's text and cursor again.
-            if let Some((_, text, sel)) = &self.field {
-                activity.set_text_input_state(ime_state(text, *sel));
+            if let Some((id, text, sel, _)) = self.field.take() {
+                let part = keyboard::part(&text, sel);
+                self.tell(ctx, activity, id, text, sel, part);
             }
         }
         let state = activity.text_input_state();
         let now = state.text;
+        if let Some((before, when)) = &self.told {
+            if keyboard::not_yet_told(before, &self.typed, &now) {
+                // Never taken for typing: it would put one part of the text over another. Not
+                // there after a second, it is told again (`sync_field`, from what it holds).
+                if when.elapsed() > Duration::from_secs(1) {
+                    self.told = None;
+                    self.typed = now;
+                }
+                ctx.request_repaint();
+                return;
+            }
+            self.told = None;
+        }
         if now == self.typed {
             // The keyboard moved the cursor itself (Gboard's swipe along the space bar): the box's
             // cursor follows, a tap on the box no longer placing it (phonekit's `field`).
-            if let Some((id, text, sel)) = &mut self.field
-                && *text == now
+            if let Some((id, text, sel, start)) = &mut self.field
+                && holds_at(text, *start, &now)
             {
                 let (a, b) = (state.selection.start, state.selection.end);
                 let ime_sel = (a.min(b), a.max(b));
-                if ime_sel != utf16_span(text, *sel)
+                if ime_sel != utf16_span(&now, keyboard::sel_within(*sel, *start, &now))
                     && let Some(mut edit) = egui::text_edit::TextEditState::load(ctx, *id)
                 {
-                    let at = |u: usize| chars_at_utf16(text, u);
+                    let at = |u: usize| *start + chars_at_utf16(&now, u);
                     let range = egui::text::CCursorRange::two(
                         egui::text::CCursor::new(at(ime_sel.0)),
                         egui::text::CCursor::new(at(ime_sel.1)),
@@ -2031,24 +2052,37 @@ impl OnAndroid {
         // The change lands where the keyboard made it: the box's text it replaced becomes the
         // box's selection, which what came replaces (a word typed over a selected one, a letter
         // typed in the middle, #2556). A box whose text isn't the keyboard's: from its end.
-        let (lo, hi, middle) = typed_edit(&self.typed, &now);
-        let placed = self
+        let edit = self
             .field
             .as_ref()
-            .filter(|(_, text, _)| *text == self.typed)
-            .and_then(|(id, _, _)| {
+            .filter(|(_, text, _, start)| holds_at(text, *start, &self.typed))
+            .map(|(id, _, sel, start)| (*id, keyboard::edit(*sel, *start, &self.typed, &now)));
+        let placed = edit
+            .as_ref()
+            .and_then(|(id, (lo, hi, _))| {
                 let mut state = egui::text_edit::TextEditState::load(ctx, *id)?;
                 state
                     .cursor
                     .set_char_range(Some(egui::text::CCursorRange::two(
-                        egui::text::CCursor::new(lo),
-                        egui::text::CCursor::new(hi),
+                        egui::text::CCursor::new(*lo),
+                        egui::text::CCursor::new(*hi),
                     )));
                 state.store(ctx, *id);
                 Some(())
             })
             .is_some();
-        let (gone, came) = if placed {
+        // Only a part of the box's text, and its place not known: told again, not guessed.
+        if !placed
+            && self
+                .field
+                .as_ref()
+                .is_some_and(|(_, text, _, start)| *start > 0 || keyboard::is_long(text))
+        {
+            self.typed = now;
+            ctx.request_repaint();
+            return;
+        }
+        let (gone, came) = if let Some((_, (lo, hi, middle))) = edit.filter(|_| placed) {
             // A removal with nothing in its place: one Backspace takes the selection.
             let empty = middle.split('\n').next().is_none_or(str::is_empty);
             (usize::from(lo < hi && empty), middle)
@@ -2118,7 +2152,7 @@ impl OnAndroid {
         let said = kit.or(said);
         let known = match (&self.field, said) {
             (_, Some(text)) => text,
-            (Some((was, text, _)), None) if *was == id => text.clone(),
+            (Some((was, text, ..)), None) if *was == id => text.clone(),
             // A box that has the keys but said nothing yet: its first frame comes next.
             _ => return,
         };
@@ -2137,7 +2171,7 @@ impl OnAndroid {
                 let (a, b) = (r.primary.index.0, r.secondary.index.0);
                 (a.min(b).min(chars), a.max(b).min(chars))
             });
-        let same_box = self.field.as_ref().is_some_and(|(was, _, _)| *was == id);
+        let same_box = self.field.as_ref().is_some_and(|(was, ..)| *was == id);
         let ime = activity.text_input_state();
         // The keyboard typed since this frame's input was read: its text comes as the next
         // frame's events first (else that typing would be lost).
@@ -2147,22 +2181,66 @@ impl OnAndroid {
         }
         // The keyboard holds the box's text and cursor already (it typed them): left alone, so
         // the word it is composing (its suggestions, its autocorrection) goes on undisturbed.
-        let want = utf16_span(&known, sel);
-        let (a, b) = (ime.selection.start, ime.selection.end);
-        if same_box && ime.text == known && (a.min(b), a.max(b)) == want {
-            self.typed = known.clone();
-            self.field = Some((id, known, sel));
-            return;
+        let held = self
+            .field
+            .as_ref()
+            .map(|(.., start)| *start)
+            .filter(|start| same_box && keyboard::holds(&known, sel, *start, &self.typed));
+        if let Some(start) = held {
+            let want = utf16_span(&self.typed, keyboard::sel_within(sel, start, &self.typed));
+            let (a, b) = (ime.selection.start, ime.selection.end);
+            if (a.min(b), a.max(b)) == want {
+                self.field = Some((id, known, sel, start));
+                return;
+            }
         }
+        // The same part with its cursor elsewhere, or a new one.
+        let part = match held {
+            Some(start) => keyboard::Part {
+                start,
+                text: self.typed.clone(),
+            },
+            None => keyboard::part(&known, sel),
+        };
         tracing::debug!(
-            "keyboard told the box's text ({} chars, cursor {:?})",
+            "keyboard told the box's text ({} chars, from {}, cursor {:?})",
             chars,
+            part.start,
             sel
         );
-        activity.set_text_input_state(ime_state(&known, sel));
-        self.typed = known.clone();
-        self.field = Some((id, known, sel));
+        self.tell(ctx, activity, id, known, sel, part);
     }
+
+    /// The keyboard told `part` of the text `text` of the box `id`, its cursor `sel`.
+    fn tell(
+        &mut self,
+        ctx: &egui::Context,
+        activity: &egui_winit::winit::platform::android::activity::AndroidApp,
+        id: egui::Id,
+        text: String,
+        sel: (usize, usize),
+        part: keyboard::Part,
+    ) {
+        let within = keyboard::sel_within(sel, part.start, &part.text);
+        activity.set_text_input_state(ime_state(&part.text, within));
+        let before = std::mem::replace(&mut self.typed, part.text);
+        if before != self.typed && (keyboard::is_long(&before) || keyboard::is_long(&text)) {
+            self.told = Some((before, std::time::Instant::now()));
+            ctx.request_repaint();
+        }
+        self.field = Some((id, text, sel, part.start));
+    }
+}
+
+/// Whether `held` stands in `text` from character `start` on, all of a text that isn't long.
+#[cfg(target_os = "android")]
+fn holds_at(text: &str, start: usize, held: &str) -> bool {
+    if start == 0 && !keyboard::is_long(text) {
+        return text == held;
+    }
+    text.char_indices()
+        .nth(start)
+        .is_some_and(|(i, _)| text[i..].starts_with(held))
 }
 
 /// The keyboard's state for a text box: its text, its cursor or selection (`sel`, characters;
