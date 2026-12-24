@@ -1505,29 +1505,99 @@ pub fn own_files(dir: &Path, stem: &str, outputs: bool) -> Vec<PathBuf> {
 /// read once: a folder's files as they were at its first look. Read again for each, thousands of
 /// videos deleted together took their folder's size times their number.
 #[derive(Default)]
-pub struct Looks(std::collections::HashMap<PathBuf, Vec<(String, PathBuf)>>);
+pub struct Looks(std::collections::HashMap<PathBuf, Listing>);
+
+/// What a folder holds, each by its name in lower case, in the order of their names.
+#[derive(Default)]
+struct Listing {
+    files: Vec<(String, PathBuf)>,
+    /// The folders streams' pieces wait in ([`crate::pieces::folder`]); no link to one.
+    pieces: Vec<(String, PathBuf)>,
+}
+
+impl Listing {
+    fn of(dir: &Path) -> Listing {
+        let mut all = Listing::default();
+        for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            let Ok(kind) = e.file_type() else { continue };
+            let name = e.file_name().to_string_lossy().to_lowercase();
+            if kind.is_file() {
+                all.files.push((name, e.path()));
+            } else if kind.is_dir() && name.ends_with(crate::pieces::FOLDER) {
+                all.pieces.push((name, e.path()));
+            }
+        }
+        all.files.sort();
+        all.pieces.sort();
+        all
+    }
+}
+
+/// Those of `all` named `<stem>.<rest>`, each with its `rest`.
+fn after_stem<'a>(
+    all: &'a [(String, PathBuf)],
+    prefix: &str,
+) -> impl Iterator<Item = (&'a str, &'a PathBuf)> {
+    let first = all.partition_point(|(name, _)| name.as_str() < prefix);
+    all[first..]
+        .iter()
+        .map_while(move |(name, path)| Some((name.strip_prefix(prefix)?, path)))
+}
 
 impl Looks {
+    fn listing(&mut self, dir: &Path) -> &Listing {
+        (self.0.entry(dir.to_owned())).or_insert_with(|| Listing::of(dir))
+    }
+
     /// [`own_files`], in the order of their names.
     pub fn own_files(&mut self, dir: &Path, stem: &str, outputs: bool) -> Vec<PathBuf> {
-        let files = self.0.entry(dir.to_owned()).or_insert_with(|| {
-            let mut files: Vec<(String, PathBuf)> = (std::fs::read_dir(dir).into_iter())
-                .flatten()
-                .filter_map(Result::ok)
-                .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
-                .map(|e| (e.file_name().to_string_lossy().to_lowercase(), e.path()))
-                .collect();
-            files.sort();
-            files
-        });
         let prefix = format!("{}.", stem.to_lowercase());
-        let first = files.partition_point(|(name, _)| *name < prefix);
-        files[first..]
-            .iter()
-            .map_while(|(name, path)| Some((name.strip_prefix(&prefix)?, path)))
+        after_stem(&self.listing(dir).files, &prefix)
             .filter(|(rest, _)| yt_dlp_leftover(rest, outputs))
             .map(|(_, path)| path.clone())
             .collect()
+    }
+
+    /// What MDM's engine left in `dir` for a download of `page` saved as `<stem>.%(ext)s`, that
+    /// [`Looks::own_files`] doesn't tell (#2731): the pieces of a stream that comes in pieces, in
+    /// their folder, and the part file they were being joined into; the part file and the resume
+    /// state of a stream downloaded alone (`<stem>.webm`, for a sound to convert), which are told
+    /// from a plain download's of that name by the page the state is for.
+    pub fn own_streams(&mut self, dir: &Path, stem: &str, page: &url::Url) -> Vec<PathBuf> {
+        use mdm_engine::{naming, state};
+        let prefix = format!("{}.", stem.to_lowercase());
+        let listing = self.listing(dir);
+        let mut own = Vec::new();
+        for (rest, folder) in after_stem(&listing.pieces, &prefix) {
+            let stream = rest.strip_suffix(crate::pieces::FOLDER).unwrap_or(rest);
+            // `f<id>.<ext>`, whatever the id is: the list of its pieces names it.
+            let listed = || {
+                let id = stream
+                    .rsplit_once('.')
+                    .and_then(|(f, _)| f.strip_prefix('f'));
+                id.is_some_and(|id| crate::pieces::lists(folder, id))
+            };
+            if !(MEDIA.contains(&stream) || yt_dlp_leftover(stream, false) || listed()) {
+                continue;
+            }
+            // The stream's file: its folder's name without the ending.
+            let part = naming::part_path(&folder.with_extension("").with_extension(""));
+            if part.is_file() {
+                own.push(part);
+            }
+            own.extend(crate::pieces::files_in(folder));
+        }
+        for (rest, part) in after_stem(&listing.files, &prefix) {
+            let alone = (rest.strip_suffix(".mdm.part")).is_some_and(|ext| MEDIA.contains(&ext));
+            let state = state::state_path(&part.with_extension("").with_extension(""));
+            if alone
+                && !own.contains(part)
+                && state::ResumeState::load(&state).is_ok_and(|s| s.url == *page)
+            {
+                own.extend([part.clone(), state]);
+            }
+        }
+        own
     }
 }
 

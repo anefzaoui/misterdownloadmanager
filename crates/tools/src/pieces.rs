@@ -339,11 +339,47 @@ pub enum Target {
     Files(Vec<PathBuf>),
 }
 
+/// What the name of a pieces' folder ends with ([`folder`]).
+pub(crate) const FOLDER: &str = ".mdm.pieces";
+
 /// Where a stream's pieces wait until they are joined: `<file>.mdm.pieces`.
 pub fn folder(path: &Path) -> PathBuf {
     let mut s = path.as_os_str().to_owned();
-    s.push(".mdm.pieces");
+    s.push(FOLDER);
     PathBuf::from(s)
+}
+
+/// The pieces' folder the file at `path` is in, by its name; None: it is in no such folder.
+pub fn folder_of(path: &Path) -> Option<&Path> {
+    let name = path.parent()?.file_name()?.to_string_lossy().to_lowercase();
+    path.parent().filter(|_| name.ends_with(FOLDER))
+}
+
+/// Whether the pieces in `dir` are those of the stream yt-dlp calls `id` (letter case aside), as
+/// the run that downloaded them listed them.
+pub(crate) fn lists(dir: &Path, id: &str) -> bool {
+    let list = std::fs::read_to_string(dir.join(LIST)).unwrap_or_default();
+    (list.lines().next())
+        .and_then(|l| l.strip_prefix("stream "))
+        .is_some_and(|s| s.to_lowercase() == id.to_lowercase())
+}
+
+/// The files MDM made in the pieces' folder `dir`: its list, its journal, pieces, whole or not,
+/// and the copy of a part file a player held. Never another file somebody put there.
+pub(crate) fn files_in(dir: &Path) -> Vec<PathBuf> {
+    let ours = |name: &str| {
+        let piece = name.strip_suffix(".mdm.part").unwrap_or(name);
+        [LIST, JOINED, COPY].contains(&name)
+            || piece.len() >= 6 && piece.bytes().all(|b| b.is_ascii_digit())
+    };
+    let mut files: Vec<PathBuf> = (std::fs::read_dir(dir).into_iter().flatten())
+        .filter_map(Result::ok)
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
+        .filter(|e| e.file_name().to_str().is_some_and(ours))
+        .map(|e| e.path())
+        .collect();
+    files.sort();
+    files
 }
 
 /// A piece's file in the folder: `<index>` once whole.
@@ -469,6 +505,9 @@ pub struct Growing {
 /// the part file, one a line; a piece gone for good (#3285) is joined as no bytes, its line
 /// the end before it and [`MISSING`].
 const JOINED: &str = "joined";
+
+/// The part file copied in the pieces' folder, when a player holds it ([`Joiner::finish`]).
+const COPY: &str = "copy";
 
 /// What a journal's line says after the end of a piece joined as missing (#3285).
 const MISSING: &str = " missing";
@@ -721,7 +760,7 @@ impl Joiner {
         match renamed {
             Ok(()) => Ok((size, None)),
             Err(e) if self.part.exists() && !path.exists() => {
-                let copy = self.dir.join("copy");
+                let copy = self.dir.join(COPY);
                 let copied =
                     std::fs::copy(&self.part, &copy).and_then(|_| std::fs::rename(&copy, path));
                 if copied.is_err() {

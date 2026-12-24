@@ -317,6 +317,15 @@ fn delete_one(r: &mut Ready, remove: &Remove, bin: &Bin, stayed: &Stayed) -> Wen
             let _ = remove(&f.path);
         }
     }
+    // The folders a video's pieces waited in, once nothing is in them any more.
+    let mut folders: Vec<&Path> = (r.working.iter().filter(|f| f.beside))
+        .filter_map(|f| mdm_tools::pieces::folder_of(&f.path))
+        .filter(|f| Some(*f) != d.place.parent())
+        .collect();
+    folders.dedup();
+    for folder in folders {
+        let _ = std::fs::remove_dir(folder);
+    }
     if r.left {
         match r.finished.as_ref().map(Doom::now) {
             Some(Now::Away) => return Went::Away,
