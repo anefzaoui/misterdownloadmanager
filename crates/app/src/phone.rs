@@ -2152,11 +2152,8 @@ impl App {
             // The figure and its unit from the reading's start, as the full card places them
             // (their galleys aren't laid out from the start, as `kit::layout`'s are).
             let x = kit::start_x(card_r, 16.0);
-            let (fx, ux) = if crate::i18n::rtl() {
-                (x - fig_w, x - fig_w - 6.0 - unit_g.size().x)
-            } else {
-                (x, x + fig_w + 6.0)
-            };
+            let (fx, ux) =
+                crate::direction::parts_at(x, fig_w, 6.0, unit_g.size().x, unit_g.text());
             ui.painter()
                 .galley(pos2(fx, cy - fh / 2.0), fig_g, t.on_surface);
             ui.painter().galley(
@@ -2213,14 +2210,8 @@ impl App {
         kit::draw_from_start(ui, cap_g, x, y);
         y += ch;
         let fh = fig_g.size().y;
-        let (fx, ux) = if crate::i18n::rtl() {
-            (
-                x - fig_g.size().x,
-                x - fig_g.size().x - 6.0 - unit_g.size().x,
-            )
-        } else {
-            (x, x + fig_g.size().x + 6.0)
-        };
+        let (fx, ux) =
+            crate::direction::parts_at(x, fig_g.size().x, 6.0, unit_g.size().x, unit_g.text());
         let uh = unit_g.size().y;
         ui.painter().galley(pos2(fx, y), fig_g, t.on_surface);
         ui.painter()
@@ -3869,7 +3860,7 @@ fn menu_sheet<C: Clone>(
                 menu_row(
                     ui,
                     at,
-                    &format!("‹  {}", menu_label(title)),
+                    &back_label(&menu_label(title)),
                     true,
                     false,
                     false,
@@ -3949,6 +3940,22 @@ fn menu_sheet<C: Clone>(
 /// shortcut some labels carry ("Move/Rename (Ctrl-M)"): a phone has no keyboard for it.
 fn menu_label(label: &str) -> String {
     chrome::without_shortcut(&chrome::plain(crate::i18n::tc("menu", label)).0).to_owned()
+}
+
+/// The row back out of a submenu: its sign, then the submenu's `title`, from the layout's edge.
+/// With a title that reads against the layout, the sign still stands first at that edge and
+/// points out of the menu (both follow the line's direction, so the line is the layout's).
+fn back_label(title: &str) -> String {
+    let line = format!("‹  {}", crate::i18n::isolate(title));
+    if !crate::direction::turned(title) {
+        format!("‹  {title}")
+    } else if crate::direction::mirrored() {
+        // A right-to-left isolate, whole.
+        format!("\u{2067}{line}\u{2069}")
+    } else {
+        // A left-to-right one.
+        format!("\u{2066}{line}\u{2069}")
+    }
 }
 
 /// One row of [`menu_sheet`] at `at` (screen): its label, a check mark when checked, an arrow
@@ -4296,6 +4303,29 @@ mod icon_tests {
         let mut seen: Vec<usize> = Ico::ALL.iter().map(|i| place(*i)).collect();
         seen.sort_unstable();
         assert_eq!(seen, (0..35).collect::<Vec<_>>());
+    }
+}
+
+#[cfg(test)]
+mod back_label_tests {
+    use super::back_label;
+    use crate::direction::{Layout, Testing};
+
+    /// The way out of a submenu points out of it: its sign first at the layout's edge, whichever
+    /// way the submenu's name is written.
+    #[test]
+    fn the_way_back_follows_the_layout() {
+        let arabic = "\u{62A}\u{646}\u{632}\u{64A}\u{644}"; // data
+        let at = |text, layout, title: &str| {
+            let _t = Testing::new(text, layout);
+            back_label(title)
+        };
+        // As the language is written, nothing is added.
+        assert_eq!(at(false, Layout::Automatic, "View"), "‹  View");
+        assert_eq!(at(true, Layout::Automatic, arabic), format!("‹  {arabic}"));
+        // Against it, the line is the layout's: left to right, then right to left.
+        assert!(at(true, Layout::LeftToRight, arabic).starts_with("\u{2066}‹"));
+        assert!(at(false, Layout::RightToLeft, "View").starts_with("\u{2067}‹"));
     }
 }
 

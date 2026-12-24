@@ -321,6 +321,9 @@ pub struct Settings {
     pub launch_on_startup: bool,
     /// View → Language: a catalog's code (`ar`, `pt-br`…); `None` follows Windows.
     pub language: Option<String>,
+    /// View → Layout direction (#2741): windows laid out as the language is written, or always
+    /// left to right or right to left.
+    pub layout_direction: crate::direction::Layout,
     /// The language has been chosen once (in the installer's wizard or the first start's
     /// picker); until then the first start asks (langpick.rs).
     pub language_asked: bool,
@@ -968,6 +971,7 @@ impl Default for Settings {
             limits_warn: true,
             launch_on_startup: false,
             language: None,
+            layout_direction: Default::default(),
             language_asked: false,
             helpers_asked: false,
             category_folders_initialized: false,

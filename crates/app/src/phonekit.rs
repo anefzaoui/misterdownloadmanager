@@ -390,12 +390,12 @@ pub fn state_layer(c: Color32) -> Color32 {
 
 // ---- layout from the reading's start --------------------------------------------------------
 
-/// Whether the interface reads right to left.
+/// Whether the pages are laid out from the right.
 fn rtl() -> bool {
-    crate::i18n::rtl()
+    crate::direction::mirrored()
 }
 
-/// The screen x `inset` from `r`'s start (left; right in a right-to-left language).
+/// The screen x `inset` from `r`'s start (left; right in a right-to-left layout).
 pub fn start_x(r: Rect, inset: f32) -> f32 {
     if rtl() {
         r.max.x - inset
@@ -452,7 +452,17 @@ pub fn layout(
         job.wrap.break_anywhere = rows == 1;
         job.wrap.overflow_character = Some('…');
     }
-    ui.painter().layout_job(job)
+    let mut galley = ui.painter().layout_job(job);
+    // Lines that read against the layout start under each other all the same, at the far side of
+    // the widest one, the block staying where it is (as winui's `line_pens`).
+    if galley.rows.len() > 1 && crate::direction::turned(text) {
+        let widest = galley.rows.iter().map(|r| r.size.x).fold(0.0, f32::max);
+        let away = if rtl() { -1.0 } else { 1.0 };
+        for row in &mut std::sync::Arc::make_mut(&mut galley).rows {
+            row.pos.x += away * (widest - row.size.x);
+        }
+    }
+    galley
 }
 
 /// One line of `text` laid out from its left (a label centred or placed by its left edge, in
@@ -4054,6 +4064,38 @@ mod tests {
         };
         let mut out = ctx.run_pass(input, |ctx| f(ctx));
         out.textures_delta.clear();
+    }
+
+    /// #2741: on a page laid out the other way than its text reads, a wrapped text's lines still
+    /// start under each other; laid out as the language is written, they are untouched.
+    #[test]
+    fn a_wrapped_text_starts_each_line_at_its_own_side() {
+        use crate::direction::{Layout, Testing};
+        let edges = |text, choice| {
+            let _t = Testing::new(text, choice);
+            let ctx = egui::Context::default();
+            let mut rows = Vec::new();
+            let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+                let s = "one two three four five six seven eight nine ten";
+                let g = layout(ui, s, FontId::proportional(16.0), Color32::WHITE, 120.0, 0);
+                rows = g
+                    .rows
+                    .iter()
+                    .map(|r| (r.pos.x, r.pos.x + r.size.x))
+                    .collect();
+            });
+            out.textures_delta.clear();
+            assert!(rows.len() > 1);
+            rows
+        };
+        let even = |v: Vec<f32>| v.iter().all(|x| (x - v[0]).abs() < 1.5);
+        let with = edges(false, Layout::Automatic);
+        assert!(even(with.iter().map(|r| r.0).collect()), "{with:?}");
+        // English on a page laid out from the right: the block ends at that edge (0), its lines
+        // start under each other at the left.
+        let against = edges(false, Layout::RightToLeft);
+        assert!(even(against.iter().map(|r| r.0).collect()), "{against:?}");
+        assert!(against.iter().any(|r| r.1.abs() < 1.5), "{against:?}");
     }
 
     /// WCAG's contrast ratio of two colours.

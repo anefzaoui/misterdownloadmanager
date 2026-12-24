@@ -79,9 +79,12 @@ pub fn install_fonts(defs: &mut egui::FontDefinitions, font_dir: Option<&std::pa
 
 // ---- right to left (D-019) -----------------------------------------------------------------
 //
-// Every window is laid out to IDM's English pixels. In a right-to-left interface (Arabic,
-// Persian, Hebrew, Urdu, Uyghur) each window's client area is a mirrored *surface*: what is made
-// for it is made at its mirrored place, so it is drawn and hit-tested there.
+// Every window is laid out to IDM's English pixels. In a right-to-left layout (Arabic, Persian,
+// Hebrew, Urdu and Uyghur, unless View → Layout direction says otherwise: `crate::direction`)
+// each window's client area is a mirrored *surface*: what is made for it is made at its mirrored
+// place, so it is drawn and hit-tested there. `rtl` below is that, the surface's; a text's own
+// direction is the language's (`text_rtl`, `direction_of`), and where the two differ a text of
+// several lines or parts runs its own way (`direction::turned`).
 //
 // - `r` and the rect helpers (`rect`) give a rect where it is on screen: `x → L + R − x − w`.
 //   Everything that takes a `Rect` takes such a rect, and puts its insides by their leading
@@ -100,18 +103,18 @@ pub fn install_fonts(defs: &mut egui::FontDefinitions, font_dir: Option<&std::pa
 
 thread_local! {
     /// The surfaces being laid out (left and right edge of each), innermost last; only in a
-    /// right-to-left interface.
+    /// right-to-left layout.
     static SURFACES: std::cell::RefCell<Vec<(f32, f32)>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
 /// A surface laid out while this lives: a window's client area from `left` to `right`, mirrored
-/// in a right-to-left interface (see above). A left-to-right one needs nothing.
+/// in a right-to-left layout (see above). A left-to-right one needs nothing.
 #[must_use]
 pub struct Surface(());
 
 impl Surface {
     pub fn enter(left: f32, right: f32) -> Self {
-        Self::enter_if(crate::i18n::rtl(), left, right)
+        Self::enter_if(crate::direction::mirrored(), left, right)
     }
 
     /// [`Surface::enter`] with the direction given (tests; a surface that is never mirrored).
@@ -143,9 +146,19 @@ fn axis() -> Option<f32> {
     })
 }
 
-/// Is the surface being laid out mirrored (a right-to-left interface)?
+/// Is the surface being laid out mirrored (a right-to-left layout)?
 pub fn rtl() -> bool {
     axis().is_some()
+}
+
+/// Does the text on the surface being laid out read right to left? As the surface is laid out,
+/// unless the person chose a layout against their language's direction.
+pub fn text_rtl() -> bool {
+    if crate::direction::against() {
+        crate::i18n::rtl()
+    } else {
+        rtl()
+    }
 }
 
 /// The screen x of an English edge x (a rect's side, a text's pen).
@@ -1105,10 +1118,27 @@ pub fn paragraph(
         flowed.as_str()
     };
     let lines = wrap_lines(p, s, (right - x).max(1.0));
-    for (i, l) in lines.iter().enumerate() {
+    let pens = line_pens(p, &tahoma(), s, &lines, x);
+    for (i, (l, x)) in lines.iter().zip(pens).enumerate() {
         text(p, x, baseline + line_h * i as f32, l, color);
     }
     lines.len()
+}
+
+/// The English pen of each of paragraph `s`'s `lines`, the paragraph at `x`: `x` itself; where the
+/// paragraph reads against the layout ([`crate::direction::turned`]), the lines still start
+/// under each other, at the far side of the widest one. (An Arabic paragraph in a window laid
+/// out left to right: its block at the left, its lines' starts even at the block's right.)
+pub fn line_pens(p: &Painter, font: &FontId, s: &str, lines: &[String], x: f32) -> Vec<f32> {
+    if lines.len() < 2 || !crate::direction::turned(s) {
+        return vec![x; lines.len()];
+    }
+    let widths: Vec<f32> = lines
+        .iter()
+        .map(|l| text_width_font(p, font.clone(), l))
+        .collect();
+    let widest = widths.iter().copied().fold(0.0, f32::max);
+    widths.iter().map(|w| x + widest - w).collect()
 }
 
 /// [`paragraph`] that stays above `bottom`, the last row of the room its page gives it: the lines
@@ -1136,7 +1166,8 @@ pub fn paragraph_until(
     let room = (right - x).max(1.0);
     let lines = wrap_lines(p, s, room);
     let shown = lines_until(p, &lines, lines_that_fit(baseline, bottom, line_h), room);
-    for (i, l) in shown.iter().enumerate() {
+    let pens = line_pens(p, &tahoma(), s, &shown, x);
+    for (i, (l, x)) in shown.iter().zip(pens).enumerate() {
         text(p, x, baseline + line_h * i as f32, l, color);
     }
     if shown.len() < lines.len() {
@@ -1683,7 +1714,11 @@ pub fn sentence(
     mut draw: impl FnMut(&Painter, f32, f32, &str),
 ) -> Vec<Rect> {
     let (near, far) = window_edges(p);
-    let (texts, rects) = sentence_layout(template, lines, slots, |s| text_width(p, s), near);
+    let (mut texts, mut rects) =
+        sentence_layout(template, lines, slots, |s| text_width(p, s), near);
+    if crate::direction::turned(template) {
+        turn_sentence(&mut texts, &mut rects, |s| text_width(p, s));
+    }
     for (i, (x, baseline, s)) in texts.iter().enumerate() {
         let shown = ellipsize(p, &tahoma(), s, (far - x).max(0.0));
         draw(p, *x, *baseline, &shown);
@@ -1697,6 +1732,31 @@ pub fn sentence(
         }
     }
     rects.into_iter().map(rect).collect()
+}
+
+/// A sentence laid out ([`sentence_layout`]) that reads against the layout
+/// ([`crate::direction::turned`]): its words and boxes in the order it is read, in the room they
+/// took. ("Download 4 files" from the right, in a window laid out left to right.) All its lines
+/// in one block, so boxes under each other stay so.
+fn turn_sentence(
+    texts: &mut [(f32, f32, String)],
+    rects: &mut [Rect],
+    width: impl Fn(&str) -> f32,
+) {
+    let (from, to) = texts
+        .iter()
+        .map(|(x, _, s)| (*x, x + width(s)))
+        .chain(rects.iter().map(|r| (r.left(), r.right())))
+        .fold((f32::INFINITY, f32::NEG_INFINITY), |(a, b), (l, r)| {
+            (a.min(l), b.max(r))
+        });
+    for (x, _, s) in texts.iter_mut() {
+        *x = crate::direction::turn(from, to, *x, width(s));
+    }
+    for r in rects.iter_mut() {
+        let left = crate::direction::turn(from, to, r.left(), r.width());
+        *r = Rect::from_min_size(pos2(left, r.top()), r.size());
+    }
 }
 
 /// The English x of the window's near and far edges, 6 px in: where a text may start and end.
@@ -2451,15 +2511,43 @@ pub fn note_with_link(
 ) -> bool {
     const GAP: f32 = 8.0;
     let link_w = text_width(p, crate::i18n::t(label));
-    if text_width(p, s) + GAP + link_w <= right - x {
-        text(p, x, baseline, s, color);
-        return link(ui, p, x + text_width(p, s) + GAP, baseline, label, id);
+    // A note that reads against the layout: its lines and the link after it in its own order,
+    // in the room they take from `x`.
+    let turned = crate::direction::turned(s);
+    let s_w = text_width(p, s);
+    if s_w + GAP + link_w <= right - x {
+        let (at, link_at) = if turned {
+            (x + link_w + GAP, x)
+        } else {
+            (x, x + s_w + GAP)
+        };
+        text(p, at, baseline, s, color);
+        return link(ui, p, link_at, baseline, label, id);
     }
     let lines = wrap_lines(p, s, (right - x).max(1.0));
     let first = lines.first().map_or("", String::as_str);
-    let first_rect = text(p, x, baseline, first, color);
     let rest = lines.get(1..).unwrap_or_default().join(" ");
     let second = baseline + line_h;
+    if turned {
+        let first_w = text_width(p, first);
+        let room = right - x - GAP - link_w;
+        let shown = ellipsize(p, &tahoma(), &rest, room.max(0.0));
+        let shown_w = text_width(p, &shown);
+        let gap = if rest.is_empty() { 0.0 } else { GAP };
+        let end = x + first_w.max(link_w + gap + shown_w);
+        let whole = text(p, end - first_w, baseline, first, color).union(text(
+            p,
+            end - shown_w,
+            second,
+            &shown,
+            color,
+        ));
+        if shown != rest {
+            full_on_hover(ui, whole, (id, "note"), s);
+        }
+        return link(ui, p, end - shown_w - gap - link_w, second, label, id);
+    }
+    let first_rect = text(p, x, baseline, first, color);
     let (rest_rect, cut) = text_fit(p, x, second, &rest, color, right - GAP - link_w);
     if cut {
         full_on_hover(ui, first_rect.union(rest_rect), (id, "note"), s);
@@ -3038,12 +3126,12 @@ pub fn name_edit(ui: &mut Ui, rc: Rect, value: &mut String, enabled: bool) -> Re
     resp
 }
 
-/// The direction a file name's line is laid out in ([`name_edit`]): [`direction_of`]'s, on the
-/// surface being drawn (left to right unless it is mirrored; there, right to left when the name
+/// The direction a file name's line is laid out in ([`name_edit`]): [`direction_of`]'s, where the
+/// interface's text reads as [`text_rtl`] says (left to right; else right to left when the name
 /// has a right-to-left letter or no letter at all).
 pub fn name_direction(name: &str) -> egui::epaint::text::TextDirection {
     use egui::epaint::text::TextDirection;
-    if crate::i18n::reads_rtl_in(name, rtl()) {
+    if crate::i18n::reads_rtl_in(name, text_rtl()) {
         TextDirection::RightToLeft
     } else {
         TextDirection::LeftToRight
@@ -6287,6 +6375,23 @@ pub fn checkbox_light_until(
     enabled: bool,
     until: Option<f32>,
 ) -> Response {
+    checkbox_light_turned(ui, glyph, checked, caption, enabled, until, None)
+}
+
+/// [`checkbox_light_until`] whose caption is the first words of a sentence that goes on after it
+/// and ends at English `turned`, when the sentence reads against the layout
+/// ([`crate::direction::turned`]): the box stays in its column, the caption at the sentence's
+/// far end, where it is read first.
+#[allow(clippy::too_many_arguments)]
+pub fn checkbox_light_turned(
+    ui: &mut Ui,
+    glyph: Pos2,
+    checked: &mut bool,
+    caption: &str,
+    enabled: bool,
+    until: Option<f32>,
+    turned: Option<f32>,
+) -> Response {
     let caption = crate::i18n::t(caption);
     let p = ui.painter().clone();
     // A caption longer than its room ends in "..." at the edge, whole on hover (UI rule).
@@ -6294,7 +6399,13 @@ pub fn checkbox_light_until(
     let w = text_width(&p, &shown);
     // `glyph` is English; the glyph and its caption (after it) are placed on screen.
     let english = glyph;
-    let hit = rect(Rect::from_min_size(english, vec2(16.0 + w + 2.0, 13.0)));
+    let text_x = turned.map_or(english.x + 16.0, |end| end - w);
+    let hit = if turned.is_some() {
+        // The box alone: what stands between it and its caption is the sentence's other box.
+        rect(Rect::from_min_size(english, vec2(13.0, 13.0)))
+    } else {
+        rect(Rect::from_min_size(english, vec2(16.0 + w + 2.0, 13.0)))
+    };
     let glyph = at(english, 13.0);
     let sense = if enabled {
         Sense::click()
@@ -6310,7 +6421,20 @@ pub fn checkbox_light_until(
     let resp = enter_is_not_a_click(ui, resp);
     focus_on_press(&resp);
     show_focus(ui, &resp, hit.expand(1.0));
-    if resp.clicked() {
+    // The caption away from its box: a press on it ticks the box, as one on the box does.
+    let caption_clicked = enabled
+        && turned.is_some()
+        && ui
+            .interact(
+                rect(Rect::from_min_size(
+                    pos2(text_x, english.y),
+                    vec2(w + 2.0, 13.0),
+                )),
+                resp.id.with("caption"),
+                pointer_only(),
+            )
+            .clicked();
+    if resp.clicked() || caption_clicked {
         *checked = !*checked;
     }
     expose(
@@ -6327,7 +6451,7 @@ pub fn checkbox_light_until(
     } else {
         LIGHT_DISABLED()
     };
-    let drawn = text(&p, english.x + 16.0, glyph.y + 10.0, &shown, color);
+    let drawn = text(&p, text_x, glyph.y + 10.0, &shown, color);
     if cut {
         note_caption(&p, caption, drawn);
         resp.on_hover_text(caption)
@@ -13925,6 +14049,85 @@ example.org"; // values typed in, not texts to translate
         ));
         assert_eq!(lead_box.left(), 400.0 - 170.0);
         assert!(lead_box.left() > shown[0].right());
+    }
+
+    /// #2741: a surface is the layout's, not the language's: Arabic laid out left to right isn't
+    /// mirrored, English laid out right to left is, and file names keep the text's direction.
+    #[test]
+    fn a_surface_follows_the_layout_and_text_the_language() {
+        use crate::direction::{Layout, Testing};
+        for (text, layout, mirrored) in [
+            (true, Layout::Automatic, true),
+            (true, Layout::LeftToRight, false),
+            (false, Layout::RightToLeft, true),
+            (false, Layout::Automatic, false),
+        ] {
+            let _t = Testing::new(text, layout);
+            let _s = Surface::enter(0.0, 400.0);
+            assert_eq!(rtl(), mirrored, "{text} {layout:?}");
+            assert_eq!(text_rtl(), text, "{text} {layout:?}");
+            let arabic = "\u{62A}\u{646}.mp4"; // data
+            assert_eq!(
+                name_direction(arabic) == egui::epaint::text::TextDirection::RightToLeft,
+                text
+            );
+        }
+    }
+
+    /// #2741: a sentence with a box reads its own way in a layout that runs the other: its words
+    /// and boxes in reverse, in the same room.
+    #[test]
+    fn a_sentence_against_the_layout_is_turned() {
+        let line = [SentenceLine {
+            lead: Lead::Left(100.0),
+            lead_baseline: 20.0,
+            boxes: pos2(100.0, 5.0),
+            gap: 5.0,
+            baseline: 20.0,
+        }];
+        let slots = [("from", vec2(64.0, 21.0)), ("to", vec2(64.0, 21.0))];
+        let (mut texts, mut rects) =
+            sentence_layout("from {from} to {to}", &line, &slots, w, f32::MIN);
+        let extent = |texts: &[(f32, f32, String)], rects: &[Rect]| {
+            let left = texts.iter().map(|t| t.0).fold(f32::MAX, f32::min);
+            let right = rects.iter().map(|r| r.right()).fold(f32::MIN, f32::max);
+            let far = texts.iter().map(|t| t.0 + w(&t.2)).fold(right, f32::max);
+            (rects.iter().map(|r| r.left()).fold(left, f32::min), far)
+        };
+        let before = extent(&texts, &rects);
+        assert!(texts[0].0 < rects[0].left() && rects[0].left() < rects[1].left());
+        turn_sentence(&mut texts, &mut rects, w);
+        assert_eq!(extent(&texts, &rects), before, "the same room");
+        // Read from the right: from, its box, to, its box.
+        assert!(texts[0].0 > rects[0].left());
+        assert!(rects[0].left() > texts[1].0);
+        assert!(texts[1].0 > rects[1].left());
+        assert_eq!(rects[1].size(), vec2(64.0, 21.0));
+    }
+
+    /// #2741: a paragraph that reads against the layout starts each line under the one before,
+    /// at the block's far side; one that reads with it is untouched.
+    #[test]
+    fn a_paragraph_against_the_layout_keeps_its_own_start() {
+        use crate::direction::{Layout, Testing};
+        with_painter(|p| {
+            let s = "one two three four five six";
+            let lines = wrap_lines(p, s, text_width(p, "one two three") + 1.0);
+            assert!(lines.len() > 1);
+            let pens = || line_pens(p, &tahoma(), s, &lines, 24.0);
+            {
+                let _t = Testing::new(false, Layout::Automatic);
+                assert_eq!(pens(), vec![24.0; lines.len()]);
+            }
+            let _t = Testing::new(false, Layout::RightToLeft);
+            let ends: Vec<f32> = pens()
+                .iter()
+                .zip(&lines)
+                .map(|(x, l)| x + text_width(p, l))
+                .collect();
+            assert!(ends.iter().all(|e| (e - ends[0]).abs() < 0.01), "{ends:?}");
+            assert!(pens().iter().any(|x| (x - 24.0).abs() < 0.01));
+        });
     }
 
     #[test]

@@ -52,7 +52,7 @@ Google Play only.
 - **Queues** and the **Scheduler**: a scheduled queue starts even while MDM is closed.
 - **Browser**: MDM's own web browser, with tabs, private tabs and an ad and tracker blocker
   ([The browser on Android](android-browser.md)).
-- **Settings**: every setting as a phone page, in the light or dark look the phone is set to, with **Export and import settings** ([Options](options.md#export-and-import-settings)).
+- **Settings**: every setting as a phone page, in the light or dark look the phone is set to (**Look** has the look and the [layout direction](languages.md#right-to-left-languages)), with **Export and import settings** ([Options](options.md#export-and-import-settings)).
 - **Send to**: send a download to a paired computer, or receive one from it
   ([Send downloads to a phone or another computer](remote-control.md#send-downloads-to-a-phone-or-another-computer)).
 

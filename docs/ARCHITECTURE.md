@@ -248,6 +248,13 @@ View → Interface size (`scale.rs`, #262) is egui's zoom factor over the displa
 every window is laid out in points, so it opens that much larger; one larger than the screen
 scrolls.
 
+View → Layout direction (`direction.rs`, #2741) says which side windows are laid out from. Two
+questions are kept apart: `i18n::rtl()` is the direction of the interface's *text* (its
+language's), `direction::mirrored()` that of the *layout* (the language's too, unless chosen).
+Code that places something asks the second, through winui's mirrored surfaces (`winui::rtl()`) or
+the phone's `kit::start_x`; code that orders words asks the first. Where they differ, a text of
+several lines or parts still runs its own way (`direction::turned`).
+
 View → Font (`theme.rs`, #1489) is separate: the font file the interface's text is drawn in
 (`interface_font` in `settings.json`; Segoe UI, the system's own, unless chosen) and
 `interface_text_size`,

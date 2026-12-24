@@ -97,7 +97,7 @@ the whole window.
 ## The preview pane
 
 **View → Show preview pane**, the **Preview** button at the toolbar's end, or **Alt+P** opens a
-pane beside the list (on its left in right-to-left languages) with the selected download:
+pane beside the list (on its left in a right-to-left layout) with the selected download:
 
 - its picture: the one your file manager shows (Windows' thumbnail of a photo, a video, a PDF or
   a document, a program's own icon; on Linux your desktop's thumbnail, or one MDM makes of a

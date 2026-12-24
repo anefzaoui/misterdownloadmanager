@@ -224,7 +224,7 @@ fn height(rows: usize) -> f32 {
 /// Wayland places windows itself: there it goes where the compositor puts it.
 pub fn place(at: Option<Pos2>, size: Vec2, area: Option<Rect>, screen: Option<Vec2>) -> Pos2 {
     let end = |left: f32, right: f32| {
-        if crate::i18n::rtl() {
+        if crate::direction::mirrored() {
             left + GAP
         } else {
             right - size.x - GAP
