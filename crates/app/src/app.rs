@@ -31793,6 +31793,24 @@ mod move_unfinished_tests {
         );
     }
 
+    /// Move/Rename to a name a file has, nobody asked about replacing it (the phone's sheet):
+    /// that file stays, and the moved one is numbered beside it.
+    #[test]
+    fn a_rename_onto_another_file_never_replaces_it_unasked() {
+        let _ = data_dir();
+        let root = tempfile::tempdir().unwrap();
+        let (a, b) = (root.path().join("a.bin"), root.path().join("b.bin"));
+        std::fs::write(&a, b"a").unwrap();
+        std::fs::write(&b, b"someone's").unwrap();
+        let mut app = app_with(vec![fresh(1, a.clone(), Status::Complete)]);
+        app.start_move(1, b.clone());
+        until_all_moved(&mut app);
+        assert_eq!(std::fs::read(&b).unwrap(), b"someone's");
+        let numbered = root.path().join("b (1).bin");
+        assert_eq!(get(&app, 1).dest, numbered);
+        assert_eq!(std::fs::read(&numbered).unwrap(), b"a");
+    }
+
     /// A finished file's move that lands after its row was taken off the list, or changed, is
     /// applied to nothing: the file is in its new place, the rows are as they are.
     #[test]
