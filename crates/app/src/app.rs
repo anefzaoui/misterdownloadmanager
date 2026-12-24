@@ -2620,8 +2620,11 @@ pub struct App {
     #[cfg_attr(not(windows), allow(dead_code))]
     main_hwnd: Option<isize>,
     /// Windows: the main window's frame was looked at once (`drawn_caption`'s first frame).
-    #[cfg_attr(not(windows), allow(dead_code))]
+    #[cfg(windows)]
     framed: bool,
+    /// The size it was made with then, until its client has it again ([`crate::win32::StartSize`]).
+    #[cfg(windows)]
+    start_size: Option<crate::win32::StartSize>,
     list: list::ListState,
     icons: ShellIcons,
     /// Open top-level menu (index into `chrome::menus()`).
@@ -3831,7 +3834,10 @@ impl App {
             // The system's title bar is the frame's own: nothing to apply for it.
             drawn_frame: Some(false),
             main_hwnd: None,
+            #[cfg(windows)]
             framed: false,
+            #[cfg(windows)]
+            start_size: None,
             list,
             icons: ShellIcons,
             open_menu: None,
@@ -17795,10 +17801,8 @@ impl App {
             // The start's first frame: the window has the system's title bar and frame round the
             // size it was saved with, which stays its size once the bar is ours. A theme chosen
             // later leaves the window as large as it is on the screen.
-            let mut starts_at = None;
-            let start = !std::mem::replace(&mut self.framed, true);
-            if self.drawn_frame != Some(want) && start {
-                starts_at = crate::win32::client_size(crate::MAIN_TITLE);
+            if !std::mem::replace(&mut self.framed, true) && self.drawn_frame != Some(want) {
+                self.start_size = crate::win32::start_size(crate::MAIN_TITLE);
             }
             if self.drawn_frame != Some(want)
                 && let Some(h) = crate::win32::drawn_frame(crate::MAIN_TITLE, want)
@@ -17834,9 +17838,11 @@ impl App {
                 crate::chromeapply::apply(window, &frame);
                 caption::frame_capabilities(caps);
                 // After the theme's frame, which takes its rings from the client (Windows 7
-                // without composition).
-                if let Some(client) = starts_at {
-                    crate::win32::set_client_size(h, client);
+                // without composition). Started maximized, once it is restored.
+                if let Some(start) = self.start_size
+                    && crate::win32::keep_start_size(h, start)
+                {
+                    self.start_size = None;
                 }
             }
             let buttons = [
