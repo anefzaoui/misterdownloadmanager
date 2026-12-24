@@ -910,6 +910,76 @@ pub fn texts_json() -> String {
         "This page couldn't be loaded: {error}",
         // i18n: the phone's browser: a button, try loading the page again
         "Try again",
+        // i18n: the phone's browser: its menu's row and the page with the saved web pages; also the name of the list itself, where a folder is chosen
+        "Bookmarks",
+        // i18n: the phone's browser's menu: keep the page being looked at as a bookmark
+        "Add bookmark",
+        // i18n: the phone's browser: a command, and its page's title: change a bookmark's name, address or folder
+        "Edit bookmark",
+        // i18n: the phone's browser: a snackbar, with the button Edit
+        "Bookmark added",
+        // i18n: the phone's browser: the button of the snackbar "Bookmark added": change it
+        "Edit",
+        // i18n: the phone's browser's bookmarks: the search field's hint
+        "Find in bookmarks",
+        // i18n: the phone's browser's bookmarks: the search found none
+        "Nothing found",
+        // i18n: the phone's browser's bookmarks, when there are none; "Add bookmark" is the menu's row
+        "No bookmarks yet. Open a page, then choose Add bookmark in the browser's menu.",
+        // i18n: the phone's browser's bookmarks: a folder without anything in it
+        "This folder is empty",
+        // i18n: the phone's browser's bookmarks: a warning over the list: the file MDM keeps them in was damaged
+        "Your bookmarks couldn't be read, so this list started empty. If you exported them once, import that file.",
+        // i18n: the phone's browser's bookmarks: a command, and its page's title
+        "New folder",
+        // i18n: the phone's browser's bookmarks: a command, and its page's title: change a folder's name or place
+        "Edit folder",
+        // i18n: the phone's browser's bookmarks: a command: bring in the bookmarks another browser wrote to a file
+        "Import from a file",
+        // i18n: the phone's browser's bookmarks: a command: write the bookmarks to a file other browsers read
+        "Export to a file",
+        // i18n: the phone's browser's bookmarks: a button, delete a bookmark or a folder (asked first)
+        "Delete",
+        // i18n: the phone's browser's bookmarks: a question; the bookmark's name is under it
+        "Delete this bookmark?",
+        // i18n: the phone's browser's bookmarks: a question; the folder's name is under it
+        "Delete this folder?",
+        // i18n: the phone's browser's bookmarks: under "Delete this folder?"; {n} = how many bookmarks are in it
+        "Everything in it is deleted too. Bookmarks: {n}",
+        // i18n: the phone's browser's bookmarks: under a folder's name: how many are in it; {n} a number
+        "Bookmarks: {n}",
+        // i18n: the phone's browser's bookmarks: the field with a bookmark's or a folder's name
+        "Name",
+        // i18n: the phone's browser's bookmarks: the field with the web page's address
+        "Address",
+        // i18n: the phone's browser's bookmarks: the folder a bookmark or a folder is in, and the title of the list to choose it from
+        "Folder",
+        // i18n: the phone's browser's bookmarks: a button (three dots) with what else can be done: with the list, or with one bookmark
+        "More",
+        // i18n: the phone's browser's bookmarks: a button, keep what was changed
+        "Save",
+        // i18n: the phone's browser's bookmarks: why a folder can't be saved: its name is empty
+        "Type a name for the folder.",
+        // i18n: the phone's browser's bookmarks: why a bookmark can't be saved: its address isn't a web page's; keep example.com
+        "Type a web address, such as example.com.",
+        // i18n: the phone's browser's bookmarks: import or export: Android has no file chooser
+        "This phone has no app to choose files with.",
+        // i18n: the phone's browser's bookmarks: import failed
+        "The file couldn't be read.",
+        // i18n: the phone's browser's bookmarks: import: the file chosen is something else
+        "This isn't a bookmarks file. In your other browser, export the bookmarks to an HTML file, then choose that file here.",
+        // i18n: the phone's browser's bookmarks: what the import did; {n} a number
+        "Bookmarks added: {n}",
+        // i18n: the phone's browser's bookmarks: what the import did: these were there before; {n} a number
+        "Already in your bookmarks: {n}",
+        // i18n: the phone's browser's bookmarks: what the import did: entries that aren't web pages (scripts, another browser's own pages); {n} a number
+        "Left out, not web pages: {n}",
+        // i18n: the phone's browser's bookmarks: the export is done; {n} = how many it wrote
+        "Bookmarks in the file: {n}",
+        // i18n: the phone's browser's bookmarks: export failed
+        "The file couldn't be written.",
+        // i18n: the phone's browser's bookmarks: a warning: the change is shown, but is lost when MDM closes
+        "Your last change couldn't be saved. The phone may be out of space: free some, then change a bookmark again.",
         // i18n: the phone's browser: OK
         "OK",
     ];

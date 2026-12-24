@@ -32,6 +32,7 @@ LAB=http://10.0.2.2:8090
 # Every adb call bounded, `wait_for`, MDM's transfer job.
 . "$(dirname "$0")/../android/device.sh"
 . "$(dirname "$0")/../android/update-steps.sh"
+. "$(dirname "$0")/../android/bookmark-steps.sh"
 trap update_server_stop EXIT
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
@@ -192,6 +193,28 @@ click_n_load() {
   show phone-tab:downloads 2
 }
 
+# The browser's bookmarks (docs/android-browser.md), in light and dark: the menu over a page, the
+# list, what else it does, a search, a bookmark being changed, and the question before a folder goes.
+bookmarks_pictures() {
+  local lang=$1 mode m what
+  bookmarks_demo "$lang"
+  adb shell am start -n "$PKG/$ACTIVITY" --ez com.misterdownloadmanager.android.OPEN_BROWSER true \
+    --es com.misterdownloadmanager.android.BROWSER_URL "$(device_arg "$LAB/page?title=Field%20recordings")" > /dev/null
+  sleep 8
+  for mode in no yes; do
+    night "$mode"
+    [ "$mode" = yes ] && m=dark || m=light
+    for what in page-menu "" menu find edit delete; do
+      send "show:browser-bookmarks${what:+-$what}"
+      sleep 3
+      shot "$lang-$m-bookmarks${what:+-$what}"
+      back
+    done
+  done
+  night no
+  show phone-tab:downloads 2
+}
+
 adb install -r "$APK" > /dev/null
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 0
@@ -228,6 +251,7 @@ for lang in $LANGS; do
   night no
   handed "$lang"
   click_n_load "$lang"
+  bookmarks_pictures "$lang"
   if [ "$lang" = en ]; then
     echo "== en, a tablet's screen (800 x 1280 dp)"
     adb shell wm size 1600x2560

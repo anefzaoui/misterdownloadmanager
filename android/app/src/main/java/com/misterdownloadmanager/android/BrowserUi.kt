@@ -176,7 +176,8 @@ class Glyph(private val kind: Kind, color: Int, private val size: Int) : Drawabl
         COPY(R.drawable.glyph_copy), UP(R.drawable.glyph_up), DOWN(R.drawable.glyph_down),
         MDM(R.drawable.glyph_download), SEARCH(R.drawable.glyph_search), WARN(R.drawable.glyph_warn),
         GLOBE(R.drawable.glyph_globe), QUEUES(R.drawable.glyph_queues), SLIDERS(R.drawable.glyph_sliders),
-        CHECK(R.drawable.glyph_check),
+        CHECK(R.drawable.glyph_check), BOOKMARK(R.drawable.glyph_bookmark), FOLDER(R.drawable.glyph_folder),
+        EDIT(R.drawable.glyph_edit), DELETE(R.drawable.glyph_delete), EXPORT(R.drawable.glyph_export),
     }
 
     /** The icon's own drawable, in `color`. */

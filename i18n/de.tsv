@@ -894,6 +894,10 @@
 #. title of the note when Tasks → Add batch download from clipboard finds nothing to download
 #, machine
 	Add batch download from clipboard	Stapel-Download aus der Zwischenablage hinzufügen
+#. text in phonebrowser.rs
+#. the phone's browser's menu: keep the page being looked at as a bookmark
+#, machine
+	Add bookmark	Lesezeichen hinzufügen
 #. text in the Options window
 #. the trailing ... means it is still going on: keep it
 #, machine
@@ -1258,6 +1262,11 @@
 #. Link grabber: the package of links the download list has already
 #, machine
 	Already in the list	Bereits in der Liste
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: what the import did: these were there before; {n} a number
+#. {n} = a number (keep the braces as they are)
+#, machine
+	Already in your bookmarks: {n}	Bereits in Ihren Lesezeichen: {n}
 #. text in a dialog box
 #. the phone's duplicate-link sheet's title: an address added is in the list already
 #, machine
@@ -1709,6 +1718,29 @@
 #. a country's name (where a download's server is)
 #, machine
 	Bonaire, Sint Eustatius and Saba	Bonaire, Sint Eustatius und Saba
+#. text in phonebrowser.rs
+#. the phone's browser: a snackbar, with the button Edit
+#, machine
+	Bookmark added	Lesezeichen hinzugefügt
+#. text in phonebrowser.rs
+#. the phone's browser: its menu's row and the page with the saved web pages; also the name of the list itself, where a folder is chosen
+#, machine
+	Bookmarks	Lesezeichen
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: what the import did; {n} a number
+#. {n} = a number (keep the braces as they are)
+#, machine
+	Bookmarks added: {n}	Hinzugefügte Lesezeichen: {n}
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: the export is done; {n} = how many it wrote
+#. {n} = a number (keep the braces as they are)
+#, machine
+	Bookmarks in the file: {n}	Lesezeichen in der Datei: {n}
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: under a folder's name: how many are in it; {n} a number
+#. {n} = a number (keep the braces as they are)
+#, machine
+	Bookmarks: {n}	Lesezeichen: {n}
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -2771,10 +2803,18 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Delete the selected downloads and their files (asks first)	Ausgewählte Downloads und ihre Dateien löschen (fragt zuerst)
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: a question; the bookmark's name is under it
+#, machine
+	Delete this bookmark?	Dieses Lesezeichen löschen?
 #. text in a dialog box; text in phonedl.rs
 #. the phone's delete sheet's title, one download
 #, machine
 	Delete this download?	Diesen Download löschen?
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: a question; the folder's name is under it
+#, machine
+	Delete this folder?	Diesen Ordner löschen?
 #. text in settingsnames.rs
 #. Import settings: Delete's last answer: an unfinished download's parts are deleted from the disk too
 #, machine
@@ -3296,9 +3336,17 @@
 #. verb: edit the item
 #, machine
 	Edit	Bearbeiten
+#. text in phonebrowser.rs
+#. the phone's browser: a command, and its page's title: change a bookmark's name, address or folder
+#, machine
+	Edit bookmark	Lesezeichen bearbeiten
 #. text in the Options window
 #, machine
 	Edit exception	Ausnahme bearbeiten
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: a command, and its page's title: change a folder's name or place
+#, machine
+	Edit folder	Ordner bearbeiten
 #. button in the Options window
 #. the trailing ... means it opens a window: keep it
 #, machine
@@ -3453,6 +3501,11 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Everything at its normal size (100%)	Alles in normaler Größe (100 %)
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: under "Delete this folder?"; {n} = how many bookmarks are in it
+#. {n} = a number (keep the braces as they are)
+#, machine
+	Everything in it is deleted too. Bookmarks: {n}	Alles darin wird mitgelöscht. Lesezeichen: {n}
 #. text in phone.rs
 #. the phone's Home page, once nothing is left to download
 #, machine
@@ -3535,6 +3588,10 @@
 #. text in settingsio.rs
 #, machine
 	Export settings	Einstellungen exportieren
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: a command: write the bookmarks to a file other browsers read
+#, machine
+	Export to a file	In Datei exportieren
 #. text in settingsio.rs
 #. button (and the phone's row): Options → Export / Import settings: saves the settings in a file
 #. the trailing ... means it is still going on: keep it
@@ -3766,6 +3823,10 @@
 #. message or event log entry in the main window; window title in the Find window
 #, machine
 	Find file	Datei suchen
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: the search field's hint
+#, machine
+	Find in bookmarks	In Lesezeichen suchen
 #. text in phonebrowser.rs
 #. the phone's browser's menu: find words in the page
 #. the phone's browser: find in page's hint
@@ -4423,6 +4484,10 @@
 #. title of the window that shows what a download list file holds before it is imported
 #, machine
 	Import download list	Downloadliste importieren
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: a command: bring in the bookmarks another browser wrote to a file
+#, machine
+	Import from a file	Aus Datei importieren
 #. text in settingsio.rs
 #. button (and the phone's row): Options → Export / Import settings: reads settings from a file, then shows what they change
 #. the trailing ... means it is still going on: keep it
@@ -5019,6 +5084,11 @@
 #. a country's name (where a download's server is)
 #, machine
 	Lebanon	Libanon
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: what the import did: entries that aren't web pages (scripts, another browser's own pages); {n} a number
+#. {n} = a number (keep the braces as they are)
+#, machine
+	Left out, not web pages: {n}	Ausgelassen, keine Webseiten: {n}
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -6055,6 +6125,10 @@
 #. text in the Options window
 #, machine
 	New exception	Neue Ausnahme
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: a command, and its page's title
+#, machine
+	New folder	Neuer Ordner
 #. text in the Options window; text in phoneoptions.rs
 #, machine
 	New login	Neue Anmeldung
@@ -6149,6 +6223,10 @@
 #. RSS feeds window: the title in the empty list of articles of a feed that has none
 #, machine
 	No articles	Keine Artikel
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks, when there are none; "Add bookmark" is the menu's row
+#, machine
+	No bookmarks yet. Open a page, then choose Add bookmark in the browser's menu.	Noch keine Lesezeichen. Öffnen Sie eine Seite und wählen Sie im Menü des Browsers „Lesezeichen hinzufügen“.
 #. text in extension.rs
 #. a check of Test browser integration (Linux, macOS): MDM found no browser it can connect to (one installed as a Flatpak isn't found)
 #, machine
@@ -6595,6 +6673,10 @@
 #. the phone's empty Finished filter: its title
 #, machine
 	Nothing finished yet	Noch nichts abgeschlossen
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: the search found none
+#, machine
+	Nothing found	Nichts gefunden
 #. text in listbackup.rs
 #. Import download list: imported downloads come in stopped and imported queues with their schedule off; the user turns a schedule on in Scheduler (the queue's settings)
 #, machine
@@ -9731,6 +9813,14 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	The file could not be read: {error}	Die Datei konnte nicht gelesen werden: {error}
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: import failed
+#, machine
+	The file couldn't be read.	Die Datei konnte nicht gelesen werden.
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: export failed
+#, machine
+	The file couldn't be written.	Die Datei konnte nicht geschrieben werden.
 #. text in the Checksum window
 #. {algorithm} = a checksum algorithm such as "SHA-256" (keep the braces as they are)
 #, machine
@@ -10456,6 +10546,10 @@
 #. tooltip on the disabled Rename box when the folder already holds files this download did not write
 #, machine
 	This folder holds files from outside this download	Dieser Ordner enthält Dateien außerhalb dieses Downloads
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: a folder without anything in it
+#, machine
+	This folder is empty	Dieser Ordner ist leer
 #. message or event log entry in the main window
 #. tooltip on the disabled Rename box when the folder holds another download or is a save/category folder
 #, machine
@@ -10486,6 +10580,10 @@
 #. text in settingsio.rs
 #, machine
 	This is too large to be Mister Download Manager settings.	Dies ist zu groß für Einstellungen von Mister Download Manager.
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: import: the file chosen is something else
+#, machine
+	This isn't a bookmarks file. In your other browser, export the bookmarks to an HTML file, then choose that file here.	Das ist keine Lesezeichendatei. Exportieren Sie die Lesezeichen in Ihrem anderen Browser in eine HTML-Datei und wählen Sie diese hier aus.
 #. text in errors.rs
 #. Zip preview (#1775): the address isn't a ZIP archive whose list of files MDM can read on the server
 #, machine
@@ -10532,6 +10630,10 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	This page couldn't be loaded: {error}	Diese Seite konnte nicht geladen werden: {error}
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: import or export: Android has no file chooser
+#, machine
+	This phone has no app to choose files with.	Auf diesem Telefon gibt es keine App zum Auswählen von Dateien.
 #. text in moved.rs
 #. a start's notice in a portable copy (one that keeps its list and settings in a "data" folder next to it): that folder can't be written (a write-protected USB stick, or a folder such as Program Files); {folder} and {place} = folders' paths
 #, machine
@@ -11017,6 +11119,10 @@
 #. the phone's dialog: a queue's name left empty
 #, machine
 	Type a name	Namen eingeben
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: why a folder can't be saved: its name is empty
+#, machine
+	Type a name for the folder.	Geben Sie einen Namen für den Ordner ein.
 #. text in the Batch download window
 #. why Batch download's OK is greyed
 #, machine
@@ -11025,6 +11131,10 @@
 #. Site rule: OK with no site, or one with a space in it
 #, machine
 	Type a site, such as example.com or *.example.com	Geben Sie eine Website ein, z. B. example.com oder *.example.com
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: why a bookmark can't be saved: its address isn't a web page's; keep example.com
+#, machine
+	Type a web address, such as example.com.	Geben Sie eine Webadresse ein, zum Beispiel example.com.
 #. text in the Options window
 #, machine
 	Type an address of the local network, such as 192.168.1.20.	Geben Sie eine Adresse des lokalen Netzwerks ein, etwa 192.168.1.20.
@@ -11937,6 +12047,10 @@
 #. the phone's notice over the downloads while the phone has no network
 #, machine
 	You're offline. Downloads wait, and go on by themselves when you're connected again.	Sie sind offline. Downloads warten und werden automatisch fortgesetzt, sobald Sie wieder verbunden sind.
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: a warning over the list: the file MDM keeps them in was damaged
+#, machine
+	Your bookmarks couldn't be read, so this list started empty. If you exported them once, import that file.	Ihre Lesezeichen konnten nicht gelesen werden, daher ist diese Liste zunächst leer. Falls Sie sie einmal exportiert haben, importieren Sie diese Datei.
 #. text in extension.rs
 #. a row of the browser extension's window when no browser was found by name
 #, machine
@@ -11956,6 +12070,10 @@
 #. a download's error: the signed-in Google account may not download this Drive file
 #, machine
 	your Google account has no access to this file, or its owner turned off downloading	Ihr Google-Konto hat keinen Zugriff auf diese Datei, oder der Eigentümer hat das Herunterladen deaktiviert
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: a warning: the change is shown, but is lost when MDM closes
+#, machine
+	Your last change couldn't be saved. The phone may be out of space: free some, then change a bookmark again.	Ihre letzte Änderung konnte nicht gespeichert werden. Vielleicht ist der Speicher des Telefons voll: Schaffen Sie Platz und ändern Sie dann erneut ein Lesezeichen.
 #. text in crashui.rs
 #. crash report window, under the note box when reports are sent automatically: the note isn't public
 #, machine

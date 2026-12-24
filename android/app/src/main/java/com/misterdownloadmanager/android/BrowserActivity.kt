@@ -64,7 +64,8 @@ import java.net.URLEncoder
  * offers neither on YouTube (edition.rs, asked through [BrowserNative.nativeRefused]).
  */
 class BrowserActivity : AppCompatActivity(), TabScreen {
-    private lateinit var k: Tokens
+    lateinit var k: Tokens
+        private set
     /** What the browser's lists tell this screen when they change (Browser.onChange). */
     private val onChange: () -> Unit = { refresh() }
     private lateinit var root: FrameLayout
@@ -129,6 +130,8 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
         fileCallback = null
     }
 
+    private val bookmarks = BookmarksUi(this)
+
     private fun tr(s: String) = Browser.tr(s)
     private fun tr(s: String, vararg a: Pair<String, Any>) = Browser.tr(s, *a)
 
@@ -153,6 +156,7 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
         }
         Browser.init(this)
         Browser.Lists.start()
+        AppBookmarks.start(this, bookmarks)
         k = Tokens(this)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         // The bars transparent over the browser's own colours (MDM's bottom bar reaches under the
@@ -193,6 +197,10 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
         // A debug build's review of every icon (MainActivity's test extra, `show:browser-icons`).
         if (what == "icons" && BuildConfig.DEBUG) {
             iconsPage()
+            return
+        }
+        if (what.startsWith("bookmarks") && BuildConfig.DEBUG) {
+            bookmarks.demo(what)
             return
         }
         if (overlays.none { it.tag == "settings" }) settingsPage()
@@ -288,12 +296,15 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
         val current = BrowserTabs.current
         BrowserTabs.all().forEach { it.detach(applicationContext) }
         k = Tokens(this)
+        val open = bookmarks.states(overlays)
         overlays.clear()
         build()
         // The settings MDM's screen asked for stay, drawn again in the new look (still over no
         // page when they were opened alone).
         if (!pageless) current?.let { show(it) }
         if (backToApp) settingsPage()
+        // A bookmark being changed keeps what was typed.
+        bookmarks.reopen(open)
     }
 
     // ---- the screen ----
@@ -712,7 +723,7 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
         }
     }
 
-    private fun pillButton(label: String, fill: Int, ink: Int, onClick: () -> Unit): TextView = TextView(this).apply {
+    internal fun pillButton(label: String, fill: Int, ink: Int, onClick: () -> Unit): TextView = TextView(this).apply {
         text = label
         setTextColor(ink)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
@@ -743,7 +754,7 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
         load(t, url)
     }
 
-    private fun load(t: BrowserTab, url: String) {
+    internal fun load(t: BrowserTab, url: String) {
         t.url = url
         t.error = null
         val w = t.web
@@ -751,8 +762,12 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
         tabChanged(t)
     }
 
-    private fun hideKeyboard() {
+    internal fun hideKeyboard() {
         getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(address.windowToken, 0)
+    }
+
+    internal fun showKeyboard(field: EditText) {
+        getSystemService(InputMethodManager::class.java)?.showSoftInput(field, 0)
     }
 
     // ---- tabs ----
@@ -988,7 +1003,7 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
      * comes in as the app's pages do (from the trailing side, fading in); drawn again in place
      * (its list changed), it doesn't move.
      */
-    private fun overlay(v: View, tag: String, push: Boolean = false) {
+    internal fun overlay(v: View, tag: String, push: Boolean = false) {
         v.tag = tag
         v.isClickable = true
         root.addView(v, k.frameMatch())
@@ -1009,7 +1024,7 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
      * to the page), its push reversed (out to the trailing side, fading); else it goes at once,
      * to be drawn again in place.
      */
-    private fun closeOverlay(back: Boolean = false) {
+    internal fun closeOverlay(back: Boolean = false) {
         if (back && backToApp && overlays.size == 1) {
             // The settings MDM's screen asked for: back there, the way the screen came (a push
             // reversed). No page is made on the way out.
@@ -1035,8 +1050,22 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
     /** The trailing side's sign along x: 1 (right), -1 right to left. */
     private fun side(): Float = if (root.layoutDirection == View.LAYOUT_DIRECTION_RTL) -1f else 1f
 
-    /** A full page over the browser: a bar with Back and its title, then `body`, scrolling. */
-    private fun page(title: String, actions: List<View>, body: View): LinearLayout = LinearLayout(this).apply {
+    /** The pages over the browser, the top one last. */
+    internal fun layers(): List<View> = overlays.toList()
+
+    /** A phone on its side, or a tablet ([wide]). */
+    internal val isWide: Boolean get() = wide
+
+    /** Every page over the browser closed, the top one as Back does: the browser's page is what is wanted now. */
+    internal fun closeLayers() {
+        hideKeyboard()
+        backToApp = false
+        while (overlays.size > 1) root.removeView(overlays.removeAt(0))
+        closeOverlay(back = true)
+    }
+
+    /** A full page over the browser: a bar with Back and its title, then `body`, scrolling (unless it does by itself). */
+    internal fun page(title: String, actions: List<View>, body: View, scrolls: Boolean = true): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setBackgroundColor(k.window)
         val bar = LinearLayout(context).apply {
@@ -1046,12 +1075,12 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
             minimumHeight = k.dp(64)
             setPaddingRelative(k.dp(4), 0, k.dp(4), 0)
         }
-        bar.addView(k.iconButton(Glyph.Kind.BACK, tr("Back")) { closeOverlay(back = true) })
-        bar.addView(k.label(title, 22f).apply { setSingleLine() }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = k.dp(8) })
+        bar.addView(k.iconButton(Glyph.Kind.BACK, tr("Back")) { hideKeyboard(); closeOverlay(back = true) })
+        bar.addView(k.label(title, 22f).apply { setSingleLine(); ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = k.dp(8) })
         // Each action apart from the next and from the screen's edge.
         actions.forEach { bar.addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = k.dp(8) }) }
         addView(bar, k.matchWrap())
-        addView(ScrollView(context).apply { isFillViewport = true; addView(body) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        addView(if (scrolls) ScrollView(context).apply { isFillViewport = true; addView(body) } else body, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
     }
 
     private fun tabSwitcher(private: Boolean, push: Boolean = false) {
@@ -1273,7 +1302,7 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
     // ---- sheets: the menu, the shield, a link's, a download's ----
 
     /** A sheet rising from the bottom (28 dp corners, a handle), filled by `fill`. */
-    private fun sheet(fill: (LinearLayout) -> Unit): Dialog {
+    internal fun sheet(fill: (LinearLayout) -> Unit): Dialog {
         val d = Dialog(this)
         d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
         val body = LinearLayout(this).apply {
@@ -1310,14 +1339,14 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
         return d
     }
 
-    private fun sheetRow(s: LinearLayout, glyph: Glyph.Kind, label: String, end: View? = null, action: () -> Unit) {
+    internal fun sheetRow(s: LinearLayout, glyph: Glyph.Kind, label: String, end: View? = null, action: () -> Unit) {
         s.addView(k.row(glyph, label, null, end) {
             (s.tag as? Dialog)?.dismiss()
             action()
         }, k.matchWrap())
     }
 
-    private fun menuSheet() {
+    internal fun menuSheet() {
         val t = BrowserTabs.current
         val url = t?.url.orEmpty()
         val web = url.startsWith("http://") || url.startsWith("https://")
@@ -1325,6 +1354,7 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
             sheetRow(s, Glyph.Kind.ADD, tr("New tab")) { show(openTab(Browser.home, false, null)) }
             sheetRow(s, Glyph.Kind.PRIVATE, tr("New private tab")) { show(openTab("", true, null)); address.requestFocus() }
             sheetRow(s, Glyph.Kind.HOME, tr("Home")) { t?.let { load(it, Browser.home) } }
+            bookmarks.menuRows(s, t)
             if (web) {
                 sheetRow(s, Glyph.Kind.SHARE, tr("Share")) { share(url, t?.title) }
                 sheetRow(s, Glyph.Kind.FIND, tr("Find in page")) { openFind() }
@@ -1678,7 +1708,7 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
         }
     }
 
-    private fun snackbar(text: String, action: String?, onAction: (() -> Unit)?) {
+    internal fun snackbar(text: String, action: String?, onAction: (() -> Unit)?) {
         snack.removeAllViews()
         val ink = if (k.dark) 0xFF1A1A1A.toInt() else 0xFFF2F2F2.toInt()
         snack.addView(k.label(text, 14f, ink).apply { maxLines = 3 }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(0, k.dp(8), 0, k.dp(8)) })
@@ -1721,13 +1751,13 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
 
     // ---- what goes outside ----
 
-    private fun share(url: String, title: String?) {
+    internal fun share(url: String, title: String?) {
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url)
         if (title != null) send.putExtra(Intent.EXTRA_SUBJECT, title)
         startActivity(Intent.createChooser(send, null))
     }
 
-    private fun copy(text: String) {
+    internal fun copy(text: String) {
         getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(text, text))
         if (android.os.Build.VERSION.SDK_INT < 33) snackbar(tr("Copied"), null, null)
     }

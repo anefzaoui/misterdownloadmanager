@@ -50,7 +50,7 @@ Google Play only.
   ([Video downloads](video.md)). A site that needs you signed in works from the phone's browser.
 - **Torrents**: magnet links and `.torrent` files, with their files shown by folder.
 - **Queues** and the **Scheduler**: a scheduled queue starts even while MDM is closed.
-- **Browser**: MDM's own web browser, with tabs, private tabs and an ad and tracker blocker
+- **Browser**: MDM's own web browser, with tabs, private tabs, bookmarks (after 0.6.1) and an ad and tracker blocker
   ([The browser on Android](android-browser.md)).
 - **Settings**: every setting as a phone page, in the light or dark look the phone is set to, with **Export and import settings** ([Options](options.md#export-and-import-settings)).
 - **Send to**: send a download to a paired computer, or receive one from it

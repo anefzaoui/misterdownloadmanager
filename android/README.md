@@ -276,11 +276,20 @@ its type, or with a file name, still goes to Add link). What it does for a user:
   for 500 ms at least), the page, then Back, Forward, Reload or Stop, the tabs and the menu at
   the bottom. The tab switcher shows the tabs as a grid or a list, the private ones apart, with
   New tab and Close all. The menu's sheet: New tab, New private tab, Home, Share, Find in page,
-  Desktop site, Open in another app, Copy address, Add to MDM, History, Downloads and Settings.
+  Desktop site, Open in another app, Copy address, Add to MDM, History, Downloads and Settings, and
+  the bookmarks' two rows (below).
   A long press on a link or a picture opens its sheet (new tab, private tab, copy, share,
   download with MDM). Back closes what is over the page, then goes back in the tab, then leaves
   the browser. Videos go full screen; file pickers, `intent:`, `mailto:` and store links open
   where Android sends them.
+- **Bookmarks:** the tree and the common bookmarks file (`Bookmarks.kt`), where they are kept
+  (`BookmarkStore.kt`: `browser-bookmarks.html` in the app's own files, that same format, written
+  beside itself and then moved into place), and their pages (`BookmarksUi.kt`). Only `http` and
+  `https` addresses are taken, from a file as well as by hand: a `javascript:` one would run in the
+  page shown. Files come and go through Android's own pickers, with no storage permission. The tests'
+  `firefox.html` is Firefox 162's own export of `mdm.html`, which it had imported. A debug build shows
+  each page by itself: `--es com.misterdownloadmanager.android.TEST_DOWNLOAD show:browser-bookmarks`
+  (`-page-menu`, `-menu`, `-find`, `-edit`, `-delete`).
 - **Downloads** a page starts (WebView's `DownloadListener`), and a link or picture chosen from
   its sheet, open a sheet with the file's name (its Content-Disposition's, RFC 6266) and size,
   then go to MDM's engine with the page's cookies, its user agent and the page as the Referer;
