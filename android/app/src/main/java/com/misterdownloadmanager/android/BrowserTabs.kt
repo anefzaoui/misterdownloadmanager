@@ -161,6 +161,9 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
     @Volatile
     var player = false
 
+    /** The page's videos found from what it loads (the full edition's; nothing in the Play edition's). */
+    internal val videos = PageVideos(this)
+
     /** The tab's WebView, made (or made again, with its saved state) for `context`. */
     fun view(context: Context): WebView {
         web?.let {
@@ -263,6 +266,7 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
         media.clear()
         streams.clear()
         player = false
+        videos.pageStarted()
         error = null
         certError = false
         sslError = null
@@ -284,6 +288,7 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
         page = address
         url = address
         shield.addressChanged()
+        videos.moved()
         screen?.tabChanged(this)
     }
 
@@ -405,6 +410,7 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             WebViewCompat.addDocumentStartJavaScript(w, COSMETIC_JS, setOf("*"))
         }
+        videos.attach(w)
         w.webViewClient = Client(this)
         w.webChromeClient = Chrome(this)
         w.setDownloadListener { address, ua, disposition, mime, length ->
@@ -559,12 +565,11 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
             }
             tab.shield.count { it.requests.incrementAndGet() }
             val accept = request.requestHeaders["Accept"] ?: request.requestHeaders["accept"] ?: ""
-            if (isMedia(address, accept) && tab.media.add(address)) {
-                if (isStream(address)) tab.streams.add(address)
-                view.post { tab.screen?.tabChanged(tab) }
-            }
             val page = tab.page
-            if (!Browser.blocking(Browser.host(page))) return null
+            if (!Browser.blocking(Browser.host(page))) {
+                noted(view, request, address, accept)
+                return null
+            }
             val t0 = System.nanoTime()
             val block = BrowserNative.nativeBlock(address, page, accept, 0) == 1
             val dt = System.nanoTime() - t0
@@ -573,10 +578,22 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
                 it.checks.incrementAndGet()
                 it.blockMax.accumulateAndGet(dt) { a, b -> maxOf(a, b) }
             }
-            if (!block) return null
+            if (!block) {
+                noted(view, request, address, accept)
+                return null
+            }
             tab.shield.count { it.blocked.incrementAndGet() }
             if (tab.blocked.get() % 4 == 1) view.post { tab.screen?.tabChanged(tab) }
             return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+        }
+
+        /** A request that goes out: a video's, for Video found. A blocked one (an advertisement's) is none. */
+        private fun noted(view: WebView, request: WebResourceRequest, address: String, accept: String) {
+            if (isMedia(address, accept) && tab.media.add(address)) {
+                if (isStream(address)) tab.streams.add(address)
+                view.post { tab.screen?.tabChanged(tab) }
+            }
+            tab.videos.request(address, request.method ?: "GET", request.requestHeaders.orEmpty())
         }
 
         @SuppressLint("WebViewClientOnReceivedSslError")

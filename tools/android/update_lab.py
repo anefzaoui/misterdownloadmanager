@@ -9,6 +9,7 @@ look for the updater in the Google Play edition.
                                                      newer/ (the same key) and stranger/ (another)
     update_lab.py serve <folder> <port> [<bytes/s>]  the folder, on 127.0.0.1
     update_lab.py no-updater <full.apk> <play.apk>   exit 1 if the Play edition holds any of it
+    update_lab.py no-page-video <full.apk> <play.apk>  the same for the browser's look for a page's videos
 
 `make` signs with two throwaway keys made there and then; no key of the project's is used or
 needed. A version is changed in the APK's own manifest (its code, and its name's first digit), so
@@ -187,8 +188,14 @@ MARKS = {
     "libmdm.so": ["-android-universal.apk", "updateInstall", "Update from GitHub?"],
 }
 
+# What its browser's look for a page's videos leaves (PageVideos.kt, pagevideo.rs, their texts).
+PAGE_VIDEO = {
+    "the code": ["Lcom/misterdownloadmanager/android/PageVideoNative;", "mdmPageVideos"],
+    "libmdm.so": ["android_PageVideoNative_find", "Looking at this page's videos", "Protected by DRM: only its own site"],
+}
 
-def updater_in(apk: Path) -> dict:
+
+def marks_in(apk: Path, marks: dict) -> dict:
     parts = {"the manifest": b"", "the code": b"", "libmdm.so": b""}
     with zipfile.ZipFile(apk) as z:
         for n in z.namelist():
@@ -200,21 +207,21 @@ def updater_in(apk: Path) -> dict:
                 parts["libmdm.so"] += z.read(n)
     return {
         where: [m for m in marks if m.encode() in parts[where] or m.encode("utf-16-le") in parts[where]]
-        for where, marks in MARKS.items()
+        for where, marks in marks.items()
     }
 
 
-def no_updater(full: Path, play: Path) -> int:
-    has, bad = updater_in(full), updater_in(play)
+def none_in_play(what: str, marks: dict, full: Path, play: Path) -> int:
+    has, bad = marks_in(full, marks), marks_in(play, marks)
     # The full edition has every one: a mark that changed its name would find nothing anywhere.
-    lost = [f"{m} ({where})" for where, marks in MARKS.items() for m in marks if m not in has[where]]
-    found = [f"{m} ({where})" for where, marks in bad.items() for m in marks]
+    lost = [f"{m} ({where})" for where, all_of in marks.items() for m in all_of if m not in has[where]]
+    found = [f"{m} ({where})" for where, some in bad.items() for m in some]
     if lost:
         print(f"the full edition lacks what this looks for: {', '.join(lost)}")
     if found:
-        print(f"the Google Play edition holds the updater: {', '.join(found)}")
+        print(f"the Google Play edition holds {what}: {', '.join(found)}")
     if not lost and not found:
-        print(f"no updater in the Google Play edition: none of {sum(map(len, MARKS.values()))} marks the full one has")
+        print(f"the Google Play edition is free of {what}: none of {sum(map(len, marks.values()))} marks the full one has")
     return 1 if lost or found else 0
 
 
@@ -225,6 +232,8 @@ if __name__ == "__main__":
         case ["serve", folder, port, *rate]:
             serve(Path(folder), int(port), int(rate[0]) if rate else 0)
         case ["no-updater", full, play]:
-            sys.exit(no_updater(Path(full), Path(play)))
+            sys.exit(none_in_play("the updater", MARKS, Path(full), Path(play)))
+        case ["no-page-video", full, play]:
+            sys.exit(none_in_play("the look for a page's videos", PAGE_VIDEO, Path(full), Path(play)))
         case _:
             sys.exit(__doc__)

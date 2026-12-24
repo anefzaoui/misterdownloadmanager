@@ -192,6 +192,33 @@ click_n_load() {
   show phone-tab:downloads 2
 }
 
+# Video found (docs/android-browser.md), in light and dark: a page's stream with its qualities, a
+# plain file beside others, and a protected video.
+page_videos() {
+  local lang=$1 page name mode m
+  for page in "hls=1&title=Field%20recordings%2C%20spring:stream" "several=3&title=Clips:files" "drm=1&title=A%20protected%20film:protected"; do
+    name=${page##*:}
+    adb shell am start -n "$PKG/$ACTIVITY" --ez com.misterdownloadmanager.android.OPEN_BROWSER true \
+      --es com.misterdownloadmanager.android.BROWSER_URL "$(device_arg "$LAB/page?${page%:*}")" > /dev/null
+    sleep 12
+    shot "$lang-light-pagevideo-$name-button"
+    for mode in no yes; do
+      night "$mode"
+      [ "$mode" = yes ] && m=dark || m=light
+      # The button is 16 dp from the page's bottom corner at the reading's end; found by its words.
+      case "$lang" in de) tap_view "$(video_found_in de)" ;; ar) tap_view "$(video_found_in ar)" ;; *) tap_view "Video found" ;; esac \
+        || fail "no Video found button ($lang, $name)"
+      sleep 6
+      shot "$lang-$m-pagevideo-$name"
+      back
+    done
+    night no
+  done
+  show phone-tab:downloads 2
+}
+# The button's words in a language, from its catalog.
+video_found_in() { awk -F '\t' '$1 == "" && $2 == "Video found" { print $3 }' "$(dirname "$0")/../../i18n/$1.tsv"; }
+
 adb install -r "$APK" > /dev/null
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 0
@@ -228,6 +255,7 @@ for lang in $LANGS; do
   night no
   handed "$lang"
   click_n_load "$lang"
+  page_videos "$lang"
   if [ "$lang" = en ]; then
     echo "== en, a tablet's screen (800 x 1280 dp)"
     adb shell wm size 1600x2560

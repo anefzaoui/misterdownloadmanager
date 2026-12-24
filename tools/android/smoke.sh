@@ -874,6 +874,47 @@ adb shell input keyevent KEYCODE_BACK
 sleep 2
 echo "Click'n'Load: a form, a script's submit, fetch and XMLHttpRequest taken; the site asked about once; nothing added, no port open"
 
+# A page's own videos (pagevideo.rs, PageVideos.kt): what the page loads is offered with its
+# qualities, for a site yt-dlp has no reader for. A quality opens Download video on the stream; a
+# file starts at once; a protected one is said and offers nothing.
+page_videos() { # the lab page's query, then a text its sheet must show
+  adb shell am start -n "$PKG/$ACTIVITY" --ez com.misterdownloadmanager.android.OPEN_BROWSER true \
+    --es com.misterdownloadmanager.android.BROWSER_URL "$(device_arg "http://10.0.2.2:8090/page?$1")" > /dev/null
+  wait_for 60 view_there "Video found" || { shot failed-page-video; fail "no Video found on the page ($1)"; }
+  # The page's requests are its script's: what it plays comes a moment after the page.
+  sleep 4
+  tap_view "Video found"
+  wait_for 40 view_there "$2" || { shot failed-page-video; fail "the page's videos ($1) don't show \"$2\""; }
+}
+page_video_said() { app_log | grep -qF "page videos: $1"; }
+echo "== a page's own videos: a stream's qualities, one chosen"
+page_videos "hls=1&title=A%20film" "360p"
+view_there "720p" || fail "the stream's 720p isn't listed"
+shot 10-page-video-hls
+tap_view "360p"
+wait_for 20 page_video_said "a stream chosen, height Some(360)" || fail "the quality chosen didn't reach MDM"
+wait_for 20 app_on || fail "Download video didn't come in front for the quality chosen"
+sleep 20
+shot 10-page-video-download-video
+adb shell input keyevent KEYCODE_BACK
+wait_for 20 browser_on || fail "Back from Download video didn't return to the page"
+echo "== a DASH stream, one with no type in its address, a protected one, a plain file"
+page_videos "dash=1&title=Second" "720p"
+shot 10-page-video-dash
+adb shell input keyevent KEYCODE_BACK
+page_videos "hls2=1&title=Third" "720p"
+adb shell input keyevent KEYCODE_BACK
+page_videos "drm=1&title=Protected" "Protected by DRM: only its own site or app can play it. MDM can't download it."
+shot 10-page-video-protected
+view_there "More qualities and formats" && fail "a protected video still offers a download"
+adb shell input keyevent KEYCODE_BACK
+page_videos "video=/gen/3M/page-film.mp4?inline=1&title=Fourth" "page-film.mp4"
+shot 10-page-video-file
+tap_view "Download this video" || tap_view "360p" || fail "the page's file has nothing to tap"
+page_film() { in_downloads page-film.mp4; }
+wait_for 60 page_film || { shot failed-page-video; fail "the page's file wasn't downloaded"; }
+echo "page videos: HLS and DASH qualities listed, one chosen; a protected one refused; a file downloaded"
+
 app_log > "$OUT/full-app.log"
 adb logcat -d > "$OUT/full-logcat.txt" || true
 no_crash full
@@ -1020,6 +1061,9 @@ adb shell rm -f "$DL/before-update.bin" "$DL/through-update.bin" || true
 echo "== the Play edition holds no updater"
 python3 -I "$UPDATE_LAB" no-updater "$FULL_APK" "$PLAY_APK" || fail "the Play edition isn't free of the updater (above)"
 
+echo "== the Play edition holds no look for a page's videos"
+python3 -I "$UPDATE_LAB" no-page-video "$FULL_APK" "$PLAY_APK" || fail "the Play edition isn't free of the look for a page's videos (above)"
+
 echo "== the Play edition: YouTube addresses refused, however they come in"
 adb install -r "$PLAY_APK"
 adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS || true
@@ -1102,6 +1146,15 @@ tap_view "Click'n'Load"
 sleep 6
 browser_on || fail "the Play edition came in front for a page's Click'n'Load"
 [ "$(cnl_said "")" = 0 ] || fail "the Play edition took a page's Click'n'Load"
+
+echo "== the Play edition: a page's stream goes to Download video, its own requests not read"
+adb shell am start -n "$PKG/$ACTIVITY" --ez com.misterdownloadmanager.android.OPEN_BROWSER true \
+  --es com.misterdownloadmanager.android.BROWSER_URL "$(device_arg "http://10.0.2.2:8090/page?hls=1")" > /dev/null
+wait_for 60 view_there "Video found" || fail "the Play edition shows no Video found"
+sleep 4
+tap_view "Video found"
+wait_for 20 app_on || fail "the Play edition's Video found didn't open Download video"
+page_video_said "" && fail "the Play edition looked for the page's videos itself"
 adb shell am start -n "$PKG/$ACTIVITY" > /dev/null
 sleep 2
 app_log > "$OUT/play-app.log"

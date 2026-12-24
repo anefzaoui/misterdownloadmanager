@@ -51,6 +51,36 @@ name, and keep going in the background. **Show** in the message that follows ope
 When a page plays a video, a **Video found** button appears over it: tap it for MDM's
 **Download video** window, to choose its quality.
 
+### Videos on any page
+
+On a site MDM has no reader for, the browser finds the video from what the page itself loads. It
+comes in the version after 0.6.1.
+
+Open the page, start the video, then tap **Video found**. MDM lists each video with its length, and
+under it every quality with its size:
+
+- **A stream** (HLS or DASH): tap a quality, and **Download video** opens on it, where you choose
+  the folder and the sound. A stream's size is worked out from its bitrate, so MDM says *about*.
+- **A plain video file** (MP4, WebM, MOV, M4V, MKV): tap it, and it downloads at once.
+- **More qualities and formats** looks the page itself up, as before.
+
+What it does and doesn't do:
+
+- **Nothing is asked before you tap.** While you browse, MDM only notes the addresses the page
+  loads, and forgets them with the page. After the tap it reads those playlists again, and the
+  first byte of those files for their size.
+- **The page's cookies stay on its own site**, and its referrer goes only to servers the page
+  itself used.
+- **Protected videos are refused.** A video under DRM, as film services use, is listed with that
+  said and nothing to tap. MDM doesn't work around it.
+- **Advertisements and tiny clips are left out**: what the ad blocker stops, a short film beside a
+  much longer one, and silent loops that decorate a page.
+- If the list is empty or the video isn't in it, play it for a moment and tap again: many players
+  ask for the video only then.
+- It sees the most with an up-to-date **Android System WebView**.
+- The Google Play version of MDM doesn't have it: there, **Video found** opens **Download video**
+  for the page or its first stream.
+
 ## Click'n'Load
 
 Many link sites have a **Click'n'Load** button that sends all their links to a download manager at

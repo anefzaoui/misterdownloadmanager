@@ -20,6 +20,12 @@ fn main() {
     if (os == "android" || std::env::var_os("CARGO_FEATURE_ANDROID_CORE").is_some()) && !play() {
         println!("cargo::rustc-cfg=self_update");
     }
+    // `cfg(page_video)`: the phone browser's own look for a page's videos (android/pagevideo.rs),
+    // in the same builds, never in the Google Play edition's.
+    println!("cargo::rustc-check-cfg=cfg(page_video)");
+    if (os == "android" || std::env::var_os("CARGO_FEATURE_ANDROID_CORE").is_some()) && !play() {
+        println!("cargo::rustc-cfg=page_video");
+    }
     let win7 = std::env::var("CARGO_CFG_TARGET_VENDOR").as_deref() == Ok("win7");
     if matches!(os.as_str(), "windows" | "linux" | "macos") && !win7 {
         println!("cargo::rustc-cfg=gpu");
@@ -47,6 +53,9 @@ fn play() -> bool {
 /// The context of Android's updater's own texts (`tc("updater", …)`): their rows are left out of
 /// the Google Play edition, which has no updater.
 const UPDATER: &str = "updater";
+/// The context of the texts of the phone browser's look for a page's videos
+/// (`tc("page video", …)`), left out of that edition too.
+const PAGE_VIDEO: &str = "page video";
 
 /// Embed every translation catalog, `i18n/<locale>.tsv` at the repository root (craft-i18n's
 /// format; D-019), each language packed on its own, so MDM unpacks only the one it shows
@@ -110,7 +119,7 @@ fn catalogs() {
                     lines.push(line.to_owned());
                     continue;
                 };
-                if context == UPDATER && play() {
+                if (context == UPDATER || context == PAGE_VIDEO) && play() {
                     lines.push(String::new());
                     continue;
                 }

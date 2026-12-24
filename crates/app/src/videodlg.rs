@@ -758,7 +758,10 @@ impl VideoDialog {
         );
         // The best, as `video-get` takes it by default (#1240); on a phone, 1080p or less in
         // H.264 when there is one ([`phone_default`]).
-        self.chosen = if self.phone {
+        self.chosen = if let Some(height) = self.context().video_height {
+            // The quality chosen in the phone's browser (android/pagevideo.rs).
+            best_at(&choices, height)
+        } else if self.phone {
             phone_default(&choices, &v.formats)
         } else {
             mdm_tools::resolve::pick(&choices, None).map_or(0, |p| p.index)
@@ -2391,6 +2394,24 @@ pub(crate) fn phone_default(choices: &[Choice], formats: &[mdm_tools::resolve::F
         .or_else(|| best(&|_| true))
         .or_else(|| mdm_tools::resolve::pick(choices, Some(cap)).map(|p| p.index))
         .unwrap_or(0)
+}
+
+/// The choice for a height chosen before the look-up (the phone's browser): that height, or the
+/// one nearest it, as an MP4 in H.264 when there is one.
+fn best_at(choices: &[Choice], height: u32) -> usize {
+    let Some(p) = mdm_tools::resolve::pick(choices, Some(height)) else {
+        return 0;
+    };
+    choices
+        .iter()
+        .position(|c| {
+            c.height == p.choice.height
+                && !mdm_tools::resolve::is_audio(c)
+                && !mdm_tools::resolve::is_compatible(c)
+                && c.ext.eq_ignore_ascii_case("mp4")
+                && c.codec.as_deref() == Some("H.264")
+        })
+        .unwrap_or(p.index)
 }
 
 /// The choices a phone lists (by their place in `choices`): the videos, then the sound alone,
