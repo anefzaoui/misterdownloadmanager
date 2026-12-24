@@ -77,146 +77,101 @@ function Blank([string]$file) {
   } finally { $bmp.Dispose() }
 }
 
-# One instance with one download: start it, let it run for $wait seconds, shoot its progress
-# window. $item is the list row (its id is 1).
-function Scenario([string]$name, [hashtable]$item, [int]$wait, [scriptblock]$prepare, [string[]]$tabs = @()) {
-  $dir = Join-Path $work $name
-  New-Item -ItemType Directory -Force "$dir\data" | Out-Null
+
+$after = $false
+function Save-Windows([int]$appId, [string]$tag) {
+  for ($try = 0; $try -lt 12; $try++) {
+    Start-Sleep -Milliseconds 1500
+    $n = 0; $blank = $false
+    foreach ($title in ([PS2]::Of([uint32]$appId) | Sort-Object)) {
+      $n++
+      $pattern = [WildcardPattern]::Escape($title) -replace '\d+(\.\d+)?', '*'
+      $file = Join-Path $out "$tag-$n.png"
+      try { & "$PSScriptRoot\cap-own.ps1" -ProcessId $appId -Title $pattern -Out $file | Out-Null; if (Blank $file) { $blank = $true } }
+      catch { $blank = $true }
+      "  $tag-$n.png  $title"
+    }
+    if ($n -gt 0 -and -not $blank) { return }
+  }
+}
+function Save-Language([string]$lang, [string]$hash, [string]$torrent) {
+  $tag = "$lang-" + $(if ($Dark) { "dark" } else { "light" })
+  $dir = Join-Path $work $tag
+  New-Item -ItemType Directory -Force "$dir\data\torrents\files" | Out-Null
+  Copy-Item $torrent "$dir\data\torrents\files\$hash.torrent"
   $dirs = @("General", "Compressed", "Documents", "Music", "Programs", "Video", "Torrents") |
     ForEach-Object { , @($_, $(if ($_ -eq "General") { "$dir\Downloads" } else { "$dir\Downloads\$_" })) }
-  $item.id = 1
+  $name = "Open Movie Night"; $folder = "$dir\Downloads\Torrents\$name"
+  $items = @(
+    @{ id = 1; url = "magnet:?xt=urn:btih:$hash&dn=Open+Movie+Night"; file_name = $name; dest = $folder
+      size = 629145600 + 50 * 1024; downloaded = 0; status = "Queued"; category = "Torrents"; description = ""
+      last_try = $null; error = $null; resumable = $null; torrent = @{ hash = $hash; files = $null; folder = $folder } },
+    @{ id = 2; url = "magnet:?xt=urn:btih:" + ("ab" * 20); file_name = "Open Music Collection"; dest = "$dir\Downloads\Torrents\Open Music Collection"
+      size = 734003200; downloaded = 73400320; status = "Stopped"; category = "Torrents"; description = ""
+      last_try = $null; error = $null; resumable = $null
+      torrent = @{ hash = ("ab" * 20); files = $null; folder = "$dir\Downloads\Torrents\Open Music Collection"; other_seeds = 1284 } },
+    @{ id = 3; url = "http://127.0.0.1:9/annual-report.pdf"; file_name = "annual-report.pdf"; dest = "$dir\Downloads\Documents\annual-report.pdf"
+      size = 4194304; downloaded = 0; status = "Stopped"; category = "Documents"; description = ""
+      last_try = $null; error = $null; resumable = $null }
+  )
   $list = [ordered]@{
-    next_id = 2; version = 2; items = @($item)
+    next_id = 4; version = 2; items = $items
     settings = [ordered]@{
-      language = "en"; language_asked = $true; helpers_asked = $true; extension_never_ask = $true
+      language = $lang; language_asked = $true; helpers_asked = $true; extension_never_ask = $true
       dark_mode_support = [bool]$Dark; always_dark = [bool]$Dark; update_check = $false; category_dirs = $dirs
-      # The torrent engine reaches the swarm on 127.0.0.1 and listens nowhere else (no firewall
-      # prompt), as docs-shots.ps1 sets it.
       torrent_incoming = $false; torrent_upnp = $false; torrent_dht = $false; torrent_lsd = $false
     }
   }
-  if ($prepare) { & $prepare $dir }
+  if ($after) {
+    $list.columns = [ordered]@{
+      order = @(0, 2, 3, 5, 9, 10, 11, 4, 1, 6, 7, 8, 12, 13, 14, 15)
+      widths = @(170, 20, 75, 110, 75, 85, 65, 200, 145, 62, 55, 80, 100, 220, 150, 125)
+      visible = @($true, $false, $true, $true, $true, $true, $false, $false, $false, $true, $true, $true, $false, $false, $false, $false)
+      sort = $null; status_fits = $true; number = $null
+      seeds = @{ at = 5; width = 64; visible = $true }
+    }
+  }
   [IO.File]::WriteAllText("$dir\data\downloads.json", ($list | ConvertTo-Json -Depth 8))
-  $env:MDM_DATA_DIR = "$dir\data"
-  $env:MDM_OFFSCREEN = "1"
-  # Off-screen windows never have the focus: every title bar is drawn as the active window's.
-  $env:MDM_TEST_ACTIVE = "1"
+  $env:MDM_DATA_DIR = "$dir\data"; $env:MDM_OFFSCREEN = "1"; $env:MDM_TEST_ACTIVE = "1"
   if ($At) { $env:MDM_OFFSCREEN_AT = $At }
   $app = Start-Process -PassThru $exe
   try {
-    Start-Sleep 3
+    Start-Sleep 5
     & $cli api on | Out-Null
     & $cli start 1 | Out-Null
-    Start-Sleep $wait
-    & $exe /show progress
-    $title = $null
-    for ($i = 0; $i -lt 50 -and -not $title; $i++) {
-      Start-Sleep -Milliseconds 200
-      $title = @([PS2]::Of([uint32]$app.Id) | Where-Object { $_ -match '^\d+(\.\d+)?% ' })[0]
-    }
-    if (-not $title) { throw "${name}: no progress window (" + (([PS2]::Of([uint32]$app.Id)) -join " | ") + ")" }
-    # Its title starts with the percentage, which changes: match what follows it.
-    $pattern = [WildcardPattern]::Escape($title) -replace '^\d+(\.\d+)?% ', '*'
-    $file = Join-Path $out "progress-$name$Suffix.png"
-    for ($try = 0; $try -lt 20; $try++) {
-      Start-Sleep -Milliseconds 1500
-      & "$PSScriptRoot\cap-own.ps1" -ProcessId $app.Id -Title $pattern -Out $file | Out-Null
-      if (-not (Blank $file)) { break }
-    }
-    "  progress-$name$Suffix.png  ($title)"
-    foreach ($tab in $tabs) {
-      & $exe /show "progress:$tab"
-      $file = Join-Path $out "progress-$name-$tab$Suffix.png"
-      for ($try = 0; $try -lt 20; $try++) {
-        Start-Sleep -Milliseconds 1500
-        & "$PSScriptRoot\cap-own.ps1" -ProcessId $app.Id -Title $pattern -Out $file | Out-Null
-        if (-not (Blank $file)) { break }
-      }
-      "  progress-$name-$tab$Suffix.png"
-    }
+    Start-Sleep 25
+    & $exe /show progress:peers
+    Save-Windows $app.Id "$tag-peers"
+    & $exe /show progress:general
+    Save-Windows $app.Id "$tag-general"
+    & $exe /show columns
+    Save-Windows $app.Id "$tag-columns"
   } finally {
     Stop-Process -Id $app.Id -ErrorAction SilentlyContinue
-    Remove-Item Env:MDM_DATA_DIR, Env:MDM_OFFSCREEN, Env:MDM_OFFSCREEN_AT, Env:MDM_LAB_PEERS -ErrorAction SilentlyContinue
+    Remove-Item Env:MDM_DATA_DIR, Env:MDM_OFFSCREEN, Env:MDM_OFFSCREEN_AT -ErrorAction SilentlyContinue
   }
 }
-
-$srv = $null; $swarm = $null
+$swarm = $null
 try {
   if (Test-Path $work) { Remove-Item $work -Recurse -Force }
   New-Item -ItemType Directory -Force $work, $out | Out-Null
-
-  if (Want "video") {
-    $tools = Join-Path ([Environment]::GetFolderPath("ApplicationData")) "misterdownloadmanager\tools"
-    if ($YtDlp) {
-      # A tools folder of the run's own, holding the given yt-dlp as MDM installs it.
-      $tools = Join-Path $work "tools"
-      New-Item -ItemType Directory -Force "$tools\yt-dlp\given" | Out-Null
-      Copy-Item (Resolve-Path $YtDlp).Path "$tools\yt-dlp\given\yt-dlp.exe"
-      [IO.File]::WriteAllText("$tools\yt-dlp\current.json", (@{ version = "given"; exe = "$tools\yt-dlp\given\yt-dlp.exe" } | ConvertTo-Json))
-    }
-    if (-not (Test-Path "$tools\yt-dlp\current.json")) { throw "no yt-dlp in ${tools}: install it from MDM first, or pass -YtDlp" }
-    $srv = Start-Process -PassThru -WindowStyle Hidden (Join-Path $bin "labserver.exe") -ArgumentList "--bind 127.0.0.1:$Port"
-    $video = "open-movie-trailer.mp4"
-    $item = @{
-      url = "http://127.0.0.1:$Port/gen/400M/$video" + "?rate=1500K"; file_name = $video
-      dest = "$work\video\Downloads\Video\$video"; size = 419430400; downloaded = 0
-      status = "Queued"; category = "Video"; description = ""; last_try = $null; error = $null
-      resumable = $null; video = @{ selector = "b" }
-    }
-    # yt-dlp (and ffmpeg) from your own MDM, each tool's current.json pointing at its copy.
-    $copyTools = {
-      param($dir)
-      foreach ($t in "yt-dlp", "ffmpeg") {
-        if (-not (Test-Path "$tools\$t\current.json")) { continue }
-        $cur = Get-Content "$tools\$t\current.json" -Raw | ConvertFrom-Json
-        $to = "$dir\data\tools\$t\$($cur.version)"
-        New-Item -ItemType Directory -Force $to | Out-Null
-        Copy-Item "$(Split-Path -Parent $cur.exe)\*" $to -Recurse
-        $cur.exe = Join-Path $to (Split-Path -Leaf $cur.exe)
-        [IO.File]::WriteAllText("$dir\data\tools\$t\current.json", ($cur | ConvertTo-Json))
-      }
-    }
-    Scenario "video" $item 12 $copyTools
+  $env:MDM_SWARM_OWN_ADDRESSES = "1"
+  $log = Join-Path $work "swarm.txt"
+  $swarm = Start-Process -PassThru -WindowStyle Hidden (Join-Path $bin "examples\swarm.exe") `
+    -ArgumentList "`"$work\swarm`" 600 4 $TrackerPort" -RedirectStandardOutput $log
+  for ($i = 0; $i -lt 300; $i++) {
+    Start-Sleep 1
+    $lines = @(Get-Content $log -ErrorAction SilentlyContinue)
+    if ($lines.Count -ge 3) { break }
+    if ($swarm.HasExited) { throw "the swarm stopped" }
   }
-
-  if (Want "torrent") {
-    $log = Join-Path $work "swarm.txt"
-    $swarm = Start-Process -PassThru -WindowStyle Hidden (Join-Path $bin "examples\swarm.exe") `
-      -ArgumentList "`"$work\swarm`" 600 4 $TrackerPort" -RedirectStandardOutput $log
-    # Ready when it prints the torrent's path, its info hash and its seeders' addresses (after
-    # making the files and checking them in every seeder).
-    for ($i = 0; $i -lt 300; $i++) {
-      Start-Sleep 1
-      $lines = @(Get-Content $log -ErrorAction SilentlyContinue)
-      if ($lines.Count -ge 3) { break }
-      if ($swarm.HasExited) { throw "the swarm stopped" }
-    }
-    if ($lines.Count -lt 3) { throw "the swarm never got ready" }
-    $torrent = $lines[0]
-    $hash = ([regex]::Match($lines[1], '[0-9a-f]{40}')).Value
-    # MDM leaves out trackers on this computer (#40): an off-screen copy is handed the seeders
-    # instead (MDM_LAB_PEERS, torrents.rs).
-    $env:MDM_LAB_PEERS = $lines[2] -replace '^peers ', ''
-    $name = "Open Movie Night"
-    $folder = "$work\torrent\Downloads\Torrents\$name"
-    $item = @{
-      url = "magnet:?xt=urn:btih:$hash&dn=Open+Movie+Night"; file_name = $name
-      dest = $folder; size = 629145600 + 50 * 1024; downloaded = 0
-      status = "Queued"; category = "Torrents"; description = ""; last_try = $null; error = $null
-      resumable = $null; torrent = @{ hash = $hash; files = $null; folder = $folder }
-    }
-    # The app keeps a copy of each .torrent in its data folder.
-    $saveTorrent = {
-      param($dir)
-      New-Item -ItemType Directory -Force "$dir\data\torrents\files" | Out-Null
-      Copy-Item $torrent "$dir\data\torrents\files\$hash.torrent"
-    }
-    Scenario "torrent" $item 25 $saveTorrent $TorrentTabs
-  }
+  if ($lines.Count -lt 3) { throw "the swarm never got ready" }
+  $lines
+  $hash = ([regex]::Match($lines[1], '[0-9a-f]{40}')).Value
+  $env:MDM_LAB_PEERS = $lines[2] -replace '^peers ', ''
+  $langs = if ($Dark) { @("en") } else { @("en", "de", "ar") }
+  foreach ($lang in $langs) { Save-Language $lang $hash $lines[0] }
 } finally {
-  if ($srv) { Stop-Process -Id $srv.Id -ErrorAction SilentlyContinue }
   if ($swarm) { Stop-Process -Id $swarm.Id -ErrorAction SilentlyContinue }
-  # The downloads and the swarm's files (600 MB) don't stay behind.
-  Start-Sleep 1
-  Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
+  Remove-Item Env:MDM_LAB_PEERS -ErrorAction SilentlyContinue
 }

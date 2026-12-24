@@ -112,6 +112,32 @@ async fn main() {
         peers.push(t.listen_addr().expect("listening"));
         sessions.push(t);
     }
+    // Pictures only: two that are still downloading, slowly, beside the seeders.
+    for n in 0..2 {
+        let t = Torrents::start(Config {
+            dht: false,
+            upnp: false,
+            lsd: false,
+            offline: true,
+            require_authorization: false,
+            encryption,
+            ..Config::new(out.join(format!("leecher{n}")))
+        })
+        .await
+        .expect("leecher started");
+        t.set_download_limit(Some(60 << 10));
+        t.add(
+            &torrent,
+            &out.join(format!("leecher{n}-data")),
+            None,
+            vec![peers[n]],
+            false,
+        )
+        .await
+        .expect("leeching");
+        peers.push(t.listen_addr().expect("listening"));
+        sessions.push(t);
+    }
     println!("{}", file.display());
     // 0 seeders: only the .torrent and its files (for the app to seed them itself).
     if let Some(first) = sessions.first() {
