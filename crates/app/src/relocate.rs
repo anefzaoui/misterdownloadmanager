@@ -138,7 +138,17 @@ pub fn move_file(from: &Path, to: &Path, disk: &Disk, gate: &Gate) -> Result<(),
     let temp = part_path(to);
     // On a phone, MDM killed on the way: the next start finds the copy by this record.
     let noted = docs::note_copy(&temp).map_err(|e| e.to_string())?;
-    let landed = (disk.copy)(from, &temp)
+    let copied = (disk.copy)(from, &temp);
+    if let Err(e) = &copied
+        && e.kind() == io::ErrorKind::AlreadyExists
+    {
+        // Somebody's file took the name since: not this copy's to delete, now or at a start.
+        if let Some(noted) = noted {
+            noted.done();
+        }
+        return Err(e.to_string());
+    }
+    let landed = copied
         .map_err(|e| e.to_string())
         .and_then(|()| {
             if whole(&temp, len) && whole(from, len) {
