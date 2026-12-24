@@ -1930,6 +1930,10 @@ export async function videoFocus(session) {
   return "mouse focus fades in normal view and fullscreen; so does the player's keyboard focus once the last key is old (F in fullscreen, Tab), the next key brings it back, Tab reaches it even gone and it stays while focused, switching to the mouse fades again";
 }
 
+// A place over the video (rectangle `v`) where hover() never leaves the pointer; another for each
+// turn.
+const elsewhere = (v, turn) => [(v.l + v.r) / 2 + 8 + (turn % 2), (v.t + v.b) / 2 + 8];
+
 // Point at the video (rectangle `v`) until the button shows; its rectangle, or null.
 async function hover(session, v) {
   for (let i = 0; i < 40; i++) {
@@ -1951,10 +1955,11 @@ async function openInMdm(session, pid, b = null, v = null) {
   // the player (#2170: in turns, the side that is the video's; under a player in a feed is the
   // next post's video, so a caller that knows the video names it). Over `v` the pointer moves
   // first, always: a button still there may be about to go (the app's windows were asked for
-  // meanwhile, seconds on a busy computer), and went before its arrow was clicked.
+  // meanwhile, seconds on a busy computer), and went before its arrow was clicked. Never to where
+  // hover() left it: the button takes no notice of a move to the same place (onMove).
   let turn = 0;
   const more = await until("the button's arrow", 8000, async () => {
-    if (v) await session.mouse((v.l + v.r) / 2 + (turn++ % 2), (v.t + v.b) / 2);
+    if (v) await session.mouse(...elsewhere(v, turn++));
     const at = await session.pill(MORE_AT);
     if (!at && !v && b) await session.mouse((b.l + b.r) / 2 + (turn % 2), turn++ % 4 < 2 ? b.b + 24 : b.t - 24);
     return at;
@@ -2098,6 +2103,7 @@ async function videoButton(session, never) {
   const neverHere = async () => {
     // The button shown again first: it goes while the app's windows are asked for (seconds on a
     // busy computer), and the keys then went to the page.
+    await session.mouse(...elsewhere(v, 0));
     if (!(await hover(session, v)) || !(await clickArrow(session))) throw new Error("no button to open the menu of");
     await sleep(200);
     await session.key("End");
