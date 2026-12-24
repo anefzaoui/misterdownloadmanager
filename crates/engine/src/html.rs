@@ -401,7 +401,7 @@ fn threads_videos(
     };
     let said = |v: Option<&Value>| v.and_then(Value::as_str).and_then(text);
     let name = said(post.get("caption").and_then(|c| c.get("text"))).or_else(|| {
-        said(post.get("user").and_then(|u| u.get("username"))).map(|u| format!("Threads - {u}"))
+        said(post.get("user").and_then(|u| u.get("username"))).map(|u| format!("Video by {u}"))
     });
     let mut out = Vec::new();
     for v in media_of(post) {
@@ -726,7 +726,7 @@ mod tests {
             )),
             Some((
                 "https://cdn.example/one.mp4?oe=1&oh=2".to_owned(),
-                "Threads - someone".to_owned()
+                "Video by someone".to_owned()
             ))
         );
         // Several videos: none is the one asked for. No video: another post's isn't taken.

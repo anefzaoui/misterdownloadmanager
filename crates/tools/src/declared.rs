@@ -245,17 +245,24 @@ fn page_headers(url: &Url, browser: &FromBrowser) -> reqwest::header::HeaderMap 
     headers
 }
 
+/// The User-Agent the page at `url` is asked with: the browser's that sent it; for a Threads post
+/// given by hand the one MDM's downloads say (`agent::automatic`), as its other headers are a
+/// browser's ([`page_headers`]); else none here, MDM's own.
+fn page_agent(url: &Url, browser: &FromBrowser) -> Option<String> {
+    browser
+        .user_agent
+        .clone()
+        .filter(|a| !a.trim().is_empty())
+        .or_else(|| mdm_engine::threads_post(url).map(|_| mdm_engine::agent::automatic()))
+}
+
 /// The video the page at `url` declares, read with the browser's Referer, User-Agent and Cookie
 /// header for it; none when the page can't be read or declares none clearly.
 fn read(url: &Url, browser: &FromBrowser, reader: &crate::streams::Engine) -> Option<Declared> {
     let headers = page_headers(url, browser);
     let mut opts = reader.opts.clone();
-    if let Some(agent) = browser
-        .user_agent
-        .as_deref()
-        .filter(|a| !a.trim().is_empty())
-    {
-        opts.speak_as(agent.to_owned());
+    if let Some(agent) = page_agent(url, browser) {
+        opts.speak_as(agent);
     }
     let read = mdm_engine::page_videos(url.clone(), headers, &opts);
     // On the caller's thread (never a runtime's own), within `PAGE_TIMEOUT`.
@@ -446,6 +453,39 @@ mod tests {
         }
         let other = page_headers(&url("https://films.example/film/1"), &cookies);
         assert_eq!(other.len(), 1, "{other:?}");
+        // Pasted, with no browser behind it: a browser's agent with a browser's headers.
+        let post = url("https://www.threads.com/@someone/post/DHV7vTivqWD");
+        let pasted = FromBrowser::default();
+        assert_eq!(
+            page_agent(&post, &pasted),
+            Some(mdm_engine::agent::automatic())
+        );
+        assert_eq!(
+            page_agent(&url("https://films.example/film/1"), &pasted),
+            None
+        );
+        let sent = FromBrowser {
+            user_agent: Some("Theirs/1".into()),
+            ..Default::default()
+        };
+        assert_eq!(page_agent(&post, &sent).as_deref(), Some("Theirs/1"));
+    }
+
+    /// A Threads post's name as the download takes it ([`chosen`]): its text, or who wrote it.
+    #[test]
+    fn a_threads_posts_name_is_kept_whole() {
+        let page = url("https://www.threads.com/@someone/post/DHV7vTivqWD");
+        for name in ["A llama runs", "Video by someone"] {
+            let videos = mdm_engine::DeclaredVideos {
+                json_ld: vec![mdm_engine::DeclaredVideo {
+                    address: url("https://cdn.example/one.mp4"),
+                    name: Some(name.into()),
+                    main: false,
+                }],
+                ..Default::default()
+            };
+            assert_eq!(chosen(&videos, &page).unwrap().name.as_deref(), Some(name));
+        }
     }
 
     fn named(title: &str, page: &str) -> String {
