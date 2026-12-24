@@ -24949,6 +24949,12 @@ mod referrer_tests {
             drive_file_behind_player(&cmd(page, None)).as_deref(),
             Some(page)
         );
+        // Signed in as the browser's second account (#3343): the address the add-on names it by.
+        let second = "https://drive.google.com/u/1/file/d/1s52ek_4YTDRt_EOkx1FS53u-vJa0c4nu/view";
+        assert_eq!(
+            drive_file_behind_player(&cmd(second, None)).as_deref(),
+            Some(second)
+        );
         let stream = "https://abc.c.drive.google.com/videoplayback?id=1";
         assert_eq!(
             drive_file_behind_player(&cmd(stream, Some(page))).as_deref(),
@@ -24998,6 +25004,8 @@ mod referrer_tests {
             ..Default::default()
         };
         assert!(menu_needs_window(&look(page, None)));
+        let second = "https://drive.google.com/u/1/file/d/1s52ek_4YTDRt_EOkx1FS53u-vJa0c4nu/view";
+        assert!(menu_needs_window(&look(second, None)), "#3343");
         let stream = "https://abc.c.drive.google.com/videoplayback?id=1";
         assert!(menu_needs_window(&look(stream, Some(page))));
         let video = look("https://www.youtube.com/watch?v=x", Some(page));

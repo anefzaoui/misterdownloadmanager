@@ -740,6 +740,22 @@ mod tests {
             ("https://drive.google.com/file/d/ID/", Some(File)),
             ("https://drive.google.com/file/d/ID/preview#t=1", Some(File)),
             ("https://drive.google.com/file/u/1/d/ID/view", Some(File)),
+            // The account before the rest, as Drive's viewer says it (#3343).
+            ("https://drive.google.com/u/1/file/d/ID/view", Some(File)),
+            ("https://drive.google.com/u/1/file/d/ID/preview", Some(File)),
+            (
+                "https://drive.google.com/u/0/uc?id=ID&export=download",
+                Some(File),
+            ),
+            ("https://drive.google.com/u/2/open?id=ID", Some(File)),
+            (
+                "https://docs.google.com/u/1/document/d/ID/edit",
+                Some(Doc(Document)),
+            ),
+            (
+                "https://drive.google.com/u/1/drive/folders/ID",
+                Some(Folder),
+            ),
             ("https://docs.google.com/file/d/ID/edit", Some(File)),
             ("http://drive.google.com/file/d/ID/view", Some(File)),
             ("https://DRIVE.Google.com/file/d/ID/view", Some(File)),
@@ -809,6 +825,8 @@ mod tests {
             ("https://evil.test/drive.google.com/file/d/ID/view", None),
             ("https://drive.google.com/file/d/short/view", None),
             ("https://drive.google.com/file/d/ID/view/more", None),
+            ("https://drive.google.com/u/x/file/d/ID/view", None),
+            ("https://drive.google.com/u/1/", None),
             ("https://drive.google.com/drive/my-drive", None),
             ("https://drive.google.com/", None),
             ("https://drive.google.com/uc?id=ID&id=ID", None),
@@ -829,6 +847,18 @@ mod tests {
         .unwrap();
         assert_eq!(l.resource_key.as_deref(), Some("0-K"));
         assert_eq!(l.authuser.as_deref(), Some("2"));
+        // #3343: `/u/1/` first; `authuser=` still wins.
+        let of = |s: &str| parse(&url(s)).unwrap().authuser;
+        for (link, user) in [
+            ("https://drive.google.com/u/1/file/d/ID/view", "1"),
+            ("https://drive.google.com/u/3/uc?id=ID", "3"),
+            (
+                "https://drive.google.com/u/1/file/d/ID/view?authuser=2",
+                "2",
+            ),
+        ] {
+            assert_eq!(of(link).as_deref(), Some(user), "{link}");
+        }
         let l = parse(&url("https://drive.google.com/uc?id=ID&authuser=1")).unwrap();
         assert_eq!(l.authuser.as_deref(), Some("1"));
         assert_eq!(l.resource_key, None);
@@ -840,6 +870,12 @@ mod tests {
         assert_eq!(
             at("https://drive.google.com/file/d/ID/view?usp=sharing").as_deref(),
             Some("https://drive.usercontent.google.com/download?id=ID&export=download&confirm=t")
+        );
+        assert_eq!(
+            at("https://drive.google.com/u/1/file/d/ID/view").as_deref(),
+            Some(
+                "https://drive.usercontent.google.com/download?id=ID&export=download&confirm=t&authuser=1"
+            )
         );
         assert_eq!(
             at("http://drive.google.com:8080/open?id=ID&resourcekey=0-K&authuser=1").as_deref(),
