@@ -938,7 +938,10 @@ fn take_out(folder: &Path, known: &[PathBuf]) -> Option<PathBuf> {
         return None;
     }
     let (from, name) = (entry.path(), entry.file_name());
-    if !known.iter().any(|k| k.file_name() == Some(&name)) {
+    if !known
+        .iter()
+        .any(|k| k.file_name() == Some(name.as_os_str()))
+    {
         return None;
     }
     let (name, dir) = (name.to_str()?, folder.parent()?);

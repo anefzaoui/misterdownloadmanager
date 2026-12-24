@@ -31241,6 +31241,11 @@ mod delete_tests {
         let pin = finished_pin(1, &picture);
         assert!(pin.engine_file() && pin.move_refused().is_none());
         assert!(!crate::deferred_rename::is_folder_target(&pin));
+        // Dragged out of the list: the picture, not the folder it is in.
+        assert_eq!(
+            drag_carries(std::slice::from_ref(&pin), &[1], |_| true),
+            [(1, picture.clone())]
+        );
 
         let mut app = app_from_052(vec![pin], false);
         app.run(Cmd::RemoveWithFiles, Some(1), &egui::Context::default());
@@ -31869,6 +31874,7 @@ mod move_unfinished_tests {
     #[test]
     fn a_finished_pin_moves_and_is_renamed_as_one_file() {
         let _saves = saving();
+        let _ = data_dir();
         let dir = tempfile::tempdir().unwrap();
         let (save_to, other) = (dir.path().join("Pictures"), dir.path().join("Other"));
         std::fs::create_dir_all(&save_to).unwrap();
