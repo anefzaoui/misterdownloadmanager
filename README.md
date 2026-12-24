@@ -371,7 +371,8 @@ right-to-left window.
   it → **Preview**, HLS and DASH streams too ([how](docs/download-list.md#opening-a-download)).
 - **Torrents and magnet links**: pick files by name, `*.srt` or a regular expression, or several
   with Space; set priorities; rename files inside the torrent; encrypted connections, web seeds,
-  your own trackers, a watched folder, RSS ([how](docs/torrents.md)). Leave magnet links to another
+  your own trackers, a watched folder, RSS ([how](docs/torrents.md)). Peers that keep sending bad
+  data are banned by themselves; a blocklist holds for trackers too. Leave magnet links to another
   torrent program if you like. Other peers are let in through Windows Firewall, with one question
   on first use. They share only once you say yes, with limits for each torrent, and stop once
   enough other seeds have them ([safety](docs/torrent-security.md)).

@@ -1402,6 +1402,11 @@ pub struct TorrentSettings {
     own_trackers: Option<TrackerBox>,
     /// Banned peers… (#2738): the addresses torrents never connect to, one a line.
     banned_box: Option<TrackerBox>,
+    /// The addresses banned by themselves for sending bad data, until the torrent engine stops
+    /// (`mdm_torrent::Torrents::auto_banned`); the Banned peers window shows them.
+    auto_banned: Vec<String>,
+    /// Its Lift these bans was pressed ([`TorrentSettings::take_lift_auto`]).
+    lift_auto: bool,
     /// A phone's page (phone.rs): the dialog or form over it, and the settings it changed
     /// (applied at once).
     phone_dialog: Option<(PhoneEdit, crate::phonekit::Dialog)>,
@@ -1702,6 +1707,8 @@ impl TorrentSettings {
             },
             own_trackers: None,
             banned_box: None,
+            auto_banned: Vec::new(),
+            lift_auto: false,
             phone_dialog: None,
             phone_form: None,
             applied: None,
@@ -1732,7 +1739,7 @@ impl TorrentSettings {
         let Some(box_) = &mut self.banned_box else {
             return false;
         };
-        match box_.show(
+        match box_.show_with(
             ctx,
             "banned-peers",
             // i18n: Banned peers window title
@@ -1745,6 +1752,10 @@ impl TorrentSettings {
             ),
             "torrent-banned-peers",
             true,
+            (!self.auto_banned.is_empty()).then_some(AutoBanned {
+                ips: &self.auto_banned,
+                lift: &mut self.lift_auto,
+            }),
         ) {
             Outcome::Open => false,
             Outcome::Closed => {
@@ -1757,6 +1768,16 @@ impl TorrentSettings {
                 true
             }
         }
+    }
+
+    /// The addresses banned by themselves now, for the Banned peers window.
+    pub fn set_auto_banned(&mut self, ips: Vec<String>) {
+        self.auto_banned = ips;
+    }
+
+    /// Whether their bans are to be lifted (at once: they aren't a setting, OK doesn't wait).
+    pub fn take_lift_auto(&mut self) -> bool {
+        std::mem::take(&mut self.lift_auto)
     }
 
     /// Banned peers… (`/show torrent-settings:banned`, the docs' screenshots, too), over the
@@ -2442,7 +2463,7 @@ impl TorrentSettings {
             o.x + 14.0,
             o.y + 184.0,
             // i18n: Torrent settings, under the blocklist's address
-            crate::i18n::t("Fetched again every 7 days. Changes apply when no torrent is running."),
+            crate::i18n::t("Fetched again every 7 days. A change applies at once."),
             winui::MUTED(),
             o.x + PAGE_RIGHT,
             ("torrent-settings", 6),
@@ -2590,9 +2611,7 @@ impl TorrentSettings {
                     tap = Tap::WatchQuiet;
                 }
                 kit::section_header(ui, crate::i18n::t(TABS[TAB_PEERS].1));
-                let note = crate::i18n::t(
-                    "Fetched again every 7 days. Changes apply when no torrent is running.",
-                );
+                let note = crate::i18n::t("Fetched again every 7 days. A change applies at once.");
                 let list = if n.blocklist.trim().is_empty() {
                     // i18n: Torrent settings on a phone: no block list's address given
                     crate::i18n::t("None").to_owned()
@@ -2608,11 +2627,12 @@ impl TorrentSettings {
                 if kit::row(ui, rid("blocklist".into()), &r).clicked() {
                     tap = Tap::Edit(PhoneEdit::Blocklist);
                 }
-                let banned = if n.banned.is_empty() {
+                let banned = if n.banned.is_empty() && self.auto_banned.is_empty() {
                     crate::i18n::t("None").to_owned()
                 } else {
                     n.banned
                         .iter()
+                        .chain(&self.auto_banned)
                         .map(|a| crate::i18n::ltr(a))
                         .collect::<Vec<_>>()
                         .join(", ")
@@ -2944,6 +2964,63 @@ fn parse_excluded_lines(text: &str) -> Result<Vec<String>, String> {
     Ok(out)
 }
 
+/// The Banned peers window's second part, there when it has something to show: the addresses
+/// banned by themselves, and whether Lift these bans was pressed.
+struct AutoBanned<'a> {
+    ips: &'a [String],
+    lift: &'a mut bool,
+}
+
+/// How much taller the window is with it.
+const AUTO_BANNED_H: f32 = 132.0;
+
+impl AutoBanned<'_> {
+    /// Drawn from `o` down, across `w`.
+    fn show(&mut self, ui: &mut egui::Ui, o: egui::Pos2, w: f32) {
+        let p = ui.painter().clone();
+        winui::etched_h(&p, o.x + 14.0, o.y, w - 28.0);
+        // Two lines' room: a translated sentence is long.
+        winui::paragraph(
+            &p,
+            o.x + 14.0,
+            o.y + 20.0,
+            // i18n: Banned peers window, second part: above the addresses MDM banned by itself because they sent bad data several times; the bans end when the torrent engine stops
+            crate::i18n::t("Banned by MDM for sending bad data, until the torrent engine stops:"),
+            winui::TEXT(),
+            o.x + w - 14.0,
+            14.0,
+        );
+        let phone = crate::app::phone::active(ui.ctx());
+        // i18n: Banned peers window: button that lifts the bans MDM made by itself (the addresses listed above it)
+        let label = crate::i18n::mark("Lift these bans");
+        let bw = winui::button_fit_width(&p, label, 105.0, w - 28.0);
+        let bh = if phone { 36.0 } else { 21.0 };
+        let list = r(o, 14.0, 40.0, w - 28.0, 78.0 - bh);
+        winui::edit_frame(&p, list, true);
+        winui::scroll_text(
+            ui,
+            egui::Id::unique("auto-banned-peers"),
+            list,
+            &self.ips.join("\n"),
+            winui::TEXT(),
+            14.0,
+            false,
+        );
+        if winui::button(
+            ui,
+            r(o, 14.0, 124.0 - bh, bw, bh),
+            label,
+            ButtonKind::Normal,
+            false,
+            None,
+        )
+        .clicked()
+        {
+            *self.lift = true;
+        }
+    }
+}
+
 /// Multi-line list editor shared by **Add trackers…** (#39), **Own trackers…** (#1959), **Add
 /// peers…** and **Banned peers…** (#2738): each its own reading of the lines.
 struct TrackerBox {
@@ -3015,13 +3092,40 @@ impl TrackerBox {
         field_id: &str,
         allow_empty: bool,
     ) -> Outcome<Vec<String>> {
+        self.show_with(
+            ctx,
+            window_id,
+            title,
+            prompt,
+            hint,
+            field_id,
+            allow_empty,
+            None,
+        )
+    }
+
+    /// [`TrackerBox::show`], with the addresses banned by themselves (Banned peers) between the
+    /// box and the buttons.
+    #[allow(clippy::too_many_arguments)]
+    fn show_with(
+        &mut self,
+        ctx: &egui::Context,
+        window_id: &str,
+        title: &str,
+        prompt: &str,
+        hint: &str,
+        field_id: &str,
+        allow_empty: bool,
+        mut auto: Option<AutoBanned>,
+    ) -> Outcome<Vec<String>> {
+        let more = if auto.is_some() { AUTO_BANNED_H } else { 0.0 };
         window(
             ctx,
             window_id,
             title,
             [
                 crate::app::phone::layout_width(ctx, 460.0),
-                250.0 + crate::app::phone::phone_buttons_extra(ctx, 1),
+                250.0 + more + crate::app::phone::phone_buttons_extra(ctx, 1),
             ],
             false,
             winui::BG(),
@@ -3069,14 +3173,17 @@ impl TrackerBox {
                 let mark = crate::icons::Mark::of_ink(color);
                 let x = winui::note_mark(ui, &p, o.x + 14.0, o.y + 190.0, mark);
                 winui::paragraph(&p, x, o.y + 190.0, &line, color, o.x + w - 14.0, 14.0);
+                if let Some(auto) = &mut auto {
+                    auto.show(ui, o + egui::vec2(0.0, 218.0), w);
+                }
                 // A phone: OK and Cancel big across the page.
                 let (ok_at, cancel_at) = if crate::app::phone::active(ui.ctx()) {
-                    let (b, _) = crate::app::phone::button_rects(o, 226.0, w, 2, false);
+                    let (b, _) = crate::app::phone::button_rects(o, 226.0 + more, w, 2, false);
                     (b[0], b[1])
                 } else {
                     (
-                        r(o, 288.0, 218.0, 77.0, 21.0),
-                        r(o, 371.0, 218.0, 77.0, 21.0),
+                        r(o, 288.0, 218.0 + more, 77.0, 21.0),
+                        r(o, 371.0, 218.0 + more, 77.0, 21.0),
                     )
                 };
                 let ok = winui::button(ui, ok_at, "OK", ButtonKind::Default, false, None).clicked();
@@ -4069,6 +4176,70 @@ mod tests {
                 )
             })
             .collect()
+    }
+
+    /// #2738: the addresses banned by themselves, as the Banned peers window shows them: a
+    /// screen reader gets the button that lifts them, it is inside their part of the window,
+    /// and a click on it lifts them.
+    #[test]
+    fn auto_bans_are_shown_and_lifted() {
+        let ctx = egui::Context::default();
+        let mut defs = egui::FontDefinitions::default();
+        winui::install_fonts(&mut defs, None);
+        ctx.set_fonts(defs);
+        ctx.enable_accesskit();
+        let ips = vec!["203.0.113.24".to_owned(); 200];
+        let mut frame = |events: Vec<egui::Event>| {
+            let mut lift = false;
+            let input = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(460.0, AUTO_BANNED_H))),
+                events,
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| {
+                AutoBanned {
+                    ips: &ips,
+                    lift: &mut lift,
+                }
+                .show(ui, Pos2::ZERO, 460.0);
+            });
+            out.textures_delta.clear();
+            let update = out
+                .platform_output
+                .accesskit_update
+                .expect("AccessKit is on");
+            let button = update
+                .nodes
+                .iter()
+                .find(|(_, n)| {
+                    n.role() == egui::accesskit::Role::Button
+                        && n.label() == Some("Lift these bans")
+                })
+                .and_then(|(_, n)| n.bounds())
+                .expect("the button");
+            (lift, button)
+        };
+        let (lift, b) = frame(Vec::new());
+        assert!(!lift);
+        assert!(
+            b.x0 >= 14.0 && b.x1 <= 446.0 && b.y0 > 60.0 && b.y1 <= f64::from(AUTO_BANNED_H),
+            "{b:?}"
+        );
+        let pos = pos2(((b.x0 + b.x1) / 2.0) as f32, ((b.y0 + b.y1) / 2.0) as f32);
+        let click = |pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        };
+        assert!(!frame(vec![egui::Event::PointerMoved(pos), click(true)]).0);
+        assert!(frame(vec![click(false)]).0);
+
+        // The dialog hands it over once, and shows none when there are none.
+        let mut dlg = TorrentSettings::new(&crate::settings::Settings::default());
+        assert!(!dlg.take_lift_auto());
+        dlg.lift_auto = true;
+        assert!(dlg.take_lift_auto() && !dlg.take_lift_auto());
     }
 
     /// #2738: Torrent settings in tabs lost nothing. Every setting OK gives (each field of

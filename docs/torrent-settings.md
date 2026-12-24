@@ -103,7 +103,7 @@ uTP is on the **Connection** tab, the other two on the **Peers** tab.
 
 ## Block bad peers with a blocklist {#blocklist}
 
-**Block the addresses in this list (P2P or eMule format)**, on the **Peers** tab, takes the address of a public IP blocklist, in the P2P (PeerGuardian) or eMule `.dat` format, plain or gzipped. MDM downloads it through your proxy settings, checks it, and fetches it again every 7 days. Peers in it are refused. Changes apply when no torrent is running. **Banned peers...** lists the peers you banned in a torrent's **Peers** tab, one a line; take a line away to lift its ban. See [Blocking addresses](torrent-security.md#blocking-addresses).
+**Block the addresses in this list (P2P or eMule format)**, on the **Peers** tab, takes the address of a public IP blocklist, in the P2P (PeerGuardian) or eMule `.dat` format, plain or gzipped. MDM downloads it through your proxy settings, checks it, and fetches it again every 7 days. Peers in it are refused, and trackers at an address in it aren't asked. A change applies at once, to running torrents too. **Banned peers...** lists the peers you banned in a torrent's **Peers** tab, one a line; take a line away to lift its ban. Under them it shows the peers MDM banned by itself for [sending bad data](torrent-security.md#bad-data), if there are any. See [Blocking addresses](torrent-security.md#blocking-addresses).
 
 ![Torrent settings, Peers tab: the blocklist and Banned peers...](images/help/torrent-settings-trackers.webp)
 *A blocklist, and the peers you banned.*

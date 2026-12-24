@@ -38,7 +38,19 @@ A peer you add yourself (a torrent's **Peers** tab → **Add peers...**) is conn
 
 ## Blocking addresses
 
-**Block the addresses in this list** takes the address of a public IP blocklist, in the P2P (PeerGuardian) or eMule `.dat` format, plain or gzipped. MDM downloads it with its own downloader (your Proxy / Socks settings apply), checks it, and fetches it again every 7 days. Peers in it are refused. A list MDM can't read is left out, and the last good one stays. The engine reads the list when it starts.
+**Block the addresses in this list** takes the address of a public IP blocklist, in the P2P (PeerGuardian) or eMule `.dat` format, plain or gzipped. MDM downloads it with its own downloader (your Proxy / Socks settings apply), checks it, and fetches it again every 7 days. Peers in it are refused, and a tracker or a web seed at an address in it isn't asked. A list MDM can't read is left out, and the last good one stays. A new list, or one fetched again, applies at once, to the torrents running too: a peer in it is let go, and one that is no longer in it can be asked again.
+
+Two limits: when a web proxy looks up a tracker's name for MDM, MDM doesn't see the address behind the name, so the list can't hold for that tracker; and your proxy itself is used wherever it is.
+
+## Peers that send bad data {#bad-data}
+
+Every piece of a torrent is checked against the torrent's own checksum before it counts, so bad data never ends up in your files as finished. It still costs time to fetch it again. A peer that keeps sending it is banned by itself: every torrent lets it go, and none talks to that address again until the torrent engine stops.
+
+- A piece that fails its check bans nobody. A fault of your own disk or memory looks the same.
+- It counts against a peer once the same piece came right from another address.
+- The third such piece bans the address, unless it sent at least 20 good pieces for each bad one since the first.
+
+The torrent's event log says which address was banned. **Torrent settings** → **Peers** → **Banned peers...** shows these bans under the ones you made, with **Lift these bans**. They aren't kept in your settings.
 
 ## A public tracker list
 

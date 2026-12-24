@@ -2,7 +2,8 @@
 //! the trackers' the rule of `trackers` kept for every address it connects to, not only the one
 //! a torrent names. A tracker's redirect is followed only to a tracker MDM may contact; a name is
 //! looked up and only its addresses on the internet are used; and no request says where it came
-//! from (`Referer`). A proxy's own name (Torrent settings', or the system's) is looked up as it is.
+//! from (`Referer`). An address the session doesn't talk to (`refused`: the blocklist) isn't one
+//! it uses, nor one a redirect leads to. A proxy's own name (Torrent settings', or the system's) is looked up as it is.
 //!
 //! UPnP has a client of its own ([`configure_upnp`]): the router is on the local network.
 //! librqbit asks only the device that answered its search, at that device's own address (never
@@ -15,7 +16,8 @@ use std::sync::Arc;
 
 use reqwest::dns::{Addrs, Name, Resolve, Resolving};
 
-use crate::trackers;
+use crate::refused::Refused;
+use crate::{at_refused, trackers};
 
 /// The most redirects one request follows (reqwest's own default is 10; trackers seldom have one).
 const MAX_REDIRECTS: usize = 5;
@@ -34,6 +36,8 @@ pub(crate) struct Guard {
     /// Which resolved addresses may be used: `trackers::public`. Tests pass another one, with
     /// their trackers on loopback.
     judge: fn(IpAddr) -> bool,
+    /// Those that may not be used wherever they are: the blocklist's.
+    refused: Arc<Refused>,
     /// Tests: names answered from here instead of the system's DNS.
     names: Option<Arc<HashMap<String, Vec<IpAddr>>>>,
 }
@@ -41,8 +45,8 @@ pub(crate) struct Guard {
 impl Guard {
     /// For a session with `proxy` (Torrent settings', `socks5://…`), and the system's proxies
     /// for HTTP and HTTPS as reqwest finds them unless `direct` (Options' "No proxy/socks",
-    /// #2730) and there is no `proxy`.
-    pub(crate) fn new(proxy: Option<&str>, direct: bool) -> Guard {
+    /// #2730) and there is no `proxy`. No address `refused` refuses is used.
+    pub(crate) fn new(proxy: Option<&str>, direct: bool, refused: Arc<Refused>) -> Guard {
         let direct = direct && proxy.is_none();
         let mut proxies: Vec<String> = Vec::new();
         let probes = ["http://tracker.invalid/", "https://tracker.invalid/"];
@@ -68,6 +72,7 @@ impl Guard {
             direct,
             proxies,
             judge: trackers::public,
+            refused,
             names: None,
         }
     }
@@ -75,7 +80,7 @@ impl Guard {
     /// `builder` as the session's clients are built: MDM's TLS, no `Referer`, redirects and
     /// names checked, and no proxy when `direct`.
     pub(crate) fn configure(&self, builder: reqwest::ClientBuilder) -> reqwest::ClientBuilder {
-        let proxied = self.proxied;
+        let (proxied, refused) = (self.proxied, self.refused.clone());
         let builder = if self.direct {
             builder.no_proxy()
         } else {
@@ -88,7 +93,9 @@ impl Guard {
                     return attempt.error("too many redirects");
                 }
                 let first = attempt.previous().first();
-                if first.is_some_and(|first| may_follow(first, attempt.url(), proxied)) {
+                if first.is_some_and(|first| may_follow(first, attempt.url(), proxied))
+                    && !at_refused(attempt.url(), &refused)
+                {
                     attempt.follow()
                 } else {
                     let to = attempt.url().to_string();
@@ -160,7 +167,7 @@ impl Resolve for Guard {
     fn resolve(&self, name: Name) -> Resolving {
         let host = name.as_str().trim_matches(['[', ']']).to_ascii_lowercase();
         let any = self.proxies.contains(&host);
-        let (judge, names) = (self.judge, self.names.clone());
+        let (judge, names, refused) = (self.judge, self.names.clone(), self.refused.clone());
         Box::pin(async move {
             // An address written as one (reqwest asks here for those too, through a SOCKS proxy
             // that leaves the looking up to this computer).
@@ -172,8 +179,13 @@ impl Resolve for Guard {
             } else {
                 tokio::net::lookup_host((host.as_str(), 0)).await?.collect()
             };
-            let kept: Vec<SocketAddr> =
+            let mut kept: Vec<SocketAddr> =
                 found.into_iter().filter(|a| any || judge(a.ip())).collect();
+            let on_internet = !kept.is_empty();
+            kept.retain(|a| any || !refused.refuses(a.ip()));
+            if on_internet && kept.is_empty() {
+                return Err(format!("{host} leads only to addresses on the blocklist").into());
+            }
             if kept.is_empty() {
                 return Err(format!(
                     "{host} leads only to this computer or the local network, which MDM doesn't \
@@ -264,7 +276,7 @@ mod tests {
             } else {
                 trackers::public
             },
-            ..Guard::new(None, false)
+            ..Guard::new(None, false, Default::default())
         };
         guard
             .configure(reqwest::Client::builder().no_proxy())
@@ -377,7 +389,7 @@ mod tests {
                 "mixed.example".to_owned(),
                 vec![LOOPBACK, public, local],
             )]))),
-            ..Guard::new(None, false)
+            ..Guard::new(None, false, Default::default())
         };
         let got: Vec<IpAddr> = guard
             .resolve("mixed.example".parse().unwrap())
@@ -392,10 +404,57 @@ mod tests {
                 "localhost".to_owned(),
                 vec![LOOPBACK],
             )]))),
-            ..Guard::new(Some("socks5://localhost:1080"), false)
+            ..Guard::new(Some("socks5://localhost:1080"), false, Default::default())
         };
         assert!(guard.resolve("localhost".parse().unwrap()).await.is_ok());
         assert!(guard.resolve("127.0.0.1".parse().unwrap()).await.is_err());
+    }
+
+    /// An address on the blocklist isn't asked, whether a name leads there or a redirect; the
+    /// name's other addresses are. A proxy's own name leads anywhere.
+    #[tokio::test]
+    async fn addresses_on_the_blocklist_are_not_asked() {
+        let dir = tempfile::tempdir().unwrap();
+        let list = dir.path().join("list.p2p");
+        std::fs::write(&list, "mdm:203.0.114.0-203.0.114.255\n").unwrap();
+        let refused = Arc::new(Refused::default());
+        assert!(refused.follow(Some(&list)));
+        let (blocked, fine): (IpAddr, IpAddr) =
+            ("203.0.114.7".parse().unwrap(), "8.8.8.8".parse().unwrap());
+        let guard = Guard {
+            names: Some(Arc::new(HashMap::from([
+                ("blocked.example".to_owned(), vec![blocked]),
+                ("both.example".to_owned(), vec![blocked, fine]),
+                ("proxy.example".to_owned(), vec![blocked]),
+                ("tracker.example".to_owned(), vec![LOOPBACK]),
+            ]))),
+            judge: |ip: IpAddr| ip == LOOPBACK || trackers::public(ip),
+            ..Guard::new(Some("socks5://proxy.example:1080"), false, refused)
+        };
+        let asked = async |name: &str| -> Result<Vec<IpAddr>, String> {
+            match guard.resolve(name.parse().unwrap()).await {
+                Ok(found) => Ok(found.map(|a| a.ip()).collect()),
+                Err(e) => Err(e.to_string()),
+            }
+        };
+        assert!(
+            asked("blocked.example")
+                .await
+                .unwrap_err()
+                .contains("on the blocklist")
+        );
+        assert_eq!(asked("both.example").await.unwrap(), [fine]);
+        assert_eq!(asked("proxy.example").await.unwrap(), [blocked]);
+
+        let tracker = Stub::start(|_| redirect("http://203.0.114.7/announce")).await;
+        let c = guard
+            .configure(reqwest::Client::builder().no_proxy())
+            .build()
+            .unwrap();
+        let url = format!("http://tracker.example:{}/announce", tracker.port);
+        let err = c.get(&url).send().await.unwrap_err();
+        assert!(err.is_redirect(), "{err:?}");
+        assert_eq!(tracker.got().len(), 1);
     }
 
     /// #2730: with Options' "No proxy/socks" and no Torrent settings proxy, an HTTP tracker is
@@ -413,7 +472,7 @@ mod tests {
                     vec![LOOPBACK],
                 )]))),
                 judge: |ip: IpAddr| ip == LOOPBACK,
-                ..Guard::new(None, direct)
+                ..Guard::new(None, direct, Default::default())
             };
             let through = reqwest::Proxy::all(format!("http://127.0.0.1:{}", proxy.port)).unwrap();
             let c = guard

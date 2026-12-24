@@ -683,7 +683,7 @@ pub fn blocklist_updated(url: &str) -> Option<std::time::SystemTime> {
 /// Fetch and convert the blocklist at `url` (#40) when it was never converted, comes from
 /// another address now, or is older than `BLOCKLIST_DAYS`; in the background, one at a time
 /// (`busy`), with MDM's own downloader (Proxy / Socks applies). A list that isn't one keeps the
-/// last good one. The torrent session reads it when it starts.
+/// last good one. A running torrent session takes it at once (`Host::set_config`).
 pub fn refresh_blocklist(
     rt: &tokio::runtime::Handle,
     url: &str,
@@ -1634,12 +1634,28 @@ impl Host {
                 // Encryption (#2654) too, for the connections made from now on: the session
                 // needn't start again for it.
                 t.set_encryption(cfg.encryption);
+                // And the blocklist: another one, or the same fetched again (#2738).
+                t.follow_blocklist(cfg.blocklist.as_deref());
                 if let Some(running) = self.running.lock().unwrap().as_mut() {
                     running.encryption = cfg.encryption;
+                    running.blocklist.clone_from(&cfg.blocklist);
                 }
             }
         }
         *self.wanted.lock().unwrap() = cfg;
+    }
+
+    /// The addresses banned by themselves since last asked, for sending bad data, each with its
+    /// torrent (#2738).
+    pub fn take_auto_bans(&self) -> Vec<mdm_torrent::AutoBan> {
+        self.get().map(|t| t.take_auto_bans()).unwrap_or_default()
+    }
+
+    /// The addresses banned by themselves, as Torrent settings shows them.
+    pub fn auto_banned(&self) -> Vec<String> {
+        self.get()
+            .map(|t| t.auto_banned().iter().map(ToString::to_string).collect())
+            .unwrap_or_default()
     }
 
     /// The session if it already runs.

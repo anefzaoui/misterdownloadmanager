@@ -29,11 +29,14 @@ pub mod authorized_storage;
 pub mod blocklist;
 mod names;
 pub mod public_trackers;
+mod refused;
 pub mod rename_plugin;
 mod tracker_http;
 pub mod trackers;
 mod watch;
 pub use names::{UnsafeName, check as check_names};
+pub use refused::AutoBan;
+use refused::Refused;
 
 /// Check that a single file or folder name (one path component, with no `/` or `\`) is safe to
 /// write on this system (`names::check`). When `folder_rules` is true, characters and trailing
@@ -660,10 +663,12 @@ pub struct Config {
     /// are asked directly, around the system's and the environment's proxy (which their client
     /// takes otherwise, as reqwest does).
     pub direct: bool,
-    /// A blocklist MDM converted (`blocklist::convert`, P2P lines): peers in it are refused.
+    /// A blocklist MDM converted (`blocklist::convert`, P2P lines): peers in it are refused and
+    /// trackers there aren't asked. [`Torrents::follow_blocklist`] takes another one, or this one
+    /// fetched again, while the session runs.
     pub blocklist: Option<PathBuf>,
     /// Peers banned by hand (#2738, Peers tab → Ban): never connected to, whoever names them,
-    /// and refused when they connect (with the blocklist's ranges, from the session's start;
+    /// and refused when they connect (as the engine's own blocklist, from the session's start;
     /// [`Torrents::set_banned`] changes the rest at once).
     pub banned: Vec<IpAddr>,
     /// Tests: no trackers, local peers only, everything on loopback; no DHT unless
@@ -708,33 +713,26 @@ fn web_seed_allowed(url: &url::Url, proxied: bool, local: bool) -> bool {
     (local && loopback) || trackers::allowed(url.as_str(), proxied)
 }
 
-/// The blocklist the session reads: `cfg.blocklist` with the peers banned by hand
-/// (`Config::banned`) after its ranges, written beside the session (`banned.p2p`), so they are
-/// refused when they connect too. None banned (or that file can't be written): the blocklist
-/// as it is.
-fn with_banned(cfg: &Config) -> Option<PathBuf> {
+/// The peers banned by hand (`Config::banned`) as the engine's own blocklist, written beside
+/// the session (`banned.p2p`), so they are refused when they connect too. None without one, or
+/// when that file can't be written. (Torrent settings' blocklist: [`Refused`].)
+fn banned_file(cfg: &Config) -> Option<PathBuf> {
     if cfg.banned.is_empty() {
-        return cfg.blocklist.clone();
+        return None;
     }
-    let mut text = cfg
-        .blocklist
-        .as_deref()
-        .and_then(|p| std::fs::read_to_string(p).ok())
-        .unwrap_or_default();
-    if !text.is_empty() && !text.ends_with('\n') {
-        text.push('\n');
-    }
-    for ip in &cfg.banned {
-        text.push_str(&format!("banned:{ip}-{ip}\n"));
-    }
+    let text: String = cfg
+        .banned
+        .iter()
+        .map(|ip| format!("banned:{ip}-{ip}\n"))
+        .collect();
     let out = cfg.state_dir.join(BANNED_FILE);
-    match std::fs::create_dir_all(&cfg.state_dir).and_then(|()| std::fs::write(&out, text)) {
-        Ok(()) => Some(out),
-        Err(_) => cfg.blocklist.clone(),
-    }
+    std::fs::create_dir_all(&cfg.state_dir)
+        .and_then(|()| std::fs::write(&out, text))
+        .ok()
+        .map(|()| out)
 }
 
-/// The blocklist with the peers banned by hand ([`with_banned`]), in the session's folder.
+/// The peers banned by hand as a blocklist ([`banned_file`]), in the session's folder.
 pub const BANNED_FILE: &str = "banned.p2p";
 
 /// The most peers named for one torrent (Add peers, a magnet's `x.pe`) kept in a session.
@@ -905,6 +903,8 @@ pub struct Torrents {
     /// Peers banned by hand ([`Config::banned`]), asked by the session's peer filter: changed
     /// while it runs ([`Torrents::set_banned`]).
     banned: Arc<std::sync::RwLock<HashSet<IpAddr>>>,
+    /// The blocklist's addresses and those that kept sending bad pieces.
+    refused: Arc<Refused>,
     /// Peers named for a torrent by hand (Add peers, [`Torrents::add_peers`]) or by its magnet
     /// link (`x.pe`, [`trackers::magnet_peers`]), by info hash (lowercase): every add of it in
     /// this session asks them first.
@@ -1107,13 +1107,22 @@ fn listener(cfg: &Config, port: u16) -> Option<ListenerOptions> {
 }
 
 /// Which UDP tracker addresses the session may send to: those on the internet
-/// (`trackers::public`), as for the trackers a torrent names. None (every address) for a test's
-/// session: offline (no trackers asked at all) or with its trackers on loopback.
-fn udp_tracker_filter(any: bool) -> Option<librqbit::UdpTrackerAddrFilter> {
-    (!any).then(|| {
-        Arc::new(|tracker: SocketAddr| trackers::public(tracker.ip()))
-            as librqbit::UdpTrackerAddrFilter
+/// (`trackers::public`), as for the trackers a torrent names, that aren't `refused`. `any`: those
+/// on this computer too, for a test's session: offline (no trackers asked at all) or with its
+/// trackers on loopback.
+fn udp_tracker_filter(any: bool, refused: Arc<Refused>) -> librqbit::UdpTrackerAddrFilter {
+    Arc::new(move |tracker: SocketAddr| {
+        (any || trackers::public(tracker.ip())) && !refused.refuses(tracker.ip())
     })
+}
+
+/// Whether `url` gives an address (not a name) the session doesn't talk to ([`Refused`]).
+fn at_refused(url: &url::Url, refused: &Refused) -> bool {
+    match url.host() {
+        Some(url::Host::Ipv4(ip)) => refused.refuses(ip.into()),
+        Some(url::Host::Ipv6(ip)) => refused.refuses(ip.into()),
+        _ => false,
+    }
 }
 
 /// How many ports [`port_for_both`] asks the system for before leaving the choice to librqbit.
@@ -1277,15 +1286,23 @@ impl Torrents {
             None
         };
         // A list librqbit can't read would stop the session from starting: only a file there.
-        let blocklist_url = with_banned(&cfg)
+        let blocklist_url = banned_file(&cfg)
             .as_deref()
             .filter(|p| p.is_file())
             .and_then(|p| url::Url::from_file_path(p).ok())
             .map(|u| u.to_string());
+        // Torrent settings' blocklist, read before anyone is talked to.
+        let refused = Arc::new(Refused::default());
+        {
+            let (refused, list) = (refused.clone(), cfg.blocklist.clone());
+            tokio::task::spawn_blocking(move || refused.follow(list.as_deref()))
+                .await
+                .map_err(engine)?;
+        }
         let banned = Arc::new(std::sync::RwLock::new(
             cfg.banned.iter().copied().collect::<HashSet<IpAddr>>(),
         ));
-        let guard = tracker_http::Guard::new(cfg.proxy.as_deref(), cfg.direct);
+        let guard = tracker_http::Guard::new(cfg.proxy.as_deref(), cfg.direct, refused.clone());
         // `require_utp`: uTP's bind failing fails the start, so another port is tried (#1589).
         let opts = |port: u16, require_utp: bool| SessionOptions {
             dht: dht(),
@@ -1346,7 +1363,27 @@ impl Torrents {
             // A UDP tracker's addresses, as its name resolves, held to the rule of the trackers
             // a torrent names: a name that leads to this computer or the local network isn't
             // sent anything (HTTP trackers: `tracker_http`).
-            udp_tracker_filter: udp_tracker_filter(cfg.offline || cfg.local_udp_trackers),
+            udp_tracker_filter: Some(udp_tracker_filter(
+                cfg.offline || cfg.local_udp_trackers,
+                refused.clone(),
+            )),
+            // The blocklist and the addresses that kept sending bad pieces: every peer, both
+            // ways, whoever named it, and a web tracker given by address (one given by name:
+            // `tracker_http`). Changed while the session runs (`follow_blocklist`).
+            ip_filter: Some({
+                let refused = refused.clone();
+                Arc::new(move |ip: IpAddr| !refused.refuses(ip)) as librqbit::IpFilter
+            }),
+            on_piece_verdict: Some({
+                let refused = refused.clone();
+                Arc::new(move |hash: librqbit::dht::Id20, ip: IpAddr, verdict| {
+                    let banned = refused.on_verdict(&hash.as_string(), ip, verdict);
+                    if banned {
+                        tracing::info!("torrents: a peer that kept sending bad pieces is banned");
+                    }
+                    banned
+                }) as librqbit::OnPieceVerdict
+            }),
             // The peers others name (trackers, the DHT, other peers), only at addresses on the
             // internet: one on this computer or the local network would let a torrent make MDM
             // connect into the network it sits in, as a tracker there would (`trackers`). The
@@ -1371,8 +1408,10 @@ impl Torrents {
             // on the internet (`web_seed_allowed`).
             web_seed_filter: Some({
                 let local = cfg.local_web_seeds || cfg.offline;
-                Arc::new(move |u: &url::Url| web_seed_allowed(u, proxied, local))
-                    as librqbit::WebSeedFilter
+                let refused = refused.clone();
+                Arc::new(move |u: &url::Url| {
+                    web_seed_allowed(u, proxied, local) && !at_refused(u, &refused)
+                }) as librqbit::WebSeedFilter
             }),
             ..Default::default()
         };
@@ -1491,6 +1530,7 @@ impl Torrents {
             ops: Default::default(),
             priorities: Default::default(),
             banned,
+            refused,
             named: Default::default(),
         })
     }
@@ -2263,7 +2303,47 @@ impl Torrents {
     /// Whether a peer someone else named (a magnet link) may be asked: the session's peer filter
     /// (not banned; on the internet, unless the session is a test's on loopback).
     fn may_ask(&self, peer: SocketAddr) -> bool {
-        !self.is_banned(peer.ip()) && (self.offline || trackers::public(peer.ip()))
+        !self.is_banned(peer.ip())
+            && !self.refused.refuses(peer.ip())
+            && (self.offline || trackers::public(peer.ip()))
+    }
+
+    /// The blocklist from now on ([`Config::blocklist`]; None: none), when it isn't the one
+    /// read last, or was fetched again since: read in the background, then held to at once in
+    /// every running torrent. Peers in it are let go, those it no longer has are asked again.
+    /// Cheap when nothing changed: the app calls it at each tick.
+    pub fn follow_blocklist(&self, list: Option<&Path>) {
+        if !self.refused.begin_follow(list) {
+            return;
+        }
+        let (refused, session) = (self.refused.clone(), Arc::downgrade(&self.session));
+        let list = list.map(Path::to_owned);
+        std::thread::spawn(move || {
+            let changed = refused.follow(list.as_deref());
+            refused.followed();
+            if let (true, Some(session)) = (changed, session.upgrade()) {
+                let gone = session.recheck_peers();
+                tracing::info!("blocklist: another one is in use; {gone} peers let go");
+            }
+        });
+    }
+
+    /// The addresses that kept sending bad pieces, banned until the session stops or
+    /// [`Torrents::lift_auto_banned`]; oldest first.
+    pub fn auto_banned(&self) -> Vec<IpAddr> {
+        self.refused.auto_banned()
+    }
+
+    /// Those banned so since last asked, each with the torrent it was caught in.
+    pub fn take_auto_bans(&self) -> Vec<AutoBan> {
+        self.refused.take_news()
+    }
+
+    /// Lifts those bans: the addresses may be talked to again, and are judged anew.
+    pub fn lift_auto_banned(&self) {
+        if self.refused.lift_auto_banned() {
+            self.session.recheck_peers();
+        }
     }
 
     /// Protocol encryption for the peer connections made and accepted from now on (#2654);
@@ -3257,6 +3337,63 @@ mod tests {
         seed.stop().await;
     }
 
+    /// #2738: a blocklist that comes while a torrent runs holds at once: the peer in it that the
+    /// torrent talks to is let go. Taken away, that peer is asked again and the torrent goes on
+    /// to the end. Neither needs the torrent added again.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_blocklist_that_changes_holds_in_running_torrents() {
+        let tmp = tempfile::tempdir().unwrap();
+        let source = tmp.path().join("source");
+        std::fs::create_dir_all(&source).unwrap();
+        std::fs::write(source.join("a.bin"), vec![7u8; 3_000_000]).unwrap();
+        std::fs::write(source.join("b.bin"), vec![8u8; 50_000]).unwrap();
+        let bytes = make_torrent(&source).await;
+        let seed = Torrents::start(offline(&tmp.path().join("seed")))
+            .await
+            .unwrap();
+        let hash = seed
+            .add(&bytes, &source, None, Vec::new(), false)
+            .await
+            .unwrap();
+        until("the seed has it all", 15, || {
+            seed.stats(&hash).is_ok_and(|s| s.phase == Phase::Finished)
+        })
+        .await;
+        let at = seed.listen_addr().unwrap();
+
+        let t = Torrents::start(offline(&tmp.path().join("one")))
+            .await
+            .unwrap();
+        // Slow enough to be found on its way.
+        t.set_download_limit(Some(100_000));
+        t.add(&bytes, &tmp.path().join("out"), None, vec![at], false)
+            .await
+            .unwrap();
+        until("it talks to the seed", 15, || {
+            t.stats(&hash).is_ok_and(|s| s.peers_live == 1)
+        })
+        .await;
+
+        let list = tmp.path().join("list.p2p");
+        std::fs::write(&list, format!("mdm:{ip}-{ip}\n", ip = at.ip())).unwrap();
+        t.follow_blocklist(Some(&list));
+        until("the blocked peer is let go", 15, || {
+            t.stats(&hash).is_ok_and(|s| s.peers_live == 0)
+        })
+        .await;
+        assert_eq!(t.stats(&hash).unwrap().phase, Phase::Downloading);
+        assert!(!t.may_ask(at));
+
+        t.set_download_limit(None);
+        t.follow_blocklist(None);
+        until("it finishes once the list is gone", 60, || {
+            t.stats(&hash).is_ok_and(|s| s.phase == Phase::Finished)
+        })
+        .await;
+        t.stop().await;
+        seed.stop().await;
+    }
+
     /// #2738: the peers a magnet link names (`x.pe`) are asked for its list of files (the swarm
     /// has no tracker, and no DHT here), and again when it starts: it downloads from them alone.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -3309,10 +3446,10 @@ mod tests {
         seed.stop().await;
     }
 
-    /// The peers banned by hand join the blocklist the session reads (so they are refused when
-    /// they connect), after its own ranges; none banned, the blocklist is read as it is.
+    /// The peers banned by hand are the engine's own blocklist (so they are refused when they
+    /// connect); none banned, there is none. Torrent settings' blocklist isn't in it.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn banned_peers_are_added_to_the_blocklist_the_session_reads() {
+    async fn banned_peers_are_the_blocklist_the_engine_reads() {
         let tmp = tempfile::tempdir().unwrap();
         let list = tmp.path().join("list.p2p");
         std::fs::write(&list, "mdm:203.0.113.0-203.0.113.255").unwrap();
@@ -3320,7 +3457,7 @@ mod tests {
             blocklist: Some(list.clone()),
             ..offline(&tmp.path().join("state"))
         };
-        assert_eq!(with_banned(&cfg), Some(list.clone()));
+        assert_eq!(banned_file(&cfg), None);
         let cfg = Config {
             banned: vec![
                 "198.51.100.7".parse().unwrap(),
@@ -3328,12 +3465,11 @@ mod tests {
             ],
             ..cfg
         };
-        let file = with_banned(&cfg).unwrap();
+        let file = banned_file(&cfg).unwrap();
         assert_eq!(file, cfg.state_dir.join(BANNED_FILE));
         assert_eq!(
             std::fs::read_to_string(&file).unwrap(),
-            "mdm:203.0.113.0-203.0.113.255\nbanned:198.51.100.7-198.51.100.7\n\
-             banned:2001:db8::9-2001:db8::9\n"
+            "banned:198.51.100.7-198.51.100.7\nbanned:2001:db8::9-2001:db8::9\n"
         );
         // librqbit reads it: the session starts.
         let t = Torrents::start(cfg).await.unwrap();
@@ -7344,7 +7480,12 @@ mod tests {
     /// internet are sent to, as the trackers a torrent names are checked.
     #[test]
     fn udp_trackers_are_sent_to_only_on_the_internet() {
-        let filter = udp_tracker_filter(false).expect("a filter");
+        let tmp = tempfile::tempdir().unwrap();
+        let list = tmp.path().join("list.p2p");
+        std::fs::write(&list, "mdm:8.8.4.0-8.8.4.255\nmdm:127.0.0.9-127.0.0.9\n").unwrap();
+        let refused = Arc::new(Refused::default());
+        assert!(refused.follow(Some(&list)));
+        let filter = udp_tracker_filter(false, refused.clone());
         for local in [
             "127.0.0.1:6969",
             "[::1]:6969",
@@ -7360,7 +7501,11 @@ mod tests {
         for public in ["8.8.8.8:6969", "[2001:4860:4860::8888]:6969"] {
             assert!(filter(public.parse().unwrap()), "{public}");
         }
-        assert!(udp_tracker_filter(true).is_none());
+        assert!(!filter("8.8.4.4:6969".parse().unwrap()), "on the blocklist");
+        // A test's session: this computer too, but for the blocklist.
+        let any = udp_tracker_filter(true, refused);
+        assert!(any("127.0.0.1:6969".parse().unwrap()));
+        assert!(!any("127.0.0.9:6969".parse().unwrap()));
     }
 
     /// #1384: what the session listens on, as Torrent settings say: TCP and uTP by default, on

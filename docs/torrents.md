@@ -110,6 +110,8 @@ In the **Peers** tab, right-click → **Add peers...** asks for peers' addresses
 
 Right-click a peer → **Ban this peer** to stop talking to it: every torrent lets it go, and none connects to that address again, whoever names it. Bans are kept in **Torrent settings** → **Banned peers...**, one address a line; take a line away there to lift a ban. A peer that connects to you is refused once the torrent engine has started again (when no torrent is running), and so is a ban lifted.
 
+MDM also bans a peer by itself when it keeps sending bad data ([how it decides](torrent-security.md#bad-data)). That ban lasts until the torrent engine stops, and **Banned peers...** shows it on its own.
+
 On a phone, the torrent's **Peers** tab has **Add peers** at the end of its list, and **Settings** → **Torrents** has **Banned peers**, where you can type an address to ban.
 
 A finished torrent keeps its window. Double-click it (with **On Double click** on **Properties**, the default), or right-click it → **Torrent** → **Details...**, to open it again: its files, to tick more of them, and its sharing. Its **Status** says **Sharing** while it is shared, and **General** shows its upload speed, the share ratio and its peers. Once it isn't shared, the tabs show what its files and pieces hold. On a phone, tap the torrent: its page's **Files** tab has **Choose files**.
