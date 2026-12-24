@@ -2833,7 +2833,7 @@
 #. text in the Add torrent window; text in torrentphone.rs
 #. {folder} = the folder the torrent's files are saved in
 	Files go to: {folder}	Files go to: {folder}
-#. text in the Scheduler window; tab in the Scheduler window
+#. text in queuedrag.rs; text in the Scheduler window; tab in the Scheduler window
 	Files in the queue	Files in the queue
 #. text in the Add torrent window
 #. Excluded names: above the multi-line box; keep *.lnk and *.exe as they are
@@ -3365,6 +3365,10 @@
 	Import...	Import...
 #. value in a column's filter list in the download list
 	In a queue	In a queue
+#. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
+	In a queue: run the selected downloads earlier	In a queue: run the selected downloads earlier
+#. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
+	In a queue: run the selected downloads later	In a queue: run the selected downloads later
 #. text in phonesystem.rs
 #. the phone's first start: under "Open links with Mister Download Manager"
 	In Android's settings: Open by default	In Android's settings: Open by default
@@ -7439,6 +7443,10 @@
 #. message or event log entry in the main window; text in the Options window
 #. {error} = an error message (keep the braces as they are)
 	The list could not be saved: {error}	The list could not be saved: {error}
+#. text in queuedrag.rs
+#. a tip while downloads are dragged in a queue's list, and a message: {column} = the title of the column that sorts the list. "Arrange files" and "By Queue Order" are the View menu's words
+#. {column} = a column title (keep the braces as they are)
+	The list is sorted by {column}. To change the order this queue's downloads run in, choose View → Arrange files → By Queue Order first.	The list is sorted by {column}. To change the order this queue's downloads run in, choose View → Arrange files → By Queue Order first.
 #. text in whereis.rs
 	the local network	the local network
 #. text in moving downloads to another folder
@@ -9713,7 +9721,7 @@ column	Peers	Peers
 #. column title in the download list in the download list
 #. column title: one letter for Queue (the column is narrow)
 column	Q	Q
-#. column title in the main window; column title in a dialog box; column title in the download list
+#. column title in the main window; column title in a dialog box; column title in the download list; column title in queuedrag.rs
 #. tooltip of the narrow "Q" column's title
 column	Queue	Queue
 #. column title in the download list in the download list
@@ -10472,10 +10480,16 @@ extension	{shown} of {total} selected	{shown} of {total} selected
 extension	{time} left	{time} left
 #. key name or combination in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #. translate key names as the keyboard shows them (e.g. Strg for Ctrl)
+key	Alt+Down	Alt+Down
+#. key name or combination in the Help menu's windows (About, updates, shortcuts, Tell a friend)
+#. translate key names as the keyboard shows them (e.g. Strg for Ctrl)
 key	Alt+Enter	Alt+Enter
 #. key name or combination in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #. translate key names as the keyboard shows them (e.g. Strg for Ctrl)
 key	Alt+P	Alt+P
+#. key name or combination in the Help menu's windows (About, updates, shortcuts, Tell a friend)
+#. translate key names as the keyboard shows them (e.g. Strg for Ctrl)
+key	Alt+Up	Alt+Up
 #. key name or combination in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #. translate key names as the keyboard shows them (e.g. Strg for Ctrl)
 key	Ctrl++ / Ctrl+-	Ctrl++ / Ctrl+-
@@ -10768,6 +10782,10 @@ menu	By &Last Try Date	By &Last Try Date
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menu	By &Order Of Addition	By &Order Of Addition
 #. menu command in the main window
+#. View → Arrange files, while the list shows a queue: in the order the queue's downloads run
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+menu	By &Queue Order	By &Queue Order
+#. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menu	By &Size	By &Size
 #. menu command in the main window
@@ -10954,6 +10972,12 @@ menu	Mi&nimize	Mi&nimize
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menu	Mister Download Manager &Home Page	Mister Download Manager &Home Page
+#. menu command in the main window
+#. right-click menu in a queue's list: the selected downloads run later, after the one below them
+menu	Move down in the queue	Move down in the queue
+#. menu command in the main window
+#. right-click menu in a queue's list: the selected downloads run earlier, before the one above them
+menu	Move up in the queue	Move up in the queue
 #. menu command in the main window
 menu	Move/Rename (Ctrl-M)	Move/Rename (Ctrl-M)
 #. menu command in the main window

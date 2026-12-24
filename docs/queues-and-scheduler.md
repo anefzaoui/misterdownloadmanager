@@ -22,13 +22,30 @@ You can add your own queues in the Scheduler, or with **Create new queue** in a 
 
 The **Q** column shows which downloads are in a queue. Under **Queues** in the categories pane, select a queue to see only its downloads.
 
+### Put a queue in order
+
+Select a queue under **Queues** in the categories pane. The list then shows its downloads in the order they run, the next one at the top.
+
+- **Drag** a download up or down. A line shows where it lands; let go there. Ctrl- or Shift-select several first to move them together, in their current order.
+- Hold near the top or bottom of the list to scroll a long queue.
+- **Escape**, or letting go on the row you took or anywhere else, leaves the order as it was. Letting go on another queue in the categories pane moves the downloads there, and a finished download can still be dragged out of the window to a folder.
+- **From the keyboard:** **Alt+Up** and **Alt+Down** move the selected downloads one place. Right-click them for **Move up in the queue** and **Move down in the queue**.
+
+The new order counts at once: a running queue takes its next download from it, and downloads already running go on. MDM keeps it for the next start.
+
+If you moved files in an open Scheduler, its order wins when you choose **Apply** or **Close**, also over a drag you made meanwhile in the main window.
+
+If a column sorts the list (an arrow shows in its title), the downloads can't be put in order there, and MDM says so. Choose **View → Arrange files → By Queue Order** first, or click that title until its arrow goes. With a filter on, only the downloads you see change places; the hidden ones keep theirs.
+
+On a phone, use the arrow buttons under **Files in the queue** in the Scheduler.
+
 ### Start and stop a queue
 
 - **Start Queue** and **Stop Queue** on the toolbar start and stop the **Main download queue**. The arrow next to each button lists every queue.
 - **Downloads → Start queue** and **Downloads → Stop queue** list them too.
 - Or right-click a queue under **Queues** and choose **Start now** or **Stop**.
 
-A running queue starts its downloads in list order, a few at a time (four by default). When one fails, it moves to the end of the queue and is tried again 30 seconds later. The queue stops when nothing is left to download.
+A running queue starts its downloads in [its order](#put-a-queue-in-order), a few at a time (four by default). When one fails, it moves to the end of the queue and is tried again 30 seconds later. The queue stops when nothing is left to download.
 
 ## The Scheduler window
 
@@ -119,7 +136,7 @@ Hang up, Exit and Turn off wait until no download is running or finishing any mo
 ## Files in the queue
 
 - **Download [N] files at the same time** — how many of the queue's downloads run together. The rest wait their turn. A torrent that gets no data for 5 minutes (it finds no peers, or none that send) doesn't hold its place: it keeps running and looking for peers, and the next download starts meanwhile. Once data comes again it counts again (the queue starts nothing new until one of its downloads is done). Its event log says when it stalled.
-- The list shows the queue's downloads in the order they will run. Drag a file to the line where you want it to run. Ctrl- or Shift-select several files to move them together, in their current order. To select several with the mouse alone, draw a box, as in File Explorer's details view: a drag on a file's name moves the file, while a drag from the empty part of another column (Size, Status, Time left), from right of the columns or from below the last file draws a box, and the files it touches are selected (hold **Ctrl** to add them to what is selected). After a box, the arrow keys and Shift go on from it. Hold near the top or bottom to scroll a long queue, then choose **Apply**. The arrow buttons move the selection down or up one place, and the cross takes it out of the queue.
+- The list shows the queue's downloads in the order they will run. Drag a file to the line where you want it to run. Ctrl- or Shift-select several files to move them together, in their current order. To select several with the mouse alone, draw a box, as in File Explorer's details view: a drag on a file's name moves the file, while a drag from the empty part of another column (Size, Status, Time left), from right of the columns or from below the last file draws a box, and the files it touches are selected (hold **Ctrl** to add them to what is selected). After a box, the arrow keys and Shift go on from it. Hold near the top or bottom to scroll a long queue, then choose **Apply**. The arrow buttons move the selection down or up one place, and the cross takes it out of the queue. You can also [put a queue in order](#put-a-queue-in-order) in the main window.
 - **Resize a column** of that list: drag the line between two titles, as in the main download list; double-click the line to fit the column to its longest entry, so long file names show whole. MDM keeps the widths for the next time you open the Scheduler.
 
 ## Download limits

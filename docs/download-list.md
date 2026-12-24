@@ -37,7 +37,7 @@ branches and the category or queue you were looking at.
 | **Description** | Your note from **Download File Info** or **Properties**. |
 | **Save To** | The folder the download is saved in (a torrent's or a gallery's own folder is in it). |
 
-- **Sort:** click a column title (any but **No.**). Click again to reverse the order, and a third time to go back to the order of addition. **View → Arrange files** does the same from the menu (**By Save Path** sorts by the **Save To** column's folder).
+- **Sort:** click a column title (any but **No.**). Click again to reverse the order, and a third time to go back to the order of addition (in a queue's list, [the order it runs in](queues-and-scheduler.md#put-a-queue-in-order)). **View → Arrange files** does the same from the menu (**By Save Path** sorts by the **Save To** column's folder).
 - **Move a column:** drag its title sideways.
 - **Resize a column:** drag the line between two titles; double-click it to fit the column to
   its contents. Every other list with columns in MDM (the Scheduler's files, Options' lists, the
@@ -165,7 +165,8 @@ Right-click the list's blank space for **Add new download**, **Select all**, **A
 ## Dragging files out of the list
 
 To put downloads in a queue, drag them onto the queue in the categories pane
-([how](queues-and-scheduler.md#put-downloads-in-a-queue)). Drag them out of MDM's window to drop
+([how](queues-and-scheduler.md#put-downloads-in-a-queue)). In a queue's own list, drag them up or
+down to [put the queue in order](queues-and-scheduler.md#put-a-queue-in-order). Drag them out of MDM's window to drop
 their files elsewhere: drag a finished download from the list onto a folder, the desktop, a program (a player, an
 archive tool) or a chat to drop its file there. Select several to drag them all; downloads that
 haven't finished stay behind.

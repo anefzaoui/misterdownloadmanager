@@ -70,3 +70,7 @@ themselves when the period is over.
 ## Reorder by dragging
 
 In the Scheduler, drag files to a new place in the running order, then **Apply**.
+
+The version after 0.6.1 does it in the main window too: choose the queue under **Queues** and drag
+its downloads up or down, one or several at a time. A line shows where they land, and the new order counts at once.
+**Alt+Up** and **Alt+Down** do the same from the keyboard.

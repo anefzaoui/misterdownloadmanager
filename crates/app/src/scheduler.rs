@@ -181,6 +181,8 @@ pub struct Scheduler {
     /// The files picked with Ctrl / Shift (their ids), and the row a Shift-click counts from.
     files_marked: std::collections::HashSet<u64>,
     files_anchor: Option<usize>,
+    /// The files (their ids) as listed when those two rows were last set or drawn.
+    files_listed: Vec<u64>,
     /// The file where a drag started, so a row removed during a drag cannot move another file.
     files_dragged: Option<u64>,
     /// While a selection box is dragged in the files list: the files picked before it (Ctrl
@@ -288,6 +290,7 @@ impl Scheduler {
             files_rows: Default::default(),
             files_marked: Default::default(),
             files_anchor: None,
+            files_listed: Vec::new(),
             files_dragged: None,
             files_box: None,
             focus: Focus::default(),
@@ -1093,6 +1096,26 @@ impl Scheduler {
         }
     }
 
+    /// The files listed now, `listed`: the selected row and the row a Shift-click counts from stay
+    /// on their files when the list changed since it was drawn (put in order in the main window,
+    /// #2739; one added or deleted there). A selected file that left keeps its row, as before.
+    fn follow_files(&mut self, listed: Vec<u64>) {
+        if listed == self.files_listed {
+            return;
+        }
+        if !self.files_listed.is_empty() {
+            let now = |row: usize| {
+                let id = self.files_listed.get(row)?;
+                listed.iter().position(|l| l == id)
+            };
+            let anchor = self.files_anchor.and_then(now);
+            let selected = self.files_rows.selected.map(|r| now(r).unwrap_or(r));
+            self.files_anchor = anchor;
+            self.files_rows.selected = selected;
+        }
+        self.files_listed = listed;
+    }
+
     fn files_page(&mut self, ui: &mut Ui, o: Pos2, icons: &mut ShellIcons, items: &[Item]) {
         // The list takes what the window grew by; its buttons stay under it.
         let g = self.grow;
@@ -1182,6 +1205,7 @@ impl Scheduler {
             o + vec2(230.0, 108.0),
             o + vec2(624.0 + g.x, 375.0 + DY + g.y),
         );
+        self.follow_files(rows.iter().map(|r| r.id).collect());
         // A list picked elsewhere (another queue, none) starts with nothing marked.
         if self.files_rows.selected.is_none() {
             self.files_marked.clear();
@@ -1408,17 +1432,13 @@ impl Scheduler {
             }
         }
         if let Some(order) = reorder {
-            // Rewrite only the visible files' places: a missing item keeps its queue position.
-            let places = self.queues[self.selected]
-                .items
-                .iter_mut()
-                .filter(|id| by_id.contains_key(*id));
-            for (place, &index) in places.zip(&order) {
-                *place = rows[index].id;
-            }
+            // Only the visible files' places: a missing item keeps its queue position.
+            let shown: Vec<u64> = rows.iter().map(|r| r.id).collect();
+            crate::queue::reorder_shown(&mut self.queues[self.selected].items, &shown, &order);
             let at = |r: Option<usize>| r.and_then(|r| order.iter().position(|j| *j == r));
             self.files_rows.selected = at(self.files_rows.selected);
             self.files_anchor = at(self.files_anchor);
+            self.files_listed = order.iter().map(|j| shown[*j]).collect();
         }
     }
 
@@ -2384,7 +2404,7 @@ fn calendar(ui: &mut Ui, key: egui::Id, under: Rect, date: NaiveDate) -> (Option
 
 /// The rows' new order after the marked ones each move one place up (or down): a marked row
 /// steps past the unmarked one next to it, and a block of marked rows moves as one.
-fn move_marked(marks: &[bool], up: bool) -> Vec<usize> {
+pub(crate) fn move_marked(marks: &[bool], up: bool) -> Vec<usize> {
     let n = marks.len();
     let mut order: Vec<usize> = (0..n).collect();
     for k in 0..n {
@@ -2405,7 +2425,7 @@ fn move_marked(marks: &[bool], up: bool) -> Vec<usize> {
 }
 
 /// Drop the marked rows together before the original row at `slot`, in their original order.
-fn drop_marked(marks: &[bool], slot: usize) -> Vec<usize> {
+pub(crate) fn drop_marked(marks: &[bool], slot: usize) -> Vec<usize> {
     let slot = slot.min(marks.len());
     (0..slot)
         .filter(|&i| !marks[i])
@@ -2415,19 +2435,32 @@ fn drop_marked(marks: &[bool], slot: usize) -> Vec<usize> {
 }
 
 /// A queue's downloads after a three-way merge: the draft's order, less what left the list
-/// since `base`, plus what was added to the queue since (at the end).
+/// since `base`, plus what was added to the queue since (at the end). A draft whose files weren't
+/// moved takes the live order: files moved in the main window's list (#2739) while the Scheduler
+/// is open stay moved when it closes.
 fn merge_items(base: &[u64], draft: &[u64], live: &[u64]) -> Vec<u64> {
-    let mut out: Vec<u64> = draft
+    let set = |ids: &[u64]| -> std::collections::HashSet<u64> { ids.iter().copied().collect() };
+    let (in_base, in_draft, in_live) = (set(base), set(draft), set(live));
+    let kept = |ids: &[u64]| -> Vec<u64> {
+        ids.iter()
+            .copied()
+            .filter(|i| in_base.contains(i) && in_draft.contains(i))
+            .collect()
+    };
+    let (first, then) = if kept(base) == kept(draft) {
+        (live, draft)
+    } else {
+        (draft, live)
+    };
+    // Neither removed in the draft nor gone from the list since.
+    let stays = |i: &u64| !in_base.contains(i) || (in_draft.contains(i) && in_live.contains(i));
+    let mut seen = std::collections::HashSet::new();
+    first
         .iter()
+        .chain(then)
         .copied()
-        .filter(|i| live.contains(i) || !base.contains(i))
-        .collect();
-    for i in live {
-        if !base.contains(i) && !out.contains(i) {
-            out.push(*i);
-        }
-    }
-    out
+        .filter(|i| stays(i) && seen.insert(*i))
+        .collect()
 }
 
 #[cfg(test)]
@@ -2507,6 +2540,98 @@ mod tests {
         assert!(
             matches!(actions.as_slice(), [Action::Apply { queues, .. }] if queues[0].items == [2, 4, 1, 3])
         );
+    }
+
+    /// #2739: the queue put in order in the main window while the Scheduler shows its files: the
+    /// selected file and the one a Shift-click counts from stay the same files, not the same rows.
+    #[test]
+    fn a_shift_click_counts_from_its_file_after_the_main_window_moved_it() {
+        use egui::{Event, Modifiers, PointerButton, RawInput};
+        let ctx = egui::Context::default();
+        let mut queue = Queue::new("test", false);
+        queue.items = vec![1, 2, 3, 4];
+        let items: Vec<_> = queue
+            .items
+            .iter()
+            .map(|&id| {
+                let name = format!("{id}.zip");
+                Item::new(
+                    id,
+                    url::Url::parse(&format!("http://127.0.0.1:9/{name}")).unwrap(),
+                    name.into(),
+                    crate::model::Category::General,
+                )
+            })
+            .collect();
+        let mut live = [queue];
+        let mut s = Scheduler::new(&live, &Settings::default());
+        s.show_queue(0, true);
+        let mut icons = ShellIcons;
+        let mut frame = |s: &mut Scheduler, events: Vec<Event>, modifiers| {
+            let mut output = ctx.run_ui(
+                RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(700.0, 550.0))),
+                    events: std::iter::once(Event::ModifiersChanged(modifiers))
+                        .chain(events)
+                        .collect(),
+                    ..Default::default()
+                },
+                |ui| s.files_page(ui, Pos2::ZERO, &mut icons, &items),
+            );
+            output.textures_delta.clear();
+        };
+        // A click on a row: 17 high from y 109.
+        let click = |row: usize, modifiers| {
+            let pos = pos2(300.0, 117.0 + 17.0 * row as f32);
+            let button = |pressed| Event::PointerButton {
+                pos,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers,
+            };
+            [
+                vec![Event::PointerMoved(pos)],
+                vec![button(true)],
+                vec![button(false)],
+            ]
+        };
+        frame(&mut s, vec![], Modifiers::NONE);
+        for events in click(0, Modifiers::NONE) {
+            frame(&mut s, events, Modifiers::NONE);
+        }
+        assert_eq!(s.files_marked, [1].into());
+        assert_eq!((s.files_rows.selected, s.files_anchor), (Some(0), Some(0)));
+
+        live[0].items = vec![2, 3, 1, 4];
+        s.sync_items(&live);
+        frame(&mut s, vec![], Modifiers::NONE);
+        assert_eq!((s.files_rows.selected, s.files_anchor), (Some(2), Some(2)));
+        for events in click(3, Modifiers::SHIFT) {
+            frame(&mut s, events, Modifiers::SHIFT);
+        }
+        assert_eq!(s.files_marked, [1, 4].into(), "not 2 and 3");
+
+        // Moved in the Scheduler itself, the rows are followed once, not twice.
+        s.files_marked = [4].into();
+        s.files_rows.selected = Some(3);
+        s.files_anchor = Some(3);
+        let up = pos2(272.0, 397.0 + DY);
+        for pressed in [true, false] {
+            let press = Event::PointerButton {
+                pos: up,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            };
+            frame(
+                &mut s,
+                vec![Event::PointerMoved(up), press],
+                Modifiers::NONE,
+            );
+        }
+        frame(&mut s, vec![], Modifiers::NONE);
+        assert_eq!(s.queues[0].items, [2, 3, 4, 1]);
+        assert_eq!((s.files_rows.selected, s.files_anchor), (Some(2), Some(2)));
     }
 
     /// As in Explorer's details view (the owner's call): a drag on a file's name moves it (the
@@ -2599,6 +2724,27 @@ mod tests {
         assert_eq!(merge_items(&[1, 2, 3], &[3, 2], &[1, 3, 4]), vec![3, 4]);
         // Nothing changed elsewhere: the draft as it is.
         assert_eq!(merge_items(&[1, 2], &[2, 1], &[1, 2]), vec![2, 1]);
+    }
+
+    /// #2739: files moved in the main window's list while the Scheduler is open. Its draft, which
+    /// Close applies, follows them unless its own files were moved; what it removed or added
+    /// stays removed or added.
+    #[test]
+    fn an_unmoved_draft_follows_the_main_lists_order() {
+        assert_eq!(
+            merge_items(&[1, 2, 3], &[1, 2, 3], &[3, 1, 2]),
+            vec![3, 1, 2]
+        );
+        // 1 removed in the draft; 4 added to the queue meanwhile.
+        assert_eq!(
+            merge_items(&[1, 2, 3], &[2, 3], &[3, 1, 2, 4]),
+            vec![3, 2, 4]
+        );
+        // Moved in the draft too: the draft's order.
+        assert_eq!(
+            merge_items(&[1, 2, 3], &[2, 1, 3], &[3, 1, 2]),
+            vec![2, 1, 3]
+        );
     }
 
     #[test]

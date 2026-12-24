@@ -401,7 +401,8 @@ right-to-left window.
 - **Several download windows** open over each other, a step apart, with every title bar in sight, or
   side by side in a corner of the screen ([how](docs/options-downloads.md#progress-window)).
 - **Downloads overnight** with queues and a scheduler that can wake the computer, then shut it
-  down or exit MDM if you like. Drag downloads onto a queue to move them
+  down or exit MDM if you like. Drag downloads onto a queue to move them,
+  and up or down in its list to choose which runs first
   ([how](docs/queues-and-scheduler.md)).
 - **Takes your setup along**: export settings (or copy them as text) and import them on another
   computer or phone, choosing what comes in ([how](docs/options.md#export-and-import-settings));
