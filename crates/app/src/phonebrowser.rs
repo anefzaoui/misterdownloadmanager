@@ -338,6 +338,105 @@ pub struct Video {
     pub cookies: Option<String>,
     pub user_agent: Option<String>,
     pub private: bool,
+    /// The captions the page's player shows: its `<track>`s, then the files it asked for.
+    pub captions: Vec<Caption>,
+}
+
+/// A caption file of a page's video ([`Video::captions`]), as `BrowserTabs.kt` sends it: its
+/// address, what the page's `<track>` calls it, or what the page sent with its request.
+#[derive(Debug, Default, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Caption {
+    pub url: String,
+    pub lang: Option<String>,
+    pub name: Option<String>,
+    pub referer: Option<String>,
+    pub origin: Option<String>,
+}
+
+/// The most captions one video is offered with (as from the browser add-on).
+const CAPTIONS_MAX: usize = 32;
+
+/// The caption files of a page's video for Download video, by the rules the desktop's add-on has
+/// (`extension/background.js`: `SUB_NOISE`, `subMeta`; `crates/nmhost`: `clean_subs`): web
+/// addresses only, on this phone's network only from a page there, each once, with the language
+/// its `<track>` or its address names. Left out: a player's preview pictures and chapters, and a
+/// stream's captions in pieces (yt-dlp reads those from the stream itself).
+fn captions(given: Vec<Caption>, page: &str) -> Vec<mdm_ipc::ExternalSub> {
+    use regex::Regex;
+    use std::sync::LazyLock;
+    static NOISE: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(concat!(
+            r"(?i)(?:^|[/._-])(?:thumbs?|thumbnails?|sprites?|storyboards?|trickplay|preview|chapters?)(?:[-_.\d]|$)",
+            r"|(?:[-_./](?:seg|segment|chunk|frag|part)[-_.]?\d+|/\d+)\.(?:vtt|ttml)$",
+        ))
+        .expect("a valid pattern")
+    });
+    static LANG: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"(?i)(?:^|[._-])([a-z]{2}(?:-[a-z]{2,4})?)\.[a-z]+$").expect("a valid pattern")
+    });
+    static CODE: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"(?i)^[a-z]{2,3}(?:-[a-z]{2,4})?$").expect("a valid pattern"));
+    let field = |s: Option<String>, most: usize| {
+        let s: String = s?
+            .trim()
+            .chars()
+            .map(|c| if c.is_control() { ' ' } else { c })
+            .take(most)
+            .collect();
+        (!s.is_empty()).then_some(s)
+    };
+    // An address fit for a header, as nmhost's `web_header`.
+    let web = |s: &str| {
+        (s.starts_with("http://") || s.starts_with("https://"))
+            && s.len() <= 8192
+            && !s.chars().any(|c| c.is_whitespace() || c.is_control())
+    };
+    let mut out: Vec<mdm_ipc::ExternalSub> = Vec::new();
+    for c in given {
+        if out.len() >= CAPTIONS_MAX {
+            break;
+        }
+        if !web(&c.url)
+            || !mdm_ipc::capture::web_target_allowed(&c.url, page)
+            || refused(&c.url).is_some()
+            || out.iter().any(|o| o.url == c.url)
+        {
+            continue;
+        }
+        let Ok(url) = url::Url::parse(&c.url) else {
+            continue;
+        };
+        if NOISE.is_match(url.path()) {
+            continue;
+        }
+        let file = url.path().rsplit('/').next().unwrap_or("");
+        let ext = file.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase());
+        // A `<track>`'s address may end in anything; the browser reads WebVTT only from it.
+        let ext = ext
+            .filter(|e| matches!(e.as_str(), "vtt" | "srt" | "ass" | "ssa" | "ttml" | "dfxp"))
+            .unwrap_or_else(|| "vtt".into());
+        let named = || {
+            let asked = url.query_pairs().find_map(|(k, v)| {
+                let k = ["lang", "language", "srclang", "hl", "locale", "cc"].contains(&&*k);
+                (k && CODE.is_match(v.trim())).then(|| v.trim().to_owned())
+            });
+            asked.or_else(|| {
+                let code = LANG.captures(file)?.get(1)?.as_str();
+                let word = ["ts", "cc", "hd", "sd", "ad", "ok"];
+                (!word.contains(&&*code.to_ascii_lowercase())).then(|| code.to_owned())
+            })
+        };
+        out.push(mdm_ipc::ExternalSub {
+            lang: field(c.lang, 32).or_else(named),
+            name: field(c.name, 120),
+            ext: Some(ext),
+            referer: c.referer.filter(|r| web(r)),
+            origin: c.origin.filter(|o| web(o)),
+            url: c.url,
+        });
+    }
+    out
 }
 
 /// A video the browser found ([`Video`] as JSON), to the Download video window (its qualities,
@@ -363,6 +462,13 @@ fn video_command(v: Video) -> Result<mdm_ipc::Command, String> {
     }
     let blank = |s: Option<String>| s.filter(|v| !v.trim().is_empty());
     let stream = v.stream.filter(|s| web(s)).filter(|s| refused(s).is_none());
+    let external_subs = captions(v.captions, &v.page);
+    if !external_subs.is_empty() {
+        tracing::info!(
+            "Video found: {} captions of the page's player",
+            external_subs.len()
+        );
+    }
     Ok(mdm_ipc::Command {
         video_page: Some(stream.unwrap_or_else(|| v.page.clone())),
         video_title: blank(v.title),
@@ -371,6 +477,7 @@ fn video_command(v: Video) -> Result<mdm_ipc::Command, String> {
         cookies: blank(v.cookies),
         user_agent: blank(v.user_agent),
         private: v.private,
+        external_subs,
         ..Default::default()
     })
 }
@@ -1187,5 +1294,80 @@ mod tests {
         assert_eq!(look_now(), "light");
         note_look(Look::Phone);
         assert_eq!(look_now(), "system");
+    }
+}
+
+/// Tests in a module named so run in CI's "Android core tests" (android.yml): its filter is
+/// `android::`, which takes no other test of this file.
+#[cfg(test)]
+mod captions_on_android {
+    use super::*;
+
+    /// #2736: the captions a page's own player shows (its tracks, the files it asked for) go to
+    /// Download video with the stream, which names none; what isn't a video's captions doesn't.
+    #[test]
+    fn video_found_brings_the_players_captions() {
+        let sent = |page: &str, captions: &str| {
+            let json = format!(
+                r#"{{"page":"{page}","stream":"https://cdn.example/v/master.m3u8","captions":{captions}}}"#
+            );
+            video_command(serde_json::from_str(&json).unwrap())
+                .unwrap()
+                .external_subs
+        };
+        let page = "https://site.example/watch/1";
+        let subs = sent(
+            page,
+            r#"[{"url":"https://cdn.example/s/a1.vtt","lang":"de","name":" Deutsch\n"},
+                {"url":"https://cdn.example/s/track","lang":"","name":"English"},
+                {"url":"https://cdn.example/s/a1.vtt","referer":"https://player.example/"},
+                {"url":"https://cdn.example/s/movie.pt-BR.SRT","referer":"https://player.example/","origin":"https://player.example"},
+                {"url":"https://cdn.example/s/subs.vtt?id=7&lang=fr","referer":null},
+                {"url":"https://cdn.example/s/plain.vtt","referer":"about:client"}]"#,
+        );
+        let said: Vec<_> = subs
+            .iter()
+            .map(|s| {
+                let file = s.url.rsplit('/').next().unwrap();
+                (file, s.lang.as_deref(), s.name.as_deref(), s.ext.as_deref())
+            })
+            .collect();
+        assert_eq!(
+            said,
+            [
+                ("a1.vtt", Some("de"), Some("Deutsch"), Some("vtt")),
+                ("track", None, Some("English"), Some("vtt")),
+                ("movie.pt-BR.SRT", Some("pt-BR"), None, Some("srt")),
+                ("subs.vtt?id=7&lang=fr", Some("fr"), None, Some("vtt")),
+                ("plain.vtt", None, None, Some("vtt")),
+            ]
+        );
+        assert_eq!(subs[2].referer.as_deref(), Some("https://player.example/"));
+        assert_eq!(subs[2].origin.as_deref(), Some("https://player.example"));
+        assert_eq!(subs[4].referer, None);
+        // Preview pictures, chapters, a stream's pieces, no web address, the phone's own network.
+        let none = sent(
+            page,
+            r#"[{"url":"https://cdn.example/v/thumbnails.vtt"},{"url":"https://cdn.example/v/chapters-en.vtt"},
+                {"url":"https://cdn.example/v/seg-12.vtt"},{"url":"https://cdn.example/v/en/12.vtt"},
+                {"url":"blob:https://site.example/1"},{"url":"https://cdn.example/a b.vtt"},
+                {"url":"http://127.0.0.1:8080/en.vtt"},{"url":"http://192.168.1.2/en.vtt"}]"#,
+        );
+        assert_eq!(none, []);
+        // From a page there, its own network's; and never more than the window lists.
+        let near = sent(
+            "http://192.168.1.2/",
+            r#"[{"url":"http://192.168.1.2/en.vtt"}]"#,
+        );
+        assert_eq!(near.len(), 1);
+        let many: Vec<_> = (0..40)
+            .map(|i| format!(r#"{{"url":"https://cdn.example/s/t{i}x.vtt"}}"#))
+            .collect();
+        assert_eq!(
+            sent(page, &format!("[{}]", many.join(","))).len(),
+            CAPTIONS_MAX
+        );
+        // A page without captions, and an older browser side's message: as before.
+        assert_eq!(sent(page, "[]"), []);
     }
 }

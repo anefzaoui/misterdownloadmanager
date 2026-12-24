@@ -1622,13 +1622,19 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
 
     /**
      * The page's video to MDM's Download video window (its qualities), MDM in front: the first
-     * stream the page asked for (a player asks for the master playlist first), else the page.
+     * stream the page asked for (a player asks for the master playlist first), else the page;
+     * with the captions its player shows ([PageCaptions]).
      */
-    private fun videoPage(t: BrowserTab) {
+    private fun videoPage(t: BrowserTab) = t.captions { captions ->
+        if (!isDestroyed && BrowserTabs.current === t) videoPage(t, captions)
+    }
+
+    private fun videoPage(t: BrowserTab, captions: JSONArray) {
         val stream = t.streams.firstOrNull { offered(it) }
         val json = JSONObject()
             .put("page", t.url)
             .put("stream", stream ?: JSONObject.NULL)
+            .put("captions", captions)
             .put("title", t.title)
             .put("cookies", t.cookies(stream ?: t.url) ?: JSONObject.NULL)
             .put("user_agent", t.userAgent())

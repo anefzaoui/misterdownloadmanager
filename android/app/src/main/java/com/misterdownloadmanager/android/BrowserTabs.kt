@@ -28,6 +28,7 @@ import androidx.webkit.ProfileStore
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 
@@ -158,6 +159,9 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
      */
     val streams = java.util.concurrent.CopyOnWriteArrayList<String>()
 
+    /** The caption files its player asked for ([PageCaptions]). */
+    private val captions = PageCaptions()
+
     @Volatile
     var player = false
 
@@ -255,11 +259,37 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
         null
     }
 
+    /**
+     * The captions of the page's video for Download video, to `then`: the page's own tracks first
+     * (they name their language), then the files its player asked for. A page that doesn't answer
+     * within a second keeps nobody waiting: `then` gets the files alone.
+     */
+    fun captions(then: (JSONArray) -> Unit) {
+        var told = false
+        fun tell(tracks: String?) {
+            if (told) return
+            told = true
+            val all = try {
+                JSONArray(tracks ?: "[]")
+            } catch (e: org.json.JSONException) {
+                JSONArray()
+            }
+            for (c in captions.all()) {
+                all.put(JSONObject().put("url", c.url).put("referer", c.referer).put("origin", c.origin))
+            }
+            then(all)
+        }
+        val w = web ?: return tell(null)
+        w.postDelayed({ tell(null) }, 1000)
+        w.evaluateJavascript(PageCaptions.TRACKS_JS) { tell(it) }
+    }
+
     fun userAgent(): String = web?.settings?.userAgentString ?: ""
 
     private fun newPage(address: String) {
         page = address
         shield.pageStarted(address)
+        captions.clear()
         media.clear()
         streams.clear()
         player = false
@@ -283,6 +313,8 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
         if (address.substringBefore('#') == page.substringBefore('#')) return
         page = address
         url = address
+        // The next video's captions are its own (one page after another in the same document).
+        captions.clear()
         shield.addressChanged()
         screen?.tabChanged(this)
     }
@@ -558,6 +590,7 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
                 return null
             }
             tab.shield.count { it.requests.incrementAndGet() }
+            tab.captions.requested(address, request.requestHeaders)
             val accept = request.requestHeaders["Accept"] ?: request.requestHeaders["accept"] ?: ""
             if (isMedia(address, accept) && tab.media.add(address)) {
                 if (isStream(address)) tab.streams.add(address)

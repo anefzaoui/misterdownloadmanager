@@ -420,6 +420,13 @@ pub(crate) async fn click_n_load() -> Response {
     html(include_str!("../assets/clicknload.html").to_owned())
 }
 
+/// `/captions`: a page whose player shows captions the stream doesn't list (a `<track>`, German,
+/// and a file only its script asks for, French), for the phone's browser
+/// (tools/android/smoke.sh, #2736).
+pub(crate) async fn captions() -> Response {
+    html(include_str!("../assets/captions.html").to_owned())
+}
+
 /// `/formpage?size=1M&name=report.zip&token=abc&with=QUERY`: three forms that post to `/form`
 /// (urlencoded, multipart, and urlencoded answered with 303).
 pub(crate) async fn formpage(RawQuery(q): RawQuery) -> Response {
