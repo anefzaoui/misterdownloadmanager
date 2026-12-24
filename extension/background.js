@@ -3767,32 +3767,60 @@ function byOtherExtension(item) {
 // asked (#3534). Their downloads are decided at once, as a page's are.
 // Nothing says beforehand whether an extension asks for a name (Chromium's item doesn't), and a
 // name of one decided at once is never seen: so only after ASKED_TIMES downloads in a row that
-// kept the browser's own name and were named as late as a person answers a window. One that names
-// its files, now and then or always, is waited for (#2896), and so is every one while the browser
-// asks nothing (it names a download within a moment, and waiting costs nothing).
+// kept the browser's own name and were named as late as a person answers a window. A slow browser
+// names one that late without any window too, so an extension that names its files (#2896) can be
+// counted by mistake: every ASKED_AGAIN-th download of a counted one is waited for again, and
+// another name, or one that came quickly, starts its count over.
 const ASKED_TIMES = 3;
 const ASKED_MS = 1000;
+const ASKED_AGAIN = 5;
 const ASKED_MAX = 50;
-// {id, times}: how many in a row, the latest extension last.
-async function readBrowserNamed() {
-  const { browserNamed } = await ext.storage.local.get({ browserNamed: [] });
-  return Array.isArray(browserNamed) ? browserNamed.filter((e) => e && typeof e.id === "string") : [];
+// {id, times, early}: how many in a row, and how many decided at once since the last name seen;
+// the latest extension last. Read and written by one download at a time: two at once would each
+// write over the other's count.
+let namingTurn = Promise.resolve();
+function withBrowserNamed(change) {
+  const turn = namingTurn.then(async () => {
+    const { browserNamed } = await ext.storage.local.get({ browserNamed: [] });
+    const known = Array.isArray(browserNamed) ? browserNamed.filter((e) => e && typeof e.id === "string") : [];
+    return change(known, (list) => ext.storage.local.set({ browserNamed: list.slice(-ASKED_MAX) }));
+  });
+  namingTurn = turn.catch(() => {});
+  return turn;
 }
-const leavesNaming = (known, id) => known.some((e) => e.id === id && e.times >= ASKED_TIMES);
+
+// Whether a download extension `id` started now is decided at once, not waited for.
+function leavesNaming(id) {
+  return withBrowserNamed(async (known, save) => {
+    const e = known.find((k) => k.id === id);
+    if (!e || !(e.times >= ASKED_TIMES)) return false;
+    const early = (e.early || 0) + 1;
+    const again = early >= ASKED_AGAIN;
+    await save(known.map((k) => (k === e ? { ...e, early: again ? 0 : early } : k)));
+    return !again;
+  });
+}
+
+// Whether `path` is the browser's own name for a download it first called `own`, give or take the
+// number it adds to a name that is taken ("a (1).zip").
+function browsersName(own, path) {
+  const last = (p) => String(p || "").split(/[\\/]/).pop();
+  const [was, name] = [last(own), last(path)];
+  return Boolean(was) && (name === was || name.replace(/ \(\d+\)(?=(\.[^.\s]+){0,2}$)/, "") === was);
+}
 
 // The browser named `item`, another extension's download, `path`, `ms` after it was asked to:
-// counted when it is the browser's own name for it, give or take the number it adds to a name
-// that is taken ("a (1).zip"), else counted from none again.
-async function noteBrowserNamed(item, path, ms) {
-  const last = (p) => String(p || "").split(/[\\/]/).pop();
-  const [own, name] = [last(item.filename), last(path)];
-  const same = Boolean(own) && (name === own || name.replace(/ \(\d+\)(?=(\.[^.\s]+){0,2}$)/, "") === own);
-  const known = await readBrowserNamed();
-  const before = known.find((e) => e.id === item.byExtensionId);
-  const times = same && ms >= ASKED_MS ? Math.min(ASKED_TIMES, (before ? before.times : 0) + 1) : 0;
-  if (times === (before ? before.times : 0)) return;
-  const others = known.filter((e) => e !== before);
-  await ext.storage.local.set({ browserNamed: times ? [...others, { id: item.byExtensionId, times }].slice(-ASKED_MAX) : others });
+// counted when it is the browser's own name for it, else counted from none again.
+function noteBrowserNamed(item, path, ms) {
+  const counts = browsersName(item.filename, path) && ms >= ASKED_MS;
+  return withBrowserNamed(async (known, save) => {
+    const id = item.byExtensionId;
+    const before = known.find((k) => k.id === id);
+    if (!before && !counts) return;
+    const others = known.filter((k) => k !== before);
+    const times = Math.min(ASKED_TIMES, (before ? before.times : 0) + 1);
+    await save(counts ? [...others, { id, times, early: (before && before.early) || 0 }] : others);
+  });
 }
 
 // Another extension's download, named now (`path`, the browser's whole path: the name that
@@ -3828,32 +3856,34 @@ if (SAFARI) {
   // asks the address once more: a form's download is posted again with its body).
   ext.downloads.onDeterminingFilename.addListener((item, suggest) => {
     const url = item.finalUrl || item.url;
-    const decide = () =>
+    const decide = (left = noName) =>
       candidate(item, url)
         .then(async (c) => {
           const taken =
             Boolean(c && c.name && !c.left) && (await offer(item, url, c.name, addressNamed(item, url, c.name)));
           if (taken) return drop(item);
           // The browser goes on first; why is said after.
-          noName(suggest);
+          left(suggest, c);
           leftAlone(c, item, url);
         })
-        .catch(() => noName(suggest));
-    const waitForName = () => {
+        .catch(() => left(suggest, null));
+    // `tried`: `{c}` when it was decided already under the browser's name, and left to it.
+    const waitForName = (tried = null) => {
       // Another extension's (`downloads.download`, #2896): the name it asked for isn't in
       // `item` (Chromium's own name is, from the address and the answer), and becomes the
       // download's only once every listener answered. So MDM answers with none, and decides
       // when the browser says the name (`downloads.onChanged`, `namedByOther`).
       forget(othersNamed, 120000);
-      othersNamed.set(item.id, { item, url, at: Date.now() });
+      othersNamed.set(item.id, { item, url, at: Date.now(), tried });
       noName(suggest);
     };
     // The worker kept up until the app answered (Chrome 109 would stop it at 30 seconds).
     awake(
       byOtherExtension(item)
-        ? readBrowserNamed()
-            .catch(() => [])
-            .then((known) => (leavesNaming(known, item.byExtensionId) ? decide() : waitForName()))
+        ? leavesNaming(item.byExtensionId)
+            .catch(() => false)
+            // Not MDM's under the browser's name: the name its extension gives it is still seen.
+            .then((early) => (early ? decide((_, c) => waitForName({ c })) : waitForName()))
         : decide(),
     );
     return true; // suggest() comes later
@@ -3864,6 +3894,9 @@ if (SAFARI) {
     if (!waiting) return;
     othersNamed.delete(delta.id);
     noteBrowserNamed(waiting.item, named, Date.now() - waiting.at).catch(() => {});
+    // Decided already: under this very name, or whatever its name (paused, the bypass key). Not
+    // asked, nor said, twice.
+    if (waiting.tried && (!waiting.tried.c || browsersName(waiting.item.filename, named))) return;
     // Kept up until the app answered, as above (Chrome 109).
     awake(namedByOther(waiting.item, waiting.url, named)).catch(() => {});
   });

@@ -700,7 +700,41 @@ const ok = (what) => {
     // The browser asking nothing: named at once, its folder the extension's, and never counted.
     for (let i = 0; i < 5; i++) assert.deepEqual(await started("savein", `${i}.zip`, `C:\\dl\\Pic\\${i}.zip`, 90), waited(`${i}.zip`));
     assert.deepEqual(await started("savein", "export.zip", "C:\\dl\\Mine.zip", 90), waited("Mine.zip"), "its own name kept");
-    assert.deepEqual(JSON.parse(JSON.stringify(store.browserNamed)), [{ id: "debrid", times: 3 }]);
+    const counted = (by) => (store.browserNamed || []).filter((e) => e.id === by).map((e) => e.times)[0] || 0;
+    assert.deepEqual([counted("debrid"), counted("slidegrabber"), counted("savein")], [3, 0, 0]);
+    // One counted by mistake (a slow browser, no window asked) that names its files: its names
+    // are seen again, at the latest at its fifth, and kept from then on.
+    const learned = async (by) => {
+      for (const own of ["a.zip", "b.zip", "c.zip"]) await started(by, own, `C:\\dl\\${own}`);
+      assert.equal(counted(by), 3, `${by} is counted`);
+    };
+    await learned("slow");
+    const names = [];
+    for (let i = 1; i <= 8; i++) names.push((await started("slow", "export.zip", `C:\\dl\\Deck 0${i}.zip`)).all[0]);
+    assert.deepEqual(names, [...Array(4).fill("export.zip"), "Deck 05.zip", "Deck 06.zip", "Deck 07.zip", "Deck 08.zip"], "unlearned at its fifth");
+    // One that MDM didn't take under the browser's name shows its own: seen, and asked under it.
+    await learned("mixed");
+    assert.deepEqual(await started("mixed", "export.bin", "C:\\dl\\Deck.zip"), waited("Deck.zip"), "left as export.bin, taken as Deck.zip");
+    assert.equal(counted("mixed"), 0, "its name was seen");
+    // The same name again isn't asked twice; the count stays.
+    await learned("same");
+    assert.deepEqual(await started("same", "page.html", "C:\\dl\\page.html"), { suggested: true, atOnce: [], all: [] });
+    assert.equal(counted("same"), 3);
+    ok("Chrome: an extension counted by mistake is waited for again, and keeps its names (#3534, #2896)");
+    // Several at once: each is counted, and none writes over another's.
+    const together = async (list) => {
+      const items = list.map(([by, own]) => ({ id: ++id, url: `https://files.test/${id}/${own}`, filename: own, byExtensionId: by }));
+      for (const item of items) listeners.determining(item, () => {});
+      await settle();
+      now += 3000;
+      items.forEach((item, i) => listeners.downloadChanged({ id: item.id, filename: { previous: "", current: `C:\\dl\\${list[i][2]}` } }));
+      await settle();
+    };
+    await together([["one", "a.zip", "a.zip"], ["two", "a.zip", "a.zip"], ["one", "b.zip", "b.zip"], ["one", "c.zip", "c.zip"]]);
+    assert.deepEqual([counted("one"), counted("two")], [3, 1], "four named at once: all counted");
+    await together([["two", "b.zip", "Mine.zip"], ["three", "a.zip", "a.zip"]]);
+    assert.deepEqual([counted("two"), counted("three")], [0, 1], "a count started over beside another's");
+    ok("Chrome: other extensions' downloads named at the same moment are each counted (#3534)");
     ok("Chrome: another extension's download is MDM's before the browser asks where to save it (#3534)");
   }
 }
