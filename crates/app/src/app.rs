@@ -10985,7 +10985,7 @@ impl App {
             tracing::info!("headless: a part of a video was asked for: the whole video is added");
         }
         let ffmpeg = crate::helperstatus::latest().is_some_and(|s| s.found.ffmpeg.is_some());
-        let (selector, ext) = crate::playlistdlg::best(ffmpeg);
+        let (selector, ext) = crate::playlistdlg::best(ffmpeg, url.as_str());
         let (container, ext) = match self.settings.video_container {
             Container::Mkv if ffmpeg => (Container::Mkv, "mkv"),
             _ => (Container::Mp4, ext),

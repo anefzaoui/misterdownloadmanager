@@ -5504,6 +5504,7 @@ mod tests {
             direct: false,
             needs_js_runtime: false,
             page_titled: false,
+            dubs_named: false,
             picked: Vec::new(),
             thumbnail: false,
         };

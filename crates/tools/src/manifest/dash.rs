@@ -310,6 +310,7 @@ impl Dash {
             direct: false,
             needs_js_runtime: false,
             page_titled: false,
+            dubs_named: false,
             picked,
             thumbnail: false,
         })
@@ -1667,6 +1668,7 @@ mod tests {
                 ours,
                 Video {
                     page_titled: false,
+                    dubs_named: false,
                     ..theirs.clone()
                 },
                 "{case}"
