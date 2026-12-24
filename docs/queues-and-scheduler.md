@@ -28,10 +28,12 @@ Select a queue under **Queues** in the categories pane. The list then shows its 
 
 - **Drag** a download up or down. A line shows where it lands; let go there. Ctrl- or Shift-select several first to move them together, in their current order.
 - Hold near the top or bottom of the list to scroll a long queue.
-- **Escape**, or letting go anywhere else, leaves the order as it was. Letting go on another queue in the categories pane moves the downloads there, and a finished download can still be dragged out of the window to a folder.
+- **Escape**, or letting go on the row you took or anywhere else, leaves the order as it was. Letting go on another queue in the categories pane moves the downloads there, and a finished download can still be dragged out of the window to a folder.
 - **From the keyboard:** **Alt+Up** and **Alt+Down** move the selected downloads one place. Right-click them for **Move up in the queue** and **Move down in the queue**.
 
 The new order counts at once: a running queue takes its next download from it, and downloads already running go on. MDM keeps it for the next start.
+
+If you moved files in an open Scheduler, its order wins when you choose **Apply** or **Close**, also over a drag you made meanwhile in the main window.
 
 If a column sorts the list (an arrow shows in its title), the downloads can't be put in order there, and MDM says so. Choose **View → Arrange files → By Queue Order** first, or click that title until its arrow goes. With a filter on, only the downloads you see change places; the hidden ones keep theirs.
 

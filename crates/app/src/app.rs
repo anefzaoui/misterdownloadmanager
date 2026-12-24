@@ -1201,10 +1201,22 @@ fn drag_carries(
         .collect()
 }
 
+/// Whether any of the downloads `ids` has a file a drag would carry out ([`drag_carries`]): one
+/// look at each download, stopping at the first, as it is asked in every frame of a drag held
+/// outside the window.
+fn carries_a_file(items: &[Item], ids: &[u64]) -> bool {
+    let ids: std::collections::HashSet<u64> = ids.iter().copied().collect();
+    items
+        .iter()
+        .any(|i| i.status == Status::Complete && !i.moved_away && ids.contains(&i.id))
+}
+
 /// Rows dragged from the list (#2692), followed while the pointer is in the main window.
 struct RowDrag {
     /// The downloads dragged: the selection when the drag began.
     ids: Vec<u64>,
+    /// The one the button went down on: let go on its own row, nothing moves (#2739).
+    from: u64,
     /// The queue under the pointer that takes at least one of them (the Categories pane's row
     /// shows it), as found at this frame's tree.
     over: Option<usize>,
@@ -18645,9 +18657,11 @@ impl App {
         }
         // Rows dragged: MDM's own drag while in the window, onto a queue (#2692); out of it,
         // their files (#1210). `follow_row_drag` says how.
-        if r.drag_rows.is_some() {
+        // (The row can be gone since the press: then there is nothing to drag.)
+        if let Some(&from) = r.drag_rows.and_then(|row| ids.get(row)) {
             self.row_drag = Some(RowDrag {
                 ids: self.selection.ids().to_vec(),
+                from,
                 over: None,
                 opening: None,
                 place: Default::default(),
@@ -19978,9 +19992,7 @@ impl App {
         if at.is_some_and(|p| !ctx.viewport_rect().contains(p)) {
             // No file to give another program: a queue being put in order goes on when the
             // pointer comes back.
-            if self.keeps_drag_outside()
-                && drag_carries(&self.items, shown, |id| self.selection.contains(id)).is_empty()
-            {
+            if self.keeps_drag_outside() && !carries_a_file(&self.items, self.selection.ids()) {
                 ctx.set_cursor_icon(egui::CursorIcon::NoDrop);
                 return;
             }
@@ -24367,7 +24379,7 @@ mod finished_window_tests {
 
 #[cfg(test)]
 mod drag_carries_tests {
-    use super::{Category, Item, Status, drag_carries};
+    use super::{Category, Item, Status, carries_a_file, drag_carries};
     use std::path::PathBuf;
 
     fn item(id: u64, status: Status, moved_away: bool) -> Item {
@@ -24417,6 +24429,13 @@ mod drag_carries_tests {
         assert!(drag_carries(&items, &rows, unfinished).is_empty());
         // Rows of another view (not in `rows`) aren't carried, even selected.
         assert_eq!(drag_carries(&items, &[3], all).len(), 1);
+        // The same question asked in each frame outside the window (#2739).
+        assert!(carries_a_file(&items, &[2, 5, 6]));
+        assert!(
+            !carries_a_file(&items, &[2, 4, 5, 7, 8]),
+            "4 isn't at its path"
+        );
+        assert!(!carries_a_file(&items, &[]));
     }
 
     /// #2692: downloads dragged onto a queue (or sent by Move to queue) go in the list's order

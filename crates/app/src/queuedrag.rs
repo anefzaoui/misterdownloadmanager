@@ -28,6 +28,7 @@ const SCROLL_FAST: f64 = 0.03;
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(super) struct ListPlace {
     /// Let go here, they land before the row shown at this place (the row count: after the last).
+    /// None on the row they were taken by: a click that slips a few pixels moves nothing.
     pub(super) slot: Option<usize>,
     /// Over a queue's list that a column sorts: nothing can land, and the tip says why.
     sorted: Option<usize>,
@@ -48,6 +49,12 @@ impl Page {
     fn slot(self, y: f32, row_h: f32) -> usize {
         let line = (y / row_h).round().clamp(0.0, self.fits as f32) as usize;
         (self.first + line).min(self.rows)
+    }
+
+    /// The row under `y` (from the first row's top); none over the first row or under the last.
+    fn row(self, y: f32, row_h: f32) -> Option<usize> {
+        let row = self.first + (y >= 0.0).then_some((y / row_h) as usize)?;
+        (row < self.rows).then_some(row)
     }
 
     /// Which way a pointer at `y` in a list `height` high scrolls it: in its first or last row,
@@ -124,23 +131,27 @@ impl App {
             rows: shown.len(),
         };
         let y = at.y - body.top();
-        let slot = page.slot(y, row_h);
-        drag.place.slot = Some(slot);
+        // On the row they were taken by, nothing lands: rows selected apart would gather around it
+        // by a click that slipped. The list still scrolls there, at its edges.
+        let own = page.row(y, row_h).and_then(|row| shown.get(row)) == Some(&drag.from);
+        drag.place.slot = (!own).then(|| page.slot(y, row_h));
         if !down {
             return;
         }
-        // The Scheduler's mark: a line as wide as the rows, 2 px, in the accent colour.
-        let line = (body.top() + (slot - page.first.min(slot)) as f32 * row_h)
-            .round()
-            .clamp(body.top() + 1.0, body.bottom() - 1.0);
-        winui::fill_l(
-            ui.painter(),
-            body.left(),
-            line - 1.0,
-            body.right() - 1.0,
-            line,
-            winui::accent(),
-        );
+        if let Some(slot) = drag.place.slot {
+            // The Scheduler's mark: a line as wide as the rows, 2 px, in the accent colour.
+            let line = (body.top() + (slot - page.first.min(slot)) as f32 * row_h)
+                .round()
+                .clamp(body.top() + 1.0, body.bottom() - 1.0);
+            winui::fill_l(
+                ui.painter(),
+                body.left(),
+                line - 1.0,
+                body.right() - 1.0,
+                line,
+                winui::accent(),
+            );
+        }
         // The place marked in this frame is the one a drop uses: scrolled for the next frame.
         let step = page.scroll(y, body.height(), row_h);
         if step == 0 {
@@ -493,6 +504,28 @@ mod tests {
         assert_eq!(picked, [2, 5]);
     }
 
+    /// Rows selected apart don't gather when a click on one of them slips a few pixels: let go on
+    /// the row they were taken by, nothing moves.
+    #[test]
+    fn a_drop_on_the_pressed_row_changes_nothing() {
+        let mut w = Window::new(&[1, 2, 3, 4, 5, 6, 7], 600.0);
+        w.select(&[2, 4, 6]);
+        w.app.dirty = false;
+        let from = w.row(4);
+        for slip in [ABOVE, BELOW] {
+            w.hold(from, from + slip);
+            assert_eq!(w.app.row_drag.as_ref().unwrap().place.slot, None);
+            w.button(from + slip, false);
+            assert_eq!(w.queue(), [1, 2, 3, 4, 5, 6, 7]);
+            w.select(&[2, 4, 6]);
+        }
+        assert!(!w.app.dirty);
+        // On another row they do, also on a selected one.
+        let to = w.row(2);
+        w.drag(from, to + ABOVE);
+        assert_eq!(w.queue(), [1, 2, 4, 6, 3, 5, 7]);
+    }
+
     /// The mark shows while they are held over the rows; Escape, or letting go outside the rows,
     /// changes nothing. A drag that leaves the window with no file to give goes on when it is
     /// back.
@@ -679,6 +712,9 @@ mod tests {
         assert_eq!(page.slot(9.0, 20.0), 10);
         assert_eq!(page.slot(11.0, 20.0), 11);
         assert_eq!(page.slot(500.0, 20.0), 15);
+        assert_eq!(page.row(-1.0, 20.0), None);
+        assert_eq!(page.row(39.0, 20.0), Some(11));
+        assert_eq!(page.row(500.0, 20.0), None);
         assert_eq!(page.scroll(19.0, 100.0, 20.0), -1);
         assert_eq!(page.scroll(50.0, 100.0, 20.0), 0);
         assert_eq!(page.scroll(81.0, 100.0, 20.0), 1);
