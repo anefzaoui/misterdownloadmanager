@@ -126,7 +126,7 @@ enum Part {
 impl Strip {
     /// The bar's frame painted at `o`, and its inside, nothing here yet.
     fn new(p: &egui::Painter, o: Pos2) -> Strip {
-        let (x0, y0) = (o.x + 17.0, o.y + 249.0);
+        let (x0, y0) = (o.x + 17.0, o.y + SEGMENT_BAR_Y);
         let border = crate::theme::colors().segment_border;
         fill(p, x0, y0, x0 + 512.0, y0, border);
         fill(p, x0, y0 + 14.0, x0 + 512.0, y0 + 14.0, border);
@@ -413,6 +413,8 @@ pub struct Progress {
     details: bool,
     /// Show / Hide details pressed: what it switched to, for the next window (#2759).
     details_toggled: Option<bool>,
+    /// Whether the last pass drew the details (none before the first).
+    details_drawn: Option<bool>,
     tab: Tab,
     /// Tabs taken off the strip with their "Hide tab" button (#326), for this window.
     hidden_tabs: Vec<Tab>,
@@ -580,6 +582,7 @@ impl Progress {
             taskbar: crate::win32::TaskbarProgress::new(),
             details: true,
             details_toggled: None,
+            details_drawn: None,
             tab: Tab::Status,
             hidden_tabs: Vec::new(),
             ttab: TTab::Files,
@@ -753,7 +756,7 @@ impl Progress {
         let body = if self.details {
             [548.0, 412.0 + drop + torrent_drop(item)]
         } else {
-            [548.0, 241.0 + drop]
+            [548.0, SHORT_H + drop]
         };
         // Windows: the title bar is ours (#63), drawn in the client above IDM's layout, so the
         // hide button sits in it, left of Minimize, as in IDM. Elsewhere the system draws it.
@@ -1064,7 +1067,10 @@ impl Progress {
         }
 
         let mut action = if hide { Action::Hide } else { Action::None };
-        let details_label = if self.details {
+        // The pass that takes the click still draws the layout its window has: its details would
+        // be cut at the bottom of the short window until the next pass.
+        let details = self.details;
+        let details_label = if details {
             crate::i18n::mark("<< Hide details")
         } else {
             crate::i18n::mark("Show details >>")
@@ -1184,20 +1190,34 @@ impl Progress {
             };
         }
 
-        if self.details && item.torrent.is_some() {
+        // The details start a little above the short window's bottom edge. The last pass before
+        // the window shrinks and the first one as it grows leave that part out: it would show
+        // there, cut, for a frame.
+        let before = self.details_drawn.replace(details);
+        let ui_clip = ui.clip_rect();
+        let mut p = p;
+        if let Some(from) = details_cut_above(before, details, self.details, item.torrent.is_some())
+        {
+            let below = ui_clip.with_min_y(lower.y + from);
+            ui.set_clip_rect(below);
+            p.set_clip_rect(p.clip_rect().intersect(below));
+            ui.ctx().request_repaint();
+        }
+        if details && item.torrent.is_some() {
             self.torrent_details(ui, &p, lower + vec2(0.0, torrent_drop(item)), item);
-        } else if self.details {
+        } else if details {
             winui::text_in_window(
                 ui,
                 &p,
                 lower.x + 137.0,
-                lower.y + 242.0,
+                lower.y + CAPTION_Y,
                 crate::i18n::t("Start positions and download progress by connections"),
                 winui::TEXT(),
             );
             segment_bar(&p, lower, item, drawn.1);
             connections(ui, &p, lower, snap);
         }
+        ui.set_clip_rect(ui_clip);
         action
     }
 
@@ -2373,6 +2393,30 @@ fn rename_error_message(err: crate::deferred_rename::RenameError) -> &'static st
     }
 }
 
+/// The height of the window's layout without its details.
+const SHORT_H: f32 = 241.0;
+/// The baseline of the caption over the connections, the details' first line. Its letters reach
+/// above [`SHORT_H`].
+const CAPTION_Y: f32 = 242.0;
+/// The top of the segment bar, under that caption.
+const SEGMENT_BAR_Y: f32 = 249.0;
+
+/// Where the details start to show in a pass around Show / Hide details, none in any other: the
+/// part above is left out, as the short window would show it cut for a frame (#2728). `before`:
+/// whether the last pass drew the details; `drawn`: whether this one does; `next`: whether the
+/// next will.
+fn details_cut_above(before: Option<bool>, drawn: bool, next: bool, torrent: bool) -> Option<f32> {
+    if drawn == next && before.is_none_or(|b| b == drawn) {
+        return None;
+    }
+    // A download's caption goes whole, down to the segment bar.
+    Some(if torrent {
+        SHORT_H
+    } else {
+        SEGMENT_BAR_Y - 1.0
+    })
+}
+
 /// How much lower a torrent's details sit than a download's (and how much taller its window
 /// is): its tab strip, where the connections caption is, would touch the buttons above.
 fn torrent_drop(item: &Item) -> f32 {
@@ -3077,7 +3121,7 @@ fn segment_columns(
 /// in red; `segments`: each one's start and bytes done, as drawn ([`Glide`]).
 fn segment_bar(p: &egui::Painter, o: Pos2, item: &Item, segments: &[(u64, f64)]) {
     let mut strip = Strip::new(p, o);
-    let (x0, y0) = (o.x + 17.0, o.y + 249.0);
+    let (x0, y0) = (o.x + 17.0, o.y + SEGMENT_BAR_Y);
     for (x, y) in [
         (x0, y0),
         (x0 + 512.0, y0),
@@ -3417,6 +3461,25 @@ mod tests {
     }
 
     use super::*;
+
+    /// #2728: the caption that reaches into the short window is left out of the last pass before
+    /// Hide details and of the first after Show details, and of no other.
+    #[test]
+    fn the_details_caption_waits_for_the_window() {
+        for torrent in [false, true] {
+            let cut = |before, drawn, next| details_cut_above(before, drawn, next, torrent);
+            // Opened, and left as it is.
+            assert_eq!(cut(None, true, true), None);
+            assert_eq!(cut(Some(true), true, true), None);
+            assert_eq!(cut(Some(false), false, false), None);
+            // Hide details pressed in this pass; the window has grown after Show details.
+            for from in [cut(Some(true), true, false), cut(Some(false), true, true)] {
+                let from = from.expect("left out");
+                assert!(from >= SHORT_H, "nothing of it shows in the short window");
+                assert!(torrent || (CAPTION_Y < from && from < SEGMENT_BAR_Y));
+            }
+        }
+    }
 
     /// #1693: a connection to a mirror says which, while it connects and receives; any other
     /// state reads as it always did.

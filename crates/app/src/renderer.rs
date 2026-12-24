@@ -2304,6 +2304,24 @@ fn shown(info: &egui::ViewportInfo) -> bool {
     info.visible() != Some(false)
 }
 
+/// The system's API's hooks in eframe: what a window shows where its last frame doesn't reach.
+/// A window that grows (Show details >>) has its new size a moment before the first frame of that
+/// size, and Direct3D 12 showed the new part black (#2728): it is the colour the window is filled
+/// with instead. Vulkan and Metal don't ask.
+#[cfg(gpu)]
+struct GpuHooks;
+
+#[cfg(gpu)]
+impl eframe::ViewportHooks for GpuHooks {
+    fn window_background(&self, viewport: egui::ViewportId) -> Option<egui::Color32> {
+        Some(if viewport == egui::ViewportId::ROOT {
+            crate::chrome::WINDOW_BG()
+        } else {
+            crate::winui::BG()
+        })
+    }
+}
+
 /// OpenGL's hooks in eframe: each window's swap interval, chosen before each of its swaps
 /// ([`swap_waits`]), and the paints that failed ([`gl_paint_failed`]).
 struct GlHooks(Swaps);
@@ -3048,6 +3066,7 @@ fn configure(opts: &mut eframe::NativeOptions, attempt: Attempt) {
         Attempt::Gpu(adapters) => {
             opts.renderer = eframe::Renderer::Wgpu;
             opts.wgpu_options = gpu::options(adapters);
+            opts.viewport_hooks = Some(std::sync::Arc::new(GpuHooks));
         }
         // Not built here (plan() never asks for it).
         #[cfg(not(gpu))]
@@ -3811,8 +3830,29 @@ mod tests {
         {
             let mut opts = eframe::NativeOptions::default();
             configure(&mut opts, Attempt::Gpu(Adapters::Hardware));
-            assert!(opts.viewport_hooks.is_none());
+            // Its own hooks: the swaps stay as eframe gives them.
+            let hooks = opts.viewport_hooks.expect("the window's background");
+            for vsync in [true, false] {
+                assert_eq!(hooks.swap_waits_for_vsync(dialog, &info, vsync), vsync);
+            }
         }
+    }
+
+    /// #2728: a window that grows shows its own background where its last frame doesn't reach,
+    /// not Direct3D's black: the main window's and a dialog's.
+    #[cfg(gpu)]
+    #[test]
+    fn a_growing_window_shows_its_own_background() {
+        let mut opts = eframe::NativeOptions::default();
+        configure(&mut opts, Attempt::Gpu(Adapters::Hardware));
+        let hooks = opts.viewport_hooks.expect("the window's background");
+        let dialog = egui::ViewportId::from_hash_of("dialog");
+        assert_eq!(
+            hooks.window_background(egui::ViewportId::ROOT),
+            Some(crate::chrome::WINDOW_BG())
+        );
+        assert_eq!(hooks.window_background(dialog), Some(crate::winui::BG()));
+        assert_ne!(crate::winui::BG(), egui::Color32::BLACK);
     }
 
     /// A paint that fails now and then is passing; one that keeps failing is OpenGL lost, the
