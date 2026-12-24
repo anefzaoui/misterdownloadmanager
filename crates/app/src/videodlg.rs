@@ -279,6 +279,9 @@ const BUTTONS_Y: f32 = 389.0 + PART_ROWS;
 /// The window's least width on the desktop (it opens at it).
 const LEAST_W: f32 = 500.0;
 
+/// The most lines a note with a link takes over the choices: the list keeps five of its rows.
+const NOTE_LINES: usize = 5;
+
 /// The window's width: the desktop's, as wide as the user made it (#2848), or on a phone
 /// (phone.rs) the page's: the address, the list and the fields take what it leaves.
 fn width(ctx: &egui::Context) -> f32 {
@@ -1764,6 +1767,15 @@ impl VideoDialog {
             .and(offer.as_ref())
             .filter(|(t, ..)| *t != Tool::WindowsUpdate)
             .map(|(_, _, msg)| *msg);
+        // A note with a link goes on under its button, over the window's width, on as many lines as
+        // its language needs: the list under it starts lower. A phone's button is taller than a
+        // line and its choices don't move: there, two lines beside the button.
+        let below = if self.phone {
+            (o.x + status_right, 2)
+        } else {
+            (o.x + width(ui.ctx()) - 11.0, NOTE_LINES)
+        };
+        let mut note_lines = 0;
         if let Some(t) = installing {
             crate::torrentdlg::spinner(ui, pos2(o.x + 18.0, line_y - 4.0), 6.0);
             let msg = match t {
@@ -1789,7 +1801,7 @@ impl VideoDialog {
             // The list draws its own (PlaylistView::middle).
         } else if runtime_note {
             let x = winui::note_mark(ui, &p, o.x + 11.0, line_y, Some(crate::icons::Mark::Fail));
-            if winui::note_with_link(
+            let (clicked, lines) = winui::note_with_link_below(
                 ui,
                 &p,
                 x,
@@ -1798,15 +1810,18 @@ impl VideoDialog {
                 js_runtime_note(),
                 winui::ERROR(),
                 o.x + status_right,
+                below,
                 // i18n: link after the note that YouTube needs a JavaScript runtime: opens the help page that says how to install Node.js or Deno
                 "How to install one",
                 "video-runtime",
-            ) {
+            );
+            note_lines = lines;
+            if clicked {
                 crate::help::open_page(JS_RUNTIME_HELP);
             }
         } else if outdated_note {
             let x = winui::note_mark(ui, &p, o.x + 11.0, line_y, Some(crate::icons::Mark::Fail));
-            if winui::note_with_link(
+            let (clicked, lines) = winui::note_with_link_below(
                 ui,
                 &p,
                 x,
@@ -1815,10 +1830,13 @@ impl VideoDialog {
                 outdated_system_ytdlp_note(),
                 winui::ERROR(),
                 o.x + status_right,
+                below,
                 // i18n: link after the note that a failed video look-up used the system's yt-dlp: opens the help page that explains how MDM updates its own helpers
                 "How to fix it",
                 "video-outdated",
-            ) {
+            );
+            note_lines = lines;
+            if clicked {
                 crate::help::open_page(HELPER_UPDATES_HELP);
             }
         } else if let Some(msg) = merge_note {
@@ -1969,7 +1987,15 @@ impl VideoDialog {
         } else {
             // The choices: the shared row list.
             // Taller by what the user gave the window (#2848).
-            let list = r(o, 11.0, 94.0, width(ui.ctx()) - 22.0, 150.0 + self.grown);
+            // Lower by a note's lines past its second, the list's end where it was.
+            let lower = 16.0 * note_lines.max(2) as f32 - 32.0;
+            let list = r(
+                o,
+                11.0,
+                94.0 + lower,
+                width(ui.ctx()) - 22.0,
+                150.0 + self.grown - lower,
+            );
             let mut picked = None;
             let choices = self.video.as_ref().map_or(&[][..], |(_, c)| c.as_slice());
             self.rows.selected = Some(self.chosen).filter(|c| *c < choices.len());
