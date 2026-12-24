@@ -553,10 +553,11 @@ pub fn preview_file(spec: &TorrentSpec) -> Option<PathBuf> {
             .map(|f| (!f.padding).then_some((f.path, f.size)))
             .collect()
     });
+    let on = chosen_flags(spec.files.as_deref(), files.len());
     files
         .iter()
         .enumerate()
-        .filter(|(i, _)| spec.files.as_ref().is_none_or(|chosen| chosen.contains(i)))
+        .filter(|(i, _)| on[*i])
         .filter_map(|(_, f)| f.as_ref())
         // Only a plain path inside the torrent's folder.
         .filter(|(p, _)| {
@@ -3053,15 +3054,13 @@ pub fn details_of(t: &Torrents, hash: &str) -> Option<Details> {
     let done = stats.file_done.clone();
     let (entries, chosen, piece_length) = t.seen_files(hash).unwrap_or_default();
     let swarm = t.seen_swarm(hash);
+    let on = chosen_flags(chosen.as_deref(), entries.len());
     Some(Details {
         files: entries
             .into_iter()
             .enumerate()
             .filter(|(_, f)| !f.padding)
-            .map(|(i, f)| {
-                let on = chosen.as_ref().is_none_or(|c| c.contains(&i));
-                (i, f, on, done.get(i).copied().unwrap_or(0))
-            })
+            .map(|(i, f)| (i, f, on[i], done.get(i).copied().unwrap_or(0)))
             .collect(),
         piece_length,
         peers: swarm.peers,
@@ -3107,13 +3106,14 @@ fn kept_details_from(
             .collect(),
         _ => Vec::new(),
     };
+    let chosen = chosen_flags(spec.files.as_deref(), entries.len());
     Some(Details {
         files: entries
             .into_iter()
             .enumerate()
             .filter(|(_, f)| !f.padding)
             .map(|(i, f)| {
-                let on = spec.files.as_ref().is_none_or(|c| c.contains(&i));
+                let on = chosen[i];
                 let done = match &mapped {
                     Some(m) => m.get(i).copied().unwrap_or(0).min(f.size),
                     None if complete && on => f.size,
@@ -3214,6 +3214,22 @@ pub fn url_marks_direct(url: &url::Url) -> bool {
             .any(|(k, v)| k == DIRECT_MARK && v == "direct")
 }
 
+/// Which of a torrent's `count` files are among `files` (None: all). A torrent can have tens of
+/// thousands of files with nearly all of them chosen: searching the list for each file would be
+/// a billion steps, some of them in every frame of the progress window.
+pub fn chosen_flags(files: Option<&[usize]>, count: usize) -> Vec<bool> {
+    let Some(files) = files else {
+        return vec![true; count];
+    };
+    let mut on = vec![false; count];
+    for &i in files {
+        if let Some(f) = on.get_mut(i) {
+            *f = true;
+        }
+    }
+    on
+}
+
 /// The file the list row stands for: the torrent's folder, or its one file.
 pub fn dest_for(
     meta: &mdm_torrent::Meta,
@@ -3222,11 +3238,12 @@ pub fn dest_for(
     create_subfolder: bool,
 ) -> PathBuf {
     let folder = meta.folder_in_with_subfolder(dir, create_subfolder);
+    let on = chosen_flags(files, meta.files.len());
     let chosen: Vec<&mdm_torrent::FileEntry> = meta
         .files
         .iter()
         .enumerate()
-        .filter(|(i, f)| !f.padding && files.is_none_or(|c| c.contains(i)))
+        .filter(|(i, f)| !f.padding && on[*i])
         .map(|(_, f)| f)
         .collect();
     match chosen.as_slice() {
@@ -3242,11 +3259,12 @@ pub fn remote_choice(
     meta: &mdm_torrent::Meta,
     files: Option<&[usize]>,
 ) -> (Option<Vec<String>>, u64) {
+    let on = chosen_flags(files, meta.files.len());
     let ticked: Vec<&mdm_torrent::FileEntry> = meta
         .files
         .iter()
         .enumerate()
-        .filter(|(i, f)| !f.padding && files.is_none_or(|c| c.contains(i)))
+        .filter(|(i, f)| !f.padding && on[*i])
         .map(|(_, f)| f)
         .collect();
     let size = ticked.iter().map(|f| f.size).sum();
@@ -3268,6 +3286,18 @@ pub fn remote_choice(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_chosen_files_as_flags() {
+        assert_eq!(super::chosen_flags(None, 3), [true; 3]);
+        assert_eq!(super::chosen_flags(Some(&[]), 2), [false; 2]);
+        // In any order, twice, or past the end.
+        assert_eq!(
+            super::chosen_flags(Some(&[3, 0, 3, 9]), 4),
+            [true, false, false, true]
+        );
+        assert!(super::chosen_flags(Some(&[1]), 0).is_empty());
+    }
+
     #[test]
     fn saving_a_torrent_file_copies_the_kept_one() {
         let tmp = tempfile::tempdir().unwrap();

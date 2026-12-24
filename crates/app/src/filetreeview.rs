@@ -27,7 +27,7 @@ use std::collections::HashSet;
 use egui::{Pos2, Rect, Ui, pos2, vec2};
 
 use crate::chrome::{MenuEntry, MenuKind, PopupResult};
-use crate::phonefiletree::{FilePriority, FileTree, Tri, priority_label};
+use crate::phonefiletree::{FilePriority, FileTree, Tri, excluded_label, priority_label};
 use crate::winui::{self, ButtonKind, r, text};
 
 const ROW: f32 = 17.0;
@@ -286,9 +286,7 @@ impl FileTreeView {
                         crate::i18n::isolate(tree.name(m)),
                     ),
                     1 => (8.0, crate::dialogs::dialog_size(tree.counts(m).1)),
-                    c if priorities && c == prio_col => {
-                        (8.0, priority_label(tree.priority(m)).to_string())
-                    }
+                    c if priorities && c == prio_col => (8.0, tree.priority_text(m).to_string()),
                     _ => (
                         8.0,
                         match (extra, tree.file(m)) {
@@ -394,7 +392,7 @@ impl FileTreeView {
                 let (_, bytes, _, _) = tree.counts(m);
                 let size = crate::dialogs::dialog_size(bytes);
                 look.name = if show_priorities {
-                    format!("{name}, {size}, {}", priority_label(tree.priority(m)))
+                    format!("{name}, {size}, {}", tree.priority_text(m))
                 } else {
                     format!("{name}, {size}")
                 };
@@ -422,7 +420,7 @@ impl FileTreeView {
                         look.ink
                     };
                     let (clip, right) = cell(prio_col);
-                    winui::text_right(&clip, right, top + 12.0, priority_label(prio), ink);
+                    winui::text_right(&clip, right, top + 12.0, tree.priority_text(m), ink);
                 }
                 if let Some(c) = extra
                     && let Some(i) = file
@@ -665,8 +663,9 @@ fn priority_width(p: &egui::Painter) -> f32 {
     ];
     let widest = values
         .into_iter()
-        .map(|v| winui::text_width(p, priority_label(v)))
-        .chain([winui::text_width(p, crate::i18n::t("Priority"))])
+        .map(priority_label)
+        .chain([excluded_label(), crate::i18n::t("Priority")])
+        .map(|s| winui::text_width(p, s))
         .fold(0.0, f32::max);
     widest + 14.0
 }

@@ -2619,6 +2619,9 @@
 #. text in listbackup.rs
 #. Import download list: every download of the file is in the list already (same address, same file), so there is nothing to add
 	Every download in this file is in your list already.	Every download in this file is in your list already.
+#. text in excludednames.rs
+#. why a torrent wasn't added without asking: every one of its files has a name listed in Add torrent → Excluded names
+	every file of it is an excluded name	every file of it is an excluded name
 #. text in the Options window; text in settingsnames.rs
 #. Options → Remote → Listen on: the default: each of the computer's private local network addresses (never one the internet reaches)
 	Every local network address	Every local network address
@@ -2638,6 +2641,9 @@
 	Example:	Example:
 #. text in the Options window; text in phoneoptions.rs
 	Exceptions:	Exceptions:
+#. text in phonefiletree.rs
+#. a torrent file in place of its download priority: not downloaded, because its name is in the user's list of excluded file names (Add torrent → Excluded names)
+	Excluded	Excluded
 #. text in settingsnames.rs; text in the Add torrent window; text in torrentphone.rs
 #. Import settings: Add torrent: the file names whose files start unticked (*.lnk, *.exe)
 #. Excluded names window title (Add torrent → Excluded names...)
@@ -2950,8 +2956,8 @@
 #. Snooze menu of the Download complete window: show no Download complete window for this long
 	For 8 hours	For 8 hours
 #. text in the Add torrent window
-#. Excluded names: under the box; they apply to every torrent added from now on, RSS rules included
-	For every torrent added from now on; RSS rules leave these files out.	For every torrent added from now on; RSS rules leave these files out.
+#. Excluded names: under the box; they apply to every torrent added from now on, also those added without the Add torrent window (RSS rules, the watched folder, magnet links from Link grabber or a phone)
+	For every torrent added from now on, also those added without asking.	For every torrent added from now on, also those added without asking.
 #. text in the Batch download window
 #. {address} = an example web address with a * in the file name
 	For example:  {address}	For example:  {address}
@@ -5013,6 +5019,9 @@
 #. message or event log entry in the main window
 #. the phone's empty Unfinished filter: its title
 	Nothing unfinished	Nothing unfinished
+#. text in errors.rs
+#. a torrent through a debrid service: every file of it has a name listed in Add torrent → Excluded names, so nothing was downloaded
+	Nothing was downloaded: every file of this torrent is an excluded name	Nothing was downloaded: every file of this torrent is an excluded name
 #. text in phonesettings.rs
 #. the phone's Settings: the page of the notifications' settings
 	Notifications	Notifications
@@ -9491,6 +9500,10 @@
 #. the phone's message after downloads were removed from the list, with Undo
 #. {n} = a number (keep the braces as they are)
 	{n} download removed	{n} download removed
+#. text in excludednames.rs
+#. event log entry of a torrent added without asking (an RSS rule, the watched folder, a magnet link): {n} of its files have a name listed in Add torrent → Excluded names, so they are not downloaded
+#. {n} = a number (keep the braces as they are)
+	{n} file left out: its name is in Excluded file names	{n} file left out: its name is in Excluded file names
 #. text in statswin.rs
 #. Statistics window: lines of the record that couldn't be read (cut short, edited); {n} is how many
 #. {n} = a number (keep the braces as they are)
