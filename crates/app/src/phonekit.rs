@@ -4262,6 +4262,85 @@ mod tests {
         );
     }
 
+    /// A window that opens while a sheet is up (Add a link, for a download another app hands over
+    /// while Download complete is there, #2736) comes over it, though it was shown once before
+    /// (egui keeps an area's place from its last time), whichever of the two is drawn first; and
+    /// Back is for the window, then for the sheet.
+    #[test]
+    fn a_window_opened_over_a_sheet_is_over_it_and_takes_back() {
+        for sheet_first in [true, false] {
+            let ctx = egui::Context::default();
+            let sheet = Id::unique("test-news");
+            let window = Id::unique("test-window");
+            let mut t = 0.0;
+            // One pass: the sheet, the window or both, Back pressed or not. The sheet's answer,
+            // and whether the window saw Back.
+            let mut pass = |with_sheet: bool, with_window: bool, back: bool| {
+                t += 0.1;
+                let events = back
+                    .then_some(egui::Event::Key {
+                        key: egui::Key::Escape,
+                        physical_key: None,
+                        pressed: true,
+                        repeat: false,
+                        modifiers: egui::Modifiers::NONE,
+                    })
+                    .into_iter()
+                    .collect();
+                let input = egui::RawInput {
+                    time: Some(t),
+                    events,
+                    ..Default::default()
+                };
+                let (mut news, mut seen) = (AskOut::Open, false);
+                let mut out = ctx.run_pass(input, |ctx| {
+                    let ask = |ctx: &egui::Context| ask_sheet(ctx, sheet, "", &[], &[], &[]);
+                    if with_sheet && sheet_first {
+                        news = ask(ctx);
+                    }
+                    if with_window {
+                        crate::app::phone::sheet_rise(ctx, 300.0);
+                        (seen, _) =
+                            crate::app::phone::sheet(ctx, window, "", Color32::WHITE, |ui| {
+                                ui.input(|i| i.key_pressed(egui::Key::Escape))
+                            });
+                    }
+                    if with_sheet && !sheet_first {
+                        news = ask(ctx);
+                    }
+                });
+                out.textures_delta.clear();
+                (news, seen)
+            };
+            // The window once, closed; then the sheet, and the window again over it.
+            for (with_sheet, with_window) in [(false, true), (false, false), (true, false)] {
+                for _ in 0..4 {
+                    pass(with_sheet, with_window, false);
+                }
+            }
+            for _ in 0..4 {
+                pass(true, true, false);
+            }
+            let r = ctx.content_rect();
+            let top = ctx.layer_id_at(pos2(r.center().x, r.max.y - 10.0));
+            assert_eq!(
+                top,
+                Some(egui::LayerId::new(egui::Order::Foreground, window)),
+                "the window is under the sheet (sheet drawn first: {sheet_first})"
+            );
+            assert_eq!(
+                pass(true, true, true),
+                (AskOut::Open, true),
+                "Back isn't the window's (sheet drawn first: {sheet_first})"
+            );
+            // The window closed: the sheet is there still, and Back is its own again.
+            for _ in 0..2 {
+                pass(true, false, false);
+            }
+            assert_eq!(pass(true, false, true).0, AskOut::Closed);
+        }
+    }
+
     /// A short wait shows no loader; a longer one shows it after 300 ms and keeps it 500 ms at
     /// least, even when the work ends just after.
     #[test]
