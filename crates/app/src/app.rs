@@ -6513,6 +6513,22 @@ impl App {
             }
             "delete-completed" => self.run(Cmd::DeleteCompleted, None, ctx),
             "delete-missing" => self.run(Cmd::DeleteMissing, None, ctx),
+            "shot-filter" => self.list.show_status_filter(tab != "off"),
+            "shot-select" | "shot-menu" | "shot-properties" | "shot-locate" => {
+                let Some(id) = (self.items.iter())
+                    .find(|i| i.file_name.eq_ignore_ascii_case(tab))
+                    .map(|i| i.id)
+                else {
+                    return;
+                };
+                self.popup = None;
+                self.selection.set(id);
+                match window {
+                    "shot-menu" => self.open_popup(Popup::Item(Some(id)), egui::pos2(360.0, 160.0)),
+                    "shot-properties" => self.run(Cmd::Properties, Some(id), ctx),
+                    _ => {}
+                }
+            }
             // File Properties' Refresh download address on the first download, OK pressed:
             // `properties-address:<address>` (checks of a slow disk: the window never waits for
             // its resume state to be rewritten).
