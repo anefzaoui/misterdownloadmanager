@@ -3339,7 +3339,7 @@
 	If macOS asks whether it may access data from other apps, allow it. Or turn on Mister Download Manager in System Settings → Privacy & Security → Full Disk Access. Then press Set it up.	If macOS asks whether it may access data from other apps, allow it. Or turn on Mister Download Manager in System Settings → Privacy & Security → Full Disk Access. Then press Set it up.
 #. text in netcheck.rs
 #. the network notice's steps (#2735) on a Mac; Allow is the button of macOS's own question; System Settings, Privacy & Security, Local Network are macOS's own names (use Apple's own translations)
-	If macOS is asking about devices on your local network, choose Allow. Otherwise open System Settings → Privacy & Security → Local Network and turn on Mister Download Manager.	If macOS is asking about devices on your local network, choose Allow. Otherwise open System Settings → Privacy & Security → Local Network and turn on Mister Download Manager.
+	If macOS is asking about devices on your local network, choose Allow. Otherwise open System Settings → Privacy & Security → Local Network and turn on Mister Download Manager. If it is already on, check that the device is on and that no VPN is in the way.	If macOS is asking about devices on your local network, choose Allow. Otherwise open System Settings → Privacy & Security → Local Network and turn on Mister Download Manager. If it is already on, check that the device is on and that no VPN is in the way.
 #. text in errors.rs
 #. what to do when a helper's server couldn't be reached; {proxy} = the Options tab Proxy / Socks; {name} = yt-dlp, ffmpeg or gallery-dl; {helpers} and {other} = the buttons Helpers and Use another program
 #. {name} = a file name (keep the braces as they are)
