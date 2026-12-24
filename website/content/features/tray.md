@@ -55,6 +55,13 @@ The version after 0.6.1 can run without its icon: untick **View → Tray icon**,
 the notification area** in **Options → General**. Closing the window still keeps MDM running if you
 chose that, with nothing to click: start MDM again and its window is back.
 
+## On a Mac: the menu bar only
+
+The version after 0.6.1 can stay out of the Dock altogether: choose **Menu bar only: not in the Dock
+or Cmd+Tab** in **Options → General**. MDM then has just its icon in the menu bar, and minimized
+windows go there too. Its windows still open in front, and if the menu bar has no room for the
+icon, the Dock icon comes back by itself.
+
 ## Never over your game or your slides
 
 While a full-screen game, a film or a presentation is on, or the screen is locked,

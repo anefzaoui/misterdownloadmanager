@@ -368,6 +368,10 @@ pub struct Settings {
     /// bar, MDM leaves the Dock too, while the menu bar shows its icon. Off by default (#1125:
     /// the Dock icon is the way back when the menu bar's icon is hidden or off).
     pub hide_dock_on_close: bool,
+    /// General (macOS): "Menu bar only: not in the Dock or Cmd+Tab" (#2742): no Dock icon at all
+    /// while the menu bar shows MDM's (dockicon.rs, which saves this and
+    /// [`Settings::hide_dock_on_close`] together). Off by default, for existing lists too.
+    pub menu_bar_only: bool,
     /// General: "Show downloads when the notification area icon is clicked" (#1365): a click on
     /// the icon shows the downloads panel (traypanel.rs), a double click the window; unticked,
     /// the click shows the window again or hides it there, as before. Ticked for a new list; a
@@ -972,6 +976,7 @@ impl Default for Settings {
             close_to_tray: true,
             tray_icon: true,
             hide_dock_on_close: false,
+            menu_bar_only: false,
             keep_private_downloads: true,
             private_notice_shown: false,
             stats_record: true,

@@ -37,6 +37,10 @@ When there is no icon for MDM in the notification area at all, the window minimi
 
 Untick **Show the icon in the notification area** in **Options → General**, or **View → Tray icon**. Closing the window then keeps MDM running with no icon at all, while **Keep running when closing the window** is on. Start MDM again to bring its window back, or choose **Tasks → Exit** to quit. See [Hide MDM's tray icon](options-general.md#tray-icon).
 
+## Keep MDM out of the Dock on a Mac
+
+In **Options → General**, choose **Menu bar only: not in the Dock or Cmd+Tab** in the list under the checkboxes. MDM then has only its icon in the menu bar, with its window open or closed. See [Hide the Dock icon on a Mac](options-general.md#hide-dock-icon).
+
 ## Hide only one download's window
 
 A download's progress window has its own **Hide to the notification area** button, left of Minimize in its title bar. Double-click the download in the list to bring it back.

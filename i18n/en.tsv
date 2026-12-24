@@ -2192,6 +2192,9 @@
 	Do not start downloading, only add files to the queue	Do not start downloading, only add files to the queue
 #. text in a dialog box
 	Do you want to create it?	Do you want to create it?
+#. text in the Options window
+#. Options → General on macOS: what a screen reader calls the drop-down list that says when MDM's icon is in the Dock
+	Dock icon	Dock icon
 #. text in the download list (sizes, speeds, status)
 #. category name: documents (pdf, doc…)
 	Documents	Documents
@@ -3251,8 +3254,8 @@
 	Hide images located on this web page	Hide images located on this web page
 #. button in a download's progress window
 	Hide tab	Hide tab
-#. text in the Options window; text in settingsnames.rs
-#. General checkbox on macOS: closing the main window also hides its Dock icon; downloads continue in the menu bar
+#. text in dockicon.rs; text in settingsnames.rs
+#. a choice in a drop-down list, Options → General on macOS: closing the main window also hides its Dock icon; downloads continue in the menu bar
 	Hide the Dock icon when closing the main window	Hide the Dock icon when closing the main window
 #. text in a download's progress window; text in standard windows
 #. tooltip of a button in a download's progress window: hides the window to the notification area (system tray); the download goes on
@@ -3698,6 +3701,9 @@
 	Keep running when closing the window	Keep running when closing the window
 #. text in phonesettings.rs; text in settingsnames.rs; checkbox in the Add torrent window
 	Keep sharing torrents after they finish	Keep sharing torrents after they finish
+#. text in dockicon.rs
+#. a choice in a drop-down list, Options → General on macOS: MDM's icon is always in the Dock while MDM runs, as for most Mac apps
+	Keep the icon in the Dock	Keep the icon in the Dock
 #. text in phonesettings.rs
 #. the phone's Settings → General → "When a link is already in the list": nothing is added; the one in the list goes on if it isn't finished
 	Keep the one in the list, resumed if unfinished	Keep the one in the list, resumed if unfinished
@@ -4235,6 +4241,9 @@
 #. text in minimode.rs; text in phonebrowser.rs
 #. the phone's browser: a button, its menu
 	Menu	Menu
+#. text in dockicon.rs
+#. a choice in a drop-down list, Options → General on macOS: MDM never has a Dock icon, only its icon in the menu bar; macOS then also leaves it out of the Cmd+Tab app switcher (keep "Cmd+Tab", or write it as Mac users of the language know it)
+	Menu bar only: not in the Dock or Cmd+Tab	Menu bar only: not in the Dock or Cmd+Tab
 #. text in the download list (sizes, speeds, status)
 #. the list's Status column while a video's picture and sound are joined into one file (ffmpeg); {percent} how far, e.g. "45%". One short word: the column is narrow
 	Merging {percent}	Merging {percent}

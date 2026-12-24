@@ -10,6 +10,8 @@
 //   mactool key <code> [cmd]         a key press (virtual key code: 53 Escape, 36 Return)
 //   mactool access                   what this process may do (screen capture, events, AX)
 //   mactool activate <pid>           that app in front
+//   mactool policy <pid>             whether that app has a Dock icon (regular) or not (accessory),
+//                                    and is active or hidden
 //   mactool appearance <dark|light>  the system's appearance (the global preference, then the
 //                                    notification apps listen for), when osascript can't
 import AppKit
@@ -150,9 +152,18 @@ case "activate":
     let ok = NSRunningApplication(processIdentifier: pid_t(Int32(arg(2)) ?? 0))?
         .activate(options: [.activateIgnoringOtherApps]) ?? false
     say("activate: \(ok)")
+case "policy":
+    // "regular|accessory|prohibited|none [active] [hidden]": whether the app has a Dock icon.
+    if let app = NSRunningApplication(processIdentifier: pid_t(Int32(arg(2)) ?? 0)) {
+        let names: [NSApplication.ActivationPolicy: String] =
+            [.regular: "regular", .accessory: "accessory", .prohibited: "prohibited"]
+        say("\(names[app.activationPolicy] ?? "?")\(app.isActive ? " active" : "")\(app.isHidden ? " hidden" : "") .")
+    } else {
+        say("none .")
+    }
 case "appearance":
     appearance(dark: arg(2) == "dark")
 default:
-    say("mactool displays | mode <w> <h> <pixel w> | windows [pid] | click <x> <y> [right] | move <x> <y> | key <code> [cmd] | access | activate <pid> | appearance <dark|light>")
+    say("mactool displays | mode <w> <h> <pixel w> | windows [pid] | click <x> <y> [right] | move <x> <y> | key <code> [cmd] | access | activate <pid> | policy <pid> | appearance <dark|light>")
     exit(2)
 }
