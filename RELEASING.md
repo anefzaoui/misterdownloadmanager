@@ -75,6 +75,15 @@ winget, AUR or any other package.
    published it builds the Docker image (`.github/workflows/docker.yml`); when that didn't happen,
    `gh workflow run docker.yml -f tag=vX.Y.Z` builds it from the tag (`-f latest=false` for a
    release that isn't the newest).
+4. The published release starts `.github/workflows/virustotal.yml`
+   ([`tools/release/virustotal.py`](tools/release/virustotal.py)): it sends each file VirusTotal
+   doesn't have yet, and writes the notes' "VirusTotal reports" section, one linked line per file.
+   It takes about an hour at the free service's 4 requests a minute, and starts again when the
+   Android app's files join the release. Without the `VIRUSTOTAL_API_KEY` secret it says so and
+   changes nothing. Files it lists as "not ready yet" or "not sent to VirusTotal yet": run it again,
+   `gh workflow run virustotal.yml -f tag=vX.Y.Z`; it goes on where it stopped. Read the findings
+   it lists, and report false alarms to their makers
+   ([the makers' pages](https://misterdownloadmanager.com/safety.html#antivirus)).
 
 ## Opening the next cycle
 

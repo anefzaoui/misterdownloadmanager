@@ -154,6 +154,8 @@ On Windows, MDM draws its windows with Direct3D 12; on Linux and macOS, with Ope
 
 It is most likely a false alarm: some antivirus programs judge a program they don't know by an educated guess (detection names such as `Malware.AI`, `Gen:`, `ML`, `HEUR:` or Kaspersky's `UDS:`), and a new download from a small project, without a publisher's signature, is what they flag most. Check that your copy is ours by its SHA-256 checksum, then report the false alarm to your antivirus and tell us on GitHub. The steps, the commands for Windows, Linux and macOS, and the antivirus makers' report pages are on one page: [Is Mister Download Manager safe?](https://misterdownloadmanager.com/safety.html#antivirus)
 
+From the version after 0.6.1, each [release page](https://github.com/anefzaoui/misterdownloadmanager/releases) links the VirusTotal report of every file under **VirusTotal reports**, so you can see what about 70 other engines say about the same file.
+
 If the checksum doesn't match, or the copy came from anywhere else, don't run it: delete it and [tell us](https://github.com/anefzaoui/misterdownloadmanager/issues).
 
 ## HTTPS downloads fail with "no certificates" (Linux)

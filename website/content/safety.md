@@ -35,6 +35,8 @@ If they match, it is the file we published. To be sure the list itself is ours, 
 
 It is most likely a false alarm. Some antivirus programs judge a program they don't know by an educated guess, not by a known virus. Detection names such as `Malware.AI`, `Gen:`, `ML` or `HEUR:` mean such a guess. Kaspersky's `UDS:` names come from its cloud, which judges a file by its metadata and statistics ([Kaspersky's own description](https://media.kaspersky.com/en/business-security/enterprise/Kaspersky_Security_Intelligence_Services_Threat_Intelligence_Services.pdf)); one such flag on MDM is [#3230]({{REPO}}/issues/3230). What antivirus programs flag most is a new download few people have run yet, from a small project, without a publisher's signature; MDM's installer isn't code-signed yet. On VirusTotal, a handful of engines flagging a new setup while most stay clean is the usual sign of a false positive.
 
+From the version after 0.6.1, each [release's page]({{REPO}}/releases) links the VirusTotal report of every file, under **VirusTotal reports**. A file whose report isn't finished says so, and an engine's finding is shown as it is, with the engine's name. The reports come up within a few hours of the release.
+
 What to do:
 
 1. [Check that your copy is ours](#check).
