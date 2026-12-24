@@ -572,6 +572,11 @@ impl Progress {
         self.details_toggled.take()
     }
 
+    /// The excluded file names (#2738), as they are now: the Files tab marks the files they name.
+    pub fn set_excluded(&mut self, names: std::sync::Arc<crate::filematch::Excluded>) {
+        self.files_tab.excluded = names;
+    }
+
     pub fn new(id: u64, show_complete: bool) -> Self {
         Progress {
             phone_covered: false,

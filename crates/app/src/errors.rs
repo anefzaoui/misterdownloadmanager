@@ -325,6 +325,10 @@ pub fn service(service: &str, fault: &mdm_engine::ServiceFault) -> String {
                 &[("service", service), ("file", &crate::i18n::isolate(path))],
             );
         }
+        F::EveryFileExcluded => {
+            // i18n: a torrent through a debrid service: every file of it has a name listed in Add torrent → Excluded names, so nothing was downloaded
+            t("Nothing was downloaded: every file of this torrent is an excluded name")
+        }
         F::Other(message) => {
             return fmt(
                 // i18n: a debrid service's error in its own words (English); {service} its name

@@ -1131,6 +1131,10 @@ pub struct RemoteSpec {
     /// service downloads only those. None (and lists saved before it): all of them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub files: Option<Vec<String>>,
+    /// The excluded file names (#2738) when it was a magnet link sent straight to the service,
+    /// so a restart leaves out the same files. Empty: none, or its files were ticked.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub excluded: Vec<String>,
 }
 
 /// The files picked out of a ZIP on its server (#1775): fetched one by one, each unpacked,
@@ -3777,9 +3781,11 @@ mod tests {
         let old: super::RemoteSpec =
             serde_json::from_str(r#"{"account":7,"transfer":"RDT2","folder":"C:/dl"}"#).unwrap();
         assert_eq!(old.files, None);
+        assert!(old.excluded.is_empty());
         let spec = super::RemoteSpec {
             account: 7,
             files: Some(vec!["extras/notes.txt".into()]),
+            excluded: vec!["*.lnk".into()],
             ..Default::default()
         };
         let text = serde_json::to_string(&spec).unwrap();
@@ -3787,7 +3793,8 @@ mod tests {
             serde_json::from_str::<super::RemoteSpec>(&text).unwrap(),
             spec
         );
-        assert!(!serde_json::to_string(&old).unwrap().contains("files"));
+        let text = serde_json::to_string(&old).unwrap();
+        assert!(!text.contains("files") && !text.contains("excluded"));
     }
 
     /// #1262: a failure's reason goes to the log without the queries of the addresses in it.
