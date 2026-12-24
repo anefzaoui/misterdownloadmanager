@@ -5343,14 +5343,23 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
   // the edge's corners and middle; remembered per site; mirrored for right to left.
   {
     const w = make(["edgeOf", "snap", "spotAt", "resizedAt", "dragAt"], "{ edgeOf, snap, spotAt, resizedAt, dragAt }");
-    // Its words grew under the pointer (#3412): its start or its end stays, inside the window.
-    assert.equal(w.resizedAt(100, 150, 320, false, 1100), 100, "room at its end: its start stays");
-    assert.equal(w.resizedAt(700, 150, 320, true, 1100), 530, "its end stays");
-    assert.equal(w.resizedAt(860, 150, 320, false, 1100), 780, "past the right edge: pulled back in");
-    assert.equal(w.resizedAt(100, 150, 320, true, 1100), 0, "past the left edge: pulled back in");
-    assert.equal(w.resizedAt(1000, 150, 170, false, 1100), 980, "partly outside before: only by what it grew");
-    assert.equal(w.resizedAt(780, 320, 150, false, 1100), 780, "shrunk: where it was");
-    assert.equal(w.resizedAt(10, 150, 320, false, 300), 0, "wider than the window: its start shows");
+    // Its words grew under the pointer: its start or its end stays, so its grip stays under the
+    // pointer (#2635), also at the window's edge.
+    const put = (left, w) => ({ left, w, from: left, to: left + w });
+    assert.equal(w.resizedAt(put(100, 150), 320, false, 1100, false), 100, "its start stays");
+    assert.equal(w.resizedAt(put(700, 150), 320, true, 1100, false), 530, "its end stays");
+    assert.equal(w.resizedAt(put(860, 150), 320, false, 1100, false), 860, "its start stays at the window's edge");
+    assert.equal(w.resizedAt(put(100, 150), 320, true, 1100, false), -70, "its end stays at the window's edge");
+    // With buttons to press it stays inside the window (#3412).
+    assert.equal(w.resizedAt(put(100, 150), 320, false, 1100, true), 100, "buttons, room at its end: its start stays");
+    assert.equal(w.resizedAt(put(860, 150), 320, false, 1100, true), 780, "buttons past the right edge: moved in");
+    assert.equal(w.resizedAt(put(100, 150), 320, true, 1100, true), 0, "buttons past the left edge: moved in");
+    // Grown past the edge before its buttons came ("Sending to MDM..."): moved in with them.
+    assert.equal(w.resizedAt({ ...put(860, 150), w: 300 }, 320, false, 1100, true), 780, "grown in two steps: moved in whole");
+    assert.equal(w.resizedAt(put(1000, 150), 170, false, 1100, true), 980, "partly outside before: not further in");
+    assert.equal(w.resizedAt(put(-40, 150), 170, true, 1100, true), -40, "partly outside at the left: not further in");
+    assert.equal(w.resizedAt({ ...put(780, 150), w: 320 }, 150, false, 1100, true), 780, "shrunk: where it was");
+    assert.equal(w.resizedAt(put(10, 150), 320, false, 300, true), 0, "wider than the window: its start shows");
     const r = { left: 100, top: 200, right: 740, bottom: 560, width: 640, height: 360 };
     const view = { width: 1280, height: 800 };
     const plain = (x) => JSON.parse(JSON.stringify(x));

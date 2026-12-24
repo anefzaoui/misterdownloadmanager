@@ -2554,11 +2554,11 @@ button:focus-visible { outline: none; }
     // pointer goes (#560) would otherwise take the button from under the pointer. Grown or
     // shrunk itself meanwhile (its words changed), it keeps its end at the video's edge it was
     // put against; its start instead while the pointer is on its grip or its main part (#2635:
-    // a press on the grip just as its quality arrived missed it). Never past the window's edge:
-    // "How to fix it" and "Retry" would be out of reach there (#3412).
+    // a press on the grip just as its quality arrived missed it). While it offers buttons to press
+    // it isn't left past the window's edge: "Retry" would be out of reach there (#3412).
     if (!dragging && pinned && pinned.v === video && (menuOpen || root.matches(":hover"))) {
       const keepRight = grip.matches(":hover") || go.matches(":hover") ? rtl : pinned.end;
-      const kept = resizedAt(pinned.left, pinned.w, w, keepRight, innerWidth);
+      const kept = resizedAt(pinned, w, keepRight, innerWidth, Boolean(status && (status.acts || []).length));
       if (kept !== pinned.left) {
         pinned.left = kept;
         root.style.setProperty("transform", `translate(${Math.round(pinned.left)}px, ${Math.round(pinned.top)}px)`, "important");
@@ -2583,7 +2583,7 @@ button:focus-visible { outline: none; }
     // Its end against the edge it was put at: the right one, or (outside, at the player's left)
     // its own end.
     const edge = edgeOf(at);
-    pinned = { v: video, left, top, w, end: p.out && (edge === "left" || edge === "right") ? edge === "left" : at.x > 0.5 };
+    pinned = { v: video, left, top, w, from: left, to: left + w, end: p.out && (edge === "left" || edge === "right") ? edge === "left" : at.x > 0.5 };
     if (menuOpen) placeMenu(top, left, w);
     placeTip(left, w);
     if (dragging && dragging.moved) drawGuide(r, w, h, left, top);
@@ -2724,15 +2724,15 @@ button:focus-visible { outline: none; }
     return { left: r.left + inset + at.x * roomX, top: r.top + inset + at.y * roomY, out: false };
   }
 
-  // Where the button's left goes when its width changes from `was` to `w` under the pointer: its
-  // start stays, or its end (`keepEnd`), but what it grew by stays in the window (`width` wide). It
-  // moves by no more than it grew: one its video already had partly outside isn't pulled in.
-  function resizedAt(left, was, w, keepEnd, width) {
-    const at = keepEnd ? left - (w - was) : left;
-    const grew = Math.max(0, w - was);
-    const over = Math.min(grew, Math.max(0, at + w - width));
-    const under = Math.min(grew, Math.max(0, -at));
-    return over ? Math.max(Math.min(at, 0), at - over) : at + under;
+  // Where the button's left goes when its width becomes `w` under the pointer: its start stays, or
+  // its end (`keepEnd`), whatever the window's edge, so its grip isn't taken from under the pointer
+  // (#2635). With buttons to press in it (`acts`: "Retry") it is moved into the window (`width`
+  // wide) instead, but not further in than where it was put (`p.from`, `p.to`: its video can be
+  // partly outside).
+  function resizedAt(p, w, keepEnd, width, acts) {
+    const at = keepEnd ? p.left - (w - p.w) : p.left;
+    if (!acts) return at;
+    return Math.max(Math.min(0, p.from), Math.min(at, Math.max(width, p.to) - w));
   }
 
   // The spot a drag has the button at (its corner at `left`, `top`): over the player while its
