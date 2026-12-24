@@ -1115,6 +1115,17 @@ impl Claims {
     }
 }
 
+/// The folder an automation request named for a post that turned out to be photos (#2730), as it
+/// named it for the video window (#3163).
+fn photos_folder(context: &ipc::Command) -> Option<PathBuf> {
+    context
+        .dir
+        .as_deref()
+        .map(str::trim)
+        .filter(|d| !d.is_empty())
+        .map(PathBuf::from)
+}
+
 /// What one row claims on the disk: the files of a torrent with a record, else its path.
 fn item_claims(item: &Item, paths: &mut Vec<PathBuf>) {
     if let Some(spec) = &item.torrent
@@ -22408,13 +22419,17 @@ impl App {
             }
             match outcome {
                 // A post of photos (Instagram's, #2730): gallery-dl's, in this window's place.
+                // One open already is answered first: this window waits until then.
                 Outcome::Open => {
-                    if let Some((page, context)) = v.take_photos() {
+                    if self.gallery_dlg.is_none()
+                        && let Some((page, context)) = v.take_photos()
+                    {
                         tracing::info!("video: a post of photos, taken to Download a gallery");
                         self.video_dlg = None;
-                        let dir = self
-                            .settings
-                            .category_dir(Category::General, &self.downloads);
+                        let dir = photos_folder(&context).unwrap_or_else(|| {
+                            self.settings
+                                .category_dir(Category::General, &self.downloads)
+                        });
                         self.gallery_dlg = Some(
                             crate::gallerydlg::GalleryDialog::new(dir, &page).with_context(context),
                         );

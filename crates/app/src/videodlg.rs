@@ -4676,6 +4676,7 @@ mod tests {
         let after = |page: &str, error: &str| {
             let context = mdm_ipc::Command {
                 cookies: Some("sessionid=1".into()),
+                dir: Some("asked".into()),
                 ..Default::default()
             };
             let mut d = VideoDialog::for_page(PathBuf::from("v"), page, context);
@@ -4691,6 +4692,7 @@ mod tests {
             let (page, context) = d.take_photos().expect(said);
             assert_eq!(page, post);
             assert_eq!(context.cookies.as_deref(), Some("sessionid=1"));
+            assert_eq!(context.dir.as_deref(), Some("asked"), "its folder too");
             assert!(d.take_photos().is_none(), "handed on once");
         }
         let sign_in = "yt-dlp failed: [Instagram] DDmBy_zRria: This content is only available for registered users";
