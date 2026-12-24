@@ -188,7 +188,7 @@ pub fn work_area(ctx: &egui::Context, at: Pos2) -> Option<Rect> {
     #[cfg(target_os = "macos")]
     {
         let zoom = ctx.zoom_factor();
-        let area = nearest(&crate::unix::macos_work_areas(), at * zoom)?;
+        let area = work_around(&crate::unix::macos_screens(), at * zoom)?;
         Some(Rect::from_min_max(area.min / zoom, area.max / zoom))
     }
     #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
@@ -198,14 +198,16 @@ pub fn work_area(ctx: &egui::Context, at: Pos2) -> Option<Rect> {
     }
 }
 
-/// The one of `areas` nearest to `at` (the one it is in, else the closest).
+/// The work area of the screen `at` is on, else of the nearest one (the first of equals). By the
+/// whole screens: a point in the menu bar is in no work area, and with a screen above, that
+/// one's was the nearer.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-fn nearest(areas: &[Rect], at: Pos2) -> Option<Rect> {
-    let far = |r: &Rect| r.distance_sq_to_pos(at);
-    areas
+fn work_around(screens: &[Screen], at: Pos2) -> Option<Rect> {
+    let far = |s: &&Screen| s.rect.distance_sq_to_pos(at);
+    screens
         .iter()
-        .copied()
         .min_by(|a, b| far(a).total_cmp(&far(b)))
+        .map(|s| s.work)
 }
 
 /// AppKit's rectangle (`x`, `y`, width, height), whose `y` counts up from the bottom of the
@@ -290,10 +292,10 @@ pub fn keep_inside(p: Pos2, outer: Vec2, area: Rect) -> Pos2 {
     )
 }
 
-/// A monitor in screen pixels: the whole screen and its work area (without the taskbar). Used by
-/// Windows' dialogs::keep_placed only: elsewhere a new window's place is the window manager's or
-/// in points that mean the same on every screen (see there).
-#[cfg_attr(not(windows), allow(dead_code))]
+/// A monitor: the whole screen and its work area (without the taskbar). In screen pixels for
+/// Windows' dialogs::keep_placed (elsewhere a new window's place is the window manager's or
+/// in points that mean the same on every screen, see there); in points on macOS ([`work_around`]).
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Screen {
     pub rect: Rect,
@@ -515,7 +517,7 @@ pub fn frame(ctx: &egui::Context) -> Vec2 {
 }
 
 /// The root window being drawn (the main window, the crash report window) brought inside the
-/// screen once: made no larger than its work area, and moved onto it (Windows). After a start
+/// screen once: made no larger than its work area, and moved onto it (where it is known). After a start
 /// at a large interface size, its window was laid out for a larger screen. `layout`: the size
 /// of a fixed layout the window shows ([`pane`]), given room for a scroll bar when cut.
 pub fn fit_window(ctx: &egui::Context, min: Vec2, layout: Option<Vec2>) {
@@ -964,12 +966,25 @@ mod tests {
         assert_eq!(above, work(0.0, -1055.0, 1920.0, 0.0));
         let right = from_appkit(956.0, [1470.0, -244.0, 1600.0, 1175.0]);
         assert_eq!(right, work(1470.0, 25.0, 3070.0, 1200.0));
-        let all = [first, above, right];
-        assert_eq!(nearest(&all, pos2(700.0, 500.0)), Some(first));
-        assert_eq!(nearest(&all, pos2(700.0, 930.0)), Some(first));
-        assert_eq!(nearest(&all, pos2(700.0, -300.0)), Some(above));
-        assert_eq!(nearest(&all, pos2(2000.0, 1190.0)), Some(right));
-        assert_eq!(nearest(&[], pos2(0.0, 0.0)), None);
+        let screen = |x: f64, y: f64, w: f64, h: f64, work| Screen {
+            rect: from_appkit(956.0, [x, y, w, h]),
+            work,
+        };
+        let all = [
+            screen(0.0, 0.0, 1470.0, 956.0, first),
+            screen(0.0, 956.0, 1920.0, 1080.0, above),
+            screen(1470.0, -244.0, 1600.0, 1200.0, right),
+        ];
+        assert_eq!(work_around(&all, pos2(700.0, 500.0)), Some(first));
+        assert_eq!(work_around(&all, pos2(700.0, 930.0)), Some(first));
+        assert_eq!(work_around(&all, pos2(700.0, -300.0)), Some(above));
+        assert_eq!(work_around(&all, pos2(2000.0, 1190.0)), Some(right));
+        assert_eq!(work_around(&[], pos2(0.0, 0.0)), None);
+        // An icon in the first screen's menu bar, nearer to the work area above than to its own:
+        // the panel opens under the icon, on its screen.
+        for y in [0.0, 5.0, 11.0, 23.0] {
+            assert_eq!(work_around(&all, pos2(1200.0, y)), Some(first), "{y}");
+        }
     }
 
     /// Off the bottom-right: moved back in; larger than the area: its top-left (the title bar) in.
