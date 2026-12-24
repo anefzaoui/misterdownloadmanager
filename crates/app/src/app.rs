@@ -4351,9 +4351,7 @@ impl App {
     /// What Share hands over of downloads `ids` (#2736: every one picked, not only a single one):
     /// the finished ones' files, in their order, each with whether it was moved away.
     fn to_share(&self, ids: &[u64]) -> Vec<(PathBuf, bool)> {
-        // As it was: only when exactly one is picked.
-        let one = ids.first().filter(|_| ids.len() == 1);
-        one.into_iter()
+        ids.iter()
             .filter_map(|id| self.item(*id))
             .filter(|i| i.status == Status::Complete)
             .map(|i| (i.dest.clone(), i.moved_away))
