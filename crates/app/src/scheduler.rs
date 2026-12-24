@@ -2806,7 +2806,7 @@ mod tests {
                 let mut s = Scheduler::new(&[q], &settings);
                 *text(&mut s) = "37".into();
                 let ctx = egui::Context::default();
-                let mut frame = |s: &mut Scheduler, events: Vec<Event>| {
+                let frame = |s: &mut Scheduler, events: Vec<Event>| {
                     let input = RawInput {
                         screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(700.0, 550.0))),
                         events,
