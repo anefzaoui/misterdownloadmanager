@@ -66,27 +66,30 @@ const AAC: &str = "[acodec^=mp4a]";
 /// at 720p. None when there is nothing to prefer: no codec asked for, a choice without a picture of
 /// its own to choose (a sound, the subtitles), one that names its codec already ("Most compatible")
 /// or its very format, and a selector too involved to take apart (groups, several downloads).
+/// The sound's language goes in first ([`crate::resolve::with_language`], which then changes
+/// nothing after): a sound in it beats AAC in another one.
 pub fn with_codec(selector: &str, codec: Codec) -> Option<String> {
     let first = codec.filter()?;
     if selector.contains(['(', ')', ',', '\'', '"', ':']) || selector.contains("vcodec") {
         return None;
     }
     let mut out: Vec<String> = Vec::new();
-    let mut add = |filter: &str, aac: bool| {
+    let mut add = |filter: &str, sounds: &[bool]| {
         for alt in selector.split('/') {
-            if let Some(alt) = in_codec(alt, filter, aac)
-                && !out.contains(&alt)
-            {
-                out.push(alt);
+            for aac in sounds {
+                if let Some(alt) = in_codec(alt, filter, *aac)
+                    && !out.contains(&alt)
+                {
+                    out.push(alt);
+                }
             }
         }
     };
     if codec != Codec::H264 {
-        add(first, false);
+        add(first, &[false]);
     }
-    let h264 = Codec::H264.filter()?;
-    add(h264, true);
-    add(h264, false);
+    // AAC inside each alternative: the sound's language, asked in an earlier one, comes before it.
+    add(Codec::H264.filter()?, &[true, false]);
     if out.is_empty() {
         return None;
     }
@@ -127,7 +130,8 @@ fn in_codec(alt: &str, filter: &str, aac: bool) -> Option<String> {
         } else {
             ""
         };
-        out.push_str(&format!("+{base}{aac}{rest}"));
+        // After the language, where `with_language` puts it too.
+        out.push_str(&format!("+{base}{rest}{aac}"));
     }
     Some(out)
 }
@@ -140,7 +144,8 @@ pub fn wished(selector: &str) -> Option<Codec> {
         .find(|c| c.filter().is_some_and(|f| first.contains(f)))
 }
 
-/// A video that came in another codec than the one asked for.
+/// A video that came in another codec than the one asked for: it has none in it at the quality
+/// chosen (it may have it above that height).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Instead {
     pub wished: Codec,
@@ -154,9 +159,13 @@ impl Instead {
     pub fn english(&self) -> String {
         let wished = self.wished.name().unwrap_or_default();
         match self.taken {
-            Some(taken) => format!("This video has no {wished}: downloaded in {taken} instead"),
+            Some(taken) => {
+                format!("This video has no {wished} at this quality: downloaded in {taken} instead")
+            }
             None => {
-                format!("The site lists no {wished} for this video: downloaded in the codec it has")
+                format!(
+                    "The site lists no {wished} for this video at this quality: downloaded in the codec it has"
+                )
             }
         }
     }
@@ -198,8 +207,8 @@ mod tests {
                 "bv*[vcodec~='^av0?1'][height<=1080]+ba",
                 "b[vcodec~='^av0?1'][height<=1080]",
                 "bv*[vcodec~='^(avc|h264|x264)'][height<=1080]+ba[acodec^=mp4a]",
-                "b[vcodec~='^(avc|h264|x264)'][acodec^=mp4a][height<=1080]",
                 "bv*[vcodec~='^(avc|h264|x264)'][height<=1080]+ba",
+                "b[vcodec~='^(avc|h264|x264)'][acodec^=mp4a][height<=1080]",
                 "b[vcodec~='^(avc|h264|x264)'][height<=1080]",
                 HD,
             ]
@@ -211,6 +220,29 @@ mod tests {
             "b[vcodec~='^(avc|h264|x264)'][acodec^=mp4a][height<=720]/b[vcodec~='^(avc|h264|x264)'][height<=720]/b[height<=720]",
             "without ffmpeg: files of both only"
         );
+    }
+
+    /// German only in Opus: H.264 with it comes before H.264 with AAC in another language, and
+    /// the language asked again afterwards changes nothing.
+    #[test]
+    fn the_sounds_language_beats_aac() {
+        const DE: &str = "[language^=de]";
+        let asked = crate::resolve::with_language(HD, DE);
+        for codec in [Codec::Av1, Codec::Vp9, Codec::H264] {
+            let s = with_codec(&asked, codec).unwrap();
+            let at = |sound: &str| {
+                let alt = format!("bv*[vcodec~='^(avc|h264|x264)'][height<=1080]+{sound}");
+                s.split('/').position(|a| a == alt).unwrap()
+            };
+            let order = [
+                at("ba[language^=de][acodec^=mp4a]"),
+                at("ba[language^=de]"),
+                at("ba[acodec^=mp4a]"),
+                at("ba"),
+            ];
+            assert!(order.is_sorted(), "{order:?} in {s}");
+            assert_eq!(crate::resolve::with_language(&s, DE), s);
+        }
     }
 
     /// Nothing to prefer: no codec, no picture, a codec or a format named already, a selector
@@ -280,7 +312,7 @@ mod tests {
         assert_eq!(other.taken, Some("H.264"));
         assert_eq!(
             other.english(),
-            "This video has no AV1: downloaded in H.264 instead"
+            "This video has no AV1 at this quality: downloaded in H.264 instead"
         );
         let unsaid = took(Codec::Vp9, &["0"]).unwrap();
         assert_eq!((unsaid.wished, unsaid.taken), (Codec::Vp9, None));

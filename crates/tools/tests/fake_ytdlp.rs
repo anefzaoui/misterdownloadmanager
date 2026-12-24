@@ -2214,7 +2214,7 @@ fn codec_checks(me: &Path) {
         assert!(asked, "{selector}: {args}");
         let said = log_of(&p)
             .iter()
-            .filter(|l| l.starts_with("This video has no"))
+            .filter(|l| l.starts_with("This video has no AV1 at this quality"))
             .count();
         (p.codec_instead, said)
     };

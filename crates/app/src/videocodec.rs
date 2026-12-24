@@ -82,14 +82,16 @@ pub fn notice(i: &Instead) -> String {
     let wished = crate::i18n::ltr(i.wished.name().unwrap_or_default());
     match i.taken {
         Some(taken) => crate::i18n::fmt(
-            // i18n: after a video download: the playlist's codec was {codec} (AV1), which this video doesn't have, so it came in {taken} (H.264)
-            crate::i18n::t("This video has no {codec}: it was downloaded in {taken}."),
+            // i18n: after a video download: the playlist's codec was {codec} (AV1), which this video doesn't have at the quality chosen (it may have it at a higher one), so it came in {taken} (H.264)
+            crate::i18n::t(
+                "This video has no {codec} at this quality: it was downloaded in {taken}.",
+            ),
             &[("codec", &wished), ("taken", &crate::i18n::ltr(taken))],
         ),
         None => crate::i18n::fmt(
-            // i18n: after a video download: the playlist's codec was {codec} (AV1); the site lists none in it for this video, and doesn't say which codec it has
+            // i18n: after a video download: the playlist's codec was {codec} (AV1); the site lists none in it for this video at the quality chosen, and doesn't say which codec it has
             crate::i18n::t(
-                "The site lists no {codec} for this video: it was downloaded in the codec it has.",
+                "The site lists no {codec} for this video at this quality: it was downloaded in the codec it has.",
             ),
             &[("codec", &wished)],
         ),

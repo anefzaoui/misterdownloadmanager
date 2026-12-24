@@ -912,7 +912,9 @@ impl PlaylistView {
         let mut picks = picks(merge);
         let at = self.pick.min(picks.len() - 1);
         // In the codec chosen first (#3552), where the quality has one to choose.
-        if let Some(s) = mdm_tools::codec::with_codec(&picks[at].selector, self.codec) {
+        // The sound's language goes in first: it comes before H.264's AAC.
+        let spoken = in_sound_language(&picks[at].selector);
+        if let Some(s) = mdm_tools::codec::with_codec(&spoken, self.codec) {
             picks[at].selector = s;
         }
         let pick = &picks[at];
