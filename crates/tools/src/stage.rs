@@ -311,7 +311,11 @@ impl Stage {
                 let part = naming::part_path(to);
                 copying.parts.push(part.clone());
                 self.note_copying(&copying).map_err(failed)?;
-                let write = docs::create_new(&part).map_err(failed)?;
+                let write = docs::create_new(&part).map_err(|e| {
+                    // Not made by this copy: whatever is there isn't its to delete, ever.
+                    copying.parts.pop();
+                    failed(e)
+                })?;
                 made.push(part);
                 if !copy(f, write, stopped).map_err(failed)? {
                     return Err(Unplaced::Stopped);
