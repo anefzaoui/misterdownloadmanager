@@ -215,6 +215,7 @@ fn check(root: &std::path::Path) {
             .unwrap(),
         picked
     );
+    updated_in_place(&dir, &recent, &own);
     mdm_tools::chosen::forget(&dir, Helper::YtDlp).unwrap();
     assert_eq!(mdm_tools::installed(&dir), Some(own.clone()));
     std::fs::remove_file(&own.exe).unwrap();
@@ -286,6 +287,45 @@ fn gallery_dl(
     mdm_tools::chosen::forget(dir, Helper::GalleryDl).unwrap();
     std::fs::remove_file(&own.exe).unwrap();
     assert_eq!(gallery::installed(dir), without_own.then_some(system));
+}
+
+/// A picked yt-dlp, `exe`, whose kept version is too old for MDM: passed over for MDM's `own` while
+/// it still answers so, and used once the person has updated it in place (`yt-dlp -U`), its new
+/// version kept.
+#[cfg(unix)]
+fn updated_in_place(dir: &std::path::Path, exe: &std::path::Path, own: &mdm_tools::Installed) {
+    use std::time::{Duration, SystemTime};
+
+    use mdm_tools::chosen::{Helper, chosen};
+    let kept = dir.join("programs.json");
+    // The program says `version`, its file's time `age` seconds ago.
+    let says = |version: &str, age: u64| {
+        std::fs::write(exe, format!("#!/bin/sh\necho {version}\n")).unwrap();
+        let file = std::fs::File::options().write(true).open(exe).unwrap();
+        file.set_modified(SystemTime::now() - Duration::from_secs(age))
+            .unwrap();
+    };
+    says("2022.11.11", 100);
+    std::fs::write(
+        &kept,
+        serde_json::json!({"yt-dlp": {"version": "2022.11.11", "exe": exe}}).to_string(),
+    )
+    .unwrap();
+    assert_eq!(mdm_tools::installed(dir).as_ref(), Some(own));
+    assert_eq!(
+        chosen(dir, Helper::YtDlp).unwrap().version,
+        "2022.11.11",
+        "the choice stays, for Helpers to say it is too old"
+    );
+
+    says("2026.12.12", 10);
+    let now = mdm_tools::installed(dir).unwrap();
+    assert_eq!((now.version.as_str(), &*now.exe), ("2026.12.12", exe));
+    let text = std::fs::read_to_string(&kept).unwrap();
+    assert!(
+        text.contains("2026.12.12"),
+        "the new version is kept: {text}"
+    );
 }
 
 /// The ancient yt-dlp picked in Helpers ("Use another program..."): refused, saying which release

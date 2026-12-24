@@ -114,9 +114,49 @@ pub fn forget_runtime(dir: &Path) -> Result<(), Error> {
     Ok(())
 }
 
-/// The program the person chose for `h`, if any and still there.
+/// The program the person chose for `h`, if any and still there. The version is the one it said
+/// when it was chosen; when that one is too old for MDM ([`too_old`]) it is asked again, as the
+/// person may have updated it in place since (`yt-dlp -U`), and the answer kept. A program that
+/// may be asked: never on the window's thread.
 pub fn chosen(dir: &Path, h: Helper) -> Option<Installed> {
-    slot(&mut read(dir), h).take().filter(|i| i.exe.is_file())
+    let mine = slot(&mut read(dir), h).take().filter(|i| i.exe.is_file())?;
+    if !too_old(h, &mine.version) {
+        return Some(mine);
+    }
+    let version = asked_again(h, &mine.exe).unwrap_or_else(|| mine.version.clone());
+    let now = Installed { version, ..mine };
+    let mut p = read(dir);
+    // Not when another program was chosen meanwhile.
+    if let Some(kept) = slot(&mut p, h)
+        && kept.exe == now.exe
+        && kept.version != now.version
+    {
+        kept.version.clone_from(&now.version);
+        if let Err(e) = write(dir, &p) {
+            tracing::warn!("{}'s new version could not be kept: {e}", h.name());
+        }
+    }
+    Some(now)
+}
+
+/// The version `exe` says now, None when it doesn't answer as `h`. Asked once for each of its
+/// files (their time and length), as it may stay too old and be looked for often.
+fn asked_again(h: Helper, exe: &Path) -> Option<String> {
+    type File = (std::path::PathBuf, Option<std::time::SystemTime>, u64);
+    static SAID: std::sync::Mutex<Vec<(File, Option<String>)>> = std::sync::Mutex::new(Vec::new());
+    let file = |m: std::fs::Metadata| (exe.to_owned(), m.modified().ok(), m.len());
+    let file = std::fs::metadata(exe).ok().map(file)?;
+    // Held while the program answers: a second reader waits for that answer.
+    let mut said = SAID
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some((_, version)) = said.iter().find(|(f, _)| *f == file) {
+        return version.clone();
+    }
+    let version = version_of(h, exe).ok();
+    said.retain(|((path, ..), _)| path != exe);
+    said.push((file, version.clone()));
+    version
 }
 
 /// The oldest release of `h` MDM can drive; None for ffmpeg, whose builds don't all say a release.
@@ -319,7 +359,16 @@ mod tests {
         for old in ["2021.12.27", "2022.05.18", "2023.02.17"] {
             assert_ne!(pick(old).as_deref(), Some(old), "used all the same");
         }
-        for fine in ["2023.03.03", "2023.03.04", "2026.12.12", "git-0f1e2d"] {
+        // The last three aren't a release's date (a build of one's own): taken.
+        for fine in [
+            "2023.03.03",
+            "2023.03.04",
+            "2023.03.04.1",
+            "2026.12.12",
+            "git-0f1e2d",
+            "1.2.3",
+            "2022.13.01",
+        ] {
             assert_eq!(pick(fine).as_deref(), Some(fine));
         }
     }

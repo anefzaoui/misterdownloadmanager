@@ -436,19 +436,18 @@ pub fn sum_for(sums: &str, name: &str) -> Option<[u8; 32]> {
 }
 
 /// The oldest yt-dlp MDM can drive: the first release that knows every option MDM passes (each
-/// release's `options.py` read, 2026-12-24). `--no-update`, on every run, came in 2022.06.22 and
-/// `--break-match-filters`, on every run through a proxy, in 2023.03.03; an older one ends at once
-/// with "no such option". (The JavaScript runtime's options are passed only to one that has them.)
+/// release's `options.py` read, 2026-12-24); an older one ends at once with "no such option".
+/// `--no-update`, on every run, came in 2022.06.22; `--break-match-filters`, passed only when a
+/// network adapter is chosen, in 2023.03.03. The later one is the limit for everybody, on purpose:
+/// a release that works until an adapter is chosen would then stop every video. (The JavaScript
+/// runtime's options are passed only to one that has them.)
 pub const OLDEST_YTDLP: &str = "2023.03.03";
 
 /// Whether a yt-dlp of `version` (its release's date) is older than [`OLDEST_YTDLP`]. One that
-/// can't be read as a date isn't.
+/// isn't a date (a fork's `1.2.3`) isn't.
 pub(crate) fn ytdlp_too_old(version: &str) -> bool {
-    let dated = version
-        .split('.')
-        .take(3)
-        .filter(|p| p.parse::<u64>().is_ok());
-    dated.count() == 3 && newer(OLDEST_YTDLP, version)
+    let parts: Option<Vec<u64>> = version.split('.').take(3).map(|p| p.parse().ok()).collect();
+    matches!(parts.as_deref(), Some([(2000..), 1..=12, 1..=31])) && newer(OLDEST_YTDLP, version)
 }
 
 /// The yt-dlp to use: the person's own (`chosen`), unless it is too old for MDM
