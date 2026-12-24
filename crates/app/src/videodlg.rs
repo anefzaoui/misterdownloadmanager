@@ -4399,8 +4399,12 @@ pub(crate) fn choice_size(c: &Choice) -> (String, String) {
 /// A sound language's name (#1961): in its own words, then in English when they differ and the
 /// interface isn't in that language ("Deutsch · German", "हिन्दी · Hindi", "English"); the
 /// original marked, and an audio description said. A code MDM's table of languages doesn't know
-/// is shown as it is.
+/// is shown as it is; the original in a language the site doesn't name is only said to be that.
 pub(crate) fn sound_language_name(code: &str, original: bool) -> String {
+    if code == mdm_tools::resolve::UNNAMED {
+        // i18n: in Download video's Sound list and the browser's video menu: the video's own sound, whose language the site doesn't say, above the dubbed ones, named by their language
+        return crate::i18n::t("Original sound").to_owned();
+    }
     let lower = code.trim().to_ascii_lowercase();
     // YouTube's audio description is its language's code with `-desc`.
     let (lang, described) = match lower.strip_suffix("-desc") {
@@ -6509,6 +6513,11 @@ mod tests {
         assert_eq!(sound_language_name("iw", false), "עברית · Hebrew");
         assert_eq!(sound_language_name("zh", false), "简体中文 · Chinese");
         assert_eq!(sound_language_name("xx-yy", false), "xx-yy");
+        // The original, its language not said (Facebook beside its dubs).
+        assert_eq!(
+            sound_language_name(mdm_tools::resolve::UNNAMED, true),
+            "Original sound"
+        );
         // Every language Options offers has a name.
         let offered = sound_language_choices("");
         assert!(offered.len() >= 31);
