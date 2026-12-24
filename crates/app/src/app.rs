@@ -22829,6 +22829,7 @@ impl App {
             p.tray = tray;
             p.minimize_to_tray = self.settings.minimize_to_tray;
             p.main_shown = !self.hidden;
+            p.follow_complete(self.settings.show_complete);
             // Hidden: not shown (its window is gone) until the tray or the list brings it back.
             if p.hidden && tray {
                 continue;
@@ -33112,6 +33113,83 @@ mod torrent_save_file_tests {
         assert!(app.torrent_dlg.is_some());
         assert!(app.file_infos.is_empty());
         app.torrent_dlg = None;
+    }
+}
+
+/// #3713: "Show download complete dialog" in a download's progress window decides for that
+/// download; Options' setting is only where it starts.
+#[cfg(test)]
+mod complete_tick_tests {
+    use super::*;
+
+    /// Download 1 finishes with Options' setting `setting`, after the tick was set to `tick` in
+    /// its progress window (none: left as it opened) and Options' setting then changed to
+    /// `later`; `group`: it was added together with others. Whether Download complete opens.
+    fn opens(setting: bool, tick: Option<bool>, later: bool, group: bool) -> bool {
+        let rt = TestRuntime::running(1);
+        let dir = tempfile::tempdir().unwrap();
+        let mut item = Item::new(
+            1,
+            "http://127.0.0.1:9/file.bin".parse().unwrap(),
+            dir.path().join("file.bin"),
+            Category::General,
+        );
+        item.status = Status::Complete;
+        let loaded = store::Loaded {
+            next_id: 100,
+            items: vec![item],
+            columns: None,
+            settings: Settings {
+                show_complete: setting,
+                ..Settings::default()
+            },
+            queues: Vec::new(),
+        };
+        let mut app = TestApp::on(&rt, loaded, crate::Start::Shown);
+        app.progress.push(Progress::new(1, setting));
+        if let Some(on) = tick {
+            app.progress[0].pick_complete(on);
+        }
+        app.settings.show_complete = later;
+        if group {
+            app.group_finished.insert(1);
+        }
+        app.close_finished(1, &[]);
+        assert!(app.progress.is_empty(), "its progress window closes");
+        app.complete.iter().any(|c| c.id == 1)
+    }
+
+    #[test]
+    fn the_downloads_own_tick_decides() {
+        for setting in [true, false] {
+            for tick in [true, false] {
+                assert_eq!(
+                    opens(setting, Some(tick), setting, false),
+                    tick,
+                    "Options {setting}, ticked {tick}"
+                );
+            }
+            assert_eq!(opens(setting, None, setting, false), setting);
+        }
+    }
+
+    /// Options' setting changed while it downloads ("Don't show this dialog again" in another
+    /// one's window): a window left as it opened goes with it, a chosen tick stays.
+    #[test]
+    fn a_window_left_alone_follows_options() {
+        for (setting, later) in [(true, false), (false, true)] {
+            assert_eq!(opens(setting, None, later, false), later);
+            assert_eq!(opens(setting, Some(setting), later, false), setting);
+        }
+    }
+
+    /// One of several added together (#766): the summary speaks for it, and with Options'
+    /// setting off, when there is no summary, its own tick does.
+    #[test]
+    fn a_groups_download_ticked_without_a_summary_shows_its_own() {
+        assert!(!opens(true, Some(true), true, true), "the summary's");
+        assert!(opens(false, Some(true), false, true));
+        assert!(!opens(false, None, false, true));
     }
 }
 
