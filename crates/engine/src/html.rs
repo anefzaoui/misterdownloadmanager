@@ -267,7 +267,11 @@ pub fn declared_videos(page: &str, at: &Url) -> DeclaredVideos {
         matches!(url.scheme(), "http" | "https").then_some(url)
     };
     let mut out = DeclaredVideos::default();
-    for block in json_ld_blocks(page) {
+    if let Some(code) = threads_post(at) {
+        out.json_ld = threads_videos(page, &code, address);
+        return out;
+    }
+    for block in script_blocks(page, "application/ld+json") {
         let Ok(value) = serde_json::from_str::<Value>(block.trim()) else {
             continue;
         };
@@ -358,6 +362,92 @@ pub fn declared_videos(page: &str, at: &Url) -> DeclaredVideos {
     out
 }
 
+/// The code of the Threads post `url` is the page of (`threads.com/@user/post/<code>`,
+/// `threads.com/t/<code>`; `threads.net`, its first address, too); None for any other address.
+pub fn threads_post(url: &Url) -> Option<String> {
+    let host = url.host_str()?.to_ascii_lowercase();
+    let site = host.strip_prefix("www.").unwrap_or(&host);
+    if !matches!(url.scheme(), "http" | "https") || !matches!(site, "threads.com" | "threads.net") {
+        return None;
+    }
+    let segs: Vec<&str> = url.path_segments()?.filter(|s| !s.is_empty()).collect();
+    let code = match segs.as_slice() {
+        [user, "post", code, ..] if user.starts_with('@') => code,
+        ["t", code] => code,
+        _ => return None,
+    };
+    code.chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+        .then(|| (*code).to_owned())
+}
+
+/// The videos of Threads' post `code` on its page (#2730). The page declares none (its `og:`
+/// tags are of a picture) and yt-dlp has no reader for Threads: the post is in the JSON the page
+/// draws itself from, beside other people's posts, which aren't what the address asks for. Each
+/// video in its best quality (Threads lists it first), a post of several pictures and videos
+/// with each of its videos; named by the post's text, else by who wrote it.
+fn threads_videos(
+    page: &str,
+    code: &str,
+    address: impl Fn(&str) -> Option<Url>,
+) -> Vec<DeclaredVideo> {
+    let posts: Vec<Value> = script_blocks(page, "application/json")
+        .into_iter()
+        .filter(|b| b.contains(code) && b.contains("video_versions"))
+        .filter_map(|b| serde_json::from_str(b.trim()).ok())
+        .collect();
+    let Some(post) = posts.iter().find_map(|v| post_with_video(v, code)) else {
+        return Vec::new();
+    };
+    let said = |v: Option<&Value>| v.and_then(Value::as_str).and_then(text);
+    let name = said(post.get("caption").and_then(|c| c.get("text"))).or_else(|| {
+        said(post.get("user").and_then(|u| u.get("username"))).map(|u| format!("Threads - {u}"))
+    });
+    let mut out = Vec::new();
+    for v in media_of(post) {
+        let best = v
+            .get("video_versions")
+            .and_then(Value::as_array)
+            .and_then(|l| l.iter().find_map(|v| address(v.get("url")?.as_str()?)));
+        if let Some(url) = best {
+            push(&mut out, url, name.clone(), false);
+        }
+    }
+    out
+}
+
+/// A Threads post's own picture or video, or each of those of a post of several.
+fn media_of(post: &Node) -> Vec<&Node> {
+    match post.get("carousel_media").and_then(Value::as_array) {
+        Some(several) if !several.is_empty() => {
+            several.iter().filter_map(Value::as_object).collect()
+        }
+        _ => vec![post],
+    }
+}
+
+/// The post `code` in `v`, Threads' JSON, where it comes with a video (it can be named without
+/// its media elsewhere in it).
+fn post_with_video<'a>(v: &'a Value, code: &str) -> Option<&'a Node> {
+    match v {
+        Value::Array(a) => a.iter().find_map(|v| post_with_video(v, code)),
+        Value::Object(o) => {
+            let with_video = |m: &&Node| {
+                m.get("video_versions")
+                    .and_then(Value::as_array)
+                    .is_some_and(|l| !l.is_empty())
+            };
+            if o.get("code").and_then(Value::as_str) == Some(code)
+                && media_of(o).iter().any(with_video)
+            {
+                return Some(o);
+            }
+            o.values().find_map(|v| post_with_video(v, code))
+        }
+        _ => None,
+    }
+}
+
 /// `address` added to `list` unless it is there already (then marked main if this one is).
 fn push(list: &mut Vec<DeclaredVideo>, address: Url, name: Option<String>, main: bool) {
     match list.iter_mut().find(|v| v.address == address) {
@@ -431,10 +521,10 @@ fn video_objects<'a>(v: &'a Value, main: bool, out: &mut Vec<(&'a Node, bool)>) 
     }
 }
 
-/// The insides of `page`'s `<script type="application/ld+json">` elements, outside comments.
+/// The insides of `page`'s `<script>` elements of type `kind`, outside comments.
 /// A script's body is skipped as it is read: a `<script` inside one (a template, a JS string)
 /// is text, not an element, and holds no declaration of the page's.
-fn json_ld_blocks(page: &str) -> Vec<&str> {
+fn script_blocks<'a>(page: &'a str, kind: &str) -> Vec<&'a str> {
     // ASCII lowercasing keeps every byte offset.
     let lower = page.to_ascii_lowercase();
     let comments = comment_spans(&lower);
@@ -450,13 +540,13 @@ fn json_ld_blocks(page: &str) -> Vec<&str> {
             .find("</script")
             .map_or(page.len(), |e| from + e);
         after = (to + "</script".len()).min(page.len());
-        let json_ld = attribute(tag, "type").is_some_and(|t| {
+        let wanted = attribute(tag, "type").is_some_and(|t| {
             decode(&t)
                 .split(';')
                 .next()
-                .is_some_and(|t| t.trim().eq_ignore_ascii_case("application/ld+json"))
+                .is_some_and(|t| t.trim().eq_ignore_ascii_case(kind))
         });
-        if json_ld {
+        if wanted {
             out.push(&page[from..to]);
         }
     }
@@ -566,6 +656,89 @@ fn strip_tags(html: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_threads_posts_address_names_it() {
+        let code = |s: &str| threads_post(&s.parse().unwrap());
+        for post in [
+            "https://www.threads.com/@someone/post/DHV7vTivqWD",
+            "https://www.threads.net/@someone/post/DHV7vTivqWD/?xmt=abc",
+            "https://threads.com/@some.one/post/DHV7vTivqWD/media",
+            "https://www.threads.com/t/DHV7vTivqWD/",
+        ] {
+            assert_eq!(code(post).as_deref(), Some("DHV7vTivqWD"), "{post}");
+        }
+        for other in [
+            "https://www.threads.com/",
+            "https://www.threads.com/@someone",
+            "https://www.threads.com/@someone/replies",
+            "https://www.threads.com/search?q=post",
+            "https://www.threads.com/t/",
+            "https://threads.example/@someone/post/DHV7vTivqWD",
+        ] {
+            assert_eq!(code(other), None, "{other}");
+        }
+    }
+
+    /// Threads' page as it comes (2026-12-24), cut down: `og:` tags of a picture, the post in one
+    /// script's JSON, other people's posts with videos in another's.
+    fn threads_page(post: &str) -> String {
+        format!(
+            r#"<html><head><meta property="og:type" content="article" />
+            <meta property="og:title" content="Someone (&#064;someone) on Threads" />
+            <meta property="og:image" content="https://cdn.example/p.jpg" /></head><body>
+            <script type="application/json" data-sjs>{{"require":[["Handle","x",null,[{{"code":"OTHER1","video_versions":[{{"type":101,"url":"https:\/\/cdn.example\/other.mp4"}}]}}]]]}}</script>
+            <script type="application/json" data-sjs>{{"require":[["Name",{{"code":"POST1"}}]],"result":{{"data":{{"media":{post}}}}}}}</script>
+            <script>var t = '{{"code":"POST1","video_versions":[]}}';</script></body></html>"#
+        )
+    }
+
+    #[test]
+    fn a_threads_page_gives_the_posts_own_video() {
+        let at: Url = "https://www.threads.com/@someone/post/POST1"
+            .parse()
+            .unwrap();
+        let found = |post: &str| {
+            let videos = declared_videos(&threads_page(post), &at);
+            videos
+                .main()
+                .map(|v| (v.address.to_string(), v.name.clone().unwrap_or_default()))
+        };
+        let versions = |n: &str| {
+            format!(
+                r#""video_versions":[{{"type":101,"url":"https:\/\/cdn.example\/{n}.mp4?oe=1&oh=2"}},{{"type":102,"url":"https:\/\/cdn.example\/{n}-small.mp4"}}]"#
+            )
+        };
+        let one = versions("one");
+        assert_eq!(
+            found(&format!(
+                r#"{{"code":"POST1","caption":{{"text":"A llama\n runs"}},"user":{{"username":"someone"}},"carousel_media":null,{one}}}"#
+            )),
+            Some((
+                "https://cdn.example/one.mp4?oe=1&oh=2".to_owned(),
+                "A llama runs".to_owned()
+            ))
+        );
+        // No text: named by its writer. A video among pictures is the post's.
+        assert_eq!(
+            found(&format!(
+                r#"{{"code":"POST1","caption":null,"user":{{"username":"someone"}},"video_versions":[],"carousel_media":[{{"code":"A","video_versions":null}},{{"code":"B",{one}}}]}}"#
+            )),
+            Some((
+                "https://cdn.example/one.mp4?oe=1&oh=2".to_owned(),
+                "Threads - someone".to_owned()
+            ))
+        );
+        // Several videos: none is the one asked for. No video: another post's isn't taken.
+        let two = versions("two");
+        assert_eq!(
+            found(&format!(
+                r#"{{"code":"POST1","carousel_media":[{{{one}}},{{{two}}}]}}"#
+            )),
+            None
+        );
+        assert_eq!(found(r#"{"code":"POST1","video_versions":null}"#), None);
+    }
 
     #[test]
     fn attributes_are_read_in_order() {

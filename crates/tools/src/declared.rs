@@ -18,6 +18,9 @@ use crate::resolve::{self, Looked};
 /// How long reading the page for its declared video may take.
 const PAGE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 
+/// What a browser says it takes when it opens a page.
+const PAGE_ACCEPT: &str = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
+
 /// The video a page declares, as MDM looks it up and downloads it: what a download's item keeps
 /// as its address (with the page as its Referer), so it is the one looked up again when the
 /// download starts.
@@ -129,7 +132,7 @@ pub fn chosen(videos: &mdm_engine::DeclaredVideos, page: &Url) -> Option<Declare
 /// (`reader`: Options' proxy, DNS and network adapter, as MDM's own requests) and the video it
 /// declares ([`chosen`]) is looked up in its place ([`settle`]). The page declaring nothing
 /// clearly, its own look-up stands. A known video site's address (`pages::is_video_page`) is
-/// never read.
+/// never read, but a Threads post's, which yt-dlp has no reader for.
 pub fn look_up(
     exe: &std::path::Path,
     page: &str,
@@ -143,7 +146,7 @@ pub fn look_up(
     let Some(url) = Url::parse(page)
         .ok()
         .filter(|u| matches!(u.scheme(), "http" | "https"))
-        .filter(|u| !crate::pages::is_video_page(u))
+        .filter(|u| !crate::pages::is_video_page(u) || mdm_engine::threads_post(u).is_some())
     else {
         return first.map(|(l, o)| (l, o, None));
     };
@@ -219,16 +222,33 @@ fn settle(
     }
 }
 
-/// The video the page at `url` declares, read with the browser's Referer, User-Agent and Cookie
-/// header for it; none when the page can't be read or declares none clearly.
-fn read(url: &Url, browser: &FromBrowser, reader: &crate::streams::Engine) -> Option<Declared> {
-    use reqwest::header::{COOKIE, HeaderMap, HeaderValue, REFERER};
+/// What the page at `url` is asked with: the browser's Referer and Cookie header for it, and for
+/// a Threads post what a browser opening it sends, without which its page comes without the post.
+fn page_headers(url: &Url, browser: &FromBrowser) -> reqwest::header::HeaderMap {
+    use reqwest::header::{ACCEPT, COOKIE, HeaderMap, HeaderValue, REFERER};
     let mut headers = HeaderMap::new();
+    if mdm_engine::threads_post(url).is_some() {
+        headers.insert(ACCEPT, HeaderValue::from_static(PAGE_ACCEPT));
+        for (name, value) in [
+            ("sec-fetch-dest", "document"),
+            ("sec-fetch-mode", "navigate"),
+            ("sec-fetch-site", "none"),
+        ] {
+            headers.insert(name, HeaderValue::from_static(value));
+        }
+    }
     for (name, value) in [(REFERER, &browser.referer), (COOKIE, &browser.cookies)] {
         if let Some(v) = value.as_deref().and_then(|v| HeaderValue::from_str(v).ok()) {
             headers.insert(name, v);
         }
     }
+    headers
+}
+
+/// The video the page at `url` declares, read with the browser's Referer, User-Agent and Cookie
+/// header for it; none when the page can't be read or declares none clearly.
+fn read(url: &Url, browser: &FromBrowser, reader: &crate::streams::Engine) -> Option<Declared> {
+    let headers = page_headers(url, browser);
     let mut opts = reader.opts.clone();
     if let Some(agent) = browser
         .user_agent
@@ -401,6 +421,31 @@ mod tests {
 
     fn url(s: &str) -> Url {
         Url::parse(s).unwrap()
+    }
+
+    /// A Threads post (#2730): a video page Download video looks up, which MDM reads itself, asked
+    /// as a browser opening it asks; another page is asked as before.
+    #[test]
+    fn a_threads_post_is_read_as_a_browser_opens_it() {
+        let cookies = FromBrowser {
+            cookies: Some("a=1".into()),
+            ..Default::default()
+        };
+        for post in [
+            "https://www.threads.com/@someone/post/DHV7vTivqWD",
+            "https://www.threads.net/t/DHV7vTivqWD",
+        ] {
+            let post = url(post);
+            assert!(crate::pages::is_video_page(&post), "{post}");
+            let sent = page_headers(&post, &cookies);
+            let said = |k: &str| sent.get(k).and_then(|v| v.to_str().ok());
+            assert_eq!(said("accept"), Some(PAGE_ACCEPT));
+            assert_eq!(said("sec-fetch-mode"), Some("navigate"));
+            assert_eq!(said("sec-fetch-dest"), Some("document"));
+            assert_eq!(said("cookie"), Some("a=1"));
+        }
+        let other = page_headers(&url("https://films.example/film/1"), &cookies);
+        assert_eq!(other.len(), 1, "{other:?}");
     }
 
     fn named(title: &str, page: &str) -> String {
