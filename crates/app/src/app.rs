@@ -23603,6 +23603,8 @@ impl App {
         self.dialogs(&ctx);
         crate::crash::frame_end();
         crate::renderer::frame_done(&ctx);
+        #[cfg(windows)]
+        crate::crash::show_begin();
     }
 }
 
@@ -23762,6 +23764,9 @@ impl App {
     /// are written. `deadline`: the session's end, which can't wait for a disk that holds its
     /// writes; an Exit waits for the list however long it takes.
     fn finish(&mut self, deadline: Option<Instant>) {
+        // The closing frame's own stretch: the saves below aren't a driver that hangs.
+        #[cfg(windows)]
+        crate::crash::show_end();
         let began = Instant::now();
         // aria2's programs get no answer from a quitting MDM (their port is free at once).
         if let Some(s) = &self.aria2_server {

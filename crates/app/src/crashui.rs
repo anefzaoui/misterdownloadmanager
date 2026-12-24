@@ -34,6 +34,23 @@ const CLIENT: [f32; 2] = [620.0, 540.0];
 const RIGHT: f32 = CLIENT[0] - 16.0;
 const INNER: f32 = CLIENT[0] - 32.0;
 
+/// The monitor's events, passed on to the window; a window of MDM's that answers again is heard
+/// here, as the event arrives, not at the report window's next pass: after a graphics reset MDM
+/// starts again at once, and reads which ways of drawing failed (#2729).
+fn watch_recovery(events: Receiver<Event>) -> Receiver<Event> {
+    let (tx, rx) = channel();
+    std::thread::spawn(move || {
+        while let Ok(e) = events.recv() {
+            if matches!(e, Event::Recovered) {
+                crate::renderer::freeze_over();
+            }
+            // The window may be gone already: what comes next is still heard.
+            let _ = tx.send(e);
+        }
+    });
+    rx
+}
+
 pub fn monitor_main(m: MonitorArgs) -> eframe::Result {
     mdm_crash::logs::init(&m.data, mdm_crash::logs::MONITOR);
     tracing::info!(
@@ -101,6 +118,7 @@ pub fn monitor_main(m: MonitorArgs) -> eframe::Result {
         }
     };
     tracing::warn!("crash monitor: {} report", kind.word());
+    let rx = watch_recovery(rx);
 
     // The window speaks MDM's language and follows its theme. The language first: the title
     // below is translated before the window exists, and Windows' caption is found by it
@@ -442,7 +460,8 @@ fn prepare(job: &Job, shared: Arc<Mutex<Shared>>, ctx: egui::Context) {
 /// Direct3D 12 drew on a graphics card (#847, #3345, #3292): remembered, so the app's next start
 /// draws another way (renderer.rs; Windows only). Read from the stack's modules, which need no
 /// symbols, except a wait of wgpu's for the card ([`crate::renderer::d3d_wait_frame`]), known by
-/// its function's name once the symbols are there. Whether it was remembered.
+/// its function's name once the symbols are there. A freeze that ended by itself is forgiven once
+/// ([`crate::renderer::freeze_over`]). Whether it was dealt with: not to be counted again.
 fn note_gl_failure(made: &Made) -> bool {
     // Off-screen test copies: the app's own stall (MDM_TEST_GL_STALL=1) or, in a debug build,
     // crash (MDM_TEST_GL_CRASH=1) stands for a driver's.
@@ -457,7 +476,7 @@ fn note_gl_failure(made: &Made) -> bool {
         .is_some_and(|s| crate::renderer::drew_with_llvmpipe(&s.renderer));
     match gl_failure(made, stall, crash) {
         Some(DriverFailure::Froze(module, seconds)) => {
-            crate::renderer::remember_gl_froze(&module, seconds, llvmpipe)
+            crate::renderer::remember_gl_froze(&module, seconds, llvmpipe, made.notes.recovered)
         }
         Some(DriverFailure::Crashed(module)) => {
             crate::renderer::remember_gl_crashed(&module, llvmpipe)
@@ -465,7 +484,7 @@ fn note_gl_failure(made: &Made) -> bool {
         // The same for Direct3D 12 on a graphics card: OpenGL draws from the next start.
         None => match d3d_failure(made, crate::renderer::software_card_testing()) {
             Some(DriverFailure::Froze(place, seconds)) => {
-                crate::renderer::remember_d3d_froze(&place, seconds)
+                crate::renderer::remember_d3d_froze(&place, seconds, made.notes.recovered)
             }
             Some(DriverFailure::Crashed(module)) => crate::renderer::remember_d3d_crashed(&module),
             None => return false,

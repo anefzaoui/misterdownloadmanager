@@ -11331,6 +11331,84 @@ pub fn cli_console(launcher: Option<u32>) {
     }
 }
 
+thread_local! {
+    /// This thread's window for [`when_back_in_the_loop`]'s messages (null: it couldn't be made),
+    /// and what to call.
+    static LOOP_WINDOW: std::cell::OnceCell<HWND> = const { std::cell::OnceCell::new() };
+    static BACK_IN_LOOP: std::cell::Cell<Option<fn()>> = const { std::cell::Cell::new(None) };
+}
+
+/// Calls `then` on this thread once it is back in its message loop: a message posted to a window
+/// of its own nobody sees, which only that loop (or a menu's or a move's, inside it) hands out.
+/// False when it can't be posted: `then` isn't called.
+pub fn when_back_in_the_loop(then: fn()) -> bool {
+    use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        CreateWindowExW, DefWindowProcW, HWND_MESSAGE, PostMessageW, RegisterClassW, WM_APP,
+        WNDCLASSW,
+    };
+    unsafe extern "system" fn proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+        if msg == WM_APP {
+            if let Some(then) = BACK_IN_LOOP.with(|t| t.get()) {
+                then();
+            }
+            return 0;
+        }
+        // SAFETY: the system's own handling of its messages.
+        unsafe { DefWindowProcW(hwnd, msg, w, l) }
+    }
+    let hwnd = LOOP_WINDOW.with(|w| {
+        *w.get_or_init(|| {
+            let class: Vec<u16> = "mdm-back-in-loop\0".encode_utf16().collect();
+            // SAFETY: a class with our procedure (registering it again changes nothing) and a
+            // message-only window of this thread, kept until the thread ends.
+            unsafe {
+                let module = GetModuleHandleW(std::ptr::null());
+                let mut wc: WNDCLASSW = zeroed();
+                wc.lpfnWndProc = Some(proc);
+                wc.hInstance = module;
+                wc.lpszClassName = class.as_ptr();
+                RegisterClassW(&wc);
+                CreateWindowExW(
+                    0,
+                    class.as_ptr(),
+                    std::ptr::null(),
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    HWND_MESSAGE,
+                    std::ptr::null_mut(),
+                    module,
+                    std::ptr::null(),
+                )
+            }
+        })
+    });
+    if hwnd.is_null() {
+        return false;
+    }
+    BACK_IN_LOOP.with(|t| t.set(Some(then)));
+    // SAFETY: a message without pointers to our own window.
+    unsafe { PostMessageW(hwnd, WM_APP, 0, 0) != 0 }
+}
+
+/// This thread's waiting messages handed out, as its message loop does, for a test.
+#[cfg(test)]
+pub fn message_loop_for_test() {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        DispatchMessageW, MSG, PM_REMOVE, PeekMessageW,
+    };
+    // SAFETY: this thread's own messages, read into a local.
+    unsafe {
+        let mut msg: MSG = zeroed();
+        while PeekMessageW(&mut msg, std::ptr::null_mut(), 0, 0, PM_REMOVE) != 0 {
+            DispatchMessageW(&msg);
+        }
+    }
+}
+
 /// The OpenGL driver in its own words, for the log and the crash reports (#280): its renderer
 /// (the graphics card) and version, which on Windows carries the driver's build (Intel's
 /// "4.6.0 - Build 31.0.101.…", NVIDIA's "4.6.0 NVIDIA 5xx.xx"). Linux and macOS: unix.rs.
