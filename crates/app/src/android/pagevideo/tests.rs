@@ -399,6 +399,11 @@ fn a_host_the_page_never_used_gets_nothing_of_the_page() {
                     _ => break,
                 }
             }
+            // The engine tries a name's addresses before it asks (`localhost` has two): a
+            // connection it closes with nothing sent.
+            if head.is_empty() {
+                continue;
+            }
             let head = String::from_utf8_lossy(&head).to_ascii_lowercase();
             let body = if head.starts_with("get /master") {
                 format!(
