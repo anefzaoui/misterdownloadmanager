@@ -686,7 +686,7 @@ pub fn pick_time(h: u8, m: u8) -> Option<(u8, u8)> {
 /// The browser's bottom bar asked for another of MDM's pages, taken by the next frame.
 static SHOW_TAB: Mutex<Option<String>> = Mutex::new(None);
 
-/// MDM's page `name` (`downloads`, `queues`, `settings`) shown when its screen comes to the front.
+/// MDM's page `name` (`downloads`, `home`, `queues`, `settings`) shown when its screen comes to the front.
 pub fn show_tab(name: &str) {
     *SHOW_TAB
         .lock()

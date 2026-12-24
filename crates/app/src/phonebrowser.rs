@@ -167,7 +167,7 @@ pub fn act(what: Action) -> Result<(), String> {
     crate::android::browser_call(op, None, None).map(|_| ())
 }
 
-/// The browser's bottom bar chose another of MDM's pages (`downloads`, `queues`, `settings`):
+/// The browser's bottom bar chose another of MDM's pages (`downloads`, `home`, `queues`, `settings`):
 /// MDM's screen shows it as it comes to the front, the browser's tabs kept as they are.
 pub fn show_tab(name: &str) {
     crate::android::show_tab(name);

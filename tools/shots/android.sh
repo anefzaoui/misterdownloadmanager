@@ -177,6 +177,11 @@ click_n_load() {
   adb shell am start -n "$PKG/$ACTIVITY" --ez com.misterdownloadmanager.android.OPEN_BROWSER true \
     --es com.misterdownloadmanager.android.BROWSER_URL "$(device_arg "$LAB/clicknload")" > /dev/null
   wait_for 60 view_there "Click'n'Load, fetch" || fail "the browser didn't show the page with Click'n'Load buttons ($lang)"
+  # The browser with a page, its own bottom bar under it.
+  shot "$lang-light-browser-page"
+  night yes
+  shot "$lang-dark-browser-page"
+  night no
   tap_view "Click'n'Load"
   sleep 5
   shot "$lang-light-clicknload-asks"
