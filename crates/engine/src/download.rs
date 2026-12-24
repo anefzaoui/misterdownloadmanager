@@ -6438,6 +6438,9 @@ async fn read_up_to(
 pub(crate) const PAGE_LINKS_MAX: usize = 8 << 20;
 /// The most of a web page [`page_videos`] reads: what it declares is in its head, or near it.
 const PAGE_VIDEOS_MAX: usize = 2 << 20;
+/// Of a Threads post's page: its post is far into it, in JSON that says nothing when it is cut.
+/// One past this gives no video, as a page that has none.
+const THREADS_PAGE_MAX: usize = PAGE_LINKS_MAX;
 
 /// The web page at `url`, asked as a download's look asks (`get`: the user's proxy and agent,
 /// the redirects and waiting pages it follows), read up to `max` bytes, with the address it came
@@ -6488,14 +6491,19 @@ pub async fn page_links(
 
 /// The videos the web page at `url` declares its own (#1076: its JSON-LD, Open Graph and
 /// Twitter card, [`html::declared_videos`]), read as [`web_page`] reads it, up to
-/// `PAGE_VIDEOS_MAX`, against the address the page came from, which comes back too. An answer
-/// that isn't a web page declares none.
+/// `PAGE_VIDEOS_MAX` (a Threads post's, `THREADS_PAGE_MAX`), against the address the page came
+/// from, which comes back too. An answer that isn't a web page declares none.
 pub async fn page_videos(
     url: Url,
     headers: HeaderMap,
     opts: &Options,
 ) -> Result<(Url, html::DeclaredVideos), Error> {
-    let (at, page) = web_page(url, headers, opts, PAGE_VIDEOS_MAX).await?;
+    let max = if html::threads_post(&url).is_some() {
+        THREADS_PAGE_MAX
+    } else {
+        PAGE_VIDEOS_MAX
+    };
+    let (at, page) = web_page(url, headers, opts, max).await?;
     let videos = page
         .map(|p| html::declared_videos(&p, &at))
         .unwrap_or_default();
