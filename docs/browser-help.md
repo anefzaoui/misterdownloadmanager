@@ -127,10 +127,10 @@ An add-on loaded with **Load Temporary Add-on** (from `about:debugging`) is remo
 In a phone's browser (Firefox for Android, Quetta) the extension hands downloads to MDM's Android app,
 from the version after 0.6.1. How to connect the two: [The browser add-on, in Firefox and Quetta](android.md#add-on).
 
-- **The add-on says "Not connected yet".** In MDM, open **Settings → Browser add-on**, tap **Make a code**, copy it and paste it in the add-on. A code works for ten minutes and connects one browser; make a new one if MDM says it has run out.
+- **The add-on says "Not connected yet".** In MDM, open **Settings → Browser add-on**, tap **Make a code**, copy it and paste it in the add-on. A code works for ten minutes and connects one browser; make a new one if MDM says it has run out or was used. When MDM says the browser is connected, tap **Yes, it's connected** in the add-on: downloads stay in the browser until then.
 - **MDM doesn't open.** The browser asks before it opens another app: allow it. If you said no, open the add-on from the browser's menu and tap **Open in Mister Download Manager**. In Firefox, check that its setting for opening links in apps isn't **Never**.
 - **MDM says the add-on isn't connected.** The browser was disconnected in MDM, or MDM's data was cleared. In the add-on tap **Disconnect**, then connect it again with a new code.
-- **The add-on says it was sent, but MDM shows nothing.** Open the add-on and tap **Send again** beside the download, or **Download here** to let the browser do it. Check that the phone's clock is right: MDM takes no download sent more than ten minutes ago.
+- **The add-on says it was sent, but MDM shows nothing.** Open the add-on and tap **Send again** beside the download, or **Download here** to let the browser do it. MDM takes no download sent more than ten minutes ago, and says so.
 - **The browser keeps a download.** Those of private tabs, those a form sends, and file types MDM doesn't take by default stay in the browser.
 
 ## Linux: Flatpak and Snap browsers {#linux-sandbox}

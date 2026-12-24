@@ -843,7 +843,7 @@ sleep 3
 shot 10-addon-connected
 # The code connects one browser.
 addon_open "$(addon_link hello "$ADDON_CODE" Other "$ADDON_OTHER")"
-wait_for 20 addon_says "not taken (Again)" 1 || fail "one code connected a second browser"
+wait_for 20 addon_says "not taken (Used)" 1 || fail "one code connected a second browser"
 [ "$(addon_said "connected")" = 1 ] || fail "one code connected a second browser"
 
 echo "== a download from the add-on: asked about, then downloaded with its cookies"
@@ -859,10 +859,10 @@ wait_for 60 addon_done || { shot failed-addon; fail "Start download didn't downl
 sleep 2
 # The same link again, and after a restart: taken once.
 addon_open "$ADDON_LINK"
-wait_for 20 addon_says "not taken (Again)" 2 || fail "the same link was taken twice"
+wait_for 20 addon_says "not taken (Again)" 1 || fail "the same link was taken twice"
 adb shell am force-stop "$PKG"
 addon_open "$ADDON_LINK"
-wait_for 60 addon_says "not taken (Again)" 3 || fail "the same link was taken again after a restart"
+wait_for 60 addon_says "not taken (Again)" 2 || fail "the same link was taken again after a restart"
 addon_open "$(addon_link items "$ADDON_OTHER" "$(addon_item addon-2.bin)")"
 wait_for 20 addon_says "not taken (Unknown)" 3 || fail "another key's link was taken"
 [ "$(addon_said "1 to ask about")" = 1 ] || fail "a link was asked about twice"

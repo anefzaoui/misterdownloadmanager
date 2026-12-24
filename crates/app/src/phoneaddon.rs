@@ -39,10 +39,16 @@ fn code_card(ui: &mut Ui, code: &str) {
         groups[groups.len().min(4)..].join("-")
     });
     let inner = w - 4.0 * kit::dp::MARGIN;
-    let mut g = kit::layout(ui, &shown, font.clone(), t.on_surface, f32::INFINITY, 0);
+    // Laid out from its left in every language: `kit::layout` starts at the right in Arabic, and
+    // the code, placed by its left edge, would stand off the card.
+    let lay = |ui: &Ui, font: egui::FontId| {
+        let job = egui::text::LayoutJob::simple(shown.clone(), font, t.on_surface, f32::INFINITY);
+        ui.painter().layout_job(job)
+    };
+    let mut g = lay(ui, font.clone());
     if g.size().x > inner {
         font.size *= inner / g.size().x;
-        g = kit::layout(ui, &shown, font, t.on_surface, f32::INFINITY, 0);
+        g = lay(ui, font);
     }
     let size = g.size();
     let (r, resp) = ui.allocate_exact_size(egui::vec2(w, size.y + 40.0), egui::Sense::hover());
@@ -148,7 +154,7 @@ impl App {
         let copy = crate::i18n::t("Copy code");
         if button(ui, "copy", copy, Style::Primary, true) {
             kit::haptic();
-            crate::copy_text(ui.ctx(), code);
+            crate::copy_secret(ui.ctx(), code);
         }
         // i18n: the phone's Settings → Browser add-on: the button that throws the code shown away
         let cancel = crate::i18n::t("Cancel this code");

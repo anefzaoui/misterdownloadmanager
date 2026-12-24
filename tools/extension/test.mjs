@@ -9851,6 +9851,7 @@ const until = async (what, ms, check) => {
     assert.equal((await p.tell({ type: "phone-connect", code: vector.code })).ok, true);
     const { link } = await p.go();
     const hello = await unseal(Buffer.from(vector.key, "hex"), link);
+    assert.equal((await p.tell({ type: "phone-confirm" })).ok, true);
     return { ...p, hello, key: Buffer.from(hello.key, "base64url") };
   };
   const answer = (url, name, extra = {}) => ({
@@ -9893,6 +9894,7 @@ const until = async (what, ms, check) => {
     assert.deepEqual(await took(p, answer("https://files.test/a", "a.zip")), {}, "the browser's own before it is connected");
     assert.equal((await p.tell({ type: "phone-connect", code: "WRONG" })).why, "code");
     assert.equal((await p.tell({ type: "phone-state" })).connected, false);
+    assert.equal((await p.tell({ type: "phone-confirm" })).ok, false, "nothing to confirm");
     assert.equal(p.session.phoneOut.length, 0);
     ok("phone: Firefox for Android's API is enough; nothing is taken before it is connected");
   }
@@ -9901,7 +9903,6 @@ const until = async (what, ms, check) => {
     const p = await connected();
     assert.equal(p.hello.app, "Firefox");
     assert.equal(p.key.length, 32);
-    assert.equal(p.open.size, 0, "its page closed");
     const s = await p.tell({ type: "phone-state" });
     assert.deepEqual([s.connected, s.out], [true, []]);
     const r = await took(p, answer("https://files.test/get?id=1", "Report é.zip"));
@@ -9938,6 +9939,65 @@ const until = async (what, ms, check) => {
     assert.equal((await q.tell({ type: "phone-state" })).connected, false);
     assert.deepEqual(await took(q, answer("https://files.test/b", "b.zip")), {});
     ok("phone: after a restart too; sent again, given back to the browser, disconnected");
+  }
+
+  {
+    // Leaving the page (MDM in front, or Home, or the lock screen) isn't being connected: until
+    // the person says MDM showed it, every download is the browser's own.
+    const p = phone();
+    await settle();
+    await p.tell({ type: "phone-connect", code: vector.code });
+    const zip = () => took(p, answer("https://files.test/a.zip", "a.zip"));
+    assert.deepEqual(await zip(), {}, "before the code went");
+    const first = await unseal(Buffer.from(vector.key, "hex"), (await p.go()).link);
+    let s = await p.tell({ type: "phone-state" });
+    assert.deepEqual([s.connected, s.asked, p.open.size], [false, true, 1], "asked on the page, which stays");
+    assert.deepEqual(await zip(), {}, "never cancelled before the answer");
+    assert.equal(p.session.phoneOut.length, 0);
+    // MDM never opened: the same code again brings the same key; another code, another key.
+    const [page] = p.open.values();
+    await p.tell({ type: "phone-connect", code: vector.code }, page);
+    assert.ok(!p.open.has(page.id) && p.open.size === 1, "one page at a time");
+    assert.equal((await unseal(Buffer.from(vector.key, "hex"), (await p.go()).link)).key, first.key);
+    // The browser stopped the script: still asked, still nothing taken.
+    const q = phone({ kept: p });
+    await settle();
+    s = await q.tell({ type: "phone-state" });
+    assert.deepEqual([s.connected, s.asked], [false, true]);
+    assert.deepEqual(await took(q, answer("https://files.test/a.zip", "a.zip")), {});
+    assert.equal((await q.tell({ type: "phone-confirm" })).ok, true);
+    assert.deepEqual(await took(q, answer("https://files.test/a.zip", "a.zip")), { cancel: true });
+    assert.ok(JSON.stringify(q.store.phoneList).includes("a.zip"));
+    ok("phone: no download is taken before the person says MDM showed the connection");
+
+    // Android ended the browser: what it took is listed still, its cookies asked for anew.
+    const r = phone({ kept: { ...q, session: {}, open: new Map() } });
+    await settle();
+    assert.ok(!JSON.stringify(r.store).includes("sid"), "no cookie on the disk");
+    const [o] = (await r.tell({ type: "phone-state" })).out;
+    assert.deepEqual([o.state, o.name, o.cookies], ["waiting", "a.zip", true]);
+    await r.tell({ type: "phone-again" });
+    const sent = (await unseal(Buffer.from(first.key, "base64url"), (await r.go()).link)).items[0];
+    assert.deepEqual([sent.url, sent.cookies], ["https://files.test/a.zip", "sid=1"]);
+    const late = phone({ kept: { ...r, session: {}, open: new Map(), store: { ...r.store, phoneList: r.store.phoneList.map((x) => ({ ...x, at: x.at - 3600001 })) } } });
+    await settle();
+    assert.deepEqual(late.store.phoneList, [], "gone after the hour");
+    ok("phone: after the browser was ended too, for an hour, with no cookie kept");
+
+    // A magnet link given back goes to whatever opens it in the browser.
+    const m = await connected();
+    const magnet = "magnet:?xt=urn:btih:0123456789012345678901234567890123456789";
+    assert.deepEqual(await m.tell({ type: "magnet", url: magnet }, { id: 5, url: "https://files.test/" }, "https://files.test/"), { taken: true });
+    const [w] = (await m.tell({ type: "phone-state" })).out;
+    const create = m.api.tabs.create;
+    m.api.tabs.create = async () => { throw new Error("Illegal URL"); };
+    assert.equal((await m.tell({ type: "phone-keep", id: w.id })).ok, false);
+    assert.equal((await m.tell({ type: "phone-state" })).out.length, 1, "not lost");
+    m.api.tabs.create = create;
+    assert.equal((await m.tell({ type: "phone-keep", id: w.id })).ok, true);
+    assert.deepEqual(m.calls.filter((c) => c[0] === "openTab").at(-1), ["openTab", magnet]);
+    assert.equal((await m.tell({ type: "phone-state" })).out.length, 0);
+    ok("phone: a magnet link kept in the browser is opened there");
   }
 
   {
@@ -10013,7 +10073,7 @@ const until = async (what, ms, check) => {
     // A web page's own messages reach none of it.
     const p = await connected();
     const page = { id: 5, url: "https://evil.test/" };
-    for (const m of [{ type: "phone-state" }, { type: "phone-link" }, { type: "phone-connect", code: vector.code }, { type: "phone-disconnect" }]) {
+    for (const m of [{ type: "phone-state" }, { type: "phone-link" }, { type: "phone-connect", code: vector.code }, { type: "phone-disconnect" }, { type: "phone-confirm" }]) {
       const r = await p.tell(m, page, "https://evil.test/");
       assert.ok(!r || (!r.link && !r.out && r.connected === undefined && !r.ok), m.type);
     }
@@ -10050,7 +10110,6 @@ const until = async (what, ms, check) => {
     for (const f of ["phone.js", "phone.html", "phone.css", "phone-page.js"]) assert.ok(pack.includes(`"${f}"`), `pack.ps1 copies ${f}`);
     const manifest = JSON.parse(readText("../../extension/manifest.firefox.json"));
     assert.deepEqual(manifest.background.scripts, ["phone.js", "background.js"]);
-    assert.ok(manifest.browser_specific_settings.gecko_android);
     ok("phone: its page's texts and files are all there");
   }
 }

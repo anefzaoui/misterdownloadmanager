@@ -308,7 +308,9 @@ its type, or with a file name, still goes to Add link). What it does for a user:
   over a restart), checks every field as a stranger's and always asks. Both sides are held to
   `crates/remote/testdata/addon.json`. The connected browsers are in `addon/browsers.json`, apart
   from the settings. A listener on 127.0.0.1 would need MDM awake, and any app could reach it or
-  sit on its port first.
+  sit on its port first. A link that starts MDM waits until the data folder, the log and the
+  settings are there. The browser never learns whether MDM took a link, so the add-on takes no
+  download before the person confirms the connection.
 - **Click'n'Load** (`ClickNLoad.kt`, off until Settings → Link grabber turns it on; the full
   edition only, `edition::CLICK_N_LOAD`): a script at each document's start takes what a page
   posts to `127.0.0.1:9666/flash/add` and `/flash/addcrypted2` (a form, `fetch`,

@@ -329,7 +329,8 @@ pub trait Host: Send + Sync + 'static {
     fn status(&self, line: &str, stop: &str);
     /// The clipboard (Android's, only while the app is in front): `op` is `get` (its text, None
     /// when it holds none), `set` (`text` on it) or `changes` (a number that changes whenever a
-    /// new clip is copied, so the watch for copied links reads it only then).
+    /// new clip is copied, so the watch for copied links reads it only then), `secret` as `set`,
+    /// for a text Android shows no preview of.
     fn clipboard(&self, op: &str, text: Option<&str>) -> Result<Option<String>, String>;
     /// Android's picker, waiting for the person: `kind` is `folder` (its path on the shared
     /// storage) or `file` (a copy in the app's cache MDM can read); `dir`, where to start. None:
@@ -913,6 +914,12 @@ pub fn clipboard_write(text: &str) -> bool {
     host().is_some_and(|h| h.clipboard("set", Some(text)).is_ok())
 }
 
+/// [`clipboard_write`] for a text that shouldn't show in Android's preview of what was copied.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+pub fn clipboard_write_secret(text: &str) -> bool {
+    host().is_some_and(|h| h.clipboard("secret", Some(text)).is_ok())
+}
+
 /// A number that changes with each new clip ([`Host::clipboard`]'s `changes`), for the watch.
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
 pub fn clipboard_changes() -> Option<u64> {
@@ -1227,6 +1234,8 @@ pub fn run(
                 loaded,
                 crate::Start::Shown,
             )));
+            // Not before: `App::new` sets the language, `open_list` began the log.
+            addon_ready();
             // The queues that ran when the app last ended run on (#2515).
             lock(&app).resume_queues(&crate::interrupted::take_queues());
             // What the window does without a window: the queues, a download's end, the
@@ -1490,7 +1499,23 @@ pub fn file_given(path: &str) {
 
 /// What the browser add-on hands over (#2743; `MainActivity`: the sealed part of its link): each
 /// thing in it to the sheet that asks about it, through the same gate as every link ([`hand`]).
+/// The link that starts MDM comes while it is still starting: it waits ([`addon_ready`]).
 pub fn addon_given(sealed: &str) {
+    if let Some(sealed) = crate::addon::came(sealed) {
+        open_addon(&sealed);
+    }
+}
+
+/// The data folder, the log and the settings (the language) are there: what the add-on handed over
+/// before them is opened.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+fn addon_ready() {
+    for sealed in crate::addon::ready() {
+        open_addon(&sealed);
+    }
+}
+
+fn open_addon(sealed: &str) {
     let (commands, said) = crate::addon::take(sealed);
     for cmd in commands {
         hand(cmd);
@@ -2651,7 +2676,7 @@ mod tests {
             let mut clip = self.clip.lock().unwrap();
             match op {
                 "get" => Ok(clip.0.clone()),
-                "set" => {
+                "set" | "secret" => {
                     clip.0 = text.map(str::to_owned);
                     clip.1 += 1;
                     Ok(None)
@@ -2723,6 +2748,11 @@ mod tests {
         assert_eq!(*fake.awake.lock().unwrap(), None);
         assert!(to_back());
         assert_eq!(clipboard_read(), crate::clipboard::Read::NoText);
+        assert!(clipboard_write_secret("a code"));
+        assert_eq!(
+            clipboard_read(),
+            crate::clipboard::Read::Text("a code".into())
+        );
         let before = clipboard_changes();
         assert!(clipboard_write("https://example.com/a.zip"));
         assert_ne!(clipboard_changes(), before);

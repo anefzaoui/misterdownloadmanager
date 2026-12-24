@@ -13,6 +13,8 @@ const sending = new URLSearchParams(location.search).has("send");
 const firefox = Boolean(ext.runtime.getBrowserInfo);
 // Several downloads started together go in one link.
 const TOGETHER_MS = 400;
+// The browser may ask for this long about opening MDM, which takes nothing older (addon.rs FRESH).
+const ASKING_MS = 600000;
 
 document.documentElement.lang = ext.i18n.getUILanguage();
 document.documentElement.dir = t("@@bidi_dir") === "rtl" ? "rtl" : "ltr";
@@ -94,7 +96,8 @@ function showList(out) {
 }
 
 async function keep(id) {
-  await ask({ type: "phone-keep", id });
+  const r = await ask({ type: "phone-keep", id });
+  say(r.ok ? "" : t("phone_failed"));
   await show();
 }
 
@@ -106,7 +109,11 @@ async function show() {
   box.classList.add(!s.connected ? "bad" : s.paused ? "warn" : "ok");
   $("status-text").textContent = t(!s.connected ? "phone_not_connected" : s.paused ? "popup_conn_paused" : "phone_connected");
   const hello = waiting.some((o) => o.kind === "hello");
+  $("asked").hidden = !s.asked || hello;
   $("connect").hidden = s.connected || hello;
+  // The question first; under it, the way to try another code.
+  $("connect-title").textContent = t(s.asked ? "phone_new_code" : "phone_connect");
+  if (s.asked) $("none").hidden = true;
   $("settings").hidden = sending || !s.connected;
   $("take").checked = !s.paused;
   if (!sending) await showPage(Boolean(s.connected));
@@ -157,7 +164,7 @@ document.addEventListener("visibilitychange", async () => {
   }
   const held = going;
   going = null;
-  if (!held || Date.now() - held.at > 120000) return;
+  if (!held || Date.now() - held.at > ASKING_MS) return;
   const r = await ask({ type: "phone-left", ids: held.ids });
   more = Boolean(r.more);
 });
@@ -219,6 +226,12 @@ $("code-form").addEventListener("submit", async (e) => {
   } else {
     $("code").focus();
   }
+});
+$("asked-yes").addEventListener("click", async () => {
+  await ask({ type: "phone-confirm" });
+  // What waited meanwhile goes now.
+  if (sending) await start();
+  else await show();
 });
 // Return sends it, as in a field of one line.
 $("code").addEventListener("keydown", (e) => {

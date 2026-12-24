@@ -429,6 +429,21 @@ pub fn copy_text(ctx: &egui::Context, text: String) {
     }
 }
 
+/// [`copy_text`] for the phone's secrets (the browser add-on's code): marked as one for Android,
+/// which then shows no preview of it, and never logged.
+pub(crate) fn copy_secret(ctx: &egui::Context, text: String) {
+    clipboard::own_copy(&text);
+    #[cfg(target_os = "android")]
+    {
+        let _ = ctx;
+        let _ = android::clipboard_write_secret(&text);
+    }
+    #[cfg(not(target_os = "android"))]
+    if !offscreen() {
+        ctx.copy_text(text);
+    }
+}
+
 /// [`copy_text`] at once, outside a frame; whether the clipboard took it (off-screen: logged,
 /// and true).
 pub fn set_clipboard(text: &str) -> bool {

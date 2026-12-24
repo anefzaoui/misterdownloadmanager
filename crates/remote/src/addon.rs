@@ -8,7 +8,7 @@
 //! * Each hand-over is sealed (AES-256-GCM) with that browser's key: a web page, another add-on
 //!   or another app can't make one, and the browser that carries it can't read it.
 //! * Each is taken once, and only while it is fresh: a link Android gives MDM again (the app
-//!   reopened from the recent ones) or one kept by somebody does nothing.
+//!   reopened from the recent ones) or one kept by somebody adds nothing.
 //!
 //! `extension/phone.js` is the other half; `testdata/addon.json` is what both are tested against.
 
@@ -30,6 +30,10 @@ pub const CODE_LIFE: i64 = 600;
 const FRESH: i64 = 600;
 /// How far ahead its time may be (the clock set back between the two).
 const AHEAD: i64 = 300;
+/// How long a hand-over is remembered, and how many past those that could still be taken: one
+/// Android gives again days later is known, not told as a new one that came late.
+const REMEMBERED: i64 = 30 * 24 * 3600;
+const MAX_REMEMBERED: usize = 500;
 /// The most browsers connected at once.
 pub const MAX_BROWSERS: usize = 8;
 /// The longest sealed text read (Firefox cuts a link at 25,000 characters).
@@ -74,7 +78,7 @@ struct Code {
 struct Kept {
     browsers: Vec<Browser>,
     code: Option<Code>,
-    /// The hand-overs taken while they could still be fresh: nonce and time.
+    /// The hand-overs seen: nonce and time.
     taken: Vec<(String, i64)>,
 }
 
@@ -98,8 +102,10 @@ pub enum Said {
 pub enum Refused {
     /// Sealed by no browser connected here, or not a hand-over at all.
     Unknown,
-    /// Taken before.
+    /// Seen before.
     Again,
+    /// Its code connected a browser already.
+    Used,
     /// Too old (or its clock is wrong).
     Old,
     /// The code it was made with has run out.
@@ -300,23 +306,24 @@ impl Browsers {
             None => {
                 let c = self.kept.code.as_ref().ok_or(Refused::Unknown)?;
                 let text = unseal(&code_key(&c.seed), &bytes).ok_or(Refused::Unknown)?;
-                if c.used {
-                    return Err(Refused::Again);
-                }
-                if now >= c.until {
-                    return Err(Refused::Expired);
-                }
                 (None, text)
             }
         };
-        let letter: Letter = serde_json::from_slice(&text).map_err(|_| Refused::Unread)?;
-        let at = (letter.at / 1000.0) as i64;
-        if at < now - FRESH || at > now + AHEAD {
-            return Err(Refused::Old);
-        }
         let nonce = hex::encode(&bytes[1..=NONCE]);
         if self.kept.taken.iter().any(|(n, _)| *n == nonce) {
             return Err(Refused::Again);
+        }
+        let code = self.kept.code.as_ref().filter(|_| from.is_none());
+        if code.is_some_and(|c| c.used) {
+            return self.refuse(nonce, now, Refused::Used);
+        }
+        if code.is_some_and(|c| now >= c.until) {
+            return self.refuse(nonce, now, Refused::Expired);
+        }
+        let letter: Letter = serde_json::from_slice(&text).map_err(|_| Refused::Unread)?;
+        let at = (letter.at / 1000.0) as i64;
+        if at < now - FRESH || at > now + AHEAD {
+            return self.refuse(nonce, now, Refused::Old);
         }
         let name = match clean_name(&letter.app) {
             n if n.is_empty() => "?".to_owned(),
@@ -356,11 +363,29 @@ impl Browsers {
                 Said::Connected(name)
             }
         };
-        // Kept for as long as it could be fresh, a restart between included.
-        self.kept.taken.retain(|(_, t)| *t >= now - FRESH - AHEAD);
-        self.kept.taken.push((nonce, at.max(now)));
-        self.save();
+        self.remember(nonce, at.max(now), now);
         Ok(said)
+    }
+
+    /// `why`, said once: the same hand-over again is `Again`.
+    fn refuse(&mut self, nonce: String, now: i64, why: Refused) -> Result<Said, Refused> {
+        self.remember(nonce, now, now);
+        Err(why)
+    }
+
+    /// The hand-over `nonce`, of the time `at`, isn't taken again, a restart between included. The
+    /// oldest go when there are many, never one that could still be taken.
+    fn remember(&mut self, nonce: String, at: i64, now: i64) {
+        let taken = &mut self.kept.taken;
+        taken.retain(|(_, t)| *t >= now - REMEMBERED);
+        let mut over = (taken.len() + 1).saturating_sub(MAX_REMEMBERED);
+        taken.retain(|(_, t)| {
+            let goes = over > 0 && *t < now - FRESH - AHEAD;
+            over -= usize::from(goes);
+            !goes
+        });
+        taken.push((nonce, at));
+        self.save();
     }
 }
 
@@ -437,7 +462,8 @@ mod tests {
         // The same link again, and another browser with the same code.
         assert_eq!(b.take(&h), Err(Refused::Again));
         let other = hello(&b, "Other", [9; 32]);
-        assert_eq!(b.take(&other), Err(Refused::Again));
+        assert_eq!(b.take(&other), Err(Refused::Used));
+        assert_eq!(b.take(&other), Err(Refused::Again), "said once");
         assert_eq!(b.list().len(), 1);
     }
 
@@ -484,6 +510,27 @@ mod tests {
             let _ = b.take_at(&items(now() + later), now() + later);
             assert_eq!(b.take_at(&ahead, now() + later), Err(Refused::Again));
         }
+    }
+
+    #[test]
+    fn one_from_long_ago_is_told_from_one_taken_long_ago() {
+        let mut b = connected(None);
+        let start = now();
+        let one = items(start);
+        assert!(b.take(&one).is_ok());
+        let late = items(start);
+        assert_eq!(b.take_at(&late, start + FRESH + 5), Err(Refused::Old));
+        // Android gives both again, days later.
+        for text in [&one, &late] {
+            assert_eq!(b.take_at(text, start + 5 * 24 * 3600), Err(Refused::Again));
+        }
+        // Many since: the oldest are forgotten, and nothing is taken for that.
+        let later = start + 6 * 24 * 3600;
+        for i in 0..MAX_REMEMBERED {
+            b.remember(format!("n{i}"), later, later);
+        }
+        assert_eq!(b.kept.taken.len(), MAX_REMEMBERED);
+        assert_eq!(b.take_at(&one, later), Err(Refused::Old));
     }
 
     #[test]

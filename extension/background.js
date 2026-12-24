@@ -5368,7 +5368,10 @@ ext.runtime.onMessage.addListener((m, sender, sendResponse) => {
   return true; // answered later
 });
 
-if (PHONE) action?.setPopup?.({ popup: mdmPhone.PAGE })?.catch(() => {});
+if (PHONE) {
+  action?.setPopup?.({ popup: mdmPhone.PAGE })?.catch(() => {});
+  mdmPhone.tidy().catch(() => {});
+}
 showStatus();
 // This script started again while MDM ran downloads (the browser stops it when idle): counted on.
 if (ext.storage.session) {

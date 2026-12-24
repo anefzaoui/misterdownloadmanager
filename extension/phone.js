@@ -11,7 +11,8 @@
 //
 // A page of the add-on's own (phone.html) lists what is about to go, opens the link, and stays
 // until MDM is in front; MDM then asks about each download itself. Nothing says that MDM got it,
-// so what was sent stays listed for a while, to send again or to download in the browser.
+// so what was sent stays listed for a while, to send again or to download in the browser; and no
+// download is taken from the browser before the person says that MDM showed it is connected.
 //
 // Loaded before background.js (its `ext` and helpers are used only when called).
 "use strict";
@@ -89,31 +90,62 @@ const mdmPhone = (() => {
 
   // ---- what is kept --------------------------------------------------------------------------
 
-  // The key this browser seals with ({key, at}); null until MDM has it.
-  async function pair() {
+  // The key this browser seals with ({key, at, sure}): `sure` once the person said that MDM shows
+  // this browser as connected. The browser says only that its page was left, which the phone's Home
+  // button does too, and MDM refuses a code that ran out.
+  async function given() {
     const { phone } = await ext.storage.local.get({ phone: null });
     return phone && phone.key ? phone : null;
+  }
+  async function pair() {
+    const phone = await given();
+    return phone && phone.sure ? phone : null;
+  }
+
+  // What is kept on the disk of the downloads taken from the browser, so they can be sent again or
+  // downloaded here after Android ended the browser: addresses and names, never cookies.
+  const onDisk = (out) =>
+    out
+      .filter((o) => o.kind === "file" || o.kind === "video")
+      .map(({ id, at, state, kind, item: { url, src, direct, filename, title } }) => ({ id, at, state, kind, item: { url, src, direct, filename, title } }));
+
+  // The list as the disk has it, in a browser started again: the cookies are asked for anew.
+  async function fromDisk(now) {
+    const { phoneList } = await ext.storage.local.get({ phoneList: [] });
+    const out = [];
+    for (const o of phoneList) {
+      if (now - o.at >= SENT_MS) continue;
+      const cookies = await cookieHeader(o.item.src || o.item.url, { incognito: false }).catch(() => "");
+      const small = fitted({ kind: o.kind, ...o.item, userAgent: navigator.userAgent, ...(cookies ? { cookies } : {}) });
+      if (small) out.push({ ...o, item: small.it, left: 0 });
+    }
+    return out;
   }
 
   // What goes to MDM and what went: [{id, at, state: "waiting" | "sent", kind, item, …}], and the
   // addresses given back to the browser. In the session's storage: memory only (cookies are in
-  // it), kept while the browser stops and starts this script.
+  // it), kept while the browser stops and starts this script; `onDisk` is what outlives that.
   let line = Promise.resolve();
   // One change at a time: several downloads can come together.
   function change(f) {
     const next = line.then(async () => {
       const now = Date.now();
-      const kept = await ext.storage.session.get({ phoneOut: [], phoneKept: [], phoneSentAt: 0, phoneTab: null });
+      const kept = await ext.storage.session.get({ phoneOut: null, phoneKept: [], phoneSentAt: 0, phoneTab: null, phoneTry: null });
       const box = {
-        out: kept.phoneOut.filter((o) => now - o.at < SENT_MS),
+        out: (kept.phoneOut || (await fromDisk(now))).filter((o) => now - o.at < SENT_MS),
         kept: kept.phoneKept.filter((k) => now - k.at < KEPT_MS),
         sentAt: kept.phoneSentAt,
         tab: kept.phoneTab,
+        tried: kept.phoneTry,
       };
       const r = await f(box);
       const sent = box.out.filter((o) => o.state === "sent");
       const old = new Set(sent.slice(0, Math.max(0, sent.length - SENT_MAX)));
-      await ext.storage.session.set({ phoneOut: box.out.filter((o) => !old.has(o)), phoneKept: box.kept, phoneSentAt: box.sentAt, phoneTab: box.tab });
+      const out = box.out.filter((o) => !old.has(o));
+      await ext.storage.session.set({ phoneOut: out, phoneKept: box.kept, phoneSentAt: box.sentAt, phoneTab: box.tab, phoneTry: box.tried });
+      const { phoneList } = await ext.storage.local.get({ phoneList: [] });
+      const list = onDisk(out);
+      if (JSON.stringify(list) !== JSON.stringify(phoneList)) await ext.storage.local.set({ phoneList: list });
       return r;
     });
     line = next.catch(() => {});
@@ -272,29 +304,38 @@ const mdmPhone = (() => {
   }
 
   // MDM came in front of the page (`tabId`) after it opened the link for `ids`: they are sent.
-  // Another tab in front means the person looked elsewhere: they wait on.
+  // Another tab in front means the person looked elsewhere: they wait on. After a code the page
+  // stays: it asks whether MDM said that it is connected.
   async function left(ids, tabId) {
     const tab = await ext.tabs.get(tabId).catch(() => null);
     if (tab && tab.active === false) return { ok: false };
+    let asked = false;
     const more = await change(async (box) => {
       for (const o of box.out) {
         if (!ids.includes(o.id) || o.state === "sent") continue;
         o.state = "sent";
         o.at = Date.now();
-        // From here on this browser seals with the key MDM was given.
-        if (o.kind === "hello") await ext.storage.local.set({ phone: { key: o.key, at: o.at } });
+        if (o.kind === "hello") {
+          await ext.storage.local.set({ phone: { key: o.key, at: o.at, sure: false } });
+          asked = true;
+        }
       }
       box.out = box.out.filter((o) => !(o.kind === "hello" && o.state === "sent"));
       return box.out.some((o) => o.state === "waiting");
     });
-    if (!more) await ext.tabs.remove(tabId).catch(() => {});
+    if (!more && !asked) await ext.tabs.remove(tabId).catch(() => {});
     return { ok: true, more };
   }
 
-  async function connect(code, app) {
+  // From the page of tab `tabId` (undefined: the browser's menu); the new page takes its place.
+  async function connect(code, app, tabId) {
     const key = await codeKey(code);
     if (!key) return { ok: false, why: "code" };
     await change((box) => {
+      // The same code again (MDM wasn't opened the first time, say): the same key, so whichever of
+      // the two reaches MDM connects this browser.
+      const from = base64(key);
+      if (!box.tried || box.tried.codeKey !== from) box.tried = { codeKey: from, key: base64(crypto.getRandomValues(new Uint8Array(32))) };
       box.out = box.out.filter((o) => o.kind !== "hello");
       box.out.unshift({
         id: newId(),
@@ -302,15 +343,25 @@ const mdmPhone = (() => {
         state: "waiting",
         kind: "hello",
         app,
-        codeKey: base64(key),
-        key: base64(crypto.getRandomValues(new Uint8Array(32))),
+        ...box.tried,
       });
     });
     await newPage();
+    if (Number.isInteger(tabId)) await ext.tabs.remove(tabId).catch(() => {});
     return { ok: true };
   }
 
-  // Given back to the browser: a file is downloaded by it, the rest is only forgotten.
+  // The person says MDM shows this browser as connected: downloads go there from now on.
+  async function confirm() {
+    const phone = await given();
+    if (!phone) return { ok: false };
+    await ext.storage.local.set({ phone: { ...phone, sure: true } });
+    await change((box) => (box.tried = null));
+    return { ok: true };
+  }
+
+  // Given back to the browser: a file is downloaded by it, a magnet or FTP link goes to whatever
+  // opens it there, the rest is only forgotten.
   async function keep(id) {
     const o = await change((box) => {
       const at = box.out.findIndex((x) => x.id === id);
@@ -321,7 +372,13 @@ const mdmPhone = (() => {
     });
     if (!o) return { ok: false };
     const url = o.kind === "file" ? o.item.url : "";
-    if (!/^https?:/i.test(url)) return { ok: true };
+    if (!url) return { ok: true };
+    if (!/^https?:/i.test(url)) {
+      if (await ext.tabs.create({ url }).catch(() => null)) return { ok: true };
+      // The browser doesn't open it: still listed.
+      await change((box) => void box.out.push(o));
+      return { ok: false };
+    }
     const from = o.item.referrer;
     try {
       // Chromium lets no add-on name the Referer, and refuses the call: then without it.
@@ -351,17 +408,22 @@ const mdmPhone = (() => {
   async function state() {
     const { paused } = await ext.storage.local.get({ paused: false });
     const out = await change((box) => box.out);
-    return { connected: Boolean(await pair()), paused: Boolean(paused), out: out.map(shown) };
+    const phone = await given();
+    return { connected: Boolean(phone && phone.sure), asked: Boolean(phone && !phone.sure), paused: Boolean(paused), out: out.map(shown) };
   }
 
   // The page's messages (phone-page.js); `sender` is always a page of the add-on's own.
   async function message(m, sender) {
     const tabId = sender && sender.tab && sender.tab.id;
     if (m.type === "phone-state") return state();
-    if (m.type === "phone-connect" && typeof m.code === "string") return connect(m.code, await appName());
+    if (m.type === "phone-connect" && typeof m.code === "string") return connect(m.code, await appName(), tabId);
+    if (m.type === "phone-confirm") return confirm();
     if (m.type === "phone-disconnect") {
       await ext.storage.local.remove("phone");
-      await change((box) => (box.out = []));
+      await change((box) => {
+        box.out = [];
+        box.tried = null;
+      });
       return { ok: true };
     }
     if (m.type === "phone-link") return nextLink();
@@ -388,6 +450,8 @@ const mdmPhone = (() => {
   }
 
   return {
+    // The list's old entries dropped as the browser starts (background.js).
+    tidy: () => change(() => {}),
     // A phone's browser says Android in its User-Agent, desktop pages asked for or not (that
     // changes a tab's, not the browser's own).
     here: /\bAndroid\b/.test((globalThis.navigator && navigator.userAgent) || ""),

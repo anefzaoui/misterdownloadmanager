@@ -25,6 +25,56 @@ const MAX_LINKS: usize = 2000;
 
 static BROWSERS: Mutex<Option<Browsers>> = Mutex::new(None);
 
+/// The sealed texts that came before the app could open them.
+struct Early {
+    ready: bool,
+    waiting: Vec<String>,
+}
+
+/// The most of them kept: a browser opens one at a time.
+const MAX_EARLY: usize = 20;
+
+static EARLY: Mutex<Early> = Mutex::new(Early::new());
+
+impl Early {
+    const fn new() -> Early {
+        Early {
+            ready: false,
+            waiting: Vec::new(),
+        }
+    }
+
+    /// `sealed` when it can be opened now; else it waits for [`Early::ready`].
+    fn came(&mut self, sealed: &str) -> Option<String> {
+        if self.ready {
+            return Some(sealed.to_owned());
+        }
+        if self.waiting.len() < MAX_EARLY {
+            self.waiting.push(sealed.to_owned());
+        }
+        None
+    }
+
+    /// From here on each is opened as it comes; those that waited, in the order they came.
+    fn ready(&mut self) -> Vec<String> {
+        self.ready = true;
+        std::mem::take(&mut self.waiting)
+    }
+}
+
+/// `sealed` came: given back when the app runs, else kept until [`ready`]. A link starts MDM when
+/// it is closed, and comes before the data folder is known (the connected browsers would read as
+/// none), the log has begun and the language is set.
+pub(crate) fn came(sealed: &str) -> Option<String> {
+    EARLY.lock().unwrap_or_else(|e| e.into_inner()).came(sealed)
+}
+
+/// The app runs: what came before it.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+pub(crate) fn ready() -> Vec<String> {
+    EARLY.lock().unwrap_or_else(|e| e.into_inner()).ready()
+}
+
 /// The connected browsers, read from their own file the first time.
 pub(crate) fn browsers<R>(f: impl FnOnce(&mut Browsers) -> R) -> R {
     let mut kept = BROWSERS.lock().unwrap_or_else(|e| e.into_inner());
@@ -203,9 +253,17 @@ fn answer(outcome: &Result<Said, Refused>, taken: usize) -> Option<String> {
             t("Too many browsers are connected. Disconnect one in Settings, then Browser add-on.")
                 .to_owned()
         }
-        // The same link given again, or one from long ago: Android does this by itself when it
-        // reopens the app, so there is nothing to say.
-        Err(Refused::Again | Refused::Old) => return None,
+        Err(Refused::Used) => {
+            // i18n: the phone's message when a code from MDM is given to a second browser add-on; "Browser add-on" is the name of the page in Settings
+            t("That code has connected a browser already. If yours isn't listed in Settings, Browser add-on, make a new code there.").to_owned()
+        }
+        Err(Refused::Old) => {
+            // i18n: the phone's message when what a browser's add-on sent came too late to be taken; "Send again" is a button in the add-on
+            t("What the browser add-on sent is more than ten minutes old, or the phone's clock has changed, so nothing was added. Open the add-on in the browser and tap Send again.").to_owned()
+        }
+        // The same link given again: Android does this by itself when it reopens the app, so
+        // there is nothing to say.
+        Err(Refused::Again) => return None,
     })
 }
 
@@ -339,6 +397,22 @@ mod tests {
         assert!(
             said(Err(Refused::Unknown), 0).is_some() && said(Err(Refused::Expired), 0).is_some()
         );
-        assert!(said(Err(Refused::Again), 0).is_none() && said(Err(Refused::Old), 0).is_none());
+        assert!(said(Err(Refused::Used), 0).is_some() && said(Err(Refused::Old), 0).is_some());
+        assert!(said(Err(Refused::Again), 0).is_none());
+    }
+
+    #[test]
+    fn what_came_before_the_start_is_opened_after_it() {
+        let mut early = Early::new();
+        assert_eq!(early.came("one"), None);
+        assert_eq!(early.came("two"), None);
+        assert_eq!(early.ready(), ["one", "two"]);
+        assert_eq!(early.came("three").as_deref(), Some("three"));
+        assert!(early.ready().is_empty(), "each is opened once");
+        let mut many = Early::new();
+        for _ in 0..MAX_EARLY + 5 {
+            assert_eq!(many.came("one"), None);
+        }
+        assert_eq!(many.ready().len(), MAX_EARLY);
     }
 }

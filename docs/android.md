@@ -107,6 +107,8 @@ Connect each browser once:
 2. In MDM, open **Settings → Browser add-on** and tap **Make a code**, then **Copy code**.
 3. In the browser, open the add-on from the browser's menu, paste the code and tap **Connect**.
    The browser asks whether to open Mister Download Manager: allow it.
+4. MDM says that the browser is connected. Go back to the browser and tap **Yes, it's connected**.
+   Until then every download stays in the browser. If MDM said something else, enter a new code there.
 
 The code works for ten minutes and connects one browser. Make another one for the next browser.
 
@@ -117,7 +119,8 @@ download to the browser. MDM then opens **Add link**, filled in, and nothing dow
 
 In the browser's menu, the add-on also shows the videos it found on the page, **Send this page's links**
 (they open in Link grabber, to pick from), and what was sent in the last hour, with **Send again** and
-**Download here** for a download that didn't arrive.
+**Download here** for a download that didn't arrive. That list lasts the hour even if Android closes
+the browser; it holds addresses and names, never cookies.
 
 - **Only MDM can read what is sent.** The browser and MDM share a key that the code sets up, and what
   goes between them is encrypted with it. A web page or another app can't add a download that way,

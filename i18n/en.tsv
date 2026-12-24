@@ -7137,6 +7137,9 @@
 #. a country's name (where a download's server is)
 	Thailand	Thailand
 #. text in addon.rs
+#. the phone's message when a code from MDM is given to a second browser add-on; "Browser add-on" is the name of the page in Settings
+	That code has connected a browser already. If yours isn't listed in Settings, Browser add-on, make a new code there.	That code has connected a browser already. If yours isn't listed in Settings, Browser add-on, make a new code there.
+#. text in addon.rs
 #. the phone's message when a browser's add-on was given a code from MDM that is too old; "Browser add-on" is the name of the page in Settings
 	That code has run out, so the browser isn't connected. Make a new one in Settings, then Browser add-on.	That code has run out, so the browser isn't connected. Make a new one in Settings, then Browser add-on.
 #. text in the Batch download window
@@ -8888,6 +8891,9 @@
 #. text in batchphone.rs
 #. the phone's Batch download: the heading over what the * in the address becomes
 	What the * becomes	What the * becomes
+#. text in addon.rs
+#. the phone's message when what a browser's add-on sent came too late to be taken; "Send again" is a button in the add-on
+	What the browser add-on sent is more than ten minutes old, or the phone's clock has changed, so nothing was added. Open the add-on in the browser and tap Send again.	What the browser add-on sent is more than ten minutes old, or the phone's clock has changed, so nothing was added. Open the add-on in the browser and tap Send again.
 #. text in crashui.rs
 #. crash report window: label of the box where the user describes what they did
 	What were you doing when it happened? (optional)	What were you doing when it happened? (optional)
@@ -9939,6 +9945,9 @@ extension	Delete file...	Delete file...
 #. title of the question in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) before a download's file is deleted
 extension	Delete the file?	Delete the file?
 #. text in the browser extension
+#. the add-on's page in a phone's browser: heading, after the code was given to the app: the person answers whether the app showed that this browser is connected
+extension	Did Mister Download Manager say it is connected?	Did Mister Download Manager say it is connected?
+#. text in the browser extension
 #. the add-on's page in a phone's browser: button: this browser's downloads stay in the browser from then on; verb
 extension	Disconnect	Disconnect
 #. text in the browser extension
@@ -10009,6 +10018,9 @@ extension	Downloads from {site} stay with the browser	Downloads from {site} stay
 #. the toolbar button's status while downloads go to another MDM
 extension	Downloads go to {address}	Downloads go to {address}
 #. text in the browser extension
+#. the add-on's page in a phone's browser: under that question
+extension	Downloads stay in the browser until you confirm it here.	Downloads stay in the browser until you confirm it here.
+#. text in the browser extension
 #. the add-on's page in a phone's browser: what disconnecting means
 extension	Downloads stay in the browser until you connect again with a new code.	Downloads stay in the browser until you connect again with a new code.
 #. text in the browser extension
@@ -10067,6 +10079,9 @@ extension	Hold {key} while clicking a link to let the browser download it.	Hold 
 #. text in the browser extension
 #. link under a connection problem in the toolbar button's popup, to the help page's section for it
 extension	How to fix it	How to fix it
+#. text in the browser extension
+#. the add-on's page in a phone's browser: heading over the steps that connect this browser, under the question whether the app said it is connected
+extension	If not, enter a new code	If not, enter a new code
 #. text in the browser extension
 #. what a screen reader says for the row of buttons that keep or leave out each type of picture (JPEG, PNG, WEBP...), in the This page tab of the toolbar button's popup
 extension	Image types	Image types
@@ -10592,6 +10607,9 @@ extension	with sign-in cookies	with sign-in cookies
 #. text in the browser extension
 #. pairing failed: the code was wrong
 extension	Wrong code.	Wrong code.
+#. text in the browser extension
+#. the add-on's page in a phone's browser: button: the app showed that this browser is connected
+extension	Yes, it's connected	Yes, it's connected
 #. text in the browser extension
 #. the add-on's page in a phone's browser: under the downloads about to be sent to the app
 extension	Your browser may ask to open the app: allow it. Only Mister Download Manager can read what is sent, and it asks you before each download.	Your browser may ask to open the app: allow it. Only Mister Download Manager can read what is sent, and it asks you before each download.
