@@ -8653,6 +8653,7 @@ impl App {
             d.get_temp_mut_or_default::<MinimizeWatch>(minimize_watch())
                 .shown();
         });
+        // Wayland windows, minimized to a taskbar: off the screen first, to come back as a new one.
         if crate::dialogs::comes_back_anew(ctx, egui::ViewportId::ROOT) {
             ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
         }

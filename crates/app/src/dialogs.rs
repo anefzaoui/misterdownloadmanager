@@ -2040,7 +2040,7 @@ pub fn focus_when_shown(ctx: &egui::Context, id: &str) -> bool {
         return false;
     }
     if !crate::offscreen() {
-        raise(ctx, ViewportId::from_hash_of(id));
+        bring_forward(ctx, ViewportId::from_hash_of(id));
     }
     true
 }
@@ -7650,12 +7650,29 @@ pub fn minimize(ctx: &egui::Context, hwnd: Option<isize>) {
 /// screen is shown. Not the window with the keyboard, which is in front already, and once for
 /// several calls in a row (the window has no keyboard yet).
 pub fn comes_back_anew(ctx: &egui::Context, viewport: ViewportId) -> bool {
-    let _ = (ctx, viewport);
-    false
+    if !stays_minimized() {
+        return false;
+    }
+    let focused = ctx.input(|i| i.raw.viewports.get(&viewport).and_then(|v| v.focused));
+    if focused != Some(false) {
+        return false;
+    }
+    let now = std::time::Instant::now();
+    ctx.data_mut(|d| {
+        let last: &mut Option<std::time::Instant> =
+            d.get_temp_mut_or_default(egui::Id::unique(("shown-anew", viewport)));
+        let due = last.is_none_or(|t| now.duration_since(t) >= SHOWN_ANEW);
+        if due {
+            *last = Some(now);
+        }
+        due
+    })
 }
 
+/// How long [`comes_back_anew`] leaves a window alone after it: until the keyboard is in it.
+const SHOWN_ANEW: std::time::Duration = std::time::Duration::from_secs(1);
+
 /// Whether a minimized window can't be brought back by MDM ([`comes_back_anew`]).
-#[cfg_attr(not(test), allow(dead_code))]
 fn stays_minimized() -> bool {
     #[cfg(test)]
     if let Some(stays) = TEST_STAYS_MINIMIZED.get() {
@@ -7683,6 +7700,11 @@ pub fn raise(ctx: &egui::Context, viewport: ViewportId) {
         ctx.send_viewport_cmd_to(viewport, egui::ViewportCommand::Visible(false));
         ctx.send_viewport_cmd_to(viewport, egui::ViewportCommand::Visible(true));
     }
+    bring_forward(ctx, viewport);
+}
+
+/// [`raise`] for a window that has just opened: it is new on the screen already.
+fn bring_forward(ctx: &egui::Context, viewport: ViewportId) {
     ctx.send_viewport_cmd_to(viewport, egui::ViewportCommand::Minimized(false));
     // Off-screen test runs never take the focus (lib.rs `offscreen`), as the other paths here.
     if !crate::offscreen() {
@@ -7714,7 +7736,8 @@ pub fn raise(ctx: &egui::Context, viewport: ViewportId) {
 /// right to the foreground the browser's native host or a second launch passed on, else joined
 /// to the input of the window in front; a refusal even then flashes its taskbar button, as
 /// Windows means a program in the background to ask. Linux and macOS: winit's focus, which sends
-/// no input (X11 `_NET_ACTIVE_WINDOW`, macOS `activateIgnoringOtherApps`, nothing on Wayland).
+/// no input (X11 `_NET_ACTIVE_WINDOW`, macOS `activateIgnoringOtherApps`, nothing on Wayland:
+/// [`comes_back_anew`]).
 /// Off-screen test runs never take the focus (lib.rs `offscreen`).
 pub fn focus(ctx: &egui::Context, viewport: ViewportId) {
     if crate::offscreen() {
