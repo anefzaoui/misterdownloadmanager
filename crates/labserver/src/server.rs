@@ -1306,7 +1306,7 @@ async fn hop(RawQuery(q): RawQuery) -> Response {
     let content = format!("{wait}; url={to}");
     let mut resp = match m.get("how").map(String::as_str) {
         Some("header") => (
-            [(header::REFRESH, content)],
+            [(header::REFRESH, content.into_bytes())],
             Html("<p>Your download starts in a moment.</p>".to_owned()),
         )
             .into_response(),
@@ -2383,7 +2383,8 @@ pub(crate) async fn serve(
         );
     }
     if let Some(cd) = content_disposition(&q, name) {
-        builder = builder.header(header::CONTENT_DISPOSITION, cd);
+        // Its bytes: a raw name can have letters beyond ASCII.
+        builder = builder.header(header::CONTENT_DISPOSITION, cd.into_bytes());
     }
 
     if method == Method::HEAD {
@@ -2548,7 +2549,7 @@ fn web_page(f: &Faults, name: Option<&str>, size: u64) -> Response {
         let name = name.unwrap_or("file.zip").replace(['"', '\\'], "_");
         builder = builder.header(
             header::CONTENT_DISPOSITION,
-            format!("attachment; filename=\"{name}\""),
+            format!("attachment; filename=\"{name}\"").into_bytes(),
         );
     }
     if let Some((_, body)) = other {
