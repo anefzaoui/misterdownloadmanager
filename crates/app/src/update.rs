@@ -469,12 +469,8 @@ pub fn tidy(after_update: bool) {
     let mount = folder().map(|d| d.join(MOUNT));
     let open = bundle.is_some() && mount.as_deref().is_some_and(volume_at);
     tidy_rest(open, move || {
-        if let Some(bundle) = bundle {
-            tidy_app(&bundle, &|| {
-                if let Some(mount) = &mount {
-                    close_image(mount, &detach);
-                }
-            });
+        if let (Some(bundle), Some(mount)) = (bundle, mount) {
+            tidy_app(&bundle, &mount, &|| close_image(&mount, &detach));
         }
         if let Some(dir) = folder() {
             // A running installer (it starts the new copy before it ends) keeps its file: the
@@ -518,9 +514,15 @@ async fn tidied(limit: Duration) -> bool {
 }
 
 /// Beside the app at `bundle`, which is the one running: the old app an update set aside, and the
-/// new one an update stopped half-way was still copying. `close` closes that update's disk image:
-/// first, as it ends a copy that still goes on.
-fn tidy_app(bundle: &Path, close: &dyn Fn()) {
+/// new one an update stopped half-way was still copying. Only after an update this data folder's
+/// MDM made: `mount`, the folder it opened its disk image on, is there until the start after it.
+/// Another MDM on the same app (another account's, another data folder's) may be updating it now,
+/// and what is beside the app is that one's. `close` closes the disk image: first, as it ends a
+/// copy that still goes on.
+fn tidy_app(bundle: &Path, mount: &Path, close: &dyn Fn()) {
+    if !mount.is_dir() {
+        return;
+    }
     let _ = std::fs::remove_dir_all(bundle.with_extension("app.old"));
     close();
     // Never the only app left: `replace_app` may have stopped between two renames.
@@ -956,7 +958,14 @@ mod tests {
     fn a_macs_stopped_update_leaves_nothing_at_the_next_start() {
         let apps = Apps::new();
         let closed = std::cell::Cell::new(0);
-        tidy_app(&apps.bundle, &|| {
+        let updates = tempfile::tempdir().unwrap();
+        let mount = updates.path().join(MOUNT);
+        // Another MDM's update of the same app: nothing of it is touched.
+        tidy_app(&apps.bundle, &mount, &|| panic!("closed"));
+        apps.is(Some("old"), Some("new"), None);
+        // Its own.
+        std::fs::create_dir(&mount).unwrap();
+        tidy_app(&apps.bundle, &mount, &|| {
             assert!(apps.staged.exists(), "closed before the copy is removed");
             closed.set(closed.get() + 1);
         });
