@@ -3,4 +3,11 @@
     <!-- The phone's page colour (phonekit.rs LIGHT.surface): the launch screen's and the
          window's background, the colour of the app's first frame. -->
     <color name="mdm_page">#FBFCFE</color>
+    <!-- The launch screen's page in the looks of Settings → Look (Look.kt): light, pure black is
+         MDM's own page; the phone's colours are Android 12's (values-v31), before it MDM's. -->
+    <color name="mdm_page_black">@color/mdm_page</color>
+    <color name="mdm_page_phone">@color/mdm_page</color>
+    <color name="mdm_page_phone_black">@color/mdm_page_phone</color>
+    <!-- The time picker's accent in the phone's colours. -->
+    <color name="mdm_primary_phone">@color/mdm_primary</color>
 </resources>

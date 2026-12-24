@@ -141,6 +141,8 @@ object Platform {
                 val first = java.util.Calendar.getInstance().firstDayOfWeek - 1
                 "ok:$order,$clock24,$first"
             }
+            // The palettes Android makes from the wallpaper (Android 12 and later).
+            "colors" -> Look.colors(app)?.let { "ok:$it" } ?: "none"
             // Android's share sheet with a text (Tell a friend).
             "shareText" -> {
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, a.orEmpty())
@@ -190,10 +192,12 @@ object Platform {
                 it.selectionBar(a, b.orEmpty(), c.orEmpty(), d == "1")
                 "ok:"
             } ?: "err:no activity"
-            "ready", "bars", "haptic" -> (activity.get() as? MainActivity)?.let {
+            // The look chosen on Settings → Look, for what Android draws itself (Look).
+            "ready", "bars", "look", "haptic" -> (activity.get() as? MainActivity)?.let {
                 when (what) {
                     "ready" -> it.firstFrame()
                     "bars" -> it.barsFor(a == "dark")
+                    "look" -> Look.set(it, a.orEmpty())
                     else -> it.tick()
                 }
                 "ok:"

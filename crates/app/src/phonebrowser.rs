@@ -928,6 +928,10 @@ pub fn texts_json() -> String {
         "__look".to_owned(),
         serde_json::Value::String(look().to_owned()),
     );
+    // And its colours, when Settings → Look chose others than MDM's own (phonelook.rs).
+    if let Some(tones) = crate::phonelook::browser_tones() {
+        map.insert("__tones".to_owned(), tones);
+    }
     // Whether pages' Click'n'Load is taken (Settings → Link grabber).
     map.insert(
         "__cnl".to_owned(),

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The phone's screens in an Android emulator, each in light and dark, in English, German (a long
 # language) and Arabic (right to left), each again at Android's font size 1.3 (and English at
-# 2.0, the largest), then on a tablet's screen in light and dark: the pictures a change to the
+# 2.0, the largest), then on a tablet's screen in light and dark, and in the looks of Settings → Look
+# (the phone's colours, pure black): the pictures a change to the
 # phone's layout is looked at with (.github/workflows/android.yml uploads them; compare them
 # with the design's screens). Every screen is reached as a person reaches it, or through the
 # debug build's test extra (`show:<window>`, the desktop's `/show`); nothing is drawn by hand.
@@ -72,7 +73,8 @@ screens_stopped() {
 }
 
 # The app with its data cleared, in language `$1` (the first start's setup already answered),
-# started on an empty list.
+# started on an empty list. `$2`: look for updates (`true`); `$3`: more settings, as JSON after a
+# comma.
 #
 # The home screen first, and the app's screen stopped, before the app is stopped and cleared
 # (#2547). Stopped while its screen was still showing, the app's task is removed with a kill of
@@ -96,7 +98,7 @@ fresh_in() {
   # The last language's files, so these keep their names (and the emulator its room).
   adb shell rm -rf /sdcard/Download/MisterDownloadManager
   adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS || true
-  printf '{"next_id":1,"items":[],"settings":{"language":"%s","language_asked":true,"helpers_asked":true,"extension_never_ask":true,"show_progress":false,"cnl_on":true,"update_check":%s}}' "$lang" "${2:-false}" > "$OUT/.seed.json"
+  printf '{"next_id":1,"items":[],"settings":{"language":"%s","language_asked":true,"helpers_asked":true,"extension_never_ask":true,"show_progress":false,"cnl_on":true,"update_check":%s%s}}' "$lang" "${2:-false}" "${3:-}" > "$OUT/.seed.json"
   adb push "$OUT/.seed.json" /data/local/tmp/mdm-seed.json > /dev/null
   adb shell chmod 644 /data/local/tmp/mdm-seed.json
   adb shell run-as "$PKG" mkdir -p files/mdm
@@ -192,6 +194,74 @@ click_n_load() {
   show phone-tab:downloads 2
 }
 
+# The looks of Settings → Look (#2743): the phone's colours (a red wallpaper's palette, nothing like
+# MDM's blue), pure black, and both, each on its own page, the dashboard, the list, Add a link's
+# sheet and the browser; then the app started again, its launch screen in the look, and the phone's
+# colours changed to a green wallpaper's under the running app.
+palette_of() {
+  adb shell settings put secure theme_customization_overlay_packages "$(device_arg \
+    "{\"android.theme.customization.system_palette\":\"$1\",\"android.theme.customization.accent_color\":\"$1\",\"android.theme.customization.color_source\":\"preset\",\"android.theme.customization.theme_style\":\"TONAL_SPOT\"}")"
+  sleep 6
+}
+look_screens() {
+  local tag=$1
+  show phone-settings:appearance 3
+  shot "$tag-look"
+  show phone-tab:home 3
+  shot "$tag-home"
+  show phone-tab:downloads 3
+  shot "$tag-main"
+  share "$LAB/gen/352M/blender-5.0-linux-x64-copy.tar.xz"
+  shot "$tag-addlink"
+  back
+  adb shell am start -n "$PKG/$ACTIVITY" --ez com.misterdownloadmanager.android.OPEN_BROWSER true \
+    --es com.misterdownloadmanager.android.BROWSER_URL "$(device_arg "$LAB/clicknload")" > /dev/null
+  sleep 8
+  shot "$tag-browser"
+  show phone-tab:downloads 2
+}
+looks() {
+  local lang=$1 kind more mode m
+  palette_of B3261E
+  for kind in phone black phone-black; do
+    case "$kind" in
+      phone) more=',"phone_system_colors":true' ;;
+      black) more=',"phone_pure_black":true' ;;
+      phone-black) more=',"phone_system_colors":true,"phone_pure_black":true' ;;
+    esac
+    fresh_in "$lang" false "$more"
+    send "$LAB/gen/6M/podcast-episode-142.mp3"
+    send "$LAB/gen/3M/annual-report-2026.pdf"
+    sleep 4
+    send "$LAB/gen/1G/ubuntu-26.04-desktop-amd64.iso?rate=256K"
+    sleep 6
+    for mode in yes no; do
+      # Light is the same with pure black as without it.
+      [ "$mode" = no ] && [ "$kind" != phone ] && continue
+      night "$mode"
+      [ "$mode" = yes ] && m=dark || m=light
+      look_screens "$lang-$m-look-$kind"
+    done
+    if [ "$lang" = en ]; then
+      night yes
+      adb shell input keyevent KEYCODE_HOME
+      sleep 2
+      adb shell am force-stop "$PKG"
+      adb shell am start -n "$PKG/$ACTIVITY" > /dev/null
+      adb exec-out screencap -p > "$OUT/en-dark-look-$kind-launch.png"
+      sleep 12
+      [ "$kind" = phone ] || continue
+      show phone-tab:downloads 3
+      palette_of 2E7D32
+      shot en-dark-look-phone-new-wallpaper
+      palette_of B3261E
+    fi
+  done
+  night no
+  adb shell settings delete secure theme_customization_overlay_packages > /dev/null
+  sleep 6
+}
+
 adb install -r "$APK" > /dev/null
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 0
@@ -250,6 +320,8 @@ for lang in $LANGS; do
     sleep 4
   fi
   adb shell run-as "$PKG" cat files/mdm/logs/mdm.log > "$OUT/$lang-app.log" 2> /dev/null || true
+  looks "$lang"
+  adb shell run-as "$PKG" cat files/mdm/logs/mdm.log > "$OUT/$lang-looks-app.log" 2> /dev/null || true
 done
 # What TalkBack reads (#2492): the app fresh on its empty Downloads screen and on Settings, with
 # TalkBack on, their accessibility trees as uiautomator reads them (the tree TalkBack reads),

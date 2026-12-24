@@ -389,6 +389,8 @@ pub const NAMES: &[(&str, &str, How)] = &[
         crate::i18n::mark("Phone: delete the finished files too"),
         How::Plain,
     ),
+    ("phone_system_colors", crate::phonelook::COLORS, How::Plain),
+    ("phone_pure_black", crate::phonelook::BLACK, How::Plain),
     (
         "preview_pane",
         // i18n: Import settings: View → Preview pane, shown or not

@@ -70,6 +70,7 @@ mod palette;
 mod partpack;
 mod phonefiletree;
 mod phonekit;
+mod phonelook;
 mod phonesel;
 mod pixels;
 mod playlistdlg;

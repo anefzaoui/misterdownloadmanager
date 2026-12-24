@@ -359,8 +359,9 @@ pub trait Host: Send + Sync + 'static {
         Err("no browser".into())
     }
     /// The interface's own asks of the activity: `haptic` (a light tick), `bars` with `dark`
-    /// or `light` (the status and navigation bars' icons drawn for a dark or a light page), and
-    /// `ready` (the first frame is drawn: the launch screen goes).
+    /// or `light` (the status and navigation bars' icons drawn for a dark or a light page),
+    /// `look` (Settings → Look's, [`look`]) and `ready` (the first frame is drawn: the launch
+    /// screen goes).
     fn ui(&self, _what: &str, _arg: Option<&str>) {}
     /// Android's own text selection toolbar (a floating action mode over the app's view,
     /// [`crate::phonesel`]): around `rect` (the view's pixels: left, top, right, bottom), its
@@ -371,7 +372,8 @@ pub trait Host: Send + Sync + 'static {
     /// A question to the activity that answers (`Platform.call`): `notifyState` (`on`, `ask`:
     /// never asked yet, or `off`), `notifyAsk` (Android's question, once), `online` (`1` or
     /// `0`), `metered` (`1,mobile`, `0,wifi`: the active network metered or not, and its kind;
-    /// empty without one), `shareText` (Android's share sheet with `arg`).
+    /// empty without one), `shareText` (Android's share sheet with `arg`), `colors` (the
+    /// palettes Android 12 and later makes from the wallpaper, `phonelook::System::parse`).
     fn query(&self, _what: &str, _arg: Option<&str>) -> Result<Option<String>, String> {
         Err("not answered here".into())
     }
@@ -809,6 +811,22 @@ fn bars(dark: bool) {
         && let Some(h) = host()
     {
         h.ui("bars", Some(if dark { "dark" } else { "light" }));
+    }
+}
+
+/// The look chosen on Settings → Look (`phonelook::Look::word`; `mdm`: MDM's own), for what
+/// Android draws itself (`Look.kt`: the launch screen, the time picker), said when it changes.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+pub fn look(word: String) {
+    static LAST: Mutex<Option<String>> = Mutex::new(None);
+    let mut last = LAST
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if last.as_deref() != Some(word.as_str())
+        && let Some(h) = host()
+    {
+        h.ui("look", Some(&word));
+        *last = Some(word);
     }
 }
 

@@ -67,6 +67,7 @@ class MainActivity : GameActivity() {
         // whose window background is the app's own page colour too: no grey between the launch
         // screen and the first frame.
         setTheme(R.style.Theme_Mdm)
+        Look.window(this)
         // The launch, watched from before libmdm.so is loaded (Startup): the launch screen may
         // never be the last thing a person sees. A throw from GameActivity's onCreate below is
         // logged; one before it called Activity's own onCreate (a libmdm.so that won't load)
@@ -615,6 +616,8 @@ class MainActivity : GameActivity() {
     /** The system bars' icons drawn for a dark page (light icons) or a light one (dark icons). */
     fun barsFor(dark: Boolean) {
         runOnUiThread {
+            Look.pageDark = dark
+            Look.window(this)
             WindowInsetsControllerCompat(window, window.decorView).apply {
                 isAppearanceLightStatusBars = !dark
                 isAppearanceLightNavigationBars = !dark

@@ -53,6 +53,8 @@ Google Play only.
 - **Browser**: MDM's own web browser, with tabs, private tabs and an ad and tracker blocker
   ([The browser on Android](android-browser.md)).
 - **Settings**: every setting as a phone page, in the light or dark look the phone is set to, with **Export and import settings** ([Options](options.md#export-and-import-settings)).
+- **The look**: follow the phone, always light or always dark, with the phone's own colours or a
+  pure black background if you like ([below](#colours-and-dark-look)).
 - **Send to**: send a download to a paired computer, or receive one from it
   ([Send downloads to a phone or another computer](remote-control.md#send-downloads-to-a-phone-or-another-computer)).
 
@@ -67,6 +69,23 @@ Downloads go on in the background. The notification says how they are going ("2 
 1.25 MB/sec") and has **Stop All**; each finished or failed download gets one that says what
 happened. **Back** on the list sends MDM to the background, as Android's apps do. TalkBack reads
 the screens.
+
+## Colours and dark look
+
+**Settings → Look** chooses **Follow the phone**, **Light** or **Dark**. After version 0.6.1 it has
+two more switches, both off to begin with. They work together:
+
+- **Use the phone's colours** (Android 12 or later): MDM takes the colours Android makes from your
+  wallpaper, and changes with it. MDM makes text darker or lighter where a wallpaper's colours
+  would be hard to read. The green of the buttons that start a download stays, and so do the colours
+  that mean done, waiting and failed. On an older Android the switch isn't there: that Android has
+  no such colours.
+- **Pure black**: the dark look on a black background, for OLED screens. It shows while MDM is dark,
+  so it is greyed while **Light** is chosen.
+
+MDM's screens and dialogs, its built-in browser's bars and the time picker follow both. The launch
+screen follows on Android 12 or later; before that, it stays in MDM's own colours. Android colours
+the notifications itself.
 
 ## Links shared to MDM
 

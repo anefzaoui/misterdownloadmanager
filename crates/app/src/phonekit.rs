@@ -224,7 +224,8 @@ impl Type {
 /// A page's tones: Material 3's colour roles, MDM's own palette (#2466). Fixed, light and dark:
 /// MDM's board blue (the logo's and the website's, #1F63D6) as primary, neutrals tinted toward
 /// the navy in both modes, MDM's green only for what starts a download. The desktop's theme (its
-/// accent, Classic's Windows blue) no longer recolours the phone. `tools/android/phone-tokens.py`
+/// accent, Classic's Windows blue) no longer recolours the phone; Settings → Look can
+/// (`phonelook.rs`). `tools/android/phone-tokens.py`
 /// copies these into Android's own views (`mdm_tokens.xml`); the test below measures every pair.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Tones {
@@ -355,13 +356,10 @@ pub const DARK: Tones = Tones {
 };
 
 /// The tones of the mode the app is in (Android's dark theme, or the desktop's when the phone's
-/// layout is looked at there).
+/// layout is looked at there): MDM's own, or the ones chosen on Settings → Look
+/// (`phonelook.rs`: the phone's colours, pure black).
 pub fn tones() -> Tones {
-    if crate::theme::colors().dark {
-        DARK
-    } else {
-        LIGHT
-    }
+    crate::phonelook::tones(crate::theme::colors().dark)
 }
 
 /// A colour's relative luminance (WCAG's), 0 to 1.

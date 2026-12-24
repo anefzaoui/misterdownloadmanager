@@ -14,11 +14,24 @@
         <item name="android:windowBackground">@drawable/launch</item>
     </style>
 
+    <!-- The launch screen in the looks of Settings → Look (Look.kt): Android 12 and later show
+         theirs (values-v31); before it, the manifest's, above, is the only one there can be. -->
+    <style name="Theme.Mdm.Starting.Black"></style>
+    <style name="Theme.Mdm.Starting.Phone"></style>
+    <style name="Theme.Mdm.Starting.PhoneBlack"></style>
+
     <!-- Android's time picker (a queue's start and stop times) in the app's own colours. -->
     <style name="Theme.Mdm.TimePicker" parent="android:Theme.Material.Light.Dialog">
         <item name="android:colorAccent">@color/mdm_primary</item>
         <item name="android:colorPrimary">@color/mdm_primary</item>
         <item name="android:colorControlActivated">@color/mdm_primary</item>
         <item name="android:windowBackground">@drawable/picker_back</item>
+    </style>
+
+    <!-- The same in the phone's colours (Settings → Look), light or dark by its parent. -->
+    <style name="Theme.Mdm.TimePicker.Phone">
+        <item name="android:colorAccent">@color/mdm_primary_phone</item>
+        <item name="android:colorPrimary">@color/mdm_primary_phone</item>
+        <item name="android:colorControlActivated">@color/mdm_primary_phone</item>
     </style>
 </resources>
