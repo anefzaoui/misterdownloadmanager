@@ -1415,7 +1415,7 @@ pub fn check_servers_with(alive: fn(&str) -> bool, serves: fn(&str) -> bool) {
 
 /// yt-dlp's look-up `json` as a run's page, when it offers `selector` under `label` among its
 /// choices (`resolve::choices` with `merge`, or those in one of its sound's languages, #1961):
-/// the menu offered that very choice from it. The page's picture (#3524) is no format's: any
+/// the menu offered that very choice from it, the pictures alone too (#1735). The page's picture (#3524) is no format's: any
 /// look-up of the page has it.
 fn offered(json: &[u8], selector: &str, label: &str, merge: bool) -> Option<serde_json::Value> {
     let video = crate::resolve::parse(json)?;
@@ -1423,6 +1423,9 @@ fn offered(json: &[u8], selector: &str, label: &str, merge: bool) -> Option<serd
     let languages = crate::resolve::sound_languages(&video);
     let found = crate::resolve::thumbnail_only(selector)
         || crate::resolve::choices(&video, merge).iter().any(same)
+        || crate::resolve::silent_choices(&video, merge)
+            .iter()
+            .any(same)
         || languages.iter().any(|l| {
             crate::resolve::choices_in(&video, merge, Some(&l.code))
                 .iter()
