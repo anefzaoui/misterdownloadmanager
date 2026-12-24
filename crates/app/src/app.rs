@@ -1141,8 +1141,8 @@ fn not_replaced_text(old: &std::path::Path, new: &std::path::Path) -> String {
             "{file} could not be replaced: another program may have it open. The new download is saved beside it as {new}, and both files are kept.",
         ),
         &[
-            ("file", &crate::i18n::isolate(&name(old))),
-            ("new", &crate::i18n::isolate(&name(new))),
+            ("file", &crate::i18n::file_name(&name(old))),
+            ("new", &crate::i18n::file_name(&name(new))),
         ],
     )
 }
@@ -2872,7 +2872,7 @@ fn read_shortcut(s: &str) -> Shortcut {
     let refused = |template: &str| {
         Shortcut::Refused(crate::i18n::fmt(
             template,
-            &[("item", &crate::i18n::isolate(&name))],
+            &[("item", &crate::i18n::file_name(&name))],
         ))
     };
     if bytes.len() as u64 > SHORTCUT_LIMIT {
@@ -2917,7 +2917,7 @@ fn read_shortcut(s: &str) -> Shortcut {
                 "Not added: the shortcut {item} points to a {scheme} address. MDM downloads only http, https, ftp and magnet links.",
             ),
             &[
-                ("item", &crate::i18n::isolate(&name)),
+                ("item", &crate::i18n::file_name(&name)),
                 ("scheme", &crate::i18n::isolate(&format!("{}:", u.scheme()))),
             ],
         )),
@@ -4113,7 +4113,7 @@ impl App {
             crate::i18n::fmt(
                 // i18n: the status strip while Tasks → Import reads a file; {file} is its name
                 crate::i18n::t("Reading {file}..."),
-                &[("file", &crate::i18n::isolate(&file))],
+                &[("file", &crate::i18n::file_name(&file))],
             )
         });
         // The Speed Limiter while on (#1191), left of what runs: forgotten on, it is why
@@ -5530,7 +5530,7 @@ impl App {
             [one] => crate::i18n::fmt(
                 // i18n: "Keep sharing?" window, its headline: a torrent finished downloading; {name} = the torrent's name
                 crate::i18n::t("{name} has finished. Keep sharing it?"),
-                &[("name", &crate::i18n::isolate(one))],
+                &[("name", &crate::i18n::file_name(one))],
             ),
             // i18n: "Keep sharing?" window, its headline when several torrents finished
             _ => crate::i18n::t("Your torrents have finished. Keep sharing them?").to_owned(),
@@ -11085,7 +11085,7 @@ impl App {
         if phone::active(&self.ui_ctx) {
             self.phone_empty_trash();
             self.phone_snack_undo = phonedl::Undo::Resume;
-            let shown = crate::i18n::isolate(&name);
+            let shown = crate::i18n::file_name(&name);
             let text = if goes == VideoGoes::Start {
                 crate::i18n::fmt(crate::i18n::t("Downloading {name}"), &[("name", &shown)])
             } else {
@@ -13683,7 +13683,7 @@ impl App {
                 mdm_remote::What::File { name, .. } => name.clone(),
             };
             let device = crate::i18n::isolate(&job.peer_name);
-            let name = crate::i18n::isolate(&name);
+            let name = crate::i18n::file_name(&name);
             let line = match got {
                 Ok(_) => crate::i18n::fmt(
                     // i18n: Send to device: a download was sent; {name} = its file name or address, {device} = the paired phone's or computer's name
@@ -20137,7 +20137,7 @@ impl App {
     /// Torrents category's folder, started. Not when the list has it, or files of its names are
     /// already in the folder (#40: nothing is written into them unasked); what stops it is said.
     fn watch_add(&mut self, path: &std::path::Path, res: Result<mdm_torrent::Meta, String>) {
-        let file = crate::i18n::isolate(&path.file_name().unwrap_or_default().to_string_lossy());
+        let file = crate::i18n::file_name(&path.file_name().unwrap_or_default().to_string_lossy());
         let why = match res {
             Err(e) => e,
             Ok(meta) if self.torrent_hashes().contains(&meta.info_hash) => {
@@ -20359,7 +20359,7 @@ impl App {
                             "{file} is too large to be a list of addresses ({size}). Import reads text files, web pages and .ef2 exports of up to {limit}.",
                         ),
                         &[
-                            ("file", &crate::i18n::isolate(&file)),
+                            ("file", &crate::i18n::file_name(&file)),
                             ("size", &model::size(size)),
                             ("limit", &model::size(crate::transfer::IMPORT_LIMIT)),
                         ],
@@ -23920,7 +23920,7 @@ impl App {
             if let Some(it) = self.items.iter().find(|i| i.id == id && i.can_start()) {
                 // A server that can't resume: it starts from the beginning, and is said (M17).
                 if it.resumable == Some(false) && it.downloaded > 0 {
-                    over.push(crate::i18n::isolate(&it.file_name));
+                    over.push(crate::i18n::file_name(&it.file_name));
                 }
                 tracing::info!("download {id}: running when the app last ended, resumed");
                 // As it ran: a desktop's progress windows aren't opened again (a start nobody

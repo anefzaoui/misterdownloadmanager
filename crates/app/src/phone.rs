@@ -3347,7 +3347,7 @@ impl PhoneRow {
             }
         }
         PhoneRow {
-            name: crate::i18n::isolate(&it.file_name),
+            name: crate::i18n::file_name(&it.file_name),
             tile,
             tile_ink,
             progress: (state != RowState::Done)

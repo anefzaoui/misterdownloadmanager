@@ -1354,7 +1354,7 @@ fn row(
     };
     let check_hit = kit::from_start(kit::start_x(r, indent), r.min.y, dp::TOUCH, r.height());
     let check_c = check_hit.center();
-    let name = crate::i18n::isolate(&n.name);
+    let name = crate::i18n::file_name(&n.name);
     let sub = match n.file {
         Some(i) => summary(i, state == Tri::All),
         None => folder_text(tree, m),
@@ -2009,7 +2009,7 @@ mod tests {
         let named = |name: &str, p: &str| {
             crate::i18n::fmt(
                 "Priority of {file}: {priority}",
-                &[("file", &crate::i18n::isolate(name)), ("priority", p)],
+                &[("file", &crate::i18n::file_name(name)), ("priority", p)],
             )
         };
         assert_eq!(

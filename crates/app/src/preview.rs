@@ -941,7 +941,7 @@ fn one(ui: &mut Ui, x0: f32, x1: f32, y0: f32, item: &Item) -> f32 {
     let lines = winui::name_lines_in(&p, font.clone(), &item.file_name, x1 - x0, 3);
     let top = y - 11.0;
     for l in &lines {
-        winui::text_font(&p, font.clone(), x0, y, &crate::i18n::isolate(l), ink());
+        winui::text_font(&p, font.clone(), x0, y, &crate::i18n::file_name(l), ink());
         y += LINE;
     }
     let name_rc = winui::rect(Rect::from_min_max(pos2(x0, top), pos2(x1, y - LINE + 4.0)));

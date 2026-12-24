@@ -1172,7 +1172,7 @@ fn merge_failure(error: &str, kept: &[PathBuf]) -> String {
     let files = kept
         .iter()
         .filter_map(|f| f.file_name())
-        .map(|n| crate::i18n::isolate(&n.to_string_lossy()))
+        .map(|n| crate::i18n::file_name(&n.to_string_lossy()))
         .collect::<Vec<_>>()
         .join(", ");
     crate::i18n::fmt(
@@ -1214,7 +1214,7 @@ fn no_picture(quality: &str, kept: &[PathBuf]) -> String {
     let files = kept
         .iter()
         .filter_map(|f| f.file_name())
-        .map(|n| crate::i18n::isolate(&n.to_string_lossy()))
+        .map(|n| crate::i18n::file_name(&n.to_string_lossy()))
         .collect::<Vec<_>>()
         .join(", ");
     crate::i18n::fmt(

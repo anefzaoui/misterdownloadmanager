@@ -886,7 +886,7 @@ impl ImportWindow {
 
     /// The window's lines: what the file is, then what Import does with `plan`.
     pub fn lines(&self, plan: &Plan) -> Vec<String> {
-        use crate::i18n::{fmt, isolate, ltr, t, tn};
+        use crate::i18n::{file_name, fmt, ltr, t, tn};
         let name = self
             .file
             .file_name()
@@ -1057,7 +1057,7 @@ pub fn saved_text(path: &Path, n: usize) -> String {
         // Its name, as Options' settings export says it: the person chose its place just now.
         &[(
             "file",
-            &crate::i18n::isolate(
+            &crate::i18n::file_name(
                 &path
                     .file_name()
                     .map(|n| n.to_string_lossy().into_owned())

@@ -632,7 +632,7 @@ fn failed(name: &str, e: &Error) -> String {
         // i18n: in a download's log: {name} is the archive's file name, {why} the reason
         crate::i18n::t("Couldn't extract {name}: {why}"),
         &[
-            ("name", &crate::i18n::isolate(name)),
+            ("name", &crate::i18n::file_name(name)),
             ("why", &reason(name, e)),
         ],
     )
@@ -811,7 +811,7 @@ impl ToolDialog {
                     crate::i18n::t(
                         "{name} is a 7z or RAR archive. MDM extracts those with 7-Zip, which isn't installed.",
                     ),
-                    &[("name", &crate::i18n::isolate(&self.name))],
+                    &[("name", &crate::i18n::file_name(&self.name))],
                 );
                 winui::paragraph(
                     &p,
@@ -935,7 +935,7 @@ impl PasswordDialog {
                         // i18n: in Archive password: {name} is the archive's file name
                         crate::i18n::t("{name} is protected by a password:")
                     },
-                    &[("name", &crate::i18n::isolate(&name))],
+                    &[("name", &crate::i18n::file_name(&name))],
                 );
                 winui::fit(
                     ui,
@@ -1038,7 +1038,7 @@ impl ToolDialog {
             crate::i18n::t(
                 "{name} is a 7z or RAR archive. MDM extracts those with 7-Zip, which isn't installed.",
             ),
-            &[("name", &crate::i18n::isolate(&self.name))],
+            &[("name", &crate::i18n::file_name(&self.name))],
         );
         // (cfg: a desktop's MDM_PHONE preview keeps Get 7-Zip, which opens its site.)
         let desktop = !cfg!(target_os = "android");
@@ -1095,7 +1095,7 @@ impl PasswordDialog {
             } else {
                 crate::i18n::t("{name} is protected by a password:")
             },
-            &[("name", &crate::i18n::isolate(&name))],
+            &[("name", &crate::i18n::file_name(&name))],
         );
         let ink = if self.wrong { t.error } else { t.on_surface };
         let has = !self.password.is_empty();

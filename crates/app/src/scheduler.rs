@@ -1152,7 +1152,7 @@ impl Scheduler {
         let cells_of = |item: &Item| {
             [
                 // Its own direction (an Arabic name right to left in any window).
-                crate::i18n::isolate(&item.file_name),
+                crate::i18n::file_name(&item.file_name),
                 item.size.map(model::size_list).unwrap_or_default(),
                 item.status_text(),
                 item.time_left(),

@@ -46,7 +46,7 @@ impl App {
         let Some(item) = self.items.iter().find(|i| i.id == p.id) else {
             return true;
         };
-        let name = crate::i18n::isolate(&item.file_name);
+        let name = crate::i18n::file_name(&item.file_name);
         // Finished: every byte of its chosen files is in (it may be sharing them now).
         let finished = item.status == model::Status::Complete
             || item.size.is_some_and(|s| s > 0 && item.downloaded >= s);

@@ -51,7 +51,7 @@ pub fn place_key(id: u64) -> egui::Id {
 /// streams chosen, no byte yet, #2731), where a "0%" would be one more zero. The name keeps its
 /// own direction (an Arabic one doesn't pull the percentage after it).
 fn window_title(frac: Option<f64>, starting: bool, name: &str) -> String {
-    let name = crate::i18n::isolate(name);
+    let name = crate::i18n::file_name(name);
     match frac {
         Some(f) if !starting => format!("{}% {name}", (f * 100.0).floor() as u32),
         _ => name,
@@ -2268,7 +2268,7 @@ impl Progress {
             .flatten();
         let enabled = item.status != Status::Complete && disabled_reason.is_none();
         let edit_rc = r(o, edit_x, top, edit_w, 21.0);
-        let edit_resp = winui::edit(ui, edit_rc, &mut self.rename_text, enabled, false);
+        let edit_resp = winui::name_edit(ui, edit_rc, &mut self.rename_text, enabled);
         if edit_resp.changed() {
             self.on_rename_text_changed(std::time::Instant::now());
             if let Some(wait) = self.poll_rename_autosave(std::time::Instant::now()) {

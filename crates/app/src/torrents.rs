@@ -2065,7 +2065,7 @@ impl Host {
                             crate::i18n::fmt(
                                 // i18n: said after Delete with files when some files stayed on the disk; {file} is the download's name; the files' paths follow it
                                 crate::i18n::t("{file}: these files stayed on the disk, because MDM didn't create them or another download uses them:"),
-                                &[("file", &crate::i18n::isolate(&name))],
+                                &[("file", &crate::i18n::file_name(&name))],
                             ) + "\n\n"
                                 + &file_list(kept.iter().map(|p| p.as_path())),
                         );
@@ -2320,7 +2320,7 @@ fn rename_on_disk(from: &Path, to: &Path) -> Result<(), String> {
             crate::i18n::t("Something named {name} is already in the torrent's folder"),
             &[(
                 "name",
-                &crate::i18n::isolate(&to.file_name().unwrap_or_default().to_string_lossy()),
+                &crate::i18n::file_name(&to.file_name().unwrap_or_default().to_string_lossy()),
             )],
         )
     };
