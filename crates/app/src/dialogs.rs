@@ -7647,8 +7647,11 @@ pub fn minimize(ctx: &egui::Context, hwnd: Option<isize>) {
 /// again to get there: in MDM's own Wayland windows on a desktop with a dock or a taskbar. A
 /// Wayland program can't bring its minimized window back nor put a window in front (winit does
 /// nothing for either) and isn't told whether it is minimized; a window that comes new on the
-/// screen is shown. Not the window with the keyboard, which is in front already, and once for
-/// several calls in a row (the window has no keyboard yet).
+/// screen is shown. So one that was only behind others, or beside the window in use, blinks and may
+/// move: fine for what a person asked for, not for a window that comes forward by itself. A frame
+/// drawn lately doesn't tell it is on the screen: a dialog's frame runs the main window's too. Not
+/// the window with the keyboard, which is in front already, and once for several calls in a row
+/// (the window has no keyboard yet).
 pub fn comes_back_anew(ctx: &egui::Context, viewport: ViewportId) -> bool {
     if !stays_minimized() {
         return false;
