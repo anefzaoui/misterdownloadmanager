@@ -7145,24 +7145,30 @@ pub fn macos_step_back_if_lifted() {
     }
 }
 
-/// macOS: MDM's windows with a title on this Space's screens, front to back, and their titles;
-/// not those kept above every app's (a notice), nor the borderless ones (menus, the drop
-/// target). Empty off the main thread.
+/// macOS: MDM's windows with a title: those on this Space's screens front to back (`ordered`;
+/// not those kept above every app's, a notice), else all, hidden ones too. Never the borderless
+/// ones (menus, the drop target). Empty off the main thread.
 #[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
-fn macos_windows_in_order() -> Vec<(*mut objc2::runtime::AnyObject, String)> {
+fn macos_windows(
+    ordered: bool,
+) -> Vec<(*mut objc2::runtime::AnyObject, crate::dialogs::MacWindow)> {
     use objc2::msg_send;
     use objc2::runtime::{AnyObject, Bool};
     use objc2_foundation::NSString;
     let mut all = Vec::new();
-    // SAFETY: on the main thread (`ns_app`); `orderedWindows` is an NSArray of NSWindows (those
-    // on the screen, not the miniaturized ones), asked within its count; reads each one's style,
-    // level, Space and title, changing nothing.
+    // SAFETY: on the main thread (`ns_app`); both lists are NSArrays of NSWindows
+    // (`orderedWindows`: those on the screen, not the miniaturized ones), asked within their
+    // count; reads each one's style, level, Space, number and title, changing nothing.
     unsafe {
         let Some(app) = ns_app() else {
             return all;
         };
-        let windows: *mut AnyObject = msg_send![app, orderedWindows];
+        let windows: *mut AnyObject = if ordered {
+            msg_send![app, orderedWindows]
+        } else {
+            msg_send![app, windows]
+        };
         if windows.is_null() {
             return all;
         }
@@ -7170,59 +7176,95 @@ fn macos_windows_in_order() -> Vec<(*mut objc2::runtime::AnyObject, String)> {
         for i in 0..count {
             let win: *mut AnyObject = msg_send![windows, objectAtIndex: i];
             let style: usize = msg_send![win, styleMask];
-            let level: isize = msg_send![win, level];
+            // NSWindowStyleMaskTitled = 1 << 0.
+            if (style & 1) == 0 {
+                continue;
+            }
             let visible: Bool = msg_send![win, isVisible];
+            let level: isize = msg_send![win, level];
             let here: Bool = msg_send![win, isOnActiveSpace];
-            // NSWindowStyleMaskTitled = 1 << 0, NSNormalWindowLevel = 0.
-            if (style & 1) == 0 || level != 0 || !visible.as_bool() || !here.as_bool() {
+            // NSNormalWindowLevel = 0. A window on another Space isn't in this one's order, and
+            // ordering it would bring it over.
+            if ordered && (level != 0 || !visible.as_bool() || !here.as_bool()) {
                 continue;
             }
             let title: *const NSString = msg_send![win, title];
+            let number: isize = msg_send![win, windowNumber];
             if let Some(title) = title.as_ref() {
-                all.push((win, title.to_string()));
+                all.push((
+                    win,
+                    crate::dialogs::MacWindow {
+                        number,
+                        title: title.to_string(),
+                        visible: visible.as_bool(),
+                    },
+                ));
             }
         }
     }
     all
 }
 
-/// macOS: the title of MDM's window the user works in, None while another app is active: the
-/// key window, or the front one while a menu's window (which has no title) has the keys.
+/// macOS: MDM's key window (its address, only compared), 0 while it has none or off the main
+/// thread.
 #[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
-pub fn macos_front_window() -> Option<String> {
+pub fn macos_key_window() -> usize {
     use objc2::msg_send;
-    use objc2::runtime::{AnyObject, Bool};
+    use objc2::runtime::AnyObject;
+    ns_app().map_or(0, |app| {
+        // SAFETY: on the main thread (`ns_app`); reads the application's key window.
+        let key: *mut AnyObject = unsafe { msg_send![app, keyWindow] };
+        key as usize
+    })
+}
+
+/// macOS: MDM's window the user works in, None while another app is active: the key window, or
+/// the front one while a menu's window (which has no title) has the keys.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+pub(crate) fn macos_front_window() -> Option<crate::dialogs::MacWindow> {
+    use objc2::msg_send;
+    use objc2::runtime::Bool;
     let app = ns_app()?;
-    // SAFETY: on the main thread (`ns_app`); reads the application's state and key window.
-    let (active, key): (Bool, *mut AnyObject) =
-        unsafe { (msg_send![app, isActive], msg_send![app, keyWindow]) };
+    // SAFETY: on the main thread (`ns_app`); reads whether the application is active.
+    let active: Bool = unsafe { msg_send![app, isActive] };
     if !active.as_bool() {
         return None;
     }
-    let mut all = macos_windows_in_order();
-    let at = all.iter().position(|(w, _)| *w == key).unwrap_or(0);
+    let key = macos_key_window();
+    let mut all = macos_windows(true);
+    let at = all
+        .iter()
+        .position(|(w, _)| *w as usize == key)
+        .unwrap_or(0);
     (at < all.len()).then(|| all.swap_remove(at).1)
 }
 
-/// macOS: puts the main window's dialogs (`owned`, their titles as their windows have them)
-/// that are behind it right above it, in their own order (`dialogs::behind_main`); the keyboard
-/// stays where it is.
+/// macOS: the number of the window of a dialog that is opening (`dialogs::opening_window`).
+#[cfg(target_os = "macos")]
+pub fn macos_opening_window(title: &str, taken: &[isize]) -> Option<isize> {
+    let all: Vec<_> = macos_windows(false).into_iter().map(|(_, w)| w).collect();
+    crate::dialogs::opening_window(&all, title, taken)
+}
+
+/// macOS: puts the main window's dialogs (`owned`, their windows' numbers) that are behind it
+/// right above it, in their own order (`dialogs::behind_main`); the keyboard stays where it is.
 #[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
-pub fn macos_keep_above_main(owned: &[String]) {
+pub fn macos_keep_above_main(owned: &[isize]) {
     use objc2::msg_send;
-    let all = macos_windows_in_order();
-    let titles: Vec<String> = all.iter().map(|(_, t)| t.clone()).collect();
-    let Some((main, _)) = all.iter().find(|(_, t)| t == crate::MAIN_TITLE) else {
+    use objc2::runtime::AnyObject;
+    let (wins, order): (Vec<*mut AnyObject>, Vec<crate::dialogs::MacWindow>) =
+        macos_windows(true).into_iter().unzip();
+    let Some(main) = order.iter().find(|w| w.title == crate::MAIN_TITLE) else {
         return;
     };
-    for i in crate::dialogs::behind_main(&titles, owned) {
-        // SAFETY: on the main thread (`macos_windows_in_order` gives windows only there), both
-        // NSWindows of ours still on the screen; NSWindowAbove = 1.
+    for i in crate::dialogs::behind_main(&order, owned) {
+        // SAFETY: on the main thread (`macos_windows` gives windows only there), an NSWindow of
+        // ours still on the screen, ordered by the number of another; NSWindowAbove = 1.
         unsafe {
-            let number: isize = msg_send![*main, windowNumber];
-            let _: () = msg_send![all[i].0, orderWindow: 1isize, relativeTo: number];
+            let _: () = msg_send![wins[i], orderWindow: 1isize, relativeTo: main.number];
         }
     }
 }
@@ -7713,7 +7755,9 @@ mod macos_focus_tests {
             );
             assert_eq!(super::macos_window_miniaturized("Download File Info"), None);
             assert_eq!(super::macos_front_window(), None);
-            super::macos_keep_above_main(&["Download File Info".to_owned()]);
+            assert_eq!(super::macos_key_window(), 0);
+            assert_eq!(super::macos_opening_window("Download File Info", &[]), None);
+            super::macos_keep_above_main(&[1]);
             super::dock_progress(Some(0.5));
             super::dock_progress(None);
         })

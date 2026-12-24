@@ -80,6 +80,18 @@ wn_dialog_check() {
   wn_is "$(bounds "$about")" "" "Esc closed the dialog"
 }
 
+# Scratch only: the cost of asking for the windows' order, with many windows open.
+wn_cost() {
+  local x y w h i
+  for i in options about find columns scheduler addurl statistics video-page rss extension; do mdm /show "$i"; sleep 1; done
+  sleep 1; mt windows "$PID" >"$OUT/windows-many.txt"
+  read -r x y w h < <(bounds "$MAIN")
+  for i in 1 2 3 4 5; do mt click "$((x + 60))" "$((y + h - 12))"; sleep 1; done
+  screen "$OUT/windows-many.png"
+  log "$(awk -F'\t' '$3 == 0' "$OUT/windows-many.txt" | wc -l) windows; main is number $(mt windows "$PID" | awk -F'\t' '$3 == 0' | awk -F'\t' -v m="$MAIN" '$1 == m {print NR}') from the front"
+  grep -rh 'order asked' "$DATA/logs" | sed 's/.*order asked/  order asked/' | sort | uniq -c | sort -k5 -n | tail -40
+}
+
 wn_title_bars() {
   local t x y w h x2 y2 w2 h2 px
   for t in luna metro aqua; do
@@ -145,6 +157,7 @@ wn_main() {
   wn_menus_check
   wn_dialog_check
   wn_title_bars
+  wn_cost
   if mdm_exit; then check PASS "windows: /exit quit MDM in $EXIT_SECONDS s"; else check FAIL "windows: /exit quit MDM: $EXIT_SECONDS"; fi
   cp -R "$DATA/logs" "$OUT/logs-windows" 2>/dev/null
   rm -rf "$DL"
