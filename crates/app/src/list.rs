@@ -377,6 +377,16 @@ impl ListState {
         self.focused
     }
 
+    /// A column's check-box filter is open: it has the keys, as a menu has.
+    pub fn filter_open(&self) -> bool {
+        self.filter_open.is_some()
+    }
+
+    #[cfg(test)]
+    pub fn open_filter(&mut self, col: usize) {
+        self.filter_open = Some((col, pos2(300.0, 200.0)));
+    }
+
     /// A name is being typed to jump to its row, at `now` (egui's seconds): its letters are
     /// within a second of each other.
     pub fn typing(&self, now: f64) -> bool {

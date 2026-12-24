@@ -182,8 +182,10 @@ impl HeldSpace {
         self.0 = true;
     }
 
-    /// Whether this is kept from the windows.
-    pub fn keeps(&mut self, sent: Sent) -> bool {
+    /// Whether this is kept from the windows. `panel`: it would go to the panel. A release goes
+    /// to MDM's window when that one had the press (the panel open, a click in the list, Space):
+    /// kept from it, the key would count as held there, and the next Space as its repeat.
+    pub fn keeps(&mut self, sent: Sent, panel: bool) -> bool {
         match sent {
             // A new press: the last one is over, wherever its release went.
             Sent::Down => {
@@ -191,7 +193,7 @@ impl HeldSpace {
                 false
             }
             Sent::Repeat => self.0,
-            Sent::Up => std::mem::take(&mut self.0),
+            Sent::Up => std::mem::take(&mut self.0) && panel,
         }
     }
 }
@@ -253,6 +255,14 @@ impl QuickLook {
         self.ask = None;
         if self.shown.take().is_some() {
             self.panel.close();
+        }
+    }
+
+    /// MDM's main window lost the keys: a panel still waiting for the disk doesn't open any more,
+    /// over the window that is in front now.
+    pub fn left(&mut self) {
+        if self.ask.as_ref().is_some_and(|a| a.why == Why::Open) {
+            self.ask = None;
         }
     }
 
@@ -402,14 +412,31 @@ pub mod tests {
     #[test]
     fn a_held_space_is_over_when_it_is_let_go() {
         let mut held = HeldSpace::default();
-        assert!(!held.keeps(Sent::Down));
+        assert!(!held.keeps(Sent::Down, false));
         held.turned();
-        assert!(held.keeps(Sent::Repeat) && held.keeps(Sent::Repeat));
-        assert!(held.keeps(Sent::Up), "its release closes the panel");
-        assert!(!held.keeps(Sent::Down) && !held.keeps(Sent::Up), "the next");
+        assert!(held.keeps(Sent::Repeat, true) && held.keeps(Sent::Repeat, true));
+        assert!(held.keeps(Sent::Up, true), "its release closes the panel");
+        assert!(
+            !held.keeps(Sent::Down, true) && !held.keeps(Sent::Up, true),
+            "the next"
+        );
         // Opened after the key was let go (a slow disk): the next press is whole.
         held.turned();
-        assert!(!held.keeps(Sent::Down) && !held.keeps(Sent::Repeat) && !held.keeps(Sent::Up));
+        for sent in [Sent::Down, Sent::Repeat, Sent::Up] {
+            assert!(!held.keeps(sent, true), "{sent:?}");
+        }
+    }
+
+    /// The panel open, a click in the list, Space: MDM's window has the press that closed it, and
+    /// gets its release too. Without it the next Space would be a repeat there.
+    #[test]
+    fn the_window_that_had_the_space_hears_it_let_go() {
+        let mut held = HeldSpace::default();
+        assert!(!held.keeps(Sent::Down, false));
+        held.turned();
+        assert!(held.keeps(Sent::Repeat, false), "it doesn't open it again");
+        assert!(!held.keeps(Sent::Up, false));
+        assert!(!held.keeps(Sent::Down, false) && !held.keeps(Sent::Up, false));
     }
 
     // ---- which key does what ------------------------------------------------------------------
@@ -712,6 +739,11 @@ pub mod tests {
         rx
     }
 
+    /// `q` with a disk that never answers.
+    pub fn unanswered(q: &mut QuickLook) {
+        q.look = held;
+    }
+
     fn answer(file: &Path) {
         let mut held = HELD.lock().unwrap();
         let at = held.iter().position(|(f, _)| f == file).unwrap();
@@ -742,11 +774,21 @@ pub mod tests {
         q.step(&ctx, Act::Nothing, &pick(&b));
         assert!(!q.is_open());
 
+        // Another window came in front before the answer: nothing opens over it.
+        q.step(&ctx, Act::Open(b.clone()), &pick(&b));
+        q.left();
+        assert!(!q.is_open());
+        q.step(&ctx, Act::Nothing, &pick(&b));
+        assert!(seen.borrow().given.is_empty());
+
         // Open, then a row whose disk doesn't answer: the last file isn't left on show.
         q.step(&ctx, Act::Open(c.clone()), &pick(&c));
         answer(&c);
         q.step(&ctx, Act::Nothing, &pick(&c));
         assert_eq!(seen.borrow().now.as_ref(), Some(&c));
+        // On show, it has the keys itself.
+        q.left();
+        assert!(q.is_open());
         q.step(&ctx, Act::Nothing, &pick(&d));
         assert!(q.is_open());
         // Back on the first row meanwhile: it stays, whatever the other answers.

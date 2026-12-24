@@ -11132,8 +11132,8 @@ pub mod quick_look {
         })
     }
 
-    /// From now on a Space held down since the panel opened or closed sends nothing more
-    /// ([`HeldSpace`]).
+    /// From now on a Space held down since the panel opened or closed sends nothing more, but
+    /// for its release to a window of MDM's ([`HeldSpace`]).
     fn end_held_space(controller: &Retained<Controller>) {
         let controller = controller.clone();
         let look = block2::RcBlock::new(move |event: NonNull<NSEvent>| -> *mut NSEvent {
@@ -11147,7 +11147,9 @@ pub mod quick_look {
                 } else {
                     Sent::Down
                 };
-                let kept = controller.ivars().held.borrow_mut().keeps(sent);
+                // A key goes to the key window.
+                let panel = existing(controller.mtm()).is_some_and(|p| p.isKeyWindow());
+                let kept = controller.ivars().held.borrow_mut().keeps(sent, panel);
                 tracing::debug!("Quick Look: Space {sent:?}, kept from the windows: {kept}");
                 if kept {
                     return std::ptr::null_mut();

@@ -117,9 +117,9 @@ menu's letter (Polish, Croatian...), Alt+P opens that menu instead, as Windows' 
 ## Quick Look
 
 On a Mac, select a finished download and press **Space** to see what is in it, as in Finder: the
-system's own Quick Look panel opens with the picture, PDF, document, text, video or sound. Nothing
-is opened in another program or changed. **Space** again or **Esc** closes the panel, and you are
-back on the same row of the list.
+system's own Quick Look panel opens with the picture, PDF, text, video or anything else macOS has a
+preview for. Nothing is opened in another program or changed. **Space** again or **Esc** closes the
+panel, and you are back on the same row of the list.
 
 While the panel is open, **Up** and **Down** go on to the next download and the panel shows its
 file. It closes when you reach something it can't show: a download still under way, a folder, or a

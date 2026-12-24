@@ -17639,7 +17639,7 @@ impl App {
     }
 
     /// This frame's Space or Esc, and the selection before the list takes its keys (macOS).
-    /// `free`: no menu and no text box has the keys.
+    /// `free`: no menu, no column's filter and no text box has the keys.
     #[cfg(any(test, target_os = "macos"))]
     fn quick_look_press(
         &self,
@@ -17668,6 +17668,9 @@ impl App {
             tracing::debug!(target: "mdm_app::quicklook", "Quick Look: {press:?} on {picked:?}: {act:?}");
             act
         });
+        if !ctx.input(|i| i.focused) {
+            self.quick_look.left();
+        }
         self.quick_look.step(ctx, act, &now);
     }
 
@@ -18414,7 +18417,7 @@ impl App {
         };
         // Read before the list takes its keys: a Space may be a letter of a name typed there.
         #[cfg(any(test, target_os = "macos"))]
-        let quick_look = self.quick_look_press(&ctx, free);
+        let quick_look = self.quick_look_press(&ctx, free && !self.list.filter_open());
         // The list's state and icons out of `self` while it draws: its rows read the rest.
         let mut list_state = std::mem::take(&mut self.list);
         let mut icons = std::mem::take(&mut self.icons);
@@ -28005,6 +28008,7 @@ mod quick_look_tests {
         ctx: egui::Context,
         panel: std::rc::Rc<std::cell::RefCell<crate::quicklook::tests::Seen>>,
         time: f64,
+        focused: bool,
         dir: PathBuf,
     }
 
@@ -28041,6 +28045,7 @@ mod quick_look_tests {
                 ctx,
                 panel,
                 time: 0.0,
+                focused: true,
                 dir,
             };
             w.frame(Vec::new());
@@ -28052,7 +28057,7 @@ mod quick_look_tests {
             let input = egui::RawInput {
                 events,
                 time: Some(self.time),
-                focused: true,
+                focused: self.focused,
                 screen_rect: Some(egui::Rect::from_min_size(
                     Pos2::ZERO,
                     egui::vec2(1000.0, 600.0),
@@ -28179,6 +28184,43 @@ mod quick_look_tests {
         w.frame(taps(&[(Key::A, "a"), (Key::Space, " ")]));
         w.settle();
         assert_eq!(w.shown(), None, "a letter of the name");
+    }
+
+    /// A column's check-box filter has the keys while it is open, as a menu has.
+    #[test]
+    fn space_with_a_columns_filter_open_opens_nothing() {
+        let mut w = Window::new("filter");
+        w.app.selection.set(1);
+        w.app.list.open_filter(3);
+        w.space();
+        assert!(w.app.list.filter_open());
+        assert_eq!(w.shown(), None);
+        w.press(Key::Escape, Modifiers::NONE, "");
+        assert!(!w.app.list.filter_open());
+        w.space();
+        assert_eq!(w.shown().as_deref(), Some("beta 1.txt"));
+    }
+
+    /// Space, a drive that takes its time, and another window opened meanwhile.
+    #[test]
+    fn a_panel_still_to_come_is_off_when_the_window_loses_the_keys() {
+        let mut w = Window::new("left");
+        crate::quicklook::tests::unanswered(&mut w.app.quick_look);
+        w.app.selection.set(1);
+        let space = Event::Key {
+            key: Key::Space,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        };
+        w.frame(vec![space]);
+        w.frame(Vec::new());
+        assert!(w.app.quick_look.waits());
+        w.focused = false;
+        w.frame(Vec::new());
+        assert!(!w.app.quick_look.waits());
+        assert_eq!(w.shown(), None);
     }
 
     #[test]
