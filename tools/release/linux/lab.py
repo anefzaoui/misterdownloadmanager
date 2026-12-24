@@ -6,6 +6,7 @@ from __future__ import annotations
 import contextlib
 import http.server
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -91,7 +92,9 @@ class Host:
             protocol_version = "HTTP/1.1"
 
             def do_GET(self):  # noqa: N802
-                host.answer(self)
+                # MDM opens several connections and leaves those it doesn't need.
+                with contextlib.suppress(ConnectionError):
+                    host.answer(self)
 
             do_HEAD = do_GET
 
@@ -133,7 +136,15 @@ class Host:
             h.end_headers()
         elif body and body.is_file():
             data = body.read_bytes()
-            h.send_response(200)
+            asked = re.fullmatch(r"bytes=(\d+)-(\d*)", h.headers.get("Range", ""))
+            if asked and int(asked[1]) < len(data):
+                start, end = int(asked[1]), min(int(asked[2] or len(data)), len(data) - 1)
+                h.send_response(206)
+                h.send_header("Content-Range", f"bytes {start}-{end}/{len(data)}")
+                data = data[start:end + 1]
+            else:
+                h.send_response(200)
+            h.send_header("Accept-Ranges", "bytes")
             h.send_header("Content-Type", "application/octet-stream")
             h.send_header("Content-Length", str(len(data)))
             h.end_headers()

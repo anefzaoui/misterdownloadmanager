@@ -160,8 +160,7 @@ class RealApt(Folder):
         dist.mkdir(parents=True)
         for arch in ("x86_64", "arm64"):
             lab.made_up_deb(dist, version, arch)
-        with contextlib.redirect_stdout(io.StringIO()):
-            sources.build(dist, version, key, releases=self.host.releases, site=self.host.site)
+        sources.build(dist, version, key, releases=self.host.releases, site=self.host.site)
         self.host.latest = version
         return dist
 

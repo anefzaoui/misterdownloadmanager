@@ -3,6 +3,7 @@
 have, with each system's own tools and the commands the guides give.
 
     python3 -I tools/release/linux/try.py [<system>...]
+    python3 -I tools/release/linux/try.py --serve   # no container: for a person on a test machine
 
 The sources are made by sources.py with a throwaway key, from the latest release's real packages;
 the release after it is made up. Served on 127.0.0.1 (lab.py). Needs docker, gpg, dpkg-deb, rpm with
@@ -12,8 +13,6 @@ rpmbuild and rpmsign, and createrepo_c. CI runs it (tools/release/tests/test_lin
 from __future__ import annotations
 
 import concurrent.futures
-import contextlib
-import io
 import re
 import shutil
 import subprocess
@@ -159,7 +158,7 @@ def after(version: str) -> str:
 
 class System:
     def __init__(self, image: str, work: Path, packages: dict[str, Path], key: str):
-        self.image, self.steps = image, SYSTEMS[image]
+        self.image, self.steps = image, SYSTEMS.get(image, {})
         self.folder = work / re.sub(r"\W", "-", image)
         self.packages, self.key = packages, key
         self.said: list[str] = []
@@ -168,8 +167,7 @@ class System:
         """A release: its files, their sources, and the website built after it."""
         dist = host.folder / "releases" / f"v{version}"
         shutil.copytree(self.packages[version], dist)
-        with contextlib.redirect_stdout(io.StringIO()):
-            sources.build(dist, version, self.key, releases=host.releases, site=host.site)
+        sources.build(dist, version, self.key, releases=host.releases, site=host.site)
         web = host.folder / "site"
         shutil.rmtree(web / "linux", ignore_errors=True)
         archive = dist / f"MisterDownloadManager-{version}-linux-sources.tar.gz"
@@ -191,6 +189,22 @@ class System:
         self.said.append(f"-- {name} {version}: {'ok' if ok else 'FAILED'} ({time.monotonic() - start:.0f} s)\n"
                          f"{p.stdout.rstrip()}")
         return ok
+
+    def serve(self) -> None:
+        """The sources for this machine's own tools, until Enter; the next release at the first."""
+        (self.folder / "work").mkdir(parents=True)
+        first, second = self.packages
+        with lab.Host(self.folder / "www") as host:
+            self.publish(first, host)
+            print(f"MDM {first} is published on this computer, signed with a key of this run only.\n"
+                  f"  APT: sudo wget -O /etc/apt/sources.list.d/misterdownloadmanager.sources "
+                  f"{host.site}/misterdownloadmanager.sources\n"
+                  f"  dnf: sudo curl -fLo /etc/yum.repos.d/misterdownloadmanager.repo "
+                  f"{host.site}/misterdownloadmanager.repo\n"
+                  f"  Arch: {self.folder / 'work' / 'arch'}")
+            input(f"Enter publishes {second} (made up: its one program prints its version). ")
+            self.publish(second, host)
+            input(f"{second} is published. Enter stops; remove the source file and the package then. ")
 
     def run(self) -> bool:
         (self.folder / "work").mkdir(parents=True)
@@ -217,7 +231,8 @@ class System:
 
 
 def main(names: list[str]) -> int:
-    unknown = [n for n in names if n not in SYSTEMS]
+    serve = names == ["--serve"]
+    unknown = [n for n in names if n not in SYSTEMS and not serve]
     if unknown:
         raise SystemExit(f"unknown: {', '.join(unknown)}; one of {', '.join(SYSTEMS)}")
     with tempfile.TemporaryDirectory(prefix="mdm-sources-") as d, lab.throwaway_key() as key:
@@ -231,6 +246,9 @@ def main(names: list[str]) -> int:
             lab.made_up_deb(nxt, after(version), arch)
             lab.made_up_rpm(nxt, after(version), arch)
         packages = {version: real, after(version): nxt}
+        if serve:
+            System("this computer", work, packages, key).serve()
+            return 0
         systems = [System(n, work, packages, key) for n in names or SYSTEMS]
         with concurrent.futures.ThreadPoolExecutor(4) as pool:
             results = list(pool.map(System.run, systems))

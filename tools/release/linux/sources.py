@@ -299,8 +299,8 @@ def pack(folder: Path, out: Path) -> None:
 
 
 def build(dist: Path, version: str, armored: str, *, releases: str = RELEASES, site: str = SITE,
-          now: float | None = None) -> str:
-    """Everything `build` adds to `dist`; the key's fingerprint."""
+          now: float | None = None) -> tuple[str, list[str]]:
+    """Everything `build` adds to `dist`; the key's fingerprint, and what the release lacks."""
     if mdm_version.Version(version).pre is not None:
         raise Problem(f"{version} is a pre-release: it is never published")
     with signing_key(armored) as key, tempfile.TemporaryDirectory(prefix="mdms") as d:
@@ -318,11 +318,10 @@ def build(dist: Path, version: str, armored: str, *, releases: str = RELEASES, s
         pack(web, dist / f"MisterDownloadManager-{version}-linux-sources.tar.gz")
         if write_arch(dist, version, arch / f"{PACKAGE}-bin"):
             pack(arch, dist / f"MisterDownloadManager-{version}-arch-pkgbuild.tar.gz")
-        for what, found in (("APT", deb_arches), ("RPM", rpm_arches)):
-            if len(found) < len(ARCHES):
-                print(f"::warning::the {what} source has {', '.join(found) or 'no package'} only: "
-                      "the release lacks the other files")
-        return key.fingerprint
+        lacks = [f"the {what} source has {', '.join(found) or 'no package'} only: the release lacks the "
+                 "other files" for what, found in (("APT", deb_arches), ("RPM", rpm_arches))
+                 if len(found) < len(ARCHES)]
+        return key.fingerprint, lacks
 
 
 def main(argv: list[str]) -> int:
@@ -349,8 +348,10 @@ def main(argv: list[str]) -> int:
             print(f"::notice::Linux package sources skipped: the secret {KEY_ENV} isn't set, so the APT and "
                   "RPM sources aren't published (tools/release/linux/README.md).")
             return 0
-        fingerprint = build(args.dist, version, armored, releases=args.releases_url.rstrip("/"),
-                            site=args.site_url.rstrip("/"))
+        fingerprint, lacks = build(args.dist, version, armored, releases=args.releases_url.rstrip("/"),
+                                   site=args.site_url.rstrip("/"))
+        for lack in lacks:
+            print(f"::warning::{lack}")
         print(f"Linux package sources for {version} made, signed with {fingerprint}")
         return 0
     except (Problem, ValueError) as e:
