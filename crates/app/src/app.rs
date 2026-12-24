@@ -6959,7 +6959,7 @@ impl App {
             return;
         }
         // A Hugging Face repository or folder, a GitHub release or tag (#1772), a Google Drive
-        // folder (#2032), a MEGA folder (#2740), given on the command line (`/d`), dropped alone or sent by the browser
+        // folder (#2032) or a MEGA one (#2740), given on the command line, dropped or sent by the browser
         // (its right-click command, with its sign-in): its files in Link grabber, as from Add
         // URL. Silent (`/n`, a script's command line) asks nothing: the address is downloaded as
         // it is.
