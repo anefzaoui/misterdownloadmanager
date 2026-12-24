@@ -1385,6 +1385,12 @@ mod tests {
         (batch, ours)
     }
 
+    /// The one of [`several`]'s files called `name`.
+    fn called<'a>(ours: &'a [PathBuf], name: &str) -> &'a PathBuf {
+        let is = |f: &&PathBuf| f.file_name().is_some_and(|n| n == name);
+        ours.iter().find(is).unwrap()
+    }
+
     /// An MDM that ends (its delete thread does) as it comes to its `cut`th file that is there.
     fn ends_after(cut: usize, d: &Path, records: &Path, batch: Vec<Doomed>) {
         let places: Vec<PathBuf> = batch.iter().map(|b| b.place.clone()).collect();
@@ -1486,7 +1492,11 @@ mod tests {
         let (_dir, d, records) = folders();
         let (batch, ours) = several(&d);
         ends_after(0, &d, &records, batch);
-        let (new, twin, edited) = (&ours[0], &ours[4], &ours[6]);
+        let (new, twin, edited) = (
+            called(&ours, "a.zip"),
+            called(&ours, "film.mp4"),
+            called(&ours, "z.zip"),
+        );
         std::fs::remove_file(new).unwrap();
         std::fs::write(new, b"another file").unwrap();
         let time = std::fs::metadata(twin).unwrap().modified().unwrap();
@@ -1496,8 +1506,9 @@ mod tests {
         f.set_modified(time).unwrap();
         drop(f);
         std::fs::write(edited, b"downloaded, and more").unwrap();
-        std::fs::remove_file(&ours[5]).unwrap();
-        std::fs::create_dir(&ours[5]).unwrap();
+        let folder = called(&ours, "binned.pdf");
+        std::fs::remove_file(folder).unwrap();
+        std::fs::create_dir(folder).unwrap();
         let (said, _) = next_start(&d, &records, none_listed());
         assert_eq!(
             names(&d),
@@ -1512,9 +1523,9 @@ mod tests {
     #[test]
     fn what_the_list_holds_stays() {
         let (_dir, d, records) = folders();
-        let (batch, ours) = several(&d);
+        let (batch, _) = several(&d);
         ends_after(0, &d, &records, batch);
-        let (place, beside) = (d.join("half.iso"), ours[3].clone());
+        let (place, beside) = (d.join("half.iso"), d.join("film.f137.mp4"));
         let (said, _) = next_start(
             &d,
             &records,
@@ -1547,7 +1558,12 @@ mod tests {
         std::fs::write(&part, b"kept part").unwrap();
         let elsewhere = dir.path().join("film.f1.mp4");
         std::fs::write(&elsewhere, b"another folder's").unwrap();
-        let found = vec![part.clone(), elsewhere.clone(), ours[3].clone()];
+        let mut found = vec![part.clone(), elsewhere.clone()];
+        // And what the video left as in the others' batch.
+        found.extend(ours.into_iter().filter(|f| {
+            let at = f.strip_prefix(&d).unwrap();
+            at.to_string_lossy().starts_with("film.f")
+        }));
         batch[2] = {
             // Its place is let go first: the new one holds it.
             batch[2].hold = None;
@@ -1569,8 +1585,12 @@ mod tests {
     fn a_file_taken_back_out_of_the_bin_stays() {
         let (_dir, d, records) = folders();
         let (batch, ours) = several(&d);
-        ends_after(6, &d, &records, batch);
-        std::fs::rename(d.join("bin/binned.pdf"), &ours[5]).unwrap();
+        // `ours` are in the order they go: only z.zip is left.
+        let binned = called(&ours, "binned.pdf");
+        let cut = ours.iter().position(|f| f == binned).unwrap() + 1;
+        ends_after(cut, &d, &records, batch);
+        assert_eq!(names(&d), ["bin", "z.zip"]);
+        std::fs::rename(d.join("bin/binned.pdf"), binned).unwrap();
         next_start(&d, &records, none_listed());
         assert_eq!(names(&d), ["bin", "binned.pdf"]);
     }
@@ -1675,7 +1695,7 @@ mod tests {
             let before = tries();
             deleter.resume(none_listed(), &none_listed());
             let until = Instant::now() + Duration::from_secs(30);
-            while tries() == before || naming::reserve(&ours[6]).is_none() {
+            while tries() == before || naming::reserve(called(&ours, "z.zip")).is_none() {
                 assert!(Instant::now() < until, "it never ended");
                 // sleep-ok: a poll interval
                 std::thread::sleep(Duration::from_millis(5));
