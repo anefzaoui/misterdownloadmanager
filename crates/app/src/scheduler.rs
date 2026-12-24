@@ -143,9 +143,11 @@ impl Form {
             .then(|| (self.date.year(), self.date.month(), self.date.day()));
         s.days = self.days;
         s.stop_at = self.stop_at_on.then_some(self.stop_at);
+        // A number box left empty keeps the queue's own number, as the limits' boxes do.
+        let retries = s.retries.unwrap_or(10);
         s.retries = self
             .retries_on
-            .then(|| self.retries.parse().unwrap_or(10).max(1));
+            .then(|| self.retries.parse().unwrap_or(retries).max(1));
         s.open_when_done = (self.open_on && !self.open_file.trim().is_empty())
             .then(|| self.open_file.trim().to_owned());
         s.hang_up = self.hang_up;
@@ -153,7 +155,11 @@ impl Form {
         s.turn_off = self.turn_off_on.then(|| TurnOff::ALL[self.turn_off]);
         s.force_close = self.turn_off_on && self.force;
         s.wake = self.wake;
-        q.files_at_once = self.files_at_once.parse().unwrap_or(4).clamp(1, 99);
+        q.files_at_once = self
+            .files_at_once
+            .parse()
+            .unwrap_or(q.files_at_once)
+            .clamp(1, 99);
     }
 }
 
@@ -333,6 +339,9 @@ impl Scheduler {
                 queues: queues.clone(),
                 limits: limits.clone(),
             });
+            // What a number box emptied from here on keeps ([`Scheduler::state`]).
+            self.queues = queues.clone();
+            self.limits = limits.clone();
             self.applied = (queues, limits);
         }
     }
