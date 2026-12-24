@@ -7872,7 +7872,7 @@ async fn compare_kept(ctx: &Ctx, target: Target) -> Result<Target, Error> {
                 at = from_there;
                 c.generation = generation;
                 c.marks = Some(match c.marks.take() {
-                    None => marks,
+                    None => *marks,
                     Some(m) if m.same_copy(&marks) => m,
                     Some(_) => Validators::default(),
                 });
@@ -7953,7 +7953,7 @@ enum Compared {
         upto: u64,
         from_there: Url,
         /// What the answer says its copy is.
-        marks: Validators,
+        marks: Box<Validators>,
         ended: Result<(), Error>,
     },
 }
@@ -8015,7 +8015,7 @@ async fn compare_piece(
     Ok(Compared::Same {
         upto: from + got as u64,
         from_there: answer.at,
-        marks: answer.marks,
+        marks: Box::new(answer.marks),
         ended,
     })
 }
