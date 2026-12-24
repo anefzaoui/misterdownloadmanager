@@ -380,7 +380,8 @@ pub trait Host: Send + Sync + 'static {
     fn exit(&self) {}
     /// A file or folder in a folder picked on a removable drive, through the grant the picker
     /// gave (`Docs.kt`, [`DocFolders`]): `op` is `covers` (`1` or `0`), `stat` (`d` a folder,
-    /// `f<size>` a file), `mkdirs`, `rename` (to the name `arg`: the name it has now) or `delete`.
+    /// `f<size>` a file), `mkdirs`, `rename` (to the name `arg`: the name it has now), `move`
+    /// (into the folder `arg`, its name kept) or `delete`.
     /// `Ok(None)`: nothing is there; `Err("exists")`: the name is taken.
     fn doc(&self, _op: &str, _path: &str, _arg: Option<&str>) -> Result<Option<String>, String> {
         Err("no documents here".into())
@@ -445,7 +446,7 @@ fn doc_error(why: String) -> std::io::Error {
     }
 }
 
-/// `Docs.kt`'s answer to `mkdirs`: the folder is there.
+/// `Docs.kt`'s answer to `mkdirs` (the folder is there) or `move` (the file is there).
 fn made(answer: Option<String>) -> std::io::Result<()> {
     answer
         .map(|_| ())
@@ -502,6 +503,9 @@ impl mdm_engine::docs::Folders for DocFolders {
             .and_then(|n| n.to_str())
             .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::InvalidInput))?;
         renamed_to(to, Self::ask("rename", from, Some(name))?)
+    }
+    fn move_into(&self, from: &std::path::Path, dir: &std::path::Path) -> std::io::Result<()> {
+        made(Self::ask("move", from, Some(&dir.to_string_lossy()))?)
     }
     fn remove(&self, path: &std::path::Path) -> std::io::Result<()> {
         match Self::ask("delete", path, None)? {

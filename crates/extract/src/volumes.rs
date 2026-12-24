@@ -5,6 +5,8 @@ use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
+use mdm_engine::docs::open_read;
+
 /// `name` without the ASCII suffix that starts at `at` in `lower` (`name`'s lowercase): the
 /// suffix ends `name` the same number of bytes from its end. Indexing `name` with an offset
 /// measured in `lower` is wrong wherever lowercasing changes a character's byte length (`İ` is
@@ -111,7 +113,7 @@ impl MultiFile {
         let mut parts = Vec::new();
         let mut total = 0;
         for (n, p) in parts_paths.iter().enumerate() {
-            match File::open(p) {
+            match open_read(p) {
                 Ok(f) => {
                     let len = f.metadata()?.len();
                     total += len;
@@ -265,7 +267,7 @@ pub fn on_disk(path: &Path) -> io::Result<OnDisk> {
     // How many volumes a `.zip` says it has: 1 for a ZIP in one file, and for what doesn't read
     // as one (its test says what it is).
     let disks_of = |p: &Path| -> io::Result<u32> {
-        match File::open(p) {
+        match open_read(p) {
             Ok(mut f) => Ok(zip_end(&mut f)?.map_or(1, |e| e.disks)),
             Err(_) => Ok(1),
         }
@@ -404,7 +406,7 @@ fn split_more(files: &[PathBuf]) -> io::Result<Option<bool>> {
 /// A RAR volume's end of archive header, the last thing in it: does it say another volume
 /// follows? None: no such header there (encrypted headers, an old RAR that wrote none).
 fn rar_more(last: &Path) -> io::Result<Option<bool>> {
-    let mut f = File::open(last)?;
+    let mut f = open_read(last)?;
     let len = f.seek(SeekFrom::End(0))?;
     let take = len.min(64);
     f.seek(SeekFrom::Start(len - take))?;

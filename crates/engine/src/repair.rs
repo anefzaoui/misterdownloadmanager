@@ -9,6 +9,7 @@
 use std::io;
 use std::time::SystemTime;
 
+use crate::docs;
 use crate::naming;
 use crate::planner::SavedSegment;
 use crate::state::{ResumeState, state_path};
@@ -80,17 +81,18 @@ pub fn reopen(
     modified: Option<SystemTime>,
 ) -> io::Result<u64> {
     let dest = &state.dest;
-    let meta = std::fs::metadata(dest)?;
+    // By path, or through a folder's granted access (an SD card on Android, `docs`).
+    let (len, written) = docs::look(dest)?;
     let changed = || io::Error::new(io::ErrorKind::InvalidData, "the file changed since");
-    if !meta.is_file() || meta.len() != state.size {
+    if len != state.size {
         return Err(changed());
     }
-    if modified.is_some_and(|m| meta.modified().ok() != Some(m)) {
+    if modified.is_some_and(|m| written != Some(m)) {
         return Err(changed());
     }
     let part = naming::part_path(dest);
     let saved = state_path(dest);
-    if part.exists() || saved.exists() {
+    if docs::exists(&part) || saved.exists() {
         return Err(io::Error::new(
             io::ErrorKind::AlreadyExists,
             "a part file or resume state is already there",
@@ -106,7 +108,7 @@ pub fn reopen(
     // Antivirus scanners and indexers briefly lock files on Windows: retried, as the final
     // rename is.
     let renamed = craft_atomic::retry_rename(craft_atomic::RenameRetry::platform(), || {
-        std::fs::rename(dest, &part)
+        docs::rename(dest, &part)
     });
     if let Err(e) = renamed {
         let _ = std::fs::remove_file(&saved);

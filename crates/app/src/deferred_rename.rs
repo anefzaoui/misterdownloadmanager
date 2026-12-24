@@ -12,6 +12,7 @@ use std::ffi::OsStr;
 use std::path::{Component, Path, PathBuf};
 use std::time::Duration;
 
+use mdm_engine::docs;
 use mdm_extract::{VolumeKind, volume_key};
 
 use crate::model::Item;
@@ -351,10 +352,14 @@ pub fn folder_has_untracked_files(dir: &Path, allowed_files: &[PathBuf]) -> bool
 }
 
 fn entry_taken(p: &Path) -> bool {
-    p.exists() || mdm_engine::naming::part_path(p).exists()
+    docs::exists(p) || docs::exists(&mdm_engine::naming::part_path(p))
 }
 
 fn os_rename_no_replace(from: &Path, to: &Path) -> std::io::Result<()> {
+    // Through a folder's granted access (an SD card on Android), which never replaces a file.
+    if let Some(renamed) = docs::rename_exact(from, to) {
+        return renamed;
+    }
     #[cfg(windows)]
     return crate::win32::rename_no_replace(from, to);
     #[cfg(unix)]
@@ -387,7 +392,7 @@ pub fn reserve_target_path(
     if !is_safe_sibling_target(parent, &first) {
         return None;
     }
-    if same_existing_entry(current_dest, &first) {
+    if same_existing_entry(current_dest, &first) || docs::only_case_differs(current_dest, &first) {
         return Some((first, None));
     }
     if !entry_taken(&first)
@@ -577,7 +582,7 @@ pub fn rename_video_side_files(
     side_files
         .iter()
         .map(|sf| {
-            if sf.parent() != Some(dir) || !sf.is_file() {
+            if sf.parent() != Some(dir) || !docs::is_file(sf) {
                 return sf.clone();
             }
             let Some(name) = sf.file_name().and_then(|n| n.to_str()) else {

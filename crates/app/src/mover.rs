@@ -31,6 +31,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
+use mdm_engine::docs;
 use mdm_engine::naming::{self, Reservation};
 
 use crate::relocate::Gate;
@@ -227,7 +228,12 @@ pub fn guess_video_in(
 
 /// Something of another download, or a file, is at `p` on the disk.
 fn disk_taken(p: &Path) -> bool {
-    p.exists() || naming::part_path(p).exists() || mdm_engine::state::state_path(p).exists()
+    docs::exists(p) || beside_taken(p)
+}
+
+/// Another download's part file or resume state is beside `p`.
+fn beside_taken(p: &Path) -> bool {
+    docs::exists(&naming::part_path(p)) || docs::exists(&mdm_engine::state::state_path(p))
 }
 
 /// Pick and reserve a free path in `dir` for `name` (fitted, then numbered), skipping `taken`,
@@ -345,7 +351,7 @@ fn name_step(
         } => {
             (shared.touch)(to.parent().unwrap_or(&to));
             // Whether a file was there as it was chosen: Save As asked about replacing it then.
-            let replace = to.exists();
+            let replace = docs::exists(&to);
             forward(Job {
                 id,
                 from,
@@ -444,7 +450,7 @@ fn file_job(job: Job, shared: &Shared) -> Outcome {
     (shared.touch)(&dir);
     let came = if replace {
         // Only the file the user agreed to replace: another download's files beside it are not.
-        naming::part_path(&to).exists() || mdm_engine::state::state_path(&to).exists()
+        beside_taken(&to)
     } else {
         disk_taken(&to)
     };

@@ -82,6 +82,13 @@ impl Folders for Fake {
         std::fs::rename(real(from)?, &at)?;
         Ok(to.with_file_name(at.file_name().unwrap()))
     }
+    fn move_into(&self, from: &Path, dir: &Path) -> io::Result<()> {
+        let to = real(dir)?.join(from.file_name().unwrap());
+        if to.exists() {
+            return Err(io::ErrorKind::AlreadyExists.into());
+        }
+        std::fs::rename(real(from)?, to)
+    }
     fn remove(&self, path: &Path) -> io::Result<()> {
         std::fs::remove_file(real(path)?)
     }

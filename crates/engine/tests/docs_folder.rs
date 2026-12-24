@@ -135,6 +135,14 @@ impl Folders for &'static Fake {
         std::fs::rename(f, &at)?;
         Ok(self.granted(&at))
     }
+    fn move_into(&self, from: &Path, dir: &Path) -> io::Result<()> {
+        self.log("move_into", from);
+        let to = self.backing(dir)?.join(from.file_name().unwrap());
+        if to.exists() {
+            return Err(io::ErrorKind::AlreadyExists.into());
+        }
+        std::fs::rename(self.backing(from)?, to)
+    }
     fn remove(&self, path: &Path) -> io::Result<()> {
         self.log("remove", path);
         std::fs::remove_file(self.backing(path)?)

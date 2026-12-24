@@ -3825,7 +3825,7 @@ impl FileInfo {
             .unwrap_or_default();
         let out = self.dialog(ctx, icons);
         let out = ensure_folder_for(ctx, &mut self.asking, out, &folder, self.nth);
-        let out = self.ask_replace(ctx, out, |d| d.is_file(), Duplicate::show);
+        let out = self.ask_replace(ctx, out, mdm_engine::docs::is_file, Duplicate::show);
         let out = self.ask_space(ctx, out);
         // #394: more downloads wait their turn behind this one (the browser's selected links):
         // Cancel (the button, Escape, the window's ×) asks whether they are cancelled too.
@@ -8078,7 +8078,7 @@ pub fn open_download_now(path: &Path, moved_away: bool) -> bool {
 /// list, in Download complete and in the browser popup's list all ask it. Looks at the disk:
 /// never on the window's thread.
 fn opens_as(path: &Path) -> PathBuf {
-    (!path.exists())
+    (!mdm_engine::docs::exists(path))
         .then(|| crate::extractq::extracted_to(path))
         .flatten()
         .filter(|folder| folder.is_dir())
@@ -8121,9 +8121,10 @@ fn hand_over(
     hand: impl FnOnce(&Path) -> Result<(), String>,
 ) -> bool {
     let name = crate::i18n::isolate(&path.file_name().unwrap_or_default().to_string_lossy());
-    let failed = if !path.exists() && moved_away {
+    let there = mdm_engine::docs::exists(path);
+    let failed = if !there && moved_away {
         moved_away_text(path)
-    } else if !path.exists() {
+    } else if !there {
         gone_text(path)
     } else if let Err(e) = hand(path) {
         // The phone's message offers Share and Open folder for it instead (minor 24).
@@ -8154,7 +8155,7 @@ pub fn show_in_folder(path: &Path) {
 pub fn show_download_in_folder(path: &Path, moved_away: bool) {
     let path = path.to_owned();
     crate::launch::spawn("show in folder", move || {
-        if moved_away && !path.exists() {
+        if moved_away && !mdm_engine::docs::exists(&path) {
             // i18n: title of the message when the folder of a downloaded file can't be shown
             tell(crate::i18n::mark("Open folder"), moved_away_text(&path));
             return;

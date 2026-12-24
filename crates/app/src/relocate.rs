@@ -17,6 +17,7 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
+use mdm_engine::docs;
 use mdm_engine::naming::part_path;
 use mdm_engine::state::{ResumeState, state_path};
 
@@ -33,31 +34,18 @@ pub struct Disk {
 }
 
 impl Disk {
+    /// By path, and through a folder's granted access (an SD card on Android) where that is how
+    /// it is reached ([`mdm_engine::docs`]).
     pub const REAL: Disk = Disk {
-        rename: real_rename,
-        copy: copy_flushed,
-        remove: real_remove,
+        rename: docs::rename,
+        copy: docs::copy,
+        remove: docs::remove_file,
         free: real_free,
     };
 }
 
-fn real_rename(from: &Path, to: &Path) -> io::Result<()> {
-    std::fs::rename(from, to)
-}
-
-fn real_remove(p: &Path) -> io::Result<()> {
-    std::fs::remove_file(p)
-}
-
 fn real_free(dir: &Path) -> Option<u64> {
     mdm_engine::disk::volume_of(dir).map(|v| v.free)
-}
-
-/// A copy, flushed to the disk before it counts: a power cut after the original is deleted
-/// must not leave a copy whose bytes were still in the cache.
-fn copy_flushed(from: &Path, to: &Path) -> io::Result<()> {
-    std::fs::copy(from, to)?;
-    mdm_engine::disk::flush(&std::fs::OpenOptions::new().write(true).open(to)?)
 }
 
 /// The folder `to` goes into, made if it isn't there (as a download's folder is made as it
@@ -65,7 +53,7 @@ fn copy_flushed(from: &Path, to: &Path) -> io::Result<()> {
 fn make_folder(to: &Path) -> Result<(), String> {
     match to.parent() {
         Some(dir) if !dir.as_os_str().is_empty() => {
-            std::fs::create_dir_all(dir).map_err(|e| e.to_string())
+            docs::create_dir_all(dir).map_err(|e| e.to_string())
         }
         _ => Ok(()),
     }
@@ -131,10 +119,16 @@ impl Gate {
 /// `gate`.
 pub fn move_file(from: &Path, to: &Path, disk: &Disk, gate: &Gate) -> Result<(), String> {
     make_folder(to)?;
-    if gate.land(|| Ok((disk.rename)(from, to).is_ok()))? {
-        return Ok(());
+    match gate.land(|| Ok((disk.rename)(from, to)))? {
+        Ok(()) => return Ok(()),
+        // In one folder reached through its granted access a copy helps nothing, and a name that
+        // differs only in its letters' case is the same file there.
+        Err(e) if from.parent() == to.parent() && docs::covered(from) => {
+            return Err(e.to_string());
+        }
+        Err(_) => {}
     }
-    let len = std::fs::metadata(from).map_err(|e| e.to_string())?.len();
+    let len = docs::len(from).map_err(|e| e.to_string())?;
     fits(to, len, disk)?;
     let temp = part_path(to);
     if let Err(e) = (disk.copy)(from, &temp) {
@@ -143,7 +137,7 @@ pub fn move_file(from: &Path, to: &Path, disk: &Disk, gate: &Gate) -> Result<(),
     }
     gate.land(|| {
         // Beside it in its own folder: always a rename, never a copy.
-        std::fs::rename(&temp, to).map_err(|e| e.to_string())?;
+        docs::rename(&temp, to).map_err(|e| e.to_string())?;
         (disk.remove)(from).map_err(|e| {
             let _ = (disk.remove)(to);
             e.to_string()
@@ -167,7 +161,7 @@ pub fn move_unfinished(old: &Path, new: &Path, had_data: bool, disk: &Disk) -> R
     // A folder that isn't there (a drive taken out, a network share away): its files can't be
     // told from files that are gone, and the download keeps its place until it is back.
     if let Some(dir) = old.parent().filter(|d| !d.as_os_str().is_empty())
-        && !dir.is_dir()
+        && !docs::is_dir(dir)
     {
         if !had_data {
             return make_folder(new);
@@ -181,7 +175,7 @@ pub fn move_unfinished(old: &Path, new: &Path, had_data: bool, disk: &Disk) -> R
     // Its new name was free when it was chosen; something written there since stays untouched.
     if let Some(there) = [new, &new_part, &new_state]
         .into_iter()
-        .find(|p| p.exists())
+        .find(|p| docs::exists(p))
     {
         return Err(crate::i18n::fmt(
             // i18n: why a download could not be moved (after "The file could not be moved: "): a file of that name came into the new folder meanwhile; {file} is its name
@@ -193,8 +187,8 @@ pub fn move_unfinished(old: &Path, new: &Path, had_data: bool, disk: &Disk) -> R
         ));
     }
     make_folder(new)?;
-    let part = old_part.is_file();
-    let state = old_state.is_file();
+    let part = docs::is_file(&old_part);
+    let state = docs::is_file(&old_state);
     // The state as it is to be at the new place. One that can't be read goes as it is: it
     // couldn't be resumed where it was either, and the engine says so.
     let rewritten = state
@@ -210,9 +204,7 @@ pub fn move_unfinished(old: &Path, new: &Path, had_data: bool, disk: &Disk) -> R
         if (disk.rename)(&old_part, &new_part).is_ok() {
             renamed = true;
         } else {
-            let len = std::fs::metadata(&old_part)
-                .map_err(|e| e.to_string())?
-                .len();
+            let len = docs::len(&old_part).map_err(|e| e.to_string())?;
             fits(new, len, disk)?;
             if let Err(e) = (disk.copy)(&old_part, &new_part) {
                 let _ = (disk.remove)(&new_part);
@@ -267,20 +259,20 @@ pub fn move_unfinished(old: &Path, new: &Path, had_data: bool, disk: &Disk) -> R
 pub fn settle(old: &Path, new: &Path, disk: &Disk) -> PathBuf {
     let (old_part, old_state) = (part_path(old), state_path(old));
     let (new_part, new_state) = (part_path(new), state_path(new));
-    if new_state.is_file() {
+    if docs::is_file(&new_state) {
         for f in [&old_part, &old_state] {
-            if f.exists() {
+            if docs::exists(f) {
                 let _ = (disk.remove)(f);
             }
         }
         return new.to_owned();
     }
-    if old_part.exists() {
+    if docs::exists(&old_part) {
         // A copy cut short (or whole, but its state never came): the original is whole.
-        if new_part.exists() {
+        if docs::exists(&new_part) {
             let _ = (disk.remove)(&new_part);
         }
-    } else if new_part.exists() && (disk.rename)(&new_part, &old_part).is_err() {
+    } else if docs::exists(&new_part) && (disk.rename)(&new_part, &old_part).is_err() {
         // Renamed there, and it can't come back now: the part file is where it is.
         return new.to_owned();
     }
