@@ -154,6 +154,8 @@ mod signin;
 #[cfg(unix)]
 mod unix;
 mod update;
+// The codec of a playlist's videos (#3552).
+mod videocodec;
 mod videodlg;
 mod videolookup;
 mod videoplace;

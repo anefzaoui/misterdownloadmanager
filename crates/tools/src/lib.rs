@@ -15,6 +15,7 @@ pub mod android;
 pub mod autoupdate;
 pub mod bgutil;
 pub mod chosen;
+pub mod codec;
 pub mod cookiefile;
 pub mod cover;
 pub mod declared;

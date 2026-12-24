@@ -593,6 +593,12 @@
 #. text in the download list (sizes, speeds, status)
 #. why a video or an image gallery that isn't finished can't be moved or renamed: yt-dlp, ffmpeg or gallery-dl keep their unfinished files in its folder
 	A video or a gallery can be moved once it's finished: until then its helper programs keep their unfinished files in its folder	A video or a gallery can be moved once it's finished: until then its helper programs keep their unfinished files in its folder
+#. text in videocodec.rs
+#. in Download video for a playlist, a codec chosen: what is downloaded for a video that doesn't have it; {codec} = AV1 or VP9; keep H.264 as it is
+	A video without {codec} comes in H.264, or else in the codec it has	A video without {codec} comes in H.264, or else in the codec it has
+#. text in videocodec.rs
+#. in Download video for a playlist, a codec chosen: what is downloaded for a video that doesn't have it; {codec} = H.264
+	A video without {codec} comes in the codec it has	A video without {codec} comes in the codec it has
 #. text in extracting archives (a download's log, the Archive password window)
 #. why an archive wasn't extracted (after "Couldn't extract {name}: ")
 	a volume of it is missing	a volume of it is missing
@@ -1085,6 +1091,9 @@
 #. text in the Options window; text in settingsnames.rs
 #. Options → Network adapter: the first choice: no adapter is chosen, the system picks one for each connection
 	Any (the system chooses)	Any (the system chooses)
+#. text in settingsnames.rs; text in videocodec.rs
+#. first choice of the Codec list in Download video for a playlist (then AV1, VP9, H.264): no preference, the best the site has
+	Any codec	Any codec
 #. text in phonesettings.rs; text in settingsnames.rs
 #. the phone's Settings → Torrents → Port: no fixed port; a free one is picked at each start
 	Any free port	Any free port
@@ -1219,6 +1228,9 @@
 #. text in settingsnames.rs
 #. Import settings: the local automation API (status queries over MDM's command channel)
 	Automation API	Automation API
+#. text in videocodec.rs
+#. tooltip of the Codec list in Download video for a playlist; keep AV1, VP9 and H.264 as they are
+	AV1 and VP9 files are smaller; H.264 plays on the most devices	AV1 and VP9 files are smaller; H.264 plays on the most devices
 #. text in a download's Properties window; text in statswin.rs
 #. Statistics window, Where from: the column of a site's average speed
 	Average speed	Average speed
@@ -1768,6 +1780,9 @@
 #. text in the Options window
 #. Options → Remote → Pair a device: label before the 8-digit code
 	Code:	Code:
+#. text in videocodec.rs; text in videophone.rs
+#. the name of the drop-down after Quality in Download video for a playlist: the video codec (AV1, VP9, H.264)
+	Codec	Codec
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Colombia	Colombia
@@ -5535,6 +5550,9 @@
 #. verb: plays the sound
 	Play	Play
 #. text in settingsnames.rs
+#. Import settings: the video codec preferred for a playlist's videos (Download video, Codec: AV1, VP9, H.264)
+	Playlist codec	Playlist codec
+#. text in settingsnames.rs
 #. Import settings: the template a playlist's videos are named with (Download video, File names)
 	Playlist file names	Playlist file names
 #. text in regional.rs; text in the Scheduler window
@@ -7612,6 +7630,9 @@
 #. text in stats.rs
 #. Statistics window, Reliability: a failure reason: the site sent a web page, a bot check or asked to wait
 	The site held it back	The site held it back
+#. text in videocodec.rs
+#. after a video download: the playlist's codec was {codec} (AV1); the site lists none in it for this video at the quality chosen, and doesn't say which codec it has
+	The site lists no {codec} for this video at this quality: it was downloaded in the codec it has.	The site lists no {codec} for this video at this quality: it was downloaded in the codec it has.
 #. text in errors.rs
 #. why a download failed (#701): a file host answered with its own web page (a countdown before the link, a captcha, a sign-in) where the file was expected. The browser gets past it; MDM's browser extension then hands the real file back to MDM
 	the site sent a web page instead of the file (a waiting page, a captcha or a sign-in): open the link in your browser, finish there, and the download comes back to MDM	the site sent a web page instead of the file (a waiting page, a captcha or a sign-in): open the link in your browser, finish there, and the download comes back to MDM
@@ -7992,6 +8013,9 @@
 #. text in requestedit.rs
 #. a download's Connection settings → Proxy: the proxy typed in the box beside
 	This proxy:	This proxy:
+#. text in videocodec.rs
+#. why the Codec list is greyed in Download video for a playlist: the quality chosen is a sound alone, or "Most compatible (H.264 + AAC)", which names its codec
+	This quality has no codec to choose	This quality has no codec to choose
 #. text in crashui.rs
 #. crash report window: the crash relay didn't take the automatic report; the browser's way (Send on GitHub) is offered instead
 	This report couldn't be sent automatically: Send on GitHub sends it from your browser.	This report couldn't be sent automatically: Send on GitHub sends it from your browser.
@@ -8046,6 +8070,9 @@
 #. text in videophone.rs
 #. the phone's Download video page: why Subtitles can't be chosen: the video has none
 	This video has no subtitles	This video has no subtitles
+#. text in videocodec.rs
+#. after a video download: the playlist's codec was {codec} (AV1), which this video doesn't have at the quality chosen (it may have it at a higher one), so it came in {taken} (H.264)
+	This video has no {codec} at this quality: it was downloaded in {taken}.	This video has no {codec} at this quality: it was downloaded in {taken}.
 #. text in the Download video window
 #. the Download video window: the page's video is copy-protected
 	This video is protected (DRM): no tool can save it.	This video is protected (DRM): no tool can save it.

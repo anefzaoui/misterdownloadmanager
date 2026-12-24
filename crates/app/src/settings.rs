@@ -763,6 +763,9 @@ pub struct Settings {
     /// were last named with. `{title}`, the title alone as before templates; a settings file
     /// from before has none: that.
     pub playlist_name_template: String,
+    /// Download video from a page → a playlist's Codec (#3552): the one last preferred for its
+    /// videos. No preference; a settings file from before has none: that, as before.
+    pub playlist_codec: mdm_tools::codec::Codec,
     /// Options → Regional → the sound language videos come in when they have several (#1961:
     /// dubbed ones), for every video and playlist: a language's code (`de`, `pt-BR`); empty, the
     /// default, for each video's original.
@@ -1109,6 +1112,7 @@ impl Default for Settings {
             video_cover: true,
             video_container: Default::default(),
             playlist_name_template: mdm_tools::playlist::TEMPLATE.into(),
+            playlist_codec: Default::default(),
             video_sound_language: String::new(),
             video_cookies: String::new(),
             video_cookies_profile: String::new(),
@@ -3413,6 +3417,13 @@ mod tests {
         // An older settings file has no switch: locked.
         let old: Settings = serde_json::from_str(r#"{"max_connections": 64}"#).unwrap();
         assert!(!old.many_connections);
+        // Nor a playlist's codec (#3552): no preference; one chosen is kept.
+        use mdm_tools::codec::Codec;
+        assert_eq!(old.playlist_codec, Codec::Any);
+        let vp9: Settings = serde_json::from_str(r#"{"playlist_codec": "vp9"}"#).unwrap();
+        assert_eq!(vp9.playlist_codec, Codec::Vp9);
+        let saved = serde_json::to_string(&vp9).unwrap();
+        assert!(saved.contains(r#""playlist_codec":"vp9""#));
         // Nor cookies for video sites (#229): off.
         assert_eq!(old.video_cookies(), None);
         assert_eq!(Settings::default().video_cookies(), None);

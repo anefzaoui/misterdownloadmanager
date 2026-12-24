@@ -344,6 +344,11 @@ enum Cmd {
         /// The file each video is saved in, as for `video-get`: "mp4" or "mkv" (needs ffmpeg).
         #[arg(long, default_value = "mp4", value_parser = parse_container)]
         container: mdm_tools::video::Container,
+        /// The picture codec to prefer for every video (#3552): "av1", "vp9", "h264" or "any". It
+        /// comes before the quality's height; a video without it comes in H.264, else in the
+        /// codec it has, and is said.
+        #[arg(long, default_value = "any", value_parser = parse_codec)]
+        codec: mdm_tools::codec::Codec,
         /// The name each video is saved under (#2653): {number} (its place in the list, with
         /// leading zeros), {title}, {channel}, {date} (2026-12-06), {id}, with any text between
         /// them, as "{number} - {title}"; a field the list doesn't give is left out. By default
@@ -1663,8 +1668,10 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
             auto_subs,
             embed_subs,
             container,
+            codec,
             ..
         } => {
+            let format = in_codec(format, codec)?;
             mdm_tools::video::set_split_chapters(split_chapters);
             // None with the sound alone, as the window does (#2670).
             let subs = if mdm_tools::resolve::sound_only(&format, "") {
@@ -1748,10 +1755,16 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
                 let failure = p.failure();
                 match p.state {
                     mdm_tools::video::State::Done(f) => {
+                        let codec = p.codec_instead.map(|c| c.english());
                         if json {
-                            emit(json!({ "event": "done", "index": e.index, "path": f }));
+                            emit(
+                                json!({ "event": "done", "index": e.index, "path": f, "codec_instead": codec }),
+                            );
                         } else {
                             println!("[{}/{n}] saved {}", i + 1, f.display());
+                            if let Some(codec) = codec {
+                                println!("  {codec}");
+                            }
                         }
                     }
                     other => {
@@ -2250,6 +2263,24 @@ enum Quality {
 /// `video-get --container` and `playlist-get --container` (#2667): "mp4" or "mkv".
 fn parse_container(s: &str) -> Result<mdm_tools::video::Container, String> {
     mdm_tools::video::Container::parse(s).ok_or_else(|| format!("\"{s}\": mp4 or mkv"))
+}
+
+/// `playlist-get --codec` (#3552).
+fn parse_codec(s: &str) -> Result<mdm_tools::codec::Codec, String> {
+    mdm_tools::codec::Codec::parse(s).ok_or_else(|| format!("\"{s}\": any, av1, vp9 or h264"))
+}
+
+/// `format` with `codec` preferred (#3552); an error when it has no codec to choose (a sound alone,
+/// a format named by its id), never the codec left out unsaid.
+fn in_codec(format: String, codec: mdm_tools::codec::Codec) -> anyhow::Result<String> {
+    if codec == mdm_tools::codec::Codec::Any {
+        return Ok(format);
+    }
+    mdm_tools::codec::with_codec(&format, codec).ok_or_else(|| {
+        anyhow::anyhow!(
+            "--codec can't be used with the format \"{format}\": it takes no picture whose codec can be chosen (try \"bv*+ba/b\", with [height<=1080] after bv* and b for a height)"
+        )
+    })
 }
 
 /// The file a video of `format` is saved in when `asked` is (#2667): an MKV needs ffmpeg, which
@@ -3451,6 +3482,28 @@ mod tests {
             "{:?}",
             c.route
         );
+    }
+
+    /// #3552: `playlist-get --codec` goes into the format; without it the format is as given; a
+    /// sound alone has none to choose, said.
+    #[test]
+    fn a_playlists_codec() {
+        use mdm_tools::codec::{Codec, wished};
+        let asked = |args: &[&str]| {
+            let list = [NAME, "playlist-get", "https://example.com/list"];
+            let all = list.iter().chain(args).copied();
+            match Cli::try_parse_from(all).unwrap().cmd {
+                Cmd::PlaylistGet { format, codec, .. } => in_codec(format, codec),
+                _ => panic!("playlist-get"),
+            }
+        };
+        assert_eq!(asked(&[]).unwrap(), "bv*+ba/b");
+        let av1 = asked(&["--codec", "av1"]).unwrap();
+        assert_eq!(wished(&av1), Some(Codec::Av1));
+        assert!(av1.ends_with("/bv*+ba/b"), "{av1}");
+        let err = asked(&["--codec", "h264", "-f", "ba"]).unwrap_err();
+        assert!(err.to_string().contains("--codec"), "{err}");
+        assert!(parse_codec("hevc").is_err());
     }
 
     /// #2667: `--container mkv` for a video needs ffmpeg (said, never an MP4 instead); a sound

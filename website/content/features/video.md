@@ -57,6 +57,8 @@ newest one at once.
 - **Playlists and channels**: paste a playlist's or a channel's address and the window lists its
   videos, all ticked. One quality applies to all of them, and they go into a folder named after
   the list. A channel is listed 50 videos at a time, with **Load more**.
+- **A playlist's codec**: prefer AV1, VP9 or H.264 for every video, together with the quality. A
+  video without it comes in H.264, or else in the codec it has, and MDM says which.
 - **A video opened from a playlist**: paste a YouTube link that names both (`watch?v=…&list=…`)
   and MDM asks first, before looking anything up: **This video**, or **The whole playlist**.
 - **A playlist's file names**: name every video from a template, its number in the list (with

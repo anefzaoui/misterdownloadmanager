@@ -23,9 +23,13 @@ Paste the playlist's address (`youtube.com/playlist?list=…`) or the channel's 
 
 **File names**, under **Quality**, names each file. It starts as `{title}`; type `{number} - {title}` to get `01 - First video.mp4`, `02 - …` in the playlist's order. `{channel}`, `{date}` and `{id}` work too, and the line under the box shows the first file's name.
 
+## Choose the codec
+
+**Codec**, after **Quality**, prefers **AV1**, **VP9** or **H.264** for every video. A video without it comes in H.264, or else in the codec it has, and its **Download complete** says which. See [A playlist's codec](video.md#playlist-codec).
+
 ## Subtitles and MKV for the whole list
 
-**Subtitles** applies to every video, as for a single one. The box after **Quality** saves every video as an MP4 or an MKV.
+**Subtitles** applies to every video, as for a single one. The last box of the **Quality** row saves every video as an MP4 or an MKV.
 
 ## A video opened from a playlist
 

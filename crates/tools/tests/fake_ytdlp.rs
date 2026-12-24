@@ -77,6 +77,7 @@ fn main() -> ExitCode {
         job_checks(&me);
         merge_checks(&me);
         container_checks(&me);
+        codec_checks(&me);
         list_checks(&me);
         preloaded_checks(&me);
         engine_checks(&me);
@@ -2158,6 +2159,73 @@ fn container_checks(me: &Path) {
         );
         assert!(!args.iter().any(|a| a == "--remux-video"), "{args:?}");
     }
+}
+
+/// #3552: a playlist's codec is asked of yt-dlp as chosen, and a video that hasn't it comes all the
+/// same: which codec it came in is on its progress, and in its log once. One that has it, or a
+/// download no codec was chosen for, says nothing.
+fn codec_checks(me: &Path) {
+    use mdm_tools::codec::{Codec, Instead, with_codec};
+    let run = |selector: &str, vcodec: &str| {
+        let tools = tempfile::tempdir().unwrap();
+        let out = tempfile::tempdir().unwrap();
+        let exe = fake_in(me, tools.path());
+        let page = serde_json::json!({"title": "Talk", "formats": [
+            {"format_id": "18", "ext": "mp4", "height": 360, "vcodec": vcodec, "acodec": "mp4a"}]});
+        std::fs::write(tools.path().join("page.json"), page.to_string()).unwrap();
+        std::fs::write(tools.path().join("record-cookie-args"), "").unwrap();
+        let job = VideoJob::start(
+            &exe,
+            "https://video.example/talk",
+            selector,
+            out.path(),
+            "Talk",
+            None,
+            None,
+            None,
+            &Default::default(),
+            &Subs::default(),
+            None,
+        )
+        .expect("started");
+        let until = Instant::now() + Duration::from_secs(60);
+        let p = loop {
+            let p = job.progress();
+            if p.state != State::Running {
+                break p;
+            }
+            assert!(Instant::now() < until, "still running: {p:?}");
+            // sleep-ok: the pause between polls of the job, under the deadline above
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        assert!(matches!(p.state, State::Done(_)), "{selector}: {p:?}");
+        // The run asked yt-dlp for the codec first (MDM adds its own to a selector without
+        // ffmpeg: read back, not compared).
+        let args = std::fs::read_to_string(tools.path().join("cookie-args.jsonl")).unwrap();
+        let wished = mdm_tools::codec::wished(selector);
+        let asked = args.lines().any(|run| {
+            let run: Vec<String> = serde_json::from_str(run).unwrap();
+            let format = run
+                .iter()
+                .position(|a| a == "-f")
+                .and_then(|i| run.get(i + 1));
+            format.is_some_and(|f| mdm_tools::codec::wished(f) == wished)
+        });
+        assert!(asked, "{selector}: {args}");
+        let said = log_of(&p)
+            .iter()
+            .filter(|l| l.starts_with("This video has no AV1 at this quality"))
+            .count();
+        (p.codec_instead, said)
+    };
+    let av1 = with_codec("b", Codec::Av1).unwrap();
+    let h264 = Instead {
+        wished: Codec::Av1,
+        taken: Some("H.264"),
+    };
+    assert_eq!(run(&av1, "avc1.42001E"), (Some(h264), 1));
+    assert_eq!(run(&av1, "av01.0.05M.08"), (None, 0));
+    assert_eq!(run("b", "avc1.42001E"), (None, 0));
 }
 
 /// Pictures by their path, on 127.0.0.1, each request's path kept; a path without one is a 404.
