@@ -377,7 +377,9 @@ impl ListState {
         self.focused
     }
 
-    /// A column's check-box filter is open: it has the keys, as a menu has.
+    /// A column's check-box filter is open: it has the keys, as a menu has (asked for Quick Look's
+    /// Space, macOS).
+    #[cfg(any(test, target_os = "macos"))]
     pub fn filter_open(&self) -> bool {
         self.filter_open.is_some()
     }
