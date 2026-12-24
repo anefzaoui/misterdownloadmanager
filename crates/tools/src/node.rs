@@ -322,6 +322,7 @@ fn unpack(
     written?;
     // macOS doesn't start a program that keeps the mark of a downloaded file; this one is out of
     // an archive whose checksum matched.
+    crate::folder::clear_mark(&[&part]);
     std::fs::rename(&part, &exe)?;
     mark_downloaded(&exe, from);
     #[cfg(unix)]

@@ -1008,6 +1008,7 @@ fn unpack_tar_xz(archive: &Path, root: &Path, version: &str, exe: &str) -> Resul
         }
         written.push(dest);
     }
+    crate::folder::clear_mark(&written);
     let exe = folder.join(exe);
     if !exe.is_file() {
         return Err(Error::Missing("ffmpeg in the build".into()));
