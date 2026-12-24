@@ -3370,6 +3370,14 @@ fn sort_key(it: &Item, col: usize, queue: Option<usize>, asc: bool) -> (f64, Str
 /// download, and Options shows the setting off and greyed.
 pub(crate) const EARLY_START: bool = !cfg!(target_os = "android");
 
+/// Escape was Video Helpers' own, just drawn: Options, under it, doesn't close with it. On a
+/// phone (`phone`) its page takes Back itself, and leaves it to what opened over it (#2736).
+pub(crate) fn helpers_had_back(ctx: &egui::Context, phone: bool) {
+    if !phone {
+        ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+    }
+}
+
 impl App {
     /// For a run without a window (#157): downloads go to `downloads` when given (a server's
     /// share), and nothing waits for an answer from someone at the computer.
@@ -22026,8 +22034,7 @@ impl App {
             if !matches!(d.show(ctx, &self.rt), Outcome::Open) {
                 self.programs = None;
             }
-            // Its Back (Escape) was its own: Options, under it, doesn't close with it.
-            ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+            helpers_had_back(ctx, phone::active(ctx));
         }
         if let Some(q) = &mut self.shown_existing
             && !matches!(q.show(ctx), Outcome::Open)

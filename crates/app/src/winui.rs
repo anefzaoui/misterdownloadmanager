@@ -6223,13 +6223,18 @@ pub fn enter_pressed(ui: &Ui) -> bool {
 }
 
 /// Escape that no control took first (an open list or picker closes itself): a dialog's Cancel.
+/// On the phone it is Back, for the window in front only, not for one under it.
 pub fn escape_pressed(ui: &Ui) -> bool {
     ui.input(|i| i.key_pressed(egui::Key::Escape))
+        && !crate::phonekit::covered_layer(ui.ctx(), ui.layer_id().id)
 }
 
 /// Take `key` (without modifiers) for a control that answers it, so the dialog under it doesn't
 /// too: Escape closes an open list, not the window; Enter in a multi-line box is a new line.
 pub fn take_key(ui: &Ui, key: egui::Key) -> bool {
+    if key == egui::Key::Escape && crate::phonekit::covered_layer(ui.ctx(), ui.layer_id().id) {
+        return false;
+    }
     ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, key))
 }
 
