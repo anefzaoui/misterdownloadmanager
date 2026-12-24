@@ -30429,6 +30429,8 @@ mod early_finish_tests {
         until(&mut app, "its first bytes", |app| {
             app.items.first().is_some_and(|i| i.downloaded > 0)
         });
+        // Without the queue panel, which leaves it running until a queue is picked (#2203).
+        app.settings.queue_panel_later = false;
         answer(&mut app, Some(Start::Later));
         settle(&mut app);
         assert_eq!(app.items[0].status, Status::Stopped);
