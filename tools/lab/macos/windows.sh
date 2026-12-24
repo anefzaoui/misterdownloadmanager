@@ -140,8 +140,6 @@ wn_title_bars() {
   log "classic: $x,$y ${w}x$h; aqua again: $x2,$y2 ${w2}x$h2"
   wn_is "$x2,$y2" "$x,$y" "the window stays in its place from macOS's title bar to a drawn one"
   # Minimize, the second from the left.
-  wn_cost
-  read -r x2 y2 w2 h2 < <(bounds "$MAIN")
   mt click "$((x2 + 42))" "$((y2 + 16))"; sleep 2.5
   wn_is "$(bounds "$MAIN")" "" "aqua's second button from the left minimized the window"
 }
@@ -175,6 +173,8 @@ wn_pictures() { # <name> <light|dark> <language>
   mdm /show about; sleep 2.5
   mt click "$((x + w / 2))" "$((y + h - 12))"; sleep 1.5; screen "$OUT/shot-dialog-$1.png"
   mdm /show theme:aqua; sleep 2.5; park; shoot "$MAIN" "$OUT/shot-aqua-$1.png"
+  # In a session of its own: its windows may cover the main one's buttons.
+  [ "$1" = light ] && wn_cost
   mdm_exit
 }
 
