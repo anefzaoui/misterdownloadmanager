@@ -580,6 +580,9 @@ pub struct Stats {
     /// Per file, bytes there (same order as `Meta::files`).
     pub file_done: Vec<u64>,
     pub peers_live: usize,
+    /// Those of them with the whole torrent (seeds), connected now; the rest are still
+    /// downloading it (#2738).
+    pub seeds_live: usize,
     pub peers_seen: usize,
     /// Other peers with the whole torrent (seeds) as far as MDM knows (#2746): the larger of
     /// the seeds its trackers count (the middle of their recent counts, less this computer
@@ -599,6 +602,8 @@ pub struct Peer {
     pub kind: Option<String>,
     /// The connection is encrypted (#2654).
     pub encrypted: bool,
+    /// It connected to this computer (#2738); not said of an address MDM connected to as well.
+    pub incoming: bool,
 }
 
 /// A torrent's web seed (#2155) and how it is doing.
@@ -975,6 +980,7 @@ impl Before {
             down_speed: 0.0,
             up_speed: 0.0,
             peers_live: 0,
+            seeds_live: 0,
             ..self.stats.clone()
         }
     }
@@ -2497,6 +2503,7 @@ fn stats_of(h: &librqbit::ManagedTorrent, hash: &str, checks: &Checks) -> Stats 
         up_speed: live.map_or(0.0, |l| mib(l.upload_speed.mbps)),
         file_done: s.file_progress.clone(),
         peers_live: live.map_or(0, |l| l.snapshot.peer_stats.live as usize),
+        seeds_live: live.map_or(0, |l| l.snapshot.peer_stats.live_seeders as usize),
         peers_seen: live.map_or(0, |l| l.snapshot.peer_stats.seen as usize),
         other_seeds: other_seeds(
             h.tracker_swarm().and_then(|t| t.seeders),
@@ -2544,6 +2551,9 @@ fn peers_of(api: &Api, i: TorrentIdOrHash) -> Vec<Peer> {
             uploaded: p.counters.uploaded_bytes,
             kind: p.conn_kind.map(|k| format!("{k:?}").to_lowercase()),
             encrypted: p.encrypted,
+            // Its connections in this run, not only the one open now: an address both sides
+            // called could be either, so nothing is said of it.
+            incoming: p.counters.incoming_connections > 0 && p.counters.connections == 0,
         })
         .collect();
     out.sort_by(|a, b| b.fetched.cmp(&a.fetched).then(a.addr.cmp(&b.addr)));
@@ -7629,6 +7639,63 @@ mod tests {
             !kinds.is_empty() && kinds.iter().all(|k| k.as_deref() == Some("utp")),
             "{kinds:?}"
         );
+        leecher.stop().await;
+        seeder.stop().await;
+    }
+
+    /// #2738: the peers connected are told apart: to the one downloading, the other has the
+    /// whole torrent (a seed) and was called by it; to the one sharing, the other is no seed
+    /// and called in.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn connected_seeds_are_told_from_the_other_peers() {
+        let tmp = tempfile::tempdir().unwrap();
+        let src = tmp.path().join("seed").join("apart");
+        std::fs::create_dir_all(&src).unwrap();
+        let data: Vec<u8> = (0..1_048_576u32).map(|i| (i % 239) as u8).collect();
+        std::fs::write(src.join("data.bin"), &data).unwrap();
+        let torrent = make_torrent(&src).await;
+        let seeder = Torrents::start(Config {
+            utp: false,
+            ..offline(&tmp.path().join("s1"))
+        })
+        .await
+        .unwrap();
+        let hash = seeder
+            .add(&torrent, &src, None, Vec::new(), false)
+            .await
+            .unwrap();
+        wait_for(&seeder, &hash, "checked", 20, |s| {
+            s.phase == Phase::Finished
+        })
+        .await;
+        // 1 MiB at 64 KiB/s: the download lasts while both sides are read.
+        seeder.set_upload_limit(Some(64 * 1024));
+        let addr = seeder.listen_addr().expect("seeder listens");
+        // It doesn't listen: only it can have called the other.
+        let leecher = Torrents::start(Config {
+            listen: false,
+            utp: false,
+            ..offline(&tmp.path().join("s2"))
+        })
+        .await
+        .unwrap();
+        let h = leecher
+            .add(&torrent, &tmp.path().join("got"), None, vec![addr], false)
+            .await
+            .unwrap();
+        wait_for(&leecher, &h, "connected to the seed", 30, |s| {
+            s.phase == Phase::Downloading && s.peers_live == 1 && s.seeds_live == 1
+        })
+        .await;
+        wait_for(&seeder, &hash, "connected to the other", 30, |s| {
+            s.peers_live == 1 && s.seeds_live == 0
+        })
+        .await;
+        let (of_leecher, of_seeder) = (leecher.peers(&h), seeder.peers(&hash));
+        assert_eq!(of_leecher.len(), 1, "{of_leecher:?}");
+        assert!(!of_leecher[0].incoming, "{of_leecher:?}");
+        assert_eq!(of_seeder.len(), 1, "{of_seeder:?}");
+        assert!(of_seeder[0].incoming, "{of_seeder:?}");
         leecher.stop().await;
         seeder.stop().await;
     }

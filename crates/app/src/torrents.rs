@@ -3004,32 +3004,6 @@ impl Run {
     }
 }
 
-/// A peer's program as its torrent's Peers tab shows it, said encrypted when its connection is
-/// (#2654); the desktop's and the phone's.
-pub fn peer_client_text(q: &mdm_torrent::Peer) -> String {
-    let client = q.client.as_deref().unwrap_or("");
-    match (q.encrypted, client.is_empty()) {
-        (false, _) => client.to_owned(),
-        // i18n: a torrent's Peers tab: the connection to this peer is encrypted (its program unknown)
-        (true, true) => crate::i18n::t("Encrypted").to_owned(),
-        (true, false) => crate::i18n::fmt(
-            // i18n: a torrent's Peers tab: {client} = the peer's torrent program (e.g. qBittorrent 5.0), and the connection to it is encrypted
-            crate::i18n::t("{client}, encrypted"),
-            &[("client", client)],
-        ),
-    }
-}
-
-/// A torrent's Peers tab's Encrypted column (#2654): Yes, or nothing for a plain connection.
-pub fn encrypted_text(encrypted: bool) -> &'static str {
-    if encrypted {
-        // i18n: a torrent's Peers tab, the Encrypted column: the connection to this peer is encrypted
-        crate::i18n::t("Yes")
-    } else {
-        ""
-    }
-}
-
 /// What a web seed (#2155) is doing, for its row in a torrent's Peers tab (where a peer's
 /// program is): in use, fetching now, or dropped (a piece that failed its check, a server that
 /// kept failing).
@@ -4810,26 +4784,6 @@ mod tests {
         spec.uploaded = 0;
         spec.share = Some(OwnShare::default());
         assert_eq!(sharing_limit_reached(&spec, 100, three), None);
-    }
-
-    /// #2654: an encrypted peer says so after its program, or alone when the program is unknown.
-    #[test]
-    fn an_encrypted_peer_says_so() {
-        let peer = |client: Option<&str>, encrypted| mdm_torrent::Peer {
-            addr: "1.2.3.4:6881".into(),
-            client: client.map(str::to_owned),
-            fetched: 0,
-            uploaded: 0,
-            kind: None,
-            encrypted,
-        };
-        assert_eq!(peer_client_text(&peer(Some("qB 5.0"), false)), "qB 5.0");
-        assert_eq!(
-            peer_client_text(&peer(Some("qB 5.0"), true)),
-            "qB 5.0, encrypted"
-        );
-        assert_eq!(peer_client_text(&peer(None, true)), "Encrypted");
-        assert_eq!(peer_client_text(&peer(None, false)), "");
     }
 
     /// #39: a .torrent's web address, by its path, the name the browser gave or its type.

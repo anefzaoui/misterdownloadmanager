@@ -30,6 +30,7 @@ branches and the category or queue you were looking at.
 | **Average speed** | What came in over that active time (its size so far divided by its **Download duration**), so a download that was paused or waited isn't counted slower. Blank until it has active time. Hidden by default, like **Download duration**. |
 | **Transfer rate** | The current speed. |
 | **Upload speed** | A torrent: what it sends to peers, while it runs. |
+| **Seeds** | A torrent: how many others have the whole of it, as its trackers and its peers report them. That says whether it can be downloaded to the end. It is the number **Other seeds** on the torrent's **General** tab shows. A stopped torrent keeps its last count; blank when none was made yet. Hidden by default; enable it from the column header menu or **Columns...**. |
 | **Peers** | A torrent's connected peers while it runs, seeders and leechers alike. |
 | **Share ratio** | A torrent: what it has sent to peers against what it took. |
 | **Last Try Date** | When it last ran. |
@@ -52,7 +53,7 @@ branches and the category or queue you were looking at.
   **Alt+Up** and **Alt+Down** move it, **Enter** is **OK**. **File Name** always shows.
 
 MDM remembers the columns, their widths and the sort order. A list from an earlier version gets
-**Save To** at its end (shown), and **Download duration** after **Time left** and **Average speed** after it (both hidden by default), and **No.** first (hidden too);
+**Save To** at its end (shown), and **Download duration** after **Time left** and **Average speed** after it (both hidden by default), and **No.** first and **Seeds** before **Peers** (hidden too);
 right-click any column title or open **Columns...** to show or hide them.
 
 ## Filters
