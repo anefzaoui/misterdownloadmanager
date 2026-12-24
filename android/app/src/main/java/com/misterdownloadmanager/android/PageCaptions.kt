@@ -13,23 +13,23 @@ class PageCaptions {
     /** A caption file's address, and what the page sent with its request. */
     data class Asked(val url: String, val referer: String?, val origin: String?)
 
-    private val asked = LinkedHashMap<String, Asked>()
+    private val asked = AskedFor<Asked>(MOST)
 
     /** The page asked for `url`, with `headers`: kept when it is a caption file's, [MOST] at most. */
-    @Synchronized
-    fun requested(url: String, headers: Map<String, String>?) {
-        if (!isCaption(url) || url in asked || asked.size >= MOST) return
+    fun requested(url: String, headers: Map<String, String>?, now: Long) {
+        if (!isCaption(url)) return
         fun sent(name: String) = headers?.entries?.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
-        asked[url] = Asked(url, sent("Referer"), sent("Origin"))
+        asked.add(url, Asked(url, sent("Referer"), sent("Origin")), now)
     }
 
     /** Another page: none of its captions yet. */
-    @Synchronized
     fun clear() = asked.clear()
 
+    /** Another video in the same page ([AskedFor.moved]). */
+    fun moved(now: Long) = asked.moved(now)
+
     /** Those of the page so far, in the order it asked for them. */
-    @Synchronized
-    fun all(): List<Asked> = asked.values.toList()
+    fun all(): List<Asked> = asked.all()
 
     companion object {
         /** A stream's captions can come in many small pieces: kept to a number no page's files reach. */
@@ -82,5 +82,38 @@ class PageCaptions {
               return out;
             })()
         """.trimIndent()
+    }
+}
+
+/**
+ * Files a page asked for, in the order it did, each with when it first did (`now`, milliseconds of
+ * one clock); [most] at most. Asked from WebView's threads.
+ */
+class AskedFor<T>(private val most: Int = Int.MAX_VALUE) {
+    private val asked = LinkedHashMap<String, Pair<Long, T>>()
+
+    @Synchronized
+    fun add(url: String, what: T, now: Long) {
+        if (url !in asked && asked.size < most) asked[url] = now to what
+    }
+
+    @Synchronized
+    fun clear() = asked.clear()
+
+    /**
+     * The page moved to another video without loading one, told now: what it first asked for within
+     * the last [JUST_NOW] is the new video's, and only what it asked for before that is forgotten.
+     */
+    @Synchronized
+    fun moved(now: Long) {
+        asked.values.removeAll { (at, _) -> now - at > JUST_NOW }
+    }
+
+    @Synchronized
+    fun all(): List<T> = asked.values.map { it.second }
+
+    companion object {
+        /** Longer than the news of a move takes to reach a busy main thread, in milliseconds. */
+        const val JUST_NOW = 1000L
     }
 }

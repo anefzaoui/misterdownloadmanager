@@ -157,7 +157,8 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
      * The page's streams (HLS, DASH playlists), in the order it asked for them: a player asks
      * for the stream's master playlist first, then for one quality's (#2479).
      */
-    val streams = java.util.concurrent.CopyOnWriteArrayList<String>()
+    val streams get() = streamsAsked.all()
+    private val streamsAsked = AskedFor<String>()
 
     /** The caption files its player asked for ([PageCaptions]). */
     private val captions = PageCaptions()
@@ -293,7 +294,7 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
         shield.pageStarted(address)
         captions.clear()
         media.clear()
-        streams.clear()
+        streamsAsked.clear()
         player = false
         error = null
         certError = false
@@ -314,9 +315,12 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
     fun addressChanged(address: String) {
         if (address.substringBefore('#') == page.substringBefore('#')) return
         // Another video in the same document: its stream and its captions are its own, both.
+        // What was asked for just now is the new video's: a player asks as soon as the page moves,
+        // before this call reaches the main thread.
         if (!PageCaptions.sameVideo(page, address)) {
-            streams.clear()
-            captions.clear()
+            val now = SystemClock.elapsedRealtime()
+            streamsAsked.moved(now)
+            captions.moved(now)
         }
         page = address
         url = address
@@ -595,10 +599,11 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
                 return null
             }
             tab.shield.count { it.requests.incrementAndGet() }
-            tab.captions.requested(address, request.requestHeaders)
+            val now = SystemClock.elapsedRealtime()
+            tab.captions.requested(address, request.requestHeaders, now)
             val accept = request.requestHeaders["Accept"] ?: request.requestHeaders["accept"] ?: ""
             // Apart from `media`, which keeps what the document played before: a video gone back to.
-            if (isStream(address)) tab.streams.addIfAbsent(address)
+            if (isStream(address)) tab.streamsAsked.add(address, address, now)
             if (isMedia(address, accept) && tab.media.add(address)) {
                 view.post { tab.screen?.tabChanged(tab) }
             }
