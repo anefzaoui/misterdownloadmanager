@@ -3060,7 +3060,7 @@ fn fitting(widths: &[f32], width: f32) -> usize {
 }
 
 /// The etched line under the menu bar.
-pub fn etch(p: &Painter, o: Pos2, width: f32) {
+pub fn etch(p: &egui::Painter, o: Pos2, width: f32) {
     let (top, c) = (o.y + MENU_H, crate::theme::colors());
     fill(p, o.x, top, o.x + width - 1.0, top, c.toolbar_line);
     fill(
@@ -5731,7 +5731,7 @@ mod tests {
         let ctx = a11y_ctx();
         let label = "Stop";
         let buttons = [(Icon::Stop, label, true, None); 13];
-        let mut pass = |width: f32, keys: Option<usize>, events: Vec<egui::Event>| {
+        let pass = |width: f32, keys: Option<usize>, events: Vec<egui::Event>| {
             let mut ev = None;
             let update = a11y_pass(&ctx, events, |ui| {
                 let look = crate::toolbar::Look::default();

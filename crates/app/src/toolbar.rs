@@ -788,7 +788,7 @@ mod tests {
     #[test]
     fn the_window_draws_and_answers_the_keys() {
         let ctx = egui::Context::default();
-        let mut pass = |c: &mut Customize, key: Option<egui::Key>| {
+        let pass = |c: &mut Customize, key: Option<egui::Key>| {
             let events = key
                 .map(|key| egui::Event::Key {
                     key,
