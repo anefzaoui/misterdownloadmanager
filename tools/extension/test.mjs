@@ -5392,6 +5392,35 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
       assert.equal(pick({ r: mid, control: covered }).at, corners[0], "and inside, past a control in its corner, the next corner (#421)");
       const theirs = { x: 0, y: 1 };
       assert.equal(pick({ r: mid, chosen: true, place: theirs }).at, theirs, "a spot the user gave it on this site wins (#1735)");
+      // #2731: the page's controls change while the button is over the same video (a player's own
+      // bar shows). Every corner left to go on to taken: its own corner and there it stays, not
+      // the last one it had, over the player's play and sound buttons.
+      {
+        const player = (video = {}) => {
+          let clock = 1000;
+          let taken = () => false;
+          const f = new Function(
+            "spotAt", "onControl", "takenOutside", "view", "ORDER", "INSIDE", "video", "Date",
+            `const chosen = false, place = null; let menuOpen = false, auto = { v: null, at: null, t: 0 }; const AUTO_MS = 400, INSET = 8, GAP = 6; ${source.slice(start, end)}; return spot;`,
+          )(w.spotAt, (b) => taken(b), () => false, () => ({ width: 1280, height: 800 }), [ltr.HOME, ltr.UNDER, ltr.INSIDE, ...corners], ltr.INSIDE, video, { now: () => clock });
+          return (covered) => {
+            taken = covered;
+            clock += 1000;
+            return f(mid, 150, 30);
+          };
+        };
+        const outside = (b) => b.bottom <= mid.top || b.top >= mid.bottom;
+        const top = (b) => b.top < mid.top + 50;
+        const later = player();
+        assert.equal(later((b) => outside(b) || top(b)), corners[1], "both top corners taken: the bottom left");
+        assert.equal(later(() => true), ltr.INSIDE, "the player's bar shows there too: its own corner, not over the bar");
+        assert.equal(later(top), ltr.INSIDE, "and it stays there, whatever comes and goes");
+        const first = player();
+        assert.equal(first(() => true), ltr.INSIDE, "every spot taken from the start: its own corner");
+        assert.equal(first((b) => outside(b) || (top(b) && b.right > mid.right - 20)), corners[0], "still going on to a corner that gets free");
+        // The browser's own controls, along the bottom, no page can see.
+        assert.equal(player({ controls: true })((b) => outside(b) || top(b)), ltr.INSIDE, "<video controls>: never over its own bar");
+      }
       assert.ok(fn("position").includes("spot(r, w, h)"), "position asks spot");
       ok("#2170 video.js: the button's own place is outside the player, above (else under) its end, inside only where neither fits");
     }
