@@ -78,6 +78,15 @@ damaged ranges left to fetch, each starting a few bytes early for the overlap ch
 renamed to its part file. Resuming it is an ordinary resume: `If-Range` with the same validators,
 the overlap check, the digest; a file that changed on the server fails as `FileChanged`.
 
+A resume state says where its bytes came from (`ResumeState::bytes_from`). An address that isn't
+that one (Refresh download address, a link the browser hands over, a redirect or a page that leads
+elsewhere now, also midway) gives no byte before its copy is known to be the download's file
+(`Ctx::vouched`): by the digest, ETag or date of its first answer, which costs nothing
+(`Ctx::same_marks`), else by comparing what is on disk with it (`compare_kept`, `kept.rs`): all of
+it up to 8 MiB, 32 places of 128 KiB beyond, one request after another on one connection. A
+difference fails as `FileChanged`. It can't find one that falls between the places, or in what
+isn't on disk yet; only a checksum can.
+
 A download's first request (`get`) follows redirects and the pages that lead on to a file by
 themselves (a waiting page's refresh). Sites whose links aren't the file's address have a module
 in `sites/` (Google Drive: `sites/gdrive.rs`, its shared folders' pages read there and listed by `hub.rs`; MediaFire: `sites/mediafire.rs`; Rapidgator:
