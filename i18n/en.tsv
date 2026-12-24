@@ -3534,6 +3534,9 @@
 #. message or event log entry in the main window
 #. "Keep sharing?" window, a point: no limit is set, sharing goes on until the user stops it
 	It goes on until you stop it.	It goes on until you stop it.
+#. text in locate.rs
+#. Locate file's question about a folder: it holds files that aren't this download's; Remove with files is a command of its right-click menu
+	It holds other files too, and Remove with files deletes the whole folder.	It holds other files too, and Remove with files deletes the whole folder.
 #. text in partpack.rs
 #. Import unfinished download: the file carries request headers or cookies (sign-ins) from the computer it was exported on
 	It holds request headers or cookies (private data, sign-ins) from the computer it was exported on: they are used for this download only.	It holds request headers or cookies (private data, sign-ins) from the computer it was exported on: they are used for this download only.
@@ -8572,6 +8575,9 @@
 #. text in locate.rs
 #. Locate file's question: Yes makes the file picked this download's file; Redownload and Remove with files are commands of its right-click menu
 	Use it anyway? It becomes this download's file: Redownload replaces it, and Remove with files deletes it.	Use it anyway? It becomes this download's file: Redownload replaces it, and Remove with files deletes it.
+#. text in locate.rs
+#. Locate file's question: Yes makes the folder picked this download's folder
+	Use it anyway? It becomes this download's folder.	Use it anyway? It becomes this download's folder.
 #. text in helpers.rs; text in the Download video window
 #. Video helpers: button: go back to the copy MDM downloads and checks itself
 #. button in Download video: install MDM's own yt-dlp instead of the system's copy

@@ -316,9 +316,9 @@ fn a_folder_is_known_by_its_files() {
     let want = Want::of(&item);
     write(&new.join("Cats").join("1.jpg"), 1);
     let some = |have, of| {
-        let files = Some((have, of));
         Seen::Other(Unlike {
-            files,
+            files: Some((have, of)),
+            folder: true,
             ..Default::default()
         })
     };
@@ -331,6 +331,28 @@ fn a_folder_is_known_by_its_files() {
     assert_eq!(dest(&app, 1), new.join("Cats"));
     let files = app.items[0].written_files.clone().unwrap();
     assert_eq!(files[0], new.join("Cats").join("1.jpg"));
+}
+
+/// A debrid folder goes whole with Remove with files: one that holds others' files is never
+/// taken without asking.
+#[test]
+fn a_folder_with_other_files_asks_when_it_would_be_deleted_whole() {
+    let dir = tempfile::tempdir().unwrap();
+    let mixed = dir.path().join("Documents");
+    let want = Want {
+        id: 1,
+        from: dir.path().join("Pack"),
+        size: None,
+        holds: Holds::Folder(vec!["1.bin".into()]),
+        whole: true,
+    };
+    write(&mixed.join("1.bin"), 1);
+    assert_eq!(want.at(&mixed), Seen::Same);
+    write(&mixed.join("letter.txt"), 1);
+    let Seen::Other(unlike) = want.at(&mixed) else {
+        panic!("taken without asking");
+    };
+    assert!(unlike.mixed);
 }
 
 /// A torrent's folder: its kept .torrent says which files, in which sizes; its next check or

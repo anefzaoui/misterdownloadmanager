@@ -48,6 +48,9 @@ struct Want {
     from: PathBuf,
     size: Option<u64>,
     holds: Holds,
+    /// A folder that goes whole with Remove with files (a debrid service's files): one that
+    /// holds other things too is asked about.
+    whole: bool,
 }
 
 impl Want {
@@ -72,6 +75,7 @@ impl Want {
             from: i.dest.clone(),
             size: i.size,
             holds,
+            whole: i.remote.is_some(),
         }
     }
 
@@ -89,6 +93,11 @@ struct Unlike {
     kind: bool,
     /// A folder: how many of the files are there in their size, of how many.
     files: Option<(usize, usize)>,
+    /// A folder that would be deleted whole with the download ([`Want::whole`]) holds others'
+    /// files too.
+    mixed: bool,
+    /// A folder, not a file.
+    folder: bool,
 }
 
 /// What a place holds for a download ([`Want::at`]).
@@ -118,7 +127,7 @@ impl Want {
                 let other = Unlike {
                     size: self.size.filter(|was| *was != now).map(|was| (was, now)),
                     kind: extension(&self.from) != extension(at),
-                    files: None,
+                    ..Default::default()
                 };
                 if other == Unlike::default() {
                     Seen::Same
@@ -135,10 +144,28 @@ impl Want {
                 ),
                 _ => self.by_name(at),
             },
-            Holds::Folder(list) if !list.is_empty() => Self::counted(
-                list.iter().filter(|p| docs::exists(&at.join(p))).count(),
-                list.len(),
-            ),
+            Holds::Folder(list) if !list.is_empty() => {
+                let seen = Self::counted(
+                    list.iter().filter(|p| docs::exists(&at.join(p))).count(),
+                    list.len(),
+                );
+                let ours: Vec<PathBuf> = list.iter().map(|p| at.join(p)).collect();
+                if !self.whole
+                    || seen == Seen::Nothing
+                    || !crate::deferred_rename::folder_has_untracked_files(at, &ours)
+                {
+                    return seen;
+                }
+                let other = match seen {
+                    Seen::Other(u) => u,
+                    _ => Unlike::default(),
+                };
+                Seen::Other(Unlike {
+                    mixed: true,
+                    folder: true,
+                    ..other
+                })
+            }
             Holds::Folder(_) => self.by_name(at),
         }
     }
@@ -152,6 +179,7 @@ impl Want {
         } else {
             Seen::Other(Unlike {
                 files: Some((have, of)),
+                folder: true,
                 ..Default::default()
             })
         }
@@ -162,7 +190,11 @@ impl Want {
         if at.file_name() == self.from.file_name() {
             Seen::Same
         } else {
-            Seen::Other(Unlike::default())
+            Seen::Other(Unlike {
+                folder: true,
+                mixed: self.whole,
+                ..Default::default()
+            })
         }
     }
 
@@ -430,11 +462,23 @@ impl AskOther {
                 ],
             ));
         }
-        says.push(
+        if self.unlike.mixed {
+            says.push(
+                // i18n: Locate file's question about a folder: it holds files that aren't this download's; Remove with files is a command of its right-click menu
+                crate::i18n::t(
+                    "It holds other files too, and Remove with files deletes the whole folder.",
+                )
+                .to_owned(),
+            );
+        }
+        says.push(if self.unlike.folder {
+            // i18n: Locate file's question: Yes makes the folder picked this download's folder
+            crate::i18n::t("Use it anyway? It becomes this download's folder.").to_owned()
+        } else {
             // i18n: Locate file's question: Yes makes the file picked this download's file; Redownload and Remove with files are commands of its right-click menu
             crate::i18n::t("Use it anyway? It becomes this download's file: Redownload replaces it, and Remove with files deletes it.")
-                .to_owned(),
-        );
+                .to_owned()
+        });
         says.join("\n\n")
     }
 
