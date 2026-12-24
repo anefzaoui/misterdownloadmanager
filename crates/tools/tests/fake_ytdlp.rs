@@ -1493,6 +1493,7 @@ fn one_page_checks(me: &Path) {
                 other => panic!("{other:?}"),
             }
             assert!(Instant::now() < ends, "still running: {:?}", log_of(&p));
+            // sleep-ok: a pause between polls, bounded by the deadline above.
             std::thread::sleep(Duration::from_millis(50));
         }
     };
@@ -1506,6 +1507,7 @@ fn one_page_checks(me: &Path) {
     let list = Listing::start(&exe, PAGE_URL, &Default::default(), 1, None).unwrap();
     while !list.progress().done {
         assert!(Instant::now() < ends, "still listing");
+        // sleep-ok: a pause between polls, bounded by the deadline above.
         std::thread::sleep(Duration::from_millis(20));
     }
     let listed = list.entries_from(0);
