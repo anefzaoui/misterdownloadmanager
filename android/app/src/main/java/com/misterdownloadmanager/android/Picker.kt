@@ -55,15 +55,13 @@ object Picker {
     /**
      * A folder picked on a removable drive: its grant kept across restarts, as MDM writes there
      * through it (Android refuses writing there by path, [Docs]). The phone's own storage is
-     * written by path and needs none.
+     * written by path and needs none. Given back at a later start of MDM once nothing uses it
+     * (`release` in [Docs.call]).
      */
     private fun keep(activity: Activity, tree: Uri) {
         if (!Docs.removable(tree)) return
         try {
-            activity.contentResolver.takePersistableUriPermission(
-                tree,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-            )
+            Docs.keep(activity, tree)
         } catch (e: SecurityException) {
             Log.w("mdm", "folder grant not kept", e)
         }

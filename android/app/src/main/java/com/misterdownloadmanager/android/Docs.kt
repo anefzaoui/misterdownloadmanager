@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.util.Log
+import org.json.JSONArray
 import java.io.FileNotFoundException
 
 /**
@@ -22,6 +23,8 @@ import java.io.FileNotFoundException
  */
 object Docs {
     const val AUTHORITY = "com.android.externalstorage.documents"
+
+    private const val READ_WRITE = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
 
     /** The phone's own storage's volume, which MDM writes by path. */
     private const val PRIMARY = "primary"
@@ -69,6 +72,45 @@ object Docs {
                 root?.takeIf { within(path, it) }?.let { p.uri to it }
             }
             .maxByOrNull { it.second.length }?.first
+
+    /** The trees picked since MDM started: what asked for each may not have saved its path yet. */
+    private val picked = mutableSetOf<Uri>()
+
+    /** Keep a picked tree's grant across restarts. */
+    @Synchronized
+    fun keep(context: Context, tree: Uri) {
+        picked.add(tree)
+        context.contentResolver.takePersistableUriPermission(tree, READ_WRITE)
+    }
+
+    /**
+     * Give back the grants kept on removable drives that nothing uses any more: `used` is a JSON
+     * list of every path MDM's list and settings name. How many were given back.
+     */
+    @Synchronized
+    private fun release(context: Context, used: String): Int {
+        val list = JSONArray(used)
+        val paths = (0 until list.length()).map { list.getString(it) }
+        var released = 0
+        for (p in context.contentResolver.persistedUriPermissions) {
+            if (p.uri.authority != AUTHORITY || p.uri in picked) continue
+            val root = try {
+                pathOf(DocumentsContract.getTreeDocumentId(p.uri))
+            } catch (e: IllegalArgumentException) {
+                null
+            } ?: continue
+            if (inUse(root, paths)) continue
+            val held = (if (p.isReadPermission) Intent.FLAG_GRANT_READ_URI_PERMISSION else 0) or
+                (if (p.isWritePermission) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else 0)
+            context.contentResolver.releasePersistableUriPermission(p.uri, held)
+            released++
+        }
+        return released
+    }
+
+    /** Whether any of `paths` is in the folder `root`, or holds it. */
+    fun inUse(root: String, paths: List<String>): Boolean =
+        paths.any { within(it, root) || within(root, it) }
 
     /** `path`'s document under the kept grant that holds it; null when none does. */
     fun uriFor(context: Context, path: String): Uri? {
@@ -146,11 +188,15 @@ object Docs {
      * when a name is taken, `err:name` for a name the drive doesn't allow, `err:refused` when
      * nothing was made, `err:gone` when what a change is asked of isn't there (any more),
      * `err:not a folder` for a file where a folder is asked for, `err:no access` without a grant,
-     * `err:<why>` for the rest.
+     * `err:<why>` for the rest. `release` takes a JSON list of the paths in use for `path`: the
+     * grants on removable drives that hold none of them are given back (how many).
      */
     fun call(context: Context, op: String, path: String, arg: String?): String = try {
         if (op == "covers") {
             "ok:" + if (documentId(path) != null && treeFor(context, path) != null) "1" else "0"
+        } else if (op == "release") {
+            // `path` is the list of the paths in use ([release]).
+            "ok:" + release(context, path)
         } else {
             val uri = uriFor(context, path) ?: throw SecurityException("no access")
             when (op) {

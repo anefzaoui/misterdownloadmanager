@@ -381,7 +381,8 @@ pub trait Host: Send + Sync + 'static {
     /// A file or folder in a folder picked on a removable drive, through the grant the picker
     /// gave (`Docs.kt`, [`DocFolders`]): `op` is `covers` (`1` or `0`), `stat` (`d` a folder,
     /// `f<size>` a file), `mkdirs`, `rename` (to the name `arg`: the name it has now) or `delete`.
-    /// `Ok(None)`: nothing is there; `Err("exists")`: the name is taken.
+    /// `Ok(None)`: nothing is there; `Err("exists")`: the name is taken. `release` with a JSON
+    /// list of the paths in use for `path`: the folders holding none of them are given back.
     fn doc(&self, _op: &str, _path: &str, _arg: Option<&str>) -> Result<Option<String>, String> {
         Err("no documents here".into())
     }
@@ -417,6 +418,79 @@ impl DocFolders {
             .map_err(doc_error)?
             .ok_or_else(|| std::io::ErrorKind::NotFound.into())
     }
+}
+
+/// Give back, beside the start, the access to folders picked on a removable drive that nothing
+/// uses any more (#2736): each folder ever picked kept it for good, and Android keeps a limited
+/// number for an app. In use is every path MDM's files in `data` name ([`named_paths`]): the
+/// download folders, the last folders used, every download's place. A folder picked since this
+/// start is kept whatever they say (`Docs.kt`).
+#[cfg(target_os = "android")]
+fn release_unused_folders(data: &std::path::Path) {
+    let data = data.to_owned();
+    crate::launch::spawn("folder access", move || {
+        let Some(used) = named_paths(&data) else {
+            tracing::warn!("folder access: MDM's files don't all read, nothing given back");
+            return;
+        };
+        let used = serde_json::Value::from_iter(used).to_string();
+        match host().map(|h| h.doc("release", &used, None)) {
+            Some(Ok(n)) if n.as_deref() != Some("0") => {
+                tracing::info!("folder access: {} given back", n.unwrap_or_default());
+            }
+            Some(Err(e)) => tracing::warn!("folder access: {e}"),
+            _ => {}
+        }
+    });
+}
+
+/// Every path under `/storage/` that MDM's own files name: the `.json` files in `data` and in
+/// the folders right under it, whichever setting or record holds it, so that one added later is
+/// never missed. None when the list and settings (`downloads.json`) aren't there or a file
+/// doesn't read: what is in use isn't known then.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+fn named_paths(data: &std::path::Path) -> Option<std::collections::BTreeSet<String>> {
+    fn gather(v: &serde_json::Value, found: &mut std::collections::BTreeSet<String>) {
+        use serde_json::Value;
+        let mut text = |s: &str| {
+            if let Some(at) = s.find("/storage/") {
+                found.insert(s[at..].to_owned());
+            }
+        };
+        match v {
+            Value::String(s) => text(s),
+            Value::Array(a) => a.iter().for_each(|v| gather(v, found)),
+            Value::Object(o) => {
+                o.keys().for_each(|k| text(k));
+                o.values().for_each(|v| gather(v, found));
+            }
+            _ => {}
+        }
+    }
+    let entries = |dir: &std::path::Path| -> Option<Vec<std::path::PathBuf>> {
+        let all = std::fs::read_dir(dir).ok()?;
+        all.map(|e| e.ok().map(|e| e.path())).collect()
+    };
+    let mut files = entries(data)?;
+    for dir in files.clone().iter().filter(|p| p.is_dir()) {
+        files.extend(entries(dir)?);
+    }
+    if !data.join("downloads.json").is_file() {
+        return None;
+    }
+    let mut found = std::collections::BTreeSet::new();
+    for file in files {
+        if file.extension().is_none_or(|e| e != "json") || !file.is_file() {
+            continue;
+        }
+        let read = match std::fs::read(&file) {
+            // Done with since the folder was listed (a finished download's state).
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+            read => read.ok()?,
+        };
+        gather(&serde_json::from_slice(&read).ok()?, &mut found);
+    }
+    Some(found)
 }
 
 /// Whether `path` is on a removable volume: `/storage/<volume>/...`, not the phone's own storage.
@@ -1078,6 +1152,7 @@ fn open_list(data: &std::path::Path, what: &str) -> crate::store::Loaded {
         }
         Err(e) => tracing::warn!("resume states kept beside the downloads: {e}"),
     }
+    release_unused_folders(data);
     loaded
 }
 
@@ -2966,6 +3041,42 @@ mod tests {
             doc_error("no access".into()).kind(),
             std::io::ErrorKind::PermissionDenied
         );
+    }
+
+    /// #2736: the access to a picked folder is given back only when no file of MDM's names a path
+    /// there. Every setting and record counts, wherever it is kept; when one doesn't read, or the
+    /// list isn't there, nothing is known, and nothing may be given back.
+    #[test]
+    fn every_folder_mdms_files_name_is_in_use() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = dir.path();
+        assert_eq!(named_paths(data), None, "no list");
+        std::fs::write(
+            data.join("downloads.json"),
+            r#"{"settings": {"category_dirs": [["Video", "/storage/4A60-E415/Cinema"]],
+                "folder_history": ["/storage/emulated/0/Download"], "zoom": 1},
+                "items": [{"dest": "/storage/1234-ABCD/a \"b\"/c.zip"}]}"#,
+        )
+        .unwrap();
+        std::fs::write(data.join("notes.txt"), "/storage/5555-5555/no").unwrap();
+        std::fs::create_dir(data.join("states")).unwrap();
+        std::fs::write(
+            data.join("states/x.json"),
+            r#"{"file:///storage/9999-0000/key": null}"#,
+        )
+        .unwrap();
+        let found = named_paths(data).expect("all read");
+        assert_eq!(
+            found.iter().map(String::as_str).collect::<Vec<_>>(),
+            [
+                "/storage/1234-ABCD/a \"b\"/c.zip",
+                "/storage/4A60-E415/Cinema",
+                "/storage/9999-0000/key",
+                "/storage/emulated/0/Download",
+            ]
+        );
+        std::fs::write(data.join("rss.json"), "{cut sh").unwrap();
+        assert_eq!(named_paths(data), None, "a file that doesn't read");
     }
 
     /// A part file gone before its rename (the drive pulled, the file deleted): the rename
