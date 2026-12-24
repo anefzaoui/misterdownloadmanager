@@ -146,7 +146,19 @@ pub fn parse(url: &Url) -> Option<Link> {
     if !is_drive_host(url) {
         return None;
     }
-    let (id, kind, user) = locate(url)?;
+    let mut segs: Vec<&str> = url.path_segments()?.collect();
+    if segs.last() == Some(&"") {
+        segs.pop();
+    }
+    // The account may come before all the rest: `/u/1/file/d/ID/view` is a file's page as the
+    // viewer names it for the browser's second account (#3343).
+    let (first, segs) = if host_is(url, USERCONTENT) {
+        (None, segs.as_slice())
+    } else {
+        account(&segs)
+    };
+    let (id, kind, user) = locate(url, segs)?;
+    let user = user.or(first.map(str::to_owned));
     Some(Link {
         id,
         kind,
@@ -155,17 +167,14 @@ pub fn parse(url: &Url) -> Option<Link> {
     })
 }
 
-/// A Drive link's ID, what it names, and the account in its path (`parse`).
-fn locate(url: &Url) -> Option<(String, Kind, Option<String>)> {
-    let mut segs: Vec<&str> = url.path_segments()?.collect();
-    if segs.last() == Some(&"") {
-        segs.pop();
-    }
+/// A Drive link's ID, what it names, and the account inside its path (`parse`), `segs` being the
+/// path's segments after a leading account.
+fn locate(url: &Url, segs: &[&str]) -> Option<(String, Kind, Option<String>)> {
     let link =
         |id: &str, kind, user: Option<&str>| Some((id.to_owned(), kind, user.map(str::to_owned)));
     // Folders.
     if host_is(url, DRIVE) {
-        if let ["drive", rest @ ..] = segs.as_slice() {
+        if let ["drive", rest @ ..] = segs {
             let (user, rest) = account(rest);
             let rest = rest.strip_prefix(&["mobile"]).unwrap_or(rest);
             if let ["folders", id, ..] = rest
@@ -175,7 +184,7 @@ fn locate(url: &Url) -> Option<(String, Kind, Option<String>)> {
             }
             return None;
         }
-        if let ["folderview" | "embeddedfolderview"] = segs.as_slice() {
+        if let ["folderview" | "embeddedfolderview"] = segs {
             return query_id(url).and_then(|id| link(&id, Kind::Folder, None));
         }
     }
@@ -197,7 +206,7 @@ fn locate(url: &Url) -> Option<(String, Kind, Option<String>)> {
     }
     // A file by its path (the viewer).
     if (host_is(url, DRIVE) || host_is(url, DOCS))
-        && let ["file", rest @ ..] = segs.as_slice()
+        && let ["file", rest @ ..] = segs
     {
         let (user, rest) = account(rest);
         return match rest {
@@ -208,7 +217,7 @@ fn locate(url: &Url) -> Option<(String, Kind, Option<String>)> {
         };
     }
     // A file by its query: `uc`, `open`, `download`.
-    if let ["uc" | "open" | "download"] = segs.as_slice() {
+    if let ["uc" | "open" | "download"] = segs {
         // The browser's own link after "Download anyway": the file's address already.
         if host_is(url, USERCONTENT) && url.query_pairs().any(|(k, _)| k == "confirm") {
             return None;
