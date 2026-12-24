@@ -34,18 +34,19 @@ wn_menus_check() {
 
   # The Downloads menu, opened with a click on its title, then another app in front: first
   # Finder, beside MDM's window, then an app whose window covers it.
-  for other in Finder covering; do
+  for other in Finder covering Cmd+Tab; do
     wn_front_app
     mt click "$((x + 110))" "$((y + 28 + 10))"; park; sleep 1.5
     wn_is "$(wn_menus | wc -l | tr -d ' ')" 1 "the Downloads menu opened (before $other)"
-    if [ "$other" = Finder ]; then
-      mt activate "$(pgrep -x Finder | head -1)" >/dev/null
-    else
-      mt cover 6 &
-    fi
+    case $other in
+      Finder) mt activate "$(pgrep -x Finder | head -1)" >/dev/null ;;
+      covering) mt cover 6 & ;;
+      Cmd+Tab) mt key 48 cmd ;;
+    esac
     sleep 3
     screen "$OUT/windows-menu-$other.png"
     wn_is "$(wn_menus | wc -l | tr -d ' ')" 0 "the menu went when another app came in front ($other)"
+    grep -rh 'menu menu-' "$DATA/logs" | tail -4 | sed 's/^/    /'
     sleep 4
     wn_front_app
     [ -n "$(wn_menus)" ] && { mt key 53; sleep 1; }
@@ -110,9 +111,14 @@ wn_title_bars() {
       check FAIL "windows: the window resizes from its corner (${w2}x$h2, then ${w}x$h)"
     fi
     # Moved by its bar.
-    mt drag "$((x + w / 2))" "$((y + 16))" "$((x + w / 2 + 40))" "$((y + 46))"; sleep 1.5
+    mt drag "$((x + w / 2))" "$((y + 16))" "$((x + w / 2 + 40))" "$((y - 24))"; sleep 1.5
     read -r x2 y2 w2 h2 < <(bounds "$MAIN")
-    wn_is "$((x2 - x)),$((y2 - y)) ${w2}x$h2" "40,30 ${w}x$h" "the window moves by its bar"
+    # A drag begins some points after the press.
+    if [ "$((x2 - x))" -ge 20 ] && [ "$((y - y2))" -ge 15 ] && [ "${w2}x$h2" = "${w}x$h" ]; then
+      check PASS "windows: the window moves by its bar ($((x2 - x)),$((y2 - y)))"
+    else
+      check FAIL "windows: the window moves by its bar ($((x2 - x)),$((y2 - y)) ${w2}x$h2, was ${w}x$h)"
+    fi
   fi
   # macOS's own bar back, and the drawn one again: the same outline.
   mdm /show theme:classic; sleep 2.5
@@ -131,7 +137,7 @@ wn_title_bars() {
 
 wn_main() {
   local DATA="$WORK/wn-data" DL="$WORK/wn-Downloads" i
-  mdm_settings "$DATA" "$DL" light '"show_complete":false,"show_progress":false,"window":[30,40,940,640]'
+  mdm_settings "$DATA" "$DL" light '"show_complete":false,"show_progress":false,"window":[30,320,940,640]'
   mdm_start "$OUT/mdm-stdout-windows.log" || { check FAIL "windows: MDM started"; return; }
   for i in $(seq 24); do mdm /d "$BASE/gen/4K/file-$i.txt" /p "$DL" /n; done
   sleep 3; park
@@ -144,4 +150,36 @@ wn_main() {
   rm -rf "$DL"
 }
 
+# Scratch only: the main window without NSWindowStyleMaskTitled, in Luna.
+wn_borderless() {
+  local DATA="$WORK/wb-data" DL="$WORK/wb-Downloads" x y w h x2 y2 w2 h2 px
+  mdm_settings "$DATA" "$DL" light '"window":[30,100,940,640]'
+  export MDM_SCRATCH_BORDERLESS=1
+  mdm_start "$OUT/mdm-stdout-borderless.log" || { check FAIL "borderless: MDM started"; unset MDM_SCRATCH_BORDERLESS; return; }
+  unset MDM_SCRATCH_BORDERLESS
+  mdm /show theme:luna; sleep 2.5; wn_front_app; park; sleep 0.5
+  mt windows "$PID" >"$OUT/borderless-windows.txt"
+  shoot "$MAIN" "$OUT/borderless-luna.png"; screen "$OUT/borderless-screen.png"
+  px=$(sips -g pixelHeight "$OUT/borderless-luna.png" | awk '/pixelHeight/ {print $2}')
+  wn_is "$(mt pixel "$OUT/borderless-luna.png" 0 "$((px - 1))" | awk '{print $4}')" 255 "borderless: the bottom left corner is square"
+  read -r x y w h < <(bounds "$MAIN")
+  mt drag "$((x + w - 1))" "$((y + h - 1))" "$((x + w - 81))" "$((y + h - 61))"; sleep 1.5
+  read -r x2 y2 w2 h2 < <(bounds "$MAIN")
+  log "borderless, dragged by the corner: ${w}x$h, then ${w2:-?}x${h2:-?}"
+  mt drag "$((x2 + w2 - 1))" "$((y2 + h2 / 2))" "$((x2 + w2 + 59))" "$((y2 + h2 / 2))"; sleep 1.5
+  read -r x y w h < <(bounds "$MAIN")
+  log "borderless, dragged by the right edge: ${w:-?}x${h:-?}"
+  mt click "$((x + w / 2))" "$((y + 16))"; mt click "$((x + w / 2))" "$((y + 16))"; sleep 2
+  read -r x2 y2 w2 h2 < <(bounds "$MAIN")
+  log "borderless, after a click on its bar twice: $x2,$y2 ${w2:-?}x${h2:-?}"
+  mt click "$((x2 + w2 - 40))" "$((y2 + 16))"; sleep 2.5
+  read -r x y w h < <(bounds "$MAIN")
+  log "borderless, zoomed by its button: ${x:-?},${y:-?} ${w:-?}x${h:-?}"
+  screen "$OUT/borderless-zoomed.png"
+  mt key 45 cmd; sleep 2; mt windows "$PID" >"$OUT/borderless-keys.txt"; screen "$OUT/borderless-keys.png"
+  mdm_exit || check FAIL "borderless: /exit quit MDM: $EXIT_SECONDS"
+  cp -R "$DATA/logs" "$OUT/logs-borderless" 2>/dev/null
+}
+
 wn_main
+wn_borderless

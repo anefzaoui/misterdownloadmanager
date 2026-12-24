@@ -155,13 +155,25 @@ func key(_ code: UInt16, command: Bool) {
     let src = CGEventSource(stateID: .hidSystemState)
     let down = CGEvent(keyboardEventSource: src, virtualKey: CGKeyCode(code), keyDown: true)
     let up = CGEvent(keyboardEventSource: src, virtualKey: CGKeyCode(code), keyDown: false)
+    // The Command key itself around it (55), as the app switcher (Cmd+Tab) needs it.
+    func commandKey(_ pressed: Bool) {
+        let e = CGEvent(keyboardEventSource: src, virtualKey: 55, keyDown: pressed)
+        e?.flags = pressed ? .maskCommand : []
+        post(e)
+        usleep(60_000)
+    }
     if command {
+        commandKey(true)
         down?.flags = .maskCommand
         up?.flags = .maskCommand
     }
     post(down)
     usleep(60_000)
     post(up)
+    if command {
+        usleep(60_000)
+        commandKey(false)
+    }
 }
 
 func appearance(dark: Bool) {

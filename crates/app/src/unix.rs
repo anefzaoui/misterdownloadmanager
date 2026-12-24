@@ -6542,6 +6542,58 @@ fn ns_app() -> Option<*mut objc2::runtime::AnyObject> {
     (!app.is_null()).then_some(app)
 }
 
+/// macOS: every screen without its menu bar and Dock (`NSScreen.visibleFrame`), in AppKit's
+/// points from the first screen's top-left corner, as window places are; the first screen (the
+/// one places count from) first. Empty off the main thread.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+pub fn macos_work_areas() -> Vec<egui::Rect> {
+    use objc2::msg_send;
+    use objc2::runtime::{AnyClass, AnyObject};
+    use objc2_foundation::NSRect;
+    let (Some(_), Some(cls)) = (ns_app(), AnyClass::get(c"NSScreen")) else {
+        return Vec::new();
+    };
+    let mut areas = Vec::new();
+    // SAFETY: on the main thread (`ns_app`); `screens` is an NSArray of NSScreens, asked within
+    // its count, and both frames are NSRects. All are only read, within this call.
+    unsafe {
+        let screens: *mut AnyObject = msg_send![cls, screens];
+        if screens.is_null() {
+            return areas;
+        }
+        let count: usize = msg_send![screens, count];
+        let mut first_height = 0.0;
+        for i in 0..count {
+            let screen: *mut AnyObject = msg_send![screens, objectAtIndex: i];
+            if i == 0 {
+                let frame: NSRect = msg_send![screen, frame];
+                first_height = frame.size.height;
+            }
+            let v: NSRect = msg_send![screen, visibleFrame];
+            areas.push(crate::scale::from_appkit(
+                first_height,
+                [v.origin.x, v.origin.y, v.size.width, v.size.height],
+            ));
+        }
+    }
+    areas
+}
+
+/// macOS: whether another app is the active one now (Cmd+Tab, the Dock, a click on its window);
+/// false off the main thread.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+pub fn macos_another_app_active() -> bool {
+    use objc2::msg_send;
+    use objc2::runtime::Bool;
+    ns_app().is_some_and(|app| {
+        // SAFETY: on the main thread (`ns_app`); reads whether the application is active.
+        let active: Bool = unsafe { msg_send![app, isActive] };
+        !active.as_bool()
+    })
+}
+
 /// macOS: whether the system's appearance is dark now (System Settings → Appearance, Auto
 /// included), from `NSApplication.effectiveAppearance`, which follows it live; `None` off the
 /// main thread or before macOS 10.14. Not the window's: MDM sets the window's own appearance to
@@ -7093,6 +7145,88 @@ pub fn macos_step_back_if_lifted() {
     }
 }
 
+/// macOS: MDM's windows with a title on this Space's screens, front to back, and their titles;
+/// not those kept above every app's (a notice), nor the borderless ones (menus, the drop
+/// target). Empty off the main thread.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+fn macos_windows_in_order() -> Vec<(*mut objc2::runtime::AnyObject, String)> {
+    use objc2::msg_send;
+    use objc2::runtime::{AnyObject, Bool};
+    use objc2_foundation::NSString;
+    let mut all = Vec::new();
+    // SAFETY: on the main thread (`ns_app`); `orderedWindows` is an NSArray of NSWindows (those
+    // on the screen, not the miniaturized ones), asked within its count; reads each one's style,
+    // level, Space and title, changing nothing.
+    unsafe {
+        let Some(app) = ns_app() else {
+            return all;
+        };
+        let windows: *mut AnyObject = msg_send![app, orderedWindows];
+        if windows.is_null() {
+            return all;
+        }
+        let count: usize = msg_send![windows, count];
+        for i in 0..count {
+            let win: *mut AnyObject = msg_send![windows, objectAtIndex: i];
+            let style: usize = msg_send![win, styleMask];
+            let level: isize = msg_send![win, level];
+            let visible: Bool = msg_send![win, isVisible];
+            let here: Bool = msg_send![win, isOnActiveSpace];
+            // NSWindowStyleMaskTitled = 1 << 0, NSNormalWindowLevel = 0.
+            if (style & 1) == 0 || level != 0 || !visible.as_bool() || !here.as_bool() {
+                continue;
+            }
+            let title: *const NSString = msg_send![win, title];
+            if let Some(title) = title.as_ref() {
+                all.push((win, title.to_string()));
+            }
+        }
+    }
+    all
+}
+
+/// macOS: the title of MDM's window the user works in, None while another app is active: the
+/// key window, or the front one while a menu's window (which has no title) has the keys.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+pub fn macos_front_window() -> Option<String> {
+    use objc2::msg_send;
+    use objc2::runtime::{AnyObject, Bool};
+    let app = ns_app()?;
+    // SAFETY: on the main thread (`ns_app`); reads the application's state and key window.
+    let (active, key): (Bool, *mut AnyObject) =
+        unsafe { (msg_send![app, isActive], msg_send![app, keyWindow]) };
+    if !active.as_bool() {
+        return None;
+    }
+    let mut all = macos_windows_in_order();
+    let at = all.iter().position(|(w, _)| *w == key).unwrap_or(0);
+    (at < all.len()).then(|| all.swap_remove(at).1)
+}
+
+/// macOS: puts the main window's dialogs (`owned`, their titles as their windows have them)
+/// that are behind it right above it, in their own order (`dialogs::behind_main`); the keyboard
+/// stays where it is.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+pub fn macos_keep_above_main(owned: &[String]) {
+    use objc2::msg_send;
+    let all = macos_windows_in_order();
+    let titles: Vec<String> = all.iter().map(|(_, t)| t.clone()).collect();
+    let Some((main, _)) = all.iter().find(|(_, t)| t == crate::MAIN_TITLE) else {
+        return;
+    };
+    for i in crate::dialogs::behind_main(&titles, owned) {
+        // SAFETY: on the main thread (`macos_windows_in_order` gives windows only there), both
+        // NSWindows of ours still on the screen; NSWindowAbove = 1.
+        unsafe {
+            let number: isize = msg_send![*main, windowNumber];
+            let _: () = msg_send![all[i].0, orderWindow: 1isize, relativeTo: number];
+        }
+    }
+}
+
 /// macOS: whether MDM's titled window named `title` is miniaturized into the Dock now (None: no
 /// such window). egui reads it only as the window opens (egui#3494); the freeze watchdog asks at
 /// each frame's logic whether anything of MDM's is on screen (#1481).
@@ -7571,11 +7705,15 @@ mod macos_focus_tests {
             super::macos_hide_main_window();
             super::macos_activate_and_show();
             assert!(!super::macos_is_active_and_visible());
+            assert!(super::macos_work_areas().is_empty());
+            assert!(!super::macos_another_app_active());
             assert_eq!(
                 super::macos_bring_window_forward("Download File Info"),
                 None
             );
             assert_eq!(super::macos_window_miniaturized("Download File Info"), None);
+            assert_eq!(super::macos_front_window(), None);
+            super::macos_keep_above_main(&["Download File Info".to_owned()]);
             super::dock_progress(Some(0.5));
             super::dock_progress(None);
         })
@@ -10137,6 +10275,15 @@ fn macos_drawn_chrome(id: isize, drawn: bool) -> bool {
             style | FULL_SIZE_CONTENT_VIEW
         } else {
             style & !FULL_SIZE_CONTENT_VIEW
+        };
+        // Scratch only, an experiment (MDM_SCRATCH_BORDERLESS=1): no titled window, so AppKit
+        // rounds nothing.
+        let want = if drawn && std::env::var_os("MDM_SCRATCH_BORDERLESS").is_some() {
+            // Closable, miniaturizable, resizable; managed, in the window cycle, full screen.
+            let _: () = msg_send![win, setCollectionBehavior: (1usize << 2) | (1 << 5) | (1 << 7)];
+            (want & !1) | 0b1110
+        } else {
+            want
         };
         if want != style {
             // AppKit keeps the content's rect, so the frame's top moves by the title bar's

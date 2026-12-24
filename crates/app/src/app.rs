@@ -19798,9 +19798,13 @@ impl App {
     /// saved place then follows (`remember_layout`). A maximized window already fills the
     /// new screen, and a minimized one's rect is its taskbar icon's: neither is moved, and
     /// a minimized one's last area is kept, so a change made while it was minimized is
-    /// followed when it comes back. Where the work area isn't known (macOS, native
-    /// Wayland) nothing is done, as in `fit_window`.
+    /// followed when it comes back. Where the work area isn't known (native
+    /// Wayland) nothing is done, as in `fit_window`; nor on macOS, which keeps windows on the
+    /// screen itself, and whose work area changes with the Dock too.
     fn follow_screen(&mut self, ctx: &egui::Context) {
+        if cfg!(target_os = "macos") {
+            return;
+        }
         let (outer, maximized, minimized) = ctx.input(|i| {
             let v = i.viewport();
             (v.outer_rect, v.maximized, v.minimized)
@@ -23199,6 +23203,7 @@ impl eframe::App for App {
         #[cfg(target_os = "macos")]
         if !crate::offscreen() {
             crate::unix::macos_step_back_if_lifted();
+            crate::dialogs::keep_above_main(ctx);
         }
         crate::renderer::own_work_end();
     }
