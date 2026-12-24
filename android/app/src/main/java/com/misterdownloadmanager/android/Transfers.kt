@@ -21,7 +21,6 @@ import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
-import androidx.core.content.ContextCompat
 import org.json.JSONObject
 
 /**
@@ -81,7 +80,7 @@ object Transfers {
         waits = false
         wanted = true
         try {
-            if (TransferService.foreground) {
+            if (TransferService.keeps()) {
                 // The service the Scheduler's alarm started keeps them (#2515): Android lets no
                 // transfer job start from the background, and two notifications would say one
                 // thing. Its notification now says what runs, no longer what it waited for.
@@ -224,9 +223,8 @@ class TransferService : Service() {
         }
         if (alarm) {
             Alarms.inService(this)
-        } else if (!Transfers.wanted && stopSelfResult(startId)) {
-            // The downloads were over before Android started it ([end] left it to this).
-            foreground = false
+        } else {
+            endIfOver(this, startId)
         }
         return START_NOT_STICKY
     }
@@ -245,10 +243,9 @@ class TransferService : Service() {
     }
 
     companion object {
-        /** In the foreground now: the downloads are kept by it ([Transfers.start]). */
+        /** In the foreground now ([keeps]). */
         @Volatile
-        var foreground = false
-            private set
+        private var foreground = false
 
         private val starts = ServiceStarts()
 
@@ -257,9 +254,10 @@ class TransferService : Service() {
         fun begin(context: Context, action: String?) {
             starts.asked()
             try {
-                ContextCompat.startForegroundService(
-                    context, Intent(context, TransferService::class.java).setAction(action),
-                )
+                // None: Android dropped it without a word (battery use set to Restricted).
+                context.startForegroundService(
+                    Intent(context, TransferService::class.java).setAction(action),
+                ) ?: throw IllegalStateException("Android dropped the service's start")
             } catch (e: Exception) {
                 starts.refused()
                 throw e
@@ -276,6 +274,19 @@ class TransferService : Service() {
             if (starts.onTheWay) return
             foreground = false
             context.stopService(Intent(context, TransferService::class.java))
+        }
+
+        /** In the foreground now, and staying: the downloads are kept by it ([Transfers.start]). */
+        @Synchronized
+        fun keeps() = foreground
+
+        /**
+         * The downloads were over before Android started it ([end] left it to this). In one step
+         * with [keeps]: a download starting now either keeps it or asks for its own.
+         */
+        @Synchronized
+        private fun endIfOver(service: TransferService, startId: Int) {
+            if (!Transfers.wanted && service.stopSelfResult(startId)) foreground = false
         }
     }
 }
