@@ -75,6 +75,17 @@ pub fn set(theme: Theme) {
     GENERATION.fetch_add(1, Ordering::AcqRel);
 }
 
+/// Makes the built-in theme `id` the active one for this thread alone: the tests beside it keep
+/// theirs.
+#[cfg(test)]
+pub(crate) fn set_here(id: &str) {
+    let theme = crate::palette::builtins()
+        .into_iter()
+        .find(|b| b.id == id)
+        .expect("a built-in theme");
+    SEEN.with(|seen| seen.set((GENERATION.load(Ordering::Acquire), theme)));
+}
+
 /// Makes the theme with this id the active one: a built-in, or a file in the themes folder
 /// (`themefile`), or a theme file's path; Native is made from what the system says. A theme
 /// that can't be read leaves the classic look, logged. Returns what was skipped or went wrong.

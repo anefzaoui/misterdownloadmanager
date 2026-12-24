@@ -3988,6 +3988,104 @@ mod tests {
     use egui::vec2;
     use egui::{Pos2, Rect, pos2};
 
+    /// The display and interface scales the small icons are tried at.
+    const SCALES: [f32; 8] = [1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.25, 3.0];
+
+    /// The picture `key` is drawn with at `scale`, `side` points wide, at a place that falls
+    /// between two pixels at most scales, as a row of the Categories tree does: its left, top,
+    /// right and bottom edges and its texture's size, all in pixels.
+    fn small_icon(
+        ctx: &egui::Context,
+        scale: f32,
+        key: &super::IconKey,
+        side: f32,
+    ) -> ([f32; 4], [usize; 2]) {
+        fn pictures(s: &egui::Shape, out: &mut Vec<(Rect, egui::TextureId)>) {
+            match s {
+                egui::Shape::Mesh(m) if m.texture_id != egui::TextureId::default() => {
+                    out.push((m.calc_bounds(), m.texture_id));
+                }
+                egui::Shape::Vec(v) => v.iter().for_each(|s| pictures(s, out)),
+                _ => {}
+            }
+        }
+        let rc = Rect::from_min_size(pos2(30.0, 17.0), vec2(side, side));
+        let shapes = crate::pixels::shapes_at(ctx, scale, |ui| {
+            super::ShellIcons::paint_rect(ui, ui.painter(), key, rc);
+        });
+        let mut drawn = Vec::new();
+        shapes.iter().for_each(|s| pictures(s, &mut drawn));
+        assert_eq!(drawn.len(), 1, "one picture at {scale}");
+        let (at, texture) = drawn[0];
+        let size = ctx.tex_manager().read().meta(texture).unwrap().size;
+        (
+            [at.left(), at.top(), at.right(), at.bottom()].map(|v| v * scale),
+            size,
+        )
+    }
+
+    /// The edges of a picture that fall between two pixels, smearing it.
+    fn between_pixels(edges: [f32; 4]) -> bool {
+        edges.iter().any(|v| (v - v.round()).abs() > 0.02)
+    }
+
+    /// #3312, #3521: the classic look's small icons (the Categories tree, the category lists, the
+    /// Scheduler) have as many pixels as they cover on the screen at every scale, and lie on
+    /// whole ones: none is a 16-pixel picture enlarged. The Categories' badges, 9 points, too.
+    #[test]
+    fn a_small_icon_has_the_pixels_it_covers() {
+        let ctx = egui::Context::default();
+        egui_extras::install_image_loaders(&ctx);
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/icons/silk");
+        let mut names: Vec<String> = std::fs::read_dir(dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .filter_map(|f| f.strip_suffix(".png").map(str::to_owned))
+            .collect();
+        names.sort();
+        assert!(names.len() > 10, "{names:?}");
+        let mut wrong = Vec::new();
+        for name in names {
+            let name: &'static str = Box::leak(name.into_boxed_str());
+            for scale in SCALES {
+                for side in [16.0f32, 9.0] {
+                    let (edges, size) = small_icon(&ctx, scale, &super::IconKey::Silk(name), side);
+                    let covers =
+                        [edges[2] - edges[0], edges[3] - edges[1]].map(|v| v.round() as usize);
+                    let want = (side * scale).round() as usize;
+                    if between_pixels(edges) || covers != [want; 2] || size != covers {
+                        wrong.push(format!(
+                            "{name}, {side} points at {scale}: a picture of {size:?} pixels over {edges:?}"
+                        ));
+                    }
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{}:\n{}", wrong.len(), wrong.join("\n"));
+    }
+
+    /// #3554: the same icons from a theme's own set lie on whole pixels at every scale.
+    #[test]
+    fn a_theme_s_small_icon_lies_on_whole_pixels() {
+        let ctx = egui::Context::default();
+        egui_extras::install_image_loaders(&ctx);
+        let mut wrong = Vec::new();
+        for theme in ["metro", "adwaita", "breeze", "luna", "aero", "aqua"] {
+            crate::theme::set_here(theme);
+            for scale in SCALES {
+                let key = super::IconKey::Themed("cat-music", "music");
+                let (edges, _) = small_icon(&ctx, scale, &key, 16.0);
+                let want = (16.0 * scale).round();
+                let covers = [edges[2] - edges[0], edges[3] - edges[1]].map(f32::round);
+                if between_pixels(edges) || covers != [want; 2] {
+                    wrong.push(format!("{theme} at {scale}: over {edges:?}"));
+                }
+            }
+        }
+        crate::theme::set_here(&crate::palette::CLASSIC.id);
+        assert!(wrong.is_empty(), "{}:\n{}", wrong.len(), wrong.join("\n"));
+    }
+
     /// Regression: Linux used to return no work area, leaving a menu below the screen.
     #[cfg(target_os = "linux")]
     #[test]
