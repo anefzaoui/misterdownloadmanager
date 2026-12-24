@@ -140,7 +140,7 @@ object Browser {
     /** The person's choice (the browser's settings), for the open pages too. */
     fun setSoftwareDrawing(on: Boolean) {
         synchronized(drawingLock) {
-            prefs.edit().putString("drawing", DrawChoice.byHand(on, drawingVersion)).apply()
+            prefs.edit().putString("drawing", DrawChoice.byHand(on, drawingVersion)).remove("drawingHung").apply()
         }
         if (drawingVersion == null) kotlin.concurrent.thread(name = "mdm-webview-version") { learnDrawingVersion() }
         BrowserTabs.drawAll(on)
@@ -150,15 +150,28 @@ object Browser {
     /**
      * MDM found that this phone leaves pages black (`on`), or that it was wrong. Written before it
      * returns, never on the main thread: the app may hang and be closed the next moment (#3694).
+     * `hung`: it does hang, so the person can't be told now ([tellsOfHang]).
      */
-    fun foundDrawing(on: Boolean) {
+    fun foundDrawing(on: Boolean, hung: Boolean = false) {
         synchronized(drawingLock) {
             // Taking it back takes back MDM's own choice, never one the person made meanwhile.
             if (!on && !softwareFound) return
             val e = prefs.edit()
             if (on) e.putString("drawing", DrawChoice.found(drawingVersion)) else e.remove("drawing")
+            if (hung) e.putBoolean("drawingHung", true) else e.remove("drawingHung")
+            hungHere = hung
             e.commit()
         }
+    }
+
+    /** The drawing hung in this run of the app: whether it is closed or goes on isn't known yet. */
+    private var hungHere = false
+
+    /** MDM turned the chip off as the app hung, and it was closed since: true once, for the page that comes first. */
+    fun tellsOfHang(): Boolean = synchronized(drawingLock) {
+        val hung = prefs.getBoolean("drawingHung", false)
+        if (hung && !hungHere) prefs.edit().remove("drawingHung").apply()
+        DrawChoice.tells(hung, hungHere, drawing, drawingVersion)
     }
 
     fun get(key: String): String? = when (key) {

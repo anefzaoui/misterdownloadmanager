@@ -93,16 +93,19 @@ class BlackPageAskTest {
                 )
             }
             val out = File(dir, "out.txt")
+            val err = File(dir, "err.txt")
+            // What Chrome itself said, for the failure's message: the folder goes with the test.
+            fun why() = "\nChrome's own words: ${err.readText().takeLast(3000)}"
             val run = ProcessBuilder(
                 chrome.path, "--headless", "--no-sandbox", "--disable-gpu", "--no-first-run",
                 "--user-data-dir=${File(dir, "profile")}", "--dump-dom", all.toURI().toString(),
-            ).redirectOutput(out).redirectError(File(dir, "err.txt")).start()
+            ).redirectOutput(out).redirectError(err).start()
             if (!run.waitFor(180, TimeUnit.SECONDS)) {
                 run.destroyForcibly()
-                throw AssertionError("Chrome gave no answer in 180 s")
+                throw AssertionError("Chrome gave no answer in 180 s" + why())
             }
             val said = out.readText().substringAfter("SAID", "").substringBefore("END", "")
-            assertTrue("Chrome's answer: ${out.readText().take(500)}", said.isNotEmpty())
+            assertTrue("Chrome (exit ${run.exitValue()}) answered: ${out.readText().take(500)}${why()}", said.isNotEmpty())
             return pages.keys.zip(said.removeSurrounding("[", "]").split("][")).toMap()
         } finally {
             dir.deleteRecursively()
