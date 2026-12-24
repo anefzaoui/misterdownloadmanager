@@ -33757,8 +33757,7 @@ mod show_minimized_on_wayland_tests {
         let mut out = ctx.run_ui(raw, |ui| {
             let ctx = ui.ctx().clone();
             if viewport != egui::ViewportId::ROOT {
-                let shown = egui::ViewportBuilder::default();
-                ctx.show_viewport_deferred(viewport, shown, |_, _| {});
+                ctx.show_viewport_deferred(viewport, crate::window_builder(), |_, _| {});
             }
             ask(&ctx);
         });
