@@ -2134,6 +2134,14 @@ impl AddUrl {
         self.error = Some(why);
     }
 
+    /// The address in the box: a torrent's bare info hash (#2738) is its magnet link.
+    fn typed(&self) -> Result<Url, url::ParseError> {
+        match crate::infohash::typed(&self.address) {
+            Some(magnet) => Url::parse(&magnet),
+            None => crate::model::parse_address(&self.address),
+        }
+    }
+
     /// Opens like IDM's: pre-filled with the clipboard's text when it is an http(s) URL (or a
     /// magnet link: OK then opens Add torrent). The clipboard is read off the window's thread,
     /// and the address put in the box on the frame it comes ([`AddUrl::fill_from_clipboard`]).
@@ -2164,6 +2172,13 @@ impl AddUrl {
             }
             _ => clip,
         };
+        // A torrent's info hash (#2738), shown as the magnet link it is taken for.
+        if let Some(magnet) =
+            crate::infohash::named(clip).or_else(|| crate::infohash::bare_hex(clip))
+        {
+            self.address = magnet;
+            return;
+        }
         if let Ok(u) = Url::parse(clip)
             && (mdm_engine::supported(&u) || u.scheme() == "magnet")
         {
@@ -2212,9 +2227,11 @@ impl AddUrl {
         if let Some(clip) = self.clip.take() {
             self.fill_from_clipboard(&clip);
             // A phone: a link copied goes straight on to its sheet (Download File Info), where
-            // the address can still be changed or pasted.
+            // the address can still be changed or pasted. Not a bare hash: it may be a Git
+            // commit's id (#2738), so it waits in the box for the keyboard's Go.
             if phone
-                && let Ok(url) = crate::model::parse_address(&self.address)
+                && crate::infohash::bare_hex(&clip).is_none()
+                && let Ok(url) = self.typed()
                 && crate::edition::refused(url.as_str()).is_none()
                 && (mdm_engine::supported(&url) || url.scheme() == "magnet")
             {
@@ -2404,7 +2421,7 @@ impl AddUrl {
                 }
                 // While the page is read, OK waits: pressed again, it would read it twice.
                 if !self.reading && (ok || (enter && !list_was_open)) {
-                    match crate::model::parse_address(&self.address) {
+                    match self.typed() {
                         // A site this edition doesn't download from (edition.rs): why, here.
                         Ok(url) if crate::edition::refused(url.as_str()).is_some() => {
                             self.error = crate::edition::refused(url.as_str());
@@ -2425,7 +2442,7 @@ impl AddUrl {
 
     /// The address typed or pasted, as OK hands it on: Done with it, or why not (`error`).
     fn go_on(&mut self) -> Outcome<NewUrl> {
-        match crate::model::parse_address(&self.address) {
+        match self.typed() {
             // A site this edition doesn't download from (edition.rs): why, here.
             Ok(url) if crate::edition::refused(url.as_str()).is_some() => {
                 self.error = crate::edition::refused(url.as_str());
@@ -2498,7 +2515,7 @@ impl AddUrl {
                 }
                 // A link pasted goes on at once, as a copied one does when the sheet opens.
                 if edited.pasted
-                    && let Ok(url) = crate::model::parse_address(&self.address)
+                    && let Ok(url) = self.typed()
                     && crate::edition::refused(url.as_str()).is_none()
                     && (mdm_engine::supported(&url) || url.scheme() == "magnet")
                 {
@@ -2611,7 +2628,7 @@ impl AddUrl {
                     ui.ctx().data_mut(|d| d.insert_temp(typed_key, now));
                 }
                 if let Some(at_t) = ui.ctx().data(|d| d.get_temp::<f64>(typed_key)) {
-                    let whole = crate::model::parse_address(&self.address).is_ok_and(|u| {
+                    let whole = self.typed().is_ok_and(|u| {
                         u.scheme() == "magnet"
                             || u.host_str().is_some_and(|h| {
                                 h.contains('.')
@@ -11950,6 +11967,34 @@ mod tests {
         assert_eq!(typed.address, "https://typed.example/b.zip", "typed: kept");
     }
 
+    /// #2738: a bare info hash typed in Add URL goes on as its magnet link; an address stays
+    /// what it was.
+    #[test]
+    fn add_url_takes_a_torrents_bare_hash() {
+        let go = |address: &str| {
+            let mut d = AddUrl {
+                address: address.into(),
+                ..AddUrl::default()
+            };
+            match d.go_on() {
+                Outcome::Done(new) => Some(new.url.to_string()),
+                _ => {
+                    assert!(d.error.is_some(), "{address}: says why");
+                    None
+                }
+            }
+        };
+        let hash = "632872194091bedd387f2b2bb49aa76c1e591af4";
+        let magnet = Some(format!("magnet:?xt=urn:btih:{hash}"));
+        assert_eq!(go(hash), magnet);
+        assert_eq!(go("MMUHEGKASG7N2OD7FMV3JGVHNQPFSGXU"), magnet);
+        assert_eq!(go(&hash[1..]), None);
+        assert_eq!(
+            go("www.example.com/a.zip").as_deref(),
+            Some("https://www.example.com/a.zip")
+        );
+    }
+
     #[test]
     fn add_url_takes_only_an_address_it_downloads_from_the_clipboard() {
         let fill = |clip: &str| {
@@ -11966,6 +12011,12 @@ mod tests {
         );
         assert_eq!(fill("magnet:?xt=urn:btih:ab"), "magnet:?xt=urn:btih:ab");
         assert_eq!(fill("some words"), "");
+        // #2738: a torrent's info hash is its magnet link; not 32 letters that may be a key.
+        let hash = "632872194091bedd387f2b2bb49aa76c1e591af4";
+        let magnet = format!("magnet:?xt=urn:btih:{hash}");
+        assert_eq!(fill(hash), magnet);
+        assert_eq!(fill(&format!("Info hash: {hash}")), magnet);
+        assert_eq!(fill("MMUHEGKASG7N2OD7FMV3JGVHNQPFSGXU"), "");
         assert_eq!(fill("mailto:a@b.example"), "");
         // #1782: a wrapped link is shown as the address inside it; one with nothing MDM
         // downloads inside is not taken.

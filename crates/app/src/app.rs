@@ -9270,6 +9270,12 @@ impl App {
         let Some(text) = crate::clipboard::copied().filter(|_| on) else {
             return;
         };
+        // A torrent's info hash that says so (#2738). A bare one isn't taken: by its shape it is
+        // a Git commit's id as well.
+        if let Some(magnet) = crate::infohash::named(&text) {
+            self.offer_copied_hash(magnet, ctx);
+            return;
+        }
         // Several links (or words) are not one address: the address parser drops line breaks,
         // and made one address of a copied list (#709). They are for Tasks → Add batch download
         // from clipboard.
@@ -9334,20 +9340,49 @@ impl App {
             }
             // Where a Download File Info came from, without the address (#1157).
             tracing::info!("clipboard: a newly copied link, offered for download");
-            // Its Download File Info waits during a full-screen app, as every window that comes
-            // up by itself does (#1773), behind those already waiting.
-            if self.hold.busy().is_some() || self.hold.waiting() > 0 {
-                tracing::info!("clipboard: the link waits until the user is back");
-                self.copied_serial += 1;
-                self.copied_waiting.push_back((self.copied_serial, text));
-                return;
-            }
-            let cmd = ipc::Command {
-                url: Some(text),
-                ..Default::default()
-            };
-            self.handle_command(cmd, ctx);
+            self.offer_copied(text, ctx);
         }
+    }
+
+    /// A torrent's info hash was copied (#2738): Add torrent opens with its magnet link. Not when
+    /// copied links aren't offered or magnet links are another program's, not for a torrent in
+    /// the list, and not when a debrid account takes the torrents: it would get this one with
+    /// nobody asked.
+    fn offer_copied_hash(&mut self, magnet: String, ctx: &egui::Context) {
+        if self.offers_hash(&magnet) {
+            tracing::info!("clipboard: a newly copied info hash, offered for download");
+            self.offer_copied(magnet, ctx);
+        }
+    }
+
+    /// Whether a copied info hash is offered, by its magnet link ([`App::offer_copied_hash`]).
+    fn offers_hash(&self, magnet: &str) -> bool {
+        let hash = mdm_torrent::trackers::magnet_hash(magnet);
+        self.settings.clipboard_autostart
+            && !self.settings.torrent_no_magnets
+            && self.torrent_account().is_none()
+            && !self
+                .items
+                .iter()
+                .filter_map(|i| i.torrent.as_ref())
+                .any(|t| Some(&t.hash) == hash.as_ref())
+    }
+
+    /// Hands on `text`, a copied address, as if a browser had sent it.
+    fn offer_copied(&mut self, text: String, ctx: &egui::Context) {
+        // Its Download File Info waits during a full-screen app, as every window that comes
+        // up by itself does (#1773), behind those already waiting.
+        if self.hold.busy().is_some() || self.hold.waiting() > 0 {
+            tracing::info!("clipboard: the link waits until the user is back");
+            self.copied_serial += 1;
+            self.copied_waiting.push_back((self.copied_serial, text));
+            return;
+        }
+        let cmd = ipc::Command {
+            url: Some(text),
+            ..Default::default()
+        };
+        self.handle_command(cmd, ctx);
     }
 
     /// Share limits... answered (#2738): torrent `id` keeps `share` (None: Torrent settings'
@@ -34440,6 +34475,24 @@ mod tracker_remove_tests {
         t.extend(b"d6:lengthi5e4:name1:a12:piece lengthi16384e6:pieces20:aaaaaaaaaaaaaaaaaaaae");
         t.push(b'e');
         t
+    }
+
+    /// #2738: a copied info hash is offered, unless its torrent is in the list, copied links
+    /// aren't offered or magnet links are another program's.
+    #[test]
+    fn a_copied_info_hash_is_offered_once() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app(tmp.path());
+        let named = |hash: &str| crate::infohash::named(&format!("Info hash: {hash}")).unwrap();
+        let (listed, new) = (named(&HASH.to_uppercase()), named(&"5".repeat(40)));
+        app.settings.clipboard_autostart = true;
+        assert!(app.offers_hash(&new));
+        assert!(!app.offers_hash(&listed));
+        app.settings.torrent_no_magnets = true;
+        assert!(!app.offers_hash(&new));
+        app.settings.torrent_no_magnets = false;
+        app.settings.clipboard_autostart = false;
+        assert!(!app.offers_hash(&new));
     }
 
     /// An App whose one download is that torrent, on a runtime that runs its actions.
