@@ -68,6 +68,20 @@ fn main() -> ExitCode {
             println!("fake_ytdlp: the thumbnail's checks ok");
             return ExitCode::SUCCESS;
         }
+        // `MDM_FAKE_ONLY=granted`: only a folder reached through a document provider (#2736), in
+        // a process of its own (the provider and MDM's data folder are set once in each).
+        if std::env::var_os("MDM_FAKE_ONLY").is_some_and(|o| o == "granted") {
+            granted_checks(&me);
+            println!("fake_ytdlp: the granted folder's checks ok");
+            return ExitCode::SUCCESS;
+        }
+        let data = tempfile::tempdir().unwrap();
+        let granted = Command::new(&me)
+            .env("MDM_FAKE_ONLY", "granted")
+            .env("MDM_DATA_DIR", data.path())
+            .status()
+            .expect("run the granted folder's checks");
+        assert!(granted.success(), "the granted folder's checks: {granted}");
         private_cookie_checks(&me);
         proxy_checks(&me);
         held_output_checks(&me);
@@ -1832,6 +1846,118 @@ fn download_as(
         .collect();
     files.sort();
     (p, files, out)
+}
+
+/// A drive written only through a document provider (Android's, #2736): its folder has a path no
+/// file can be made at, `<path>/...`, and its files are kept in `disk`. `full`: no file can be
+/// made through it either.
+struct Drive {
+    path: PathBuf,
+    disk: PathBuf,
+    full: std::sync::Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl Drive {
+    fn at(&self, path: &Path) -> PathBuf {
+        self.disk.join(path.strip_prefix(&self.path).unwrap())
+    }
+}
+
+impl mdm_engine::docs::Folders for Drive {
+    fn covers(&self, path: &Path) -> bool {
+        path.starts_with(&self.path)
+    }
+    fn stat(&self, path: &Path) -> std::io::Result<Option<mdm_engine::docs::Entry>> {
+        use mdm_engine::docs::Entry;
+        Ok(std::fs::metadata(self.at(path)).ok().map(|m| {
+            if m.is_dir() {
+                Entry::Dir
+            } else {
+                Entry::File(m.len())
+            }
+        }))
+    }
+    fn make_dirs(&self, dir: &Path) -> std::io::Result<()> {
+        std::fs::create_dir_all(self.at(dir))
+    }
+    fn create_new(&self, path: &Path) -> std::io::Result<std::fs::File> {
+        if self.full.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err(std::io::ErrorKind::StorageFull.into());
+        }
+        std::fs::File::create_new(self.at(path))
+    }
+    fn open(&self, path: &Path, write: bool) -> std::io::Result<std::fs::File> {
+        let mut how = std::fs::OpenOptions::new();
+        how.read(true).write(write).open(self.at(path))
+    }
+    fn rename(&self, from: &Path, to: &Path) -> std::io::Result<PathBuf> {
+        std::fs::rename(self.at(from), self.at(to))?;
+        Ok(to.to_owned())
+    }
+    fn remove(&self, path: &Path) -> std::io::Result<()> {
+        std::fs::remove_file(self.at(path))
+    }
+}
+
+/// #2736: a video for a folder that can be written only through a document provider ends up in
+/// it, though yt-dlp works by path; one that can't be copied there (the drive is full) fails
+/// saying so, and starting it again copies it without another run of yt-dlp.
+fn granted_checks(me: &Path) {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let base = tempfile::tempdir().unwrap();
+    // The drive's path goes through a file: nothing can be made there by path.
+    std::fs::write(base.path().join("drive"), b"").unwrap();
+    let path = base.path().join("drive").join("Films");
+    let disk = base.path().join("disk");
+    let full = std::sync::Arc::new(AtomicBool::new(false));
+    assert!(mdm_engine::docs::set(Box::new(Drive {
+        path: path.clone(),
+        disk: disk.clone(),
+        full: full.clone(),
+    })));
+    let tools = tempfile::tempdir().unwrap();
+    let exe = fake_in(me, tools.path());
+    // A folder for each: the fake leaves notes of its own beside its video.
+    let run = |stem: &str| {
+        let job = VideoJob::start(
+            &exe,
+            "https://video.example/talk",
+            "b",
+            &path.join(stem),
+            stem,
+            None,
+            None,
+            None,
+            &Default::default(),
+            &Subs::default(),
+            None,
+        )
+        .expect("started");
+        let end = Instant::now() + Duration::from_secs(60);
+        loop {
+            let p = job.progress();
+            if p.state != State::Running {
+                break p.state;
+            }
+            assert!(Instant::now() < end, "still running: {p:?}");
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    };
+    assert_eq!(run("Talk"), State::Done(path.join("Talk/Talk.mp4")));
+    assert!(std::fs::metadata(disk.join("Talk/Talk.mp4")).unwrap().len() > 0);
+
+    let runs = || std::fs::read_to_string(tools.path().join("cookies.log")).unwrap();
+    full.store(true, Ordering::SeqCst);
+    match run("Second") {
+        State::Failed(why) => assert!(why.contains("couldn't be saved in"), "{why}"),
+        other => panic!("a full drive: {other:?}"),
+    }
+    assert!(!disk.join("Second/Second.mp4").exists());
+    let before = runs();
+    full.store(false, Ordering::SeqCst);
+    assert_eq!(run("Second"), State::Done(path.join("Second/Second.mp4")));
+    assert!(disk.join("Second/Second.mp4").is_file());
+    assert_eq!(runs(), before, "not downloaded again");
 }
 
 /// #1103: the saved video is shown to `saved` (the app's mark that it came from the internet) on
