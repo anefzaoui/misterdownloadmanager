@@ -125,6 +125,9 @@ eframe = { workspace = true, features = ["wgpu_no_default_features"] }
 # Cargo.lock keeps gpu-allocator (wgpu-hal's) on wgpu-hal's windows 0.62: its range allows 0.61 too,
 # which win32job uses, and wgpu-hal doesn't build with that one.
 wgpu = { version = "30.0", default-features = false, features = ["dx12", "wgsl"] }
+# The part of a window its last frame doesn't reach yet, as it grows, in the window's own colour
+# instead of black (renderer.rs `GpuHooks`, #2728).
+egui-wgpu = { version = "0.37.0", default-features = false, features = ["dx12-surface-background"] }
 
 # The notification-area icon and its menu (tray.rs); Android has none (tray/none.rs).
 [target.'cfg(not(any(target_os = "linux", target_os = "android")))'.dependencies]
