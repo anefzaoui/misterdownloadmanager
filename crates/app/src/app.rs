@@ -881,6 +881,8 @@ enum RssEvent {
         rule: u64,
         feed: u64,
         title: String,
+        /// The article gave a magnet link, not a .torrent's address.
+        from_magnet: bool,
         res: Result<mdm_torrent::Meta, String>,
     },
 }
@@ -12262,8 +12264,9 @@ impl App {
                     rule,
                     feed,
                     title,
+                    from_magnet,
                     res,
-                } => self.rss_add(rule, feed, &title, res),
+                } => self.rss_add(rule, feed, &title, from_magnet, res),
             }
         }
         for id in self.rss.due(now) {
@@ -12330,8 +12333,10 @@ impl App {
             self.rss_events.clone(),
         );
         self.rt.spawn(async move {
+            let magnet = mdm_torrent::Source::magnet(&article.torrent);
+            let from_magnet = magnet.is_some();
             let res = async {
-                let src = match mdm_torrent::Source::magnet(&article.torrent) {
+                let src = match magnet {
                     Some(m) => m,
                     None => {
                         let url =
@@ -12356,6 +12361,7 @@ impl App {
                 rule,
                 feed,
                 title: article.title,
+                from_magnet,
                 res,
             });
         });
@@ -12369,6 +12375,7 @@ impl App {
         rule: u64,
         feed: u64,
         title: &str,
+        from_magnet: bool,
         res: Result<mdm_torrent::Meta, String>,
     ) {
         let Some(r) = self.rss.rules.iter().find(|r| r.id == rule).cloned() else {
@@ -12458,7 +12465,6 @@ impl App {
             return;
         }
         let hash = meta.info_hash.clone();
-        let from_magnet = false;
         self.add_torrent(crate::torrentdlg::TorrentAdd {
             existing: Vec::new(),
             meta,
