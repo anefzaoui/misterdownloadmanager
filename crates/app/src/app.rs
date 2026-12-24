@@ -34428,7 +34428,7 @@ mod list_rows_tests {
         for it in app.items.iter_mut().filter(|i| i.torrent.is_some()) {
             it.status = Status::Downloading;
         }
-        assert_eq!(shown(&app)[2..4], ["0", ""]);
+        assert_eq!(shown(&app), ["120", "10", "9", "0", ""]);
     }
 
     #[test]
