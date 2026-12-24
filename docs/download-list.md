@@ -114,6 +114,22 @@ Drag the pane's edge to make it wider or narrower; its **x**, the button or Alt+
 MDM remembers it shown or hidden, and its width. In a language whose menu bar has P for a
 menu's letter (Polish, Croatian...), Alt+P opens that menu instead, as Windows' menus do.
 
+## Quick Look
+
+On a Mac, select a finished download and press **Space** to see what is in it, as in Finder: the
+system's own Quick Look panel opens with the picture, PDF, text, video or anything else macOS has a
+preview for. Nothing is opened in another program or changed. **Space** again or **Esc** closes the
+panel, and you are back on the same row of the list.
+
+While the panel is open, **Up** and **Down** go on to the next download and the panel shows its
+file. It closes when you reach something it can't show: a download still under way, a folder, or a
+file that was moved or deleted. Space does nothing on those, or with several downloads selected.
+While you type a name to jump to it, Space is part of the name.
+
+Files of a kind macOS has no preview for show their icon and details, as they do in Finder.
+Windows and Linux have no such panel of their own; the [preview pane](#the-preview-pane) is on
+every system.
+
 ## Progress on the taskbar and the dock
 
 While downloads run, MDM's button on the Windows taskbar fills with their progress, all of them
@@ -264,6 +280,11 @@ and its tip (and a screen reader) says **File is missing**. A file only counts a
 its folder is still there: a download on an unplugged drive or a network share that is offline
 isn't greyed out, since its file may come back. MDM looks only at the rows you see, without
 holding up the window, and again each time you come back to the window.
+
+While the file is missing, what needs it is greyed in the right-click menu: **Open**, **Open
+with...**, **Move/Rename**, **Verify checksum...**, **Extract**, **Test archive** and the devices
+under **Send to**. Opening the menu looks for the file again, so they work as soon as it is back.
+**Open folder** still shows where the file was, and **Redownload** gets it again.
 
 **Delete Missing** takes these downloads off the list: on the toolbar next to **Delete
 Completed**, in the **Downloads** menu, in the list's right-click menu, and in the phone's ⋮

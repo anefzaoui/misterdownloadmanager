@@ -25,6 +25,7 @@ use url::Url;
 
 use crate::disk;
 use crate::dns;
+use crate::headertext::header_value;
 use crate::html;
 use crate::limiter::Limiter;
 use crate::naming;
@@ -1698,22 +1699,16 @@ pub(crate) fn validators_match(
     if is_other_server_copy(ours, theirs, at, same_len) {
         return true;
     }
-    if let (Some(a), Some(b)) = (&ours.etag, &theirs.etag) {
-        if a == b {
-            return true;
-        }
+    // A copy whose bytes were compared with the download's and found the same (`vet_copy`: a CDN
+    // whose servers each keep their own copy) counts as the download's own.
+    let known_date = |d: &String| ours.knows_date(d);
+    if let (Some(_), Some(b)) = (&ours.etag, &theirs.etag) {
         // Another CDN node behind the same download may issue its own ETag for the same file
         // when length and Last-Modified agree (`per_node_etag`).
-        return same_len
-            && ours.last_modified.is_some()
-            && theirs.last_modified == ours.last_modified;
+        return ours.knows_etag(b)
+            || (same_len && theirs.last_modified.as_ref().is_some_and(known_date));
     }
-    if let (Some(a), Some(b)) = (&ours.last_modified, &theirs.last_modified)
-        && a != b
-    {
-        return false;
-    }
-    true
+    ours.last_modified.is_none() || theirs.last_modified.as_ref().is_none_or(known_date)
 }
 
 async fn probe_kept_with(
@@ -3395,7 +3390,8 @@ fn client_with(
             .kept_to(&opts.family),
         ))
         .http1_only()
-        .user_agent(&opts.user_agent)
+        // Its bytes, as `header_value` takes them.
+        .user_agent(opts.user_agent.as_bytes())
         .connect_timeout(opts.connect_timeout)
         .read_timeout(opts.read_timeout)
         .pool_max_idle_per_host(opts.connections() as usize)
@@ -4726,7 +4722,7 @@ fn content_encoding(h: &HeaderMap) -> Option<String> {
 fn saved_coding(saved: &ResumeState) -> HeaderMap {
     let mut h = HeaderMap::new();
     let mut put = |name: header::HeaderName, v: Option<&str>| {
-        if let Some(v) = v.and_then(|v| HeaderValue::from_str(v).ok()) {
+        if let Some(v) = v.and_then(|v| header_value(v).ok()) {
             h.insert(name, v);
         }
     };
@@ -6387,7 +6383,9 @@ async fn wetransfer_post(
         .header(header::ACCEPT, "application/json")
         .timeout(WETRANSFER_API_WAIT);
     for (name, value) in extra {
-        req = req.header(header::HeaderName::from_static(name), value);
+        if let Ok(value) = header_value(&value) {
+            req = req.header(header::HeaderName::from_static(name), value);
+        }
     }
     let resp = cancellable(cancel, async { Ok(req.send().await?) }).await?;
     let status = resp.status();
@@ -6599,7 +6597,7 @@ pub(crate) fn add_cookies(headers: &mut HeaderMap, cookies: &[String]) {
         .map(str::to_owned)
         .collect();
     all.extend(cookies.iter().cloned());
-    if let Ok(v) = HeaderValue::from_str(&all.join("; ")) {
+    if let Ok(v) = header_value(&all.join("; ")) {
         headers.insert(header::COOKIE, v);
     }
 }
@@ -7626,7 +7624,7 @@ async fn request(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Result<Body,
         .lock()
         .unwrap()
         .if_range(target.url.host_str())
-        .and_then(|v| HeaderValue::from_str(v).ok());
+        .and_then(|v| header_value(v).ok());
     let range = format!("bytes={from}-{}", to - 1);
     let (head, body) = match &ctx.browser {
         // The browser-like connection's own (#668): its redirects followed as `get` does.
@@ -8103,7 +8101,7 @@ async fn fetch_copy(
     to: u64,
     validator: &str,
 ) -> Result<Option<Vec<u8>>, Error> {
-    let Ok(if_range) = HeaderValue::from_str(validator) else {
+    let Ok(if_range) = header_value(validator) else {
         return Ok(None);
     };
     for _ in 0..COPY_TRIES {
@@ -10862,6 +10860,30 @@ mod tests {
         // Different ETag and different Last-Modified fails.
         let changed = copy_validators("\"v2\"", host, lm2);
         assert!(!validators_match(&ours, &changed, &at, true));
+
+        // Another copy of the file, found the same by its bytes earlier (#3486), passes under its
+        // ETag, or under its date at the same length; a copy never compared still fails.
+        let mut compared = ours.clone();
+        compared.same_etags.push("\"v2\"".to_owned());
+        assert!(validators_match(&compared, &changed, &at, true));
+        let mut compared = ours.clone();
+        let lm3 = "Wed, 21 Oct 2015 07:45:00 GMT";
+        compared.same_dates.push(lm3.to_owned());
+        let copy = copy_validators("\"v2\"", host, lm3);
+        assert!(!validators_match(&ours, &copy, &at, true));
+        assert!(validators_match(&compared, &copy, &at, true));
+        assert!(!validators_match(&compared, &copy, &at, false));
+        let third = copy_validators("\"v3\"", host, "Wed, 21 Oct 2015 07:50:00 GMT");
+        assert!(!validators_match(&compared, &third, &at, true));
+        // The same with dates alone.
+        let dated = |d: &str| Validators {
+            last_modified: Some(d.to_owned()),
+            ..Default::default()
+        };
+        let mut compared = dated(lm);
+        assert!(!validators_match(&compared, &dated(lm2), &at, true));
+        compared.same_dates.push(lm2.to_owned());
+        assert!(validators_match(&compared, &dated(lm2), &at, true));
 
         // Server omits validators on probe: allowed (overlap check verifies bytes).
         assert!(validators_match(&ours, &Validators::default(), &at, true));
