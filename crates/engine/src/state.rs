@@ -62,6 +62,11 @@ pub struct ResumeState {
     /// through it, on one connection.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub browser_like: bool,
+    /// The link was refused, and `final_url` is where the browser's own download of it ended
+    /// (`Options::browser_final`): a resume, in another session too, asks there with the headers
+    /// the browser sent (its Referer), as the download did (#3298).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub at_browser_final: bool,
     /// The file's host is asked over one IP family only, IPv4 (true) or IPv6: it refused the
     /// link with 403 over the other one (#1660, a link signed for one family's address). A
     /// resume in another session asks over it too.
@@ -92,6 +97,7 @@ impl ResumeState {
             asked_as_own: false,
             final_get: false,
             browser_like: false,
+            at_browser_final: false,
             ipv4: None,
             request_cap: None,
         }
@@ -690,6 +696,22 @@ mod tests {
             Validators::default().same_digest(&d(&["x-linked-etag=ab"])),
             None
         );
+    }
+
+    /// Whether the download went on from the browser's address is kept; a state without it (0.6.1's
+    /// and older) loads, and one that didn't writes nothing new (#3298).
+    #[test]
+    fn the_browsers_address_is_kept_and_older_states_load() {
+        let link: Url = "https://site.test/d/7".parse().unwrap();
+        let end: Url = "https://files.test/a.zip".parse().unwrap();
+        let mut s = ResumeState::new(link, end, "a.zip".into(), 10, Validators::default());
+        let older = serde_json::to_value(&s).unwrap();
+        assert!(older.get("at_browser_final").is_none());
+        let back: ResumeState = serde_json::from_value(older).unwrap();
+        assert!(!back.at_browser_final);
+        s.at_browser_final = true;
+        let back: ResumeState = serde_json::from_value(serde_json::to_value(&s).unwrap()).unwrap();
+        assert!(back.at_browser_final);
     }
 
     /// A state saved before digests (or without one) reads as before, and one saved with them

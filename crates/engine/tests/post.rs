@@ -497,16 +497,8 @@ async fn a_forms_final_address_gets_the_referer_a_browser_sends() {
     );
 }
 
-/// The same after a stop: the resumed download asks the file's host as it did before.
-#[tokio::test]
-async fn a_resumed_form_keeps_the_referer_a_browser_sends() {
-    let all = data(16 << 20);
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("report.pdf");
-    let (site, files, req, opts) =
-        a_form_with_its_file_elsewhere(&all, Destination::File(path.clone())).await;
-    let headers = req.headers.clone();
-    let dl = Download::start(req, opts.clone());
+/// Stops `dl` once a megabyte of its file is in.
+async fn stop_part_way(dl: Download, asked: &Server) {
     let stop = async {
         while dl.snapshot().downloaded < 1 << 20 {
             // sleep-ok: a poll interval
@@ -515,11 +507,74 @@ async fn a_resumed_form_keeps_the_referer_a_browser_sends() {
     };
     tokio::time::timeout(Duration::from_secs(30), stop)
         .await
-        .unwrap_or_else(|_| panic!("no data: asked with {:?}", referers(&files)));
+        .unwrap_or_else(|_| panic!("no data: asked with {:?}", referers(asked)));
     dl.cancel();
     assert!(matches!(dl.wait().await, Err(mdm_engine::Error::Cancelled)));
+}
+
+/// A link that led to the file by itself, though the browser's own address was known too: stopped,
+/// and resumed once the link is spent, the file's host gets the Referer it got before.
+#[tokio::test]
+async fn a_resumed_link_that_led_there_keeps_its_referer() {
+    let all = data(16 << 20);
+    let file_data = all.clone();
+    let files = Server::start(move |r| file(r, &file_data, true)).await;
+    let mut end = files.url("/a.zip");
+    end.set_host(Some("files.test")).unwrap();
+    let (to, spent) = (end.to_string(), AtomicUsize::new(0));
+    let site = Server::start(move |_| match spent.fetch_add(1, Ordering::SeqCst) {
+        0 => (302, vec![("Location".into(), to.clone())], vec![]),
+        _ => (403, vec![], vec![]),
+    })
+    .await;
+    let mut browser_final = files.url("/browser.zip");
+    browser_final.set_host(Some("files.test")).unwrap();
+    let opts = Options {
+        browser_final: Some(browser_final),
+        hosts: vec![("files.test".into(), vec!["127.0.0.1".parse().unwrap()])],
+        retry_delay: Duration::from_millis(50),
+        ..Options::default()
+    };
+    let page = format!("{}/f/7?step=2", site.base);
+    let mut headers = HeaderMap::new();
+    headers.insert("referer", page.parse().unwrap());
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("a.zip");
+    let req = Request {
+        url: site.url("/d/7"),
+        headers: headers.clone(),
+        dest: Destination::File(path.clone()),
+    };
+    stop_part_way(Download::start(req, opts.clone()), &files).await;
     let before = files.seen().len();
     let state = mdm_engine::state::state_path(&path);
+    let out = Download::resume(state, headers, opts).unwrap().wait().await;
+    assert_eq!(std::fs::read(out.unwrap().path).unwrap(), all);
+    let asked = referers(&files);
+    assert!(asked.len() > before);
+    assert!(
+        asked.iter().all(|r| r.as_deref() == Some(page.as_str())),
+        "{asked:?}"
+    );
+}
+
+/// The same after a stop and a restart: the resumed download asks the file's host as it did
+/// before, though nobody tells it the browser's address again.
+#[tokio::test]
+async fn a_resumed_form_keeps_the_referer_a_browser_sends() {
+    let all = data(16 << 20);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("report.pdf");
+    let (site, files, req, opts) =
+        a_form_with_its_file_elsewhere(&all, Destination::File(path.clone())).await;
+    let headers = req.headers.clone();
+    stop_part_way(Download::start(req, opts.clone()), &files).await;
+    let before = files.seen().len();
+    let state = mdm_engine::state::state_path(&path);
+    let opts = Options {
+        browser_final: None,
+        ..opts
+    };
     let out = Download::resume(state, headers, opts).unwrap().wait().await;
     let asked = referers(&files).split_off(before);
     let out = out.unwrap_or_else(|e| panic!("{e}: asked with {asked:?}"));
