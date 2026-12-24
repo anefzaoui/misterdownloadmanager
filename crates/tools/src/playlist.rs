@@ -70,6 +70,7 @@ struct RawEntry {
     webpage_url: Option<String>,
     playlist_webpage_url: Option<String>,
     title: Option<String>,
+    thumbnail: Option<String>,
     duration: Option<f64>,
     playlist_index: Option<u64>,
     playlist_count: Option<u64>,
@@ -128,40 +129,90 @@ pub fn clock(secs: f64) -> String {
     }
 }
 
-/// What an address's fragment starts with when it names one video of the page's list.
+/// What an address's fragment starts with when it names one video of the page's list, and what
+/// comes between that video's id and its mark ([`mark_of`]).
 const ITEM: &str = "mdm-item=";
+const MARK: &str = "&mdm-mark=";
+
+/// One video of a page's list, as [`in_list`] names it.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Item {
+    id: String,
+    mark: String,
+}
+
+/// What tells a video from the others of its page, whatever its place there: `p` and its
+/// picture's path (no server or query: they change from one look-up to the next), or `t` and its
+/// title when it has no picture. Its id alone isn't enough, nor its title: yt-dlp counts a Steam
+/// page's trailers (`105600-2`, "Terraria video 2"), so one added at the top moves them all.
+/// Shortened to a checksum.
+fn mark_of(picture: Option<&str>, title: Option<&str>) -> String {
+    use sha2::{Digest, Sha256};
+    let path = picture
+        .and_then(|p| url::Url::parse(p).ok())
+        .map(|p| p.path().to_owned())
+        .filter(|p| p.len() > 1);
+    let (kind, of) = match path {
+        Some(path) => ('p', path),
+        None => ('t', title.unwrap_or_default().to_owned()),
+    };
+    format!("{kind}{}", hex::encode(&Sha256::digest(of.as_bytes())[..8]))
+}
 
 /// The address of the video `id` of a page that is itself its list (#2731: a Steam store page's
 /// trailers, a post's several videos): yt-dlp gives each of them the page's own address, so each
-/// one's download read the whole list again and saved its first video. The id goes in the
+/// one's download read the whole list again and saved its first video. Which one goes in the
 /// fragment, which no site is sent; [`one_of_list`] reads it.
-fn in_list(page: &str, id: &str) -> String {
+fn in_list(page: &str, id: &str, mark: &str) -> String {
     let id = percent_encoding::utf8_percent_encode(id, percent_encoding::NON_ALPHANUMERIC);
     let page = page.split('#').next().unwrap_or(page);
-    format!("{page}#{ITEM}{id}")
+    format!("{page}#{ITEM}{id}{MARK}{mark}")
 }
 
-/// `url` without the video it names ([`in_list`]), and that video's id.
-pub(crate) fn item_of(url: &str) -> (&str, Option<String>) {
-    match url.split_once('#') {
-        Some((page, fragment)) if fragment.starts_with(ITEM) => {
-            let id = percent_encoding::percent_decode_str(&fragment[ITEM.len()..]);
-            (page, Some(id.decode_utf8_lossy().into_owned()))
-        }
-        _ => (url, None),
-    }
-}
-
-/// The video `id` in yt-dlp's answer `info` for its page: that entry of the list, or the answer
-/// itself when it is one video. None when the list no longer has it: never another of its videos.
-pub(crate) fn one_of_list(mut info: serde_json::Value, id: &str) -> Option<serde_json::Value> {
-    let Some(entries) = info.get_mut("entries").and_then(|e| e.as_array_mut()) else {
-        return Some(info);
+/// `url` without the video it names ([`in_list`]), and that video.
+pub(crate) fn item_of(url: &str) -> (&str, Option<Item>) {
+    let Some((page, named)) = url
+        .split_once('#')
+        .and_then(|(page, f)| Some((page, f.strip_prefix(ITEM)?)))
+    else {
+        return (url, None);
     };
-    let at = entries
-        .iter()
-        .position(|e| e.get("id").and_then(|i| i.as_str()) == Some(id))?;
-    Some(entries.swap_remove(at))
+    let (id, mark) = named.split_once(MARK).unwrap_or((named, ""));
+    let id = percent_encoding::percent_decode_str(id)
+        .decode_utf8_lossy()
+        .into_owned();
+    let mark = mark.to_owned();
+    (page, Some(Item { id, mark }))
+}
+
+/// The video `item` in yt-dlp's answer `info` for its page: the one entry with its mark, wherever
+/// it is now; with its id too where several share the mark, or the mark is only a title. An
+/// error, never another video, when none is or when several are.
+pub(crate) fn one_of_list(
+    mut info: serde_json::Value,
+    item: &Item,
+) -> Result<serde_json::Value, String> {
+    let mut videos = match info.get_mut("entries").map(serde_json::Value::take) {
+        Some(serde_json::Value::Array(entries)) => entries,
+        _ => vec![info],
+    };
+    let said = |v: &serde_json::Value, key: &str| {
+        let text = v.get(key).and_then(|t| t.as_str());
+        text.map(str::to_owned)
+    };
+    // Listed without a picture: its title counts, even if the page's answer has one now.
+    let titled = item.mark.starts_with('t');
+    videos.retain(|v| {
+        let picture = said(v, "thumbnail").filter(|_| !titled);
+        mark_of(picture.as_deref(), said(v, "title").as_deref()) == item.mark
+    });
+    if videos.len() > 1 || titled {
+        videos.retain(|v| said(v, "id").as_deref() == Some(item.id.as_str()));
+    }
+    match (videos.pop(), videos.is_empty()) {
+        (Some(video), true) => Ok(video),
+        _ => Err("The page's videos have changed, and this one can't be found among them for certain. Add the page again and choose it there.".into()),
+    }
 }
 
 /// One line of `--flat-playlist -j`: the entry, and what it says of the list.
@@ -173,7 +224,11 @@ fn parse_line(line: &[u8], fallback_index: u64) -> Option<(Entry, Option<u64>, O
         .filter(|u| u.starts_with("http://") || u.starts_with("https://"))?;
     let id = said(raw.id);
     let url = match &id {
-        Some(id) if raw.playlist_webpage_url.as_ref() == Some(&url) => in_list(&url, id),
+        Some(id) if raw.playlist_webpage_url.as_ref() == Some(&url) => in_list(
+            &url,
+            id,
+            &mark_of(raw.thumbnail.as_deref(), raw.title.as_deref()),
+        ),
         _ => url,
     };
     let title = said(raw.title)
@@ -503,39 +558,88 @@ mod tests {
     }
 
     /// #2731: a Steam store page's trailers, as yt-dlp lists them: videos whose address is the
-    /// page's own. Each keeps its own, and its download takes that very one from the page's list.
+    /// page's own, their ids and titles only counted. Each download takes its own from the page's
+    /// list, wherever it is by then, or none.
     #[test]
     fn videos_of_one_page_are_told_apart() {
         let page = "https://store.example.test/app/105600/";
-        let line = |id: &str| {
-            format!(
-                r#"{{"id": "{id}", "title": "A game video {id}", "webpage_url": "{page}", "playlist_webpage_url": "{page}", "playlist_index": 1, "playlist_count": 3}}"#
-            )
+        // The video whose picture is `picture`, listed at `place`; its picture's server and query
+        // are the look-up's own.
+        let entry = |place: u32, picture: &str, look: u32| {
+            serde_json::json!({"id": format!("105600-{place}"), "title": format!("A game video {place}"),
+                "thumbnail": format!("https://cdn{look}.example.test/apps/{picture}/movie.jpg?t={look}"),
+                "webpage_url": page, "playlist_webpage_url": page, "playlist_index": place})
         };
-        let ids = ["105600-1", "105600-2", "a b/#&3"];
-        let urls: Vec<String> = ids
-            .iter()
-            .map(|id| {
-                let line = line(id);
-                parse_line(line.as_bytes(), 1).unwrap().0.url
-            })
-            .collect();
-        assert_eq!(urls[1], format!("{page}#mdm-item=105600%2D2"));
-        let list = serde_json::json!({"_type": "playlist", "entries": [
-            {"id": ids[0], "title": "one"}, {"id": ids[1], "title": "two"},
-            {"id": ids[2], "title": "three"}]});
-        for ((id, url), title) in ids.iter().zip(&urls).zip(["one", "two", "three"]) {
+        let address =
+            |e: &serde_json::Value| parse_line(e.to_string().as_bytes(), 1).unwrap().0.url;
+        let list = |entries: &[serde_json::Value]| serde_json::json!({"_type": "playlist", "entries": entries});
+        let take = |url: &str, info: serde_json::Value| {
             url::Url::parse(url).unwrap();
             let (asked, item) = item_of(url);
             assert_eq!(asked, page, "the site is asked for its page");
-            assert_eq!(item.as_deref(), Some(*id));
-            let video = one_of_list(list.clone(), id).unwrap();
-            assert_eq!(video["title"], title);
+            one_of_list(info, &item.unwrap())
+        };
+        let listed = ["a", "b", "c"].iter().zip(1..).map(|(p, i)| entry(i, p, 1));
+        let urls: Vec<String> = listed.map(|e| address(&e)).collect();
+        assert!(urls[1].starts_with(&format!("{page}#mdm-item=105600%2D2&mdm-mark=p")));
+        let same = list(&[entry(1, "a", 2), entry(2, "b", 2), entry(3, "c", 2)]);
+        // One added at the top: every id and title now names another video.
+        let moved = list(&[
+            entry(1, "new", 3),
+            entry(2, "a", 3),
+            entry(3, "b", 3),
+            entry(4, "c", 3),
+        ]);
+        for (i, url) in urls.iter().enumerate() {
+            assert_eq!(
+                take(url, same.clone()).unwrap(),
+                entry(i as u32 + 1, ["a", "b", "c"][i], 2)
+            );
+            assert_eq!(
+                take(url, moved.clone()).unwrap(),
+                entry(i as u32 + 2, ["a", "b", "c"][i], 3)
+            );
         }
-        assert!(one_of_list(list, "gone").is_none(), "never another video");
-        // The page became one video: that one.
-        let one = serde_json::json!({"id": "x", "formats": []});
-        assert_eq!(one_of_list(one.clone(), "105600-1"), Some(one));
+        // Gone, another in its place, or the page one other video now: none.
+        for info in [
+            list(&[entry(1, "a", 2), entry(2, "c", 2)]),
+            list(&[]),
+            entry(2, "new", 2),
+        ] {
+            let e = take(&urls[1], info).unwrap_err();
+            assert!(e.contains("Add the page again"), "{e}");
+        }
+        assert_eq!(
+            take(&urls[1], entry(1, "b", 2)).unwrap(),
+            entry(1, "b", 2),
+            "the only one left"
+        );
+
+        // No pictures: the id and the title together; the same picture for all: the id.
+        let plain = |id: &str, title: &str| serde_json::json!({"id": id, "title": title, "webpage_url": page, "playlist_webpage_url": page});
+        let two = address(&plain("a b/#&2", "Two"));
+        let now = list(&[plain("1", "One"), plain("a b/#&2", "Two")]);
+        assert_eq!(take(&two, now).unwrap(), plain("a b/#&2", "Two"));
+        let mut pictured = plain("a b/#&2", "Two");
+        pictured["thumbnail"] = "https://cdn.example.test/two.jpg".into();
+        assert_eq!(take(&two, list(&[pictured.clone()])).unwrap(), pictured);
+        assert!(
+            take(&two, list(&[plain("a b/#&2", "One")])).is_err(),
+            "its title changed"
+        );
+        assert!(
+            take(&two, list(&[plain("3", "Two")])).is_err(),
+            "its id changed"
+        );
+        let shared = list(&[entry(1, "all", 2), entry(2, "all", 2)]);
+        assert_eq!(
+            take(&address(&entry(2, "all", 1)), shared).unwrap(),
+            entry(2, "all", 2)
+        );
+        // The same twice: neither for certain.
+        let twice = list(&[plain("a b/#&2", "Two"), plain("a b/#&2", "Two")]);
+        assert!(take(&two, twice).is_err());
+
         // Any other address, with a fragment of the site's own or none, is as it was.
         for url in ["https://site.test/v/1", "https://site.test/v/1#t=30"] {
             assert_eq!(item_of(url), (url, None));

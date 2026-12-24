@@ -2834,13 +2834,11 @@ fn look_up(
             "The site's bot check (Cloudflare) refused yt-dlp's look-up: looked the page up again impersonating a browser, as yt-dlp suggests".into(),
         );
     }
-    let info = serde_json::from_slice(&out.json)
-        .ok()
-        .and_then(|info| match &item {
-            Some(id) => crate::playlist::one_of_list(info, id),
-            None => Some(info),
-        })
-        .ok_or_else(|| "yt-dlp gave no video information".to_owned())?;
+    let mut info = serde_json::from_slice(&out.json)
+        .map_err(|_| "yt-dlp gave no video information".to_owned())?;
+    if let Some(item) = &item {
+        info = crate::playlist::one_of_list(info, item)?;
+    }
     Ok((info, out.without_cookies))
 }
 
