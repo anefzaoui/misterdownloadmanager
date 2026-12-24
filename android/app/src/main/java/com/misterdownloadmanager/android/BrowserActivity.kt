@@ -293,10 +293,10 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
         super.onConfigurationChanged(newConfig)
         // The phone turned dark or light, or its font size changed: the chrome is drawn again
         // around the same pages.
+        val open = bookmarks.states(overlays)
         val current = BrowserTabs.current
         BrowserTabs.all().forEach { it.detach(applicationContext) }
         k = Tokens(this)
-        val open = bookmarks.states(overlays)
         overlays.clear()
         build()
         // The settings MDM's screen asked for stay, drawn again in the new look (still over no
