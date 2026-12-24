@@ -1330,7 +1330,7 @@ pub fn show(
                         } else {
                             TEXT()
                         };
-                        crate::chrome::paint_image(
+                        winui::paint_icon(
                             ui,
                             &clip,
                             crate::icons::private_mark(ink),

@@ -324,12 +324,12 @@ impl Icon {
     /// icon in the text colour; the preview pane's mirrored when the pane is on the left), else
     /// the classic outline.
     pub fn image(self, enabled: bool) -> Image<'static> {
-        self.image_at(32.0, enabled)
+        self.image_at(enabled, 32.0)
     }
 
-    /// [`Self::image`] to be drawn `px` points square (the small toolbar): a theme's set may
-    /// have a picture made for that size.
-    pub fn image_at(self, px: f32, enabled: bool) -> Image<'static> {
+    /// [`Self::image`] for a place `px` pixels wide on screen: a theme's picture of that size,
+    /// not a smaller one enlarged.
+    pub fn image_at(self, enabled: bool, px: f32) -> Image<'static> {
         let ink = crate::themeicons::ink(enabled);
         if let Some((src, tint)) = self
             .need()

@@ -460,7 +460,9 @@ impl Scheduler {
 
         // ---- left pane ----------------------------------------------------------------
         let clock = r(o, 11.0, 7.0, 32.0, 32.0);
-        Icon::Scheduler.image(true).paint_at(ui, clock);
+        Icon::Scheduler
+            .image_at(true, 32.0 * ui.pixels_per_point())
+            .paint_at(ui, clock);
         // i18n: plural noun: label above the list of queues
         text(
             &p,

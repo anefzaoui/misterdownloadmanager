@@ -71,12 +71,17 @@ pub enum IconKey {
     Queue(crate::queue::QueueMark),
 }
 
-/// The embedded Silk icons (XP-era look, like IDM's tree icons).
-fn silk(name: &str) -> Option<egui::ImageSource<'static>> {
+/// The embedded Silk icons (XP-era look, like IDM's tree icons) for `px` pixels on screen: the
+/// set's own 16-pixel picture at that size, else MDM's drawing of the same icon, which has as
+/// many pixels as it covers (the set has no other size, and a picture enlarged is coarse: #3312).
+fn silk(name: &str, px: u32) -> Option<egui::ImageSource<'static>> {
     macro_rules! icons {
         ($($n:literal),*) => {
             match name {
-                $($n => Some(egui::include_image!(concat!("../assets/icons/silk/", $n, ".png"))),)*
+                $($n if px == 16 => {
+                    Some(egui::include_image!(concat!("../assets/icons/silk/", $n, ".png")))
+                })*
+                $($n => Some(egui::include_image!(concat!("../assets/icons/silk/", $n, ".svg"))),)*
                 _ => None,
             }
         };
@@ -84,7 +89,6 @@ fn silk(name: &str) -> Option<egui::ImageSource<'static>> {
     icons!(
         "folder",
         "folder_go",
-        "folder_page",
         "page_white_zip",
         "page_white",
         "music",
@@ -128,16 +132,10 @@ impl ShellIcons {
     /// out on screen already).
     pub fn paint_rect(ui: &Ui, painter: &egui::Painter, key: &IconKey, rc: Rect) {
         match key {
-            IconKey::Silk(name) => {
-                if let Some(src) = silk(name) {
-                    paint_image(ui, painter, src, rc);
-                }
-            }
+            IconKey::Silk(name) => paint_silk(ui, painter, name, rc),
             IconKey::Themed(need, name) => {
-                if !crate::themeicons::paint(ui, painter, need, rc, true)
-                    && let Some(src) = silk(name)
-                {
-                    paint_image(ui, painter, src, rc);
+                if !crate::themeicons::paint(ui, painter, need, rc, true) {
+                    paint_silk(ui, painter, name, rc);
                 }
             }
             IconKey::Queue(mark) => {
@@ -156,16 +154,11 @@ impl ShellIcons {
     }
 }
 
-/// An image source drawn in `rc` through `painter` (its clip), pixel-sharp.
-pub fn paint_image(ui: &Ui, painter: &egui::Painter, src: egui::ImageSource<'static>, rc: Rect) {
-    let img = egui::Image::new(src).texture_options(egui::TextureOptions::NEAREST);
-    if let Ok(egui::load::TexturePoll::Ready { texture }) = img.load_for_size(ui.ctx(), rc.size()) {
-        painter.image(
-            texture.id,
-            rc,
-            Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
-            Color32::WHITE,
-        );
+/// The Silk icon `name` in the screen rect `rc` through `painter` (its clip).
+fn paint_silk(ui: &Ui, painter: &egui::Painter, name: &str, rc: Rect) {
+    let px = (rc.width() * ui.ctx().pixels_per_point()).round() as u32;
+    if let Some(src) = silk(name, px) {
+        winui::paint_icon(ui, painter, src, rc);
     }
 }
 
@@ -3292,7 +3285,7 @@ pub fn toolbar(
         let icon_rect =
             Rect::from_center_size(pos2(cx, band.top() + m.icon_y), vec2(m.icon, m.icon));
         // Placed, not mirrored: an icon keeps its look.
-        icon.image_at(m.icon, *enabled)
+        icon.image_at(*enabled, m.icon * ui.pixels_per_point())
             .paint_at(ui, winui::rect(icon_rect));
         // Label: x = btn.x + floor((w − ext)/2), +1 for drop-downs, last ink row 58. Every label
         // on one line (IDM draws the drop-downs' 1 px lower: in one row it read as a mistake).
@@ -3866,8 +3859,8 @@ pub fn categories(
             // The check badge from the theme's icon set, where it has one.
             let themed =
                 name == "tick" && crate::themeicons::paint(ui, &tp, "misc-emblem-ok", rc, true);
-            if !themed && let Some(src) = silk(name) {
-                paint_image(ui, &tp, src, rc);
+            if !themed {
+                paint_silk(ui, &tp, name, rc);
             }
         }
         text_font(
@@ -4188,6 +4181,149 @@ mod tests {
     };
     use egui::vec2;
     use egui::{Pos2, Rect, pos2};
+
+    /// The display and interface scales the small icons are tried at.
+    const SCALES: [f32; 8] = [1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.25, 3.0];
+
+    /// The picture `key` is drawn with at `scale`, `side` points wide, at a place that falls
+    /// between two pixels at most scales, as a row of the Categories tree does: its left, top,
+    /// right and bottom edges and its texture's size, all in pixels.
+    fn small_icon(
+        ctx: &egui::Context,
+        scale: f32,
+        key: &super::IconKey,
+        side: f32,
+    ) -> ([f32; 4], [usize; 2]) {
+        fn pictures(s: &egui::Shape, out: &mut Vec<(Rect, egui::TextureId)>) {
+            match s {
+                egui::Shape::Mesh(m) if m.texture_id != egui::TextureId::default() => {
+                    out.push((m.calc_bounds(), m.texture_id));
+                }
+                egui::Shape::Vec(v) => v.iter().for_each(|s| pictures(s, out)),
+                _ => {}
+            }
+        }
+        let rc = Rect::from_min_size(pos2(30.0, 17.0), vec2(side, side));
+        let shapes = crate::pixels::shapes_at(ctx, scale, |ui| {
+            super::ShellIcons::paint_rect(ui, ui.painter(), key, rc);
+        });
+        let mut drawn = Vec::new();
+        shapes.iter().for_each(|s| pictures(s, &mut drawn));
+        assert_eq!(drawn.len(), 1, "one picture at {scale}");
+        let (at, texture) = drawn[0];
+        let size = ctx.tex_manager().read().meta(texture).unwrap().size;
+        (
+            [at.left(), at.top(), at.right(), at.bottom()].map(|v| v * scale),
+            size,
+        )
+    }
+
+    /// The edges of a picture that fall between two pixels, smearing it.
+    fn between_pixels(edges: [f32; 4]) -> bool {
+        edges.iter().any(|v| (v - v.round()).abs() > 0.02)
+    }
+
+    /// #3312, #3521: the classic look's small icons (the Categories tree, the category lists, the
+    /// Scheduler) have as many pixels as they cover on the screen at every scale, and lie on
+    /// whole ones: none is a 16-pixel picture enlarged. The Categories' badges, 9 points, too.
+    #[test]
+    fn a_small_icon_has_the_pixels_it_covers() {
+        let ctx = egui::Context::default();
+        egui_extras::install_image_loaders(&ctx);
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/icons/silk");
+        let mut names: Vec<String> = std::fs::read_dir(dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .filter_map(|f| f.strip_suffix(".png").map(str::to_owned))
+            .collect();
+        names.sort();
+        assert!(names.len() > 10, "{names:?}");
+        let mut wrong = Vec::new();
+        for name in names {
+            let name: &'static str = Box::leak(name.into_boxed_str());
+            for scale in SCALES {
+                for side in [16.0f32, 9.0] {
+                    let (edges, size) = small_icon(&ctx, scale, &super::IconKey::Silk(name), side);
+                    let covers =
+                        [edges[2] - edges[0], edges[3] - edges[1]].map(|v| v.round() as usize);
+                    let want = (side * scale).round() as usize;
+                    if between_pixels(edges) || covers != [want; 2] || size != covers {
+                        wrong.push(format!(
+                            "{name}, {side} points at {scale}: a picture of {size:?} pixels over {edges:?}"
+                        ));
+                    }
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{}:\n{}", wrong.len(), wrong.join("\n"));
+    }
+
+    /// #3554: the same icons from a theme's own set lie on whole pixels at every scale.
+    #[test]
+    fn a_theme_s_small_icon_lies_on_whole_pixels() {
+        let ctx = egui::Context::default();
+        egui_extras::install_image_loaders(&ctx);
+        let mut wrong = Vec::new();
+        for theme in ["metro", "adwaita", "breeze", "luna", "aero", "aqua"] {
+            crate::theme::set_here(Some(theme));
+            for scale in SCALES {
+                let key = super::IconKey::Themed("cat-music", "music");
+                let (edges, _) = small_icon(&ctx, scale, &key, 16.0);
+                let want = (16.0 * scale).round();
+                let covers = [edges[2] - edges[0], edges[3] - edges[1]].map(f32::round);
+                if between_pixels(edges) || covers != [want; 2] {
+                    wrong.push(format!("{theme} at {scale}: over {edges:?}"));
+                }
+            }
+        }
+        crate::theme::set_here(None);
+        assert!(wrong.is_empty(), "{}:\n{}", wrong.len(), wrong.join("\n"));
+    }
+
+    /// A toolbar button takes the picture of its theme's set for the pixels it covers, not one
+    /// enlarged: up to 150 %, where 32 points are the sets' largest, 48 pixels.
+    #[test]
+    fn a_theme_s_toolbar_icon_is_not_enlarged() {
+        fn textured(s: &egui::Shape, out: &mut Vec<(Rect, egui::TextureId)>) {
+            match s {
+                egui::Shape::Rect(r) => {
+                    if let Some(b) = &r.brush {
+                        out.push((r.rect, b.fill_texture_id));
+                    }
+                }
+                egui::Shape::Vec(v) => v.iter().for_each(|s| textured(s, out)),
+                _ => {}
+            }
+        }
+        let ctx = egui::Context::default();
+        egui_extras::install_image_loaders(&ctx);
+        let mut defs = egui::FontDefinitions::default();
+        crate::winui::install_fonts(&mut defs, None);
+        ctx.set_fonts(defs);
+        let mut wrong = Vec::new();
+        // From a variable: the catalog's extractor takes a literal one as a text to translate.
+        let label = "Resume";
+        for theme in ["luna", "aero", "aqua"] {
+            crate::theme::set_here(Some(theme));
+            for scale in [1.0f32, 1.25, 1.5] {
+                let buttons = [(crate::icons::Icon::Resume, label, true, None)];
+                let shapes = crate::pixels::shapes_at(&ctx, scale, |ui| {
+                    super::toolbar(ui, Pos2::ZERO, 900.0, Default::default(), &buttons, None);
+                });
+                let mut drawn = Vec::new();
+                shapes.iter().for_each(|s| textured(s, &mut drawn));
+                assert_eq!(drawn.len(), 1, "one icon in {theme} at {scale}");
+                let (at, texture) = drawn[0];
+                let size = ctx.tex_manager().read().meta(texture).unwrap().size;
+                let covers = (at.width() * scale).round() as usize;
+                if size[0] < covers {
+                    wrong.push(format!("{theme} at {scale}: {size:?} over {covers} pixels"));
+                }
+            }
+        }
+        crate::theme::set_here(None);
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    }
 
     /// Regression: Linux used to return no work area, leaving a menu below the screen.
     #[cfg(target_os = "linux")]

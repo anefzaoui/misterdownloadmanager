@@ -589,7 +589,7 @@ fn list(
             // Placed, not mirrored: an icon keeps its look.
             STANDARD[b]
                 .1
-                .image_at(16.0, true)
+                .image_at(true, 16.0 * ui.pixels_per_point())
                 .paint_at(ui, winui::rect(icon));
             look.name = label(b).to_owned();
             winui::fit(
