@@ -6648,6 +6648,7 @@ impl App {
                 // menu:3:font View → Font (#1489).
                 let wanted = match sub {
                     "draw" => "Draw with",
+                    "arrange" => "Arrange files",
                     "theme" => "Theme",
                     "size" => "&Interface size",
                     "font" => "&Font",
