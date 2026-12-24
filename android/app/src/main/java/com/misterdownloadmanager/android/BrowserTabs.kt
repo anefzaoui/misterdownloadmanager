@@ -265,6 +265,7 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
      * within a second keeps nobody waiting: `then` gets the files alone.
      */
     fun captions(then: (JSONArray) -> Unit) {
+        val files = captions.all()
         var told = false
         fun tell(tracks: String?) {
             if (told) return
@@ -274,13 +275,14 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
             } catch (e: org.json.JSONException) {
                 JSONArray()
             }
-            for (c in captions.all()) {
+            for (c in files) {
                 all.put(JSONObject().put("url", c.url).put("referer", c.referer).put("origin", c.origin))
             }
             then(all)
         }
         val w = web ?: return tell(null)
-        w.postDelayed({ tell(null) }, 1000)
+        // The main thread's own queue: a view taken off the screen keeps what it is posted.
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ tell(null) }, 1000)
         w.evaluateJavascript(PageCaptions.TRACKS_JS) { tell(it) }
     }
 
@@ -311,10 +313,13 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
      */
     fun addressChanged(address: String) {
         if (address.substringBefore('#') == page.substringBefore('#')) return
+        // Another video in the same document: its stream and its captions are its own, both.
+        if (!PageCaptions.sameVideo(page, address)) {
+            streams.clear()
+            captions.clear()
+        }
         page = address
         url = address
-        // The next video's captions are its own (one page after another in the same document).
-        captions.clear()
         shield.addressChanged()
         screen?.tabChanged(this)
     }
@@ -592,8 +597,9 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
             tab.shield.count { it.requests.incrementAndGet() }
             tab.captions.requested(address, request.requestHeaders)
             val accept = request.requestHeaders["Accept"] ?: request.requestHeaders["accept"] ?: ""
+            // Apart from `media`, which keeps what the document played before: a video gone back to.
+            if (isStream(address)) tab.streams.addIfAbsent(address)
             if (isMedia(address, accept) && tab.media.add(address)) {
-                if (isStream(address)) tab.streams.add(address)
                 view.post { tab.screen?.tabChanged(tab) }
             }
             val page = tab.page

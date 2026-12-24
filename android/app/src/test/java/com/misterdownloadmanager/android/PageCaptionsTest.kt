@@ -40,6 +40,23 @@ class PageCaptionsTest {
     }
 
     @Test
+    fun `the same video at another place, or its title put in the address`() {
+        val at = "https://a.example/watch?v=1"
+        assertTrue(PageCaptions.sameVideo(at, "https://a.example/watch?v=1&t=30"))
+        assertTrue(PageCaptions.sameVideo("$at&t=30", "$at&t=60#comments"))
+        assertTrue(PageCaptions.sameVideo("$at&utm_source=x", at))
+        assertTrue(PageCaptions.sameVideo("https://a.example/v/12", "https://a.example/v/12-the-title/"))
+    }
+
+    @Test
+    fun `another video's stream and captions are its own`() {
+        assertFalse(PageCaptions.sameVideo("https://a.example/watch?v=1", "https://a.example/watch?v=2"))
+        assertFalse(PageCaptions.sameVideo("https://a.example/v/1", "https://a.example/v/12"))
+        assertFalse(PageCaptions.sameVideo("https://a.example/v/1", "https://a.example/v/2"))
+        assertFalse(PageCaptions.sameVideo("https://a.example/", "https://a.example/v/2"))
+    }
+
+    @Test
     fun `no more than a number no page's files reach`() {
         val c = PageCaptions()
         repeat(PageCaptions.MOST + 50) { c.requested("https://a.example/p$it.vtt", null) }

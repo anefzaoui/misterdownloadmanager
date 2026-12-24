@@ -44,10 +44,30 @@ class PageCaptions {
             return ENDINGS.any { path.endsWith(it) }
         }
 
+        /** What an address says of where in the same video it starts, not of which video it is. */
+        private val PLACE = setOf("t", "time", "start", "seek", "position", "autoplay", "muted")
+
+        /**
+         * Whether a page moving from address `from` to `to` by itself (`history.pushState`,
+         * `replaceState`) still shows the same video, so its stream and captions stay: the same
+         * path, or one with a title or a `/` put after it, and no value of the query changed but
+         * the place in the video. Another one (`/watch?v=1`, `/watch?v=2`) starts with neither.
+         */
+        fun sameVideo(from: String, to: String): Boolean {
+            fun path(url: String) = url.substringBefore('#').substringBefore('?').trimEnd('/')
+            fun query(url: String) = url.substringBefore('#').substringAfter('?', "").split('&')
+                .filter { it.isNotEmpty() }
+                .associate { it.substringBefore('=').lowercase() to it.substringAfter('=', "") }
+            val (a, b) = listOf(path(from), path(to)).sortedBy { it.length }
+            if (a != b && !b.startsWith("$a-")) return false
+            val (old, new) = query(from) to query(to)
+            return old.all { (name, value) -> name in PLACE || new[name].let { it == null || it == value } }
+        }
+
         /**
          * The page's own `<track>` captions, asked of it when Video found is tapped (a player adds
          * them as it starts): those of the video that plays, else of the one that played, else of
-         * every video. An array of `url`, `lang`, `name`.
+         * every video. An array of `track` (true), `url`, `lang`, `name`.
          */
         val TRACKS_JS = """
             (function(){
@@ -58,7 +78,7 @@ class PageCaptions {
               var out = [];
               on.forEach(function(v){ v.querySelectorAll('track').forEach(function(t){
                 if (out.length < 32 && t.src && (t.kind === 'subtitles' || t.kind === 'captions'))
-                  out.push({ url: t.src, lang: t.srclang, name: t.label }); }); });
+                  out.push({ track: true, url: t.src, lang: t.srclang, name: t.label }); }); });
               return out;
             })()
         """.trimIndent()

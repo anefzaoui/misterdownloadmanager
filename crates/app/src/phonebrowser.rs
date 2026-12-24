@@ -352,6 +352,55 @@ pub struct Caption {
     pub name: Option<String>,
     pub referer: Option<String>,
     pub origin: Option<String>,
+    /// The page names it itself, in a `<track>` of the video.
+    pub track: bool,
+}
+
+/// The files of `given` that are pieces of a stream's captions, not captions of their own: a file
+/// the page asked for whose name differs from another's in its folder in digits alone
+/// (`fileSequence1.vtt`, `fileSequence2.vtt`), or whose name says so by itself, being the only
+/// one yet (`fileSequence12`, `sub_00012`). The same file asked for again with another number in
+/// its query (a time, a signature) isn't, until there are more of it than languages would be.
+/// Never what the page names in a `<track>`, nor two files whose addresses name two languages.
+fn pieces(given: &[Caption]) -> Vec<String> {
+    use std::collections::HashMap;
+    let digits = |s: &str| {
+        let mut out = String::new();
+        for c in s.chars() {
+            if !c.is_ascii_digit() {
+                out.push(c);
+            } else if !out.ends_with('#') {
+                out.push('#');
+            }
+        }
+        out
+    };
+    let tracks: Vec<&str> = given.iter().filter(|c| c.track).map(|c| &*c.url).collect();
+    let mut runs: HashMap<String, Vec<(&str, &str)>> = HashMap::new();
+    for c in given.iter().filter(|c| !tracks.contains(&&*c.url)) {
+        let whole = c.url.split('#').next().unwrap_or_default();
+        let (path, query) = whole.split_once('?').unwrap_or((whole, ""));
+        let (folder, file) = path.rsplit_once('/').unwrap_or(("", path));
+        let run = runs
+            .entry(format!("{folder}/{}?{}", digits(file), digits(query)))
+            .or_default();
+        if !run.iter().any(|(_, url)| *url == c.url) {
+            run.push((file, &c.url));
+        }
+    }
+    let alone = |file: &str| {
+        let stem = file.rsplit_once('.').map_or(file, |(s, _)| s);
+        let number = &stem[stem.trim_end_matches(|c: char| c.is_ascii_digit()).len()..];
+        (number.len() >= 4 && number.starts_with('0'))
+            || (!number.is_empty() && stem.to_ascii_lowercase().starts_with("filesequence"))
+    };
+    runs.into_values()
+        .filter(|run| {
+            let names = run.iter().any(|(file, _)| *file != run[0].0);
+            names || run.len() > 4 || alone(run[0].0)
+        })
+        .flat_map(|run| run.into_iter().map(|(_, url)| url.to_owned()))
+        .collect()
 }
 
 /// The most captions one video is offered with (as from the browser add-on).
@@ -361,7 +410,7 @@ const CAPTIONS_MAX: usize = 32;
 /// (`extension/background.js`: `SUB_NOISE`, `subMeta`; `crates/nmhost`: `clean_subs`): web
 /// addresses only, on this phone's network only from a page there, each once, with the language
 /// its `<track>` or its address names. Left out: a player's preview pictures and chapters, and a
-/// stream's captions in pieces (yt-dlp reads those from the stream itself).
+/// stream's captions in [`pieces`] (yt-dlp reads those from the stream itself), said in the log.
 fn captions(given: Vec<Caption>, page: &str) -> Vec<mdm_ipc::ExternalSub> {
     use regex::Regex;
     use std::sync::LazyLock;
@@ -392,6 +441,13 @@ fn captions(given: Vec<Caption>, page: &str) -> Vec<mdm_ipc::ExternalSub> {
             && s.len() <= 8192
             && !s.chars().any(|c| c.is_whitespace() || c.is_control())
     };
+    let pieces = pieces(&given);
+    if !pieces.is_empty() {
+        tracing::info!(
+            "Video found: {} caption files left out as pieces of a stream's",
+            pieces.len()
+        );
+    }
     let mut out: Vec<mdm_ipc::ExternalSub> = Vec::new();
     for c in given {
         if out.len() >= CAPTIONS_MAX {
@@ -400,6 +456,7 @@ fn captions(given: Vec<Caption>, page: &str) -> Vec<mdm_ipc::ExternalSub> {
         if !web(&c.url)
             || !mdm_ipc::capture::web_target_allowed(&c.url, page)
             || refused(&c.url).is_some()
+            || pieces.contains(&c.url)
             || out.iter().any(|o| o.url == c.url)
         {
             continue;
@@ -433,6 +490,7 @@ fn captions(given: Vec<Caption>, page: &str) -> Vec<mdm_ipc::ExternalSub> {
             ext: Some(ext),
             referer: c.referer.filter(|r| web(r)),
             origin: c.origin.filter(|o| web(o)),
+            asked: !c.track,
             url: c.url,
         });
     }
@@ -1318,8 +1376,8 @@ mod captions_on_android {
         let page = "https://site.example/watch/1";
         let subs = sent(
             page,
-            r#"[{"url":"https://cdn.example/s/a1.vtt","lang":"de","name":" Deutsch\n"},
-                {"url":"https://cdn.example/s/track","lang":"","name":"English"},
+            r#"[{"url":"https://cdn.example/s/a1.vtt","track":true,"lang":"de","name":" Deutsch\n"},
+                {"url":"https://cdn.example/s/track","track":true,"lang":"","name":"English"},
                 {"url":"https://cdn.example/s/a1.vtt","referer":"https://player.example/"},
                 {"url":"https://cdn.example/s/movie.pt-BR.SRT","referer":"https://player.example/","origin":"https://player.example"},
                 {"url":"https://cdn.example/s/subs.vtt?id=7&lang=fr","referer":null},
@@ -1361,7 +1419,7 @@ mod captions_on_android {
         );
         assert_eq!(near.len(), 1);
         let many: Vec<_> = (0..40)
-            .map(|i| format!(r#"{{"url":"https://cdn.example/s/t{i}x.vtt"}}"#))
+            .map(|i| format!(r#"{{"url":"https://cdn.example/s/t{i}x.vtt","track":true}}"#))
             .collect();
         assert_eq!(
             sent(page, &format!("[{}]", many.join(","))).len(),
@@ -1369,5 +1427,84 @@ mod captions_on_android {
         );
         // A page without captions, and an older browser side's message: as before.
         assert_eq!(sent(page, "[]"), []);
+    }
+    /// A stream's captions in pieces aren't offered one by one, whether one piece was asked for
+    /// yet or many; captions that differ in a digit stay when the page names them, or when their
+    /// addresses name their languages.
+    #[test]
+    fn a_streams_caption_pieces_are_no_captions() {
+        let offered = |files: &[&str], track: bool| -> Vec<String> {
+            let given = files
+                .iter()
+                .map(|f| Caption {
+                    url: format!("https://cdn.example/v/{f}"),
+                    track,
+                    ..Default::default()
+                })
+                .collect();
+            captions(given, "https://site.example/watch/1")
+                .into_iter()
+                .map(|s| s.url.rsplit('/').next().unwrap().to_owned())
+                .collect()
+        };
+        let none: [&str; 0] = [];
+        for one in ["fileSequence12.vtt", "sub_00012.vtt", "en-00012.vtt"] {
+            assert_eq!(offered(&[one], false), none, "{one}");
+        }
+        let run: Vec<String> = (1..40).map(|i| format!("en-{i}.vtt")).collect();
+        let run: Vec<&str> = run.iter().map(|s| &**s).collect();
+        assert_eq!(offered(&run, false), none);
+        // One whole file beside the pieces, and one with an ordinary number in its name.
+        assert_eq!(
+            offered(&["a1.vtt", "a2.vtt", "de.vtt", "movie-81245.vtt"], false),
+            ["de.vtt", "movie-81245.vtt"]
+        );
+        // Languages told by a digit alone, named by the page: both.
+        let two = ["subs1.vtt", "subs2.vtt"];
+        assert_eq!(offered(&two, true), two);
+        // Languages in the address, whatever digits stand beside them; one file per language.
+        let named = [
+            "s1.vtt?lang=en&t=1",
+            "s2.vtt?lang=de&t=2",
+            "s3.vtt?lang=fr&t=3",
+        ];
+        assert_eq!(offered(&named, false), named);
+        // One script, its number in the query: two languages stay, a run of pieces doesn't.
+        let ids = ["get.vtt?id=1", "get.vtt?id=2"];
+        assert_eq!(offered(&ids, false), ids);
+        let seqs: Vec<String> = (0..9).map(|i| format!("get.vtt?seq={i}")).collect();
+        let seqs: Vec<&str> = seqs.iter().map(|s| &**s).collect();
+        assert_eq!(offered(&seqs, false), none);
+    }
+
+    /// A stream that lists subtitles itself: a file its player asked for is one of those, never
+    /// offered a second time; the page's own track still is. The places the others have stay.
+    #[test]
+    fn a_stream_with_its_own_subtitles_takes_no_asked_for_file() {
+        let given = |url: &str, track| Caption {
+            url: url.into(),
+            track,
+            ..Default::default()
+        };
+        let subs = captions(
+            vec![
+                given("https://cdn.example/v/subs.fr.vtt", false),
+                given("https://cdn.example/v/subs.de.vtt", true),
+            ],
+            "https://site.example/watch/1",
+        );
+        let codes = |own: bool| -> Vec<String> {
+            let listed = if own { r#""fr":[{"ext":"vtt"}]"# } else { "" };
+            let page = format!(
+                r#"{{"title":"v","formats":[{{"format_id":"1","ext":"mp4","height":720,"vcodec":"avc1","acodec":"mp4a"}}],"subtitles":{{{listed}}}}}"#
+            );
+            let mut v = mdm_tools::resolve::parse(page.as_bytes()).unwrap();
+            // Merged again, as a look-up asked twice is.
+            crate::videolookup::merge_external_subs(&mut v, &subs);
+            crate::videolookup::merge_external_subs(&mut v, &subs);
+            v.subtitles.into_iter().map(|t| t.code).collect()
+        };
+        assert_eq!(codes(true), ["fr", "ext:1"]);
+        assert_eq!(codes(false), ["ext:0", "ext:1"]);
     }
 }
