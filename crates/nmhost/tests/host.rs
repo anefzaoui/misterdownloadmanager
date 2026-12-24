@@ -608,6 +608,53 @@ fn a_host_in_a_temporary_folder_is_not_registered() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// #2735: a browser that reads its manifest while MDM writes it reads the one before, whole, never
+/// a part of the new one; a manifest that is right already isn't written again.
+#[cfg(not(windows))]
+#[test]
+fn a_manifest_is_whole_while_it_is_written() {
+    use std::io::Read;
+    use std::os::unix::fs::MetadataExt;
+    let home = data_dir("whole", serde_json::json!({}));
+    let (_, hosts) = chrome_dirs(&home);
+    std::fs::create_dir_all(&hosts).unwrap();
+    let file = hosts.join("com.misterdownloadmanager.host.json");
+    let before = r#"{"name": "com.misterdownloadmanager.host", "path": "/gone/host"}"#;
+    std::fs::write(&file, before).unwrap();
+    let mut reading = std::fs::File::open(&file).unwrap();
+    let register = || {
+        let out = Command::new(HOST)
+            .arg("--register")
+            .env("HOME", &home)
+            .env_remove("XDG_CONFIG_HOME")
+            .env_remove("APPDIR")
+            .env("MDM_DATA_DIR", &home)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{out:?}");
+    };
+    register();
+    let mut read = String::new();
+    reading.read_to_string(&mut read).unwrap();
+    assert_eq!(read, before, "the one before, whole");
+    let now = std::fs::read_to_string(&file).unwrap();
+    assert!(now.contains("misterdownloadmanager-nmhost"), "{now}");
+    let written = std::fs::metadata(&file).unwrap();
+    register();
+    let after = std::fs::metadata(&file).unwrap();
+    assert_eq!(
+        (written.ino(), written.mtime_nsec()),
+        (after.ino(), after.mtime_nsec()),
+        "right already: not written again"
+    );
+    assert_eq!(
+        std::fs::read_dir(&hosts).unwrap().count(),
+        1,
+        "nothing left"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 /// #818: at the app's start (`--repair`) a manifest that works naming another copy of MDM stays
 /// (two copies are both legitimate); one naming a helper that is gone is taken over, and Set it
 /// up (`--register`) takes the browsers from any copy.

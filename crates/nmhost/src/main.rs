@@ -1527,12 +1527,23 @@ fn firefox_manifest(program: &std::path::Path) -> serde_json::Value {
     })
 }
 
+/// `value` in the file `path`, whole at every moment: a browser reads its manifest whenever it
+/// starts this helper, and the app ends a registration that takes too long (`run_host`), which
+/// may be at any point here. A file that says the same already is left alone (each start of the
+/// app comes by here); another is written beside its place, then renamed over it.
 fn write_json(path: &std::path::Path, value: &serde_json::Value) -> Result<(), String> {
-    std::fs::write(
-        path,
-        serde_json::to_vec_pretty(value).map_err(|e| e.to_string())?,
-    )
-    .map_err(|e| format!("{}: {e}", path.display()))
+    let bytes = serde_json::to_vec_pretty(value).map_err(|e| e.to_string())?;
+    if std::fs::read(path).is_ok_and(|now| now == bytes) {
+        return Ok(());
+    }
+    // A link stays one: the file it leads to is written.
+    let place = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_owned());
+    let beside = place.with_extension(format!("{}.tmp", std::process::id()));
+    let written = std::fs::write(&beside, &bytes).and_then(|()| std::fs::rename(&beside, &place));
+    if written.is_err() {
+        let _ = std::fs::remove_file(&beside);
+    }
+    written.map_err(|e| format!("{}: {e}", path.display()))
 }
 
 fn portable_refused() -> Result<(), String> {
