@@ -3761,6 +3761,30 @@ function byOtherExtension(item) {
   return Boolean(item.byExtensionId) && item.byExtensionId !== ext.runtime.id;
 }
 
+// The extensions whose downloads keep the browser's own name, as their last one here did (kept in
+// storage). Such a download is decided at once, as a page's is: the browser names it only after
+// its "Save As" window (its setting "Ask where to save each file before downloading"), so
+// waiting for a name that would be the same opened that window before MDM was asked (#3534).
+// Nothing says beforehand whether an extension asks for a name (Chromium's item doesn't), so its
+// first download is waited for, and every one of an extension that asks for names (#2896).
+const BROWSER_NAMED_MAX = 50;
+async function readBrowserNamed() {
+  const { browserNamed } = await ext.storage.local.get({ browserNamed: [] });
+  return Array.isArray(browserNamed) ? browserNamed : [];
+}
+
+// The browser named `item`, another extension's download, `path`: remembered whether that is the
+// browser's own name for it, give or take the number it adds to a name that is taken ("a (1).zip").
+async function noteBrowserNamed(item, path) {
+  const last = (p) => String(p || "").split(/[\\/]/).pop();
+  const [own, name] = [last(item.filename), last(path)];
+  const same = Boolean(own) && (name === own || name.replace(/ \(\d+\)(?=(\.[^.\s]+){0,2}$)/, "") === own);
+  const known = await readBrowserNamed();
+  if (known.includes(item.byExtensionId) === same) return;
+  const others = known.filter((id) => id !== item.byExtensionId);
+  await ext.storage.local.set({ browserNamed: same ? [...others, item.byExtensionId].slice(-BROWSER_NAMED_MAX) : others });
+}
+
 // Another extension's download, named now (`path`, the browser's whole path: the name that
 // extension asked for, its folders under the download folder included). Offered to the app
 // under that file name, as Firefox offers it (it names a download before it is created); paused
@@ -3794,18 +3818,7 @@ if (SAFARI) {
   // asks the address once more: a form's download is posted again with its body).
   ext.downloads.onDeterminingFilename.addListener((item, suggest) => {
     const url = item.finalUrl || item.url;
-    if (byOtherExtension(item)) {
-      // Another extension's (`downloads.download`, #2896): the name it asked for isn't in
-      // `item` (Chromium's own name is, from the address and the answer), and becomes the
-      // download's only once every listener answered. So MDM answers with none, and decides
-      // when the browser says the name (`downloads.onChanged`, `namedByOther`).
-      forget(othersNamed, 120000);
-      othersNamed.set(item.id, { item, url, at: Date.now() });
-      noName(suggest);
-      return undefined;
-    }
-    // The worker kept up until the app answered (Chrome 109 would stop it at 30 seconds).
-    awake(
+    const decide = () =>
       candidate(item, url)
         .then(async (c) => {
           const taken =
@@ -3815,7 +3828,23 @@ if (SAFARI) {
           noName(suggest);
           leftAlone(c, item, url);
         })
-        .catch(() => noName(suggest)),
+        .catch(() => noName(suggest));
+    const waitForName = () => {
+      // Another extension's (`downloads.download`, #2896): the name it asked for isn't in
+      // `item` (Chromium's own name is, from the address and the answer), and becomes the
+      // download's only once every listener answered. So MDM answers with none, and decides
+      // when the browser says the name (`downloads.onChanged`, `namedByOther`).
+      forget(othersNamed, 120000);
+      othersNamed.set(item.id, { item, url, at: Date.now() });
+      noName(suggest);
+    };
+    // The worker kept up until the app answered (Chrome 109 would stop it at 30 seconds).
+    awake(
+      byOtherExtension(item)
+        ? readBrowserNamed()
+            .catch(() => [])
+            .then((known) => (known.includes(item.byExtensionId) ? decide() : waitForName()))
+        : decide(),
     );
     return true; // suggest() comes later
   });
@@ -3824,6 +3853,7 @@ if (SAFARI) {
     const waiting = named ? othersNamed.get(delta.id) : null;
     if (!waiting) return;
     othersNamed.delete(delta.id);
+    noteBrowserNamed(waiting.item, named).catch(() => {});
     // Kept up until the app answered, as above (Chrome 109).
     awake(namedByOther(waiting.item, waiting.url, named)).catch(() => {});
   });
