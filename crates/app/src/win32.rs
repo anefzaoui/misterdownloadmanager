@@ -1385,11 +1385,7 @@ unsafe fn size_to_client_with_excess(
     client: [i32; 2],
     excess: [i32; 2],
 ) {
-    use windows_sys::Win32::UI::WindowsAndMessaging::{
-        GetClientRect, GetWindowRect, IsIconic, IsZoomed,
-    };
-    // SAFETY: (the caller's) our own window, on its thread; the rectangles are locals written
-    // during the calls.
+    // SAFETY: (the caller's) our own window, on its thread; the rectangle is a local.
     unsafe {
         let mut rc = RECT {
             left: 0,
@@ -1407,6 +1403,23 @@ unsafe fn size_to_client_with_excess(
             (rc.bottom - rc.top - excess[1]).max(1),
             SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE,
         );
+        correct_client(hwnd, client);
+    }
+}
+
+/// Our window `hwnd` made larger or smaller by what its client, as it is now, is short of or over
+/// `client` pixels: measured, whatever frame it has. Not while minimized or maximized, whose
+/// client isn't the window's own size.
+///
+/// # Safety
+/// `hwnd` is a window of this thread.
+unsafe fn correct_client(hwnd: HWND, client: [i32; 2]) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetClientRect, GetWindowRect, IsIconic, IsZoomed,
+    };
+    // SAFETY: (the caller's) our own window, on its thread; the rectangles are locals written
+    // during the calls.
+    unsafe {
         if IsIconic(hwnd) != 0 || IsZoomed(hwnd) != 0 {
             return;
         }
@@ -1759,6 +1772,29 @@ pub fn drawn_frame(title: &str, on: bool) -> Option<isize> {
         forget_caption(hwnd as isize);
     }
     Some(hwnd as isize)
+}
+
+/// The client of our window titled `title`, in pixels, while it has a size of its own (not
+/// minimized or maximized).
+pub fn client_size(title: &str) -> Option<[i32; 2]> {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetClientRect, IsIconic, IsZoomed};
+    let hwnd = find_own_window(title)?;
+    // SAFETY: queries on our own window; the rectangle is a local.
+    unsafe {
+        let mut c: RECT = zeroed();
+        (IsIconic(hwnd) == 0 && IsZoomed(hwnd) == 0 && GetClientRect(hwnd, &mut c) != 0)
+            .then_some([c.right, c.bottom])
+    }
+}
+
+/// The client of our window `window` made `client` pixels, its top left staying where it is
+/// ([`correct_client`]). For the main window at its start with a title bar we draw: it is made
+/// with the system's title bar and frame round the size it had, and [`drawn_frame`] then gives
+/// their place to the client. Left so, the client was a title bar taller and a frame wider, that
+/// was saved as its size, and the next start added them again.
+pub fn set_client_size(window: isize, client: [i32; 2]) {
+    // SAFETY: our own window, on its thread.
+    unsafe { correct_client(window as HWND, client) };
 }
 
 /// Give our window titled `title`, whose title bar is drawn by us (winui::caption, #63), its fixed
@@ -4119,6 +4155,81 @@ mod caption_less_tests {
                     w.bottom - w.top
                 );
                 DestroyWindow(hwnd);
+            }
+        }
+    }
+
+    /// Five starts of the main window with a title bar we draw, each made at the size the last
+    /// one saved: the client keeps that size, with and without composition, whatever frame the
+    /// theme gives. Without the last step it is a title bar taller at every one of them.
+    #[test]
+    fn the_main_window_keeps_its_size_from_start_to_start() {
+        use crate::chromeapply::{Capabilities, DoubleClick, FrameApply, Shadow, Shape};
+        struct Composed;
+        impl Drop for Composed {
+            fn drop(&mut self) {
+                NO_COMPOSITION.with(|c| c.set(false));
+            }
+        }
+        let _composed = Composed;
+        let caps = Capabilities {
+            csd: true,
+            draws_frame: false,
+            border_over_client: [false; 4],
+            shape: Shape::Region,
+            shadow: Shadow::None,
+            system_resizes: true,
+            double_click: DoubleClick::Maximize,
+        };
+        let pal = &crate::palette::CLASSIC.light;
+        let class: Vec<u16> = "STATIC\0".encode_utf16().collect();
+        for plain in [false, true] {
+            NO_COMPOSITION.with(|c| c.set(plain));
+            for (name, look) in crate::chromespec::PRESETS {
+                let chrome = crate::chromespec::Chrome::preset(look);
+                let f = FrameApply::new(chrome, pal, &caps, 1.0, true, true);
+                let mut saved = [930, 470];
+                for start in 0..5 {
+                    let title = format!("mdm start test {plain} {name} {}", std::process::id());
+                    let wide: Vec<u16> = title.encode_utf16().chain(Some(0)).collect();
+                    // SAFETY: a hidden off-screen window of this thread, destroyed below; the
+                    // rectangles are locals.
+                    unsafe {
+                        let hwnd = CreateWindowExW(
+                            WINIT_EX,
+                            class.as_ptr(),
+                            wide.as_ptr(),
+                            WINIT_MAIN,
+                            -20000,
+                            -20000,
+                            400,
+                            300,
+                            std::ptr::null_mut(),
+                            std::ptr::null_mut(),
+                            std::ptr::null_mut(),
+                            std::ptr::null(),
+                        );
+                        assert!(!hwnd.is_null());
+                        // As winit makes it: that client inside the system's title bar.
+                        set_client_size(hwnd as isize, saved);
+                        // The first frame (app.rs `drawn_caption`).
+                        let made = client_size(&title);
+                        assert_eq!(made, Some(saved));
+                        assert_eq!(drawn_frame(&title, true), Some(hwnd as isize));
+                        apply_frame(hwnd, &f);
+                        let grown = client_size(&title).unwrap();
+                        assert!(grown[1] > saved[1] + 10, "nothing to put right: {grown:?}");
+                        set_client_size(hwnd as isize, made.unwrap());
+                        // What the app saves as its size.
+                        saved = client_size(&title).unwrap();
+                        DestroyWindow(hwnd);
+                    }
+                    assert_eq!(
+                        saved,
+                        [930, 470],
+                        "{name}, start {start}, composition off: {plain}"
+                    );
+                }
             }
         }
     }
