@@ -247,6 +247,20 @@ mod tests {
         .unwrap()
     }
 
+    /// The same, but it asks trackers, which an offline session never does.
+    async fn session_with_trackers(state: &Path) -> Torrents {
+        Torrents::start(Config {
+            dht: false,
+            lsd: false,
+            upnp: false,
+            listen_ip: Some(Ipv4Addr::LOCALHOST.into()),
+            require_authorization: false,
+            ..Config::new(state.to_owned())
+        })
+        .await
+        .unwrap()
+    }
+
     /// A peer or tracker on loopback that treats each connection as `f` says.
     async fn server<F, Fut>(f: F) -> SocketAddr
     where
@@ -305,7 +319,7 @@ mod tests {
     async fn the_log_says_why_a_magnet_waits_and_names_nobody() {
         let (log, _guard) = Log::start();
         let tmp = tempfile::tempdir().unwrap();
-        let t = session(&tmp.path().join("s")).await;
+        let t = session_with_trackers(&tmp.path().join("s")).await;
         let hash = "0123456789abcdef0123456789abcdef01234567";
         let good = empty_tracker().await;
         let bad = server(|s| async move { drop(s) }).await;
@@ -374,7 +388,10 @@ mod tests {
                 }
             };
             tokio::select! {
-                r = asked => panic!("nobody has this torrent: {}", r.is_some()),
+                r = asked => panic!(
+                    "nobody has this torrent, yet its lookup ended: {:?}",
+                    r.map(|a| a.map(|_| "found"))
+                ),
                 r = tokio::time::timeout(Duration::from_secs(60), settled) => {
                     r.unwrap_or_else(|_| panic!("{:?}", lookup.status()))
                 }
