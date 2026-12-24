@@ -1705,6 +1705,7 @@ impl VideoDialog {
             // A list being listed stops (dropped).
             self.list = None;
             self.error = None;
+            self.photos = false;
             self.runtime_failed = false;
             self.outdated_failed = false;
         }
