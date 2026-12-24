@@ -1021,10 +1021,11 @@ fn referer_as_browsers(headers: &mut HeaderMap, to: &Url) {
     }
     headers.remove(header::REFERER);
     let downgrade = page.scheme() == "https" && to.scheme() != "https";
+    let origin = format!("{}/", page.origin().ascii_serialization());
     if matches!(page.scheme(), "http" | "https")
         && !downgrade
-        && let Ok(site) =
-            HeaderValue::from_str(&format!("{}/", page.origin().ascii_serialization()))
+        // header-text-ok: an origin in its ASCII form
+        && let Ok(site) = HeaderValue::from_str(&origin)
     {
         headers.insert(header::REFERER, site);
     }
