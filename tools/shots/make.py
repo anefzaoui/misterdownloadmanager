@@ -11,7 +11,7 @@ def reset(files, to):
     for name, data in files:
         (W / to / name).write_bytes(data)
 def run(group, lang, dark, takes, settings, files=(), extra=()):
-    reset(files, "Later" if "@wait" in takes[0] else "New")
+    reset(files, "Later" if "=@" in takes[0] else "New")
     out = RAW / group / f"{lang}-{'dark' if dark else 'light'}"
     out.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ, TW_SETTINGS=json.dumps(settings)[1:-1])
@@ -32,16 +32,15 @@ if __name__ == "__main__":
             "torrent_watch_save": films, "torrent_watch_after": "bin"}
     for lang in ("en", "de", "ar"):
         for dark in (False, True):
-            run("full", lang, dark, [tab, box], full)
+            run("full", lang, dark, [box], full)
+    share = {**full, "torrent_watch_dir": r"\\127.0.0.1\C$\Torrents\New"}
     for dark in (False, True):
-        run("keep", "en", dark, [tab, box], keep)
+        run("keep", "en", dark, [box], keep)
         run("gone", "en", dark, [box], {**full, "torrent_watch_dir": "C:\\Torrents\\Away"})
-    run("empty", "en", False, [tab], {})
-    run("zoom150", "de", False, [tab, box], full, extra=("-Zoom", "1.5"))
-    bad = [("Holiday film.torrent", b"not a torrent"), ("Lecture 12.torrent", b"d4:info")]
-    for lang, dark in (("en", False), ("en", True), ("de", False), ("ar", False)):
-        run("message", lang, dark, ["message=@wait"], {**full}, bad)
-    movie = (ROOT / "tools/lab/Open Movie Night.torrent").read_bytes()
-    run("asks", "en", False, ["asks=@wait"], keep, [("Open Movie Night.torrent", movie)])
-    run("added", "en", False, ["added=@main"], {**full, "torrent_watch_after": "rename"}, [("Open Movie Night.torrent", movie)])
+        run("nobin", "en", dark, [box], share)
+        run("empty", "en", dark, [tab], {})
+    run("zoom150", "de", False, [box], full, extra=("-Zoom", "1.5"))
+    movie = [("Open Movie Night.torrent", (ROOT / "tools/lab/Open Movie Night.torrent").read_bytes())]
+    run("share", "en", False, ["share=@wait"], share, movie)
+    run("minimized", "en", False, ["x=@wait".replace("@wait", "@minimized")], {**full, "torrent_watch_after": "rename"}, movie)
     sys.exit(0)

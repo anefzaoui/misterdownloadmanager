@@ -333,6 +333,18 @@ try {
       $first += @(Titles $app.Id | Where-Object { $was -notcontains $_ })
     }
     $before = @(Titles $app.Id)
+    if ($what -eq "@minimized") {
+      # The main window minimized (WM_SYSCOMMAND, SC_MINIMIZE), then a file saved in the folder.
+      [DS]::Of([uint32]$app.Id) | Where-Object { $_.Value -like "Mister Download Manager*" } |
+        ForEach-Object { [DS]::PostMessage($_.Key, 0x112, [IntPtr]0xF020, [IntPtr]::Zero) | Out-Null }
+      Start-Sleep 5
+      $app.Refresh(); "  minimized: main window at " + $app.MainWindowHandle
+      Copy-Item "C:\Torrents\Later\*" "C:\Torrents\New"
+      $from = Get-Date
+      Wait-Until -What "the file renamed while minimized" -Seconds 60 -Test { Test-Path "C:\Torrents\New\*.added" }
+      "  renamed after {0:N1} s, minimized" -f ((Get-Date) - $from).TotalSeconds
+      continue
+    }
     if ($what -eq "@wait") {
       # The watched folder's message, which opens by itself.
       Copy-Item "C:\Torrents\Later\*" "C:\Torrents\New"
@@ -399,7 +411,7 @@ try {
     # Options → Download panels, Remote → aria2 RPC and Downloads → Download progress dialog
     # open a dialog over Options: that dialog is the shot.
     $also = @($first)
-    if ($what -in @("options:panels", "options:aria2", "options:progress")) {
+    if ($what -in @("options:panels", "options:aria2", "options:progress", "torrent-settings:watched")) {
       for ($i = 0; $i -lt 50; $i++) {
         $new = @(Titles $app.Id | Where-Object { $before -notcontains $_ })
         if ($new.Count -ge 2) { break }
