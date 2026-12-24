@@ -1130,6 +1130,9 @@
   // or null (as it is). Grown with its filters (#1735) and its lines since, the menu no longer
   // fit below a feed's video in the middle of a window, and above it went past the window's
   // top: "Download best" and the pictures' lines out of reach.
+  // A window with no room even for that: the menu is moved up over the button, all of it in the
+  // window, and where the window is shorter than the menu, `menu` is the height it is kept to (it
+  // scrolls whole).
   function menuFit(top, h, listH, listFull, viewH, gap = 36) {
     const MARGIN = 8;
     const MIN_LIST = 84;
@@ -1141,7 +1144,19 @@
     const down = below >= above;
     const list = Math.floor(Math.max(Math.min(MIN_LIST, listFull), listFull - (natural - Math.max(below, above))));
     const shown = natural - listFull + list;
-    return { top: down ? gap : Math.round(Math.max(-shown - 6, MARGIN - top)), list };
+    const room = Math.max(0, viewH - 2 * MARGIN);
+    const lowest = viewH - MARGIN - Math.min(shown, room) - top;
+    return { top: Math.round(Math.max(Math.min(down ? gap : -shown - 6, lowest), MARGIN - top)), list, ...(shown > room ? { menu: room } : {}) };
+  }
+
+  // The same with the menu's subtitle chips, `subsH` high now and `subsFull` with all the lines
+  // they may take: where the qualities would lose lines to them, the chips are kept to one line
+  // (`subs`: `subsLine`, its height in px; they scroll), and the qualities get that room.
+  function menuRoom(top, h, listH, listFull, viewH, gap, subsH, subsFull, subsLine) {
+    const all = h - subsH + subsFull;
+    const fit = menuFit(top, all, listH, listFull, viewH, gap);
+    if (fit.list === null || subsFull <= subsLine) return { ...fit, subs: null };
+    return { ...menuFit(top, all - subsFull + subsLine, listH, listFull, viewH, gap), subs: subsLine };
   }
 
   // ---- the menu's filters (#1735): plain functions, run as they are by tools/extension/test.mjs.
@@ -1509,6 +1524,7 @@ button:focus-visible { outline: none; }
   position: absolute; width: 318px; max-width: calc(100vw - 16px); padding: 4px; border-radius: 6px;
   background: var(--bg); color: var(--tx); border: 1px solid var(--edge); box-shadow: var(--sh);
   font: 400 12px/1.2 var(--font); display: none; white-space: nowrap;
+  scrollbar-width: thin; scrollbar-color: var(--thumb-rest) transparent;
 }
 .menu.open { display: block; }
 .menu:focus { outline: none; }
@@ -2592,13 +2608,35 @@ button:focus-visible { outline: none; }
     return left + w / 2 > r.left + r.width / 2;
   }
 
+  // The subtitle chips' height, three lines (.fg.subs in the menu's styles), and one line of them.
+  const SUBS_MAX = 80;
+  const SUBS_LINE = 24;
+
   // The open menu opens below the button, or above it near the bottom of the window, inside the
   // window either way: where neither side has room for it whole, its list of qualities is made
-  // shorter (it scrolls) on the side with more room (menuFit).
+  // shorter (it scrolls) on the side with more room (menuFit), its subtitle chips first (menuRoom).
   function placeMenu(top, left, w) {
     const gap = (pill.offsetHeight || 30) + 6;
     const full = Math.min(rows.scrollHeight, 300, innerHeight * 0.45);
-    const fit = menuFit(top, menu.offsetHeight, rows.offsetHeight, full, innerHeight, gap);
+    // The menu's height with nothing of it kept back (it scrolls whole in a very short window).
+    const whole = menu.scrollHeight + menu.offsetHeight - menu.clientHeight;
+    const subs = filters.querySelector(".subs");
+    const subsNow = subs ? subs.offsetHeight : 0;
+    const fit = menuRoom(top, whole, rows.offsetHeight, full, innerHeight, gap, subsNow, subs ? Math.min(subs.scrollHeight, SUBS_MAX) : 0, SUBS_LINE);
+    if (subs) {
+      const chips = fit.subs === null ? "" : `${fit.subs}px`;
+      if (subs.style.maxHeight !== chips) {
+        subs.style.maxHeight = chips;
+        // The chip chosen in view: one line shows few of them.
+        const on = subs.querySelector('[aria-checked="true"]');
+        if (chips && on) subs.scrollTop = on.offsetTop - subs.offsetTop;
+      }
+    }
+    const kept = fit.menu === undefined ? "" : `${fit.menu}px`;
+    if (menu.style.maxHeight !== kept) {
+      menu.style.maxHeight = kept;
+      menu.style.overflowY = kept ? "auto" : "";
+    }
     const list = fit.list === null ? "" : `${fit.list}px`;
     if (rows.style.maxHeight !== list) rows.style.maxHeight = list;
     menu.style.top = `${fit.top}px`;
