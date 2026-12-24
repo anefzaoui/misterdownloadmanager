@@ -1,4 +1,4 @@
 ### Done
 
-- Each release page links the VirusTotal report of every file, made by the release's own steps (in
+- A release's own steps can link the VirusTotal report of every file on its page (in
   [#2742](https://github.com/anefzaoui/misterdownloadmanager/issues/2742))

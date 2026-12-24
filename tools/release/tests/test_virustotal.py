@@ -247,6 +247,34 @@ class Reports(Case):
         self.run_tool(w)
         self.assertIn("corrected by hand", w.body)
 
+    def test_lines_written_below_the_section_are_kept(self):
+        w = self.world(body="### Fixed\n\n- A bug\n")
+        self.run_tool(w)
+        self.assertTrue(w.body.endswith("\nEnd of the VirusTotal reports.\n"))
+        w.body += "\nA line by hand.\n\n- and a list\n"
+        w.files[SETUP] = b"setup, replaced"
+        self.run_tool(w)
+        self.assertTrue(w.body.endswith("\nEnd of the VirusTotal reports.\n\nA line by hand.\n\n- and a list\n"))
+        self.assertIn(page(b"setup, replaced"), w.body)
+        self.assertNotIn(page(b"setup"), w.body)
+        self.assertEqual(w.body.count("## VirusTotal reports"), 1)
+
+    def test_a_heading_alone_is_not_doubled(self):
+        for body in ("Notes\n\n## VirusTotal reports", "Notes\n\n## VirusTotal reports\n", "## VirusTotal reports",
+                     "Notes\n\n## VirusTotal reports\n\n## Thanks to\n\n@someone\n"):
+            with self.subTest(body):
+                w = self.world(body=body)
+                self.assertEqual(self.run_tool(w)[0], 0)
+                self.assertEqual(w.body.count("## VirusTotal reports"), 1)
+                self.assertEqual("Notes\n\n" in w.body, "Notes" in body)
+
+    def test_a_section_without_its_last_line_is_left_alone(self):
+        # Where it ends can't be told, so nothing is cut, and no request is spent.
+        w = self.world(body="## VirusTotal reports\n\n- something\n\nA line by hand.\n")
+        code, out = self.run_tool(w)
+        self.assertEqual((code, w.vt, w.patches), (1, [], []))
+        self.assertIn("End of the VirusTotal reports.", out)
+
     def test_a_known_file_is_not_sent_again(self):
         w = self.world({SETUP: b"setup"})
         w.known[sha(b"setup")] = {"last_analysis_date": 1_800_000_000, "last_analysis_stats": CLEAN,
@@ -284,6 +312,17 @@ class Findings(Case):
         self.assertIn("1 of the 3 files is flagged", w.body)
         # Above the fold, where it is seen without opening anything.
         self.assertLess(w.body.index(SETUP), w.body.index("<details>"))
+
+    def test_a_finding_is_not_explained_away(self):
+        w = self.world()
+        w.verdicts[sha(b"setup")] = ({**CLEAN, "malicious": 45, "undetected": 25}, {})
+        self.run_tool(w)
+        self.assertIn("45 of 70 engines flag it", w.body)
+        self.assertIn("A finding can be a false alarm or a real problem: [check your copy and tell us](", w.body)
+        self.assertNotIn("usually", w.body)
+        w = self.world()
+        self.run_tool(w)
+        self.assertNotIn("false alarm", w.body)
 
     def test_suspicious_counts_as_a_finding(self):
         w = self.world({SETUP: b"setup"})
@@ -357,6 +396,89 @@ class NotReady(Case):
         self.assertEqual(w.body.count("0 of 60 engines flag it"), 3)
         self.assertIn("- MisterDownloadManager-9.8.7-android-universal.apk: not sent to VirusTotal yet", w.body)
         self.assertIn("::warning::", out)
+
+
+class OneFileFails(Case):
+    """What goes wrong with one file costs that file's line only; the run says so with exit code 1."""
+
+    def check(self, w, broken=SETUP):
+        code, out = self.run_tool(w, "--minutes", "30")
+        self.assertEqual(code, 1, out)
+        self.assertNotIn("Traceback", out)
+        self.assertEqual(w.body.count("0 of 60 engines flag it"), 2, w.body)
+        line = next(x for x in w.body.splitlines() if broken in x)
+        self.assertNotRegex(line, r"engines|verdict")
+        return line, out
+
+    def test_an_odd_answer(self):
+        good = {"last_analysis_date": 1_800_000_000, "last_analysis_stats": CLEAN, "last_analysis_results": {}}
+        for odd in ({"data": []}, {"data": "x"}, {"data": {"attributes": ["x"]}},
+                    {"data": {"attributes": {**good, "last_analysis_stats": {"undetected": "many"}}}},
+                    {"data": {"attributes": {**good, "last_analysis_stats": [1]}}},
+                    {"data": {"attributes": {**good, "last_analysis_results": {"E": "x"}}}},
+                    {"data": {"attributes": {**good, "last_analysis_date": 10**30}}},
+                    {"data": {"attributes": {**good, "last_analysis_date": "soon"}}}):
+            with self.subTest(odd):
+                w = self.world()
+                w.answers[f"GET /vt/files/{sha(b'setup')}"] = [(200, odd)] * 9
+                self.check(w)
+
+    def test_an_odd_analysis_is_given_up(self):
+        w = self.world()
+        w.answers[f"GET /vt/analyses/an-{sha(b'setup')}"] = [(200, {"data": {"attributes": 3}})] * 999
+        line, _ = self.check(w)
+        self.assertIn("not ready yet", line)
+        self.assertLess(len(w.vt), 15)
+
+    def test_an_analysis_readable_again_is_no_failure(self):
+        w = self.world()
+        w.answers[f"GET /vt/analyses/an-{sha(b'setup')}"] = [(200, {"data": {"attributes": 3}})]
+        self.assertEqual(self.run_tool(w)[0], 0)
+        self.assertEqual(w.body.count("0 of 60 engines flag it"), 3)
+
+    def test_a_forbidden_file(self):
+        w = self.world()
+        w.answers[f"GET /vt/files/{sha(b'setup')}"] = [(403, {"error": {"code": "ForbiddenError", "message": "no"}})]
+        self.check(w)
+
+    def test_a_download_that_fails(self):
+        for digests in (True, False):
+            with self.subTest(digests):
+                w = self.world()
+                w.digests = digests
+                real = w.answer
+                w.answer = lambda h, m, p, b, real=real: h.reply(404, {"message": "gone"}) \
+                    if p == f"/gh/asset/{SETUP}" else real(h, m, p, b)
+                self.check(w)
+
+    def test_an_odd_upload_address(self):
+        for address in (5, None, ["x"], "https://[bad", "https://www.virustotal.com/secret-address\n"):
+            with self.subTest(address):
+                w = self.world({SETUP: b"s" * 2000, ZIP: b"zip", SUMS: b"sums"})
+                w.answers["GET /vt/files/upload_url"] = [(200, {"data": address})] * 9
+                with mock.patch.object(virustotal, "DIRECT_LIMIT", 1000):
+                    _, out = self.check(w)
+                self.assertNotIn("secret-address", out)
+
+    def test_a_key_refused_midway_keeps_what_is_known(self):
+        w = self.world()
+        no = (401, {"error": {"code": "WrongCredentialsError", "message": "Wrong API key"}})
+        w.known[sha(b"setup")] = {"last_analysis_date": 1_800_000_000, "last_analysis_stats": CLEAN,
+                                  "last_analysis_results": {}}
+        w.answers["POST /vt/files"] = [no] * 9
+        code, out = self.run_tool(w)
+        self.assertEqual(code, 1)
+        self.assertEqual(w.body.count("0 of 60 engines flag it"), 1)
+        self.assertEqual(w.body.count("not sent to VirusTotal yet"), 2)
+        self.assertEqual(len(w.vt), 3)
+
+    def test_notes_that_cannot_be_written_early_are_written_at_the_end(self):
+        w = self.world()
+        real, refused = w.answer, [1]
+        w.answer = lambda h, m, p, b: h.reply(422, {"message": "later"}) if m == "PATCH" and refused and refused.pop() \
+            else real(h, m, p, b)
+        self.assertEqual(self.run_tool(w)[0], 0)
+        self.assertEqual(w.body.count("0 of 60 engines flag it"), 3)
 
 
 class Limits(Case):

@@ -8,7 +8,9 @@
 app's files join it, and by hand for any release. For each file of the release it asks
 VirusTotal (API v3) for the report of the file's SHA-256, sends the file when VirusTotal
 doesn't have it, waits for the analyses, and writes the notes' `## VirusTotal reports` section:
-one line per file, linked to its report. The rest of the notes stays as it is.
+one line per file, linked to its report. The section ends with a fixed line ("End of the
+VirusTotal reports."): a later run replaces only what is between the two, so whatever is written
+above or below stays as it is. When that line is gone, the notes are left alone.
 
 - VIRUSTOTAL_API_KEY: without it nothing is asked, sent or written (one line says so). It goes
   to VirusTotal's own addresses only, never through a redirect, and is never printed.
@@ -20,8 +22,9 @@ one line per file, linked to its report. The rest of the notes stays as it is.
   earlier run wrote stays when this one couldn't ask again.
 - Run again, it goes on where the last run stopped: a file VirusTotal has isn't sent again.
 
-Exit code: 0 (also with reports missing, which a warning says), 1 when the key is refused, or
-the release or its notes can't be read or written. The release itself is never touched.
+Exit code: 0 (also with reports not ready, which a warning says); 1 when something failed: one
+file (the others still get their lines), the key refused (what is known by then is written), or
+the release or its notes can't be read or written. The release's files are never touched.
 Standard library only. Tests: tools/release/tests/test_virustotal.py.
 """
 
@@ -50,6 +53,7 @@ from notes import GITHUB_LIMIT, SITE  # noqa: E402
 API = "https://www.virustotal.com/api/v3"
 REPORT = "https://www.virustotal.com/gui/file/"
 HEADING = "## VirusTotal reports"
+END = "End of the VirusTotal reports."
 # Seconds from one request's end to the next one's start: at most 4 in any 60 seconds.
 PAUSE = 15.5
 # Of the free service's 500 a day: room left for a second run (Android's files) to ask again.
@@ -71,10 +75,16 @@ FLAGGED = ("malicious", "suspicious")
 # pair is taken only when the notes would pass GitHub's limit.
 DETAIL = ((12, 80), (4, 50), (0, 0))
 NETWORK = (urllib.error.URLError, http.client.HTTPException, OSError)
+# What reading an answer of another shape than the documented one raises.
+ODD = (AttributeError, KeyError, IndexError, TypeError, ValueError, OverflowError)
 
 
 class Stop(Exception):
     """Ends the run with a message and exit code 1."""
+
+
+class KeyRefused(Exception):
+    """VirusTotal doesn't take the key: no other request can work."""
 
 
 class OutOfRequests(Exception):
@@ -117,6 +127,8 @@ class VirusTotal:
 
     def own(self, url: str) -> bool:
         """Whether the key may go to this address."""
+        if not re.fullmatch(r"[!-~]+", url):
+            return False
         to, base = urllib.parse.urlsplit(url), urllib.parse.urlsplit(self.base)
         if (to.scheme, to.netloc) == (base.scheme, base.netloc):
             return True
@@ -145,7 +157,9 @@ class VirusTotal:
         except urllib.error.HTTPError as e:
             raise Refused(e.code, self.words(e)) from None
         except (*NETWORK, ValueError) as e:
-            raise Refused(0, plain(str(e).replace(self.key, "***"))) from None
+            # Only the system's own words: the others can quote the address, an upload's among them.
+            says = str(e) if isinstance(e, OSError) else type(e).__name__
+            raise Refused(0, plain(says.replace(self.key, "***"))) from None
         finally:
             self.last = clock()
         if not isinstance(answer, dict) or "data" not in answer:
@@ -168,8 +182,8 @@ class VirusTotal:
             try:
                 return self.once(method, url, data, kind)
             except Refused as e:
-                if e.status in (401, 403):
-                    raise Stop(f"VirusTotal refused the key ({e})") from None
+                if e.status == 401:
+                    raise KeyRefused(f"VirusTotal refused the key ({e})") from None
                 again = e.status in (0, 429) or e.status >= 500
                 if again and n < tries:
                     print(f"VirusTotal: {e}; trying again", flush=True)
@@ -203,8 +217,8 @@ class VirusTotal:
             url = f"{self.base}/files"
             if len(data) > DIRECT_LIMIT:
                 # Each address works once, so every try asks for one. It is never printed.
-                url = str(self.ask("GET", f"{self.base}/files/upload_url")["data"])
-                if not self.own(url):
+                url = self.ask("GET", f"{self.base}/files/upload_url")["data"]
+                if not isinstance(url, str) or not self.own(url):
                     raise Refused(0, "the upload address isn't VirusTotal's")
             try:
                 sent = self.ask("POST", url, body, f"multipart/form-data; boundary={edge}", tries=1)["data"]
@@ -240,14 +254,19 @@ class File:
     date: str = ""
     # An earlier run's line, kept until this one has a verdict of its own.
     earlier: str = ""
+    # What went wrong with it in this run, and how often in a row.
+    failed: str = ""
+    failures: int = 0
 
     def verdict(self, stats: dict, results: dict, when: float) -> None:
         count = lambda kinds: sum(int(stats.get(k) or 0) for k in kinds)  # noqa: E731
-        self.judged, self.flagged = count(JUDGED), count(FLAGGED)
-        self.findings = sorted(
+        judged, flagged = count(JUDGED), count(FLAGGED)
+        findings = sorted(
             (str(r.get("engine_name") or engine), str(r.get("result") or r["category"]))
             for engine, r in (results or {}).items() if r.get("category") in FLAGGED)
-        self.date = datetime.fromtimestamp(when, timezone.utc).strftime("%Y-%m-%d")
+        date = datetime.fromtimestamp(when, timezone.utc).strftime("%Y-%m-%d")
+        # All or nothing: an answer read halfway is no verdict.
+        self.judged, self.flagged, self.findings, self.date = judged, flagged, findings, date
 
     @property
     def state(self) -> str:
@@ -286,7 +305,24 @@ def order(name: str) -> tuple:
 
 # ---- the notes -------------------------------------------------------------------------------
 
-SECTION = re.compile(rf"(?ms)^{re.escape(HEADING)}[ \t]*\n.*?(?=^## |\Z)")
+
+
+def find_section(body: str) -> tuple[int, int] | None:
+    """Where the section starts and ends in the notes, its last line included; None without one.
+    A heading with nothing under it is one; a section whose last line is gone stops the run, as
+    where it ends, and someone's own lines begin, can't be told."""
+    m = re.search(rf"(?m)^{re.escape(HEADING)}[ \t]*(?:\n|\Z)", body)
+    if not m:
+        return None
+    following = re.search(r"(?m)^## ", body[m.end():])
+    inside = body[m.end():][: following.start() if following else None]
+    end = re.search(rf"(?m)^{re.escape(END)}[ \t]*(?:\n|\Z)", inside)
+    if end:
+        return m.start(), m.end() + end.end()
+    if inside.strip():
+        raise Stop(f'the notes\' "{HEADING[3:]}" section has lost its last line, "{END}": put it back where the '
+                   "section ends, or delete the section, and run this again. The notes are left as they were")
+    return m.start(), m.end()
 
 
 def section(files: list[File], detail: tuple[int, int]) -> str:
@@ -308,9 +344,9 @@ def section(files: list[File], detail: tuple[int, int]) -> str:
         says = ", ".join(parts) + "."
     out = [HEADING, "",
            "[VirusTotal](https://www.virustotal.com) checks a file with about 70 antivirus engines. "
-           f"{says} Each line links the file's report, which has the current result. A few engines "
-           "flagging a new program is usually a false alarm: "
-           f"[how to check your copy and report it]({SITE}/safety.html#antivirus).", ""]
+           f"{says} Each line links the file's report, which has the current result."
+           + (" A finding can be a false alarm or a real problem: "
+              f"[check your copy and tell us]({SITE}/safety.html#antivirus)." if count["flagged"] else ""), ""]
     flagged = count["flagged"]
     rest = [f for f in files if f.state != "flagged"]
     if flagged:
@@ -318,15 +354,20 @@ def section(files: list[File], detail: tuple[int, int]) -> str:
     if rest:
         title = f"The {'other ' if flagged else ''}{len(rest)} files" if len(rest) > 1 else "The other file" if flagged else "The file"
         out += [f"<details><summary>{title}</summary>", ""] + [f.line(*detail) for f in rest] + ["", "</details>", ""]
-    return "\n".join(out)
+    return "\n".join(out + [END, ""])
 
 
 def with_section(body: str, files: list[File]) -> str:
-    """The notes with the section, before Thanks to: the one there replaced, all else kept."""
-    body = SECTION.sub("", body.replace("\r\n", "\n"))
-    m = re.search(r"(?m)^## Thanks to\b", body)
-    before, after = (body[: m.start()], body[m.start():]) if m else (body, "")
+    """The notes with the section in the place of the one there, or else before Thanks to."""
+    body = body.replace("\r\n", "\n")
+    there = find_section(body)
+    if there:
+        before, after = body[: there[0]], body[there[1]:]
+    else:
+        m = re.search(r"(?m)^## Thanks to\b", body)
+        before, after = (body[: m.start()], body[m.start():]) if m else (body, "")
     before = before.rstrip("\n") + "\n\n" if before.strip() else ""
+    after = after.lstrip("\n")
     for detail in DETAIL:
         text = before + section(files, detail) + ("\n" + after if after else "")
         if len(text) <= GITHUB_LIMIT:
@@ -337,8 +378,9 @@ def with_section(body: str, files: list[File]) -> str:
 
 def earlier_lines(body: str) -> dict[str, str]:
     """The results a run before this one wrote: SHA-256 to its line."""
-    m = SECTION.search(body.replace("\r\n", "\n"))
-    lines = m.group(0).split("\n") if m else []
+    body = body.replace("\r\n", "\n")
+    there = find_section(body)
+    lines = body[there[0]: there[1]].split("\n") if there else []
     found = (re.match(rf"- \[[^\]]+\]\({re.escape(REPORT)}([0-9a-f]{{64}})\): \d+ of [1-9]\d* engines", x) for x in lines)
     return {f.group(1): line for f, line in zip(found, lines) if f}
 
@@ -363,10 +405,20 @@ class GitHub:
 
     def release(self, tag: str) -> dict:
         url = f"{self.base}/releases/tags/{tag}"
-        return json.loads(self.tried(f"the release {tag}", lambda: github_get(url, self.token, "application/vnd.github+json")))
+        data = self.tried(f"the release {tag}", lambda: github_get(url, self.token, "application/vnd.github+json"))
+        try:
+            release = json.loads(data)
+            release["id"], release["assets"]
+        except ODD:
+            raise Stop(f"the release {tag}: GitHub's answer can't be read") from None
+        return release
 
     def download(self, name: str, url: str) -> bytes:
-        return self.tried(name, lambda: github_get(url, self.token, "application/octet-stream"))
+        try:
+            return self.tried("downloading it", lambda: github_get(url, self.token, "application/octet-stream"))
+        except Stop as e:
+            # One file's failure, not the run's.
+            raise Refused(0, str(e)) from None
 
     def write(self, ident: int, body: str) -> None:
         req = urllib.request.Request(
@@ -384,14 +436,13 @@ class GitHub:
 # ---- the run ---------------------------------------------------------------------------------
 
 
-def files_of(gh: GitHub, release: dict) -> list[File]:
-    files, earlier = [], earlier_lines(release.get("body") or "")
+def files_of(release: dict) -> list[File]:
+    """The release's files; one GitHub gives no SHA-256 for has none yet."""
+    files = []
     for a in release["assets"]:
-        if a.get("state", "uploaded") != "uploaded":
-            continue
-        digest = re.fullmatch(r"sha256:([0-9a-f]{64})", a.get("digest") or "")
-        sha256 = digest.group(1) if digest else hashlib.sha256(gh.download(a["name"], a["url"])).hexdigest()
-        files.append(File(a["name"], a["size"], a["url"], sha256, earlier=earlier.get(sha256, "")))
+        if a.get("state", "uploaded") == "uploaded":
+            digest = re.fullmatch(r"sha256:([0-9a-f]{64})", a.get("digest") or "")
+            files.append(File(a["name"], a["size"], a["url"], digest.group(1) if digest else ""))
     return sorted(files, key=lambda f: order(f.name))
 
 
@@ -406,8 +457,11 @@ def look_up(vt: VirusTotal, f: File) -> bool:
     return True
 
 
-def start(vt: VirusTotal, gh: GitHub, f: File) -> None:
+def start(vt: VirusTotal, gh: GitHub, f: File, earlier: dict[str, str]) -> None:
     """Looks a file up, and sends it when VirusTotal doesn't have it."""
+    if not f.sha256:
+        f.sha256 = hashlib.sha256(gh.download(f.name, f.url)).hexdigest()
+        f.earlier = earlier.get(f.sha256, "")
     if look_up(vt, f):
         return
     if f.size > LARGEST:
@@ -430,12 +484,18 @@ def finish(vt: VirusTotal, f: File) -> None:
         f.verdict(a["stats"], a.get("results"), a.get("date") or datetime.now(timezone.utc).timestamp())
 
 
-def run(vt: VirusTotal, gh: GitHub, tag: str) -> None:
+def run(vt: VirusTotal, gh: GitHub, tag: str) -> bool:
+    """Whether nothing failed (reports that aren't ready yet are no failure)."""
     release = gh.release(tag)
-    files = files_of(gh, release)
+    # Read before any request: a section that can't be replaced ends the run here.
+    earlier = earlier_lines(release.get("body") or "")
+    files = files_of(release)
     if not files:
         print(f"{tag} has no files: nothing to look up")
-        return
+        return True
+    for f in files:
+        f.earlier = earlier.get(f.sha256, "")
+    refused = ""
 
     def write() -> None:
         # Read again: the notes may have been edited while the analyses ran.
@@ -446,27 +506,39 @@ def run(vt: VirusTotal, gh: GitHub, tag: str) -> None:
             gh.write(now["id"], new)
 
     def each(todo: list[File], step) -> bool:
-        """step(file) for each one; False when no request is left."""
+        """step(file) for each one, whatever happens to another; False when no request can follow."""
+        nonlocal refused
         for f in todo:
             try:
                 step(f)
+                f.failed, f.failures = "", 0
             except OutOfRequests as e:
                 warn(f"No more requests to VirusTotal in this run: {e}")
                 return False
-            except Refused as e:
-                warn(f"{f.name}: {e}")
+            except KeyRefused as e:
+                refused = str(e)
+                return False
+            except (Refused, *ODD) as e:
+                f.failed = str(e) if isinstance(e, Refused) else "an answer that can't be read"
+                f.failures += 1
+                warn(f"{f.name}: {f.failed}")
             print(f.line(3, 60).replace(REPORT, ""), flush=True)
         return True
 
-    more = each(files, lambda f: start(vt, gh, f))
+    more = each(files, lambda f: start(vt, gh, f, earlier))
+    if refused and not any(f.known for f in files):
+        raise Stop(f"{refused}: the notes are left as they were")
     pending = [f for f in files if f.known and f.judged is None]
     if pending and more:
-        write()
+        try:
+            write()
+        except Stop as e:
+            warn(f"{e}; tried again at the end")
     while pending and more:
         # The analyses take minutes: a look at each at most once a minute.
         begun = clock()
         more = each(pending, lambda f: finish(vt, f))
-        pending = [f for f in pending if f.judged is None]
+        pending = [f for f in pending if f.judged is None and f.failures < TRIES]
         if pending and more:
             try:
                 vt.wait(max(0.0, begun + 60 - clock()))
@@ -479,6 +551,11 @@ def run(vt: VirusTotal, gh: GitHub, tag: str) -> None:
         warn(f"{len(missing)} of {len(files)} files have no finished VirusTotal report: {', '.join(missing)}. "
              f"Run the VirusTotal workflow again for {tag}.")
     print(f"{release.get('html_url', tag)}: {len(files) - len(missing)} of {len(files)} reports")
+    failed = [f"{f.name} ({f.failed})" for f in files if f.failed]
+    if refused or failed:
+        problem = "; ".join(([refused] if refused else []) + failed)
+        print(f"::error::The notes have what is known, but something failed: {problem}", file=sys.stderr, flush=True)
+    return not refused and not failed
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -510,11 +587,10 @@ def main(argv: list[str] | None = None) -> int:
         if not token:
             raise Stop("GH_TOKEN isn't set: the release's notes can't be written")
         gh = GitHub(os.environ.get("GITHUB_API_URL") or "https://api.github.com", a.repo, token)
-        run(VirusTotal(key, base, a.pause, a.requests, a.minutes), gh, a.tag)
+        return 0 if run(VirusTotal(key, base, a.pause, a.requests, a.minutes), gh, a.tag) else 1
     except Stop as e:
-        print(f"::error::{e}" if os.environ.get("GITHUB_ACTIONS") else f"error: {e}", file=sys.stderr, flush=True)
+        print(f"::error::{e}", file=sys.stderr, flush=True)
         return 1
-    return 0
 
 
 if __name__ == "__main__":

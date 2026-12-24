@@ -78,9 +78,12 @@ winget, AUR or any other package.
 4. The published release starts `.github/workflows/virustotal.yml`
    ([`tools/release/virustotal.py`](tools/release/virustotal.py)): it sends each file VirusTotal
    doesn't have yet, and writes the notes' "VirusTotal reports" section, one linked line per file.
+   Lines above and below it are kept; its last line, "End of the VirusTotal reports.", stays, as
+   that is how the next run knows where it ends.
    It takes about an hour at the free service's 4 requests a minute, and starts again when the
-   Android app's files join the release. Without the `VIRUSTOTAL_API_KEY` secret it says so and
-   changes nothing. Files it lists as "not ready yet" or "not sent to VirusTotal yet": run it again,
+   Android app's files join the release. Its key is the secret `VIRUSTOTAL_API_KEY` of
+   the GitHub environment `virustotal`, which must be limited to the branch `main`; while there is
+   no key, it says so and changes nothing. Files it lists as "not ready yet" or "not sent to VirusTotal yet": run it again,
    `gh workflow run virustotal.yml -f tag=vX.Y.Z`; it goes on where it stopped. Read the findings
    it lists, and report false alarms to their makers
    ([the makers' pages](https://misterdownloadmanager.com/safety.html#antivirus)).
