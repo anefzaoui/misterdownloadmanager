@@ -304,13 +304,9 @@ mod tests {
         .await
     }
 
-    /// A port nobody listens on, held so that nothing else takes it.
-    fn closed_port() -> (tokio::net::TcpSocket, SocketAddr) {
-        let s = tokio::net::TcpSocket::new_v4().unwrap();
-        s.bind((Ipv4Addr::LOCALHOST, 0).into()).unwrap();
-        let at = s.local_addr().unwrap();
-        (s, at)
-    }
+    /// A port nobody listens on, and which the system never hands out to a program. Not a port
+    /// bound without listening: a Mac answers nothing there, where the others refuse.
+    const CLOSED: SocketAddr = SocketAddr::new(std::net::IpAddr::V4(Ipv4Addr::LOCALHOST), 1);
 
     /// #1769: no peers found, peers that refuse and peers that never answer each read
     /// differently in the log, while the lookup waits and at its end, and no line names the
@@ -323,7 +319,7 @@ mod tests {
         let hash = "0123456789abcdef0123456789abcdef01234567";
         let good = empty_tracker().await;
         let bad = server(|s| async move { drop(s) }).await;
-        let (_held, refusing) = closed_port();
+        let refusing = CLOSED;
         let silent = silent_peer().await;
         // Given straight to the engine, as MDM leaves trackers on this computer out; its one
         // tracker that answers keeps each lookup waiting once its peers have all failed.
