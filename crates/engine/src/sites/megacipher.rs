@@ -3,9 +3,12 @@
 //! (several connections, a resume); a check value in the link's key says whether the whole file,
 //! decrypted, is the one its owner uploaded.
 //!
-//! From MEGA's published description of its format. A file's key is 32 bytes: the AES key XORed
-//! with the other half, then that half: 8 bytes that start every counter block, and the 8 bytes of
-//! the check value.
+//! A file's key is 32 bytes: the AES key XORed with the other half, then that half: 8 bytes that
+//! start every counter block, and the 8 bytes of the check value. MEGA's Security White Paper
+//! (2nd edition, 2020, sections 4 and 5) describes this layout, how the chunks' check values
+//! become one, the names' AES-CBC and the keys' AES-ECB. Not in it, and to be seen against a real
+//! link: the counter blocks as written here (it says AES-CCM), the start of each chunk's check,
+//! how chunks grow, the names' IV of zeros.
 
 use std::io::{self, Read};
 use std::path::Path;

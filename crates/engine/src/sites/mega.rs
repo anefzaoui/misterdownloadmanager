@@ -38,7 +38,8 @@ pub(crate) const NAME: &str = "MEGA";
 const HOSTS: &[&str] = &["mega.nz", "mega.co.nz", "mega.app"];
 /// Its API's host.
 const API: &str = "g.api.mega.co.nz";
-/// The most connections one file gets: as many as MEGA's own programs open.
+/// The most connections one file gets, MDM's own choice: enough to fill an ordinary line, few
+/// enough to be a modest visitor on servers that serve it for free.
 pub(crate) const CONNECTIONS: u32 = 6;
 /// The most of an API answer read: a file's is under a kilobyte, a folder's has every item in it.
 const ANSWER_MAX: usize = 64 << 20;

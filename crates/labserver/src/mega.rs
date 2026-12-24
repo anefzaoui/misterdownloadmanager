@@ -1,9 +1,9 @@
 //! A fake MEGA for the engine's tests (#2740), on MEGA's host names (`HOSTS`, resolved to the lab
 //! server by the tests): the API that says a file's size, encrypted name and storage address, the
 //! list of a shared folder, and a storage server that takes the part wanted at the address's end
-//! (`/dl/<token>/<from>-<to>`) and answers 200 with it, encrypted. Written from the published
-//! description of the format with this crate's own cipher library (AWS-LC, not the engine's), so
-//! that the two check each other.
+//! (`/dl/<token>/<from>-<to>`) and answers 200 with it, encrypted. It encrypts with
+//! this crate's own cipher library (AWS-LC, not the engine's), so the two check each other's
+//! cipher. The protocol itself is what the engine expects: only a real link can prove that.
 //!
 //! A file's id says what it is: its size, padded with `-` to 7, then a letter ([`file`]).
 
