@@ -38,7 +38,7 @@ A peer you add yourself (a torrent's **Peers** tab → **Add peers...**) is conn
 
 ## Blocking addresses
 
-**Block the addresses in this list** takes the address of a public IP blocklist, in the P2P (PeerGuardian) or eMule `.dat` format, plain or gzipped. MDM downloads it with its own downloader (your Proxy / Socks settings apply), checks it, and fetches it again every 7 days. Peers in it are refused, and a tracker or a web seed at an address in it isn't asked. A list MDM can't read is left out, and the last good one stays. A new list, or one fetched again, applies at once, to the torrents running too: a peer in it is let go, and one that is no longer in it can be asked again.
+**Block the addresses in this list** takes the address of a public IP blocklist, in the P2P (PeerGuardian) or eMule `.dat` format, plain or gzipped. MDM downloads it with its own downloader (your Proxy / Socks settings apply), checks it, and fetches it again every 7 days. Peers in it are refused, and a tracker or a web seed at an address in it isn't asked. The torrent's **Trackers** tab then says **On your blocklist, not asked** beside the tracker, and its **Peers** tab beside a web seed given by name. A UDP tracker given by name isn't asked either, but the tab doesn't mark it. A list MDM can't read is left out, and the last good one stays. A new list, or one fetched again, applies at once, to the torrents running too: a peer in it is let go, and one that is no longer in it can be asked again.
 
 Two limits: when a web proxy looks up a tracker's name for MDM, MDM doesn't see the address behind the name, so the list can't hold for that tracker; and your proxy itself is used wherever it is.
 

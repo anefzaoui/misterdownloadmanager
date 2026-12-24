@@ -183,7 +183,11 @@ impl Resolve for Guard {
                 found.into_iter().filter(|a| any || judge(a.ip())).collect();
             let on_internet = !kept.is_empty();
             kept.retain(|a| any || !refused.refuses(a.ip()));
-            if on_internet && kept.is_empty() {
+            let blocked = on_internet && kept.is_empty();
+            if !any {
+                refused.looked_up(&host, blocked);
+            }
+            if blocked {
                 return Err(format!("{host} leads only to addresses on the blocklist").into());
             }
             if kept.is_empty() {
@@ -444,7 +448,13 @@ mod tests {
                 .contains("on the blocklist")
         );
         assert_eq!(asked("both.example").await.unwrap(), [fine]);
+        // Said of the first in the Trackers tab, and of an address in the list; until it changes.
+        let kept = |url: &str| guard.refused.keeps_from(&url.parse().unwrap());
+        assert!(kept("https://Blocked.example/announce"));
+        assert!(kept("http://203.0.114.9/announce") && kept("udp://203.0.114.9:80"));
+        assert!(!kept("https://both.example/announce") && !kept("udp://8.8.8.8:80"));
         assert_eq!(asked("proxy.example").await.unwrap(), [blocked]);
+        assert!(!kept("http://proxy.example/"));
 
         let tracker = Stub::start(|_| redirect("http://203.0.114.7/announce")).await;
         let c = guard

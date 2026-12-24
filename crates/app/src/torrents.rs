@@ -2703,6 +2703,8 @@ pub struct Details {
     /// Its web seeds (#2155), while it runs.
     pub web_seeds: Vec<mdm_torrent::WebSeed>,
     pub trackers: Vec<String>,
+    /// Those of its trackers and web seeds the blocklist keeps from being asked (#2738).
+    pub blocked: Vec<String>,
     pub pieces: Vec<bool>,
     pub stats: Option<mdm_torrent::Stats>,
 }
@@ -3013,6 +3015,7 @@ impl Run {
                 peers: Vec::new(),
                 web_seeds: Vec::new(),
                 trackers: Vec::new(),
+                blocked: Vec::new(),
                 pieces: Vec::new(),
                 stats: None,
             })
@@ -3045,11 +3048,28 @@ pub fn encrypted_text(encrypted: bool) -> &'static str {
     }
 }
 
+/// Said of a tracker or web seed whose address is in the blocklist (#2738).
+pub fn blocked_text() -> &'static str {
+    // i18n: a torrent's Trackers and Peers tabs: this tracker or web seed is at an address in the person's blocklist (Torrent settings), so MDM doesn't contact it
+    crate::i18n::t("On your blocklist, not asked")
+}
+
+/// A tracker's row in the desktop's Trackers tab: its address, and that it isn't asked.
+pub fn tracker_text(url: &str, blocked: bool) -> String {
+    if blocked {
+        format!("{} ({})", crate::i18n::ltr(url), blocked_text())
+    } else {
+        url.to_owned()
+    }
+}
+
 /// What a web seed (#2155) is doing, for its row in a torrent's Peers tab (where a peer's
 /// program is): in use, fetching now, or dropped (a piece that failed its check, a server that
-/// kept failing).
-pub fn web_seed_text(w: &mdm_torrent::WebSeed) -> &'static str {
-    if w.error.is_some() {
+/// kept failing); or the blocklist keeps it from being asked (`blocked`).
+pub fn web_seed_text(w: &mdm_torrent::WebSeed, blocked: bool) -> &'static str {
+    if blocked {
+        blocked_text()
+    } else if w.error.is_some() {
         // i18n: a torrent's Peers tab: a web seed (a web server with the torrent's files) MDM stopped using: it sent bad data or kept failing
         crate::i18n::t("Web seed, dropped")
     } else if w.busy {
@@ -3069,7 +3089,15 @@ pub fn details_of(t: &Torrents, hash: &str) -> Option<Details> {
     let done = stats.file_done.clone();
     let (entries, chosen, piece_length) = t.seen_files(hash).unwrap_or_default();
     let swarm = t.seen_swarm(hash);
+    let blocked = swarm
+        .trackers
+        .iter()
+        .chain(swarm.web_seeds.iter().map(|w| &w.url))
+        .filter(|url| t.on_blocklist(url))
+        .cloned()
+        .collect();
     Some(Details {
+        blocked,
         files: entries
             .into_iter()
             .enumerate()
@@ -3142,6 +3170,7 @@ fn kept_details_from(
         peers: Vec::new(),
         web_seeds: Vec::new(),
         trackers: mdm_torrent::trackers::listed(bytes),
+        blocked: Vec::new(),
         pieces,
         stats: None,
     })

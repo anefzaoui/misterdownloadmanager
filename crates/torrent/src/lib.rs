@@ -2328,6 +2328,12 @@ impl Torrents {
         });
     }
 
+    /// Whether the blocklist keeps the tracker or web seed at `url` from being asked, as far as
+    /// is known (a UDP tracker given by name: not known).
+    pub fn on_blocklist(&self, url: &str) -> bool {
+        url::Url::parse(url).is_ok_and(|u| self.refused.keeps_from(&u))
+    }
+
     /// The addresses that kept sending bad pieces, banned until the session stops or
     /// [`Torrents::lift_auto_banned`]; oldest first.
     pub fn auto_banned(&self) -> Vec<IpAddr> {

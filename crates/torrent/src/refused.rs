@@ -9,7 +9,7 @@
 //! so one bad piece bans nobody: it takes [`BAD_PIECES`], and more than one in [`GOOD_PER_BAD`]
 //! of what the address sent since the first.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::net::IpAddr;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -117,9 +117,45 @@ pub(crate) struct Refused {
     /// A list is being read ([`Refused::follow`]).
     reading: AtomicBool,
     bad: RwLock<Bad>,
+    /// The names of trackers and web seeds that led only to the list's addresses when they were
+    /// last looked up.
+    names: Mutex<HashSet<String>>,
 }
 
 impl Refused {
+    /// Whether `ip` is in the list (not one banned by itself).
+    pub(crate) fn listed(&self, ip: IpAddr) -> bool {
+        self.ranges.read().unwrap().contains(ip.to_canonical())
+    }
+
+    /// `name` was looked up: whether it leads only to the list's addresses, so isn't asked.
+    pub(crate) fn looked_up(&self, name: &str, not_asked: bool) {
+        let mut names = self.names.lock().unwrap();
+        if !not_asked {
+            names.remove(name);
+        } else if names.len() < MOST {
+            names.insert(name.to_owned());
+        }
+    }
+
+    /// Whether the list keeps the tracker or web seed at `url` from being asked, as far as is
+    /// known: its address, or what its name led to when a web tracker or seed was last asked.
+    pub(crate) fn keeps_from(&self, url: &url::Url) -> bool {
+        match url.host() {
+            Some(url::Host::Ipv4(ip)) => self.listed(ip.into()),
+            Some(url::Host::Ipv6(ip)) => self.listed(ip.into()),
+            // A `udp://` address's host may be an address as written.
+            Some(url::Host::Domain(name)) => match name.parse() {
+                Ok(ip) => self.listed(ip),
+                Err(_) => {
+                    let name = name.to_ascii_lowercase();
+                    self.names.lock().unwrap().contains(&name)
+                }
+            },
+            None => false,
+        }
+    }
+
     /// Whether the session doesn't talk to `ip`. Asked for each connection: never waits long.
     pub(crate) fn refuses(&self, ip: IpAddr) -> bool {
         let ip = ip.to_canonical();
@@ -154,6 +190,8 @@ impl Refused {
         };
         *self.ranges.write().unwrap() = ranges;
         *self.read.lock().unwrap() = now;
+        // Said of the list before.
+        self.names.lock().unwrap().clear();
         true
     }
 
@@ -313,8 +351,12 @@ mod tests {
         assert!(!refused.follow(Some(&list)));
         assert!(refused.refuses(ip("5.6.7.8")));
 
+        refused.looked_up("tracker.example", true);
+        let url = "https://tracker.example/announce".parse().unwrap();
+        assert!(refused.keeps_from(&url));
         assert!(refused.follow(None));
         assert!(!refused.refuses(ip("5.6.7.8")));
+        assert!(!refused.keeps_from(&url), "said of the list before");
     }
 
     /// Bad pieces ban at the third, once, and only that address; the ban is told of once, and
