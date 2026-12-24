@@ -449,6 +449,9 @@ pub struct Progress {
     /// its Trackers tab, to report.
     pending_peer: Option<Action>,
     show_complete: bool,
+    /// The user ticked or unticked it in this window: it stays as they left it
+    /// ([`Self::follow_complete`]).
+    complete_picked: bool,
     /// What its sharing does, or will once it finishes (the General tab says so, #2577;
     /// `torrents::sharing_row`).
     pub sharing: String,
@@ -604,6 +607,7 @@ impl Progress {
             files_tab: Default::default(),
             pending_peer: None,
             show_complete,
+            complete_picked: false,
             sharing: String::new(),
             host: None,
             kept: Default::default(),
@@ -1758,6 +1762,22 @@ impl Progress {
         self.show_complete
     }
 
+    /// "Show download complete dialog" ticked or unticked in this window: this file's own from
+    /// now on.
+    pub(crate) fn pick_complete(&mut self, on: bool) {
+        self.show_complete = on;
+        self.complete_picked = true;
+    }
+
+    /// `setting`: Options' "Show download complete dialog" now. A window left as it opened goes
+    /// with it ("Don't show this dialog again" in one download's window is for those still
+    /// running too); one where the user chose, the tick or what to do instead, keeps its own.
+    pub fn follow_complete(&mut self, setting: bool) {
+        if !(self.complete_picked || self.hang_up || self.exit || self.turn_off_on) {
+            self.show_complete = setting;
+        }
+    }
+
     /// Options on completion's other settings, when they apply (the complete dialog is off).
     pub fn when_done(&self) -> Option<crate::queue::WhenDone> {
         (!self.show_complete).then(|| crate::queue::WhenDone {
@@ -1806,13 +1826,17 @@ impl Progress {
             "save-to-path",
         );
         self.texts.keep(ui, "save-to-path");
+        let mut show = self.show_complete;
         winui::checkbox(
             ui,
             o + vec2(33.0, 55.0),
-            &mut self.show_complete,
+            &mut show,
             "Show download complete dialog",
             true,
         );
+        if show != self.show_complete {
+            self.pick_complete(show);
+        }
         winui::etched_h(&p, o.x + 33.0, o.y + 74.0, 474.0);
         text(
             &p,
