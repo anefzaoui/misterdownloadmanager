@@ -1354,15 +1354,18 @@ mod tests {
             state,
             part,
             d.join("film.f137.mp4"),
+            d.join("film.f251.webm.mdm.pieces").join("000004"),
+            d.join("film.f251.webm.mdm.pieces").join("list"),
             d.join("film.mp4"),
             d.join("binned.pdf"),
             d.join("z.zip"),
         ];
         for f in &ours {
+            std::fs::create_dir_all(f.parent().unwrap()).unwrap();
             std::fs::write(f, b"downloaded").unwrap();
         }
-        let left = d.join("film.f137.mp4");
-        let later: Later = Box::new(move |_| vec![left.clone()]);
+        let left = ours[3..6].to_vec();
+        let later: Later = Box::new(move |_| left.clone());
         let batch = vec![
             doomed(&d.join("a.zip"), true),
             doomed(&d.join("half.iso"), false),
@@ -1454,7 +1457,7 @@ mod tests {
     /// record.
     #[test]
     fn wherever_mdm_ends_the_next_start_deletes_the_rest() {
-        for cut in 0..=7 {
+        for cut in 0..=9 {
             let (_dir, d, records) = folders();
             std::fs::write(d.join("film.txt"), b"the person's").unwrap();
             let (batch, _) = several(&d);
