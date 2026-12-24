@@ -3234,7 +3234,7 @@ fn supervise(
         let kept_back = p.helper.as_ref().and_then(|h| h.kept_back());
         let last = match kept_back.filter(|_| refused_ytdlp(&last)) {
             Some(why) => {
-                tracing::info!("yt-dlp was refused too ({last})");
+                tracing::info!("yt-dlp was refused too");
                 why.to_owned()
             }
             None => last,
@@ -5897,6 +5897,7 @@ mod tests {
                 .is_none()
                 .then(|| crate::streams::Engine {
                     handle: rt.handle().clone(),
+                    named_over_https: false,
                     opts: mdm_engine::Options::default(),
                 });
         let job = VideoJob::start(

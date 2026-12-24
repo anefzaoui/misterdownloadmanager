@@ -5,16 +5,29 @@ use mdm_engine::ruleheaders::{RuleHeaders, Ruled};
 use mdm_ipc::siterules::{self, Applied, SiteRule};
 use reqwest::header::{HeaderName, HeaderValue, USER_AGENT};
 
+/// Whether any of `named_by`, the addresses that named a download's own (its page, its Referer, a
+/// player's Origin), is HTTPS: a rule's sign-in then doesn't go to a plain HTTP address unless its
+/// box says so.
+pub fn over_https<'a>(named_by: impl IntoIterator<Item = Option<&'a str>>) -> bool {
+    let https = |a: &str| {
+        a.trim()
+            .get(..8)
+            .is_some_and(|s| s.eq_ignore_ascii_case("https://"))
+    };
+    named_by.into_iter().flatten().any(https)
+}
+
 /// What `rules` add to a download's requests; None when none of them sets a header or a
-/// User-Agent.
-pub fn rule_headers(rules: &[SiteRule]) -> Option<RuleHeaders> {
+/// User-Agent. `named_over_https`: what named the download's address was HTTPS ([`over_https`]).
+pub fn rule_headers(rules: &[SiteRule], named_over_https: bool) -> Option<RuleHeaders> {
     let rules: Vec<SiteRule> = rules
         .iter()
         .filter(|r| !r.headers.is_empty() || !r.user_agent.trim().is_empty())
         .cloned()
         .collect();
-    (!rules.is_empty())
-        .then(|| RuleHeaders::new(move |url| headers_of(&siterules::for_url(&rules, &[], url))))
+    let any = !rules.is_empty();
+    let at = move |url: &url::Url| headers_of(&siterules::for_url(&rules, &[], url));
+    any.then(|| RuleHeaders::new(at, named_over_https))
 }
 
 /// The headers `site`, what the rules give an address, adds to a request there: a rule's own
@@ -53,6 +66,17 @@ mod tests {
     use super::*;
 
     #[test]
+    fn what_named_an_address_over_https() {
+        assert!(over_https([None, Some("HTTPS://a.test/")]));
+        assert!(over_https([Some("http://a.test/"), Some("https://b.test")]));
+        assert!(!over_https([
+            None,
+            Some("http://a.test/https://"),
+            Some("")
+        ]));
+    }
+
+    #[test]
     fn a_rules_user_agent_comes_before_one_among_its_headers() {
         let rule = |site: &str, agent: &str| SiteRule {
             site: site.into(),
@@ -64,11 +88,11 @@ mod tests {
             ],
             ..SiteRule::default()
         };
-        let rules = rule_headers(&[rule("a.test", "Rule/1"), rule("b.test", "")]).unwrap();
+        let rules = rule_headers(&[rule("a.test", "Rule/1"), rule("b.test", "")], false).unwrap();
         let agent = |u: &str| rules.agent_at(&u.parse().unwrap());
         assert_eq!(agent("http://a.test/f").unwrap(), "Rule/1");
         assert_eq!(agent("http://b.test/f").unwrap(), "Header/1");
         assert_eq!(agent("http://c.test/f"), None);
-        assert!(rule_headers(&[SiteRule::default()]).is_none());
+        assert!(rule_headers(&[SiteRule::default()], false).is_none());
     }
 }

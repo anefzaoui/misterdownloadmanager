@@ -968,6 +968,7 @@ fn part_checks(me: &Path) {
     let lab = rt.block_on(LabServer::start(Config::default())).unwrap();
     let engine = |limit: Option<u64>| mdm_tools::streams::Engine {
         handle: rt.handle().clone(),
+        named_over_https: false,
         opts: mdm_engine::Options {
             max_connections: 4,
             retry_delay: Duration::from_millis(50),
@@ -2249,6 +2250,7 @@ fn thumbnail_only_checks(me: &Path) {
             },
             Some(mdm_tools::streams::Engine {
                 handle: rt.handle().clone(),
+                named_over_https: false,
                 opts: Default::default(),
             }),
         )
@@ -2802,6 +2804,7 @@ fn start_stage_checks(me: &Path) {
             preloaded,
             Some(mdm_tools::streams::Engine {
                 handle: rt.handle().clone(),
+                named_over_https: false,
                 opts: Default::default(),
             }),
             None,
@@ -2893,6 +2896,7 @@ fn engine_checks(me: &Path) {
     let lab = rt.block_on(LabServer::start(Config::default())).unwrap();
     let engine = |connections: u32| mdm_tools::streams::Engine {
         handle: rt.handle().clone(),
+        named_over_https: false,
         opts: mdm_engine::Options {
             max_connections: connections,
             retry_delay: Duration::from_millis(50),
@@ -3245,6 +3249,7 @@ impl TwoStreams {
             &Subs::default(),
             Some(mdm_tools::streams::Engine {
                 handle: rt.handle().clone(),
+                named_over_https: false,
                 opts: mdm_engine::Options {
                     retry_delay: Duration::from_millis(50),
                     ..Default::default()
@@ -3535,6 +3540,7 @@ fn recording_checks(me: &Path) {
     let rt = tokio::runtime::Runtime::new().unwrap();
     let engine = || mdm_tools::streams::Engine {
         handle: rt.handle().clone(),
+        named_over_https: false,
         opts: mdm_engine::Options::default(),
     };
     const LIVE: &str = r#"{"id": "live", "title": "Live", "is_live": true, "ext": "mp4",
@@ -4381,6 +4387,7 @@ fn live_ends_checks(me: &Path) {
     let rt = tokio::runtime::Runtime::new().unwrap();
     let engine = || mdm_tools::streams::Engine {
         handle: rt.handle().clone(),
+        named_over_https: false,
         opts: mdm_engine::Options::default(),
     };
     const LIVE: &str = r#"{"id": "live", "title": "Live", "is_live": true, "ext": "mp4",
@@ -5058,6 +5065,7 @@ fn long_name_checks(me: &Path) {
     let lab = rt.block_on(LabServer::start(Config::default())).unwrap();
     let engine = mdm_tools::streams::Engine {
         handle: rt.handle().clone(),
+        named_over_https: false,
         opts: mdm_engine::Options {
             max_connections: 2,
             retry_delay: Duration::from_millis(50),
@@ -5445,6 +5453,7 @@ fn bot_check_alone(me: &Path) {
         .unwrap();
     let engine = |connections: u32| mdm_tools::streams::Engine {
         handle: rt.handle().clone(),
+        named_over_https: false,
         opts: mdm_engine::Options {
             max_connections: connections,
             retry_delay: Duration::from_millis(50),
@@ -5641,7 +5650,7 @@ fn bot_check_checks(
                 panic!("{what}, {mode}: {:?}: {:?}", p.state, log_of(&p));
             };
             assert_eq!(
-                e.contains("Send the sign-in to http addresses too"),
+                e.contains("Send Cookie and Authorization on to unprotected (http) addresses"),
                 names_the_box,
                 "{what}, {mode}: {e}"
             );
@@ -5911,6 +5920,7 @@ fn live_checks(me: &Path) {
         &Subs::default(),
         Some(mdm_tools::streams::Engine {
             handle: rt.handle().clone(),
+            named_over_https: false,
             opts: Default::default(),
         }),
     )

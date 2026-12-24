@@ -755,6 +755,8 @@ mod imp {
             // The download's cookie jar (#1540): the Cookie these headers carry for `url` is
             // given to it, and its own header for `url` goes in its place.
             if let Some(jar) = &b.jar {
+                // For the requests after this one, which start at the last address.
+                jar.note(&url);
                 jar.ready(&url, &mut sent, true);
             }
             sent.insert(header::USER_AGENT, b.agent.clone());
@@ -786,7 +788,7 @@ mod imp {
                 jar.take(resp.headers(), &url);
             }
             if let Some(rules) = &rules {
-                rules.answered(resp.status(), kept_back);
+                rules.answered(resp.status(), resp.headers(), kept_back);
             }
             if resp.status().is_redirection()
                 && let Some(next) = resp

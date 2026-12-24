@@ -15,7 +15,7 @@ async fn lab() -> LabServer {
 /// Every kind of header, for requests to `site`'s port on any scheme.
 fn rule_for(site: &LabServer) -> RuleHeaders {
     let port = site.addr().port();
-    RuleHeaders::new(move |url| {
+    let at = move |url: &url::Url| {
         let mut h = HeaderMap::new();
         if url.port() == Some(port) {
             for (name, value) in [
@@ -29,7 +29,8 @@ fn rule_for(site: &LabServer) -> RuleHeaders {
             }
         }
         h
-    })
+    };
+    RuleHeaders::new(at, false)
 }
 
 fn opts(rules: RuleHeaders) -> Options {
@@ -116,7 +117,7 @@ async fn each_request_carries_the_headers_of_its_own_address() {
 /// A download that leads to an http address: from an https one, the rule's sign-in goes there only
 /// by the user's choice, and a refusal without it is told as that; from an http one, always. On
 /// MDM's own connection and the browser-like one, and for a download whose address was named
-/// over https (`RuleHeaders::after_https`).
+/// over https (`RuleHeaders::new`).
 #[tokio::test]
 async fn the_choice_about_http_addresses() {
     use mdm_engine::ruleheaders::Ruled;
@@ -142,7 +143,7 @@ async fn the_choice_about_http_addresses() {
                     _ => first.url(&format!("/logged/redirect?to={}", enc(&file))),
                 };
                 let port = last.addr().port();
-                let rules = RuleHeaders::new(move |url| {
+                let at = move |url: &url::Url| {
                     let mut out = Ruled::default();
                     if url.port() == Some(port) {
                         for (name, value) in [(COOKIE, "rule=1"), (AUTHORIZATION, "Bearer rule")] {
@@ -154,8 +155,8 @@ async fn the_choice_about_http_addresses() {
                         }
                     }
                     out
-                })
-                .after_https(from == "named over https");
+                };
+                let rules = RuleHeaders::new(at, from == "named over https");
                 let options = Options {
                     browser_first: *browser_first,
                     extra_roots: first.ca_der().into_iter().collect(),
@@ -192,14 +193,14 @@ async fn the_choice_about_http_addresses() {
 
 /// A plain address that refuses programs, reached from an https one with the rule's sign-in kept
 /// back: the refusal isn't the sign-in's until the browser-like connection was tried too. It gets
-/// the file where no sign-in is wanted; where one is, or in a build without that connection, the
-/// refusal is told as the sign-in's.
+/// the file where no sign-in is wanted; where one is, the refusal is told as the sign-in's. A bot
+/// check that lets nothing through stays a bot check: ticking the box needn't help there.
 #[tokio::test]
 async fn a_refusal_of_programs_is_tried_as_a_browser_before_the_choice_is_named() {
     let browser_like = mdm_engine::browserlike::AVAILABLE;
     for (check, through, kept_back) in [
-        ("browser_only=1", browser_like, true),
-        ("browser_only=1&require_cookie=rule", false, true),
+        ("browser_only=1", browser_like, false),
+        ("browser_only=1&require_cookie=rule", false, browser_like),
         // 412 is no sign-in's refusal.
         ("refuse_programs=412", browser_like, false),
     ] {
@@ -233,6 +234,11 @@ async fn a_refusal_of_programs_is_tried_as_a_browser_before_the_choice_is_named(
                     kept_back,
                     "{check}: {e}"
                 );
+                assert_eq!(
+                    matches!(e, mdm_engine::Error::BotCheck),
+                    check.starts_with("browser_only") && !browser_like,
+                    "{check}: {e}"
+                );
             }
         }
         last.settled().await;
@@ -241,6 +247,60 @@ async fn a_refusal_of_programs_is_tried_as_a_browser_before_the_choice_is_named(
             assert!(!cookie && !login, "{check}: {e:?}");
         }
     }
+}
+
+/// http, then https, then http, on the connection a browser makes: each part of the file is asked
+/// at its last address, and so is the rest after a stop. The rule's sign-in stays behind for all
+/// of them, as it does for the request that came the whole way.
+#[tokio::test]
+async fn the_way_through_https_is_remembered() {
+    if !mdm_engine::browserlike::AVAILABLE {
+        return;
+    }
+    let (first, ruled) = (lab().await, lab().await);
+    let secure = LabServer::start(Config {
+        tls: true,
+        ..Config::default()
+    })
+    .await
+    .unwrap();
+    let file = ruled.url("/gen/6M/f.bin?seed=3&rate=1M");
+    let down = secure.url(&format!("/logged/redirect?to={}", enc(&file)));
+    let url = first.url(&format!("/logged/redirect?to={}", enc(&down)));
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("f.bin");
+    let options = || Options {
+        browser_first: true,
+        extra_roots: vec![secure.ca_der().unwrap()],
+        ..opts(rule_for(&ruled))
+    };
+    let dl = Download::start(
+        Request {
+            url: url.parse().unwrap(),
+            headers: HeaderMap::new(),
+            dest: Destination::File(path.clone()),
+        },
+        options(),
+    );
+    tokio::time::timeout(Duration::from_secs(20), async {
+        while dl.snapshot().downloaded < 1 << 20 {
+            // sleep-ok: a poll interval
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("some of it arrived");
+    dl.cancel();
+    let _ = dl.wait().await;
+    all_carried(&ruled, [true, true, true, false, false], "before the stop").await;
+    ruled.clear_log();
+    let state = mdm_engine::state::state_path(&path);
+    Download::resume(state, HeaderMap::new(), options())
+        .unwrap()
+        .wait()
+        .await
+        .expect("resumed");
+    all_carried(&ruled, [true, true, true, false, false], "after it").await;
 }
 
 /// A link that expires while it downloads is renewed from the address it came from, and a
@@ -432,7 +492,7 @@ async fn the_connection_of_other_parts() {
     let own = HeaderMap::new();
     let c = mdm_engine::browserlike::Connection::new(&o, &url, &own).unwrap();
     let answer = c
-        .get(url, own, RuleHeaders::new(site), &Default::default())
+        .get(url, own, RuleHeaders::new(site, false), &Default::default())
         .await
         .unwrap();
     assert_eq!(answer.status, 200);
@@ -496,7 +556,7 @@ async fn the_connection_of_other_parts_follows_the_engines_rule() {
     let own = HeaderMap::new();
     let c = mdm_engine::browserlike::Connection::new(&o, &url, &own).unwrap();
     let answer = c
-        .get(url, own, RuleHeaders::new(site), &Default::default())
+        .get(url, own, RuleHeaders::new(site, false), &Default::default())
         .await
         .unwrap();
     assert_eq!(answer.status, 200);

@@ -2747,6 +2747,18 @@ fn extra_trackers_note(added: Option<usize>) -> Option<String> {
     }
 }
 
+/// Whether an HTTPS page named a download's address, by the browser's request for it (`context`)
+/// or by what its `row` of the list keeps.
+fn named_over_https(context: &ipc::Command, row: Option<&Item>) -> bool {
+    mdm_tools::ruleheaders::over_https([
+        context.page_url.as_deref(),
+        context.referer.as_deref(),
+        context.origin.as_deref(),
+        row.and_then(|i| i.page.as_deref()),
+        row.and_then(|i| i.referer.as_deref()),
+    ])
+}
+
 /// The Referer a browser would send for `url` from page `referrer` (its default policy,
 /// strict-origin-when-cross-origin): the whole address on the same site, only the site's origin
 /// to another, nothing from https to http.
@@ -3854,6 +3866,10 @@ impl App {
             wake: Default::default(),
             commands,
         }
+    }
+
+    fn listed(&self, id: u64) -> Option<&Item> {
+        self.items.iter().find(|i| i.id == id)
     }
 
     fn item(&mut self, id: u64) -> Option<&mut Item> {
@@ -6862,6 +6878,7 @@ impl App {
                 .map(|url| crate::transfer::Imported {
                     url: url.clone(),
                     referer: cmd.referer.clone(),
+                    page: cmd.page_url.clone(),
                     cookies: page_data_for(url, cmd.referer.as_deref(), cmd.cookies.as_deref()),
                     user_agent: cmd.user_agent.clone(),
                     private: cmd.private,
@@ -6936,7 +6953,8 @@ impl App {
             && !cmd.silent
             && (torrent(&url) || final_url.as_ref().is_some_and(torrent))
         {
-            let parts = self.request_parts(&url, None, &cmd, crate::debrid::browser_started(&cmd));
+            let parts =
+                self.request_parts(&url, None, &cmd, crate::debrid::browser_started(&cmd), None);
             self.show_for_dialog(ctx);
             self.open_torrent_dialog_with(
                 Some(url.to_string()),
@@ -6959,6 +6977,7 @@ impl App {
             let found = crate::transfer::Imported {
                 url: url.to_string(),
                 referer: cmd.referer.clone(),
+                page: cmd.page_url.clone(),
                 cookies: cmd.cookies.clone(),
                 user_agent: cmd.user_agent.clone(),
                 private: cmd.private,
@@ -7046,12 +7065,17 @@ impl App {
     ///
     /// Through the first debrid account whose service takes its host (#44), unless turned off
     /// or `direct` (`Item::direct`).
+    ///
+    /// `row`: the download of the list it is for, if it is there already. It keeps the page and
+    /// the Referer it was added with, which `context` has lost after a restart: whether they were
+    /// HTTPS decides what a site rule sends to a plain HTTP address (`named_over_https`).
     pub fn request_parts(
         &self,
         url: &url::Url,
         login: Option<&(String, String)>,
         context: &ipc::Command,
         direct: bool,
+        row: Option<&Item>,
     ) -> RequestParts {
         let site_login = self.settings.site_login(url);
         let url_login = mdm_engine::ftp::is_ftp(url)
@@ -7147,7 +7171,10 @@ impl App {
             browser_first: site.browser_like,
             // The site rules' headers and User-Agent (#1778), each for the addresses its rule
             // names: they replace the browser's of their names there.
-            rule_headers: mdm_tools::ruleheaders::rule_headers(&self.settings.site_rules),
+            rule_headers: mdm_tools::ruleheaders::rule_headers(
+                &self.settings.site_rules,
+                named_over_https(context, row),
+            ),
             allowed_certs: self.settings.allowed_certs.clone(),
             // The browser's cookies for each host the download goes through (#1540): the
             // address's, its redirects', where they ended; each to its own hosts only.
@@ -7574,7 +7601,7 @@ impl App {
         let RequestParts {
             mut headers,
             mut opts,
-        } = self.request_parts(&url, login.as_ref(), &context, direct);
+        } = self.request_parts(&url, login.as_ref(), &context, direct, self.listed(id));
         // Its own settings, from its Properties (#1778): above the site rules' and Options'.
         if let Some(own) = self
             .items
@@ -9562,8 +9589,7 @@ impl App {
                     saved.final_url = saved.url.clone();
                 }
                 if let Some(url) = readdressed {
-                    saved.final_url = url.clone();
-                    saved.url = url;
+                    saved.go_on_from(url);
                 }
                 let _ = saved.write(&state);
             }
@@ -9699,7 +9725,7 @@ impl App {
         let RequestParts {
             mut headers,
             mut opts,
-        } = self.request_parts(&at, login, &context, direct);
+        } = self.request_parts(&at, login, &context, direct, Some(item));
         let limit = self.settings.connection_limit();
         crate::requestedit::apply_own(&own, &mut headers, &mut opts, limit);
         let rt = self.rt.clone();
@@ -9760,7 +9786,7 @@ impl App {
         let RequestParts {
             mut headers,
             mut opts,
-        } = self.request_parts(&url, login, &context, direct);
+        } = self.request_parts(&url, login, &context, direct, Some(item));
         let limit = self.settings.connection_limit();
         crate::requestedit::apply_own(&own, &mut headers, &mut opts, limit);
         let state_file = Some(mdm_engine::state::state_path(&item.dest));
@@ -11341,11 +11367,12 @@ impl App {
         let one_file = self.helper_limits(id).0;
         let engine = self.items.iter().find(|i| i.id == id).map(|i| {
             let mut opts = self
-                .request_parts(&i.url, None, &i.context, true)
+                .request_parts(&i.url, None, &i.context, true, Some(i))
                 .for_helper(&i.url);
             opts.speed_limit = one_file;
             mdm_tools::streams::Engine {
                 handle: self.rt.clone(),
+                named_over_https: named_over_https(&i.context, Some(i)),
                 opts,
             }
         });
@@ -11517,11 +11544,12 @@ impl App {
         let one_file = self.helper_limits(id).0;
         let engine = self.items.iter().find(|i| i.id == id).map(|i| {
             let mut opts = self
-                .request_parts(&i.url, None, &i.context, true)
+                .request_parts(&i.url, None, &i.context, true, Some(i))
                 .for_helper(&i.url);
             opts.speed_limit = one_file;
             mdm_tools::streams::Engine {
                 handle: self.rt.clone(),
+                named_over_https: named_over_https(&i.context, Some(i)),
                 opts,
             }
         });
@@ -11834,7 +11862,7 @@ impl App {
         // The files' requests: Options' connections, proxy, DNS and adapter; the service's own
         // unlocking is the torrent job's (not a host's link).
         let mut net = self
-            .request_parts(&url, None, &Default::default(), true)
+            .request_parts(&url, None, &Default::default(), true, self.listed(id))
             .for_helper(&url);
         net.speed_limit = own.or(limit);
         let rt = self.rt.clone();
@@ -11889,7 +11917,7 @@ impl App {
             return;
         };
         let RequestParts { headers, mut opts } =
-            self.request_parts(&url, login.as_ref(), &context, direct);
+            self.request_parts(&url, login.as_ref(), &context, direct, self.listed(id));
         opts.speed_limit = own.or(limit);
         let into = folder.clone();
         let sink: mdm_engine::remotezip::Sink = Box::new(move |e, data| {
@@ -18742,7 +18770,7 @@ impl App {
         ctx: &egui::Context,
     ) {
         let direct = crate::debrid::browser_started(&context);
-        let request = self.request_parts(&new.url, new.login.as_ref(), &context, direct);
+        let request = self.request_parts(&new.url, new.login.as_ref(), &context, direct, None);
         let mut fi = FileInfo::new(
             new,
             context,
@@ -20521,8 +20549,13 @@ impl App {
     /// Add URL's address read as a web page for its files ("Add the page's files instead of the
     /// page"), off the window's thread; [`Self::poll_page_files`] takes the answer.
     fn read_page_files(&mut self, new: dialogs::NewUrl, ctx: &egui::Context) {
-        let RequestParts { headers, opts } =
-            self.request_parts(&new.url, new.login.as_ref(), &Default::default(), false);
+        let RequestParts { headers, opts } = self.request_parts(
+            &new.url,
+            new.login.as_ref(),
+            &Default::default(),
+            false,
+            None,
+        );
         let slot: PageFilesSlot = Default::default();
         let (out, wake, url) = (slot.clone(), ctx.clone(), new.url.clone());
         self.rt.spawn(async move {
@@ -20652,13 +20685,7 @@ impl App {
                 // Numbered on as it starts if the name is taken then (#743): no disk here, for
                 // each of thousands of links.
                 let dest = mdm_engine::naming::guess(&dir, &name);
-                let context = ipc::Command {
-                    referer: d.referer,
-                    cookies: d.cookies,
-                    user_agent: d.user_agent,
-                    private: d.private,
-                    ..Default::default()
-                };
+                let context = d.request();
                 // A file on the site of the web page Add URL gave keeps the sign-in typed there
                 // (pagefiles.rs).
                 let login = self.grab_logins.remove(url.as_str());
@@ -20758,12 +20785,6 @@ impl App {
         self.grabber_reads(ctx);
         let Some(g) = &self.grabber else { return };
         for (i, url, d) in g.to_check() {
-            let context = ipc::Command {
-                referer: d.referer.clone(),
-                cookies: d.cookies.clone(),
-                user_agent: d.user_agent.clone(),
-                ..Default::default()
-            };
             // Batch download's login (#2676), or the sign-in typed in Add URL for a web page's
             // files (pagefiles.rs).
             let login = d
@@ -20771,7 +20792,7 @@ impl App {
                 .as_ref()
                 .map(crate::transfer::Login::pair)
                 .or_else(|| self.grab_logins.get(url.as_str()).cloned());
-            let parts = self.request_parts(&url, login.as_ref(), &context, false);
+            let parts = self.request_parts(&url, login.as_ref(), &d.request(), false, None);
             let slot: std::sync::Arc<std::sync::Mutex<Option<_>>> = Default::default();
             let (out, ctx) = (slot.clone(), ctx.clone());
             self.rt.spawn(async move {
@@ -20799,13 +20820,7 @@ impl App {
         let depth = self.settings.grabber_depth;
         let types = self.settings.grabber_types.trim().to_owned();
         for (i, url, d) in g.to_read() {
-            let context = ipc::Command {
-                referer: d.referer.clone(),
-                cookies: d.cookies.clone(),
-                user_agent: d.user_agent.clone(),
-                ..Default::default()
-            };
-            let parts = self.request_parts(&url, None, &context, false);
+            let parts = self.request_parts(&url, None, &d.request(), false, None);
             let slot: crate::grabber::Read = Default::default();
             // A Hugging Face repository or a GitHub release (#1772): its site's API lists it.
             if let Some(source) = mdm_engine::hub::Source::of(&url) {
@@ -20822,6 +20837,9 @@ impl App {
                 continue;
             }
             let (out, ctx, types) = (slot.clone(), ctx.clone(), types.clone());
+            // The page its files came from: the one it was found on itself, else its own address,
+            // as asked (a redirect may have led elsewhere).
+            let page = d.page.clone().or_else(|| Some(url.to_string()));
             self.rt.spawn(async move {
                 let keep =
                     |name: &str| types.is_empty() || mdm_ipc::capture::type_listed(&types, name);
@@ -20834,6 +20852,7 @@ impl App {
                             .map(|u| crate::transfer::Imported {
                                 url: u.into(),
                                 referer: Some(at.to_string()),
+                                page: page.clone(),
                                 user_agent: d.user_agent.clone(),
                                 private: d.private,
                                 ..Default::default()
@@ -20869,6 +20888,7 @@ impl App {
                             .map(|file| crate::transfer::Imported {
                                 url: file.url.into(),
                                 referer: Some(file.listing.to_string()),
+                                page: page.clone(),
                                 user_agent: d.user_agent.clone(),
                                 private: d.private,
                                 folder: std::iter::once(name.clone()).chain(file.folders).collect(),
@@ -21819,6 +21839,7 @@ impl App {
                         new.login.as_ref(),
                         &Default::default(),
                         false,
+                        None,
                     );
                     let remote = crate::torrents::Remote {
                         url: new.url.clone(),
@@ -22673,7 +22694,11 @@ impl App {
                     if let (Some(peer), Some(remote)) = (&send_to, &self.remote) {
                         let send = mdm_remote::client::Send {
                             url: fi.url.to_string(),
-                            referer: fi.context.referer.clone(),
+                            referer: named_by(
+                                &fi.url,
+                                fi.context.referer.as_deref(),
+                                fi.context.page_url.as_deref(),
+                            ),
                             cookies: fi.context.cookies.clone().filter(|c| !c.is_empty()),
                             user_agent: fi.context.user_agent.clone(),
                             name: fi
@@ -24184,13 +24209,30 @@ fn file_origin(item: &Item) -> Option<String> {
     matches!(url.scheme(), "http" | "https" | "ftp" | "ftps").then(|| url.to_string())
 }
 
+/// The Referer to hand on with `url` where only one goes along (another MDM, an exported list):
+/// its own, except that a plain HTTP address from an HTTPS `page` says so, as what a site rule
+/// sends there depends on it. No server is ever sent that one ([`sent_referrer`]).
+pub(crate) fn named_by(
+    url: &url::Url,
+    referer: Option<&str>,
+    page: Option<&str>,
+) -> Option<String> {
+    let https = |a: Option<&str>| mdm_tools::ruleheaders::over_https([a]);
+    let page = page.filter(|p| url.scheme() == "http" && https(Some(p)) && !https(referer));
+    page.or(referer).map(str::to_owned)
+}
+
 /// A download as an address for another MDM (#2141): what its request needs goes with it, to
 /// that paired MDM only.
 fn send_of(item: &Item) -> mdm_remote::client::Send {
     let ctx = &item.context;
     mdm_remote::client::Send {
         url: item.url.to_string(),
-        referer: item.referer.clone().or_else(|| ctx.referer.clone()),
+        referer: named_by(
+            &item.url,
+            item.referer.as_deref().or(ctx.referer.as_deref()),
+            item.page.as_deref(),
+        ),
         cookies: ctx.cookies.clone().filter(|c| !c.is_empty()),
         user_agent: item
             .own
@@ -26614,6 +26656,129 @@ mod mark_hook_tests {
         TestApp::new(TestRuntime::idle(), loaded, crate::Start::Shown)
     }
 
+    /// A site rule's sign-in and an http address: left out of the request where a secure page (the
+    /// browser's page, its Referer, a player's Origin) led there, for a download of the list after
+    /// a restart and for Link grabber's links too; sent to an address given by itself, or with
+    /// the rule's box ticked. What the server got decides.
+    #[test]
+    fn a_rules_sign_in_stays_behind_where_a_secure_page_led_to_http() {
+        const PAGE: &str = "https://site.test/files";
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let lab = rt
+            .block_on(mdm_labserver::LabServer::start(Default::default()))
+            .unwrap();
+        let url: url::Url = lab.url("/gen/1K/f.bin").parse().unwrap();
+        let mut app = app();
+        app.settings.site_rules = vec![ipc::siterules::SiteRule {
+            site: "127.0.0.1".into(),
+            headers: vec![
+                ("Cookie".into(), "rule=1".into()),
+                ("Authorization".into(), "Bearer rule".into()),
+                ("X-Rule".into(), "1".into()),
+            ],
+            ..Default::default()
+        }];
+        let got = |parts: RequestParts| {
+            lab.clear_log();
+            rt.block_on(async {
+                mdm_engine::probe(url.clone(), parts.headers, &parts.opts)
+                    .await
+                    .unwrap();
+                lab.settled().await;
+            });
+            let log = lab.log();
+            assert!(!log.is_empty());
+            for e in &log {
+                assert!(e.x_headers.iter().any(|(n, _)| n == "x-rule"), "{e:?}");
+                assert_eq!(e.cookie.is_some(), e.authorization.is_some(), "{e:?}");
+            }
+            log.iter().any(|e| e.cookie.is_some())
+        };
+        let from = |page: Option<&str>, referer: Option<&str>, origin: Option<&str>| {
+            let own = |s: Option<&str>| s.map(str::to_owned);
+            ipc::Command {
+                page_url: own(page),
+                referer: own(referer),
+                origin: own(origin),
+                ..Default::default()
+            }
+        };
+        let plain = Some("http://site.test/files");
+        for (context, sent) in [
+            (from(None, None, None), true),
+            (from(plain, plain, None), true),
+            (from(Some(PAGE), None, None), false),
+            (from(None, Some(PAGE), None), false),
+            (from(plain, plain, Some("https://player.test")), false),
+        ] {
+            for ticked in [false, true] {
+                app.settings.site_rules[0].http_too = ticked;
+                let parts = app.request_parts(&url, None, &context, true, None);
+                assert_eq!(got(parts), sent || ticked, "{context:?} {ticked}");
+            }
+            app.settings.site_rules[0].http_too = false;
+
+            // In the list, then read back: the browser's request is gone.
+            let id = app.push_item(
+                url.clone(),
+                "f.bin".into(),
+                Category::General,
+                String::new(),
+                None,
+                None,
+                context.clone(),
+                "",
+            );
+            let saved = serde_json::to_string(app.listed(id).unwrap()).unwrap();
+            let item: Item = serde_json::from_str(&saved).unwrap();
+            assert!(item.context.page_url.is_none() && item.context.referer.is_none());
+            // An Origin is a playing video's, whose page came with it.
+            if context.origin.is_none() {
+                let parts = app.request_parts(&url, None, &item.context, true, Some(&item));
+                assert_eq!(got(parts), sent, "after a restart: {context:?}");
+            }
+
+            // Link grabber: a page's links sent by the browser.
+            app.grabber = None;
+            app.handle_command(
+                ipc::Command {
+                    links: vec![url.to_string(), format!("{url}?2")],
+                    ..context.clone()
+                },
+                &egui::Context::default(),
+            );
+            if context.origin.is_none() {
+                let request = app.grabber.as_ref().unwrap().links[0].found.request();
+                let parts = app.request_parts(&url, None, &request, false, None);
+                assert_eq!(got(parts), sent, "Link grabber: {context:?}");
+            }
+        }
+    }
+
+    /// Where only a Referer goes along (another MDM, an exported list), an http address from a
+    /// secure page still says so; any other keeps its own.
+    #[test]
+    fn a_secure_page_goes_along_as_the_referer_of_an_http_address() {
+        let (http, https) = ("http://site.test/p", "https://site.test/p");
+        for (url, referer, page, want) in [
+            ("http://f.test/a", None, Some(https), Some(https)),
+            ("http://f.test/a", Some(http), Some(https), Some(https)),
+            (
+                "http://f.test/a",
+                Some(https),
+                Some("https://other.test/"),
+                Some(https),
+            ),
+            ("http://f.test/a", Some(http), Some(http), Some(http)),
+            ("https://f.test/a", None, Some(https), None),
+        ] {
+            assert_eq!(
+                named_by(&url.parse().unwrap(), referer, page).as_deref(),
+                want
+            );
+        }
+    }
+
     /// The engine's files are marked through the options every download's requests go with
     /// (`request_parts`): an FTP file (one of a folder Link grabber lists, #1774) with its
     /// address's login left out, and a torrent's files delivered through a debrid account
@@ -26638,7 +26803,7 @@ mod mark_hook_tests {
         {
             let url: url::Url = url.parse().unwrap();
             let opts = app
-                .request_parts(&url, None, &Default::default(), true)
+                .request_parts(&url, None, &Default::default(), true, None)
                 .opts;
             let path = dir.path().join(format!("engine{k}.bin"));
             std::fs::write(&path, b"x").unwrap();

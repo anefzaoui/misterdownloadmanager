@@ -430,6 +430,18 @@ impl Options {
         (self, rules)
     }
 
+    /// Whether a request of this download went over HTTPS, or what named its address did.
+    fn came_over_https(&self) -> bool {
+        self.rule_headers.as_ref().is_some_and(RuleHeaders::secure)
+            || self.cookie_jar.as_ref().is_some_and(|j| j.went_secure())
+    }
+
+    /// These options for a download whose way here was HTTPS (`secure`).
+    pub(crate) fn after_https(mut self, secure: bool) -> Options {
+        self.rule_headers = self.rule_headers.map(|r| r.after_https(secure));
+        self
+    }
+
     /// `own` headers as a request to `url` carries them, the site rules' for it among them: to
     /// look at. The requests put them on themselves ([`Ask`]).
     pub(crate) fn headers_at(&self, url: &Url, own: &HeaderMap) -> HeaderMap {
@@ -483,7 +495,7 @@ pub enum Error {
     /// 401 or 403 to a request that went without a site rule's sign-in, its address being plain
     /// HTTP (`ruleheaders::for_connection`): the rule has a box for it.
     #[error(
-        "the server answered {0}: the site rule's sign-in isn't sent to unprotected (http) addresses unless the rule's box \"Send the sign-in to http addresses too\" is ticked"
+        "the server answered {0}: a secure page or link led to this unprotected (http) address, which gets the site rule's Cookie and Authorization only when the rule's box \"Send Cookie and Authorization on to unprotected (http) addresses\" is ticked"
     )]
     RuleKeptBack(StatusCode),
     /// The site's bot check refused the request: it lets browsers through, not programs (#376).
@@ -1197,7 +1209,7 @@ impl Ask<'_> {
             let asked = req.url().clone();
             let resp = http.execute(req).await?;
             if let Some(rules) = rules {
-                rules.answered(resp.status(), kept_back);
+                rules.answered(resp.status(), resp.headers(), kept_back);
             }
             let Some(next) = self.client.left(&resp) else {
                 return Ok(resp);
@@ -3440,7 +3452,8 @@ async fn run(
     // Said as it stopped (`Shared::stopping`) when it was downloading.
     let said = shared.view.lock().unwrap().state == State::Stopping;
     // Refused, every way tried, without what a site rule kept back: told as that, with the rule's
-    // box. A bot check too: a rule's Cookie can be what gets past it.
+    // box. A bot check stays one (`RuleHeaders::answered`: the box needn't help there, and the app
+    // rests the site), unless the browser-like connection got past it and met the sign-in's.
     let kept_back = rules.as_ref().is_some_and(RuleHeaders::kept_back);
     let result = match result {
         Err(Error::Status(s)) if kept_back && matches!(s.as_u16(), 401 | 403) => {
@@ -3972,6 +3985,7 @@ async fn run_fresh(
         saved.browser_like = browser.is_some();
         saved.ipv4 = final_url.host_str().and_then(|h| opts.family_of(h));
         saved.request_cap = opts.cap();
+        saved.came_over_https = opts.came_over_https();
         let ctx = Arc::new(Ctx {
             client: client0.clone(),
             validators: Mutex::new(validators),
@@ -4374,6 +4388,8 @@ async fn run_resume(
         true => ResumeState::load(&state_file).map_err(Error::BadState)?,
         false => saved,
     };
+    // It may be asked at once where its way led, without the addresses before.
+    let mut opts = opts.after_https(saved.came_over_https);
     if state_file != state_path(&saved.dest) {
         return Err(bad("does not belong to the file it names"));
     }
@@ -5365,6 +5381,7 @@ async fn save_state(
         if meta_changed {
             saved.validators = validators;
             saved.final_url = final_url;
+            saved.came_over_https |= ctx.opts.came_over_https();
             saved.final_get = final_get;
             let s = saved.clone();
             tokio::task::spawn_blocking(move || match slow {
@@ -5389,6 +5406,7 @@ async fn save_state(
     let mut s = saved.clone();
     s.validators = validators;
     s.final_url = final_url;
+    s.came_over_https |= ctx.opts.came_over_https();
     s.final_get = final_get;
     // A save that claims no byte the last one didn't has nothing to flush: the first state of a
     // new download, a resume's new address (a signed link asked again) or validators. A flush
@@ -8423,7 +8441,7 @@ fn header_str(h: &HeaderMap, name: header::HeaderName) -> Option<&str> {
 /// program's with its own 403 page ("Access Denied", served by `AkamaiGHost`, #771), where a
 /// browser gets the file. The site's own 403 behind Akamai comes from its servers, not the edge's
 /// page, and stays a plain refusal.
-pub(crate) fn is_bot_check(status: StatusCode, h: &HeaderMap) -> bool {
+pub fn is_bot_check(status: StatusCode, h: &HeaderMap) -> bool {
     status == StatusCode::FORBIDDEN
         && (h
             .get("cf-mitigated")

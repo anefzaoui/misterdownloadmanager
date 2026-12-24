@@ -16,9 +16,9 @@ pub fn describe(e: &Error) -> String {
             &[("status", &ltr(&s.to_string()))],
         ),
         Error::RuleKeptBack(s) => fmt(
-            // i18n: why a download failed: the site refused it ({status}: 401 or 403) because MDM left out the sign-in the user set for the site (Options → Connection → Site rules), the address being http and not https. {box}: the check box's own text, as in the Site rule window
+            // i18n: why a download failed: the site refused it ({status}: 401 or 403) because MDM left out the Cookie and Authorization headers the user set for the site (Options → Connection → Site rules): a secure (https) page or link led to an address that is only http. {box}: the check box's own text, as in the Site rule window
             t(
-                "the server answered {status}: MDM didn't send this site rule's sign-in to an unprotected (http) address. To send it, tick \"{box}\" in Options → Connection → Site rules",
+                "the server answered {status}: a secure page or link led to this unprotected (http) address, so MDM didn't send it the site rule's Cookie and Authorization. To send them, tick \"{box}\" in Options → Connection → Site rules",
             ),
             &[
                 ("status", &ltr(&s.to_string())),

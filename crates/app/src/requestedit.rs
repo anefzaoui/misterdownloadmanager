@@ -111,15 +111,17 @@ pub const PROXY_CHOICES: [&str; 3] = [
     crate::i18n::mark("This proxy:"),
 ];
 
-/// A site rule's box for its sign-in and http addresses (`SiteRule::http_too`), named by the error
+/// A site rule's box for its sign-in where a secure page or link leads to an http address
+/// (`SiteRule::http_too`; one given as http itself gets it either way), named by the error
 /// it is about too.
-// i18n: Site rule: check box; the sign-in is the rule's Cookie and Authorization headers; http addresses are the unprotected ones (not https)
-pub const HTTP_TOO: &str = crate::i18n::mark("Send the sign-in to http addresses too");
+// i18n: Site rule: check box; Cookie and Authorization are header names and stay as they are; "on to": where a secure (https) page or link leads. http addresses are the unprotected ones (not https)
+pub const HTTP_TOO: &str =
+    crate::i18n::mark("Send Cookie and Authorization on to unprotected (http) addresses");
 
 /// What the box does and its risk, in one sentence.
 pub const HTTP_TOO_WHAT: &str = crate::i18n::mark(
-    // i18n: Site rule: under the check box "Send the sign-in to http addresses too"; Cookie and Authorization are header names and stay as they are
-    "When an https page leads to an http address, this rule's Cookie and Authorization go there too, where others on your network could read them.",
+    // i18n: Site rule: under the check box "Send Cookie and Authorization on to unprotected (http) addresses"; Cookie and Authorization are header names and stay as they are
+    "When a secure (https) page or link leads to an unprotected (http) address, this rule's Cookie and Authorization go there too, where others on your network could read them. An http address you add yourself always gets them.",
 );
 
 /// The fields as typed: a site rule's or a download's ([`For`]).

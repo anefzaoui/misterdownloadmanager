@@ -892,7 +892,14 @@ pub enum Ended {
 }
 
 /// Asks yt-dlp again for the stream's pieces (a refused piece: their addresses expired).
-pub type Relist = Arc<dyn Fn() -> Result<Vec<Piece>, String> + Send + Sync>;
+pub type Relist = Arc<dyn Fn() -> Result<NewList, String> + Send + Sync>;
+
+/// A stream's pieces asked for again.
+pub struct NewList {
+    pub pieces: Vec<Piece>,
+    /// What named them came over HTTPS (as [`download`]'s `secure`).
+    pub secure: bool,
+}
 
 /// A refused piece: its address is dead (401, 403), as against one to try again.
 enum PieceError {
@@ -937,8 +944,9 @@ struct Run {
     /// The engine's options, the browser-like connection's (its proxy, DNS, adapter).
     opts: mdm_engine::Options,
     headers: HeaderMap,
-    /// The page or the playlist that named the pieces came over HTTPS ([`site_rules`]).
-    secure: bool,
+    /// The page or a playlist that named the pieces came over HTTPS ([`site_rules`]): from the
+    /// first list that did, for good.
+    secure: AtomicBool,
     pieces: Mutex<Vec<Piece>>,
     /// Bumped when the list is asked again: a piece of an older list asks again with the new.
     generation: AtomicU64,
@@ -1112,7 +1120,7 @@ pub async fn download(
         browser: Mutex::new(browser),
         opts: opts.clone(),
         headers,
-        secure,
+        secure: AtomicBool::new(secure),
         pieces: Mutex::new(pieces),
         generation: AtomicU64::new(0),
         next: AtomicUsize::new(0),
@@ -1596,8 +1604,10 @@ async fn relist(run: &Run, generation: u64) -> bool {
     let got = tokio::task::spawn_blocking(move || relist()).await;
     let n = run.pieces.lock().unwrap().len();
     match got {
-        Ok(Ok(new)) if new.len() == n => {
-            *run.pieces.lock().unwrap() = new;
+        Ok(Ok(new)) if new.pieces.len() == n => {
+            // Before its pieces can be asked for.
+            run.secure.fetch_or(new.secure, Ordering::SeqCst);
+            *run.pieces.lock().unwrap() = new.pieces;
             run.generation.fetch_add(1, Ordering::SeqCst);
             asked.1 = None;
             true
@@ -1606,7 +1616,7 @@ async fn relist(run: &Run, generation: u64) -> bool {
             asked.1 = Some(Instant::now());
             run.shared.note(format!(
                 "The new list has {} pieces instead of {n}",
-                new.len()
+                new.pieces.len()
             ));
             false
         }
@@ -1797,17 +1807,22 @@ fn site_headers(url: &Url) -> mdm_engine::ruleheaders::Ruled {
 }
 
 /// [`site_headers`] for the requests of one stream. `secure`: its page or its playlist came over
-/// HTTPS (`RuleHeaders::after_https`).
+/// HTTPS (`RuleHeaders::new`).
 pub(crate) fn site_rules(secure: bool) -> mdm_engine::ruleheaders::RuleHeaders {
-    mdm_engine::ruleheaders::RuleHeaders::new(site_headers).after_https(secure)
+    mdm_engine::ruleheaders::RuleHeaders::new(site_headers, secure)
 }
 
 /// Why `status` refused a request that went without a site rule's sign-in (`kept_back`): the
-/// rule has a box for it. Told only once every other way is tried: the refusal may be a bot
-/// check's, or an address that expired.
-pub(crate) fn refused_without(kept_back: bool, status: reqwest::StatusCode) -> Option<String> {
-    (kept_back && matches!(status.as_u16(), 401 | 403))
-        .then(|| mdm_engine::Error::RuleKeptBack(status).to_string())
+/// rule has a box for it. Not when the answer (`headers`) says it is a bot check's. Told only
+/// once every other way is tried: the refusal may be an address that expired.
+pub(crate) fn refused_without(
+    kept_back: bool,
+    status: reqwest::StatusCode,
+    headers: &HeaderMap,
+) -> Option<String> {
+    let sign_in =
+        matches!(status.as_u16(), 401 | 403) && !mdm_engine::is_bot_check(status, headers);
+    (kept_back && sign_in).then(|| mdm_engine::Error::RuleKeptBack(status).to_string())
 }
 
 /// Most redirects a request follows, as the engine's do.
@@ -1905,21 +1920,21 @@ async fn ask(
         None => {
             let sent = tokio::select! {
                 _ = run.cancel.cancelled() => return Err(PieceError::Stopped),
-                r = run.direct.get(url, &headers, run.secure) => r,
+                r = run.direct.get(url, &headers, run.secure.load(Ordering::SeqCst)) => r,
             };
             let (resp, kept_back) = sent.map_err(PieceError::Again)?;
             let status = resp.status();
             let browser = browserlike::refuses_programs(status, resp.headers())
                 .then(|| run.browser_for(url, what, status.as_u16()))
                 .flatten();
-            match (browser, refused_without(kept_back, status)) {
+            match (browser, refused_without(kept_back, status, resp.headers())) {
                 (Some(b), _) => b,
                 (None, Some(why)) => return Err(PieceError::Forbidden(format!("{what}: {why}"))),
                 (None, None) => return Ok(Answer::Http(resp)),
             }
         }
     };
-    let rules = site_rules(run.secure);
+    let rules = site_rules(run.secure.load(Ordering::SeqCst));
     let answer = match browser
         .get(url.clone(), headers, rules.clone(), &run.cancel)
         .await
@@ -1928,7 +1943,7 @@ async fn ask(
         Err(mdm_engine::Error::Cancelled) => return Err(PieceError::Stopped),
         Err(e) => return Err(PieceError::Again(format!("{what}: {e}"))),
     };
-    let kept_back = refused_without(rules.kept_back(), answer.status);
+    let kept_back = refused_without(rules.kept_back(), answer.status, &answer.headers);
     // Before any piece came, a 401 or 403 there too is the site refusing (#3370), not an
     // address that expired.
     let first = !run.came.load(Ordering::SeqCst) && matches!(answer.status.as_u16(), 401 | 403);
@@ -2752,7 +2767,13 @@ mod tests {
         connections: u32,
         relisted: Option<Vec<Piece>>,
     ) -> (Ended, Vec<String>, usize) {
-        pieces_with(list, dir, connections, relisted, HeaderMap::new())
+        pieces_with(
+            list,
+            dir,
+            connections,
+            relisted.map(|l| (l, false)),
+            HeaderMap::new(),
+        )
     }
 
     /// [`pieces_of`], each piece asked with `headers` (the stream's, as yt-dlp gave them).
@@ -2760,7 +2781,7 @@ mod tests {
         list: Vec<Piece>,
         dir: &Path,
         connections: u32,
-        relisted: Option<Vec<Piece>>,
+        relisted: Option<(Vec<Piece>, bool)>,
         headers: HeaderMap,
     ) -> (Ended, Vec<String>, usize) {
         let rt = tokio::runtime::Runtime::new().unwrap();
@@ -2769,7 +2790,8 @@ mod tests {
             let asked = asked.clone();
             Arc::new(move || {
                 asked.fetch_add(1, Ordering::SeqCst);
-                relisted.clone().ok_or_else(|| "listed once".to_owned())
+                let (pieces, secure) = relisted.clone().ok_or_else(|| "listed once".to_owned())?;
+                Ok(NewList { pieces, secure })
             })
         };
         let shared = Arc::new(Shared::default());
@@ -2831,6 +2853,45 @@ mod tests {
         assert!(matches!(ended, Ended::Done(_)), "{ended:?} {notes:?}");
         let got = std::fs::read(dir.path().join("v.ts")).unwrap();
         assert!(got == whole, "{} bytes {notes:?}", got.len());
+    }
+
+    /// A list asked for again that came over HTTPS, where the first one didn't: its pieces are asked
+    /// for without the rule's sign-in, which the first list's got.
+    #[test]
+    fn a_new_list_over_https_keeps_a_rules_sign_in_from_its_http_pieces() {
+        use mdm_ipc::siterules::SiteRule;
+        let _rules = crate::proc::GLOBAL_PROXY
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let lab = rt
+            .block_on(mdm_labserver::LabServer::start(Default::default()))
+            .unwrap();
+        let (expired, _) = lab_playlist(&lab, 4, "refuse=403");
+        let (fresh, whole) = lab_playlist(&lab, 4, "rate=4M");
+        let port = fresh[0].url.port().expect("the lab's port");
+        crate::proc::set_site_rules(&[SiteRule {
+            site: format!("127.0.0.1:{port}"),
+            headers: vec![("Cookie".into(), "rule=1".into())],
+            ..SiteRule::default()
+        }]);
+        let dir = tempfile::tempdir().unwrap();
+        let (ended, notes, _) = pieces_with(
+            expired,
+            dir.path(),
+            2,
+            Some((fresh, true)),
+            HeaderMap::new(),
+        );
+        crate::proc::set_site_rules(&[]);
+        assert!(matches!(ended, Ended::Done(_)), "{ended:?} {notes:?}");
+        assert!(std::fs::read(dir.path().join("v.ts")).unwrap() == whole);
+        rt.block_on(lab.settled());
+        let log = lab.log();
+        let (old, new): (Vec<_>, Vec<_>) =
+            log.iter().partition(|e| e.outcome.starts_with("fault:"));
+        assert!(!old.is_empty() && old.iter().all(|e| e.cookie.is_some()));
+        assert!(new.len() >= 4 && new.iter().all(|e| e.cookie.is_none()));
     }
 
     /// #3285: a rule's User-Agent (its own, above a `User-Agent:` line among its headers) is

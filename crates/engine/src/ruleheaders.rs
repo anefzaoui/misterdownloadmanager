@@ -52,21 +52,32 @@ impl std::fmt::Debug for RuleHeaders {
 }
 
 impl RuleHeaders {
-    /// `at` gives the headers the rules add to a request to an address.
-    pub fn new<R: Into<Ruled>>(at: impl Fn(&Url) -> R + Send + Sync + 'static) -> RuleHeaders {
+    /// `at` gives the headers the rules add to a request to an address. `secure`: what named the
+    /// download's address (a page, a link's page, a playlist) came over HTTPS, so its first
+    /// request counts as one that came from there ([`for_connection`]). Asked of every caller:
+    /// one that left it out would send a sign-in the user didn't choose to send.
+    pub fn new<R: Into<Ruled>>(
+        at: impl Fn(&Url) -> R + Send + Sync + 'static,
+        secure: bool,
+    ) -> RuleHeaders {
         RuleHeaders {
             at: Arc::new(move |url| at(url).into()),
             chosen: Vec::new(),
-            secure: false,
+            secure,
             kept_back: Default::default(),
         }
     }
 
-    /// The same for a download whose address a page or a playlist gave: over HTTPS (`secure`),
-    /// its first request counts as one that came from there ([`for_connection`]).
+    /// The same, once it shows that the way to the address was HTTPS (`secure`): a video's page,
+    /// a stopped download's saved state. Never the other way round.
     pub fn after_https(mut self, secure: bool) -> RuleHeaders {
         self.secure |= secure;
         self
+    }
+
+    /// Whether the way to the download's address counts as HTTPS ([`RuleHeaders::new`]).
+    pub(crate) fn secure(&self) -> bool {
+        self.secure
     }
 
     /// Whether this job was refused a request that went without something the rules have, for
@@ -83,12 +94,20 @@ impl RuleHeaders {
         }
     }
 
-    /// A request got `status`; `kept_back`: it went without something the rules have. A refusal
-    /// is remembered for the job. Its later requests don't take that back: a refused download is
+    /// A request got `status` with the answer's `headers`; `kept_back`: it went without something
+    /// the rules have. A refusal is remembered for the job, a bot check's never: a sign-in needn't
+    /// help there. Its later requests don't take that back: a refused download is
     /// asked for again in other ways, and one that fails before it gets there says nothing about
     /// the refusal, which stays the error told.
-    pub(crate) fn answered(&self, status: reqwest::StatusCode, kept_back: bool) {
-        if kept_back && matches!(status.as_u16(), 401 | 403) {
+    pub(crate) fn answered(
+        &self,
+        status: reqwest::StatusCode,
+        headers: &HeaderMap,
+        kept_back: bool,
+    ) {
+        let sign_in =
+            matches!(status.as_u16(), 401 | 403) && !crate::download::is_bot_check(status, headers);
+        if kept_back && sign_in {
             self.kept_back.store(true, Ordering::Relaxed);
         }
     }
@@ -236,10 +255,13 @@ mod tests {
 
     /// Rules for `ruled.test` (any scheme and port) only.
     fn rules(list: &'static [(&'static str, &'static str)]) -> RuleHeaders {
-        RuleHeaders::new(move |url| match url.host_str() {
-            Some("ruled.test") => map(list),
-            _ => HeaderMap::new(),
-        })
+        RuleHeaders::new(
+            move |url| match url.host_str() {
+                Some("ruled.test") => map(list),
+                _ => HeaderMap::new(),
+            },
+            false,
+        )
     }
 
     fn text(h: &HeaderMap, name: &str) -> String {
@@ -309,10 +331,11 @@ mod tests {
     #[test]
     fn the_users_choice_goes_over_plain_http_too() {
         let choice = |plain: &'static [HeaderName]| {
-            RuleHeaders::new(move |_| Ruled {
+            let at = move |_: &Url| Ruled {
                 headers: map(ALL),
                 plain: plain.to_vec(),
-            })
+            };
+            RuleHeaders::new(at, false)
         };
         let plain = u("http://ruled.test/f");
         for (chosen, cookie, login, kept_back) in [
@@ -335,9 +358,12 @@ mod tests {
                 assert_eq!(text(&sent, "x-key"), "rule");
                 assert_eq!(without, kept_back);
                 assert!(!r.kept_back(), "only once refused");
-                r.answered(reqwest::StatusCode::OK, without);
+                r.answered(reqwest::StatusCode::OK, &HeaderMap::new(), without);
                 assert!(!r.kept_back());
-                r.answered(reqwest::StatusCode::FORBIDDEN, without);
+                let challenge = map(&[("cf-mitigated", "challenge")]);
+                r.answered(reqwest::StatusCode::FORBIDDEN, &challenge, without);
+                assert!(!r.kept_back(), "a bot check's refusal is its own");
+                r.answered(reqwest::StatusCode::FORBIDDEN, &HeaderMap::new(), without);
                 assert_eq!(r.kept_back(), kept_back);
                 // Its next request over HTTPS carries everything again.
                 let sent = dress(
@@ -350,7 +376,7 @@ mod tests {
                 .0;
                 assert_eq!(text(&sent, "authorization"), "Bearer rule");
                 // That doesn't take the refusal's reason back, nor does it pass to another job.
-                r.answered(reqwest::StatusCode::FORBIDDEN, false);
+                r.answered(reqwest::StatusCode::FORBIDDEN, &HeaderMap::new(), false);
                 assert_eq!(r.kept_back(), kept_back);
                 assert!(!r.for_a_job().kept_back());
                 r.let_through();

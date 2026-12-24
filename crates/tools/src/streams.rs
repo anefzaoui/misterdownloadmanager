@@ -573,6 +573,16 @@ impl Unlocker for StreamLink {
 pub struct Engine {
     pub handle: tokio::runtime::Handle,
     pub opts: mdm_engine::Options,
+    /// What named the page's address (the page it was picked on, its Referer) came over HTTPS
+    /// (`ruleheaders::over_https`), as the page itself may not have.
+    pub named_over_https: bool,
+}
+
+impl Engine {
+    /// Whether the streams `page` names count as named over HTTPS.
+    pub(crate) fn over_https(&self, page: &str) -> bool {
+        self.named_over_https || crate::ruleheaders::over_https([Some(page)])
+    }
 }
 
 /// The engine's download under way and its speed limit, shared with [`crate::video::VideoJob`]:
@@ -788,7 +798,7 @@ pub fn fetch(
         opts.rule_headers = opts
             .rule_headers
             .take()
-            .map(|r| r.after_https(page.scheme() == "https"));
+            .map(|r| r.after_https(engine.over_https(page.as_str())));
         opts.speed_limit = current.limit();
         // yt-dlp's headers are the stream's: no other User-Agent, address, type or form.
         if let Some((_, ua)) = s
@@ -901,8 +911,9 @@ async fn list_pieces(
         .await
         .map_err(failed)?;
     let status = resp.status();
+    let refused_with = resp.headers().clone();
     let refusal = || {
-        crate::pieces::refused_without(kept_back, status)
+        crate::pieces::refused_without(kept_back, status, &refused_with)
             .unwrap_or_else(|| format!("the server answered {status}"))
     };
     // Ok: the playlist; Err: refused the way a site's bot check refuses a program's connection.
@@ -1001,7 +1012,9 @@ async fn browser_playlist(
         .get(s.url.clone(), headers, rules.clone(), &cancel)
         .await
         .map_err(as_browser)?;
-    if let Some(why) = crate::pieces::refused_without(rules.kept_back(), answer.status) {
+    if let Some(why) =
+        crate::pieces::refused_without(rules.kept_back(), answer.status, &answer.headers)
+    {
         return Err(refused_as(format!("the playlist: {why}")));
     }
     if !answer.status.is_success() {
@@ -1044,7 +1057,7 @@ fn fetch_pieces(
     report: &dyn Report,
 ) -> Fetched {
     let s = &plan.streams[i];
-    let page_secure = page.scheme() == "https";
+    let page_secure = engine.over_https(page.as_str());
     let listed = engine
         .handle
         .block_on(list_pieces(s, &engine.opts, page_secure));
@@ -1072,7 +1085,10 @@ fn fetch_pieces(
             }
             handle
                 .block_on(list_pieces(&s, &opts, page_secure))
-                .map(|l| l.pieces)
+                .map(|l| crate::pieces::NewList {
+                    pieces: l.pieces,
+                    secure: l.secure,
+                })
                 .map_err(|e| match e {
                     Unlisted::Failed(e) => e,
                     Unlisted::Helper(h) => h.english(),

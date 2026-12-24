@@ -459,7 +459,7 @@ impl ByEngine<'_> {
             crate::pieces::Target::Files(paths.clone()),
             headers,
             // Its page named the files.
-            self.url.starts_with("https://"),
+            self.engine.over_https(self.url),
             self.engine.opts.clone(),
             current.limiter(),
             token.clone(),

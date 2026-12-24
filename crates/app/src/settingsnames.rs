@@ -156,8 +156,8 @@ const SITE_RULE: &[(&str, &str, How)] = &[
     ),
     (
         "http_too",
-        // i18n: Import settings: a site rule's box: its sign-in goes to http addresses too
-        crate::i18n::mark("Sign-in to http addresses too"),
+        // i18n: Import settings: a site rule's box: its Cookie and Authorization headers go on to http addresses that a secure (https) page or link leads to
+        crate::i18n::mark("Cookie and Authorization on to unprotected (http) addresses"),
         How::Plain,
     ),
     (

@@ -2221,6 +2221,10 @@
 #. a country's name (where a download's server is)
 	Cook Islands	جزر كوك
 #. text in settingsnames.rs
+#. Import settings: a site rule's box: its Cookie and Authorization headers go on to http addresses that a secure (https) page or link leads to
+#, machine
+	Cookie and Authorization on to unprotected (http) addresses	Cookie و Authorization إلى العناوين غير المحمية (http)
+#. text in settingsnames.rs
 #. Import settings: Options → Sites Logins → Cookies for video sites: the cookie file chosen
 #, machine
 	Cookie file for video sites	ملف تعريف الارتباط لمواقع الفيديو
@@ -7306,6 +7310,10 @@
 #. crash report window, under the note box, when Send automatically is offered: what an automatic report holds
 #, machine
 	Send automatically sends where in MDM's code this happened and which MDM and system it ran on, and your note privately. Nothing personal.	يرسل الإرسال التلقائي موضع حدوث المشكلة في كود MDM، ونسخة MDM والنظام اللذين كانا يعملان، وملاحظتك بسرية. لا يرسل أي معلومات شخصية.
+#. text in requestedit.rs
+#. Site rule: check box; Cookie and Authorization are header names and stay as they are; "on to": where a secure (https) page or link leads. http addresses are the unprotected ones (not https)
+#, machine
+	Send Cookie and Authorization on to unprotected (http) addresses	تمرير Cookie و Authorization إلى العناوين غير المحمية (http)
 #. text in the Options window
 #. checkbox: MDM sends its crash, freeze and internal error reports to its developers by itself (the user agreed); unticked, the crash report window offers to send each one from the browser
 #, machine
@@ -7321,10 +7329,6 @@
 #. text in crashui.rs; text in phonesystem.rs
 #. crash report window button: open GitHub's crash report form filled in
 	Send on GitHub	إرسال عبر GitHub
-#. text in requestedit.rs
-#. Site rule: check box; the sign-in is the rule's Cookie and Authorization headers; http addresses are the unprotected ones (not https)
-#, machine
-	Send the sign-in to http addresses too	إرسال تسجيل الدخول إلى عناوين http أيضًا
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Send this to a friend:	أرسل هذا إلى صديق:
 #. text in a dialog box; text in the Download video window
@@ -7639,10 +7643,6 @@
 #. the phone's Download video page, under "this site lets only signed-in viewers have this video": opens the site in MDM's own browser to sign in there
 #, machine
 	Sign in with MDM's browser	تسجيل الدخول باستخدام متصفح MDM
-#. text in settingsnames.rs
-#. Import settings: a site rule's box: its sign-in goes to http addresses too
-#, machine
-	Sign-in to http addresses too	تسجيل الدخول إلى عناوين http أيضًا
 #. text in the Options window
 #. Options → Accounts (Android): where the debrid accounts' sign-ins and the other passwords are kept (encrypted with a key held by Android's keystore)
 #, machine
@@ -8914,9 +8914,9 @@
 #. text in errors.rs
 	the server answered {status}	أجاب الخادم {status}
 #. text in errors.rs
-#. why a download failed: the site refused it ({status}: 401 or 403) because MDM left out the sign-in the user set for the site (Options → Connection → Site rules), the address being http and not https. {box}: the check box's own text, as in the Site rule window
+#. why a download failed: the site refused it ({status}: 401 or 403) because MDM left out the Cookie and Authorization headers the user set for the site (Options → Connection → Site rules): a secure (https) page or link led to an address that is only http. {box}: the check box's own text, as in the Site rule window
 #, machine
-	the server answered {status}: MDM didn't send this site rule's sign-in to an unprotected (http) address. To send it, tick "{box}" in Options → Connection → Site rules	أجاب الخادم {status}: لم يُرسل MDM تسجيل الدخول في قاعدة الموقع هذه إلى عنوان غير محمي (http). لإرساله، حدّد «{box}» في الخيارات ← الاتصال ← قواعد المواقع
+	the server answered {status}: a secure page or link led to this unprotected (http) address, so MDM didn't send it the site rule's Cookie and Authorization. To send them, tick "{box}" in Options → Connection → Site rules	أجاب الخادم {status}: أدّت صفحة آمنة أو رابط آمن إلى هذا العنوان غير المحمي (http)، لذلك لم يُرسل MDM إليه Cookie و Authorization الخاصين بقاعدة الموقع. لإرسالهما، حدّد «{box}» في الخيارات ← الاتصال ← قواعد المواقع
 #. text in errors.rs
 	the server can't send parts of the file, so it can't be resumed	لا يمكن للخادم إرسال أجزاء من الملف، لذلك لا يمكن متابعته
 #. text in errors.rs
@@ -10506,9 +10506,9 @@
 #, machine
 	When a link is already in the list	عندما يكون الرابط موجودا بالفعل في القائمة
 #. text in requestedit.rs
-#. Site rule: under the check box "Send the sign-in to http addresses too"; Cookie and Authorization are header names and stay as they are
+#. Site rule: under the check box "Send Cookie and Authorization on to unprotected (http) addresses"; Cookie and Authorization are header names and stay as they are
 #, machine
-	When an https page leads to an http address, this rule's Cookie and Authorization go there too, where others on your network could read them.	عندما تؤدي صفحة https إلى عنوان http، يُرسَل Cookie و Authorization الخاصان بهذه القاعدة إليه أيضًا، حيث يمكن لآخرين على شبكتك قراءتهما.
+	When a secure (https) page or link leads to an unprotected (http) address, this rule's Cookie and Authorization go there too, where others on your network could read them. An http address you add yourself always gets them.	عندما تؤدي صفحة آمنة (https) أو رابط آمن إلى عنوان غير محمي (http)، يُرسَل Cookie و Authorization الخاصان بهذه القاعدة إليه أيضًا، حيث يمكن لآخرين على شبكتك قراءتهما. أما عنوان http الذي تضيفه بنفسك فيتلقاهما دائمًا.
 #. text in the Options window
 #, machine
 	When it is off, downloads go on in the main window's list. Double-click one there to see its progress.	عند إيقاف تشغيله، تستمر التنزيلات في قائمة النافذة الرئيسية. انقر نقرا مزدوجا فوق أحدها هناك لرؤية تقدمه.
@@ -11426,6 +11426,11 @@
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 #, machine
 	{site}'s list of files couldn't be read.	تعذر قراءة قائمة ملفات {site}.
+#. text in settingsio.rs
+#. Import settings: a site rule ({site}) of the file has the check box {box} ticked; this computer's rule for the site has a sign-in the file doesn't, so the box is left unticked. {box}: the check box's own text, as in the Site rule window
+#. {site} = a web site's name such as "example.com" (keep the braces as they are)
+#, machine
+	{site}: this computer's own sign-in is kept, so "{box}" stays off	{site}: يبقى تسجيل الدخول الخاص بهذا الكمبيوتر محفوظًا، لذلك يبقى «{box}» غير محدد
 #. text in a download's Properties window
 #. {size} = a file size such as "4.2 MB"; {bytes} = a number of bytes (keep the braces as they are)
 	{size} ({bytes} Bytes)	{size} ({bytes} بايت)
