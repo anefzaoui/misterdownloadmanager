@@ -6,6 +6,7 @@
 # command line's own download (`--cli get`) checked the same way, pictures of the main window and
 # the progress window, MDM's log, and MDM quit with /exit, timed: once with only the main window,
 # once with a dialog open and the main window minimized (#1651).
+# Then the windows themselves (windows.sh): menus, dialogs, drawn title bars and corners.
 #
 #   verify.sh <Mister Download Manager.app> <labserver program> <out folder>
 #
@@ -123,6 +124,9 @@ elif [ -n "$see_through" ]; then
 else
   check PASS "every window with macOS's title bar is opaque ($(echo "$titled" | wc -l | tr -d ' ') windows: $(echo "$titled" | cut -d: -f1 | tr '\n' ' '))"
 fi
+
+# ---- Menus, dialogs, title bars and corners, in a copy of MDM with a list of its own.
+. "$(dirname "$0")/windows.sh"
 
 lab_stop
 cp -R "$DATA/logs" "$OUT/logs" 2>/dev/null

@@ -1542,6 +1542,26 @@ fn popup_all<C: Clone>(
         d.insert_temp(shown, (first, pass, seen));
         (first == pass, verdict)
     });
+    #[cfg(target_os = "macos")]
+    {
+        // Scratch only: what a menu's passes see of the focus.
+        let line = format!(
+            "menu {id}: main focused {:?}, a menu's window {:?}, MDM active {}, verdict {}",
+            ctx.input(|i| i.viewport().focused),
+            ctx.data(|d| d.get_temp::<bool>(window_focus)),
+            crate::unix::macos_is_active_and_visible(),
+            match verdict {
+                FocusVerdict::Here => "here",
+                FocusVerdict::Away { .. } => "away",
+                FocusVerdict::Left => "left",
+            }
+        );
+        let key = sub_key.with("scratch-line");
+        if ctx.data(|d| d.get_temp::<String>(key)).as_ref() != Some(&line) {
+            tracing::info!("{line}");
+            ctx.data_mut(|d| d.insert_temp(key, line));
+        }
+    }
     if let FocusVerdict::Away { wait } = verdict {
         // No event may come to look again (the pointer resting on the menu).
         ctx.request_repaint_after(std::time::Duration::from_secs_f64(wait));
