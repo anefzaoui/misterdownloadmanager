@@ -73,6 +73,163 @@ ql_main() {
   if mdm_exit; then check PASS "Quick Look: /exit quit MDM in $EXIT_SECONDS s after it"; else check FAIL "Quick Look: /exit quit MDM: $EXIT_SECONDS"; fi
 }
 
+# The system's framework MDM is linked to. macOS 11, the oldest MDM runs on, has QuickLookUI only
+# inside Quartz.framework (at the top since macOS 12): a program that needs it elsewhere doesn't
+# start there. A weak link may be missing, and is allowed.
+ql_link() {
+  local libs quick bad
+  { otool -L "$MDM_EXE"; otool -l "$MDM_EXE" | grep -A 4 'LC_BUILD_VERSION\|LC_VERSION_MIN'; } >"$OUT/otool.txt" 2>&1
+  # "<load command> <path>" of every library.
+  libs=$(otool -l "$MDM_EXE" | awk '$1 == "cmd" {c = $2} $1 == "name" && c ~ /DYLIB$/ {print c, $2}')
+  quick=$(echo "$libs" | grep -i 'quick *look\|/Quartz\.framework/')
+  echo "  otool -L, $(uname -m):"; grep -i 'quick *look\|/Quartz\.framework/' "$OUT/otool.txt"; grep -i 'minos\|version ' "$OUT/otool.txt" | grep -v compat
+  bad=$(echo "$quick" | grep -v '^LC_LOAD_WEAK_DYLIB ' | grep -v ' /System/Library/Frameworks/Quartz\.framework/')
+  if [ -z "$quick" ]; then
+    check FAIL "Quick Look: the program is linked to the system's framework (otool.txt)"
+  elif [ -n "$bad" ]; then
+    check FAIL "Quick Look: macOS 11 has the framework where the program looks for it: $(echo "$bad" | tr '\n' ';')"
+  else
+    check PASS "Quick Look: macOS 11 has the framework where the program looks for it: $(echo "$quick" | tr '\n' ';')"
+  fi
+}
+
+# The mouse, other windows, hiding, minimizing and quitting with the panel open, and other kinds
+# of files, in a list of its own.
+ql_windows() {
+  local DATA="$WORK/ql-data-windows" DL="$WORK/ql-Files" a b first second n x y opts kind f code
+  mdm_settings "$DATA" "$DL" follow '"show_complete":false'
+  MDM_LOG="$QL_LOG" mdm_start "$OUT/mdm-stdout-ql-windows.log" || { check FAIL "Quick Look: MDM started for its windows"; return; }
+  mdm /d "$BASE/gen/4K/apple.txt" /p "$DL" /n; a=$(ql_file apple.txt)
+  mdm /d "$BASE/gen/4K/banana.txt" /p "$DL" /n; b=$(ql_file banana.txt)
+  [ -n "$a" ] && [ -n "$b" ] || { check FAIL "Quick Look: two files downloaded"; mdm_exit; return; }
+  printf 'An apple\n' >"$a"; printf 'A banana\n' >"$b"
+  sleep 2; park
+
+  # The other row clicked while the panel is open: MDM's window has the keys then, the panel
+  # follows. Space there, held half a second, closes it; one more Space opens it again.
+  ql_key "$HOME_KEY"; ql_key "$SPACE"
+  first=$(ql_shows 1)
+  second=$b; [ "$first" = "$(nfc "$b")" ] && second=$a
+  sleep 1.5
+  # The second row, at the window's right edge, which the panel leaves free.
+  read -r x y n _ < <(bounds "$MAIN")
+  x=$((x + n - 30)); y=$((y + 173))
+  mt windows "$PID" >"$OUT/quicklook-windows-mouse.txt"
+  ql_is "$(ql_panel_at "$x" "$y")" free "the panel leaves the second row's end free for the mouse"
+  mt click "$x" "$y"; park
+  ql_is "$(ql_shows 2)" "$(nfc "$second")" "a click on another row took the open panel there"
+  sleep 1; screen "$OUT/quicklook-click.png"
+  mt hold "$SPACE" 0
+  ql_is "$(ql_closed 1)" yes "Space after the click closed it"
+  sleep 1; mt key "$SPACE"
+  n=$(ql_shows 3)
+  ql_is "$n" "$(nfc "$second")" "one Space opened it again after that"
+  if [ -z "$n" ]; then
+    mt key "$SPACE"
+    log "Quick Look: a second Space opened: '$(ql_shows 3)'"
+  fi
+  ql_agree "after the mouse"
+
+  # Another window of MDM's.
+  ql_open "before another window"
+  if opts=$(opened mdm /show options); then
+    sleep 2; screen "$OUT/quicklook-options.png"
+    ql_agree "with Options opened over it"
+    ql_is "$([ -n "$(bounds "$opts")" ] && echo yes)" yes "Options is on screen"
+    escape
+    for _ in $(seq 10); do [ -z "$(bounds "$opts")" ] && break; sleep 0.5; done
+    ql_is "$(bounds "$opts")" "" "Esc closed Options"
+  else
+    check FAIL "Quick Look: Options opened while the panel was open"
+  fi
+  ql_open "after Options"
+
+  # Hidden with Cmd+H, and back.
+  mt activate "$PID" >/dev/null; sleep 0.4; mt key 4 cmd; sleep 2
+  ql_is "$(mt windows "$PID" | awk -F'\t' '$3 != 25')" "" "Cmd+H hid MDM and the panel"
+  screen "$OUT/quicklook-hidden.png"
+  mt unhide "$PID" >/dev/null; sleep 2; screen "$OUT/quicklook-unhidden.png"
+  ql_is "$([ -n "$(bounds "$MAIN")" ] && echo yes)" yes "MDM came back"
+  ql_agree "after Cmd+H"
+  ql_open "after Cmd+H"
+
+  # Minimized, and back.
+  mdm /show minimized; sleep 3; screen "$OUT/quicklook-minimized.png"
+  ql_is "$(bounds "$MAIN")" "" "the main window is minimized"
+  ql_agree "with the main window minimized"
+  mdm; sleep 3
+  ql_is "$([ -n "$(bounds "$MAIN")" ] && echo yes)" yes "the main window came back"
+  ql_agree "after minimizing"
+  ql_open "after minimizing"
+  ql_shut
+
+  # A picture, a PDF and a video, each found by its name's first letter (P, D, M).
+  screencapture -x -v -V 3 "$WORK/ql-made.mov" >/dev/null 2>&1
+  cp "$OUT/main-done.png" "$WORK/ql-made.png"
+  sips -s format pdf "$WORK/ql-made.png" --out "$WORK/ql-made.pdf" >/dev/null 2>&1
+  for kind in picture.png:35 document.pdf:2 movie.mov:46; do
+    code=${kind#*:}; kind=${kind%:*}
+    [ -s "$WORK/ql-made.${kind#*.}" ] || { check FAIL "Quick Look: the runner made a ${kind#*.}"; continue; }
+    mdm /d "$BASE/gen/4K/$kind" /p "$DL" /n
+    f=$(ql_file "$kind") || { check FAIL "Quick Look: $kind downloaded"; continue; }
+    cp "$WORK/ql-made.${kind#*.}" "$f"; sleep 1
+    ql_key "$code"; sleep 1.5
+    n=$(($(ql_count 'Quick Look: shows') + 1))
+    ql_key "$SPACE"
+    ql_is "$(ql_shows "$n")" "$(nfc "$f")" "it opened for $kind"
+    sleep 2; screen "$OUT/quicklook-${kind%.*}.png"
+    ql_shut
+  done
+
+  # Quit with the panel open: by /exit, then as Cmd+Q does.
+  ql_open "before /exit"
+  if mdm_exit; then check PASS "Quick Look: /exit quit MDM in $EXIT_SECONDS s with the panel open"; else check FAIL "Quick Look: /exit quit MDM with the panel open: $EXIT_SECONDS"; fi
+  MDM_LOG="$QL_LOG" mdm_start "$OUT/mdm-stdout-ql-quit.log" || { check FAIL "Quick Look: MDM started again"; return; }
+  ql_key "$HOME_KEY"; ql_open "before Cmd+Q"
+  mt activate "$PID" >/dev/null; sleep 0.4; mt key 12 cmd
+  for _ in $(seq 60); do kill -0 "$PID" 2>/dev/null || break; sleep 0.5; done
+  if kill -0 "$PID" 2>/dev/null; then
+    check FAIL "Quick Look: Cmd+Q quit MDM with the panel open"; mdm_exit
+  else
+    code=0; wait "$PID" 2>/dev/null || code=$?
+    ql_is "$code" 0 "Cmd+Q quit MDM with the panel open, with exit code 0"
+  fi
+  ql_is "$(ls "$HOME/Library/Logs/DiagnosticReports" 2>/dev/null | grep -i 'mister')" "" "macOS wrote no crash report of MDM"
+}
+# The panel open: as it is, or by one Space.
+ql_open() { # <when>
+  local n
+  [ -n "$(ql_panel)" ] && return 0
+  n=$(($(ql_count 'Quick Look: shows') + 1))
+  ql_key "$SPACE"
+  ql_is "$([ -n "$(ql_shows "$n")" ] && echo yes)" yes "one Space opened it $1"
+  sleep 1
+}
+ql_shut() {
+  local n
+  [ -n "$(ql_panel)" ] || return 0
+  n=$(($(ql_count 'Quick Look: closed') + 1))
+  ql_key "$ESC"; ql_closed "$n" >/dev/null
+}
+# open or closed, by the last word in MDM's log.
+ql_state() {
+  case "$(cat "$DATA"/logs/* 2>/dev/null | grep 'Quick Look: shows\|Quick Look: closed' | tail -1)" in
+    *'Quick Look: shows'*) echo open ;;
+    *) echo closed ;;
+  esac
+}
+# The panel's bounds "x y w h": MDM's one large window above the others.
+ql_panel() { mt windows "$PID" | awk -F'\t' '$3 > 0 && $3 < 20 && $6 > 200 {print $4, $5, $6, $7; exit}'; }
+ql_panel_at() { # <x> <y>: free, or covered by the panel
+  ql_panel | awk -v x="$1" -v y="$2" '{seen = 1; print (x >= $1 && x < $1 + $3 && y >= $2 && y < $2 + $4) ? "covered" : "free"} END {if (!seen) print "no panel"}'
+}
+# What MDM believes is what is on screen: no panel left behind without its file.
+ql_agree() { # <when>
+  local seen=closed
+  [ -n "$(ql_panel)" ] && seen=open
+  ql_is "$seen" "$(ql_state)" "the panel on screen is as MDM has it ($(ql_state)) $1"
+}
+
 # The keys' list in a long language and in one from right to left.
 ql_languages() {
   local DATA lang
@@ -142,6 +299,10 @@ ql_is() { # <what was seen> <what should be> <text>
   if [ "$1" = "$2" ]; then check PASS "Quick Look: $3"; else check FAIL "Quick Look: $3 (seen: '$1', not '$2')"; fi
 }
 
+ql_link
 ql_main
+ql_windows
 ql_languages
-mkdir -p "$OUT/logs-quicklook"; cp -R "$WORK/ql-data/logs/." "$OUT/logs-quicklook/" 2>/dev/null
+mkdir -p "$OUT/logs-quicklook" "$OUT/logs-quicklook-windows"
+cp -R "$WORK/ql-data/logs/." "$OUT/logs-quicklook/" 2>/dev/null
+cp -R "$WORK/ql-data-windows/logs/." "$OUT/logs-quicklook-windows/" 2>/dev/null

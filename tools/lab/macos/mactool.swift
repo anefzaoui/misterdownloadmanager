@@ -11,6 +11,7 @@
 //   mactool hold <code> <n>          a key held down until it has repeated n times
 //   mactool access                   what this process may do (screen capture, events, AX)
 //   mactool activate <pid>           that app in front
+//   mactool unhide <pid>             that app shown again after Cmd+H, in front
 //   mactool appearance <dark|light>  the system's appearance (the global preference, then the
 //                                    notification apps listen for), when osascript can't
 import AppKit
@@ -164,9 +165,14 @@ case "activate":
     let ok = NSRunningApplication(processIdentifier: pid_t(Int32(arg(2)) ?? 0))?
         .activate(options: [.activateIgnoringOtherApps]) ?? false
     say("activate: \(ok)")
+case "unhide":
+    let app = NSRunningApplication(processIdentifier: pid_t(Int32(arg(2)) ?? 0))
+    let ok = app?.unhide() ?? false
+    _ = app?.activate(options: [.activateIgnoringOtherApps])
+    say("unhide: \(ok)")
 case "appearance":
     appearance(dark: arg(2) == "dark")
 default:
-    say("mactool displays | mode <w> <h> <pixel w> | windows [pid] | click <x> <y> [right] | move <x> <y> | key <code> [cmd] | access | activate <pid> | appearance <dark|light>")
+    say("mactool displays | mode <w> <h> <pixel w> | windows [pid] | click <x> <y> [right] | move <x> <y> | key <code> [cmd] | access | activate <pid> | unhide <pid> | appearance <dark|light>")
     exit(2)
 }
