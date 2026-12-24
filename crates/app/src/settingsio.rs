@@ -807,6 +807,8 @@ pub enum Risk {
     Sites,
     /// Whether MDM asks before a download starts.
     Asks,
+    /// Files of the person's that MDM renames or bins by itself.
+    Files,
 }
 
 impl Risk {
@@ -827,6 +829,8 @@ impl Risk {
             Risk::Sites => crate::i18n::t("Which sites may send links to MDM"),
             // i18n: Import settings: what a changed setting does (the start download dialog)
             Risk::Asks => crate::i18n::t("Whether MDM asks before a download starts"),
+            // i18n: Import settings: what a changed setting does (the watched folder's .torrent files, once added)
+            Risk::Files => crate::i18n::t("Whether MDM renames or bins your files"),
         }
     }
 }
@@ -859,6 +863,8 @@ const RISKY: &[(&str, Risk)] = &[
     ("torrent_blocklist", Risk::Connections),
     ("torrent_watch_dir", Risk::Folders),
     ("torrent_watch_quiet", Risk::Asks),
+    ("torrent_watch_save", Risk::Folders),
+    ("torrent_watch_after", Risk::Files),
     ("torrent_public_trackers_url", Risk::Connections),
     ("video_cookies", Risk::Cookies),
     ("video_cookies_profile", Risk::Cookies),
