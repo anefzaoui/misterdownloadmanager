@@ -2,6 +2,7 @@ package com.misterdownloadmanager.android
 
 import android.content.Context
 import android.content.Intent
+import android.content.UriPermission
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
@@ -55,6 +56,28 @@ object Docs {
     fun within(path: String, root: String): Boolean =
         path == root || path.startsWith(root.trimEnd('/') + "/")
 
+    /** The grants the system keeps for MDM, as [release] needs them. */
+    interface Grants<G> {
+        /** Each grant on a removable drive that may be given back, and its folder. */
+        fun kept(): List<Pair<G, String>>
+
+        fun giveBack(grant: G)
+    }
+
+    /**
+     * Give back each of `grants` whose folder nothing uses: `used` is every path MDM's files name.
+     * One the system doesn't take back doesn't keep the others. How many were given back.
+     */
+    fun <G> release(grants: Grants<G>, used: List<String>): Int =
+        grants.kept().filter { !inUse(it.second, used) }.count {
+            try {
+                grants.giveBack(it.first)
+                true
+            } catch (e: SecurityException) {
+                false
+            }
+        }
+
     /** A tree picked on a removable volume, whose grant is worth keeping. */
     fun removable(tree: Uri): Boolean =
         tree.authority == AUTHORITY && pathOf(DocumentsContract.getTreeDocumentId(tree)) != null
@@ -90,27 +113,31 @@ object Docs {
     @Synchronized
     private fun release(context: Context, used: String): Int {
         val list = JSONArray(used)
-        val paths = (0 until list.length()).map { list.getString(it) }
-        var released = 0
-        for (p in context.contentResolver.persistedUriPermissions) {
-            if (p.uri.authority != AUTHORITY || p.uri in picked) continue
-            val root = try {
-                pathOf(DocumentsContract.getTreeDocumentId(p.uri))
-            } catch (e: IllegalArgumentException) {
-                null
-            } ?: continue
-            if (inUse(root, paths)) continue
-            val held = (if (p.isReadPermission) Intent.FLAG_GRANT_READ_URI_PERMISSION else 0) or
-                (if (p.isWritePermission) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else 0)
-            context.contentResolver.releasePersistableUriPermission(p.uri, held)
-            released++
+        val system = object : Grants<UriPermission> {
+            override fun kept() = context.contentResolver.persistedUriPermissions
+                .filter { it.uri.authority == AUTHORITY && it.uri !in picked }
+                .mapNotNull { p ->
+                    try {
+                        pathOf(DocumentsContract.getTreeDocumentId(p.uri))?.let { p to it }
+                    } catch (e: IllegalArgumentException) {
+                        null
+                    }
+                }
+
+            override fun giveBack(grant: UriPermission) {
+                val held = (if (grant.isReadPermission) Intent.FLAG_GRANT_READ_URI_PERMISSION else 0) or
+                    (if (grant.isWritePermission) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else 0)
+                context.contentResolver.releasePersistableUriPermission(grant.uri, held)
+            }
         }
-        return released
+        return release(system, (0 until list.length()).map { list.getString(it) })
     }
 
-    /** Whether any of `paths` is in the folder `root`, or holds it. */
-    fun inUse(root: String, paths: List<String>): Boolean =
-        paths.any { within(it, root) || within(root, it) }
+    /** Whether any of `paths` is in the folder `root`, or holds it, letter case aside as on such drives. */
+    fun inUse(root: String, paths: List<String>): Boolean {
+        val low = root.lowercase()
+        return paths.any { within(it.lowercase(), low) || within(low, it.lowercase()) }
+    }
 
     /** `path`'s document under the kept grant that holds it; null when none does. */
     fun uriFor(context: Context, path: String): Uri? {

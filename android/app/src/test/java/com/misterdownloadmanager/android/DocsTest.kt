@@ -44,6 +44,22 @@ class DocsTest {
         assertTrue(Docs.inUse(root, listOf("/storage/4A60-E415")))
         assertFalse(Docs.inUse(root, listOf("/storage/4A60-E415/Cinema 2/a.mkv", "/storage/1234-ABCD/Cinema")))
         assertFalse(Docs.inUse(root, emptyList()))
+        assertTrue(Docs.inUse(root, listOf("/storage/4A60-E415/CINEMA/a.mkv")))
+    }
+
+    @Test
+    fun `only the grants of folders nothing uses are given back`() {
+        val given = mutableListOf<String>()
+        val grants = object : Docs.Grants<String> {
+            override fun kept() = listOf("Cinema", "Old", "Stuck", "Older").map { it to "/storage/4A60-E415/$it" }
+
+            override fun giveBack(grant: String) {
+                if (grant == "Stuck") throw SecurityException("not kept")
+                given.add(grant)
+            }
+        }
+        assertEquals(2, Docs.release(grants, listOf("/storage/4A60-E415/Cinema/a.mkv")))
+        assertEquals(listOf("Old", "Older"), given)
     }
 
     @Test

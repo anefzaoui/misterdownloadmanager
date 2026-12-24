@@ -421,32 +421,67 @@ impl DocFolders {
 }
 
 /// Give back, beside the start, the access to folders picked on a removable drive that nothing
-/// uses any more (#2736): each folder ever picked kept it for good, and Android keeps a limited
-/// number for an app. In use is every path MDM's files in `data` name ([`named_paths`]): the
-/// download folders, every download's place. A folder picked since this start is kept whatever
-/// they say (`Docs.kt`).
+/// uses any more (#2736, [`give_back`]); `history` is the drop list of folders used before. Not
+/// when the list didn't read as it stood: what it says now isn't what is in use.
 #[cfg(target_os = "android")]
-fn release_unused_folders(data: &std::path::Path) {
-    let data = data.to_owned();
+fn release_unused_folders(data: &std::path::Path, history: &[String]) {
+    if crate::store::in_trouble() {
+        tracing::warn!("folder access: the list didn't read, nothing given back");
+        return;
+    }
+    let (data, history) = (data.to_owned(), history.to_vec());
     crate::launch::spawn("folder access", move || {
-        let Some(used) = named_paths(&data) else {
-            tracing::warn!("folder access: MDM's files don't all read, nothing given back");
-            return;
+        let ask = |op: &str, path: &str| {
+            host().map_or(Err("no Android host".into()), |h| h.doc(op, path, None))
         };
-        let used = serde_json::Value::from_iter(used).to_string();
-        match host().map(|h| h.doc("release", &used, None)) {
-            Some(Ok(n)) if n.as_deref() != Some("0") => {
-                tracing::info!("folder access: {} given back", n.unwrap_or_default());
-            }
-            Some(Err(e)) => tracing::warn!("folder access: {e}"),
-            _ => {}
-        }
+        let gone = give_back(&ask, &data, &history);
+        CLOSED.lock().unwrap().extend(gone);
     });
 }
 
+/// Folders on a removable drive found without access at this start, for the app to take off the
+/// drop list of folders used before ([`closed_folders`]).
+static CLOSED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+/// The folders of the drop list that MDM has no access to (any more), once each: choosing one
+/// there would only fail.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+pub fn closed_folders() -> Vec<String> {
+    std::mem::take(&mut *CLOSED.lock().unwrap())
+}
+
+/// The access to the picked folders nothing uses given back, asked of the system through `ask`
+/// (an operation of `Docs.kt` and its path): each folder ever picked kept it for good, and Android
+/// keeps a limited number for an app. In use is every path MDM's files in `data` name
+/// ([`named_paths`]): the download folders, every download's place. A folder picked since this
+/// start is kept whatever they say (`Docs.kt`). Then, never before, the folders of `history` that
+/// have no access.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+fn give_back(
+    ask: &dyn Fn(&str, &str) -> Result<Option<String>, String>,
+    data: &std::path::Path,
+    history: &[String],
+) -> Vec<String> {
+    if let Some(used) = named_paths(data) {
+        match ask("release", &serde_json::Value::from_iter(used).to_string()) {
+            Ok(Some(n)) if n != "0" => tracing::info!("folder access: {n} given back"),
+            Ok(_) => {}
+            Err(e) => tracing::warn!("folder access: {e}"),
+        }
+    } else {
+        tracing::warn!("folder access: MDM's files don't all read, nothing given back");
+    }
+    // One the system doesn't answer about stays.
+    (history.iter())
+        .filter(|d| removable(std::path::Path::new(d.as_str())))
+        .filter(|d| matches!(ask("covers", d), Ok(Some(yes)) if yes != "1"))
+        .cloned()
+        .collect()
+}
+
 /// Every path under `/storage/` that MDM's own files name: the `.json` files in `data` and in
-/// the folders right under it, whichever setting or record holds it, so that one added later is
-/// never missed. Only the drop list of folders used before (`folder_history`) isn't use: it keeps
+/// the folders right under it, and their `.bak` copies (the list may be put back from one),
+/// whichever setting or record holds it, so that one added later is never missed. Only the drop list of folders used before (`folder_history`) isn't use: it keeps
 /// twenty, and nobody can take one off it. None when the list and settings (`downloads.json`)
 /// aren't there or a file doesn't read: what is in use isn't known then.
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
@@ -482,7 +517,9 @@ fn named_paths(data: &std::path::Path) -> Option<std::collections::BTreeSet<Stri
     }
     let mut found = std::collections::BTreeSet::new();
     for file in files {
-        if file.extension().is_none_or(|e| e != "json") || !file.is_file() {
+        let name = file.file_name().unwrap_or_default().to_string_lossy();
+        let ours = name.ends_with(".json") || name.contains(".json.") && name.ends_with(".bak");
+        if !ours || !file.is_file() {
             continue;
         }
         let read = match std::fs::read(&file) {
@@ -1154,13 +1191,7 @@ fn open_list(data: &std::path::Path, what: &str) -> crate::store::Loaded {
         }
         Err(e) => tracing::warn!("resume states kept beside the downloads: {e}"),
     }
-    // A folder whose access went leaves the drop list of folders used before: choosing it there
-    // would only fail.
-    (loaded.settings.folder_history).retain(|d| {
-        let dir = std::path::Path::new(d);
-        !removable(dir) || mdm_engine::docs::covered(dir)
-    });
-    release_unused_folders(data);
+    release_unused_folders(data, &loaded.settings.folder_history);
     loaded
 }
 
@@ -3083,8 +3114,51 @@ mod tests {
                 "/storage/emulated/0/Download",
             ]
         );
+        // The list may be put back from a copy of it: what one names is in use too.
+        let copy = r#"{"items": [{"dest": "/storage/8888-8888/before.zip"}]}"#;
+        std::fs::write(data.join("downloads.json.1.bak"), copy).unwrap();
+        let found = named_paths(data).expect("all read");
+        assert!(found.contains("/storage/8888-8888/before.zip"));
         std::fs::write(data.join("rss.json"), "{cut sh").unwrap();
         assert_eq!(named_paths(data), None, "a file that doesn't read");
+    }
+
+    /// The release itself, against a system that remembers what it was asked: only what no file
+    /// names is given back, and only then does the drop list lose the folders without access. When
+    /// a file doesn't read, nothing is given back.
+    #[test]
+    fn unused_folders_are_given_back_and_then_leave_the_drop_list() {
+        use std::cell::RefCell;
+        let dir = tempfile::tempdir().unwrap();
+        let data = dir.path();
+        let (used, old) = ("/storage/4A60-E415/Cinema", "/storage/7777-7777/Old");
+        let list = serde_json::json!({
+            "settings": {"folder_history": [used, old]},
+            "items": [{"dest": format!("{used}/a.mkv")}],
+        });
+        std::fs::write(data.join("downloads.json"), list.to_string()).unwrap();
+        let kept = RefCell::new(vec![used, old]);
+        let ask = |op: &str, path: &str| match op {
+            "release" => {
+                let paths: Vec<String> = serde_json::from_str(path).unwrap();
+                let before = kept.borrow().len();
+                (kept.borrow_mut()).retain(|k| paths.iter().any(|p| p.starts_with(k)));
+                Ok(Some((before - kept.borrow().len()).to_string()))
+            }
+            "covers" => Ok(Some(u8::from(kept.borrow().contains(&path)).to_string())),
+            _ => Err(format!("asked {op}")),
+        };
+        let phone = "/storage/emulated/0/Download";
+        let history = [used, old, phone].map(String::from);
+        std::fs::write(data.join("rss.json"), "{cut sh").unwrap();
+        assert!(give_back(&ask, data, &history).is_empty());
+        assert_eq!(*kept.borrow(), [used, old]);
+        std::fs::write(data.join("rss.json"), "{}").unwrap();
+        assert_eq!(give_back(&ask, data, &history), [old]);
+        assert_eq!(*kept.borrow(), [used]);
+        // A system that doesn't answer: nothing leaves the drop list.
+        let silent = |_: &str, _: &str| Err("no answer".to_owned());
+        assert!(give_back(&silent, data, &history).is_empty());
     }
 
     /// A part file gone before its rename (the drive pulled, the file deleted): the rename
