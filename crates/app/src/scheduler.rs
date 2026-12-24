@@ -2704,6 +2704,44 @@ mod tests {
         assert_eq!((limits.mb, limits.hours), (700, 8));
     }
 
+    /// Emptied to type another number, and Enter pressed (it does Apply) before one is typed:
+    /// the queue keeps its own numbers, the ones last applied.
+    #[test]
+    fn a_cleared_number_box_keeps_the_queues_own_number() {
+        let mut q = Queue::new("Q", false);
+        q.files_at_once = 1;
+        q.schedule.retries = Some(3);
+        let mut f = Form::of(&q);
+        f.files_at_once.clear();
+        f.retries.clear();
+        let mut out = q.clone();
+        f.apply_to(&mut out);
+        assert_eq!((out.files_at_once, out.schedule.retries), (1, Some(3)));
+        // A typed number is taken, within what the box allows.
+        f.files_at_once = "0".into();
+        f.retries = "7".into();
+        f.apply_to(&mut out);
+        assert_eq!((out.files_at_once, out.schedule.retries), (1, Some(7)));
+        // Retries ticked just now and left empty: the number the box starts with.
+        let mut q = Queue::new("Q", false);
+        q.schedule.retries = None;
+        let mut f = Form::of(&q);
+        f.retries_on = true;
+        f.retries.clear();
+        f.apply_to(&mut q);
+        assert_eq!(q.schedule.retries, Some(10));
+        // Applied with the window open, then emptied: the number applied, not the one it
+        // opened with.
+        let mut s = Scheduler::new(&[Queue::new("Q", false)], &Settings::default());
+        s.forms[0].files_at_once = "1".into();
+        s.limits_mb = "700".into();
+        s.apply(&mut Vec::new());
+        s.forms[0].files_at_once.clear();
+        s.limits_mb.clear();
+        let (queues, limits) = s.state();
+        assert_eq!((queues[0].files_at_once, limits.mb), (1, 700));
+    }
+
     #[test]
     fn months_clamp_their_last_day() {
         let jan31 = NaiveDate::from_ymd_opt(2026, 1, 31).unwrap();
