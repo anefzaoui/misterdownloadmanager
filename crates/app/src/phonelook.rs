@@ -58,15 +58,16 @@ impl System {
             }
             all.push(crate::palette::parse_hex(&format!("#{part}"))?);
         }
-        let mut ramps = all.chunks_exact(STEPS.len());
-        let mut next = || ramps.next().and_then(|r| Ramp::try_from(r).ok());
-        let system = System {
-            accent1: next()?,
-            accent2: next()?,
-            neutral1: next()?,
-            neutral2: next()?,
+        let (ramps, rest) = all.as_chunks::<{ STEPS.len() }>();
+        let ([accent1, accent2, neutral1, neutral2], []) = (ramps, rest) else {
+            return None;
         };
-        (all.len() == 4 * STEPS.len()).then_some(system)
+        Some(System {
+            accent1: *accent1,
+            accent2: *accent2,
+            neutral1: *neutral1,
+            neutral2: *neutral2,
+        })
     }
 
     /// Palettes made from one colour, as Android's are from the wallpaper's: for the tests and
@@ -664,7 +665,7 @@ mod tests {
     }
 
     /// The phone's colours are the phone's: its accent, not MDM's blue; the page is the very step
-    /// the launch screen names (`values-v31`, `values-night-v31`); MDM's green stays.
+    /// the launch screen names (`LookTest.kt` holds the resources to it); MDM's green stays.
     #[test]
     fn the_phones_colours_are_taken() {
         let red = System::from_seed(Color32::from_rgb(0xC0, 0x20, 0x20));
@@ -734,30 +735,10 @@ mod tests {
         assert!(back.phone_system_colors && back.phone_pure_black);
     }
 
-    fn android_source(path: &str) -> String {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../android/app/src");
-        std::fs::read_to_string(root.join(path)).unwrap()
-    }
-
-    /// The launch screen of the phone's colours is the page's very colour: the step named in the
-    /// resources is the one taken here.
-    #[test]
-    fn the_launch_screen_has_the_pages_colour() {
-        let light = android_source("main/res/values-v31/colors.xml");
-        let dark = android_source("main/res/values-night-v31/colors.xml");
-        for (source, page, accent) in [
-            (light, "system_neutral1_10", "system_accent1_600"),
-            (dark, "system_neutral1_900", "system_accent1_200"),
-        ] {
-            for (name, step) in [("mdm_page_phone", page), ("mdm_primary_phone", accent)] {
-                let line = format!("<color name=\"{name}\">@android:color/{step}</color>");
-                assert!(source.contains(&line), "{line}");
-            }
-        }
-        assert!(
-            android_source("main/res/values-night/colors.xml")
-                .contains("<color name=\"mdm_page_black\">#000000</color>")
-        );
+    fn android_source(name: &str) -> String {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../android/app/src/main/java/com/misterdownloadmanager/android");
+        std::fs::read_to_string(root.join(name)).unwrap()
     }
 
     /// Every colour the browser's views ask for by name (`BrowserUi.kt`, `tone("…"` and
@@ -765,7 +746,7 @@ mod tests {
     #[test]
     fn the_browser_gets_every_colour_it_asks_for() {
         let sent = by_name(&Look::new(None, true).unwrap());
-        let source = android_source("main/java/com/misterdownloadmanager/android/BrowserUi.kt");
+        let source = android_source("BrowserUi.kt");
         let asked: Vec<&str> = ["tone(\"", "inverse(\""]
             .iter()
             .flat_map(|call| source.split(call).skip(1))
@@ -782,7 +763,7 @@ mod tests {
     /// The word `Look.kt` keeps: a kind it knows, then four colours.
     #[test]
     fn android_knows_every_kind() {
-        let source = android_source("main/java/com/misterdownloadmanager/android/Look.kt");
+        let source = android_source("Look.kt");
         let phone = System::from_seed(Color32::from_rgb(0x80, 0x40, 0x90));
         for (system, black) in [(None, true), (Some(&phone), false), (Some(&phone), true)] {
             let word = Look::new(system, black).unwrap().word();
