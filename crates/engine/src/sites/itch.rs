@@ -198,7 +198,11 @@ mod tests {
             "https://itchio-mirror.0123456789abcdef.r2.cloudflarestorage.com/game/1",
         ] {
             assert!(!expiring(&url(other)), "{other}");
-            assert_eq!(origin(&url(other), &[tab.clone()]), None, "{other}");
+            assert_eq!(
+                origin(&url(other), std::slice::from_ref(&tab)),
+                None,
+                "{other}"
+            );
         }
     }
 
