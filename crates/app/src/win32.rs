@@ -8606,6 +8606,205 @@ mod taskbar_tests {
         }
     }
 
+    /// What the stand-in taskbar of [`windows_beside_a_silent_taskbar`] was told of windows'
+    /// buttons: the shell hook's code (1 a window came, 2 it went) and the window.
+    static TOLD: std::sync::Mutex<Vec<(usize, isize)>> = std::sync::Mutex::new(Vec::new());
+
+    unsafe extern "system" fn taskbar_proc(
+        hwnd: super::HWND,
+        msg: u32,
+        wparam: super::WPARAM,
+        lparam: super::LPARAM,
+    ) -> super::LRESULT {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{DefWindowProcW, RegisterWindowMessageW};
+        let hook: Vec<u16> = "SHELLHOOK\0".encode_utf16().collect();
+        // SAFETY: a NUL-ended name; then the message passed on as it came.
+        unsafe {
+            if msg == RegisterWindowMessageW(hook.as_ptr()) {
+                TOLD.lock().unwrap().push((wparam, lparam));
+            }
+            DefWindowProcW(hwnd, msg, wparam, lparam)
+        }
+    }
+
+    /// #2728: a new window tells Explorer's taskbar about its button, which waits for as long as
+    /// Explorer doesn't answer. On a desktop of its own, whose only taskbar is a stand-in that
+    /// takes no message for 5 s, winit makes a window with a button and one without. The one
+    /// without is told to the taskbar once it answers again.
+    #[test]
+    #[ignore = "child process for a_new_window_does_not_wait_for_explorer"]
+    fn windows_beside_a_silent_taskbar() {
+        use egui_winit::winit::event_loop::EventLoop;
+        use egui_winit::winit::platform::windows::{
+            EventLoopBuilderExtWindows, WindowAttributesExtWindows,
+        };
+        use egui_winit::winit::window::Window;
+        use std::sync::mpsc::channel;
+        use std::time::{Duration, Instant};
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            CreateWindowExW, DispatchMessageW, FindWindowW, GetMessageW, RegisterClassW, SetPropW,
+            WNDCLASSW, WS_POPUP,
+        };
+        let class: Vec<u16> = "Shell_TrayWnd\0".encode_utf16().collect();
+        // SAFETY: a NUL-ended name. The user's own taskbar must not be here to be told anything.
+        let real = unsafe { FindWindowW(class.as_ptr(), std::ptr::null()) };
+        assert!(real.is_null(), "on a desktop with a taskbar already");
+        let (up, is_up) = channel();
+        let (answer, answers) = channel::<()>();
+        std::thread::spawn(move || {
+            let band: Vec<u16> = "TaskbandHWND\0".encode_utf16().collect();
+            // SAFETY: a class and a hidden window of this thread; the names outlive the calls; the
+            // message is a local.
+            unsafe {
+                let mut made: WNDCLASSW = std::mem::zeroed();
+                made.lpfnWndProc = Some(taskbar_proc);
+                made.lpszClassName = class.as_ptr();
+                assert_ne!(RegisterClassW(&made), 0);
+                let taskbar = CreateWindowExW(
+                    0,
+                    class.as_ptr(),
+                    std::ptr::null(),
+                    WS_POPUP,
+                    0,
+                    0,
+                    10,
+                    10,
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                    std::ptr::null(),
+                );
+                assert!(!taskbar.is_null());
+                // How the shell's ITaskbarList finds the part of the taskbar with the buttons.
+                assert_ne!(SetPropW(taskbar, band.as_ptr(), taskbar), 0);
+                up.send(()).unwrap();
+                let _ = answers.recv_timeout(Duration::from_secs(5));
+                let mut msg = std::mem::zeroed();
+                while GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) > 0 {
+                    DispatchMessageW(&msg);
+                }
+            }
+        });
+        is_up.recv().unwrap();
+        let event_loop = EventLoop::builder().with_any_thread(true).build().unwrap();
+        let mut windows = Vec::new();
+        let mut took = Vec::new();
+        for skip in [false, true] {
+            let attributes = Window::default_attributes()
+                .with_visible(false)
+                .with_skip_taskbar(skip);
+            let start = Instant::now();
+            #[allow(deprecated)] // Without running the loop: only the making is timed.
+            windows.push(event_loop.create_window(attributes).unwrap());
+            took.push(start.elapsed().as_millis());
+        }
+        assert!(
+            took.iter().all(|ms| *ms < 2000),
+            "ms to make a window with a taskbar button, and one without: {took:?}"
+        );
+        assert!(TOLD.lock().unwrap().is_empty(), "it took no message yet");
+        answer.send(()).unwrap();
+        let without = u64::from(windows[1].id()) as isize;
+        let until = Instant::now() + Duration::from_secs(20);
+        while !TOLD.lock().unwrap().contains(&(2, without)) {
+            assert!(
+                Instant::now() < until,
+                "window {without} has no button, the taskbar was told: {:?}",
+                TOLD.lock().unwrap()
+            );
+            std::thread::sleep(Duration::from_millis(20)); // sleep-ok: a poll interval
+        }
+    }
+
+    #[test]
+    fn a_new_window_does_not_wait_for_explorer() {
+        use std::ffi::c_void;
+        use std::os::windows::io::AsRawHandle;
+        use windows_sys::Win32::Foundation::{
+            CloseHandle, HANDLE_FLAG_INHERIT, SetHandleInformation,
+        };
+        use windows_sys::Win32::System::Threading::{
+            CREATE_NO_WINDOW, CreateProcessW, GetExitCodeProcess, PROCESS_INFORMATION,
+            STARTF_USESTDHANDLES, STARTUPINFOW, TerminateProcess, WaitForSingleObject,
+        };
+        #[link(name = "user32")]
+        unsafe extern "system" {
+            fn CreateDesktopW(
+                name: *const u16,
+                device: *const u16,
+                mode: *const c_void,
+                flags: u32,
+                access: u32,
+                security: *const c_void,
+            ) -> *mut c_void;
+            fn CloseDesktop(desktop: *mut c_void) -> i32;
+        }
+        const GENERIC_ALL: u32 = 0x1000_0000;
+        let wide = |s: String| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
+        let mut desktop = wide(format!("mdm-taskbar-test-{}", std::process::id()));
+        let mut line = wide(format!(
+            "\"{}\" --exact win32::taskbar_tests::windows_beside_a_silent_taskbar --ignored \
+             --nocapture",
+            std::env::current_exe().unwrap().display()
+        ));
+        let dir = tempfile::tempdir().unwrap();
+        let said = dir.path().join("said.txt");
+        let out = std::fs::File::create(&said).unwrap();
+        // SAFETY: NUL-ended texts and filled structures that outlive the calls; the desktop is
+        // never shown; every handle made here is closed here.
+        let code = unsafe {
+            let made = CreateDesktopW(
+                desktop.as_ptr(),
+                std::ptr::null(),
+                std::ptr::null(),
+                0,
+                GENERIC_ALL,
+                std::ptr::null(),
+            );
+            assert!(!made.is_null(), "{}", std::io::Error::last_os_error());
+            SetHandleInformation(
+                out.as_raw_handle(),
+                HANDLE_FLAG_INHERIT,
+                HANDLE_FLAG_INHERIT,
+            );
+            let mut start: STARTUPINFOW = std::mem::zeroed();
+            start.cb = size_of::<STARTUPINFOW>() as u32;
+            start.lpDesktop = desktop.as_mut_ptr();
+            start.dwFlags = STARTF_USESTDHANDLES;
+            start.hStdOutput = out.as_raw_handle();
+            start.hStdError = out.as_raw_handle();
+            let mut child: PROCESS_INFORMATION = std::mem::zeroed();
+            let started = CreateProcessW(
+                std::ptr::null(),
+                line.as_mut_ptr(),
+                std::ptr::null(),
+                std::ptr::null(),
+                1,
+                CREATE_NO_WINDOW,
+                std::ptr::null(),
+                std::ptr::null(),
+                &start,
+                &mut child,
+            );
+            assert_ne!(started, 0, "{}", std::io::Error::last_os_error());
+            if WaitForSingleObject(child.hProcess, 60_000) != 0 {
+                TerminateProcess(child.hProcess, 99);
+                WaitForSingleObject(child.hProcess, 10_000);
+            }
+            let mut code = 0;
+            GetExitCodeProcess(child.hProcess, &mut code);
+            CloseHandle(child.hThread);
+            CloseHandle(child.hProcess);
+            CloseDesktop(made);
+            code
+        };
+        let said = std::fs::read_to_string(&said).unwrap();
+        assert!(
+            code == 0 && said.contains("1 passed"),
+            "exit {code}:\n{said}"
+        );
+    }
+
     #[test]
     #[ignore = "child process for foreign_taskbar_windows_are_never_written_or_framed"]
     fn foreign_taskbar_window_host() {
