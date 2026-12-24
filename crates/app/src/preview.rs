@@ -980,6 +980,10 @@ fn one(ui: &mut Ui, x0: f32, x1: f32, y0: f32, item: &Item) -> f32 {
     let c = Cols::new(&p, x0, x1, &labels);
     // Status, and how far it is while it isn't finished.
     let mut status = item.status_text();
+    if complete && presence == Presence::Gone && !item.moved_away {
+        // As its row says (#3474).
+        status = crate::i18n::t("Missing").to_owned();
+    }
     if item.status == Status::Error
         && let Some(e) = &item.error
     {

@@ -8102,7 +8102,7 @@ pub fn gone_text(path: &Path) -> String {
     let name = crate::i18n::isolate(&path.file_name().unwrap_or_default().to_string_lossy());
     crate::i18n::fmt(
         crate::i18n::t(
-            "{file} is no longer where it was saved (moved or deleted). Redownload, in its right-click menu, gets it again.",
+            "{file} is no longer where it was saved (moved or deleted). In its right-click menu, Locate file finds it where it is now, and Redownload gets it again.",
         ),
         &[("file", &name)],
     )

@@ -206,14 +206,35 @@ pub enum Filter {
     Text(String),
 }
 
+/// A finished download whose file is gone, in the Status filter and the Status column (#3474).
+// i18n: a download's status (state it is in, not a command): finished, but its file was deleted or moved since
+pub const MISSING: &str = crate::i18n::mark("Missing");
+
+/// Whether the Status filter tells finished downloads with their file from those without it
+/// (#3474): only then is the disk asked about the rows out of view too.
+pub fn filters_missing(st: &ListState) -> bool {
+    st.visible[STATUS]
+        && matches!(&st.filters[STATUS], Some(Filter::Values(keep))
+            if keep.contains(&MISSING) != keep.contains(&"Complete"))
+}
+
 /// The values a column filters by, for columns that have a few (None: a text search).
 pub fn filter_values(col: usize) -> Option<&'static [&'static str]> {
     match col {
         // i18n: where a download comes from: Web (web or FTP server) or Torrent (BitTorrent)
         SOURCE => Some(&["Web", "Torrent"]),
         1 => Some(&["In a queue", "Not in a queue"]),
-        // i18n: a download's status (state it is in, not a command)
-        3 => Some(&["Downloading", "Stopped", "Waiting", "Complete", "Error"]),
+        3 => Some(&[
+            // i18n: a download's status (state it is in, not a command)
+            "Downloading",
+            // i18n: a download's status (state it is in, not a command)
+            "Stopped",
+            // i18n: a download's status (state it is in, not a command)
+            "Waiting",
+            "Complete",
+            MISSING,
+            "Error",
+        ]),
         _ => None,
     }
 }

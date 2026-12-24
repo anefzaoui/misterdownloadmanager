@@ -1240,6 +1240,14 @@ impl App {
                 let mut list = ui.new_child(egui::UiBuilder::new().max_rect(inner));
                 list.set_clip_rect(inner.intersect(ui.clip_rect()));
                 let touch = phone_list(&mut list, &shown, &selected, picking);
+                // Whether the finished ones in view have their files (#3474), as the desktop's
+                // list looks; while picking, the bar looks at the picked ones.
+                if !picking {
+                    let places: Vec<usize> = (touch.visible.clone())
+                        .filter_map(|i| self.items.iter().position(|it| it.id == ids[i]))
+                        .collect();
+                    self.check_visible_missing(&places, 0..places.len(), &ctx);
+                }
                 if let Some((i, held)) = touch.tapped {
                     if picking {
                         // A tap (or a long press) adds the row or takes it away.
@@ -3059,6 +3067,8 @@ pub(crate) fn icon(
 /// What a touch on the list asked for.
 #[derive(Default)]
 struct ListTouch {
+    /// The rows on the screen.
+    visible: std::ops::Range<usize>,
     /// A row tapped: its index, and whether it was held (a long press).
     tapped: Option<(usize, bool)>,
     /// A row's menu asked for (a right-click in the desktop's preview), where.
@@ -3459,6 +3469,12 @@ fn phone_list(ui: &mut Ui, rows: &[PhoneRow], selected: &[bool], picking: bool) 
                     (12.0 + nh + if bar { 12.0 } else { 4.0 } + mh + 12.0).max(kit::dp::ROW_TWO);
                 let (screen, r) =
                     ui.allocate_exact_size(egui::vec2(width, h), egui::Sense::click());
+                if ui.is_rect_visible(screen) {
+                    if touch.visible.is_empty() {
+                        touch.visible.start = i;
+                    }
+                    touch.visible.end = i + 1;
+                }
                 let picked = picking && selected.get(i).copied().unwrap_or(false);
                 if picked {
                     ui.painter().rect_filled(screen, 0.0, t.secondary_container);

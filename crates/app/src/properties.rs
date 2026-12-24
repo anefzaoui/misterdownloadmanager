@@ -42,6 +42,8 @@ pub struct Properties {
     route: crate::debrid::Route,
     direct: bool,
     files_requested: bool,
+    /// Its file is gone, as its row in the list last saw it (#3474): set by the app each frame.
+    pub missing: bool,
     /// Its own request settings as Connection... left them (#1778), kept on OK.
     own: crate::model::OwnRequest,
     /// Connection...'s window while it is open, and the most connections Options allows.
@@ -87,11 +89,22 @@ impl Properties {
             route,
             direct: item.direct,
             files_requested: false,
+            missing: false,
             own: item.own.clone(),
             request: None,
             request_wanted: false,
             phone: PhoneState::default(),
         }
+    }
+
+    /// Its status in words: Missing when its file is gone (#3474), else a checksum's warning
+    /// whole (#2064), else the list's.
+    fn status(&self, item: &Item) -> String {
+        if self.missing {
+            return crate::i18n::t("Missing").to_owned();
+        }
+        item.checksum_warning_text(false)
+            .unwrap_or_else(|| item.status_text())
     }
 
     /// The changes a phone's page made since the last frame (each applied at once, as Android's
@@ -284,10 +297,7 @@ impl Properties {
         });
         // The values' column: IDM's 87, or after the widest label when a translation is longer
         // (the boxes keep their right edges).
-        // Complete with a warning (#2064): the warning whole.
-        let status = item
-            .checksum_warning_text(false)
-            .unwrap_or_else(|| item.status_text());
+        let status = self.status(item);
         let col = [
             "Type:",
             "Status:",
@@ -872,10 +882,12 @@ impl Properties {
         }
         kit::divider(ui, 0.0);
         // Its state: status (a checksum's warning whole), size, server, the last try.
-        let warning = item.checksum_warning_text(false);
-        let status = warning.clone().unwrap_or_else(|| item.status_text());
+        let status = self.status(item);
         let t = kit::tones();
-        let status_ink = (warning.is_some() || item.status == Status::Error).then_some(t.error);
+        let warned = self.missing
+            || item.checksum_warning_text(false).is_some()
+            || item.status == Status::Error;
+        let status_ink = warned.then_some(t.error);
         kit::info_row(ui, no_colon(crate::i18n::t("Status:")), &status, status_ink);
         if let Some(s) = item.size {
             let size = crate::i18n::fmt(

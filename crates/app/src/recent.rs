@@ -192,9 +192,12 @@ impl OnDisk {
 /// What a look at the place of a finished download's file found ([`look_at`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Found {
-    /// The file; or its folder is out of reach too (an unplugged drive, an offline share), which
-    /// says nothing about the file.
+    /// The file.
     There,
+    /// Neither the file nor its folder: an unplugged drive, an offline share, a folder moved
+    /// whole. It says nothing about the file, which may come back: not missing (#342). Locate
+    /// file finds it when the folder moved (#3474).
+    Away,
     /// No file: an archive MDM extracted and then removed, the folder its files went to still
     /// there. Open opens that folder (#3391), so the download isn't missing; what needs the
     /// archive itself has nothing to work on.
@@ -210,8 +213,10 @@ pub type MissingScan = std::sync::mpsc::Receiver<Vec<(u64, PathBuf, Found)>>;
 /// Look for a finished download's file at `path` (`model::finished_file_gone`). Looks at the
 /// disk: never on the window's thread.
 fn look_at(path: &Path) -> Found {
-    if !crate::model::finished_file_gone(Status::Complete, path) {
+    if mdm_engine::docs::exists(path) {
         Found::There
+    } else if !crate::model::finished_file_gone(Status::Complete, path) {
+        Found::Away
     } else if crate::extractq::extracted_to(path).is_some_and(|folder| folder.is_dir()) {
         Found::Extracted
     } else {
@@ -235,6 +240,9 @@ pub struct MissingFiles {
 #[derive(Clone, Copy, Default)]
 struct MissingEntry {
     found: Option<Found>,
+    /// What the look before found, while a new one is under way ([`Look::Anew`]): the row keeps
+    /// saying it until the answer comes, instead of "Complete" for a moment.
+    before: Option<Found>,
     in_flight: Option<u64>,
     generation: u64,
 }
@@ -244,7 +252,7 @@ struct MissingEntry {
 enum Look {
     /// Those never seen.
     Unseen,
-    /// All but those being looked at, what was seen of them forgotten.
+    /// All but those being looked at; what was seen of them only stands in until the answer.
     Anew,
     /// All, what was seen of them kept until the answer comes.
     Again,
@@ -262,15 +270,31 @@ impl MissingFiles {
         matches!(self.found(path), Some(Found::Gone | Found::Extracted))
     }
 
+    /// Whether Locate file has something to look for (#3474), as last seen: the file is missing,
+    /// or its whole folder is away (moved, or its drive unplugged). `false` while unseen.
+    pub fn can_locate(&self, path: &Path) -> bool {
+        matches!(self.found(path), Some(Found::Gone | Found::Away))
+    }
+
     fn found(&self, path: &Path) -> Option<Found> {
         let entries = self.entries.lock().unwrap_or_else(|e| e.into_inner());
-        entries.get(path).and_then(|e| e.found)
+        entries.get(path).and_then(|e| e.found.or(e.before))
     }
 
     /// Cached check result (`None` when never checked or invalidated).
     #[cfg(test)]
     pub fn cached(&self, path: &Path) -> Option<bool> {
-        self.found(path).map(|found| found == Found::Gone)
+        let entries = self.entries.lock().unwrap_or_else(|e| e.into_inner());
+        let found = entries.get(path).and_then(|e| e.found);
+        found.map(|found| found == Found::Gone)
+    }
+
+    /// Whether each of `paths` was looked at, or is being looked at: nothing to ask, in a frame
+    /// over a list of thousands (its filter by missing files).
+    pub fn all_asked(&self, paths: &[&Path]) -> bool {
+        let entries = self.entries.lock().unwrap_or_else(|e| e.into_inner());
+        (paths.iter())
+            .all(|p| (entries.get(*p)).is_some_and(|e| e.found.is_some() || e.in_flight.is_some()))
     }
 
     /// Queue background checks for any `paths` not yet cached or already in flight.
@@ -306,7 +330,8 @@ impl MissingFiles {
 
     fn collect_batch(&self, paths: &[&Path], look: Look) -> Vec<(PathBuf, u64)> {
         let mut entries = self.entries.lock().unwrap_or_else(|e| e.into_inner());
-        if entries.len() > MISSING_KEPT {
+        // Only as new ones come: a look again at a few of them would forget all the others.
+        if look == Look::Unseen && entries.len() > MISSING_KEPT {
             let keep: std::collections::HashSet<&Path> = paths.iter().copied().collect();
             entries.retain(|p, e| e.in_flight.is_some() || keep.contains(p.as_path()));
         }
@@ -322,7 +347,7 @@ impl MissingFiles {
             if look == Look::Again || (look == Look::Anew && entry.in_flight.is_none()) {
                 entry.generation = entry.generation.wrapping_add(1);
                 if look == Look::Anew {
-                    entry.found = None;
+                    entry.before = entry.found.take().or(entry.before);
                 }
                 entry.in_flight = Some(entry.generation);
                 batch.push((p.to_path_buf(), entry.generation));
@@ -365,6 +390,7 @@ impl MissingFiles {
                 && entry.generation == generation
             {
                 entry.found = Some(found);
+                entry.before = None;
                 entry.in_flight = None;
             }
         }
@@ -376,6 +402,7 @@ impl MissingFiles {
         if let Some(entry) = entries.get_mut(path) {
             entry.generation = entry.generation.wrapping_add(1);
             entry.found = None;
+            entry.before = None;
             entry.in_flight = None;
         }
     }
@@ -387,6 +414,7 @@ impl MissingFiles {
             let entry = entries.entry(path.clone()).or_default();
             entry.generation = entry.generation.wrapping_add(1);
             entry.found = Some(*found);
+            entry.before = None;
             entry.in_flight = None;
         }
     }
@@ -549,6 +577,40 @@ mod tests {
 
         cache.forget(&gone);
         assert_eq!(cache.cached(&gone), None);
+    }
+
+    /// Coming back to the window has the files looked at again: until the answer is there, a
+    /// missing file's row still says so, instead of "Complete" for a moment (#3474). A file moved
+    /// or downloaded again meanwhile (`invalidate`) is not.
+    #[test]
+    fn a_new_look_keeps_the_last_answer_until_it_ends() {
+        let gone = PathBuf::from("gone.bin");
+        let cache = MissingFiles::default();
+        cache.set_known(&[(gone.clone(), Found::Gone)]);
+        let batch = cache.collect_batch(&[&gone], Look::Anew);
+        assert_eq!(batch.len(), 1);
+        assert_eq!(cache.cached(&gone), None, "being looked at");
+        assert!(cache.is_missing(&gone) && cache.can_locate(&gone));
+        let back = vec![(gone.clone(), batch[0].1, Found::There)];
+        cache.apply_results(back);
+        assert!(!cache.is_missing(&gone) && !cache.can_locate(&gone));
+        cache.set_known(&[(gone.clone(), Found::Gone)]);
+        cache.collect_batch(&[&gone], Look::Anew);
+        cache.invalidate(&gone);
+        assert!(!cache.is_missing(&gone), "another file since");
+    }
+
+    /// The whole folder moved (or its drive unplugged): not missing, and still something to
+    /// locate.
+    #[test]
+    fn a_folder_that_is_away_can_be_located() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("moved-whole").join("film.mkv");
+        assert_eq!(look_at(&file), Found::Away);
+        let cache = MissingFiles::default();
+        assert!(!cache.can_locate(&file), "unseen");
+        cache.set_known(&[(file.clone(), look_at(&file))]);
+        assert!(cache.can_locate(&file) && !cache.is_missing(&file) && !cache.no_file(&file));
     }
 
     /// #3391: an archive MDM extracted and then removed isn't missing (the list's grey row and its

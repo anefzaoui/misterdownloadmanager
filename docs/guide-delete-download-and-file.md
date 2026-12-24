@@ -29,7 +29,7 @@ Press **Delete** (or click **Delete** on the toolbar), leave **Also delete the f
 
 ## Remove downloads whose file is gone
 
-A finished download whose file was moved or deleted outside MDM is greyed in the list, and its tip says **File is missing**. **Delete Missing**, next to **Delete Completed** on the toolbar, takes these off the list after asking. It never deletes a file.
+A finished download whose file was moved or deleted outside MDM is greyed in the list, and its Status says **Missing**. If you only moved it, right-click it and choose **[Locate file...](download-list.md#locate-a-file-you-moved)** to keep the download. **Delete Missing**, next to **Delete Completed** on the toolbar, takes these off the list after asking. It never deletes a file.
 
 ## Next steps
 
