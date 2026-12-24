@@ -1834,13 +1834,17 @@ fn owned_dialogs(ctx: &egui::Context) -> OwnedDialogs {
 /// When [`keep_above_main`] asks for the windows' order. AppKit may bring the pressed window to
 /// the front only after the frame that sees the press: asked once then, the dialogs were still
 /// above, and stayed behind afterwards (the Mac runner showed it). So after a change it is asked
-/// again for [`ORDER_SETTLES`], every [`ORDER_AGAIN`]; else once a second while MDM draws. Not at
-/// each frame: with ten dialogs open one look took the runner 1 to 48 ms.
+/// again for [`ORDER_SETTLES`], every [`ORDER_AGAIN`]; else at most once a second. Not at each
+/// frame: with ten dialogs open one look took the runner 1 to 48 ms. A frame that comes sooner
+/// than that asks for one more when the second is over: what brought it (a click on macOS's own
+/// title bar, Mission Control) may have changed the order with no frame after it.
 #[cfg(any(target_os = "macos", test))]
 #[derive(Clone, Debug, Default)]
 struct OrderWatch {
     key: usize,
     owned: OwnedDialogs,
+    /// The main window's pass that had the last press or release counted.
+    press: Option<u64>,
     changed: Option<std::time::Instant>,
     asked: Option<std::time::Instant>,
 }
@@ -1852,15 +1856,21 @@ const ORDER_AGAIN: std::time::Duration = std::time::Duration::from_millis(100);
 #[cfg(any(target_os = "macos", test))]
 impl OrderWatch {
     /// One frame, with the key window and the dialogs as they are now: whether to ask, and when
-    /// a frame must run to ask again (None: nothing to wait for).
+    /// a frame must run to ask again (None: nothing to wait for). `press`: the main window's
+    /// pass, when a press or a release is in it. Counted once: a minimized window has no new
+    /// pass, and its last one's press would be read again at every tick.
     fn frame(
         &mut self,
         key: usize,
         owned: &OwnedDialogs,
-        pressed: bool,
+        press: Option<u64>,
         now: std::time::Instant,
     ) -> (bool, Option<std::time::Duration>) {
+        let pressed = press.is_some() && press != self.press;
         let changed = pressed || self.key != key || self.owned != *owned;
+        if pressed {
+            self.press = press;
+        }
         if changed {
             self.key = key;
             self.owned = owned.clone();
@@ -1874,18 +1884,19 @@ impl OrderWatch {
         } else {
             std::time::Duration::from_secs(1)
         };
-        let ask = changed || self.asked.is_none_or(|t| now.duration_since(t) >= every);
-        if ask {
+        let since = self.asked.map(|t| now.duration_since(t));
+        if changed || since.is_none_or(|t| t >= every) {
             self.asked = Some(now);
+            return (true, settling.then_some(ORDER_AGAIN));
         }
-        (ask, settling.then_some(ORDER_AGAIN))
+        (false, since.map(|t| every - t))
     }
 }
 
 /// macOS, each frame: the main window's dialogs stay above it, as Windows keeps an owned window
 /// (a click on the main window put it over them, and a dialog left open was lost behind it).
-/// The windows' order is asked for when it may have changed ([`OrderWatch`]): a press in the
-/// main window, another key window, another dialog.
+/// The windows' order is asked for when it may have changed ([`OrderWatch`]): a press or a release
+/// in the main window, another key window, another dialog.
 #[cfg(target_os = "macos")]
 pub fn keep_above_main(ctx: &egui::Context) {
     let owned = owned_dialogs(ctx);
@@ -1893,10 +1904,15 @@ pub fn keep_above_main(ctx: &egui::Context) {
         return;
     }
     let key = crate::unix::macos_key_window();
-    let pressed = ctx.input_for(ViewportId::ROOT, |i| i.pointer.any_pressed());
+    // Released too: a press may be held for longer than the order takes to settle.
+    let press = ctx
+        .input_for(ViewportId::ROOT, |i| {
+            i.pointer.any_pressed() || i.pointer.any_released()
+        })
+        .then(|| ctx.cumulative_pass_nr_for(ViewportId::ROOT));
     let (ask, again) = ctx.data_mut(|d| {
         d.get_temp_mut_or_default::<OrderWatch>(egui::Id::unique("mdm-owned-dialogs-seen"))
-            .frame(key, &owned, pressed, std::time::Instant::now())
+            .frame(key, &owned, press, std::time::Instant::now())
     });
     if ask {
         crate::unix::macos_keep_above_main(&owned.numbers());
@@ -11780,24 +11796,35 @@ mod tests {
         let start = std::time::Instant::now();
         let owned = super::OwnedDialogs(vec![(ViewportId::from_hash_of("about"), 7)]);
         let mut w = super::OrderWatch::default();
-        assert!(w.frame(1, &owned, false, start).0, "a dialog opened");
+        assert!(w.frame(1, &owned, None, start).0, "a dialog opened");
         let click = start + at(5000);
-        assert_eq!(w.frame(1, &owned, true, click), (true, Some(at(100))));
-        assert!(!w.frame(1, &owned, false, click + at(16)).0);
+        assert_eq!(w.frame(1, &owned, Some(40), click), (true, Some(at(100))));
+        let skipped = w.frame(1, &owned, None, click + at(16));
+        assert_eq!(skipped, (false, Some(at(84))));
         for ms in [100, 200, 300, 400, 500] {
-            let frame = w.frame(1, &owned, false, click + at(ms));
+            let frame = w.frame(1, &owned, None, click + at(ms));
             assert_eq!(frame, (true, Some(at(100))), "{ms} ms after the press");
         }
-        assert_eq!(w.frame(1, &owned, false, click + at(600)), (false, None));
-        assert_eq!(w.frame(1, &owned, false, click + at(1500)), (true, None));
+        // A frame of its own soon after (macOS's title bar clicked, the pointer still): one more
+        // look when the second is over, and no frame asked for after that one.
+        let skipped = w.frame(1, &owned, None, click + at(700));
+        assert_eq!(skipped, (false, Some(at(800))));
+        assert_eq!(w.frame(1, &owned, None, click + at(1500)), (true, None));
         assert!(
-            w.frame(2, &owned, false, click + at(1600)).0,
+            w.frame(2, &owned, None, click + at(1600)).0,
             "another key window"
         );
         assert!(
-            w.frame(2, &super::OwnedDialogs::default(), false, click + at(1610))
+            w.frame(2, &super::OwnedDialogs::default(), None, click + at(1610))
                 .0
         );
+        // Minimized by a click on its button: the same pass's press, read at every tick.
+        let gone = click + at(9000);
+        assert!(w.frame(2, &owned, Some(90), gone).0);
+        assert!(w.frame(2, &owned, Some(90), gone + at(500)).0);
+        let skipped = w.frame(2, &owned, Some(90), gone + at(600));
+        assert_eq!(skipped, (false, Some(at(900))));
+        assert_eq!(w.frame(2, &owned, Some(90), gone + at(1500)), (true, None));
     }
 
     /// macOS, the main window clicked while its dialogs are open: those behind it go above it,
