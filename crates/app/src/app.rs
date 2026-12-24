@@ -3233,6 +3233,18 @@ fn sort_key(it: &Item, col: usize, queue: Option<usize>, asc: bool) -> (f64, Str
             it.torrent.as_ref().map_or(0.0, |t| t.peers as f64),
             String::new(),
         ),
+        // The seeds last counted (#2738); a count nobody made sorts to the bottom either way.
+        list::SEEDS => (
+            crate::swarm::seeds(it).map_or(
+                if asc {
+                    f64::INFINITY
+                } else {
+                    f64::NEG_INFINITY
+                },
+                f64::from,
+            ),
+            String::new(),
+        ),
         list::RATIO => (
             it.torrent.as_ref().map_or(0.0, |t| {
                 crate::torrents::share_ratio(t.uploaded, it.downloaded)
@@ -4312,6 +4324,7 @@ impl App {
                 .torrent
                 .as_ref()
                 .map_or(String::new(), |t| crate::i18n::integer(t.peers as u64)),
+            list::SEEDS => crate::swarm::seeds_text(it),
             list::RATIO => it.torrent.as_ref().map_or(String::new(), |t| {
                 crate::torrents::share_ratio_text(t.uploaded, it.downloaded)
             }),
@@ -34376,6 +34389,46 @@ mod list_rows_tests {
         let first = app.list_order()[0];
         app.items.remove(first);
         assert_eq!(check(&mut app, "after a delete")[..2], category[1..3]);
+    }
+
+    /// #2738: the Seeds column says each torrent's last count, blank for a web download and for a
+    /// stopped torrent nobody counted, and sorts by it as numbers, the blank ones last both ways.
+    #[test]
+    fn the_seeds_column_says_the_last_count_and_sorts_by_it() {
+        let counts = [Some(9), None, Some(0), Some(120), Some(10)];
+        let mut all = items();
+        all.truncate(counts.len());
+        for (it, seeds) in all.iter_mut().zip(counts) {
+            it.status = Status::Stopped;
+            it.torrent = seeds.map(|n: u32| {
+                serde_json::from_value(serde_json::json!({
+                    "hash": "h", "files": null, "folder": "f", "other_seeds": n,
+                }))
+                .unwrap()
+            });
+        }
+        let mut app = crate::app::start_disk_tests::app_with(all);
+        let shown = |app: &App| -> Vec<String> {
+            let order = app.list_order();
+            let rows = ListRows {
+                app,
+                order: &order,
+                queued: app.queued_ids(),
+                running: 0,
+            };
+            use list::Rows as _;
+            (0..rows.len()).map(|i| rows.cell(i, list::SEEDS)).collect()
+        };
+        assert_eq!(shown(&app), ["9", "", "", "120", "10"]);
+        app.list.sort = Some((list::SEEDS, true));
+        assert_eq!(shown(&app), ["9", "10", "120", "", ""]);
+        app.list.sort = Some((list::SEEDS, false));
+        assert_eq!(shown(&app), ["120", "10", "9", "", ""]);
+        // Running, none found yet is a count: 0.
+        for it in app.items.iter_mut().filter(|i| i.torrent.is_some()) {
+            it.status = Status::Downloading;
+        }
+        assert_eq!(shown(&app)[2..4], ["0", ""]);
     }
 
     #[test]

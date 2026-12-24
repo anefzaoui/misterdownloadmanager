@@ -113,6 +113,7 @@ mod startcheck;
 mod stats;
 mod statswin;
 mod store;
+mod swarm;
 mod sysprogress;
 // Off-screen test copies: pointer steps played into the main window (#2692's checks).
 mod testpointer;

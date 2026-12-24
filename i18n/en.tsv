@@ -1824,10 +1824,11 @@
 #. text in phonekit.rs; text in a download's progress window
 #. the trailing ... means it is still going on: keep it
 	Connecting...	Connecting...
-#. text in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonesettings.rs; text in the Add torrent window
+#. text in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonesettings.rs; text in a download's progress window; text in the Add torrent window
 #. tab title: connection settings
 #. the phone's Home page: the network the phone is on
 #. the phone's browser, the lock's sheet: the connection's protocol and cipher ("TLSv1.3 · TLS_AES_128_GCM_SHA256")
+#. column title: how the connection to the peer is made; its cells say TCP or uTP, then encrypted or incoming when it is
 #. Torrent settings: tab title: how other peers reach MDM (incoming connections, port, proxy)
 	Connection	Connection
 #. text in phonebrowser.rs
@@ -1966,6 +1967,9 @@
 #. in a download's log: {name} is the archive's file name, {why} the reason it wasn't tested (as after "Couldn't extract {name}: ")
 #. {name} = a file name (keep the braces as they are)
 	Couldn't test {name}: {why}	Couldn't test {name}: {why}
+#. text in a download's progress window
+#. column title: the country a torrent's peer is in, its flag before its name
+	Country	Country
 #. text in phonesystem.rs
 #. the phone's crash report page's title
 	Crash report	Crash report
@@ -2545,10 +2549,9 @@
 #. a download's Connection settings on a phone, the connections dialog's label: left empty, Options' number applies
 #. {n} = a number (keep the braces as they are)
 	empty: {n}, as in Options	empty: {n}, as in Options
-#. text in a download's progress window; text in torrent downloads
-#. column title (narrow): whether the connection to the peer is encrypted (#2654); its cells say Yes or nothing
-#. a torrent's Peers tab: the connection to this peer is encrypted (its program unknown)
-	Encrypted	Encrypted
+#. text in swarm.rs
+#. a torrent's Peers tab, the Connection column: the connection to this peer is encrypted (after its protocol: "uTP · encrypted")
+	encrypted	encrypted
 #. text in phonesettings.rs; text in settingsnames.rs; text in the Add torrent window
 #. Torrent settings: the caption before the encryption choice (connections to peers encrypted or not)
 	Encryption:	Encryption:
@@ -3403,6 +3406,9 @@
 #. text in partpack.rs
 #. Export unfinished download: tick to put the download's request headers and cookies in the file too
 	Include request headers and cookies	Include request headers and cookies
+#. text in swarm.rs
+#. a torrent's Peers tab, the Connection column: this peer connected to this computer, not the other way round (after its protocol: "TCP · incoming")
+	incoming	incoming
 #. text in settingsnames.rs
 #. Import settings: Torrent settings: accept connections from other peers
 	Incoming torrent connections	Incoming torrent connections
@@ -5330,7 +5336,7 @@
 #. text in a download's Properties window
 #. a download's Connection settings on a phone: the label of the box of its mirrors, other addresses of the same file
 	Other addresses of the same file, separated by spaces	Other addresses of the same file, separated by spaces
-#. text in phonesettings.rs; text in a download's progress window; text in settingsnames.rs
+#. text in phonesettings.rs; text in phonetorrent.rs; text in a download's progress window; text in settingsnames.rs
 #. the phone's Settings → Torrents: a row; the number of other seeds (peers that have the whole torrent) at which sharing stops
 #. a torrent's General tab: how many others have the whole torrent and share it (seeds), as the trackers and peers report
 	Other seeds	Other seeds
@@ -8998,8 +9004,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Yemen	Yemen
-#. button in a dialog box; text in a dialog box; text in the Options window; text in a download's progress window; text in torrent downloads
-#. a torrent's Peers tab, the Encrypted column: the connection to this peer is encrypted
+#. button in a dialog box; text in a dialog box; text in the Options window; text in a download's progress window
 	Yes	Yes
 #. button in helpers.rs
 #. the first start's helpers: download every missing helper (yt-dlp, ffmpeg, Node.js) at once (the recommended answer)
@@ -9172,9 +9177,6 @@
 #. text in whereis.rs
 #. the tooltip of where a download's server is: {cdn} is a content delivery network's name (Cloudflare…)
 	{cdn} serves this file: the place is its server's, often near you, not the site owner's.	{cdn} serves this file: the place is its server's, often near you, not the site owner's.
-#. text in torrent downloads
-#. a torrent's Peers tab: {client} = the peer's torrent program (e.g. qBittorrent 5.0), and the connection to it is encrypted
-	{client}, encrypted	{client}, encrypted
 #. text in the download list
 #. {column} = a column title (keep the braces as they are)
 	{column} contains	{column} contains
@@ -9382,9 +9384,9 @@
 #. text in the Download video window
 #. in Download video's Sound list and the browser's video menu: the video's own sound, the language it was made in (the others are dubbed); {language} is the language's name
 	{language}, original	{language}, original
-#. text in phonetorrent.rs; text in a download's progress window
-#. {live} = peers connected now; {known} = peers heard of
-	{live} connected, {known} known	{live} connected, {known} known
+#. text in swarm.rs
+#. a torrent's peers: {live} = connected now; of those, {seeds} have the whole torrent and {others} are still downloading it; {known} = peers heard of
+	{live} connected (seeds: {seeds}, others: {others}), {known} known	{live} connected (seeds: {seeds}, others: {others}), {known} known
 #. text in the Scheduler window
 #. the calendar's title: {month} = a month's name, {year} = its year
 	{month} {year}	{month} {year}
@@ -9681,6 +9683,9 @@
 #. RSS feeds window, under the rules: a rule's article could not be added, with why
 #. {error} = an error message (keep the braces as they are)
 	{title}: not added: {error}	{title}: not added: {error}
+#. text in swarm.rs
+#. how much a torrent sent to others: {total} = in all, {now} = the part sent since it last started ("1.2 GB in all, 300 MB since it last started")
+	{total} in all, {now} since it last started	{total} in all, {now} since it last started
 #. text in errors.rs
 #. an error: {what} (e.g. "ftps://", "Video pages (yt-dlp)") can't be held to the chosen network adapter yet, so it isn't sent; {adapter} its name
 	{what} can't go through a chosen network adapter ({adapter}) yet	{what} can't go through a chosen network adapter ({adapter}) yet
@@ -9719,6 +9724,9 @@ column	Queue	Queue
 #. column title in the download list in the download list
 #. column title: the folder the download is saved in
 column	Save To	Save To
+#. column title in the download list in the download list
+#. column title: how many other computers have the whole torrent and share it (seeds)
+column	Seeds	Seeds
 #. column title in the download list in the download list
 #. column title: what a torrent has sent to peers against what it took
 column	Share ratio	Share ratio
