@@ -135,6 +135,7 @@ impl Job {
         let ticker = ctx.clone();
         let net = crate::settings::own_net();
         let task = rt.spawn(async move {
+            let _ = tokio::task::spawn_blocking(tidied).await;
             let fetched = match folder() {
                 Some(dir) => mdm_tools::update::fetch(&assets, &name, &dir, &net, &p)
                     .await
@@ -462,18 +463,44 @@ pub fn tidy(after_update: bool) {
     if let Some(dir) = exe.parent() {
         tidy_programs(dir, folder().as_deref(), after_update);
     }
-    if let Some(bundle) = mdm_tools::update::app_bundle(&exe) {
-        let mount = folder().map(|d| d.join(MOUNT));
-        tidy_app(&bundle, &|| {
-            if let Some(mount) = &mount {
-                close_image(mount, &detach);
-            }
-        });
+    let bundle = mdm_tools::update::app_bundle(&exe);
+    let mount = folder().map(|d| d.join(MOUNT));
+    let open = bundle.is_some() && mount.as_deref().is_some_and(volume_at);
+    tidy_rest(open, move || {
+        if let Some(bundle) = bundle {
+            tidy_app(&bundle, &|| {
+                if let Some(mount) = &mount {
+                    close_image(mount, &detach);
+                }
+            });
+        }
+        if let Some(dir) = folder() {
+            // A running installer (it starts the new copy before it ends) keeps its file: the
+            // next start removes it.
+            let _ = std::fs::remove_dir_all(dir);
+        }
+    });
+}
+
+/// The clean-up at start that still goes on, on its own thread ([`tidy_rest`]).
+static TIDYING: Mutex<Option<std::thread::JoinHandle<()>>> = Mutex::new(None);
+
+/// Do `work` now, or, when it has a disk image to close (`image_open`), on a thread of its own:
+/// `hdiutil` may take seconds, and the window waits for this function.
+fn tidy_rest(image_open: bool, work: impl FnOnce() + Send + 'static) {
+    if image_open {
+        *TIDYING.lock().unwrap() = Some(std::thread::spawn(work));
+    } else {
+        work();
     }
-    if let Some(dir) = folder() {
-        // A running installer (it starts the new copy before it ends) keeps its file: the next
-        // start removes it.
-        let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Wait for the clean-up at start: a new update puts its files where that one removes them. The
+/// lock is held meanwhile, so an update started again after Cancel waits too.
+fn tidied() {
+    let mut going = TIDYING.lock().unwrap();
+    if let Some(going) = going.take() {
+        let _ = going.join();
     }
 }
 
@@ -922,6 +949,25 @@ mod tests {
         });
         apps.is(Some("old"), None, None);
         assert_eq!(closed.get(), 1);
+    }
+
+    /// #2735: the start doesn't wait for a disk image to close; an update started meanwhile does.
+    #[test]
+    fn the_start_waits_for_no_disk_image() {
+        let (go, wait) = std::sync::mpsc::channel::<()>();
+        let done = Arc::new(AtomicBool::new(false));
+        let d = done.clone();
+        tidy_rest(true, move || {
+            wait.recv().unwrap();
+            d.store(true, Ordering::Release);
+        });
+        assert!(!done.load(Ordering::Acquire), "back before it is done");
+        go.send(()).unwrap();
+        tidied();
+        assert!(done.load(Ordering::Acquire), "an update waits for it");
+        let d = done.clone();
+        tidy_rest(false, move || d.store(false, Ordering::Release));
+        assert!(!done.load(Ordering::Acquire), "nothing to close: at once");
     }
 
     /// Only a volume open at the updater's folder is closed: never a plain folder, nor where a
