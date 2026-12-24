@@ -284,6 +284,13 @@ fn fake_ytdlp() -> ExitCode {
         );
         return ExitCode::FAILURE;
     }
+    if has("-J") && video.ends_with("v=reload00000") && has("--cookies") {
+        eprint!(
+            "{}",
+            include_str!("fixtures/ytdlp-refusals/page-reload.stderr")
+        );
+        return ExitCode::FAILURE;
+    }
     // #3370: `cloudflare` beside the fake: the page behind Cloudflare's bot check, which yt-dlp's
     // generic extractor gets past only impersonating a browser, in its own words.
     if has("-J")
@@ -6109,37 +6116,52 @@ fn signed_in_checks(
     );
     assert!(runs.iter().all(|r| r.ends_with(" with")), "{runs:?}");
 
-    // The download's own look-up refused by YouTube's bot check with the cookies: made without
-    // them, and the rest of that video's download goes without them too.
-    let (p, runs, saved) = run("https://www.youtube.com/watch?v=botcheck000", "public");
-    let log = log_of(&p);
-    assert!(matches!(p.state, State::Done(_)), "{:?}: {log:?}", p.state);
-    assert!(saved.as_deref() == Some(&want[..]));
-    assert_eq!(runs, ["J with", "J without", "O without", "D without"]);
-    assert_eq!(
-        log.last().map(String::as_str),
-        Some("Downloaded without the browser's cookies"),
-        "{log:?}"
-    );
+    // The download's own look-up refused with the cookies, by YouTube's bot check or by "The page
+    // needs to be reloaded" (#2973): made without them, and the rest of that video's download goes
+    // without them too.
+    for refused in ["botcheck000", "reload00000"] {
+        let page = format!("https://www.youtube.com/watch?v={refused}");
+        let (p, runs, saved) = run(&page, "public");
+        let log = log_of(&p);
+        assert!(
+            matches!(p.state, State::Done(_)),
+            "{refused}: {:?}: {log:?}",
+            p.state
+        );
+        assert!(saved.as_deref() == Some(&want[..]), "{refused}");
+        assert_eq!(
+            runs,
+            ["J with", "J without", "O without", "D without"],
+            "{refused}"
+        );
+        assert_eq!(
+            log.last().map(String::as_str),
+            Some("Downloaded without the browser's cookies"),
+            "{refused}: {log:?}"
+        );
+    }
 
     // Another site: as before.
     let (p, runs, _) = run("https://video.example/talk", "public");
     assert!(matches!(&p.state, State::Failed(_)), "{:?}", p.state);
     assert!(runs.iter().all(|r| r.ends_with(" with")), "{runs:?}");
 
-    // The look-up itself refused by YouTube's bot check with the cookies: made once more without
+    // The look-up itself refused the same two ways with the cookies: made once more without
     // them, and said so.
     let tools = tempfile::tempdir().unwrap();
     let exe = fake_in(me, tools.path());
-    let bot = "https://www.youtube.com/watch?v=botcheck000";
-    let (args, _file) = browser.args(bot).unwrap();
-    let ours: Vec<String> = ["-J".to_owned()].into_iter().chain(args).collect();
-    let out = mdm_tools::proc::look_up(&exe, &ours, bot, Duration::from_secs(30)).unwrap();
-    assert!(out.without_cookies, "the second look-up, without them");
-    assert!(matches!(
-        look_up(&exe, bot, &browser).unwrap(),
-        Looked::Video(_)
-    ));
+    for refused in ["botcheck000", "reload00000"] {
+        let page = format!("https://www.youtube.com/watch?v={refused}");
+        let (args, _file) = browser.args(&page).unwrap();
+        let ours: Vec<String> = ["-J".to_owned()].into_iter().chain(args).collect();
+        let out = mdm_tools::proc::look_up(&exe, &ours, &page, Duration::from_secs(30))
+            .unwrap_or_else(|e| panic!("{refused}: {e}"));
+        assert!(out.without_cookies, "{refused}: a second look-up");
+        assert!(matches!(
+            look_up(&exe, &page, &browser).unwrap(),
+            Looked::Video(_)
+        ));
+    }
     // A members' video: refused for want of the sign-in, so not made again without it.
     let members = "https://www.youtube.com/watch?v=members0000";
     std::fs::remove_file(tools.path().join("cookies.log")).unwrap();
