@@ -585,6 +585,11 @@ impl SettingsRows {
             }
             // The lists' own state only (the switch above says what it means for blocking).
             "updating" => t("Updating…").to_owned(),
+            // Nothing tries again by itself while blocking is off.
+            "failed" if setting(Setting::AdBlock).as_deref() == Some("0") => {
+                // i18n: the phone's browser's settings: the lists couldn't be downloaded, and ad blocking is off (nothing tries again by itself)
+                t("The block lists couldn't be downloaded.").to_owned()
+            }
             "failed" => {
                 t("The block lists couldn't be downloaded. They are tried again later.").to_owned()
             }
@@ -887,6 +892,8 @@ pub fn texts_json() -> String {
         "Updating…",
         // i18n: the phone's browser's settings: the lists couldn't be downloaded
         "The block lists couldn't be downloaded. They are tried again later.",
+        // i18n: the phone's browser's settings: the lists couldn't be downloaded, and ad blocking is off (nothing tries again by itself)
+        "The block lists couldn't be downloaded.",
         // i18n: the phone's browser's settings: the search engine
         "Search engine",
         // i18n: the phone's browser's settings: the page new tabs open

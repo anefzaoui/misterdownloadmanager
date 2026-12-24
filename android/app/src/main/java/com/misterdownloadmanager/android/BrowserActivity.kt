@@ -1212,7 +1212,8 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
                 else -> ""
             }
             Browser.Lists.updating -> tr("Updating…")
-            Browser.Lists.status == "failed" -> tr("The block lists couldn't be downloaded. They are tried again later.")
+            // Blocking is off (above): nothing tries again until it is on, or Update now.
+            Browser.Lists.status == "failed" -> tr("The block lists couldn't be downloaded.")
             updated != null -> tr("Updated {when}, {n} rules", "when" to DateUtils.getRelativeTimeSpanString(updated * 1000), "n" to (rules ?: "0"))
             else -> tr("Not downloaded yet")
         }
