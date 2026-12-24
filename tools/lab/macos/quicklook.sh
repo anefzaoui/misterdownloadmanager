@@ -4,6 +4,7 @@
 # Pictures: <out>/quicklook-*.png, <out>/shortcuts*.png. The log also has each Space, what it was
 # taken for and what the disk said (debug), and is kept (<out>/logs-quicklook) whatever the checks found.
 QL_LOG="warn,mdm_app=info,mdm_app::quicklook=debug,mdm_app::unix::quick_look=debug"
+PLAIN_HIDDEN=""; PLAIN_BACK=""; HIDDEN=""
 SPACE=49; ESC=53; HOME_KEY=115; DOWN=125
 
 ql_main() {
@@ -134,7 +135,8 @@ ql_windows() {
   ql_open "before another window"
   if opts=$(opened mdm /show options); then
     sleep 2; screen "$OUT/quicklook-options.png"
-    ql_agree "with Options opened over it"
+    ql_is "$(ql_state)" closed "it closed when Options opened: it would hide it"
+    ql_agree "with Options open"
     ql_is "$([ -n "$(bounds "$opts")" ] && echo yes)" yes "Options is on screen"
     escape
     for _ in $(seq 10); do [ -z "$(bounds "$opts")" ] && break; sleep 0.5; done
@@ -145,22 +147,13 @@ ql_windows() {
   ql_open "after Options"
 
   # Hidden with Cmd+H, and back.
-  mt activate "$PID" >/dev/null; sleep 0.4; mt key 4 cmd; sleep 2
-  ql_is "$(mt windows "$PID" | awk -F'\t' '$3 != 25')" "" "Cmd+H hid MDM and the panel"
+  ql_hide
   screen "$OUT/quicklook-hidden.png"
+  ql_is "$HIDDEN" "$PLAIN_HIDDEN" "Cmd+H does what it does without the panel"
   mt unhide "$PID" >/dev/null; sleep 2; screen "$OUT/quicklook-unhidden.png"
   ql_is "$([ -n "$(bounds "$MAIN")" ] && echo yes)" yes "MDM came back"
   ql_agree "after Cmd+H"
   ql_open "after Cmd+H"
-
-  # Minimized, and back.
-  mdm /show minimized; sleep 3; screen "$OUT/quicklook-minimized.png"
-  ql_is "$(bounds "$MAIN")" "" "the main window is minimized"
-  ql_agree "with the main window minimized"
-  mdm; sleep 3
-  ql_is "$([ -n "$(bounds "$MAIN")" ] && echo yes)" yes "the main window came back"
-  ql_agree "after minimizing"
-  ql_open "after minimizing"
   ql_shut
 
   # A picture, a PDF and a video, each found by its name's first letter (P, D, M).
@@ -181,6 +174,18 @@ ql_windows() {
     ql_shut
   done
 
+  # Minimized, and back.
+  ql_open "before minimizing"
+  ql_minimize; screen "$OUT/quicklook-minimized.png"
+  ql_is "$(bounds "$MAIN")" "" "the main window is minimized"
+  ql_is "$(ql_state), $([ -n "$(ql_panel)" ] && echo on screen)" "closed, " "the panel went with it"
+  mdm; sleep 3
+  ql_is "$([ -n "$(bounds "$MAIN")" ] && echo yes)" "$PLAIN_BACK" "MDM started again brings its window back as it does without the panel"
+  if [ -n "$(bounds "$MAIN")" ]; then ql_open "after minimizing"; ql_shut; fi
+  mdm_exit || check FAIL "Quick Look: /exit quit MDM after minimizing: $EXIT_SECONDS"
+  MDM_LOG="$QL_LOG" mdm_start "$OUT/mdm-stdout-ql-exit.log" || { check FAIL "Quick Look: MDM started again"; return; }
+  ql_key "$HOME_KEY"
+
   # Quit with the panel open: by /exit, then as Cmd+Q does.
   ql_open "before /exit"
   if mdm_exit; then check PASS "Quick Look: /exit quit MDM in $EXIT_SECONDS s with the panel open"; else check FAIL "Quick Look: /exit quit MDM with the panel open: $EXIT_SECONDS"; fi
@@ -195,6 +200,31 @@ ql_windows() {
     ql_is "$code" 0 "Cmd+Q quit MDM with the panel open, with exit code 0"
   fi
   ql_is "$(ls "$HOME/Library/Logs/DiagnosticReports" 2>/dev/null | grep -i 'mister')" "" "macOS wrote no crash report of MDM"
+}
+# What Cmd+H and minimizing do to MDM without the panel, for ql_windows to compare with.
+ql_plain() {
+  local DATA="$WORK/ql-data-plain" DL="$WORK/ql-Files"
+  mdm_settings "$DATA" "$DL" follow '"show_complete":false'
+  mdm_start "$OUT/mdm-stdout-ql-plain.log" || { check FAIL "Quick Look: MDM started for its windows alone"; return; }
+  ql_hide; PLAIN_HIDDEN=$HIDDEN
+  screen "$OUT/plain-hidden.png"
+  mt unhide "$PID" >/dev/null; sleep 2
+  ql_minimize; mdm; sleep 3
+  PLAIN_BACK=$([ -n "$(bounds "$MAIN")" ] && echo yes)
+  log "without the panel: Cmd+H: $PLAIN_HIDDEN; back from minimized: ${PLAIN_BACK:-no}"
+  mdm_exit || check FAIL "Quick Look: /exit quit MDM (its windows alone): $EXIT_SECONDS"
+  mkdir -p "$OUT/logs-plain"; cp -R "$DATA/logs/." "$OUT/logs-plain/" 2>/dev/null
+}
+# Cmd+H; sets HIDDEN to what macOS says of MDM and how many of its windows are left on screen.
+ql_hide() {
+  mt activate "$PID" >/dev/null; sleep 0.4; mt key 4 cmd; sleep 2
+  HIDDEN="hidden $(mt hidden "$PID"), the main window $([ -n "$(bounds "$MAIN")" ] && echo on screen || echo gone)"
+}
+# The yellow button of the main window's title bar.
+ql_minimize() {
+  local x y
+  read -r x y _ < <(bounds "$MAIN")
+  mt click $((x + 39)) $((y + 16)); park; sleep 3
 }
 # The panel open: as it is, or by one Space.
 ql_open() { # <when>
@@ -301,6 +331,7 @@ ql_is() { # <what was seen> <what should be> <text>
 
 ql_link
 ql_main
+ql_plain
 ql_windows
 ql_languages
 mkdir -p "$OUT/logs-quicklook" "$OUT/logs-quicklook-windows"

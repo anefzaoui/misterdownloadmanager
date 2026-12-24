@@ -12,6 +12,7 @@
 //   mactool access                   what this process may do (screen capture, events, AX)
 //   mactool activate <pid>           that app in front
 //   mactool unhide <pid>             that app shown again after Cmd+H, in front
+//   mactool hidden <pid>             whether that app is hidden: true or false
 //   mactool appearance <dark|light>  the system's appearance (the global preference, then the
 //                                    notification apps listen for), when osascript can't
 import AppKit
@@ -109,13 +110,25 @@ func key(_ code: UInt16, command: Bool) {
     let src = CGEventSource(stateID: .hidSystemState)
     let down = CGEvent(keyboardEventSource: src, virtualKey: CGKeyCode(code), keyDown: true)
     let up = CGEvent(keyboardEventSource: src, virtualKey: CGKeyCode(code), keyDown: false)
+    // The Command key itself around it (55): without its release the next keys had it too.
+    func commandKey(_ pressed: Bool) {
+        let e = CGEvent(keyboardEventSource: src, virtualKey: 55, keyDown: pressed)
+        e?.flags = pressed ? .maskCommand : []
+        post(e)
+        usleep(60_000)
+    }
     if command {
+        commandKey(true)
         down?.flags = .maskCommand
         up?.flags = .maskCommand
     }
     post(down)
     usleep(60_000)
     post(up)
+    if command {
+        usleep(60_000)
+        commandKey(false)
+    }
 }
 
 func hold(_ code: UInt16, repeats: Int) {
@@ -165,6 +178,8 @@ case "activate":
     let ok = NSRunningApplication(processIdentifier: pid_t(Int32(arg(2)) ?? 0))?
         .activate(options: [.activateIgnoringOtherApps]) ?? false
     say("activate: \(ok)")
+case "hidden":
+    say("\(NSRunningApplication(processIdentifier: pid_t(Int32(arg(2)) ?? 0))?.isHidden ?? false)")
 case "unhide":
     let app = NSRunningApplication(processIdentifier: pid_t(Int32(arg(2)) ?? 0))
     let ok = app?.unhide() ?? false
@@ -173,6 +188,6 @@ case "unhide":
 case "appearance":
     appearance(dark: arg(2) == "dark")
 default:
-    say("mactool displays | mode <w> <h> <pixel w> | windows [pid] | click <x> <y> [right] | move <x> <y> | key <code> [cmd] | access | activate <pid> | unhide <pid> | appearance <dark|light>")
+    say("mactool displays | mode <w> <h> <pixel w> | windows [pid] | click <x> <y> [right] | move <x> <y> | key <code> [cmd] | access | activate <pid> | unhide <pid> | hidden <pid> | appearance <dark|light>")
     exit(2)
 }

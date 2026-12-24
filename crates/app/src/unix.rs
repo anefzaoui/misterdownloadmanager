@@ -11068,7 +11068,7 @@ pub mod quick_look {
                 }
             }
 
-            /// Closed, or another window of MDM's is the main one now.
+            /// Closed, or the system gives the panel to another window.
             #[unsafe(method(endPreviewPanelControl:))]
             fn ends(&self, panel: Option<&QLPreviewPanel>) {
                 let mine = self.ivars();
@@ -11215,16 +11215,25 @@ pub mod quick_look {
         std::mem::forget(monitor);
     }
 
+    /// Whether `controller` is where [`stand_behind`] puts it.
+    fn stands_behind(window: &NSWindow, controller: &Controller) -> bool {
+        let me: &NSResponder = controller;
+        // SAFETY: a plain getter, on the main thread; what stands there lives as long as the
+        // window, or as MDM (the controller).
+        let next = unsafe { window.nextResponder() };
+        next.as_deref().is_some_and(|n| std::ptr::eq(n, me))
+    }
+
     /// `controller` at the end of `window`'s chain of responders, where the panel finds it.
     fn stand_behind(window: &NSWindow, controller: &Controller) {
+        if stands_behind(window, controller) {
+            return;
+        }
         // SAFETY: a window's next responder isn't retained: the controller lives as long as MDM,
         // and what stood there before it is the window's own, as it was.
         unsafe {
             let next = window.nextResponder();
             let me: &NSResponder = controller;
-            if next.as_deref().is_some_and(|n| std::ptr::eq(n, me)) {
-                return;
-            }
             controller.setNextResponder(next.as_deref());
             window.setNextResponder(Some(me));
         }
@@ -11346,8 +11355,15 @@ pub mod quick_look {
             // MDM hidden (Cmd+H) hides the panel with it, open as before when MDM is back.
             existing(mtm).is_some_and(|panel| {
                 let controller = controller(mtm);
+                let app = NSApplication::sharedApplication(mtm);
+                // Another window of MDM's in front (Options, a new download's): the panel floats
+                // above them all and would hide it, and AppKit leaves it there.
+                let elsewhere = app
+                    .mainWindow()
+                    .is_some_and(|w| !stands_behind(&w, &controller));
                 let open = controller.ivars().controls.get()
-                    && (panel.isVisible() || NSApplication::sharedApplication(mtm).isHidden());
+                    && !elsewhere
+                    && (panel.isVisible() || app.isHidden());
                 if open {
                     // Asked at every tick while it is open: the time to hear its word.
                     say(&panel, controller.ivars());
