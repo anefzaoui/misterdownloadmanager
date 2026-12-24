@@ -1273,14 +1273,11 @@ impl Properties {
         use crate::phonekit::{self as kit, DialogOut, FormOut};
         if let Some((f, d)) = &mut self.phone.dialog {
             let f = *f;
-            let mut out = kit::dialog(
+            let out = kit::dialog(
                 ctx,
                 egui::Id::unique(("phone-properties-dialog", self.id)),
                 d,
             );
-            if out == DialogOut::Open && kit::back_pressed(ctx) {
-                out = DialogOut::Cancelled;
-            }
             match out {
                 DialogOut::Open | DialogOut::Confirmed => {}
                 DialogOut::Cancelled => self.phone.dialog = None,

@@ -142,7 +142,23 @@ pub(crate) fn sheet<R>(
 ) -> (R, bool) {
     let _ = bg;
     // Over what was open before it (Download complete, when another app hands over a download).
-    crate::phonekit::in_front(ctx, id, crate::phonekit::Over::Page);
+    let front = crate::phonekit::in_front(ctx, id, crate::phonekit::Over::Page);
+    let out = sheet_shown(ctx, id, title, body);
+    // Back was this window's: its contents have read it (`winui::escape_pressed`, which leaves
+    // it), and it goes no further.
+    if front {
+        crate::phonekit::take_back(ctx);
+    }
+    out
+}
+
+/// [`sheet`]'s window, drawn.
+fn sheet_shown<R>(
+    ctx: &egui::Context,
+    id: egui::Id,
+    title: &str,
+    body: impl FnOnce(&mut Ui) -> R,
+) -> (R, bool) {
     // A desktop window's fixed layout: drawn larger by the font scale (`legacy_zoom`), in a
     // room as much smaller.
     let screen_room = ctx.content_rect();
@@ -1302,6 +1318,7 @@ impl App {
                 if picking
                     && self.popup.is_none()
                     && !self.phone_modal()
+                    && !crate::phonekit::covered(&ctx)
                     && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
                 {
                     picking = false;
@@ -1568,6 +1585,7 @@ impl App {
         if searching
             && self.popup.is_none()
             && !self.phone_modal()
+            && !crate::phonekit::covered(&ctx)
             && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
         {
             searching = false;

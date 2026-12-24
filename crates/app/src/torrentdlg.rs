@@ -2728,10 +2728,7 @@ impl TorrentSettings {
         }
         if let Some((e, d)) = &mut self.phone_dialog {
             let e = *e;
-            let mut out = kit::dialog(ctx, egui::Id::unique("phone-torrent-settings-dialog"), d);
-            if out == DialogOut::Open && kit::back_pressed(ctx) {
-                out = DialogOut::Cancelled;
-            }
+            let out = kit::dialog(ctx, egui::Id::unique("phone-torrent-settings-dialog"), d);
             match out {
                 DialogOut::Text(s) => {
                     match e {
