@@ -2473,7 +2473,8 @@ fn apply_frame(hwnd: HWND, f: &crate::chromeapply::FrameApply) {
 /// stays as it was. The theme's frame is asked for
 /// once the window has its first one ([`PLAIN_BORDER`]), and a dialog opened a few pixels short
 /// of its layout, more with a theme of wider rings (#2733). Maximized or minimized, the size
-/// isn't the window's own and stays the system's; the other windows' frame is their styles'.
+/// isn't the window's own and stays the system's; the main window keeps the place and size the
+/// person gave it (it has no layout to fit); the other windows' frame is their styles'.
 ///
 /// # Safety
 /// `hwnd` is a window of this thread.
@@ -2485,7 +2486,9 @@ unsafe fn measure_frame_again(hwnd: HWND) {
     unsafe {
         let sizable = GetWindowLongPtrW(hwnd, GWL_STYLE) as u32 & WS_THICKFRAME != 0;
         let mut c: RECT = zeroed();
+        let main = MAIN_WINDOW.load(std::sync::atomic::Ordering::Relaxed);
         let own_size = sizable
+            && hwnd as isize != main
             && IsIconic(hwnd) == 0
             && IsZoomed(hwnd) == 0
             && GetClientRect(hwnd, &mut c) != 0;
