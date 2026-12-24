@@ -90,6 +90,7 @@ async fn ended(dl: Download) -> (Result<Outcome, Error>, Snapshot) {
             return (dl.wait().await, snap);
         }
         assert!(Instant::now() < deadline, "never ended: {:?}", snap.events);
+        // sleep-ok: the pause between looks at the download, under a deadline.
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
 }
@@ -100,6 +101,7 @@ async fn stopped_at(link: &str, dir: &Path, at: u64) -> PathBuf {
     let deadline = Instant::now() + Duration::from_secs(20);
     while dl.snapshot().downloaded < at {
         assert!(Instant::now() < deadline, "the download never came so far");
+        // sleep-ok: the pause between looks at the download, under a deadline.
         tokio::time::sleep(Duration::from_millis(5)).await;
     }
     dl.cancel();
@@ -242,6 +244,7 @@ async fn the_transfer_limit_is_told_and_waited_out() {
     let state = state_in(dir.path()).expect("what came is kept");
     let saved = mdm_engine::state::ResumeState::load(&state).unwrap();
     assert!(saved.downloaded() > 0);
+    // sleep-ok: the point of the test: the time the server gave until its limit ends.
     tokio::time::sleep(wait).await;
     let out = Download::resume(state, Default::default(), opts())
         .unwrap()
