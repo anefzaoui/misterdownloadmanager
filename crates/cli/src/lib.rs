@@ -480,7 +480,8 @@ enum Cmd {
         /// Silent: do not show the Download File Info dialog in the app.
         #[arg(short = 's', long = "silent")]
         silent: bool,
-        /// Private: do not save the download to the app's history or saved list.
+        /// Mark it as a private window's download: kept apart from normal windows' downloads, and
+        /// saved in the list unless Options' "Keep private-window downloads in the list" is off.
         #[arg(short = 'p', long = "private")]
         private: bool,
     },
