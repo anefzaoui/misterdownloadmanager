@@ -381,7 +381,8 @@ struct ZipFound {
     placed: bool,
     /// The entries fill the file up to its directory, which so leaves none of them out.
     filled: bool,
-    /// Every entry has the same name in the directory as in its own header.
+    /// Every entry has the same name in the directory as in its own header, and the end record
+    /// gives the directory's size and place as they are.
     named: bool,
 }
 
@@ -627,7 +628,7 @@ fn read_zip<R: Read + Seek>(
 }
 
 /// Whether each of the `entries` in the directory at `dir` has the name, byte for byte, and the
-/// "its name is UTF-8" flag that its own header has.
+/// "its name is UTF-8" flag that its own header has, and the record after them says where they are.
 fn same_names<R: Read + Seek>(reader: &mut R, dir: u64, entries: usize) -> std::io::Result<bool> {
     use std::io::SeekFrom::Start;
     const UTF8: u16 = 1 << 11;
@@ -664,7 +665,23 @@ fn same_names<R: Read + Seek>(reader: &mut R, dir: u64, entries: usize) -> std::
             return Ok(false);
         }
     }
-    Ok(true)
+    // What follows the directory gives its size and place: an end record, past 4 GB a ZIP64 one
+    // before it. Damaged there, other programs may not open a file whose entries are all whole.
+    let mut end = Vec::new();
+    reader.seek(Start(at))?;
+    reader.take(56).read_to_end(&mut end)?;
+    let number = |at: usize, len: usize| {
+        let bytes = end.get(at..at + len)?;
+        Some(bytes.iter().rev().fold(0u64, |n, b| n << 8 | u64::from(*b)))
+    };
+    let said = if end.starts_with(b"PK\x05\x06") {
+        (number(12, 4), number(16, 4))
+    } else if end.starts_with(b"PK\x06\x06") {
+        (number(40, 8), number(48, 8))
+    } else {
+        return Ok(false);
+    };
+    Ok(said == (Some(at - dir), Some(dir)))
 }
 
 /// Where the directory's entry `head` (with its `extra` field) says its own header is: past 4 GB
@@ -804,8 +821,9 @@ mod tests {
         assert_eq!(tested(&p, Some(&tool)).unwrap(), Verdict::Whole);
     }
 
-    /// A damaged end record sends 7-Zip outside the file, and the system's refusal reads as one
-    /// of a file in use: nobody has it open, so it is damaged.
+    /// A damaged end record sends 7-Zip 24 outside the file, and the system's refusal reads as one
+    /// of a file in use: nobody has it open, so it is damaged. A newer one says "Headers Error",
+    /// where MDM's own reader has the last word: it finds the damage too.
     #[cfg(windows)]
     #[test]
     fn a_damaged_end_record_is_damage_not_a_file_in_use() {
@@ -820,10 +838,42 @@ mod tests {
         let at = data.len() - 7;
         data[at] ^= 1;
         std::fs::write(&p, data).unwrap();
-        let said = run_7zip(&tool, &p, None, None).unwrap();
-        assert!(matches!(said, Said::Refused(_)), "{said:?}");
         let r = tested(&p, Some(&tool)).unwrap();
         assert!(matches!(r, Verdict::Damaged(_)), "{r:?}");
+        let own = zip_damage(&p, None, None).unwrap();
+        assert!(!own.reads_whole(), "{own:?}");
+    }
+
+    /// The record after the directory: a wrong size or place in it, in the plain one or in the
+    /// ZIP64 one, and the ZIP isn't called whole for its entries alone.
+    #[test]
+    fn a_wrong_end_record_is_not_whole() {
+        let t = tempfile::tempdir().unwrap();
+        let p = t.path().join("a.zip");
+        zip_of(&p, None);
+        let data = std::fs::read(&p).unwrap();
+        let end = data.len() - 22;
+        assert!(data[end..].starts_with(b"PK\x05\x06"));
+        let figure = |at: usize| u32::from_le_bytes(data[at..at + 4].try_into().unwrap());
+        let (size, dir) = (figure(end + 12), figure(end + 16));
+        let names = |bytes: &[u8]| same_names(&mut std::io::Cursor::new(bytes), dir.into(), 3);
+        assert!(names(&data).unwrap());
+        // The same with a ZIP64 record between the two.
+        let mut long = data[..end].to_vec();
+        long.extend(b"PK\x06\x06");
+        long.extend([0; 36]);
+        long.extend(u64::from(size).to_le_bytes());
+        long.extend(u64::from(dir).to_le_bytes());
+        long.extend(&data[end..]);
+        assert!(names(&long).unwrap());
+        for (bytes, figures) in [(&data, end + 12..end + 20), (&long, end + 40..end + 56)] {
+            for at in figures {
+                let mut wrong = bytes.clone();
+                wrong[at] ^= 1;
+                assert!(!names(&wrong).unwrap(), "byte {at}");
+            }
+        }
+        assert!(!names(&data[..end]).unwrap(), "no record at all");
     }
 
     /// #3448: a ZIP whose headers and directory disagree (7-Zip: "Headers Error") but whose
