@@ -23,7 +23,6 @@ jobs:
     outputs:
       phone: ${{ steps.p.outputs.phone }}
       desktop: ${{ steps.p.outputs.desktop }}
-      only: ${{ steps.p.outputs.only }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -32,12 +31,13 @@ jobs:
         run: cat tools/shots/store-shots.txt >> "$GITHUB_OUTPUT"
 
   phone:
+    name: phone (${{ matrix.lang }}, ${{ matrix.only }})
     needs: plan
     if: needs.plan.outputs.phone != '[]'
     strategy:
       fail-fast: false
       matrix:
-        lang: ${{ fromJSON(needs.plan.outputs.phone) }}
+        include: ${{ fromJSON(needs.plan.outputs.phone) }}
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
@@ -60,10 +60,10 @@ jobs:
       - name: Phone screens
         timeout-minutes: 42
         env:
-          STORE_ONLY: ${{ needs.plan.outputs.only }}
+          STORE_ONLY: ${{ matrix.only }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
-          api-level: 34
+          api-level: ${{ matrix.api }}
           arch: x86_64
           target: google_apis
           profile: pixel_6
@@ -74,7 +74,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: phone-${{ matrix.lang }}
+          name: phone-${{ matrix.lang }}-${{ matrix.api }}
           path: ${{ runner.temp }}/raw
 
   desktop:

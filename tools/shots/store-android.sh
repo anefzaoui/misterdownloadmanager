@@ -117,9 +117,9 @@ if want torrent; then
   share 'magnet:?xt=urn:btih:08ada5a7a6183aae1e09d831df6748d566095a10&dn=Sintel&tr=udp%3A%2F%2Ftracker.opentrackr.org%3A1337&tr=udp%3A%2F%2Fexplodie.org%3A6969&tr=udp%3A%2F%2Ftracker.torrent.eu.org%3A451&tr=wss%3A%2F%2Ftracker.btorrent.xyz&ws=https%3A%2F%2Fwebtorrent.io%2Ftorrents%2F'
   sleep 45
   shot light-torrent-all
-  # Only the English subtitles kept, of the ones that show.
-  for y in 1376 1753 1942 2131; do tap 970 $y 1; done
-  shot light-torrent
+  # Choose files, the torrent's own page of files.
+  tap 540 1205 4
+  shot light-torrent-files
 fi
 if want queues; then
   fresh 0
@@ -130,6 +130,9 @@ if want queues; then
     shot "queues-add-$(basename "$u")"
     tap_sheet_main
     sleep 4
+    # Which queue: the main one is picked.
+    tap_sheet_main
+    sleep 3
   done
   show phone-tab:queues 4
   shot dark-queues
@@ -139,6 +142,13 @@ fi
 if want browser; then
   fresh 0
   night no
+  adb shell am start -n "$PKG/$ACTIVITY" --ez com.misterdownloadmanager.android.OPEN_BROWSER true \
+    --es com.misterdownloadmanager.android.BROWSER_URL "$(device_arg "https://commons.wikimedia.org/wiki/File:Big_Buck_Bunny_4K.webm?uselang=$L")" > /dev/null
+  # The block lists come first; then the page once more, so what they block is counted.
+  sleep 75
+  shot light-browser-lists
+  adb shell am force-stop "$PKG"
+  sleep 3
   adb shell am start -n "$PKG/$ACTIVITY" --ez com.misterdownloadmanager.android.OPEN_BROWSER true \
     --es com.misterdownloadmanager.android.BROWSER_URL "$(device_arg "https://commons.wikimedia.org/wiki/File:Big_Buck_Bunny_4K.webm?uselang=$L")" > /dev/null
   sleep 45
