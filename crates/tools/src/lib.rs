@@ -11,6 +11,8 @@ pub mod agents;
 /// The helpers on Android: bundled in the APK, run through its Python (android.rs).
 #[cfg(target_os = "android")]
 pub mod android;
+#[cfg(any(target_os = "android", test))]
+mod arriving;
 // Keeping MDM's own helpers up to date (#1544).
 pub mod autoupdate;
 pub mod bgutil;
@@ -33,6 +35,7 @@ pub mod mesa;
 // Node.js, the JavaScript runtime MDM installs when the computer has none (#1570).
 pub mod node;
 mod openpgp;
+pub mod ownfiles;
 // Moved to mdm-ipc for the MCP server (#3163); `mdm_tools::pages` as before.
 pub use mdm_ipc::pages;
 pub mod part;
@@ -47,6 +50,8 @@ pub mod roots;
 pub mod ruleheaders;
 pub mod servers;
 pub mod streams;
+// The subtitles of many videos: the pace a site is asked at, automatic ones' times.
+pub mod subs;
 // System helper discovery, on every system (#452): a copy found on the PATH (a package manager's,
 // Homebrew's, pip's or an installer's), used only where MDM has no build of its own (#2731).
 mod system;
@@ -56,6 +61,7 @@ pub mod video;
 pub mod win7;
 pub mod winupdate;
 pub mod workdir;
+mod working;
 pub mod youtube;
 
 use std::path::{Path, PathBuf};
