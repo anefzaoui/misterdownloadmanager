@@ -4810,6 +4810,12 @@ impl App {
         self.dirty = true;
     }
 
+    fn is_complete(&self, id: u64) -> bool {
+        self.items
+            .iter()
+            .any(|i| i.id == id && i.status == Status::Complete)
+    }
+
     /// Finished download `id` isn't told yet: its archive is looked at, tested, or its damaged
     /// parts are being fetched again (#1661).
     fn held_for_test(&self, id: u64) -> bool {
@@ -16102,6 +16108,9 @@ impl App {
                 }
             }
         }
+        // Removed from the list, or started again, as its archive's test ended, before that was
+        // seen here (`forget` came too late to stop it): no download's end.
+        finished.retain(|id| self.is_complete(*id));
         if !self.refetching.is_empty() {
             ctx.request_repaint_after(Duration::from_millis(100));
         }
@@ -31347,6 +31356,42 @@ mod early_finish_tests {
             );
             assert_eq!(dest.exists(), kept, "{what}");
             assert!(app.items.iter().all(|i| !i.damaged), "{what}");
+        }
+    }
+
+    /// Cancelled, or deleted from the list, as its archive's test ends: the row is gone before
+    /// that end is seen, and nothing is heard of it then.
+    #[test]
+    fn an_archive_gone_before_its_test_ends_is_not_heard() {
+        let rt = &TestRuntime::running(2);
+        let s = server(rt, "");
+        for cancel in [true, false] {
+            let dir = tempfile::tempdir().unwrap();
+            let mut app = app_in(rt, dir.path());
+            let path = format!("/zipgen/{SIZE}/photos.zip");
+            open_at(&mut app, &s, &path, "photos.zip");
+            until(&mut app, "its test", |app| {
+                let first = app.items.first();
+                first.is_some_and(|i| i.test_progress.is_some())
+            });
+            let id = app.items[0].id;
+            let end = Instant::now() + Duration::from_secs(30);
+            while !app.tests.ended_unseen() {
+                assert!(Instant::now() < end, "its test never ended");
+                // sleep-ok: a poll interval
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            // No look at the test between the answer and the row's end.
+            if cancel {
+                answer(&mut app, None);
+                app.finish_stopped();
+            } else {
+                answer(&mut app, Some(Start::Now));
+                app.remove_downloads(&[id], true);
+            }
+            assert!(app.items.is_empty());
+            settle(&mut app);
+            assert_eq!((heard(&app), app.complete.len()), (vec![], 0), "{cancel}");
         }
     }
 
