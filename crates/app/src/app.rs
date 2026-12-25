@@ -3615,7 +3615,7 @@ impl App {
             ];
         }
         for q in &mut queues {
-            q.running = q.schedule.start_on_startup;
+            q.start_with_app();
         }
         let (next_id, mut items) = (loaded.next_id, loaded.items);
         // D-021: torrents are a category of their own (lists from before had them by file
@@ -14668,6 +14668,7 @@ impl App {
                     && queue::crossed(t, prev, now_s, moved)
                 {
                     self.queues[q].running = true;
+                    self.queues[q].launch_run = None;
                 }
                 if let Some(t) = sch.stop_at
                     && queue::crossed(t, prev, now_s, moved)
@@ -14679,6 +14680,7 @@ impl App {
         let now = Instant::now();
         for q in 0..self.queues.len() {
             if !self.queues[q].running {
+                self.queues[q].launch_run = None;
                 continue;
             }
             // Each download's standing, looked up once (a linear search per queued id before).
@@ -14688,9 +14690,18 @@ impl App {
                 self.start(id, false);
             }
             let members = self.members(now);
+            self.queues[q].note_launch_run(|id| member_in(&members, id));
             if queue::finished(&self.queues[q], |id| member_in(&members, id)) {
                 self.queues[q].running = false;
-                self.queue_done(q);
+                // A download deleted meanwhile isn't one it finished.
+                let complete = |id| members.get(&id) == Some(&Member::Complete);
+                let acts = self.queues[q].acts_when_done(complete);
+                self.queues[q].launch_run = None;
+                if acts {
+                    self.queue_done(q);
+                } else {
+                    tracing::info!("a queue started with MDM and downloaded nothing: no when done");
+                }
             }
         }
         // The next wake follows the schedules (set again when they change). The computer is
@@ -29490,6 +29501,51 @@ mod start_disk_tests {
             queues: Vec::new(),
         };
         TestApp::new(TestRuntime::idle(), loaded, start)
+    }
+
+    /// #3890: Start on startup with Exit when done, and nothing left to download, closed MDM at
+    /// every start. It closes only once a download of that run finished.
+    #[test]
+    fn a_queue_that_starts_with_mdm_exits_only_after_a_download() {
+        let start = |status| {
+            let mut main = Queue::new("Main download queue", false);
+            main.schedule.start_on_startup = true;
+            main.schedule.exit_when_done = true;
+            main.items = vec![1];
+            let mut item = Item::new(
+                1,
+                address("a.bin"),
+                std::path::PathBuf::from("a.bin"),
+                Category::General,
+            );
+            item.status = Status::Complete;
+            let loaded = store::Loaded {
+                next_id: 100,
+                items: vec![item],
+                columns: None,
+                settings: Settings::default(),
+                queues: vec![main, Queue::new("Synchronization queue", true)],
+            };
+            let mut app = TestApp::new(TestRuntime::idle(), loaded, crate::Start::Shown);
+            app.items[0].status = status;
+            assert!(app.queues[0].running);
+            app.tick_queues();
+            app
+        };
+        let mut over = start(Status::Complete);
+        assert!(!over.queues[0].running);
+        assert!(over.turn_off.is_none(), "nothing was downloaded: MDM stays");
+        // Started again by hand, it acts as before.
+        over.queues[0].running = true;
+        over.tick_queues();
+        assert!(over.turn_off.is_some());
+
+        let mut app = start(Status::Downloading);
+        assert!(app.queues[0].running && app.turn_off.is_none());
+        app.items[0].status = Status::Complete;
+        app.tick_queues();
+        assert!(!app.queues[0].running);
+        assert!(app.turn_off.is_some(), "a download finished: Exit");
     }
 
     fn address(name: &str) -> url::Url {
