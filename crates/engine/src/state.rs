@@ -77,6 +77,16 @@ pub struct ResumeState {
     /// session, asks so too.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub request_cap: Option<u64>,
+    /// The way to `final_url` was HTTPS somewhere: a resume, which asks there at once, keeps a
+    /// site rule's sign-in from plain HTTP as the first run did (`ruleheaders::for_connection`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub came_over_https: bool,
+    /// Where the bytes on disk came from, or whose copy was found to be theirs: the address that
+    /// answered, after redirects. Whoever gives the download a new address changes `url` and
+    /// `final_url` and leaves this: a resume then knows the copy there hasn't been told for the
+    /// same file yet (`Ctx::vouched`). None in a state from before it was kept: not known either.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bytes_from: Option<Url>,
 }
 
 impl ResumeState {
@@ -84,6 +94,7 @@ impl ResumeState {
         ResumeState {
             version: VERSION,
             url,
+            bytes_from: Some(final_url.clone()),
             final_url,
             dest,
             size,
@@ -100,6 +111,7 @@ impl ResumeState {
             at_browser_final: false,
             ipv4: None,
             request_cap: None,
+            came_over_https: false,
         }
     }
 
@@ -146,6 +158,14 @@ impl ResumeState {
             std::fs::create_dir_all(dir)?;
         }
         craft_atomic::atomic_write(path, &json)
+    }
+
+    /// The download goes on from `url`, another address of the same file: how the old one was
+    /// reached says nothing about it.
+    pub fn go_on_from(&mut self, url: Url) {
+        self.final_url = url.clone();
+        self.url = url;
+        self.came_over_https = false;
     }
 
     /// Bytes already on disk.
@@ -245,6 +265,18 @@ impl Validators {
             }
         }
         same
+    }
+
+    /// Whether the marks of two answers say one copy: the same digest, else the same ETag, else
+    /// the same date when one of the two has no ETag. Marks that aren't there say nothing.
+    pub(crate) fn same_copy(&self, theirs: &Validators) -> bool {
+        if let Some(same) = self.same_digest(&theirs.digests) {
+            return same;
+        }
+        match (&self.etag, &theirs.etag) {
+            (Some(a), Some(b)) => a == b,
+            _ => self.last_modified.is_some() && self.last_modified == theirs.last_modified,
+        }
     }
 
     /// The `If-Range` value for a request to `host`: the ETag only to the host that issued it,

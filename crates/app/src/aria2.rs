@@ -278,14 +278,12 @@ impl App {
                     .as_ref()
                     .and_then(|s| s.seen_files(&t.hash))
                     .map(|(files, _, _)| {
+                        let on = crate::torrents::chosen_flags(t.files.as_deref(), files.len());
                         files
                             .iter()
                             .enumerate()
                             .filter(|(_, f)| !f.padding)
-                            .map(|(n, f)| {
-                                let chosen = t.files.as_ref().is_none_or(|c| c.contains(&n));
-                                (slashed(&t.folder.join(&f.path)), f.size, chosen)
-                            })
+                            .map(|(n, f)| (slashed(&t.folder.join(&f.path)), f.size, on[n]))
                             .collect()
                     })
                     .unwrap_or_default();

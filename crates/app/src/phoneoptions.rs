@@ -1907,6 +1907,12 @@ impl App {
         if kit::row(ui, egui::Id::unique("phone-rule-browser"), &r).clicked() {
             p.edit.browser_like = !p.edit.browser_like;
         }
+        let r = Row::new(crate::i18n::t(crate::requestedit::HTTP_TOO))
+            .summary(crate::i18n::t(crate::requestedit::HTTP_TOO_WHAT))
+            .trailing(Trailing::Switch(p.edit.http_too));
+        if kit::row(ui, egui::Id::unique("phone-rule-http"), &r).clicked() {
+            p.edit.http_too = !p.edit.http_too;
+        }
         let r = Row::new(crate::i18n::t("Proxy / Socks"))
             .summary(crate::i18n::t(PROXY_CHOICES[p.edit.proxy.min(2)]));
         if kit::row(ui, egui::Id::unique("phone-rule-proxy"), &r).clicked() {
@@ -2010,6 +2016,7 @@ impl App {
                         site,
                         user_agent: e.user_agent.unwrap_or_default(),
                         browser_like: e.browser_like,
+                        http_too: e.http_too,
                         headers: e.headers,
                         proxy: e.proxy,
                         proxy_user: e.proxy_login.0,
