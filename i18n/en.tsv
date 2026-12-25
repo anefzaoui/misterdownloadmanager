@@ -1921,6 +1921,9 @@
 #. text in a download's progress window
 #. a button on the phone's download page: copies its address
 	Copy the address	Copy the address
+#. text in the Link grabber window
+#. Link grabber, a link's status: the remedy from the failure's sentence, for a MEGA link copied without its key (the part after the #). The sentence is the cell's hover tip
+	Copy the whole link	Copy the whole link
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Costa Rica	Costa Rica
@@ -7924,6 +7927,10 @@
 #. a download's error: the address is a Google Drive folder, which isn't one file
 	this is a Google Drive folder, not a file	this is a Google Drive folder, not a file
 #. text in errors.rs
+#. a download's error: the address is a site's shared folder, which isn't one file; Link grabber is MDM's window that lists a folder's files (keep its name as in its menu). {site} = the site's name (MEGA)
+#. {site} = a web site's name such as "example.com" (keep the braces as they are)
+	this is a {site} folder, not a file: open it in Link grabber	this is a {site} folder, not a file: open it in Link grabber
+#. text in errors.rs
 	this is not a magnet link or a .torrent file	this is not a magnet link or a .torrent file
 #. text in remote.rs
 #. remote control page (on a phone): the file chosen isn't a .torrent file
@@ -8072,6 +8079,10 @@
 #. a download's error: the address is a site's web page that needs a browser, not the file; {site} = the site's name (gofile)
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 	this {site} link is a web page, not the file: open it in your browser and download from there	this {site} link is a web page, not the file: open it in your browser and download from there
+#. text in errors.rs
+#. a download's error: a MEGA link whose files are encrypted came without the key that opens them, or with a wrong one; the key is the part of the link after the # sign. {site} = the site's name (MEGA)
+#. {site} = a web site's name such as "example.com" (keep the braces as they are)
+	this {site} link's key is missing or wrong: copy the whole link again, with everything after the #	this {site} link's key is missing or wrong: copy the whole link again, with everything after the #
 #. text in helpers.rs
 	Three free helpers make it work. Get them now, and saving a video is one click away when you find one.	Three free helpers make it work. Get them now, and saving a video is one click away when you find one.
 #. text in whereis.rs
@@ -8243,6 +8254,10 @@
 #. Add trackers: above the box; {name} is the torrent's name
 #. {name} = a file name (keep the braces as they are)
 	Trackers to add to {name}, one address a line:	Trackers to add to {name}, one address a line:
+#. text in the download list (sizes, speeds, status)
+#. a download's status: the site's transfer limit (MEGA's) is reached, and the download goes on by itself once it is over; {time} = how long until then ("2 hour(s) 5 min")
+#. {time} = a time of day (keep the braces as they are)
+	Transfer limit reached, goes on in {time}	Transfer limit reached, goes on in {time}
 #. text in phone.rs; text in phonetorrent.rs; text in a download's progress window
 #. the phone's summary card: over the speed of every running download together
 	Transfer rate	Transfer rate
@@ -9523,6 +9538,10 @@
 #. text in the Link grabber window
 #. Link grabber's Source line: a gated Hugging Face repository ({package}: "owner/name"), whose files download only for an account that accepted its terms: where to give the account's access token (Options → Sites Logins, keep the names as the Options window shows them)
 	{package} is gated: accept its terms on Hugging Face, then add your access token in Options → Sites Logins (site huggingface.co, the token as its password)	{package} is gated: accept its terms on Hugging Face, then add your access token in Options → Sites Logins (site huggingface.co, the token as its password)
+#. text in the Link grabber window
+#. Link grabber's Source line: a MEGA folder's ({package}: its name) items that the link's key doesn't open, or that have no usable name, are left out; {n} how many
+#. {n} = a number (keep the braces as they are)
+	{package}: {n} item left out, it couldn't be read	{package}: {n} item left out, it couldn't be read
 #. text in the download list (sizes, speeds, status)
 #. a torrent's status while the user's debrid service downloads it, before MDM gets its files; {service} the service ("Real-Debrid"), {percent} how far it is ("45%")
 	{percent} at {service}	{percent} at {service}
@@ -9623,7 +9642,7 @@
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 	{site} didn't give the file this time: try again in a moment	{site} didn't give the file this time: try again in a moment
 #. text in the Link grabber window
-#. Link grabber, the hover tip of a Google Drive folder's status ({site}: "Google Drive"): no folder at this link, or one the signed-in account may not open
+#. Link grabber, the hover tip of a Google Drive or MEGA folder's status ({site}: "Google Drive", "MEGA"): no folder at this link, or one the signed-in account may not open
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 	{site} has no such folder, or it isn't shared with you.	{site} has no such folder, or it isn't shared with you.
 #. text in the Link grabber window
@@ -9650,6 +9669,14 @@
 #. Link grabber, a Hugging Face repository's or GitHub release's status: the site's ({site}) answer wasn't what it sends (changed, cut, or not its own)
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 	{site}'s list of files couldn't be read.	{site}'s list of files couldn't be read.
+#. text in errors.rs
+#. a download's error: the site lets each visitor download only so much in a while, and that is used up; it didn't say until when. {site} = the site's name (MEGA)
+#. {site} = a web site's name such as "example.com" (keep the braces as they are)
+	{site}'s transfer limit is reached: it ends in a few hours	{site}'s transfer limit is reached: it ends in a few hours
+#. text in errors.rs
+#. a download's error: the site lets each visitor download only so much in a while, and that is used up; {site} = the site's name (MEGA), {time} = how long until it is over ("2 hour(s) 5 min")
+#. {site} = a web site's name such as "example.com"; {time} = a time of day (keep the braces as they are)
+	{site}'s transfer limit is reached: it ends in {time}	{site}'s transfer limit is reached: it ends in {time}
 #. text in a download's Properties window
 #. {size} = a file size such as "4.2 MB"; {bytes} = a number of bytes (keep the braces as they are)
 	{size} ({bytes} Bytes)	{size} ({bytes} Bytes)

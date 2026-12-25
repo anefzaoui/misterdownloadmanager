@@ -17,6 +17,7 @@ pub mod httpproxy;
 pub mod hub;
 pub mod lulustream;
 pub mod mediafire;
+pub mod mega;
 mod pages;
 pub mod rapidgator;
 mod server;

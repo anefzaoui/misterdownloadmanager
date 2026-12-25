@@ -785,9 +785,17 @@ pub struct Aria2Tag {
 pub struct RetrySoon {
     /// When it starts again.
     pub at: Instant,
-    /// This try's number, from 1, and how many Options allows.
+    /// This try's number, from 1, and how many Options allows. Both 0: it waits for a site's
+    /// transfer limit to end (MEGA's, #2740), whatever Options allows.
     pub try_no: u32,
     pub of: u32,
+}
+
+impl RetrySoon {
+    /// It waits for a site's transfer limit to end.
+    pub fn for_limit(&self) -> bool {
+        self.of == 0
+    }
 }
 
 /// One row of the download list. The persisted part is everything but `live`.
@@ -2906,6 +2914,13 @@ impl Item {
             .filter(|_| self.status == Status::Error)?;
         let left = r.at.saturating_duration_since(now);
         let secs = left.as_secs() + u64::from(left.subsec_millis() > 0);
+        if r.for_limit() {
+            return Some(crate::i18n::fmt(
+                // i18n: a download's status: the site's transfer limit (MEGA's) is reached, and the download goes on by itself once it is over; {time} = how long until then ("2 hour(s) 5 min")
+                crate::i18n::t("Transfer limit reached, goes on in {time}"),
+                &[("time", &time(secs as f64))],
+            ));
+        }
         Some(crate::i18n::fmt(
             // i18n: a download's status (#2694): it failed for a reason that may pass (the network, a busy server) and starts again by itself in {n} seconds; this is try {try} of the {of} set in Options → Connection
             crate::i18n::t("Retrying in {n} s ({try} of {of})"),

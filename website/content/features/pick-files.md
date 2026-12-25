@@ -34,6 +34,8 @@ grabber**.
 - **A shared Google Drive folder**: paste the link Drive's **Share → Copy link** gives you.
   Every file is listed and ticked. Google Docs, Sheets and Slides come as Word, Excel and
   PowerPoint files.
+- **A shared MEGA folder**, in the version after 0.6.1: paste its whole link, with the key after
+  the `#`. Every file is listed and ticked, then decrypted and checked as it downloads.
 - **A Hugging Face model or dataset**, or one of its folders: every file is listed, unticked,
   so you tick only what you need.
 - **A GitHub release** (or `releases/latest`): every file of the release, unticked.

@@ -59,7 +59,7 @@ fn system_keeps() -> bool {
 pub const INTERNET: &str = "about:internet";
 
 /// The address a mark names as a file's source: a web or FTP address without its login (user
-/// name and password: a mark never carries one), as browsers wrote theirs; any other (a magnet
+/// name and password: a mark never carries one) or a MEGA link's key, as browsers wrote theirs; any other (a magnet
 /// link sent to a debrid account) [`INTERNET`], as a torrent's files are.
 pub fn source(url: &str) -> String {
     match url::Url::parse(url) {
@@ -79,7 +79,9 @@ pub fn page(referrer: &str) -> Option<String> {
         .map(without_login)
 }
 
-fn without_login(mut u: url::Url) -> String {
+fn without_login(u: url::Url) -> String {
+    // Nor the key a MEGA link carries (#2740).
+    let mut u = mdm_engine::sites::without_key(&u);
     // Only an address that can't have a login refuses these (a magnet link): none here.
     let _ = u.set_username("");
     let _ = u.set_password(None);
@@ -165,6 +167,17 @@ pub fn assert_marked(path: &Path, source: &str, referrer: Option<&str>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// #2740: a MEGA link's key opens the file for whoever reads the mark: left out.
+    #[test]
+    fn a_mega_links_key_is_left_out() {
+        let link = format!("https://mega.nz/file/AbCdEf01#{}", "A".repeat(43));
+        assert_eq!(source(&link), "https://mega.nz/file/AbCdEf01");
+        assert_eq!(
+            page(&link).as_deref(),
+            Some("https://mega.nz/file/AbCdEf01")
+        );
+    }
 
     #[test]
     fn the_computers_policy_wins_and_only_1_drops_the_mark() {

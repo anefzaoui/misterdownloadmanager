@@ -2774,9 +2774,22 @@ fn sent_referrer(url: &url::Url, referrer: &str) -> Option<String> {
 }
 
 /// Whether `url` is already a download of the list (#2666), finished or not: its own address or
-/// its file's (a video's stream), the fragment (`#...`) left out of both, as no server sees it.
+/// its file's (a video's stream), the fragment (`#...`) left out of both, as no server sees it;
+/// except a MEGA link's, which names the file (#2740).
 fn listed_address(items: &[Item], url: &url::Url) -> bool {
-    let bare = |u: &url::Url| u[..url::Position::AfterQuery] == url[..url::Position::AfterQuery];
+    let link = mdm_engine::sites::is_share_link(url).then(|| {
+        let mut link = url.clone();
+        mdm_engine::sites::drop_fragment(&mut link);
+        link
+    });
+    let bare = |u: &url::Url| match &link {
+        Some(link) => {
+            let mut u = u.clone();
+            mdm_engine::sites::drop_fragment(&mut u);
+            u == *link
+        }
+        None => u[..url::Position::AfterQuery] == url[..url::Position::AfterQuery],
+    };
     items.iter().any(|i| bare(&i.url) || bare(i.file_address()))
 }
 
@@ -6958,7 +6971,7 @@ impl App {
             return;
         }
         // A Hugging Face repository or folder, a GitHub release or tag (#1772), a Google Drive
-        // folder (#2032), given on the command line (`/d`), dropped alone or sent by the browser
+        // folder (#2032) or a MEGA one (#2740), given on the command line, dropped or sent by the browser
         // (its right-click command, with its sign-in): its files in Link grabber, as from Add
         // URL. Silent (`/n`, a script's command line) asks nothing: the address is downloaded as
         // it is.
@@ -9326,7 +9339,10 @@ impl App {
             return;
         }
         let name = mdm_engine::naming::file_name(None, &url);
-        if mdm_engine::supported(&url) && self.settings.clipboard_type(&name) {
+        // A MEGA link (#2740) is always a file's or a folder's, though it names no type.
+        if mdm_engine::supported(&url)
+            && (self.settings.clipboard_type(&name) || mdm_engine::sites::is_share_link(&url))
+        {
             // On a site or at an address Options → File types leaves to the browser: left
             // alone here too (#3245), quietly.
             if mdm_ipc::capture::left_to_browser(
@@ -14223,7 +14239,8 @@ impl App {
         // whose resume state is being read for its start (`rename_before_start`).
         if self.video_places.waiting(id)
             || self.state_reads.waiting(id)
-            || i.retry.is_some()
+            // One that waits for its site's transfer limit doesn't: the queue goes on meanwhile.
+            || i.retry.as_ref().is_some_and(|r| !r.for_limit())
             || self.healing.contains_key(&id)
             || self.relocating.contains_key(&id)
             || i.move_from.is_some()
@@ -14232,6 +14249,7 @@ impl App {
             return Member::Running;
         }
         match i.status {
+            Status::Error if i.retry.is_some() => Member::Held,
             Status::Stopped if self.stopped_by_hand.contains(&id) => Member::Held,
             // A live stream a stop began to save, whose saving failed (its recording left as it
             // was): stopped by the user, not failed; a retry would record over it.
@@ -14399,6 +14417,28 @@ impl App {
             return false;
         };
         let failure = item.snap.as_ref().and_then(|s| s.failure.as_ref());
+        // A site's transfer limit (MEGA's, #2740): it goes on by itself once that is over,
+        // whatever the option says, and the site's other downloads wait with it.
+        if let Some(wait) = failure.and_then(mdm_engine::Error::limited_for)
+            && !by_hand
+        {
+            let at = Instant::now() + wait;
+            item.retry = Some(model::RetrySoon {
+                at,
+                try_no: 0,
+                of: 0,
+            });
+            let site = crate::sitewait::site_of(&item.url);
+            tracing::info!(
+                "download {id}: the site's transfer limit is reached; going on in {} s",
+                wait.as_secs()
+            );
+            if let Some(site) = site {
+                self.site_waits.rest_until(&site, at);
+            }
+            self.dirty = true;
+            return true;
+        }
         let Some(try_no) = retry_try(limit, item.retried, failure).filter(|_| !by_hand) else {
             item.retried = 0;
             return false;
@@ -14438,8 +14478,18 @@ impl App {
             }
             self.start(id, false);
         }
-        if self.items.iter().any(|i| i.retry.is_some()) {
-            ctx.request_repaint_after(Duration::from_millis(500));
+        // Seconds counted down for a try; a transfer limit's hours are looked at less often.
+        let soonest = self.items.iter().filter_map(|i| i.retry.as_ref()).map(|r| {
+            let left = r.at.saturating_duration_since(now);
+            let most = if r.for_limit() && left > Duration::from_secs(60) {
+                Duration::from_secs(20)
+            } else {
+                Duration::from_millis(500)
+            };
+            left.clamp(Duration::from_millis(50), most)
+        });
+        if let Some(soonest) = soonest.min() {
+            ctx.request_repaint_after(soonest);
         }
     }
 
@@ -24250,6 +24300,30 @@ mod refresh_link_tests {
         }
         assert!(!listed_address(&[], &url("https://files.example/a.zip")));
     }
+
+    /// #2740: MEGA links differ after the `#`: another file of a listed folder is new, the same
+    /// file's link in its older form isn't.
+    #[test]
+    fn a_mega_link_is_known_by_what_follows_its_hash() {
+        let folder = format!("https://mega.nz/folder/AbCdEf01#{}/file/", "A".repeat(22));
+        let file = format!("AbCdEf02!{}", "B".repeat(43));
+        let of = |id, address: String| {
+            Item::new(id, url(&address), PathBuf::from("a.bin"), Category::General)
+        };
+        let items = [
+            of(1, format!("{folder}NoDe0001")),
+            of(
+                2,
+                format!("https://mega.nz/file/{}", file.replace('!', "#")),
+            ),
+        ];
+        assert!(listed_address(&items, &url(&format!("{folder}NoDe0001"))));
+        assert!(!listed_address(&items, &url(&format!("{folder}NoDe0002"))));
+        assert!(listed_address(
+            &items,
+            &url(&format!("https://mega.nz/#!{file}"))
+        ));
+    }
 }
 
 /// The address a newly copied text is, for the clipboard watch: the text itself, or the address
@@ -24270,7 +24344,8 @@ pub(crate) fn copied_address(text: String) -> Option<(String, url::Url)> {
 /// (#2141): its file's own address (a video's stream), else its address; a web or FTP one only.
 fn file_origin(item: &Item) -> Option<String> {
     let url = item.file_url.as_ref().unwrap_or(&item.url);
-    matches!(url.scheme(), "http" | "https" | "ftp" | "ftps").then(|| url.to_string())
+    matches!(url.scheme(), "http" | "https" | "ftp" | "ftps")
+        .then(|| mdm_engine::sites::without_key(url).to_string())
 }
 
 /// A download as an address for another MDM (#2141): what its request needs goes with it, to
@@ -24692,6 +24767,58 @@ mod exit_when_all_done_tests {
         app.stop_all();
         assert_eq!(app.items[1].status, Status::Stopped);
         assert!(app.restarts_pending().is_empty());
+    }
+
+    /// #2740: a download stopped by its site's transfer limit goes on by itself once that is
+    /// over, with the retries off too; meanwhile its queue goes on with other sites' files, and
+    /// the site's other files wait with it. Stop ends the wait.
+    #[test]
+    fn a_transfer_limit_is_waited_out_and_the_queue_goes_on() {
+        let mega = |id, status| {
+            let mut i = item(id, status);
+            i.url = format!("https://mega.nz/file/AbCdEf0{id}#key")
+                .parse()
+                .unwrap();
+            i
+        };
+        let mut limited = mega(1, Status::Error);
+        let failure = mdm_engine::Error::Refused(mdm_engine::Refusal::Limit {
+            site: "MEGA".into(),
+            wait: Some(Duration::from_secs(7200)),
+        });
+        limited.snap = Some(mdm_engine::Snapshot {
+            state: mdm_engine::download::State::Failed,
+            url: limited.url.clone(),
+            file: None,
+            size: None,
+            downloaded: 0,
+            resumable: Some(true),
+            segments: Vec::new(),
+            connections: Vec::new(),
+            error: None,
+            failure: Some(failure),
+            events: Vec::new(),
+            at_service: None,
+            server: None,
+            finishing: None,
+            kept: None,
+            checksum_warning: None,
+            mirrors: Vec::new(),
+        });
+        let items = vec![limited, mega(2, Status::Queued), item(3, Status::Queued)];
+        let mut app = super::start_disk_tests::app_with(items);
+        app.settings.retry_failed = 0;
+        assert!(app.retry_later(1), "it doesn't count as failed");
+        let text = app.items[0].status_text();
+        assert_eq!(text, "Transfer limit reached, goes on in 2 hour(s) 0 min");
+        let now = Instant::now();
+        let members = app.members(now);
+        assert_eq!(members[&1], Member::Held);
+        assert_eq!(members[&2], Member::Held, "the same site's");
+        assert_eq!(members[&3], Member::Waiting);
+        app.stop_by_hand(1);
+        assert!(app.items[0].retry.is_none());
+        assert!(!app.retry_later(1), "stopped by hand, it stays so");
     }
 
     /// #2487: a queue waiting for its start time keeps MDM open while it has something to

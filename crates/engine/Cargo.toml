@@ -21,6 +21,8 @@ rustls-native-certs = { workspace = true, optional = true }
 webpki-root-certs.workspace = true
 # Mozilla's name constraints, which webpki-root-certs' plain certificates don't carry (tls.rs).
 webpki-roots.workspace = true
+# A MEGA file's encryption (src/sites/megacipher.rs, #2740; already in the tree through mdm-cnl).
+aes = "0.9.4"
 bytes.workspace = true
 craft-atomic.workspace = true
 serde_json.workspace = true

@@ -4,7 +4,8 @@
 //! digest the site publishes for it (Hugging Face's SHA-256 of a large file, GitHub's of a
 //! release file), which the finished download is checked against. A shared Google Drive folder
 //! (#2032), with its subfolders, listed from the folders' own pages (`sites::gdrive`), each file
-//! with its size and folders (Drive's pages publish no digest).
+//! with its size and folders (Drive's pages publish no digest). A shared MEGA folder (#2740),
+//! listed by MEGA's API and opened with its link's key (`sites::mega`).
 //!
 //! What an API sends is the site's word, read defensively: a file's path must be a relative path
 //! of plain names (no `..`, `.`, empty names, `\`, drive letters or device names such as `CON`),
@@ -21,7 +22,7 @@ use serde::Deserialize;
 use url::Url;
 
 use crate::download::{Error, Options, asking_client, build};
-use crate::sites::gdrive;
+use crate::sites::{gdrive, mega};
 use crate::verify::{Algo, Hash};
 
 /// The most files a package lists.
@@ -40,6 +41,7 @@ pub enum Site {
     HuggingFace,
     GitHub,
     GoogleDrive,
+    Mega,
 }
 
 impl Site {
@@ -49,6 +51,7 @@ impl Site {
             Site::HuggingFace => "Hugging Face",
             Site::GitHub => "GitHub",
             Site::GoogleDrive => "Google Drive",
+            Site::Mega => mega::NAME,
         }
     }
 }
@@ -87,6 +90,23 @@ pub enum Source {
         authuser: Option<String>,
         page: Url,
     },
+    /// A shared MEGA folder, or a folder in it (#2740).
+    Mega(MegaFolder),
+}
+
+/// A MEGA folder's link, its key with it.
+#[derive(Clone, PartialEq, Eq)]
+pub struct MegaFolder {
+    link: mega::Link,
+    /// The link as given: its scheme, host and port are its files'.
+    site: Url,
+}
+
+impl std::fmt::Debug for MegaFolder {
+    /// Never the key.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{:?}", self.link)
+    }
 }
 
 /// The first part of a Hugging Face address that is the site's own page, not a model's owner.
@@ -124,7 +144,7 @@ impl Source {
     /// <name>`, `…/datasets/<owner>/<name>`), or a folder's (`…/tree/<revision>/<path>`), a
     /// GitHub release's or tag's page (`github.com/<owner>/<repo>/releases/tag/<tag>`,
     /// `…/releases/latest`), a Google Drive folder's link (`drive.google.com/drive/folders/
-    /// <id>`, `…/folderview?id=`, as `sites::gdrive` reads them); None for anything else (a
+    /// <id>`, `…/folderview?id=`, as `sites::gdrive` reads them), a MEGA folder's link; None for anything else (a
     /// file's own address among them: it is downloaded as any file).
     pub fn of(url: &Url) -> Option<Source> {
         if let Some(link) = gdrive::parse(url).filter(|l| l.kind == gdrive::Kind::Folder) {
@@ -143,6 +163,12 @@ impl Source {
                 authuser: link.authuser,
                 page,
             });
+        }
+        if let Some(link) = mega::parse(url).filter(|l| !l.is_file()) {
+            return Some(Source::Mega(MegaFolder {
+                link,
+                site: url.clone(),
+            }));
         }
         if !matches!(url.scheme(), "https" | "http")
             || !url.username().is_empty()
@@ -171,6 +197,7 @@ impl Source {
             Source::HuggingFace { .. } => Site::HuggingFace,
             Source::GitHub { .. } => Site::GitHub,
             Source::GoogleDrive { .. } => Site::GoogleDrive,
+            Source::Mega(_) => Site::Mega,
         }
     }
 }
@@ -431,6 +458,7 @@ pub async fn list_from(
             };
             list_drive(&folder, &h, opts).await
         }
+        Source::Mega(folder) => list_mega(folder, opts).await,
     }
 }
 
@@ -909,7 +937,7 @@ struct DriveFolder<'a> {
 /// A Drive item's name as a file's or a folder's name: Drive allows any (`a/b`, `x:y`, `CON`),
 /// so it is made a plain one as any download's name is (`naming::sanitize`: `a_b`, `x_y`,
 /// `_CON`), a name that is only dots or spaces (`..`) left out (None).
-fn drive_name(name: &str) -> Option<String> {
+fn owners_name(name: &str) -> Option<String> {
     if name
         .trim_matches(|c: char| c == '.' || c.is_whitespace())
         .is_empty()
@@ -966,9 +994,80 @@ async fn ask_drive(url: &Url, headers: &HeaderMap, opts: &Options) -> Result<Ans
     })
 }
 
+/// A MEGA folder's files (#2740), by one question to its API: names and folders as their owner
+/// wrote them, made safe as Drive's are; each file's address is the folder's link with the file
+/// in it, which downloads as any MEGA file.
+async fn list_mega(folder: &MegaFolder, opts: &Options) -> Result<Package, HubError> {
+    // Asked for now: the folder as it is, not as a download of it last saw it.
+    mega::forget(&folder.link).await;
+    let list = mega::list(&folder.link, &folder.site, opts).await?;
+    let mega::Link::Folder { id, key, inside } = &folder.link else {
+        return Err(HubError::NotFound(Site::Mega));
+    };
+    // A link to a folder in the shared one: what is in that folder, from there.
+    let (name, depth) = match inside {
+        mega::Inside::Folder(node) => {
+            let of = list.items.iter().find(|i| i.id == *node);
+            let of = of.ok_or(HubError::NotFound(Site::Mega))?;
+            (of.name.clone(), of.folders.len() + 1)
+        }
+        _ => (list.name.clone(), 0),
+    };
+    let (mut files, mut refused, mut capped) = (Vec::new(), list.unread, false);
+    for item in &list.items {
+        let mega::Kind::File { size, .. } = item.kind else {
+            continue;
+        };
+        if let mega::Inside::Folder(node) = inside
+            && item.folders.get(depth - 1).is_none_or(|(f, _)| f != node)
+        {
+            continue;
+        }
+        if files.len() == MAX_FILES {
+            capped = true;
+            break;
+        }
+        let name = owners_name(item.name.as_deref().unwrap_or(&item.id));
+        let folders: Option<Vec<String>> = item.folders[depth..]
+            .iter()
+            .map(|(_, name)| owners_name(name))
+            .collect();
+        let (Some(name), Some(folders)) = (name, folders) else {
+            refused += 1;
+            continue;
+        };
+        let link = mega::Link::Folder {
+            id: id.clone(),
+            key: key.clone(),
+            inside: mega::Inside::File(item.id.clone()),
+        };
+        files.push(File {
+            url: link.address(&folder.site, true),
+            folders,
+            name,
+            size: Some(size),
+            digest: None,
+        });
+    }
+    let name = name.unwrap_or_else(|| id.clone());
+    let root = owners_name(&name).unwrap_or_else(|| id.clone());
+    Ok(Package {
+        site: Site::Mega,
+        name,
+        // The files' referer: without the key, which is nobody else's.
+        page: folder.link.address(&folder.site, false),
+        folder: vec![root],
+        files,
+        capped,
+        refused,
+        gated: false,
+        not_files: 0,
+    })
+}
+
 /// A Google Drive folder's files, its subfolders' too (#2032), from the folders' pages, one
 /// after the other: each file with its folders under the folder (their names made plain,
-/// `drive_name`), its size, and its link built from its ID (`gdrive::item_address`); a Google
+/// `owners_name`), its size, and its link built from its ID (`gdrive::item_address`); a Google
 /// Doc as its Office file. A subfolder seen before (Drive lets one folder be in two) is read
 /// once. At most `DRIVE_FOLDERS` folders, `MAX_COMPONENTS` deep and `MAX_FILES` files; a folder
 /// whose page lists `gdrive::FOLDER_PAGE` items may hold more, which the page doesn't show:
@@ -1009,7 +1108,7 @@ async fn list_drive(
         capped |= list.items.len() >= gdrive::FOLDER_PAGE;
         refused += list.odd;
         for item in list.items {
-            let Some(name) = drive_name(&item.name) else {
+            let Some(name) = owners_name(&item.name) else {
                 refused += 1;
                 continue;
             };
@@ -1050,7 +1149,7 @@ async fn list_drive(
         }
     }
     let name = title.unwrap_or_else(|| folder.id.to_owned());
-    let root = drive_name(&name).unwrap_or_else(|| folder.id.to_owned());
+    let root = owners_name(&name).unwrap_or_else(|| folder.id.to_owned());
     Ok(Package {
         site,
         name,
@@ -1455,27 +1554,27 @@ mod tests {
     /// Drive's names are anyone's: made plain names, never a way out of the folder.
     #[test]
     fn drive_names_stay_inside() {
-        assert_eq!(drive_name("photo 1.jpg").as_deref(), Some("photo 1.jpg"));
+        assert_eq!(owners_name("photo 1.jpg").as_deref(), Some("photo 1.jpg"));
         assert_eq!(
-            drive_name("2024/25 report.pdf").as_deref(),
+            owners_name("2024/25 report.pdf").as_deref(),
             Some("2024_25 report.pdf")
         );
         assert_eq!(
-            drive_name("..\\..\\evil.exe").as_deref(),
+            owners_name("..\\..\\evil.exe").as_deref(),
             Some(".._.._evil.exe")
         );
-        assert_eq!(drive_name("../evil").as_deref(), Some(".._evil"));
-        assert_eq!(drive_name("C:\\Windows").as_deref(), Some("C__Windows"));
-        assert_eq!(drive_name("CON").as_deref(), Some("_CON"));
-        assert_eq!(drive_name("nul.txt").as_deref(), Some("_nul.txt"));
-        assert_eq!(drive_name("a:stream").as_deref(), Some("a_stream"));
-        assert_eq!(drive_name("trailing. ").as_deref(), Some("trailing"));
+        assert_eq!(owners_name("../evil").as_deref(), Some(".._evil"));
+        assert_eq!(owners_name("C:\\Windows").as_deref(), Some("C__Windows"));
+        assert_eq!(owners_name("CON").as_deref(), Some("_CON"));
+        assert_eq!(owners_name("nul.txt").as_deref(), Some("_nul.txt"));
+        assert_eq!(owners_name("a:stream").as_deref(), Some("a_stream"));
+        assert_eq!(owners_name("trailing. ").as_deref(), Some("trailing"));
         assert_eq!(
-            drive_name("invoice\u{202E}fdp.exe").as_deref(),
+            owners_name("invoice\u{202E}fdp.exe").as_deref(),
             Some("invoicefdp.exe")
         );
         for hostile in ["", ".", "..", "...", " . ", "  "] {
-            assert_eq!(drive_name(hostile), None, "{hostile:?}");
+            assert_eq!(owners_name(hostile), None, "{hostile:?}");
         }
         for name in [
             "photo 1.jpg",
@@ -1484,7 +1583,7 @@ mod tests {
             "a\u{0}b",
             "COM1.log",
         ] {
-            let n = drive_name(name).unwrap();
+            let n = owners_name(name).unwrap();
             assert!(plain_component(&n), "{name:?} → {n:?}");
             assert_eq!(relative_path(&n), Some(vec![n.clone()]));
         }
