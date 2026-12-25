@@ -1,7 +1,7 @@
 # The raw screens of the store pictures, one job per language. Only on the branch
-# store-art/capture, which is never merged. Nothing of the app is built: the phone's app is main's
-# newest green Android run's, the desktop's is the newest release's. `store-shots.txt` picks what
-# runs.
+# store-art/capture, which is never merged. The phone's app is
+# this branch's Play debug build (its catalogs carry the lines the screens show), built once; the
+# desktop's is the newest release's. `store-shots.txt` picks what runs.
 name: Store pictures' raw screens
 
 on:
@@ -13,7 +13,6 @@ permissions:
   actions: read
 
 env:
-  ANDROID_RUN: "51791086510"
   DESKTOP_TAG: v0.6.1
 
 jobs:
@@ -23,6 +22,7 @@ jobs:
     outputs:
       phone: ${{ steps.p.outputs.phone }}
       desktop: ${{ steps.p.outputs.desktop }}
+      apk_run: ${{ steps.p.outputs.apk_run }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -30,16 +30,60 @@ jobs:
       - id: p
         run: cat tools/shots/store-shots.txt >> "$GITHUB_OUTPUT"
 
-  phone:
-    name: phone (${{ matrix.lang }}, ${{ matrix.only }})
+  # As android.yml's `apk` job for the Play edition, without the compiled-code cache. `apk_run` in
+  # store-shots.txt names an earlier run of this workflow whose app is taken instead.
+  apk:
     needs: plan
-    if: needs.plan.outputs.phone != '[]'
+    if: needs.plan.outputs.apk_run == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      NDK_VERSION: "28.2.13676358"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          gradle-version: "8.14.3"
+      - name: Rust for Android
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          rustup target add x86_64-linux-android
+          cargo install cargo-ndk --version 4.1.2 --locked
+      - name: NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/ffmpeg-android
+        with:
+          abis: x86_64
+      - name: Linux packages
+        timeout-minutes: 20
+        run: bash tools/ci/apt-install.sh cmake libclang-dev
+      - name: Debug APK
+        run: gradle -p android assemblePlayDebug -Pmdm.abis=x86_64 -Pmdm.cargoProfile=android-ci --no-daemon
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-debug-apk-play
+          path: android/app/build/outputs/apk/*/debug/*.apk
+          if-no-files-found: error
+
+  phone:
+    name: phone ${{ matrix.name }} (${{ matrix.lang }}, ${{ matrix.only }})
+    needs: [plan, apk]
+    if: ${{ !cancelled() && needs.plan.outputs.phone != '[]' && needs.apk.result != 'failure' }}
     strategy:
       fail-fast: false
+      max-parallel: 6
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.phone) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 130
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -47,6 +91,7 @@ jobs:
       - name: The app (Play edition, debug)
         env:
           GH_TOKEN: ${{ github.token }}
+          ANDROID_RUN: ${{ needs.plan.outputs.apk_run || github.run_id }}
         run: |
           gh run download "$ANDROID_RUN" -R "$GITHUB_REPOSITORY" -n android-debug-apk-play -D "$RUNNER_TEMP/apk"
           find "$RUNNER_TEMP/apk" -name '*.apk' | head -n 1 | xargs -I{} cp {} "$RUNNER_TEMP/play.apk"
@@ -58,7 +103,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Phone screens
-        timeout-minutes: 42
+        timeout-minutes: 120
         env:
           STORE_ONLY: ${{ matrix.only }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
@@ -70,11 +115,11 @@ jobs:
           disk-size: 20G
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash tools/shots/store-android.sh "$RUNNER_TEMP/play.apk" "$RUNNER_TEMP/raw" ${{ matrix.lang }}
+          script: bash tools/shots/store-android.sh "$RUNNER_TEMP/play.apk" "$RUNNER_TEMP/raw" "${{ matrix.lang }}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: phone-${{ matrix.lang }}-${{ matrix.api }}
+          name: phone-${{ matrix.name }}
           path: ${{ runner.temp }}/raw
 
   desktop:
