@@ -79,7 +79,7 @@ jobs:
     if: ${{ !cancelled() && needs.plan.outputs.phone != '[]' && needs.apk.result != 'failure' }}
     strategy:
       fail-fast: false
-      max-parallel: 6
+      max-parallel: 14
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.phone) }}
     runs-on: ubuntu-latest
