@@ -29,7 +29,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/platforms.svg" alt="Runs on Windows 10 and 11, macOS, Linux (Ubuntu, Debian, Fedora, Mint, Arch, openSUSE), Android (the APK now, Google Play later) and Windows 7 SP1" width="807">
+  <img src="docs/images/platforms.svg" alt="Runs on Windows 10 and 11, macOS, Linux (Ubuntu, Debian, Fedora, Mint, Arch, openSUSE), Android (on Google Play, or the APK) and Windows 7 SP1" width="807">
 </p>
 
 <p align="center">
@@ -208,8 +208,9 @@ its own web browser, with tabs, private tabs and an ad and tracker blocker that 
 with (Brave's adblock-rust over EasyList and EasyPrivacy, a shield per site to turn it off),
 whose downloads and videos go straight to MDM ([docs/android-browser.md](docs/android-browser.md)).
 From version 0.6.0 the download page has its APK, `...-android-universal.apk`, one file for any
-phone or tablet (Android 8.0 or later). It's coming soon to Google
-Play too. [MDM on Android](docs/android.md) says what is in it; to build it yourself, see
+phone or tablet (Android 8.0 or later). It's on
+[Google Play](https://play.google.com/store/apps/details?id=com.misterdownloadmanager.android) too (that
+version doesn't download from YouTube). [MDM on Android](docs/android.md) says what is in it; to build it yourself, see
 [android/README.md](android/README.md).
 
 ## In your language

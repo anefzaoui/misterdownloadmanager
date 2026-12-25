@@ -7,13 +7,16 @@ download engine as on a computer and an interface laid out for a finger.
 
 ## Get it
 
-The Android app is one file on the [Releases](https://github.com/anefzaoui/misterdownloadmanager/releases)
+MDM is on [Google Play](https://play.google.com/store/apps/details?id=com.misterdownloadmanager.android),
+which installs it and keeps it up to date.
+
+It's also one file on the [Releases](https://github.com/anefzaoui/misterdownloadmanager/releases)
 page, ending in `-android-universal.apk`: it works on any phone or tablet. (0.6.0 and 0.6.1 also
 had a smaller APK for each kind of processor; from the next release there is only the universal
 one.)
 
-Open the file on the phone and let Android install it. The APK is the **full edition**. A
-**Google Play edition** is coming to Google Play; it never downloads from YouTube or its video
+Open the file on the phone and let Android install it. The APK is the **full edition**. The
+**Google Play edition** never downloads from YouTube or its video
 servers, and never updates itself or its helper programs (the store updates the app). Everything
 else is the same. How the computer treats the two editions when you send a download:
 [Control MDM from your phone](remote-control.md#editions).
