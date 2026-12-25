@@ -1276,6 +1276,12 @@ ok("a pre-release add-on nudges only an app older than the latest release");
   load(off.api, false);
   await settle();
   assert.deepEqual(off.calls.filter((c) => c[0] === "dnr").pop()[1].addRules, []);
+  // WebM, FLAC and Opus are in File types from the start, as MP4 and MP3 are.
+  const newer = fakeApi({ firefox: false, types: "WEBM FLAC OPUS" });
+  load(newer.api, false);
+  await settle();
+  const marked = newer.calls.filter((c) => c[0] === "dnr").pop()[1].addRules.find((r) => r.action.type === "modifyHeaders");
+  assert.deepEqual(marked && marked.condition.responseHeaders[0].values, ["video/webm*", "audio/flac*", "audio/x-flac*", "audio/opus*"]);
   ok("opened types: the session rule follows the app's list");
 }
 
@@ -7722,6 +7728,7 @@ for (const here of [true, false]) {
   const closedAsk = (m) => new Promise((r) => closed.listeners.message(m, sender, (v) => r(JSON.parse(JSON.stringify(v)))));
   assert.deepEqual(await closedAsk({ type: "link", url: "https://x.test/d.pdf" }, sender), { taken: false });
   assert.deepEqual(await closedAsk({ type: "link", url: "https://x.test/d%2Epdf?x=.zip" }), { taken: false });
+  for (const type of ["mp4", "webm", "flac", "opus"]) assert.deepEqual(await closedAsk({ type: "link", url: `https://x.test/d.${type}` }), { taken: false }, type);
   const zip = "https://x.test/d%2Ez%69p?x=.pdf";
   assert.deepEqual(await closedAsk({ type: "link", url: zip }), { taken: true });
   assert.deepEqual(natives(closed.calls).map((m) => [m.url, m.filename]), [[zip, "d.zip"]]);
