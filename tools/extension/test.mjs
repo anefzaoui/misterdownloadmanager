@@ -3632,6 +3632,12 @@ function samplePage(html) {
     "https://c.example.com/v/master.m3u8?a=1&amp;b=2",
     "\\u0026amp; undone once",
   );
+  // JSON inside a script's string (Next.js pages): the quote that ends the address is written \\".
+  assert.equal(
+    bestPageStream(String.raw`self.__next_f.push([1,"{\"hls\":\"https://c.example.com/v/master.m3u8?a=1\u0026b=2\",\"id\":7}"])`),
+    "https://c.example.com/v/master.m3u8?a=1&b=2",
+    "an escaped quote ends the address",
+  );
   assert.equal(bestPageStream("<p>no video here, just video.mp4</p>"), "", "none");
   // The page is read as a look-up starts, never as the button follows the pointer (describe).
   const body = (name) => {
