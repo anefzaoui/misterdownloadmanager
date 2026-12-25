@@ -189,7 +189,15 @@ pub fn matches(url: &Url, pattern: &str) -> bool {
     if port.is_some_and(|p| Some(p) != url.port_or_known_default()) {
         return false;
     }
-    glob(name.as_bytes(), host.as_bytes())
+    // A name typed as people read it (`bücher.de`), as an address spells it (`xn--bcher-kva.de`).
+    let name: Vec<String> = name
+        .split('.')
+        .map(|label| match url::Host::parse(label) {
+            Ok(url::Host::Domain(d)) if !label.is_ascii() && !label.contains('*') => d,
+            _ => label.to_owned(),
+        })
+        .collect();
+    glob(name.join(".").as_bytes(), host.as_bytes())
 }
 
 /// `*` matches any run of bytes (none included), every other byte itself.
@@ -354,6 +362,20 @@ mod tests {
         assert!(!matches(&u, "dl.example.co"));
         assert!(!matches(&u, ""));
         assert!(!matches(&u, "   "));
+    }
+
+    /// A name with letters beyond ASCII is the one its address spells in Punycode.
+    #[test]
+    fn an_international_name_matches_its_address() {
+        let u = url("https://bücher.de/a.zip");
+        assert!(matches(&u, "bücher.de"));
+        assert!(matches(&u, "BÜCHER.de"));
+        assert!(matches(&u, "xn--bcher-kva.de"));
+        assert!(matches(&url("https://dl.bücher.de/a.zip"), "*.bücher.de"));
+        assert!(!matches(&url("https://bucher.de/a.zip"), "bücher.de"));
+        let applied = for_url(&[rule("bücher.de", "A")], &[("bücher.de".into(), 2)], &u);
+        assert_eq!(applied.user_agent.as_deref(), Some("A"));
+        assert_eq!(applied.connections, Some(2));
     }
 
     /// `*` is any text, dots included, and `*.example.com` doesn't name example.com itself.
