@@ -1,0 +1,129 @@
+# The raw screens of the store pictures, one job per language. Only on the branch
+# store-art/capture, which is never merged. Nothing of the app is built: the phone's app is main's
+# newest green Android run's, the desktop's is the newest release's. `store-shots.txt` picks what
+# runs.
+name: Store pictures' raw screens
+
+on:
+  push:
+    branches: [store-art/capture]
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  ANDROID_RUN: "51791086510"
+  DESKTOP_TAG: v0.6.1
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      phone: ${{ steps.p.outputs.phone }}
+      desktop: ${{ steps.p.outputs.desktop }}
+      only: ${{ steps.p.outputs.only }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - id: p
+        run: cat tools/shots/store-shots.txt >> "$GITHUB_OUTPUT"
+
+  phone:
+    needs: plan
+    if: needs.plan.outputs.phone != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        lang: ${{ fromJSON(needs.plan.outputs.phone) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: The app (Play edition, debug)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$ANDROID_RUN" -R "$GITHUB_REPOSITORY" -n android-debug-apk-play -D "$RUNNER_TEMP/apk"
+          find "$RUNNER_TEMP/apk" -name '*.apk' | head -n 1 | xargs -I{} cp {} "$RUNNER_TEMP/play.apk"
+          sudo rm -rf /usr/share/dotnet /opt/ghc
+          df -h /
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Phone screens
+        timeout-minutes: 42
+        env:
+          STORE_ONLY: ${{ needs.plan.outputs.only }}
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disk-size: 20G
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash tools/shots/store-android.sh "$RUNNER_TEMP/play.apk" "$RUNNER_TEMP/raw" ${{ matrix.lang }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: phone-${{ matrix.lang }}
+          path: ${{ runner.temp }}/raw
+
+  desktop:
+    needs: plan
+    if: needs.plan.outputs.desktop != '[]'
+    runs-on: windows-latest
+    timeout-minutes: 50
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: The app (the release's portable zip) and the lab server
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          gh release download $env:DESKTOP_TAG -R $env:GITHUB_REPOSITORY -p "MisterDownloadManager-*-portable.zip" -D "$env:RUNNER_TEMP\rel"
+          Get-ChildItem "$env:RUNNER_TEMP\rel" | Select-Object Name, Length
+          $zip = Get-ChildItem "$env:RUNNER_TEMP\rel\*-portable.zip" | Select-Object -First 1
+          Expand-Archive $zip.FullName "$env:RUNNER_TEMP\app"
+          $exe = Get-ChildItem -Recurse "$env:RUNNER_TEMP\app" -Filter misterdownloadmanager.exe | Select-Object -First 1
+          "EXE=$($exe.FullName)" >> $env:GITHUB_ENV
+          cargo build -p mdm-labserver
+          if ($LASTEXITCODE) { throw "build $LASTEXITCODE" }
+      - name: Software OpenGL (Mesa llvmpipe)
+        run: |
+          $ErrorActionPreference = "Stop"
+          $url = "https://github.com/anefzaoui/mesa-dist-win/releases/download/mdm-26.3.1-1/mesa-llvmpipe-26.3.1-x64.7z"
+          Invoke-WebRequest -UseBasicParsing $url -OutFile "$env:RUNNER_TEMP\mesa.7z"
+          $sum = (Get-FileHash "$env:RUNNER_TEMP\mesa.7z" -Algorithm SHA256).Hash
+          if ($sum -ne "61B03BEFCAE216E1BDBF4292FA9E0538586D2252A278A29D219506F8CFADC117") { throw "mesa checksum $sum" }
+          $dir = Split-Path $env:EXE
+          7z e "$env:RUNNER_TEMP\mesa.7z" "-o$dir" x64\opengl32.dll x64\libgallium_wgl.dll -y
+          if ($LASTEXITCODE) { throw "7z $LASTEXITCODE" }
+      - name: The main window in each language
+        env:
+          GALLIUM_DRIVER: llvmpipe
+          LANGS: ${{ needs.plan.outputs.desktop }}
+        run: |
+          foreach ($l in ($env:LANGS | ConvertFrom-Json)) {
+            $name = if ($l -eq "ar") { "arabic-main" } else { "main-light" }
+            try { tools\lab\docs-shots.ps1 -Exe $env:EXE -Server target\debug\labserver.exe -Work C:\Demo -At "40,40" -OutDir "$env:RUNNER_TEMP\raw\$l" -Lang $l -Only $name }
+            catch { Write-Warning "${l}: $_" }
+          }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: desktop
+          path: ${{ runner.temp }}/raw
