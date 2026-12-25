@@ -62,6 +62,50 @@ const ON_OFF_ALLOWED: &[(&str, &str)] = &[
     ("false", crate::i18n::mark("Blocked")),
 ];
 
+/// `torrentwatch::After`, as the file writes it.
+const WATCH_AFTER: &[(&str, &str)] = &[
+    ("keep", crate::i18n::mark("Stays where it is")),
+    (
+        "rename",
+        crate::i18n::mark("Is renamed to end in .torrent.added"),
+    ),
+    (
+        "bin",
+        if cfg!(windows) {
+            crate::i18n::mark("Goes to the Recycle Bin")
+        } else {
+            crate::i18n::mark("Goes to the Trash")
+        },
+    ),
+];
+
+/// View → Toolbar (toolbar.rs).
+const TOOLBAR: &[(&str, &str, How)] = &[
+    // i18n: Import settings: Toolbar: whether the toolbar shows (On / Off)
+    ("shown", crate::i18n::mark("Shown"), How::Plain),
+    // i18n: Import settings: Toolbar: small icons rather than large ones (On / Off)
+    ("small", crate::i18n::mark("Small icons"), How::Plain),
+    (
+        "text",
+        // i18n: Import settings: Toolbar: where a button's text is (Under the icons, Beside the icons, No text)
+        crate::i18n::mark("Button text"),
+        How::Words(
+            &[
+                ("under", crate::i18n::mark("Under the icons")),
+                ("beside", crate::i18n::mark("Beside the icons")),
+                ("none", crate::i18n::mark("No text")),
+            ],
+            false,
+        ),
+    ),
+    (
+        "buttons",
+        // i18n: Import settings: Toolbar: the buttons it shows, by name
+        crate::i18n::mark("Buttons"),
+        How::With(crate::toolbar::in_words),
+    ),
+];
+
 const PROXY_MODES: &[(&str, &str)] = &[
     ("0", crate::i18n::mark("No proxy/socks")),
     ("1", crate::i18n::mark("Use system settings")),
@@ -153,6 +197,12 @@ const SITE_RULE: &[(&str, &str, How)] = &[
         "headers",
         crate::i18n::mark("Headers"),
         How::Pair(&How::Plain, &How::Plain),
+    ),
+    (
+        "http_too",
+        // i18n: Import settings: a site rule's box: its Cookie and Authorization headers go on to http addresses that a secure (https) page or link leads to
+        crate::i18n::mark("Cookie and Authorization on to unprotected (http) addresses"),
+        How::Plain,
     ),
     (
         "proxy",
@@ -394,6 +444,12 @@ pub const NAMES: &[(&str, &str, How)] = &[
         // i18n: Import settings: View → Preview pane, shown or not
         crate::i18n::mark("Preview pane"),
         How::Plain,
+    ),
+    (
+        "toolbar",
+        // i18n: Import settings: the main window's toolbar (View → Toolbar): its buttons and their look
+        crate::i18n::mark("Toolbar"),
+        How::Fields(TOOLBAR),
     ),
     (
         "dark_mode_support",
@@ -951,6 +1007,23 @@ pub const NAMES: &[(&str, &str, How)] = &[
         "torrent_watch_quiet",
         crate::i18n::mark("Add them without asking"),
         How::Plain,
+    ),
+    (
+        "torrent_watch_save",
+        // i18n: Import settings: Torrent settings → Watched folder: where the torrents added from it are saved
+        crate::i18n::mark("Watched folder: Save to"),
+        How::Text(crate::i18n::mark("(the Torrents category's folder)")),
+    ),
+    (
+        "torrent_watch_later",
+        // i18n: Import settings: Torrent settings → Watched folder: its torrents wait instead of starting
+        crate::i18n::mark("Watched folder: add without starting"),
+        How::Plain,
+    ),
+    (
+        "torrent_watch_after",
+        crate::watchdlg::AFTER_CAPTION,
+        How::Words(WATCH_AFTER, false),
     ),
     (
         "torrent_banned",
