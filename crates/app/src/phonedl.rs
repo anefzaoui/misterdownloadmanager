@@ -280,7 +280,7 @@ impl App {
         let Some((mut d, ids)) = self.phone_new_queue.take() else {
             return;
         };
-        match kit::dialog_back(ctx, egui::Id::unique("phone-new-queue-for"), &mut d) {
+        match kit::dialog(ctx, egui::Id::unique("phone-new-queue-for"), &mut d) {
             kit::DialogOut::Open => self.phone_new_queue = Some((d, ids)),
             kit::DialogOut::Text(text) => {
                 let text = text.trim().to_owned();
@@ -386,7 +386,7 @@ impl App {
         self.phone_more_sheet(ctx);
         self.phone_pick_more_sheet(ctx);
         if let Some(d) = &mut self.phone_sort {
-            match kit::dialog_back(ctx, egui::Id::unique("phone-sort"), d) {
+            match kit::dialog(ctx, egui::Id::unique("phone-sort"), d) {
                 kit::DialogOut::Chose(k) => {
                     self.list.sort = SORTS.get(k).and_then(|s| s.1);
                     self.list.scroll = 0.0;
@@ -598,7 +598,7 @@ impl App {
     fn phone_pick_more_sheet(&mut self, ctx: &egui::Context) {
         if let Some((d, cmds, target)) = &mut self.phone_pick_sub {
             let (cmds, target) = (cmds.clone(), *target);
-            match kit::dialog_back(ctx, egui::Id::unique("phone-pick-sub"), d) {
+            match kit::dialog(ctx, egui::Id::unique("phone-pick-sub"), d) {
                 kit::DialogOut::Chose(k) => {
                     self.phone_pick_sub = None;
                     if let Some(cmd) = cmds.get(k) {

@@ -18,7 +18,9 @@
 //!
 //! Request headers and cookies hold sign-ins: they are in it (`private`) only when the person
 //! ticks it in the export window, which says so; without it, a sign-in in an address is taken
-//! out too. A "Use authorization" password is never written anywhere (memory only, model.rs).
+//! out too. The key of a purchase in the page's address never goes along, ticked or not
+//! ([`drop_page_keys`]). A "Use authorization" password is never written anywhere (memory only,
+//! model.rs).
 //!
 //! Imported, the file is untrusted ([`read`]): its sizes are capped, nothing in it names a place
 //! on this computer (the file's name must be a plain name, and the person picks the folder), its
@@ -288,6 +290,7 @@ fn manifest(src: &Source, state: &ResumeState, private: bool) -> Result<Vec<u8>,
         private: (private && !src.private.is_empty()).then(|| src.private.clone()),
     };
     let mut v = serde_json::to_value(&m).map_err(|e| Refused::Io(e.to_string()))?;
+    drop_page_keys(&mut v);
     if !private && let Some(o) = v.as_object_mut() {
         o.remove("private");
         // `https://me:pw@host/...` in its address, the referrer or the page.
@@ -296,6 +299,22 @@ fn manifest(src: &Source, state: &ResumeState, private: bool) -> Result<Vec<u8>,
         }
     }
     serde_json::to_vec_pretty(&v).map_err(|e| Refused::Io(e.to_string()))
+}
+
+/// Every page's address in `v` without the key that is its owner's alone (a purchase's download
+/// page, #2730): a package is made to be handed on. Whoever goes on with it asks with their own.
+fn drop_page_keys(v: &mut Value) {
+    match v {
+        Value::String(s) => {
+            let page = url::Url::parse(s).ok();
+            if let Some(clean) = page.and_then(|u| mdm_engine::sites::page_without_key(&u)) {
+                *s = clean.into();
+            }
+        }
+        Value::Array(a) => a.iter_mut().for_each(drop_page_keys),
+        Value::Object(o) => o.values_mut().for_each(drop_page_keys),
+        _ => {}
+    }
 }
 
 /// Progress of a copy beside the window: bytes done, and a stop asked.

@@ -56,7 +56,8 @@ Path**, to sort the list by folder. An optional **Download duration** column (hi
 shows how long each download was actively running (`MM:SS` or `HH:MM:SS`, excluding pauses and
 torrent seeding) and sorts by clicking its title. The version after 0.6.1 adds
 **No.**, also hidden by default: it numbers the downloads shown 1, 2, 3 from the top, whatever the
-sorting, category or filter. Like every column, right-click any column title
+sorting, category or filter. It also adds **Seeds**, hidden by default too: how many others have
+a whole torrent, which says whether it can be downloaded to the end. Like every column, right-click any column title
 to show or hide it, and drag it where you want it. **Columns...** in that menu (or **View →
 Customize URL List...**) opens a window to choose them all and their order at once, from the
 keyboard too.
