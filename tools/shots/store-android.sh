@@ -153,12 +153,14 @@ if want list; then
   adb shell run-as "$PKG" cat files/mdm/downloads.json > "$ROOT/state.json"
   for l in $LANGS; do
     language "$l"
-    # The languages before it leave parts of their unfinished files: only the three stay.
+    # The languages before it leave parts of their unfinished files, and their resume states in the
+    # app's own storage: either one takes the name, and the next file is "... (1)". Only the three stay.
     stop_app
-    for f in debian-13.8.0-amd64-netinst.iso ubuntu-24.04.4-desktop-amd64.iso ubuntu-24.04.5-live-server-amd64.iso blender-4.2.3-linux-x64.tar.xz; do
-      # Its folder of pieces too, or the next one is named "... (1)".
+    for f in debian-13 ubuntu-24 blender-4.2.3-linux; do
       adb shell "find /sdcard/Download/MisterDownloadManager -depth -name '$f*' -exec rm -rf {} +" 2> /dev/null
     done
+    adb shell "run-as $PKG find files -name '*.mdm.json' -delete"
+    echo "states left: $(adb shell "run-as $PKG find files -name '*.mdm.json'" | wc -l)"
     adb shell find /sdcard/Download/MisterDownloadManager
     night no
     seed 5800 "$ROOT/state.json"
