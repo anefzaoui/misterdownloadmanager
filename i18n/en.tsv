@@ -702,6 +702,9 @@
 #. message or event log entry in the main window; text in the tray icon's menu
 #. title of the note when Tasks → Add batch download from clipboard finds nothing to download
 	Add batch download from clipboard	Add batch download from clipboard
+#. text in phonebrowser.rs
+#. the phone's browser's menu: keep the page being looked at as a bookmark
+	Add bookmark	Add bookmark
 #. text in the Options window
 #. the trailing ... means it is still going on: keep it
 	Add browser...	Add browser...
@@ -830,9 +833,10 @@
 #. text in preview.rs
 #. label in the preview pane: when the download was added to the list
 	Added:	Added:
-#. text in the Batch download window; text in batchphone.rs; text in a dialog box; label in the Options window; text in the Options window; text in phoneoptions.rs; text in a download's progress window
+#. text in the Batch download window; text in batchphone.rs; text in a dialog box; label in the Options window; text in the Options window; text in phonebrowser.rs; text in phoneoptions.rs; text in a download's progress window
 #. noun: the web address (URL)
 #. column title: a paired device's network address
+#. the phone's browser's bookmarks: the field with the web page's address
 #. column title: the web address (URL)
 	Address	Address
 #. message or event log entry in the main window
@@ -976,6 +980,10 @@
 #. text in the Link grabber window
 #. Link grabber: the package of links the download list has already
 	Already in the list	Already in the list
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: what the import did: these were there before; {n} a number
+#. {n} = a number (keep the braces as they are)
+	Already in your bookmarks: {n}	Already in your bookmarks: {n}
 #. text in a dialog box
 #. the phone's duplicate-link sheet's title: an address added is in the list already
 	Already in your list	Already in your list
@@ -1313,6 +1321,24 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Bonaire, Sint Eustatius and Saba	Bonaire, Sint Eustatius and Saba
+#. text in phonebrowser.rs
+#. the phone's browser: a snackbar, with the button Edit
+	Bookmark added	Bookmark added
+#. text in phonebrowser.rs
+#. the phone's browser: its menu's row and the page with the saved web pages; also the name of the list itself, where a folder is chosen
+	Bookmarks	Bookmarks
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: what the import did; {n} a number
+#. {n} = a number (keep the braces as they are)
+	Bookmarks added: {n}	Bookmarks added: {n}
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: the export is done; {n} = how many it wrote
+#. {n} = a number (keep the braces as they are)
+	Bookmarks in the file: {n}	Bookmarks in the file: {n}
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: under a folder's name: how many are in it; {n} a number
+#. {n} = a number (keep the braces as they are)
+	Bookmarks: {n}	Bookmarks: {n}
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Bosnia and Herzegovina	Bosnia and Herzegovina
@@ -2070,9 +2096,10 @@
 #. text in the settings
 #. Options → General → Keys: the Delete key (Del on some keyboards), held while clicking a link to leave its download to the browser
 	Del/Delete	Del/Delete
-#. text in the main window's messages (deleting downloads' files); text in a dialog box; button in a dialog box; button in the Options window; text in phonedl.rs; text in phonekit.rs; text in phoneoptions.rs; text in phonesystem.rs; button in rssdlg.rs; text in torrent downloads
+#. text in the main window's messages (deleting downloads' files); text in a dialog box; button in a dialog box; button in the Options window; text in phonebrowser.rs; text in phonedl.rs; text in phonekit.rs; text in phoneoptions.rs; text in phonesystem.rs; button in rssdlg.rs; text in torrent downloads
 #. button: deletes the category
 #. verb: delete the item
+#. the phone's browser's bookmarks: a button, delete a bookmark or a folder (asked first)
 #. the phone's dialog's button: delete (the queue)
 	Delete	Delete
 #. text in phonedl.rs
@@ -2108,6 +2135,12 @@
 #. the phone's delete sheet: a choice that deletes the downloaded file too
 #. remote control page (on a phone): checkbox when removing a download: delete its file from the computer too
 	Delete the file too	Delete the file too
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: a command: delete the file with the bookmarks that couldn't be read (asked first)
+	Delete the old file	Delete the old file
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: a question; the old file holds the bookmarks that couldn't be read
+	Delete the old file?	Delete the old file?
 #. message or event log entry in the main window; text in phonesystem.rs; text in the Scheduler window
 #. asked before deleting a queue; its downloads stay in the list
 #. {queue} = a queue name such as "Main queue" (keep the braces as they are)
@@ -2116,9 +2149,15 @@
 	Delete the selected downloads (asks first)	Delete the selected downloads (asks first)
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Delete the selected downloads and their files (asks first)	Delete the selected downloads and their files (asks first)
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: a question; the bookmark's name is under it
+	Delete this bookmark?	Delete this bookmark?
 #. text in a dialog box; text in phonedl.rs
 #. the phone's delete sheet's title, one download
 	Delete this download?	Delete this download?
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: a question; the folder's name is under it
+	Delete this folder?	Delete this folder?
 #. text in settingsnames.rs
 #. Import settings: Delete's last answer: an unfinished download's parts are deleted from the disk too
 	Delete unfinished parts from the disk too	Delete unfinished parts from the disk too
@@ -2510,11 +2549,18 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Ecuador	Ecuador
-#. button in the Options window
+#. button in the Options window; text in phonebrowser.rs
 #. verb: edit the item
+#. the phone's browser: the button of the snackbar "Bookmark added": change it
 	Edit	Edit
+#. text in phonebrowser.rs
+#. the phone's browser: a command, and its page's title: change a bookmark's name, address or folder
+	Edit bookmark	Edit bookmark
 #. text in the Options window
 	Edit exception	Edit exception
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: a command, and its page's title: change a folder's name or place
+	Edit folder	Edit folder
 #. button in the Options window
 #. the trailing ... means it opens a window: keep it
 	Edit list ...	Edit list ...
@@ -2630,6 +2676,10 @@
 	Every local network address	Every local network address
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Everything at its normal size (100%)	Everything at its normal size (100%)
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: under "Delete this folder?"; {n} = how many bookmarks are in it
+#. {n} = a number (keep the braces as they are)
+	Everything in it is deleted too. Bookmarks: {n}	Everything in it is deleted too. Bookmarks: {n}
 #. text in phone.rs
 #. the phone's Home page, once nothing is left to download
 	Everything is downloaded	Everything is downloaded
@@ -2691,6 +2741,12 @@
 	Export download list	Export download list
 #. text in settingsio.rs
 	Export settings	Export settings
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: a command: save the file with the bookmarks that couldn't be read somewhere else
+	Export the old file	Export the old file
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: a command: write the bookmarks to a file other browsers read
+	Export to a file	Export to a file
 #. text in settingsio.rs
 #. button (and the phone's row): Options → Export / Import settings: saves the settings in a file
 #. the trailing ... means it is still going on: keep it
@@ -2865,6 +2921,9 @@
 #. message or event log entry in the main window; window title in the Find window
 	Find file	Find file
 #. text in phonebrowser.rs
+#. the phone's browser's bookmarks: the search field's hint
+	Find in bookmarks	Find in bookmarks
+#. text in phonebrowser.rs
 #. the phone's browser's menu: find words in the page
 #. the phone's browser: find in page's hint
 	Find in page	Find in page
@@ -2923,7 +2982,8 @@
 #. text in the Download video window; text in videophone.rs
 #. a note in Download video while FLAC is chosen: FLAC keeps the site's (already lossy) sound exactly, it can't make it better, the file is only bigger
 	FLAC keeps the sound exactly, but it can't add quality the site's sound doesn't have: the file is only bigger.	FLAC keeps the sound exactly, but it can't add quality the site's sound doesn't have: the file is only bigger.
-#. text in batchphone.rs; text in galleryphone.rs; text in phoneforms.rs; text in settingsnames.rs; text in torrentphone.rs; text in videophone.rs
+#. text in batchphone.rs; text in galleryphone.rs; text in phonebrowser.rs; text in phoneforms.rs; text in settingsnames.rs; text in torrentphone.rs; text in videophone.rs
+#. the phone's browser's bookmarks: the folder a bookmark or a folder is in, and the title of the list to choose it from
 #. Move/Rename on a phone: the row of the folder the file goes to (a tap picks another)
 	Folder	Folder
 #. text in phoneoptions.rs
@@ -3356,6 +3416,9 @@
 #. message or event log entry in the main window; text in listbackup.rs
 #. title of the window that shows what a download list file holds before it is imported
 	Import download list	Import download list
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: a command: bring in the bookmarks another browser wrote to a file
+	Import from a file	Import from a file
 #. text in settingsio.rs
 #. button (and the phone's row): Options → Export / Import settings: reads settings from a file, then shows what they change
 #. the trailing ... means it is still going on: keep it
@@ -3801,6 +3864,14 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Lebanon	Lebanon
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: what the import did: entries that aren't web pages (scripts, another browser's own pages); {n} a number
+#. {n} = a number (keep the braces as they are)
+	Left out, not web pages: {n}	Left out, not web pages: {n}
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: what the import did: entries past the most the list holds, or whose address is too long; {n} a number
+#. {n} = a number (keep the braces as they are)
+	Left out, too many or too long: {n}	Left out, too many or too long: {n}
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Lesotho	Lesotho
@@ -4400,7 +4471,8 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Montserrat	Montserrat
-#. text in remote.rs
+#. text in phonebrowser.rs; text in remote.rs
+#. the phone's browser's bookmarks: a button (three dots) with what else can be done: with the list, or with one bookmark
 #. remote control page (on a phone): its menu's button
 	More	More
 #. text in phone.rs; text in phonedl.rs
@@ -4500,7 +4572,8 @@
 #. text in a download's progress window
 #. column title: connection number (abbreviation of Number)
 	N.	N.
-#. message or event log entry in the main window; text in filetreeview.rs; text in the Link grabber window; text in phonesystem.rs; text in a download's Properties window; text in settingsnames.rs; text in torrentfiles.rs
+#. message or event log entry in the main window; text in filetreeview.rs; text in the Link grabber window; text in phonebrowser.rs; text in phonesystem.rs; text in a download's Properties window; text in settingsnames.rs; text in torrentfiles.rs
+#. the phone's browser's bookmarks: the field with a bookmark's or a folder's name
 #. the phone's dialog: a queue's name
 #. a request header's name (X-Token), in its form on a phone
 	Name	Name
@@ -4601,6 +4674,9 @@
 	New downloads won't be counted any more. Delete the statistics kept so far as well? Yes deletes them when you press OK; No keeps them.	New downloads won't be counted any more. Delete the statistics kept so far as well? Yes deletes them when you press OK; No keeps them.
 #. text in the Options window
 	New exception	New exception
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: a command, and its page's title
+	New folder	New folder
 #. text in the Options window; text in phoneoptions.rs
 	New login	New login
 #. text in torrentfiles.rs
@@ -4671,6 +4747,9 @@
 #. text in rssdlg.rs
 #. RSS feeds window: the title in the empty list of articles of a feed that has none
 	No articles	No articles
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks, when there are none; "Add bookmark" is the menu's row
+	No bookmarks yet. Open a page, then choose Add bookmark in the browser's menu.	No bookmarks yet. Open a page, then choose Add bookmark in the browser's menu.
 #. text in extension.rs
 #. a check of Test browser integration (Linux, macOS): MDM found no browser it can connect to (one installed as a Flatpak isn't found)
 	No browser MDM can connect to was found	No browser MDM can connect to was found
@@ -5007,6 +5086,9 @@
 #. message or event log entry in the main window
 #. the phone's empty Finished filter: its title
 	Nothing finished yet	Nothing finished yet
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: the search found none
+	Nothing found	Nothing found
 #. text in listbackup.rs
 #. Import download list: imported downloads come in stopped and imported queues with their schedule off; the user turns a schedule on in Scheduler (the queue's settings)
 	Nothing imported starts by itself: unfinished downloads come in stopped and new queues with their schedule off (turn it on in the queue's settings).	Nothing imported starts by itself: unfinished downloads come in stopped and new queues with their schedule off (turn it on in the queue's settings).
@@ -6069,7 +6151,8 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Saudi Arabia	Saudi Arabia
-#. text in categories.rs; text in phoneoptions.rs; text in a download's Properties window; text in the Add torrent window
+#. text in categories.rs; text in phonebrowser.rs; text in phoneoptions.rs; text in a download's Properties window; text in the Add torrent window
+#. the phone's browser's bookmarks: a button, keep what was changed
 #. verb: a phone's form's main button: keep what was typed
 	Save	Save
 #. message or event log entry in the main window
@@ -7167,6 +7250,9 @@
 #. text in phonebrowser.rs
 #. the phone's browser's settings: the lists couldn't be downloaded
 	The block lists couldn't be downloaded. They are tried again later.	The block lists couldn't be downloaded. They are tried again later.
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: under "Delete the old file?"
+	The bookmarks in it can't be brought back then. Export it first if you may need it.	The bookmarks in it can't be brought back then. Export it first if you may need it.
 #. text in phone.rs; text in phonesettings.rs
 #. the phone's Browser page, until the app's own browser comes
 	The browser is coming soon	The browser is coming soon
@@ -7374,6 +7460,12 @@
 #. Options → Export / Import settings: Import from a file couldn't open or read the file picked; {error} is the system's reason
 #. {error} = an error message (keep the braces as they are)
 	The file could not be read: {error}	The file could not be read: {error}
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: import failed
+	The file couldn't be read.	The file couldn't be read.
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: export failed
+	The file couldn't be written.	The file couldn't be written.
 #. text in the Checksum window
 #. {algorithm} = a checksum algorithm such as "SHA-256" (keep the braces as they are)
 	The file does NOT match ({algorithm})	The file does NOT match ({algorithm})
@@ -7473,6 +7565,9 @@
 #. text in requestedit.rs
 #. Site rule / a download's Connection settings: the number of connections typed is out of range; {max} is 32 (or 128)
 	The number of connections must be from 1 to {max}	The number of connections must be from 1 to {max}
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: the file with the bookmarks that couldn't be read was saved where the person chose
+	The old file was exported.	The old file was exported.
 #. text in settingsnames.rs
 #. Import settings: no 7-Zip program chosen: the one MDM finds
 	The one MDM finds	The one MDM finds
@@ -7914,6 +8009,9 @@
 #. message or event log entry in the main window
 #. tooltip on the disabled Rename box when the folder already holds files this download did not write
 	This folder holds files from outside this download	This folder holds files from outside this download
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: a folder without anything in it
+	This folder is empty	This folder is empty
 #. message or event log entry in the main window
 #. tooltip on the disabled Rename box when the folder holds another download or is a save/category folder
 	This folder is shared with another download or save folder	This folder is shared with another download or save folder
@@ -7936,6 +8034,9 @@
 	This is the installed copy, not a portable one	This is the installed copy, not a portable one
 #. text in settingsio.rs
 	This is too large to be Mister Download Manager settings.	This is too large to be Mister Download Manager settings.
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: import: the file chosen is something else
+	This isn't a bookmarks file. In your other browser, export the bookmarks to an HTML file, then choose that file here.	This isn't a bookmarks file. In your other browser, export the bookmarks to an HTML file, then choose that file here.
 #. text in errors.rs
 #. Zip preview (#1775): the address isn't a ZIP archive whose list of files MDM can read on the server
 	this isn't a ZIP archive MDM can look inside on the server: download the whole file	this isn't a ZIP archive MDM can look inside on the server: download the whole file
@@ -7979,6 +8080,9 @@
 #. text in phonebrowser.rs
 #. the phone's browser: a message with a Show button: the page's Click'n'Load button sent its links, waiting in MDM's Link grabber
 	This page's links wait in Link grabber.	This page's links wait in Link grabber.
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: import or export: Android has no file chooser
+	This phone has no app to choose files with.	This phone has no app to choose files with.
 #. text in moved.rs
 #. a start's notice in a portable copy (one that keeps its list and settings in a "data" folder next to it): that folder can't be written (a write-protected USB stick, or a folder such as Program Files); {folder} and {place} = folders' paths
 	This portable copy can't write to its data folder ({folder}): the drive may be write-protected, or the folder is one only administrators can change, such as Program Files. MDM keeps its list and settings in {place} for now. To keep them next to MDM, move it to a folder you can write to, or turn off the drive's write protection.	This portable copy can't write to its data folder ({folder}): the drive may be write-protected, or the folder is one only administrators can change, such as Program Files. MDM keeps its list and settings in {place} for now. To keep them next to MDM, move it to a folder you can write to, or turn off the drive's write protection.
@@ -8347,12 +8451,18 @@
 #. text in phonedl.rs; text in phonesystem.rs
 #. the phone's dialog: a queue's name left empty
 	Type a name	Type a name
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: why a folder can't be saved: its name is empty
+	Type a name for the folder.	Type a name for the folder.
 #. text in the Batch download window
 #. why Batch download's OK is greyed
 	Type a number in From and in To	Type a number in From and in To
 #. text in the Options window; text in phoneoptions.rs
 #. Site rule: OK with no site, or one with a space in it
 	Type a site, such as example.com or *.example.com	Type a site, such as example.com or *.example.com
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: why a bookmark can't be saved: its address isn't a web page's; keep example.com
+	Type a web address, such as example.com.	Type a web address, such as example.com.
 #. text in the Options window
 	Type an address of the local network, such as 192.168.1.20.	Type an address of the local network, such as 192.168.1.20.
 #. text in the settings
@@ -9051,6 +9161,9 @@
 #. text in phonesystem.rs
 #. the phone's notice over the downloads while the phone has no network
 	You're offline. Downloads wait, and go on by themselves when you're connected again.	You're offline. Downloads wait, and go on by themselves when you're connected again.
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: a warning over the list: the file MDM keeps them in was damaged
+	Your bookmarks couldn't be read, so the list started again. The old file is kept: tap here to export or delete it.	Your bookmarks couldn't be read, so the list started again. The old file is kept: tap here to export or delete it.
 #. text in extension.rs
 #. a row of the browser extension's window when no browser was found by name
 	Your browser	Your browser
@@ -9065,6 +9178,9 @@
 #. text in errors.rs
 #. a download's error: the signed-in Google account may not download this Drive file
 	your Google account has no access to this file, or its owner turned off downloading	your Google account has no access to this file, or its owner turned off downloading
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: a warning: the change is shown, but is lost when MDM closes
+	Your last change couldn't be saved. The phone may be out of space: free some, then change a bookmark again.	Your last change couldn't be saved. The phone may be out of space: free some, then change a bookmark again.
 #. text in crashui.rs
 #. crash report window, under the note box when reports are sent automatically: the note isn't public
 	Your note stays private: only MDM's developer reads it, it is never posted on GitHub.	Your note stays private: only MDM's developer reads it, it is never posted on GitHub.

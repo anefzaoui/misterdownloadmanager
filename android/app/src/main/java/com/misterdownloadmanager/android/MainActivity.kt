@@ -417,7 +417,7 @@ class MainActivity : GameActivity() {
             intent?.getStringExtra(TEST_DOWNLOAD)?.let {
                 // The browser's every icon on one page, for the review of their pictures; its
                 // settings page as Settings → Browser opens it (the smoke test: no page under it).
-                if (it == "show:browser-icons" || it == "show:browser-settings") {
+                if (it == "show:browser-icons" || it == "show:browser-settings" || it.startsWith("show:browser-bookmarks")) {
                     startActivity(Intent(this, BrowserActivity::class.java).putExtra(Browser.EXTRA_SHOW, it.removePrefix("show:browser-")))
                     return
                 }

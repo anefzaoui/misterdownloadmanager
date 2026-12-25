@@ -17,7 +17,7 @@ start.
   details: whether it is secure, and the site's certificate (who it was issued to and by, its
   dates, its SHA-256 fingerprint), the connection's protocol, and the whole certificate chain;
   for a certificate that isn't valid, what is wrong with it.
-- The menu: **New tab**, **New private tab**, **Home**, **Share**, **Find in page**,
+- The menu: **New tab**, **New private tab**, **Home**, **Add bookmark**, **Bookmarks**, **Share**, **Find in page**,
   **Desktop site** (asks the site for its computer version), **Open in another app**,
   **Copy address**, **Add to MDM** (the page's address in **Add link**), **History**,
   **Downloads** (back to MDM's list) and **Settings**.
@@ -29,6 +29,34 @@ start.
   took you to, and that has no web page to offer, sends you back to the page you were on.
 - MDM can be your phone's browser: in Android's **Settings → Apps → Default apps → Browser app**,
   choose Mister Download Manager, and links you tap in other apps open in it.
+
+## Bookmarks
+
+They come in the version after 0.6.1.
+
+- **Add bookmark**, in the browser's menu, keeps the page you are on. On a page you kept already, the
+  menu has **Edit bookmark** instead: its name, its address and its folder.
+- **Bookmarks**, in the same menu, is the list. Tap one to open it in the tab you are in. The three
+  dots beside it (or a long press) open it in a new or a private tab, change it, copy or share its
+  address, or delete it. MDM asks before it deletes a bookmark, or a folder with what is in it.
+- **Folders**: the three dots at the top have **New folder**. To move a bookmark or a folder, edit it
+  and choose its **Folder**.
+- **Find in bookmarks** looks for the words in the names and addresses, in every folder under the one
+  you are in.
+- **From another browser**: export its bookmarks there to an HTML file, then choose
+  **Import from a file** (the three dots at the top of the list). Folders of the same name are joined,
+  and an address already in the same folder isn't added again. Only web pages come in: scripts and
+  another browser's own pages are left out, and MDM says how many. The list
+  holds 100,000 bookmarks and folders, and addresses of up to 8,192 letters; MDM says how many
+  didn't fit.
+- If MDM can't read its own bookmarks when it starts, the list starts again and says so. The old file
+  is kept: tap the message to export or delete it.
+- **To another browser**, or to keep a copy: **Export to a file** writes them all as the HTML file that
+  Firefox, Chrome and other browsers import.
+- They stay on your phone, and stay when the app updates. **Uninstalling MDM deletes them**: export
+  them first. **Clear history** and **Clear cookies and site data** leave them alone.
+- Nothing of a private tab is kept: **Add bookmark** isn't offered there. A bookmark opened from a
+  private tab stays in that tab.
 
 ## Tabs and private tabs
 

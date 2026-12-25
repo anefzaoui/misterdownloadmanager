@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The browser's edit icon (BrowserUi.kt's Glyph): MDM's own, on a 24-unit grid with 2-unit
+     round strokes, as the app's icons are drawn (crates/app/src/phone.rs, Ico). Tinted where
+     it is used. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M5,19L6,15L15.5,5.5L18.5,8.5L9,18ZM13.5,7.5L16.5,10.5"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

@@ -413,9 +413,10 @@ right-to-left window.
 
 **On every device**
 
-- **On your phone**: MDM for Android has its own interface, its own browser with an ad blocker, and
-  sends videos and downloads to MDM, and link sites' Click'n'Load buttons too if you turn that on
-  (after 0.6.1; not in the Google Play version) ([docs](docs/android-browser.md)). It takes the
+- **On your phone**: MDM for Android has its own interface, its own browser with an ad blocker and
+  bookmarks (after 0.6.1), and sends videos and downloads to MDM, and link sites' Click'n'Load
+  buttons too if you turn that on (after 0.6.1; not in the Google Play version)
+  ([docs](docs/android-browser.md)). It takes the
   downloads of phone browsers that hand them to another app, such as Kiwi and Firefox (after 0.6.1)
   ([how](docs/android.md#downloads-from-your-browser)). The APK from GitHub updates itself in the
   app (after 0.6.1), and nothing is installed before you confirm ([how](docs/android.md#update-it)).

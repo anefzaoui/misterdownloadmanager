@@ -838,6 +838,10 @@
 #. title of the note when Tasks → Add batch download from clipboard finds nothing to download
 #, machine
 	Add batch download from clipboard	إضافة تنزيل جماعي من الحافظة
+#. text in phonebrowser.rs
+#. the phone's browser's menu: keep the page being looked at as a bookmark
+#, machine
+	Add bookmark	إضافة إشارة مرجعية
 #. text in the Options window
 #. the trailing ... means it is still going on: keep it
 	Add browser...	إضافة متصفح...
@@ -1166,6 +1170,11 @@
 #. text in the Link grabber window
 #. Link grabber: the package of links the download list has already
 	Already in the list	موجود بالفعل في القائمة
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: what the import did: these were there before; {n} a number
+#. {n} = a number (keep the braces as they are)
+#, machine
+	Already in your bookmarks: {n}	موجودة في إشاراتك المرجعية من قبل: {n}
 #. text in a dialog box
 #. the phone's duplicate-link sheet's title: an address added is in the list already
 #, machine
@@ -1561,6 +1570,29 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Bonaire, Sint Eustatius and Saba	بونير وسينت أوستاتيوس وسابا
+#. text in phonebrowser.rs
+#. the phone's browser: a snackbar, with the button Edit
+#, machine
+	Bookmark added	أُضيفت الإشارة المرجعية
+#. text in phonebrowser.rs
+#. the phone's browser: its menu's row and the page with the saved web pages; also the name of the list itself, where a folder is chosen
+#, machine
+	Bookmarks	الإشارات المرجعية
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: what the import did; {n} a number
+#. {n} = a number (keep the braces as they are)
+#, machine
+	Bookmarks added: {n}	الإشارات المرجعية المضافة: {n}
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: the export is done; {n} = how many it wrote
+#. {n} = a number (keep the braces as they are)
+#, machine
+	Bookmarks in the file: {n}	الإشارات المرجعية في الملف: {n}
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: under a folder's name: how many are in it; {n} a number
+#. {n} = a number (keep the braces as they are)
+#, machine
+	Bookmarks: {n}	الإشارات المرجعية: {n}
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Bosnia and Herzegovina	البوسنة والهرسك
@@ -2495,6 +2527,14 @@
 #. remote control page (on a phone): checkbox when removing a download: delete its file from the computer too
 #, machine
 	Delete the file too	حذف الملف أيضا
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: a command: delete the file with the bookmarks that couldn't be read (asked first)
+#, machine
+	Delete the old file	حذف الملف القديم
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: a question; the old file holds the bookmarks that couldn't be read
+#, machine
+	Delete the old file?	أتريد حذف الملف القديم؟
 #. message or event log entry in the main window; text in phonesystem.rs; text in the Scheduler window
 #. asked before deleting a queue; its downloads stay in the list
 #. {queue} = a queue name such as "Main queue" (keep the braces as they are)
@@ -2503,10 +2543,18 @@
 	Delete the selected downloads (asks first)	حذف التنزيلات المحددة (يسأل أولا)
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Delete the selected downloads and their files (asks first)	حذف التنزيلات المحددة وملفاتها (يسأل أولا)
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: a question; the bookmark's name is under it
+#, machine
+	Delete this bookmark?	أتريد حذف هذه الإشارة المرجعية؟
 #. text in a dialog box; text in phonedl.rs
 #. the phone's delete sheet's title, one download
 #, machine
 	Delete this download?	حذف هذا التنزيل؟
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: a question; the folder's name is under it
+#, machine
+	Delete this folder?	أتريد حذف هذا المجلد؟
 #. text in settingsnames.rs
 #. Import settings: Delete's last answer: an unfinished download's parts are deleted from the disk too
 #, machine
@@ -2970,8 +3018,16 @@
 #. button in the Options window
 #. verb: edit the item
 	Edit	تحرير
+#. text in phonebrowser.rs
+#. the phone's browser: a command, and its page's title: change a bookmark's name, address or folder
+#, machine
+	Edit bookmark	تعديل الإشارة المرجعية
 #. text in the Options window
 	Edit exception	تحرير استثناء
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: a command, and its page's title: change a folder's name or place
+#, machine
+	Edit folder	تعديل المجلد
 #. button in the Options window
 #. the trailing ... means it opens a window: keep it
 	Edit list ...	تحرير قائمة...
@@ -3102,6 +3158,11 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Everything at its normal size (100%)	كل شيء بحجمه الطبيعي (100%)
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: under "Delete this folder?"; {n} = how many bookmarks are in it
+#. {n} = a number (keep the braces as they are)
+#, machine
+	Everything in it is deleted too. Bookmarks: {n}	يُحذف كل ما فيه أيضا. الإشارات المرجعية: {n}
 #. text in phone.rs
 #. the phone's Home page, once nothing is left to download
 #, machine
@@ -3176,6 +3237,14 @@
 #. text in settingsio.rs
 #, machine
 	Export settings	تصدير الإعدادات
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: a command: save the file with the bookmarks that couldn't be read somewhere else
+#, machine
+	Export the old file	تصدير الملف القديم
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: a command: write the bookmarks to a file other browsers read
+#, machine
+	Export to a file	تصدير إلى ملف
 #. text in settingsio.rs
 #. button (and the phone's row): Options → Export / Import settings: saves the settings in a file
 #. the trailing ... means it is still going on: keep it
@@ -3374,6 +3443,10 @@
 	Find a download	البحث عن تنزيل
 #. message or event log entry in the main window; window title in the Find window
 	Find file	البحث عن ملف
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: the search field's hint
+#, machine
+	Find in bookmarks	البحث في الإشارات المرجعية
 #. text in phonebrowser.rs
 #. the phone's browser's menu: find words in the page
 #. the phone's browser: find in page's hint
@@ -3942,6 +4015,10 @@
 #. title of the window that shows what a download list file holds before it is imported
 #, machine
 	Import download list	استيراد قائمة التنزيلات
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: a command: bring in the bookmarks another browser wrote to a file
+#, machine
+	Import from a file	استيراد من ملف
 #. text in settingsio.rs
 #. button (and the phone's row): Options → Export / Import settings: reads settings from a file, then shows what they change
 #. the trailing ... means it is still going on: keep it
@@ -4475,6 +4552,16 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Lebanon	لبنان
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: what the import did: entries that aren't web pages (scripts, another browser's own pages); {n} a number
+#. {n} = a number (keep the braces as they are)
+#, machine
+	Left out, not web pages: {n}	تُركت لأنها ليست صفحات ويب: {n}
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: what the import did: entries past the most the list holds, or whose address is too long; {n} a number
+#. {n} = a number (keep the braces as they are)
+#, machine
+	Left out, too many or too long: {n}	تُركت لأنها كثيرة جدا أو طويلة جدا: {n}
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Lesotho	ليسوتو
@@ -5400,6 +5487,10 @@
 	New downloads won't be counted any more. Delete the statistics kept so far as well? Yes deletes them when you press OK; No keeps them.	لن يتم احتساب التنزيلات الجديدة بعد الآن. هل تريد حذف الإحصائيات المحفوظة حتى الآن أيضا؟ يؤدي اختيار «نعم» إلى حذفها عند النقر فوق «موافق»؛ بينما يحتفظ «لا» بها.
 #. text in the Options window
 	New exception	استثناء جديد
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: a command, and its page's title
+#, machine
+	New folder	مجلد جديد
 #. text in the Options window; text in phoneoptions.rs
 	New login	تسجيل دخول جديد
 #. text in torrentfiles.rs
@@ -5485,6 +5576,10 @@
 #. RSS feeds window: the title in the empty list of articles of a feed that has none
 #, machine
 	No articles	لا توجد مقالات
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks, when there are none; "Add bookmark" is the menu's row
+#, machine
+	No bookmarks yet. Open a page, then choose Add bookmark in the browser's menu.	لا توجد إشارات مرجعية بعد. افتح صفحة، ثم اختر «إضافة إشارة مرجعية» من قائمة المتصفح.
 #. text in extension.rs
 #. a check of Test browser integration (Linux, macOS): MDM found no browser it can connect to (one installed as a Flatpak isn't found)
 #, machine
@@ -5890,6 +5985,10 @@
 #. the phone's empty Finished filter: its title
 #, machine
 	Nothing finished yet	لم يكتمل أي شيء بعد
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: the search found none
+#, machine
+	Nothing found	لم يُعثر على شيء
 #. text in listbackup.rs
 #. Import download list: imported downloads come in stopped and imported queues with their schedule off; the user turns a schedule on in Scheduler (the queue's settings)
 #, machine
@@ -8451,6 +8550,10 @@
 #. the phone's browser's settings: the lists couldn't be downloaded
 #, machine
 	The block lists couldn't be downloaded. They are tried again later.	تعذر تنزيل قوائم الحظر. ستتم المحاولة مرة أخرى لاحقا.
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: under "Delete the old file?"
+#, machine
+	The bookmarks in it can't be brought back then. Export it first if you may need it.	لن يمكن استعادة الإشارات المرجعية التي فيه بعد ذلك. صدّره أولا إن كنت قد تحتاج إليه.
 #. text in phone.rs; text in phonesettings.rs
 #. the phone's Browser page, until the app's own browser comes
 #, machine
@@ -8702,6 +8805,14 @@
 #. Options → Export / Import settings: Import from a file couldn't open or read the file picked; {error} is the system's reason
 #. {error} = an error message (keep the braces as they are)
 	The file could not be read: {error}	تعذر قراءة الملف: {error}
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: import failed
+#, machine
+	The file couldn't be read.	تعذرت قراءة الملف.
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: export failed
+#, machine
+	The file couldn't be written.	تعذرت كتابة الملف.
 #. text in the Checksum window
 #. {algorithm} = a checksum algorithm such as "SHA-256" (keep the braces as they are)
 	The file does NOT match ({algorithm})	الملف غير مطابق ({algorithm})
@@ -8818,6 +8929,10 @@
 #. Site rule / a download's Connection settings: the number of connections typed is out of range; {max} is 32 (or 128)
 #, machine
 	The number of connections must be from 1 to {max}	يجب أن يكون عدد الاتصالات من 1 إلى {max}
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: the file with the bookmarks that couldn't be read was saved where the person chose
+#, machine
+	The old file was exported.	صُدّر الملف القديم.
 #. text in settingsnames.rs
 #. Import settings: no 7-Zip program chosen: the one MDM finds
 #, machine
@@ -9375,6 +9490,10 @@
 #. tooltip on the disabled Rename box when the folder already holds files this download did not write
 #, machine
 	This folder holds files from outside this download	يحتوي هذا المجلد على ملفات من خارج هذا التنزيل
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: a folder without anything in it
+#, machine
+	This folder is empty	هذا المجلد فارغ
 #. message or event log entry in the main window
 #. tooltip on the disabled Rename box when the folder holds another download or is a save/category folder
 #, machine
@@ -9401,6 +9520,10 @@
 #. text in settingsio.rs
 #, machine
 	This is too large to be Mister Download Manager settings.	هذا الحجم كبير جدا بحيث لا يمكن أن يكون إعدادات Mister Download Manager.
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: import: the file chosen is something else
+#, machine
+	This isn't a bookmarks file. In your other browser, export the bookmarks to an HTML file, then choose that file here.	هذا ليس ملف إشارات مرجعية. صدّر الإشارات المرجعية في متصفحك الآخر إلى ملف HTML، ثم اختر ذلك الملف هنا.
 #. text in errors.rs
 #. Zip preview (#1775): the address isn't a ZIP archive whose list of files MDM can read on the server
 #, machine
@@ -9444,6 +9567,10 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	This page couldn't be loaded: {error}	تعذر تحميل هذه الصفحة: {error}
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: import or export: Android has no file chooser
+#, machine
+	This phone has no app to choose files with.	لا يوجد على هذا الهاتف تطبيق لاختيار الملفات.
 #. text in moved.rs
 #. a start's notice in a portable copy (one that keeps its list and settings in a "data" folder next to it): that folder can't be written (a write-protected USB stick, or a folder such as Program Files); {folder} and {place} = folders' paths
 #, machine
@@ -9884,6 +10011,10 @@
 #. the phone's dialog: a queue's name left empty
 #, machine
 	Type a name	اكتب اسما
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: why a folder can't be saved: its name is empty
+#, machine
+	Type a name for the folder.	اكتب اسما للمجلد.
 #. text in the Batch download window
 #. why Batch download's OK is greyed
 	Type a number in From and in To	اكتب رقما في «من» و«إلى»
@@ -9891,6 +10022,10 @@
 #. Site rule: OK with no site, or one with a space in it
 #, machine
 	Type a site, such as example.com or *.example.com	اكتب موقعا، مثل example.com أو *.example.com
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: why a bookmark can't be saved: its address isn't a web page's; keep example.com
+#, machine
+	Type a web address, such as example.com.	اكتب عنوان ويب، مثل example.com.
 #. text in the Options window
 #, machine
 	Type an address of the local network, such as 192.168.1.20.	اكتب عنوانا للشبكة المحلية، مثل 192.168.1.20.
@@ -10712,6 +10847,10 @@
 #. the phone's notice over the downloads while the phone has no network
 #, machine
 	You're offline. Downloads wait, and go on by themselves when you're connected again.	أنت غير متصل. تنتظر التنزيلات، وتستأنف تلقائيا عند إعادة الاتصال.
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: a warning over the list: the file MDM keeps them in was damaged
+#, machine
+	Your bookmarks couldn't be read, so the list started again. The old file is kept: tap here to export or delete it.	تعذرت قراءة إشاراتك المرجعية، لذا بدأت القائمة من جديد. الملف القديم محفوظ: اضغط هنا لتصديره أو حذفه.
 #. text in extension.rs
 #. a row of the browser extension's window when no browser was found by name
 	Your browser	المتصفح الخاص بك
@@ -10728,6 +10867,10 @@
 #. text in errors.rs
 #. a download's error: the signed-in Google account may not download this Drive file
 	your Google account has no access to this file, or its owner turned off downloading	ليس لحسابك في Google حق الوصول إلى هذا الملف، أو أن مالكه أوقف التنزيل
+#. text in phonebrowser.rs
+#. the phone's browser's bookmarks: a warning: the change is shown, but is lost when MDM closes
+#, machine
+	Your last change couldn't be saved. The phone may be out of space: free some, then change a bookmark again.	تعذر حفظ تغييرك الأخير. ربما امتلأت مساحة الهاتف: حرّر بعضها، ثم غيّر إشارة مرجعية مرة أخرى.
 #. text in crashui.rs
 #. crash report window, under the note box when reports are sent automatically: the note isn't public
 #, machine

@@ -43,6 +43,8 @@ PKG=com.misterdownloadmanager.android.debug
 . "$(dirname "$0")/device.sh"
 # The full edition's update to a newer build.
 . "$(dirname "$0")/update-steps.sh"
+# The browser's bookmarks.
+. "$(dirname "$0")/bookmark-steps.sh"
 # The app's own storage (getFilesDir()/mdm: the list, the settings, the logs, ipc.json).
 APPDATA=/data/user/0/$PKG/files/mdm
 ACTIVITY=com.misterdownloadmanager.android.MainActivity
@@ -874,6 +876,8 @@ adb shell input keyevent KEYCODE_BACK
 sleep 2
 echo "Click'n'Load: a form, a script's submit, fetch and XMLHttpRequest taken; the site asked about once; nothing added, no port open"
 
+bookmarks_journey
+
 app_log > "$OUT/full-app.log"
 adb logcat -d > "$OUT/full-logcat.txt" || true
 no_crash full
@@ -901,6 +905,7 @@ rm -f "$OUT/.seed.json"
 adb shell chmod 644 /data/local/tmp/mdm-seed.json
 as_app mkdir -p files/mdm
 as_app cp /data/local/tmp/mdm-seed.json files/mdm/downloads.json
+bookmarks_seed "$BOOKMARKS_MDM"
 adb shell am start -W -n "$PKG/$ACTIVITY"
 wait_for 60 first_frame_drawn || fail "the older build drew no first frame"
 sleep 8
@@ -1005,6 +1010,7 @@ d = json.load(open(sys.argv[1], encoding="utf-8"))
 names = json.dumps(d["items"])
 assert "before-update.bin" in names and "through-update.bin" in names, "the list lost a download"
 assert d["settings"].get("cnl_on") is True, "a setting was lost"' "$OUT/update-list.json" || fail "the list or the settings weren't kept"
+cmp <(as_app cat files/browser-bookmarks.html) "$BOOKMARKS_MDM" || fail "the browser's bookmarks weren't kept through the update"
 wait_for 420 in_downloads through-update.bin || fail "the download that ran through the update didn't finish"
 size=$(adb shell stat -c %s "$(dl_files | grep -F /through-update.bin | head -n 1)" | tr -d '\r')
 [ "$size" = 25165824 ] || fail "the download that ran through the update is $size bytes, not 25165824"
